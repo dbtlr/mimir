@@ -40,6 +40,29 @@ const TREE = engineTree({ id: 'MMR', status: 'in_progress', type: 'project' }, [
   ]),
 ]);
 
+const search = new URLSearchParams(globalThis.location.search);
+
+/**
+ * With `?projects=many`, a switcher list long enough to scroll: thirteen more
+ * active projects beside Mimir, and two archived ones. Without it the switcher
+ * holds Mimir alone, as the touch-target and type checks measure it.
+ */
+const MANY = search.get('projects') === 'many';
+const MORE_PROJECTS = MANY
+  ? Array.from({ length: 13 }, (_, index) =>
+      engineProject({ id: `K${String(index + 10)}`, title: `Project ${String(index + 1)}` }),
+    )
+  : [];
+const ARCHIVED = MANY
+  ? ['Retired', 'Shelved'].map((title, index) =>
+      engineProject({
+        archivedAt: new Date('2026-09-01T00:00:00.000Z'),
+        id: `X${String(index + 1)}`,
+        title,
+      }),
+    )
+  : [];
+
 /** A cache that holds the shell's reads and never asks the host for them again. */
 function seededClient(): QueryClient {
   const client = new QueryClient({
@@ -53,8 +76,11 @@ function seededClient(): QueryClient {
       queue: [{ id: BLOCK.task.id, kind: BLOCK.kind }],
     }),
   );
-  client.setQueryData(projectsQuery.queryKey, [engineProject({ id: 'MMR', title: 'Mimir' })]);
-  client.setQueryData(archivedProjectsQuery.queryKey, []);
+  client.setQueryData(projectsQuery.queryKey, [
+    engineProject({ id: 'MMR', title: 'Mimir' }),
+    ...MORE_PROJECTS,
+  ]);
+  client.setQueryData(archivedProjectsQuery.queryKey, ARCHIVED);
   client.setQueryData(treeQuery('MMR').queryKey, TREE);
   client.setQueryData(pendingPairingsQuery.queryKey, []);
   return client;
@@ -62,14 +88,15 @@ function seededClient(): QueryClient {
 
 /**
  * The sidebar's context and the page it frames, from `?context=`: a project
- * (the default), All projects, or Settings.
+ * (the default; `?project=` names another than Mimir), All projects, or Settings.
  */
+const PROJECT = search.get('project') ?? 'MMR';
 const FRAMES = {
   all: { context: { kind: 'all' }, path: '/' },
-  project: { context: { key: 'MMR', kind: 'project' }, path: '/p/MMR' },
+  project: { context: { key: PROJECT, kind: 'project' }, path: `/p/${PROJECT}` },
   settings: { context: { kind: 'settings' }, path: '/settings/devices' },
 } satisfies Record<string, { context: SidebarContext; path: string }>;
-const contextParam = new URLSearchParams(globalThis.location.search).get('context');
+const contextParam = search.get('context');
 const FRAME =
   contextParam === 'all' || contextParam === 'settings' ? FRAMES[contextParam] : FRAMES.project;
 

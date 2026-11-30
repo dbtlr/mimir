@@ -145,7 +145,7 @@ export const CHIP_CLASS =
 
 /** The chip's remove button. */
 export const CHIP_REMOVE_CLASS =
-  'inline-flex size-4 cursor-pointer items-center justify-center rounded-sm text-ink-dim hover:bg-well-700 hover:text-ink-bright data-[disabled]:cursor-not-allowed';
+  'inline-flex size-4 cursor-pointer items-center justify-center rounded-sm text-ink-dim hover:bg-line/50 hover:text-ink-bright data-[disabled]:cursor-not-allowed';
 
 /*
  * A form field's chip (`size="field"`, ADR 0019, MMR-731): a 32 pill in the
@@ -157,7 +157,7 @@ const FIELD_CHIP_CLASS =
   'mx-0.5 inline-flex h-8 items-center rounded-full bg-well-800 pl-3 align-middle text-label whitespace-nowrap text-ink-bright inset-ring inset-ring-line-bright max-md:my-1.5 data-[selected]:inset-ring-accent';
 
 const FIELD_CHIP_REMOVE_CLASS =
-  'relative inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-dim hover:bg-well-700 hover:text-ink-bright focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent max-md:after:absolute max-md:after:-inset-1.5 data-[disabled]:cursor-not-allowed';
+  'relative inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-dim hover:bg-line/50 hover:text-ink-bright focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent max-md:after:absolute max-md:after:-inset-1.5 data-[disabled]:cursor-not-allowed';
 
 /** The editor of a form field: rows of 32 chips 44 apart on a phone and 38 from `md`, in a 44 field. */
 const FIELD_EDITOR_CLASS = 'min-h-11 py-0 leading-[44px] md:py-0.5 md:leading-[38px]';

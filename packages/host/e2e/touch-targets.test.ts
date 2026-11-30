@@ -198,7 +198,7 @@ test.describe('the project sidebar', () => {
     await openFolds(sidebar);
     expect((await controlSizes(sidebar)).map(({ label }) => label)).toEqual([
       'Jump to…: 231 × 36',
-      'MMR Mimir: 231 × 36',
+      'MMR Mimir , In progress: 231 × 36',
       'Blocked task MMR-52: 231 × 32',
       '← Home: 231 × 32',
       'MMR project MMR 1/2 , In progress: 231 × 32',

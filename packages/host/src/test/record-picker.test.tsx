@@ -1,14 +1,23 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { RecordPalette, RecordPicker } from '../components/patterns/record-picker';
+import {
+  RecordPalette,
+  RecordPicker,
+  RecordSwitcher,
+  RecordSwitcherAction,
+  RecordSwitcherItem,
+} from '../components/patterns/record-picker';
 import type { PaletteGroup, PickerRecord } from '../components/patterns/record-picker';
 import { ActionButton } from '../components/ui/action-button';
 import { stubViewport } from './viewport';
 
 afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -266,6 +275,177 @@ async function openPalette() {
   await userEvent.click(screen.getByRole('button', { name: 'Jump' }));
   return screen.findByRole('dialog', { name: 'Jump to a record or action' });
 }
+
+/**
+ * A switcher whose query changes the spy hears, as a caller narrowing its rows
+ * would, with an action row after its records and a key on the highlighted row.
+ */
+function SwitcherHarness({
+  onQueryChange = ignore,
+  onPick = ignore,
+  onAction = ignore,
+  onShortcut = ignore,
+  footer,
+}: {
+  onQueryChange?: (query: string) => void;
+  onPick?: (id: string) => void;
+  onAction?: (action: string) => void;
+  onShortcut?: (id: string) => void;
+  footer?: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  return (
+    <RecordSwitcher
+      value="MMR"
+      onPick={onPick}
+      onAction={onAction}
+      shortcut={{
+        keys: 'Alt+P',
+        matches: (event) => event.altKey && event.code === 'KeyP',
+        run: onShortcut,
+      }}
+      open={open}
+      onOpenChange={setOpen}
+      query={query}
+      onQueryChange={(next) => {
+        setQuery(next);
+        onQueryChange(next);
+      }}
+      searchLabel="Find a project"
+      listLabel="Projects"
+      button="MMR"
+      footer={footer}
+    >
+      {PROJECTS.map((record) => (
+        <RecordSwitcherItem key={record.id} value={record.id} label={record.title}>
+          {record.title}
+        </RecordSwitcherItem>
+      ))}
+      <RecordSwitcherAction action="more" label="Show more">
+        Show more
+      </RecordSwitcherAction>
+    </RecordSwitcher>
+  );
+}
+
+async function openSwitcher() {
+  await userEvent.click(screen.getByRole('button', { name: 'MMR' }));
+  const search = await screen.findByRole('combobox', { name: 'Find a project' });
+  await waitFor(() => {
+    expect(search).toHaveFocus();
+  });
+  return search;
+}
+
+describe('Record switcher', () => {
+  it('hands the caller only typed text, not the label a pick writes into the box', async () => {
+    const onQueryChange = vi.fn();
+    const onPick = vi.fn();
+    render(<SwitcherHarness onQueryChange={onQueryChange} onPick={onPick} />);
+    await openSwitcher();
+    await userEvent.keyboard('n{ArrowDown}{Enter}');
+    // The pick happened, and the label it wrote into the box never reached the caller.
+    expect(onPick).toHaveBeenCalledWith('NRN');
+    expect(onQueryChange.mock.calls.map(([query]) => query as string)).toStrictEqual(['', 'n']);
+  });
+
+  it('runs an action row on Enter or a press, picking nothing and staying open on it', async () => {
+    const onPick = vi.fn();
+    const onAction = vi.fn();
+    render(<SwitcherHarness onPick={onPick} onAction={onAction} />);
+    const search = await openSwitcher();
+    const more = screen.getByRole('option', { name: 'Show more' });
+    await userEvent.keyboard('{ArrowUp}{Enter}');
+    await userEvent.click(more);
+    expect(onAction.mock.calls).toStrictEqual([['more'], ['more']]);
+    expect(onPick).not.toHaveBeenCalled();
+    expect(more).toHaveAttribute('data-highlighted');
+    expect(more).not.toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('option', { name: 'Mimir' })).toHaveAttribute('aria-selected', 'true');
+    expect(search).toHaveFocus();
+    // The next pick is a record's, and closes the popup as a pick does.
+    await userEvent.keyboard('{ArrowUp}{Enter}');
+    expect(onPick).toHaveBeenCalledWith('MUN');
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox')).toBeNull();
+    });
+  });
+
+  it('refuses the value and text an action row asks for, so UI SDK does not wait for them', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const warn = vi.spyOn(console, 'warn');
+    render(<SwitcherHarness />);
+    await openSwitcher();
+    await userEvent.keyboard('{ArrowUp}{Enter}');
+    // UI SDK's development build warns a second after a controlled value or query it was asked for stays put.
+    await act(() => vi.advanceTimersByTimeAsync(1100));
+    expect(warn.mock.calls.flat().join('\n')).not.toMatch(/ui-sdk/);
+  });
+
+  it('runs its key on a highlighted record, never on an action row', async () => {
+    const onShortcut = vi.fn();
+    render(<SwitcherHarness onShortcut={onShortcut} />);
+    await openSwitcher();
+    await userEvent.keyboard('{ArrowUp}{Alt>}p{/Alt}');
+    expect(onShortcut).not.toHaveBeenCalled();
+    await userEvent.keyboard('{ArrowUp}{Alt>}p{/Alt}');
+    expect(onShortcut).toHaveBeenCalledWith('MUN');
+  });
+});
+
+/** Lay the switcher's scroller out as jsdom cannot: `height` of content in a `box` tall box. */
+function layOut(scroller: HTMLElement, { box, height }: { box: number; height: number }) {
+  Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: box });
+  Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: height });
+}
+
+/** Scroll the switcher's scroller to `top`, as the operator would. */
+function scrollTo(scroller: HTMLElement, top: number) {
+  scroller.scrollTop = top;
+  fireEvent.scroll(scroller);
+}
+
+/** The search box, the foot below the list, and the scroller between them. */
+async function openLongSwitcher() {
+  render(<SwitcherHarness footer={<button type="button">+ New project</button>} />);
+  const search = await openSwitcher();
+  const foot = screen.getByRole('button', { name: '+ New project' }).parentElement;
+  const scroller = screen.getByRole('listbox', { name: 'Projects' }).parentElement;
+  expect(foot).not.toBeNull();
+  expect(scroller).not.toBeNull();
+  layOut(scroller as HTMLElement, { box: 100, height: 300 });
+  return { foot: foot as HTMLElement, scroller: scroller as HTMLElement, search };
+}
+
+describe('Record switcher’s overflow cue (DESIGN.md, Preview panel)', () => {
+  it('cues the foot while the list runs on below it, and the search box once it has scrolled', async () => {
+    const { foot, scroller, search } = await openLongSwitcher();
+    scrollTo(scroller, 0);
+    expect(foot).toHaveAttribute('data-continues');
+    expect(search).not.toHaveAttribute('data-scrolled');
+    scrollTo(scroller, 50);
+    expect(foot).toHaveAttribute('data-continues');
+    expect(search).toHaveAttribute('data-scrolled');
+  });
+
+  it('drops the foot’s cue at the list’s end, and the search box’s back at its top', async () => {
+    const { foot, scroller, search } = await openLongSwitcher();
+    scrollTo(scroller, 200);
+    expect(foot).not.toHaveAttribute('data-continues');
+    expect(search).toHaveAttribute('data-scrolled');
+    scrollTo(scroller, 0);
+    expect(search).not.toHaveAttribute('data-scrolled');
+  });
+
+  it('cues neither while the list fits', async () => {
+    const { foot, scroller, search } = await openLongSwitcher();
+    layOut(scroller, { box: 300, height: 300 });
+    scrollTo(scroller, 0);
+    expect(foot).not.toHaveAttribute('data-continues');
+    expect(search).not.toHaveAttribute('data-scrolled');
+  });
+});
 
 describe('Record palette (the jump palette’s Dialog)', () => {
   it('opens on its search box with the first row highlighted', async () => {

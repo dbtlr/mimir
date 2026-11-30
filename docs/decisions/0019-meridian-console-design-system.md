@@ -1455,7 +1455,8 @@ looks and behaves while it saves.
 ## Refinement (2026-11-21, MMR-743): a form's choices, the Content sheet, and the switcher
 
 The Form sheet (MMR-743) settles three questions the MMR-626 and MMR-736
-refinements left open, and records two exceptions.
+refinements left open, and records one exception (Workspace); the project
+switcher's, recorded here too, has since closed.
 
 - **A form's Segmented Control selects with the accent.** A selected segment
   is the `accent/12` wash with a 1px `accent` inset ring (§1 and DESIGN.md,
@@ -1481,13 +1482,9 @@ refinements left open, and records two exceptions.
   first: their switches are hairline-separated rows on the sheet, since a
   group is never a card inside a sheet. Its sides keep the Form sheet's
   padding, 20 on a phone and 32 from `md` up.
-- **The project switcher is a temporary exception.** It is the Record
-  picker's popup (`RecordPickerPopup`) holding its own listbox, with its
-  pins, archive fold, and All projects row on its own keyboard model, not
-  Combobox and Listbox as the patterns table gives a Record picker. MMR-730
-  converges it onto Combobox and Listbox; until then its group headings use
-  the menu group heading (13/20, ink-dim, sentence case) so it reads as the
-  other pickers do.
+- **The project switcher** held its own listbox and keyboard model inside
+  the Record picker's popup until the MMR-800 refinement put it on Combobox
+  and Listbox like every other Record picker.
 
 ## Refinement (2026-11-22, MMR-718): readable type, and the status word in bright ink
 
@@ -2911,3 +2908,52 @@ builds its own overlay.
 The pattern owns the menu button, the scrim, and the panel; the feature
 (`ProjectDrawer`) passes the label, the sidebar's body, and what closing and
 the jump do. No other surface opens from the left.
+
+## Refinement (2026-11-30, MMR-800): the project switcher is a Record picker
+
+The project switcher was the one Record picker that drew its own search box,
+listbox, and keys inside the pattern's popup (the MMR-743 refinement's
+temporary exception). It now runs on Combobox and Listbox, as the pattern
+table gives every Record picker, through a third shape of the pattern,
+`RecordSwitcher` (`components/patterns/record-picker.tsx`), which replaces
+`RecordPickerPopup`.
+
+- **Shape.** A Combobox opened by a header button that draws its own look,
+  with the search box inside the popup. The caller narrows and draws the
+  rows (`RecordSwitcherItem`, in `RecordSwitcherGroup`s), and may add a line
+  under the list and a foot below a hairline. The popup takes the Record
+  picker's menu look and search box (DESIGN.md, Sidebar's switcher popup).
+- **The current record is the chosen one.** It carries the shared check, and
+  the list opens highlighted on it, unless it is folded away (an archived
+  project the page shows), when the list opens on its first row, All
+  projects; a typed search highlights the first match. Choosing it again still reaches the caller, so All projects on
+  `/doctor` leads home though it is already chosen.
+- **A key on the highlighted row.** The pattern takes one shortcut that the
+  search box runs on the highlighted row and announces through
+  `aria-keyshortcuts`: the switcher's Alt+P pin. The pin icon stays a
+  pointer-only part of the row, holding no focusable control.
+- **The archive is a group of the one list.** A listbox holds only options
+  and groups, so the fold is an option of the list, after Recent ("Show
+  archived · N", then "Hide archived · N"): an action row
+  (`RecordSwitcherAction`), which runs the caller's action instead of
+  picking a record and leaves the popup open on it. Its Archived group opens
+  below it, so the row stays where it was pressed when it shows the archive,
+  and the group's heading is for a screen reader alone, since the row above
+  names it. Hiding the archive with the list scrolled further than the
+  folded list can scroll (within the archived rows' height of its end) is a
+  known limitation: the list shortens, the browser pulls the scroll back,
+  and the row moves. While a search is typed the list has no fold row: the
+  archived matches list last under a visible "Archived" heading, whether the
+  archive was shown or not, so Enter on a match only the archive holds opens
+  that project; clearing the search brings the row back as it was. The arrows and
+  Enter reach the fold row and the archived rows as they reach any other;
+  the Alt+P pin skips the fold row. Tab from the search box reaches the
+  foot's "+ New project", with the popup still open; Shift+Tab from the
+  search box, or Tab past it, closes it.
+- **Status in words.** A row's dot or snowflake is aria-hidden, so the row
+  and the switcher button end their names with the status word, or
+  "Archived" for a frozen project (MMR-808), as the sidebar's rows do
+  (MMR-807).
+- **Escape.** It closes the popup alone, from the search box or from the
+  foot's button, and returns focus to the switcher button; UI SDK's
+  layer stack keeps the phone drawer that holds it open.

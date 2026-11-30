@@ -1,6 +1,6 @@
 import type { EngineNode } from '@mimir/contract';
-import { QueryClient } from '@tanstack/react-query';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 
@@ -36,6 +36,7 @@ const NRN = engineProject({ id: 'NRN', lastActivityAt: atDay('05'), pinned: true
 const MMR = engineProject({ id: 'MMR', lastActivityAt: atDay('09'), title: 'Mimir' });
 const LUM = engineProject({ id: 'LUM', lastActivityAt: atDay('02'), title: 'Lumen' });
 const OLD = engineProject({ archivedAt: atDay('01'), id: 'OLD', title: 'Retired' });
+const MUM = engineProject({ archivedAt: atDay('01'), id: 'MUM', title: 'Museum' });
 
 function needsYou(key: string, count: number): ReviewReport['projects'][number] {
   return stripRow({ key, name: key }, { needsYou: count });
@@ -88,9 +89,9 @@ const renderAt = async (initial: string, client = newClient()) =>
 const header = (key = 'NRN') => screen.findByRole('button', { name: new RegExp(`^${key}`) });
 
 /**
- * The switcher's search box, once the popup has focused it. Base UI moves
- * initial focus on the next animation frame, so the box can render first; a
- * keystroke sent before that frame reaches the header button instead.
+ * The switcher's search box, once the popup has focused it. The box can render
+ * before it takes focus; a keystroke sent before then reaches the header
+ * button instead.
  */
 async function switcherSearch() {
   const search = await screen.findByRole('combobox', { name: 'Find a project' });
@@ -123,18 +124,35 @@ const optionOf = (key: string) => {
   return found as HTMLElement;
 };
 const pinIcon = (key: string) => optionOf(key).querySelector('[data-pin]');
-const archivedList = () => screen.getByRole('listbox', { name: 'Archived projects' });
-// The All projects option is no project: it reads as ALL here and stays out of keysInOrder.
-const activeKeys = () =>
+const archivedGroup = () => within(listbox()).getByRole('group', { name: 'Archived' });
+/** The row that shows or hides the archive: "Show archived · N", then "Hide archived · N". */
+const archiveRow = async () =>
+  within(await screen.findByRole('listbox', { name: 'Projects' })).findByRole('option', {
+    name: /^(Show|Hide) archived · \d+$/,
+  });
+const isArchiveRow = (option: HTMLElement) => /archived · \d+$/.test(option.textContent ?? '');
+// The All projects option and the archive row are no projects: they read as ALL and ARCHIVE
+// here, and stay out of keysInOrder.
+const keysWhere = (holds: (option: HTMLElement) => boolean) =>
   within(listbox())
     .getAllByRole('option')
-    .filter((o) => o.getAttribute('aria-selected') === 'true')
-    .map((o) => projectOf(o) ?? 'ALL');
+    .filter(holds)
+    .map((o) => projectOf(o) ?? (isArchiveRow(o) ? 'ARCHIVE' : 'ALL'));
+/** The highlighted row: the one Enter opens and Alt+P pins. */
+const activeKeys = () => keysWhere((o) => o.hasAttribute('data-highlighted'));
+/** The chosen row: the context the page shows, marked with the picker's check. */
+const chosenKeys = () => keysWhere((o) => o.getAttribute('aria-selected') === 'true');
+// Archived rows sit in the same list, under their own group, once the archive row shows them.
 const keysInOrder = () =>
   within(listbox())
     .queryAllByRole('option')
+    .filter((o) => !archivedGroupHolds(o))
     .map((o) => projectOf(o))
     .filter((key) => key !== null);
+function archivedGroupHolds(option: HTMLElement): boolean {
+  const group = within(listbox()).queryByRole('group', { name: 'Archived' });
+  return group?.contains(option) ?? false;
+}
 
 beforeEach(() => {
   serveBrowse();
@@ -171,15 +189,17 @@ describe('switcher order and groups', () => {
     expect(within(listbox()).queryByRole('group', { name: 'Pinned' })).toBeNull();
   });
 
-  it('keeps archived projects in a collapsed section, openable but with no pin', async () => {
+  it('keeps archived projects in a collapsed group, openable but with no pin', async () => {
     const testRouter = await renderAt('/p/NRN/tasks');
     await openSwitcher();
-    expect(screen.queryByRole('listbox', { name: 'Archived projects' })).toBeNull();
-    const disclosure = await screen.findByRole('button', { name: /Archived/ });
-    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(disclosure);
-    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
-    const archived = within(archivedList()).getByRole('option', { name: /OLD/ });
+    expect(within(listbox()).queryByRole('group', { name: 'Archived' })).toBeNull();
+    const fold = await archiveRow();
+    expect(fold).toHaveAccessibleName('Show archived · 1');
+    await userEvent.click(fold);
+    expect(fold).toHaveAccessibleName('Hide archived · 1');
+    // The row keeps focus in the search box, so the keys still drive the list.
+    expect(screen.getByRole('combobox', { name: 'Find a project' })).toHaveFocus();
+    const archived = within(archivedGroup()).getByRole('option', { name: /OLD/ });
     expect(archived).toHaveTextContent('Retired');
     expect(archived.querySelector('[data-pin]')).toBeNull();
     expect(keysInOrder()).toStrictEqual(['NRN', 'MMR', 'LUM']);
@@ -189,34 +209,121 @@ describe('switcher order and groups', () => {
     });
   });
 
-  it('reaches an expanded archived project with the arrow keys', async () => {
+  it('folds the archive away again once the popup closes and reopens', async () => {
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await userEvent.click(await archiveRow());
+    expect(archivedGroup()).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
+    });
+    await openSwitcher();
+    await expect(archiveRow()).resolves.toHaveAccessibleName('Show archived · 1');
+    expect(within(listbox()).queryByRole('group', { name: 'Archived' })).toBeNull();
+  });
+
+  it('reaches the archive row, and an archived project it shows, with the arrow keys', async () => {
     const testRouter = await renderAt('/p/NRN');
     await openSwitcher();
-    await userEvent.click(await screen.findByRole('button', { name: /Archived/ }));
-    await userEvent.keyboard('{ArrowUp}{ArrowUp}{Enter}');
+    await archiveRow();
+    await userEvent.keyboard('{ArrowUp}');
+    expect(activeKeys()).toStrictEqual(['ALL']);
+    await userEvent.keyboard('{ArrowUp}');
+    expect(activeKeys()).toStrictEqual(['ARCHIVE']);
+    await userEvent.keyboard('{Enter}{ArrowDown}');
+    expect(activeKeys()).toStrictEqual(['OLD']);
+    await userEvent.keyboard('{Enter}');
     await waitFor(() => {
       expect(testRouter.state.location.pathname).toBe('/p/OLD');
     });
   });
 
-  it('names an archived current project in the header, with the snowflake', async () => {
-    await renderAt('/p/OLD');
-    const button = await screen.findByRole('button', { name: /^OLD.*Retired/ });
-    expect(button).toHaveTextContent('❄');
+  it('lists the archived projects after the archive row, under a heading only a screen reader hears', async () => {
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await userEvent.click(await archiveRow());
+    const order = within(listbox()).getAllByRole('option');
+    expect(order.map((o) => projectOf(o) ?? (isArchiveRow(o) ? 'ARCHIVE' : 'ALL'))).toStrictEqual([
+      'ALL',
+      'NRN',
+      'MMR',
+      'LUM',
+      'ARCHIVE',
+      'OLD',
+    ]);
+    const heading = document.getElementById(archivedGroup().getAttribute('aria-labelledby') ?? '');
+    expect(heading).toHaveTextContent('Archived');
+    expect(heading).toHaveClass('sr-only');
   });
 
-  it('marks the current project and shows a decision count only where there is one', async () => {
+  it('names an archived current project in the header, with the snowflake drawn in ink-dim', async () => {
+    await renderAt('/p/OLD');
+    const button = await screen.findByRole('button', { name: /^OLD.*Retired/ });
+    // An icon-set glyph in currentColor: the ❄ character draws as a colour emoji in some fonts.
+    expect(button.textContent).not.toContain('❄');
+    expect(button.querySelector('svg.text-ink-dim')).not.toBeNull();
+  });
+
+  it('marks the current project with the picker’s check and shows a decision count only where there is one', async () => {
     serve({ review: [needsYou('NRN', 0), needsYou('MMR', 3)] });
     await renderAt('/p/NRN');
     await openSwitcher();
     await waitFor(() => {
       expect(within(optionOf('MMR')).getByLabelText('3 need you')).toBeInTheDocument();
     });
-    expect(optionOf('NRN')).toHaveAttribute('aria-current', 'true');
-    expect(optionOf('MMR')).not.toHaveAttribute('aria-current');
+    expect(chosenKeys()).toStrictEqual(['NRN']);
+    // Every row keeps the check's slot; only the chosen row shows it.
+    const check = (key: string) =>
+      optionOf(key).querySelector('[data-slot="combobox-item-indicator"]');
+    expect(check('NRN')).toHaveAttribute('data-selected');
+    expect(check('MMR')).toHaveClass('not-data-[selected]:invisible');
+    expect(check('MMR')).not.toHaveAttribute('data-selected');
     expect(within(optionOf('MMR')).getByLabelText('3 need you')).toHaveTextContent('3');
     expect(within(optionOf('NRN')).queryByLabelText(/decision/)).toBeNull();
     expect(within(optionOf('LUM')).queryByLabelText(/decision/)).toBeNull();
+  });
+});
+
+/*
+ * A status dot is aria-hidden, so each row and the header say the status in
+ * words too (MMR-808, as MMR-807 did for the sidebar's rows).
+ */
+describe('switcher status words', () => {
+  it('says each project’s status, and that an archived one is archived', async () => {
+    serve({ projects: [NRN, { ...MMR, status: 'blocked' }, LUM] });
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    expect(optionOf('NRN')).toHaveAccessibleName(/^NRN Norn, In progress/);
+    expect(optionOf('MMR')).toHaveAccessibleName(/^MMR Mimir, Blocked/);
+    await userEvent.click(await archiveRow());
+    expect(within(archivedGroup()).getByRole('option')).toHaveAccessibleName(
+      /^OLD Retired, Archived/,
+    );
+  });
+
+  it('says the status after a needs-you count too', async () => {
+    serve({ review: [needsYou('MMR', 3)] });
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await waitFor(() => {
+      expect(optionOf('MMR')).toHaveAccessibleName('MMR Mimir 3 need you, In progress');
+    });
+  });
+
+  it('says the current project’s status in the header button', async () => {
+    serve({ projects: [{ ...NRN, status: 'blocked' }, MMR, LUM] });
+    await renderAt('/p/NRN');
+    await expect(
+      screen.findByRole('button', { name: /^NRN Norn, Blocked/ }),
+    ).resolves.toBeVisible();
+  });
+
+  it('says an archived current project is archived in the header button', async () => {
+    await renderAt('/p/OLD');
+    await expect(
+      screen.findByRole('button', { name: /^OLD Retired, Archived/ }),
+    ).resolves.toBeVisible();
   });
 });
 
@@ -239,18 +346,21 @@ describe('switcher styles', () => {
     }
   });
 
-  it('heads the Archived fold the same way, with the icon set’s chevrons rather than glyphs', async () => {
+  it('sets the archive row as a group heading, with the icon set’s chevrons rather than glyphs', async () => {
     await renderAt('/p/NRN');
     await openSwitcher();
-    const fold = await screen.findByRole('button', { name: /Archived/ });
+    const fold = await archiveRow();
     expect(fold).toHaveClass(...GROUP_HEADING);
     for (const old of MICROLABEL) {
       expect(fold).not.toHaveClass(old);
     }
-    for (const open of [false, true]) {
-      expect(fold).toHaveAttribute('aria-expanded', String(open));
-      expect(fold.querySelectorAll('svg')).toHaveLength(1);
-      expect(fold.textContent).toBe('Archived · 1');
+    for (const [open, text] of [
+      [false, 'Show archived · 1'],
+      [true, 'Hide archived · 1'],
+    ] as const) {
+      // The chevron sits in the rows' leading column; the other svg is the check's kept slot.
+      expect(fold.firstElementChild?.querySelectorAll('svg')).toHaveLength(1);
+      expect(fold.textContent).toBe(text);
       if (!open) {
         await userEvent.click(fold);
       }
@@ -301,6 +411,54 @@ describe('switcher search', () => {
     expect(screen.queryByText(/No project matches/)).toBeNull();
   });
 
+  it('says the archive is still loading, not that nothing matches, while only it could match', async () => {
+    const shown = vi.mocked(projects).getMockImplementation();
+    const held = Promise.withResolvers<EngineNode[]>();
+    vi.mocked(projects).mockImplementation(async (args) =>
+      args.data.status === 'archived' ? held.promise : (shown as NonNullable<typeof shown>)(args),
+    );
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await userEvent.keyboard('reti');
+    expect(screen.getByText('Loading projects…')).toBeInTheDocument();
+    expect(screen.queryByText(/No project matches/)).toBeNull();
+    held.resolve([OLD]);
+    await expect(within(listbox()).findByRole('option', { name: /^OLD/ })).resolves.toBeVisible();
+  });
+
+  it('says the projects could not load, not that nothing matches, when the archive read fails', async () => {
+    const shown = vi.mocked(projects).getMockImplementation();
+    vi.mocked(projects).mockImplementation(async (args) =>
+      args.data.status === 'archived'
+        ? Promise.reject(new Error('unreachable'))
+        : (shown as NonNullable<typeof shown>)(args),
+    );
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await userEvent.keyboard('reti');
+    await expect(screen.findByText('Couldn’t load the projects.')).resolves.toBeInTheDocument();
+    expect(screen.queryByText(/No project matches/)).toBeNull();
+  });
+
+  it('says the projects could not load, not that they are loading, when offline pauses the archive read', async () => {
+    // On its own, so nothing has read the archive before the switcher opens offline.
+    await renderInRouter(<ProjectPicker context={{ key: 'NRN', kind: 'project' }} />);
+    await screen.findByRole('button', { name: /^NRN Norn/ });
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    try {
+      await openSwitcherFromButton();
+      await userEvent.keyboard('reti');
+      await expect(screen.findByText('Couldn’t load the projects.')).resolves.toBeInTheDocument();
+      expect(screen.queryByText('Loading projects…')).toBeNull();
+    } finally {
+      act(() => {
+        onlineManager.setOnline(true);
+      });
+    }
+  });
+
   it('says the list is unavailable when the read fails', async () => {
     unreachable();
     await renderInRouter(
@@ -310,6 +468,59 @@ describe('switcher search', () => {
     await openSwitcherFromButton();
     await expect(screen.findByText('Couldn’t load the projects.')).resolves.toBeInTheDocument();
   });
+
+  it.each([
+    ['folded', false],
+    ['shown', true],
+  ])(
+    'opens an archived project only a search matches on Enter, with the archive %s',
+    async (_, shown) => {
+      const testRouter = await renderAt('/p/NRN/tasks');
+      await openSwitcher();
+      if (shown) {
+        await userEvent.click(await archiveRow());
+      }
+      await userEvent.keyboard('reti');
+      expect(activeKeys()).toStrictEqual(['OLD']);
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => {
+        expect(testRouter.state.location.pathname).toBe('/p/OLD/tasks');
+      });
+    },
+  );
+
+  it('lists active matches, then archived ones under a heading it shows, with no archive row', async () => {
+    serve({ archived: [OLD, MUM] });
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await archiveRow();
+    await userEvent.keyboard('m');
+    expect(keysWhere(() => true)).toStrictEqual(['MMR', 'LUM', 'MUM']);
+    expect(within(archivedGroup()).getByRole('option')).toBe(optionOf('MUM'));
+    const heading = document.getElementById(archivedGroup().getAttribute('aria-labelledby') ?? '');
+    expect(heading).toHaveTextContent('Archived');
+    expect(heading).not.toHaveClass('sr-only');
+  });
+
+  it.each([
+    ['folded', false, 'Show archived · 2'],
+    ['shown', true, 'Hide archived · 2'],
+  ])(
+    'brings the archive row back as it was, %s, once the search is cleared',
+    async (_, shown, name) => {
+      serve({ archived: [OLD, MUM] });
+      await renderAt('/p/NRN');
+      const search = await openSwitcher();
+      if (shown) {
+        await userEvent.click(await archiveRow());
+      }
+      await userEvent.keyboard('m');
+      expect(within(listbox()).queryByRole('option', { name: /archived · \d+$/ })).toBeNull();
+      await userEvent.clear(search);
+      await expect(archiveRow()).resolves.toHaveAccessibleName(name);
+      expect(within(listbox()).queryByRole('group', { name: 'Archived' }) !== null).toBe(shown);
+    },
+  );
 });
 
 describe('switcher pinning', () => {
@@ -400,23 +611,12 @@ describe('switcher pinning', () => {
   it('puts no focusable control inside an option', async () => {
     await renderAt('/p/NRN');
     await openSwitcher();
-    await userEvent.click(await screen.findByRole('button', { name: /Archived/ }));
-    const options = [
-      ...within(listbox()).getAllByRole('option'),
-      ...within(archivedList()).getAllByRole('option'),
-    ];
+    await userEvent.click(await archiveRow());
+    const options = within(listbox()).getAllByRole('option');
+    expect(options.map((o) => projectOf(o) ?? 'ALL')).toContain('OLD');
     for (const option of options) {
       expect(option.querySelectorAll('button, a, input, select, textarea')).toHaveLength(0);
     }
-  });
-
-  it('scrolls the highlighted row into view', async () => {
-    await renderAt('/p/NRN');
-    await openSwitcher();
-    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
-    await userEvent.keyboard('{ArrowDown}');
-    expect(scroll.mock.contexts.at(-1)).toBe(optionOf('MMR'));
-    scroll.mockRestore();
   });
 });
 
@@ -454,6 +654,113 @@ describe('switcher keyboard', () => {
     });
     await expect(header()).resolves.toHaveFocus();
   });
+
+  it('shows the archive on Enter on its row, keeping the popup open, the highlight, and the current project chosen', async () => {
+    const testRouter = await renderAt('/p/NRN/tasks');
+    const search = await openSwitcher();
+    const fold = await archiveRow();
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    expect(activeKeys()).toStrictEqual(['ARCHIVE']);
+    await userEvent.keyboard('{Enter}');
+    expect(archivedGroup()).toBeInTheDocument();
+    expect(fold).toHaveAccessibleName('Hide archived · 1');
+    expect(activeKeys()).toStrictEqual(['ARCHIVE']);
+    expect(chosenKeys()).toStrictEqual(['NRN']);
+    expect(search).toHaveFocus();
+    expect(search).toHaveValue('');
+    expect(testRouter.state.location.pathname).toBe('/p/NRN/tasks');
+    await userEvent.keyboard('{Enter}');
+    expect(within(listbox()).queryByRole('group', { name: 'Archived' })).toBeNull();
+    expect(fold).toHaveAccessibleName('Show archived · 1');
+    expect(activeKeys()).toStrictEqual(['ARCHIVE']);
+  });
+
+  it('shows the archive on a press on its row and hides it on a second, without navigating', async () => {
+    const testRouter = await renderAt('/p/NRN/tasks');
+    const search = await openSwitcher();
+    const fold = await archiveRow();
+    await userEvent.click(fold);
+    expect(archivedGroup()).toBeInTheDocument();
+    expect(activeKeys()).toStrictEqual(['ARCHIVE']);
+    expect(chosenKeys()).toStrictEqual(['NRN']);
+    expect(search).toHaveFocus();
+    await userEvent.click(fold);
+    expect(within(listbox()).queryByRole('group', { name: 'Archived' })).toBeNull();
+    expect(listbox()).toBeInTheDocument();
+    expect(testRouter.state.location.pathname).toBe('/p/NRN/tasks');
+  });
+
+  it('pins nothing on Alt+P on the archive row', async () => {
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await archiveRow();
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}{Alt>}p{/Alt}');
+    expect(activeKeys()).toStrictEqual(['ARCHIVE']);
+    expect(updateProject).not.toHaveBeenCalled();
+    expect(within(listbox()).queryByRole('group', { name: 'Archived' })).toBeNull();
+  });
+
+  it('reaches + New project with Tab, the popup still open, and opens the create sheet with Enter', async () => {
+    await renderAt('/p/NRN/tasks');
+    await openSwitcher();
+    await archiveRow();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: /new project/i })).toHaveFocus();
+    expect(listbox()).toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    await expect(screen.findByLabelText(/title/i)).resolves.toBeInTheDocument();
+  });
+
+  it('closes on Shift+Tab from the search box', async () => {
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await userEvent.tab({ shift: true });
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
+    });
+  });
+
+  it('closes on Tab past + New project', async () => {
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await userEvent.tab();
+    await userEvent.tab();
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
+    });
+  });
+
+  it('closes on Escape once the archive row has run, and returns focus to the header button', async () => {
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await archiveRow();
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}{Enter}{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
+    });
+    await expect(header()).resolves.toHaveFocus();
+  });
+
+  it('pins on Alt+P as macOS sends it (Option+P types π), typing nothing', async () => {
+    await renderAt('/p/NRN');
+    const search = await openSwitcher();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(fireEvent.keyDown(search, { altKey: true, code: 'KeyP', key: 'π' })).toBe(false);
+    await waitFor(() => {
+      expect(updateProject).toHaveBeenCalledWith(pinWrite('MMR', true));
+    });
+    expect(search).toHaveValue('');
+  });
+
+  it('leaves Alt+P to an input method while it composes', async () => {
+    await renderAt('/p/NRN');
+    const search = await openSwitcher();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(
+      fireEvent.keyDown(search, { altKey: true, code: 'KeyP', isComposing: true, key: 'π' }),
+    ).toBe(true);
+    expect(updateProject).not.toHaveBeenCalled();
+  });
 });
 
 describe('switcher All projects option (MMR-505)', () => {
@@ -476,21 +783,62 @@ describe('switcher All projects option (MMR-505)', () => {
   });
 
   it.each([
-    ['/p/MMR/tasks', 'MMR', 'MMR', false],
-    ['/doctor', 'All', 'ALL', true],
-    ['/p/OLD', 'OLD', 'ALL', false],
+    ['/p/MMR/tasks', 'MMR', 'MMR', ['MMR']],
+    ['/doctor', 'All', 'ALL', ['ALL']],
+    // The archived project is chosen but folded away, so the highlight starts at the top.
+    ['/p/OLD', 'OLD', 'ALL', []],
   ])(
-    'opens on %s with the current context active; All projects is current only outside a project',
-    async (path, headerKey, expectedActive, allIsCurrent) => {
+    'opens on %s with the current context active; All projects is chosen only outside a project',
+    async (path, headerKey, expectedActive, expectedChosen) => {
       await renderAt(path);
       await openSwitcher(headerKey);
       expect(activeKeys()).toStrictEqual([expectedActive]);
       // All projects leads the list, above the Pinned group.
       expect(within(listbox()).getAllByRole('option')[0]).toBe(allOption());
-      expect(allOption().getAttribute('aria-current')).toBe(allIsCurrent ? 'true' : null);
-      expect(optionOf('NRN')).not.toHaveAttribute('aria-current');
+      expect(chosenKeys()).toStrictEqual(expectedChosen);
     },
   );
+
+  it('opens a project clicked from /doctor, not home', async () => {
+    const testRouter = await renderAt('/doctor');
+    await openSwitcher('All');
+    await userEvent.click(within(listbox()).getByText('Lumen'));
+    await waitFor(() => {
+      expect(testRouter.state.location.pathname).toBe('/p/LUM');
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
+    });
+    expect(testRouter.state.location.pathname).toBe('/p/LUM');
+  });
+
+  it('opens the project Enter picks from /doctor, not home', async () => {
+    const testRouter = await renderAt('/doctor');
+    await openSwitcher('All');
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await waitFor(() => {
+      expect(testRouter.state.location.pathname).toBe('/p/NRN');
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
+    });
+    expect(testRouter.state.location.pathname).toBe('/p/NRN');
+  });
+
+  it('offers the archive row at /doctor too', async () => {
+    await renderAt('/doctor');
+    await openSwitcher('All');
+    await expect(archiveRow()).resolves.toBeInTheDocument();
+  });
+
+  it('goes home from /doctor, where All projects is already chosen', async () => {
+    const testRouter = await renderAt('/doctor');
+    await openSwitcher('All');
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(testRouter.state.location.pathname).toBe('/');
+    });
+  });
 
   it('goes to / on a click from a project page, and only closes when already on /', async () => {
     const testRouter = await renderAt('/p/NRN/tasks');
@@ -511,11 +859,13 @@ describe('switcher All projects option (MMR-505)', () => {
   it('is reached by ArrowUp from the first project, wraps from the last, and opens with Enter', async () => {
     const testRouter = await renderAt('/p/NRN/seeds');
     await openSwitcher();
+    await archiveRow();
     expect(activeKeys()).toStrictEqual(['NRN']);
     await userEvent.keyboard('{ArrowUp}');
     expect(activeKeys()).toStrictEqual(['ALL']);
+    // The list's last row is the archive row.
     await userEvent.keyboard('{ArrowUp}');
-    expect(activeKeys()).toStrictEqual(['LUM']);
+    expect(activeKeys()).toStrictEqual(['ARCHIVE']);
     await userEvent.keyboard('{ArrowDown}{Enter}');
     await waitFor(() => {
       expect(testRouter.state.location.pathname).toBe('/');
@@ -557,7 +907,9 @@ describe('switcher header', () => {
     serve({ review: [needsYou('NRN', 4), needsYou('MMR', 2), needsYou('LUM', 1)] });
     await renderAt('/p/NRN');
     await expect(screen.findByText('3 elsewhere')).resolves.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /NRN.*3 need you in other projects/ })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: /NRN.*In progress, 3 need you in other projects/ }),
+    ).toBeVisible();
   });
 
   it('says nothing about elsewhere when only this project needs you', async () => {
@@ -593,6 +945,23 @@ describe('switcher New project entry (MMR-230)', () => {
     const add = await screen.findByRole('button', { name: /new project/i });
     await waitFor(() => {
       expect(add).toBeDisabled();
+    });
+  });
+
+  it('closes on Tab when nothing under the list can take focus (offline, no archive)', async () => {
+    unreachable();
+    await renderInRouter(
+      <ProjectPicker context={{ key: 'NRN', kind: 'project' }} />,
+      new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    );
+    await openSwitcherFromButton();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /new project/i })).toBeDisabled();
+    });
+    expect(within(listbox()).queryByRole('option', { name: /archived/ })).toBeNull();
+    await userEvent.tab();
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
     });
   });
 });
@@ -639,6 +1008,19 @@ describe('switcher in the phone drawer', () => {
     await renderAt('/p/NRN/tasks');
     await userEvent.click(await screen.findByRole('button', { name: 'Open project menu' }));
     await openSwitcher();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
+    });
+    expect(screen.getByRole('dialog', { name: 'Project' })).toBeInTheDocument();
+  });
+
+  it('closes on Escape once the archive row has run, without closing the drawer', async () => {
+    stubViewport('phone');
+    await renderAt('/p/NRN/tasks');
+    await userEvent.click(await screen.findByRole('button', { name: 'Open project menu' }));
+    await openSwitcher();
+    await userEvent.click(await archiveRow());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => {
       expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();

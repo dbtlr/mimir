@@ -157,10 +157,6 @@ const DECORATION: Record<string, { count: number; why: string }> = {
     count: 1,
     why: 'the / separators between a record header’s ancestors',
   },
-  'components/project-picker.tsx': {
-    count: 1,
-    why: 'the search icon beside the input',
-  },
   'components/ui/combobox.tsx': {
     count: 2,
     why: 'a disabled field’s trigger chevron, which keeps that ink on hover (quiet disabled, MMR-777)',

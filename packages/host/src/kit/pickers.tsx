@@ -73,7 +73,11 @@ function TaskCombobox({
       <div className={FIELD}>
         <ComboboxLabel>{label}</ComboboxLabel>
         <div className="relative">
-          <ComboboxInput placeholder="Find a task" />
+          {/* The chosen record shows as its ID, and an identifier is mono (DESIGN.md, Type). */}
+          <ComboboxInput
+            placeholder="Find a task"
+            className="font-mono [font-size-adjust:var(--mono-adjust)] placeholder:font-sans"
+          />
           <ComboboxTrigger aria-label="Show tasks" />
         </div>
       </div>
@@ -108,7 +112,9 @@ function DependsOnCombobox() {
               {(state) =>
                 (Array.isArray(state.value) ? state.value : []).map((id: string, index) => (
                   <ComboboxChip key={id} value={id}>
-                    {state.labels[index]}
+                    <span className="font-mono [font-size-adjust:var(--mono-adjust)]">
+                      {state.labels[index]}
+                    </span>
                     <ComboboxChipRemove aria-label={`Remove ${state.labels[index]}`} />
                   </ComboboxChip>
                 ))

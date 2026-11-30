@@ -19,7 +19,13 @@ import { NavigationDrawer } from '../components/patterns/navigation-drawer';
 import { toast } from '../components/patterns/notice';
 import { NoticeBanner } from '../components/patterns/notice-banner';
 import { Reason } from '../components/patterns/reason';
-import { RecordPicker } from '../components/patterns/record-picker';
+import {
+  RecordPicker,
+  RecordSwitcher,
+  RecordSwitcherAction,
+  RecordSwitcherGroup,
+  RecordSwitcherItem,
+} from '../components/patterns/record-picker';
 import {
   Walkthrough,
   WalkthroughBack,
@@ -55,6 +61,7 @@ export function PatternsKit() {
       <FormSheetSample />
       <EditSheetSample />
       <RecordPickerSample />
+      <RecordSwitcherSample />
       <ComposerSample />
       <WalkthroughSample />
       <NavigationDrawerSample />
@@ -342,6 +349,9 @@ function EditSheetSample() {
   );
 }
 
+/** The switcher sample's one retired project, behind its action row. */
+const KIT_RETIRED = { id: 'OLD', title: 'Retired' };
+
 const KIT_PROJECTS = [
   { id: 'MMR', title: 'Mimir' },
   { id: 'NRN', title: 'Norn' },
@@ -362,6 +372,97 @@ function RecordPickerSample() {
           searchLabel="Find a project"
           emptyText="No projects match."
         />
+      </div>
+    </Sample>
+  );
+}
+
+function RecordSwitcherSample() {
+  const [project, setProject] = useState('MMR');
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [showRetired, setShowRetired] = useState(false);
+  const needle = query.trim().toLowerCase();
+  const searching = needle !== '';
+  const matches = (p: { id: string; title: string }) =>
+    p.id.toLowerCase().includes(needle) || p.title.toLowerCase().includes(needle);
+  const shown = KIT_PROJECTS.filter(matches);
+  // As in the switcher: a search lists a matching retired row directly, with no action row.
+  const retired = [KIT_RETIRED].filter((p) => (searching ? matches(p) : showRetired));
+  // The retired row can be chosen too, so the button names it as well.
+  const chosen = [...KIT_PROJECTS, KIT_RETIRED].find((p) => p.id === project);
+  return (
+    <Sample label="record switcher · a header button's picker (the project switcher)">
+      <div className="w-[260px]">
+        <RecordSwitcher
+          value={project}
+          onPick={setProject}
+          open={open}
+          onOpenChange={setOpen}
+          onAction={() => {
+            setShowRetired((v) => !v);
+          }}
+          query={query}
+          onQueryChange={setQuery}
+          searchLabel="Find a project"
+          listLabel="Projects"
+          buttonClassName="flex w-full items-center gap-2 rounded-lg bg-well-850 px-3 py-2 text-left inset-ring inset-ring-ink-dim hover:bg-well-800 focus-visible:outline-2 focus-visible:outline-accent"
+          button={
+            <>
+              <span className="font-mono text-meta font-bold text-ink-bright">{chosen?.id}</span>{' '}
+              <span className="min-w-0 flex-1 truncate text-label font-semibold text-ink-bright">
+                {chosen?.title}
+              </span>
+            </>
+          }
+          after={
+            searching && shown.length === 0 && retired.length === 0 ? (
+              <p className="px-2 py-3 text-meta text-ink-dim">
+                No project matches “{query.trim()}”.
+              </p>
+            ) : undefined
+          }
+          footer={
+            <button
+              type="button"
+              className="w-full rounded-md px-2 py-2 text-left text-meta leading-5 font-medium text-ink-dim hover:bg-line/50 hover:text-ink-bright"
+            >
+              + New project
+            </button>
+          }
+        >
+          {shown.length > 0 && (
+            <RecordSwitcherGroup label="Recent">
+              {shown.map((p) => (
+                <RecordSwitcherItem key={p.id} value={p.id} label={p.title}>
+                  <span className="w-10 shrink-0 font-mono font-bold text-ink-bright">{p.id}</span>{' '}
+                  <span className="min-w-0 flex-1 truncate">{p.title}</span>
+                </RecordSwitcherItem>
+              ))}
+            </RecordSwitcherGroup>
+          )}
+          {/* An action row: it runs onAction and keeps the popup open. */}
+          {!searching && (
+            <RecordSwitcherAction
+              action="retired"
+              label={`${showRetired ? 'Hide' : 'Show'} retired · 1`}
+            >
+              <span className="text-meta font-medium text-ink-dim">
+                {showRetired ? 'Hide' : 'Show'} retired · 1
+              </span>
+            </RecordSwitcherAction>
+          )}
+          {retired.length > 0 && (
+            <RecordSwitcherGroup label="Retired" labelHidden={!searching}>
+              {retired.map((p) => (
+                <RecordSwitcherItem key={p.id} value={p.id} label={p.title}>
+                  <span className="w-10 shrink-0 font-mono font-bold text-ink-dim">{p.id}</span>{' '}
+                  <span className="min-w-0 flex-1 truncate text-ink-dim">{p.title}</span>
+                </RecordSwitcherItem>
+              ))}
+            </RecordSwitcherGroup>
+          )}
+        </RecordSwitcher>
       </div>
     </Sample>
   );

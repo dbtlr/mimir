@@ -1,5 +1,5 @@
-import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
-import type { KeyboardEvent, ReactElement, ReactNode, RefObject } from 'react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { ComponentProps, KeyboardEvent, ReactNode, RefObject } from 'react';
 
 import { cn } from '../../lib/cn';
 import {
@@ -12,6 +12,7 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
+  ComboboxPlainTrigger,
 } from '../ui/combobox';
 import {
   Command,
@@ -25,7 +26,6 @@ import {
 } from '../ui/command';
 import { Dialog, DialogBackdrop, DialogClose, DialogContent } from '../ui/dialog';
 import { ArrowDownIcon, ArrowUpIcon, CommandKeyIcon, EnterKeyIcon } from '../ui/icons';
-import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { BLOCK_PROPS } from './form-block';
 import { useFinalFocus } from './opener';
 import type { FinalFocus } from './opener';
@@ -36,8 +36,9 @@ import type { FinalFocus } from './opener';
  *
  * - `RecordPicker`, a form's field: a 44px control showing the chosen record's
  *   key and title, which opens a Combobox popup with its search box inside.
- * - `RecordPickerPopup`, a picker anchored to a header button (the project
- *   switcher), for a list that keeps its own keyboard model.
+ * - `RecordSwitcher`, a picker anchored to a header button (the project
+ *   switcher): a Combobox with its search box in the popup, over rows the
+ *   caller draws, with a key that acts on the highlighted row.
  * - `RecordPalette`, the jump palette: Command in a Dialog, searched by the
  *   caller (debounced, on the server) and run by Enter or a click.
  */
@@ -234,54 +235,321 @@ export function RecordPicker({
   );
 }
 
-export type RecordPickerPopupProps = {
+/** A key the switcher's search box runs on the highlighted record: the project switcher's Alt+P pin. */
+export type SwitcherShortcut = {
+  /** What `aria-keyshortcuts` names: "Alt+P". */
+  keys: string;
+  matches: (event: KeyboardEvent<HTMLInputElement>) => boolean;
+  run: (id: string) => void;
+};
+
+/** What starts an action row's value, which no record's key can: a key holds no space. */
+const ACTION = 'action: ';
+
+export type RecordSwitcherProps = {
+  /** The record the page shows. It is the chosen one: it carries the check, and the list opens on it. */
+  value: string;
+  /** A row was chosen, the chosen one included, so a pick can lead somewhere even when it changes nothing. */
+  onPick: (id: string) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The header button that opens it; it shows the current record. */
-  trigger: ReactElement;
-  /** The search box the popup opens on. */
-  initialFocus: RefObject<HTMLElement | null>;
-  className?: string;
+  /** The search box's text; the caller narrows its rows by it. Each open clears it. */
+  query: string;
+  onQueryChange: (query: string) => void;
+  /** Names the search box. */
+  searchLabel: string;
+  /** Names the list. */
+  listLabel: string;
+  /** The header button's content: the current record. */
+  button: ReactNode;
+  buttonClassName?: string;
+  shortcut?: SwitcherShortcut;
+  /** Runs a `RecordSwitcherAction` row chosen by Enter or a press, with its `action` key; the popup stays open. */
+  onAction?: (action: string) => void;
+  /** Under the list, scrolling with it: a message in place of rows, a status line. */
+  after?: ReactNode;
+  /** The popup's foot, below a hairline, which stays put while the list scrolls. */
+  footer?: ReactNode;
+  /** `RecordSwitcherItem` rows, in `RecordSwitcherGroup`s or not. */
   children: ReactNode;
 };
 
 /**
- * A picker anchored to its header button, for a list with its own keyboard
- * model: the project switcher's pins, archive fold, and All projects row. The
- * popup is non-modal, opens on its search box, closes on Escape or an outside
- * press, and returns focus to the button.
+ * A Record picker anchored to a header button (the project switcher): a
+ * Combobox whose search box sits in the popup, over rows the caller draws and
+ * narrows. The popup is non-modal, opens on its search box, closes on Escape
+ * or an outside press, and returns focus to the button. The list holds only
+ * rows, `RecordSwitcherAction`s among them, which the arrows reach; Tab from
+ * the search box reaches the foot's controls with the popup open; Shift+Tab,
+ * or Tab past the last of them, closes it.
  */
-export function RecordPickerPopup({
+export function RecordSwitcher({
+  value,
+  onPick,
   open,
   onOpenChange,
-  trigger,
-  initialFocus,
-  className,
+  query,
+  onQueryChange,
+  searchLabel,
+  listLabel,
+  button,
+  buttonClassName,
+  shortcut,
+  onAction,
+  after,
+  footer,
   children,
-}: RecordPickerPopupProps) {
+}: RecordSwitcherProps) {
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  const highlighted = useRef<string | null>(null);
+  // Choosing the chosen row changes no value, so only the close that follows reports it.
+  const changed = useRef(false);
+  // An action row ran: the close its choice asks for next is refused.
+  const acted = useRef(false);
+  // The search box unmounts with the popup, so a pick or Escape hands focus back to the button.
+  const returnFocus = useRef(false);
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+  const { scrolled, continues } = useScrollCue(scroller);
   return (
-    <Popover
+    <Combobox
+      value={value}
       open={open}
-      onOpenChange={(next) => {
+      filter={false}
+      autoHighlight="always"
+      query={query}
+      onQueryChange={(next, details) => {
+        // A pick writes the row's label into the box as the popup closes; only typing narrows, and
+        // the rest is refused, so UI SDK does not wait for it.
+        if (details.reason === 'input-change') {
+          onQueryChange(next);
+        } else {
+          details.cancel();
+        }
+      }}
+      onHighlight={(id) => {
+        highlighted.current = typeof id === 'string' ? id : null;
+      }}
+      onValueChange={(next, details) => {
+        if (typeof next !== 'string') {
+          return;
+        }
+        // An action row is no record: the chosen one stays chosen, and the popup open.
+        if (next.startsWith(ACTION)) {
+          details.cancel();
+          acted.current = true;
+          onAction?.(next.slice(ACTION.length));
+          return;
+        }
+        changed.current = true;
+        onPick(next);
+      }}
+      onOpenChange={(next, details) => {
+        if (
+          !next &&
+          ((details.reason === 'item-press' && acted.current) ||
+            (details.reason === 'focus-out' && tabsIntoPopup(details.event, popup.current)))
+        ) {
+          acted.current = false;
+          details.cancel();
+          return;
+        }
+        returnFocus.current =
+          !next && (details.reason === 'item-press' || details.reason === 'escape-key');
+        if (next) {
+          changed.current = false;
+          onQueryChange('');
+        } else if (details.reason === 'item-press' && !changed.current) {
+          onPick(value);
+        }
         onOpenChange(next);
       }}
+      onOpenChangeComplete={(next) => {
+        if (!next && returnFocus.current) {
+          returnFocus.current = false;
+          anchor?.focus();
+        }
+      }}
     >
-      <PopoverTrigger render={trigger} />
-      <PopoverContent
+      <ComboboxPlainTrigger ref={setAnchor} className={buttonClassName}>
+        {button}
+      </ComboboxPlainTrigger>
+      <ComboboxContent
+        ref={popup}
+        anchor={anchor}
         align="start"
-        initialFocus={() => initialFocus.current}
-        // Escape closes this popup alone, not a sheet or drawer that holds it (the phone's
-        // project drawer): it stops here once the popup has taken it.
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.stopPropagation();
+        // The Combobox closes when focus leaves its search box; past a control Tab reached, close here.
+        onBlur={(event) => {
+          const to = event.relatedTarget;
+          if (to !== null && !event.currentTarget.contains(to)) {
+            onOpenChange(false);
           }
         }}
-        className={cn('w-[min(360px,calc(100vw-2rem))] bg-well-850 light:shadow-menu', className)}
+        className="max-h-[min(480px,var(--available-height))] w-[min(360px,calc(100vw-2rem))] gap-1 overflow-hidden border-ink-faint bg-well-800 p-1 light:shadow-menu"
       >
-        {open && children}
-      </PopoverContent>
-    </Popover>
+        <ComboboxInput
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- the search box takes focus as the popup opens
+          autoFocus
+          aria-label={searchLabel}
+          aria-keyshortcuts={shortcut?.keys}
+          placeholder={searchLabel}
+          onKeyDown={(event) => {
+            if (
+              shortcut !== undefined &&
+              !event.nativeEvent.isComposing &&
+              shortcut.matches(event)
+            ) {
+              event.preventDefault();
+              if (highlighted.current !== null && !highlighted.current.startsWith(ACTION)) {
+                shortcut.run(highlighted.current);
+              }
+            }
+          }}
+          data-scrolled={scrolled ? '' : undefined}
+          className="relative z-10 shrink-0 pr-3 transition-shadow data-scrolled:elevation-edge"
+        />
+        {/*
+         * No tab stop: Chromium makes a scroller with nothing focusable in it one (MMR-809). A press
+         * on it still leaves focus in the search box, as the popup keeps it there on any press. No
+         * scroll padding: UI SDK reveals a hovered row too, so padding walked the list away under
+         * the pointer (MMR-800 review).
+         */}
+        <div ref={setScroller} tabIndex={-1} className="min-h-0 overflow-y-auto">
+          <ComboboxList aria-label={listLabel}>{children}</ComboboxList>
+          {after}
+        </div>
+        {footer !== undefined && (
+          <div
+            data-continues={continues ? '' : undefined}
+            className="relative z-10 shrink-0 border-t border-line pt-1 transition-[box-shadow,border-color] data-continues:border-ink-ghost data-continues:elevation-edge-up light:data-continues:border-line-bright"
+          >
+            {footer}
+          </div>
+        )}
+      </ComboboxContent>
+    </Combobox>
+  );
+}
+
+/**
+ * The overflow cue of a list that scrolls between a fixed head and foot
+ * (DESIGN.md, Preview panel): whether it has scrolled from its top (the head's
+ * shadow) and whether it runs on below its visible end (the foot's cue). It
+ * reads again on a scroll, and as the list or its box changes size.
+ */
+function useScrollCue(scroller: HTMLElement | null): { scrolled: boolean; continues: boolean } {
+  const [cue, setCue] = useState({ continues: false, scrolled: false });
+  useLayoutEffect(() => {
+    if (scroller === null) {
+      return undefined;
+    }
+    const report = () => {
+      const scrolled = scroller.scrollTop > 0;
+      const continues = scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1;
+      setCue((was) =>
+        was.scrolled === scrolled && was.continues === continues ? was : { continues, scrolled },
+      );
+    };
+    report();
+    scroller.addEventListener('scroll', report, { passive: true });
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(report);
+    observer?.observe(scroller);
+    const list = scroller.firstElementChild;
+    if (list !== null) {
+      observer?.observe(list);
+    }
+    return () => {
+      scroller.removeEventListener('scroll', report);
+      observer?.disconnect();
+      // The popup unmounts its list on close; a reopen starts at the top, uncued.
+      setCue({ continues: false, scrolled: false });
+    };
+  }, [scroller]);
+  return cue;
+}
+
+const TABBABLE = 'button:enabled, a[href], input:enabled, [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Whether a close is Tab from the search box toward a control further down the
+ * popup (a foot's action), which Tab should reach with the popup still
+ * open. Shift+Tab lands on the header button, outside the popup, and closes it.
+ */
+function tabsIntoPopup(event: Event | undefined, popup: HTMLElement | null): boolean {
+  if (
+    !(event instanceof globalThis.KeyboardEvent) ||
+    event.key !== 'Tab' ||
+    popup === null ||
+    !(event.target instanceof Node)
+  ) {
+    return false;
+  }
+  const from = event.target;
+  return [...popup.querySelectorAll(TABBABLE)].some(
+    (control) => (from.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+  );
+}
+
+/** A labelled run of a switcher's rows, under a menu group heading. */
+export function RecordSwitcherGroup({
+  label,
+  labelHidden = false,
+  children,
+}: {
+  label: string;
+  /** Names the group for a screen reader alone, where the row above already says it. */
+  labelHidden?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <ComboboxGroup>
+      <ComboboxGroupLabel className={labelHidden ? 'sr-only' : undefined}>
+        {label}
+      </ComboboxGroupLabel>
+      {children}
+    </ComboboxGroup>
+  );
+}
+
+/**
+ * A switcher row that runs the caller's `onAction` with its `action` key,
+ * picking no record and keeping the popup open, so Enter or a second press
+ * runs it again (the switcher's "Show archived"). It is a row like any other,
+ * which the arrows reach; the switcher's shortcut skips it.
+ */
+export function RecordSwitcherAction({
+  action,
+  ...props
+}: { action: string } & Omit<ComponentProps<typeof RecordSwitcherItem>, 'value'>) {
+  return <RecordSwitcherItem value={`${ACTION}${action}`} {...props} />;
+}
+
+/**
+ * One switcher row: the caller draws its content. `label` is the text a pick
+ * writes into the search box. A 44 tap row on a phone, 32 from `md` up,
+ * whatever it holds; every row keeps the check's slot, so the rows' ends line up.
+ */
+export function RecordSwitcherItem({
+  value,
+  label,
+  className,
+  children,
+  ...props
+}: {
+  value: string;
+  label: string;
+  children: ReactNode;
+} & Omit<ComponentProps<'div'>, 'children' | 'onChange'>) {
+  return (
+    <ComboboxItem
+      value={value}
+      label={label}
+      reserveCheck
+      className={cn('min-h-8 py-0.5 text-meta max-md:min-h-11 max-md:py-0', className)}
+      {...props}
+    >
+      {children}
+    </ComboboxItem>
   );
 }
 
