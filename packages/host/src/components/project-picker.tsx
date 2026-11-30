@@ -104,10 +104,7 @@ export function ProjectPicker({
   // narrows it to projects; a search shows its archived matches under their heading.
   const searching = query.trim() !== '';
   const showAll = !searching;
-  // A search also lists the archive, so its read counts while one is typed. A read that offline
-  // pauses before its first answer will not arrive, so it says what a failed one does.
-  const unread = (read: { isError: boolean; isPending: boolean; fetchStatus: string }) =>
-    read.isError || (read.isPending && read.fetchStatus === 'paused');
+  // A search also lists the archive, so its read counts while one is typed.
   const message = projectListMessage({
     failed: unread(projects) || (searching && unread(archived)),
     hasRows: pinned.length + rest.length > 0 || archivedRows.length > 0,
@@ -326,6 +323,14 @@ export function ProjectPicker({
       <NewProjectSheet open={creating} onOpenChange={setCreating} />
     </>
   );
+}
+
+/**
+ * Whether a read has nothing to show and nothing coming: it failed, or offline
+ * paused it before its first answer, so the list says it could not load.
+ */
+function unread(read: { isError: boolean; isPending: boolean; fetchStatus: string }): boolean {
+  return read.isError || (read.isPending && read.fetchStatus === 'paused');
 }
 
 /** The mark of All projects: four tiles, where a project shows its status dot. */
