@@ -47,6 +47,6 @@ test("the project picker's name and the phone alert's count draw the label's 20p
   await page.setViewportSize(DESKTOP);
   const picker = page
     .getByRole('complementary', { name: 'Project' })
-    .getByRole('button', { exact: true, name: 'MMR Mimir' });
+    .getByRole('button', { exact: true, name: 'MMR Mimir , In progress' });
   await expect(picker.getByText('Mimir', { exact: true })).toHaveCSS('line-height', '20px');
 });
