@@ -875,3 +875,12 @@ The forms built on these numbers (MMR-743), for checking a build against them:
   comma to add a tag.") and External ref (optional). It opens on Title; Save
   waits for a title, and for Open questions after Needs answers; closing
   returns focus to More.
+- **Edit direction** (**adopted (MMR-818)**). Opened by _Edit direction…_ in
+  a project's, initiative's, or phase's More; the context line is
+  "`MMR-717` Record patterns", the saved title. One field, Direction (the
+  joined Write and Preview; Preview renders it as the Details tab does,
+  "No direction set." when empty). It opens on the text, not the Write tab.
+  The footer note is "Replaces the whole text. Agents rewrite this at
+  session end." Save is enabled while empty, since an empty Save clears the
+  direction; a refused write toasts its cause and keeps the draft; closing
+  returns focus to More.

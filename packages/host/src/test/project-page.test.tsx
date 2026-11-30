@@ -349,13 +349,13 @@ describe('a project change closes what its header opened (MMR-726)', () => {
     const testRouter = await onMimirAfterNorn();
     const more = await screen.findByRole('dialog', { name: 'Mimir' });
     await userEvent.click(within(more).getByRole('button', { name: 'Edit direction…' }));
-    const draft = await screen.findByRole('textbox', { name: 'Direction text' });
+    const draft = await screen.findByRole('textbox', { name: 'Direction' });
     await userEvent.clear(draft);
     await userEvent.type(draft, 'New Mimir direction.');
 
     await goBackToNorn(testRouter);
 
-    expect(screen.queryByRole('textbox', { name: 'Direction text' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Direction' })).toBeNull();
     expect(updateProject).not.toHaveBeenCalled();
     expect(screen.getByRole('heading', { level: 1, name: 'Norn' })).toBeDefined();
   });

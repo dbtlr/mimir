@@ -569,7 +569,7 @@ describe('container page (MMR-450)', () => {
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Edit direction…' }),
     );
-    await expect(screen.findByRole('textbox', { name: 'Direction text' })).resolves.toHaveValue(
+    await expect(screen.findByRole('textbox', { name: 'Direction' })).resolves.toHaveValue(
       'Land the dialect first.\n\nThen remove the Norn backend.',
     );
   });
@@ -590,7 +590,7 @@ describe('container page (MMR-450)', () => {
     await renderRoute(consoleRoutes, '/p/MMR/2', quietClient());
 
     await chooseMore('Edit direction…');
-    await screen.findByRole('textbox', { name: 'Direction text' });
+    await screen.findByRole('textbox', { name: 'Direction' });
     await userEvent.keyboard('{Escape}');
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
@@ -2011,7 +2011,7 @@ describe('a record change closes what the container header opened (MMR-726)', ()
     await userEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Edit direction…' }),
     );
-    const draft = await screen.findByRole('textbox', { name: 'Direction text' });
+    const draft = await screen.findByRole('textbox', { name: 'Direction' });
     await userEvent.clear(draft);
     await userEvent.type(draft, 'New B direction.');
     act(() => {
@@ -2021,7 +2021,7 @@ describe('a record change closes what the container header opened (MMR-726)', ()
       expect(router.state.location.pathname).toBe('/p/MMR/2');
     });
     await screen.findByRole('heading', { hidden: true, level: 1, name: 'Phase A' });
-    expect(screen.queryByRole('textbox', { name: 'Direction text' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Direction' })).toBeNull();
     expect(update).not.toHaveBeenCalled();
   });
 });

@@ -878,8 +878,8 @@ it, and features build from the patterns in ADR 0019's MMR-736 refinement.
 - **These passages change with the patterns:**
   - The MMR-733 refinement's "inline unpair confirmation" on Devices becomes
     a Destructive confirm.
-  - The MMR-715 refinement's _Direction_ dialog becomes a field of the
-    container's form.
+  - The MMR-715 refinement's _Direction_ dialog becomes the Edit direction
+    Form sheet (MMR-818).
   - The seed composer becomes the seed form in the Form sheet, which keeps
     the `s` hotkey and Enter to file; its own _esc_ close becomes the sheet's
     close.
