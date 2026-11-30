@@ -828,7 +828,7 @@ describe('work page head (MMR-726)', () => {
     expect(head.textContent?.replaceAll(/\s+/g, ' ')).toContain('In progress Phase MMR-105');
 
     fireEvent.click(within(head).getByRole('button', { name: 'New task' }));
-    const sheet = await screen.findByRole('dialog', { name: 'New work item' });
+    const sheet = await screen.findByRole('dialog', { name: 'New task' });
     // The phase is the home, not the first legal one (the initiative above it).
     await waitFor(() => {
       expect(within(sheet).getByRole('button', { name: /Home/ })).toHaveTextContent('Work page');

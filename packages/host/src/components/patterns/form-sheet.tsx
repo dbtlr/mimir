@@ -56,6 +56,10 @@ import { SHEET_FOOTER_CLASS, SheetBody, SheetClose } from './sheet-chrome';
  * promise (a mutation's `mutateAsync`): the sheet closes when it resolves and
  * stays, values intact and focus back on the commit, when it rejects. Focus
  * returns to the opener on close.
+ *
+ * A form that creates may offer a second commit that also opens what it made
+ * (New task's Create & open), an outline button just before the commit, and
+ * may stay open after the commit for the next record (Create another).
  */
 
 /** What a control in the body can take focus as, for the default first-field focus. */
@@ -136,6 +140,8 @@ export type FormSheetProps = {
   open: boolean;
   /** Called when the operator backs out, or after the commit returns or resolves. */
   onClose: () => void;
+  /** Return true to keep the sheet open after Escape dismisses an inner popup. */
+  onEscape?: () => boolean;
   /** Names the form: "File a seed", "New project", "Launch in T3". */
   title: string;
   /**
@@ -150,6 +156,18 @@ export type FormSheetProps = {
    * `mutateAsync`); it must not reopen this sheet before it returns.
    */
   onCommit: () => void | Promise<void>;
+  /**
+   * A second way to send the form, such as Create & open: an outline button
+   * before the commit that waits and holds with it, and closes the sheet when
+   * its work returns or resolves, as the commit does.
+   */
+  secondaryCommit?: { label: string; onCommit: () => void | Promise<void> };
+  /**
+   * The commit leaves the sheet open when it returns or resolves, so the
+   * operator can file the next record (Create another); the caller resets its
+   * fields. The second commit still closes it.
+   */
+  stayOpenOnCommit?: boolean;
   /** The form cannot be sent yet: its required fields are empty. */
   commitDisabled?: boolean;
   /** Recheck an interlock at submit time, before a pending render can disable the button. */
@@ -176,10 +194,13 @@ const isOnline = () => onlineManager.isOnline();
 export function FormSheet({
   open,
   onClose,
+  onEscape,
   title,
   context,
   commitLabel,
   onCommit,
+  secondaryCommit,
+  stayOpenOnCommit = false,
   commitDisabled = false,
   canCommit,
   pending = false,
@@ -197,14 +218,24 @@ export function FormSheet({
   const { busy, commit } = useOpening(open, pending, disabled);
   const body = useRef<HTMLDivElement>(null);
   const commitButton = useRef<HTMLButtonElement>(null);
+  const secondaryButton = useRef<HTMLButtonElement>(null);
   const noteId = useId();
   const [scrolled, setScrolled] = useState(false);
 
+  const sendable = () => !busy && !disabled && isOnline() && canCommit?.() !== false;
+
   const send = () => {
-    if (busy || disabled || !isOnline() || canCommit?.() === false) {
+    if (!sendable()) {
       return;
     }
-    void commit(commitButton.current, onCommit, onClose);
+    void commit(commitButton.current, onCommit, stayOpenOnCommit ? () => undefined : onClose);
+  };
+
+  const sendSecondary = () => {
+    if (secondaryCommit === undefined || !sendable()) {
+      return;
+    }
+    void commit(secondaryButton.current, secondaryCommit.onCommit, onClose);
   };
 
   const firstField = () => {
@@ -223,7 +254,7 @@ export function FormSheet({
         if (next) {
           return;
         }
-        if (busy) {
+        if ((details.reason === 'escape-key' && onEscape?.() === true) || busy) {
           details.cancel();
         } else {
           onClose();
@@ -280,6 +311,20 @@ export function FormSheet({
             {desktop && (
               <ActionButton size="form" variant="formOutline" disabled={busy} onClick={onClose}>
                 {cancelLabel}
+              </ActionButton>
+            )}
+            {secondaryCommit !== undefined && (
+              <ActionButton
+                ref={secondaryButton}
+                size="form"
+                variant="formOutline"
+                aria-busy={busy}
+                aria-describedby={note === undefined ? undefined : noteId}
+                disabled={busy || disabled}
+                onClick={sendSecondary}
+                className="max-md:flex-1"
+              >
+                {secondaryCommit.label}
               </ActionButton>
             )}
             <ActionButton

@@ -3,7 +3,7 @@ import type { EngineNode, SeedKind } from '@mimir/contract';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, ReactNode, RefObject } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 
 import { tasksQuery } from '../api/browse-queries';
 import type { DepCandidate } from '../api/browse-queries';
@@ -17,13 +17,21 @@ import { homeOptions } from '../lib/parent-options';
 import type { AuthoringType } from '../lib/parent-options';
 import { projectKeyOf } from '../lib/project-key';
 import { nodeLink } from '../lib/record-url';
+import { BLOCK_PROPS } from './patterns/form-block';
+import {
+  FormCheckRow,
+  FormField,
+  FormGrowTextArea,
+  FormSheet,
+  FormTextInput,
+} from './patterns/form-sheet';
 import { toast } from './patterns/notice';
+import { useOpeningKey } from './patterns/opening';
 import { SIZE_GLYPH } from './signal-badges';
 import { StatusDot } from './status-dot';
-import { ActionButton } from './ui/action-button';
+import { FIELD_LABEL_CLASS, FORM_PROSE_CLASS } from './ui/field';
 import { CloseIcon } from './ui/icons';
 import { SegmentedControl } from './ui/segmented-control';
-import { Sheet, SheetContent, SheetTitle } from './ui/sheet';
 
 const TYPE_OPTIONS = [
   { label: 'Task', value: 'task' },
@@ -76,59 +84,39 @@ export type AuthoringSheetProps = {
    * it lands — unless the user has already started editing.
    */
   descriptionPending?: boolean;
-  /** MMR-248 seam: replaces the NEW microlabel (e.g. PROMOTE SEED + kind chip). */
-  headerSlot?: ReactNode;
+  /** MMR-248 seam: the context line under the title, naming the record acted on (the seed). */
+  context?: ReactNode;
   /** MMR-248: present in promote mode — germinate a seed rather than create a node. */
   promote?: AuthoringPromote;
 };
 
 /**
- * Closes the innermost open popup (home picker, dep results) ahead of a sheet
- * dismissal; returns true when it consumed the dismissal.
- */
-type DismissGuard = () => boolean;
-
-/**
  * The authoring sheet (Meridian 19a, MMR-227) — one create surface for
  * task / phase / initiative behind a type selector, with a project-spanning
  * HOME picker, always-visible markdown description, and a DEPENDS-ON chip
- * field. Nodes are born `new`; no status control exists here (ADR 0019 §5).
- * "Create & open" lands on the new node's page.
+ * field, in the Form sheet (ADR 0019, MMR-736; MMR-819). Nodes are born
+ * `new`; no status control exists here (ADR 0019 §5). "Create & open", the
+ * sheet's second commit, lands on the new node's page.
  * Deps apply post-create (`/depend`) — accepted non-atomicity: on a depend
  * failure the node survives, the error toasts, and the sheet holds a
  * retry-deps posture pinned to the created node (never a duplicate create).
+ * Each opening starts a fresh form (`useOpeningKey`).
  */
 export function AuthoringSheet(props: AuthoringSheetProps) {
-  const dismissGuard = useRef<DismissGuard | null>(null);
-  return (
-    <Sheet
-      open={props.open}
-      onOpenChange={(next) => {
-        // Esc closes the innermost open popup first; the sheet — and the
-        // typed form state its unmount destroys — only goes on the next one.
-        if (!next && dismissGuard.current?.() === true) {
-          return;
-        }
-        props.onOpenChange(next);
-      }}
-    >
-      {props.open && (
-        <AuthoringSheetBody key={props.promote?.seedId} {...props} dismissGuardRef={dismissGuard} />
-      )}
-    </Sheet>
-  );
+  const opening = useOpeningKey(props.open);
+  return <AuthoringForm key={`${String(opening)}:${props.promote?.seedId ?? ''}`} {...props} />;
 }
 
-function AuthoringSheetBody({
+function AuthoringForm({
+  open,
   onOpenChange,
   projectKey,
   offline,
   prefill,
   descriptionPending,
-  headerSlot,
+  context,
   promote,
-  dismissGuardRef,
-}: AuthoringSheetProps & { dismissGuardRef: RefObject<DismissGuard | null> }) {
+}: AuthoringSheetProps) {
   const [type, setType] = useState<AuthoringType>('task');
   const [title, setTitle] = useState(prefill?.title ?? '');
   const [description, setDescription] = useState(prefill?.description ?? '');
@@ -158,14 +146,14 @@ function AuthoringSheetBody({
   // types — this guards the sync effect from clobbering an in-progress edit.
   const descriptionTouched = useRef(false);
 
-  const projects = useQuery(projectsQuery);
+  const projects = useQuery({ ...projectsQuery, enabled: open });
   const projectItems = projects.data ?? [];
   const projKey = projectPick !== '' ? projectPick : (projectItems[0]?.id ?? '');
   const projTitle = projectItems.find((p) => p.id === projKey)?.title ?? projKey;
 
   const tree = useQuery({
     ...treeQuery(projKey),
-    enabled: projKey !== '' && type !== 'initiative',
+    enabled: open && projKey !== '' && type !== 'initiative',
   });
   const homes =
     type !== 'initiative' && tree.data !== undefined ? homeOptions(type, tree.data) : [];
@@ -218,25 +206,18 @@ function AuthoringSheetBody({
   const depListOpen = type === 'task' && depSearch.trim() !== '' && depQ.trim() !== '';
   const depActiveOption = depOptions[depActive] ?? depOptions[0];
 
-  // Register the innermost-popup guard so Esc dismisses the open dropdown
-  // (home picker, then dep results) before it ever reaches the sheet.
-  useEffect(() => {
-    dismissGuardRef.current = () => {
-      if (homeOpen) {
-        setHomeOpen(false);
-        return true;
-      }
-      if (depListOpen) {
-        setDepSearch('');
-        setDepQ('');
-        return true;
-      }
-      return false;
-    };
-    return () => {
-      dismissGuardRef.current = null;
-    };
-  });
+  function closePopupOnEscape() {
+    if (homeOpen) {
+      setHomeOpen(false);
+      return true;
+    }
+    if (depListOpen) {
+      setDepSearch('');
+      setDepQ('');
+      return true;
+    }
+    return false;
+  }
 
   const create = useCreateNode();
   // MMR-273: create mode has no other narrator for a depend failure, so the
@@ -245,13 +226,9 @@ function AuthoringSheetBody({
   // silencing the hook here is what keeps that outcome to one toast, not two.
   const depend = useDepend({ silent: promote !== undefined });
   const promoteSeed = usePromoteSeed(promote?.seedId ?? '');
-  const submitting = create.isPending || depend.isPending || promoteSeed.isPending;
+  // The Form sheet holds both commits while one runs, so this is the form alone.
   const canCreate =
-    offline !== true &&
-    !submitting &&
-    !homesPending &&
-    title.trim() !== '' &&
-    effectiveParent !== '';
+    offline !== true && !homesPending && title.trim() !== '' && effectiveParent !== '';
 
   const tags = tagsText
     .split(',')
@@ -296,17 +273,13 @@ function AuthoringSheetBody({
 
   // MMR-248 promote submit: one POST to the promote endpoint (never the create
   // route). Success toasts the spawned task id, invalidates seeds + node keys via
-  // the hook, and closes; "& open" lands on the created task's page.
+  // the hook, and the Form sheet closes; "& open" lands on the created task's page.
   async function handlePromote(openAfter: boolean) {
-    if (!canCreate || promote === undefined) {
+    if (promote === undefined) {
       return;
     }
-    let result: Awaited<ReturnType<typeof promoteSeed.mutateAsync>>;
-    try {
-      result = await promoteSeed.mutateAsync(buildPromoteInput());
-    } catch {
-      return; // toasted by the hook; the sheet stays open, fields intact
-    }
+    // A refusal is toasted by the hook and rejects, so the sheet stays, fields intact.
+    const result = await promoteSeed.mutateAsync(buildPromoteInput());
     const spawnedId = result.created;
     // The promote endpoint takes no deps, so declared blockers are chained onto
     // the spawned task (create's create-then-depend seam). A partial failure —
@@ -335,7 +308,6 @@ function AuthoringSheetBody({
     if (openAfter && spawnedId !== undefined) {
       void navigate(nodeLink(spawnedId));
     }
-    onOpenChange(false);
   }
 
   // Footer labels — a helper each to keep the JSX free of nested ternaries.
@@ -347,9 +319,9 @@ function AuthoringSheetBody({
   }
   function submitActionLabel(): string {
     if (promote !== undefined) {
-      return 'Promote ↵';
+      return 'Promote';
     }
-    return created !== null ? 'Retry deps ↵' : 'Create ↵';
+    return created !== null ? 'Retry deps' : 'Create';
   }
 
   function resetForNext() {
@@ -365,43 +337,29 @@ function AuthoringSheetBody({
     titleRef.current?.focus();
   }
 
+  // The Form sheet closes when this resolves, unless Create another keeps it
+  // open for the next record; a rejection keeps it open, fields intact.
   async function handleCreate(openAfter: boolean) {
-    if (!canCreate) {
-      return;
-    }
-    let node: CreatedNode;
-    if (created !== null) {
-      // A prior submit already created this node and only the depend failed —
-      // retry the attach against it; never re-create (a duplicate node).
-      node = created;
-    } else {
-      try {
-        node = await create.mutateAsync(buildInput());
-      } catch {
-        return; // toasted by the hook; the sheet stays open, nothing was written
-      }
-    }
+    // A prior submit already created this node and only the depend failed —
+    // retry the attach against it; never re-create (a duplicate node). A
+    // refused create is toasted by the hook and rejects: nothing was written.
+    const node = created ?? (await create.mutateAsync(buildInput()));
     if (type === 'task' && deps.length > 0) {
       try {
         await depend.mutateAsync({ id: node.id, on: deps.map((d) => d.id) });
-      } catch {
+      } catch (error) {
         // Create landed, depend failed — accepted non-atomicity: the hook
         // toasts the error and the sheet stays open in a retry-deps posture
         // pinned to the created node (visible + linked below the fields).
         setCreated(node);
-        return;
+        throw error;
       }
     }
     setCreated(null);
     if (openAfter) {
       void navigate(nodeLink(node.id));
-      onOpenChange(false);
-      return;
-    }
-    if (createAnother) {
+    } else if (createAnother) {
       resetForNext();
-    } else {
-      onOpenChange(false);
     }
   }
 
@@ -436,60 +394,62 @@ function AuthoringSheetBody({
   }
 
   return (
-    <SheetContent
-      aria-describedby={undefined}
+    <FormSheet
+      open={open}
+      onClose={() => onOpenChange(false)}
+      onEscape={closePopupOnEscape}
+      title={promote !== undefined ? 'Promote seed' : `New ${type}`}
+      context={context}
+      commitLabel={submitActionLabel()}
+      onCommit={() => (promote !== undefined ? handlePromote(false) : handleCreate(false))}
+      secondaryCommit={{
+        label: openActionLabel(),
+        onCommit: () => (promote !== undefined ? handlePromote(true) : handleCreate(true)),
+      }}
+      stayOpenOnCommit={promote === undefined && createAnother}
+      commitDisabled={!canCreate}
+      note={
+        promote === undefined ? undefined : (
+          <>
+            The seed stays in the queue as <i>promoted</i>.
+          </>
+        )
+      }
       initialFocus={titleRef}
-      className="border-line-bright bg-well-850"
     >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void (promote !== undefined ? handlePromote(false) : handleCreate(false));
-        }}
-        className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-5 py-[18px]"
-      >
-        {/* ── header: NEW · type selector · esc hint ─────────────────────── */}
-        <SheetTitle className="sr-only">
-          {promote !== undefined ? 'Promote seed' : 'New work item'}
-        </SheetTitle>
+      <>
         {/* Retry posture (node created, deps pending) freezes everything the
             already-created node can no longer absorb — only DEPENDS ON and the
-            footer stay live. */}
+            commits stay live. */}
         <fieldset
           disabled={created !== null}
-          className="flex min-w-0 flex-col gap-3.5 disabled:opacity-40"
+          className="flex min-w-0 flex-col gap-6 disabled:opacity-40"
         >
-          <header className="flex flex-wrap items-center gap-2.5">
-            {headerSlot ?? <span className="microlabel text-accent-foreground">New</span>}
-            {/* A seed germinates into a task — the type is fixed, so the selector is
-                hidden in promote mode (the type stays `task`, its initial value). */}
-            {promote === undefined && (
+          {/* A seed germinates into a task — the type is fixed, so the selector is
+              hidden in promote mode (the type stays `task`, its initial value). */}
+          {promote === undefined && (
+            <FormField label="Type" choice>
               <SegmentedControl
+                size="field"
+                ariaLabel="Type"
                 options={TYPE_OPTIONS}
                 value={type}
                 onChange={setType}
-                ariaLabel="Type"
-                className="rounded-full"
-                segmentClassName="min-h-11 rounded-full px-3 text-mono-id tracking-normal normal-case sm:min-h-0"
               />
-            )}
-            <span aria-hidden className="ml-auto font-mono text-micro text-ink-dim">
-              esc
-            </span>
-          </header>
+            </FormField>
+          )}
 
-          {/* ── title — the accent-ringed lead field ───────────────────────── */}
-          <input
-            ref={titleRef}
-            aria-label="Title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="rounded-[10px] border border-accent/35 bg-well-900 px-3.5 py-3 text-[15px] leading-[22px] font-medium text-ink-bright caret-accent outline-none placeholder:text-ink-dim focus-visible:border-accent/60"
-          />
+          <FormField label="Title">
+            <FormTextInput
+              ref={titleRef}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </FormField>
 
           {/* ── HOME — the type-governed legal-parent picker ───────────────── */}
-          <div className="flex flex-col gap-1.5">
-            <span id="authoring-home-label" className="microlabel text-ink-dim">
+          <div {...BLOCK_PROPS} className={cn(BLOCK_PROPS.className, 'flex flex-col gap-2')}>
+            <span id="authoring-home-label" className={FIELD_LABEL_CLASS}>
               Home
             </span>
             <div className="relative">
@@ -631,12 +591,12 @@ function AuthoringSheetBody({
           </div>
 
           {/* ── description — always visible, markdown ok ──────────────────── */}
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="authoring-description" className="microlabel text-ink-dim">
-              Description
-            </label>
-            <textarea
-              id="authoring-description"
+          <FormField
+            label="Description"
+            optional
+            help={descriptionPending === true ? 'loading the seed body…' : 'markdown ok'}
+          >
+            <FormGrowTextArea
               value={description}
               aria-busy={descriptionPending === true}
               placeholder={descriptionPending === true ? 'loading the seed body…' : undefined}
@@ -644,15 +604,8 @@ function AuthoringSheetBody({
                 descriptionTouched.current = true;
                 setDescription(e.target.value);
               }}
-              className={cn(
-                FIELD_SHELL,
-                'min-h-16 resize-y px-[13px] py-[11px] text-meta leading-[1.65] text-ink caret-accent outline-none placeholder:text-ink-dim focus-visible:border-accent/35',
-              )}
             />
-            <p className="text-tag text-ink-dim">
-              {descriptionPending === true ? 'loading the seed body…' : 'markdown ok'}
-            </p>
-          </div>
+          </FormField>
         </fieldset>
 
         {/* ── DEPENDS ON — chip field + task search (tasks only) ─────────── */}
@@ -660,9 +613,9 @@ function AuthoringSheetBody({
             (MMR-248) — the promote endpoint takes no deps, so declared blockers
             are chained onto the spawned task after it germinates. */}
         {type === 'task' && (
-          <div className="flex flex-col gap-1.5">
+          <div {...BLOCK_PROPS} className={cn(BLOCK_PROPS.className, 'flex flex-col gap-2')}>
             {promote === undefined ? (
-              <label htmlFor="authoring-dep-search" className="microlabel text-ink-dim">
+              <label htmlFor="authoring-dep-search" className={FIELD_LABEL_CLASS}>
                 Depends on
               </label>
             ) : (
@@ -672,7 +625,7 @@ function AuthoringSheetBody({
                 onClick={() => setDepsOpen((o) => !o)}
                 className="flex items-center gap-2 self-start rounded focus-visible:outline-2 focus-visible:outline-accent"
               >
-                <span className="microlabel text-ink-dim">Depends on · optional</span>
+                <span className={FIELD_LABEL_CLASS}>Depends on · optional</span>
                 <span aria-hidden className="text-micro text-ink-dim">
                   {depsOpen ? '⌃' : '⌄'}
                 </span>
@@ -757,7 +710,7 @@ function AuthoringSheetBody({
                     </div>
                   )}
                 </div>
-                <p className="text-tag text-ink-dim">{DEP_HELPER}</p>
+                <p className={FORM_PROSE_CLASS}>{DEP_HELPER}</p>
               </>
             )}
           </div>
@@ -765,8 +718,12 @@ function AuthoringSheetBody({
 
         {/* ── SIGNALS · OPTIONAL — collapsed disclosure ──────────────────── */}
         <fieldset
+          {...BLOCK_PROPS}
           disabled={created !== null}
-          className="flex min-w-0 flex-col gap-2.5 border-t border-line pt-3 disabled:opacity-40"
+          className={cn(
+            BLOCK_PROPS.className,
+            'mt-2 flex min-w-0 flex-col gap-2.5 border-t border-line pt-6 disabled:opacity-40',
+          )}
         >
           <button
             type="button"
@@ -882,7 +839,11 @@ function AuthoringSheetBody({
 
         {/* ── retry posture — the created node stays visible + linked ────── */}
         {created !== null && (
-          <p role="status" className={cn(FIELD_SHELL, 'px-3 py-2 text-xs text-ink')}>
+          <p
+            {...BLOCK_PROPS}
+            role="status"
+            className={cn(BLOCK_PROPS.className, FIELD_SHELL, 'px-3 py-2 text-xs text-ink')}
+          >
             <span className="font-mono text-tag text-ink-dim">{created.id}</span> created —
             dependencies not yet attached.{' '}
             <Link
@@ -902,54 +863,29 @@ function AuthoringSheetBody({
 
         {/* ── provenance contract (promote only) — the link-back verdict pact ─ */}
         {promote !== undefined && (
-          <p className="rounded-[9px] bg-accent/5 px-[13px] py-2.5 text-meta leading-[1.5] text-ink-dim inset-ring inset-ring-accent/18">
+          <p
+            {...BLOCK_PROPS}
+            className={cn(
+              BLOCK_PROPS.className,
+              'rounded-[9px] bg-accent/5 px-[13px] py-2.5 text-meta leading-[1.5] text-ink-dim inset-ring inset-ring-accent/18',
+            )}
+          >
             The task links back to{' '}
             <span className="font-mono text-accent-foreground">{promote.seedId}</span>; when it
             settles, the seed surfaces as ready to resolve — your verdict, never auto-closed.
           </p>
         )}
 
-        {/* ── footer — promote copy + actions, or the create-mode controls ──── */}
-        <footer className="mt-auto flex flex-wrap items-center gap-2.5 border-t border-line pt-3.5">
-          {promote !== undefined ? (
-            <span className="text-tag text-ink-dim">
-              seed stays in the queue as <i>promoted</i>
-            </span>
-          ) : (
-            <label className="flex items-center gap-2 text-tag text-ink-dim">
-              <input
-                type="checkbox"
-                checked={createAnother}
-                onChange={(e) => setCreateAnother(e.target.checked)}
-                className="size-[13px] rounded-[4px] accent-accent"
-              />
-              create another
-            </label>
-          )}
-          <div className="ml-auto flex items-center gap-2">
-            <ActionButton
-              size="sm"
-              variant="outline"
-              disabled={!canCreate}
-              onClick={() =>
-                void (promote !== undefined ? handlePromote(true) : handleCreate(true))
-              }
-              className="min-h-11 sm:min-h-0"
-            >
-              {openActionLabel()}
-            </ActionButton>
-            <ActionButton
-              size="sm"
-              type="submit"
-              disabled={!canCreate}
-              className="min-h-11 font-bold sm:min-h-0"
-            >
-              {submitActionLabel()}
-            </ActionButton>
-          </div>
-        </footer>
-      </form>
-    </SheetContent>
+        {/* ── create another — the commit then stays open for the next record ─ */}
+        {promote === undefined && (
+          <FormCheckRow
+            label="Create another"
+            checked={createAnother}
+            onCheckedChange={setCreateAnother}
+          />
+        )}
+      </>
+    </FormSheet>
   );
 }
 

@@ -29,6 +29,8 @@ function Harness({
   note,
   pending,
   initialFocusOnBody = false,
+  secondary,
+  stayOpen,
   children,
 }: {
   onCommit?: (title: string) => void | Promise<void>;
@@ -36,6 +38,8 @@ function Harness({
   note?: ReactNode;
   pending?: boolean;
   initialFocusOnBody?: boolean;
+  secondary?: (title: string) => void | Promise<void>;
+  stayOpen?: boolean;
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -55,6 +59,12 @@ function Harness({
         pending={pending}
         initialFocus={initialFocusOnBody ? body : undefined}
         onCommit={() => onCommit(title)}
+        secondaryCommit={
+          secondary === undefined
+            ? undefined
+            : { label: 'Create & open', onCommit: () => secondary(title) }
+        }
+        stayOpenOnCommit={stayOpen}
       >
         <FormField label="Title">
           <FormTextInput value={title} onChange={(event) => setTitle(event.target.value)} />
@@ -502,6 +512,118 @@ describe('Form sheet commit', () => {
     render(<Harness />);
     await openSheet();
     await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+});
+
+describe('Form sheet second commit', () => {
+  it('describes both commit buttons with the footer note', async () => {
+    const note = 'Joins the project list in the sidebar.';
+    render(<Harness note={note} secondary={ignore} />);
+    const sheet = await openSheet();
+    expect(
+      within(sheet).getByRole('button', { name: 'Create project' }),
+    ).toHaveAccessibleDescription(note);
+    expect(
+      within(sheet).getByRole('button', { name: 'Create & open' }),
+    ).toHaveAccessibleDescription(note);
+  });
+
+  it('from md up: Cancel, then the second commit, then the commit', async () => {
+    stubViewport('desktop');
+    render(<Harness secondary={ignore} />);
+    const sheet = await openSheet();
+    const cancel = within(sheet).getByRole('button', { name: 'Cancel' });
+    const second = within(sheet).getByRole('button', { name: 'Create & open' });
+    const commit = within(sheet).getByRole('button', { name: 'Create project' });
+    expect(follows(cancel, second)).toBe(true);
+    expect(follows(second, commit)).toBe(true);
+    expect(second).toHaveAttribute('type', 'button');
+  });
+
+  it('on a phone: the second commit shares the bottom bar with the commit, both full width', async () => {
+    stubViewport('phone');
+    render(<Harness secondary={ignore} />);
+    const sheet = await openSheet();
+    const second = within(sheet).getByRole('button', { name: 'Create & open' });
+    const commit = within(sheet).getByRole('button', { name: 'Create project' });
+    expect(second.closest('[data-slot="form-sheet-footer"]')).toBe(
+      commit.closest('[data-slot="form-sheet-footer"]'),
+    );
+    expect(second.className.split(/\s+/)).toContain('max-md:flex-1');
+  });
+
+  it('waits with the commit until the form can be sent', async () => {
+    stubViewport('desktop');
+    render(<Harness secondary={ignore} />);
+    const sheet = await openSheet();
+    const second = within(sheet).getByRole('button', { name: 'Create & open' });
+    expect(second).toBeDisabled();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Signal' },
+    });
+    expect(second).toBeEnabled();
+  });
+
+  it('runs its own work, holds both commits while it runs, and closes once it resolves', async () => {
+    stubViewport('desktop');
+    const pending = Promise.withResolvers<void>();
+    const onCommit = vi.fn();
+    const secondary = vi.fn(() => pending.promise);
+    render(<Harness onCommit={onCommit} secondary={secondary} />);
+    const sheet = await openSheet();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Signal' },
+    });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Create & open' }));
+    expect(secondary).toHaveBeenCalledExactlyOnceWith('Signal');
+    expect(onCommit).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(within(sheet).getByRole('button', { name: 'Create project' })).toBeDisabled();
+    });
+    expect(within(sheet).getByRole('button', { name: 'Create & open' })).toBeDisabled();
+    expect(within(sheet).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    await act(async () => {
+      pending.resolve();
+      await pending.promise;
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+});
+
+describe('Form sheet that stays open on commit', () => {
+  it('keeps the sheet open once the commit resolves, for the next record', async () => {
+    stubViewport('desktop');
+    const onCommit = vi.fn(() => Promise.resolve());
+    render(<Harness onCommit={onCommit} stayOpen />);
+    const sheet = await openSheet();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Signal' },
+    });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Create project' }));
+    await waitFor(() => {
+      expect(within(sheet).getByRole('button', { name: 'Create project' })).toBeEnabled();
+    });
+    expect(onCommit).toHaveBeenCalledOnce();
+    expect(screen.getByRole('dialog', { name: 'New project' })).toBe(sheet);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Create project' }));
+    await waitFor(() => {
+      expect(onCommit).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('still closes on the second commit, which opens what it made', async () => {
+    stubViewport('desktop');
+    render(<Harness secondary={() => Promise.resolve()} stayOpen />);
+    const sheet = await openSheet();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Signal' },
+    });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Create & open' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
