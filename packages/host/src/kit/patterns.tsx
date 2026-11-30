@@ -415,6 +415,13 @@ function RecordSwitcherSample() {
               </span>
             </>
           }
+          after={
+            searching && shown.length === 0 && retired.length === 0 ? (
+              <p className="px-2 py-3 text-meta text-ink-dim">
+                No project matches “{query.trim()}”.
+              </p>
+            ) : undefined
+          }
           footer={
             <button
               type="button"
