@@ -273,7 +273,7 @@ describe('project page (MMR-450, MMR-470, MMR-726)', () => {
     serveProject();
     await renderRoute(consoleRoutes, '/p/MMR', quietClient());
 
-    await userEvent.click(await screen.findByRole('button', { name: 'More' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
     const more = await screen.findByRole('dialog', { name: 'Mimir' });
     expect(
       within(more)
@@ -293,7 +293,7 @@ describe('project page (MMR-450, MMR-470, MMR-726)', () => {
     const title = await screen.findByRole('heading', { level: 1, name: 'Mimir' });
     const header = title.closest('header') as HTMLElement;
     expect(within(header).getByRole('button', { name: 'New task' })).toBeDisabled();
-    await userEvent.click(within(header).getByRole('button', { name: 'More' }));
+    await userEvent.click(within(header).getByRole('button', { name: /^More actions for / }));
     const more = await screen.findByRole('dialog', { name: 'Mimir' });
     expect(within(more).getByRole('button', { name: 'Edit' })).toBeDisabled();
     expect(within(more).getByRole('button', { name: 'Edit direction…' })).toBeDisabled();
@@ -332,7 +332,7 @@ describe('a project change closes what its header opened (MMR-726)', () => {
         to: '/p/$key',
       });
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'More' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
     return testRouter;
   }
 

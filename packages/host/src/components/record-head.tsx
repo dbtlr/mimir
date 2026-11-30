@@ -6,8 +6,8 @@ import { nodeLink } from '../lib/record-url';
 import { ActionMenu } from './patterns/action-menu';
 import type { ActionMenuAction, ActionMenuEntry } from './patterns/action-menu';
 import type { TrailStep } from './patterns/record-header';
-import { ActionButton } from './ui/action-button';
-import { ChevronDownIcon } from './ui/icons';
+import { IconButton } from './ui/icon-button';
+import { MoreIcon } from './ui/icons';
 
 /*
  * What every record page hands the record header (ADR 0019, MMR-726): its
@@ -58,7 +58,11 @@ export function moreEntries(groups: readonly (readonly ActionMenuAction[])[]): A
   return entries;
 }
 
-/** A record's More: every action but its main one, as a menu from md and a sheet below it. */
+/**
+ * A record's More: every action but its main one, as a menu from md and a sheet
+ * below it. Its trigger is the ⋯ icon button on the page surface's outline,
+ * named for the record (MMR-812).
+ */
 export function RecordMore({
   title,
   recordId,
@@ -80,10 +84,13 @@ export function RecordMore({
       description={<span className="font-mono">{recordId}</span>}
       entries={entries}
       trigger={
-        <ActionButton ref={triggerRef} size="header" variant="pageOutline">
-          More
-          <ChevronDownIcon className="size-4 text-ink-dim max-md:hidden md:size-4" />
-        </ActionButton>
+        <IconButton
+          ref={triggerRef}
+          variant="pageOutline"
+          aria-label={`More actions for ${recordId}`}
+        >
+          <MoreIcon className="size-5 md:size-[18px]" />
+        </IconButton>
       }
     />
   );

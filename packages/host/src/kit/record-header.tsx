@@ -15,7 +15,8 @@ import { Section } from './section';
  * The record header (ADR 0019, MMR-726 refinement) and the record tabs, in the
  * states the design review named: a project, a task in review with a long
  * trail, a blocked task with More alone, a record with no summary, and a title
- * that is one long word.
+ * that is one long word. More is the ⋯ icon button (MMR-812), after the main
+ * action or alone.
  */
 
 const project: TrailStep = {

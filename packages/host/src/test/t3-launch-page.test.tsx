@@ -91,7 +91,7 @@ async function openMore() {
   await waitFor(() => {
     expect(t3Catalog).toHaveBeenCalled();
   });
-  await userEvent.click(await screen.findByRole('button', { name: 'More' }));
+  await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
   return screen.findByRole('dialog', { name: 'Task MMR-7' });
 }
 
@@ -249,7 +249,7 @@ describe('Start in T3 from the task page’s More (ADR 0040, MMR-726)', () => {
     });
     expect(launchT3).not.toHaveBeenCalled();
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'More' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: /^More actions for / })).toHaveFocus();
     });
   });
 
@@ -258,7 +258,7 @@ describe('Start in T3 from the task page’s More (ADR 0040, MMR-726)', () => {
     await waitFor(() => {
       expect(t3Origin).toHaveBeenCalled();
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'More' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
     const more = await screen.findByRole('dialog', { name: 'Task MMR-7' });
     expect(within(more).queryByRole('button', { name: /T3/ })).toBeNull();
     expect(t3Catalog).not.toHaveBeenCalled();
@@ -269,7 +269,7 @@ describe('Start in T3 from the task page’s More (ADR 0040, MMR-726)', () => {
     await openTask(
       engineTask({ id: 'MMR-7', parent: 'MMR-2', status: 'queued', title: 'Task MMR-7' }),
     );
-    await userEvent.click(await screen.findByRole('button', { name: 'More' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
     const more = await screen.findByRole('dialog', { name: 'Task MMR-7' });
     expect(within(more).getByRole('button', { name: 'Start' })).toBeDefined();
     expect(within(more).queryByRole('button', { name: /T3/ })).toBeNull();

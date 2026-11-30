@@ -2311,6 +2311,17 @@ own heads until MMR-732 brings them onto the pattern.
   buttons it used to repeat. On desktop the
   actions sit beside the title while the title keeps at least 440px;
   otherwise, and always on a phone, they drop 16px below the summary.
+- **More is the ⋯ icon button** (2026-11-30, MMR-812, from the MMR-732
+  design pass). It keeps its place in the actions row, after the main action
+  or alone, and on desktop beside the title. It is the icon button drawn as
+  an outline on the page surface: a 44px square with a 20px glyph on a
+  phone, a 36px square with an 18px glyph from `md`, the `ink-dim` edge
+  below, and 8px radius. Its accessible name is "More actions for <ID>". It
+  replaces the labelled "More" outline with its desktop chevron; the top
+  bar's More already drew the icon. Mocks that moved the icon out of the
+  actions row (onto the trail row, beside the title, or onto the status
+  line) each raised worse layout problems, so it keeps More's place. `record-more.test.tsx` checks
+  its name, its sizes, and that it opens the Action menu.
 - **More groups everything else, in four groups.** Edit, which on a task
   opens the edit sheet that holds the move and the grooming too (MMR-731); then
   the status changes, with the T3 rows after them where Start is offered

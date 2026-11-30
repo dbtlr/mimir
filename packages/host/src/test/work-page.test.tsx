@@ -686,7 +686,7 @@ describe('the scoped Work tab (MMR-727)', () => {
       'is the Mimir host running?',
     );
     expect(screen.getByRole('tab', { name: 'Work', selected: true })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'More' })).toBeDefined();
+    expect(screen.getByRole('button', { name: /^More actions for / })).toBeDefined();
   });
 
   it.each([
@@ -810,8 +810,8 @@ describe('work page head (MMR-726)', () => {
     expect(
       within(head)
         .getAllByRole('button')
-        .map((b) => b.textContent),
-    ).toStrictEqual(['New task', 'More']);
+        .map((b) => b.getAttribute('aria-label') ?? b.textContent),
+    ).toStrictEqual(['New task', 'More actions for MMR']);
     expect(screen.getByRole('tablist', { name: 'Record views' })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Project settings' })).toBeNull();
   });

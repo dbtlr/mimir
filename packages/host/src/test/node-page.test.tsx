@@ -97,7 +97,7 @@ afterEach(() => {
 
 /** Open the record header's More, which is a bottom sheet below md, and return it. */
 async function openMore() {
-  await userEvent.click(await screen.findByRole('button', { name: 'More' }));
+  await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
   return screen.findByRole('dialog');
 }
 
@@ -120,7 +120,7 @@ const actionsOf = (head: HTMLElement) =>
   within(head)
     .getAllByRole('button')
     .filter((button) => button.closest('nav') === null)
-    .map((button) => button.textContent);
+    .map((button) => button.getAttribute('aria-label') ?? button.textContent);
 
 /** The classes of the open More sheet's row named `name`. */
 const rowClasses = (name: string) =>
@@ -190,7 +190,7 @@ describe('task page (MMR-449)', () => {
       within(head).getByText('One dialect, two stores.'),
       within(head).getByText('groomed'),
       within(head).getByRole('button', { name: 'Start' }),
-      within(head).getByRole('button', { name: 'More' }),
+      within(head).getByRole('button', { name: /^More actions for / }),
     ];
     for (const [before, after] of parts.slice(0, -1).map((part, i) => [part, parts[i + 1]!])) {
       // oxlint-disable-next-line no-bitwise -- DOM position flags are a bit mask
@@ -308,30 +308,30 @@ describe('task page (MMR-449)', () => {
     ).resolves.toBeDefined();
     expect(screen.queryByText(/needs your verdict/i)).toBeNull();
     const head = await header();
-    expect(actionsOf(head)).toStrictEqual(['Approve', 'Send back…', 'More']);
+    expect(actionsOf(head)).toStrictEqual(['Approve', 'Send back…', 'More actions for MMR-417']);
     expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Send back…' })).toHaveLength(1);
   });
 
   it.each([
-    ['ready', { status: 'ready' as const }, ['Start', 'More']],
+    ['ready', { status: 'ready' as const }, ['Start', 'More actions for MMR-417']],
     [
       'in progress, an agent at work',
       { lifecycle: 'in_progress' as const, status: 'in_progress' as const },
-      ['More'],
+      ['More actions for MMR-417'],
     ],
-    ['awaiting what it depends on', { status: 'awaiting' as const }, ['More']],
+    ['awaiting what it depends on', { status: 'awaiting' as const }, ['More actions for MMR-417']],
     [
       'blocked on others',
       { blockOwner: 'others' as const, hold: 'blocked' as const, status: 'blocked' as const },
-      ['More'],
+      ['More actions for MMR-417'],
     ],
     [
       'blocked on you',
       { blockOwner: 'you' as const, hold: 'blocked' as const, status: 'blocked' as const },
-      ['Unblock', 'More'],
+      ['Unblock', 'More actions for MMR-417'],
     ],
-    ['done', { lifecycle: 'done' as const, status: 'done' as const }, ['More']],
+    ['done', { lifecycle: 'done' as const, status: 'done' as const }, ['More actions for MMR-417']],
   ])('offers the main action its state calls for: %s', async (_name, state, buttons) => {
     serve({ ...sqlite, ...state });
     await renderRoute(consoleRoutes, '/p/MMR/417', quietClient());
@@ -564,7 +564,7 @@ describe('container page (MMR-450)', () => {
     await renderRoute(consoleRoutes, '/p/MMR/2', quietClient());
 
     const head = await header();
-    expect(actionsOf(head)).toStrictEqual(['New task', 'More']);
+    expect(actionsOf(head)).toStrictEqual(['New task', 'More actions for MMR-2']);
     await expect(moreRows()).resolves.toStrictEqual(['Edit direction…']);
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Edit direction…' }),
@@ -596,7 +596,7 @@ describe('container page (MMR-450)', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'More' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: /^More actions for / })).toHaveFocus();
     });
   });
 
@@ -2007,7 +2007,7 @@ describe('a record change closes what the container header opened (MMR-726)', ()
       });
     });
     await screen.findByRole('heading', { level: 1, name: 'Phase B' });
-    await userEvent.click(await screen.findByRole('button', { name: 'More' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
     await userEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Edit direction…' }),
     );
