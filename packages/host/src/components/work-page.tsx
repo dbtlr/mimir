@@ -23,7 +23,7 @@ import { absoluteTime } from '../lib/time';
 import { newestArtifacts, shippedTime } from '../lib/work-page';
 import type { RecordArtifact } from '../lib/work-page';
 import { PhaseDeliveries } from './delivery-summary';
-import { DirectionDialog } from './direction-line';
+import { DirectionProse, DirectionSheet } from './direction-sheet';
 import { MarkdownBody } from './markdown-body';
 import { NewTaskButton } from './new-task-button';
 import { SignalBadges, hasSignals, prerequisiteRows } from './node-record';
@@ -148,18 +148,16 @@ export function ContainerHead({
           }}
         />
       )}
-      {editing === 'direction' && (
-        <DirectionDialog
-          subject={subject}
-          title={record.title}
-          next={record.next}
-          open
-          finalFocus={() => more.current}
-          onClose={() => {
-            setEditing(null);
-          }}
-        />
-      )}
+      <DirectionSheet
+        subject={subject}
+        title={record.title}
+        next={record.next}
+        open={editing === 'direction'}
+        finalFocus={() => more.current}
+        onClose={() => {
+          setEditing(null);
+        }}
+      />
     </>
   );
 }
@@ -353,18 +351,13 @@ export function RelationRow({ refNode, stacked = false }: { refNode: NodeRef; st
  * it depends on and blocks; its signals; and its dates.
  */
 export function ContainerDetails({ record }: { record: EngineNode }) {
-  const direction = record.next?.trim() ?? '';
   const description = record.description?.trim() ?? '';
   const prerequisites = record.deps === undefined ? [] : prerequisiteRows(record.deps);
   const blocking = record.deps?.blocking ?? [];
   return (
     <div className="flex flex-col">
       <DetailsSection title="Direction">
-        {direction === '' ? (
-          <p className="text-body text-ink">No direction set.</p>
-        ) : (
-          <MarkdownBody className="max-w-[70ch]">{direction}</MarkdownBody>
-        )}
+        <DirectionProse text={record.next ?? ''} />
       </DetailsSection>
       {description !== '' && (
         <DetailsSection title="Description">
