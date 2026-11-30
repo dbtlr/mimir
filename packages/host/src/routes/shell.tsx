@@ -24,8 +24,7 @@ import { useOpenerFocus } from '../lib/walkthrough-mark';
 
 /**
  * Tailwind's `lg`: from here up the project sidebar sits beside the page; below
- * it, a drawer. Between `md` and `lg` a record page's own 300px rail would
- * leave the content about 160px beside a 256px sidebar.
+ * it, a drawer.
  */
 export const DESKTOP = '(min-width: 1024px)';
 

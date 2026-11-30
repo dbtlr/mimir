@@ -15,7 +15,7 @@ import { linkBackAction, useBackToOpener, useOpenerMark } from '../lib/walkthrou
 import { Crumbs } from './crumbs';
 import { LinkifiedText } from './linkified-text';
 import { MarkdownBody } from './markdown-body';
-import { RecordPending } from './record-layout';
+import { RecordPending } from './patterns/record-pending';
 import { ActionButton, actionButtonVariants } from './ui/action-button';
 import { NeedsYouRow, needsYouActions } from './work-rows';
 

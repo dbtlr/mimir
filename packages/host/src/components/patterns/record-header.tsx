@@ -10,15 +10,13 @@ import { FeedStatusLine } from './feed/status-line';
 import { WayLink } from './way-link';
 
 /*
- * The record header (ADR 0019, MMR-726, MMR-815, and MMR-816 refinements):
- * what a project, initiative, phase, task, artifact, or delivery is, in one
- * shape (the seed page keeps its own head until MMR-732). A quiet trail of its
- * ancestors, the title, the status line (the status, a hairline, then the type
- * and ID), the summary clamped to three lines, an optional chip row, a run's
- * strip on a delivery (`run-strip.tsx`), then the state's main action and
- * More. On desktop the actions sit beside the title while the title keeps at
- * least 440px; otherwise, and always on a phone, they drop 16px below the
- * summary. Tabs, when a page has them, follow the header.
+ * The record header (ADR 0019, MMR-726, MMR-814, MMR-815, and MMR-816
+ * refinements): what a project, initiative, phase, task, seed, artifact, or
+ * delivery is, in one shape. It shows the trail, title, status line, summary
+ * clamped to three lines, optional chips, and a delivery's run strip. On
+ * desktop the actions sit beside the title while the title keeps at least
+ * 440px. They drop 16px below the summary on a phone or when space is tight.
+ * Tabs follow the header.
  */
 
 /** One ancestor in the trail: its name and where it leads. */

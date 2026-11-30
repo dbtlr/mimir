@@ -10,7 +10,7 @@ import { PAGE_COLUMN } from '../lib/page-column';
 import { calendarDate } from '../lib/time';
 import { useArchivedProject } from '../lib/use-archived-project';
 import { ProjectUnavailablePage } from '../routes/not-found';
-import { RecordPending } from './record-layout';
+import { RecordPending } from './patterns/record-pending';
 import { ActionButton } from './ui/action-button';
 
 /*

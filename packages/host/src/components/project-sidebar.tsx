@@ -22,7 +22,7 @@ import { ROW_CURRENT, ROW_HOLDS } from './sidebar-selection';
  * projects (MMR-505), where the list is Home and the projects. On Settings'
  * pages and `/pair` it lists Settings' pages instead (MMR-733). From `lg` up
  * it sits beside the page; below that it folds into a drawer behind a top-bar
- * button, because a record page's own rail needs the width a tablet has.
+ * button.
  */
 
 /** A Settings row: a page, or the way back to work. */

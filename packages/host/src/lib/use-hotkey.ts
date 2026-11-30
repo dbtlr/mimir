@@ -12,7 +12,7 @@ function isEditableTarget(el: Element | null): boolean {
   return el instanceof HTMLElement && el.isContentEditable;
 }
 
-/** Focus on a popup role that owns single-letter typeahead (base-ui menu/select/combobox). */
+/** Focus on a popup role that owns single-letter typeahead (the UI SDK menu, select, and combobox). */
 function isPopupTarget(el: Element | null): boolean {
   if (el === null) {
     return false;

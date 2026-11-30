@@ -18,8 +18,9 @@ import { deliveryJournal, deliveryPage, phaseDeliveries } from '../api/fns/views
 import { createQueryClient } from '../api/query-client';
 import { consoleRoutes } from '../router';
 import { serveBrowse } from './browse-fns';
+import { DELIVERY_AT, deliveryPageFixture } from './delivery-fixtures';
 import { engineProject } from './engine-fixtures';
-import { engineContainer, engineTask } from './node-fixtures';
+import { engineTask } from './node-fixtures';
 import { serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
@@ -37,105 +38,9 @@ vi.mock('../components/patterns/notice', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }));
 
-const stamp = new Date('2026-11-16T12:00:00Z');
-function fixture(): ConsoleOutput<'deliveryPage'> {
-  return {
-    decisions: [
-      {
-        class: 'product',
-        created_at: stamp,
-        delivery: 'MMR-d3',
-        history: [],
-        id: 'MMR-q1',
-        lifecycle: 'provisional',
-        option_details: [null, null],
-        options: ['Keep', 'Remove'],
-        outcome_note: null,
-        overturn_option: null,
-        project_key: 'MMR',
-        question: 'Keep the rail?',
-        recommended: 1,
-        seq: 1,
-        taken: 1,
-        tasks: ['MMR-3'],
-        updated_at: stamp,
-        why: null,
-      },
-    ],
-    delivery: {
-      agreement: 'Ship it',
-      branch: 'delivery/console',
-      created_at: stamp,
-      declined: [
-        {
-          created_at: stamp,
-          finding: 'Add animations',
-          number: 2,
-          reason: 'Motion is unnecessary',
-        },
-      ],
-      elapsed_minutes: 42,
-      external_ref: 'https://example.com/pull/1',
-      follow_ups: [],
-      harness: null,
-      history: [],
-      hold: 'stopped',
-      hold_reason: 'Decision cap reached',
-      host: null,
-      id: 'MMR-d3',
-      journal: { artifacts: ['MMR-a1'], scratchpad: null },
-      lifecycle: 'running',
-      limitations: [{ created_at: stamp, number: 1, text: 'No offline edits' }],
-      members: ['MMR-3'],
-      phase: 'MMR-2',
-      project_key: 'MMR',
-      seq: 3,
-      session: null,
-      time_cap_minutes: 120,
-      title: 'Deliver the console',
-      updated_at: stamp,
-    },
-    followUps: [
-      {
-        id: 'MMR-4',
-        items: [
-          {
-            content: 'Remove fixtures',
-            created_at: stamp,
-            number: 1,
-            reason: null,
-            settled_at: null,
-            state: 'open',
-          },
-        ],
-        status: 'ready',
-        title: 'Clean up',
-      },
-    ],
-    journal: [{ at: stamp, content: 'Stopped for your call', number: 1 }],
-    journalSize: { decisions: 1, notes: 1 },
-    members: [engineTask({ id: 'MMR-3', status: 'in_progress', title: 'Build the page' })],
-    now: [
-      {
-        latestNote: null,
-        scratchpads: [],
-        stale: false,
-        startedAt: stamp,
-        submittedAt: null,
-        task: engineTask({ id: 'MMR-3', status: 'in_progress', title: 'Build the page' }),
-      },
-    ],
-    phase: engineContainer({
-      id: 'MMR-2',
-      status: 'in_progress',
-      title: 'Console phase',
-      type: 'phase',
-    }),
-  };
-}
 /** The Journal tab's own read: the whole journal, every decision, and the named tasks' titles. */
 function journalFixture(): ConsoleOutput<'deliveryJournal'> {
-  const page = fixture();
+  const page = deliveryPageFixture();
   return {
     decided: page.decisions,
     journal: page.journal,
@@ -144,18 +49,21 @@ function journalFixture(): ConsoleOutput<'deliveryJournal'> {
 }
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  vi.setSystemTime(stamp);
-  vi.mocked(confirm).mockResolvedValue(fixture().decisions[0]!);
+  vi.setSystemTime(DELIVERY_AT);
+  vi.mocked(confirm).mockResolvedValue(deliveryPageFixture().decisions[0]!);
   vi.mocked(overturn).mockResolvedValue({
-    record: fixture().decisions[0]!,
+    record: deliveryPageFixture().decisions[0]!,
     wake: { state: 'sent' },
   });
   for (const fn of [deliveryUnblock, deliveryUnpark, deliveryPark, deliveryAbandon]) {
-    vi.mocked(fn).mockResolvedValue({ record: fixture().delivery, wake: { state: 'sent' } });
+    vi.mocked(fn).mockResolvedValue({
+      record: deliveryPageFixture().delivery,
+      wake: { state: 'sent' },
+    });
   }
   serveViews();
   serveShell({ projects: [engineProject({ id: 'MMR', title: 'Mimir' })] });
-  vi.mocked(deliveryPage).mockResolvedValue(fixture());
+  vi.mocked(deliveryPage).mockResolvedValue(deliveryPageFixture());
   vi.mocked(deliveryJournal).mockResolvedValue(journalFixture());
   vi.mocked(phaseDeliveries).mockResolvedValue([]);
 });
@@ -206,7 +114,7 @@ async function openWith(
   delivery: Partial<ConsoleOutput<'deliveryPage'>['delivery']>,
   page: Partial<ConsoleOutput<'deliveryPage'>> = {},
 ) {
-  const base = fixture();
+  const base = deliveryPageFixture();
   vi.mocked(deliveryPage).mockResolvedValue({
     ...base,
     ...page,
@@ -499,7 +407,7 @@ const seedFollowUp = (seq: number, status: string, title: string) => ({
 describe('the tabs', () => {
   it('Work leads with the stop’s banner and reason, then Needs you, Now, and the follow-ups with their items', async () => {
     serveBrowse();
-    serveViews({ review: reviewWithStop(fixture()) });
+    serveViews({ review: reviewWithStop(deliveryPageFixture()) });
     await openWith({ hold: 'stopped' });
     const banner = screen.getByRole('region', { name: 'Stopped' });
     expect(banner).toHaveTextContent('Decision cap reached');
@@ -543,7 +451,7 @@ describe('the tabs', () => {
 
   it('Work’s decisions card opens the walkthrough', async () => {
     serveBrowse();
-    serveViews({ review: reviewWithStop(fixture()) });
+    serveViews({ review: reviewWithStop(deliveryPageFixture()) });
     stubViewport('desktop');
     const { router } = await openWith({ hold: 'stopped' });
     const needsYou = await screen.findByRole('region', { name: /^Needs you/ });
@@ -630,7 +538,7 @@ describe('the tabs', () => {
   });
 
   it('Journal keeps a decision once it is settled, and the title of a task that left', async () => {
-    const page = fixture();
+    const page = deliveryPageFixture();
     const settled = { ...page.decisions[0]!, lifecycle: 'confirmed' as const };
     vi.mocked(deliveryJournal).mockResolvedValue({
       decided: [settled],
@@ -641,7 +549,7 @@ describe('the tabs', () => {
       {
         history: [
           {
-            at: stamp,
+            at: DELIVERY_AT,
             from_value: null,
             kind: 'member',
             reason: null,
@@ -700,7 +608,7 @@ test('shows not found for an unknown delivery’s 404', async () => {
 });
 
 test('lists the phase’s live deliveries on a Deliveries tab after Work, each card its dossier’s link', async () => {
-  const page = fixture();
+  const page = deliveryPageFixture();
   serveNodes({ nodes: [page.phase] });
   vi.mocked(phaseDeliveries).mockResolvedValue([
     { delivery: page.delivery, members: page.members },
@@ -728,7 +636,7 @@ test('lists the phase’s live deliveries on a Deliveries tab after Work, each c
 });
 
 test('opens the Deliveries tab its URL names', async () => {
-  const page = fixture();
+  const page = deliveryPageFixture();
   serveNodes({ nodes: [page.phase] });
   vi.mocked(phaseDeliveries).mockResolvedValue([{ delivery: page.delivery, members: [] }]);
   await renderRoute(consoleRoutes, '/p/MMR/2?tab=deliveries');
@@ -740,7 +648,7 @@ test('opens the Deliveries tab its URL names', async () => {
 
 // A delivery may name no tasks, so a phase with none can still have a live one.
 test('a phase with no tasks opens on its Deliveries, with no Work', async () => {
-  const page = fixture();
+  const page = deliveryPageFixture();
   serveNodes({ nodes: [{ ...page.phase, distribution: {} }] });
   vi.mocked(phaseDeliveries).mockResolvedValue([{ delivery: page.delivery, members: [] }]);
   const { router } = await renderRoute(consoleRoutes, '/p/MMR/2');
@@ -750,7 +658,7 @@ test('a phase with no tasks opens on its Deliveries, with no Work', async () => 
 });
 
 test('a URL naming Deliveries on a phase with none falls to Work and is replaced', async () => {
-  const page = fixture();
+  const page = deliveryPageFixture();
   serveNodes({ nodes: [page.phase] });
   const { router } = await renderRoute(consoleRoutes, '/p/MMR/2?tab=deliveries');
   await screen.findByRole('tab', { name: 'Work', selected: true });
@@ -761,7 +669,7 @@ test('a URL naming Deliveries on a phase with none falls to Work and is replaced
 
 // A failed read cannot say whether a delivery is live, so the tab stays to say it failed.
 test('keeps the Deliveries tab its URL names when the delivery read fails, and says so', async () => {
-  const page = fixture();
+  const page = deliveryPageFixture();
   serveNodes({ nodes: [page.phase] });
   vi.mocked(phaseDeliveries).mockRejectedValue(new Error('host down'));
   await renderRoute(
@@ -778,7 +686,7 @@ test('keeps the Deliveries tab its URL names when the delivery read fails, and s
 
 // A cached empty list may predate a delivery agreed since; only a current read settles the URL.
 test('keeps the URL until the phase’s delivery read is current', async () => {
-  const page = fixture();
+  const page = deliveryPageFixture();
   serveNodes({ nodes: [{ ...page.phase, distribution: {} }] });
   const answer = Promise.withResolvers<Awaited<ReturnType<typeof phaseDeliveries>>>();
   vi.mocked(phaseDeliveries).mockReturnValue(answer.promise);

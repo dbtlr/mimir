@@ -13,9 +13,9 @@ import { RecordTimeline } from '../components/node-timeline';
 import { OfflineBanner } from '../components/offline-banner';
 import type { ActionMenuAction } from '../components/patterns/action-menu';
 import { RecordHeader } from '../components/patterns/record-header';
+import { RecordPending } from '../components/patterns/record-pending';
 import { RecordTabs } from '../components/patterns/record-tabs';
 import { RECORD_TYPE_LABEL, RecordMore, moreEntries, recordTrail } from '../components/record-head';
-import { RecordPending } from '../components/record-layout';
 import { StatusBadge } from '../components/status-badge';
 import {
   T3LaunchSettingsHost,
