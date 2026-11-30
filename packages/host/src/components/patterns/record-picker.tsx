@@ -261,7 +261,7 @@ export type RecordSwitcherProps = {
   button: ReactNode;
   buttonClassName?: string;
   shortcut?: SwitcherShortcut;
-  /** Under the list, scrolling with it: a message in place of rows, a fold, a status line. */
+  /** Under the list, outside its scroll so a fold stays in view: a message in place of rows, a fold, a status line. */
   after?: ReactNode;
   /** The popup's foot, below a hairline, which stays put while the list scrolls. */
   footer?: ReactNode;
@@ -298,6 +298,8 @@ export function RecordSwitcher({
   const highlighted = useRef<string | null>(null);
   // Choosing the chosen row changes no value, so only the close that follows reports it.
   const changed = useRef(false);
+  // The search box unmounts with the popup, so a pick or Escape hands focus back to the button.
+  const returnFocus = useRef(false);
   return (
     <Combobox
       value={value}
@@ -329,6 +331,8 @@ export function RecordSwitcher({
           details.cancel();
           return;
         }
+        returnFocus.current =
+          !next && (details.reason === 'item-press' || details.reason === 'escape-key');
         if (next) {
           changed.current = false;
           onQueryChange('');
@@ -336,6 +340,12 @@ export function RecordSwitcher({
           onPick(value);
         }
         onOpenChange(next);
+      }}
+      onOpenChangeComplete={(next) => {
+        if (!next && returnFocus.current) {
+          returnFocus.current = false;
+          anchor?.focus();
+        }
       }}
     >
       <ComboboxPlainTrigger ref={setAnchor} className={buttonClassName}>
@@ -372,12 +382,12 @@ export function RecordSwitcher({
               }
             }
           }}
-          className="min-h-10 shrink-0 pr-3"
+          className="shrink-0 pr-3"
         />
         <div className="min-h-0 overflow-y-auto">
           <ComboboxList aria-label={listLabel}>{children}</ComboboxList>
-          {after}
         </div>
+        {after !== undefined && <div className="shrink-0">{after}</div>}
         {footer !== undefined && <div className="shrink-0 border-t border-line pt-1">{footer}</div>}
       </ComboboxContent>
     </Combobox>
@@ -387,15 +397,14 @@ export function RecordSwitcher({
 const TABBABLE = 'button:enabled, a[href], input:enabled, [tabindex]:not([tabindex="-1"])';
 
 /**
- * Whether a close is Tab (not Shift+Tab) from the search box toward a control
- * further down the popup (a fold, a footer action), which Tab should reach with
- * the popup still open.
+ * Whether a close is Tab from the search box toward a control further down the
+ * popup (a fold, a footer action), which Tab should reach with the popup still
+ * open. Shift+Tab lands on the header button, outside the popup, and closes it.
  */
 function tabsIntoPopup(event: Event | undefined, popup: HTMLElement | null): boolean {
   if (
     !(event instanceof globalThis.KeyboardEvent) ||
     event.key !== 'Tab' ||
-    event.shiftKey ||
     popup === null ||
     !(event.target instanceof Node)
   ) {

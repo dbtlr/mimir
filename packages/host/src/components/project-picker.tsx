@@ -1,7 +1,7 @@
 import type { EngineNode } from '@mimir/contract';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 import { usePendingPins } from '../api/shell-mutations';
 import { archivedProjectsQuery, projectsQuery } from '../api/shell-queries';
@@ -70,6 +70,19 @@ export function ProjectPicker({
   const [query, setQuery] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const archivedId = useId();
+  // Showing the archive adds its group at the list's end, which a full list has scrolled out of
+  // view. Its rows mount a frame after the group, so the scroll waits for them.
+  useEffect(() => {
+    if (!showArchived) {
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(archivedId)?.scrollIntoView({ block: 'nearest' });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [showArchived, archivedId]);
   const projects = useQuery(projectsQuery);
   const review = useQuery(reviewQuery());
   const conn = connectivity([projects]);
@@ -215,8 +228,7 @@ export function ProjectPicker({
                   <span className="flex shrink-0 items-center gap-1 text-micro font-semibold text-attention-foreground before:size-1.5 before:rounded-full before:bg-attention">
                     <span aria-hidden="true">{elsewhere} elsewhere</span>
                     <span className="sr-only">
-                      {' '}
-                      {elsewhere} {elsewhere === 1 ? 'needs you' : 'need you'} in other projects
+                      , {elsewhere} {elsewhere === 1 ? 'needs you' : 'need you'} in other projects
                     </span>
                   </span>
                 )}
@@ -255,13 +267,16 @@ export function ProjectPicker({
                 onClick={() => {
                   setShowArchived((v) => !v);
                 }}
-                className="mt-1 flex w-full items-center gap-1.5 rounded-sm px-2 py-2 text-left text-meta leading-5 font-medium text-ink-dim hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-accent max-md:min-h-11"
+                className="mt-1 flex w-full items-center gap-2.5 rounded-sm px-2 py-2 text-left text-meta leading-5 font-medium text-ink-dim hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-accent max-md:min-h-11"
               >
-                {showArchived ? (
-                  <ChevronDownIcon className="size-3.5 md:size-3.5" />
-                ) : (
-                  <ChevronRightIcon className="size-3.5 md:size-3.5" />
-                )}
+                {/* In the rows' leading column, so the label starts on the key column. */}
+                <LeadingMark>
+                  {showArchived ? (
+                    <ChevronDownIcon className="size-3 md:size-3" />
+                  ) : (
+                    <ChevronRightIcon className="size-3 md:size-3" />
+                  )}
+                </LeadingMark>
                 {showArchived ? 'Hide' : 'Show'} archived · {archivedRows.length}
               </button>
             )}

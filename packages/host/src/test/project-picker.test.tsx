@@ -592,6 +592,16 @@ describe('switcher keyboard', () => {
     });
     expect(search).toHaveValue('');
   });
+
+  it('leaves Alt+P to an input method while it composes', async () => {
+    await renderAt('/p/NRN');
+    const search = await openSwitcher();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(
+      fireEvent.keyDown(search, { altKey: true, code: 'KeyP', isComposing: true, key: 'π' }),
+    ).toBe(true);
+    expect(updateProject).not.toHaveBeenCalled();
+  });
 });
 
 describe('switcher All projects option (MMR-505)', () => {
@@ -654,6 +664,17 @@ describe('switcher All projects option (MMR-505)', () => {
       expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
     });
     expect(testRouter.state.location.pathname).toBe('/p/NRN');
+  });
+
+  it('scrolls the archived group into view as the fold shows it', async () => {
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+    await userEvent.click(await archivedFold());
+    await waitFor(() => {
+      expect(scroll.mock.contexts).toContain(archivedGroup());
+    });
+    scroll.mockRestore();
   });
 
   it('offers the archive fold at /doctor too', async () => {
@@ -736,7 +757,9 @@ describe('switcher header', () => {
     serve({ review: [needsYou('NRN', 4), needsYou('MMR', 2), needsYou('LUM', 1)] });
     await renderAt('/p/NRN');
     await expect(screen.findByText('3 elsewhere')).resolves.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /NRN.*3 need you in other projects/ })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: /NRN.*In progress, 3 need you in other projects/ }),
+    ).toBeVisible();
   });
 
   it('says nothing about elsewhere when only this project needs you', async () => {
@@ -772,6 +795,23 @@ describe('switcher New project entry (MMR-230)', () => {
     const add = await screen.findByRole('button', { name: /new project/i });
     await waitFor(() => {
       expect(add).toBeDisabled();
+    });
+  });
+
+  it('closes on Tab when nothing under the list can take focus (offline, no archive)', async () => {
+    unreachable();
+    await renderInRouter(
+      <ProjectPicker context={{ key: 'NRN', kind: 'project' }} />,
+      new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    );
+    await openSwitcherFromButton();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /new project/i })).toBeDisabled();
+    });
+    expect(screen.queryByRole('button', { name: /archived/i })).toBeNull();
+    await userEvent.tab();
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
     });
   });
 });
