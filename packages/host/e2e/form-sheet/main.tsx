@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { FormField, FormSheet, FormTextInput } from '../../src/components/patterns/form-sheet';
 import { NoticeHost, toast } from '../../src/components/patterns/notice';
 import {
   Walkthrough,
@@ -72,6 +73,27 @@ function Harness() {
   }
   if (form === 'type-rhythm') {
     return <TypeRhythmPage />;
+  }
+  if (form === 'two-commit') {
+    return (
+      <FormSheet
+        open={open}
+        onClose={close}
+        title="Promote seed"
+        commitLabel="Promote"
+        onCommit={close}
+        secondaryCommit={{ label: 'Promote & open', onCommit: close }}
+        note={
+          <>
+            The seed stays in the queue as <i>promoted</i>.
+          </>
+        }
+      >
+        <FormField label="Title">
+          <FormTextInput />
+        </FormField>
+      </FormSheet>
+    );
   }
   if (form === 'notice') {
     return (

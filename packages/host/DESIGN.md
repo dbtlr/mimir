@@ -299,8 +299,8 @@ stay put while the body scrolls. Nothing below a form's commit row scrolls.
 The preview panel keeps these sides and the body's padding, but has its own
 header, footer, edges, and phone height: see Feed blocks, Preview panel.
 
-- **A footer note says what the commit leads to,** so it lives with the
-  commit, not under the last field. It is the commit's `aria-describedby`.
+- **A footer note says what the commit leads to,** so it lives in the footer.
+  Each commit button references it with `aria-describedby`.
 - **When content is scrolled above the fold,** the pinned header gains a
   hairline shadow (`0 1px 0` plus a 4px soft drop: black 35% and 45% in
   dark, `#17242f` at 6% and 10% in light) that disappears at the top.
@@ -812,6 +812,14 @@ phone, full screen                      desktop, 640 panel
 - On a phone the close is in the top bar and the commit is full width in the
   bottom bar; there is no Cancel. On desktop the footer is Cancel then the
   commit, right-aligned, in that DOM order.
+- **A second commit** (**adopted (MMR-819)**). A form that creates may offer
+  a second way to commit that also opens what it made (New task's Create &
+  open). It is an outline button just before the commit and waits and holds
+  with it: on desktop Cancel, the second commit, then the commit; on a phone
+  the two share the bottom bar, each half its width. A form that files several
+  in a row (Create another, a checkbox row at the end of the body) keeps the
+  sheet open after the commit and clears the draft for the next. New task
+  keeps the selected Type and Home. The second commit still closes the sheet.
 - **Phone tab order.** With no Cancel on a phone, the last control of the body
   sits next to the commit in tab order: in Project settings, Tab from Archive
   project lands on Save, and Shift+Tab from Save lands on Archive. Archive
@@ -864,6 +872,19 @@ The forms built on these numbers (MMR-743), for checking a build against them:
   Plan first. The context line is "`MMR-743` Form sheet pattern". It opens on
   System. With Advanced open on a phone, the end of the scroll rests with
   Reasoning effort 24 below the header, adding about 50 of bottom room.
+- **New task** (**adopted (MMR-819)**). Opened by New task and the jump
+  palette; titled for its type ("New task", "New phase", "New initiative").
+  Type (a Segmented Control: Task, Phase, Initiative), Title, Home (the
+  type-governed home picker), Description (optional, help "markdown ok"),
+  Depends on (tasks only, the chip field with its task search), then Signals,
+  folded, and the Create another row. The commit is Create, the second commit
+  Create & open; after a dependency fails to attach they read Retry deps and
+  Retry deps & open. It opens on Title. **Promote seed** is the same form with
+  the type fixed to task: its context line names the seed ("`MMR-s1` Scroll
+  snaps to top" and its kind), Depends on folds, and the footer note reads
+  "The seed stays in the queue as _promoted_." The note sits above Promote &
+  open and Promote below 768 px and to their left from 768 px. Its fields keep
+  their own controls until MMR-795 and MMR-785 move them onto the form's.
 - **Edit task** (**adopted (MMR-731)**). Opened by Edit in a task's More; the
   context line is "`MMR-730` The sidebar lists where you are", the saved
   title. Title, Summary (optional, a `grow` box capped at 3 lines), and

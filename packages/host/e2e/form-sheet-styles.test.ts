@@ -120,6 +120,39 @@ test('a two-action Notice gives its message the full row at 1280px', async ({ br
   await context.close();
 });
 
+test('the footer note moves from above both commits to their left at 768px', async ({ page }) => {
+  for (const width of [390, 768]) {
+    await page.setViewportSize({ height: 844, width });
+    await page.goto(`${harness.origin}?form=two-commit`);
+    const sheet = page.getByRole('dialog', { name: 'Promote seed' });
+    const note = sheet.getByText('The seed stays in the queue as promoted.');
+    const boxes = await note.evaluate((element) => {
+      const commitRow = element.closest('[data-slot="form-sheet-footer"]');
+      const commits = [...(commitRow?.querySelectorAll('button') ?? [])].filter((button) =>
+        button.textContent?.startsWith('Promote'),
+      );
+      const { bottom, right, top } = element.getBoundingClientRect();
+      return {
+        commits: commits.map((button) => {
+          const rect = button.getBoundingClientRect();
+          return { bottom: rect.bottom, left: rect.left, top: rect.top };
+        }),
+        note: { bottom, right, top },
+      };
+    });
+    expect(boxes.commits).toHaveLength(2);
+    for (const commit of boxes.commits) {
+      if (width === 390) {
+        expect(boxes.note.bottom).toBeLessThanOrEqual(commit.top);
+      } else {
+        expect(boxes.note.right).toBeLessThanOrEqual(commit.left);
+        expect(boxes.note.top).toBeLessThan(commit.bottom);
+        expect(boxes.note.bottom).toBeGreaterThan(commit.top);
+      }
+    }
+  }
+});
+
 test('a field’s focus ring is its accent edge joined by a 1px solid outline', async ({
   browser,
 }) => {

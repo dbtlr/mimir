@@ -3058,3 +3058,19 @@ the MMR-680 refinement's order, rail, and header.
   under each hold, the strip's counts and legend, the main action and More
   in each state, and each tab; `run-strip.test.tsx` the pattern; and
   `delivery-run.test.ts` the words, the time, and the journal's order.
+
+## Refinement (2026-11-30, MMR-819): a Form sheet's second commit
+
+The authoring sheet (New task, and a seed's Promote) moves onto the Form
+sheet, as the Forms rule above already required. It creates with two
+commits, Create and Create & open, and can file several records in a row
+(Create another), which the Form sheet did not provide.
+
+- **A form that creates may offer a second commit** that also opens what it
+  made: an outline button before the commit that waits and holds with it, and
+  closes the sheet as the commit does (the Form sheet's `secondaryCommit`).
+- **A form that files several in a row stays open after its commit** and
+  clears the draft for the next (`stayOpenOnCommit`). New task keeps the
+  selected Type and Home. Create another is a checkbox row at the end of the
+  body. The footer holds the note, Cancel, and the commits.
+- The numbers are in `packages/host/DESIGN.md` (The Form sheet, assembled).

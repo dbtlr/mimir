@@ -266,7 +266,7 @@ describe('project page (MMR-450, MMR-470, MMR-726)', () => {
     const title = await screen.findByRole('heading', { level: 1, name: 'Mimir' });
     const header = title.closest('header') as HTMLElement;
     fireEvent.click(within(header).getByRole('button', { name: 'New task' }));
-    await expect(screen.findByRole('dialog', { name: 'New work item' })).resolves.toBeDefined();
+    await expect(screen.findByRole('dialog', { name: 'New task' })).resolves.toBeDefined();
   });
 
   it('opens the project settings from Edit in More, and the direction from Edit direction…', async () => {
