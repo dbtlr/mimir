@@ -341,9 +341,12 @@ async function openSwitcher() {
 describe('Record switcher', () => {
   it('hands the caller only typed text, not the label a pick writes into the box', async () => {
     const onQueryChange = vi.fn();
-    render(<SwitcherHarness onQueryChange={onQueryChange} />);
+    const onPick = vi.fn();
+    render(<SwitcherHarness onQueryChange={onQueryChange} onPick={onPick} />);
     await openSwitcher();
-    await userEvent.keyboard('n{Enter}');
+    await userEvent.keyboard('n{ArrowDown}{Enter}');
+    // The pick happened, and the label it wrote into the box never reached the caller.
+    expect(onPick).toHaveBeenCalledWith('NRN');
     expect(onQueryChange.mock.calls.map(([query]) => query as string)).toStrictEqual(['', 'n']);
   });
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 import { serveHarness } from './form-sheet/serve';
 import type { Harness } from './form-sheet/serve';
@@ -70,11 +70,6 @@ function colorOf(page: Page, token: string) {
   }, token);
 }
 
-const shadowOf = (locator: Locator) => locator.evaluate((el) => getComputedStyle(el).boxShadow);
-
-/** Longer than the cue's shadow and edge transition. */
-const SETTLE = 400;
-
 // The foot's hairline carries the cue: `ink-ghost` in dark, `line-bright` in light.
 // oxlint-disable-next-line vitest/prefer-each -- Playwright has no `each`; this is its pattern
 for (const [theme, cue] of [
@@ -90,26 +85,23 @@ for (const [theme, cue] of [
     expect(ghost).not.toBe(line);
 
     // At open the list runs on below the foot.
-    await page.waitForTimeout(SETTLE);
     await expect(foot(page)).toHaveAttribute('data-continues');
     await expect(foot(page)).toHaveCSS('border-top-color', ghost);
-    expect(await shadowOf(foot(page))).not.toBe('none');
+    await expect(foot(page)).not.toHaveCSS('box-shadow', 'none');
     await expect(search(page)).not.toHaveAttribute('data-scrolled');
-    expect(await shadowOf(search(page))).toBe('none');
+    await expect(search(page)).toHaveCSS('box-shadow', 'none');
 
     // Scrolled from its top, the search box takes the pinned header's shadow.
     await scrollListTo(page, 64);
-    await page.waitForTimeout(SETTLE);
     await expect(search(page)).toHaveAttribute('data-scrolled');
-    expect(await shadowOf(search(page))).not.toBe('none');
+    await expect(search(page)).not.toHaveCSS('box-shadow', 'none');
     await expect(foot(page)).toHaveAttribute('data-continues');
 
     // At its end the foot's cue goes.
     await scrollListTo(page, 10_000);
-    await page.waitForTimeout(SETTLE);
     await expect(foot(page)).not.toHaveAttribute('data-continues');
     await expect(foot(page)).toHaveCSS('border-top-color', line);
-    expect(await shadowOf(foot(page))).toBe('none');
+    await expect(foot(page)).toHaveCSS('box-shadow', 'none');
 
     // Showing the archive lengthens the list, so the cue comes back.
     await projectList(page)

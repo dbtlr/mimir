@@ -349,6 +349,9 @@ function EditSheetSample() {
   );
 }
 
+/** The switcher sample's one retired project, behind its action row. */
+const KIT_RETIRED = { id: 'OLD', title: 'Retired' };
+
 const KIT_PROJECTS = [
   { id: 'MMR', title: 'Mimir' },
   { id: 'NRN', title: 'Norn' },
@@ -380,11 +383,14 @@ function RecordSwitcherSample() {
   const [query, setQuery] = useState('');
   const [showRetired, setShowRetired] = useState(false);
   const needle = query.trim().toLowerCase();
-  const shown = KIT_PROJECTS.filter(
-    (p) => p.id.toLowerCase().includes(needle) || p.title.toLowerCase().includes(needle),
-  );
+  const searching = needle !== '';
+  const matches = (p: { id: string; title: string }) =>
+    p.id.toLowerCase().includes(needle) || p.title.toLowerCase().includes(needle);
+  const shown = KIT_PROJECTS.filter(matches);
+  // As in the switcher: a search lists a matching retired row directly, with no action row.
+  const retired = [KIT_RETIRED].filter((p) => (searching ? matches(p) : showRetired));
   // The retired row can be chosen too, so the button names it as well.
-  const chosen = [...KIT_PROJECTS, { id: 'OLD', title: 'Retired' }].find((p) => p.id === project);
+  const chosen = [...KIT_PROJECTS, KIT_RETIRED].find((p) => p.id === project);
   return (
     <Sample label="record switcher · a header button's picker (the project switcher)">
       <div className="w-[260px]">
@@ -429,20 +435,24 @@ function RecordSwitcherSample() {
             </RecordSwitcherGroup>
           )}
           {/* An action row: it runs onAction and keeps the popup open. */}
-          <RecordSwitcherAction
-            action="retired"
-            label={`${showRetired ? 'Hide' : 'Show'} retired · 1`}
-          >
-            <span className="text-meta font-medium text-ink-dim">
-              {showRetired ? 'Hide' : 'Show'} retired · 1
-            </span>
-          </RecordSwitcherAction>
-          {showRetired && (
-            <RecordSwitcherGroup label="Retired" labelHidden>
-              <RecordSwitcherItem value="OLD" label="Retired">
-                <span className="w-10 shrink-0 font-mono font-bold text-ink-dim">OLD</span>{' '}
-                <span className="min-w-0 flex-1 truncate text-ink-dim">Retired</span>
-              </RecordSwitcherItem>
+          {!searching && (
+            <RecordSwitcherAction
+              action="retired"
+              label={`${showRetired ? 'Hide' : 'Show'} retired · 1`}
+            >
+              <span className="text-meta font-medium text-ink-dim">
+                {showRetired ? 'Hide' : 'Show'} retired · 1
+              </span>
+            </RecordSwitcherAction>
+          )}
+          {retired.length > 0 && (
+            <RecordSwitcherGroup label="Retired" labelHidden={!searching}>
+              {retired.map((p) => (
+                <RecordSwitcherItem key={p.id} value={p.id} label={p.title}>
+                  <span className="w-10 shrink-0 font-mono font-bold text-ink-dim">{p.id}</span>{' '}
+                  <span className="min-w-0 flex-1 truncate text-ink-dim">{p.title}</span>
+                </RecordSwitcherItem>
+              ))}
             </RecordSwitcherGroup>
           )}
         </RecordSwitcher>
