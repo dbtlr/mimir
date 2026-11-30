@@ -119,6 +119,14 @@ export function ComboboxButton({
   );
 }
 
+/**
+ * A trigger with no look of its own, for a header button that draws its own
+ * (the project switcher): the popup's behavior, the button's markup.
+ */
+export function ComboboxPlainTrigger(props: ComponentProps<typeof SdkComboboxTrigger>) {
+  return <SdkComboboxTrigger {...props} />;
+}
+
 /** The popup, as wide as the input. */
 export function ComboboxContent({
   className,

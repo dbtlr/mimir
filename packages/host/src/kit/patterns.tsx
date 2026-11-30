@@ -19,7 +19,12 @@ import { NavigationDrawer } from '../components/patterns/navigation-drawer';
 import { toast } from '../components/patterns/notice';
 import { NoticeBanner } from '../components/patterns/notice-banner';
 import { Reason } from '../components/patterns/reason';
-import { RecordPicker } from '../components/patterns/record-picker';
+import {
+  RecordPicker,
+  RecordSwitcher,
+  RecordSwitcherGroup,
+  RecordSwitcherItem,
+} from '../components/patterns/record-picker';
 import {
   Walkthrough,
   WalkthroughBack,
@@ -55,6 +60,7 @@ export function PatternsKit() {
       <FormSheetSample />
       <EditSheetSample />
       <RecordPickerSample />
+      <RecordSwitcherSample />
       <ComposerSample />
       <WalkthroughSample />
       <NavigationDrawerSample />
@@ -362,6 +368,61 @@ function RecordPickerSample() {
           searchLabel="Find a project"
           emptyText="No projects match."
         />
+      </div>
+    </Sample>
+  );
+}
+
+function RecordSwitcherSample() {
+  const [project, setProject] = useState('MMR');
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const needle = query.trim().toLowerCase();
+  const shown = KIT_PROJECTS.filter(
+    (p) => p.id.toLowerCase().includes(needle) || p.title.toLowerCase().includes(needle),
+  );
+  const chosen = KIT_PROJECTS.find((p) => p.id === project);
+  return (
+    <Sample label="record switcher · a header button's picker (the project switcher)">
+      <div className="w-[260px]">
+        <RecordSwitcher
+          value={project}
+          onPick={setProject}
+          open={open}
+          onOpenChange={setOpen}
+          query={query}
+          onQueryChange={setQuery}
+          searchLabel="Find a project"
+          listLabel="Projects"
+          buttonClassName="flex w-full items-center gap-2 rounded-lg bg-well-850 px-3 py-2 text-left inset-ring inset-ring-ink-dim hover:bg-well-800 focus-visible:outline-2 focus-visible:outline-accent"
+          button={
+            <>
+              <span className="font-mono text-meta font-bold text-ink-bright">{chosen?.id}</span>{' '}
+              <span className="min-w-0 flex-1 truncate text-label font-semibold text-ink-bright">
+                {chosen?.title}
+              </span>
+            </>
+          }
+          footer={
+            <button
+              type="button"
+              className="w-full rounded-md px-2 py-2 text-left text-meta font-medium text-ink-dim hover:bg-line/50 hover:text-ink-bright"
+            >
+              + New project
+            </button>
+          }
+        >
+          {shown.length > 0 && (
+            <RecordSwitcherGroup label="Recent">
+              {shown.map((p) => (
+                <RecordSwitcherItem key={p.id} value={p.id} label={p.title}>
+                  <span className="w-10 shrink-0 font-mono font-bold text-ink-bright">{p.id}</span>{' '}
+                  <span className="min-w-0 flex-1 truncate">{p.title}</span>
+                </RecordSwitcherItem>
+              ))}
+            </RecordSwitcherGroup>
+          )}
+        </RecordSwitcher>
       </div>
     </Sample>
   );
