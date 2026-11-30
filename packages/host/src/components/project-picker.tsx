@@ -104,10 +104,11 @@ export function ProjectPicker({
   // narrows it to projects; a search shows its archived matches under their heading.
   const searching = query.trim() !== '';
   const showAll = !searching;
+  // A search also lists the archive, so its read counts while one is typed.
   const message = projectListMessage({
-    failed: projects.isError,
+    failed: projects.isError || (searching && archived.isError),
     hasRows: pinned.length + rest.length > 0 || archivedRows.length > 0,
-    loading: projects.isPending,
+    loading: projects.isPending || (searching && archived.isPending),
     query,
   });
 

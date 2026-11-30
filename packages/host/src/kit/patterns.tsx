@@ -383,7 +383,8 @@ function RecordSwitcherSample() {
   const shown = KIT_PROJECTS.filter(
     (p) => p.id.toLowerCase().includes(needle) || p.title.toLowerCase().includes(needle),
   );
-  const chosen = KIT_PROJECTS.find((p) => p.id === project);
+  // The retired row can be chosen too, so the button names it as well.
+  const chosen = [...KIT_PROJECTS, { id: 'OLD', title: 'Retired' }].find((p) => p.id === project);
   return (
     <Sample label="record switcher · a header button's picker (the project switcher)">
       <div className="w-[260px]">

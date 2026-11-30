@@ -42,7 +42,11 @@ export function LeadingMark({ children }: { children: ReactNode }) {
   );
 }
 
-/** What a project list says in place of rows, or undefined when it has rows or nothing to say. */
+/**
+ * What a project list says in place of rows, or undefined when it has rows or
+ * nothing to say. A read that failed or is loading speaks before a search, so a
+ * search never reports no match for projects that have not arrived.
+ */
 export function projectListMessage(input: {
   query: string;
   hasRows: boolean;
@@ -53,14 +57,14 @@ export function projectListMessage(input: {
   if (hasRows) {
     return undefined;
   }
-  const typed = query.trim();
-  if (typed !== '') {
-    return `No project matches “${typed}”.`;
-  }
   if (failed) {
     return 'Couldn’t load the projects.';
   }
-  return loading ? 'Loading projects…' : undefined;
+  if (loading) {
+    return 'Loading projects…';
+  }
+  const typed = query.trim();
+  return typed === '' ? undefined : `No project matches “${typed}”.`;
 }
 
 /**

@@ -411,6 +411,35 @@ describe('switcher search', () => {
     expect(screen.queryByText(/No project matches/)).toBeNull();
   });
 
+  it('says the archive is still loading, not that nothing matches, while only it could match', async () => {
+    const shown = vi.mocked(projects).getMockImplementation();
+    const held = Promise.withResolvers<EngineNode[]>();
+    vi.mocked(projects).mockImplementation(async (args) =>
+      args.data.status === 'archived' ? held.promise : (shown as NonNullable<typeof shown>)(args),
+    );
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await userEvent.keyboard('reti');
+    expect(screen.getByText('Loading projects…')).toBeInTheDocument();
+    expect(screen.queryByText(/No project matches/)).toBeNull();
+    held.resolve([OLD]);
+    await expect(within(listbox()).findByRole('option', { name: /^OLD/ })).resolves.toBeVisible();
+  });
+
+  it('says the projects could not load, not that nothing matches, when the archive read fails', async () => {
+    const shown = vi.mocked(projects).getMockImplementation();
+    vi.mocked(projects).mockImplementation(async (args) =>
+      args.data.status === 'archived'
+        ? Promise.reject(new Error('unreachable'))
+        : (shown as NonNullable<typeof shown>)(args),
+    );
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await userEvent.keyboard('reti');
+    await expect(screen.findByText('Couldn’t load the projects.')).resolves.toBeInTheDocument();
+    expect(screen.queryByText(/No project matches/)).toBeNull();
+  });
+
   it('says the list is unavailable when the read fails', async () => {
     unreachable();
     await renderInRouter(
