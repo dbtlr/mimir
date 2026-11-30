@@ -1,44 +1,59 @@
-import { SEED_KIND_VALUES } from '@mimir/contract';
-import type { EngineNode, SeedKind, SeedLane } from '@mimir/contract';
+import type { NodeRef } from '@mimir/contract';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
-import type { ReactNode } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useMemo, useRef, useState } from 'react';
 
 import { seedQuery, upstreamTasksQuery } from '../api/browse-queries';
-import type { EngineSeed } from '../api/browse-queries';
+import type { EngineSeedDetail } from '../api/browse-queries';
 import { isNotFound } from '../api/errors';
 import { nodeQuery } from '../api/node-queries';
-import { useUpdateSeed } from '../api/seed-mutations';
+import { browserTimeZone } from '../api/queries';
 import { projectsQuery } from '../api/shell-queries';
-import { DescriptionSection, MetaRow } from '../components/node-record';
+import { LinkifiedText } from '../components/linkified-text';
 import { OfflineBanner } from '../components/offline-banner';
-import { RailSection, RecordLayout, RecordPending } from '../components/record-layout';
-import type { RailChip } from '../components/record-layout';
-import { SeedKindChip } from '../components/seed-kind-chip';
+import type { ActionMenuAction } from '../components/patterns/action-menu';
+import { FACT_LINK_CLASS, Fact, Facts } from '../components/patterns/facts';
+import { DayFolds } from '../components/patterns/feed/day-fold';
+import { ThreadDot, ThreadEvent } from '../components/patterns/feed/thread';
+import { RecordHeader } from '../components/patterns/record-header';
+import type { TrailStep } from '../components/patterns/record-header';
+import { RecordTabs } from '../components/patterns/record-tabs';
+import type { RecordTab } from '../components/patterns/record-tabs';
+import { RecordMore, moreEntries } from '../components/record-head';
+import { RecordPending } from '../components/record-layout';
+import { SeedCall } from '../components/seed-call';
+import type { SpawnedTask } from '../components/seed-call';
+import { SEED_KIND_OPTIONS } from '../components/seed-capture';
+import { SeedEditSheet } from '../components/seed-edit-sheet';
+import { SEED_CHIP_CLASS, SeedKindChip } from '../components/seed-kind-chip';
 import { SeedPromoteSheet } from '../components/seed-promote-sheet';
-import { SeedVerbs } from '../components/seed-verbs';
-import { LaneBadge, StatusBadge, StatusLineId } from '../components/status-badge';
-import { ActionButton } from '../components/ui/action-button';
+import { LaneBadge } from '../components/status-badge';
+import { FactTime, TaskDescription } from '../components/task-page';
 import { Skeleton } from '../components/ui/skeleton';
+import { DetailsSection, RecordColumn, RelationRow } from '../components/work-page';
 import { copyText } from '../lib/clipboard';
-import { cn } from '../lib/cn';
 import { connectivity } from '../lib/connectivity';
+import { foldByDay } from '../lib/day-folds';
 import { projectKeyOf } from '../lib/project-key';
-import { proseEdit } from '../lib/prose';
 import { useRememberRecord } from '../lib/recent-records';
-import { nodeLink, seedIdOf, seedPath } from '../lib/record-url';
+import { seedIdOf, seedPath } from '../lib/record-url';
 import { laneOf } from '../lib/seed-lanes';
-import { STATUS_META, isSettledTask, recordStanding } from '../lib/status';
-import { ago, calendarDate } from '../lib/time';
+import { seedLaneWord, seedTimeline } from '../lib/seed-page';
+import type { SeedTimelineRow } from '../lib/seed-page';
+import { isSettledTask } from '../lib/status';
+import { shippedTime } from '../lib/work-page';
 import { seedRoute } from '../router';
 import { NotFoundPage } from './not-found';
 
 /**
- * `/p/$key/s$seq` — a seed's own page (ADR 0013, v0.23 refinement; MMR-451).
- * It reads as a request, then asks for a decision: who asks whom, the body,
- * what came of it, and the triage verbs the seed's lane offers. A suffix off
- * the seed grammar shows the not-found state without a lookup.
+ * `/p/$key/s$seq` — a seed's own page (ADR 0013, v0.23 refinement; MMR-451),
+ * on the record patterns (ADR 0019, MMR-814 refinement): the record header
+ * over Work, Details, and Timeline in the one page column. Work leads with
+ * the Your call card, which holds the triage verbs while the seed waits on a
+ * decision, or the outcome banner once it has settled; then the description
+ * and what came of it. A seed has no container, so the sidebar keeps the
+ * project. A suffix off the seed grammar shows the not-found state without a
+ * lookup.
  */
 export function SeedPage() {
   const { key, seq } = seedRoute.useParams();
@@ -53,83 +68,32 @@ export function SeedPage() {
   return <SeedRecord key={seedId} seedId={seedId} />;
 }
 
-/** A seed is editable until a terminal verb freezes it. */
-const isLive = (seed: EngineSeed): boolean => laneOf(seed) !== 'settled';
+/** The seed page's tabs; Work, the first, is the default. */
+type SeedTab = 'work' | 'details' | 'timeline';
 
-/** The lane as the page head names it; a settled seed names how it ended. */
-function laneLabel(seed: EngineSeed): string {
-  switch (laneOf(seed)) {
-    case 'untriaged': {
-      return 'Untriaged';
-    }
-    case 'ready': {
-      return 'Ready to resolve';
-    }
-    case 'promoted': {
-      return 'Promoted';
-    }
-    case 'parked': {
-      return 'Parked';
-    }
-    default: {
-      return seed.lifecycle === 'rejected' ? 'Rejected' : 'Resolved';
-    }
-  }
+/** A seed is editable until a terminal verb freezes it. */
+const isLive = (seed: EngineSeedDetail): boolean => laneOf(seed) !== 'settled';
+
+/** A seed kind as a sentence-case word, as the seed form names it. */
+const kindWord = (kind: EngineSeedDetail['kind']): string =>
+  SEED_KIND_OPTIONS.find((option) => option.value === kind)?.label ?? kind;
+
+/** The trail above a seed: its project, then the project's Seeds list. */
+function seedTrail(projectKey: string, projectLabel: string): TrailStep[] {
+  return [
+    { key: projectKey, label: projectLabel, to: { params: { key: projectKey }, to: '/p/$key' } },
+    { key: 'seeds', label: 'Seeds', to: { params: { key: projectKey }, to: '/p/$key/seeds' } },
+  ];
 }
 
-/** The decision block's wash, keyed to the lane that asks for it. */
-const DECISION_BOX: Record<Exclude<SeedLane, 'settled'>, { box: string; label: string }> = {
-  parked: { box: 'bg-well-850 inset-ring-line-bright', label: 'text-ink-dim' },
-  promoted: { box: 'bg-well-850 inset-ring-line-bright', label: 'text-ink-dim' },
-  ready: { box: 'bg-attention/8 inset-ring-attention/30', label: 'text-attention' },
-  untriaged: { box: 'bg-accent/6 inset-ring-accent/30', label: 'text-accent-foreground' },
-};
-
-/** A project as the request card names it: its title, then its key. */
-function ProjectName({ id, title }: { id: string; title?: string }) {
+/** "From `KEY`": another board filed the seed. */
+function FromChip({ requester }: { requester: string }) {
   return (
-    <span className="inline-flex items-baseline gap-1.5">
-      <span aria-hidden className="size-2 self-center rounded-[2px] inset-ring inset-ring-accent" />
-      {title !== undefined && <span className="font-semibold text-ink-bright">{title}</span>}
-      <span className="font-mono text-ink-dim">{id}</span>
+    <span className={`${SEED_CHIP_CLASS} font-sans`}>
+      From&nbsp;<span className="font-mono">{requester}</span>
     </span>
   );
 }
-
-/** Who asks whom: the requesting board asks the owning board, or you ask it. */
-function RequestCard({
-  seed,
-  titleOf,
-}: {
-  seed: EngineSeed;
-  titleOf: (key: string) => string | undefined;
-}) {
-  const requester = seed.requester;
-  return (
-    <div
-      role="group"
-      aria-label="Request"
-      className="flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-well-850 px-3.5 py-2.5 text-meta inset-ring inset-ring-line"
-    >
-      {requester === null ? (
-        <span className="font-semibold text-ink-bright">You</span>
-      ) : (
-        <ProjectName id={requester} title={titleOf(requester)} />
-      )}
-      <span className="text-ink-dim">{requester === null ? 'ask' : 'asks'}</span>
-      <ProjectName id={seed.project} title={titleOf(seed.project)} />
-      <span className="ml-auto text-tag text-ink-dim">
-        filed {calendarDate(seed.createdAt)} · {ago(seed.createdAt)}
-      </span>
-    </div>
-  );
-}
-
-/** A task as a node read serves it: what its standing and row read. */
-type OutcomeNode = Pick<EngineNode, 'completedAt' | 'status' | 'title' | 'type' | 'updatedAt'>;
-
-/** One task that came of the seed: its state, linked to its page. */
-type Outcome = { id: string; node?: OutcomeNode; upstream: boolean };
 
 /** Whether the read of the tasks naming the seed upstream has answered. */
 type UpstreamRead = 'pending' | 'failed' | 'answered';
@@ -141,230 +105,151 @@ function upstreamReadOf(read: { data?: unknown; isError: boolean }): UpstreamRea
   return read.isError ? 'failed' : 'pending';
 }
 
+/** A row of What came of it; a task naming the seed upstream says so, as a spawned one does not. */
+type OutcomeRef = { ref: NodeRef; relation?: string };
+
 /**
- * What came of the seed: the tasks promoted from it, then the tasks on any
- * board that name it as upstream. A spawned row links before its task loads.
- * "Nothing yet" waits for the upstream read to answer, so a slow or failed
- * read never claims that nothing waits on the seed.
+ * What came of it: the tasks promoted from the seed, then the tasks on any
+ * board that name it as upstream, each a stacked relation row. An upstream
+ * row ends on "waits on it", or "named it upstream" once its task settles,
+ * so it never reads as a task the seed became. A spawned row links by its ID
+ * before its task loads. "Nothing yet" waits for the upstream
+ * read to answer, so a slow or failed read never claims that nothing waits on
+ * the seed.
  */
 function OutcomeSection({
-  outcomes,
+  refs,
   upstreamRead,
 }: {
-  outcomes: readonly Outcome[];
+  refs: readonly OutcomeRef[];
   upstreamRead: UpstreamRead;
 }) {
   return (
-    <section aria-label="What came of it" className="flex flex-col gap-1.5">
-      <h2 className="microlabel border-b border-line pb-1.5 text-ink-dim">What came of it</h2>
-      {outcomes.length === 0 && upstreamRead === 'pending' && <Skeleton className="h-5 w-2/3" />}
-      {outcomes.length === 0 && upstreamRead === 'answered' && (
-        <p className="text-xs text-ink-dim">
+    <DetailsSection
+      title="What came of it"
+      count={refs.length > 0 ? refs.length : undefined}
+      ruled={false}
+    >
+      {refs.length === 0 && upstreamRead === 'pending' && <Skeleton className="h-5 w-2/3" />}
+      {refs.length === 0 && upstreamRead === 'answered' && (
+        <p className="text-body text-ink">
           Nothing yet. No task has been promoted from this seed, and none waits on it.
         </p>
       )}
-      {outcomes.length > 0 && (
-        <ul className="flex flex-col gap-0.5">
-          {outcomes.map(({ id, node, upstream }) => (
-            <li key={id}>
-              <Link
-                {...nodeLink(id)}
-                className="flex min-w-0 items-center gap-2 rounded-sm px-1 py-1 text-xs text-ink transition-colors hover:bg-well-800 focus-visible:outline-2 focus-visible:outline-accent"
-              >
-                <span className="shrink-0 font-mono text-mono-id text-accent-foreground">{id}</span>
-                <span className="min-w-0 flex-1 truncate">{node?.title}</span>
-                {upstream && node !== undefined && (
-                  <span className="microlabel shrink-0 text-ink-dim">
-                    {isSettledTask(node) ? 'named it upstream' : 'waits on it'}
-                  </span>
-                )}
-                {node !== undefined && (
-                  <StatusBadge
-                    status={node.status}
-                    label={recordStanding(node)}
-                    className="shrink-0"
-                  />
-                )}
-              </Link>
-            </li>
+      {refs.length > 0 && (
+        <div>
+          {refs.map(({ ref, relation }) => (
+            <RelationRow key={ref.id} refNode={ref} relation={relation} stacked />
           ))}
-        </ul>
+        </div>
       )}
       {upstreamRead === 'failed' && (
-        <p className="text-xs text-ink-dim">Couldn’t check which tasks wait on this seed.</p>
+        <p className="mt-2 text-meta text-ink-dim">Couldn’t check which tasks wait on this seed.</p>
       )}
-    </section>
+    </DetailsSection>
   );
 }
 
-/** The one sentence the decision block opens with, by lane. */
-function decisionPrompt(
-  seed: EngineSeed,
-  ownerTitle: string,
-  spawned: readonly (OutcomeNode | undefined)[],
-): string {
-  const lane = laneOf(seed);
-  if (lane === 'untriaged') {
-    return `Promote it into work on the ${ownerTitle} board, reject it with a reason, or park it for later.`;
-  }
-  if (lane === 'parked') {
-    return `It is set aside, so it no longer counts as untriaged. Unpark it to decide now, or promote it into work on the ${ownerTitle} board.`;
-  }
-  if (lane === 'ready') {
-    const only = spawned.length === 1 ? spawned[0] : undefined;
-    const settled =
-      only === undefined
-        ? 'Every task it spawned has settled.'
-        : `Its only task was ${STATUS_META[only.status].label.toLowerCase()}.`;
-    return `${settled} Resolve the seed, or promote it again.`;
-  }
-  return 'Its work is under way. Promote it again for more, or reject it with a reason.';
-}
-
-type SeedEdit = { title?: string; kind?: SeedKind; description?: string | null };
-
-/**
- * Only the fields an edit changed. A seed filed before the title cap keeps
- * its long title through an edit of its kind or body, because an unchanged
- * title is never sent back for the server to re-check.
- */
-function changedFields(
-  seed: EngineSeed,
-  next: { title: string; kind: SeedKind; description: string },
-): SeedEdit {
-  const fields: SeedEdit = {};
-  if (next.title !== seed.title) {
-    fields.title = next.title;
-  }
-  if (next.kind !== seed.kind) {
-    fields.kind = next.kind;
-  }
-  if (next.description !== (seed.description ?? '')) {
-    const description = proseEdit(next.description, seed.description);
-    if (description !== undefined) {
-      fields.description = description;
-    }
-  }
-  return fields;
-}
-
-/** The seed's title, kind, and body, edited in place of the page body. */
-function SeedEditForm({
+/** Details: what kind of seed it is, who asked, the owning board, and its dates. */
+function DetailsTab({
   seed,
-  submitting,
-  onSave,
-  onCancel,
+  titleOf,
 }: {
-  seed: EngineSeed;
-  submitting: boolean;
-  onSave: (fields: SeedEdit) => void;
-  onCancel: () => void;
+  seed: EngineSeedDetail;
+  titleOf: (key: string) => string | undefined;
 }) {
-  const [title, setTitle] = useState(seed.title);
-  const [kind, setKind] = useState<SeedKind>(seed.kind);
-  const [description, setDescription] = useState(seed.description ?? '');
-  const field =
-    'rounded-[9px] border border-line-bright bg-well-900 px-3 py-2 text-body text-ink caret-accent outline-none focus-visible:border-accent/60';
-  const label = 'microlabel text-ink-dim';
+  const requester = seed.requester;
   return (
-    <form
-      className="flex flex-col gap-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSave(changedFields(seed, { description: description.trim(), kind, title: title.trim() }));
-      }}
-    >
-      <label className="flex flex-col gap-1.5">
-        <span className={label}>Title</span>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} className={field} />
-      </label>
-      <label className="flex flex-col gap-1.5 self-start">
-        <span className={label}>Kind</span>
-        <select
-          value={kind}
-          onChange={(e) => {
-            const next = SEED_KIND_VALUES.find((k) => k === e.target.value);
-            if (next !== undefined) {
-              setKind(next);
-            }
-          }}
-          className={field}
-        >
-          {SEED_KIND_VALUES.map((k) => (
-            <option key={k} value={k}>
-              {k}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex flex-col gap-1.5">
-        <span className={label}>Description</span>
-        <textarea
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          className={cn(field, 'min-h-40 resize-y leading-[1.7]')}
-        />
-      </label>
-      <div className="flex items-center gap-2">
-        <ActionButton type="submit" size="sm" disabled={submitting || title.trim() === ''}>
-          Save
-        </ActionButton>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded px-2 py-1 text-xs text-ink-dim hover:text-ink"
-        >
-          Cancel
-        </button>
-      </div>
-    </form>
+    <Facts>
+      <Fact label="Kind">{kindWord(seed.kind)}</Fact>
+      <Fact label="Requested by">
+        {requester === null ? (
+          'You'
+        ) : (
+          <Link to="/p/$key" params={{ key: requester }} className={FACT_LINK_CLASS}>
+            <span className="font-mono [font-size-adjust:var(--mono-adjust)]">{requester}</span>
+            {titleOf(requester) !== undefined && ` ${titleOf(requester) ?? ''}`}
+          </Link>
+        )}
+      </Fact>
+      <Fact label="Project">
+        <Link to="/p/$key" params={{ key: seed.project }} className={FACT_LINK_CLASS}>
+          {titleOf(seed.project) ?? seed.project}
+        </Link>
+      </Fact>
+      <Fact label="Filed">
+        <FactTime at={seed.createdAt} />
+      </Fact>
+      <Fact label="Updated">
+        <FactTime at={seed.updatedAt} />
+      </Fact>
+    </Facts>
   );
 }
 
-/** The seed's Edit and Copy link. */
-function ActionsPanel({
-  seed,
-  offline,
-  onEdit,
-}: {
-  seed: EngineSeed;
-  offline: boolean;
-  onEdit: (() => void) | null;
-}) {
+/** One timeline row: the move, the task it became or its reason, and its time. */
+function TimelineRow({ row, zone }: { row: SeedTimelineRow; zone: string }) {
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {onEdit !== null && isLive(seed) && (
-        <ActionButton size="sm" variant="outline" disabled={offline} onClick={onEdit}>
-          Edit
-        </ActionButton>
-      )}
-      <ActionButton
-        size="sm"
-        variant="outline"
-        onClick={() =>
-          void copyText(`${globalThis.location.origin}${seedPath(seed.id)}`, {
-            copied: `Copied the link to ${seed.id}`,
-            failed: `Couldn't copy the link to ${seed.id}.`,
-          })
-        }
-      >
-        Copy link
-      </ActionButton>
-    </div>
+    <ThreadEvent dot={<ThreadDot className={row.dot} />} time={shippedTime(row.at, zone)}>
+      <p>
+        <span className="font-medium text-ink-bright">{row.label}</span>
+        {row.became !== undefined && (
+          <>
+            {' '}
+            <span className="font-mono text-meta text-ink-dim">{row.became}</span>
+          </>
+        )}
+        {row.reason !== undefined && (
+          <span className="text-ink-dim">
+            {' — '}
+            <LinkifiedText>{row.reason}</LinkifiedText>
+          </span>
+        )}
+      </p>
+    </ThreadEvent>
   );
 }
 
-function DetailsPanel({ seed }: { seed: EngineSeed }) {
-  return (
-    <dl className="flex flex-col gap-1">
-      <MetaRow label="Kind">{seed.kind}</MetaRow>
-      <MetaRow label="Filed">
-        {calendarDate(seed.createdAt)} · {ago(seed.createdAt)}
-      </MetaRow>
-      <MetaRow label="Project">{seed.project}</MetaRow>
-      <MetaRow label="Link">{seedPath(seed.id)}</MetaRow>
-    </dl>
+/** A row keyed for its day's fold. */
+function timelineRow(row: SeedTimelineRow, zone: string) {
+  return <TimelineRow key={row.key} row={row} zone={zone} />;
+}
+
+/** Timeline: the seed's filing and lane changes, folded by day, newest first. Seeds take no notes. */
+function TimelineTab({ rows }: { rows: readonly SeedTimelineRow[] }) {
+  const zone = browserTimeZone();
+  const days = useMemo(
+    () =>
+      foldByDay(rows.toReversed(), {
+        at: (row) => row.at,
+        row: (row) => timelineRow(row, zone),
+        zone,
+      }),
+    [rows, zone],
   );
+  return <DayFolds days={days} cap={Number.POSITIVE_INFINITY} thread />;
+}
+
+/** More: Edit while the seed is live, then Copy link. */
+function moreActions(
+  seed: EngineSeedDetail,
+  offline: boolean,
+  onEdit: () => void,
+): ActionMenuAction[][] {
+  const edit: ActionMenuAction[] = isLive(seed)
+    ? [{ disabled: offline, key: 'edit', kind: 'action', label: 'Edit', onSelect: onEdit }]
+    : [];
+  const copy: ActionMenuAction = {
+    key: 'copy-link',
+    kind: 'action',
+    label: 'Copy link',
+    onSelect: () =>
+      void copyText(`${globalThis.location.origin}${seedPath(seed.id)}`, {
+        copied: `Copied the link to ${seed.id}`,
+        failed: `Couldn't copy the link to ${seed.id}.`,
+      }),
+  };
+  return [edit, [copy]];
 }
 
 function SeedRecord({ seedId }: { seedId: string }) {
@@ -372,10 +257,12 @@ function SeedRecord({ seedId }: { seedId: string }) {
   const projects = useQuery(projectsQuery);
   const upstream = useQuery(upstreamTasksQuery(seedId));
   const spawnedIds = seed.data?.spawned ?? [];
-  const spawned = useQueries({ queries: spawnedIds.map((id) => nodeQuery(id)) });
-  const update = useUpdateSeed(seedId);
+  const spawnedReads = useQueries({ queries: spawnedIds.map((id) => nodeQuery(id)) });
+  const { tab: asked } = seedRoute.useSearch();
+  const navigate = useNavigate({ from: seedRoute.fullPath });
   const [editing, setEditing] = useState(false);
-  const [promoting, setPromoting] = useState<EngineSeed | null>(null);
+  const [promoting, setPromoting] = useState(false);
+  const more = useRef<HTMLButtonElement>(null);
   const conn = connectivity([seed]);
   const data = seed.data;
   useRememberRecord(data && { id: seedId, kind: 'seed', project: data.project, title: data.title });
@@ -395,122 +282,108 @@ function SeedRecord({ seedId }: { seedId: string }) {
   const offline = conn.offline;
   const titleOf = (key: string) => projects.data?.find((p) => p.id === key)?.title;
   const ownerTitle = titleOf(data.project) ?? data.project;
-  const spawnedNodes = spawned.map((q) => q.data);
-  const outcomes: Outcome[] = [
-    ...spawnedIds.map((id, i) => ({ id, node: spawnedNodes[i], upstream: false })),
+  const spawned: SpawnedTask[] = spawnedIds.map((id, i) => ({
+    id,
+    status: spawnedReads[i]?.data?.status,
+  }));
+  const refs: OutcomeRef[] = [
+    ...spawnedIds.map((id, i): OutcomeRef => {
+      const node = spawnedReads[i]?.data;
+      return { ref: node === undefined ? { id } : { id, status: node.status, title: node.title } };
+    }),
     ...(upstream.data?.items ?? [])
       .filter((n) => !spawnedIds.includes(n.id))
-      .map((n) => ({ id: n.id, node: n, upstream: true })),
+      .map((n): OutcomeRef => ({
+        ref: { id: n.id, status: n.status, title: n.title },
+        relation: isSettledTask(n) ? 'named it upstream' : 'waits on it',
+      })),
   ];
-
-  async function save(fields: SeedEdit) {
-    if (Object.keys(fields).length === 0) {
-      setEditing(false);
-      return;
-    }
-    try {
-      await update.mutateAsync(fields);
-      setEditing(false);
-    } catch {
-      // toasted by the hook; keep the editor open
-    }
-  }
-
-  const actions = (
-    <ActionsPanel seed={data} offline={offline} onEdit={editing ? null : () => setEditing(true)} />
-  );
-  const details = <DetailsPanel seed={data} />;
-  const chips: RailChip[] = [
-    { content: actions, label: 'Actions' },
-    { content: details, label: 'Details' },
-  ];
-  const rail = (
-    <>
-      <RailSection label="Actions">{actions}</RailSection>
-      <RailSection label="Details">{details}</RailSection>
-    </>
-  );
-
-  const crumb =
-    'rounded-sm font-mono text-tag wrap-anywhere text-accent-foreground transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-accent';
+  const timeline = seedTimeline(data);
   const fromOtherBoard = data.requester !== null && data.requester !== data.project;
-  const lane = laneOf(data);
-  const head = (
-    <header className="flex flex-col gap-1.5">
-      <nav aria-label="Path" className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-        <Link to="/p/$key" params={{ key: data.project }} className={crumb}>
-          {ownerTitle}
-        </Link>
-        <span aria-hidden className="text-tag text-ink-faint">
-          ›
-        </span>
-        <Link to="/p/$key/seeds" params={{ key: data.project }} className={crumb}>
-          Seeds
-        </Link>
-      </nav>
-      <div className="flex flex-wrap items-center gap-2">
-        <LaneBadge lane={lane} label={laneLabel(data)} />
-        <StatusLineId id={seedId} type="seed" />
-        <SeedKindChip kind={data.kind} />
-        {fromOtherBoard && data.requester !== null && (
-          <span className="text-tag text-ink-dim">
-            from{' '}
-            <Link to="/p/$key" params={{ key: data.requester }} className={crumb}>
-              {titleOf(data.requester) ?? data.requester}
-            </Link>
-          </span>
-        )}
-      </div>
-      <h1 className="text-dossier leading-[1.35] font-bold tracking-[-0.01em] wrap-anywhere text-ink-bright md:text-header">
-        {data.title}
-      </h1>
-    </header>
-  );
 
-  const decision: ReactNode =
-    lane === 'settled' ? null : (
-      <section
-        aria-label="Your call"
-        className={cn('flex flex-col gap-2.5 rounded-lg p-3.5 inset-ring', DECISION_BOX[lane].box)}
-      >
-        <h2 className={cn('microlabel', DECISION_BOX[lane].label)}>Your call</h2>
-        <p className="text-meta text-ink">{decisionPrompt(data, ownerTitle, spawnedNodes)}</p>
-        <SeedVerbs seed={data} onPromote={setPromoting} offline={offline} withSpawned={false} />
-      </section>
-    );
+  const tabs: RecordTab<SeedTab>[] = [
+    { label: 'Work', value: 'work' },
+    { label: 'Details', value: 'details' },
+    { count: timeline.length, label: 'Timeline', value: 'timeline' },
+  ];
+  const tab = tabs.find((t) => t.value === asked)?.value ?? 'work';
 
   return (
     <>
       <OfflineBanner {...conn} />
-      <RecordLayout
-        head={head}
-        rail={rail}
-        chips={chips}
-        className={cn(offline && 'offline-demoted')}
-      >
-        {editing ? (
-          <SeedEditForm
-            seed={data}
-            submitting={update.isPending}
-            onSave={(fields) => void save(fields)}
-            onCancel={() => setEditing(false)}
-          />
-        ) : (
-          <>
-            <RequestCard seed={data} titleOf={titleOf} />
-            <DescriptionSection description={data.description} />
-            <OutcomeSection outcomes={outcomes} upstreamRead={upstreamReadOf(upstream)} />
-            {decision}
-          </>
-        )}
-      </RecordLayout>
-      {promoting !== null && (
+      <RecordColumn offline={offline}>
+        <RecordHeader
+          trail={seedTrail(data.project, ownerTitle)}
+          title={data.title}
+          status={<LaneBadge lane={laneOf(data)} label={seedLaneWord(data)} />}
+          type="Seed"
+          recordId={seedId}
+          chips={
+            <>
+              <SeedKindChip kind={data.kind} />
+              {fromOtherBoard && data.requester !== null && <FromChip requester={data.requester} />}
+            </>
+          }
+          actions={
+            <RecordMore
+              title={data.title}
+              recordId={seedId}
+              entries={moreEntries(
+                moreActions(data, offline, () => {
+                  setEditing(true);
+                }),
+              )}
+              triggerRef={more}
+            />
+          }
+        />
+        <RecordTabs
+          tabs={tabs}
+          value={tab}
+          onSelect={(next) => {
+            void navigate({ search: { tab: next === 'work' ? undefined : next } });
+          }}
+        >
+          {tab === 'work' && (
+            <div className="flex flex-col gap-6">
+              <SeedCall
+                seed={data}
+                ownerTitle={ownerTitle}
+                spawned={spawned}
+                offline={offline}
+                onPromote={() => {
+                  setPromoting(true);
+                }}
+                moreRef={more}
+              />
+              <TaskDescription text={data.description ?? ''} />
+              <div className="border-t border-line pt-6">
+                <OutcomeSection refs={refs} upstreamRead={upstreamReadOf(upstream)} />
+              </div>
+            </div>
+          )}
+          {tab === 'details' && <DetailsTab seed={data} titleOf={titleOf} />}
+          {tab === 'timeline' && <TimelineTab rows={timeline} />}
+        </RecordTabs>
+      </RecordColumn>
+      {isLive(data) && (
+        <SeedEditSheet
+          seed={data}
+          open={editing}
+          offline={offline}
+          finalFocus={() => more.current}
+          onClose={() => {
+            setEditing(false);
+          }}
+        />
+      )}
+      {promoting && (
         <SeedPromoteSheet
-          seed={promoting}
+          seed={data}
           open
           onOpenChange={(next) => {
             if (!next) {
-              setPromoting(null);
+              setPromoting(false);
             }
           }}
           offline={offline}

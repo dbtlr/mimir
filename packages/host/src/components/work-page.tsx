@@ -297,18 +297,22 @@ export function DetailsSection({
  * phone, one from `md`), and under it the ID in mono and the status word,
  * 8 apart around a "·". A record with no title shows its ID once, in the
  * title's place. A delivery's follow-up that is a seed passes its page as
- * `to` and its lifecycle as `word`, with no status and no dot.
+ * `to` and its lifecycle as `word`, with no status and no dot. A stacked row
+ * that sits in a list of mixed relations names its own as `relation`, last on
+ * the ID line ("waits on it").
  */
 export function RelationRow({
   refNode,
   stacked = false,
   to,
   word,
+  relation,
 }: {
   refNode: NodeRef;
   stacked?: boolean;
   to?: FeedLink;
   word?: string;
+  relation?: string;
 }) {
   const status = refNode.status === undefined ? word : STATUS_META[refNode.status].label;
   if (stacked) {
@@ -334,6 +338,12 @@ export function RelationRow({
               <>
                 {titled && <span aria-hidden>·</span>}
                 <StatusWord>{status}</StatusWord>
+              </>
+            )}
+            {relation !== undefined && (
+              <>
+                <span aria-hidden>·</span>
+                <span>{relation}</span>
               </>
             )}
           </span>

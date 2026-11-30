@@ -1,16 +1,9 @@
 import { onlineManager } from '@tanstack/react-query';
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode, RefObject } from 'react';
 
 import { cn } from '../../lib/cn';
+import { useBrowserOnline } from '../../lib/connectivity';
 import { ActionButton } from '../ui/action-button';
 import { Checkbox } from '../ui/checkbox';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '../ui/collapsible';
@@ -188,9 +181,6 @@ export type FormSheetProps = {
   children: ReactNode;
 };
 
-const subscribeOnline = (onChange: () => void) => onlineManager.subscribe(onChange);
-const isOnline = () => onlineManager.isOnline();
-
 export function FormSheet({
   open,
   onClose,
@@ -213,7 +203,7 @@ export function FormSheet({
 }: FormSheetProps) {
   const desktop = useDrawerSide() === 'right';
   const returnTo = useFinalFocus(open, finalFocus);
-  const online = useSyncExternalStore(subscribeOnline, isOnline, () => true);
+  const online = useBrowserOnline();
   const disabled = commitDisabled || !online;
   const { busy, commit } = useOpening(open, pending, disabled);
   const body = useRef<HTMLDivElement>(null);
@@ -222,7 +212,7 @@ export function FormSheet({
   const noteId = useId();
   const [scrolled, setScrolled] = useState(false);
 
-  const sendable = () => !busy && !disabled && isOnline() && canCommit?.() !== false;
+  const sendable = () => !busy && !disabled && onlineManager.isOnline() && canCommit?.() !== false;
 
   const send = () => {
     if (!sendable()) {

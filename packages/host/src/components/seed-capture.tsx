@@ -31,7 +31,7 @@ export function useSeedCapture(): () => void {
 }
 
 /** A seed's kinds, in sentence case (MMR-743): the value stays the contract's word. */
-const KIND_OPTIONS = [
+export const SEED_KIND_OPTIONS = [
   { label: 'Idea', value: 'idea' },
   { label: 'Bug', value: 'bug' },
   { label: 'Feature', value: 'feature' },
@@ -126,7 +126,7 @@ function SeedForm({ open, onClose }: { open: boolean; onClose: () => void }) {
         <SegmentedControl<SeedKind>
           size="field"
           ariaLabel="Kind"
-          options={KIND_OPTIONS}
+          options={SEED_KIND_OPTIONS}
           value={kind}
           onChange={setKind}
         />

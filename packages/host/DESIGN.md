@@ -141,8 +141,7 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
   so the grey statuses read as well as the bright ones (`abandoned` as text
   measured 1.8:1 on a dark card). On a record header the status leads the
   line, then a `line-bright` hairline, then the type in words and the ID,
-  both in `ink-dim` (MMR-726; the seed head keeps the ID first
-  until MMR-732).
+  both in `ink-dim` (MMR-726).
 - **Demotion stops at `ink-dim`.** A demoted row's title (done, abandoned,
   going cold) draws in `ink-dim`, never fainter; a status word never drops
   an ink tier.
@@ -699,6 +698,27 @@ them.
 | Note card | the Card block's surface, 10 top, 16 sides, 14 bottom; its head "Note" and the time, 13 / 20 `ink-dim`, 6 above the body; the body the note's prose in `text-body`, 70ch at most | same | **adopted (MMR-728)** |
 | Long note | clamped to 12 whole lines, the clamp ending at the bottom of the twelfth line box; a fade over that last line only; then _Show all N lines_ (N its rendered text lines); a note of 12 lines or fewer shows whole, however its blocks are spaced, unless a block with no text (a rule) reaches past the room those 12 lines take; the Show N more text button flush with the note's text, pulled back below so its 44 target adds no height; focus reaching a link below the clamp opens the note; _Show less_ once open | its target 36 | **adopted (MMR-728)**; a new treatment: elsewhere clamped prose is only the header summary's plain three lines |
 | Artifacts | the Day folds, newest day first, only the latest open, every row of a day shown; each the Artifact row, its second line the kind alone, since every one is on this record; a kind-less artifact shows its title alone | same | **adopted (MMR-728)** |
+
+#### Seed page
+
+A seed's page (MMR-814) is the record header over Work, Details, and
+Timeline in the page column, in `src/routes/seed.tsx`. Its triage verbs sit
+in the Your call card at the top of Work, in `src/components/seed-call.tsx`
+on the state banner, rather than in the header.
+
+| Part | Phone (< 768) | Desktop (≥ 768) | Mark |
+| --- | --- | --- | --- |
+| Trail | the project, then Seeds (the project's Seeds list) | same | **adopted (MMR-814)** |
+| Status line | the lane's 7 dot and word (Untriaged, Ready to resolve, Promoted, Parked, Rejected, Resolved), the hairline, "Seed", the ID | same | **adopted (MMR-814)**: was the ID first, then the type |
+| Chip row | the kind chip (mono, ADR 0019 MMR-626); "From `KEY`" in the same pill, its key in mono, when another board filed the seed | same | **adopted (MMR-814)** |
+| Actions | More alone: Edit while the seed is live, then Copy link | same | **adopted (MMR-814)** |
+| Your call card | Work's first block while the seed waits on a decision, on the State banner's numbers: the lane's 7 dot, "Your call", "Filed 2d ago" at the right; one sentence of prose; then the lane's verbs 16 below it, 12 apart and wrapping, each 44 tall: the first the solid `action`, the rest outlines with an `ink-faint` edge (on the card). Untriaged: Promote, Reject…, Park…. Promoted: Promote, Reject…. Parked: Unpark, Promote. Ready to resolve: Resolve…, Promote, the card in the attention tone (its 7 `attention` dot and its edge in `attention` at 35%) | the verbs 36 tall | **adopted (MMR-814)**: the one page whose verbs sit in a Work card rather than the header |
+| Outcome banner | the card's place once the seed settles: the lane's dot and word, the date in the timeline's voice at the right, the reason from the seed's history as its prose; when it spawned tasks, a "Became" fact under the hairline ("6 tasks, all done", "1 task, abandoned") with each task's ID in mono `accent-foreground` below, each a 44 × 44 target, 12 apart. A park with a reason shows it titled Parked, with the parked verbs under it; a park with none shows the Your call card | each ID 36 tall | **adopted (MMR-814)** |
+| Work | the card, then the description at reading width ("No description." with none), then a `line` hairline 24 under it and _What came of it_, a Details section head with its count, over stacked relation rows: the spawned tasks, then the tasks on any board that name the seed upstream, each of those ending its ID line on "waits on it", or "named it upstream" once it settles. With none, "Nothing yet. No task has been promoted from this seed, and none waits on it." once the upstream read answers | same | **adopted (MMR-814)** |
+| Details | Facts: Kind (in words), Requested by ("You", or the requester's key in mono and its title, a link fact), Project (a link fact), Filed, Updated, each date in the timeline's voice | same | **adopted (MMR-814)** |
+| Timeline | the Day folds on the thread, newest day first, only the latest open: Filed, then each lane change with its reason after an em dash in `ink-dim`, a promotion with the task it became in 13 mono `ink-dim`; no composer. Its count is the rows | same | **adopted (MMR-814)** |
+| Edit | More › Edit opens the Form sheet "Edit seed": Title, Kind (a Segmented Control: Idea, Bug, Feature), Description (optional, Write and Preview); Save sends only what changed | same | **adopted (MMR-814)**: was the inline form in the page body |
+| Sidebar | the project keeps the ring, since a seed has no container | same | **adopted (MMR-814)** |
 
 #### Artifact page
 
