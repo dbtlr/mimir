@@ -227,16 +227,12 @@ describe('switcher order and groups', () => {
     });
   });
 
-  it('names an archived current project in the header, with the snowflake', async () => {
+  it('names an archived current project in the header, with the snowflake drawn in ink-dim', async () => {
     await renderAt('/p/OLD');
     const button = await screen.findByRole('button', { name: /^OLD.*Retired/ });
-    expect(button).toHaveTextContent('❄');
-  });
-
-  it('draws the snowflake as text, not the colour emoji, so it takes ink-dim', async () => {
-    await renderAt('/p/OLD');
-    const button = await screen.findByRole('button', { name: /^OLD.*Retired/ });
-    expect(button.textContent).toContain('\u2744\uFE0E');
+    // An icon-set glyph in currentColor: the ❄ character draws as a colour emoji in some fonts.
+    expect(button.textContent).not.toContain('❄');
+    expect(button.querySelector('svg.text-ink-dim')).not.toBeNull();
   });
 
   it('marks the current project with the picker’s check and shows a decision count only where there is one', async () => {

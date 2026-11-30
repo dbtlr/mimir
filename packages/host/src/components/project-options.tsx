@@ -6,6 +6,7 @@ import { usePinProject } from '../api/shell-mutations';
 import { cn } from '../lib/cn';
 import { STATUS_META } from '../lib/status';
 import { StatusDot } from './status-dot';
+import { SnowflakeIcon } from './ui/icons';
 
 /*
  * The parts of the project switcher's rows (MMR-497): a project's content,
@@ -27,13 +28,9 @@ export function NeedsYouCount({ count }: { count: number }) {
   );
 }
 
-/** The mark of a frozen project, as on an archived project’s page: text, not the colour emoji, so it takes ink-dim. */
+/** The mark of a frozen project: the icon set's snowflake, not the ❄ character, which some fonts draw as a colour emoji. */
 export function Snowflake() {
-  return (
-    <span aria-hidden="true" className="text-tag text-ink-dim">
-      {'\u2744\uFE0E'}
-    </span>
-  );
+  return <SnowflakeIcon className="size-3 text-ink-dim md:size-3" />;
 }
 
 /** The one 12-wide column a row's leading mark (dot, snowflake, or tiles) sits centred in, so the text after it lines up. */
