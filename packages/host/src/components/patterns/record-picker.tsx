@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ComponentProps, KeyboardEvent, ReactNode, RefObject } from 'react';
 
 import { cn } from '../../lib/cn';
@@ -309,6 +309,8 @@ export function RecordSwitcher({
   const acted = useRef(false);
   // The search box unmounts with the popup, so a pick or Escape hands focus back to the button.
   const returnFocus = useRef(false);
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+  const { scrolled, continues } = useScrollCue(scroller);
   return (
     <Combobox
       value={value}
@@ -403,20 +405,68 @@ export function RecordSwitcher({
               }
             }
           }}
-          className="shrink-0 pr-3"
+          data-scrolled={scrolled ? '' : undefined}
+          className="relative z-10 shrink-0 pr-3 transition-shadow data-scrolled:elevation-edge"
         />
         {/*
          * No tab stop: Chromium makes a scroller with nothing focusable in it one (MMR-809). A press
-         * on it still leaves focus in the search box, as the popup keeps it there on any press.
+         * on it still leaves focus in the search box, as the popup keeps it there on any press. Its
+         * scroll padding of a row lets the highlight rest with its neighbour in view.
          */}
-        <div tabIndex={-1} className="min-h-0 overflow-y-auto">
+        <div
+          ref={setScroller}
+          tabIndex={-1}
+          className="min-h-0 scroll-py-8 overflow-y-auto max-md:scroll-py-11"
+        >
           <ComboboxList aria-label={listLabel}>{children}</ComboboxList>
           {after}
         </div>
-        {footer !== undefined && <div className="shrink-0 border-t border-line pt-1">{footer}</div>}
+        {footer !== undefined && (
+          <div
+            data-continues={continues ? '' : undefined}
+            className="relative z-10 shrink-0 border-t border-line pt-1 transition-[box-shadow,border-color] data-continues:border-ink-ghost data-continues:elevation-edge-up light:data-continues:border-line-bright"
+          >
+            {footer}
+          </div>
+        )}
       </ComboboxContent>
     </Combobox>
   );
+}
+
+/**
+ * The overflow cue of a list that scrolls between a fixed head and foot
+ * (DESIGN.md, Preview panel): whether it has scrolled from its top (the head's
+ * shadow) and whether it runs on below its visible end (the foot's cue). It
+ * reads again on a scroll, and as the list or its box changes size.
+ */
+function useScrollCue(scroller: HTMLElement | null): { scrolled: boolean; continues: boolean } {
+  const [cue, setCue] = useState({ continues: false, scrolled: false });
+  useLayoutEffect(() => {
+    if (scroller === null) {
+      return undefined;
+    }
+    const report = () => {
+      const scrolled = scroller.scrollTop > 0;
+      const continues = scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1;
+      setCue((was) =>
+        was.scrolled === scrolled && was.continues === continues ? was : { continues, scrolled },
+      );
+    };
+    report();
+    scroller.addEventListener('scroll', report, { passive: true });
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(report);
+    observer?.observe(scroller);
+    const list = scroller.firstElementChild;
+    if (list !== null) {
+      observer?.observe(list);
+    }
+    return () => {
+      scroller.removeEventListener('scroll', report);
+      observer?.disconnect();
+    };
+  }, [scroller]);
+  return cue;
 }
 
 const TABBABLE = 'button:enabled, a[href], input:enabled, [tabindex]:not([tabindex="-1"])';

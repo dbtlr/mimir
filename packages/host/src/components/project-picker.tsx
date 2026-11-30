@@ -49,7 +49,8 @@ const NewProjectSheet = lazySheet(
  * names the current project and, when other projects have something waiting on the operator,
  * says how many. It opens a searchable popover: pinned projects first, then
  * the rest by recent activity, each with its needs-you count; archived projects
- * fold away behind a row after them. A trailing "+ New project" row opens the
+ * fold away behind a row after them, and a search lists its archived matches
+ * last, under their heading. A trailing "+ New project" row opens the
  * create-project sheet (MMR-230).
  *
  * Outside a project (`/`, `/doctor`) the button reads "All projects" with the
@@ -99,8 +100,10 @@ export function ProjectPicker({
   const rest = filterProjects(groups.rest, query);
   const archivedRows = filterProjects(archived.data ?? [], query);
   const archiveFold = `${showArchived ? 'Hide' : 'Show'} archived · ${String(archivedRows.length)}`;
-  // All projects leads the list, but only while no search narrows it to projects.
-  const showAll = query.trim() === '';
+  // All projects leads the list, and the archive folds behind its row, only while no search
+  // narrows it to projects; a search shows its archived matches under their heading.
+  const searching = query.trim() !== '';
+  const showAll = !searching;
   const message = projectListMessage({
     failed: projects.isError,
     hasRows: pinned.length + rest.length > 0 || archivedRows.length > 0,
@@ -263,7 +266,7 @@ export function ProjectPicker({
               setOpen(false);
               setCreating(true);
             }}
-            className="w-full rounded-md px-2 py-2 text-left text-meta font-medium text-ink-dim transition-colors hover:bg-line/50 hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 max-md:py-3"
+            className="w-full rounded-md px-2 py-2 text-left text-meta leading-5 font-medium text-ink-dim transition-colors hover:bg-line/50 hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 max-md:py-3"
           >
             + New project
           </button>
@@ -292,7 +295,7 @@ export function ProjectPicker({
         {rest.length > 0 && (
           <RecordSwitcherGroup label="Recent">{rest.map(row)}</RecordSwitcherGroup>
         )}
-        {archivedRows.length > 0 && (
+        {!searching && archivedRows.length > 0 && (
           <RecordSwitcherAction
             action="archive"
             label={archiveFold}
@@ -309,9 +312,9 @@ export function ProjectPicker({
             {archiveFold}
           </RecordSwitcherAction>
         )}
-        {/* The row above names the group, so its heading is for a screen reader alone. */}
-        {showArchived && archivedRows.length > 0 && (
-          <RecordSwitcherGroup label="Archived" labelHidden>
+        {/* Unfolded, the row above names the group, so its heading is for a screen reader alone. */}
+        {(searching || showArchived) && archivedRows.length > 0 && (
+          <RecordSwitcherGroup label="Archived" labelHidden={!searching}>
             {archivedRows.map(row)}
           </RecordSwitcherGroup>
         )}

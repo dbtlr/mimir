@@ -2937,8 +2937,14 @@ table gives every Record picker, through a third shape of the pattern,
   archived · N", then "Hide archived · N"): an action row
   (`RecordSwitcherAction`), which runs the caller's action instead of
   picking a record and leaves the popup open on it. Its Archived group opens
-  below it, so the row stays where it was pressed, and the group's heading
-  is for a screen reader alone, since the row above names it. The arrows and
+  below it, so the row stays where it was pressed when it shows the archive,
+  and the group's heading is for a screen reader alone, since the row above
+  names it. Hiding the archive with the list scrolled to its very end is a
+  known limitation: the list shortens, the browser pulls the scroll back,
+  and the row moves. While a search is typed the list has no fold row: the
+  archived matches list last under a visible "Archived" heading, whether the
+  archive was shown or not, so Enter on a match only the archive holds opens
+  that project; clearing the search brings the row back as it was. The arrows and
   Enter reach the fold row and the archived rows as they reach any other;
   the Alt+P pin skips the fold row. Tab from the search box reaches the
   foot's "+ New project", with the popup still open; Shift+Tab from the

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -284,11 +285,13 @@ function SwitcherHarness({
   onPick = ignore,
   onAction = ignore,
   onShortcut = ignore,
+  footer,
 }: {
   onQueryChange?: (query: string) => void;
   onPick?: (id: string) => void;
   onAction?: (action: string) => void;
   onShortcut?: (id: string) => void;
+  footer?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -312,6 +315,7 @@ function SwitcherHarness({
       searchLabel="Find a project"
       listLabel="Projects"
       button="MMR"
+      footer={footer}
     >
       {PROJECTS.map((record) => (
         <RecordSwitcherItem key={record.id} value={record.id} label={record.title}>
@@ -384,6 +388,59 @@ describe('Record switcher', () => {
     expect(onShortcut).not.toHaveBeenCalled();
     await userEvent.keyboard('{ArrowUp}{Alt>}p{/Alt}');
     expect(onShortcut).toHaveBeenCalledWith('MUN');
+  });
+});
+
+/** Lay the switcher's scroller out as jsdom cannot: `height` of content in a `box` tall box. */
+function layOut(scroller: HTMLElement, { box, height }: { box: number; height: number }) {
+  Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: box });
+  Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: height });
+}
+
+/** Scroll the switcher's scroller to `top`, as the operator would. */
+function scrollTo(scroller: HTMLElement, top: number) {
+  scroller.scrollTop = top;
+  fireEvent.scroll(scroller);
+}
+
+/** The search box, the foot below the list, and the scroller between them. */
+async function openLongSwitcher() {
+  render(<SwitcherHarness footer={<button type="button">+ New project</button>} />);
+  const search = await openSwitcher();
+  const foot = screen.getByRole('button', { name: '+ New project' }).parentElement;
+  const scroller = screen.getByRole('listbox', { name: 'Projects' }).parentElement;
+  expect(foot).not.toBeNull();
+  expect(scroller).not.toBeNull();
+  layOut(scroller as HTMLElement, { box: 100, height: 300 });
+  return { foot: foot as HTMLElement, scroller: scroller as HTMLElement, search };
+}
+
+describe('Record switcher’s overflow cue (DESIGN.md, Preview panel)', () => {
+  it('cues the foot while the list runs on below it, and the search box once it has scrolled', async () => {
+    const { foot, scroller, search } = await openLongSwitcher();
+    scrollTo(scroller, 0);
+    expect(foot).toHaveAttribute('data-continues');
+    expect(search).not.toHaveAttribute('data-scrolled');
+    scrollTo(scroller, 50);
+    expect(foot).toHaveAttribute('data-continues');
+    expect(search).toHaveAttribute('data-scrolled');
+  });
+
+  it('drops the foot’s cue at the list’s end, and the search box’s back at its top', async () => {
+    const { foot, scroller, search } = await openLongSwitcher();
+    scrollTo(scroller, 200);
+    expect(foot).not.toHaveAttribute('data-continues');
+    expect(search).toHaveAttribute('data-scrolled');
+    scrollTo(scroller, 0);
+    expect(search).not.toHaveAttribute('data-scrolled');
+  });
+
+  it('cues neither while the list fits', async () => {
+    const { foot, scroller, search } = await openLongSwitcher();
+    layOut(scroller, { box: 300, height: 300 });
+    scrollTo(scroller, 0);
+    expect(foot).not.toHaveAttribute('data-continues');
+    expect(search).not.toHaveAttribute('data-scrolled');
   });
 });
 

@@ -411,7 +411,7 @@ function RecordSwitcherSample() {
           footer={
             <button
               type="button"
-              className="w-full rounded-md px-2 py-2 text-left text-meta font-medium text-ink-dim hover:bg-line/50 hover:text-ink-bright"
+              className="w-full rounded-md px-2 py-2 text-left text-meta leading-5 font-medium text-ink-dim hover:bg-line/50 hover:text-ink-bright"
             >
               + New project
             </button>
@@ -428,7 +428,10 @@ function RecordSwitcherSample() {
             </RecordSwitcherGroup>
           )}
           {/* An action row: it runs onAction and keeps the popup open. */}
-          <RecordSwitcherAction action="retired" label="Show retired">
+          <RecordSwitcherAction
+            action="retired"
+            label={`${showRetired ? 'Hide' : 'Show'} retired · 1`}
+          >
             <span className="text-meta font-medium text-ink-dim">
               {showRetired ? 'Hide' : 'Show'} retired · 1
             </span>

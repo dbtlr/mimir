@@ -36,6 +36,7 @@ const NRN = engineProject({ id: 'NRN', lastActivityAt: atDay('05'), pinned: true
 const MMR = engineProject({ id: 'MMR', lastActivityAt: atDay('09'), title: 'Mimir' });
 const LUM = engineProject({ id: 'LUM', lastActivityAt: atDay('02'), title: 'Lumen' });
 const OLD = engineProject({ archivedAt: atDay('01'), id: 'OLD', title: 'Retired' });
+const MUM = engineProject({ archivedAt: atDay('01'), id: 'MUM', title: 'Museum' });
 
 function needsYou(key: string, count: number): ReviewReport['projects'][number] {
   return stripRow({ key, name: key }, { needsYou: count });
@@ -419,6 +420,59 @@ describe('switcher search', () => {
     await openSwitcherFromButton();
     await expect(screen.findByText('Couldn’t load the projects.')).resolves.toBeInTheDocument();
   });
+
+  it.each([
+    ['folded', false],
+    ['shown', true],
+  ])(
+    'opens an archived project only a search matches on Enter, with the archive %s',
+    async (_, shown) => {
+      const testRouter = await renderAt('/p/NRN/tasks');
+      await openSwitcher();
+      if (shown) {
+        await userEvent.click(await archiveRow());
+      }
+      await userEvent.keyboard('reti');
+      expect(activeKeys()).toStrictEqual(['OLD']);
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => {
+        expect(testRouter.state.location.pathname).toBe('/p/OLD/tasks');
+      });
+    },
+  );
+
+  it('lists active matches, then archived ones under a heading it shows, with no archive row', async () => {
+    serve({ archived: [OLD, MUM] });
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await archiveRow();
+    await userEvent.keyboard('m');
+    expect(keysWhere(() => true)).toStrictEqual(['MMR', 'LUM', 'MUM']);
+    expect(within(archivedGroup()).getByRole('option')).toBe(optionOf('MUM'));
+    const heading = document.getElementById(archivedGroup().getAttribute('aria-labelledby') ?? '');
+    expect(heading).toHaveTextContent('Archived');
+    expect(heading).not.toHaveClass('sr-only');
+  });
+
+  it.each([
+    ['folded', false, 'Show archived · 2'],
+    ['shown', true, 'Hide archived · 2'],
+  ])(
+    'brings the archive row back as it was, %s, once the search is cleared',
+    async (_, shown, name) => {
+      serve({ archived: [OLD, MUM] });
+      await renderAt('/p/NRN');
+      const search = await openSwitcher();
+      if (shown) {
+        await userEvent.click(await archiveRow());
+      }
+      await userEvent.keyboard('m');
+      expect(within(listbox()).queryByRole('option', { name: /archived · \d+$/ })).toBeNull();
+      await userEvent.clear(search);
+      await expect(archiveRow()).resolves.toHaveAccessibleName(name);
+      expect(within(listbox()).queryByRole('group', { name: 'Archived' }) !== null).toBe(shown);
+    },
+  );
 });
 
 describe('switcher pinning', () => {

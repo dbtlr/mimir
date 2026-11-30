@@ -88,11 +88,12 @@ function seededClient(): QueryClient {
 
 /**
  * The sidebar's context and the page it frames, from `?context=`: a project
- * (the default), All projects, or Settings.
+ * (the default; `?project=` names another than Mimir), All projects, or Settings.
  */
+const PROJECT = search.get('project') ?? 'MMR';
 const FRAMES = {
   all: { context: { kind: 'all' }, path: '/' },
-  project: { context: { key: 'MMR', kind: 'project' }, path: '/p/MMR' },
+  project: { context: { key: PROJECT, kind: 'project' }, path: `/p/${PROJECT}` },
   settings: { context: { kind: 'settings' }, path: '/settings/devices' },
 } satisfies Record<string, { context: SidebarContext; path: string }>;
 const contextParam = search.get('context');
