@@ -2,7 +2,13 @@
 // oxlint-disable vitest/require-hook
 import type { EngineNode, SeedLane } from '@mimir/contract';
 
-import type { ArtifactRecord, ArtifactSummary, EngineSeed, TaskSet } from '../api/browse-queries';
+import type {
+  ArtifactRecord,
+  ArtifactSummary,
+  EngineSeed,
+  EngineSeedDetail,
+  TaskSet,
+} from '../api/browse-queries';
 import type { RecordHealth } from '../api/fns/browse';
 import { FIXTURE_AT } from './engine-fixtures';
 
@@ -15,11 +21,12 @@ import { FIXTURE_AT } from './engine-fixtures';
 let seq = 500;
 
 /** A seed as the Engine reads it: an untriaged idea unless the case says otherwise. */
-export function engineSeed(overrides: Partial<EngineSeed> = {}): EngineSeed {
+export function engineSeed(overrides: Partial<EngineSeedDetail> = {}): EngineSeedDetail {
   seq += 1;
   const id = overrides.id ?? `MMR-s${String(seq)}`;
   return {
     createdAt: FIXTURE_AT,
+    history: [],
     id,
     kind: 'idea',
     lifecycle: 'new',
@@ -43,7 +50,10 @@ const LANE_STANDING: Record<SeedLane, Pick<EngineSeed, 'lifecycle' | 'readyToRes
 };
 
 /** A seed standing in `lane`; override what the case needs. */
-export function seedIn(lane: SeedLane, overrides: Partial<EngineSeed> = {}): EngineSeed {
+export function seedIn(
+  lane: SeedLane,
+  overrides: Partial<EngineSeedDetail> = {},
+): EngineSeedDetail {
   return engineSeed({ ...LANE_STANDING[lane], ...overrides });
 }
 

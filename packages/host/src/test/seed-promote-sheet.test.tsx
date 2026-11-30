@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { EngineSeed } from '../api/browse-queries';
+import type { EngineSeed, EngineSeedDetail } from '../api/browse-queries';
 import { getSeed } from '../api/fns/browse';
 import { SeedPromoteSheet } from '../components/seed-promote-sheet';
 import { seedIn } from './browse-fixtures';
@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 /** Projects/tree reads the AuthoringSheet fires; the seed detail read answers `detail`. */
-function baseReads(detail: Promise<EngineSeed>) {
+function baseReads(detail: Promise<EngineSeedDetail>) {
   serveShell({
     projects: [engineProject({ id: 'MMR', title: 'Mimir' })],
     trees: {

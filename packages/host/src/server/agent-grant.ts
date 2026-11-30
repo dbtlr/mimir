@@ -4,7 +4,7 @@ import type {
   McpSdkServerConfigWithInstance,
   SdkMcpToolDefinition,
 } from '@anthropic-ai/claude-agent-sdk';
-import { engineSchemas, GROOMING_VALUES, MimirError } from '@mimir/contract';
+import { engineSchemas, engineViews, GROOMING_VALUES, MimirError } from '@mimir/contract';
 import type { Engine, EngineNode, EngineTree, FacetName } from '@mimir/contract';
 import { parseIdentity } from '@mimir/core';
 import { z } from 'zod';
@@ -346,9 +346,9 @@ export function createRunGrant(options: RunGrantOptions): McpSdkServerConfigWith
             : refuse(`${args.id} is not in ${project}`);
         }
         if (identity.kind === 'seed') {
-          const found = await engine.getSeed({ content: true, id: args.id });
+          const found = await engine.getSeed({ content: true, history: false, id: args.id });
           return found.project === project
-            ? scopeSeed(found)
+            ? scopeSeed(engineViews.seed.parse(found))
             : refuse(`${args.id} is not in ${project}`);
         }
         const node = await engine.getNode({ facets: GET_FACETS, id: args.id });

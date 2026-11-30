@@ -1,6 +1,7 @@
 import { SEED_KIND_VALUES } from '@mimir/contract';
 import type {
   Priority,
+  SeedDetail,
   SeedKind,
   SeedLifecycle,
   SeedStatusSelector,
@@ -20,6 +21,7 @@ import { parseId, parseSeedRef, renderId, renderSeedRef } from '../ids';
 import type { Node, Project } from '../model';
 import { blankProseField, refuseBlankProse } from '../mutations/data';
 import type { Store } from '../store';
+import { isCanonicalInstant } from '../time';
 import { assertTitleWithinCap, splitCapture } from './capture';
 import { deriveLede } from './lede';
 import { isTerminalSeed } from './store';
@@ -116,7 +118,7 @@ function buildResolver(projects: readonly Project[], nodes: readonly Node[]): Se
  * spawned targets' projects rather than the whole store. `projects` is the
  * already-loaded all-projects read (shared with the caller's guard, so it is read
  * once per verb); an absent seed throws `not_found`. Every write verb echoes through
- * here so its output renders identically to a standalone {@link getSeed}.
+ * here so it resolves its references the same way as {@link getSeed}.
  */
 async function echoSeed(
   store: Store,
@@ -128,6 +130,14 @@ async function echoSeed(
   if (rec === undefined) {
     throw notFound(`${renderSeedRef(ref)} doesn't exist`);
   }
+  return resolveSingleSeed(store, rec, projects);
+}
+
+async function resolveSingleSeed(
+  store: Store,
+  rec: SeedRecord & { description?: string | null },
+  projects: readonly Project[],
+): Promise<SeedView> {
   const keys = spawnedTargetKeys([rec]);
   // Presence for the scoped node read derives from the projects read (MMR-251), never
   // the requested spawned-target keys: a target in an unknown project loads no nodes,
@@ -326,23 +336,35 @@ function cmp(a: string, b: string): number {
 }
 
 /**
- * `get KEY-sN` — one seed's resolved view (MMR-245); the `## Seed Description`
- * prose via the opt-in `content` read. A seed whose owning project reads as
- * absent (or a non-seed id) throws `not_found`.
+ * One seed's resolved view and lifecycle history, with the `## Seed Description`
+ * prose via `content`. Callers can skip the history read with `history: false`.
+ * A seed whose owning project reads as absent (or a non-seed id) throws `not_found`.
  */
 export async function getSeed(
   store: Store,
   id: string,
-  opts: { content?: boolean } = {},
-): Promise<SeedView> {
+  opts: { content?: boolean; history?: boolean } = {},
+): Promise<SeedDetail> {
   const ref = requireSeedRef(id);
   // Project-scoped (MMR-251): the lightweight all-projects read gates the board,
-  // then the echo loads only the seed's spawned targets — no whole-store load.
+  // then resolve only the seed's spawned targets.
   const projects = await store.loadProjects();
   if (!activeKeys(projects).has(ref.key)) {
     throw notFound(`${id} doesn't exist`);
   }
-  return echoSeed(store, ref, projects, opts);
+  if (opts.history === false) {
+    return { ...(await echoSeed(store, ref, projects, opts)), history: [] };
+  }
+  const rec = await store.seeds.loadDetail(ref.key, ref.seq, opts);
+  if (rec === undefined) {
+    throw notFound(`${renderSeedRef(ref)} doesn't exist`);
+  }
+  const view = await resolveSingleSeed(store, rec, projects);
+  // Import preserves legacy timestamps verbatim. Doctor reports malformed entries.
+  const history = rec.history
+    .filter((entry) => entry.kind === 'lifecycle' && isCanonicalInstant(entry.at))
+    .map(({ at, from, reason, to }) => ({ at, from, reason, to }));
+  return { ...view, history };
 }
 
 export type FileSeedInput = {

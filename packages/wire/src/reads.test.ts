@@ -88,6 +88,8 @@ beforeAll(async () => {
     seed: seed.id,
   };
   local = new LocalEngine(store);
+  await local.seedPark({ id: seed.id, reason: 'Wait for planning' });
+  await local.seedUnpark({ id: seed.id });
   const deliveryPhase = await createPhase(store, {
     parentId: elsewhere.id,
     title: 'Delivery phase',
@@ -185,6 +187,10 @@ const reads: { [K in ReadMethod]: ReadCase<K> } = {
   getSeed: {
     check: (seed) => {
       expect(seed.description).toBe('A rough idea');
+      expect(seed.history).toEqual([
+        { at: expect.any(Date), from: 'new', reason: 'Wait for planning', to: 'parked' },
+        { at: expect.any(Date), from: 'parked', reason: null, to: 'new' },
+      ]);
       expect(seed.updatedAt).toBeInstanceOf(Date);
     },
     input: () => ({ content: true, id: ids.seed }),
@@ -274,6 +280,11 @@ const reads: { [K in ReadMethod]: ReadCase<K> } = {
     input: () => ({ id: 'ENG' }),
   },
 };
+
+test('remote getSeed can skip history and still return the description', async () => {
+  const seed = await remote.getSeed({ content: true, history: false, id: ids.seed });
+  expect(seed).toMatchObject({ description: 'A rough idea', history: [], id: ids.seed });
+});
 
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 

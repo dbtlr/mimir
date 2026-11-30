@@ -67,6 +67,12 @@ export type SeedStore = {
     seq: number,
     opts?: { content?: boolean },
   ) => Promise<(SeedRecord & { description?: string | null }) | undefined>;
+  /** Read the seed and its history from the same snapshot. */
+  loadDetail: (
+    key: string,
+    seq: number,
+    opts?: { content?: boolean },
+  ) => Promise<(SeedRecord & { description?: string | null; history: HistoryEntry[] }) | undefined>;
   /** A project's whole seed inventory, seq ascending. */
   listForProject: (key: string) => Promise<SeedRecord[]>;
   /** A project's seed tally (MMR-787): every seed, and the open ones (not

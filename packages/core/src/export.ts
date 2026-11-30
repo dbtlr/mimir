@@ -131,8 +131,8 @@ export type ExportedArtifact = ArtifactRecord & {
 /**
  * A seed with its `## Seed Description` prose and its own `## History`. Seed
  * transitions are NOT in {@link StoreExport.transitions}: that feed is
- * entity-keyed to nodes and projects (ADR 0015), while a seed's log is read
- * through `SeedStore.loadHistory` alone.
+ * entity-keyed to nodes and projects (ADR 0015). Each exported seed carries
+ * its own log.
  */
 export type ExportedSeed = SeedRecord & {
   description: string | null;

@@ -3,7 +3,7 @@
 import { MimirError } from '@mimir/contract';
 import type { EngineInput, EngineNode } from '@mimir/contract';
 
-import type { ArtifactRecord, ArtifactSummary, EngineSeed } from '../api/browse-queries';
+import type { ArtifactRecord, ArtifactSummary, EngineSeedDetail } from '../api/browse-queries';
 import {
   artifacts,
   consoleOpenTasks,
@@ -44,7 +44,7 @@ export type BrowseWorld = {
   /** Artifact pages by id; an id without one is not found. */
   records: Record<string, ArtifactRecord>;
   /** Every seed on every board; a seed list answers its project's. */
-  seeds: EngineSeed[];
+  seeds: EngineSeedDetail[];
   /** The tasks naming each seed as their upstream. */
   upstream: Record<string, EngineNode[]>;
   /** What record health answers. */
@@ -64,7 +64,7 @@ export function serveBrowse(world: Partial<BrowseWorld> = {}): BrowseWorld {
     upstream: {},
     ...world,
   };
-  const seedOf = (id: string): EngineSeed =>
+  const seedOf = (id: string): EngineSeedDetail =>
     state.seeds.find((s) => s.id === id) ?? engineSeed({ id });
   vi.mocked(list).mockImplementation(async () => taskSet(state.tasks));
   vi.mocked(consoleOpenTasks).mockImplementation(async () => taskSet(state.tasks));

@@ -34,10 +34,13 @@ import { browserTimeZone } from './queries';
  * the persister's buster (lib/persist.ts), so a bump drops every snapshot
  * written in the old shape instead of restoring it into the new code.
  */
-export const BROWSE_CACHE_VERSION = 3;
+export const BROWSE_CACHE_VERSION = 4;
 
-/** A seed as the Engine reads it. */
-export type EngineSeed = EngineOutput<'getSeed'>;
+/** A seed as the Engine lists it. */
+export type EngineSeed = EngineOutput<'seeds'>[number];
+
+/** The seed detail read, including its lifecycle history. */
+export type EngineSeedDetail = EngineOutput<'getSeed'>;
 
 /** One row of the artifact browser. */
 export type ArtifactSummary = EngineOutput<'artifacts'>['items'][number];

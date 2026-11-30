@@ -160,6 +160,15 @@ const mutableRow = async (tx: Transaction<DB>, key: string, seq: number): Promis
 
 export function createSqlSeedStore(db: Kysely<DB>, dialect: StoreDialect): SeedStore {
   const { list } = dialect.codecs;
+  async function loadRecord(ex: Executor, key: string, seq: number, opts?: { content?: boolean }) {
+    const row = await rowOf(ex, key, seq);
+    if (row === undefined) {
+      return undefined;
+    }
+    return opts?.content === true
+      ? { ...toRecord(row, dialect), description: storedProse(row.description) }
+      : toRecord(row, dialect);
+  }
   return {
     async countForProject(key) {
       // `count` skips the CASE's nulls, so `open` counts only the live rows.
@@ -288,15 +297,7 @@ export function createSqlSeedStore(db: Kysely<DB>, dialect: StoreDialect): SeedS
       return rows.map((row) => toRecord(row, dialect));
     },
 
-    async load(key, seq, opts) {
-      const row = await rowOf(db, key, seq);
-      if (row === undefined) {
-        return undefined;
-      }
-      return opts?.content === true
-        ? { ...toRecord(row, dialect), description: storedProse(row.description) }
-        : toRecord(row, dialect);
-    },
+    load: (key, seq, opts) => loadRecord(db, key, seq, opts),
 
     async loadDescriptions(refs) {
       const out = new Map<string, string | null>();
@@ -316,6 +317,14 @@ export function createSqlSeedStore(db: Kysely<DB>, dialect: StoreDialect): SeedS
       }
       return out;
     },
+
+    loadDetail: (key, seq, opts) =>
+      dialect.snapshot(db, async (tx) => {
+        const record = await loadRecord(tx, key, seq, opts);
+        return record === undefined
+          ? undefined
+          : { ...record, history: await historyOf(tx, stemOf(key, seq)) };
+      }),
 
     async loadHistory(key, seq) {
       const row = await rowOf(db, key, seq);

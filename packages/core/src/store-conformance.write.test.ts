@@ -895,6 +895,24 @@ for (const backend of backends) {
     expect(await store.seeds.loadHistory('MMR', seed.seq)).toEqual([]);
   });
 
+  it('seeds.loadDetail distinguishes an absent seed from an empty history', async () => {
+    const store = await fresh();
+    await base(store);
+    expect(await store.seeds.loadDetail('MMR', 1)).toBeUndefined();
+
+    const seed = await store.seeds.create({
+      description: 'Seed detail prose',
+      key: 'MMR',
+      kind: 'idea',
+      requester: null,
+      title: 'Fresh',
+    });
+    expect(await store.seeds.loadDetail('MMR', seed.seq, { content: true })).toEqual({
+      ...seed,
+      history: [],
+    });
+  });
+
   it('seeds.countForProject counts one board’s seeds and its open ones (MMR-787)', async () => {
     const store = await fresh();
     await base(store);

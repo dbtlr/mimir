@@ -41,8 +41,18 @@ function setSchema<T extends z.ZodType>(item: T) {
   });
 }
 
+function historyEntryFields<T extends z.ZodType>(instant: T) {
+  return {
+    at: instant,
+    from: z.string().nullable(),
+    reason: z.string().nullable(),
+    to: z.string().nullable(),
+  };
+}
+
 /** One projection shape, with timestamps decoded only at the Engine boundary. */
 export function nodeSchema<T extends z.ZodType>(instant: T) {
+  const { at, from, reason, to } = historyEntryFields(instant);
   return z.object({
     annotations: z.array(z.object({ content: z.string(), createdAt: instant })).optional(),
     archivedAt: instant.nullable().optional(),
@@ -84,8 +94,8 @@ export function nodeSchema<T extends z.ZodType>(instant: T) {
     history: z
       .array(
         z.object({
-          at: instant,
-          from: z.string().nullable(),
+          at,
+          from,
           handles: z
             .object({
               branch: z.string().optional(),
@@ -97,8 +107,8 @@ export function nodeSchema<T extends z.ZodType>(instant: T) {
             })
             .optional(),
           kind: z.enum(TRANSITION_KIND_VALUES),
-          reason: z.string().nullable(),
-          to: z.string().nullable(),
+          reason,
+          to,
         }),
       )
       .optional(),
@@ -146,6 +156,7 @@ export function nodeSchema<T extends z.ZodType>(instant: T) {
   });
 }
 
+/** The seed projection used by lists and write echoes. */
 export function seedSchema<T extends z.ZodType>(instant: T) {
   return z.object({
     createdAt: instant,
@@ -183,6 +194,7 @@ function viewSchemas<T extends z.ZodType>(instant: T) {
     updatedAt: instant,
   });
   const seed = seedSchema(instant);
+  const seedDetail = seed.extend({ history: z.array(z.object(historyEntryFields(instant))) });
   const section = z.object({ count: z.number(), tasks: z.array(node) });
   const attention = z.object({ stale: z.boolean(), task: node });
   return {
@@ -310,6 +322,7 @@ function viewSchemas<T extends z.ZodType>(instant: T) {
       }),
     ),
     seed,
+    seedDetail,
     seedPromotion: z.object({ created: z.string().optional(), seed, spawnedId: z.string() }),
     seeds: z.array(seed),
     status: z.object({

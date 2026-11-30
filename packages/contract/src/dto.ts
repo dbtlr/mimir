@@ -204,6 +204,11 @@ export type SeedView = {
   lede?: string | null;
 };
 
+/** A seed detail read includes its lifecycle transitions in log order. */
+export type SeedDetail = SeedView & {
+  history: Pick<HistoryEntry, 'at' | 'from' | 'reason' | 'to'>[];
+};
+
 /** One append-only entry in a Scratchpad's numbered Journal. */
 export type ScratchpadJournalEntry = {
   number: number;

@@ -4,7 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { EngineSeed } from '../api/browse-queries';
+import type { EngineSeedDetail } from '../api/browse-queries';
 import { ApiError } from '../api/errors';
 import { consoleUpstreamTasks, seedUpdate } from '../api/fns/browse';
 import { getNode } from '../api/fns/nodes';
@@ -60,7 +60,7 @@ const readyToResolve = seedIn('ready', {
  * detail paths, and empty lists elsewhere (beforeEach serves the project list).
  */
 function serve(
-  record: EngineSeed,
+  record: EngineSeedDetail,
   { nodes = [], upstream = [] }: { nodes?: EngineNode[]; upstream?: EngineNode[] } = {},
 ) {
   serveBrowse({ seeds: [record], upstream: { [record.id]: upstream } });
