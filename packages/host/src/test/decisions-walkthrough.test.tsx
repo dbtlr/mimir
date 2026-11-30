@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { answerDecisions } from '../api/fns/deliveries';
 import { tree } from '../api/fns/shell';
-import { deliveryPage, review } from '../api/fns/views';
+import { deliveryJournal, deliveryPage, review } from '../api/fns/views';
 import { toast } from '../components/patterns/notice';
 import { pruneDrafts, readDraft, writeDraft } from '../lib/decision-drafts';
 import { consoleRoutes } from '../router';
@@ -100,6 +100,7 @@ function page(list: Decision[] = decisions()): Page {
     },
     followUps: [],
     journal: [],
+    journalSize: { decisions: list.length, notes: 0 },
     members: [task('MMR-3', 'Build the page'), task('MMR-4', 'Wire the rail')],
     now: [],
     phase: engineTask({ id: 'MMR-2', status: 'in_progress', title: 'Console phase' }),
@@ -711,6 +712,18 @@ test('Close leaves the mode and shows the page', async () => {
   await screen.findByRole('heading', { name: 'Deliver the console' });
 });
 
+test('Close keeps the tab the walkthrough opened over', async () => {
+  vi.mocked(deliveryJournal).mockResolvedValue({ decided: [], journal: [], titles: [] });
+  const { layer, router } = await openDelivery('/p/MMR/d3?tab=journal&mode=decisions');
+  await heading(layer, 'Question 1?');
+  fireEvent.click(button(layer, 'Close the walkthrough'));
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  expect(router.state.location.searchStr).toBe('?tab=journal');
+  await screen.findByRole('tab', { name: /^Journal/, selected: true });
+});
+
 test('an empty set says nothing waits and links back', async () => {
   vi.mocked(deliveryPage).mockResolvedValue(page([]));
   const { layer } = await openDelivery();
@@ -719,7 +732,8 @@ test('an empty set says nothing waits and links back', async () => {
 });
 
 test('the review read is not requested before a send', async () => {
-  const { layer } = await openDelivery();
+  // Over the Details tab, whose page reads no review of its own (Work's Needs you does).
+  const { layer } = await openDelivery('/p/MMR/d3?mode=decisions&tab=details');
   await heading(layer, 'Question 1?');
   expect(review).not.toHaveBeenCalled();
 });
@@ -792,8 +806,8 @@ test('the rail cannot reach Send while an answer that waits is a blank Something
   expect(within(rail).getByRole('button', { name: 'Check and send' })).toBeEnabled();
 });
 
-/** MMR-q1's Note chip on the page beneath the layer, which leaves once the read drops MMR-q1. */
-const noteChip = () => document.querySelector('[aria-label^="Note for MMR-q1"]');
+/** The page beneath's Journal tab, whose count holds the decisions the read sizes. */
+const journalTab = () => screen.getByRole('tab', { hidden: true, name: /^Journal/ });
 
 test('a Send in flight keeps its answers on screen when the read drops them first', async () => {
   const gate = Promise.withResolvers<Awaited<ReturnType<typeof answerDecisions>>>();
@@ -805,14 +819,20 @@ test('a Send in flight keeps its answers on screen when the read drops them firs
   await waitFor(() => {
     expect(button(layer, 'Sending…')).toBeDisabled();
   });
-  // The write's refetch lands before its answer: the read no longer holds the sent decisions.
-  expect(noteChip()).not.toBeNull();
-  vi.mocked(deliveryPage).mockResolvedValue(page([]));
-  qc.setQueryData(['nodes', 'delivery', 'MMR-d3'], page([]));
-  // The page beneath drops the decision once the read lands.
-  await waitFor(() => {
-    expect(noteChip()).toBeNull();
+  // The write's refetch lands before its answer: the read no longer holds the sent decisions
+  // as provisional, though the journal still counts them, as a real read would.
+  const before = journalTab().textContent;
+  const dropped = { ...page([]), journalSize: page().journalSize };
+  vi.mocked(deliveryPage).mockResolvedValue(dropped);
+  // TanStack Query hands observers the new read on its notifyManager's setTimeout(0)
+  // scheduler, so a macrotask inside act guarantees the page has rendered the dropped read
+  // before the assertions below run.
+  await act(async () => {
+    qc.setQueryData(['nodes', 'delivery', 'MMR-d3'], dropped);
+    // oxlint-disable-next-line promise/avoid-new -- one macrotask, notifyManager's schedule
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
+  expect(journalTab().textContent).toBe(before);
   expect(button(layer, 'Sending…')).toBeDisabled();
   expect(within(layer).getAllByRole('button', { name: /^Change your answer/ })).toHaveLength(3);
   expect(layer).not.toHaveTextContent('No longer waits on you');

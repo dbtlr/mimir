@@ -1,7 +1,14 @@
 import type { ConsoleOutput } from '@mimir/contract';
 import { queryOptions } from '@tanstack/react-query';
 
-import { deliveryPage, phaseDeliveries, nodeWork, projectWork, review } from './fns/views';
+import {
+  deliveryJournal,
+  deliveryPage,
+  phaseDeliveries,
+  nodeWork,
+  projectWork,
+  review,
+} from './fns/views';
 import { browserTimeZone } from './queries';
 
 /*
@@ -16,7 +23,7 @@ import { browserTimeZone } from './queries';
  * the persister's buster (lib/persist.ts), so a bump drops every snapshot
  * written in the old shape instead of restoring it into the new code.
  */
-export const VIEW_CACHE_VERSION = 7;
+export const VIEW_CACHE_VERSION = 8;
 
 /** Home's review report, as the Engine returns it. */
 export type ReviewReport = ConsoleOutput<'review'>;
@@ -134,6 +141,15 @@ export const deliveryPageQuery = (id: string) =>
   queryOptions({
     queryFn: () => deliveryPage({ data: { id } }),
     queryKey: ['nodes', 'delivery', id],
+  });
+/**
+ * A delivery's Journal tab read: only the tab observes it, so the whole journal
+ * is fetched and polled while the tab is open and never on the other tabs.
+ */
+export const deliveryJournalQuery = (id: string) =>
+  queryOptions({
+    queryFn: () => deliveryJournal({ data: { id } }),
+    queryKey: ['nodes', 'delivery-journal', id],
   });
 export const phaseDeliveriesQuery = (id: string) =>
   queryOptions({

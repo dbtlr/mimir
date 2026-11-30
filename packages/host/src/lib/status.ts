@@ -100,6 +100,11 @@ export const STATUS_META: Record<StatusWord, StatusMeta> = {
   },
 };
 
+/** Whether a word from the store names a status, such as a delivery follow-up's or a history row's. */
+export function isStatusWord(word: string | null | undefined): word is StatusWord {
+  return word != null && Object.hasOwn(STATUS_META, word);
+}
+
 /** Canonical display order for distribution bars and legends. */
 export const STATUS_ORDER: readonly StatusWord[] = [
   'in_progress',

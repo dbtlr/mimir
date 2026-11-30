@@ -1,109 +1,95 @@
+import type { EngineDelivery } from '@mimir/contract';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import {
-  useDeliveryUnblock,
-  useDeliveryPark,
-  useDeliveryUnpark,
   useDeliveryAbandon,
+  useDeliveryPark,
+  useDeliveryUnblock,
+  useDeliveryUnpark,
 } from '../api/delivery-mutations';
 import { isNotFound } from '../api/errors';
-import { deliveryPageQuery } from '../api/view-queries';
-import { BrowserGroup, BrowserRow } from '../components/browser-list';
-import { DecisionActions } from '../components/decision-actions';
-import { DecisionsEntry, entryLabel } from '../components/decisions-entry';
+import { treeQuery } from '../api/shell-queries';
+import { deliveryJournalQuery, deliveryPageQuery } from '../api/view-queries';
 import { DeliveryDecisions } from '../components/decisions-walkthrough';
 import {
-  DeliveryFacts,
-  DeliveryTime,
-  DeliveryWords,
-  memberDistribution,
-} from '../components/delivery-summary';
-import { DistributionBar } from '../components/distribution-bar';
+  DeliveryDetails,
+  DeliveryJournal,
+  DeliveryStatus,
+  DeliveryStrip,
+  DeliveryTasks,
+  DeliveryWork,
+  journalCount,
+} from '../components/delivery-page';
+import type { DeliveryRead } from '../components/delivery-page';
 import { OfflineBanner } from '../components/offline-banner';
+import type { ActionMenuAction } from '../components/patterns/action-menu';
 import { Reason } from '../components/patterns/reason';
-import { RailSection, RecordLayout, RecordPending } from '../components/record-layout';
-import { StatusLineId, StatusWord } from '../components/status-badge';
-import { StatusDot } from '../components/status-dot';
+import { RecordHeader } from '../components/patterns/record-header';
+import type { TrailStep } from '../components/patterns/record-header';
+import { RecordTabs } from '../components/patterns/record-tabs';
+import type { RecordTab } from '../components/patterns/record-tabs';
+import { RecordMore, moreEntries, recordTrail } from '../components/record-head';
+import { RecordPending } from '../components/record-layout';
 import { ActionButton } from '../components/ui/action-button';
-import { DecisionRow } from '../components/work-rows';
-import { Empty, NowRow } from '../components/work-sections';
+import { RecordColumn } from '../components/work-page';
+import { copyText } from '../lib/clipboard';
 import { connectivity } from '../lib/connectivity';
-import { deliveryIdOf, artifactLink, seedLink, nodeLink } from '../lib/record-url';
-import { STATUS_META, STATUS_ORDER } from '../lib/status';
-import { absoluteTime } from '../lib/time';
-import { PHONE_TOUCH_TARGET } from '../lib/touch-target';
-import { useRowFocusHandoff } from '../lib/use-row-focus-handoff';
+import { deliveryMainAction, runIsOver } from '../lib/delivery-run';
+import { deliveryIdOf, deliveryPath, nodeLink } from '../lib/record-url';
 import { deliveryRoute } from '../router';
 import { NotFoundPage } from './not-found';
 
-/** The delivery dossier and the operator’s legal lifecycle controls. */
+/*
+ * `/p/$key/d$seq` — a delivery's page (ADR 0019, MMR-680 and MMR-816
+ * refinements): the record header with the run strip under its status line,
+ * then Work, Tasks, Journal, and Details in the one page column. The status
+ * line reads the hold when there is one, else the lifecycle; a hold's undoing
+ * is the one main action, and More holds the rest.
+ */
+
+/** The tabs of a delivery's page, in their order. */
+type DeliveryTab = 'work' | 'tasks' | 'journal' | 'details';
+
+/** The tabs the page shows: Tasks only while the run has members. */
+function deliveryTabs(read: DeliveryRead, journal: number): RecordTab<DeliveryTab>[] {
+  return [
+    { label: 'Work', value: 'work' },
+    ...(read.members.length > 0
+      ? [{ count: read.members.length, label: 'Tasks', value: 'tasks' as const }]
+      : []),
+    { count: journal, label: 'Journal', value: 'journal' },
+    { label: 'Details', value: 'details' },
+  ];
+}
+
 export function DeliveryPage() {
   const { key, seq } = deliveryRoute.useParams();
   const id = deliveryIdOf(key, seq);
   return id === undefined ? (
     <NotFoundPage projectKey={key}>No delivery at this address.</NotFoundPage>
   ) : (
-    <DeliveryRecord id={id} />
+    <DeliveryRecord key={id} id={id} />
   );
 }
+
 function DeliveryRecord({ id }: { id: string }) {
   const query = useQuery(deliveryPageQuery(id));
-  const { mode } = deliveryRoute.useSearch();
-  const conn = connectivity([query]);
-  const unblock = useDeliveryUnblock();
-  const park = useDeliveryPark();
-  const unpark = useDeliveryUnpark();
-  const abandon = useDeliveryAbandon();
-  const pending = unblock.isPending || park.isPending || unpark.isPending || abandon.isPending;
-  const disabled = conn.offline || pending;
-  // The dialog stays mounted so Base UI can return focus to its opener on close.
-  const [dialog, setDialog] = useState<'pause' | 'abandon'>('pause');
-  const [dialogOpen, setDialogOpen] = useState(false);
-  // Set before `mutate`, since the verbs only disable after TanStack re-renders.
-  const inFlight = useRef(false);
-  const [refusals, setRefusals] = useState(0);
-  const refocused = useRef(0);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const control = useRef<HTMLButtonElement | null>(null);
-  const { handoff, headingRef } = useRowFocusHandoff(query.data?.decisions.map((d) => d.id) ?? []);
-  useLayoutEffect(() => {
-    if (control.current && !control.current.isConnected && !dialogOpen) {
-      if (document.activeElement === document.body) {
-        heading.current?.focus();
-      }
-      control.current = null;
-    }
-  });
-  // A refused verb takes focus back once its chip is enabled again: the write settled, and the
-  // console is online. A refusal that lands offline waits for the connection, not just the settle.
-  useEffect(() => {
-    if (refusals !== refocused.current && !disabled) {
-      refocused.current = refusals;
-      control.current?.focus();
-      control.current = null;
-    }
-  }, [refusals, disabled]);
-  // Runs a one-tap verb unless another write is already in flight.
-  const verb = (
-    event: { currentTarget: HTMLButtonElement },
-    send: (callbacks: { onError: () => void; onSettled: () => void }) => void,
-  ) => {
-    if (inFlight.current) {
-      return;
-    }
-    inFlight.current = true;
-    control.current = event.currentTarget;
-    send({
-      onError: () => setRefusals((n) => n + 1),
-      onSettled: () => {
-        inFlight.current = false;
-      },
-    });
-  };
+  const projectKey = id.split('-')[0] ?? id;
+  // The tree finds the phase's initiative for the trail; a miss only shortens it.
+  const tree = useQuery({ ...treeQuery(projectKey), refetchInterval: false });
+  const { mode, tab: asked } = deliveryRoute.useSearch();
+  const navigate = useNavigate({ from: deliveryRoute.fullPath });
+  // The Journal tab's own read joins the offline state once it has rows, so a
+  // failed refresh reads its rows as stale; a first read that fails says so
+  // in the tab instead (V816-2).
+  const journal = useQuery({ ...deliveryJournalQuery(id), enabled: asked === 'journal' });
+  const journalShown = asked === 'journal' && journal.data !== undefined;
+  const conn = connectivity(journalShown ? [query, journal] : [query]);
+  const verbs = useDeliveryVerbs(query.data?.delivery, conn.offline);
   if (isNotFound(query.error)) {
-    return <NotFoundPage projectKey={id.split('-')[0]}>No record {id}.</NotFoundPage>;
+    return <NotFoundPage projectKey={projectKey}>No record {id}.</NotFoundPage>;
   }
   if (!query.data) {
     return (
@@ -113,262 +99,185 @@ function DeliveryRecord({ id }: { id: string }) {
       </>
     );
   }
-  const { delivery: d, phase, members, decisions, followUps, journal, now } = query.data;
-  const provisional = decisions.filter((x) => x.lifecycle === 'provisional').length;
-  const terminal = d.lifecycle === 'landed' || d.lifecycle === 'abandoned';
-  const clearStop = () => (
-    <ActionButton
-      size="sm"
-      variant="attentionOutline"
-      className={PHONE_TOUCH_TARGET}
-      disabled={disabled}
-      onClick={(event) => {
-        verb(event, (callbacks) => unblock.mutate({ id }, callbacks));
-      }}
-    >
-      Clear stop
-    </ActionButton>
-  );
-  const distribution = memberDistribution(members);
-  const head = (
-    <header className="flex flex-col gap-2">
-      <nav aria-label="Path" className="flex flex-wrap items-center gap-2 text-tag text-ink-dim">
-        <Link to="/p/$key" params={{ key: d.project_key }}>
-          {d.project_key}
-        </Link>
-        <span>›</span>
-        <Link {...nodeLink(phase.id)} className="wrap-anywhere">
-          {phase.title}
-        </Link>
-        <span>›</span>
-        <span>{d.id}</span>
-      </nav>
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusLineId id={d.id} type="delivery" hairline={false} />
-        <DeliveryWords delivery={d} />
-      </div>
-      <h1
-        ref={heading}
-        tabIndex={-1}
-        className="text-dossier font-bold wrap-anywhere text-ink-bright md:text-header"
-      >
-        {d.title}
-      </h1>
-      <DeliveryTime delivery={d} />
-      {!terminal && (
-        <div className="flex flex-wrap gap-2">
-          {d.hold === 'stopped' && clearStop()}
-          {d.hold === 'none' && (
-            <ActionButton
-              size="sm"
-              variant="outline"
-              className={PHONE_TOUCH_TARGET}
-              disabled={disabled}
-              onClick={(event) => {
-                control.current = event.currentTarget;
-                setDialog('pause');
-                setDialogOpen(true);
-              }}
-            >
-              Pause…
-            </ActionButton>
-          )}
-          {d.hold === 'paused' && (
-            <ActionButton
-              size="sm"
-              variant="outline"
-              className={PHONE_TOUCH_TARGET}
-              disabled={disabled}
-              onClick={(event) => {
-                verb(event, (callbacks) => unpark.mutate({ id }, callbacks));
-              }}
-            >
-              Resume
-            </ActionButton>
-          )}
-          <ActionButton
-            size="sm"
-            variant="destructiveOutline"
-            className={PHONE_TOUCH_TARGET}
-            disabled={disabled}
-            onClick={(event) => {
-              control.current = event.currentTarget;
-              setDialog('abandon');
-              setDialogOpen(true);
-            }}
-          >
-            Abandon…
-          </ActionButton>
-        </div>
-      )}
-    </header>
-  );
-  const rail = (
-    <>
-      <RailSection label="Follow-ups">
-        {followUps.length === 0 && <Empty lead="No follow-ups." />}
-        {followUps.map((row) => (
-          <div key={row.id}>
-            <BrowserRow
-              to={row.id.includes('-s') ? seedLink(row.id) : nodeLink(row.id)}
-              id={row.id}
-              title={row.title}
-              meta={row.status}
-            />
-            <ul className="space-y-1 pl-4 text-xs text-ink-dim">
-              {row.items.map((item) => (
-                <li key={item.number} className="wrap-anywhere">
-                  {{ checked: '✓', dropped: '−', open: '○' }[item.state]} {item.content} ·{' '}
-                  {item.state}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </RailSection>
-      <RailSection label="Known limitations">
-        {d.limitations.length === 0 && <Empty lead="No known limitations." />}
-        {d.limitations.map((l) => (
-          <p key={l.number} className="text-xs wrap-anywhere text-ink-dim">
-            {l.text}
-          </p>
-        ))}
-      </RailSection>
-      <RailSection label="Declined findings">
-        {d.declined.length === 0 && <Empty lead="No declined findings." />}
-        {d.declined.map((l) => (
-          <p key={l.number} className="text-xs wrap-anywhere text-ink-dim">
-            <strong>{l.finding}</strong> · <span>{l.reason}</span>
-          </p>
-        ))}
-      </RailSection>
-      {/* Facts top the rail from lg up, so the journal is last on screen there. */}
-      <RailSection label="Recent run journal" className="lg:border-b-0 lg:pb-0">
-        {journal.map((entry) => (
-          <p key={entry.number} className="text-xs wrap-anywhere text-ink-dim">
-            <time className="mr-2 text-ink-dim">{absoluteTime(entry.at)}</time>
-            <span>{entry.content}</span>
-          </p>
-        ))}
-        {d.journal.artifacts.map((artifact) => (
-          <Link
-            key={artifact}
-            {...artifactLink(artifact)}
-            className={`text-xs text-accent-foreground ${PHONE_TOUCH_TARGET}`}
-          >
-            {artifact} · frozen journal
-          </Link>
-        ))}
-        {!journal.length && !d.journal.artifacts.length && <Empty lead="No journal entries yet." />}
-      </RailSection>
-      <div className="lg:-order-1 lg:border-b lg:border-line lg:pb-4">
-        <DeliveryFacts delivery={d} />
-      </div>
-    </>
-  );
+  const read = query.data;
+  const tabs = deliveryTabs(read, journalCount(read));
+  const tab = tabs.find((t) => t.value === (asked ?? 'work'))?.value ?? 'work';
+  const phaseStep: TrailStep = {
+    key: read.phase.id,
+    label: read.phase.title,
+    to: nodeLink(read.phase.id),
+  };
   return (
     <>
       <OfflineBanner {...conn} />
       {mode === 'decisions' && <DeliveryDecisions key={id} id={id} />}
-      <Reason
-        open={dialogOpen}
-        required
-        commitDisabled={disabled}
-        title={`${dialog === 'pause' ? 'Pause' : 'Abandon'} ${id}`}
-        // A disabled opener (offline, or a write in flight) cannot take focus back.
-        finalFocus={() =>
-          control.current?.isConnected && !control.current.disabled
-            ? control.current
-            : heading.current
-        }
-        onClose={() => {
-          setDialogOpen(false);
-        }}
-        commits={[
-          {
-            label: dialog === 'pause' ? 'Pause delivery' : 'Abandon delivery',
-            onCommit: async (reason) => {
-              if (dialog === 'pause') {
-                await park.mutateAsync({ id, reason });
-              } else {
-                await abandon.mutateAsync({ id, reason });
-              }
-            },
-            variant: dialog === 'pause' ? 'outline' : 'destructiveOutline',
-          },
-        ]}
-      />
-      <RecordLayout large head={head} rail={rail} railLabel="Delivery details">
-        {d.hold !== 'none' && (
-          <section
-            aria-label={d.hold === 'stopped' ? 'Stopped' : 'Paused'}
-            className={
-              d.hold === 'stopped'
-                ? 'rounded-lg border border-attention/30 bg-attention/10 p-3 text-attention-foreground'
-                : 'rounded-lg border border-line p-3 text-ink'
-            }
-          >
-            <h2 className="microlabel">{d.hold === 'stopped' ? 'Stopped' : 'Paused'}</h2>
-            <p className="text-meta wrap-anywhere">{d.hold_reason}</p>
-            {!terminal && d.hold === 'stopped' && clearStop()}
-          </section>
-        )}
-        <BrowserGroup
-          headingRef={headingRef}
-          label="Needs you"
-          count={decisions.length > 0 ? decisions.length : undefined}
-          hint="Only your action moves these."
-          labelClassName="text-attention-foreground"
+      <RecordColumn offline={conn.offline}>
+        <RecordHeader
+          trail={[...recordTrail(projectKey, tree.data, read.phase.id), phaseStep]}
+          title={read.delivery.title}
+          status={<DeliveryStatus delivery={read.delivery} />}
+          type="Delivery"
+          recordId={id}
+          strip={<DeliveryStrip read={read} />}
+          actions={verbs.actions}
+        />
+        <RecordTabs
+          tabs={tabs}
+          value={tab}
+          onSelect={(next) => {
+            void navigate({ search: { tab: next === 'work' ? undefined : next } });
+          }}
         >
-          {!decisions.length && <Empty lead="No open decisions." />}
-          {provisional > 0 && (
-            <p className="mb-1">
-              <DecisionsEntry set={{ id: d.id, kind: 'delivery' }}>
-                {entryLabel(provisional)}
-              </DecisionsEntry>
-            </p>
-          )}
-          {decisions.map((decision) => (
-            <DecisionRow
-              currentDelivery={d.id}
-              key={decision.id}
-              decision={decision}
-              actions={
-                decision.lifecycle === 'provisional' ? (
-                  <DecisionActions decision={decision} offline={conn.offline} handoff={handoff} />
-                ) : undefined
-              }
-            />
-          ))}
-        </BrowserGroup>
-        <BrowserGroup label="Now" count={now.length > 0 ? now.length : undefined}>
-          {!now.length && <Empty lead="No members in flight." />}
-          {now.map((row) => (
-            <NowRow key={row.task.id} row={row} />
-          ))}
-        </BrowserGroup>
-        <BrowserGroup label="Progress">
-          <DistributionBar distribution={distribution} />
-          <p className="mt-1.5 text-tag text-ink-dim">
-            {STATUS_ORDER.filter((s) => distribution[s])
-              // A non-breaking space keeps each count with its word when the legend wraps.
-              .map((s) => `${String(distribution[s])}\u00a0${STATUS_META[s].label.toLowerCase()}`)
-              .join(' · ')}
-          </p>
-          {members
-            .filter((m) => !now.some((row) => row.task.id === m.id))
-            .map((task) => (
-              <BrowserRow
-                key={task.id}
-                to={nodeLink(task.id)}
-                id={task.id}
-                title={task.title}
-                leading={<StatusDot status={task.status} />}
-                meta={<StatusWord>{STATUS_META[task.status].label}</StatusWord>}
-              />
-            ))}
-        </BrowserGroup>
-      </RecordLayout>
+          {tab === 'work' && <DeliveryWork read={read} offline={conn.offline} />}
+          {tab === 'tasks' && <DeliveryTasks members={read.members} />}
+          {tab === 'journal' && <DeliveryJournal delivery={read.delivery} />}
+          {tab === 'details' && <DeliveryDetails delivery={read.delivery} />}
+        </RecordTabs>
+      </RecordColumn>
+      {verbs.dialog}
     </>
   );
+}
+
+/**
+ * The header's actions (ADR 0019, MMR-726 and MMR-816): Clear stop under a
+ * stop and Resume under a pause, as the one solid button; then More, with
+ * Pause… while the run moves, Copy link, and Abandon… behind the red hairline
+ * until the run is over. Pause… and Abandon… ask for a reason first, in the
+ * dialog the page renders outside the header.
+ */
+function useDeliveryVerbs(d: EngineDelivery | undefined, offline: boolean) {
+  const unblock = useDeliveryUnblock();
+  const unpark = useDeliveryUnpark();
+  const park = useDeliveryPark();
+  const abandon = useDeliveryAbandon();
+  const [asking, setAsking] = useState<'pause' | 'abandon' | null>(null);
+  // The dialog keeps its last verb while it closes, so its title holds.
+  const [verb, setVerb] = useState<'pause' | 'abandon'>('pause');
+  const more = useRef<HTMLButtonElement>(null);
+  // Set before `mutate`, since the button only disables once TanStack re-renders.
+  const inFlight = useRef(false);
+  // The main action that ran last, which one it was, and whether its write was refused.
+  const ran = useRef<HTMLButtonElement | null>(null);
+  const ranAction = useRef<ReturnType<typeof deliveryMainAction>>(null);
+  const refused = useRef(false);
+  const pending = unblock.isPending || unpark.isPending || park.isPending || abandon.isPending;
+  const disabled = offline || pending;
+  const current = d === undefined ? null : deliveryMainAction(d);
+  // Focus that fell to the page while the main action ran goes back to a control: to More
+  // once the write lands and the button leaves the header (a cleared stop or a resumed run
+  // has none), or to the button itself once a refused write can be retried (online, settled).
+  useLayoutEffect(() => {
+    const button = ran.current;
+    if (button === null) {
+      return;
+    }
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (!button.isConnected) {
+      if (lost) {
+        more.current?.focus();
+      }
+      ran.current = null;
+      refused.current = false;
+    } else if (refused.current && !disabled) {
+      // The refusal's read may have changed the action the button offers (a paused run
+      // found stopped); focus goes back to it only while it still does what was asked.
+      if (lost) {
+        (current === ranAction.current ? button : more.current)?.focus();
+      }
+      ran.current = null;
+      refused.current = false;
+    }
+  });
+  if (d === undefined) {
+    return { actions: null, dialog: null };
+  }
+  const main = deliveryMainAction(d);
+  const over = runIsOver(d);
+  const ask = (which: 'pause' | 'abandon'): ActionMenuAction => ({
+    destructive: which === 'abandon',
+    disabled,
+    key: which,
+    kind: 'action',
+    label: which === 'pause' ? 'Pause…' : 'Abandon…',
+    onSelect: () => {
+      setVerb(which);
+      setAsking(which);
+    },
+  });
+  const copy: ActionMenuAction = {
+    key: 'copy-link',
+    kind: 'action',
+    label: 'Copy link',
+    onSelect: () => {
+      void copyText(`${globalThis.location.origin}${deliveryPath(d.id)}`, {
+        copied: `Copied the link to ${d.id}`,
+        failed: `Couldn't copy the link to ${d.id}.`,
+      });
+    },
+  };
+  const actions = (
+    <>
+      {main !== null && (
+        <ActionButton
+          size="header"
+          variant="action"
+          disabled={disabled}
+          onClick={(event) => {
+            if (inFlight.current) {
+              return;
+            }
+            inFlight.current = true;
+            ran.current = event.currentTarget;
+            ranAction.current = main;
+            (main === 'clear-stop' ? unblock : unpark).mutate(
+              { id: d.id },
+              {
+                onError: () => {
+                  refused.current = true;
+                },
+                onSettled: () => {
+                  inFlight.current = false;
+                },
+              },
+            );
+          }}
+        >
+          {main === 'clear-stop' ? 'Clear stop' : 'Resume'}
+        </ActionButton>
+      )}
+      <RecordMore
+        title={d.title}
+        recordId={d.id}
+        triggerRef={more}
+        entries={moreEntries([
+          !over && d.hold === 'none' ? [ask('pause')] : [],
+          [copy],
+          over ? [] : [ask('abandon')],
+        ])}
+      />
+    </>
+  );
+  const dialog = (
+    <Reason
+      open={asking !== null}
+      required
+      commitDisabled={disabled}
+      title={`${verb === 'pause' ? 'Pause' : 'Abandon'} ${d.id}`}
+      finalFocus={() => more.current}
+      onClose={() => {
+        setAsking(null);
+      }}
+      commits={[
+        {
+          label: verb === 'pause' ? 'Pause delivery' : 'Abandon delivery',
+          onCommit: async (reason) => {
+            await (verb === 'pause' ? park : abandon).mutateAsync({ id: d.id, reason });
+          },
+          variant: verb === 'pause' ? 'outline' : 'destructiveOutline',
+        },
+      ]}
+    />
+  );
+  return { actions, dialog };
 }

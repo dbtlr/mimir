@@ -1284,7 +1284,8 @@ column under its record header and tabs, as a container's is.
   same mechanics.
 - **The rail and the chips retire.** The task page has no right column and
   no Links, Agent, or Details chip or sheet; it takes the 900 page column.
-  The seed, artifact, and delivery pages keep the rail grid until MMR-732.
+  The seed page keeps the rail grid until MMR-732; the artifact page left it
+  with MMR-815 and the delivery page with MMR-816.
 - **One record timeline.** A task's, an initiative's, and a phase's
   _Timeline_ show the same timeline: the composer first, then the record's
   creation, transitions, and notes, newest first, folded by the day they

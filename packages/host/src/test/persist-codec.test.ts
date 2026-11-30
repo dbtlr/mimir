@@ -58,6 +58,11 @@ describe('the persisted snapshot codec', () => {
     expect(restored.clientState.queries).toStrictEqual([]);
   });
 
+  it('drops a delivery page read cached before it carried its journal size (MMR-816)', () => {
+    // The buster every snapshot written before the page read gained `journalSize` carries.
+    expect(PERSIST_BUSTER).not.toBe('mimir-ui-v5.browse4.node4.shell1.view7');
+  });
+
   it('reads an unreadable snapshot as stale instead of failing the restore', () => {
     expect(deserializeClient('not json').buster).not.toBe(PERSIST_BUSTER);
   });

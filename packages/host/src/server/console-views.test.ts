@@ -113,6 +113,7 @@ type Case = { name: string; engine: (engine: ConsoleEngine) => Promise<unknown> 
 
 const cases: Case[] = [
   { engine: (engine) => engine.deliveryPage({ id: 'ENG-d1' }), name: 'deliveryPage' },
+  { engine: (engine) => engine.deliveryJournal({ id: 'ENG-d1' }), name: 'deliveryJournal' },
   { engine: (engine) => engine.phaseDeliveries({ id: ids.phase }), name: 'phaseDeliveries' },
   { engine: (engine) => engine.review({ timeZone: 'UTC' }), name: 'review' },
   {

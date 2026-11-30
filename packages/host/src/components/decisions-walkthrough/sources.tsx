@@ -25,7 +25,7 @@ function treeTitles(root: EngineTree | undefined): Map<string, string> {
 /**
  * Closing leaves the mode. A walkthrough an entry opened goes back one
  * history entry and focuses that entry; any other replaces its entry with
- * the page without the mode.
+ * the page without the mode, keeping the page's other params (its tab).
  */
 function useLeaveMode() {
   const navigate = useNavigate();
@@ -35,7 +35,7 @@ function useLeaveMode() {
     if (mark !== undefined) {
       back(mark);
     } else {
-      void navigate({ replace: true, search: {}, to: '.' });
+      void navigate({ replace: true, search: (prev) => ({ ...prev, mode: undefined }), to: '.' });
     }
   };
 }

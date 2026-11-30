@@ -124,6 +124,108 @@ describe.each(backends)('delivery console page ($name)', (backend) => {
     }
   });
 
+  // The page polls on every tab, so it carries the journal's newest five and its size alone.
+  test('caps the page’s journal at its newest five and sizes the whole Journal', async () => {
+    const f = await backend.make();
+    try {
+      const { decide, delivery, engine } = await seeded(f.store);
+      let pad = await engine.scratchCreate({
+        anchors: [delivery.id],
+        project: 'DEL',
+        title: 'Run journal',
+      });
+      for (const n of [1, 2, 3, 4, 5, 6, 7]) {
+        pad = await engine.scratchCheckpoint({
+          content: `Entry ${String(n)}`,
+          expectedUpdatedAt: pad.updatedAt,
+          id: pad.id,
+        });
+      }
+      await decide('Open?', delivery.id);
+      const settled = await decide('Settled?', delivery.id);
+      await engine.confirm({ id: settled.id });
+      const page = await engine.console.deliveryPage({ id: delivery.id });
+      expect(page.journal.map((entry) => entry.content)).toEqual([
+        'Entry 7',
+        'Entry 6',
+        'Entry 5',
+        'Entry 4',
+        'Entry 3',
+      ]);
+      expect(page.journalSize).toEqual({ decisions: 2, notes: 7 });
+    } finally {
+      await f.close();
+    }
+  });
+
+  // MMR-816 V816-3: the page polls, so it counts settled decisions rather than hydrating them.
+  test('counts the run’s decisions without loading the settled ones', async () => {
+    const f = await backend.make();
+    try {
+      const { decide, delivery, engine } = await seeded(f.store);
+      await decide('Open?', delivery.id);
+      const settled = await decide('Settled?', delivery.id);
+      await engine.confirm({ id: settled.id });
+      await decide('Elsewhere?');
+      const list = f.store.decisions.list;
+      const loaded: string[] = [];
+      f.store.decisions.list = async (input) => {
+        const rows = await list(input);
+        loaded.push(...rows.map((row) => row.id));
+        return rows;
+      };
+      const page = await engine.console.deliveryPage({ id: delivery.id });
+      expect(loaded).not.toContain(settled.id);
+      expect(page.decisions.map((row) => row.question)).toEqual(['Open?']);
+      expect(page.journalSize.decisions).toBe(2);
+      expect(await f.store.decisions.countForDelivery(delivery.id)).toBe(2);
+    } finally {
+      await f.close();
+    }
+  });
+
+  test('the Journal read holds the whole journal, every decision, and each named task’s title', async () => {
+    const f = await backend.make();
+    try {
+      const { decide, delivery, engine, phase, task } = await seeded(f.store);
+      let pad = await engine.scratchCreate({
+        anchors: [delivery.id],
+        project: 'DEL',
+        title: 'Run journal',
+      });
+      for (const n of [1, 2, 3, 4, 5, 6]) {
+        pad = await engine.scratchCheckpoint({
+          content: `Entry ${String(n)}`,
+          expectedUpdatedAt: pad.updatedAt,
+          id: pad.id,
+        });
+      }
+      const open = await decide('Open?', delivery.id);
+      const confirmed = await decide('Settled?', delivery.id);
+      await engine.confirm({ id: confirmed.id });
+      const overturned = await decide('Wrong?', delivery.id);
+      await engine.overturn({ id: overturned.id, note: 'No', option: 2 });
+      const other = await engine.deliveryCreate({ phase: phase.id, title: 'Other run' });
+      await decide('Elsewhere?', other.id);
+      // A task that left is no member, but its history row still names it.
+      await engine.update({ delivery: null, id: task.id });
+      const journal = await engine.console.deliveryJournal({ id: delivery.id });
+      expect(journal.journal.map((entry) => entry.content)).toEqual(
+        [1, 2, 3, 4, 5, 6].map((n) => `Entry ${String(n)}`),
+      );
+      expect(new Map(journal.decided.map((d) => [d.id, d.lifecycle]))).toEqual(
+        new Map([
+          [open.id, 'provisional'],
+          [confirmed.id, 'confirmed'],
+          [overturned.id, 'overturned'],
+        ]),
+      );
+      expect(journal.titles).toEqual([{ id: task.id, title: 'Member' }]);
+    } finally {
+      await f.close();
+    }
+  });
+
   test('lists a phase’s deliveries from the store without the abandoned', async () => {
     const f = await backend.make();
     try {

@@ -226,6 +226,14 @@ export async function insertExportedDecisions(
 
 export function createSqlDecisionStore(db: Kysely<DB>, dialect: StoreDialect): DecisionStore {
   return {
+    countForDelivery: async (delivery) => {
+      const row = await db
+        .selectFrom('decision')
+        .select((eb) => eb.fn.countAll<string | number>().as('count'))
+        .where('delivery', '=', delivery)
+        .executeTakeFirstOrThrow();
+      return Number(row.count);
+    },
     countProvisional: async (project) => {
       const row = await db
         .selectFrom('decision')

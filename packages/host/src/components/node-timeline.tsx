@@ -87,7 +87,7 @@ function belowClamp(target: Element, article: HTMLElement): boolean {
  * lines reads "Show all"). Focus that reaches a link below the clamp opens the
  * note, so a folded note never scrolls to it unseen.
  */
-function NoteBody({ content, time }: { content: string; time: string }) {
+export function NoteBody({ content, time }: { content: string; time: string }) {
   const [expanded, setExpanded] = useState(false);
   const [measure, setMeasure] = useState<ClampMeasure>({ lines: 0, overflowing: false });
   const more =

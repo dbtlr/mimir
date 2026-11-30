@@ -270,7 +270,7 @@ function PartsSection({ parts }: { parts: Parts }) {
  * Needs you before the review read lands: a skeleton for the deck while it
  * is pending, or one line once it failed with nothing cached.
  */
-function NeedsYouUnread({ failed }: { failed: boolean }) {
+export function NeedsYouUnread({ failed }: { failed: boolean }) {
   return (
     <FeedSection title="Needs you">
       {failed ? (
