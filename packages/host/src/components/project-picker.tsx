@@ -1,5 +1,5 @@
 import type { EngineNode } from '@mimir/contract';
-import { useQuery } from '@tanstack/react-query';
+import { onlineManager, useQuery } from '@tanstack/react-query';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useState } from 'react';
 
@@ -326,11 +326,14 @@ export function ProjectPicker({
 }
 
 /**
- * Whether a read has nothing to show and nothing coming: it failed, or offline
- * paused it before its first answer, so the list says it could not load.
+ * Whether a read has nothing to show and nothing coming: it failed, or it is
+ * paused before its first answer while offline, so the list says it could not
+ * load. A read paused online (a retry waiting for the tab's focus) resumes.
  */
 function unread(read: { isError: boolean; isPending: boolean; fetchStatus: string }): boolean {
-  return read.isError || (read.isPending && read.fetchStatus === 'paused');
+  return (
+    read.isError || (read.isPending && read.fetchStatus === 'paused' && !onlineManager.isOnline())
+  );
 }
 
 /** The mark of All projects: four tiles, where a project shows its status dot. */
