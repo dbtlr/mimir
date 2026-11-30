@@ -1,7 +1,7 @@
 import type { EngineNode } from '@mimir/contract';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 
 import { usePendingPins } from '../api/shell-mutations';
 import { archivedProjectsQuery, projectsQuery } from '../api/shell-queries';
@@ -70,19 +70,6 @@ export function ProjectPicker({
   const [query, setQuery] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const archivedId = useId();
-  // Showing the archive adds its group at the list's end, which a full list has scrolled out of
-  // view. Its rows mount a frame after the group, so the scroll waits for them.
-  useEffect(() => {
-    if (!showArchived) {
-      return;
-    }
-    const frame = requestAnimationFrame(() => {
-      document.getElementById(archivedId)?.scrollIntoView({ block: 'nearest' });
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [showArchived, archivedId]);
   const projects = useQuery(projectsQuery);
   const review = useQuery(reviewQuery());
   const conn = connectivity([projects]);

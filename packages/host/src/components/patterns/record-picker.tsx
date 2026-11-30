@@ -261,7 +261,7 @@ export type RecordSwitcherProps = {
   button: ReactNode;
   buttonClassName?: string;
   shortcut?: SwitcherShortcut;
-  /** Under the list, outside its scroll so a fold stays in view: a message in place of rows, a fold, a status line. */
+  /** Under the list, at its foot (kept in view on a screen 480 tall or more): a message in place of rows, a fold, a status line. */
   after?: ReactNode;
   /** The popup's foot, below a hairline, which stays put while the list scrolls. */
   footer?: ReactNode;
@@ -362,7 +362,7 @@ export function RecordSwitcher({
             onOpenChange(false);
           }
         }}
-        className="max-h-[min(480px,var(--available-height))] w-[min(360px,calc(100vw-2rem))] gap-1 overflow-hidden border-ink-faint bg-well-800 p-1 light:shadow-menu"
+        className="max-h-[min(560px,var(--available-height))] w-[min(360px,calc(100vw-2rem))] gap-1 overflow-hidden border-ink-faint bg-well-800 p-1 light:shadow-menu"
       >
         <ComboboxInput
           // oxlint-disable-next-line jsx-a11y/no-autofocus -- the search box takes focus as the popup opens
@@ -386,8 +386,17 @@ export function RecordSwitcher({
         />
         <div className="min-h-0 overflow-y-auto">
           <ComboboxList aria-label={listLabel}>{children}</ComboboxList>
+          {/*
+           * Inside the scroll, so a short screen gives its room to the rows and a control here is
+           * the scroll's tab stop; on a screen 480 tall or more it sticks to the list's foot, so a
+           * fold stays under the pointer that opened it.
+           */}
+          {after !== undefined && (
+            <div className="bg-well-800 [@media(min-height:480px)]:sticky [@media(min-height:480px)]:bottom-0">
+              {after}
+            </div>
+          )}
         </div>
-        {after !== undefined && <div className="shrink-0">{after}</div>}
         {footer !== undefined && <div className="shrink-0 border-t border-line pt-1">{footer}</div>}
       </ComboboxContent>
     </Combobox>

@@ -666,17 +666,6 @@ describe('switcher All projects option (MMR-505)', () => {
     expect(testRouter.state.location.pathname).toBe('/p/NRN');
   });
 
-  it('scrolls the archived group into view as the fold shows it', async () => {
-    await renderAt('/p/NRN');
-    await openSwitcher();
-    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
-    await userEvent.click(await archivedFold());
-    await waitFor(() => {
-      expect(scroll.mock.contexts).toContain(archivedGroup());
-    });
-    scroll.mockRestore();
-  });
-
   it('offers the archive fold at /doctor too', async () => {
     await renderAt('/doctor');
     await openSwitcher('All');
