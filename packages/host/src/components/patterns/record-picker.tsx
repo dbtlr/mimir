@@ -410,8 +410,9 @@ export function RecordSwitcher({
         />
         {/*
          * No tab stop: Chromium makes a scroller with nothing focusable in it one (MMR-809). A press
-         * on it still leaves focus in the search box, as the popup keeps it there on any press. Its
-         * scroll padding of a row lets the highlight rest with its neighbour in view.
+         * on it still leaves focus in the search box, as the popup keeps it there on any press. No
+         * scroll padding: UI SDK reveals a hovered row too, so padding walked the list away under
+         * the pointer (MMR-800 review).
          */}
         <div ref={setScroller} tabIndex={-1} className="min-h-0 overflow-y-auto">
           <ComboboxList aria-label={listLabel}>{children}</ComboboxList>
