@@ -43,8 +43,8 @@ async function drawerPoint(page: Page) {
     throw new Error('the drawer has no box');
   }
   const point = { x: box.x + box.width - 40, y: box.y + box.height / 2 };
-  const onDrawer = await page.evaluate(
-    ({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="dialog"]') !== null,
+  const onDrawer = await drawer(page).evaluate(
+    (element, { x, y }) => element.contains(element.ownerDocument.elementFromPoint(x, y)),
     point,
   );
   expect(onDrawer, 'the drag starts on the drawer').toBe(true);
@@ -88,6 +88,8 @@ test('a drag up the switcher’s long list in the drawer scrolls the list', asyn
 
   await expect.poll(() => scroller.evaluate((node) => node.scrollTop)).toBeGreaterThan(100);
   // The drag scrolled the list; it did not close the drawer or the switcher.
+  // An exit transition would still show either, so let one finish first.
+  await page.waitForTimeout(500);
   await expect(drawer(page)).toBeVisible();
   await expect(projectList(page)).toBeVisible();
 });
@@ -103,9 +105,10 @@ test('a drag toward the left edge on the drawer’s surface closes it', async ({
 test('a drag up or down the drawer’s surface leaves it open', async ({ page }) => {
   await openDrawer(page);
 
-  await drag(page, await drawerPoint(page), { x: 0, y: -220 });
-  // Give a close the time its slide out takes before counting the drawer.
-  await page.waitForTimeout(500);
-
-  await expect(drawer(page)).toHaveCount(1);
+  for (const y of [-220, 220]) {
+    await drag(page, await drawerPoint(page), { x: 0, y });
+    // Give a close the time its slide out takes before counting the drawer.
+    await page.waitForTimeout(500);
+    await expect(drawer(page), `after a drag by ${y}`).toHaveCount(1);
+  }
 });
