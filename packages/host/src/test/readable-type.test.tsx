@@ -167,7 +167,6 @@ const DECORATION: Record<string, { count: number; why: string }> = {
     why: 'a disabled field’s glyph, such as a Select chevron (quiet disabled, MMR-777)',
   },
   'routes/kit.tsx': { count: 2, why: 'the ink swatches name each token' },
-  'routes/seed.tsx': { count: 1, why: 'the › separator between crumbs' },
   'routes/settings-notifications.tsx': {
     count: 3,
     why: 'the › chevron after a row action, and a row’s ••• while it is disabled, which keeps that ink on hover; its name reads',

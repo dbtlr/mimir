@@ -221,10 +221,19 @@ export const deliveryRoute = createRoute({
   }),
 });
 
+/** The tabs a URL can name on a seed's page; Work, the first, takes no parameter. */
+const SEED_TABS = ['details', 'timeline'] as const;
+
+export type SeedSearch = {
+  /** The seed page's selected tab; absent = Work (MMR-814). */
+  tab?: (typeof SEED_TABS)[number];
+};
+
 /**
  * A seed's page: the seed id split at its hyphen (`MMR-s41` → `/p/MMR/s41`).
  * The route matches `S41` and `s041` too, so any spelling but the seed's own
- * moves to it, keeping the search.
+ * moves to it, keeping the search. `?tab=details` or `timeline` opens that
+ * tab; any other value drops.
  */
 export const seedRoute = createRoute({
   beforeLoad: ({ params, location }) => {
@@ -240,6 +249,9 @@ export const seedRoute = createRoute({
   ),
   getParentRoute: () => rootRoute,
   path: '/p/$key/s{$seq}',
+  validateSearch: (search: Record<string, unknown>): SeedSearch => ({
+    tab: SEED_TABS.find((tab) => tab === search.tab),
+  }),
 });
 
 /** The tabs a URL can name on an artifact's page; Content, the first, takes no parameter. */

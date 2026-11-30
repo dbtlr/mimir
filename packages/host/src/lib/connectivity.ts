@@ -1,3 +1,18 @@
+import { onlineManager } from '@tanstack/react-query';
+import { useSyncExternalStore } from 'react';
+
+const subscribeOnline = (onChange: () => void) => onlineManager.subscribe(onChange);
+const isOnline = () => onlineManager.isOnline();
+
+/**
+ * The browser's own online signal (TanStack's onlineManager), kept apart from
+ * the host-read offline state below: a write control holds its commit when
+ * either says offline, so nothing queues for reconnect.
+ */
+export function useBrowserOnline() {
+  return useSyncExternalStore(subscribeOnline, isOnline, () => true);
+}
+
 /**
  * The offline read (ADR 0013 §5): unreachable-for-any-reason is ONE state,
  * derived from the queries on screen — any errored query means the server

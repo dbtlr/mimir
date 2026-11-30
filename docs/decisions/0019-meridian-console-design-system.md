@@ -2282,9 +2282,9 @@ three containers put everything else behind tabs, the record tabs pattern
 (`components/patterns/record-tabs.tsx`) on the Tabs primitive.
 The operator picked the form from three rounds of mocks after blind design
 review (principles 8 and 9 of MMR-a420). `packages/host/DESIGN.md` holds the
-numbers, under Record header. The seed page keeps its own head until
-MMR-732 brings it onto the pattern; the artifact page took the header with
-MMR-815, and the delivery page joined it with the MMR-816 refinement.
+numbers, under Record header. The artifact page took the header with
+MMR-815, the delivery page with the MMR-816 refinement, and the seed page
+with MMR-814.
 
 - **The header says what the record is, in one order.** A quiet trail of the
   record's ancestors, outermost first, in one `ink-dim` line with no type
@@ -2303,8 +2303,7 @@ MMR-815, and the delivery page joined it with the MMR-816 refinement.
   status's dot and bright word (the MMR-718 rule), a `line-bright` hairline,
   then the type in words ("Task", "Project") and the ID in mono, both
   `ink-dim`. It is the feed card's status line with a type, so the header
-  and a card read the same; the seed head keeps the older
-  ID-then-type line until MMR-732.
+  and a card read the same.
 - **One main action, the rest under More.** The header offers the single
   action the record's state calls for, as the one solid button, and More
   beside it. A container's is New task, always. A task's is Start while it
@@ -3074,3 +3073,56 @@ commits, Create and Create & open, and can file several records in a row
   selected Type and Home. Create another is a checkbox row at the end of the
   body. The footer holds the note, Cancel, and the commits.
 - The numbers are in `packages/host/DESIGN.md` (The Form sheet, assembled).
+
+## Refinement (2026-11-30, MMR-814): the seed page and its Your call card
+
+A seed's page moves onto the record header and the record tabs in the page
+column (ADR 0013's v0.23 seed page), leaving the 1200 grid and its rail. The
+operator picked variant B of the MMR-732 design pass, "A Your call card
+leads Work", over the triage verb in the header with Reject… and Park…
+under More (A) and one column with no tabs (C). `packages/host/DESIGN.md`
+holds the numbers, under Seed page.
+
+- **The header is the record header.** The trail is the project, then its
+  Seeds list. The status line leads with the lane's dot and word, then
+  "Seed" and the ID, as every record header reads. The chips are the kind
+  and, when another board filed the seed, "From `KEY`". A seed has no
+  summary. More holds Edit while the seed is live, then Copy link.
+- **The verbs sit in a Work card, not the header.** This is the one record
+  page whose actions do: triage is a decision made after reading the
+  request, so its verbs sit together with a sentence saying what each does,
+  and the header carries More alone, with no main action. The Your call
+  card is the state banner (the MMR-728 refinement) with `BannerActions`
+  under its prose: the lane's dot, "Your call", and the seed's age, then the
+  sentence, then the lane's verbs, the first of them the page's one solid
+  button. Untriaged: Promote, Reject…, Park…. Promoted: Promote, Reject…;
+  the lifecycle machine takes a promoted seed only to resolved or rejected,
+  so it offers no park. Parked: Unpark, Promote. Ready to resolve:
+  Resolve…, Promote, and the card takes the attention tone, as Blocked on
+  you does, since that lane waits on the operator. Reject…, Park…, and
+  Resolve… take their reason through the Reason pattern.
+- **A settled seed says why.** Once the seed settles, the outcome banner
+  stands in the card's place: the lane's dot and word, the date, the reason
+  the seed's history recorded, and a "Became" fact that counts the spawned
+  tasks and links each, a 44 target on a phone. A parked seed whose park
+  gave a reason shows the same banner, titled Parked, with the parked verbs
+  under it; a park with no reason shows the Your call card, as a task's park
+  with no reason shows no banner.
+- **Work, Details, and Timeline.** Work holds the card, the description,
+  then _What came of it_: the spawned tasks and the tasks on any board that
+  name the seed upstream, as stacked relation rows; an upstream row ends on
+  "waits on it", or "named it upstream" once its task settles, so it never
+  reads as a task the seed became. Details holds Facts:
+  Kind, Requested by, Project, Filed, and Updated. Timeline folds the
+  seed's filing and lane changes by day on the thread, each change with its
+  reason and a promotion with the task it became; it has no composer,
+  since a seed takes no notes.
+- **Edit is the Form sheet.** More › Edit opens Title, Kind as a Segmented
+  Control (Idea, Bug, Feature), and Description with Write and Preview. It
+  replaces the inline edit form, and Save sends only the fields that
+  changed.
+
+`packages/host/src/test/seed-page.test.tsx` checks the header, each lane's
+card and verbs, the outcome banner's reason and links, Details, the
+Timeline, and the Edit sheet; `seed-page-lib.test.ts` checks the lane words,
+the outcome, the timeline rows, and the Became summary.

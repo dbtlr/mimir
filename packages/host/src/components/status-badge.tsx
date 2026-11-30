@@ -40,14 +40,21 @@ export function StatusBadge({
   );
 }
 
+/** A seed lane's 7 dot in the lane's hue. */
+export function LaneDot({ lane }: { lane: SeedLane }) {
+  return (
+    <span
+      aria-hidden
+      className={cn('inline-block size-[7px] shrink-0 rounded-full', SEED_LANE_DOT[lane])}
+    />
+  );
+}
+
 /** A seed's lane, read like a status: a dot in the lane's hue, then its word in bright ink. */
 export function LaneBadge({ lane, label }: { lane: SeedLane; label: string }) {
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      <span
-        aria-hidden
-        className={cn('inline-block size-[7px] shrink-0 rounded-full', SEED_LANE_DOT[lane])}
-      />
+      <LaneDot lane={lane} />
       <StatusWord>{label}</StatusWord>
     </span>
   );

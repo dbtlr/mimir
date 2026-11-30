@@ -13,6 +13,9 @@ import { cardVariants } from '../ui/card';
  * long it has held, 13 / 20 `ink-dim`, at the right. A hold that waits on
  * the reader takes the attention tone: its own 7 violet dot and the card's
  * edge in the violet, which marks only what needs the operator.
+ *
+ * A seed's Your call card (MMR-814) is the banner too: the one page whose
+ * verbs sit in a Work card rather than the header, in `BannerActions`.
  */
 
 /**
@@ -70,4 +73,12 @@ export function BannerLabel({ children }: { children: ReactNode }) {
 /** The banner's facts, under a `line` hairline 16 below the text, the first fact 16 under it. */
 export function BannerFacts({ children }: { children: ReactNode }) {
   return <div className="mt-4 border-t border-line pt-4">{children}</div>;
+}
+
+/**
+ * The banner's buttons (a seed's triage verbs), 16 below what is above them,
+ * 12 apart and wrapping, as the record header's actions row spaces its own.
+ */
+export function BannerActions({ children }: { children: ReactNode }) {
+  return <div className="mt-4 flex flex-wrap items-center gap-3">{children}</div>;
 }
