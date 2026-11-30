@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 
 import type { Engine } from '@mimir/contract';
 import {
@@ -161,6 +161,21 @@ test('reads answer within the run project', async () => {
   expect(json(await call('artifacts', {}))).toMatchObject({ items: expect.any(Array) });
 });
 
+test('the run grant reads a seed without loading history', async () => {
+  const task = await newTask();
+  const { call, client } = await grant(task);
+  const loadDetail = spyOn(fixture.store.seeds, 'loadDetail');
+  try {
+    const found: unknown = json(await call('get', { id: seed }));
+    expect(found).toMatchObject({ id: seed, project: 'ENG' });
+    expect(found).not.toHaveProperty('history');
+    expect(loadDetail).not.toHaveBeenCalled();
+  } finally {
+    loadDetail.mockRestore();
+    await client.close();
+  }
+});
+
 test('a read never reaches another project, however the id or query is phrased', async () => {
   const task = await newTask();
   const { call } = await grant(task);
@@ -232,9 +247,11 @@ test('a seed another board filed reads its requester as outside the project', as
       title: 'Asked for by another board',
     })
   ).id;
+  await engine.seedPromote({ id: asked, link: other.task });
   const { call } = await grant(await newTask());
   const read = await call('get', { id: asked });
   expect(json(read).requester).toBe(OUTSIDE_PROJECT);
+  expect(json(read).spawned).toEqual([OUTSIDE_PROJECT]);
   const listed = await call('seeds');
   const found = json(listed).find((item: { id: string }) => item.id === asked);
   expect(found.requester).toBe(OUTSIDE_PROJECT);

@@ -87,9 +87,14 @@ export const engineSchemas = {
     output: engineViews.node,
   },
   getSeed: {
-    input: z.strictObject({ content: z.boolean().optional(), id: z.string() }),
+    input: z.strictObject({
+      content: z.boolean().optional(),
+      /** Pass false to return an empty history array without reading the log. */
+      history: z.boolean().optional(),
+      id: z.string(),
+    }),
     kind: 'query',
-    output: engineViews.seed,
+    output: engineViews.seedDetail,
   },
   list: {
     input: nextInput.extend({

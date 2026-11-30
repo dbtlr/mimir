@@ -40,7 +40,7 @@ export const seeds = createServerFn({ method: 'GET' })
   .validator((input: EngineInput<'seeds'>) => parseEngineInput(engineSchemas.seeds.input, input))
   .handler(async ({ data }) => (await engine()).seeds(data));
 
-/** One seed, with its body prose when `content` is asked for. */
+/** One seed with its lifecycle history and with its body prose when `content` is asked for. */
 export const getSeed = createServerFn({ method: 'GET' })
   .validator((input: EngineInput<'getSeed'>) =>
     parseEngineInput(engineSchemas.getSeed.input, input),

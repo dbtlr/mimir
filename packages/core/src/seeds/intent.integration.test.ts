@@ -1,8 +1,10 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 
+import { intentEncoders } from '@mimir/contract';
 import type { Kysely } from 'kysely';
 
 import { deriveSet, findNodeInSet } from '../derive';
+import { LocalEngine } from '../engine';
 import {
   abandonTask,
   archiveProject,
@@ -108,6 +110,81 @@ describe('seed verbs (intent)', () => {
     const got = await getSeed(store, 'MMR-s1', { content: true });
     expect(got.title).toBe('flaky login');
     expect(got.description).toBe('a rough idea');
+  });
+
+  test('getSeed shows imported lifecycle entries in oldest-first log order', async () => {
+    await seedbed();
+    const seed = await fileSeed(store, { kind: 'idea', project: 'MMR', title: 'Imported idea' });
+    await parkSeed(store, seed.id, 'Wait for planning');
+    await unparkSeed(store, seed.id);
+    const exported = await store.export();
+    const [record] = exported.seeds;
+    if (record === undefined) {
+      throw new Error('expected one exported seed');
+    }
+    const seeds: typeof exported.seeds = [
+      {
+        ...record,
+        history: [
+          {
+            at: '2026-10-01T12:00:00.000Z',
+            from: null,
+            kind: 'archive',
+            reason: null,
+            to: 'archived',
+          },
+          ...record.history,
+        ],
+      },
+    ];
+    const target = await createSqliteTestStore();
+    try {
+      await target.store.import({ ...exported, seeds }, { dryRun: false, mode: 'fresh' });
+      expect((await getSeed(target.store, seed.id)).history).toEqual([
+        { at: expect.any(String), from: 'new', reason: 'Wait for planning', to: 'parked' },
+        { at: expect.any(String), from: 'parked', reason: null, to: 'new' },
+      ]);
+      expect((await target.store.export()).seeds).toEqual(seeds);
+    } finally {
+      await target.close();
+    }
+  });
+
+  test('getSeed reads a seed whose imported history has empty timestamps', async () => {
+    await seedbed();
+    const seed = await fileSeed(store, {
+      description: 'Read the seed even with a legacy timestamp.',
+      kind: 'idea',
+      project: 'MMR',
+      title: 'Imported idea',
+    });
+    await parkSeed(store, seed.id, 'Wait for planning');
+    const exported = await store.export();
+    const seeds = exported.seeds.map((record) => ({
+      ...record,
+      history: record.history.map((entry) => ({ ...entry, at: '' })),
+    }));
+    const target = await createSqliteTestStore();
+    try {
+      await target.store.import({ ...exported, seeds }, { dryRun: false, mode: 'fresh' });
+      expect((await target.store.export()).seeds).toEqual(seeds);
+
+      const engine = new LocalEngine(target.store);
+      const input = { content: true, id: seed.id };
+      const detail = await engine.getSeed(input);
+      expect(detail).toMatchObject({ description: seed.description, history: [], id: seed.id });
+
+      const loadDetail = spyOn(target.store.seeds, 'loadDetail');
+      try {
+        const plain = await engine.getSeed({ ...input, history: false });
+        expect(intentEncoders.seed.parse(plain)).toEqual(intentEncoders.seed.parse(detail));
+        expect(loadDetail).not.toHaveBeenCalled();
+      } finally {
+        loadDetail.mockRestore();
+      }
+    } finally {
+      await target.close();
+    }
   });
 
   test('fileSeed refuses an unknown target project and an unknown requester', async () => {

@@ -284,8 +284,8 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async getSeed(input: EngineInput<'getSeed'>) {
     refuseDecisionInput(input);
-    const { id, content } = parseEngineInput(engineSchemas.getSeed.input, input);
-    return intentViews.seed.parse(await getSeed(this.store, id, { content }));
+    const { id, content, history } = parseEngineInput(engineSchemas.getSeed.input, input);
+    return intentViews.seedDetail.parse(await getSeed(this.store, id, { content, history }));
   }
 
   async list(input: EngineInput<'list'>) {

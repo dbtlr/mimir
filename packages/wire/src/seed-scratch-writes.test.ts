@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { engineSchemas } from '@mimir/contract';
+import { engineSchemas, engineViews } from '@mimir/contract';
 import type { Engine, EngineInput, EngineMethods, ErrorCode } from '@mimir/contract';
 import {
   archiveProject,
@@ -118,8 +118,9 @@ type WriteCase<K extends WriteMethod> = {
 };
 
 const readPad = (engine: Engine, pad: { id: string }) => engine.scratchGet({ id: pad.id });
-const readSeed = (engine: Engine, seed: { id: string }) =>
-  engine.getSeed({ content: true, id: seed.id });
+// Compare the fields a seed write echoes. History belongs to the detail read.
+const readSeed = async (engine: Engine, seed: { id: string }) =>
+  engineViews.seed.parse(await engine.getSeed({ content: true, id: seed.id }));
 
 const writes: { [K in WriteMethod]: WriteCase<K> } = {
   scratchAgendaAdd: {

@@ -13,6 +13,7 @@ import type {
   ReviewReport,
   Scratchpad,
   SearchHit,
+  SeedDetail,
   SeedView,
   SetResult,
   StatusView,
@@ -62,6 +63,7 @@ type CoreProjections = {
   scratchpadRows: OverviewScratchpad[];
   searchSet: SetResult<SearchHit>;
   seed: SeedView;
+  seedDetail: SeedDetail;
   seeds: SeedView[];
   status: StatusView;
   tree: TreeView;

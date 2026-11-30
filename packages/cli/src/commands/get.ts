@@ -89,7 +89,9 @@ async function readRecord(
   if (kind === 'seed') {
     // A seed's detail read carries its description, as on every transport.
     const engine = await ports.engine();
-    const seed = intentEncoders.seed.parse(await engine.getSeed({ content: true, id }));
+    const seed = intentEncoders.seed.parse(
+      await engine.getSeed({ content: true, history: false, id }),
+    );
     return { kind, presentation, seed, wire: ports.wire.seed(seed) };
   }
   // `items` is no Engine facet: a task's `get` always carries its checklist, and

@@ -1,8 +1,11 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
+
+import { createTestStore } from '@mimir/core/testing';
 
 import { createApp } from '../app';
 import { boundClone, parityBoard } from '../testing/fixture';
 import type { ParityBoard } from '../testing/fixture';
+import { loomMcpSession } from '../testing/mcp';
 import { runArgv } from '../testing/run';
 
 let board: ParityBoard;
@@ -60,6 +63,41 @@ test('an artifact reads its body when content is one of several comma-separated 
   const run = await runArgv(board.app(), ['get', 'MMR-a1', '--col', 'tags,content']);
   expect(run.exitCode).toBe(0);
   expect(run.stdout).toContain('The body.');
+});
+
+test('CLI and MCP get a seed without loading its imported history', async () => {
+  const source = await parityBoard(board.image());
+  const target = await createTestStore();
+  try {
+    const id = 'MMR-s1';
+    await source.engine.seedPark({ id, reason: 'Wait for planning' });
+    const exported = await source.store.export();
+    const seeds = exported.seeds.map((seed) => ({
+      ...seed,
+      history: seed.history.map((entry) => ({ ...entry, at: '' })),
+    }));
+    await target.store.import({ ...exported, seeds }, { dryRun: false, mode: 'fresh' });
+    const app = createApp({ git: boundClone('MMR'), store: () => Promise.resolve(target.store) });
+    const loadDetail = spyOn(target.store.seeds, 'loadDetail');
+    const mcp = loomMcpSession(app);
+    try {
+      const cli = await runArgv(app, ['get', id, '-f', 'json']);
+      expect(cli.exitCode, cli.stderr).toBe(0);
+      const output: unknown = JSON.parse(cli.stdout);
+      expect(output).toMatchObject({ id, lifecycle: 'parked', title: 'A hook' });
+      expect(output).not.toHaveProperty('history');
+      const response = await mcp.call('get', { id });
+      expect(response.isError, response.text).toBe(false);
+      expect(response.structured).toEqual(output);
+      expect(loadDetail).not.toHaveBeenCalled();
+    } finally {
+      loadDetail.mockRestore();
+      await mcp.close();
+    }
+  } finally {
+    await target.close();
+    await source.close();
+  }
 });
 
 /** Run `get` against an app whose store opens only if the command asks for it. */
