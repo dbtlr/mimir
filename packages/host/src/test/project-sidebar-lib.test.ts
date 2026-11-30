@@ -49,6 +49,18 @@ describe('projectPlaceOf (MMR-730)', () => {
     expect(projectPlaceOf(path)).toStrictEqual({ kind: 'held' });
   });
 
+  it('names the holder a held page gives, so the sidebar can ring it (MMR-815)', () => {
+    expect(projectPlaceOf('/p/MMR/a2', 'MMR-437')).toStrictEqual({
+      holder: 'MMR-437',
+      kind: 'held',
+    });
+  });
+
+  it('keeps a node page and the project page their own place whatever holder is given', () => {
+    expect(projectPlaceOf('/p/MMR/417', 'MMR-437')).toStrictEqual({ id: 'MMR-417', kind: 'node' });
+    expect(projectPlaceOf('/p/MMR', 'MMR-437')).toStrictEqual({ kind: 'project' });
+  });
+
   it.each(['/', '/projects', '/doctor', '/settings'])('%s is in no project', (path) => {
     expect(projectPlaceOf(path)).toBeUndefined();
   });

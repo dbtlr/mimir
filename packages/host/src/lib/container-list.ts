@@ -23,9 +23,15 @@ export type ContainerRow = {
 /**
  * Where a project page sits: the project's own page, a page the project holds
  * that no node in its tree names (its Tasks, Seeds, or Artifacts list, a seed,
- * an artifact, or a delivery), or a node's page.
+ * an artifact, or a delivery), or a node's page. A held page may name its
+ * `holder`, the node it sits under (an artifact's attached record or the
+ * container they share, MMR-815), which the page publishes with
+ * `useHolder` (`lib/held-page.ts`); without one the project holds it.
  */
-export type ProjectPlace = { kind: 'project' } | { kind: 'held' } | { kind: 'node'; id: string };
+export type ProjectPlace =
+  | { kind: 'project' }
+  | { kind: 'held'; holder?: string }
+  | { kind: 'node'; id: string };
 
 /** The level above the current row: Home above a project, else the container that holds it. */
 export type ContainerParent =
@@ -55,10 +61,17 @@ function rowOf(node: EngineTree): ContainerRow {
   };
 }
 
+/** The container `node` is, or the one that holds it when it is a task. */
+function containerOf(tree: EngineTree, node: EngineTree): EngineTree {
+  return isContainer(node) ? node : (ancestorsOf(tree, node.id)?.at(-1) ?? tree);
+}
+
 /**
  * The container whose level the page shows, and whether the page is that
- * container's own: the project on its own pages, a container on its page, and
- * the container that holds a task on the task's page.
+ * container's own: the project on its own pages, a container on its page, the
+ * container that holds a task on the task's page, and on a held page the
+ * container its holder is or sits in. The project holds whatever the tree
+ * cannot place.
  */
 function focusOf(
   tree: EngineTree,
@@ -67,14 +80,15 @@ function focusOf(
   if (place.kind === 'project') {
     return { mark: 'page', node: tree };
   }
-  const open = place.kind === 'node' ? subtreeOf(tree, place.id) : undefined;
+  const named = place.kind === 'node' ? place.id : place.holder;
+  const open = named === undefined ? undefined : subtreeOf(tree, named);
   if (open === undefined) {
     return { mark: 'holds', node: tree };
   }
-  if (isContainer(open)) {
+  if (place.kind === 'node' && isContainer(open)) {
     return { mark: 'page', node: open };
   }
-  return { mark: 'holds', node: ancestorsOf(tree, open.id)?.at(-1) ?? tree };
+  return { mark: 'holds', node: containerOf(tree, open) };
 }
 
 function parentOf(tree: EngineTree, focus: EngineTree): ContainerParent {

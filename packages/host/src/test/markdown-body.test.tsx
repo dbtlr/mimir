@@ -192,4 +192,25 @@ describe('markdownBody', () => {
       unmount();
     }
   });
+
+  it('steps a reader’s headings down on a phone only when asked, keeping the first block flush (MMR-815)', () => {
+    const { unmount } = render(<MarkdownBody phoneHeadingSteps>{SPECIMEN}</MarkdownBody>);
+    const reader = screen.getByRole('article');
+    expect(reader).toHaveClass(
+      'max-md:[&_h3]:text-[16px]',
+      'max-md:[&_h3]:leading-6',
+      'max-md:[&_h3]:font-semibold',
+      'max-md:[&_h4]:text-[16px]',
+      'max-md:[&_h4]:leading-6',
+      'max-md:[&_h4]:font-semibold',
+      'max-md:[&_h5]:text-[15px]',
+      'max-md:[&_h5]:leading-[22px]',
+      'max-md:[&_h5]:font-semibold',
+      '[&>:first-child]:mt-0',
+    );
+    unmount();
+
+    render(<MarkdownBody>{SPECIMEN}</MarkdownBody>);
+    expect(screen.getByRole('article').className).not.toMatch(/max-md:\[&_/);
+  });
 });

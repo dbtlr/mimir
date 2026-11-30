@@ -356,7 +356,7 @@ function RunSection({
 }
 
 /** An instant as a Record fact: in the timeline's voice, the full zoned time in its title. */
-function FactTime({ at }: { at: Date }) {
+export function FactTime({ at }: { at: Date }) {
   return (
     <time dateTime={at.toISOString()} title={absoluteTime(at)}>
       {dayAndTime(at, browserTimeZone())}

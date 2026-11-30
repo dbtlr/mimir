@@ -141,8 +141,8 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
   so the grey statuses read as well as the bright ones (`abandoned` as text
   measured 1.8:1 on a dark card). On a record header the status leads the
   line, then a `line-bright` hairline, then the type in words and the ID,
-  both in `ink-dim` (MMR-726; the seed, artifact, and delivery heads keep
-  the ID first until MMR-732).
+  both in `ink-dim` (MMR-726; the seed and delivery heads keep the ID first
+  until MMR-732).
 - **Demotion stops at `ink-dim`.** A demoted row's title (done, abandoned,
   going cold) draws in `ink-dim`, never fainter; a status word never drops
   an ink tier.
@@ -697,6 +697,24 @@ them.
 | Note card | the Card block's surface, 10 top, 16 sides, 14 bottom; its head "Note" and the time, 13 / 20 `ink-dim`, 6 above the body; the body the note's prose in `text-body`, 70ch at most | same | **adopted (MMR-728)** |
 | Long note | clamped to 12 whole lines, the clamp ending at the bottom of the twelfth line box; a fade over that last line only; then _Show all N lines_ (N its rendered text lines); a note of 12 lines or fewer shows whole, however its blocks are spaced, unless a block with no text (a rule) reaches past the room those 12 lines take; the Show N more text button flush with the note's text, pulled back below so its 44 target adds no height; focus reaching a link below the clamp opens the note; _Show less_ once open | its target 36 | **adopted (MMR-728)**; a new treatment: elsewhere clamped prose is only the header summary's plain three lines |
 | Artifacts | the Day folds, newest day first, only the latest open, every row of a day shown; each the Artifact row, its second line the kind alone, since every one is on this record; a kind-less artifact shows its title alone | same | **adopted (MMR-728)** |
+
+#### Artifact page
+
+An artifact's page (MMR-815) is a reading surface under the Record header in
+the page column, in `src/routes/artifact.tsx`: Content, Attached to, and
+Details. The rail's list of the host record's other artifacts is gone; that
+record's Artifacts tab lists them.
+
+| Part | Phone (< 768) | Desktop (≥ 768) | Mark |
+| --- | --- | --- | --- |
+| Trail | the project, then the containers down to the nearest record holding every attached record (`sharedPathOf`); one attached record ends it, several end at the deepest container they share, none leave the project alone | same | **adopted (MMR-815)** |
+| Status line | the snowflake 12 in `ink-dim` and "Frozen" as a status word, the hairline, "Artifact", the ID | same | **adopted (MMR-815)** |
+| Chip row | the kind as a word in sans ("Spec", "Session summary"); none for an artifact with no kind | same | **adopted (MMR-815)** |
+| Actions | More alone: Copy link, then Download .md | same | **adopted (MMR-815)** |
+| Content (default) | the markdown body, 70ch at most; its headings step down so none competes with the record title: a `#` or `##` heading 16 / 24 600, a `###` 15 / 22 600 (`MarkdownBody`'s `phoneHeadingSteps`); the first block flush with the panel's top. With no body, "No content." in `text-body` ink | the headings keep the body's ladder (`#` 1.2em 700, `##` 1.1em 600, `###` 1em 600) | **adopted (MMR-815)** |
+| Attached to | its count beside the label; each attached record a stacked relation row (Task page, Depends on), in ID number order, no hairline above the first; a record the tree cannot place by its ID alone. Hidden when the artifact is attached to nothing | same | **adopted (MMR-815)** |
+| Details | Facts: Kind (when it has one), Project (a link fact), Frozen (in the timeline's voice, "26 November, 17:19", as the Task page's Record dates), Tags (the kind's tag left out, each a sans chip; none, no row) | same | **adopted (MMR-815)** |
+| Sidebar | the container ending the trail takes the ring, as a task's page rings its container (a task ending it rings the container that holds it); with no attachment, the project | same | **adopted (MMR-815)** |
 
 ## Sizes
 

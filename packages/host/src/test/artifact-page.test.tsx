@@ -1,8 +1,8 @@
-import type { EngineNode, EngineTree } from '@mimir/contract';
+import type { EngineTree } from '@mimir/contract';
 import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ArtifactRecord } from '../api/browse-queries';
 import { getArtifact } from '../api/fns/browse';
@@ -11,10 +11,10 @@ import { consoleRoutes } from '../router';
 import { engineArtifactRecord } from './browse-fixtures';
 import { serveBrowse } from './browse-fns';
 import { engineProject, engineTree } from './engine-fixtures';
-import { engineContainer, engineTask } from './node-fixtures';
 import { serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
+import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
 
 vi.mock('../api/fns/nodes');
@@ -49,27 +49,6 @@ const TREE = tn('MMR', 'project', 'Mimir', [
   ]),
 ]);
 
-const hostTask = engineTask({
-  artifacts: [
-    {
-      createdAt: new Date('2026-10-06T16:07:41.112Z'),
-      id: 'MMR-a232',
-      tags: ['spec'],
-      title: 'Shaping',
-    },
-    {
-      createdAt: new Date('2026-10-06T20:00:00.000Z'),
-      id: 'MMR-a233',
-      tags: ['session_summary'],
-      title: 'Session summary: optional serve',
-    },
-  ],
-  completedAt: new Date('2026-10-06T21:00:00.000Z'),
-  id: 'MMR-432',
-  status: 'done',
-  title: 'serve answers any Host',
-});
-
 const spec = engineArtifactRecord({
   content: '## The decision\n\nServe becomes **run it and reach it** by default.',
   createdAt: new Date('2026-10-06T16:07:41.112Z'),
@@ -97,272 +76,313 @@ const loose = engineArtifactRecord({
   title: 'Loose note',
 });
 
-/**
- * Serve one artifact and the given nodes at their detail reads (beforeEach
- * serves the project list and tree).
- */
-function serve(record: ArtifactRecord, nodes: EngineNode[] = []) {
+/** Serve one artifact (beforeEach serves the project list and tree). */
+function serve(record: ArtifactRecord) {
   serveBrowse({ records: { [record.id]: record } });
-  serveNodes({ nodes });
+  serveNodes({ nodes: [] });
 }
 
 const quietClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-const path = () => screen.findByRole('navigation', { name: 'Path' });
-const rail = () => screen.findByRole('complementary', { name: 'Record details' });
+const open = async (path: string) => renderRoute(consoleRoutes, path, quietClient());
+
+/** The header's trail, as the hrefs of its steps once `expected` has landed. */
+async function expectTrail(expected: string[]) {
+  const trail = await screen.findByRole('navigation', { name: 'Ancestors' });
+  await waitFor(() => {
+    expect(
+      within(trail)
+        .getAllByRole('link')
+        .map((a) => a.getAttribute('href')),
+    ).toStrictEqual(expected);
+  });
+  return trail;
+}
+
+const tabNames = () =>
+  within(screen.getByRole('tablist', { name: 'Record views' }))
+    .getAllByRole('tab')
+    .map((tab) => tab.textContent.replaceAll(/\s+/g, ' ').trim());
+
+const openMore = async () => {
+  await userEvent.click(await screen.findByRole('button', { name: /^More/ }));
+};
 
 beforeEach(() => {
   serveViews();
   serveShell({ projects: PROJECTS, trees: { MMR: TREE } });
+  stubViewport('desktop');
 });
 
-describe('artifact page (MMR-452)', () => {
-  it('opens an artifact at /p/KEY/aN with its id, kind, title, lede, and frozen body', async () => {
-    serve(spec, [hostTask]);
-    await renderRoute(consoleRoutes, '/p/MMR/a232', quietClient());
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
-    await expect(
-      screen.findByRole('heading', { level: 1, name: spec.title }),
-    ).resolves.toBeInTheDocument();
-    // The header's ID is mono inside a sans line (MMR-718), so match the line's whole text.
+describe('artifact page header (MMR-815)', () => {
+  it('heads the page with the record header: title, Frozen, the type and ID, the summary, and the kind', async () => {
+    serve(spec);
+    await open('/p/MMR/a232');
+
+    const title = await screen.findByRole('heading', { level: 1, name: spec.title });
+    const header = title.closest('header') as HTMLElement;
+    expect(header).toHaveTextContent(/Frozen\s*Artifact\s*MMR-a232/);
+    expect(within(header).getByText('Frozen')).toHaveClass('text-ink-bright');
+    expect(within(header).getByText(spec.summary ?? '')).toBeInTheDocument();
+    const kind = within(header).getByText('Shaping');
+    expect(kind).toHaveClass('font-sans');
+    expect(within(header).queryByText('spec')).toBeNull();
+  });
+
+  it('shows no kind chip for an artifact with no kind', async () => {
+    serve(loose);
+    await open('/p/MMR/a9');
+
+    const title = await screen.findByRole('heading', { level: 1, name: loose.title });
+    const header = title.closest('header') as HTMLElement;
+    expect(within(header).queryByText('Note')).toBeNull();
+    expect(within(header).queryByText('note')).toBeNull();
+  });
+
+  it('offers no main action, only More', async () => {
+    serve(spec);
+    await open('/p/MMR/a232');
+
+    await screen.findByRole('heading', { level: 1, name: spec.title });
+    const actions = document.querySelector('[data-slot="record-actions"]') as HTMLElement;
     expect(
-      screen.getByText(
-        (_, el) => el?.tagName === 'SPAN' && el.textContent === 'MMR-a232 · artifact',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByText('shaping')).toBeInTheDocument();
-    expect(screen.getByText('Frozen 2026-10-06')).toBeInTheDocument();
-    expect(screen.getByText(spec.summary ?? '')).toBeInTheDocument();
-    expect(screen.getByText('run it and reach it').tagName).toBe('STRONG');
-    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+      within(actions)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label') ?? b.textContent),
+    ).toStrictEqual([expect.stringMatching(/^More/)]);
   });
 
-  describe('attached to one record', () => {
-    it('runs the path through that record', async () => {
-      serve(spec, [hostTask]);
-      await renderRoute(consoleRoutes, '/p/MMR/a232', quietClient());
-
-      const nav = await path();
-      await waitFor(() =>
-        expect(
-          within(nav)
-            .getAllByRole('link')
-            .map((a) => a.getAttribute('href')),
-        ).toStrictEqual(['/p/MMR', '/p/MMR/2', '/p/MMR/432']),
-      );
-      expect(nav).toHaveTextContent(/Mimir\s*›\s*Maintenance & releases\s*›\s*MMR-432/);
-    });
-
-    it('shows the record in a card above the body, linked to its page with how it stands', async () => {
-      serve(spec, [hostTask]);
-      await renderRoute(consoleRoutes, '/p/MMR/a232', quietClient());
-
-      const card = await screen.findByRole('group', { name: 'Attached to' });
-      const link = within(card).getByRole('link', { name: /MMR-432/ });
-      expect(link).toHaveAttribute('href', '/p/MMR/432');
-      expect(link).toHaveTextContent('serve answers any Host');
-      await waitFor(() => expect(card).toHaveTextContent('Done 2026-10-06'));
-      const standing = within(link).getByText('Done 2026-10-06');
-      expect(standing).toHaveClass('text-ink-bright');
-      expect(standing.className).not.toMatch(/status-/);
-      expect(getArtifact).toHaveBeenCalledWith({ data: { content: true, id: 'MMR-a232' } });
-    });
-
-    it("lists the record's artifacts in the rail, this one marked as current", async () => {
-      serve(spec, [hostTask]);
-      await renderRoute(consoleRoutes, '/p/MMR/a232', quietClient());
-
-      const aside = await rail();
-      await within(aside).findByText("MMR-432's artifacts · 2");
-      const sibling = within(aside).getByRole('link', { name: /Session summary: optional serve/ });
-      expect(sibling).toHaveAttribute('href', '/p/MMR/a233');
-      expect(within(aside).getByRole('link', { name: /Shaping/ })).toHaveAttribute(
-        'aria-current',
-        'page',
-      );
-    });
-
-    it('runs the path through the record even when the tree cannot be read', async () => {
-      serve(spec, [hostTask]);
-      vi.mocked(tree).mockRejectedValue(new Error('tree unreachable'));
-      await renderRoute(consoleRoutes, '/p/MMR/a232', quietClient());
-
-      const nav = await path();
-      await waitFor(() =>
-        expect(
-          within(nav)
-            .getAllByRole('link')
-            .map((a) => a.getAttribute('href')),
-        ).toStrictEqual(['/p/MMR', '/p/MMR/432']),
-      );
-    });
-
-    it('gives a container its status alone, since only a task stamps when it settled', async () => {
-      const phase = engineContainer({
-        id: 'MMR-437',
-        status: 'done',
-        title: 'Console phase 1, as loaded',
-        type: 'phase',
-        updatedAt: new Date('2026-06-01T10:00:00.000Z'),
-      });
-      serve({ ...spec, links: ['MMR-437'] }, [phase]);
-      await renderRoute(consoleRoutes, '/p/MMR/a232', quietClient());
-
-      const card = await screen.findByRole('group', { name: 'Attached to' });
-      await within(card).findByText('Console phase 1, as loaded');
-      expect(card).toHaveTextContent(/as loaded\s*Done$/);
-    });
-  });
-
-  describe('attached to several records', () => {
-    it('runs the path to the nearest container holding them all', async () => {
-      serve(picks);
-      await renderRoute(consoleRoutes, '/p/MMR/a239', quietClient());
-
-      const nav = await path();
-      await waitFor(() =>
-        expect(
-          within(nav)
-            .getAllByRole('link')
-            .map((a) => a.getAttribute('href')),
-        ).toStrictEqual(['/p/MMR', '/p/MMR/437']),
-      );
-      expect(nav).toHaveTextContent(/Mimir\s*›\s*Console phase 1/);
-    });
-
-    it('lists every record it is attached to, each linked with its state', async () => {
-      serve(picks);
-      await renderRoute(consoleRoutes, '/p/MMR/a239', quietClient());
-
-      const card = await screen.findByRole('group', { name: 'Attached to · 3' });
-      const links = within(card).getAllByRole('link');
-      expect(links.map((a) => a.getAttribute('href'))).toStrictEqual([
-        '/p/MMR/448',
-        '/p/MMR/451',
-        '/p/MMR/452',
-      ]);
-      expect(links[1]).toHaveTextContent(/Seed pages.*under review/i);
-    });
-
-    it('orders the records by their number, not as text', async () => {
-      serveShell({
-        projects: PROJECTS,
-        trees: {
-          MMR: tn('MMR', 'project', 'Mimir', [
-            tn('MMR-9', 'task', 'Nine'),
-            tn('MMR-10', 'task', 'Ten'),
-          ]),
-        },
-      });
-      serve({ ...picks, links: ['MMR-10', 'MMR-9'] });
-      await renderRoute(consoleRoutes, '/p/MMR/a239', quietClient());
-
-      const card = await screen.findByRole('group', { name: 'Attached to · 2' });
-      expect(
-        within(card)
-          .getAllByRole('link')
-          .map((a) => a.textContent),
-      ).toStrictEqual([expect.stringContaining('Nine'), expect.stringContaining('Ten')]);
-    });
-
-    it('folds past five records, and unfolds and refolds on request', async () => {
-      const many = Array.from({ length: 7 }, (_, i) => `MMR-${String(i + 1)}`);
-      serve({ ...picks, links: many });
-      await renderRoute(consoleRoutes, '/p/MMR/a239', quietClient());
-
-      const card = await screen.findByRole('group', { name: 'Attached to · 7' });
-      expect(within(card).getAllByRole('link')).toHaveLength(5);
-      await userEvent.click(within(card).getByRole('button', { name: 'Show all 7' }));
-      expect(within(card).getAllByRole('link')).toHaveLength(7);
-      await userEvent.click(within(card).getByRole('button', { name: 'Show fewer' }));
-      expect(within(card).getAllByRole('link')).toHaveLength(5);
-    });
-
-    it("lists no single record's artifacts", async () => {
-      serve(picks);
-      await renderRoute(consoleRoutes, '/p/MMR/a239', quietClient());
-
-      const aside = await rail();
-      await within(aside).findByText('Copy link');
-      expect(within(aside).queryByText(/'s artifacts/)).not.toBeInTheDocument();
-    });
-  });
-
-  describe('attached to no record', () => {
-    it('falls back to provenance: the path is the project, and the rail links it', async () => {
+  describe('trail', () => {
+    it('attached to nothing: the project alone', async () => {
       serve(loose);
-      await renderRoute(consoleRoutes, '/p/MMR/a9', quietClient());
+      await open('/p/MMR/a9');
+      const trail = await expectTrail(['/p/MMR']);
+      expect(trail).toHaveTextContent(/^Mimir$/);
+    });
 
-      const nav = await path();
-      await waitFor(() =>
-        expect(
-          within(nav)
-            .getAllByRole('link')
-            .map((a) => a.getAttribute('href')),
-        ).toStrictEqual(['/p/MMR']),
+    it('attached to one record: runs through that record, which ends it', async () => {
+      serve(spec);
+      await open('/p/MMR/a232');
+      const trail = await expectTrail(['/p/MMR', '/p/MMR/2', '/p/MMR/432']);
+      expect(trail).toHaveTextContent(
+        /Mimir\s*\/\s*Maintenance & releases\s*\/\s*serve answers any Host/,
       );
-      expect(screen.queryByRole('group', { name: /Attached to/ })).not.toBeInTheDocument();
-      const aside = await rail();
-      expect(within(aside).getByRole('link', { name: /MMR\s*Mimir/ })).toHaveAttribute(
-        'href',
-        '/p/MMR',
-      );
-      expect(within(aside).getByText('note')).toBeInTheDocument();
+    });
+
+    it('attached to several records: ends at the nearest container holding them all', async () => {
+      serve(picks);
+      await open('/p/MMR/a239');
+      const trail = await expectTrail(['/p/MMR', '/p/MMR/437']);
+      expect(trail).toHaveTextContent(/Mimir\s*\/\s*Console phase 1/);
+    });
+
+    it('attached to one record the tree cannot read: still ends at that record', async () => {
+      serve(spec);
+      vi.mocked(tree).mockRejectedValue(new Error('tree unreachable'));
+      await open('/p/MMR/a232');
+      const trail = await expectTrail(['/p/MMR', '/p/MMR/432']);
+      expect(trail).toHaveTextContent(/Mimir\s*\/\s*MMR-432/);
+    });
+
+    it('attached to several records the tree cannot read: the project alone', async () => {
+      serve(picks);
+      vi.mocked(tree).mockRejectedValue(new Error('tree unreachable'));
+      await open('/p/MMR/a239');
+      await screen.findByRole('heading', { level: 1, name: picks.title });
+      await waitFor(() => {
+        expect(vi.mocked(tree)).toHaveBeenCalled();
+      });
+      const trail = await expectTrail(['/p/MMR']);
+      expect(trail).toHaveTextContent(/^Mimir$/);
+    });
+  });
+});
+
+describe('artifact page tabs (MMR-815)', () => {
+  it('opens on Content, the whole body at the prose measure', async () => {
+    serve(spec);
+    await open('/p/MMR/a232');
+
+    const tab = await screen.findByRole('tab', { name: 'Content' });
+    expect(tab).toHaveAttribute('aria-selected', 'true');
+    const panel = screen.getByRole('tabpanel');
+    expect(within(panel).getByText('run it and reach it').tagName).toBe('STRONG');
+    expect(within(panel).getByText('The decision')).toBeInTheDocument();
+    expect(getArtifact).toHaveBeenCalledWith({ data: { content: true, id: 'MMR-a232' } });
+  });
+
+  it('steps the body’s headings down on a phone', async () => {
+    serve(spec);
+    await open('/p/MMR/a232');
+
+    await screen.findByRole('tab', { name: 'Content' });
+    expect(within(screen.getByRole('tabpanel')).getByRole('article')).toHaveClass(
+      'max-md:[&_h3]:text-[16px]',
+    );
+  });
+
+  it('keeps a body that opens on an indented code block as code', async () => {
+    serve({ ...spec, content: '    alpha()\n    beta()\n' });
+    await open('/p/MMR/a232');
+
+    await screen.findByRole('tab', { name: 'Content' });
+    const code = screen.getByRole('tabpanel').querySelector('pre code');
+    expect(code).toHaveTextContent(/alpha\(\)\s*beta\(\)/);
+  });
+
+  it('counts the attached records on Attached to', async () => {
+    serve(picks);
+    await open('/p/MMR/a239');
+
+    await screen.findByRole('tab', { name: /Content/ });
+    expect(tabNames()).toStrictEqual(['Content', 'Attached to 3', 'Details']);
+  });
+
+  it('hides Attached to for an artifact attached to nothing', async () => {
+    serve(loose);
+    await open('/p/MMR/a9');
+
+    await screen.findByRole('tab', { name: /Content/ });
+    expect(tabNames()).toStrictEqual(['Content', 'Details']);
+  });
+
+  it('opens Content when the URL asks for a hidden Attached to', async () => {
+    serve(loose);
+    await open('/p/MMR/a9?tab=attached');
+
+    await expect(screen.findByRole('tab', { name: 'Content' })).resolves.toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('lists the attached records as stacked relation rows in number order, each with its status', async () => {
+    serveShell({
+      projects: PROJECTS,
+      trees: {
+        MMR: tn('MMR', 'project', 'Mimir', [
+          tn('MMR-9', 'task', 'Nine', [], 'done'),
+          tn('MMR-10', 'task', 'Ten', [], 'under_review'),
+        ]),
+      },
+    });
+    serve({ ...picks, links: ['MMR-10', 'MMR-9'] });
+    const { router: testRouter } = await open('/p/MMR/a239');
+
+    await userEvent.click(await screen.findByRole('tab', { name: /Attached to/ }));
+    expect(testRouter.state.location.searchStr).toBe('?tab=attached');
+    const panel = screen.getByRole('tabpanel');
+    const rows = within(panel).getAllByRole('link');
+    expect(rows.map((a) => a.getAttribute('href'))).toStrictEqual(['/p/MMR/9', '/p/MMR/10']);
+    expect(rows[0]).toHaveTextContent(/Nine\s*MMR-9\s*·\s*Done/);
+    expect(rows[1]).toHaveTextContent(/Ten\s*MMR-10\s*·\s*Under review/i);
+  });
+
+  it('lists a record the tree cannot place by its id', async () => {
+    serve({ ...picks, links: ['MMR-999'] });
+    await open('/p/MMR/a239?tab=attached');
+
+    const panel = await screen.findByRole('tabpanel');
+    await waitFor(() => {
+      expect(within(panel).getByRole('link')).toHaveAttribute('href', '/p/MMR/999');
     });
   });
 
-  describe('actions', () => {
-    it('copies the page link', async () => {
-      const writeText = vi.fn().mockResolvedValue(undefined);
-      Object.assign(navigator, { clipboard: { writeText } });
-      serve(spec, [hostTask]);
-      await renderRoute(consoleRoutes, '/p/MMR/a232', quietClient());
+  it('holds the facts on Details: the kind, the project, when it froze, and the tags without the kind', async () => {
+    serve({ ...spec, tags: ['spec', 'kind:shaping', 'sidebar'] });
+    await open('/p/MMR/a232?tab=details');
 
-      const aside = await rail();
-      await userEvent.click(within(aside).getByRole('button', { name: 'Copy link' }));
-      expect(writeText).toHaveBeenCalledWith(`${globalThis.location.origin}/p/MMR/a232`);
-    });
-
-    it('downloads the frozen body as markdown named for the artifact', async () => {
-      serve(spec, [hostTask]);
-      await renderRoute(consoleRoutes, '/p/MMR/a232', quietClient());
-
-      const aside = await rail();
-      const download = await within(aside).findByRole('link', { name: 'Download .md' });
-      expect(download).toHaveAttribute('download', 'MMR-a232.md');
-      expect(download.getAttribute('href')).toMatch(/^data:text\/markdown/);
-      expect(decodeURIComponent(download.getAttribute('href') ?? '')).toContain(
-        'Serve becomes **run it and reach it** by default.',
-      );
-    });
+    const panel = await screen.findByRole('tabpanel');
+    const terms = within(panel)
+      .getAllByRole('term')
+      .map((term) => term.textContent);
+    expect(terms).toStrictEqual(['Kind', 'Project', 'Frozen', 'Tags']);
+    const values = within(panel).getAllByRole('definition');
+    expect(values[0]).toHaveTextContent('Shaping');
+    expect(within(values[1] as HTMLElement).getByRole('link', { name: 'Mimir' })).toHaveAttribute(
+      'href',
+      '/p/MMR',
+    );
+    // In the timeline's voice, the full zoned time in its title.
+    expect(values[2]).toHaveTextContent(/October/);
+    expect(within(values[2] as HTMLElement).getByText(/October/)).toHaveAttribute('title');
+    expect(values[3]).toHaveTextContent(/spec\s*sidebar/);
+    expect(values[3]).not.toHaveTextContent('shaping');
   });
 
-  describe('addressing', () => {
-    it('moves any other spelling to the canonical path', async () => {
-      serve(spec, [hostTask]);
-      const { router: testRouter } = await renderRoute(
-        consoleRoutes,
-        '/p/mmr/A0232',
-        quietClient(),
-      );
+  it('leaves out Kind and Tags on Details when the artifact has neither', async () => {
+    serve({ ...loose, tags: [] });
+    await open('/p/MMR/a9?tab=details');
 
-      await screen.findByRole('heading', { level: 1, name: spec.title });
-      expect(testRouter.state.location.pathname).toBe('/p/MMR/a232');
-    });
+    const panel = await screen.findByRole('tabpanel');
+    expect(
+      within(panel)
+        .getAllByRole('term')
+        .map((term) => term.textContent),
+    ).toStrictEqual(['Project', 'Frozen']);
+  });
 
-    it('owns the not-found state when no artifact has the id', async () => {
-      serve(spec);
-      await renderRoute(consoleRoutes, '/p/MMR/a999', quietClient());
+  it('keeps no sibling list: the host record’s Artifacts tab lists them', async () => {
+    serve(spec);
+    await open('/p/MMR/a232');
 
-      await expect(screen.findByText('No record MMR-a999.')).resolves.toBeInTheDocument();
-    });
+    await screen.findByRole('heading', { level: 1, name: spec.title });
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(screen.queryByText(/'s artifacts/)).toBeNull();
+  });
+});
 
-    it('shows not-found without a lookup for a suffix off the grammar', async () => {
-      serve(spec);
-      await renderRoute(consoleRoutes, '/p/MMR/a2x', quietClient());
+describe('artifact page More (MMR-815)', () => {
+  it('copies the page link', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    serve(spec);
+    await open('/p/MMR/a232');
 
-      await expect(screen.findByText('No record at /p/MMR/a2x.')).resolves.toBeInTheDocument();
-      expect(getArtifact).not.toHaveBeenCalled();
-    });
+    await openMore();
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Copy link' }));
+    expect(writeText).toHaveBeenCalledWith(`${globalThis.location.origin}/p/MMR/a232`);
+  });
+
+  it('downloads the frozen body as markdown named for the artifact', async () => {
+    serve(spec);
+    await open('/p/MMR/a232');
+
+    await openMore();
+    const download = await screen.findByRole('menuitem', { name: 'Download .md' });
+    expect(download).toHaveAttribute('download', 'MMR-a232.md');
+    expect(download.getAttribute('href')).toMatch(/^data:text\/markdown/);
+    expect(decodeURIComponent(download.getAttribute('href') ?? '')).toContain(
+      'Serve becomes **run it and reach it** by default.',
+    );
+  });
+});
+
+describe('artifact page addressing', () => {
+  it('moves any other spelling to the canonical path', async () => {
+    serve(spec);
+    const { router: testRouter } = await open('/p/mmr/A0232');
+
+    await screen.findByRole('heading', { level: 1, name: spec.title });
+    expect(testRouter.state.location.pathname).toBe('/p/MMR/a232');
+  });
+
+  it('owns the not-found state when no artifact has the id', async () => {
+    serve(spec);
+    await open('/p/MMR/a999');
+
+    await expect(screen.findByText('No record MMR-a999.')).resolves.toBeInTheDocument();
+  });
+
+  it('shows not-found without a lookup for a suffix off the grammar', async () => {
+    serve(spec);
+    await open('/p/MMR/a2x');
+
+    await expect(screen.findByText('No record at /p/MMR/a2x.')).resolves.toBeInTheDocument();
+    expect(getArtifact).not.toHaveBeenCalled();
   });
 });

@@ -2278,8 +2278,9 @@ three containers put everything else behind tabs, the record tabs pattern
 (`components/patterns/record-tabs.tsx`) on the Tabs primitive.
 The operator picked the form from three rounds of mocks after blind design
 review (principles 8 and 9 of MMR-a420). `packages/host/DESIGN.md` holds the
-numbers, under Record header. Seed, artifact, and delivery pages keep their
-own heads until MMR-732 brings them onto the pattern.
+numbers, under Record header. Seed and delivery pages keep their own heads
+until MMR-732 brings them onto the pattern; the artifact page took the
+header with MMR-815.
 
 - **The header says what the record is, in one order.** A quiet trail of the
   record's ancestors, outermost first, in one `ink-dim` line with no type
@@ -2298,8 +2299,8 @@ own heads until MMR-732 brings them onto the pattern.
   status's dot and bright word (the MMR-718 rule), a `line-bright` hairline,
   then the type in words ("Task", "Project") and the ID in mono, both
   `ink-dim`. It is the feed card's status line with a type, so the header
-  and a card read the same; the seed, artifact, and delivery heads keep the
-  older ID-then-type line until MMR-732.
+  and a card read the same; the seed and delivery heads keep the older
+  ID-then-type line until MMR-732.
 - **One main action, the rest under More.** The header offers the single
   action the record's state calls for, as the one solid button, and More
   beside it. A container's is New task, always. A task's is Start while it

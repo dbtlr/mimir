@@ -230,9 +230,18 @@ export const seedRoute = createRoute({
   path: '/p/$key/s{$seq}',
 });
 
+/** The tabs a URL can name on an artifact's page; Content, the first, takes no parameter. */
+const ARTIFACT_TABS = ['attached', 'details'] as const;
+
+export type ArtifactSearch = {
+  /** The artifact page's selected tab; absent = Content (MMR-815). */
+  tab?: (typeof ARTIFACT_TABS)[number];
+};
+
 /**
  * An artifact's page: the artifact id split at its hyphen (`MMR-a219` →
  * `/p/MMR/a219`). Like the seed route, any other spelling moves to it.
+ * `?tab=attached` or `details` opens that tab; any other value drops.
  */
 export const artifactRoute = createRoute({
   beforeLoad: ({ params, location }) => {
@@ -248,6 +257,9 @@ export const artifactRoute = createRoute({
   ),
   getParentRoute: () => rootRoute,
   path: '/p/$key/a{$seq}',
+  validateSearch: (search: Record<string, unknown>): ArtifactSearch => ({
+    tab: ARTIFACT_TABS.find((tab) => tab === search.tab),
+  }),
 });
 
 /**
