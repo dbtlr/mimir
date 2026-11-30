@@ -1,5 +1,5 @@
 import type { EngineNode } from '@mimir/contract';
-import { QueryClient } from '@tanstack/react-query';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
@@ -438,6 +438,25 @@ describe('switcher search', () => {
     await userEvent.keyboard('reti');
     await expect(screen.findByText('Couldn’t load the projects.')).resolves.toBeInTheDocument();
     expect(screen.queryByText(/No project matches/)).toBeNull();
+  });
+
+  it('says the projects could not load, not that they are loading, when offline pauses the archive read', async () => {
+    // On its own, so nothing has read the archive before the switcher opens offline.
+    await renderInRouter(<ProjectPicker context={{ key: 'NRN', kind: 'project' }} />);
+    await screen.findByRole('button', { name: /^NRN Norn/ });
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    try {
+      await openSwitcherFromButton();
+      await userEvent.keyboard('reti');
+      await expect(screen.findByText('Couldn’t load the projects.')).resolves.toBeInTheDocument();
+      expect(screen.queryByText('Loading projects…')).toBeNull();
+    } finally {
+      act(() => {
+        onlineManager.setOnline(true);
+      });
+    }
   });
 
   it('says the list is unavailable when the read fails', async () => {

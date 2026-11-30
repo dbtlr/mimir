@@ -104,9 +104,12 @@ export function ProjectPicker({
   // narrows it to projects; a search shows its archived matches under their heading.
   const searching = query.trim() !== '';
   const showAll = !searching;
-  // A search also lists the archive, so its read counts while one is typed.
+  // A search also lists the archive, so its read counts while one is typed. A read that offline
+  // pauses before its first answer will not arrive, so it says what a failed one does.
+  const unread = (read: { isError: boolean; isPending: boolean; fetchStatus: string }) =>
+    read.isError || (read.isPending && read.fetchStatus === 'paused');
   const message = projectListMessage({
-    failed: projects.isError || (searching && archived.isError),
+    failed: unread(projects) || (searching && unread(archived)),
     hasRows: pinned.length + rest.length > 0 || archivedRows.length > 0,
     loading: projects.isPending || (searching && archived.isPending),
     query,
