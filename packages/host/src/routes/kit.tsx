@@ -15,6 +15,7 @@ import { PopupsKit } from '../kit/popups';
 import { PreviewKit } from '../kit/preview';
 import { RecordHeaderKit } from '../kit/record-header';
 import { RecordPageKit } from '../kit/record-page';
+import { RunStripKit } from '../kit/run-strip';
 import { Section } from '../kit/section';
 import { StructureKit } from '../kit/structure';
 import { TextKit } from '../kit/text';
@@ -212,6 +213,7 @@ export function KitPage() {
       <StructureKit />
       <RecordHeaderKit />
       <RecordPageKit />
+      <RunStripKit />
       <FeedKit />
       <PreviewKit />
       <DeckKit />

@@ -277,17 +277,23 @@ export function ListFolds({ children }: { children: ReactNode }) {
   return <div className="mt-8 flex flex-col first:mt-0">{children}</div>;
 }
 
-/** One fold of `ListFolds`: its label and count, closed until opened, what it holds inside. */
+/**
+ * One fold of `ListFolds`: its label and count, closed until opened (or open
+ * until closed, with `defaultOpen`, as a delivery's open statuses are), what it
+ * holds inside.
+ */
 export function ListFold({
   label,
   count,
+  defaultOpen = false,
   children,
 }: {
   label: string;
   count: number;
+  defaultOpen?: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   return (
     <Fold label={label} count={count} open={open} onOpenChange={setOpen}>
       <div className="pt-1 pb-4">{children}</div>

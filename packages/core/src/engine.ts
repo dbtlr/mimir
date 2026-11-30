@@ -61,7 +61,7 @@ import {
   reviewPageOf,
   upstreamTasksOf,
 } from './intent/console';
-import { deliveryPageOf, phaseDeliveriesOf } from './intent/delivery-page';
+import { deliveryJournalOf, deliveryPageOf, phaseDeliveriesOf } from './intent/delivery-page';
 import { listProjects, listProjectsByRemote, nodeTree } from './resource';
 import { createScratchpadService } from './scratchpads';
 import type { ScratchpadService } from './scratchpads';
@@ -600,6 +600,12 @@ const isoOf = (instant: Date | undefined) => instant?.toISOString();
 /** The console's views: core assembles them, the schemas decode their instants into `Date`s. */
 function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngine {
   return {
+    async deliveryJournal(input) {
+      return deliveryJournalOf(
+        store,
+        parseEngineInput(consoleSchemas.deliveryJournal.input, input).id,
+      );
+    },
     async deliveryPage(input) {
       return deliveryPageOf(store, parseEngineInput(consoleSchemas.deliveryPage.input, input).id);
     },

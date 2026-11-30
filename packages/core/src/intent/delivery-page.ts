@@ -41,12 +41,27 @@ function memberRows(store: Store, set: DerivationSet, members: readonly string[]
   );
 }
 
-/** The journal's newest entries the dossier shows, newest first. */
+/** The journal's newest entries the page read carries, newest first. */
 export const RECENT_JOURNAL_ENTRIES = 5;
 
 /** The newest journal entries, newest first (the pad stores them oldest first). */
 export function recentJournal<T>(journal: readonly T[]): T[] {
   return journal.slice(-RECENT_JOURNAL_ENTRIES).toReversed();
+}
+
+/** The run journal's entries, oldest first, from its pad when it has one. */
+async function journalOf(store: Store, scratchpad: string | null) {
+  const pad = scratchpad === null ? undefined : await store.scratchpads.load(scratchpad);
+  return pad === undefined ? [] : intentViews.scratchpad.parse(pad).journal;
+}
+
+/** The run's decisions in every status, or in one. */
+function runDecisions(
+  store: Store,
+  delivery: { id: string; project_key: string },
+  status: 'all' | 'provisional' = 'all',
+) {
+  return decisions(store, { delivery: delivery.id, project: delivery.project_key, status });
 }
 
 /** A phase's live deliveries: every lifecycle but `landed` and `abandoned`. */
@@ -66,14 +81,12 @@ export async function deliveryPageOf(store: Store, id: string) {
   const followUpTasks = delivery.follow_ups
     .map((row) => row.id)
     .filter((followUp) => findNodeInSet(set, followUp)?.type === 'task');
-  const [phase, members, open, followUps, pad] = await Promise.all([
+  const [phase, members, open, decisionCount, followUps, journal] = await Promise.all([
     rowOf(store, set, delivery.phase),
     memberRows(store, set, delivery.members),
-    decisions(store, {
-      delivery: delivery.id,
-      project: delivery.project_key,
-      status: 'provisional',
-    }),
+    // The page polls: it loads the open decisions and only counts the settled ones.
+    runDecisions(store, delivery, 'provisional'),
+    store.decisions.countForDelivery(delivery.id),
     // One read for every follow-up task's items, however many the delivery links.
     store.checklist.forTasks(followUpTasks).then((byTask) =>
       delivery.follow_ups.map((row) => ({
@@ -83,9 +96,7 @@ export async function deliveryPageOf(store: Store, id: string) {
         title: row.title,
       })),
     ),
-    delivery.journal.scratchpad === null
-      ? undefined
-      : store.scratchpads.load(delivery.journal.scratchpad),
+    journalOf(store, delivery.journal.scratchpad),
   ]);
   const memberNodes = [...set.nodeById.values()].filter((node) =>
     delivery.members.includes(node.id),
@@ -106,13 +117,35 @@ export async function deliveryPageOf(store: Store, id: string) {
       .map((row) => decodeDecision(row.decision)),
     delivery,
     followUps,
-    journal: pad ? recentJournal(intentViews.scratchpad.parse(pad).journal) : [],
+    journal: recentJournal(journal),
+    journalSize: { decisions: decisionCount, notes: journal.length },
     members,
     now: nowRows.filter(
       (row) => row.task.status === 'in_progress' || row.task.status === 'under_review',
     ),
     phase,
   };
+}
+
+/**
+ * A delivery page's Journal tab (MMR-816): the whole journal in the pad's
+ * order, the run's decisions in every status, and the title of each task the
+ * run's history names, so a row keeps its title once the task leaves or the
+ * run ends.
+ */
+export async function deliveryJournalOf(store: Store, id: string) {
+  const set = deriveSet(await store.loadWorkingSet());
+  const delivery = decodeDelivery(await getDelivery(store, id, set));
+  const [decided, journal] = await Promise.all([
+    runDecisions(store, delivery),
+    journalOf(store, delivery.journal.scratchpad),
+  ]);
+  const named = new Set(delivery.history.flatMap((entry) => entry.task ?? []));
+  const titles = [...named].flatMap((task) => {
+    const node = findNodeInSet(set, task);
+    return node === undefined ? [] : [{ id: task, title: node.title }];
+  });
+  return { decided: decided.map(decodeDecision), journal, titles };
 }
 
 /** The phase's live attempts, with rows for the shared status distribution. */

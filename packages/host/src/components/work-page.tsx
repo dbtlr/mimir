@@ -31,6 +31,7 @@ import type { ActionMenuAction } from './patterns/action-menu';
 import { Fact, Facts } from './patterns/facts';
 import { DayFolds, FinishedRow } from './patterns/feed/day-fold';
 import { FEED_FOCUS_RING } from './patterns/feed/link';
+import type { FeedLink } from './patterns/feed/link';
 import { RecordHeader } from './patterns/record-header';
 import { RecordTabs } from './patterns/record-tabs';
 import type { RecordTab } from './patterns/record-tabs';
@@ -294,13 +295,27 @@ export function DetailsSection({
  * `stacked` is a task's form on Work (MMR-728): the status dot in a 16
  * column, the title in `text-title` `ink-bright` (two lines at most on a
  * phone, one from `md`), and under it the ID in mono and the status word,
- * 8 apart around a "·".
+ * 8 apart around a "·". A record with no title shows its ID once, in the
+ * title's place. A delivery's follow-up that is a seed passes its page as
+ * `to` and its lifecycle as `word`, with no status and no dot.
  */
-export function RelationRow({ refNode, stacked = false }: { refNode: NodeRef; stacked?: boolean }) {
+export function RelationRow({
+  refNode,
+  stacked = false,
+  to,
+  word,
+}: {
+  refNode: NodeRef;
+  stacked?: boolean;
+  to?: FeedLink;
+  word?: string;
+}) {
+  const status = refNode.status === undefined ? word : STATUS_META[refNode.status].label;
   if (stacked) {
+    const titled = refNode.title !== undefined;
     return (
       <Link
-        {...nodeLink(refNode.id)}
+        {...(to ?? nodeLink(refNode.id))}
         className={cn(
           'grid min-h-11 grid-cols-[16px_minmax(0,1fr)] gap-x-2 border-t border-line py-[11px] transition-colors hover:bg-well-800 md:min-h-9 md:py-[7px]',
           FEED_FOCUS_RING,
@@ -314,11 +329,11 @@ export function RelationRow({ refNode, stacked = false }: { refNode: NodeRef; st
             {refNode.title ?? refNode.id}
           </span>{' '}
           <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-meta text-ink-dim">
-            <span className="font-mono">{refNode.id}</span>
-            {refNode.status !== undefined && (
+            {titled && <span className="font-mono">{refNode.id}</span>}
+            {status !== undefined && (
               <>
-                <span aria-hidden>·</span>
-                <StatusWord>{STATUS_META[refNode.status].label}</StatusWord>
+                {titled && <span aria-hidden>·</span>}
+                <StatusWord>{status}</StatusWord>
               </>
             )}
           </span>
@@ -328,7 +343,7 @@ export function RelationRow({ refNode, stacked = false }: { refNode: NodeRef; st
   }
   return (
     <Link
-      {...nodeLink(refNode.id)}
+      {...(to ?? nodeLink(refNode.id))}
       className={cn(
         'flex min-h-11 min-w-0 items-center gap-2 border-t border-line text-label text-ink transition-colors hover:bg-well-800 md:min-h-9',
         FEED_FOCUS_RING,

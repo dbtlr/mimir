@@ -290,6 +290,7 @@ describe('artifact page tabs (MMR-815)', () => {
     await waitFor(() => {
       expect(within(panel).getByRole('link')).toHaveAttribute('href', '/p/MMR/999');
     });
+    expect(within(panel).getByRole('link')).toHaveAccessibleName('MMR-999');
   });
 
   it('holds the facts on Details: the kind, the project, when it froze, and the tags without the kind', async () => {

@@ -150,6 +150,19 @@ const asOf = z.date().optional();
  * for the pages that place a shipped window.
  */
 export const consoleSchemas = {
+  // A delivery page's Journal tab: read only while the tab is open (MMR-816).
+  deliveryJournal: {
+    input: z.strictObject({ id: z.string() }),
+    kind: 'query',
+    output: z.object({
+      // The run's decisions in every status, so a decided row stays once it is settled.
+      decided: z.array(decisionEngineSchema),
+      // The whole journal, oldest first, as the pad stores it.
+      journal: engineViews.scratchpad.shape.journal,
+      // The title of each task the run's history names, members or not.
+      titles: z.array(z.object({ id: z.string(), title: z.string() })),
+    }),
+  },
   deliveryPage: {
     input: z.strictObject({ id: z.string() }),
     kind: 'query',
@@ -164,7 +177,13 @@ export const consoleSchemas = {
           title: z.string(),
         }),
       ),
+      // The journal's newest five, newest first; the Journal tab reads the whole of it alone.
       journal: engineViews.scratchpad.shape.journal,
+      // How many notes and decisions (in every status) the Journal holds, for its tab's count.
+      journalSize: z.object({
+        decisions: z.number().int().nonnegative(),
+        notes: z.number().int().nonnegative(),
+      }),
       members: z.array(engineViews.node),
       now: consoleEngineViews.work.shape.now,
       phase: engineViews.node,

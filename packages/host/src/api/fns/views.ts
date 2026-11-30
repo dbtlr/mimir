@@ -42,6 +42,13 @@ export const overview = createServerFn({ method: 'GET' })
   )
   .handler(async ({ data }) => (await engine()).console.overview(data));
 
+/** A delivery page's Journal tab: the whole journal, every decision, and the named tasks' titles. */
+export const deliveryJournal = createServerFn({ method: 'GET' })
+  .validator((input: ConsoleInput<'deliveryJournal'>) =>
+    parseEngineInput(consoleSchemas.deliveryJournal.input, input),
+  )
+  .handler(async ({ data }) => (await engine()).console.deliveryJournal(data));
+
 /** Read-only delivery console projection. */
 export const deliveryPage = createServerFn({ method: 'GET' })
   .validator((input: ConsoleInput<'deliveryPage'>) =>

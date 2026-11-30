@@ -587,6 +587,10 @@ amber, chartreuse, green, then jade reads as the path to done.
 
 ## Refinement (2026-11-16, MMR-680): the delivery page
 
+_Revised 2026-11-30 (MMR-816): the page's order, its rail, and its header
+moved onto the record patterns, and the lifecycle and hold read on the status
+line; see that refinement. The phase page's cards stand as written here._
+
 A delivery ([ADR 0042](0042-the-delivery-record.md)) gets its own page at
 `/p/KEY/d<seq>`, in the layout of variant A of the build-run design's mocks
 (artifact MMR-a398). It puts what needs the operator first. This refinement
@@ -2278,9 +2282,9 @@ three containers put everything else behind tabs, the record tabs pattern
 (`components/patterns/record-tabs.tsx`) on the Tabs primitive.
 The operator picked the form from three rounds of mocks after blind design
 review (principles 8 and 9 of MMR-a420). `packages/host/DESIGN.md` holds the
-numbers, under Record header. Seed and delivery pages keep their own heads
-until MMR-732 brings them onto the pattern; the artifact page took the
-header with MMR-815.
+numbers, under Record header. The seed page keeps its own head until
+MMR-732 brings it onto the pattern; the artifact page took the header with
+MMR-815, and the delivery page joined it with the MMR-816 refinement.
 
 - **The header says what the record is, in one order.** A quiet trail of the
   record's ancestors, outermost first, in one `ink-dim` line with no type
@@ -2299,7 +2303,7 @@ header with MMR-815.
   status's dot and bright word (the MMR-718 rule), a `line-bright` hairline,
   then the type in words ("Task", "Project") and the ID in mono, both
   `ink-dim`. It is the feed card's status line with a type, so the header
-  and a card read the same; the seed and delivery heads keep the older
+  and a card read the same; the seed head keeps the older
   ID-then-type line until MMR-732.
 - **One main action, the rest under More.** The header offers the single
   action the record's state calls for, as the one solid button, and More
@@ -2969,3 +2973,88 @@ table gives every Record picker, through a third shape of the pattern,
 - **Escape.** It closes the popup alone, from the search box or from the
   foot's button, and returns focus to the switcher button; UI SDK's
   layer stack keeps the phone drawer that holds it open.
+
+## Refinement (2026-11-30, MMR-816): the delivery page on the record patterns, and the run strip
+
+The delivery page leaves the 1200 grid and its 300 rail for the record header
+and the record tabs in the 900 page column, as the task and container pages
+did (MMR-726, MMR-728). It keeps one part of its own: the **run strip**, a new
+record header part. The operator picked the form, variant B of the MMR-732
+delivery mocks, over the scoped Work tab alone with the time as a chip (A)
+and the page's earlier sections with decisions confirmed inline (C); three
+rounds of design review accepted it. `packages/host/DESIGN.md` holds the
+numbers, under Record header (Status line, delivery; Run strip). This revises
+the MMR-680 refinement's order, rail, and header.
+
+- **The header.** The trail is the project, the initiative, then the phase.
+  The status line leads with the hold when the delivery has one, as a held
+  task shows Blocked or Parked: _Paused_ after the parked dot, _Stopped_
+  after the attention dot. Otherwise it leads with the lifecycle, _Agreed_,
+  _Running_, _Milestone_, _Landed_, or _Abandoned_, its word in bright ink
+  and its dot borrowing the hue of the status nearest it (ready, in progress,
+  under review, done, abandoned). The words stay a delivery's own; only the
+  dot is borrowed, so the MMR-680 rule that keeps the status vocabulary
+  closed holds. Then the hairline, "Delivery", and the ID.
+- **The run strip is a header part.** It sits between the status line and
+  the actions on every tab, with no card surface, so how far the run has
+  got never hides behind a tab: the time against the budget over its bar,
+  and the members done over the total over their distribution bar, with the
+  legend in words under it. A page adds a header part only when it carries
+  the record's state on every tab; this is the only one. The pattern is
+  `components/patterns/run-strip.tsx`, given to the record header as its
+  `strip`.
+- **The members line counts done alone.** "6 of 15 done" agrees with the
+  sidebar's done over total; staged shows in the legend and the bar, not in
+  the count.
+- **The time bar under a hold, past its budget, without one, and once the
+  run is over.** Under either hold the bar takes the parked hue and the
+  line adds the hold ("of 4 h, paused"); the stop's attention stays on the
+  status line. Past its budget the bar fills whole in its hue and the line
+  says by how much ("4 h 20 min of 4 h, 20 min over"); the overrun is not
+  drawn as a second segment, since the words carry it and no hue means
+  "late". A run with no budget has no bar and reads "38 min elapsed, no
+  time budget", or under a hold "38 min elapsed, paused" (or "stopped").
+  The time counts from the run's first start, as ADR 0042 derives elapsed
+  time, so a return from its milestone does not restart it, and "Started"
+  names that first start. A run that is over keeps the strip, frozen: the
+  time it took from its first start to its landing or abandonment, the bar
+  in the done or abandoned hue, and "Landed 16:14" where "Started" stood; a
+  run abandoned before it started reads "Not started" with "Abandoned 14:31"
+  at its right. A run that is
+  over has no members left (ADR 0042), so its members line comes from its
+  history: a landed run reads every task that stayed to the landing as done
+  ("6 of 6 done", the bar all done), and an abandoned run reads the tasks it
+  released ("4 tasks released to the board") over the empty track, since
+  their status is no longer the run's. A live run with no members reads "No
+  tasks in this run yet" over the empty track, with no legend. A run with
+  no members has no Tasks tab.
+- **One main action, the rest under More.** Stopped: _Clear stop_. Paused:
+  _Resume_. Agreed, running, milestone, landed, and abandoned: none. More
+  holds _Pause…_ while the run moves with no hold, _Copy link_, then
+  _Abandon…_ alone behind the MMR-635 red hairline until the run is over.
+  _Pause…_ and _Abandon…_ take a reason through the Reason pattern.
+- **The tabs.** Work is Home's sections with the run as their scope: the
+  hold's state banner with its reason (Stopped in the attention tone, Paused
+  neutral), then Needs you (the deck's cards that hold the delivery's stop
+  or its decisions, so the decisions bundle opens the existing walkthrough),
+  Now (its members in flight, as cards), and Follow-ups (its seeds and
+  tasks as stacked relation rows, each with its checklist items). The
+  decision rows with inline answer chips retire from the page. Tasks folds
+  the members by status with the Lane fold, the open statuses open and
+  staged, done, and abandoned closed. Journal is the Timeline's day folds
+  over the run: its creation, lifecycle and hold changes, members joining,
+  leaving, and released, each with the task's title, its decisions in every
+  status with their reason, so a decision stays once it is confirmed or
+  overturned, and its journal notes as note cards, with a frozen journal's
+  artifacts linked above the folds. The page read, which the page polls on
+  every tab, keeps the journal's five newest entries and adds the Journal's
+  size for the tab's count; the Journal tab has its own read, the whole
+  journal oldest first with the run's decisions and the titles of the tasks
+  its history names, fetched only while the tab is open. Details holds the
+  run's facts (Branch, Pull
+  request as a link fact, Thread as Open in T3, Started), then Known
+  limitations and Declined findings as Details sections.
+- `packages/host/src/test/delivery-page.test.tsx` checks the status line
+  under each hold, the strip's counts and legend, the main action and More
+  in each state, and each tab; `run-strip.test.tsx` the pattern; and
+  `delivery-run.test.ts` the words, the time, and the journal's order.

@@ -187,10 +187,19 @@ function lettered(key: string, letter: 's' | 'a' | 'd', seq: string): string | u
   return letter === 's' ? seedIdOf(key, bare) : artifactIdOf(key, bare);
 }
 
+/** The tabs a URL can name on a delivery; Work, the first, takes no parameter (MMR-816). */
+const DELIVERY_TABS = ['tasks', 'journal', 'details'] as const;
+
+type DeliverySearch = DecisionsSearch & {
+  /** The delivery's selected tab; absent = Work. */
+  tab?: (typeof DELIVERY_TABS)[number];
+};
+
 /**
  * A delivery's page: the delivery id split at its hyphen (`MMR-d3` →
  * `/p/MMR/d3`). Any other spelling (`D003`) moves to it, keeping the search.
- * `?mode=decisions` opens the decisions walkthrough over it.
+ * `?mode=decisions` opens the decisions walkthrough over it, and `?tab=tasks`,
+ * `journal`, or `details` opens that tab; any other value drops.
  */
 export const deliveryRoute = createRoute({
   beforeLoad: ({ params, location }) => {
@@ -206,7 +215,10 @@ export const deliveryRoute = createRoute({
   ),
   getParentRoute: () => rootRoute,
   path: '/p/$key/d{$seq}',
-  validateSearch: validateDecisionsSearch,
+  validateSearch: (search: Record<string, unknown>): DeliverySearch => ({
+    ...validateDecisionsSearch(search),
+    tab: DELIVERY_TABS.find((tab) => tab === search.tab),
+  }),
 });
 
 /**

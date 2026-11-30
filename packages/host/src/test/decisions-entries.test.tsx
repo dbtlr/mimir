@@ -88,6 +88,7 @@ function page(list: Decision[]): Page {
     },
     followUps: [],
     journal: [],
+    journalSize: { decisions: 0, notes: 0 },
     members: [task('MMR-3', 'Build the page'), task('MMR-4', 'Wire the rail')],
     now: [],
     phase: engineTask({ id: 'MMR-2', status: 'in_progress', title: 'Console phase' }),
@@ -127,17 +128,17 @@ afterEach(() => {
 const client = () =>
   new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5000 } } });
 
-test('the delivery page offers one entry above its decisions, counting the provisional ones', async () => {
-  vi.mocked(deliveryPage).mockResolvedValue(
-    page([
-      decision(1, 'MMR-d3'),
-      decision(2, 'MMR-d3', { lifecycle: 'confirmed' }),
-      decision(3, 'MMR-d3'),
-    ]),
-  );
-  await renderRoute(consoleRoutes, '/p/MMR/d3');
-  const link = await screen.findByRole('link', { name: 'Review 2 decisions' });
-  expect(link).toHaveAttribute('href', '/p/MMR/d3?mode=decisions');
+test('the delivery page’s Needs you holds its own decisions’ bundle alone, its entry opening the walkthrough', async () => {
+  vi.mocked(deliveryPage).mockResolvedValue(page([decision(3, 'MMR-d3')]));
+  const { router } = await renderRoute(consoleRoutes, '/p/MMR/d3', client());
+  // The deck replaces its skeleton once the review read lands.
+  const entry = await screen.findByRole('button', { name: 'Review 1 decision on MMR-d3' });
+  const needsYou = screen.getByRole('region', { name: /^Needs you/ });
+  expect(needsYou).toContainElement(entry);
+  expect(within(needsYou).queryByRole('button', { name: /on MMR-d4/ })).toBeNull();
+  fireEvent.click(entry);
+  await screen.findByRole('dialog');
+  expect(router.state.location.search).toHaveProperty('mode', 'decisions');
 });
 
 test('an entry pushes the walkthrough marked with the page it was on', async () => {
@@ -152,9 +153,8 @@ test('an entry pushes the walkthrough marked with the page it was on', async () 
   });
 });
 
-/** An entry on `path`: Home's deck card buttons, or a page's entry links. */
-const findEntry = (path: string, name: string) =>
-  screen.findByRole(path === '/' ? 'button' : 'link', { name });
+/** An entry on `path`: a Needs you deck card's button, on Home or a delivery's page. */
+const findEntry = (_path: string, name: string) => screen.findByRole('button', { name });
 
 /** Open MMR-d3's one decision from `path`'s entry or address and send its answer; returns the done layer. */
 async function sendFrom(path: string, entry?: string) {
@@ -203,7 +203,7 @@ test('Close on an unmarked walkthrough replaces its entry and goes nowhere back'
 });
 
 test('the link back goes back when the opener is the walkthrough’s own page', async () => {
-  const { router, layer } = await sendFrom('/p/MMR/d3', 'Review 1 decision');
+  const { router, layer } = await sendFrom('/p/MMR/d3', 'Review 1 decision on MMR-d3');
   const back = vi.spyOn(router.history, 'back');
   fireEvent.click(within(layer).getByRole('link', { name: 'Back to MMR-d3' }));
   expect(back).toHaveBeenCalledOnce();
@@ -246,7 +246,7 @@ test('the next-set link carries no mark when the walkthrough had none', async ()
 });
 
 test('a modified click on the link back is left to the browser', async () => {
-  const { router, layer } = await sendFrom('/p/MMR/d3', 'Review 1 decision');
+  const { router, layer } = await sendFrom('/p/MMR/d3', 'Review 1 decision on MMR-d3');
   const back = vi.spyOn(router.history, 'back');
   const link = within(layer).getByRole('link', { name: 'Back to MMR-d3' });
   fireEvent.click(link, { ctrlKey: true });
@@ -255,7 +255,7 @@ test('a modified click on the link back is left to the browser', async () => {
 });
 
 test('the link back that goes back does not also navigate', async () => {
-  const { router, layer } = await sendFrom('/p/MMR/d3', 'Review 1 decision');
+  const { router, layer } = await sendFrom('/p/MMR/d3', 'Review 1 decision on MMR-d3');
   const back = vi.spyOn(router.history, 'back');
   const navigate = vi.spyOn(router, 'navigate');
   fireEvent.click(within(layer).getByRole('link', { name: 'Back to MMR-d3' }));
@@ -364,10 +364,10 @@ test('Close returns focus to a no-delivery entry, not to a delivery one in the s
 
 test('Close returns focus to the delivery page entry that opened the walkthrough', async () => {
   vi.mocked(deliveryPage).mockResolvedValue(page([decision(3, 'MMR-d3')]));
-  const { layer } = await openInShell('/p/MMR/d3', 'Review 1 decision');
+  const { layer } = await openInShell('/p/MMR/d3', 'Review 1 decision on MMR-d3');
   await close(layer);
   await waitFor(() => {
-    expect(screen.getByRole('link', { name: 'Review 1 decision' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Review 1 decision on MMR-d3' })).toHaveFocus();
   });
 });
 
@@ -380,13 +380,29 @@ test('the link back gives focus to the page when the answered set’s entry is g
     results: [{ id: 'MMR-q3', outcome: 'confirmed', record: decision(3, 'MMR-d3') }],
     wake: { state: 'sent' },
   });
-  const { layer } = await openInShell('/p/MMR/d3', 'Review 1 decision');
+  const world = serveViews({ review: report() });
+  const { layer } = await openInShell('/p/MMR/d3', 'Review 1 decision on MMR-d3');
+  // The review read after the answer holds MMR-d3's decision no more.
+  world.review = engineReview({
+    ...report(),
+    needsYou: [
+      {
+        project: { key: 'MMR', name: 'Mimir' },
+        rows: report().needsYou[0]!.rows.filter(
+          (r) => r.kind !== 'decision' || r.decision.delivery !== 'MMR-d3',
+        ),
+      },
+    ],
+    queue: report().queue.filter((q) => q.id !== 'MMR-q3'),
+  });
   fireEvent.click(await within(layer).findByRole('button', { name: 'Confirm and send (MMR-q3)' }));
   fireEvent.click(await within(layer).findByRole('link', { name: 'Back to MMR-d3' }));
   await waitFor(() => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
-  expect(screen.queryByRole('link', { name: 'Review 1 decision' })).toBeNull();
+  await waitFor(() => {
+    expect(screen.queryByRole('button', { name: 'Review 1 decision on MMR-d3' })).toBeNull();
+  });
   await waitFor(() => {
     expect(screen.getByRole('main')).toHaveFocus();
   });
