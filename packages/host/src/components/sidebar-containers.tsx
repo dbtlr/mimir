@@ -9,6 +9,7 @@ import { projectsQuery, treeQuery } from '../api/shell-queries';
 import { cn } from '../lib/cn';
 import { containerListOf } from '../lib/container-list';
 import type { ContainerList, ContainerParent, ContainerRow } from '../lib/container-list';
+import { useHolderOf } from '../lib/held-page';
 import { projectPlaceOf } from '../lib/project-sidebar';
 import { nodeLink } from '../lib/record-url';
 import { STATUS_META } from '../lib/status';
@@ -344,7 +345,8 @@ export function ProjectContainers({
   onNavigate?: (() => void) | undefined;
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const place = projectPlaceOf(pathname) ?? { kind: 'project' };
+  const holder = useHolderOf(pathname);
+  const place = projectPlaceOf(pathname, holder) ?? { kind: 'project' };
   const { archived, tree, unavailable } = useProjectStructure(projectKey);
   const projects = useQuery(projectsQuery);
   const home = <ParentLink target={{ to: '/' }} title="Home" onNavigate={onNavigate} />;

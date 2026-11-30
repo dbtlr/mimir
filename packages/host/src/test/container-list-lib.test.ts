@@ -173,6 +173,25 @@ describe('containerListOf: a page the project holds', () => {
     expect(ids(list.children)).toStrictEqual(['MMR-1', 'MMR-11', 'MMR-13']);
   });
 
+  it('rings the container a held page names as its holder (MMR-815)', () => {
+    const list = containerListOf(TREE, { holder: 'MMR-5', kind: 'held' });
+    expect(list.parent).toMatchObject({ id: 'MMR-1' });
+    expect(list.current).toMatchObject({ id: 'MMR-5' });
+    expect(list.mark).toBe('holds');
+  });
+
+  it('rings the container that holds a task a held page names, as on the task’s own page', () => {
+    const list = containerListOf(TREE, { holder: 'MMR-7', kind: 'held' });
+    expect(list.current).toMatchObject({ id: 'MMR-5' });
+    expect(list.mark).toBe('holds');
+  });
+
+  it('rings the project when the held page’s holder is not in its tree', () => {
+    const list = containerListOf(TREE, { holder: 'MMR-99', kind: 'held' });
+    expect(list.current).toMatchObject({ id: 'MMR' });
+    expect(list.mark).toBe('holds');
+  });
+
   it('rings the project on a path that names no record in its tree', () => {
     const list = containerListOf(TREE, { id: 'MMR-99', kind: 'node' });
     expect(list.current).toMatchObject({ id: 'MMR' });

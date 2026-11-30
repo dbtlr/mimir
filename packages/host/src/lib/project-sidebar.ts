@@ -56,10 +56,11 @@ export function sectionOfPath(pathname: string): SidebarSection | undefined {
 /**
  * Where a project page sits (MMR-730): the project's own page (`/p/MMR`,
  * whatever its tab), a node's page (`/p/MMR/417`), or a page the project holds
- * that names no node (its lists, a seed, an artifact, a delivery). Undefined
- * off a project.
+ * that names no node (its lists, a seed, an artifact, a delivery). A held page
+ * carries the `holder` it published (`useHolder`, MMR-815); the path alone
+ * cannot say what holds it. Undefined off a project.
  */
-export function projectPlaceOf(pathname: string): ProjectPlace | undefined {
+export function projectPlaceOf(pathname: string, holder?: string): ProjectPlace | undefined {
   const segments = projectSegments(pathname);
   if (segments === undefined) {
     return undefined;
@@ -68,7 +69,10 @@ export function projectPlaceOf(pathname: string): ProjectPlace | undefined {
     return { kind: 'project' };
   }
   const id = nodeIdOf(segments.key, segments.segment);
-  return id === undefined ? { kind: 'held' } : { id, kind: 'node' };
+  if (id !== undefined) {
+    return { id, kind: 'node' };
+  }
+  return holder === undefined ? { kind: 'held' } : { holder, kind: 'held' };
 }
 
 /** `/pair` approves a pairing request, so it belongs to Settings' Devices. */

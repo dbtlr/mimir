@@ -81,6 +81,19 @@ const HEADING_PROSE = cn(
 );
 
 /**
+ * A reading surface's headings on a phone (MMR-815; DESIGN.md, Artifact
+ * page), so none competes with the record title above them: a `#` or `##`
+ * heading 16 / 24 600 and a `###` 15 / 22 600, the demoted h3, h4, and h5.
+ * From 768 the ladder above holds.
+ */
+const PHONE_HEADING_STEPS = cn(
+  // One selector per level: an `:is()` list ties with the ladder's `[&_h3]` and loses on order.
+  'max-md:[&_h3]:text-[16px] max-md:[&_h3]:leading-6 max-md:[&_h3]:font-semibold max-md:[&_h3]:tracking-normal',
+  'max-md:[&_h4]:text-[16px] max-md:[&_h4]:leading-6 max-md:[&_h4]:font-semibold',
+  'max-md:[&_h5]:text-[15px] max-md:[&_h5]:leading-[22px] max-md:[&_h5]:font-semibold',
+);
+
+/**
  * GFM task-list boxes are read-only, and a browser greys a native disabled
  * checkbox past what `accent-color` or `opacity` can undo, so they are drawn
  * here: a hollow ink-dim box, filled with the action token (and its tick) when
@@ -362,6 +375,9 @@ function contentBottom(el: HTMLElement): number {
  * `images` loads markdown images. Without it an image renders as a link to its
  * URL, so a body written by an agent cannot make the console fetch a remote
  * address; only the artifact page's reader opts in.
+ *
+ * `phoneHeadingSteps` sets the headings in PHONE_HEADING_STEPS below 768, for
+ * the artifact page's reader; every other body keeps the ladder at every width.
  */
 export function MarkdownBody({
   children,
@@ -369,6 +385,7 @@ export function MarkdownBody({
   size = 'default',
   breaks = false,
   images = false,
+  phoneHeadingSteps = false,
   clamp,
   onClampMeasure,
 }: {
@@ -377,6 +394,7 @@ export function MarkdownBody({
   size?: MarkdownSize;
   breaks?: boolean;
   images?: boolean;
+  phoneHeadingSteps?: boolean;
   clamp?: MarkdownClamp;
   onClampMeasure?: (measure: ClampMeasure) => void;
 }) {
@@ -428,6 +446,7 @@ export function MarkdownBody({
       className={cn(
         'prose prose-sm dark:prose-invert',
         HEADING_PROSE,
+        phoneHeadingSteps && PHONE_HEADING_STEPS,
         BLOCK_PROSE,
         SIZE_PROSE[size],
         INK_PROSE,

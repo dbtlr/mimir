@@ -1453,7 +1453,11 @@ are unchanged.
   `aria-current="page"` on its own path, whatever `?tab=`. It takes the ring
   alone, read as ", contains this page", on a page it holds: a task
   in it; and, for a project, its Tasks, Seeds, and Artifacts routes and a
-  seed, artifact, or delivery page in it. _Home_ takes the wash on `/` and the
+  seed, artifact, or delivery page in it. A held page whose path names no
+  node can name the record it sits under once its read lands
+  (`useHolder` in `lib/held-page.ts`, MMR-815), and that record's container
+  takes the ring in the project's place: the artifact page names the
+  record ending its trail. _Home_ takes the wash on `/` and the
   ring on `/projects`, `/needs-you`, and `/doctor`; on `/projects` _See all N
   projects_ is the page. Any other page outside a project (the not-found page,
   the dev-only `/kit`) shows _Home_ ringed, and a project path that names no

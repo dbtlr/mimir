@@ -14,6 +14,7 @@ import type { ReviewReport } from '../api/view-queries';
 import { toast as notice } from '../components/patterns/notice';
 import { subtreeOf } from '../lib/ancestry';
 import { rememberProject } from '../lib/current-project';
+import { engineArtifactRecord } from './browse-fixtures';
 import { serveBrowse } from './browse-fns';
 import { serveDevices } from './devices-fns';
 import { engineNode, engineProject, engineTree } from './engine-fixtures';
@@ -596,6 +597,125 @@ describe('sidebar on a task (MMR-730)', () => {
       'phase MMR-4 Empty, Ready',
     ]);
     await expect(pageMarks()).resolves.toStrictEqual([]);
+  });
+});
+
+/** Serve the artifact MMR-a2, attached to `links`. */
+const artifact = (links: string[]) =>
+  serveBrowse({ records: { 'MMR-a2': engineArtifactRecord({ id: 'MMR-a2', links }) } });
+
+describe('sidebar on an artifact (MMR-815)', () => {
+  it('attached to a task: rings the container that holds the task', async () => {
+    artifact(['MMR-3']);
+    await renderAt('/p/MMR/a2');
+    await expectRows(['← initiative MMR-1', 'phase MMR-2 0/1, In progress, contains this page']);
+    await expect(pageMarks()).resolves.toStrictEqual([]);
+  });
+
+  it('attached to several records: rings the container that holds them all', async () => {
+    artifact(['MMR-3', 'MMR-11']);
+    await renderAt('/p/MMR/a2');
+    const nav = await expectRows([
+      '← Mimir',
+      'initiative MMR-1 0/3, In progress, contains this page',
+      'phase MMR-2 0/1, In progress',
+      'phase MMR-4 Empty, Ready',
+    ]);
+    expect(within(nav).getByRole('link', { name: /initiative MMR-1/ })).toHaveAttribute(
+      'data-holds',
+      'true',
+    );
+  });
+
+  it('attached to nothing: rings the project', async () => {
+    artifact([]);
+    await renderAt('/p/MMR/a2');
+    const nav = await expectRows([
+      '← Home',
+      'MMR Mimir 1/5, In progress, contains this page',
+      'initiative MMR-1 0/3, In progress',
+      'initiative MMR-8 ∞, Ready',
+      'initiative MMR-9 parked, Parked',
+    ]);
+    expect(within(nav).getByRole('link', { name: /^MMR Mimir/ })).toHaveAttribute(
+      'data-holds',
+      'true',
+    );
+  });
+
+  it('gives the ring back to the project on the next held page', async () => {
+    artifact(['MMR-3']);
+    const testRouter = await renderAt('/p/MMR/a2');
+    await expectRows(['← initiative MMR-1', 'phase MMR-2 0/1, In progress, contains this page']);
+    await act(async () => {
+      await testRouter.navigate({ params: { key: 'MMR' }, to: '/p/$key/tasks' });
+    });
+    const nav = await expectRows([
+      '← Home',
+      'MMR Mimir 1/5, In progress, contains this page',
+      'initiative MMR-1 0/3, In progress',
+      'initiative MMR-8 ∞, Ready',
+      'initiative MMR-9 parked, Parked',
+    ]);
+    expect(within(nav).queryByRole('link', { name: /phase MMR-2/ })).toBeNull();
+  });
+
+  it('gives the ring back to the project once the artifact is gone', async () => {
+    artifact(['MMR-3']);
+    const { client } = await renderShell(
+      '/p/MMR/a2',
+      new QueryClient({ defaultOptions: { queries: { refetchInterval: false, retry: false } } }),
+    );
+    await expectRows(['← initiative MMR-1', 'phase MMR-2 0/1, In progress, contains this page']);
+    serveBrowse({ records: {} });
+    await act(async () => {
+      await client.refetchQueries();
+    });
+    await screen.findByText('No record MMR-a2.');
+    const nav = await expectRows([
+      '← Home',
+      'MMR Mimir 1/5, In progress, contains this page',
+      'initiative MMR-1 0/3, In progress',
+      'initiative MMR-8 ∞, Ready',
+      'initiative MMR-9 parked, Parked',
+    ]);
+    expect(within(nav).queryByRole('link', { name: /phase MMR-2/ })).toBeNull();
+  });
+
+  it('never rings the artifact’s container on the next page while it leaves', async () => {
+    artifact(['MMR-3']);
+    const testRouter = await renderAt('/p/MMR/a2');
+    await expectRows(['← initiative MMR-1', 'phase MMR-2 0/1, In progress, contains this page']);
+    // Every DOM change is checked against the path it shows: none may ring phase MMR-2 on the list.
+    const wrong: string[] = [];
+    const watch = new MutationObserver(() => {
+      const ringed = document.querySelector('a[href="/p/MMR/2"][data-holds="true"]');
+      if (testRouter.state.location.pathname === '/p/MMR/tasks' && ringed !== null) {
+        wrong.push(testRouter.state.location.pathname);
+      }
+    });
+    watch.observe(document.body, { attributes: true, childList: true, subtree: true });
+    const toTasks = async () => {
+      await act(async () => {
+        await testRouter.navigate({ params: { key: 'MMR' }, to: '/p/$key/tasks' });
+      });
+      await expectRows([
+        '← Home',
+        'MMR Mimir 1/5, In progress, contains this page',
+        'initiative MMR-1 0/3, In progress',
+        'initiative MMR-8 ∞, Ready',
+        'initiative MMR-9 parked, Parked',
+      ]);
+    };
+    // The first visit loads the list's route chunk; the second finds it warm.
+    await toTasks();
+    await act(async () => {
+      await testRouter.navigate({ params: { key: 'MMR', seq: '2' }, to: '/p/$key/a{$seq}' });
+    });
+    await expectRows(['← initiative MMR-1', 'phase MMR-2 0/1, In progress, contains this page']);
+    await toTasks();
+    watch.disconnect();
+    expect(wrong).toStrictEqual([]);
   });
 });
 
