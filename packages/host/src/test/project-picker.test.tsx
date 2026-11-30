@@ -124,18 +124,24 @@ const optionOf = (key: string) => {
 };
 const pinIcon = (key: string) => optionOf(key).querySelector('[data-pin]');
 const archivedGroup = () => within(listbox()).getByRole('group', { name: 'Archived' });
-const archivedFold = () => screen.findByRole('button', { name: /archived/i });
-// The All projects option is no project: it reads as ALL here and stays out of keysInOrder.
+/** The row that shows or hides the archive: "Show archived · N", then "Hide archived · N". */
+const archiveRow = async () =>
+  within(await screen.findByRole('listbox', { name: 'Projects' })).findByRole('option', {
+    name: /^(Show|Hide) archived · \d+$/,
+  });
+const isArchiveRow = (option: HTMLElement) => /archived · \d+$/.test(option.textContent ?? '');
+// The All projects option and the archive row are no projects: they read as ALL and ARCHIVE
+// here, and stay out of keysInOrder.
 const keysWhere = (holds: (option: HTMLElement) => boolean) =>
   within(listbox())
     .getAllByRole('option')
     .filter(holds)
-    .map((o) => projectOf(o) ?? 'ALL');
+    .map((o) => projectOf(o) ?? (isArchiveRow(o) ? 'ARCHIVE' : 'ALL'));
 /** The highlighted row: the one Enter opens and Alt+P pins. */
 const activeKeys = () => keysWhere((o) => o.hasAttribute('data-highlighted'));
 /** The chosen row: the context the page shows, marked with the picker's check. */
 const chosenKeys = () => keysWhere((o) => o.getAttribute('aria-selected') === 'true');
-// Archived rows sit in the same list, under their own group, once the fold opens.
+// Archived rows sit in the same list, under their own group, once the archive row shows them.
 const keysInOrder = () =>
   within(listbox())
     .queryAllByRole('option')
@@ -186,12 +192,11 @@ describe('switcher order and groups', () => {
     const testRouter = await renderAt('/p/NRN/tasks');
     await openSwitcher();
     expect(within(listbox()).queryByRole('group', { name: 'Archived' })).toBeNull();
-    const disclosure = await archivedFold();
-    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(disclosure);
-    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
-    expect(disclosure).toHaveAttribute('aria-controls', archivedGroup().id);
-    // The fold keeps focus in the search box, so the keys still drive the list.
+    const fold = await archiveRow();
+    expect(fold).toHaveAccessibleName('Show archived · 1');
+    await userEvent.click(fold);
+    expect(fold).toHaveAccessibleName('Hide archived · 1');
+    // The row keeps focus in the search box, so the keys still drive the list.
     expect(screen.getByRole('combobox', { name: 'Find a project' })).toHaveFocus();
     const archived = within(archivedGroup()).getByRole('option', { name: /OLD/ });
     expect(archived).toHaveTextContent('Retired');
@@ -206,25 +211,49 @@ describe('switcher order and groups', () => {
   it('folds the archive away again once the popup closes and reopens', async () => {
     await renderAt('/p/NRN');
     await openSwitcher();
-    await userEvent.click(await archivedFold());
+    await userEvent.click(await archiveRow());
     expect(archivedGroup()).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => {
       expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
     });
     await openSwitcher();
-    await expect(archivedFold()).resolves.toHaveAttribute('aria-expanded', 'false');
+    await expect(archiveRow()).resolves.toHaveAccessibleName('Show archived · 1');
     expect(within(listbox()).queryByRole('group', { name: 'Archived' })).toBeNull();
   });
 
-  it('reaches an expanded archived project with the arrow keys', async () => {
+  it('reaches the archive row, and an archived project it shows, with the arrow keys', async () => {
     const testRouter = await renderAt('/p/NRN');
     await openSwitcher();
-    await userEvent.click(await archivedFold());
-    await userEvent.keyboard('{ArrowUp}{ArrowUp}{Enter}');
+    await archiveRow();
+    await userEvent.keyboard('{ArrowUp}');
+    expect(activeKeys()).toStrictEqual(['ALL']);
+    await userEvent.keyboard('{ArrowUp}');
+    expect(activeKeys()).toStrictEqual(['ARCHIVE']);
+    await userEvent.keyboard('{Enter}{ArrowDown}');
+    expect(activeKeys()).toStrictEqual(['OLD']);
+    await userEvent.keyboard('{Enter}');
     await waitFor(() => {
       expect(testRouter.state.location.pathname).toBe('/p/OLD');
     });
+  });
+
+  it('lists the archived projects after the archive row, under a heading only a screen reader hears', async () => {
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await userEvent.click(await archiveRow());
+    const order = within(listbox()).getAllByRole('option');
+    expect(order.map((o) => projectOf(o) ?? (isArchiveRow(o) ? 'ARCHIVE' : 'ALL'))).toStrictEqual([
+      'ALL',
+      'NRN',
+      'MMR',
+      'LUM',
+      'ARCHIVE',
+      'OLD',
+    ]);
+    const heading = document.getElementById(archivedGroup().getAttribute('aria-labelledby') ?? '');
+    expect(heading).toHaveTextContent('Archived');
+    expect(heading).toHaveClass('sr-only');
   });
 
   it('names an archived current project in the header, with the snowflake drawn in ink-dim', async () => {
@@ -266,7 +295,7 @@ describe('switcher status words', () => {
     await openSwitcher();
     expect(optionOf('NRN')).toHaveAccessibleName(/^NRN Norn, In progress/);
     expect(optionOf('MMR')).toHaveAccessibleName(/^MMR Mimir, Blocked/);
-    await userEvent.click(await archivedFold());
+    await userEvent.click(await archiveRow());
     expect(within(archivedGroup()).getByRole('option')).toHaveAccessibleName(
       /^OLD Retired, Archived/,
     );
@@ -316,10 +345,10 @@ describe('switcher styles', () => {
     }
   });
 
-  it('sets the Archived fold as a group heading, with the icon set’s chevrons rather than glyphs', async () => {
+  it('sets the archive row as a group heading, with the icon set’s chevrons rather than glyphs', async () => {
     await renderAt('/p/NRN');
     await openSwitcher();
-    const fold = await archivedFold();
+    const fold = await archiveRow();
     expect(fold).toHaveClass(...GROUP_HEADING);
     for (const old of MICROLABEL) {
       expect(fold).not.toHaveClass(old);
@@ -328,15 +357,13 @@ describe('switcher styles', () => {
       [false, 'Show archived · 1'],
       [true, 'Hide archived · 1'],
     ] as const) {
-      expect(fold).toHaveAttribute('aria-expanded', String(open));
-      expect(fold.querySelectorAll('svg')).toHaveLength(1);
+      // The chevron sits in the rows' leading column; the other svg is the check's kept slot.
+      expect(fold.firstElementChild?.querySelectorAll('svg')).toHaveLength(1);
       expect(fold.textContent).toBe(text);
       if (!open) {
         await userEvent.click(fold);
       }
     }
-    const heading = document.getElementById(archivedGroup().getAttribute('aria-labelledby') ?? '');
-    expect(heading).toHaveClass(...GROUP_HEADING);
   });
 
   it('sets its search box’s placeholder in ink-dim, as a search box’s is', async () => {
@@ -482,7 +509,7 @@ describe('switcher pinning', () => {
   it('puts no focusable control inside an option', async () => {
     await renderAt('/p/NRN');
     await openSwitcher();
-    await userEvent.click(await archivedFold());
+    await userEvent.click(await archiveRow());
     const options = within(listbox()).getAllByRole('option');
     expect(options.map((o) => projectOf(o) ?? 'ALL')).toContain('OLD');
     for (const option of options) {
@@ -526,23 +553,55 @@ describe('switcher keyboard', () => {
     await expect(header()).resolves.toHaveFocus();
   });
 
-  it('reaches the archive fold with Tab, the popup still open, and toggles it with Enter and Space', async () => {
-    await renderAt('/p/NRN/tasks');
-    await openSwitcher();
-    await userEvent.tab();
-    const fold = await archivedFold();
-    expect(fold).toHaveFocus();
-    expect(listbox()).toBeInTheDocument();
+  it('shows the archive on Enter on its row, keeping the popup open, the highlight, and the current project chosen', async () => {
+    const testRouter = await renderAt('/p/NRN/tasks');
+    const search = await openSwitcher();
+    const fold = await archiveRow();
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    expect(activeKeys()).toStrictEqual(['ARCHIVE']);
     await userEvent.keyboard('{Enter}');
-    expect(fold).toHaveAttribute('aria-expanded', 'true');
-    await userEvent.keyboard(' ');
-    expect(fold).toHaveAttribute('aria-expanded', 'false');
+    expect(archivedGroup()).toBeInTheDocument();
+    expect(fold).toHaveAccessibleName('Hide archived · 1');
+    expect(activeKeys()).toStrictEqual(['ARCHIVE']);
+    expect(chosenKeys()).toStrictEqual(['NRN']);
+    expect(search).toHaveFocus();
+    expect(search).toHaveValue('');
+    expect(testRouter.state.location.pathname).toBe('/p/NRN/tasks');
+    await userEvent.keyboard('{Enter}');
+    expect(within(listbox()).queryByRole('group', { name: 'Archived' })).toBeNull();
+    expect(fold).toHaveAccessibleName('Show archived · 1');
+    expect(activeKeys()).toStrictEqual(['ARCHIVE']);
   });
 
-  it('reaches + New project with a second Tab, and opens the create sheet with Enter', async () => {
+  it('shows the archive on a press on its row and hides it on a second, without navigating', async () => {
+    const testRouter = await renderAt('/p/NRN/tasks');
+    const search = await openSwitcher();
+    const fold = await archiveRow();
+    await userEvent.click(fold);
+    expect(archivedGroup()).toBeInTheDocument();
+    expect(activeKeys()).toStrictEqual(['ARCHIVE']);
+    expect(chosenKeys()).toStrictEqual(['NRN']);
+    expect(search).toHaveFocus();
+    await userEvent.click(fold);
+    expect(within(listbox()).queryByRole('group', { name: 'Archived' })).toBeNull();
+    expect(listbox()).toBeInTheDocument();
+    expect(testRouter.state.location.pathname).toBe('/p/NRN/tasks');
+  });
+
+  it('pins nothing on Alt+P on the archive row', async () => {
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await archiveRow();
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}{Alt>}p{/Alt}');
+    expect(activeKeys()).toStrictEqual(['ARCHIVE']);
+    expect(updateProject).not.toHaveBeenCalled();
+    expect(within(listbox()).queryByRole('group', { name: 'Archived' })).toBeNull();
+  });
+
+  it('reaches + New project with Tab, the popup still open, and opens the create sheet with Enter', async () => {
     await renderAt('/p/NRN/tasks');
     await openSwitcher();
-    await userEvent.tab();
+    await archiveRow();
     await userEvent.tab();
     expect(screen.getByRole('button', { name: /new project/i })).toHaveFocus();
     expect(listbox()).toBeInTheDocument();
@@ -564,18 +623,16 @@ describe('switcher keyboard', () => {
     await openSwitcher();
     await userEvent.tab();
     await userEvent.tab();
-    await userEvent.tab();
     await waitFor(() => {
       expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
     });
   });
 
-  it('closes on Escape from the fold and returns focus to the header button', async () => {
+  it('closes on Escape once the archive row has run, and returns focus to the header button', async () => {
     await renderAt('/p/NRN');
     await openSwitcher();
-    await userEvent.tab();
-    await expect(archivedFold()).resolves.toHaveFocus();
-    await userEvent.keyboard('{Escape}');
+    await archiveRow();
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}{Enter}{Escape}');
     await waitFor(() => {
       expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
     });
@@ -666,10 +723,10 @@ describe('switcher All projects option (MMR-505)', () => {
     expect(testRouter.state.location.pathname).toBe('/p/NRN');
   });
 
-  it('offers the archive fold at /doctor too', async () => {
+  it('offers the archive row at /doctor too', async () => {
     await renderAt('/doctor');
     await openSwitcher('All');
-    await expect(archivedFold()).resolves.toBeInTheDocument();
+    await expect(archiveRow()).resolves.toBeInTheDocument();
   });
 
   it('goes home from /doctor, where All projects is already chosen', async () => {
@@ -700,11 +757,13 @@ describe('switcher All projects option (MMR-505)', () => {
   it('is reached by ArrowUp from the first project, wraps from the last, and opens with Enter', async () => {
     const testRouter = await renderAt('/p/NRN/seeds');
     await openSwitcher();
+    await archiveRow();
     expect(activeKeys()).toStrictEqual(['NRN']);
     await userEvent.keyboard('{ArrowUp}');
     expect(activeKeys()).toStrictEqual(['ALL']);
+    // The list's last row is the archive row.
     await userEvent.keyboard('{ArrowUp}');
-    expect(activeKeys()).toStrictEqual(['LUM']);
+    expect(activeKeys()).toStrictEqual(['ARCHIVE']);
     await userEvent.keyboard('{ArrowDown}{Enter}');
     await waitFor(() => {
       expect(testRouter.state.location.pathname).toBe('/');
@@ -797,7 +856,7 @@ describe('switcher New project entry (MMR-230)', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /new project/i })).toBeDisabled();
     });
-    expect(screen.queryByRole('button', { name: /archived/i })).toBeNull();
+    expect(within(listbox()).queryByRole('option', { name: /archived/ })).toBeNull();
     await userEvent.tab();
     await waitFor(() => {
       expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
@@ -854,13 +913,12 @@ describe('switcher in the phone drawer', () => {
     expect(screen.getByRole('dialog', { name: 'Project' })).toBeInTheDocument();
   });
 
-  it('closes on Escape from the fold without closing the drawer', async () => {
+  it('closes on Escape once the archive row has run, without closing the drawer', async () => {
     stubViewport('phone');
     await renderAt('/p/NRN/tasks');
     await userEvent.click(await screen.findByRole('button', { name: 'Open project menu' }));
     await openSwitcher();
-    await userEvent.tab();
-    await expect(archivedFold()).resolves.toHaveFocus();
+    await userEvent.click(await archiveRow());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => {
       expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();

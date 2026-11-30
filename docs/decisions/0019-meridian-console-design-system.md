@@ -2933,16 +2933,20 @@ table gives every Record picker, through a third shape of the pattern,
   `aria-keyshortcuts`: the switcher's Alt+P pin. The pin icon stays a
   pointer-only part of the row, holding no focusable control.
 - **The archive is a group of the one list.** A listbox holds only options
-  and groups, so the fold is a button under the list ("Show archived · N",
-  then "Hide archived · N") that adds an Archived group at the list's end.
-  The arrows reach its rows as they reach any other. The fold and the foot's
-  "+ New project" are buttons the keyboard reaches by Tab from the search
-  box, with the popup still open; Shift+Tab from the search box, or Tab past
-  the last of them, closes it.
+  and groups, so the fold is an option of the list, after Recent ("Show
+  archived · N", then "Hide archived · N"): an action row
+  (`RecordSwitcherAction`), which runs the caller's action instead of
+  picking a record and leaves the popup open on it. Its Archived group opens
+  below it, so the row stays where it was pressed, and the group's heading
+  is for a screen reader alone, since the row above names it. The arrows and
+  Enter reach the fold row and the archived rows as they reach any other;
+  the Alt+P pin skips the fold row. Tab from the search box reaches the
+  foot's "+ New project", with the popup still open; Shift+Tab from the
+  search box, or Tab past it, closes it.
 - **Status in words.** A row's dot or snowflake is aria-hidden, so the row
   and the switcher button end their names with the status word, or
   "Archived" for a frozen project (MMR-808), as the sidebar's rows do
   (MMR-807).
-- **Escape.** It closes the popup alone, from the search box or from a
-  button under the list, and returns focus to the switcher button; UI SDK's
+- **Escape.** It closes the popup alone, from the search box or from the
+  foot's button, and returns focus to the switcher button; UI SDK's
   layer stack keeps the phone drawer that holds it open.

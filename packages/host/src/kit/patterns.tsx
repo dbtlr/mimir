@@ -22,6 +22,7 @@ import { Reason } from '../components/patterns/reason';
 import {
   RecordPicker,
   RecordSwitcher,
+  RecordSwitcherAction,
   RecordSwitcherGroup,
   RecordSwitcherItem,
 } from '../components/patterns/record-picker';
@@ -377,6 +378,7 @@ function RecordSwitcherSample() {
   const [project, setProject] = useState('MMR');
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [showRetired, setShowRetired] = useState(false);
   const needle = query.trim().toLowerCase();
   const shown = KIT_PROJECTS.filter(
     (p) => p.id.toLowerCase().includes(needle) || p.title.toLowerCase().includes(needle),
@@ -390,6 +392,9 @@ function RecordSwitcherSample() {
           onPick={setProject}
           open={open}
           onOpenChange={setOpen}
+          onAction={() => {
+            setShowRetired((v) => !v);
+          }}
           query={query}
           onQueryChange={setQuery}
           searchLabel="Find a project"
@@ -420,6 +425,20 @@ function RecordSwitcherSample() {
                   <span className="min-w-0 flex-1 truncate">{p.title}</span>
                 </RecordSwitcherItem>
               ))}
+            </RecordSwitcherGroup>
+          )}
+          {/* An action row: it runs onAction and keeps the popup open. */}
+          <RecordSwitcherAction action="retired" label="Show retired">
+            <span className="text-meta font-medium text-ink-dim">
+              {showRetired ? 'Hide' : 'Show'} retired · 1
+            </span>
+          </RecordSwitcherAction>
+          {showRetired && (
+            <RecordSwitcherGroup label="Retired" labelHidden>
+              <RecordSwitcherItem value="OLD" label="Retired">
+                <span className="w-10 shrink-0 font-mono font-bold text-ink-dim">OLD</span>{' '}
+                <span className="min-w-0 flex-1 truncate text-ink-dim">Retired</span>
+              </RecordSwitcherItem>
             </RecordSwitcherGroup>
           )}
         </RecordSwitcher>

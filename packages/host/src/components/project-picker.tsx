@@ -1,7 +1,7 @@
 import type { EngineNode } from '@mimir/contract';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
 import { usePendingPins } from '../api/shell-mutations';
 import { archivedProjectsQuery, projectsQuery } from '../api/shell-queries';
@@ -18,7 +18,12 @@ import {
 } from '../lib/project-switcher';
 import { DRAWER_TAP_ROW } from '../lib/touch-target';
 import { lazySheet } from './lazy-sheet';
-import { RecordSwitcher, RecordSwitcherGroup, RecordSwitcherItem } from './patterns/record-picker';
+import {
+  RecordSwitcher,
+  RecordSwitcherAction,
+  RecordSwitcherGroup,
+  RecordSwitcherItem,
+} from './patterns/record-picker';
 import {
   LeadingMark,
   NeedsYouCount,
@@ -44,7 +49,7 @@ const NewProjectSheet = lazySheet(
  * names the current project and, when other projects have something waiting on the operator,
  * says how many. It opens a searchable popover: pinned projects first, then
  * the rest by recent activity, each with its needs-you count; archived projects
- * fold away at the bottom. A trailing "+ New project" row opens the
+ * fold away behind a row after them. A trailing "+ New project" row opens the
  * create-project sheet (MMR-230).
  *
  * Outside a project (`/`, `/doctor`) the button reads "All projects" with the
@@ -69,7 +74,6 @@ export function ProjectPicker({
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState('');
   const [showArchived, setShowArchived] = useState(false);
-  const archivedId = useId();
   const projects = useQuery(projectsQuery);
   const review = useQuery(reviewQuery());
   const conn = connectivity([projects]);
@@ -94,6 +98,7 @@ export function ProjectPicker({
   const pinned = filterProjects(groups.pinned, query);
   const rest = filterProjects(groups.rest, query);
   const archivedRows = filterProjects(archived.data ?? [], query);
+  const archiveFold = `${showArchived ? 'Hide' : 'Show'} archived · ${String(archivedRows.length)}`;
   // All projects leads the list, but only while no search narrows it to projects.
   const showAll = query.trim() === '';
   const message = projectListMessage({
@@ -169,6 +174,9 @@ export function ProjectPicker({
           matches: (event) => event.altKey && event.code === 'KeyP',
           run: togglePin,
         }}
+        onAction={() => {
+          setShowArchived((v) => !v);
+        }}
         buttonClassName={cn(
           'group flex w-full items-center gap-2 rounded-lg bg-well-850 px-3 py-2 text-left inset-ring inset-ring-ink-dim transition-colors hover:bg-well-800 focus-visible:outline-2 focus-visible:outline-accent',
           DRAWER_TAP_ROW,
@@ -242,31 +250,6 @@ export function ProjectPicker({
         after={
           <>
             {message !== undefined && <p className="px-2 py-3 text-meta text-ink-dim">{message}</p>}
-            {archivedRows.length > 0 && (
-              <button
-                type="button"
-                aria-expanded={showArchived}
-                aria-controls={showArchived ? archivedId : undefined}
-                // Keep focus in the search box, so the keys still drive the list.
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                }}
-                onClick={() => {
-                  setShowArchived((v) => !v);
-                }}
-                className="mt-1 flex w-full items-center gap-2.5 rounded-sm px-2 py-2 text-left text-meta leading-5 font-medium text-ink-dim hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-accent max-md:min-h-11"
-              >
-                {/* In the rows' leading column, so the label starts on the key column. */}
-                <LeadingMark>
-                  {showArchived ? (
-                    <ChevronDownIcon className="size-3 md:size-3" />
-                  ) : (
-                    <ChevronRightIcon className="size-3 md:size-3" />
-                  )}
-                </LeadingMark>
-                {showArchived ? 'Hide' : 'Show'} archived · {archivedRows.length}
-              </button>
-            )}
             <p role="status" aria-live="polite" className="sr-only">
               {announcement}
             </p>
@@ -309,8 +292,26 @@ export function ProjectPicker({
         {rest.length > 0 && (
           <RecordSwitcherGroup label="Recent">{rest.map(row)}</RecordSwitcherGroup>
         )}
+        {archivedRows.length > 0 && (
+          <RecordSwitcherAction
+            action="archive"
+            label={archiveFold}
+            className="leading-5 font-medium text-ink-dim"
+          >
+            {/* In the rows' leading column, so the label starts on the key column. */}
+            <LeadingMark>
+              {showArchived ? (
+                <ChevronDownIcon className="size-3 md:size-3" />
+              ) : (
+                <ChevronRightIcon className="size-3 md:size-3" />
+              )}
+            </LeadingMark>
+            {archiveFold}
+          </RecordSwitcherAction>
+        )}
+        {/* The row above names the group, so its heading is for a screen reader alone. */}
         {showArchived && archivedRows.length > 0 && (
-          <RecordSwitcherGroup label="Archived" id={archivedId}>
+          <RecordSwitcherGroup label="Archived" labelHidden>
             {archivedRows.map(row)}
           </RecordSwitcherGroup>
         )}

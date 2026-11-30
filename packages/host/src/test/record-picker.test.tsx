@@ -7,6 +7,7 @@ import {
   RecordPalette,
   RecordPicker,
   RecordSwitcher,
+  RecordSwitcherAction,
   RecordSwitcherItem,
 } from '../components/patterns/record-picker';
 import type { PaletteGroup, PickerRecord } from '../components/patterns/record-picker';
@@ -14,6 +15,8 @@ import { ActionButton } from '../components/ui/action-button';
 import { stubViewport } from './viewport';
 
 afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -272,14 +275,33 @@ async function openPalette() {
   return screen.findByRole('dialog', { name: 'Jump to a record or action' });
 }
 
-/** A switcher whose query changes the spy hears, as a caller narrowing its rows would. */
-function SwitcherHarness({ onQueryChange }: { onQueryChange: (query: string) => void }) {
+/**
+ * A switcher whose query changes the spy hears, as a caller narrowing its rows
+ * would, with an action row after its records and a key on the highlighted row.
+ */
+function SwitcherHarness({
+  onQueryChange = ignore,
+  onPick = ignore,
+  onAction = ignore,
+  onShortcut = ignore,
+}: {
+  onQueryChange?: (query: string) => void;
+  onPick?: (id: string) => void;
+  onAction?: (action: string) => void;
+  onShortcut?: (id: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   return (
     <RecordSwitcher
       value="MMR"
-      onPick={ignore}
+      onPick={onPick}
+      onAction={onAction}
+      shortcut={{
+        keys: 'Alt+P',
+        matches: (event) => event.altKey && event.code === 'KeyP',
+        run: onShortcut,
+      }}
       open={open}
       onOpenChange={setOpen}
       query={query}
@@ -296,21 +318,72 @@ function SwitcherHarness({ onQueryChange }: { onQueryChange: (query: string) => 
           {record.title}
         </RecordSwitcherItem>
       ))}
+      <RecordSwitcherAction action="more" label="Show more">
+        Show more
+      </RecordSwitcherAction>
     </RecordSwitcher>
   );
+}
+
+async function openSwitcher() {
+  await userEvent.click(screen.getByRole('button', { name: 'MMR' }));
+  const search = await screen.findByRole('combobox', { name: 'Find a project' });
+  await waitFor(() => {
+    expect(search).toHaveFocus();
+  });
+  return search;
 }
 
 describe('Record switcher', () => {
   it('hands the caller only typed text, not the label a pick writes into the box', async () => {
     const onQueryChange = vi.fn();
     render(<SwitcherHarness onQueryChange={onQueryChange} />);
-    await userEvent.click(screen.getByRole('button', { name: 'MMR' }));
-    const search = await screen.findByRole('combobox', { name: 'Find a project' });
-    await waitFor(() => {
-      expect(search).toHaveFocus();
-    });
+    await openSwitcher();
     await userEvent.keyboard('n{Enter}');
     expect(onQueryChange.mock.calls.map(([query]) => query as string)).toStrictEqual(['', 'n']);
+  });
+
+  it('runs an action row on Enter or a press, picking nothing and staying open on it', async () => {
+    const onPick = vi.fn();
+    const onAction = vi.fn();
+    render(<SwitcherHarness onPick={onPick} onAction={onAction} />);
+    const search = await openSwitcher();
+    const more = screen.getByRole('option', { name: 'Show more' });
+    await userEvent.keyboard('{ArrowUp}{Enter}');
+    await userEvent.click(more);
+    expect(onAction.mock.calls).toStrictEqual([['more'], ['more']]);
+    expect(onPick).not.toHaveBeenCalled();
+    expect(more).toHaveAttribute('data-highlighted');
+    expect(more).not.toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('option', { name: 'Mimir' })).toHaveAttribute('aria-selected', 'true');
+    expect(search).toHaveFocus();
+    // The next pick is a record's, and closes the popup as a pick does.
+    await userEvent.keyboard('{ArrowUp}{Enter}');
+    expect(onPick).toHaveBeenCalledWith('MUN');
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox')).toBeNull();
+    });
+  });
+
+  it('refuses the value and text an action row asks for, so UI SDK does not wait for them', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const warn = vi.spyOn(console, 'warn');
+    render(<SwitcherHarness />);
+    await openSwitcher();
+    await userEvent.keyboard('{ArrowUp}{Enter}');
+    // UI SDK's development build warns a second after a controlled value or query it was asked for stays put.
+    await act(() => vi.advanceTimersByTimeAsync(1100));
+    expect(warn.mock.calls.flat().join('\n')).not.toMatch(/ui-sdk/);
+  });
+
+  it('runs its key on a highlighted record, never on an action row', async () => {
+    const onShortcut = vi.fn();
+    render(<SwitcherHarness onShortcut={onShortcut} />);
+    await openSwitcher();
+    await userEvent.keyboard('{ArrowUp}{Alt>}p{/Alt}');
+    expect(onShortcut).not.toHaveBeenCalled();
+    await userEvent.keyboard('{ArrowUp}{Alt>}p{/Alt}');
+    expect(onShortcut).toHaveBeenCalledWith('MUN');
   });
 });
 

@@ -67,3 +67,34 @@ test('Escape in the phone drawer closes the switcher alone and returns focus to 
   await expect(drawer).toBeVisible();
   await expect(switcher(drawer)).toBeFocused();
 });
+
+/** The switcher's list, and the scroller around it, which holds no focusable control. */
+const projectList = (page: Page) => page.getByRole('listbox', { name: 'Projects' });
+
+test('Tab from the search box reaches + New project, never stopping on a long list (MMR-809)', async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto(`${harness.origin}?form=touch-targets&projects=many`);
+  await openSwitcher(page);
+  // The list overflows, the case where Chromium makes a scroller with nothing focusable a tab stop.
+  const overflows = await projectList(page).evaluate((list) => {
+    const scroller = list.parentElement;
+    return scroller !== null && scroller.scrollHeight > scroller.clientHeight;
+  });
+  expect(overflows).toBe(true);
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: '+ New project' })).toBeFocused();
+});
+
+test('a press on the list between its rows keeps the popup open and focus in the search box', async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto(`${harness.origin}?form=touch-targets&projects=many`);
+  await openSwitcher(page);
+  // A group's heading is the list's blank space: no row, nothing to pick.
+  await projectList(page).getByText('Recent', { exact: true }).click();
+  await expect(search(page)).toBeFocused();
+  await expect(projectList(page)).toBeVisible();
+});

@@ -243,6 +243,9 @@ export type SwitcherShortcut = {
   run: (id: string) => void;
 };
 
+/** What starts an action row's value, which no record's key can: a key holds no space. */
+const ACTION = 'action: ';
+
 export type RecordSwitcherProps = {
   /** The record the page shows. It is the chosen one: it carries the check, and the list opens on it. */
   value: string;
@@ -261,7 +264,9 @@ export type RecordSwitcherProps = {
   button: ReactNode;
   buttonClassName?: string;
   shortcut?: SwitcherShortcut;
-  /** Under the list, at its foot (kept in view on a screen 480 tall or more): a message in place of rows, a fold, a status line. */
+  /** Runs a `RecordSwitcherAction` row chosen by Enter or a press, with its `action` key; the popup stays open. */
+  onAction?: (action: string) => void;
+  /** Under the list, scrolling with it: a message in place of rows, a status line. */
   after?: ReactNode;
   /** The popup's foot, below a hairline, which stays put while the list scrolls. */
   footer?: ReactNode;
@@ -273,9 +278,10 @@ export type RecordSwitcherProps = {
  * A Record picker anchored to a header button (the project switcher): a
  * Combobox whose search box sits in the popup, over rows the caller draws and
  * narrows. The popup is non-modal, opens on its search box, closes on Escape
- * or an outside press, and returns focus to the button. Tab from the search
- * box reaches the controls under the list with the popup open; Shift+Tab, or
- * Tab past the last of them, closes it.
+ * or an outside press, and returns focus to the button. The list holds only
+ * rows, `RecordSwitcherAction`s among them, which the arrows reach; Tab from
+ * the search box reaches the foot's controls with the popup open; Shift+Tab,
+ * or Tab past the last of them, closes it.
  */
 export function RecordSwitcher({
   value,
@@ -289,6 +295,7 @@ export function RecordSwitcher({
   button,
   buttonClassName,
   shortcut,
+  onAction,
   after,
   footer,
   children,
@@ -298,6 +305,8 @@ export function RecordSwitcher({
   const highlighted = useRef<string | null>(null);
   // Choosing the chosen row changes no value, so only the close that follows reports it.
   const changed = useRef(false);
+  // An action row ran: the close its choice asks for next is refused.
+  const acted = useRef(false);
   // The search box unmounts with the popup, so a pick or Escape hands focus back to the button.
   const returnFocus = useRef(false);
   return (
@@ -307,27 +316,39 @@ export function RecordSwitcher({
       filter={false}
       autoHighlight="always"
       query={query}
-      onQueryChange={(next, { reason }) => {
-        // A pick writes the row's label into the box as the popup closes; only typing narrows.
-        if (reason === 'input-change') {
+      onQueryChange={(next, details) => {
+        // A pick writes the row's label into the box as the popup closes; only typing narrows, and
+        // the rest is refused, so UI SDK does not wait for it.
+        if (details.reason === 'input-change') {
           onQueryChange(next);
+        } else {
+          details.cancel();
         }
       }}
       onHighlight={(id) => {
         highlighted.current = typeof id === 'string' ? id : null;
       }}
-      onValueChange={(next) => {
-        if (typeof next === 'string') {
-          changed.current = true;
-          onPick(next);
+      onValueChange={(next, details) => {
+        if (typeof next !== 'string') {
+          return;
         }
+        // An action row is no record: the chosen one stays chosen, and the popup open.
+        if (next.startsWith(ACTION)) {
+          details.cancel();
+          acted.current = true;
+          onAction?.(next.slice(ACTION.length));
+          return;
+        }
+        changed.current = true;
+        onPick(next);
       }}
       onOpenChange={(next, details) => {
         if (
           !next &&
-          details.reason === 'focus-out' &&
-          tabsIntoPopup(details.event, popup.current)
+          ((details.reason === 'item-press' && acted.current) ||
+            (details.reason === 'focus-out' && tabsIntoPopup(details.event, popup.current)))
         ) {
+          acted.current = false;
           details.cancel();
           return;
         }
@@ -362,7 +383,7 @@ export function RecordSwitcher({
             onOpenChange(false);
           }
         }}
-        className="max-h-[min(560px,var(--available-height))] w-[min(360px,calc(100vw-2rem))] gap-1 overflow-hidden border-ink-faint bg-well-800 p-1 light:shadow-menu"
+        className="max-h-[min(480px,var(--available-height))] w-[min(360px,calc(100vw-2rem))] gap-1 overflow-hidden border-ink-faint bg-well-800 p-1 light:shadow-menu"
       >
         <ComboboxInput
           // oxlint-disable-next-line jsx-a11y/no-autofocus -- the search box takes focus as the popup opens
@@ -377,25 +398,20 @@ export function RecordSwitcher({
               shortcut.matches(event)
             ) {
               event.preventDefault();
-              if (highlighted.current !== null) {
+              if (highlighted.current !== null && !highlighted.current.startsWith(ACTION)) {
                 shortcut.run(highlighted.current);
               }
             }
           }}
           className="shrink-0 pr-3"
         />
-        <div className="min-h-0 overflow-y-auto">
+        {/*
+         * No tab stop: Chromium makes a scroller with nothing focusable in it one (MMR-809). A press
+         * on it still leaves focus in the search box, as the popup keeps it there on any press.
+         */}
+        <div tabIndex={-1} className="min-h-0 overflow-y-auto">
           <ComboboxList aria-label={listLabel}>{children}</ComboboxList>
-          {/*
-           * Inside the scroll, so a short screen gives its room to the rows and a control here is
-           * the scroll's tab stop; on a screen 480 tall or more it sticks to the list's foot, so a
-           * fold stays under the pointer that opened it.
-           */}
-          {after !== undefined && (
-            <div className="bg-well-800 [@media(min-height:480px)]:sticky [@media(min-height:480px)]:bottom-0">
-              {after}
-            </div>
-          )}
+          {after}
         </div>
         {footer !== undefined && <div className="shrink-0 border-t border-line pt-1">{footer}</div>}
       </ComboboxContent>
@@ -407,7 +423,7 @@ const TABBABLE = 'button:enabled, a[href], input:enabled, [tabindex]:not([tabind
 
 /**
  * Whether a close is Tab from the search box toward a control further down the
- * popup (a fold, a footer action), which Tab should reach with the popup still
+ * popup (a foot's action), which Tab should reach with the popup still
  * open. Shift+Tab lands on the header button, outside the popup, and closes it.
  */
 function tabsIntoPopup(event: Event | undefined, popup: HTMLElement | null): boolean {
@@ -428,20 +444,35 @@ function tabsIntoPopup(event: Event | undefined, popup: HTMLElement | null): boo
 /** A labelled run of a switcher's rows, under a menu group heading. */
 export function RecordSwitcherGroup({
   label,
-  id,
+  labelHidden = false,
   children,
 }: {
   label: string;
-  /** For a control that shows or hides the group (`aria-controls`). */
-  id?: string;
+  /** Names the group for a screen reader alone, where the row above already says it. */
+  labelHidden?: boolean;
   children: ReactNode;
 }) {
   return (
-    <ComboboxGroup id={id}>
-      <ComboboxGroupLabel>{label}</ComboboxGroupLabel>
+    <ComboboxGroup>
+      <ComboboxGroupLabel className={labelHidden ? 'sr-only' : undefined}>
+        {label}
+      </ComboboxGroupLabel>
       {children}
     </ComboboxGroup>
   );
+}
+
+/**
+ * A switcher row that runs the caller's `onAction` with its `action` key,
+ * picking no record and keeping the popup open, so Enter or a second press
+ * runs it again (the switcher's "Show archived"). It is a row like any other,
+ * which the arrows reach; the switcher's shortcut skips it.
+ */
+export function RecordSwitcherAction({
+  action,
+  ...props
+}: { action: string } & Omit<ComponentProps<typeof RecordSwitcherItem>, 'value'>) {
+  return <RecordSwitcherItem value={`${ACTION}${action}`} {...props} />;
 }
 
 /**
