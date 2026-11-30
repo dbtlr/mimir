@@ -15,6 +15,7 @@ import {
 import type { ComboboxItemProps } from '@ui-sdk/react/combobox';
 import type { ComponentProps, ReactNode } from 'react';
 
+import { cn } from '../../lib/cn';
 import { mergeClassName } from './class-name';
 import { FIELD_LABEL_CLASS } from './field';
 import { CONTROL_EDGE_CLASS, QUIET_DISABLED_FIELD_CLASS, TEXT_FIELD_CLASS } from './input';
@@ -148,17 +149,28 @@ export function ComboboxList({ className, ...props }: ComponentProps<typeof SdkC
   return <SdkComboboxList className={mergeClassName('flex flex-col', className)} {...props} />;
 }
 
-/** A record row; the check at its end appears while it is the chosen record. */
+/**
+ * A record row; the check at its end appears while it is the chosen record.
+ * `reserveCheck` keeps the check's space on every row, so what sits before it
+ * lines up whichever row is chosen.
+ */
 export function ComboboxItem<T = string>({
   className,
   children,
+  reserveCheck = false,
   ...props
 }: ComboboxItemProps<T> &
-  Omit<ComponentProps<'div'>, keyof ComboboxItemProps<T> | 'children'> & { children?: ReactNode }) {
+  Omit<ComponentProps<'div'>, keyof ComboboxItemProps<T> | 'children'> & {
+    children?: ReactNode;
+    reserveCheck?: boolean;
+  }) {
   return (
     <SdkComboboxItem<T> className={mergeClassName(PICKER_ROW_CLASS, className)} {...props}>
       {children}
-      <SdkComboboxItemIndicator className={PICKER_CHECK_CLASS}>
+      <SdkComboboxItemIndicator
+        keepMounted={reserveCheck}
+        className={cn(PICKER_CHECK_CLASS, 'not-data-[selected]:invisible')}
+      >
         <PickerCheck />
       </SdkComboboxItemIndicator>
     </SdkComboboxItem>

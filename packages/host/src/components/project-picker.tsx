@@ -20,6 +20,7 @@ import { DRAWER_TAP_ROW } from '../lib/touch-target';
 import { lazySheet } from './lazy-sheet';
 import { RecordSwitcher, RecordSwitcherGroup, RecordSwitcherItem } from './patterns/record-picker';
 import {
+  LeadingMark,
   NeedsYouCount,
   PinToggle,
   ProjectRowContent,
@@ -169,14 +170,16 @@ export function ProjectPicker({
           run: togglePin,
         }}
         buttonClassName={cn(
-          'group flex w-full items-center gap-2 rounded-lg bg-well-850 px-3 py-2 text-left inset-ring inset-ring-ink-dim transition-colors hover:bg-well-800 focus-visible:outline-2 focus-visible:outline-accent data-[open]:inset-ring-accent/45',
+          'group flex w-full items-center gap-2 rounded-lg bg-well-850 px-3 py-2 text-left inset-ring inset-ring-ink-dim transition-colors hover:bg-well-800 focus-visible:outline-2 focus-visible:outline-accent',
           DRAWER_TAP_ROW,
         )}
         button={
           <>
             {context.kind === 'all' ? (
               <>
-                <AllProjectsGlyph />
+                <LeadingMark>
+                  <AllProjectsGlyph />
+                </LeadingMark>
                 <span className="min-w-0 flex-1 truncate text-label font-semibold text-ink-bright">
                   All projects
                 </span>
@@ -184,11 +187,14 @@ export function ProjectPicker({
               </>
             ) : (
               <>
-                {active !== undefined && <StatusDot status={active.status} />}
-                {frozen !== undefined && <Snowflake />}
+                {current !== undefined && (
+                  <LeadingMark>
+                    {frozen === undefined ? <StatusDot status={current.status} /> : <Snowflake />}
+                  </LeadingMark>
+                )}
                 <span
                   className={cn(
-                    'font-mono text-meta font-bold text-ink-bright',
+                    'font-mono text-meta font-bold text-ink-bright [font-size-adjust:var(--mono-adjust)]',
                     frozen !== undefined && 'text-ink-dim',
                   )}
                 >
@@ -280,10 +286,10 @@ export function ProjectPicker({
       >
         {showAll && (
           <RecordSwitcherItem value={ALL_PROJECTS_KEY} label="All projects">
-            <AllProjectsGlyph />
-            <span className="shrink-0 text-meta font-semibold text-ink-bright">
-              All projects
-            </span>{' '}
+            <LeadingMark>
+              <AllProjectsGlyph />
+            </LeadingMark>
+            <span className="shrink-0 text-meta font-semibold text-ink-bright">All projects</span>{' '}
             <span className="min-w-0 flex-1 truncate text-xs text-ink-dim">
               Work across every project
             </span>
@@ -321,7 +327,7 @@ function AllProjectsGlyph() {
       viewBox="0 0 12 12"
       fill="currentColor"
       aria-hidden="true"
-      className="shrink-0 text-ink-dim"
+      className="text-ink-dim"
     >
       <rect x="0" y="0" width="5" height="5" rx="1" />
       <rect x="7" y="0" width="5" height="5" rx="1" />

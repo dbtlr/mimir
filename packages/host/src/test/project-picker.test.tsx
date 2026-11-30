@@ -1,6 +1,6 @@
 import type { EngineNode } from '@mimir/contract';
 import { QueryClient } from '@tanstack/react-query';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 
@@ -203,6 +203,20 @@ describe('switcher order and groups', () => {
     });
   });
 
+  it('folds the archive away again once the popup closes and reopens', async () => {
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await userEvent.click(await archivedFold());
+    expect(archivedGroup()).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
+    });
+    await openSwitcher();
+    await expect(archivedFold()).resolves.toHaveAttribute('aria-expanded', 'false');
+    expect(within(listbox()).queryByRole('group', { name: 'Archived' })).toBeNull();
+  });
+
   it('reaches an expanded archived project with the arrow keys', async () => {
     const testRouter = await renderAt('/p/NRN');
     await openSwitcher();
@@ -219,6 +233,12 @@ describe('switcher order and groups', () => {
     expect(button).toHaveTextContent('❄');
   });
 
+  it('draws the snowflake as text, not the colour emoji, so it takes ink-dim', async () => {
+    await renderAt('/p/OLD');
+    const button = await screen.findByRole('button', { name: /^OLD.*Retired/ });
+    expect(button.textContent).toContain('\u2744\uFE0E');
+  });
+
   it('marks the current project with the picker’s check and shows a decision count only where there is one', async () => {
     serve({ review: [needsYou('NRN', 0), needsYou('MMR', 3)] });
     await renderAt('/p/NRN');
@@ -227,7 +247,12 @@ describe('switcher order and groups', () => {
       expect(within(optionOf('MMR')).getByLabelText('3 need you')).toBeInTheDocument();
     });
     expect(chosenKeys()).toStrictEqual(['NRN']);
-    expect(optionOf('NRN').querySelector('svg:last-child')).not.toBeNull();
+    // Every row keeps the check's slot; only the chosen row shows it.
+    const check = (key: string) =>
+      optionOf(key).querySelector('[data-slot="combobox-item-indicator"]');
+    expect(check('NRN')).toHaveAttribute('data-selected');
+    expect(check('MMR')).toHaveClass('not-data-[selected]:invisible');
+    expect(check('MMR')).not.toHaveAttribute('data-selected');
     expect(within(optionOf('MMR')).getByLabelText('3 need you')).toHaveTextContent('3');
     expect(within(optionOf('NRN')).queryByLabelText(/decision/)).toBeNull();
     expect(within(optionOf('LUM')).queryByLabelText(/decision/)).toBeNull();
@@ -504,6 +529,73 @@ describe('switcher keyboard', () => {
     });
     await expect(header()).resolves.toHaveFocus();
   });
+
+  it('reaches the archive fold with Tab, the popup still open, and toggles it with Enter and Space', async () => {
+    await renderAt('/p/NRN/tasks');
+    await openSwitcher();
+    await userEvent.tab();
+    const fold = await archivedFold();
+    expect(fold).toHaveFocus();
+    expect(listbox()).toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    expect(fold).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.keyboard(' ');
+    expect(fold).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('reaches + New project with a second Tab, and opens the create sheet with Enter', async () => {
+    await renderAt('/p/NRN/tasks');
+    await openSwitcher();
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: /new project/i })).toHaveFocus();
+    expect(listbox()).toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    await expect(screen.findByLabelText(/title/i)).resolves.toBeInTheDocument();
+  });
+
+  it('closes on Shift+Tab from the search box', async () => {
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await userEvent.tab({ shift: true });
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
+    });
+  });
+
+  it('closes on Tab past + New project', async () => {
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await userEvent.tab();
+    await userEvent.tab();
+    await userEvent.tab();
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
+    });
+  });
+
+  it('closes on Escape from the fold and returns focus to the header button', async () => {
+    await renderAt('/p/NRN');
+    await openSwitcher();
+    await userEvent.tab();
+    await expect(archivedFold()).resolves.toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
+    });
+    await expect(header()).resolves.toHaveFocus();
+  });
+
+  it('pins on Alt+P as macOS sends it (Option+P types π), typing nothing', async () => {
+    await renderAt('/p/NRN');
+    const search = await openSwitcher();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(fireEvent.keyDown(search, { altKey: true, code: 'KeyP', key: 'π' })).toBe(false);
+    await waitFor(() => {
+      expect(updateProject).toHaveBeenCalledWith(pinWrite('MMR', true));
+    });
+    expect(search).toHaveValue('');
+  });
 });
 
 describe('switcher All projects option (MMR-505)', () => {
@@ -541,6 +633,38 @@ describe('switcher All projects option (MMR-505)', () => {
       expect(chosenKeys()).toStrictEqual(expectedChosen);
     },
   );
+
+  it('opens a project clicked from /doctor, not home', async () => {
+    const testRouter = await renderAt('/doctor');
+    await openSwitcher('All');
+    await userEvent.click(within(listbox()).getByText('Lumen'));
+    await waitFor(() => {
+      expect(testRouter.state.location.pathname).toBe('/p/LUM');
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
+    });
+    expect(testRouter.state.location.pathname).toBe('/p/LUM');
+  });
+
+  it('opens the project Enter picks from /doctor, not home', async () => {
+    const testRouter = await renderAt('/doctor');
+    await openSwitcher('All');
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await waitFor(() => {
+      expect(testRouter.state.location.pathname).toBe('/p/NRN');
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
+    });
+    expect(testRouter.state.location.pathname).toBe('/p/NRN');
+  });
+
+  it('offers the archive fold at /doctor too', async () => {
+    await renderAt('/doctor');
+    await openSwitcher('All');
+    await expect(archivedFold()).resolves.toBeInTheDocument();
+  });
 
   it('goes home from /doctor, where All projects is already chosen', async () => {
     const testRouter = await renderAt('/doctor');
@@ -698,6 +822,20 @@ describe('switcher in the phone drawer', () => {
     await renderAt('/p/NRN/tasks');
     await userEvent.click(await screen.findByRole('button', { name: 'Open project menu' }));
     await openSwitcher();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();
+    });
+    expect(screen.getByRole('dialog', { name: 'Project' })).toBeInTheDocument();
+  });
+
+  it('closes on Escape from the fold without closing the drawer', async () => {
+    stubViewport('phone');
+    await renderAt('/p/NRN/tasks');
+    await userEvent.click(await screen.findByRole('button', { name: 'Open project menu' }));
+    await openSwitcher();
+    await userEvent.tab();
+    await expect(archivedFold()).resolves.toHaveFocus();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => {
       expect(screen.queryByRole('listbox', { name: 'Projects' })).toBeNull();

@@ -1,5 +1,6 @@
 import type { EngineNode } from '@mimir/contract';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 
 import { usePinProject } from '../api/shell-mutations';
 import { cn } from '../lib/cn';
@@ -26,11 +27,20 @@ export function NeedsYouCount({ count }: { count: number }) {
   );
 }
 
-/** The mark of a frozen project, as on an archived project’s page. */
+/** The mark of a frozen project, as on an archived project’s page: text, not the colour emoji, so it takes ink-dim. */
 export function Snowflake() {
   return (
-    <span aria-hidden="true" className="shrink-0 text-tag text-ink-dim">
-      ❄
+    <span aria-hidden="true" className="text-tag text-ink-dim">
+      {'\u2744\uFE0E'}
+    </span>
+  );
+}
+
+/** The one 12-wide column a row's leading mark (dot, snowflake, or tiles) sits centred in, so the text after it lines up. */
+export function LeadingMark({ children }: { children: ReactNode }) {
+  return (
+    <span aria-hidden="true" className="flex w-3 shrink-0 justify-center">
+      {children}
     </span>
   );
 }
@@ -72,10 +82,10 @@ export function ProjectRowContent({
   const frozen = project.archivedAt != null;
   return (
     <>
-      {frozen ? <Snowflake /> : <StatusDot status={project.status} />}
+      <LeadingMark>{frozen ? <Snowflake /> : <StatusDot status={project.status} />}</LeadingMark>
       <span
         className={cn(
-          'w-10 shrink-0 font-mono text-meta font-bold',
+          'w-10 shrink-0 font-mono text-meta font-bold [font-size-adjust:var(--mono-adjust)]',
           frozen ? 'text-ink-dim' : 'text-ink-bright',
         )}
       >
@@ -105,9 +115,10 @@ export function projectStatusWord(project: EngineNode): string {
 
 /**
  * The pin a project row carries: a pointer-only affordance, since the keyboard
- * pins from the search box (Alt+P). It holds no focusable control, and a press
- * on it neither opens the row nor moves focus out of the search box. Shown on
- * hover or highlight from `md` up, and always once pinned.
+ * pins from the search box (Alt+P). It holds no focusable control, so focus
+ * stays in the search box, and its click stops at the pin, so it does not
+ * open the row. Shown on hover or highlight from `md` up, and always once
+ * pinned; a 44 tap target on a phone, 28 from `md` up.
  */
 export function PinToggle({
   pinned,
@@ -122,21 +133,12 @@ export function PinToggle({
     <span
       aria-hidden="true"
       data-pin=""
-      onMouseDown={(event) => {
-        event.preventDefault();
-      }}
-      onPointerDown={(event) => {
-        event.stopPropagation();
-      }}
-      onPointerUp={(event) => {
-        event.stopPropagation();
-      }}
       onClick={(event) => {
         event.stopPropagation();
         onToggle();
       }}
       className={cn(
-        'flex size-7 shrink-0 items-center justify-center rounded text-ink-dim transition-colors hover:text-ink-bright max-md:size-9',
+        'flex size-7 shrink-0 items-center justify-center rounded text-ink-dim transition-colors hover:text-ink-bright max-md:size-11',
         !pinned &&
           'md:opacity-0 md:group-data-[highlighted]/row:opacity-100 md:group-hover/row:opacity-100',
         pinned && 'text-accent',

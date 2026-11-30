@@ -3,7 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { RecordPalette, RecordPicker } from '../components/patterns/record-picker';
+import {
+  RecordPalette,
+  RecordPicker,
+  RecordSwitcher,
+  RecordSwitcherItem,
+} from '../components/patterns/record-picker';
 import type { PaletteGroup, PickerRecord } from '../components/patterns/record-picker';
 import { ActionButton } from '../components/ui/action-button';
 import { stubViewport } from './viewport';
@@ -266,6 +271,48 @@ async function openPalette() {
   await userEvent.click(screen.getByRole('button', { name: 'Jump' }));
   return screen.findByRole('dialog', { name: 'Jump to a record or action' });
 }
+
+/** A switcher whose query changes the spy hears, as a caller narrowing its rows would. */
+function SwitcherHarness({ onQueryChange }: { onQueryChange: (query: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  return (
+    <RecordSwitcher
+      value="MMR"
+      onPick={ignore}
+      open={open}
+      onOpenChange={setOpen}
+      query={query}
+      onQueryChange={(next) => {
+        setQuery(next);
+        onQueryChange(next);
+      }}
+      searchLabel="Find a project"
+      listLabel="Projects"
+      button="MMR"
+    >
+      {PROJECTS.map((record) => (
+        <RecordSwitcherItem key={record.id} value={record.id} label={record.title}>
+          {record.title}
+        </RecordSwitcherItem>
+      ))}
+    </RecordSwitcher>
+  );
+}
+
+describe('Record switcher', () => {
+  it('hands the caller only typed text, not the label a pick writes into the box', async () => {
+    const onQueryChange = vi.fn();
+    render(<SwitcherHarness onQueryChange={onQueryChange} />);
+    await userEvent.click(screen.getByRole('button', { name: 'MMR' }));
+    const search = await screen.findByRole('combobox', { name: 'Find a project' });
+    await waitFor(() => {
+      expect(search).toHaveFocus();
+    });
+    await userEvent.keyboard('n{Enter}');
+    expect(onQueryChange.mock.calls.map(([query]) => query as string)).toStrictEqual(['', 'n']);
+  });
+});
 
 describe('Record palette (the jump palette’s Dialog)', () => {
   it('opens on its search box with the first row highlighted', async () => {

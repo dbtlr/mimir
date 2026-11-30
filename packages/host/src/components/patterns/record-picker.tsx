@@ -273,7 +273,9 @@ export type RecordSwitcherProps = {
  * A Record picker anchored to a header button (the project switcher): a
  * Combobox whose search box sits in the popup, over rows the caller draws and
  * narrows. The popup is non-modal, opens on its search box, closes on Escape
- * or an outside press, and returns focus to the button.
+ * or an outside press, and returns focus to the button. Tab from the search
+ * box reaches the controls under the list with the popup open; Shift+Tab, or
+ * Tab past the last of them, closes it.
  */
 export function RecordSwitcher({
   value,
@@ -292,6 +294,7 @@ export function RecordSwitcher({
   children,
 }: RecordSwitcherProps) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const popup = useRef<HTMLDivElement>(null);
   const highlighted = useRef<string | null>(null);
   // Choosing the chosen row changes no value, so only the close that follows reports it.
   const changed = useRef(false);
@@ -302,8 +305,11 @@ export function RecordSwitcher({
       filter={false}
       autoHighlight="always"
       query={query}
-      onQueryChange={(next) => {
-        onQueryChange(next);
+      onQueryChange={(next, { reason }) => {
+        // A pick writes the row's label into the box as the popup closes; only typing narrows.
+        if (reason === 'input-change') {
+          onQueryChange(next);
+        }
       }}
       onHighlight={(id) => {
         highlighted.current = typeof id === 'string' ? id : null;
@@ -314,11 +320,19 @@ export function RecordSwitcher({
           onPick(next);
         }
       }}
-      onOpenChange={(next, { reason }) => {
+      onOpenChange={(next, details) => {
+        if (
+          !next &&
+          details.reason === 'focus-out' &&
+          tabsIntoPopup(details.event, popup.current)
+        ) {
+          details.cancel();
+          return;
+        }
         if (next) {
           changed.current = false;
           onQueryChange('');
-        } else if (reason === 'item-press' && !changed.current) {
+        } else if (details.reason === 'item-press' && !changed.current) {
           onPick(value);
         }
         onOpenChange(next);
@@ -328,8 +342,16 @@ export function RecordSwitcher({
         {button}
       </ComboboxPlainTrigger>
       <ComboboxContent
+        ref={popup}
         anchor={anchor}
         align="start"
+        // The Combobox closes when focus leaves its search box; past a control Tab reached, close here.
+        onBlur={(event) => {
+          const to = event.relatedTarget;
+          if (to !== null && !event.currentTarget.contains(to)) {
+            onOpenChange(false);
+          }
+        }}
         className="max-h-[min(480px,var(--available-height))] w-[min(360px,calc(100vw-2rem))] gap-1 overflow-hidden border-ink-faint bg-well-800 p-1 light:shadow-menu"
       >
         <ComboboxInput
@@ -362,6 +384,29 @@ export function RecordSwitcher({
   );
 }
 
+const TABBABLE = 'button:enabled, a[href], input:enabled, [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Whether a close is Tab (not Shift+Tab) from the search box toward a control
+ * further down the popup (a fold, a footer action), which Tab should reach with
+ * the popup still open.
+ */
+function tabsIntoPopup(event: Event | undefined, popup: HTMLElement | null): boolean {
+  if (
+    !(event instanceof globalThis.KeyboardEvent) ||
+    event.key !== 'Tab' ||
+    event.shiftKey ||
+    popup === null ||
+    !(event.target instanceof Node)
+  ) {
+    return false;
+  }
+  const from = event.target;
+  return [...popup.querySelectorAll(TABBABLE)].some(
+    (control) => (from.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+  );
+}
+
 /** A labelled run of a switcher's rows, under a menu group heading. */
 export function RecordSwitcherGroup({
   label,
@@ -383,7 +428,8 @@ export function RecordSwitcherGroup({
 
 /**
  * One switcher row: the caller draws its content. `label` is the text a pick
- * writes into the search box. A 44 tap row on a phone, 32 from `md` up.
+ * writes into the search box. A 44 tap row on a phone, 32 from `md` up,
+ * whatever it holds; every row keeps the check's slot, so the rows' ends line up.
  */
 export function RecordSwitcherItem({
   value,
@@ -400,7 +446,8 @@ export function RecordSwitcherItem({
     <ComboboxItem
       value={value}
       label={label}
-      className={cn('min-h-8 py-1.5 text-meta max-md:min-h-11', className)}
+      reserveCheck
+      className={cn('min-h-8 py-0.5 text-meta max-md:min-h-11 max-md:py-0', className)}
       {...props}
     >
       {children}

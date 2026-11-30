@@ -1455,7 +1455,8 @@ looks and behaves while it saves.
 ## Refinement (2026-11-21, MMR-743): a form's choices, the Content sheet, and the switcher
 
 The Form sheet (MMR-743) settles three questions the MMR-626 and MMR-736
-refinements left open, and records two exceptions.
+refinements left open, and records one exception (Workspace); the project
+switcher's, recorded here too, has since closed.
 
 - **A form's Segmented Control selects with the accent.** A selected segment
   is the `accent/12` wash with a 1px `accent` inset ring (§1 and DESIGN.md,
@@ -2923,8 +2924,9 @@ table gives every Record picker, through a third shape of the pattern,
   under the list and a foot below a hairline. The popup takes the Record
   picker's menu look and search box (DESIGN.md, Sidebar's switcher popup).
 - **The current record is the chosen one.** It carries the shared check, and
-  the list opens highlighted on it; a typed search highlights the first
-  match. Choosing it again still reaches the caller, so All projects on
+  the list opens highlighted on it, unless it is folded away (an archived
+  project the page shows), when the list opens on its first row, All
+  projects; a typed search highlights the first match. Choosing it again still reaches the caller, so All projects on
   `/doctor` leads home though it is already chosen.
 - **A key on the highlighted row.** The pattern takes one shortcut that the
   search box runs on the highlighted row and announces through
@@ -2933,10 +2935,14 @@ table gives every Record picker, through a third shape of the pattern,
 - **The archive is a group of the one list.** A listbox holds only options
   and groups, so the fold is a button under the list ("Show archived · N",
   then "Hide archived · N") that adds an Archived group at the list's end.
-  The arrows reach its rows as they reach any other.
+  The arrows reach its rows as they reach any other. The fold and the foot's
+  "+ New project" are buttons the keyboard reaches by Tab from the search
+  box, with the popup still open; Shift+Tab from the search box, or Tab past
+  the last of them, closes it.
 - **Status in words.** A row's dot or snowflake is aria-hidden, so the row
   and the switcher button end their names with the status word, or
   "Archived" for a frozen project (MMR-808), as the sidebar's rows do
   (MMR-807).
-- **Escape.** It closes the popup alone; UI SDK's layer stack keeps the phone
-  drawer that holds it open.
+- **Escape.** It closes the popup alone, from the search box or from a
+  button under the list, and returns focus to the switcher button; UI SDK's
+  layer stack keeps the phone drawer that holds it open.
