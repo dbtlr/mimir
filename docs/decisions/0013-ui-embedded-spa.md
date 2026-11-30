@@ -1059,17 +1059,9 @@ _Needs you_, and "…". This revises both:
   where the bar holds it; else `<main>`. A control in a yielded, inert
   sidebar does not count.
 - **A page is one centred column, with no right column.** The column is 900
-  wide at most, beside the sidebar; a single-purpose page may be narrower
-  (the focus queue 720, pairing 560). Two rails remain until the tasks that
-  retire them: the task page's, which MMR-728 replaces with tabs, and the
-  seed, artifact, and delivery pages', which MMR-732's design pass decides.
-  Those pages keep their 1200 grid until then. Every other page takes the
-  900 column now: Record health, the not-found page, the unavailable and
-  archived project pages, a fresh store's page, and the loading state a page
-  shows before its first read lands. The loading state cannot know whether
-  the record is a task, so on a rail page it gives way to the 1200 grid
-  when the read lands, until those rails retire. The dev-only `/kit` keeps
-  its own width.
+  wide at most beside the sidebar, including while a page loads. A
+  single-purpose page may be narrower (the focus queue 720, pairing 560).
+  The dev-only `/kit` keeps its own width.
 
 ## Refinement (2026-11-24, MMR-723): the Needs you page at `/needs-you`
 
@@ -1284,8 +1276,6 @@ column under its record header and tabs, as a container's is.
   same mechanics.
 - **The rail and the chips retire.** The task page has no right column and
   no Links, Agent, or Details chip or sheet; it takes the 900 page column.
-  The seed page keeps the rail grid until MMR-732; the artifact page left it
-  with MMR-815 and the delivery page with MMR-816.
 - **One record timeline.** A task's, an initiative's, and a phase's
   _Timeline_ show the same timeline: the composer first, then the record's
   creation, transitions, and notes, newest first, folded by the day they
@@ -1458,7 +1448,8 @@ are unchanged.
   node can name the record it sits under once its read lands
   (`useHolder` in `lib/held-page.ts`, MMR-815), and that record's container
   takes the ring in the project's place: the artifact page names the
-  record ending its trail. _Home_ takes the wash on `/` and the
+  record ending its trail, and the delivery page names its phase
+  (MMR-817). _Home_ takes the wash on `/` and the
   ring on `/projects`, `/needs-you`, and `/doctor`; on `/projects` _See all N
   projects_ is the page. Any other page outside a project (the not-found page,
   the dev-only `/kit`) shows _Home_ ringed, and a project path that names no

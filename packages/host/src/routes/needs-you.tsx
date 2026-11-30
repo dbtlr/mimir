@@ -9,7 +9,7 @@ import type { NeedsYouSection } from '../components/needs-you-deck-model';
 import { NeedsYouListView, counted } from '../components/needs-you-list';
 import type { NeedsYouListHandle } from '../components/needs-you-list';
 import { OfflineBanner } from '../components/offline-banner';
-import { RecordPending } from '../components/record-layout';
+import { RecordPending } from '../components/patterns/record-pending';
 import { actionButtonVariants } from '../components/ui/action-button';
 import { cn } from '../lib/cn';
 import { connectivity } from '../lib/connectivity';

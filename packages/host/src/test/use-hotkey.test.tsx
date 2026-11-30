@@ -99,14 +99,14 @@ describe('useHotkey (MMR-247 capture trigger)', () => {
     expect(onFire).not.toHaveBeenCalled();
   });
 
-  it('does not fire when an open menu is present (base-ui Menu typeahead)', async () => {
+  it('does not fire when an open menu is present (Menu typeahead)', async () => {
     const onFire = vi.fn();
     render(<Harness onFire={onFire} withMenu />);
     await userEvent.keyboard('s');
     expect(onFire).not.toHaveBeenCalled();
   });
 
-  it('does not fire when an open listbox is present (base-ui Select typeahead)', async () => {
+  it('does not fire when an open listbox is present (Select typeahead)', async () => {
     const onFire = vi.fn();
     render(<Harness onFire={onFire} withListbox />);
     await userEvent.keyboard('s');

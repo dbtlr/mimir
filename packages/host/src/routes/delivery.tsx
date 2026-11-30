@@ -28,15 +28,16 @@ import type { ActionMenuAction } from '../components/patterns/action-menu';
 import { Reason } from '../components/patterns/reason';
 import { RecordHeader } from '../components/patterns/record-header';
 import type { TrailStep } from '../components/patterns/record-header';
+import { RecordPending } from '../components/patterns/record-pending';
 import { RecordTabs } from '../components/patterns/record-tabs';
 import type { RecordTab } from '../components/patterns/record-tabs';
 import { RecordMore, moreEntries, recordTrail } from '../components/record-head';
-import { RecordPending } from '../components/record-layout';
 import { ActionButton } from '../components/ui/action-button';
 import { RecordColumn } from '../components/work-page';
 import { copyText } from '../lib/clipboard';
 import { connectivity } from '../lib/connectivity';
 import { deliveryMainAction, runIsOver } from '../lib/delivery-run';
+import { useHolder } from '../lib/held-page';
 import { deliveryIdOf, deliveryPath, nodeLink } from '../lib/record-url';
 import { deliveryRoute } from '../router';
 import { NotFoundPage } from './not-found';
@@ -76,6 +77,8 @@ export function DeliveryPage() {
 
 function DeliveryRecord({ id }: { id: string }) {
   const query = useQuery(deliveryPageQuery(id));
+  const gone = isNotFound(query.error);
+  useHolder(gone ? undefined : query.data?.phase.id);
   const projectKey = id.split('-')[0] ?? id;
   // The tree finds the phase's initiative for the trail; a miss only shortens it.
   const tree = useQuery({ ...treeQuery(projectKey), refetchInterval: false });
@@ -88,7 +91,7 @@ function DeliveryRecord({ id }: { id: string }) {
   const journalShown = asked === 'journal' && journal.data !== undefined;
   const conn = connectivity(journalShown ? [query, journal] : [query]);
   const verbs = useDeliveryVerbs(query.data?.delivery, conn.offline);
-  if (isNotFound(query.error)) {
+  if (gone) {
     return <NotFoundPage projectKey={projectKey}>No record {id}.</NotFoundPage>;
   }
   if (!query.data) {

@@ -9,15 +9,10 @@ import { describe, expect, it } from 'vitest';
 /*
  * A page is one centred column, 900 wide at most (ADR 0013, MMR-729
  * refinement; DESIGN.md, Page column). A page centres on PAGE_COLUMN or a
- * narrower width of its own, never a wider one. The rail grid of the seed,
- * artifact, and delivery pages stands until MMR-732; the task page left it
- * with MMR-728.
+ * narrower width of its own.
  */
 
 const SRC = 'src';
-
-/** The widths allowed past 900, by file: the rail grid in RecordLayout. */
-const RAIL_GRID = { file: 'src/components/record-layout.tsx', width: 1200 };
 
 /** The console's page sources: tests and the dev-only `/kit` aside. */
 function sources(dir: string): string[] {
@@ -39,12 +34,11 @@ function centredWidths(text: string): number[] {
 }
 
 describe('page column (MMR-729)', () => {
-  it('centres every page on 900 at most, the rail grid aside', () => {
+  it('centres every page on 900 at most', () => {
     const wide = sources(SRC).flatMap((path) => {
       const file = relative('.', path);
       return centredWidths(readFileSync(path, 'utf8'))
         .filter((width) => width > 900)
-        .filter((width) => !(file === RAIL_GRID.file && width === RAIL_GRID.width))
         .map((width) => `${file}: ${String(width)}`);
     });
     expect(wide).toEqual([]);

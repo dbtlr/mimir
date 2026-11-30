@@ -370,11 +370,11 @@ A Notice that needs to stay longer than a banner would be a banner itself.
 
 | Where | Value | Mark |
 | --- | --- | --- |
-| Page gutter | 20 (`p-5`); 14 on a phone where cards run edge to edge (`max-md:px-3.5`) | existing (`record-layout.tsx`, `focus-queue.tsx`) |
+| Page gutter | 20 (`p-5`); 14 on a phone where cards run edge to edge (`max-md:px-3.5`) | existing (`RecordColumn` in `work-page.tsx`, `focus-queue.tsx`) |
 | Home's page head | the page title (`text-page`, the day: "Monday, 23 November"), 4 to the one summary sentence (`text-body` ink, at most 62ch), then 20 to a `line` hairline and 32 from it to the first section; the column 900 at most, 16 top on a phone and 24 on desktop | **adopted (MMR-722)** |
 | Between page sections | 24–40 | existing range (`/kit` uses 40) |
 | Between feed sections | 32 | **adopted (MMR-719)** |
-| Page column | one centred column, 900 at most, beside the sidebar and never with a column to its right; a single-purpose page may be narrower (the focus queue 720, pairing 560). A rail page's loading state is 900 too and gives way to its 1200 grid when the read lands; the dev-only `/kit` keeps its own width | **adopted (MMR-729)** for Record health (was 960), the not-found, archived project, and fresh-store pages and the loading state (were 1200), and the unavailable project page (was 1600); Home, the work pages, and Settings already were. The task page joined it with MMR-728 (was the 1200 grid and 300 rail), the artifact page with MMR-815, and the delivery page with MMR-816. The seed page keeps its 1200 grid and 300 rail until MMR-732 |
+| Page column | one centred column, 900 at most, beside the sidebar, including while the page loads. A single-purpose page may be narrower (the focus queue 720, pairing 560). The dev-only `/kit` keeps its own width | **adopted (MMR-729)** across the console, with the task page joining in MMR-728, the seed in MMR-814, the artifact in MMR-815, and the delivery in MMR-816 |
 | Sidebar's Jump to | the first thing in the sidebar and the drawer, full width, 12 above the switcher (or Settings' "← Back to work"): `well-850`, a 1px `ink-dim` edge (the page-surface outline's; `ink-faint` is 2.9:1 on the sidebar's `well-950` in light), `well-800` on hover as a sidebar row is, 8 radius, 12 sides; a 16 search icon and "Jump to…" in `text-label` at 400, `ink-dim`, 8 apart; beside the page, the shortcut (⌘K or Ctrl K) at its right in 12 mono `ink-dim`; the drawer draws no shortcut, since a drawer is opened by touch. Focus takes the button's 2px `accent` outline at 2px offset | **adopted (MMR-729)**: it was the top bar's button, which stays below `lg` and on a page with no sidebar, unchanged (32 tall from `md`, a `line` edge at about 1.2:1, below the 3:1 a control edge meets; seed MMR-s116) |
 | Sidebar's switcher | 12 below Jump to: `well-850`, Jump to's 1px `ink-dim` edge, 8 radius, 12 sides; a project's dot, key (13 mono 700 `ink-bright`), and name (`text-label` 600 `ink-bright`), or All projects with its four-tile glyph; a 12 chevron in `ink-dim` at its right, turned while open | **adopted (MMR-730)**: was a `line-bright` edge, 10 sides, and an 11 `ink-faint` chevron |
 | Sidebar's switcher popup | the Record picker's popup (ADR 0019's MMR-800 refinement): `well-800`, a 1px `ink-faint` edge, `shadow-menu` in light, 8 radius, 4 inset, 360 wide (less the page's 16 margins on a narrow phone), at most 480 tall (less on a short screen), opening at the button's start edge. Its search box is the Record picker's (44 tall, `ink-dim` placeholder). Rows are the shared picker rows at 13 / 20: the accent-washed highlight, and the shared check at the right of the current project (or All projects outside a project); a project row is its dot or snowflake (centred in a 12 column, where All projects sets its tiles), its key in a 40 column (13 mono 700), its name, its needs-you count, and its pin. Every row is 32 tall from `md` up and 44 on a phone, the pin (a 44 tap target on a phone) included, and keeps the check's slot, so the pins and counts line up. Groups head Pinned and Recent as a menu's group headings. After Recent, a row of the list: "Show archived · N" (or "Hide archived · N") with the icon set's chevron in the leading column, set as a group heading (13 / 20 500 `ink-dim`) at a row's height; the archived rows open below it, so it stays under the pointer that opened it, in a group whose "Archived" heading only a screen reader hears. Hiding them with the list scrolled further than the folded list can scroll (within the archived rows' height of its end) is the known exception: the list shortens, the browser pulls the scroll back, and the row moves. While a search is typed there is no such row: the archived matches list last, under an "Archived" heading everyone sees, whether the archive was shown or not, and clearing the search brings the row back as it was. Nothing in the list sticks; it all scrolls together. Below a `line` hairline, "+ New project" (13 / 20). The list takes the preview panel's scroll cue: once it has scrolled from its top, the search box gains the pinned header's scroll shadow; while it runs on below its visible end, the foot's hairline steps from `line` to `ink-ghost` in dark and to `line-bright` in light, and its top edge gains the same shadow; all go at the list's ends | **adopted (MMR-800)**: was a `well-850` popover with a search icon in a `well-950` box, a `well-800` highlight, an accent-washed current row, and the archive in a second list under its fold |
@@ -629,9 +629,11 @@ The Filter sheet:
 
 #### Record header
 
-The head of a project, initiative, phase, task, or delivery page (ADR 0019's
-MMR-726 and MMR-816 refinements), in `src/components/patterns/record-header.tsx`,
-and the tabs under it in `record-tabs.tsx` beside it, on the Tabs primitive.
+The head of a project, initiative, phase, task, seed, artifact, or delivery
+page lives in `src/components/patterns/record-header.tsx` (ADR 0019's MMR-726,
+MMR-814, MMR-815, and MMR-816 refinements). The tabs under it live beside it
+in `record-tabs.tsx`, on the Tabs primitive. Once a delivery loads, its phase
+takes the sidebar ring (MMR-817).
 
 | Part | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |
@@ -724,8 +726,7 @@ on the state banner, rather than in the header.
 
 An artifact's page (MMR-815) is a reading surface under the Record header in
 the page column, in `src/routes/artifact.tsx`: Content, Attached to, and
-Details. The rail's list of the host record's other artifacts is gone; that
-record's Artifacts tab lists them.
+Details. The host record's Artifacts tab lists its other artifacts.
 
 | Part | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |
@@ -795,7 +796,7 @@ card inside a sheet.
 | Sheet, form | full screen below 768; 640 right panel from 768, so 576 of field width | existing (`drawer.tsx`) |
 | Breakpoint where a sheet becomes a panel | 768 (`md`) | existing (`DRAWER_DESKTOP_QUERY`) |
 | Navigation drawer | 300, at most 88vw, full height, from the left, below 1024 (`lg`); the sidebar's `well-950` with 12 padding, not the Sheet's `well-850` panel | **adopted (MMR-799)** (`NavigationDrawer`) |
-| Content column | 900 max, centred, for every page (see Page column under Pages); 560–720 for single-purpose pages. The seed page's 1200 grid with its 300 rail stands until MMR-732; the task page left it with MMR-728, the artifact page with MMR-815, and the delivery page with MMR-816 | **adopted (MMR-729)** (`PAGE_COLUMN` in `lib/page-column.ts`); the rail grid existing (`record-layout.tsx`) |
+| Content column | 900 max, centred (see Page column under Pages). Single-purpose pages use 560–720 | **adopted (MMR-729)** (`PAGE_COLUMN` in `lib/page-column.ts`) |
 | Prose measure | about 70ch, a target rather than a hard limit; 440px for all prose in a form | existing practice (walkthrough uses 62ch); the form measure **adopted (MMR-743)** |
 
 ## The Form sheet, assembled

@@ -2884,8 +2884,7 @@ the writes a draft plans, the re-baseline, and the footer note.
 
 Below `lg` (1024) the sidebar folds into a drawer behind the top bar's menu
 button (MMR-720; ADR 0013's MMR-729 and MMR-730 refinements). It was built
-on Base UI's Dialog, which only `direction-line.tsx` and the `ui/sheet.tsx`
-primitive still use. The Surfaces list and the pattern table now name it,
+on Base UI's Dialog. The Surfaces list and the pattern table now name it,
 so it moves onto UI SDK's Drawer as a pattern
 (`components/patterns/navigation-drawer.tsx`) instead of a feature that
 builds its own overlay.

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, onTestFinished, vi } from 'vit
 import { ApiError } from '../api/errors';
 import { getNode } from '../api/fns/nodes';
 import { projects, tree } from '../api/fns/shell';
-import { review } from '../api/fns/views';
+import { deliveryPage, review } from '../api/fns/views';
 import { reviewQuery } from '../api/view-queries';
 import type { ReviewReport } from '../api/view-queries';
 import { toast as notice } from '../components/patterns/notice';
@@ -16,6 +16,7 @@ import { subtreeOf } from '../lib/ancestry';
 import { rememberProject } from '../lib/current-project';
 import { engineArtifactRecord } from './browse-fixtures';
 import { serveBrowse } from './browse-fns';
+import { deliveryPageFixture } from './delivery-fixtures';
 import { serveDevices } from './devices-fns';
 import { engineNode, engineProject, engineTree } from './engine-fixtures';
 import { blocked, decision, question, report, stopped } from './needs-you-fixtures';
@@ -715,6 +716,81 @@ describe('sidebar on an artifact (MMR-815)', () => {
     await expectRows(['← initiative MMR-1', 'phase MMR-2 0/1, In progress, contains this page']);
     await toTasks();
     watch.disconnect();
+    expect(wrong).toStrictEqual([]);
+  });
+});
+
+describe('sidebar on a delivery (MMR-817)', () => {
+  const phaseRows = ['← initiative MMR-1', 'phase MMR-2 0/1, In progress, contains this page'];
+
+  afterEach(() => {
+    vi.mocked(deliveryPage).mockReset();
+  });
+
+  it('rings the phase the delivery belongs to', async () => {
+    vi.mocked(deliveryPage).mockResolvedValueOnce(deliveryPageFixture());
+    await renderAt('/p/MMR/d3');
+    const nav = await expectRows(phaseRows);
+    expect(within(nav).getByRole('link', { name: /phase MMR-2/ })).toHaveAttribute(
+      'data-holds',
+      'true',
+    );
+    await expect(pageMarks()).resolves.toStrictEqual([]);
+  });
+
+  it('gives the ring back to the project when a cached delivery is gone', async () => {
+    vi.mocked(deliveryPage).mockResolvedValueOnce(deliveryPageFixture());
+    const { client } = await renderShell(
+      '/p/MMR/d3',
+      new QueryClient({ defaultOptions: { queries: { refetchInterval: false, retry: false } } }),
+    );
+    await expectRows(phaseRows);
+    vi.mocked(deliveryPage).mockRejectedValueOnce(new ApiError('Missing', 404));
+    await act(async () => {
+      await client.refetchQueries();
+    });
+    await expect(screen.findByText('No record MMR-d3.')).resolves.toBeVisible();
+    await expectRows([
+      '← Home',
+      'MMR Mimir 1/5, In progress, contains this page',
+      'initiative MMR-1 0/3, In progress',
+      'initiative MMR-8 ∞, Ready',
+      'initiative MMR-9 parked, Parked',
+    ]);
+  });
+
+  it('never rings the delivery’s phase on the next held page', async () => {
+    vi.mocked(deliveryPage).mockResolvedValue(deliveryPageFixture());
+    const testRouter = await renderAt('/p/MMR/d3');
+    await expectRows(phaseRows);
+    const wrong: string[] = [];
+    const watch = new MutationObserver(() => {
+      const ringed = document.querySelector('a[href="/p/MMR/2"][data-holds="true"]');
+      if (testRouter.state.location.pathname === '/p/MMR/tasks' && ringed !== null) {
+        wrong.push(testRouter.state.location.pathname);
+      }
+    });
+    watch.observe(document.body, { attributes: true, childList: true, subtree: true });
+    onTestFinished(() => watch.disconnect());
+    const toTasks = async () => {
+      await act(async () => {
+        await testRouter.navigate({ params: { key: 'MMR' }, to: '/p/$key/tasks' });
+      });
+      await expectRows([
+        '← Home',
+        'MMR Mimir 1/5, In progress, contains this page',
+        'initiative MMR-1 0/3, In progress',
+        'initiative MMR-8 ∞, Ready',
+        'initiative MMR-9 parked, Parked',
+      ]);
+    };
+    // Exercise both the first visit and a visit with the route chunk loaded.
+    await toTasks();
+    await act(async () => {
+      await testRouter.navigate({ params: { key: 'MMR', seq: '3' }, to: '/p/$key/d{$seq}' });
+    });
+    await expectRows(phaseRows);
+    await toTasks();
     expect(wrong).toStrictEqual([]);
   });
 });
