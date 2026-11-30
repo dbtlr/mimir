@@ -7,8 +7,9 @@ import type { Harness } from './form-sheet/serve';
 /*
  * The project switcher's long list in Chromium (MMR-800; DESIGN.md, Sidebar's
  * switcher popup): the overflow cue of a body that scrolls under a fixed head
- * and foot, and the scroll padding that rests a highlighted row with its
- * neighbour in view. jsdom lays nothing out, so only a browser measures these.
+ * and foot, and that the highlighted row stays whole in view, whether the keys
+ * or the pointer moved it. jsdom lays nothing out, so only a browser measures
+ * these.
  */
 
 let harness: Harness;
@@ -22,8 +23,10 @@ test.afterAll(async () => {
 });
 
 const VIEWS = [
-  { name: 'a desktop', row: 32, viewport: { height: 900, width: 1280 } },
-  { name: 'a phone', row: 44, viewport: { height: 844, width: 390 } },
+  { name: 'a desktop', viewport: { height: 900, width: 1280 } },
+  { name: 'a phone', viewport: { height: 844, width: 390 } },
+  // A short screen: a phone on its side, or a browser split in two.
+  { name: 'a short phone', viewport: { height: 280, width: 390 } },
 ];
 
 const search = (page: Page) => page.getByRole('combobox', { name: 'Find a project' });
@@ -121,9 +124,10 @@ for (const [theme, cue] of [
 }
 
 /**
- * Where the highlighted row sits in the scroller: how far it overruns the
- * scroller's top and bottom (0 when inside), the room below and above it, and
- * whether the scroller rests at its end or top.
+ * Where the highlighted row sits in the scroller: the room above and below it
+ * (negative where it overruns the scroller's edge), and how far it may overrun:
+ * half a pixel (a fractional height rounds in clientHeight), or what the row
+ * is taller than a scroller too short to hold it.
  */
 function highlightInView(page: Page) {
   return projectList(page).evaluate((list) => {
@@ -133,57 +137,71 @@ function highlightInView(page: Page) {
     const at = row.getBoundingClientRect();
     return {
       above: at.top - box.top,
-      atEnd: scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1,
       atTop: scroller.scrollTop === 0,
       below: box.bottom - at.bottom,
       name: row.textContent,
+      slack: -Math.max(0.5, at.height - box.height),
     };
   });
 }
 
 // oxlint-disable-next-line vitest/prefer-each -- Playwright has no `each`; this is its pattern
-for (const { name, row, viewport } of VIEWS) {
-  test(`arrowing through the long list keeps the highlight whole, a row of room beyond it, on ${name}`, async ({
-    page,
-  }) => {
+for (const { name, viewport } of VIEWS) {
+  test(`arrowing through the long list keeps the highlight whole, on ${name}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await openSwitcher(page, name === 'a phone');
+    await openSwitcher(page, name !== 'a desktop');
     await projectList(page)
       .getByRole('option', { name: /^Show archived/ })
       .click();
     await search(page).press('Home');
     const count = await projectList(page).getByRole('option').count();
-    for (const [key, edge] of [
-      ['ArrowDown', 'below'],
-      ['ArrowUp', 'above'],
-    ] as const) {
+    for (const key of ['ArrowDown', 'ArrowUp']) {
       for (let step = 1; step < count; step += 1) {
         await page.keyboard.press(key);
         const seen = await highlightInView(page);
         const where = `${seen.name} after ${key}`;
-        const resting = key === 'ArrowDown' ? seen.atEnd : seen.atTop;
-        expect(seen.above, where).toBeGreaterThanOrEqual(0);
-        expect(seen.below, where).toBeGreaterThanOrEqual(0);
-        if (!resting) {
-          expect(seen[edge], where).toBeGreaterThanOrEqual(row);
-        }
+        expect(seen.above, where).toBeGreaterThanOrEqual(seen.slack);
+        expect(seen.below, where).toBeGreaterThanOrEqual(seen.slack);
       }
     }
   });
 }
 
 // oxlint-disable-next-line vitest/prefer-each -- Playwright has no `each`; this is its pattern
-for (const { name, row, viewport } of VIEWS) {
-  test(`the list opens on a current project far down it with the row after it in view, on ${name}`, async ({
+for (const { name, viewport } of VIEWS) {
+  test(`the list opens on a current project far down it, whole in view, on ${name}`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
     // The last of the active projects but one, below the list's first screen.
-    await openSwitcher(page, name === 'a phone', 'K21');
+    await openSwitcher(page, name !== 'a desktop', 'K21');
     const seen = await highlightInView(page);
     expect(seen.name).toMatch(/^K21/);
     expect(seen.atTop).toBe(false);
-    expect(seen.above).toBeGreaterThanOrEqual(0);
-    expect(seen.below).toBeGreaterThanOrEqual(row);
+    expect(seen.above).toBeGreaterThanOrEqual(seen.slack);
+    expect(seen.below).toBeGreaterThanOrEqual(seen.slack);
   });
 }
+
+test('the pointer moving down into the last visible row scrolls the list at most once', async ({
+  page,
+}) => {
+  await page.setViewportSize(VIEWS[0].viewport);
+  await openSwitcher(page, false);
+  const box = await projectList(page).evaluate((list) => {
+    const rect = (list.parentElement as HTMLElement).getBoundingClientRect();
+    return { bottom: rect.bottom, left: rect.left };
+  });
+  const scrollTop = () =>
+    projectList(page).evaluate((list) => (list.parentElement as HTMLElement).scrollTop);
+  // From a row above the last, down to the scroller's bottom edge, a few pixels a move.
+  const x = box.left + 120;
+  await page.mouse.move(x, box.bottom - 60);
+  const tops = [await scrollTop()];
+  for (let y = box.bottom - 56; y < box.bottom - 1; y += 4) {
+    await page.mouse.move(x, y);
+    tops.push(await scrollTop());
+  }
+  // Hover may reveal the row under the pointer once; it must not walk the list away.
+  expect(new Set(tops).size, `scrollTop over the sweep: ${tops.join(', ')}`).toBeLessThanOrEqual(2);
+});

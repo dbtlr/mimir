@@ -413,11 +413,7 @@ export function RecordSwitcher({
          * on it still leaves focus in the search box, as the popup keeps it there on any press. Its
          * scroll padding of a row lets the highlight rest with its neighbour in view.
          */}
-        <div
-          ref={setScroller}
-          tabIndex={-1}
-          className="min-h-0 scroll-py-8 overflow-y-auto max-md:scroll-py-11"
-        >
+        <div ref={setScroller} tabIndex={-1} className="min-h-0 overflow-y-auto">
           <ComboboxList aria-label={listLabel}>{children}</ComboboxList>
           {after}
         </div>
@@ -464,6 +460,8 @@ function useScrollCue(scroller: HTMLElement | null): { scrolled: boolean; contin
     return () => {
       scroller.removeEventListener('scroll', report);
       observer?.disconnect();
+      // The popup unmounts its list on close; a reopen starts at the top, uncued.
+      setCue({ continues: false, scrolled: false });
     };
   }, [scroller]);
   return cue;
