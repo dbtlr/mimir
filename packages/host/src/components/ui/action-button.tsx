@@ -48,7 +48,7 @@ export const actionButtonVariants = cva(
       size: {
         default: 'rounded-lg px-3 py-1.5 text-label',
         form: 'h-11 rounded-lg px-5 text-label',
-        /** A record header's main action and More: 44 tall on a phone, 36 from md. */
+        /** A record header's labelled actions (its main action, Send back…): 44 tall on a phone, 36 from md. */
         header: 'min-h-11 rounded-lg px-4 text-label md:min-h-9 md:px-3.5',
         sm: 'rounded-md px-3 py-1.5 text-xs',
       },
@@ -64,7 +64,7 @@ export const actionButtonVariants = cva(
         outline:
           'inset-ring inset-ring-line-bright text-ink hover:bg-line/50 hover:text-ink-bright',
         /**
-         * An outline on the page surface (well-900), as a record header's More:
+         * An outline on the page surface (well-900), as a record header's Send back…:
          * ink-faint measures 2.6:1 there in light, so the edge is ink-dim (DESIGN.md).
          */
         pageOutline:

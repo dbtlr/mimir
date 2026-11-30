@@ -77,7 +77,7 @@ async function openTask(node: EngineNode) {
 
 /** More's rows, in order, separators as `—`, Cancel left off. */
 async function moreRows() {
-  await userEvent.click(await screen.findByRole('button', { name: 'More' }));
+  await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
   const menu = await screen.findByRole('dialog');
   return [...menu.querySelectorAll('button, [data-slot="separator"], [role="separator"]')]
     .map((el) => (el.tagName === 'BUTTON' ? (el.textContent ?? '') : '—'))
@@ -92,7 +92,7 @@ async function openSheet(node: EngineNode) {
 
 /** Open the edit sheet from the open task page's More, and return the sheet. */
 async function openEdit() {
-  await userEvent.click(await screen.findByRole('button', { name: 'More' }));
+  await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
   // More is a bottom sheet of buttons on a phone and an anchored menu on desktop.
   await userEvent.click(await screen.findByText('Edit', { selector: 'button, [role="menuitem"]' }));
   return screen.findByRole('dialog', { name: 'Edit task' });
@@ -195,7 +195,7 @@ describe('task edit sheet: opening and closing', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'More' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: /^More actions for / })).toHaveFocus();
     });
   });
 
