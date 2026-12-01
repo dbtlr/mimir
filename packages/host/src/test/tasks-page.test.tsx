@@ -1,6 +1,6 @@
 import type { EngineNode } from '@mimir/contract';
 import { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 
@@ -10,7 +10,8 @@ import { tree as shellTree } from '../api/fns/shell';
 import { tasksRoute } from '../router';
 import { taskSet } from './browse-fixtures';
 import { answerList, failBrowseReads, serveBrowse, serveListSelecting } from './browse-fns';
-import { FIXTURE_AT, engineTree } from './engine-fixtures';
+import { FIXTURE_AT, engineProject, engineTree } from './engine-fixtures';
+import { serveNodes } from './node-fns';
 import { engineTask } from './node-fixtures';
 import { renderRoute } from './router';
 import { failShellReads, serveShell } from './shell-fns';
@@ -283,6 +284,9 @@ const showMore = () => screen.queryByRole('button', { name: /^Show \d+ more fini
 
 /** The count line's words. */
 const countText = () => document.querySelector('[data-slot="list-count"]')?.textContent;
+
+/** The list's loading placeholder, the Skeleton primitive's placeholder card. */
+const placeholder = () => document.querySelector('.bg-well-850.inset-ring');
 
 /** The limit of every terminal list read so far, in request order. */
 const terminalLimits = () =>
@@ -1270,12 +1274,112 @@ describe('tasksPage narrowed to an initiative or phase (MMR-801)', () => {
   });
 
   it('shows the list’s load failure when the tree read fails with nothing cached', async () => {
+    // The project's own record answers, so only the tree read can take the page offline.
+    serveNodes({ nodes: [engineProject({ id: 'MMR' })] });
     failShellReads(new Error('down'));
     await renderTasks('/p/MMR/tasks?in=MMR-1');
     await expect(
       screen.findByText(/Unreachable — is the Mimir host running\?/),
     ).resolves.toBeDefined();
     expect(list).not.toHaveBeenCalled();
+    expect(placeholder()).toBeNull();
+    // The failed tree read counts toward the page's connectivity.
+    expect(screen.getByText(/Offline — last synced/)).toBeVisible();
+  });
+
+  it('reads no tree for a list without `in`', async () => {
+    await renderTasks('/p/MMR/tasks');
+    await screen.findByText('Elsewhere');
+    expect(shellTree).not.toHaveBeenCalled();
+  });
+
+  /** Open the unnarrowed list so its rows are cached, then narrow it to Console work. */
+  async function narrowAfterUnnarrowed() {
+    const testRouter = await renderTasks('/p/MMR/tasks');
+    await screen.findByText('Elsewhere');
+    return async () => {
+      await act(async () => {
+        await testRouter.navigate({
+          params: { key: 'MMR' },
+          search: { in: 'MMR-1' },
+          to: '/p/$key/tasks',
+        });
+      });
+    };
+  }
+
+  it('shows no cached unnarrowed rows while the tree loads', async () => {
+    const narrow = await narrowAfterUnnarrowed();
+    const held = Promise.withResolvers<void>();
+    vi.mocked(shellTree).mockImplementation(async () => {
+      await held.promise;
+      return TREE;
+    });
+    await narrow();
+    await waitFor(() => {
+      expect(shellTree).toHaveBeenCalled();
+    });
+    expect(screen.queryByText('Elsewhere')).toBeNull();
+    expect(countText()).toBe('');
+    expect(placeholder()).not.toBeNull();
+
+    held.resolve();
+    await screen.findByText('Wire the phase');
+    expect(screen.queryByText('Elsewhere')).toBeNull();
+  });
+
+  it('shows the load failure, not cached unnarrowed rows, when the tree read fails', async () => {
+    const narrow = await narrowAfterUnnarrowed();
+    vi.mocked(shellTree).mockRejectedValue(new Error('down'));
+    await narrow();
+    await expect(
+      screen.findByText(/Unreachable — is the Mimir host running\?/),
+    ).resolves.toBeDefined();
+    expect(screen.queryByText('Elsewhere')).toBeNull();
+    expect(placeholder()).toBeNull();
+  });
+
+  it('makes no read from the Filter sheet while the tree loads', async () => {
+    const held = Promise.withResolvers<void>();
+    vi.mocked(shellTree).mockImplementation(async () => {
+      await held.promise;
+      return TREE;
+    });
+    await renderTasks('/p/MMR/tasks?in=MMR-1');
+    const user = userEvent.setup();
+    await user.click(filterChip());
+    const sheet = await screen.findByRole('dialog', { name: 'Filter tasks' });
+    expect(within(sheet).getByRole('button', { name: 'Show tasks' })).toBeVisible();
+    expect(within(sheet).queryByRole('group', { name: 'Tag' })).toBeNull();
+    expect(list).not.toHaveBeenCalled();
+    held.resolve();
+    await expect(within(sheet).findByRole('button', { name: 'Show 2 tasks' })).resolves.toBeVisible();
+  });
+
+  it('offers no cached unnarrowed count or tags in the Filter sheet while the tree loads', async () => {
+    const narrow = await narrowAfterUnnarrowed();
+    const user = userEvent.setup();
+    await user.click(filterChip());
+    let sheet = await screen.findByRole('dialog', { name: 'Filter tasks' });
+    await within(sheet).findByRole('button', { name: 'Show 3 tasks' });
+    await within(sheet).findByRole('group', { name: 'Tag' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Filter tasks' })).toBeNull();
+    });
+
+    const held = Promise.withResolvers<void>();
+    vi.mocked(shellTree).mockImplementation(async () => {
+      await held.promise;
+      return TREE;
+    });
+    await narrow();
+    await user.click(filterChip());
+    sheet = await screen.findByRole('dialog', { name: 'Filter tasks' });
+    expect(within(sheet).getByRole('button', { name: 'Show tasks' })).toBeVisible();
+    expect(within(sheet).queryByRole('group', { name: 'Tag' })).toBeNull();
+    held.resolve();
+    await expect(within(sheet).findByRole('button', { name: 'Show 2 tasks' })).resolves.toBeVisible();
   });
 
   it('counts and offers tags from the narrowed read, and keeps the container through Apply', async () => {

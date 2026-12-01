@@ -250,8 +250,9 @@ export function TasksPage() {
     ...tasksBrowserQuery(filters, windows),
     enabled: !waiting,
   }));
-  const loadedTasks = shown?.items;
-  const totalTasks = shown?.total;
+  // While the tree loads the read's key is the unnarrowed list's, so its cached rows are not this list's.
+  const loadedTasks = waiting ? undefined : shown?.items;
+  const totalTasks = waiting ? undefined : shown?.total;
   const searchRef = useRef<HTMLDivElement>(null);
   const filterChip = useRef<HTMLButtonElement>(null);
   const [filtering, setFiltering] = useState(false);
@@ -356,7 +357,7 @@ export function TasksPage() {
           </>
         }
       >
-        {tasks.isPending && !treeFailed && loadedTasks === undefined && (
+        {(tasks.isPending || waiting) && !treeFailed && loadedTasks === undefined && (
           <Skeleton className="h-40" />
         )}
         {(tasks.isError || treeFailed) && loadedTasks === undefined && (

@@ -127,13 +127,14 @@ export function TaskFilterSheet({
     placeholderData: keepPreviousData,
   });
   // Tags already applied stay offered, even once no task the Show option holds carries them.
-  const tagOptions = [...new Set([...(tags.data ?? []), ...draft.tags])].map((tag) => ({
+  // While the tree loads the reads' keys are the unnarrowed list's, so their cached answers are not this list's.
+  const tagOptions = [...new Set([...(waiting ? [] : (tags.data ?? [])), ...draft.tags])].map((tag) => ({
     label: tag,
     value: tag,
   }));
 
   // While a changed draft's count loads, the last draft's number is not this one's.
-  const counted = count.isPlaceholderData ? undefined : count.data;
+  const counted = count.isPlaceholderData || waiting ? undefined : count.data;
   const total = selectsNothing ? 0 : counted;
   const commitLabel =
     total === undefined ? 'Show tasks' : `Show ${String(total)} ${total === 1 ? 'task' : 'tasks'}`;
