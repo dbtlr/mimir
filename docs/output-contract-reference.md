@@ -236,15 +236,13 @@ has no CLI or MCP form yet. The field names below are the report's snake_case
 specification names; the Engine returns them in camelCase (`needsYou`,
 `goingCold`, `startedAt`, `submittedAt`) with `Date` instants.
 
-The envelope is one composite object. Rows are tasks, plus the initiatives and
-phases that read to break down (in `frontier.to_groom` only), and no section is
+The envelope is one composite object. Rows are tasks (`needs_you` also holds delivery and decision rows), and no section is
 capped. A row appears in the first section that claims it: `now`, `needs_you`,
 `frontier`, `shipped`. `going_cold` is the one exception and repeats tasks the
-other sections show. Parked tasks have no row. Every row is the lean node object
-`list`/`next` emit with the section's fields folded on, and every row carries
+other sections show. Parked tasks have no row. Every task row is the lean node
+object `list`/`next` emit with the section's fields folded on, and carries
 `stale` (true once the task is past the stale threshold; a finished task is
-never stale, so it is always false on `shipped` rows). `type` on each row
-tells a task from a container.
+never stale, so it is always false on `shipped` rows).
 
 - `scope`: `{ kind, id, title }`, where `kind` is `project`, `initiative`, or `phase`.
 - `now`: queued, in-progress, and under-review tasks. Adds `started_at` (the latest queue, start, or reopen),
@@ -262,21 +260,16 @@ tells a task from a container.
   five ranks: stopped deliveries, decisions with work built on them, blocks,
   questions, then the other decisions. Within a rank they run newest first,
   then lowest sequence, then project.
-- `frontier`: todo, un-held tasks that are ready or await only prerequisites
-  that are in progress, under review, or ready, plus the blocked-on-others list.
+- `frontier`: todo, un-held tasks, plus the blocked-on-others list. `runnable`
+  and `next_to_unlock` hold groomed tasks that are ready or await only
+  prerequisites that are in progress, under review, staged, or ready.
   - `runnable`: groomed, ready, and ranked, in `next` order. A groomed, ready
     task with no rank has no row, as `next` omits it.
   - `next_to_unlock`: `[{ prerequisite: { id, title, status }, tasks }]`, groomed
     tasks grouped by the prerequisite they wait on. A task waiting on several
     prerequisites appears under each.
-  - `to_groom`: tasks that are not groomed, in rank order, then the initiatives
-    and phases in scope (the scope itself excluded) that have no children, in
-    board order. A container row has `type` `initiative` or `phase` and
-    `break_down: true`; every frontier row carries `break_down`, `false` on a
-    task. A container follows the same
-    one-step rule as a task, over its own and inherited dependency edges. A
-    container with any child (finished or parked included, and an open-ended
-    home counts), and a standing open-ended home itself, is not listed.
+  - `to_groom`: every task whose grooming is `not_groomed` and that is ready
+    or awaiting, at any distance from startable, in rank order.
   - Every `runnable`, `next_to_unlock`, and `to_groom` row adds `awaiting_on`,
     the unsettled prerequisite ids (empty when ready).
   - `waiting_on_others`: tasks blocked with a block owner of `others`, started or

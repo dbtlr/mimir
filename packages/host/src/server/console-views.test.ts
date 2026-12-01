@@ -12,6 +12,8 @@ import {
   depend,
   emptyDoctorFacet,
   fileSeed,
+  groomTasks,
+  parkTask,
   findingsProviderOf,
   LocalEngine,
   startTask,
@@ -289,5 +291,83 @@ test('the as-of input reaches the work pages and the overview', async () => {
   ];
   for (const [index, view] of now.entries()) {
     expect(JSON.stringify(later[index])).not.toBe(JSON.stringify(view));
+  }
+});
+
+/**
+ * The host's Tasks list code, for the preset reads. It reads the vite-defined
+ * `MIMIR_BUILD_VERSION` when it loads, so the global is set before the import.
+ */
+async function tasksListCode() {
+  Object.assign(globalThis, { MIMIR_BUILD_VERSION: 'test' });
+  const [{ taskContainer, taskListFilters }, { listInput }] = await Promise.all([
+    import('../lib/task-list'),
+    import('../api/browse-queries'),
+  ]);
+  return { listInput, taskContainer, taskListFilters };
+}
+
+// A "When you have a minute" row opens a Tasks preset, so the row's count and
+// the preset's list total must agree on one board, at the project and in a phase.
+test('the To groom and Waiting on others rows count what their Tasks presets list', async () => {
+  const parity = await createTestStore();
+  try {
+    const { store } = parity;
+    await createProject(store, { key: 'PAR', name: 'Parity' });
+    const init = await createInitiative(store, { projectId: 'PAR', title: 'Arc' });
+    const phaseA = await createPhase(store, { parentId: init.id, title: 'A' });
+    const phaseB = await createPhase(store, { parentId: init.id, title: 'B' });
+    await createPhase(store, { parentId: init.id, title: 'Empty' });
+    const make = async (parent: string, title: string) =>
+      (await createTask(store, { parentId: parent, title })).id;
+    const ready = await make(phaseA.id, 'ready');
+    const awaiting = await make(phaseA.id, 'awaiting');
+    const twoSteps = await make(phaseA.id, 'two steps away');
+    await depend(store, awaiting, [ready]);
+    await depend(store, twoSteps, [awaiting]);
+    await make(phaseB.id, 'ungroomed in B');
+    const groomed = await make(phaseA.id, 'groomed');
+    const asked = await make(phaseA.id, 'asked');
+    const parked = await make(phaseB.id, 'parked');
+    await groomTasks(store, [groomed], 'groomed');
+    await groomTasks(store, [asked], 'needs_answers', 'why?');
+    await parkTask(store, parked);
+    await blockTask(store, await make(phaseA.id, 'waits in A'), 'vendor', 'others');
+    await blockTask(store, await make(phaseB.id, 'waits in B'), 'vendor', 'others');
+    await blockTask(store, await make(phaseB.id, 'waits on me'), 'my call', 'you');
+
+    const { listInput, taskContainer, taskListFilters } = await tasksListCode();
+    const engine = new LocalEngine(store);
+    const tree = await engine.tree({ id: 'PAR' });
+    const scopes = [
+      {
+        scope: undefined,
+        work: await engine.console.projectWork({ project: 'PAR', timeZone: 'UTC' }),
+      },
+      { scope: phaseA.id, work: await engine.console.nodeWork({ id: phaseA.id, timeZone: 'UTC' }) },
+    ];
+    const counted = [];
+    for (const { scope, work } of scopes) {
+      const container = taskContainer(tree, scope);
+      const rows = {
+        'to-groom': work.frontier.toGroom,
+        'waiting-on-others': work.frontier.waitingOnOthers,
+      } as const;
+      for (const show of ['to-groom', 'waiting-on-others'] as const) {
+        const read = listInput(
+          taskListFilters({ show }, { container, project: 'PAR', zone: 'UTC' }),
+        );
+        if (read === undefined) {
+          throw new Error(`the ${show} preset names no status selector`);
+        }
+        const listed = await engine.list(read);
+        expect(listed.total).toBe(rows[show].length);
+        counted.push(rows[show].length);
+      }
+    }
+    // The board is not vacuous: every row has something to count, and the phase narrows it.
+    expect(counted).toEqual([4, 2, 3, 1]);
+  } finally {
+    await parity.close();
   }
 });

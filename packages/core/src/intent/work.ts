@@ -28,7 +28,6 @@ import { notFound, projectNotFound, validation } from '../errors';
 import { parseIdentity } from '../ids';
 import type { Node } from '../model';
 import { isStale } from '../predicates';
-import { boardOrder } from '../resource';
 import type { Store } from '../store';
 import { now } from '../time';
 import { recordNeedsYou, byNeedsYouRowOrder } from './needs-you';
@@ -38,8 +37,7 @@ import { buildAwaitingOn, buildNodeView } from './view';
 /**
  * The work page (MMR-469): the console's per-scope derivation. A scope is a
  * project, or an initiative or phase and its whole subtree; a task has no work
- * page. Rows are tasks, plus the initiatives and phases that read to break down
- * (in `frontier.toGroom` only), and no section is capped (the page is a working surface, not the
+ * page. Rows are tasks, and no section is capped (the page is a working surface, not the
  * orientation digest {@link import('./queries').overviewOf} is).
  */
 
@@ -161,7 +159,7 @@ export function needsYouReasonOf(
 const ONE_STEP_STATUSES = new Set(['in_progress', 'under_review', 'staged', 'ready']);
 
 /**
- * Is this todo task (or break-down container) on the frontier — ready, or
+ * Is this todo task on the frontier — ready, or
  * awaiting only prerequisites that are themselves in flight or ready (at most
  * one step from startable)? A
  * prerequisite that is blocked, parked, or itself awaiting puts the task two or
@@ -230,14 +228,14 @@ function abandonedOf(
  *   stopped deliveries, decisions with work built on them, tasks blocked on
  *   `you`, needs-answers todos (the latest note is the question), then the
  *   remaining provisional decisions; newest first within each kind.
- * - `frontier`: todo tasks at most one step from startable. Groomed and ready are
- *   `runnable` (`next` order); groomed and awaiting are `nextToUnlock`; ungroomed
- *   ones are `toGroom`, followed by the initiatives and phases in scope that read
- *   to break down (no children at all, ADR 0033), under the same one-step rule on
- *   their own and inherited edges. A groomed, ready task with no rank has no
- *   row, as `next` omits it. A needs-answers task is in `needsYou`, not
- *   here. `waitingOnOthers` holds the tasks blocked with an owner of `others`,
- *   oldest update first (blocking clears rank, so rank order is not available).
+ * - `frontier`: what to start, groom, or wait on. Groomed todo tasks at most
+ *   one step from startable: ready ones are `runnable` (`next` order), awaiting
+ *   ones are `nextToUnlock`, and a ready one with no rank has no row, as `next`
+ *   omits it. `toGroom` is every ungroomed, un-held todo task in scope that is
+ *   ready or awaiting, at any distance from startable, in rank order. A
+ *   needs-answers task is in `needsYou`, not here. `waitingOnOthers` holds the
+ *   tasks blocked with an owner of `others`, oldest update first (blocking
+ *   clears rank, so rank order is not available).
  * - `shipped`: done or abandoned during the last 7 caller-local calendar days
  *   (today included, in `timeZone`), newest first.
  * - `goingCold`: every stale task in scope, oldest first. It is the one section
@@ -256,18 +254,6 @@ export async function workPageOf(store: Store, id: string, opts: WorkOptions): P
   const shippedWindow = recentDaysWindow(asOf, SHIPPED_WINDOW_DAYS, opts.timeZone);
   const buckets = classifyWork(set, tasks, { asOf, shippedWindow });
   const source = workRowSource(store, set, buckets);
-
-  // Initiatives and phases with no children at all read to break down (ADR 0033).
-  // Any child counts, finished, parked, or an open-ended home included (the
-  // rollup drops that last one, so the children list is tested, not the tally).
-  // A standing open-ended home is meant to stay empty, so it is not a row itself.
-  const breakDown = containers
-    .filter((c) => c.open_ended !== true && (set.childrenByParent.get(c.id) ?? []).length === 0)
-    .toSorted(boardOrder)
-    .flatMap((node) => {
-      const awaitingOn = frontierPrereqs(set, node);
-      return awaitingOn === undefined ? [] : [{ awaitingOn, node }];
-    });
 
   const needsAnswers = buckets.needsYou
     .filter((n) => n.reason === 'needs_answers')
@@ -293,10 +279,9 @@ export async function workPageOf(store: Store, id: string, opts: WorkOptions): P
     })),
   );
 
-  const groomed = buckets.frontier.filter((e) => e.node.grooming === 'groomed');
   const toGroom = await Promise.all(
-    [...buckets.frontier.filter((e) => e.node.grooming !== 'groomed'), ...breakDown].map((entry) =>
-      frontierRowOf(source, entry),
+    buckets.toGroom.map((node) =>
+      frontierRowOf(source, { awaitingOn: buildAwaitingOn(set, node.id), node }),
     ),
   );
   const waiting: WorkWaitingTask[] = await Promise.all(
@@ -309,7 +294,7 @@ export async function workPageOf(store: Store, id: string, opts: WorkOptions): P
   );
   const nextToUnlock = await groupByPrerequisite(
     set,
-    groomed.filter((e) => e.awaitingOn.length > 0),
+    buckets.frontier.filter((e) => e.awaitingOn.length > 0),
     (entry) => frontierRowOf(source, entry),
   );
 
@@ -331,7 +316,7 @@ export async function workPageOf(store: Store, id: string, opts: WorkOptions): P
   };
 }
 
-/** A frontier candidate: a todo task or break-down container, and the prerequisites it awaits. */
+/** A frontier candidate: a todo task and the prerequisites it awaits. */
 type FrontierEntry = { node: Node; awaitingOn: NodeRef[] };
 
 /**
@@ -344,8 +329,10 @@ export type WorkBuckets = {
   /** Queued, in progress, or under review: the work in flight. */
   now: Node[];
   needsYou: { node: Node; reason: WorkNeedsYouReason }[];
-  /** Todo, un-held tasks at most one step from startable. */
+  /** Groomed, todo, un-held tasks at most one step from startable. */
   frontier: FrontierEntry[];
+  /** Ungroomed, un-held todo tasks that are ready or awaiting, at any distance from startable. */
+  toGroom: Node[];
   /** Blocked with an owner of `others`. */
   waitingOnOthers: Node[];
   /** Done or abandoned at or after the window's start; the exact finish time is settled when rows are built. */
@@ -374,6 +361,7 @@ export function classifyWork(
     shippedCandidates: [],
     stale: [],
     staleIds,
+    toGroom: [],
     waitingOnOthers: [],
   };
   for (const node of tasks.toSorted(byRankOrder(set))) {
@@ -386,9 +374,13 @@ export function classifyWork(
     } else if (word === 'blocked' && node.block_owner === 'others') {
       buckets.waitingOnOthers.push(node);
     } else if (node.lifecycle === 'todo' && node.hold === 'none') {
-      const awaitingOn = frontierPrereqs(set, node);
-      if (awaitingOn !== undefined) {
-        buckets.frontier.push({ awaitingOn, node });
+      if (node.grooming === 'groomed') {
+        const awaitingOn = frontierPrereqs(set, node);
+        if (awaitingOn !== undefined) {
+          buckets.frontier.push({ awaitingOn, node });
+        }
+      } else if (word === 'ready' || word === 'awaiting') {
+        buckets.toGroom.push(node);
       }
     } else if (
       opts.shippedWindow !== undefined &&
@@ -473,14 +465,13 @@ export async function nowRowsOf(
   );
 }
 
-/** A frontier row for a candidate (a task, or a container that reads to break down). */
+/** A frontier row for a candidate task. */
 export async function frontierRowOf(
   source: WorkRowSource,
   entry: FrontierEntry,
 ): Promise<WorkFrontierTask> {
   return {
     awaitingOn: entry.awaitingOn.map((ref) => ref.id),
-    breakDown: entry.node.type !== 'task',
     stale: source.buckets.staleIds.has(entry.node.id),
     task: await source.viewOf(entry.node),
   };

@@ -201,13 +201,12 @@ export function shippedSplit({
 }
 
 /**
- * When you have a minute, per scope: To groom (tasks and the containers to
- * break down alike), Seeds to triage (a project's only, since a seed belongs to
- * a project), Going cold, Waiting on others, and Record health findings (a
- * project's only). A project's Seeds to triage, Going cold, and Record health
- * rows open their lists, and an initiative's or phase's Going cold opens the
- * Tasks list in that container (MMR-801); every other row is plain until its
- * list exists.
+ * When you have a minute, per scope: To groom, Seeds to triage (a project's
+ * only, since a seed belongs to a project), Going cold, Waiting on others, and
+ * Record health findings (a project's only). Every row opens its list: a
+ * project's Seeds to triage and Record health their own, the rest the Tasks
+ * list, and an initiative's or phase's rows the Tasks list in that container
+ * (MMR-801).
  */
 export function scopedMinuteRows({
   work,
@@ -222,12 +221,23 @@ export function scopedMinuteRows({
   untriaged: number;
   findings: number;
 }): MinuteRow[] {
-  const toGroom = { count: work.frontier.toGroom.length, name: 'To groom' };
-  const waiting = { count: work.frontier.waitingOnOthers.length, name: 'Waiting on others' };
   const cold = work.goingCold.length;
+  const tasksDoor = (show: 'to-groom' | 'waiting-on-others' | 'going-cold') =>
+    scope.kind === 'project'
+      ? ({ list: 'tasks', project, show } as const)
+      : ({ in: scope.id, list: 'tasks', project, show } as const);
+  const toGroom = {
+    count: work.frontier.toGroom.length,
+    door: tasksDoor('to-groom'),
+    name: 'To groom',
+  };
+  const waiting = {
+    count: work.frontier.waitingOnOthers.length,
+    door: tasksDoor('waiting-on-others'),
+    name: 'Waiting on others',
+  };
   if (scope.kind !== 'project') {
-    const door = { in: scope.id, list: 'tasks', project, show: 'going-cold' } as const;
-    return [toGroom, { count: cold, door, name: 'Going cold' }, waiting];
+    return [toGroom, { count: cold, door: tasksDoor('going-cold'), name: 'Going cold' }, waiting];
   }
   return [
     toGroom,
@@ -236,7 +246,7 @@ export function scopedMinuteRows({
       door: { list: 'seeds', project, show: 'to-triage' },
       name: 'Seeds to triage',
     },
-    { count: cold, door: { list: 'tasks', project, show: 'going-cold' }, name: 'Going cold' },
+    { count: cold, door: tasksDoor('going-cold'), name: 'Going cold' },
     waiting,
     { count: findings, door: { list: 'doctor', project }, name: 'Record health findings' },
   ];

@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest';
 import {
   CLEARED_DRAFT,
   allTasksLink,
+  countLine,
   draftOf,
   extraFilterCount,
   presetLink,
+  presetSelection,
   searchOf,
   taskContainer,
   taskListFilters,
@@ -168,5 +170,63 @@ describe('links into a container’s Tasks list', () => {
       search: { in: 'MMR-5', status: 'all' },
       to: '/p/$key/tasks',
     });
+  });
+});
+
+describe('the To groom and Waiting on others presets', () => {
+  const container = { id: 'MMR-1', parents: ['MMR-1', 'MMR-2', 'MMR-5'], title: 'Console work' };
+  const parent = { field: 'parent', op: 'in', value: 'MMR-1,MMR-2,MMR-5' };
+  const grooming = { field: 'grooming', op: 'eq', value: 'not_groomed' };
+  const owner = { field: 'block_owner', op: 'eq', value: 'others' };
+
+  it('asks for the ready and awaiting tasks not yet groomed', () => {
+    expect(taskListFilters({ show: 'to-groom' }, { project: 'MMR', zone: ZONE })).toStrictEqual({
+      filters: [grooming],
+      lede: true,
+      project: 'MMR',
+      status: 'ready,awaiting',
+    });
+  });
+
+  it('asks for the tasks blocked on others', () => {
+    expect(
+      taskListFilters({ show: 'waiting-on-others' }, { project: 'MMR', zone: ZONE }),
+    ).toStrictEqual({ filters: [owner], lede: true, project: 'MMR', status: 'blocked' });
+  });
+
+  it.each([
+    ['to-groom', grooming],
+    ['waiting-on-others', owner],
+  ] as const)(
+    'puts the container’s parents first, then %s’s filter, then the Filter sheet’s',
+    (show, filter) => {
+      const filters = taskListFilters(
+        { in: 'MMR-1', priority: 'p0', show },
+        { container, project: 'MMR', zone: ZONE },
+      );
+      expect(filters.filters).toStrictEqual([
+        parent,
+        filter,
+        { field: 'priority', op: 'in', value: 'p0' },
+      ]);
+    },
+  );
+
+  it('narrows To groom to one of its statuses and keeps the grooming filter', () => {
+    const filters = taskListFilters(
+      { show: 'to-groom', status: 'awaiting' },
+      { project: 'MMR', zone: ZONE },
+    );
+    expect(filters.status).toBe('awaiting');
+    expect(filters.filters).toStrictEqual([grooming]);
+    expect(presetSelection('to-groom', 'blocked,awaiting')).toStrictEqual(['awaiting']);
+  });
+
+  it('words the count line', () => {
+    expect(countLine({ show: 'to-groom', status: undefined }, 3, 3)).toBe('3 tasks to groom');
+    expect(countLine({ show: 'to-groom', status: undefined }, 1, 1)).toBe('1 task to groom');
+    expect(countLine({ show: 'waiting-on-others', status: undefined }, 2, 2)).toBe(
+      '2 tasks waiting on others',
+    );
   });
 });
