@@ -483,7 +483,7 @@ when the kind has none.
   `member` row reads `abandoned`, runs on to that task's next `lifecycle` row
   to `abandoned`, so the abandon and its reason are in the feed. A span still
   open has no upper bound: every event of that task the read can see is in
-  it, including one stamped later than the reader's clock. A task that left and joined again has two spans. The `member` rows
+  it, including one stamped later than the reader's clock. A task that left and joined again has two spans. A `joined` row for a task whose span is still open starts no span; the first one runs on (MMR-822). The `member` rows
   themselves always appear, because they are the delivery's own history.
 - **Spans compare timestamps, both ends included.** Rows in different tables
   share no order finer than their `at`, so an event in the same millisecond as

@@ -63,6 +63,13 @@ describe('the persisted snapshot codec', () => {
     expect(PERSIST_BUSTER).not.toBe('mimir-ui-v5.browse4.node4.shell1.view7');
   });
 
+  it('drops delivery reads cached before they carried their members’ status changes (MMR-822)', () => {
+    // The buster every snapshot written before `transitions` joined the Journal's reads carries.
+    expect(PERSIST_BUSTER).not.toBe('mimir-ui-v5.browse4.node4.shell1.view10');
+    // And before the page's count carried the history rows the Journal shows.
+    expect(PERSIST_BUSTER).not.toBe('mimir-ui-v5.browse4.node4.shell1.view11');
+  });
+
   it('reads an unreadable snapshot as stale instead of failing the restore', () => {
     expect(deserializeClient('not json').buster).not.toBe(PERSIST_BUSTER);
   });

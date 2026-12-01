@@ -1,4 +1,4 @@
-import type { Expression, Kysely, SqlBool, Transaction } from 'kysely';
+import type { Expression, Kysely, RawBuilder, SqlBool, Transaction } from 'kysely';
 
 import type { MigrationStatements } from './migrations';
 import type { DB, Executor, Stored } from './schema';
@@ -57,6 +57,23 @@ export type StoreDialect = {
    * agree on wall time (ADR 0041).
    */
   databaseInstant: (offsetMs?: number) => Expression<string>;
+
+  /**
+   * A stored instant column as its sort key at full precision, or null when
+   * it holds no instant (MMR-822). The store writes canonical instants, but an
+   * import copies a log row's `at` as it stands, so a read that compares or
+   * orders imported instants compares this key, never the raw text.
+   *
+   * An instant is `YYYY-MM-DDTHH:MM:SS`, an optional fraction of 1 to 9
+   * digits, and `Z` or an offset from `-14:00` to `+14:00`. Its date and time
+   * must name a real calendar moment (no February 30, no 24:00, no leap
+   * second), and its UTC year must be 0100 to 9999, the range of Mimir's
+   * canonical instants (`MIN_YEAR` in `../time`): an extended `+010000` year
+   * is no instant. The key is the UTC date and time and the fraction padded
+   * to nine digits, `YYYY-MM-DDTHH:MM:SS.fffffffff`, so keys compare as text
+   * and `…T04:00:20.0001-05:00` sorts after `…T09:00:20.000Z`.
+   */
+  instant: (value: Expression<string>) => RawBuilder<string | null>;
 
   /** Is this driver error a unique-key violation? */
   isUniqueViolation: (error: unknown) => boolean;

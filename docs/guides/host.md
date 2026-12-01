@@ -51,6 +51,10 @@ instead. If you set it, change the container side of the mapping to match.
 
 ## Run it on a server against Postgres
 
+The host needs PostgreSQL 16 or later: the store reads imported timestamps
+with `pg_input_is_valid`, which PostgreSQL 16 added. The bundled service runs
+PostgreSQL 18.
+
 The host reads the Postgres URL from a mounted file, so the password stays out
 of the Compose file and the container's environment. Only an image built from
 the repository's `Dockerfile` can open a live Postgres URL. A development host

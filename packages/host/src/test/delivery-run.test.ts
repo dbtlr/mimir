@@ -368,6 +368,7 @@ function settled(
     delivery: delivery({ history: [] }),
     notes: [],
     titles: [],
+    transitions: [],
   }).find((e) => e.kind === 'event' && e.id === 'MMR-q2');
 }
 
@@ -420,6 +421,7 @@ describe('deliveryJournal', () => {
       notes: [{ at: at('13:25'), content: 'Waiting on CI', number: 1 }],
       // A task that left, or a run that ended, has no member row; its title comes from the read.
       titles: [{ id: 'MMR-7', title: 'Walkthrough focus' }],
+      transitions: [],
     });
     expect(
       entries.map((e) =>
@@ -434,6 +436,116 @@ describe('deliveryJournal', () => {
       'note Waiting on CI',
       'Resumed|||',
     ]);
+  });
+
+  // MMR-822: a member's status changes are the run's events, in the task timeline's words.
+  it('reads each member’s status changes with its ID, title, reason, and the hue it moved to', () => {
+    const transition = (time: string, kind: 'lifecycle' | 'hold', from: string, to: string) => ({
+      at: at(time),
+      from,
+      kind,
+      reason: null,
+      task: 'MMR-7',
+      to,
+    });
+    const entries = deliveryJournal({
+      decisions: [],
+      delivery: delivery({ history: [] }),
+      notes: [],
+      titles: [{ id: 'MMR-7', title: 'Walkthrough focus' }],
+      transitions: [
+        transition('13:10', 'lifecycle', 'todo', 'in_progress'),
+        { ...transition('13:20', 'hold', 'none', 'parked'), reason: 'Waiting on docs' },
+        transition('13:25', 'hold', 'parked', 'none'),
+        transition('13:30', 'lifecycle', 'in_progress', 'under_review'),
+        transition('13:40', 'lifecycle', 'under_review', 'staged'),
+        transition('13:50', 'lifecycle', 'staged', 'done'),
+      ],
+    });
+    expect(
+      entries.flatMap((e) =>
+        e.kind === 'event' && e.id === 'MMR-7'
+          ? [[e.lead, e.text, e.reason, e.hue, e.at.toISOString()]]
+          : [],
+      ),
+    ).toEqual([
+      ['Started', 'Walkthrough focus', undefined, 'in_progress', at('13:10').toISOString()],
+      ['Parked', 'Walkthrough focus', 'Waiting on docs', 'parked', at('13:20').toISOString()],
+      ['Resumed', 'Walkthrough focus', undefined, null, at('13:25').toISOString()],
+      [
+        'Submitted for review',
+        'Walkthrough focus',
+        undefined,
+        'under_review',
+        at('13:30').toISOString(),
+      ],
+      ['Staged', 'Walkthrough focus', undefined, 'staged', at('13:40').toISOString()],
+      ['Completed', 'Walkthrough focus', undefined, 'done', at('13:50').toISOString()],
+    ]);
+  });
+
+  it('reads an abandoned member once, as its own abandon with the reason', () => {
+    const entries = deliveryJournal({
+      decisions: [],
+      delivery: delivery({
+        history: [member('13:05', 'MMR-3', 'joined'), member('13:20', 'MMR-3', 'abandoned')],
+      }),
+      notes: [],
+      titles: [{ id: 'MMR-3', title: 'Build the page' }],
+      transitions: [
+        {
+          at: at('13:20'),
+          from: 'in_progress',
+          kind: 'lifecycle',
+          reason: 'not needed',
+          task: 'MMR-3',
+          to: 'abandoned',
+        },
+      ],
+    });
+    expect(
+      entries.flatMap((e) => (e.kind === 'event' && e.id === 'MMR-3' ? [[e.lead, e.reason]] : [])),
+    ).toEqual([
+      ['Joined', undefined],
+      ['Abandoned', 'not needed'],
+    ]);
+  });
+
+  it('keeps an abandoned member’s row when no abandon of its own reached the Journal', () => {
+    const entries = deliveryJournal({
+      decisions: [],
+      delivery: delivery({ history: [member('13:20', 'MMR-3', 'abandoned')] }),
+      notes: [],
+      titles: [],
+      transitions: [],
+    });
+    expect(entries.map((e) => (e.kind === 'event' ? e.lead : e.kind))).toEqual([
+      'Created',
+      'Abandoned',
+    ]);
+  });
+
+  it('reads a blank reason as none, so no dash trails the row', () => {
+    const entries = deliveryJournal({
+      decisions: [],
+      delivery: delivery({ history: [] }),
+      notes: [],
+      titles: [{ id: 'MMR-3', title: 'Build the page' }],
+      transitions: [
+        {
+          at: at('13:10'),
+          from: 'todo',
+          kind: 'lifecycle',
+          reason: '  ',
+          task: 'MMR-3',
+          to: 'in_progress',
+        },
+      ],
+    });
+    expect(entries.find((e) => e.kind === 'event' && e.id === 'MMR-3')).toMatchObject({
+      lead: 'Started',
+      reason: undefined,
+    });
   });
 
   it('reads an overturned decision’s new option and its note, not only what was taken', () => {

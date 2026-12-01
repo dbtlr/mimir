@@ -247,6 +247,31 @@ export const deliverySinceEngineSchema = z.strictObject({
 export type DeliveryEvent = z.output<typeof deliveryEventSchema>;
 export type DeliverySinceView = z.output<typeof deliverySinceViewSchema>;
 export type EngineDeliverySince = z.output<typeof deliverySinceEngineSchema>;
+/**
+ * Whether a member's own abandon stands in for a delivery history row in the
+ * delivery's Journal (MMR-822): the row is a member `abandoned` row, and the
+ * Journal's member status changes hold a lifecycle change of that task to
+ * `abandoned` at or after it, which carries the reason. Every copy of such a
+ * row matches. The console's rows and the page read's count apply this one
+ * rule, so the Journal tab's count is the rows it shows.
+ */
+export function abandonStandsIn(
+  entry: { at: Date; kind: string; task: string | null; to_value: string | null },
+  transitions: readonly { at: Date; kind: string; task: string; to: string | null }[],
+): boolean {
+  return (
+    entry.kind === 'member' &&
+    entry.to_value === 'abandoned' &&
+    transitions.some(
+      (row) =>
+        row.task === entry.task &&
+        row.kind === 'lifecycle' &&
+        row.to === 'abandoned' &&
+        row.at.getTime() >= entry.at.getTime(),
+    )
+  );
+}
+
 export function decodeDeliverySince(view: DeliverySinceView): EngineDeliverySince {
   return {
     as_of: new Date(view.as_of),

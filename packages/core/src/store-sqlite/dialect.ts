@@ -1,4 +1,4 @@
-import type { Kysely, SqlBool } from 'kysely';
+import type { Expression, Kysely, RawBuilder, SqlBool } from 'kysely';
 import { sql } from 'kysely';
 
 import { invariant } from '../errors';
@@ -89,6 +89,29 @@ function parseJson<T>(stored: Stored<T>): T {
 /** One `PRAGMA foreign_key_check` row: a child row whose parent is missing. */
 type ForeignKeyViolation = { table: string; rowid: number; parent: string };
 
+/** The date and time an ISO 8601 instant opens with, as a GLOB pattern. */
+const ISO_PREFIX = '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]';
+
+/**
+ * `StoreDialect.instant` in SQLite, which has no regular expression: GLOB
+ * fixes the shape, the date and time must survive strftime unchanged (it
+ * would carry February 30 on to March 2), the hour must be below 24, which
+ * strftime keeps as written, and strftime applies the offset.
+ */
+function instantKey(value: Expression<string>): RawBuilder<string | null> {
+  const zoned = sql`(${value} glob ${`${ISO_PREFIX}*Z`} or (${value} glob ${`${ISO_PREFIX}*[+-][01][0-9]:[0-5][0-9]`} and substr(${value}, -5, 2) <= '14'))`;
+  const zone = sql`(case when ${value} glob '*Z' then 1 else 6 end)`;
+  // What lies between the seconds and the zone: nothing, or a point and 1 to 9 digits.
+  const fraction = sql`substr(${value}, 20, length(${value}) - 19 - ${zone})`;
+  const shaped = sql`(${fraction} = '' or (${fraction} glob '.[0-9]*' and substr(${fraction}, 2) not glob '*[^0-9]*' and length(${fraction}) <= 10))`;
+  const local = sql`substr(${value}, 1, 19)`;
+  const utc = sql`strftime('%Y-%m-%dT%H:%M:%S', ${local} || (case when ${value} glob '*Z' then 'Z' else substr(${value}, -6) end))`;
+  return sql<string | null>`(case when ${value} glob ${`${ISO_PREFIX}*`} and ${zoned} and ${shaped}
+    and strftime('%Y-%m-%dT%H:%M:%S', ${local}) = ${local} and substr(${value}, 12, 2) < '24'
+    and length(${utc}) = 19 and substr(${utc}, 1, 4) >= '0100'
+    then ${utc} || '.' || substr(substr(${fraction}, 2) || '000000000', 1, 9) end)`;
+}
+
 export const sqliteDialect: StoreDialect = {
   // SQLite has no `SET CONSTRAINTS`: the deferred `node.parent_id` key is only
   // checked at COMMIT, so the preview asks for every violation outright and
@@ -112,6 +135,7 @@ export const sqliteDialect: StoreDialect = {
     `.execute(ex);
     return probe.rows.length > 0;
   },
+  instant: instantKey,
   isUniqueViolation,
   label: 'SQLite',
   // A write transaction already holds the database's one write lock from

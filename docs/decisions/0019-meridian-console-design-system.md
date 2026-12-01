@@ -3043,13 +3043,21 @@ the MMR-680 refinement's order, rail, and header.
   the members by status with the Lane fold, the open statuses open and
   staged, done, and abandoned closed. Journal is the Timeline's day folds
   over the run: its creation, lifecycle and hold changes, members joining,
-  leaving, and released, each with the task's title, its decisions in every
+  leaving, and released, each with the task's title, each member's status
+  changes while it was a member (MMR-822: its lifecycle and hold rows inside
+  its membership spans as ADR 0042's since read bounds them, in the task
+  Timeline's words, "Started", "Submitted for review", "Staged",
+  "Completed", with the task's ID and title and the dot of the status it
+  moved to; a member's abandon, with its reason, stands in for its
+  `abandoned` member row), its decisions in every
   status with their reason, so a decision stays once it is confirmed or
   overturned, and its journal notes as note cards, with a frozen journal's
   artifacts linked above the folds. The page read, which the page polls on
   every tab, keeps the journal's five newest entries and adds the Journal's
-  size for the tab's count; the Journal tab has its own read, the whole
-  journal oldest first with the run's decisions and the titles of the tasks
+  size for the tab's count: the history rows it shows, and the members'
+  status changes counted in the database; the Journal tab has its own read, the whole
+  journal oldest first with the run's decisions, the members' status
+  changes, and the titles of the tasks
   its history names, fetched only while the tab is open. Details holds the
   run's facts (Branch, Pull
   request as a link fact, Thread as Open in T3, Started), then Known

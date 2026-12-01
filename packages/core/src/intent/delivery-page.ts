@@ -77,7 +77,12 @@ export function liveDeliveriesOf<T extends { phase: string; lifecycle: string }>
 /** The read-only delivery dossier: one snapshot for member and follow-up status words. */
 export async function deliveryPageOf(store: Store, id: string) {
   const set = deriveSet(await store.loadWorkingSet());
-  const delivery = decodeDelivery(await getDelivery(store, id, set));
+  const view = await getDelivery(store, id, set);
+  // The history the page shows and the Journal's size, read in one snapshot so
+  // the tab's count is of the history beside it. It runs alone: PGlite's one
+  // session cannot hold two transactions at once.
+  const journalRead = await store.deliveries.journalSize(view.project_key, view.seq);
+  const delivery = decodeDelivery({ ...view, history: journalRead.history });
   const followUpTasks = delivery.follow_ups
     .map((row) => row.id)
     .filter((followUp) => findNodeInSet(set, followUp)?.type === 'task');
@@ -118,7 +123,7 @@ export async function deliveryPageOf(store: Store, id: string) {
     delivery,
     followUps,
     journal: recentJournal(journal),
-    journalSize: { decisions: decisionCount, notes: journal.length },
+    journalSize: { ...journalRead.size, decisions: decisionCount, notes: journal.length },
     members,
     now: nowRows.filter(
       (row) => row.task.status === 'in_progress' || row.task.status === 'under_review',
@@ -129,13 +134,15 @@ export async function deliveryPageOf(store: Store, id: string) {
 
 /**
  * A delivery page's Journal tab (MMR-816): the whole journal in the pad's
- * order, the run's decisions in every status, and the title of each task the
- * run's history names, so a row keeps its title once the task leaves or the
- * run ends.
+ * order, the run's decisions in every status, each member's status changes
+ * while it was a member (MMR-822), and the title of each task the run's
+ * history names, so a row keeps its title once the task leaves or the run ends.
  */
 export async function deliveryJournalOf(store: Store, id: string) {
   const set = deriveSet(await store.loadWorkingSet());
   const delivery = decodeDelivery(await getDelivery(store, id, set));
+  // In a snapshot of its own, alone, as the page's count is.
+  const transitions = await store.deliveries.memberTransitions(delivery.project_key, delivery.seq);
   const [decided, journal] = await Promise.all([
     runDecisions(store, delivery),
     journalOf(store, delivery.journal.scratchpad),
@@ -145,7 +152,19 @@ export async function deliveryJournalOf(store: Store, id: string) {
     const node = findNodeInSet(set, task);
     return node === undefined ? [] : [{ id: task, title: node.title }];
   });
-  return { decided: decided.map(decodeDecision), journal, titles };
+  return {
+    decided: decided.map(decodeDecision),
+    journal,
+    titles,
+    transitions: transitions.map(({ at, from, kind, reason, task, to }) => ({
+      at: new Date(at),
+      from,
+      kind,
+      reason,
+      task,
+      to,
+    })),
+  };
 }
 
 /** The phase's live attempts, with rows for the shared status distribution. */

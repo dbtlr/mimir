@@ -15,7 +15,9 @@ import {
   deliveryAbandon,
 } from '../api/fns/deliveries';
 import { deliveryJournal, deliveryPage, phaseDeliveries } from '../api/fns/views';
+import { browserTimeZone } from '../api/queries';
 import { createQueryClient } from '../api/query-client';
+import { shippedTime } from '../lib/work-page';
 import { consoleRoutes } from '../router';
 import { serveBrowse } from './browse-fns';
 import { DELIVERY_AT, deliveryPageFixture } from './delivery-fixtures';
@@ -45,8 +47,19 @@ function journalFixture(): ConsoleOutput<'deliveryJournal'> {
     decided: page.decisions,
     journal: page.journal,
     titles: [{ id: 'MMR-3', title: 'Build the page' }],
+    transitions: [],
   };
 }
+/** The instant `n` minutes after the fixture's delivery time. */
+function minutes(n: number): Date {
+  return new Date(DELIVERY_AT.getTime() + n * 60_000);
+}
+
+/** MMR-3's lifecycle row from `from` to `to`, `n` minutes after the fixture's delivery time. */
+function change(n: number, from: string, to: string) {
+  return { at: minutes(n), from, kind: 'lifecycle' as const, reason: null, task: 'MMR-3', to };
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(DELIVERY_AT);
@@ -162,7 +175,7 @@ const landedHistory = (to: 'landed' | 'abandoned') => [
 
 test('opens on the record header and tabs in the page column, with no rail', async () => {
   // The page read carries the journal's newest five; its size counts the whole Journal.
-  await openWith({}, { journalSize: { decisions: 2, notes: 7 } });
+  await openWith({}, { journalSize: { decisions: 2, history: 0, notes: 7, transitions: 0 } });
   expect(screen.queryByRole('complementary')).toBeNull();
   expect(screen.getAllByRole('tab').map((t) => t.textContent?.trim())).toStrictEqual([
     'Work',
@@ -544,6 +557,7 @@ describe('the tabs', () => {
       decided: [settled],
       journal: [],
       titles: [{ id: 'MMR-777', title: 'Left early' }],
+      transitions: [],
     });
     await openWith(
       {
@@ -558,12 +572,82 @@ describe('the tabs', () => {
           },
         ],
       },
-      { decisions: [], journalSize: { decisions: 1, notes: 0 } },
+      { decisions: [], journalSize: { decisions: 1, history: 1, notes: 0, transitions: 0 } },
     );
     fireEvent.click(screen.getByRole('tab', { name: /^Journal/ }));
     await expect(screen.findByText('Keep the rail?')).resolves.toBeInTheDocument();
     expect(screen.getByText('Decided')).toBeInTheDocument();
     expect(screen.getByText('Joined').closest('p')).toHaveTextContent('Joined MMR-777 Left early');
+  });
+
+  // MMR-822: the Journal reads each member's start, submit, stage, and done, each at its time.
+  it('Journal shows a member’s status changes with their times, and the tab counts them', async () => {
+    const own = journalFixture();
+    vi.mocked(deliveryJournal).mockResolvedValue({
+      ...own,
+      transitions: [
+        change(1, 'todo', 'in_progress'),
+        change(2, 'in_progress', 'under_review'),
+        change(3, 'under_review', 'staged'),
+        change(4, 'staged', 'done'),
+      ],
+    });
+    await openWith({}, { journalSize: { decisions: 1, history: 0, notes: 1, transitions: 4 } });
+    // Its creation, a note, a decision, and the four changes.
+    fireEvent.click(screen.getByRole('tab', { name: 'Journal 7' }));
+    const zone = browserTimeZone();
+    for (const [word, n] of [
+      ['Started', 1],
+      ['Submitted for review', 2],
+      ['Staged', 3],
+      ['Completed', 4],
+    ] as const) {
+      const words = (await screen.findByText(word)).closest('p');
+      expect(words).toHaveTextContent(`${word} MMR-3 Build the page`);
+      // The event's time at the right of its words.
+      expect(words?.parentElement?.nextElementSibling).toHaveTextContent(
+        shippedTime(minutes(n), zone),
+      );
+    }
+  });
+
+  // A member's abandon reads once, with its reason; the tab counts the rows the Journal shows.
+  it('Journal shows an abandoned member once with its reason, and the tab counts that one row', async () => {
+    const own = journalFixture();
+    const member = (to: 'joined' | 'abandoned', n: number) => ({
+      at: minutes(n),
+      from_value: null,
+      kind: 'member' as const,
+      reason: null,
+      task: 'MMR-3',
+      to_value: to,
+    });
+    vi.mocked(deliveryJournal).mockResolvedValue({
+      ...own,
+      decided: [],
+      journal: [],
+      transitions: [
+        {
+          at: minutes(2),
+          from: 'in_progress',
+          kind: 'lifecycle',
+          reason: 'not needed',
+          task: 'MMR-3',
+          to: 'abandoned',
+        },
+      ],
+    });
+    await openWith(
+      { history: [member('joined', 1), member('abandoned', 2)] },
+      { journalSize: { decisions: 0, history: 1, notes: 0, transitions: 1 } },
+    );
+    // Its creation, the join, and the abandon.
+    fireEvent.click(screen.getByRole('tab', { name: 'Journal 3' }));
+    const abandoned = await screen.findAllByText('Abandoned');
+    expect(abandoned).toHaveLength(1);
+    expect(abandoned[0]?.closest('p')).toHaveTextContent(
+      'Abandoned MMR-3 Build the page — not needed',
+    );
   });
 
   it('Details holds the run’s facts, then its known limitations and declined findings', async () => {
