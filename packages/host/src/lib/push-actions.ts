@@ -18,7 +18,7 @@ import { sameEndpoint } from './push-endpoint';
 import { decideHeal, healApplies } from './push-heal';
 import type { HealAction, HealInput } from './push-heal';
 import { deviceLabel } from './push-identity';
-import { HEAL_RUNNING_TEXT, subscribeRefusalText } from './push-text';
+import { HEAL_RUNNING_TEXT, subscribeRefusalText, TURN_ON_FAILED_TEXT } from './push-text';
 
 /*
  * What the Notifications page and the healer do (ADR 0045, MMR-711): the
@@ -45,6 +45,35 @@ type Ready = Extract<PushStatus, { state: 'ready' }>;
 /** The kinds a subscribe carries for this browser: the record's, when it knows them (ADR 0045, MMR-712). */
 const recordMuted = (record: ThisDeviceRecord | null): PushEventKind[] | undefined =>
   record?.state === 'on' ? record.muted : undefined;
+
+/** The host's row for `endpoint` on its current key, when its list holds one. */
+const currentRow = (devices: PushDeviceList | undefined, endpoint: string) =>
+  devices?.state === 'listed'
+    ? devices.devices.find((row) => row.currentKey && sameEndpoint(row.endpoint, endpoint))
+    : undefined;
+
+/**
+ * The kinds Turn on carries under `status` (ADR 0045, MMR-712 and MMR-834):
+ * the row's, only while the record is still on for this host, made under that
+ * key (or one it did not keep) and listed by the host on it; every kind on
+ * otherwise. A record an earlier host on this origin left, or one the host no
+ * longer lists, never mutes a new subscription. A list that cannot be read
+ * counts as not listing it.
+ */
+async function turnOnMuted(
+  record: ThisDeviceRecord | null,
+  status: Ready,
+  readDevices: () => Promise<PushDeviceList>,
+): Promise<PushEventKind[]> {
+  if (
+    record?.state !== 'on' ||
+    (record.serverKey !== null && record.serverKey !== status.publicKey)
+  ) {
+    return [];
+  }
+  const devices = await readDevices().catch(() => undefined);
+  return currentRow(devices, record.endpoint)?.muted ?? [];
+}
 
 /** Send a subscription to the host under this browser's generated label, with the kinds to mute when given. */
 async function send(
@@ -73,26 +102,29 @@ type Sent = {
 };
 
 /**
- * Send `made` to the host. A stale key means the host's key changed since
- * `status` was read: reread it, subscribe with the fresh key, and send once
- * more.
+ * Send `made` to the host with the kinds `mutedFor` picks for the status sent
+ * under. A stale key means the host's key changed since `status` was read:
+ * reread it, subscribe with the fresh key, pick the kinds again for it, and
+ * send once more.
  */
 async function sendOrRetry(
   browser: PushBrowser,
   status: Ready,
   readStatus: () => Promise<PushStatus>,
   made: BrowserSubscription,
-  muted: PushEventKind[] | undefined,
+  mutedFor: (status: Ready) => Promise<PushEventKind[] | undefined>,
 ): Promise<Sent> {
+  const muted = await mutedFor(status);
   const answer = await send(browser, status, made, muted);
   if (answer.state === 'stale_key') {
     const fresh = await readStatus();
     if (fresh.state === 'ready') {
       const again = await browser.subscribe(fresh.publicKey);
+      const mutedAgain = await mutedFor(fresh);
       return {
-        answer: await send(browser, fresh, again, muted),
+        answer: await send(browser, fresh, again, mutedAgain),
         made: again,
-        muted,
+        muted: mutedAgain,
         status: fresh,
       };
     }
@@ -134,12 +166,14 @@ async function forget(browser: PushBrowser): Promise<void> {
  * was and answers `busy`. A refusal or a failure, including a prompt that throws,
  * clears the record and drops the browser-side subscription, so the browser and
  * the host agree and an earlier turn on or removal no longer speaks for this
- * browser.
+ * browser. `readStatus` rereads the status after a stale key, and
+ * `readDevices` reads the host's list for the kinds a record still on keeps.
  */
 export async function turnOn(
   browser: PushBrowser,
   status: Ready,
   readStatus: () => Promise<PushStatus>,
+  readDevices: () => Promise<PushDeviceList>,
 ): Promise<TurnOnOutcome> {
   try {
     const permission = await browser.requestPermission();
@@ -149,13 +183,13 @@ export async function turnOn(
     if (!(await healSettled())) {
       return BUSY;
     }
-    // A record still on keeps its kinds; any other turn on starts with every kind on.
+    // A record still on for this host keeps its row's kinds; any other turn on starts with every kind on.
     const sent = await sendOrRetry(
       browser,
       status,
       readStatus,
       await browser.subscribe(status.publicKey),
-      recordMuted(browser.readRecord()) ?? [],
+      async (used) => turnOnMuted(browser.readRecord(), used, readDevices),
     );
     const { answer, status: used } = sent;
     if (answer.state === 'subscribed') {
@@ -170,7 +204,7 @@ export async function turnOn(
     };
   } catch {
     await forget(browser).catch(() => {});
-    return { kind: 'failed', message: "This browser couldn't turn notifications on. Try again." };
+    return { kind: 'failed', message: TURN_ON_FAILED_TEXT };
   }
 }
 
@@ -264,13 +298,9 @@ export async function applyHeal(
       if (made === null) {
         return;
       }
-      const sent = await sendOrRetry(
-        browser,
-        status,
-        readStatus,
-        made,
-        recordMuted(browser.readRecord()),
-      );
+      // Read once: a retry under a fresh key keeps the kinds this heal began with, whatever another tab writes meanwhile.
+      const muted = recordMuted(browser.readRecord());
+      const sent = await sendOrRetry(browser, status, readStatus, made, async () => muted);
       if (FINAL_REFUSALS.has(sent.answer.state)) {
         await forget(browser);
         return;
@@ -308,10 +338,9 @@ function learnKinds(browser: PushBrowser, input: HealInput): void {
   if (!healApplies(input) || record?.state !== 'on' || devices.state !== 'listed') {
     return;
   }
-  const rowFor = (endpoint: string) =>
-    devices.devices.find((row) => row.currentKey && sameEndpoint(row.endpoint, endpoint));
   const row =
-    (subscription === null ? undefined : rowFor(subscription.endpoint)) ?? rowFor(record.endpoint);
+    (subscription === null ? undefined : currentRow(devices, subscription.endpoint)) ??
+    currentRow(devices, record.endpoint);
   if (row === undefined || sameKinds(record.muted, row.muted)) {
     return;
   }

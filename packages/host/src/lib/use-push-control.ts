@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { pushStatusQuery, PUSH_QUERY_ROOT } from '../api/push-queries';
+import { pushDevicesQuery, pushStatusQuery, PUSH_QUERY_ROOT } from '../api/push-queries';
 import { turnOff, turnOn } from './push-actions';
 import type { TurnOnOutcome } from './push-actions';
+import { TURN_ON_BLOCKED_TEXT, TURN_ON_FAILED_TEXT } from './push-text';
 import { useThisDevice } from './use-this-device';
 
 /** The one-line answer to an action, with a link when it names an address. */
@@ -36,6 +37,23 @@ export function turnOnNotice(outcome: TurnOnOutcome): PushNotice | undefined {
 }
 
 /**
+ * What Home's card says after a Turn on (MMR-734, MMR-834): nothing only when
+ * this browser ended subscribed, the one outcome after which the card leaves.
+ * The card has no blocked state to show, so a denial says so and the card's
+ * link leads to the page that says how to undo it; a Turn on that never ran
+ * reads as one that failed.
+ */
+export function suggestionNotice(outcome: TurnOnOutcome | undefined): PushNotice | undefined {
+  if (outcome === undefined) {
+    return { text: TURN_ON_FAILED_TEXT };
+  }
+  if (outcome.kind === 'not_granted' && outcome.permission === 'denied') {
+    return { text: TURN_ON_BLOCKED_TEXT };
+  }
+  return turnOnNotice(outcome);
+}
+
+/**
  * This browser's notification control (ADR 0045, MMR-711) for any surface
  * that offers it: its state, Turn on and Turn off with their answers, and a
  * busy flag. Every action ends idle and rereads the host and the browser, even
@@ -65,20 +83,31 @@ export function usePushControl() {
     }
   };
 
-  const turnOnHere = async () => {
+  /** Answers what Turn on did, or undefined when the host's channel was not ready and nothing ran. */
+  const turnOnHere = async (): Promise<TurnOnOutcome | undefined> => {
     if (status?.state !== 'ready') {
-      return;
+      return undefined;
     }
     const ready = status;
     // Asking from any surface answers Home's suggestion (MMR-734).
     browser.answerSuggestion();
     // Started from the click itself: the permission prompt needs the user's activation.
-    await whileBusy(async () => {
-      const outcome = await turnOn(browser, ready, async () =>
-        client.fetchQuery({ ...pushStatusQuery, staleTime: 0 }),
+    setBusy(true);
+    setNotice(undefined);
+    try {
+      const outcome = await turnOn(
+        browser,
+        ready,
+        async () => client.fetchQuery({ ...pushStatusQuery, staleTime: 0 }),
+        async () => client.fetchQuery({ ...pushDevicesQuery, staleTime: 0 }),
       );
       setNotice(turnOnNotice(outcome));
-    });
+      return outcome;
+    } finally {
+      setBusy(false);
+      // The answer stands without the reread, so a stalled refetch never holds Home's card on "Turning on…".
+      void reload();
+    }
   };
 
   const turnOffHere = async () => {
