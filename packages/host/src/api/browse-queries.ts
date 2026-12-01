@@ -175,7 +175,7 @@ export function isFinishedSelection(status: string | undefined): boolean {
 }
 
 /** The `list` input for a filter set, or undefined when its status names no selector. */
-function listInput(f: TaskFilters): EngineInput<'list'> | undefined {
+export function listInput(f: TaskFilters): EngineInput<'list'> | undefined {
   const input: EngineInput<'list'> = { facets: browserFacets(f.lede), project: f.project };
   if (f.status !== undefined && f.status !== '') {
     const status = statusSelection(f.status);

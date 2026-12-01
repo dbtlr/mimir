@@ -118,7 +118,8 @@ children" would also catch finished work. The rule is that a container reads
 _to break down_ when it has no children at all. An open-ended container
 (MMR-204) is a standing home and never reads _to break down_. An open-ended
 child still counts as a child of its parent. The work page lists these
-containers under _To groom_ (ADR 0013, work-page refinement).
+containers under _To groom_ (ADR 0013, work-page refinement). (2026-12-01,
+MMR-802: it no longer does; see the MMR-802 refinement below.)
 
 ## Refinement (2026-10-31, MMR-608): the skill describes the grooming state, not a preference
 
@@ -130,3 +131,12 @@ should be expected to need some), that the state gates nothing, and that
 `--eq grooming:groomed` narrows the ready queue. Whether to prefer groomed
 work belongs to that same process, and the skill no longer recommends it.
 `next` keeps its membership and order, as §7 decided.
+
+## Refinement (2026-12-01, MMR-802): the work page no longer lists containers to break down
+
+The MMR-467 refinement had the work page list containers that read _to break
+down_ under _To groom_. _To groom_ now lists tasks alone: every ungroomed task
+that is ready or awaiting (ADR 0013, MMR-802 refinement). An initiative or
+phase with no children has no row on the work page. §6 and the MMR-467
+refinement still define when a container reads _to break down_, but no
+console view shows that state now.

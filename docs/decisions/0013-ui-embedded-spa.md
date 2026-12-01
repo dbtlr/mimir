@@ -350,6 +350,9 @@ the questions the operator asks. §4 is revised:
   - _To groom_ is not groomed, `ready` or `awaiting`, in rank order. An
     initiative or phase that reads _to break down_ (ADR 0033 §6) follows
     the tasks, under the same one-step rule on its own dependencies.
+    (2026-12-01, MMR-802: To groom lists every ungroomed task at any
+    distance and no container, so the one-step rule governs only Runnable
+    now and Next to unlock; see the MMR-802 refinement below.)
 
   The frontier ends with _Waiting on others_, a folded group outside that
   rule. It lists every task blocked with owner `others`, started or not and
@@ -1108,7 +1111,9 @@ state; this refinement sets where it sits in the console.
 
 A project's Tasks tab (`/p/KEY/tasks`) becomes the first list page (ADR
 0019, MMR-724 refinement): live tasks as cards grouped by status, finished
-tasks as rows folded by day, and four presets that a URL sets. "See all"
+tasks as rows folded by day, and four presets that a URL sets (2026-12-01,
+MMR-802 and MMR-803 add `to-groom` and `waiting-on-others`; see the
+MMR-802 refinement below). "See all"
 sets a filter on that list rather than opening a page of its own
 (principle 2 of MMR-a420). The work is front-end only: every preset is a
 filter the `list` read already takes.
@@ -1344,7 +1349,8 @@ changes.
      at most. As on Home, an abandoned task did not ship.
   5. _When you have a minute_, count rows in a framed row group: To groom
      (the Frontier's to-groom set, tasks and the containers to break down
-     alike), Seeds to triage (the project's
+     alike; 2026-12-01, MMR-802: tasks alone, see the MMR-802 refinement
+     below), Seeds to triage (the project's
      untriaged seeds, on a project only, since a seed belongs to a project
      and never to a container), Going cold, Waiting on others (the
      Frontier's blocked-by-others set), and Record health findings (on a
@@ -1399,7 +1405,8 @@ changes.
   Shipped split rows' links, and a closing "All N tasks" row; and the To
   groom (MMR-802) and Waiting on others (MMR-803) presets. (2026-12-01,
   MMR-801: the Tasks list's `in` filter and its doors; see the MMR-801
-  refinement below.)
+  refinement below.) (2026-12-01, MMR-802 and MMR-803: To groom and Waiting
+  on others open their presets; see the MMR-802 refinement below.)
 
 Considered and rejected:
 
@@ -1612,3 +1619,27 @@ Considered and rejected:
   the tree.
 - Linking an initiative's direct-task Shipped row to the whole initiative.
   Its count and the list's would differ.
+
+## Refinement (2026-12-01, MMR-802, MMR-803): To groom and Waiting on others open their tasks
+
+The MMR-727 refinement left a scoped page's To groom and Waiting on others
+rows plain until the Tasks list had presets for them. To groom counted tasks
+within one step of startable and the containers to break down, a set no task
+list can show, so its membership changes with its door.
+
+- **To groom is every ungroomed task you could groom.** It lists each todo
+  task with no hold whose grooming is `not_groomed` and whose status word is
+  `ready` or `awaiting`, at any distance from startable, in rank order. A task
+  that needs answers stays in _Needs you_. The frontier's one-step rule now
+  governs only _Runnable now_ and _Next to unlock_.
+- **Empty initiatives and phases leave the work page.** No section lists a
+  container that reads _to break down_ (ADR 0033 §6), and the work report's
+  frontier rows no longer carry `break_down`.
+- **The Tasks list gains two presets:** `to-groom` reads `status:
+  ready,awaiting` with the field filter `grooming eq not_groomed`, and
+  `waiting-on-others` reads `status: blocked` with `block_owner eq others`.
+  Each preset's count equals its row's.
+- **Both rows are doors.** On a project, To groom opens `show=to-groom` and
+  Waiting on others opens `show=waiting-on-others`. On an initiative or phase
+  page, each adds `in=ID` (the MMR-801 refinement). Every _When you have a
+  minute_ row on a scoped work page now opens its list.

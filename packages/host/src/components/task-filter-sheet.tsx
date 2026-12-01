@@ -25,7 +25,7 @@ import type { FinalFocus } from './patterns/opener';
 import { SIZE_GLYPH } from './signal-badges';
 import { StatusDot } from './status-dot';
 
-/** The Show options: the four presets, then every live task. */
+/** The Show options: every preset, then every live task. */
 const SHOW_OPTIONS: FilterOption<TaskFilterDraft['show']>[] = [
   ...TASK_PRESETS.map((preset) => ({ label: PRESET_LABEL[preset], value: preset })),
   { label: 'Every live task', value: 'all' },

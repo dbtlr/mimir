@@ -294,18 +294,18 @@ test('the as-of input reaches the work pages and the overview', async () => {
   }
 });
 
-// The reads `taskListFilters` sends for each preset, which the host's
-// task-list-lib test pins literally (the host client code does not load under Bun).
-const PRESET_READS = {
-  'to-groom': {
-    filters: [{ field: 'grooming', op: 'eq' as const, value: 'not_groomed' }],
-    status: ['ready', 'awaiting'] as ('ready' | 'awaiting')[],
-  },
-  'waiting-on-others': {
-    filters: [{ field: 'block_owner', op: 'eq' as const, value: 'others' }],
-    status: ['blocked'] as 'blocked'[],
-  },
-};
+/**
+ * The host's Tasks list code, for the preset reads. It reads the vite-defined
+ * `MIMIR_BUILD_VERSION` when it loads, so the global is set before the import.
+ */
+async function tasksListCode() {
+  Object.assign(globalThis, { MIMIR_BUILD_VERSION: 'test' });
+  const [{ taskContainer, taskListFilters }, { listInput }] = await Promise.all([
+    import('../lib/task-list'),
+    import('../api/browse-queries'),
+  ]);
+  return { listInput, taskContainer, taskListFilters };
+}
 
 // A "When you have a minute" row opens a Tasks preset, so the row's count and
 // the preset's list total must agree on one board, at the project and in a phase.
@@ -336,30 +336,31 @@ test('the To groom and Waiting on others rows count what their Tasks presets lis
     await blockTask(store, await make(phaseB.id, 'waits in B'), 'vendor', 'others');
     await blockTask(store, await make(phaseB.id, 'waits on me'), 'my call', 'you');
 
-    const engine = new LocalEngine(store).console;
-    const inPhaseA = { id: phaseA.id, parents: [phaseA.id], title: 'A' };
+    const { listInput, taskContainer, taskListFilters } = await tasksListCode();
+    const engine = new LocalEngine(store);
+    const tree = await engine.tree({ id: 'PAR' });
     const scopes = [
-      { container: undefined, work: await engine.projectWork({ project: 'PAR', timeZone: 'UTC' }) },
-      { container: inPhaseA, work: await engine.nodeWork({ id: phaseA.id, timeZone: 'UTC' }) },
+      {
+        scope: undefined,
+        work: await engine.console.projectWork({ project: 'PAR', timeZone: 'UTC' }),
+      },
+      { scope: phaseA.id, work: await engine.console.nodeWork({ id: phaseA.id, timeZone: 'UTC' }) },
     ];
     const counted = [];
-    for (const { container, work } of scopes) {
+    for (const { scope, work } of scopes) {
+      const container = taskContainer(tree, scope);
       const rows = {
         'to-groom': work.frontier.toGroom,
         'waiting-on-others': work.frontier.waitingOnOthers,
       } as const;
       for (const show of ['to-groom', 'waiting-on-others'] as const) {
-        const read = PRESET_READS[show];
-        const listed = await new LocalEngine(store).list({
-          filters: [
-            ...(container === undefined
-              ? []
-              : [{ field: 'parent', op: 'in' as const, value: container.parents.join(',') }]),
-            ...read.filters,
-          ],
-          project: 'PAR',
-          status: read.status,
-        });
+        const read = listInput(
+          taskListFilters({ show }, { container, project: 'PAR', zone: 'UTC' }),
+        );
+        if (read === undefined) {
+          throw new Error(`the ${show} preset names no status selector`);
+        }
+        const listed = await engine.list(read);
         expect(listed.total).toBe(rows[show].length);
         counted.push(rows[show].length);
       }
