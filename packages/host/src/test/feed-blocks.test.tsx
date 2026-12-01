@@ -266,6 +266,35 @@ describe('feed row group', () => {
     expect(
       screen.getByRole('list', { name: 'Plain' }).querySelector('[data-slot="row-chevron-slot"]'),
     ).toBeNull();
+
+    // A closing door is a door the counts line up with.
+    rerender(
+      <RowGroup
+        label="Capped"
+        rows={[{ count: 2, name: 'Doctor findings' }]}
+        more={{ count: 4, name: '4 more', to: { to: '/' } }}
+      />,
+    );
+    expect(
+      screen.getByRole('list', { name: 'Capped' }).querySelector('[data-slot="row-chevron-slot"]'),
+    ).not.toBeNull();
+
+    // A door left out at zero, or a closing door with nothing more, draws no chevron to line up with.
+    rerender(
+      <RowGroup
+        label="Hidden doors"
+        rows={[
+          { count: 2, name: 'Doctor findings' },
+          { count: 0, name: 'Going cold', to: { to: '/' } },
+        ]}
+        more={{ count: 0, name: '0 more', to: { to: '/' } }}
+      />,
+    );
+    expect(
+      screen
+        .getByRole('list', { name: 'Hidden doors' })
+        .querySelector('[data-slot="row-chevron-slot"]'),
+    ).toBeNull();
   });
 
   it('frames a standalone group in a card when asked, and leaves it unframed by default', async () => {
