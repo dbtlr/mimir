@@ -32,16 +32,22 @@ whether the truthful action is `submit`, `stage`, or `done`.
 Groom-next rewrites a container's direction when a transition or discovery
 changes it, whether or not a task finished:
 
-1. Read `mimir overview -s KEY`, then inspect each project, initiative, or phase
+1. Read `mimir overview -s KEY -f records`, then inspect each project, initiative, or phase
    whose direction may have changed with `mimir get <id>`.
 2. Decide what non-derivable sequencing rationale is still true. Do not restate
    the ready queue, statuses, or dependency rollups.
-3. Replace the complete owned section with
+3. Keep the direction short and current. Open with one paragraph, under 600
+   characters, that states where the container is headed now: `overview` prints
+   only that paragraph. A few short paragraphs may follow for open risks and
+   sequencing reasons. What shipped, and when, belongs in session summaries and
+   the changelog, so rewrite the direction rather than adding to it: drop any
+   fact that no longer steers the next choice.
+4. Replace the complete owned section with
    `mimir update <KEY|container> --direction "…"`; run
    `mimir update <KEY|container> --clear-direction` when no editorial direction
    remains. An empty `--direction` value is refused, so a script that reads a
    missing file cannot clear the section.
-4. Read it back. If the CAS guard refuses because another write landed, discard
+5. Read it back. If the CAS guard refuses because another write landed, discard
    the stale draft, re-read the board and current prose, merge the new facts,
    and re-author. Never replay the old command unchanged.
 

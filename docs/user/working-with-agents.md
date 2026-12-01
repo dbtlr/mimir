@@ -31,9 +31,13 @@ by their declared kebab-case names (`worker-session`, `at-or-before`).
 At session start, the agent should read:
 
 ```sh
-mimir overview
-mimir triage
+mimir overview -f records
+mimir triage -f records
 ```
+
+An agent's shell is not a terminal, so both commands would print JSON there.
+The records view is shorter and reads in one pass; JSON is for scripts that
+pick out fields.
 
 `overview` composes project direction, in-flight work, the ready head,
 dependency-gated work, recent sessions, active Scratchpads, and hygiene.

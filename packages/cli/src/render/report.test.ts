@@ -110,3 +110,27 @@ test('zero provisional decisions stays visible beside the zero scratchpad count'
   expect(report).toContain("provisional decisions (0) — run 'mimir decisions -p MMR'");
   expect(report).toContain('active scratchpads (0)');
 });
+
+test('overview prints each direction opening only, in records and json, while get keeps it whole', async () => {
+  const prose = 'Where MMR-2 is headed now.\n\nHow it got here, at length.';
+  await board.engine.update({ id: 'MMR-2', next: prose });
+  await board.engine.create({ parent: 'MMR-2', title: 'Live work under MMR-2', type: 'task' });
+  const opening =
+    "Where MMR-2 is headed now.\n\n(opening only — run 'mimir get MMR-2' for the full direction)";
+
+  const records = await runArgv(board.app('MMR'), ['overview', '-f', 'records']);
+  expect(records.stdout).toContain('    Where MMR-2 is headed now.');
+  expect(records.stdout).toContain(
+    "    (opening only — run 'mimir get MMR-2' for the full direction)",
+  );
+  expect(records.stdout).not.toContain('How it got here');
+
+  const json = await runArgv(board.app('MMR'), ['overview', '-f', 'json']);
+  const wire = JSON.parse(json.stdout) as {
+    direction: { containers: { id: string; next: string }[] };
+  };
+  expect(wire.direction.containers.find((c) => c.id === 'MMR-2')?.next).toBe(opening);
+
+  const get = await runArgv(board.app('MMR'), ['get', 'MMR-2', '-f', 'json']);
+  expect((JSON.parse(get.stdout) as { next: string }).next).toBe(prose);
+});
