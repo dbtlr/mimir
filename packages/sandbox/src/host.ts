@@ -85,7 +85,7 @@ export async function launchHost(
   }
   try {
     const timeout = options.timeout ?? 12 * 60 * 60 * 1000;
-    if (typeof timeout !== 'number') {
+    if (typeof timeout !== 'number' && !interrupted) {
       // Defer the timer until readiness, while allowing an early exit to finish the launch.
       // An interruption during the wait wins over a readiness failure it caused.
       await Promise.race([timeout.waitUntilReady(), child.exited]).catch((error: unknown) => {
