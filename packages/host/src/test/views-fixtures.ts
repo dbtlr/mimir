@@ -128,8 +128,10 @@ export function stripRow(
     live: 0,
     needsYou: 0,
     runnable: 0,
+    toGroom: 0,
     triage: untriaged + goingCold + findings,
     untriaged,
+    waitingOnOthers: 0,
     ...counts,
   };
 }

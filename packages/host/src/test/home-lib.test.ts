@@ -236,16 +236,23 @@ describe('the Shipped week', () => {
 });
 
 describe('the spare-minute rows', () => {
-  it('counts seeds, runnable tasks, tasks going cold, and doctor findings across projects', () => {
+  it('counts each row across projects, in the scoped pages’ order with Home’s own rows', () => {
     const rows = minuteRows(
       engineReview({
         projects: [
-          stripRow({ key: 'MMR', name: 'Mimir' }, { findings: 2, goingCold: 1, untriaged: 2 }),
-          stripRow({ key: 'LM', name: 'Loom CLI' }, { findings: 1, untriaged: 1 }),
+          stripRow(
+            { key: 'MMR', name: 'Mimir' },
+            { findings: 2, goingCold: 1, toGroom: 4, untriaged: 2, waitingOnOthers: 1 },
+          ),
+          stripRow(
+            { key: 'LM', name: 'Loom CLI' },
+            { findings: 1, toGroom: 1, untriaged: 1, waitingOnOthers: 2 },
+          ),
         ],
       }),
     );
     expect(rows).toEqual([
+      { count: 5, name: 'To groom' },
       { count: 3, name: 'Seeds to triage' },
       { count: 0, name: 'Ready to start' },
       {
@@ -253,6 +260,7 @@ describe('the spare-minute rows', () => {
         door: { list: 'tasks', project: 'MMR', show: 'going-cold' },
         name: 'Going cold',
       },
+      { count: 3, name: 'Waiting on others' },
       { count: 3, name: 'Doctor findings' },
     ]);
   });
@@ -262,12 +270,52 @@ describe('the spare-minute rows', () => {
 const counted = (key: string, counts: Parameters<typeof stripRow>[1]) =>
   stripRow({ key, name: key }, counts);
 
+/** The spare-minute row called `name`. */
+const minuteRow = (report: Parameters<typeof minuteRows>[0], name: string) =>
+  minuteRows(report).find((minute) => minute.name === name);
+
+describe('the To groom and Waiting on others doors (MMR-753)', () => {
+  it('open the one project’s Tasks preset when it holds the whole count', () => {
+    const report = engineReview({
+      projects: [
+        counted('LM', { waitingOnOthers: 1 }),
+        counted('MMR', { toGroom: 3, waitingOnOthers: 2 }),
+        counted('NORN', {}),
+      ],
+    });
+    expect(minuteRow(report, 'To groom')).toEqual({
+      count: 3,
+      door: { list: 'tasks', project: 'MMR', show: 'to-groom' },
+      name: 'To groom',
+    });
+    expect(minuteRow(report, 'Waiting on others')).toEqual({ count: 3, name: 'Waiting on others' });
+  });
+
+  it('open Waiting on others for the one project that holds it', () => {
+    const report = engineReview({ projects: [counted('LM', { waitingOnOthers: 2 })] });
+    expect(minuteRow(report, 'Waiting on others')).toEqual({
+      count: 2,
+      door: { list: 'tasks', project: 'LM', show: 'waiting-on-others' },
+      name: 'Waiting on others',
+    });
+  });
+
+  it('have no door when nothing counts', () => {
+    const report = engineReview({ projects: [counted('MMR', {})] });
+    expect([minuteRow(report, 'To groom'), minuteRow(report, 'Waiting on others')]).toEqual([
+      { count: 0, name: 'To groom' },
+      { count: 0, name: 'Waiting on others' },
+    ]);
+  });
+});
+
 describe('the Seeds to triage door (MMR-725)', () => {
   it('opens the one project’s Seeds list on To triage when it holds every seed to triage', () => {
-    const [seeds] = minuteRows(
+    const seeds = minuteRow(
       engineReview({
         projects: [counted('LM', { findings: 4 }), counted('MMR', { untriaged: 2 })],
       }),
+      'Seeds to triage',
     );
     expect(seeds).toEqual({
       count: 2,
@@ -277,10 +325,11 @@ describe('the Seeds to triage door (MMR-725)', () => {
   });
 
   it('has no door when the seeds to triage span projects', () => {
-    const [seeds] = minuteRows(
+    const seeds = minuteRow(
       engineReview({
         projects: [counted('LM', { untriaged: 1 }), counted('MMR', { untriaged: 2 })],
       }),
+      'Seeds to triage',
     );
     expect(seeds).toEqual({ count: 3, name: 'Seeds to triage' });
   });
@@ -288,15 +337,14 @@ describe('the Seeds to triage door (MMR-725)', () => {
 
 describe('the Ready to start and Going cold doors (MMR-724)', () => {
   it('open the one project’s Tasks preset when it holds the whole count', () => {
-    const [, ready, cold] = minuteRows(
-      engineReview({
-        projects: [
-          counted('LM', { goingCold: 1 }),
-          counted('MMR', { goingCold: 2, runnable: 3 }),
-          counted('NORN', {}),
-        ],
-      }),
-    );
+    const report = engineReview({
+      projects: [
+        counted('LM', { goingCold: 1 }),
+        counted('MMR', { goingCold: 2, runnable: 3 }),
+        counted('NORN', {}),
+      ],
+    });
+    const [ready, cold] = [minuteRow(report, 'Ready to start'), minuteRow(report, 'Going cold')];
     expect(ready).toEqual({
       count: 3,
       door: { list: 'tasks', project: 'MMR', show: 'ready' },
@@ -306,7 +354,8 @@ describe('the Ready to start and Going cold doors (MMR-724)', () => {
   });
 
   it('have no door when nothing counts', () => {
-    const [, ready, cold] = minuteRows(engineReview({ projects: [counted('MMR', {})] }));
+    const report = engineReview({ projects: [counted('MMR', {})] });
+    const [ready, cold] = [minuteRow(report, 'Ready to start'), minuteRow(report, 'Going cold')];
     expect([ready, cold]).toEqual([
       { count: 0, name: 'Ready to start' },
       { count: 0, name: 'Going cold' },

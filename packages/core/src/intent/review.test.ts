@@ -376,6 +376,39 @@ test("the going-cold count matches the work page's Going cold section it links t
   expect(report.projects[0]?.goingCold).toBe(page.goingCold.length);
 });
 
+test("toGroom and waitingOnOthers equal each project's work-page frontier rows they count", async () => {
+  await project('AAA');
+  await project('BBB');
+  // AAA: an ungroomed ready task and an ungroomed task awaiting it are to groom;
+  // a groomed, a parked, and a needs-answers task are not. One task waits on
+  // others; a task blocked on you needs you instead.
+  const prerequisite = await task('AAA', 'ready, not groomed');
+  const awaiting = await task('AAA', 'awaiting, not groomed');
+  await depend(store, awaiting, [prerequisite]);
+  await groomTasks(store, [await task('AAA', 'groomed')], 'groomed');
+  await parkTask(store, await task('AAA', 'parked'));
+  await question('AAA');
+  await blockTask(store, await task('AAA', 'waiting'), 'vendor reply', 'others');
+  await blockedOnYou('AAA');
+  // BBB: a started task blocked on others still waits on others.
+  const started = await task('BBB', 'started, then blocked');
+  await startTask(store, started);
+  await blockTask(store, started, 'upstream fix', 'others');
+
+  const projects = (await review()).projects.toSorted((a, b) => cmpStr(a.key, b.key));
+  expect(projects.map((p) => [p.key, p.toGroom, p.waitingOnOthers])).toEqual([
+    ['AAA', 2, 1],
+    ['BBB', 0, 1],
+  ]);
+  for (const { key, toGroom, waitingOnOthers } of projects) {
+    const { frontier } = await workPageOf(store, key, { timeZone: 'UTC' });
+    expect([frontier.toGroom.length, frontier.waitingOnOthers.length]).toEqual([
+      toGroom,
+      waitingOnOthers,
+    ]);
+  }
+});
+
 test('findings can arrive as a promise, so the doctor scan overlaps the store load', async () => {
   await project('MMR');
   const report = await review({}, Promise.resolve(new Map([['MMR', 2]])));
@@ -460,12 +493,14 @@ test('an all-clear store has no needsYou, queue, or work rows but still lists it
     inFlight: 0,
     needsYou: 0,
     runnable: 0,
+    toGroom: 0,
     triage: 0,
     untriaged: 0,
+    waitingOnOthers: 0,
   };
   // AAA's task is the newest activity, so it leads the rail.
   expect(report.projects).toEqual([
-    { ...zero, key: 'AAA', live: 1, name: 'Alpha' },
+    { ...zero, key: 'AAA', live: 1, name: 'Alpha', toGroom: 1 },
     { ...zero, key: 'BBB', live: 0, name: 'Bravo' },
   ]);
 });

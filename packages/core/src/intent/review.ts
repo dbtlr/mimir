@@ -60,6 +60,8 @@ type ProjectFacts = {
   inFlight: number;
   live: number;
   runnable: number;
+  toGroom: number;
+  waitingOnOthers: number;
 };
 
 const triageCount = (f: ProjectFacts): number => f.untriaged + f.goingCold + f.findings;
@@ -117,11 +119,13 @@ const tagged = <T extends { task: { id: string } }>(rows: readonly T[]): ReviewW
  * - `queue`: each member’s kind and id, in the shared order across projects.
  * - `projects`: every active project in the rail's order (pinned first, then
  *   newest activity), with its counts: needs-you, in-flight, live, untriaged
- *   seeds, doctor findings, runnable, going cold, and triage (untriaged plus going
- *   cold plus findings). `live` is the `--status live` group: every status but
- *   done and abandoned, so parked work counts. `runnable` and `goingCold` count
- *   the project's work-page `frontier.runnable` and `goingCold` rows without
- *   building them (MMR-763).
+ *   seeds, doctor findings, runnable, going cold, to groom, waiting on others,
+ *   and triage (untriaged plus going cold plus findings). `live` is the
+ *   `--status live` group: every status but done and abandoned, so parked work
+ *   counts. `runnable`, `goingCold`, `toGroom`, and `waitingOnOthers` count the
+ *   project's work-page `frontier.runnable`, `goingCold`, `frontier.toGroom`,
+ *   and `frontier.waitingOnOthers` rows without building them (MMR-763,
+ *   MMR-753).
  * - `now`, `shipped` (MMR-504): the work page's rows across every active
  *   project. They come from the work page's own section rules and row builders
  *   ({@link classifyWork}), run once over all the projects' tasks, so a
@@ -185,6 +189,8 @@ export async function reviewOf(
   const inFlightByProject = countBy(buckets.now, (n) => n.project_id);
   const coldByProject = countBy(buckets.stale, (n) => n.project_id);
   const runnableByProject = countBy(buckets.frontier.filter(isRunnable), (e) => e.node.project_id);
+  const toGroomByProject = countBy(buckets.toGroom, (n) => n.project_id);
+  const waitingByProject = countBy(buckets.waitingOnOthers, (n) => n.project_id);
 
   const facts: ProjectFacts[] = projects.map((project) => ({
     findings: findingCounts.get(project.key) ?? 0,
@@ -196,7 +202,9 @@ export async function reviewOf(
     needsYou: needsYouByProject.get(project.key) ?? [],
     project,
     runnable: runnableByProject.get(project.key) ?? 0,
+    toGroom: toGroomByProject.get(project.key) ?? 0,
     untriaged: untriagedByProject.get(project.key) ?? 0,
+    waitingOnOthers: waitingByProject.get(project.key) ?? 0,
   }));
 
   const [nowRows, shippedRows] = await Promise.all([
@@ -227,8 +235,10 @@ export async function reviewOf(
       name: f.project.name,
       needsYou: f.needsYou.length,
       runnable: f.runnable,
+      toGroom: f.toGroom,
       triage: triageCount(f),
       untriaged: f.untriaged,
+      waitingOnOthers: f.waitingOnOthers,
     }));
 
   return {

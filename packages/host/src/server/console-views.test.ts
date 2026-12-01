@@ -308,7 +308,8 @@ async function tasksListCode() {
 }
 
 // A "When you have a minute" row opens a Tasks preset, so the row's count and
-// the preset's list total must agree on one board, at the project and in a phase.
+// the preset's list total must agree on one board, at the project and in a
+// phase, and on Home, whose rows count the review report's per-project numbers.
 test('the To groom and Waiting on others rows count what their Tasks presets list', async () => {
   const parity = await createTestStore();
   try {
@@ -367,6 +368,10 @@ test('the To groom and Waiting on others rows count what their Tasks presets lis
     }
     // The board is not vacuous: every row has something to count, and the phase narrows it.
     expect(counted).toEqual([4, 2, 3, 1]);
+    // Home (MMR-753): the review report's counts equal the project's preset totals.
+    const { projects } = await engine.console.review({ timeZone: 'UTC' });
+    const home = projects.find((project) => project.key === 'PAR');
+    expect([home?.toGroom, home?.waitingOnOthers]).toEqual(counted.slice(0, 2));
   } finally {
     await parity.close();
   }
