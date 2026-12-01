@@ -155,7 +155,7 @@ describe('authoringSheet', () => {
         "this task won't read ready until its prerequisites are done — inherited by any children",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('Signals · optional')).toBeInTheDocument();
+    expect(screen.getByRole('button', { expanded: false, name: /^Signals/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Create another')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create & open' })).toBeInTheDocument();
@@ -523,15 +523,15 @@ describe('authoringSheet', () => {
     });
   });
 
-  it('signals expand to priority/size pills and tags; the picks ride the POST', async () => {
+  it('signals expand to size, priority, and tags; the picks ride the POST', async () => {
     const user = userEvent.setup();
     await renderSheet();
     await sheetReady();
 
     await user.type(screen.getByLabelText('Title'), 'Signal-rich');
-    await user.click(screen.getByRole('button', { name: /signals · optional/i }));
-    await user.click(screen.getByRole('button', { name: 'p1' }));
-    await user.click(screen.getByRole('button', { name: 'small' }));
+    await user.click(screen.getByRole('button', { name: /^Signals/ }));
+    await user.click(screen.getByRole('radio', { name: 'p1' }));
+    await user.click(screen.getByRole('radio', { name: 'Small' }));
     await user.click(screen.getByRole('button', { name: '+ tag' }));
     await user.type(screen.getByLabelText('Tags'), 'ui, meridian');
     await user.keyboard('{Enter}');
@@ -551,33 +551,72 @@ describe('authoringSheet', () => {
     });
   });
 
-  // MMR-778: the size picker spells a size the way the size chip does.
-  it('the size pills show S, M, and L in uppercase, like the size chip', async () => {
+  // MMR-795: the sheet sets size and priority with the edit sheet's Segmented Control.
+  it('size and priority are the edit sheet’s field Segmented Controls, None picked first', async () => {
     const user = userEvent.setup();
     await renderSheet();
     await sheetReady();
 
-    await user.click(screen.getByRole('button', { name: /signals · optional/i }));
-    const sizes = within(screen.getByRole('group', { name: 'Size' })).getAllByRole('button');
-    expect(sizes.map((pill) => pill.textContent)).toEqual(['S', 'M', 'L']);
+    await user.click(screen.getByRole('button', { name: /^Signals/ }));
+    const size = screen.getByRole('radiogroup', { name: 'Size' });
+    const priority = screen.getByRole('radiogroup', { name: 'Priority' });
+    expect(
+      within(size)
+        .getAllByRole('radio')
+        .map((segment) => segment.textContent),
+    ).toEqual(['None', 'Small', 'Medium', 'Large']);
+    expect(
+      within(priority)
+        .getAllByRole('radio')
+        .map((segment) => segment.textContent),
+    ).toEqual(['None', 'p0', 'p1', 'p2', 'p3']);
+    expect(within(size).getByRole('radio', { name: 'None' })).toBeChecked();
+    expect(within(priority).getByRole('radio', { name: 'None' })).toBeChecked();
+    // The field track spans the field at the control height, as every form control does.
+    expect(size).toHaveClass('w-full', 'min-h-[50px]');
+    // Priorities are machine vocabulary in mono; None stays sans.
+    expect(within(priority).getByRole('radio', { name: 'p0' })).toHaveClass('font-mono');
+    expect(within(priority).getByRole('radio', { name: 'None' })).not.toHaveClass('font-mono');
   });
 
-  // ADR 0019 §1 (MMR-626): a selected priority reads as a selection, not a status.
-  it('a selected priority pill draws in ink like the size pill, never a status hue', async () => {
+  // ADR 0019 MMR-743: a form's Segmented Control selects with the accent, never a status hue.
+  it('a picked priority takes the selection wash, never a status hue', async () => {
     const user = userEvent.setup();
     await renderSheet();
     await sheetReady();
 
-    await user.click(screen.getByRole('button', { name: /signals · optional/i }));
+    await user.click(screen.getByRole('button', { name: /^Signals/ }));
     for (const priority of ['p0', 'p1', 'p2', 'p3']) {
-      const pill = screen.getByRole('button', { name: priority });
-      await user.click(pill);
-      expect(pill).toHaveAttribute('aria-pressed', 'true');
-      expect(pill.className).not.toMatch(/status-/);
-      expect(pill.className.split(/\s+/)).toEqual(
-        expect.arrayContaining(['bg-line', 'text-ink-bright']),
+      const segment = screen.getByRole('radio', { name: priority });
+      await user.click(segment);
+      expect(segment).toBeChecked();
+      expect(segment.className).not.toMatch(/status-/);
+      expect(segment.className.split(/\s+/)).toEqual(
+        expect.arrayContaining(['bg-accent/12', 'text-accent-foreground']),
       );
     }
+  });
+
+  it('None takes a picked size and priority back off the create', async () => {
+    const user = userEvent.setup();
+    await renderSheet();
+    await sheetReady();
+
+    await user.type(screen.getByLabelText('Title'), 'Plain');
+    await user.click(screen.getByRole('button', { name: /^Signals/ }));
+    const size = screen.getByRole('radiogroup', { name: 'Size' });
+    const priority = screen.getByRole('radiogroup', { name: 'Priority' });
+    await user.click(within(size).getByRole('radio', { name: 'Large' }));
+    await user.click(within(priority).getByRole('radio', { name: 'p2' }));
+    await user.click(within(size).getByRole('radio', { name: 'None' }));
+    await user.click(within(priority).getByRole('radio', { name: 'None' }));
+
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => {
+      expect(create).toHaveBeenCalledWith({
+        data: { parent: 'MMR-1', title: 'Plain', type: 'task' },
+      });
+    });
   });
 
   it('blocks create while the title is empty or the page is offline', async () => {

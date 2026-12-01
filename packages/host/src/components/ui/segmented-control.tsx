@@ -3,7 +3,8 @@ import {
   SegmentedControlItem,
 } from '@ui-sdk/react/segmented-control';
 import { cva } from 'class-variance-authority';
-import type { KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef } from 'react';
+import type { KeyboardEvent, RefObject } from 'react';
 
 import { cn } from '../../lib/cn';
 
@@ -23,11 +24,12 @@ export const segmentedTrackClass =
 /*
  * A form's track (DESIGN.md, Sizes): the field's full width on the control
  * ground, its edge ink-faint like every control's (status-blocked while its
- * field is invalid), 50 tall on a phone (a 3px inset leaves each segment a 44
- * tap target) and 44 from `md` up.
+ * field is invalid), at least 50 tall on a phone (a 3px inset leaves each
+ * segment a 44 tap target) and 44 from `md` up. These are minimums: the track
+ * grows when a label wraps to two lines, so no label clips.
  */
 const FIELD_TRACK_CLASS =
-  'flex h-[50px] w-full gap-0.5 rounded-lg bg-well-950 p-[3px] inset-ring inset-ring-ink-faint aria-[invalid=true]:inset-ring-status-blocked md:h-11';
+  'flex min-h-[50px] w-full gap-0.5 rounded-lg bg-well-950 p-[3px] inset-ring inset-ring-ink-faint aria-[invalid=true]:inset-ring-status-blocked md:min-h-11 data-wrap:flex-wrap';
 
 /*
  * Segment text is 14/20 at 500 in sentence case (a provider's values keep their
@@ -63,14 +65,56 @@ export type SegmentedOption<T extends string> = {
  * A field track whose labels run past a word (the Seeds Show, a task's
  * Grooming): on a phone each segment is sized to its label with 6 of padding a
  * side, the row still spanning the field (DESIGN.md, A form). The label sits
- * in a box at least 32 wide, so no segment is narrower than 44; when the row
- * cannot hold every label on one line (a 320 phone), a label wraps to two
- * lines inside its 44 tall segment, and none shrinks below its longest word,
- * so nothing clips. From `md` up the segments share the track equally.
+ * in a box at least 32 px wide, so no segment is narrower than the 44 tap
+ * target; the floor is in px, as a tap target is, so it does not grow with the
+ * text size. When the row cannot hold every label on one line (a 320 phone), a
+ * label wraps to two lines inside its 44 tall segment, and none shrinks below
+ * its longest word, so nothing clips. When even that cannot fit (200% text on
+ * a phone), the track wraps onto more rows (`useWrapWhenCrowded`), each
+ * segment still 44 tall, and the track grows to hold a label that wraps to two
+ * lines. From `md` up the segments share the track equally.
  */
-const FIT_SEGMENT_CLASS = 'min-w-min flex-auto whitespace-normal py-0 px-1.5 md:flex-1 md:px-3';
+const FIT_SEGMENT_CLASS =
+  'min-h-[44px] min-w-min flex-auto whitespace-normal py-0 px-1.5 md:min-h-[38px] md:flex-1 md:px-3';
 
-const FIT_LABEL_CLASS = 'inline-block min-w-8 text-balance';
+const FIT_LABEL_CLASS = 'inline-block min-w-[32px] text-balance';
+
+/*
+ * Wraps a `fit` track onto more rows only when its segments, each at its
+ * longest word, overflow one row. It measures the one-row layout each time the
+ * track or a segment resizes, before paint, so the track never shows it.
+ */
+function useWrapWhenCrowded(track: RefObject<HTMLDivElement | null>, enabled: boolean) {
+  useLayoutEffect(() => {
+    const element = track.current;
+    if (!enabled || element === null || typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    const decide = () => {
+      element.removeAttribute('data-wrap');
+      if (element.scrollWidth > element.clientWidth + 0.5) {
+        element.setAttribute('data-wrap', '');
+      }
+    };
+    decide();
+    // From the observer, decide on the next frame: toggling the wrap inside the callback
+    // resizes what it observes, which the browser reports as a ResizeObserver loop.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(decide);
+    });
+    observer.observe(element);
+    for (const segment of element.children) {
+      observer.observe(segment);
+    }
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      element.removeAttribute('data-wrap');
+    };
+  }, [track, enabled]);
+}
 
 const MONO_SEGMENT_CLASS = 'font-mono [font-size-adjust:var(--mono-adjust)]';
 
@@ -125,8 +169,11 @@ export function SegmentedControl<T extends string>({
   /** Per-segment overrides (e.g. the authoring sheet's pill-shaped, mixed-case type selector). */
   segmentClassName?: string;
 }) {
+  const track = useRef<HTMLDivElement>(null);
+  useWrapWhenCrowded(track, fit && size === 'field');
   return (
     <SdkSegmentedControl<T>
+      ref={track}
       // Inside a Form sheet field, UI SDK's Field also ties the group to the field's label.
       aria-label={ariaLabel}
       value={value}

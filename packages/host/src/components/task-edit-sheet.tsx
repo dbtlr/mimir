@@ -1,5 +1,4 @@
-import { PRIORITY_VALUES, SIZE_VALUES } from '@mimir/contract';
-import type { EngineNode, EngineTree, Grooming, Priority, Size } from '@mimir/contract';
+import type { EngineNode, EngineTree, Grooming } from '@mimir/contract';
 
 import { useGroom } from '../api/node-mutations';
 import { nodeQuery } from '../api/node-queries';
@@ -21,6 +20,7 @@ import type { FinalFocus } from './patterns/opener';
 import { useOpeningKey } from './patterns/opening';
 import type { PickerRecord } from './patterns/record-picker';
 import { DescriptionField, SummaryField, TagsField, TitleField } from './record-edit-fields';
+import { PriorityField, SizeField } from './signal-fields';
 import { SegmentedControl } from './ui/segmented-control';
 import type { SegmentedOption } from './ui/segmented-control';
 
@@ -32,18 +32,6 @@ import type { SegmentedOption } from './ui/segmented-control';
  * through its own write; a Save that partly fails keeps the sheet open on the
  * fields that did not save, and what did joins the snapshot.
  */
-
-const NONE = 'none';
-
-const SIZE_OPTIONS: readonly SegmentedOption<Size | typeof NONE>[] = [
-  { label: 'None', value: NONE },
-  ...SIZE_VALUES.map((size) => ({ label: capitalized(size), value: size })),
-];
-
-const PRIORITY_OPTIONS: readonly SegmentedOption<Priority | typeof NONE>[] = [
-  { label: 'None', value: NONE },
-  ...PRIORITY_VALUES.map((priority) => ({ label: priority, mono: true, value: priority })),
-];
 
 const GROOMING_OPTIONS: readonly SegmentedOption<Grooming>[] = GROOMING_ORDER.map((state) => ({
   label: capitalized(GROOMING_META[state].label),
@@ -133,30 +121,20 @@ function TaskEditForm({ node, tree, open, onClose, finalFocus, offline }: TaskEd
         error={error('description')}
       />
       <FormGroup title="Planning">
-        <FormField label="Size" choice error={error('size')}>
-          <SegmentedControl
-            size="field"
-            fit
-            ariaLabel="Size"
-            options={SIZE_OPTIONS}
-            value={draft.size ?? NONE}
-            onChange={(value) => {
-              change({ size: value === NONE ? null : value });
-            }}
-          />
-        </FormField>
-        <FormField label="Priority" choice error={error('priority')}>
-          <SegmentedControl
-            size="field"
-            fit
-            ariaLabel="Priority"
-            options={PRIORITY_OPTIONS}
-            value={draft.priority ?? NONE}
-            onChange={(value) => {
-              change({ priority: value === NONE ? null : value });
-            }}
-          />
-        </FormField>
+        <SizeField
+          value={draft.size}
+          onChange={(size) => {
+            change({ size });
+          }}
+          error={error('size')}
+        />
+        <PriorityField
+          value={draft.priority}
+          onChange={(priority) => {
+            change({ priority });
+          }}
+          error={error('priority')}
+        />
         {draft.grooming !== null && (
           <FormField label="Grooming" choice error={error('grooming')}>
             <SegmentedControl
