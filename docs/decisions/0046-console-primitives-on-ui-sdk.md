@@ -52,7 +52,8 @@ injects.
 - Only `components/ui` imports `@ui-sdk/*`. A lint rule enforces this, so an
   import anywhere else fails `verify`.
 - The plain parts are `ActionButton`, `IconButton`, `Badge`, `Card`, the
-  icons, and `Skeleton`. A feature uses them directly, for example for a
+  icons, `Skeleton`, and the status parts (`StatusDot`, `StatusWord`,
+  `StatusBadge`, `LaneBadge`; MMR-747). A feature uses them directly, for example for a
   one-tap action. A feature never builds an overlay or an input from a
   primitive itself; it uses the pattern for that kind of input.
 - A feature that needs a shape no pattern provides adds the pattern to ADR

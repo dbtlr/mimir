@@ -13,9 +13,8 @@ import { FeedSection } from '../components/patterns/feed/section-head';
 import { ShippedSummary } from '../components/patterns/feed/shipped-summary';
 import type { ShippedDay } from '../components/patterns/feed/shipped-summary';
 import { SizeBadge, StaleBadge } from '../components/signal-badges';
-import { StatusBadge, StatusWord } from '../components/status-badge';
-import { StatusDot } from '../components/status-dot';
 import { ActionButton } from '../components/ui/action-button';
+import { StatusBadge, StatusWord } from '../components/ui/status-badge';
 import { nodeLink } from '../lib/record-url';
 import { seedShowLink } from '../lib/seed-list';
 import { presetLink } from '../lib/task-list';
@@ -118,15 +117,13 @@ function finished(id: string, status: Status, title: string, time: string, absor
     <FinishedRow
       key={id}
       to={nodeLink(id)}
-      dot={<StatusDot status={status} />}
-      status={status === 'abandoned' ? 'Abandoned' : 'Done'}
+      status={status}
       title={title}
       time={time}
-      note={
+      reason={
         absorbedBy === undefined ? undefined : (
           <>
-            <StatusWord>Abandoned</StatusWord>: absorbed by{' '}
-            <span className="font-mono">{absorbedBy}</span>
+            absorbed by <span className="font-mono">{absorbedBy}</span>
           </>
         )
       }

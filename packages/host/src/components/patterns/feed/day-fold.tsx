@@ -1,9 +1,13 @@
+import type { StatusWord as Status } from '@mimir/contract';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactElement, ReactNode, Ref } from 'react';
 
 import { cn } from '../../../lib/cn';
+import { STATUS_META } from '../../../lib/status';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '../../ui/collapsible';
+import { StatusWord } from '../../ui/status-badge';
+import { StatusDot } from '../../ui/status-dot';
 import { FEED_FOCUS_RING } from './link';
 import type { FeedLink } from './link';
 import { ShowMoreButton } from './show-more';
@@ -24,12 +28,26 @@ type FinishedRowBase = {
   time: string;
 };
 
+/** An abandoned row's second line: its bright status word, then the reason; other rows have none. */
+function abandonedLine(status: Status, reason: ReactNode): ReactNode {
+  if (status !== 'abandoned') {
+    return undefined;
+  }
+  return reason === undefined ? (
+    <StatusWord>{STATUS_META[status].label}</StatusWord>
+  ) : (
+    <>
+      <StatusWord>{STATUS_META[status].label}</StatusWord>: {reason}
+    </>
+  );
+}
+
 /**
  * One finished row: the status dot, the title (demoted to ink-dim, two lines
- * at most on a phone and one on desktop), and the time in mono. `status` leads
- * the row's accessible name on every row, so done and abandoned rows read
- * alike. An abandoned row's `note` is its second line: the feature's
- * StatusWord, then the reason.
+ * at most on a phone and one on desktop), and the time in mono. The row draws
+ * its own dot from `status`, and the status's display label leads its
+ * accessible name on every row, so done and abandoned rows read alike. An
+ * abandoned row's second line is the bright StatusWord, then the `reason`.
  *
  * The `artifact` option (MMR-725) is a record frozen that day rather than work
  * that finished: no dot, its title in ink-bright, wrapping, and `meta` as a
@@ -40,12 +58,10 @@ export function FinishedRow(
     (
       | {
           variant?: 'finished';
-          /** The status dot, from the feature. */
-          dot: ReactNode;
-          /** The status's display label ("Done", "Abandoned"), read before the title. */
-          status: string;
-          /** A second line: an abandoned row's status word and its reason. */
-          note?: ReactNode;
+          /** The finished status: it sets the dot and the label read before the title. */
+          status: Status;
+          /** Why an abandoned row was abandoned, after its status word on the second line. */
+          reason?: ReactNode;
         }
       | {
           variant: 'artifact';
@@ -55,7 +71,7 @@ export function FinishedRow(
     ),
 ) {
   const artifact = props.variant === 'artifact';
-  const second = artifact ? props.meta : props.note;
+  const second = artifact ? props.meta : abandonedLine(props.status, props.reason);
   return (
     <Link
       {...props.to}
@@ -69,12 +85,12 @@ export function FinishedRow(
       {/* The dot sits in a 16 column, as the fold's chevron does, so the title
           lines up with the day label. It is hidden: the status is in words. */}
       <span aria-hidden className="mt-2 flex w-4 shrink-0 justify-center">
-        {artifact ? null : props.dot}
+        {artifact ? null : <StatusDot status={props.status} />}
       </span>
       <span className="min-w-0 flex-1">
         {!artifact && (
           <>
-            <span className="sr-only">{props.status}:</span>{' '}
+            <span className="sr-only">{STATUS_META[props.status].label}:</span>{' '}
           </>
         )}
         <span

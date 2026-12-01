@@ -19,9 +19,9 @@ import { FACT_LINK_CLASS, Fact, FactMono, Facts } from './patterns/facts';
 import { BannerFacts, BannerLabel, BannerText, StateBanner } from './patterns/state-banner';
 import { recordTrail } from './record-head';
 import { OpenEndedBadge, StaleBadge } from './signal-badges';
-import { StatusBadge } from './status-badge';
-import { StatusDot } from './status-dot';
 import { Badge } from './ui/badge';
+import { StatusBadge } from './ui/status-badge';
+import { StatusDot } from './ui/status-dot';
 import { DetailsSection, RelationRow } from './work-page';
 
 /*

@@ -34,8 +34,8 @@ import {
   projectStatusWord,
   usePinToggle,
 } from './project-options';
-import { StatusDot } from './status-dot';
 import { ChevronDownIcon, ChevronRightIcon } from './ui/icons';
+import { StatusDot } from './ui/status-dot';
 
 /** The picker heads the project and All projects contexts; Settings has none. */
 type WorkContext = Exclude<SidebarContext, { kind: 'settings' }>;

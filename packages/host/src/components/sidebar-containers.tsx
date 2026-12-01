@@ -16,9 +16,9 @@ import { STATUS_META } from '../lib/status';
 import { useArchivedProject } from '../lib/use-archived-project';
 import type { ContainerTally } from '../lib/work-page';
 import { ROW_CURRENT, ROW_HOLDS, SIDEBAR_ROW } from './sidebar-selection';
-import { StatusDot } from './status-dot';
 import { ChevronRightIcon } from './ui/icons';
 import { Skeleton } from './ui/skeleton';
+import { StatusDot } from './ui/status-dot';
 
 /*
  * The sidebar's container list (ADR 0013, MMR-730 refinement): a link to the

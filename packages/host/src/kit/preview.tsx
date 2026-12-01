@@ -6,8 +6,8 @@ import { PreviewRelation } from '../components/patterns/feed/preview-panel';
 import type { Preview } from '../components/patterns/feed/preview-panel';
 import { SeedKindChip } from '../components/seed-kind-chip';
 import { SizeBadge } from '../components/signal-badges';
-import { LaneBadge, StatusBadge, StatusWord } from '../components/status-badge';
 import { ActionButton } from '../components/ui/action-button';
+import { LaneBadge, StatusBadge, StatusWord } from '../components/ui/status-badge';
 import { nodeLink, seedLink } from '../lib/record-url';
 import { Section } from './section';
 

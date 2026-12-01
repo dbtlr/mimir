@@ -24,10 +24,9 @@ import {
 } from '../components/patterns/list-page';
 import { ProjectFrame } from '../components/project-frame';
 import { SizeBadge, StaleBadge } from '../components/signal-badges';
-import { StatusBadge, StatusWord } from '../components/status-badge';
-import { StatusDot } from '../components/status-dot';
 import { TaskFilterSheet } from '../components/task-filter-sheet';
 import { Skeleton } from '../components/ui/skeleton';
+import { StatusBadge } from '../components/ui/status-badge';
 import { foldByDay } from '../lib/day-folds';
 import { visibleGrooming } from '../lib/grooming';
 import { projectKeyOf } from '../lib/project-key';
@@ -134,16 +133,13 @@ function groupLive(
 
 /** One finished task as a fold's row: its dot, title, and time; an abandoned one says so. */
 function finishedRow(node: EngineNode, zone: string): ReactElement {
-  const label = STATUS_META[node.status].label;
   return (
     <FinishedRow
       key={node.id}
       to={nodeLink(node.id)}
-      dot={<StatusDot status={node.status} />}
-      status={label}
+      status={node.status}
       title={node.title}
       time={shippedTime(finishedAt(node), zone)}
-      note={node.status === 'abandoned' ? <StatusWord>{label}</StatusWord> : undefined}
     />
   );
 }

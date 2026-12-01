@@ -12,12 +12,12 @@ import { PHONE_TOUCH_TARGET } from '../lib/touch-target';
 import { BrowserRow } from './browser-list';
 import { MetaPart } from './meta-part';
 import { OpenInT3 } from './open-in-t3';
-import { StatusWord } from './status-badge';
-import { StatusDot } from './status-dot';
 import { StopRunDialog } from './stop-run-dialog';
 import type { StopTarget } from './stop-run-dialog';
 import { ActionButton } from './ui/action-button';
 import { Badge } from './ui/badge';
+import { StatusWord } from './ui/status-badge';
+import { StatusDot } from './ui/status-dot';
 import { RowTail } from './work-rows';
 
 /*

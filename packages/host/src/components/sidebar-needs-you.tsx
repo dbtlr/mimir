@@ -15,8 +15,8 @@ import { FEED_LINK_TEXT } from './patterns/feed/link';
 import { WayLink } from './patterns/way-link';
 import { useProjectStructure } from './sidebar-containers';
 import { SIDEBAR_ROW } from './sidebar-selection';
-import { StatusDot } from './status-dot';
 import { Skeleton } from './ui/skeleton';
+import { StatusDot } from './ui/status-dot';
 
 /*
  * The sidebar's Needs you slot (ADR 0013, MMR-804 refinement): on a project's

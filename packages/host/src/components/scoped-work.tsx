@@ -41,9 +41,9 @@ import { RowGroup } from './patterns/feed/row-group';
 import type { RowGroupRow } from './patterns/feed/row-group';
 import { FeedSection } from './patterns/feed/section-head';
 import { ListFold } from './patterns/list-page';
-import { StatusBadge } from './status-badge';
-import { StatusDot } from './status-dot';
 import { Skeleton } from './ui/skeleton';
+import { StatusBadge } from './ui/status-badge';
+import { StatusDot } from './ui/status-dot';
 import { AgentFacts, AgentNowRow, useRowStop } from './work-sections';
 
 /*
@@ -205,8 +205,7 @@ function ShippedTaskRow({ row, zone }: { row: ShippedTask; zone: string }) {
   return (
     <FinishedRow
       to={nodeLink(row.task.id)}
-      dot={<StatusDot status={row.task.status} />}
-      status={STATUS_META[row.task.status].label}
+      status={row.task.status}
       title={row.task.title}
       time={shippedDay(row.finishedAt, zone)}
     />

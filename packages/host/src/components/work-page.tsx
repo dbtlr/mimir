@@ -41,9 +41,9 @@ import type { RecordTab } from './patterns/record-tabs';
 import { ProjectEditSheet } from './project-edit-sheet';
 import { RECORD_TYPE_LABEL, RecordMore, moreEntries, recordTrail } from './record-head';
 import { ScopedWork } from './scoped-work';
-import { StatusBadge, StatusWord } from './status-badge';
-import { StatusDot } from './status-dot';
 import { Skeleton } from './ui/skeleton';
+import { StatusBadge, StatusWord } from './ui/status-badge';
+import { StatusDot } from './ui/status-dot';
 
 /*
  * The work page (ADR 0013, MMR-467, MMR-492, MMR-726, and MMR-727
