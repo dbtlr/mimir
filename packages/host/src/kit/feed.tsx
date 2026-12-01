@@ -17,6 +17,8 @@ import { StatusBadge, StatusWord } from '../components/status-badge';
 import { StatusDot } from '../components/status-dot';
 import { ActionButton } from '../components/ui/action-button';
 import { nodeLink } from '../lib/record-url';
+import { seedShowLink } from '../lib/seed-list';
+import { presetLink } from '../lib/task-list';
 import { Section } from './section';
 
 /*
@@ -101,23 +103,12 @@ const PROJECT_ROWS: RowGroupRow[] = [
   },
 ];
 
-/** A Tasks list preset door, as Home's spare-minute rows open them. */
-const preset = (key: string, show: string) => ({
-  params: { key },
-  search: { show },
-  to: '/p/$key/tasks' as const,
-});
-
 /** Home's spare-minute rows (MMR-753): doors where one project holds the count, plain rows where it spans projects. */
 const SPARE_MINUTE: RowGroupRow[] = [
-  { count: 15, name: 'To groom', to: preset('MMR', 'to-groom') },
-  {
-    count: 12,
-    name: 'Seeds to triage',
-    to: { params: { key: 'MMR' }, search: { show: 'to-triage' }, to: '/p/$key/seeds' },
-  },
-  { count: 0, name: 'Ready to start', to: preset('MMR', 'ready') },
-  { count: 44, name: 'Going cold', to: preset('MMR', 'going-cold') },
+  { count: 15, name: 'To groom', to: presetLink('MMR', 'to-groom') },
+  { count: 12, name: 'Seeds to triage', to: seedShowLink('MMR', 'to-triage') },
+  { count: 0, name: 'Ready to start', to: presetLink('MMR', 'ready') },
+  { count: 44, name: 'Going cold', to: presetLink('MMR', 'going-cold') },
   { count: 3, name: 'Waiting on others' },
   { count: 2, name: 'Doctor findings' },
 ];
