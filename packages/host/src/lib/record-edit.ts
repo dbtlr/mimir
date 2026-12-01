@@ -36,11 +36,33 @@ export type RecordWrite<Field extends string> =
   | MoveWrite
   | GroomWrite;
 
-/** A field a write's error shows under: a content field, or the field of its own kind. */
-export type WriteField<Field extends string> = Field | 'tags' | 'parent' | 'grooming';
+/**
+ * The field a write's error shows under: a content write's own fields, or the
+ * field of its kind. Over a record type's writes, only the fields it edits.
+ */
+export type WriteField<Write> =
+  Write extends ContentWrite<infer Field>
+    ? Field
+    : Write extends TagWrite
+      ? 'tags'
+      : Write extends MoveWrite
+        ? 'parent'
+        : Write extends GroomWrite
+          ? 'grooming'
+          : never;
 
 /** What the drafts share: their tags, which every record type edits. */
 export type RecordDraft = { tags: string[] };
+
+/**
+ * The writes a draft's snapshot takes: a move only into a draft that holds a
+ * parent, and a grooming change only into one that holds grooming.
+ */
+type SettledWrite<Draft> =
+  | ContentWrite<keyof Draft & string>
+  | TagWrite
+  | (Draft extends { parent: string | null } ? MoveWrite : never)
+  | (Draft extends { grooming: Grooming | null } ? GroomWrite : never);
 
 /** One-line text as the Engine stores it: trimmed, and empty as null. */
 export function line(text: string): string | null {
@@ -107,17 +129,20 @@ export function tagWrites(before: readonly string[], after: readonly string[]): 
 }
 
 /** The snapshot once `saved` has landed: each saved write's values join it. */
-export function settleWrites<Draft extends RecordDraft, Field extends keyof Draft & string>(
+export function settleWrites<Draft extends RecordDraft>(
   before: Draft,
   after: Draft,
-  saved: readonly RecordWrite<Field>[],
+  saved: readonly SettledWrite<Draft>[],
 ): Draft {
   const next: Draft = { ...before, tags: [...before.tags] };
+  // A move and a grooming change each set a field only the drafts that take them hold.
+  let moved: { parent: string } | undefined;
+  let groomed: { grooming: Grooming } | undefined;
   for (const write of saved) {
     switch (write.kind) {
       case 'content': {
         for (const field of write.touched) {
-          Object.assign(next, { [field]: after[field] });
+          next[field] = after[field];
         }
         break;
       }
@@ -130,11 +155,11 @@ export function settleWrites<Draft extends RecordDraft, Field extends keyof Draf
         break;
       }
       case 'move': {
-        Object.assign(next, { parent: write.to });
+        moved = { parent: write.to };
         break;
       }
       case 'groom': {
-        Object.assign(next, { grooming: write.state });
+        groomed = { grooming: write.state };
         break;
       }
       default: {
@@ -143,7 +168,7 @@ export function settleWrites<Draft extends RecordDraft, Field extends keyof Draf
       }
     }
   }
-  return next;
+  return { ...next, ...moved, ...groomed };
 }
 
 /** A refusal's reason, without its closing stop, to sit inside a sentence. */
@@ -168,11 +193,16 @@ function namedField<Field extends string>(
  * unreachable) asks for another Save. `words` names each content field as a
  * refusal would.
  */
-export function recordWriteError<Field extends string>(
-  write: RecordWrite<Field>,
+export function recordWriteError<Field extends string, Write extends RecordWrite<Field>>(
+  write: Write,
   error: unknown,
   words: Record<Field, string>,
-): { field: WriteField<Field>; message: string } {
+): { field: WriteField<Write>; message: string };
+export function recordWriteError(
+  write: RecordWrite<string>,
+  error: unknown,
+  words: Record<string, string>,
+): { field: string; message: string } {
   const reason = reasonOf(error);
   const again = (act: string) => (isEngineRefusal(error) ? '' : ` Save again to ${act}.`);
   switch (write.kind) {

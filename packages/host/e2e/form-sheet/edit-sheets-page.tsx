@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+import { ContainerEditSheet } from '../../src/components/container-edit-sheet';
+import { ProjectEditSheet } from '../../src/components/project-edit-sheet';
 import { SeedFilterSheet } from '../../src/components/seed-filter-sheet';
 import { TaskEditSheet } from '../../src/components/task-edit-sheet';
-import { engineTree } from '../../src/test/engine-fixtures';
-import { engineTask } from '../../src/test/node-fixtures';
+import { engineNode, engineProject, engineTree } from '../../src/test/engine-fixtures';
+import { engineTag, engineTask } from '../../src/test/node-fixtures';
 
 const client = new QueryClient();
 
@@ -16,6 +18,24 @@ const TODO = engineTask({
   title: 'Add the SQLite dialect',
 });
 
+/** A phase, so the container sheet shows Completion, Target, and Parent. */
+const PHASE = engineNode({
+  id: 'MMR-2',
+  parent: 'MMR-1',
+  status: 'ready',
+  title: 'SQLite',
+  type: 'phase',
+});
+
+/** A project with every field its sheet holds filled. */
+const PROJECT = engineProject({
+  description: 'The work tool: tasks, the work hierarchy, and frozen artifacts.',
+  id: 'MMR',
+  remote: 'github.com/dbtlr/mimir',
+  tags: [engineTag('core')],
+  title: 'Mimir',
+});
+
 /** The project's outline, for the Parent picker. The harness's host refuses every write, so a move fails. */
 const TREE = engineTree({ id: 'MMR', status: 'in_progress', title: 'Mimir', type: 'project' }, [
   engineTree({ id: 'MMR-1', status: 'ready', title: 'Backends', type: 'initiative' }, [
@@ -26,14 +46,24 @@ const TREE = engineTree({ id: 'MMR', status: 'in_progress', title: 'Mimir', type
 
 const close = () => undefined;
 
-/** The Seeds Filter or a task's edit sheet, open: the sheets that hold a `fit` Segmented track. */
-export function EditSheetsPage({ sheet }: { sheet: 'seed-filter' | 'task-edit' }) {
+export type EditSheet = 'seed-filter' | 'task-edit' | 'container-edit' | 'project';
+
+/**
+ * An edit sheet, open: the Seeds Filter, or a task's, phase's, or project's
+ * edit sheet. The first three hold a `fit` Segmented track; the project's is
+ * the short body the focus and style checks measure.
+ */
+export function EditSheetsPage({ sheet }: { sheet: EditSheet }) {
   if (sheet === 'seed-filter') {
     return <SeedFilterSheet open onClose={close} seeds={[]} search={{}} onApply={close} />;
   }
   return (
     <QueryClientProvider client={client}>
-      <TaskEditSheet open onClose={close} node={TODO} tree={TREE} />
+      {sheet === 'task-edit' && <TaskEditSheet open onClose={close} node={TODO} tree={TREE} />}
+      {sheet === 'container-edit' && (
+        <ContainerEditSheet open onClose={close} node={PHASE} tree={TREE} />
+      )}
+      {sheet === 'project' && <ProjectEditSheet open onClose={close} project={PROJECT} />}
     </QueryClientProvider>
   );
 }

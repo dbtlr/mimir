@@ -1,10 +1,9 @@
 import type { EngineNode } from '@mimir/contract';
 
-import { useTag, useUntag } from '../api/node-mutations';
 import { useUpdateProject } from '../api/shell-mutations';
 import { PROJECT_EDIT, projectDraft, projectSaveWaits } from '../lib/project-edit';
 import type { ProjectWrite } from '../lib/project-edit';
-import { useRecordEdit } from '../lib/use-record-edit';
+import { useNodeWrites, useRecordEdit } from '../lib/use-record-edit';
 import { FormField, FormGroup, FormSheet, FormTextInput } from './patterns/form-sheet';
 import type { FinalFocus } from './patterns/opener';
 import { useOpeningKey } from './patterns/opening';
@@ -31,34 +30,15 @@ export function ProjectEditSheet(props: ProjectEditSheetProps) {
 
 function ProjectEditForm({ project, open, onClose, finalFocus }: ProjectEditSheetProps) {
   // The sheet reports each failure on its field and in its footer, so its writes raise no toast.
-  const quiet = { silent: true };
-  const update = useUpdateProject(project.id, quiet);
-  // A project key is a tag target, as a node id is.
-  const tag = useTag(project.id, quiet);
-  const untag = useUntag(project.id, quiet);
+  const update = useUpdateProject(project.id, { silent: true });
+  // The project's content and remote updates are its own; its tag changes are a node's.
+  const sendNode = useNodeWrites(project.id);
   const { draft, change, error, sheet } = useRecordEdit({
     initial: () => projectDraft(project),
     model: PROJECT_EDIT,
-    send,
+    send: (write: ProjectWrite) =>
+      write.kind === 'content' ? update.mutateAsync(write.fields) : sendNode(write),
   });
-
-  function send(write: ProjectWrite): Promise<unknown> {
-    switch (write.kind) {
-      case 'content': {
-        return update.mutateAsync(write.fields);
-      }
-      case 'tag': {
-        return tag.mutateAsync(write.name);
-      }
-      case 'untag': {
-        return untag.mutateAsync(write.name);
-      }
-      default: {
-        const exhaustive: never = write;
-        return exhaustive;
-      }
-    }
-  }
 
   return (
     <FormSheet
@@ -100,7 +80,7 @@ function ProjectEditForm({ project, open, onClose, finalFocus }: ProjectEditShee
         <FormField
           label="Remote"
           optional
-          help="The git remote agents read this project’s code from."
+          help="A clone URL, such as git@github.com:owner/repo.git. Agents read the project’s code from it."
           error={error('remote')}
         >
           <FormTextInput

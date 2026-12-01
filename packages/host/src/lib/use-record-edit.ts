@@ -1,7 +1,9 @@
 import { useState } from 'react';
 
 import { useInvalidateOnWrite } from '../api/mutations';
-import type { EditModel } from './record-edit';
+import { useMoveNode, useTag, useUntag, useUpdateNode } from '../api/node-mutations';
+import type { UpdateNodeInput } from '../api/node-mutations';
+import type { ContentWrite, EditModel, MoveWrite, TagWrite } from './record-edit';
 
 /** What a Save that partly failed left: each failed field's error, the footer note, and whether any of it saved. */
 type Outcome<Field extends string> = {
@@ -103,5 +105,42 @@ export function useRecordEdit<Draft extends object, Write, Field extends string>
       noteTone: 'error' as const,
       onCommit: save,
     },
+  };
+}
+
+/** A write every node's sheet sends the same way: its content update, a tag change, or a move. */
+export type NodeWrite = ContentWrite<string, UpdateNodeInput> | TagWrite | MoveWrite;
+
+/**
+ * Sends the node `id`'s content, tag, untag, and move writes for an edit
+ * sheet. Each runs `silent`: the sheet reports each failure on its field and
+ * in its footer, so its writes raise no toast. A project's tags go through it
+ * too, since a project key is a tag target as a node id is.
+ */
+export function useNodeWrites(id: string): (write: NodeWrite) => Promise<unknown> {
+  const quiet = { silent: true };
+  const update = useUpdateNode(id, quiet);
+  const tag = useTag(id, quiet);
+  const untag = useUntag(id, quiet);
+  const move = useMoveNode(id, quiet);
+  return (write) => {
+    switch (write.kind) {
+      case 'content': {
+        return update.mutateAsync(write.fields);
+      }
+      case 'tag': {
+        return tag.mutateAsync(write.name);
+      }
+      case 'untag': {
+        return untag.mutateAsync(write.name);
+      }
+      case 'move': {
+        return move.mutateAsync(write.to);
+      }
+      default: {
+        const exhaustive: never = write;
+        return exhaustive;
+      }
+    }
   };
 }

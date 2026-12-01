@@ -596,7 +596,8 @@ export function FormGroup({
         {title}
       </h3>
       {prose}
-      {children}
+      {/* The heading sits 20 above its first field; one field and the next, 24 (DESIGN.md, A form). */}
+      <div className="flex flex-col gap-6">{children}</div>
     </section>
   );
 }

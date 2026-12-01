@@ -1,3 +1,4 @@
+import { MimirError } from '@mimir/contract';
 import type { EngineNode } from '@mimir/contract';
 import { QueryClient } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
@@ -123,7 +124,7 @@ describe('project edit sheet: opening and fields', () => {
     expect(remote).toHaveValue('github.com/owner/mimir');
     expect(remote).toHaveClass('font-mono');
     expect(remote).toHaveAccessibleDescription(
-      'The git remote agents read this project’s code from.',
+      'A clone URL, such as git@github.com:owner/repo.git. Agents read the project’s code from it.',
     );
     expect(sheet.querySelector('[aria-label="Remove core"]')).not.toBeNull();
     expect(within(sheet).queryByRole('textbox', { name: /Summary/ })).toBeNull();
@@ -155,7 +156,7 @@ describe('project edit sheet: Save', () => {
     expect(tag).not.toHaveBeenCalled();
   });
 
-  it('sends the name, description, and remote in one update', async () => {
+  it('sends the name and description in one update, and the remote in its own', async () => {
     const sheet = await openSheet();
     const title = within(sheet).getByRole('textbox', { name: 'Title' });
     await userEvent.clear(title);
@@ -165,18 +166,46 @@ describe('project edit sheet: Save', () => {
     await userEvent.type(description, 'New prose.');
     const remote = within(sheet).getByRole('textbox', { name: /Remote/ });
     await userEvent.clear(remote);
-    await userEvent.type(remote, 'github.com/owner/norn');
+    await userEvent.type(remote, 'git@github.com:owner/norn.git');
     await save(sheet);
 
     await closed();
-    expect(vi.mocked(updateProject).mock.calls.map(([o]) => o.data)).toStrictEqual([
-      {
-        description: 'New prose.',
-        id: 'MMR',
-        name: 'Mimir 2',
-        remote: 'github.com/owner/norn',
-      },
+    expect(vi.mocked(updateProject).mock.calls.map(([o]) => o.data)).toEqual([
+      { description: 'New prose.', id: 'MMR', name: 'Mimir 2' },
+      { id: 'MMR', remote: 'git@github.com:owner/norn.git' },
     ]);
+  });
+
+  it('saves the title when the Engine refuses the remote, and shows the refusal’s hint under Remote', async () => {
+    const sheet = await openSheet();
+    vi.mocked(updateProject).mockImplementation(async ({ data }) => {
+      if (data.remote !== undefined) {
+        throw new MimirError(
+          'validation',
+          'not a Git remote: "github.com/owner/mimir2"',
+          'use the clone URL, such as git@github.com:owner/repo.git or https://github.com/owner/repo',
+        );
+      }
+      return MIMIR;
+    });
+    const title = within(sheet).getByRole('textbox', { name: 'Title' });
+    await userEvent.clear(title);
+    await userEvent.type(title, 'Mimir 2');
+    await userEvent.type(within(sheet).getByRole('textbox', { name: /Remote/ }), '2');
+    await save(sheet);
+
+    await within(sheet).findByText("Title saved. The remote didn't.");
+    expect(vi.mocked(updateProject).mock.calls.map(([o]) => o.data)).toContainEqual({
+      id: 'MMR',
+      name: 'Mimir 2',
+    });
+    const remote = within(sheet).getByRole('textbox', { name: /Remote/ });
+    expect(remote).toHaveAttribute('aria-invalid', 'true');
+    expect(remote).toHaveAccessibleDescription(
+      expect.stringContaining(
+        'Not saved: not a Git remote: "github.com/owner/mimir2". Use the clone URL, such as git@github.com:owner/repo.git or https://github.com/owner/repo.',
+      ),
+    );
   });
 
   it('clears an emptied remote and description with null, and leaves the name alone', async () => {
@@ -186,10 +215,10 @@ describe('project edit sheet: Save', () => {
     await save(sheet);
 
     await closed();
-    expect(updateProject).toHaveBeenCalledOnce();
-    const { data } = vi.mocked(updateProject).mock.calls[0]![0];
-    expect(data).toMatchObject({ description: null, id: 'MMR', remote: null });
-    expect(data.name).toBeUndefined();
+    expect(vi.mocked(updateProject).mock.calls.map(([o]) => o.data)).toEqual([
+      { description: null, id: 'MMR' },
+      { id: 'MMR', remote: null },
+    ]);
   });
 
   it('untags a removed chip through the tag call, with the project key as the id', async () => {
@@ -263,6 +292,26 @@ describe('Archive project in More (ADR 0015, MMR-794)', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/');
     });
+  });
+
+  it('holds a second Archive project while the first is in flight, even in the same task', async () => {
+    await openProject();
+    vi.mocked(archive).mockReturnValue(Promise.withResolvers<never>().promise);
+    await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
+    const row = await screen.findByText('Archive project', {
+      selector: 'button, [role="menuitem"]',
+    });
+
+    await act(async () => {
+      row.click();
+      row.click();
+    });
+
+    expect(archive).toHaveBeenCalledOnce();
+    await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
+    await expect(
+      screen.findByText('Archive project', { selector: 'button, [role="menuitem"]' }),
+    ).resolves.toBeDisabled();
   });
 
   it('Undo on the Notice unarchives the project', async () => {

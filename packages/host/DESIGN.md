@@ -234,7 +234,7 @@ only inside compact chips and menus (existing, `gap-1.5`); forms do not use it.
 | One group and the next | 32, a `line` hairline, then 24 | **adopted (MMR-743)** |
 | Group heading (ink-bright 16/600) and its first label (ink 14/500) | 20, line box to line box. A collapsible heading is a 44 (phone) or 36 (desktop) button; its extra height is pulled back so the visible 20 holds | **adopted (MMR-743)** |
 | Group heading and its explanation paragraph | 12, line box to line box: the paragraph belongs to the heading more tightly than a field does | **adopted (MMR-743)** |
-| Help line and the button it explains (Archive) | 16 | **adopted (MMR-743)** |
+| Help line and the button it explains | 16 | **adopted (MMR-743)** |
 
 Help is not bound by a narrow control: it starts 8 below the control and
 wraps at the 440 help measure, not the control's edge.
@@ -352,9 +352,8 @@ header, footer, edges, and phone height: see Feed blocks, Preview panel.
 A Toast floats; it is never mistaken for a card in the list below it. It
 takes a menu's surface but a deeper shadow than a menu, with a `line-bright`
 edge where a card has `line`, so it reads above the page without a scrim.
-The page it appears on is the page the console lands on: after Archive, the
-next project's page, where the archived project's name appears only in the
-Toast.
+The page it appears on is the page the console lands on: after Archive
+project, Home, where the archived project's name appears only in the Toast.
 
 **Content under a Notice.** A Notice floats over whatever is beneath it, and
 the page does not move or pad for it. On a phone it covers the top of the

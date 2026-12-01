@@ -1,15 +1,13 @@
 import type { EngineNode, EngineTree } from '@mimir/contract';
 
-import { useMoveNode, useTag, useUntag, useUpdateNode } from '../api/node-mutations';
 import {
   CONTAINER_EDIT,
   containerDraft,
   containerSaveWaits,
   containerSummaryError,
 } from '../lib/container-edit';
-import type { ContainerWrite } from '../lib/container-edit';
 import { homeOptions } from '../lib/parent-options';
-import { useRecordEdit } from '../lib/use-record-edit';
+import { useNodeWrites, useRecordEdit } from '../lib/use-record-edit';
 import {
   FormField,
   FormGroup,
@@ -60,38 +58,11 @@ export function ContainerEditSheet(props: ContainerEditSheetProps) {
 
 function ContainerEditForm({ node, tree, open, onClose, finalFocus }: ContainerEditSheetProps) {
   const phase = node.type === 'phase';
-  // The sheet reports each failure on its field and in its footer, so its writes raise no toast.
-  const quiet = { silent: true };
-  const update = useUpdateNode(node.id, quiet);
-  const tag = useTag(node.id, quiet);
-  const untag = useUntag(node.id, quiet);
-  const move = useMoveNode(node.id, quiet);
   const { draft, change, error, sheet } = useRecordEdit({
     initial: () => containerDraft(node),
     model: CONTAINER_EDIT,
-    send,
+    send: useNodeWrites(node.id),
   });
-
-  function send(write: ContainerWrite): Promise<unknown> {
-    switch (write.kind) {
-      case 'content': {
-        return update.mutateAsync(write.fields);
-      }
-      case 'tag': {
-        return tag.mutateAsync(write.name);
-      }
-      case 'untag': {
-        return untag.mutateAsync(write.name);
-      }
-      case 'move': {
-        return move.mutateAsync(write.to);
-      }
-      default: {
-        const exhaustive: never = write;
-        return exhaustive;
-      }
-    }
-  }
 
   return (
     <FormSheet

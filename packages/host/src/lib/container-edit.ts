@@ -26,9 +26,6 @@ const CONTENT_FIELDS = ['title', 'summary', 'description', 'openEnded', 'target'
 
 type ContentField = (typeof CONTENT_FIELDS)[number];
 
-/** A field of the sheet, as a write's error names the one it belongs to. */
-export type ContainerField = WriteField<ContentField>;
-
 /** What the sheet holds, as its controls hold it. An initiative shows no Target or Parent. */
 export type ContainerDraft = {
   title: string;
@@ -56,6 +53,9 @@ export function containerDraft(node: EngineNode): ContainerDraft {
 
 /** One Engine write a container's Save sends. */
 export type ContainerWrite = ContentWrite<ContentField, UpdateNodeInput> | TagWrite | MoveWrite;
+
+/** A field of the sheet, as a write's error names the one it belongs to. */
+export type ContainerField = WriteField<ContainerWrite>;
 
 /** The content update's fields that changed from `before` to `after`, as it sends them. */
 function contentChanges(before: ContainerDraft, after: ContainerDraft): UpdateNodeInput {

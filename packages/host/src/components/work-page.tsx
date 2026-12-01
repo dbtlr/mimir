@@ -80,10 +80,19 @@ function useArchiveFromMore(project: EngineNode) {
   const navigate = useNavigate();
   const archive = useArchiveProject(project.id);
   const unarchive = useUnarchiveProject(project.id);
+  // Pending shows only after a render; this holds a second activation in the same task.
+  const sent = useRef(false);
   return {
     pending: archive.isPending,
     run: () => {
+      if (sent.current) {
+        return;
+      }
+      sent.current = true;
       archive.mutate(undefined, {
+        onSettled: () => {
+          sent.current = false;
+        },
         onSuccess: () => {
           // The Notice holds for 10s, past the 5s default: with no confirm, its Undo
           // may be the nearest unarchive at the moment of archive. The archived
@@ -98,27 +107,48 @@ function useArchiveFromMore(project: EngineNode) {
   };
 }
 
+/** A project's header: ContainerHead, with Archive project below a separator in its More. */
+export function ProjectHead({ record, offline }: { record: EngineNode; offline: boolean }) {
+  const archive = useArchiveFromMore(record);
+  return (
+    <ContainerHead
+      record={record}
+      offline={offline}
+      lifecycle={[
+        {
+          disabled: offline || archive.pending,
+          key: 'archive',
+          kind: 'action',
+          label: 'Archive project',
+          onSelect: archive.run,
+        },
+      ]}
+    />
+  );
+}
+
 /**
  * A project's, initiative's, or phase's header: its trail, status, type, and
  * summary, New task as its main action, and More with what else it offers:
- * Edit, which opens the record's edit sheet, Edit direction…, and a project's
- * Archive project. A project has no summary of its own, so its description
- * stands in for one.
+ * Edit, which opens the record's edit sheet, Edit direction…, and the
+ * `lifecycle` rows (a project's Archive project, from ProjectHead). A project
+ * has no summary of its own, so its description stands in for one.
  */
 export function ContainerHead({
   record,
   tree,
   offline,
+  lifecycle,
 }: {
   record: EngineNode;
   tree?: EngineTree;
   offline: boolean;
+  lifecycle?: ActionMenuAction[];
 }) {
   const isProject = record.type === 'project';
   const projectKey = projectKeyOf(record.id);
   const [editing, setEditing] = useState<'record' | 'direction' | null>(null);
   const more = useRef<HTMLButtonElement>(null);
-  const archive = useArchiveFromMore(record);
   const subject: DirectionTarget = isProject
     ? { key: record.id, kind: 'project' }
     : { id: record.id, kind: 'node' };
@@ -142,17 +172,6 @@ export function ContainerHead({
       },
     },
   ];
-  const lifecycle: ActionMenuAction[] = isProject
-    ? [
-        {
-          disabled: offline || archive.pending,
-          key: 'archive',
-          kind: 'action',
-          label: 'Archive project',
-          onSelect: archive.run,
-        },
-      ]
-    : [];
   const closeEditing = () => {
     setEditing(null);
   };
@@ -176,7 +195,7 @@ export function ContainerHead({
             <RecordMore
               title={record.title}
               recordId={record.id}
-              entries={moreEntries([edit, lifecycle])}
+              entries={moreEntries([edit, lifecycle ?? []])}
               triggerRef={more}
             />
           </>

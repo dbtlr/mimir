@@ -62,7 +62,11 @@ export function SummaryField({ value, onChange, error }: TextFieldProps) {
   );
 }
 
-/** Description: optional prose with Write and Preview, previewed as a record page shows it. */
+/**
+ * Description: optional prose with Write and Preview. Every sheet previews it
+ * as the task page shows a description (TaskDescription); a container's
+ * Details tab sets the same Markdown at its own, smaller size.
+ */
 export function DescriptionField({ value, onChange, error }: TextFieldProps) {
   return (
     <FormField label="Description" optional error={error}>

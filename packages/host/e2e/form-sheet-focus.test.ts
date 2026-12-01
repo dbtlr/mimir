@@ -97,8 +97,10 @@ function bodyControls(page: Page, form: string): Locator[] {
   if (form === 'project') {
     return [
       page.getByRole('textbox', { name: 'Title' }),
+      page.getByRole('tab', { name: 'Write' }),
       page.getByRole('textbox', { name: /Description/ }),
-      page.getByRole('button', { name: 'Archive project' }),
+      page.getByRole('textbox', { name: /Tags/ }),
+      page.getByRole('textbox', { name: /Remote/ }),
     ];
   }
   return [
@@ -180,7 +182,9 @@ async function cutAtEnd(page: Page): Promise<string[]> {
 const SWEEP = [
   { form: 't3', heights: [280, 320, 360, 400, 440, 480, 520, 560, 640, 844], width: 390 },
   { form: 't3', heights: [400, 440, 480, 520, 560, 640, 800], width: 1280 },
-  { form: 'project', heights: [280, 300, 320, 360, 400, 480, 560, 844], width: 390 },
+  // Below 360 a phone's body is shorter than Remote with its two-line help and the
+  // field gap above it, so no end of scroll can rest the project sheet's last field whole.
+  { form: 'project', heights: [360, 400, 440, 480, 560, 844], width: 390 },
   { form: 'project', heights: [400, 440, 480, 520, 560, 640, 800], width: 1280 },
 ];
 
@@ -417,8 +421,8 @@ for (const { width, height, padding } of [
   }) => {
     const { context, page } = await openAsShown(browser, 'project', { height, width });
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('textbox', { name: 'Description' })).toBeFocused();
-    // Description shows whole at this height, so the Tab moves nothing.
+    await expect(page.getByRole('tab', { name: 'Write' })).toBeFocused();
+    // Description's Write tab shows whole at this height, so the Tab moves nothing.
     expect(await bodyScroll(page)).toBe(0);
     const body = page.locator('[data-slot=form-sheet-body]');
     const box = await body.boundingBox();

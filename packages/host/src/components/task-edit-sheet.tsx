@@ -1,13 +1,13 @@
 import { PRIORITY_VALUES, SIZE_VALUES } from '@mimir/contract';
 import type { EngineNode, EngineTree, Grooming, Priority, Size } from '@mimir/contract';
 
-import { useGroom, useMoveNode, useTag, useUntag, useUpdateNode } from '../api/node-mutations';
+import { useGroom } from '../api/node-mutations';
 import { GROOMING_META, GROOMING_ORDER } from '../lib/grooming';
 import { parentOptions } from '../lib/parent-options';
 import { capitalized } from '../lib/sentence-case';
 import { asksQuestions, saveWaits, summaryError, TASK_EDIT, taskDraft } from '../lib/task-edit';
 import type { EditWrite } from '../lib/task-edit';
-import { useRecordEdit } from '../lib/use-record-edit';
+import { useNodeWrites, useRecordEdit } from '../lib/use-record-edit';
 import {
   FormField,
   FormGroup,
@@ -78,42 +78,17 @@ export function TaskEditSheet(props: TaskEditSheetProps) {
 }
 
 function TaskEditForm({ node, tree, open, onClose, finalFocus }: TaskEditSheetProps) {
+  const sendNode = useNodeWrites(node.id);
   // The sheet reports each failure on its field and in its footer, so its writes raise no toast.
-  const quiet = { silent: true };
-  const update = useUpdateNode(node.id, quiet);
-  const tag = useTag(node.id, quiet);
-  const untag = useUntag(node.id, quiet);
-  const move = useMoveNode(node.id, quiet);
-  const groom = useGroom(node.id, quiet);
+  const groom = useGroom(node.id, { silent: true });
   const { draft, change, error, sheet } = useRecordEdit({
     initial: () => taskDraft(node),
     model: TASK_EDIT,
-    send,
+    send: (write: EditWrite) =>
+      write.kind === 'groom'
+        ? groom.mutateAsync({ note: write.note, state: write.state })
+        : sendNode(write),
   });
-
-  function send(write: EditWrite): Promise<unknown> {
-    switch (write.kind) {
-      case 'content': {
-        return update.mutateAsync(write.fields);
-      }
-      case 'tag': {
-        return tag.mutateAsync(write.name);
-      }
-      case 'untag': {
-        return untag.mutateAsync(write.name);
-      }
-      case 'move': {
-        return move.mutateAsync(write.to);
-      }
-      case 'groom': {
-        return groom.mutateAsync({ note: write.note, state: write.state });
-      }
-      default: {
-        const exhaustive: never = write;
-        return exhaustive;
-      }
-    }
-  }
 
   return (
     <FormSheet

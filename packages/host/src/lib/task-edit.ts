@@ -28,9 +28,6 @@ import type {
  * grooming change.
  */
 
-/** A field of the sheet, as a write's error names the one it belongs to. */
-export type EditField = WriteField<ContentField>;
-
 /** The fields the content update carries, in the sheet's order. */
 const CONTENT_FIELDS = [
   'title',
@@ -84,6 +81,9 @@ export type EditWrite =
   | TagWrite
   | MoveWrite
   | GroomWrite;
+
+/** A field of the sheet, as a write's error names the one it belongs to. */
+export type EditField = WriteField<EditWrite>;
 
 /** The content update's fields that changed from `before` to `after`, as it sends them. */
 function contentChanges(before: TaskDraft, after: TaskDraft): UpdateNodeInput {

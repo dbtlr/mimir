@@ -37,7 +37,7 @@ describe('project writes', () => {
     expect(writes(baseline, baseline)).toStrictEqual([]);
   });
 
-  it('sends the changed title, description, and remote in one update', () => {
+  it('sends the changed title and description in one update, and the remote in its own', () => {
     expect(
       writes(
         baseline,
@@ -45,20 +45,18 @@ describe('project writes', () => {
       ),
     ).toStrictEqual([
       {
-        fields: { description: 'New prose.', remote: 'github.com/owner/norn', title: 'Mimir 2' },
+        fields: { description: 'New prose.', title: 'Mimir 2' },
         kind: 'content',
-        touched: ['title', 'description', 'remote'],
+        touched: ['title', 'description'],
       },
+      { fields: { remote: 'github.com/owner/norn' }, kind: 'content', touched: ['remote'] },
     ]);
   });
 
   it('clears an emptied remote or description with null', () => {
     expect(writes(baseline, edit({ description: '', remote: '  ' }))).toStrictEqual([
-      {
-        fields: { description: null, remote: null },
-        kind: 'content',
-        touched: ['description', 'remote'],
-      },
+      { fields: { description: null }, kind: 'content', touched: ['description'] },
+      { fields: { remote: null }, kind: 'content', touched: ['remote'] },
     ]);
   });
 
