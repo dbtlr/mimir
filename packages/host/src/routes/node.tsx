@@ -42,6 +42,7 @@ import { nodeIdOf } from '../lib/record-url';
 import { buildFeed } from '../lib/timeline';
 import type { NodeAnnotation } from '../lib/timeline';
 import type { VerbSpec } from '../lib/transitions';
+import { useRecordEditGate } from '../lib/use-record-edit';
 import { nodeRoute } from '../router';
 import { NotFoundPage } from './not-found';
 
@@ -280,9 +281,20 @@ function TaskActions({
   onVerb: (v: VerbSpec) => void;
 }) {
   const t3 = useT3LaunchEntries(node, offline);
+  const edit = useRecordEditGate(nodeQuery(node.id).queryKey);
   const grouped = moreVerbs(node);
   const editing: ActionMenuAction[] = [
-    { disabled: offline, key: 'edit', kind: 'action', label: 'Edit', onSelect: onEdit },
+    {
+      disabled: offline || edit.disabled,
+      key: 'edit',
+      kind: 'action',
+      label: 'Edit',
+      onSelect: () => {
+        if (edit.ready()) {
+          onEdit();
+        }
+      },
+    },
   ];
   const status = [...grouped.status.map((v) => verbRow(v, offline, onVerb)), ...t3];
   return (

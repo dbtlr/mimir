@@ -1,6 +1,6 @@
 import { MimirError } from '@mimir/contract';
 import type { EngineNode } from '@mimir/contract';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -298,6 +298,61 @@ describe('project edit sheet: Save', () => {
     expect(vi.mocked(updateProject).mock.lastCall?.[0].data).toMatchObject({
       remote: 'github.com/owner/mimir2',
     });
+  });
+});
+
+describe('project edit sheet: the connection drops mid-Save (MMR-796)', () => {
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
+  it('turns Edit off while the browser is offline', async () => {
+    await openProject();
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
+
+    const edit = await screen.findByText('Edit', { selector: 'button, [role="menuitem"]' });
+    expect(edit).toBeDisabled();
+  });
+
+  it('sends no Remote once the browser goes offline after the title lands, and none on reconnect', async () => {
+    const sheet = await openSheet();
+    const landing = Promise.withResolvers<Awaited<ReturnType<typeof updateProject>>>();
+    vi.mocked(updateProject).mockReturnValueOnce(landing.promise);
+    const title = within(sheet).getByRole('textbox', { name: 'Title' });
+    await userEvent.clear(title);
+    await userEvent.type(title, 'Mimir 2');
+    await userEvent.type(within(sheet).getByRole('textbox', { name: /Remote/ }), '2');
+    await save(sheet);
+    await waitFor(() => {
+      expect(updateProject).toHaveBeenCalledOnce();
+    });
+
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    landing.resolve({ ...MIMIR, title: 'Mimir 2' });
+
+    await within(sheet).findByText("Title saved. The remote didn't.");
+    expect(within(sheet).getByRole('textbox', { name: /Remote/ })).toHaveAccessibleDescription(
+      expect.stringContaining("Not saved: you're offline. Save again to save it."),
+    );
+    expect(within(sheet).getByRole('button', { name: 'Save' })).not.toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    // Long enough for a mutation paused offline to resume and send.
+    const resumed = Promise.withResolvers<void>();
+    setTimeout(resumed.resolve, 50);
+    await act(() => resumed.promise);
+    expect(vi.mocked(updateProject).mock.calls.map(([o]) => o.data)).toStrictEqual([
+      { id: 'MMR', name: 'Mimir 2' },
+    ]);
   });
 });
 

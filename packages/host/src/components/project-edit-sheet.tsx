@@ -1,5 +1,6 @@
 import type { EngineNode } from '@mimir/contract';
 
+import { projectQuery } from '../api/node-queries';
 import { useUpdateProject } from '../api/shell-mutations';
 import { PROJECT_EDIT, projectDraft, projectSaveWaits } from '../lib/project-edit';
 import type { ProjectWrite } from '../lib/project-edit';
@@ -36,8 +37,10 @@ function ProjectEditForm({ project, open, onClose, finalFocus, offline }: Projec
   // The project's content and remote updates are its own; its tag changes are a node's.
   const sendNode = useNodeWrites(project.id);
   const { draft, change, error, sheet } = useRecordEdit({
-    initial: () => projectDraft(project),
+    initial: projectDraft,
     model: PROJECT_EDIT,
+    record: projectQuery(project.id).queryKey,
+    saved: project,
     send: (write: ProjectWrite) =>
       write.kind === 'content' ? update.mutateAsync(write.fields) : sendNode(write),
   });

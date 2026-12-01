@@ -1,6 +1,6 @@
 import type { EngineNode } from '@mimir/contract';
-import { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -121,6 +121,28 @@ describe('container edit sheet: opening and closing', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /^More actions for / })).toHaveFocus();
     });
+  });
+
+  it('turns Edit off while the browser is offline (MMR-796)', async () => {
+    serveShell({ trees: { MMR: TREE } });
+    serveNodes({ nodes: [phase()], notes: { 'MMR-2': [] } });
+    await renderRoute(
+      consoleRoutes,
+      '/p/MMR/2',
+      new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    );
+    await screen.findByRole('heading', { level: 1 });
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    try {
+      await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
+
+      const edit = await screen.findByText('Edit', { selector: 'button, [role="menuitem"]' });
+      expect(edit).toBeDisabled();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });
 

@@ -2,6 +2,7 @@ import { PRIORITY_VALUES, SIZE_VALUES } from '@mimir/contract';
 import type { EngineNode, EngineTree, Grooming, Priority, Size } from '@mimir/contract';
 
 import { useGroom } from '../api/node-mutations';
+import { nodeQuery } from '../api/node-queries';
 import { GROOMING_META, GROOMING_ORDER } from '../lib/grooming';
 import { parentOptions } from '../lib/parent-options';
 import { capitalized } from '../lib/sentence-case';
@@ -81,11 +82,14 @@ export function TaskEditSheet(props: TaskEditSheetProps) {
 
 function TaskEditForm({ node, tree, open, onClose, finalFocus, offline }: TaskEditSheetProps) {
   const sendNode = useNodeWrites(node.id);
-  // The sheet reports each failure on its field and in its footer, so its writes raise no toast.
-  const groom = useGroom(node.id, { silent: true });
+  // The sheet reports each failure on its field and in its footer, so its writes
+  // raise no toast, and it reads the record back itself before it closes.
+  const groom = useGroom(node.id, { readsBack: true, silent: true });
   const { draft, change, error, sheet } = useRecordEdit({
-    initial: () => taskDraft(node),
+    initial: taskDraft,
     model: TASK_EDIT,
+    record: nodeQuery(node.id).queryKey,
+    saved: node,
     send: (write: EditWrite) =>
       write.kind === 'groom'
         ? groom.mutateAsync({ note: write.note, state: write.state })

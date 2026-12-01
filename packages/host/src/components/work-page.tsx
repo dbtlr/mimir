@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { agentActivityQuery } from '../api/agent-queries';
 import { HostFaultError, isEngineRefusal } from '../api/errors';
 import type { DirectionTarget } from '../api/node-mutations';
+import { nodeQuery, projectQuery } from '../api/node-queries';
 import { browserTimeZone } from '../api/queries';
 import { useArchiveProject, useUnarchiveProject } from '../api/shell-mutations';
 import { treeQuery } from '../api/shell-queries';
@@ -21,6 +22,7 @@ import { artifactLink, nodeLink } from '../lib/record-url';
 import { containerHasWork } from '../lib/scoped-work';
 import { STATUS_META } from '../lib/status';
 import { absoluteTime } from '../lib/time';
+import { useRecordEditGate } from '../lib/use-record-edit';
 import { newestArtifacts, shippedTime } from '../lib/work-page';
 import type { RecordArtifact } from '../lib/work-page';
 import { archivedUndoToast } from './archive-undo-toast';
@@ -154,17 +156,22 @@ export function ContainerHead({
   const projectKey = projectKeyOf(record.id);
   const [editing, setEditing] = useState<'record' | 'direction' | null>(null);
   const more = useRef<HTMLButtonElement>(null);
+  const gate = useRecordEditGate(
+    isProject ? projectQuery(record.id).queryKey : nodeQuery(record.id).queryKey,
+  );
   const subject: DirectionTarget = isProject
     ? { key: record.id, kind: 'project' }
     : { id: record.id, kind: 'node' };
   const edit: ActionMenuAction[] = [
     {
-      disabled: offline || holdEdit,
+      disabled: offline || holdEdit || gate.disabled,
       key: 'edit',
       kind: 'action',
       label: 'Edit',
       onSelect: () => {
-        setEditing('record');
+        if (gate.ready()) {
+          setEditing('record');
+        }
       },
     },
     {
