@@ -314,9 +314,18 @@ for (const backend of backends) {
       });
       expect(kept.remote).toBe('.github.com/o/r');
       expect(kept.name).toBe('Renamed');
+      expect((await updateProject(store, 'MMR', { remote: ' .github.com/o/r ' })).remote).toBe(
+        '.github.com/o/r',
+      );
 
       const error = await errorOf(updateProject(store, 'MMR', { remote: '.github.com/o/other' }));
       expect(error.code).toBe('validation');
+
+      // A legacy value with trailing space, sent back as read, is not rewritten.
+      await store.transact((w) => w.updateProject('MMR', { remote: 'github.com/o/r ' }));
+      expect((await updateProject(store, 'MMR', { remote: 'github.com/o/r ' })).remote).toBe(
+        'github.com/o/r ',
+      );
     },
   );
 
