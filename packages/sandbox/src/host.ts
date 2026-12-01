@@ -34,6 +34,11 @@ export async function launchHost(
   options: {
     port?: string;
     signal?: AbortSignal;
+    /**
+     * Milliseconds from spawn, or from when `waitUntilReady` resolves. The
+     * readiness form is a test seam: `waitUntilReady` must settle on its own,
+     * because no clock runs until it does.
+     */
     timeout?: number | { milliseconds: number; waitUntilReady: () => Promise<void> };
   } = {},
 ): Promise<void> {
@@ -82,7 +87,12 @@ export async function launchHost(
     const timeout = options.timeout ?? 12 * 60 * 60 * 1000;
     if (typeof timeout !== 'number') {
       // Defer the timer until readiness, while allowing an early exit to finish the launch.
-      await Promise.race([timeout.waitUntilReady(), child.exited]);
+      // An interruption during the wait wins over a readiness failure it caused.
+      await Promise.race([timeout.waitUntilReady(), child.exited]).catch((error: unknown) => {
+        if (!interrupted) {
+          throw error;
+        }
+      });
     }
     timer = setTimeout(
       () => {

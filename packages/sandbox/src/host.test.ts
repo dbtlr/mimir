@@ -71,16 +71,22 @@ test('sandbox host timeout stops descendants and retains the sandbox', async () 
     // The shell publishes its PID, then becomes sleep with the same PID.
     await writeFile(join(host, 'dev.sh'), 'echo $$ > started; exec sleep 60');
     const started = join(host, 'started');
+    const published = async () => {
+      const marker = Bun.file(started);
+      return (await marker.exists()) && /^[1-9]\d*\n$/.test(await marker.text());
+    };
     const waitUntilReady = async () => {
       const deadline = performance.now() + 2_000;
       while (!startup.signal.aborted && performance.now() < deadline) {
-        const marker = Bun.file(started);
-        if ((await marker.exists()) && /^[1-9]\d*\n$/.test(await marker.text())) {
+        if (await published()) {
           return;
         }
         await Bun.sleep(10);
       }
-      throw new Error('Sandbox host fixture did not write its PID.');
+      // A late wake past the deadline still counts a PID written before it.
+      if (!(await published())) {
+        throw new Error('Sandbox host fixture did not write its PID.');
+      }
     };
     let failure: unknown;
     try {
