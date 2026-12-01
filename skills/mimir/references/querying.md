@@ -21,13 +21,14 @@ shelf that every other read hides.
 ## 1. Orientation — one command
 
 ```sh
-mimir overview          # the whole boot picture, attention-ordered
+mimir overview -f records   # the whole boot picture, attention-ordered
 ```
 
 Sections, attention-ordered: **header** (project rollup distribution + status
-word) · **direction** (the owned `## Next` prose, verbatim, of the project and of
+word) · **direction** (the opening of the owned `## Next` prose of the project and of
 every container parenting live work — in flight or ready; top 5 of the true
-count, the rest named) · **in flight** (`queued` + `in_progress` +
+count, the rest named. Each narrative shows its first paragraph, cut at 600
+characters, and names `mimir get <id>` when the rest is left out) · **in flight** (`queued` + `in_progress` +
 `under_review` + `staged`, uncapped, each row showing its resume handles as
 `harness@host · branch · session` plus a distinct worker when set) · **active scratchpads** (true
 count, top 5 — `uuid · project · title · N open Agenda · age · linked KEY…`,

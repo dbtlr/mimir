@@ -181,6 +181,12 @@ mimir update KEY-4 --clear-direction   # clear it
 - **Replace, not append.** Each write re-authors the whole section against the
   current board; there is no append mode. Read it, decide what is still true,
   and write the new whole.
+- **Lead with where it is headed now.** `overview` prints only the first
+  paragraph, cut at 600 characters, so open with one prose paragraph under that
+  length that states the current direction, not a heading or a list's lead-in.
+  A few short paragraphs may follow for open risks and sequencing reasons. What
+  shipped, and when, belongs in session summaries and the changelog: drop any
+  fact that no longer steers the next choice.
 - **Clearing is explicit.** `--clear-direction` removes the section; the
   `update` tool takes `clear-direction: true`. Mimir keeps no earlier version,
   so `--direction` text that is empty or only whitespace is refused and the
@@ -200,8 +206,9 @@ mimir update KEY-4 --clear-direction   # clear it
 
 - The flag is `--direction`, not `--next` (`self-update` selects a channel with `--channel next`).
   The `update` tool takes `direction` too. Reads name it `next`: `--col next`
-  and the `next` key of `get -f json`. `overview -f json` carries it under
-  `direction`, because its own `next` key is the ready queue.
+  and the `next` key of `get -f json`. `overview` carries its opening under
+  `direction`, because its own `next` key is the ready queue; `get` prints it
+  whole.
 - It is an `update` flag only — set the narrative after the container exists;
   `create --direction` is refused rather than silently dropped.
 

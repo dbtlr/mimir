@@ -63,7 +63,7 @@ mimir decisions -p MMR
 mimir decisions --status all
 mimir decisions --class product --class architecture --linked
 mimir decisions --class product --class architecture --linked --delivery MMR-d3
-mimir overview -s MMR
+mimir overview -s MMR -f records
 ```
 
 Overview counts every provisional decision in the project, including unlinked

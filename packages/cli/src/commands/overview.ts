@@ -2,7 +2,8 @@
  * `overview`: the session-boot orientation composite for one project, through
  * the Engine's `overview` read. A composite is neither a table nor an id set,
  * so it declares `records`, `json`, and a compact `jsonl` of the same document:
- * `records` on a terminal, `json` when piped.
+ * `records` on a terminal, `json` when piped. Every view shows each direction
+ * narrative's opening only (MMR-825); `mimir get <id>` prints it whole.
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
@@ -13,6 +14,7 @@ import type { OverviewReport } from '@mimir/contract';
 import { defaultFormat } from '../default-format';
 import { asciiOption, readHints, scopeOption } from '../options';
 import type { Ports } from '../ports';
+import { leadDirection } from '../render/direction-lead';
 import { presentationOf } from '../render/presentation';
 import type { Presentation } from '../render/presentation';
 import { renderOverview } from '../render/report';
@@ -60,7 +62,8 @@ export function overviewCommand(ports: Ports) {
       };
       const project = await boardProject(ports, options.scope, 'overview', notify);
       const engine = await ports.engine();
-      const report = intentEncoders.overview.parse(await engine.overview({ project }));
+      const full = intentEncoders.overview.parse(await engine.overview({ project }));
+      const report = { ...full, direction: leadDirection(full.direction, full.project.id) };
       await out.results({
         presentation: presentationOf(host, options.ascii),
         report,

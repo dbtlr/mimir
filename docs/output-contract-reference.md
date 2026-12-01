@@ -180,7 +180,11 @@ even where its array is capped (`next`/`awaiting` and
 total before the cap. `hygiene` carries the `untriaged`, `blocked`, and `stale`
 counts, each with a capped `listings` head, plus `parked_seeds`: a count of the
 board's parked seeds with no listing, because a parked seed is set aside on
-purpose and never flagged.
+purpose and never flagged. `direction` carries the project's `## Next`
+narrative as `project` and up to five containers' narratives, with the true
+`count`. Each narrative is its opening only, in every format: the first
+paragraph, cut at 600 characters at a word boundary, followed by a line naming
+`mimir get <id>` when anything was left out (MMR-825). `get` prints it whole.
 
 ```json
 {
@@ -217,7 +221,8 @@ purpose and never flagged.
 ```
 
 The MCP `overview` tool returns the identical envelope; the Engine's `console.overview`
-returns the same report with camelCase fields and `Date` instants.
+returns the same report with camelCase fields and `Date` instants, except that
+its `direction` carries each narrative whole.
 
 ## The work page (console report, MMR-469)
 
