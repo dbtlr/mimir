@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useRef, useState, useSyncExternalStore } from 'react';
 
 import { useFocusHandoff } from '../lib/focus-main';
-import type { TurnOnOutcome } from '../lib/push-actions';
+import { TURN_ON_BLOCKED_TEXT } from '../lib/push-text';
 import { couldSuggestTurningOn, suggestsTurningOn } from '../lib/push-this-device';
 import { usePushBrowser } from '../lib/use-push-browser';
 import { suggestionNotice, usePushControl } from '../lib/use-push-control';
@@ -55,15 +55,8 @@ function PushSuggestionCard({ offline }: { offline: boolean }) {
 
   /** Turn on, then leave when this browser ended on, or stay to say why it did not. */
   const turnOn = async () => {
-    let outcome: TurnOnOutcome | undefined;
-    try {
-      // Nothing is awaited before this call, so the permission prompt keeps the click's activation.
-      outcome = await control.turnOn();
-    } catch {
-      // One that throws did not turn on, and says so as one that never ran.
-      outcome = undefined;
-    }
-    const notice = suggestionNotice(outcome);
+    // Nothing is awaited before this call, so the permission prompt keeps the click's activation.
+    const notice = suggestionNotice(await control.turnOn());
     setAnswer(notice === undefined ? 'gone' : { notice });
   };
 
@@ -130,7 +123,10 @@ function PushSuggestionCard({ offline }: { offline: boolean }) {
               )}
             </span>
             <Link to="/settings/notifications" className="text-accent underline">
-              Turn on in Settings › Notifications
+              {/* A blocked browser has no Turn on there, only how to undo the block. */}
+              {notice.text === TURN_ON_BLOCKED_TEXT
+                ? 'See Settings › Notifications'
+                : 'Turn on in Settings › Notifications'}
             </Link>
           </p>
         )

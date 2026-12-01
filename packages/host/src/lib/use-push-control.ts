@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { pushStatusQuery, PUSH_QUERY_ROOT } from '../api/push-queries';
+import { pushDevicesQuery, pushStatusQuery, PUSH_QUERY_ROOT } from '../api/push-queries';
 import { turnOff, turnOn } from './push-actions';
 import type { TurnOnOutcome } from './push-actions';
 import { TURN_ON_BLOCKED_TEXT, TURN_ON_FAILED_TEXT } from './push-text';
@@ -94,8 +94,11 @@ export function usePushControl() {
     let outcome: TurnOnOutcome | undefined;
     // Started from the click itself: the permission prompt needs the user's activation.
     await whileBusy(async () => {
-      outcome = await turnOn(browser, ready, async () =>
-        client.fetchQuery({ ...pushStatusQuery, staleTime: 0 }),
+      outcome = await turnOn(
+        browser,
+        ready,
+        async () => client.fetchQuery({ ...pushStatusQuery, staleTime: 0 }),
+        async () => client.fetchQuery({ ...pushDevicesQuery, staleTime: 0 }),
       );
       setNotice(turnOnNotice(outcome));
     });

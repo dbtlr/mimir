@@ -60,6 +60,18 @@ const onRecord = (muted?: PushEventKind[]) =>
     ...(muted === undefined ? {} : { muted }),
   }) as const;
 
+/** Turn on under the served key, rereading the host's status and list from the served world. */
+const turnOnServed = async (browser: PushBrowser) =>
+  turnOn(
+    browser,
+    readyWith(SERVED_KEY),
+    async () => pushStatus(),
+    async () => pushDevices(),
+  );
+
+/** The kinds the last subscribe sent. */
+const lastMuted = () => vi.mocked(subscribePush).mock.lastCall?.[0].data.muted;
+
 /** A browser that has turned notifications on. */
 const onBrowser = (record: ThisDeviceRecord = onRecord([])) =>
   fakeBrowser({ held: SUBSCRIPTION, permission: 'granted', record });
@@ -794,20 +806,17 @@ describe('the record keeps this browser’s kinds', () => {
     });
   });
 
-  it('Turn on sends the kinds of a record still on for this host, and none otherwise', async () => {
+  it('Turn on sends the row’s kinds for a record still on for this host, and none otherwise', async () => {
     // Still on: a heal that could not finish left the record naming a row the host lists on its key (MMR-834).
-    servePush({ devices: [{ ...mine, muted: ['decisions'] }] });
+    // The row may hold a newer choice than the record, made on another device.
+    servePush({ devices: [{ ...mine, muted: ['task_blocked'] }] });
     const kept = fakeBrowser({ permission: 'granted', record: onRecord(['decisions']) });
-    await turnOn(kept, readyWith(SERVED_KEY), async () => pushStatus());
-    expect(subscribePush).toHaveBeenLastCalledWith({
-      data: expect.objectContaining({ muted: ['decisions'] }),
-    });
-    expect(kept.record).toMatchObject({ muted: ['decisions'] });
+    await turnOnServed(kept);
+    expect(lastMuted()).toStrictEqual(['task_blocked']);
+    expect(kept.record).toMatchObject({ muted: ['task_blocked'] });
     const fresh = fakeBrowser({ record: { state: 'removed' } });
-    await turnOn(fresh, readyWith(SERVED_KEY), async () => pushStatus());
-    expect(subscribePush).toHaveBeenLastCalledWith({
-      data: expect.objectContaining({ muted: [] }),
-    });
+    await turnOnServed(fresh);
+    expect(lastMuted()).toStrictEqual([]);
     expect(fresh.record).toMatchObject({ muted: [] });
   });
 
@@ -821,18 +830,70 @@ describe('the record keeps this browser’s kinds', () => {
         state: 'on',
       },
     });
-    await turnOn(earlierHost, readyWith(SERVED_KEY), async () => pushStatus());
-    expect(subscribePush).toHaveBeenLastCalledWith({
-      data: expect.objectContaining({ muted: [] }),
-    });
+    await turnOnServed(earlierHost);
+    expect(lastMuted()).toStrictEqual([]);
     expect(earlierHost.record).toMatchObject({ muted: [], serverKey: SERVED_KEY });
 
     const unlisted = fakeBrowser({ permission: 'granted', record: onRecord(['decisions']) });
-    await turnOn(unlisted, readyWith(SERVED_KEY), async () => pushStatus());
-    expect(subscribePush).toHaveBeenLastCalledWith({
-      data: expect.objectContaining({ muted: [] }),
-    });
+    await turnOnServed(unlisted);
+    expect(lastMuted()).toStrictEqual([]);
     expect(unlisted.record).toMatchObject({ muted: [] });
+  });
+
+  it('Turn on keeps no kinds when the host lists the endpoint only on an old key (MMR-834)', async () => {
+    servePush({
+      devices: [
+        device({ currentKey: false, endpoint: SUBSCRIPTION.endpoint, muted: ['decisions'] }),
+      ],
+    });
+    await turnOnServed(fakeBrowser({ permission: 'granted', record: onRecord(['decisions']) }));
+    expect(lastMuted()).toStrictEqual([]);
+  });
+
+  it('Turn on keeps the row’s kinds for a record that kept no key, when the host lists it (MMR-834)', async () => {
+    servePush({ devices: [{ ...mine, muted: ['decisions'] }] });
+    const browser = fakeBrowser({
+      permission: 'granted',
+      record: { ...onRecord(['decisions']), serverKey: null },
+    });
+    await turnOnServed(browser);
+    expect(lastMuted()).toStrictEqual(['decisions']);
+  });
+
+  it('Turn on keeps no kinds when the host’s list cannot be read (MMR-834)', async () => {
+    servePush({ devices: [{ ...mine, muted: ['decisions'] }] });
+    vi.mocked(pushDevices).mockRejectedValue(new Error('unreachable'));
+    await turnOnServed(fakeBrowser({ permission: 'granted', record: onRecord(['decisions']) }));
+    expect(lastMuted()).toStrictEqual([]);
+  });
+
+  it('Turn on finds the row for a record whose endpoint the host spells another way (MMR-834)', async () => {
+    servePush({
+      devices: [device({ endpoint: 'https://push.example/this', muted: ['decisions'] })],
+    });
+    const browser = fakeBrowser({
+      permission: 'granted',
+      record: { ...onRecord(['decisions']), endpoint: 'https://PUSH.example/this' },
+    });
+    await turnOnServed(browser);
+    expect(lastMuted()).toStrictEqual(['decisions']);
+  });
+
+  it('Turn on picks the kinds again for the fresh key after a stale key (MMR-834)', async () => {
+    const world = servePush({ devices: [{ ...mine, muted: ['decisions'] }] });
+    // The host resets its key between the status read and the first send: its rows go, and that send is stale.
+    vi.mocked(subscribePush).mockImplementationOnce(async () => {
+      world.status = readyWith('BNewKey');
+      world.devices = [];
+      return { state: 'stale_key' };
+    });
+    const browser = fakeBrowser({ permission: 'granted', record: onRecord(['decisions']) });
+    await turnOnServed(browser);
+    expect(vi.mocked(subscribePush).mock.calls.map(([{ data }]) => data.muted)).toStrictEqual([
+      ['decisions'],
+      [],
+    ]);
+    expect(browser.record).toMatchObject({ muted: [], serverKey: 'BNewKey' });
   });
 
   it('a saved change patches only an on record for that endpoint, starting from the row', async () => {

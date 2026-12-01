@@ -918,7 +918,9 @@ Turn on. While it runs, the card stays. If the browser ends on, or permission
 ends denied, the card leaves (2026-12-01, MMR-834: only when the browser ends
 on; see that refinement). Any other outcome stays on the card with the
 page's wording and a link to Settings › Notifications, until Close or until
-the review page is left. Storage that cannot be read counts as unanswered, so
+the review page is left (2026-12-01, MMR-834: a denial says instead that
+notifications are blocked in this browser, and its link reads "See Settings ›
+Notifications", since that page shows Blocked and offers no Turn on). Storage that cannot be read counts as unanswered, so
 the card can show again rather than never. An iPhone in Safari outside the
 Home Screen app gets no card: Settings › Notifications explains that step.
 Turn on and Not now are disabled while the console is offline. While Turn on
@@ -1034,10 +1036,12 @@ the record in this order, once per console load:
 Elsewhere:
 
 - **Turn on** sends the record's `muted` when the record is `on` and has one,
-  and `muted: []` otherwise (2026-12-01, MMR-834: only when the record is
-  still on for this host; see that refinement). A browser that shows Off while its record is
-  still `on`, after a heal that could not finish, keeps its choice when that
-  Turn on succeeds; one that is refused or fails clears the record, as the
+  and `muted: []` otherwise (2026-12-01, MMR-834: it sends the kinds of the
+  row the host lists for the record's endpoint on the current key, and only
+  while the record is still on for this host; see that refinement). A browser
+  that shows Off while its record is still `on`, after a heal that could not
+  finish, keeps its choice when that Turn on succeeds (2026-12-01, MMR-834:
+  only while the host still lists its row on the current key); one that is refused or fails clears the record, as the
   MMR-711 refinement says, and its kinds with it. A browser turned on from
   Off or Removed starts with every kind on, even when a dead row for its
   endpoint is still in the table.
@@ -1127,8 +1131,14 @@ Each switch is the console's switch (ADR 0019, the MMR-712 refinement).
   the subscription, deletes the row before this browser loads again, the
   heal brings back the kinds the record holds.
 - Turn on after a load whose heal could not read the subscription sends the
-  record's kinds, or none when storage is blocked, over a row that may hold a
-  newer choice.
+  kinds of the row the host lists for the record's endpoint on the current
+  key, so a newer choice made on another device is kept (2026-12-01,
+  MMR-834). It sends none when storage is blocked, when the host does not list
+  that endpoint on the current key, or when the host's list cannot be read.
+- A Turn on after this host's own key reset, or after a push service ended
+  this browser's row, whose heal did not finish, starts with every kind on
+  (2026-12-01, MMR-834). Its record names an old key, or an endpoint the host
+  no longer lists, as a record an earlier host on the same origin left does.
 - A row that mutes every kind is sent no event, so a push service never gets
   the chance to answer 404 or 410 for it. A dead row of that kind holds one of
   the 20 places until it is removed or sent a test push.
@@ -1168,19 +1178,28 @@ that host's key and with its kinds.
   blocked in this browser, and the linked page says how to undo it. Before
   this, a denial took the card away without a word, though the browser could
   still be allowed afterward from its own site settings.
-- **Turn on keeps the record's kinds only while the record is still on for
+- **Turn on keeps this browser's kinds only while the record is still on for
   this host.** The record was made under the served key, or under no key it
   kept, and the host's list, read when Turn on runs, holds its endpoint on
-  the current key. That is the case the MMR-712 refinement keeps: a heal that
-  could not finish. A record made under another key, or for an endpoint the
-  host does not list, sends `muted: []`, so a host never takes kinds chosen
-  for another host or for a row it no longer holds. A list that cannot be
-  read counts as not holding the endpoint.
+  the current key. Turn on then sends that row's kinds, as the heal learns
+  them, so a choice made on another device survives too. The record is still
+  listed on the current key after an adopt, for example, or after the browser
+  dropped a subscription whose row the host still lists. A record made under
+  another key, or for an endpoint the host does not list, sends `muted: []`,
+  so a host never takes kinds chosen for another host or for a row it no
+  longer holds. A list that cannot be read counts as not holding the
+  endpoint. A `stale_key` answer picks the kinds again under the fresh key
+  before the one retry.
 
-### Known limit
+### Known limits
 
-The heal is unchanged. Once permission is granted, a record an earlier host
-on the same origin left still makes the healer act on its next load, and its
-resubscribe sends that record's kinds to this host. A heal cannot tell that
-record from this host's own after a key reset, since both name a key other
-than the served one and an endpoint the host does not list.
+- A Turn on after this host's own key reset, or after a push service ended
+  this browser's row, whose heal did not finish, starts with every kind on.
+  The record then names an old key, or an endpoint the host no longer lists,
+  just as a record an earlier host left does. That is the ambiguity the heal
+  faces below, resolved the other way.
+- The heal is unchanged. Once permission is granted, a record an earlier
+  host on the same origin left still makes the healer act on its next load,
+  and its resubscribe sends that record's kinds to this host. A heal cannot
+  tell that record from this host's own after a key reset, since both name a
+  key other than the served one and an endpoint the host does not list.

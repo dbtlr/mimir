@@ -9,7 +9,15 @@ import type { PushStatus } from '../api/fns/push';
 import type { PushBrowser } from '../lib/push-browser';
 import { PushBrowserContext } from '../lib/use-push-browser';
 import { consoleRoutes } from '../router';
-import { CONSOLE_ORIGIN, device, fakeBrowser, IPHONE, servePush } from './push-fns';
+import {
+  CONSOLE_ORIGIN,
+  device,
+  fakeBrowser,
+  IPHONE,
+  readyWith,
+  SERVED_KEY,
+  servePush,
+} from './push-fns';
 import type { FakeBrowser, PushWorld } from './push-fns';
 import { renderRoute } from './router';
 import { failShellReads, serveShell } from './shell-fns';
@@ -355,7 +363,7 @@ describe('the notifications card on Home (MMR-734)', () => {
     const shown = await screen.findByRole('region', { name: CARD });
     await within(shown).findByText('Notifications are blocked in this browser.');
     expect(
-      within(shown).getByRole('link', { name: 'Turn on in Settings › Notifications' }),
+      within(shown).getByRole('link', { name: 'See Settings › Notifications' }),
     ).toHaveAttribute('href', '/settings/notifications');
     expect(subscribePush).not.toHaveBeenCalled();
     expect(world.devices).toStrictEqual([ANOTHER_DEVICE]);
@@ -377,6 +385,38 @@ describe('the notifications card on Home (MMR-734)', () => {
     expect(subscribePush).toHaveBeenCalledWith({
       data: expect.objectContaining({ muted: [] }),
     });
+  });
+
+  it('stays on the page while a denied Turn on settles, through a slow reread of the host (MMR-834)', async () => {
+    servePush();
+    const browser = fakeBrowser();
+    browser.promptAnswer = 'denied';
+    await openHome(browser);
+    const removed: string[] = [];
+    const watch = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.removedNodes) {
+          if ((node.textContent ?? '').includes(CARD)) {
+            removed.push(node.nodeName);
+          }
+        }
+      }
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    // The host takes a moment to answer the reread after Turn on.
+    vi.mocked(pushStatus).mockImplementation(async () => {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      setTimeout(resolve, 50);
+      await promise;
+      return readyWith(SERVED_KEY);
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
+    const shown = await screen.findByRole('region', { name: CARD });
+    await within(shown).findByText('Notifications are blocked in this browser.');
+    await settle();
+    watch.disconnect();
+    expect(removed).toStrictEqual([]);
   });
 
   it('cannot be answered while the host is unreachable', async () => {
