@@ -243,6 +243,31 @@ describe('feed row group', () => {
     expect(items[1]!.querySelector('[class*="hover:bg-"]')).not.toBeNull();
   });
 
+  it('keeps a plain row’s chevron slot empty beside doors, so the counts share a right edge', async () => {
+    const { rerender } = await renderInRouter(
+      <RowGroup
+        label="Mixed"
+        rows={[
+          { count: 2, name: 'Waiting on others' },
+          { count: 3, name: 'To groom', to: { to: '/' } },
+        ]}
+      />,
+    );
+    const [plain, door] = within(screen.getByRole('list', { name: 'Mixed' })).getAllByRole(
+      'listitem',
+    );
+    const slot = plain!.querySelector('[data-slot="row-chevron-slot"]');
+    expect(slot).toHaveAttribute('aria-hidden', 'true');
+    expect(slot?.className).toBe(door!.querySelector('svg')?.getAttribute('class'));
+    expect(slot?.previousElementSibling).toHaveTextContent('2');
+
+    // With no door in the group, there is no column to line up with.
+    rerender(<RowGroup label="Plain" rows={[{ count: 2, name: 'Doctor findings' }]} />);
+    expect(
+      screen.getByRole('list', { name: 'Plain' }).querySelector('[data-slot="row-chevron-slot"]'),
+    ).toBeNull();
+  });
+
   it('frames a standalone group in a card when asked, and leaves it unframed by default', async () => {
     const rows = [{ count: 2, name: 'Doctor findings' }];
     const { rerender } = await renderInRouter(<RowGroup label="Spare" rows={rows} framed />);
