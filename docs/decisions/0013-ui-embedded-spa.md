@@ -1694,13 +1694,16 @@ front-end only: `grooming` is a field the `list` read already filters with
   0007), and every write that leaves a task there gives it a rank; groomed,
   it is exactly a runnable task. The preset's total therefore equals Home's
   Ready to start count for that project, and a scoped page's Up next total
-  for that scope.
+  for that scope. One path breaks the equality: a transfer import carries a
+  rankable task's rank as written, so a hand-made document can hold a
+  ready task with no rank. That task is listed but not counted until import
+  gives it a rank (MMR-837).
 - **Its label is "Ready to start",** Home's row's name, on the preset chip
   ("Remove Ready to start"), the Filter sheet's Show option, and the count
   line ("3 tasks ready to start"). The URL keeps `show=ready`, so existing
   links open the narrowed preset.
 - **Ready to start and To groom split the ready tasks.** A ready task is in
-  exactly one of them: groomed in Ready to start, `not_groomed` in To groom. A
+  at most one of them: groomed in Ready to start, `not_groomed` in To groom. A
   ready task that `needs_answers` is in neither; it stays in _Needs you_.
 - **Up next gains its _See all_.** The MMR-727 refinement left Up next plain
   because the preset held more than the section counted. On a project, Up
