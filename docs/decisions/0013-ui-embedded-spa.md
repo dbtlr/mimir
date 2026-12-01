@@ -926,6 +926,8 @@ Needs you.
   5. _When you have a minute_, count rows in a framed row group: Seeds to
      triage (untriaged seeds across projects), Ready to start (the runnable
      tasks), Going cold, and Doctor findings. A row at zero is left out.
+     (2026-12-01, MMR-753: To groom and Waiting on others join them, in the
+     scoped pages' order; see the MMR-753 refinement below.)
 - **The counts.** The deck's head reads both numbers, "N cards, M items": the
   cards it shows, and the needs-you records they hold, which is the count the
   top-bar alert shows. The alert does not change. This narrows ADR 0019's
@@ -1163,7 +1165,8 @@ filter the `list` read already takes.
   with no link. Seeds to triage and Doctor findings stay plain rows. This
   completes the MMR-722 refinement's "No See all … until the list pages
   land". (2026-11-25, MMR-725: Seeds to triage gains its door; see
-  the MMR-725 refinement below.)
+  the MMR-725 refinement below.) (2026-12-01, MMR-753: To groom and Waiting
+  on others gain doors by the same rule; see the MMR-753 refinement below.)
 
 Considered and rejected: a cross-project Tasks list for Home's doors. It
 would change the list read's contract (one project per read), where

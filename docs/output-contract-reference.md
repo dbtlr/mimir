@@ -310,7 +310,7 @@ refusal. Field names follow the work page's convention above.
   `done` and `abandoned`, so parked work counts), `runnable` (the work page's
   `frontier.runnable` rows: groomed, ready, and ranked), `triage`
   (`untriaged` + `going_cold` + `findings`), `untriaged` (seeds whose
-  lifecycle is `new`, the `untriaged` lane), `going_cold` (tasks past the stale threshold), and `findings`
+  lifecycle is `new`, the `untriaged` lane), `going_cold` (tasks past the stale threshold), `findings`
   (`doctor` findings the project owns), `to_groom` (the work page's
   `frontier.to_groom` rows: ungroomed, un-held todo tasks that are ready or
   awaiting), and `waiting_on_others` (the work page's

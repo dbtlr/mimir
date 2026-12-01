@@ -50,8 +50,10 @@ suggests turning them on.
   An abandoned task is not counted.
 - **When you have a minute** counts what can wait: **To groom**, **Seeds to
   triage**, **Ready to start**, **Going cold**, **Waiting on others**, and
-  **Doctor findings**, across projects.
-  A count of zero is left out. Home lists none of them one by one. Start a
+  **Doctor findings**, across projects. A count of zero is left out. When one
+  project holds a row's whole count, the row opens that project's list of
+  the same work: Seeds to triage opens the Seeds list, and every other row
+  except Doctor findings opens the Tasks list. Home lists none of them one by one. Start a
   runnable task from its project's work page, and triage a seed from the
   seed's own page.
 
@@ -130,9 +132,10 @@ its own address: `/p/MMR` for the project, `/p/MMR/417` for `MMR-417`,
   When nothing is running, ready to start, waiting on you, or shipped this
   week, one sentence says so, with how long ago the last task finished. On a
   project, Now's and Shipped's _See all_ open the Tasks list filtered to the
-  same work, and the Seeds to triage, Going cold, and Record health rows open
-  their lists. On an initiative or phase, Now's and Shipped's _See all_ and
-  the Going cold row open the Tasks list narrowed to that container, a
+  same work, and every _When you have a minute_ row opens its list. On an
+  initiative or phase, Now's and Shipped's _See all_ and the To groom, Going
+  cold, and Waiting on others rows open the Tasks list narrowed to that
+  container, a
   phase's row under Shipped opens that phase's week, and the page ends with
   "All N tasks", every task under it. A phase with a delivery under way shows it on a _Deliveries_
   tab (`?tab=deliveries`). An initiative or phase keeps its notes under a
