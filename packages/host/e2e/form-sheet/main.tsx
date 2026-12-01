@@ -26,6 +26,7 @@ import {
 } from '../../src/components/patterns/walkthrough';
 import { T3LaunchForm } from '../../src/components/t3-launch-form';
 import { reachableSystem } from '../../src/test/t3-fixtures';
+import { AuthoringSheetPage } from './authoring-sheet-page';
 import { DeckPage } from './deck-page';
 import { EditSheetsPage } from './edit-sheets-page';
 import { FeedSpacingPage } from './feed-spacing-page';
@@ -53,6 +54,9 @@ function Harness() {
     form === 'project'
   ) {
     return <EditSheetsPage sheet={form} />;
+  }
+  if (form === 'authoring') {
+    return <AuthoringSheetPage />;
   }
   if (form === 'walkthrough') {
     return <WalkthroughPage />;

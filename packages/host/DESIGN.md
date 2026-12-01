@@ -257,6 +257,14 @@ line at 390, where equal shares cut "To resolve". Where the labels still do not
 fit (a 320 phone), a `fit` label wraps to two 20 lines inside its 44 segment,
 balanced, and no segment shrinks below its longest word or 44, so no label
 clips (**adopted (MMR-731)**: Show's labels clipped by about 10 at 320).
+Where even that row cannot fit (200% text on a phone, or Show's five
+segments at 320, 2 over), a `fit` track wraps onto more rows, each segment
+still 44 tall (38 from `md` up), rather than run past the sheet, and a field
+track grows to hold a label that wraps to two lines (Completion's "Open-ended"
+at 200%, and Show's "To triage" and "To resolve" in their equal desktop shares,
+which make that track 46 rather than 44) rather than clip it; the 32 label floor is in px, as the tap target is, so it does
+not grow with the text (**adopted (MMR-795)**: at 200% text Priority's `p2`
+ran 23 past the sheet on a phone and `p3` 10 on desktop).
 A fourth: a task's Grooming in the edit sheet takes three segments (Not
 groomed, Needs answers, Groomed), though two labels run past a word, as the
 picked mock drew it (**adopted (MMR-731)**). Its segments are sized to their
@@ -747,7 +755,7 @@ Details. The host record's Artifacts tab lists its other artifacts.
 | Control | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |
 | Input, Select trigger, Combobox | 44 tall | 44 tall | existing for Input (`h-11`); **adopted (MMR-743)** for Select (`min-h-9`, 36) so a form's controls share one height |
-| Segmented track | 50: a 3px inset (the 1px edge, then 2 clear) leaves each segment a 44 tap target; segments share the width, or with `fit` each is sized to its label and at least 44 wide, a label wrapping to two lines rather than clipping | 44, segments 38, full field width, segments share it, so every control in a form ends on one right edge | **adopted (MMR-743)**: today about 28 |
+| Segmented track | 50: a 3px inset (the 1px edge, then 2 clear) leaves each segment a 44 tap target; segments share the width, or with `fit` each is sized to its label and at least 44 wide, a label wrapping to two lines rather than clipping, and the track onto more rows when the labels still overrun it | 44, segments 38, full field width, segments share it, so every control in a form ends on one right edge | **adopted (MMR-743)**: today about 28 |
 | Textarea | 3 lines: 88 (22 × 3 + 22 padding); grows by line | same | existing line height; height **adopted (MMR-743)** |
 | Textarea `grow` (Composer, Walkthrough note) | 1 line: 44; grows to 4 lines, 110 (22 × 4 + 22), then scrolls. Both are border-box heights: the 22 is 20 of padding and the 1px top and bottom borders, so `clientHeight` reads 108 at the cap | same | **adopted (MMR-744)**: `max-h-[110px]` |
 | Textarea `grow` in a form (`FormGrowTextArea`) | a task's Summary: 1 line, 44, growing to 3 lines, 88, then scrolling; with no line cap (the Description editor, `FormProseEditor`, which composes it), it starts at 3 lines, 88, and grows with its text, never scrolling inside itself | same | **adopted (MMR-731)** |
@@ -918,8 +926,11 @@ The forms built on these numbers (MMR-743), for checking a build against them:
   the type fixed to task: its context line names the seed ("`MMR-s1` Scroll
   snaps to top" and its kind), Depends on folds, and the footer note reads
   "The seed stays in the queue as _promoted_." The note sits above Promote &
-  open and Promote below 768 px and to their left from 768 px. Its fields keep
-  their own controls until MMR-795 and MMR-785 move them onto the form's.
+  open and Promote below 768 px and to their left from 768 px. Signals is a
+  collapsible group marked optional, its heading spaced as A form sets out;
+  it holds a task's Size and Priority as Edit task draws them, then the tags
+  (**adopted (MMR-795)**). In the retry posture its frozen fields still fade
+  to 40% until MMR-785 gives them the quiet-disabled look.
 - **Edit task** (**adopted (MMR-731)**). Opened by Edit in a task's More; the
   context line is "`MMR-730` The sidebar lists where you are", the saved
   title. Title, Summary (optional, a `grow` box capped at 3 lines), and

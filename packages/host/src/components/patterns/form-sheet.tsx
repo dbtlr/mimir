@@ -507,6 +507,8 @@ export type FormGroupProps = {
   explanationId?: string;
   /** Folds the group behind its heading, closed at first: rarely used settings (Advanced). */
   collapsible?: boolean;
+  /** Marks the whole group optional, beside its heading, as a field's marker sits beside its label. */
+  optional?: boolean;
   children?: ReactNode;
 };
 
@@ -520,11 +522,20 @@ export function FormGroup({
   explanation,
   explanationId,
   collapsible = false,
+  optional = false,
   children,
 }: FormGroupProps) {
   const ownId = useId();
   const proseId = explanationId ?? ownId;
   const heading = 'text-base leading-6 font-semibold text-ink-bright';
+  const label = optional ? (
+    <span className="flex items-baseline">
+      {title}
+      <FieldOptional />
+    </span>
+  ) : (
+    title
+  );
   const prose =
     explanation === undefined ? null : (
       <p id={proseId} className={cn(FORM_PROSE_CLASS, '-mt-2')}>
@@ -542,7 +553,7 @@ export function FormGroup({
               '-my-2.5 min-h-11 w-auto py-0 hover:text-ink-bright md:-my-1.5 md:min-h-9',
             )}
           >
-            {title}
+            {label}
           </CollapsibleTrigger>
         </div>
         <CollapsiblePanel>
@@ -560,7 +571,7 @@ export function FormGroup({
       className="mt-2 flex flex-col gap-5 border-t border-line pt-6"
     >
       <h3 {...BLOCK_PROPS} id={`${proseId}-heading`} className={cn(BLOCK_PROPS.className, heading)}>
-        {title}
+        {label}
       </h3>
       {prose}
       {/* The heading sits 20 above its first field; one field and the next, 24 (DESIGN.md, A form). */}

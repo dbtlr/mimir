@@ -6,11 +6,13 @@ import type { Harness } from './form-sheet/serve';
 
 /*
  * The `fit` Segmented tracks in Chromium (DESIGN.md, A form): the Seeds
- * Filter's Show, a task's Size, Priority, and Grooming, and an initiative's or
- * phase's Completion. On a phone each
+ * Filter's Show, a task's Size, Priority, and Grooming in its edit sheet and
+ * Size and Priority in the New task sheet, and an initiative's or phase's
+ * Completion. On a phone each
  * segment is at least 44 wide and its label never runs past it; a label wraps
  * to two lines only when the row cannot hold it on one, as at 320. From `md`
- * up the segments share the track in equal widths.
+ * up the segments share the track in equal widths. At 200% text every segment
+ * stays inside the sheet's body, the track wrapping onto more rows if it must.
  */
 
 let harness: Harness;
@@ -26,6 +28,8 @@ test.afterAll(async () => {
 const SHEETS = [
   { form: 'seed-filter', tracks: ['Show'] },
   { form: 'task-edit', tracks: ['Size', 'Priority', 'Grooming'] },
+  // The New task sheet folds its signals; the check opens them first.
+  { form: 'authoring', reveal: /^Signals/, tracks: ['Size', 'Priority'] },
   { form: 'container-edit', tracks: ['Completion'] },
 ];
 
@@ -71,21 +75,38 @@ function segmentsOf(page: Page, track: string): Promise<Segment[]> {
   );
 }
 
-async function openSheet(page: Page, form: string, width: number) {
-  await page.setViewportSize({ height: 844, width });
+async function openSheet(
+  page: Page,
+  form: string,
+  width: number,
+  reveal?: RegExp,
+  { largeText = false } = {},
+) {
+  await page.setViewportSize({ height: width < 768 ? 844 : 800, width });
+  if (largeText) {
+    // An operator's 200% text setting doubles the root font size.
+    await page.addInitScript(() => {
+      document.addEventListener('DOMContentLoaded', () => {
+        document.documentElement.style.fontSize = '200%';
+      });
+    });
+  }
   await page.goto(`${harness.origin}?form=${form}`);
   await page.getByRole('radiogroup').first().waitFor();
   await page.waitForTimeout(SHEET_MOTION);
+  if (reveal !== undefined) {
+    await page.getByRole('button', { name: reveal }).click();
+  }
 }
 
 // oxlint-disable-next-line vitest/prefer-each -- Playwright has no `each`; this is its pattern
-for (const { form, tracks } of SHEETS) {
+for (const { form, reveal, tracks } of SHEETS) {
   // oxlint-disable-next-line vitest/prefer-each -- Playwright has no `each`; this is its pattern
   for (const width of [320, 390]) {
     test(`${form}: every fit segment is a 44 target whose label stays inside it at ${String(width)}`, async ({
       page,
     }) => {
-      await openSheet(page, form, width);
+      await openSheet(page, form, width, reveal);
       for (const track of tracks) {
         for (const segment of await segmentsOf(page, track)) {
           const where = `${track} ${segment.label} at ${String(width)}`;
@@ -98,8 +119,45 @@ for (const { form, tracks } of SHEETS) {
     });
   }
 
+  // oxlint-disable-next-line vitest/prefer-each -- Playwright has no `each`; this is its pattern
+  for (const width of [390, 1280]) {
+    test(`${form}: at 200% text every fit segment stays inside the sheet body at ${String(width)}`, async ({
+      page,
+    }) => {
+      await openSheet(page, form, width, reveal, { largeText: true });
+      const body = await page.locator('[data-slot$="-sheet-body"]').boundingBox();
+      if (body === null) {
+        throw new Error('The sheet body has no box');
+      }
+      for (const track of tracks) {
+        const radios = page.getByRole('radiogroup', { name: track }).getByRole('radio');
+        for (const radio of await radios.all()) {
+          const box = await radio.boundingBox();
+          const where = `${track} ${String(await radio.textContent())} at ${String(width)}`;
+          if (box === null) {
+            throw new Error(`${where} has no box`);
+          }
+          // The focus ring is inset, so the segment's box holds it.
+          expect(box.x, where).toBeGreaterThanOrEqual(body.x - 0.5);
+          expect(box.x + box.width, where).toBeLessThanOrEqual(body.x + body.width + 0.5);
+          if (width < 768) {
+            expect(box.width, where).toBeGreaterThanOrEqual(TAP);
+            expect(box.height, where).toBeGreaterThanOrEqual(TAP);
+          }
+        }
+        // No label clips: a label that wraps to two lines grows its segment and track.
+        for (const segment of await segmentsOf(page, track)) {
+          expect(
+            segment.overflow,
+            `${track} ${segment.label} label at ${String(width)}`,
+          ).toBeLessThanOrEqual(0.5);
+        }
+      }
+    });
+  }
+
   test(`${form}: from md up, fit segments share the track in equal widths`, async ({ page }) => {
-    await openSheet(page, form, 1280);
+    await openSheet(page, form, 1280, reveal);
     for (const track of tracks) {
       const widths = (await segmentsOf(page, track)).map((segment) => segment.width);
       expect(Math.max(...widths) - Math.min(...widths), track).toBeLessThanOrEqual(1);

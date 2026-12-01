@@ -517,18 +517,18 @@ the status misreading MMR-617, MMR-619, and MMR-620 removed elsewhere.
   filter chips use; whether form pickers move to the accent is left open.
   The MMR-743 refinement settles it for a form's Segmented Control, the seed
   form's Kind among them, which selects with the accent. The authoring
-  sheet's pills keep this neutral fill: the MMR-731 edit sheet shares no
-  control with them, so it left them where they were.
+  sheet's pills kept this neutral fill until MMR-795 moved its Size and
+  Priority onto the MMR-731 edit sheet's Segmented Control, which selects
+  with the accent too.
 - **Considered and rejected.** Flat neutral chips for every priority: p0
   read the same as p3 at a glance. A ▲ mark on p0 alone: a new glyph to
   learn, and p1 to p3 read the same.
 - `packages/host/src/test/signal-chips.test.tsx` fails if a priority or kind
   chip carries a `status-` class, if the priority ink steps change, or if
-  two kinds draw differently. The authoring sheet's tests fail if a selected
-  priority pill carries a `status-` class or loses the `bg-line` fill or
-  `ink-bright` text; the seed form's test, under the MMR-743 refinement,
-  fails if a selected kind carries a `status-` class or loses the accent
-  wash.
+  two kinds draw differently. Under the MMR-743 refinement, the authoring
+  sheet's test fails if a selected priority carries a `status-` class or
+  loses the accent wash (MMR-795), and the seed form's if a selected kind
+  does.
 
 ## Refinement (2026-11-09, MMR-635): a destructive action wears a red hairline
 
@@ -1470,9 +1470,8 @@ switcher's, recorded here too, has since closed.
   This replaces the MMR-626 refinement's neutral selected pill for a form,
   and its test clause for the seed capture: the seed form's test fails if a
   selected kind carries a `status-` class or loses the accent wash. The
-  authoring sheet's priority pills keep the neutral `line` fill; they are
-  not yet on the Segmented Control (the MMR-731 edit sheet shares no control
-  with them).
+  authoring sheet's priority pills kept the neutral `line` fill until MMR-795
+  moved them onto the MMR-731 edit sheet's Segmented Control.
 - **Workspace stays a Segmented Control.** Launch in T3's Workspace offers
   "Project checkout" and "New worktree", labels longer than a word, which the
   MMR-736 refinement's Choice gives to a Radio. It stays a Segmented Control,

@@ -1,5 +1,4 @@
-import { PRIORITY_VALUES, SIZE_VALUES } from '@mimir/contract';
-import type { EngineNode, SeedKind } from '@mimir/contract';
+import type { EngineNode, Priority, SeedKind, Size } from '@mimir/contract';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
@@ -21,13 +20,14 @@ import { BLOCK_PROPS } from './patterns/form-block';
 import {
   FormCheckRow,
   FormField,
+  FormGroup,
   FormGrowTextArea,
   FormSheet,
   FormTextInput,
 } from './patterns/form-sheet';
 import { toast } from './patterns/notice';
 import { useOpeningKey } from './patterns/opening';
-import { SIZE_GLYPH } from './signal-badges';
+import { PriorityField, SizeField } from './signal-fields';
 import { FIELD_LABEL_CLASS, FORM_PROSE_CLASS } from './ui/field';
 import { CloseIcon } from './ui/icons';
 import { SegmentedControl } from './ui/segmented-control';
@@ -130,9 +130,8 @@ function AuthoringForm({
   const [depQ, setDepQ] = useState('');
   const [depActive, setDepActive] = useState(0);
   const [depsOpen, setDepsOpen] = useState(false);
-  const [signalsOpen, setSignalsOpen] = useState(false);
-  const [priority, setPriority] = useState('');
-  const [size, setSize] = useState('');
+  const [priority, setPriority] = useState<Priority | null>(null);
+  const [size, setSize] = useState<Size | null>(null);
   // Raw tag text (MMR-257): parsing never rewrites what is typed mid-typing.
   const [tagsText, setTagsText] = useState('');
   const [tagEntryOpen, setTagEntryOpen] = useState(false);
@@ -250,10 +249,10 @@ function AuthoringForm({
       input.tags = tags;
     }
     if (type === 'task') {
-      if (priority !== '') {
+      if (priority !== null) {
         input.priority = priority;
       }
-      if (size !== '') {
+      if (size !== null) {
         input.size = size;
       }
     }
@@ -330,8 +329,8 @@ function AuthoringForm({
     setDeps([]);
     setDepSearch('');
     setDepQ('');
-    setPriority('');
-    setSize('');
+    setPriority(null);
+    setSize(null);
     setTagsText('');
     setTagEntryOpen(false);
     titleRef.current?.focus();
@@ -716,125 +715,65 @@ function AuthoringForm({
           </div>
         )}
 
-        {/* ── SIGNALS · OPTIONAL — collapsed disclosure ──────────────────── */}
-        <fieldset
-          {...BLOCK_PROPS}
-          disabled={created !== null}
-          className={cn(
-            BLOCK_PROPS.className,
-            'mt-2 flex min-w-0 flex-col gap-2.5 border-t border-line pt-6 disabled:opacity-40',
-          )}
-        >
-          <button
-            type="button"
-            aria-expanded={signalsOpen}
-            onClick={() => setSignalsOpen((o) => !o)}
-            className="flex items-center gap-2 self-start rounded focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            <span className="microlabel text-ink-dim">Signals · optional</span>
-            <span aria-hidden className="text-micro text-ink-dim">
-              {signalsOpen ? '⌃' : '⌄'}
-            </span>
-          </button>
-          {signalsOpen && (
-            <div className="flex flex-col gap-2.5">
-              {type === 'task' && (
-                <>
-                  <div role="group" aria-label="Priority" className="flex items-center gap-2">
-                    <span className="w-14 shrink-0 text-tag text-ink-dim">priority</span>
-                    <div className="flex flex-wrap gap-1">
-                      {PRIORITY_VALUES.map((p) => (
-                        <button
-                          key={p}
-                          type="button"
-                          aria-pressed={priority === p}
-                          onClick={() => setPriority((cur) => (cur === p ? '' : p))}
-                          className={cn(
-                            'min-h-11 rounded-full px-2.5 py-1 font-mono text-micro text-ink-dim inset-ring inset-ring-line transition-colors hover:text-ink sm:min-h-0',
-                            priority === p && 'bg-line text-ink-bright',
-                          )}
-                        >
-                          {p}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div role="group" aria-label="Size" className="flex items-center gap-2">
-                    <span className="w-14 shrink-0 text-tag text-ink-dim">size</span>
-                    <div className="flex flex-wrap gap-1">
-                      {SIZE_VALUES.map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          aria-pressed={size === s}
-                          // The glyph on screen; the size in words for
-                          // assistive tech, as the size chip names it.
-                          aria-label={s}
-                          title={s}
-                          onClick={() => setSize((cur) => (cur === s ? '' : s))}
-                          className={cn(
-                            'min-h-11 rounded-full px-2.5 py-1 font-mono text-micro text-ink-dim inset-ring inset-ring-line transition-colors hover:text-ink sm:min-h-0',
-                            size === s && 'bg-line text-ink-bright',
-                          )}
-                        >
-                          {SIZE_GLYPH[s]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
-              <div className="flex flex-wrap items-center gap-1.5">
-                {!tagEntryOpen &&
-                  tags.map((t) => (
-                    <span
-                      key={t}
-                      className="inline-flex items-center gap-1 rounded-full bg-line/70 py-0.5 pr-1 pl-2 font-mono text-tag text-ink inset-ring inset-ring-line"
-                    >
-                      {t}
-                      <button
-                        type="button"
-                        aria-label={`Remove tag ${t}`}
-                        onClick={() => setTagsText(tags.filter((x) => x !== t).join(', '))}
-                        className="-my-2.5 flex min-h-11 min-w-11 items-center justify-center rounded-full text-ink-dim transition-colors hover:text-ink-bright sm:my-0 sm:min-h-0 sm:min-w-0 sm:px-1"
-                      >
-                        <CloseIcon className="size-3 [stroke-width:2.5] md:size-3" />
-                      </button>
-                    </span>
-                  ))}
-                {tagEntryOpen ? (
-                  <input
-                    aria-label="Tags"
-                    // autofocus lands on the just-revealed entry, not sheet-open
-                    // oxlint-disable-next-line jsx-a11y/no-autofocus
-                    autoFocus
-                    value={tagsText}
-                    onChange={(e) => setTagsText(e.target.value)}
-                    onBlur={() => setTagEntryOpen(false)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        setTagEntryOpen(false);
-                      }
-                    }}
-                    placeholder="comma-separated tags"
-                    className={cn(
-                      FIELD_SHELL,
-                      'px-2 py-1 font-mono text-tag text-ink outline-none',
-                    )}
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setTagEntryOpen(true)}
-                    className="min-h-11 rounded-full border border-dashed border-line-bright px-2.5 py-1 font-mono text-micro text-ink-dim transition-colors hover:text-ink sm:min-h-0"
+        {/* Signals, folded behind the form's collapsible group heading. The
+            fieldset freezes it with the rest in the retry posture. */}
+        <fieldset disabled={created !== null} className="min-w-0 disabled:opacity-40">
+          <FormGroup title="Signals" optional collapsible>
+            {/* The edit sheet's Size and Priority (MMR-795), so a value reads the
+                same when a task is created and when it is edited. */}
+            {type === 'task' && (
+              <>
+                <SizeField value={size} onChange={setSize} />
+                <PriorityField value={priority} onChange={setPriority} />
+              </>
+            )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {!tagEntryOpen &&
+                tags.map((t) => (
+                  <span
+                    key={t}
+                    className="inline-flex items-center gap-1 rounded-full bg-line/70 py-0.5 pr-1 pl-2 font-mono text-tag text-ink inset-ring inset-ring-line"
                   >
-                    + tag
-                  </button>
-                )}
-              </div>
+                    {t}
+                    <button
+                      type="button"
+                      aria-label={`Remove tag ${t}`}
+                      onClick={() => setTagsText(tags.filter((x) => x !== t).join(', '))}
+                      className="-my-2.5 flex min-h-11 min-w-11 items-center justify-center rounded-full text-ink-dim transition-colors hover:text-ink-bright sm:my-0 sm:min-h-0 sm:min-w-0 sm:px-1"
+                    >
+                      <CloseIcon className="size-3 [stroke-width:2.5] md:size-3" />
+                    </button>
+                  </span>
+                ))}
+              {tagEntryOpen ? (
+                <input
+                  aria-label="Tags"
+                  // autofocus lands on the just-revealed entry, not sheet-open
+                  // oxlint-disable-next-line jsx-a11y/no-autofocus
+                  autoFocus
+                  value={tagsText}
+                  onChange={(e) => setTagsText(e.target.value)}
+                  onBlur={() => setTagEntryOpen(false)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      setTagEntryOpen(false);
+                    }
+                  }}
+                  placeholder="comma-separated tags"
+                  className={cn(FIELD_SHELL, 'px-2 py-1 font-mono text-tag text-ink outline-none')}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setTagEntryOpen(true)}
+                  className="min-h-11 rounded-full border border-dashed border-line-bright px-2.5 py-1 font-mono text-micro text-ink-dim transition-colors hover:text-ink sm:min-h-0"
+                >
+                  + tag
+                </button>
+              )}
             </div>
-          )}
+          </FormGroup>
         </fieldset>
 
         {/* ── retry posture — the created node stays visible + linked ────── */}

@@ -310,3 +310,47 @@ for (const width of [390, 1280]) {
     await context.close();
   });
 }
+
+// oxlint-disable-next-line vitest/prefer-each -- Playwright has no `each`; this is its pattern
+for (const [width, trigger] of [
+  [390, 44],
+  [1280, 36],
+] as const) {
+  test(`the New task sheet’s Signals group keeps the form’s heading rhythm at ${width}px`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ viewport: { height: 844, width } });
+    const page = await context.newPage();
+    await openForm(page, 'authoring');
+    await page.waitForTimeout(SHEET_MOTION);
+    const heading = page.getByRole('button', { name: /^Signals/ });
+    await heading.click();
+    await page.getByRole('radiogroup', { name: 'Priority' }).waitFor();
+    await page.waitForTimeout(TRANSITION);
+    const rhythm = await heading.evaluate((button) => {
+      const [size, priority] = ['Size', 'Priority'].map((name) =>
+        document
+          .querySelector(`[role=radiogroup][aria-label=${name}]`)
+          ?.closest('[data-form-block]'),
+      );
+      const label = size?.querySelector('label');
+      if (size === null || size === undefined || priority === null || priority === undefined) {
+        throw new Error('The Signals group is missing Size or Priority');
+      }
+      if (label === null || label === undefined) {
+        throw new Error('The Size field has no label');
+      }
+      const box = button.getBoundingClientRect();
+      // The heading's 24 line box sits centered in its taller hit area.
+      const headingBottom =
+        box.top + box.height / 2 + Number.parseFloat(getComputedStyle(button).lineHeight) / 2;
+      return {
+        fieldGap: priority.getBoundingClientRect().top - size.getBoundingClientRect().bottom,
+        headingGap: label.getBoundingClientRect().top - headingBottom,
+        trigger: box.height,
+      };
+    });
+    expect(rhythm).toEqual({ fieldGap: 24, headingGap: 20, trigger });
+    await context.close();
+  });
+}
