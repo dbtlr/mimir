@@ -61,7 +61,9 @@ MIMIR_DATA_DIR="$PWD/.dev/fixtures/docs" bun run dev:ui
 ```
 
 The generator replaces a previous fixture and refuses any other store. The
-development host listens on port `64747`. Restart it after regenerating: a
+development host listens on port `64747`. It binds Vite's default `localhost`,
+which can resolve to `[::1]` only, so open `http://localhost:64747`, not
+`127.0.0.1`. Restart it after regenerating: a
 running host keeps the replaced file open.
 
 Capture a dark 1440 × 900 viewport after the page settles:

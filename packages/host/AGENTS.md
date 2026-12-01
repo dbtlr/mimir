@@ -19,6 +19,17 @@ color roles, spacing, control sizes, radii, and layout widths.
   skill by replacing `skills/ui-sdk/` with `node_modules/@ui-sdk/core/skills/ui-sdk`
   (`rm -rf skills/ui-sdk && cp -R packages/host/node_modules/@ui-sdk/core/skills/ui-sdk skills/`
   from the repository root), so a file the package dropped goes too.
+- The patterns rely on behaviors of the pinned version (`0.1.0-beta.13`), each
+  handled where its code comment says. Recheck them on an upgrade:
+  - Opening focus selects a text field's value (`form-sheet.tsx`).
+  - `onOpenChangeComplete` runs at once when nothing animates
+    (`navigation-drawer.tsx`).
+  - The left Drawer is still moving after it opens, so tests and screenshots
+    wait for it to rest (`e2e/drawer-touch.test.ts`).
+  - Combobox reveals the highlighted row on pointer hover, closes on Tab with
+    reason `focus-out`, fires no `onValueChange` when the same value is chosen
+    again, and a refused controlled change calls `details.cancel()`
+    (`record-picker.tsx`).
 
 ## Three layers
 
@@ -38,3 +49,12 @@ color roles, spacing, control sizes, radii, and layout widths.
   pattern for that kind of input, as ADR 0019's MMR-736 refinement defines
   them. A shape no pattern provides is added to ADR 0019 first.
 - Every primitive is shown in `/kit` (dev only) in both themes.
+
+## Testing
+
+jsdom has no layout and settles focus and closing differently from a browser,
+so wrapping, size, hit-area, and focus-after-unmount claims are proved in
+`e2e/` (Chromium, `bun run test:pwa`). The `e2e` harness's `noHost` plugin
+(`e2e/form-sheet/serve.ts`) stubs `src/api/fns`, so real shell components
+render over a seeded QueryClient (`e2e/form-sheet/touch-targets-page.tsx` is
+the example). CI does not run `test:pwa`.

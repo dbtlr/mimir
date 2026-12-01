@@ -7,6 +7,11 @@
  * the OS (and silences OS-change following). The inline script in `document.tsx`
  * mirrors `resolve()` + `apply()` so the first paint is already themed (no
  * flash); this module owns runtime toggling and system-change following.
+ *
+ * UI SDK's color-scheme preference is not used (MMR-739). It follows the OS and
+ * stores a choice, but it does not set `<meta name=theme-color>`, which the top
+ * bar's ground needs, and the first-paint script in `document.tsx` mirrors this
+ * module's rules rather than the SDK's.
  */
 import { WELL_950 } from './theme-colors';
 

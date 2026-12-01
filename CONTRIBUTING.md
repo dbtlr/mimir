@@ -30,10 +30,12 @@ for the test lanes, the development host against disposable Postgres, the
 installer lifecycle, and skill evaluation.
 
 To fix formatting and autofixable lint findings, run `bunx vp check --fix`.
+It leaves findings it cannot fix, and the end of its output can hide them, so
+run `bun run check` after it, before every push.
 Do not run `bun fmt`: it is not this repository's formatter, and it reformats
 the whole repository.
 
-The CLI, host admin CLI, and sandbox use Loom 0.17. Keep every `@loomcli`
+The CLI, host admin CLI, and sandbox use Loom 0.20. Keep every `@loomcli`
 dependency, the `@loomcli/loom` toolchain in `packages/cli` included, pinned to the
 same exact version. `vp check` loads Loom's lint
 rules, and `bun test` checks that each application assembles with
@@ -67,13 +69,16 @@ For host and PWA changes, run the local integration gates:
 
 ```bash
 bun run test:host      # dev browser and disposable SQLite container checks
-bun run test:pwa       # browser update lifecycle across two host builds
+bun run test:pwa       # Chromium lane for every packages/host/e2e suite
 ```
 
 `test:host` also runs in CI. It checks the isolated development server and
 needs Docker for the SQLite and Postgres image checks. It uses a temporary volume, an owned Postgres container, and random loopback
-ports, then removes its containers, network, volume, and image. `test:pwa` is a manual
-browser lane outside `verify` and CI. Browser checks need Chromium:
+ports, then removes its containers, network, volume, and image. `test:pwa` runs every
+`packages/host/e2e` suite: the PWA update lifecycle across two host builds, plus
+the layout, focus, touch-target, drawer, feed, and list suites. It is a manual
+browser lane outside `verify`, and CI does not run it, so run every e2e file a
+change could move before the PR. Browser checks need Chromium:
 `bun run --cwd packages/host playwright install chromium`.
 
 A new store migration also changes the host image checks, and `bun run verify`
@@ -173,7 +178,10 @@ class restores it. Objects Node creates, such as a real `fetch` failure or a
 `structuredClone` copy, come from Node's realm, so `instanceof Error` is false
 for them inside a test. A test that renders the whole console uses
 `renderShell` (`src/test/router.tsx`), which loads the router before the first
-render.
+render. A module-level value that outlives a test, such as a pending focus
+request, gets a reset that `src/test/setup.ts` calls in `afterEach`
+(`forgetOpenerFocusRequest` is the example). A change to shared module state
+runs the full host suite, not only the touched files.
 
 [`test-timings.json`](test-timings.json) records per-file durations in milliseconds.
 Bun uses it only to start slower files first, not to select tests or enforce the
@@ -271,6 +279,9 @@ Apply these rules when you add a test and when you review one.
    in sync by hand, and an assertion that a feature is absent all belong to
    this group. Pins that an ADR commits to stay, such as the CLI's reviewed
    output snapshots and the help pages (ADR 0037).
+7. **A fake keeps production's behavior.** When the real side deletes,
+   replaces, or refuses, the fake does too; otherwise the cases it hides go
+   untested.
 
 Before deleting a test because another test covers it, check by mutation:
 break the rule the test proves and confirm that a test that stays fails. Check
@@ -327,6 +338,17 @@ The final client assets and PWA output live in `packages/host/.output/public`.
 The service worker precaches that shell and excludes `/auth`, `/trpc`,
 `/_serverFn`, and `/health` from navigation fallback. The compiled `mimir`
 binary does not embed them: the console ships only in the host image.
+
+To serve a built host outside Docker, run `bun run --cwd packages/host start`
+(`scripts/start.ts`). It validates the configuration and binds `MIMIR_PORT` on
+every interface (`0.0.0.0`), as the container does. Importing
+`.output/server/index.mjs` directly skips that validation and binds Nitro's
+default port 3000 instead.
+
+The console's query persister may restore an older read after mount, so
+`isFetchedAfterMount` does not show that a read is fresh. Judge freshness by
+comparing `dataUpdatedAt` with a mount time, as `attention-alert.tsx` and
+`routes/node.tsx` do.
 
 The root `Dockerfile` builds a separate host runtime from `oven/bun:1.4.4`.
 It runs as the `bun` user and reads validated environment configuration at boot,
