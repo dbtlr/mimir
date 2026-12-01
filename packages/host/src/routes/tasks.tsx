@@ -252,7 +252,9 @@ export function TasksPage() {
   }));
   // While the tree loads the read's key is the unnarrowed list's, so its cached rows are not this list's.
   const loadedTasks = waiting ? undefined : shown?.items;
-  const totalTasks = waiting ? undefined : shown?.total;
+  const totalTasks = shown?.total;
+  // While the tree loads, the list's read is the unnarrowed one's, so its state is not this list's.
+  const frameReads = [...(waiting ? [] : [tasks]), ...(search.in === undefined ? [] : [tree])];
   const searchRef = useRef<HTMLDivElement>(null);
   const filterChip = useRef<HTMLButtonElement>(null);
   const [filtering, setFiltering] = useState(false);
@@ -304,11 +306,7 @@ export function TasksPage() {
   const folds = days.length > 0 && <DayFolds days={days} cap={FINISHED_DAY_CAP} />;
 
   return (
-    <ProjectFrame
-      projectKey={project}
-      tab="tasks"
-      reads={search.in === undefined ? [tasks] : [tasks, tree]}
-    >
+    <ProjectFrame projectKey={project} tab="tasks" reads={frameReads}>
       <ListPage
         label="Tasks"
         count={
@@ -360,7 +358,7 @@ export function TasksPage() {
         {(tasks.isPending || waiting) && !treeFailed && loadedTasks === undefined && (
           <Skeleton className="h-40" />
         )}
-        {(tasks.isError || treeFailed) && loadedTasks === undefined && (
+        {((tasks.isError && !waiting) || treeFailed) && loadedTasks === undefined && (
           <p className="text-meta text-status-blocked-foreground">
             Unreachable — is the Mimir host running?
           </p>

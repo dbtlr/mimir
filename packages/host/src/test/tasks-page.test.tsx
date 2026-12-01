@@ -1339,6 +1339,64 @@ describe('tasksPage narrowed to an initiative or phase (MMR-801)', () => {
     expect(placeholder()).toBeNull();
   });
 
+  it('shows no earlier unnarrowed read failure while the tree loads', async () => {
+    failBrowseReads();
+    const testRouter = await renderTasks('/p/MMR/tasks');
+    await screen.findByText(/Unreachable — is the Mimir host running\?/);
+    const held = Promise.withResolvers<void>();
+    vi.mocked(shellTree).mockImplementation(async () => {
+      await held.promise;
+      return TREE;
+    });
+    await act(async () => {
+      await testRouter.navigate({
+        params: { key: 'MMR' },
+        search: { in: 'MMR-1' },
+        to: '/p/$key/tasks',
+      });
+    });
+    expect(placeholder()).not.toBeNull();
+    expect(screen.queryByText(/Unreachable — is the Mimir host running\?/)).toBeNull();
+    held.resolve();
+  });
+
+  it('offers no tags from outside the container while the narrowed tags load', async () => {
+    const testRouter = await renderTasks('/p/MMR/tasks');
+    await screen.findByText('Elsewhere');
+    const user = userEvent.setup();
+    await user.click(filterChip());
+    const sheet = await screen.findByRole('dialog', { name: 'Filter tasks' });
+    const tags = await within(sheet).findByRole('group', { name: 'Tag' });
+    await within(tags).findByRole('checkbox', { name: 'chores' });
+
+    const held = Promise.withResolvers<void>();
+    const serve = vi.mocked(list).getMockImplementation();
+    vi.mocked(list).mockImplementation(async (input) => {
+      const narrowedTags =
+        input.data.facets?.includes('tags') === true &&
+        input.data.filters?.some((f) => f.field === 'parent') === true;
+      if (narrowedTags) {
+        await held.promise;
+      }
+      return serve!(input);
+    });
+    await act(async () => {
+      await testRouter.navigate({
+        params: { key: 'MMR' },
+        search: { in: 'MMR-1' },
+        to: '/p/$key/tasks',
+      });
+    });
+    await within(sheet).findByRole('button', { name: 'Show 2 tasks' });
+    expect(within(sheet).queryByRole('checkbox', { name: 'chores' })).toBeNull();
+    held.resolve();
+    await expect(
+      within(await within(sheet).findByRole('group', { name: 'Tag' })).findByRole('checkbox', {
+        name: 'console',
+      }),
+    ).resolves.toBeDefined();
+  });
+
   it('makes no read from the Filter sheet while the tree loads', async () => {
     const held = Promise.withResolvers<void>();
     vi.mocked(shellTree).mockImplementation(async () => {

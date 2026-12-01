@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { taskTagsQuery, tasksCountQuery } from '../api/browse-queries';
+import type { TaskFilters } from '../api/browse-queries';
 import { browserTimeZone } from '../api/queries';
 import { STATUS_META } from '../lib/status';
 import {
@@ -63,6 +64,10 @@ const statusOptions = (statuses: readonly TaskStatusWord[]): FilterOption<TaskSt
     value: status,
   }));
 
+/** The containers a read's `parent in` filter names (MMR-801), or none. */
+const parentOf = (filters: TaskFilters['filters']) =>
+  filters?.find((filter) => filter.field === 'parent')?.value;
+
 /**
  * The Tasks list's Filter sheet (ADR 0013, MMR-724 refinement): Show (the
  * presets, then every live task), Status within it, Priority, Size, Tag, and
@@ -120,11 +125,18 @@ export function TaskFilterSheet({
     { show: draft.show === 'all' ? undefined : draft.show, status: draft.carried },
     { container, project, zone },
   );
-  // The last tags stay while a new Show option's read lands, so the Tag field doesn't blink out.
+  // The last tags stay while a new Show option's read lands, so the Tag field doesn't blink out,
+  // but not across a change of container: those tags are another set of tasks'.
+  const tagParents = parentOf(tagBase.filters);
   const tags = useQuery({
     ...taskTagsQuery(tagBase),
     enabled: open && !waiting,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, previousQuery) => {
+      const base = previousQuery?.queryKey[2];
+      return typeof base === 'object' && parentOf(base.filters) === tagParents
+        ? previous
+        : undefined;
+    },
   });
   // Tags already applied stay offered, even once no task the Show option holds carries them.
   // While the tree loads the reads' keys are the unnarrowed list's, so their cached answers are not this list's.
