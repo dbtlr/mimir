@@ -21,18 +21,30 @@ const URL_LIKE = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/\s\\?#]*@)?([^:/\s\\@?#[\]]+)(?::
 /**
  * Drop trailing slashes, whitespace, and a `.git` suffix (any case) until none
  * remain, so `repo / .git /` settles and no trailing space survives (MMR-612).
+ * One backward scan, so a long run of suffixes costs linear time (MMR-827).
  */
 function stripSuffixes(path: string | undefined): string | undefined {
-  let current = path;
-  while (current !== undefined) {
-    const next = current.replace(/[\s/]+$/, '').replace(/\.git$/i, '');
-    if (next === current) {
-      return current;
-    }
-    current = next;
+  if (path === undefined) {
+    return undefined;
   }
-  return current;
+  let end = path.length;
+  while (end > 0) {
+    if (/[\s/]/.test(path.charAt(end - 1))) {
+      end -= 1;
+    } else if (end >= 4 && path.slice(end - 4, end).toLowerCase() === '.git') {
+      end -= 4;
+    } else {
+      break;
+    }
+  }
+  return path.slice(0, end);
 }
+
+/**
+ * A host that starts with `.`, `~`, or `$` reads as a local path, such as
+ * `../repo` or `~/repo`, and Git refuses a host that starts with `-`.
+ */
+const NOT_A_HOST_START = /^[.~$-]/;
 
 /**
  * Reduce a Git remote URL to the identity of its repository: `host/path`, with
@@ -40,8 +52,13 @@ function stripSuffixes(path: string | undefined): string | undefined {
  * `/`, whitespace, or `.git` removed. The user part ends at the last `@`, as
  * OpenSSH reads it. A host holding `?`, `#`, a backslash, or a bracket (an IPv6
  * literal such as `[::1]`, MMR-613) is refused, so every accepted result is one
- * `normalizeStoredRemote` keeps unchanged (MMR-612). The ssh and https forms of
- * one repository compare equal.
+ * `normalizeStoredRemote` keeps unchanged (MMR-612). A host that starts with
+ * `.`, `~`, `$`, or `-` is refused, so no accepted result starts the way a local
+ * path such as `../repo` or `~/repo` does, and every one is a remote
+ * `normalizeRemoteInput` keeps unchanged (MMR-827). A `file:` URL is a local
+ * path, even with a host, and is refused. A NUL, which no remote holds and a
+ * PostgreSQL text column cannot store, is refused. The ssh and https forms of one
+ * repository compare equal.
  * The path keeps its case, since hosting paths can be case-sensitive. Anything
  * that is not a recognizable remote is refused.
  */
@@ -52,13 +69,45 @@ export function normalizeRemote(raw: string): string {
   const scpHostOk = scp !== null && (scp[1] !== undefined || (scp[2] ?? '').includes('.'));
   const host = (url?.[1] ?? (scpHostOk ? scp[2] : undefined))?.toLowerCase();
   const path = stripSuffixes((url?.[2] ?? (scpHostOk ? scp[3] : undefined))?.replace(/^\/+/, ''));
-  if (host === undefined || path === undefined || path === '' || /[?#]/.test(path)) {
+  if (
+    host === undefined ||
+    NOT_A_HOST_START.test(host) ||
+    /^file:/i.test(text) ||
+    text.includes('\u0000') ||
+    path === undefined ||
+    path === '' ||
+    /[?#]/.test(path)
+  ) {
     throw validation(
       `not a Git remote: ${JSON.stringify(raw)}`,
       'use the clone URL, such as git@github.com:owner/repo.git or https://github.com/owner/repo',
     );
   }
   return `${host}/${path}`;
+}
+
+/**
+ * A scheme-less `host/path`, the form `normalizeRemote` produces: no scheme, user
+ * part, or port. Reading it as `https://host/path` applies `normalizeRemote`'s
+ * host rule, which refuses a local path such as `../upstream/repo`.
+ */
+const SCHEMELESS = /^[^:@/]+\/./;
+
+/**
+ * Normalize a remote a client writes to a project: a clone URL or scp form, as
+ * `normalizeRemote` takes, or the stored `host/path` form a read returns, so a
+ * remote read back can be written back. The stored form is read as
+ * `https://host/path`, so the result is the same however often it is applied.
+ * Only writes take the scheme-less form: a git origin goes through
+ * `normalizeRemote`, so a local-path origin is never read as a remote (MMR-827).
+ */
+export function normalizeRemoteInput(raw: string): string {
+  const text = raw.trim();
+  const remote =
+    tryNormalizeRemote(text) ??
+    (SCHEMELESS.test(text) ? tryNormalizeRemote(`https://${text}`) : undefined);
+  // A refusal names the remote as written, not the `https://` reading of it.
+  return remote ?? normalizeRemote(raw);
 }
 
 /** `normalizeRemote`, or `undefined` when `raw` is not a recognizable network remote. */

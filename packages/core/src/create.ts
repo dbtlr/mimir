@@ -11,7 +11,7 @@ import { normalizeSummary } from './mutations/data';
 import { applyHandlePatch } from './mutations/handles';
 import type { MainHandleFields } from './mutations/handles';
 import { appendRank } from './rank';
-import { normalizeRemote } from './remote';
+import { normalizeRemoteInput } from './remote';
 import { resolveNodeTokenInSet, resolveProjectKeyInSet } from './resolve-set';
 import type { NodePatch, Store } from './store';
 
@@ -42,7 +42,7 @@ export async function createProject(store: Store, input: CreateProjectInput): Pr
   const remote =
     input.remote === undefined || input.remote === null || input.remote.trim() === ''
       ? null
-      : normalizeRemote(input.remote);
+      : normalizeRemoteInput(input.remote);
   return store.transact(async (w) => {
     const existing = await w.loadProject(input.key);
     if (existing !== undefined) {

@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test';
 
-import { normalizeRemote, normalizeStoredRemote, tryNormalizeRemote } from './remote';
+import {
+  normalizeRemote,
+  normalizeRemoteInput,
+  normalizeStoredRemote,
+  tryNormalizeRemote,
+} from './remote';
 
 test.each([
   ['git@github.com:dbtlr/mimir.git', 'github.com/dbtlr/mimir'],
@@ -40,6 +45,7 @@ test.each([
   '/srv/git/r.git',
   '../r',
   'file:///srv/git/r.git',
+  'file://localhost/srv/r.git',
   'https://github.com/o/r?x=1',
   'https://github.com/o/r#frag',
 ])('%j is refused as not a network remote', (raw) => {
@@ -135,6 +141,7 @@ test.each([
 
 test('a path that is only whitespace and suffixes is refused', () => {
   expect(() => normalizeRemote('https://github.com/ /')).toThrow(/git remote/i);
+  expect(() => normalizeRemote('https://h.example/.git')).toThrow(/git remote/i);
 });
 
 // Whatever `normalizeRemote` accepts, its stored-form reader must keep (MMR-612).
@@ -160,6 +167,8 @@ test('every accepted remote reads back unchanged from its stored form', () => {
     '[host.com]',
     '',
     '@',
+    '.github.com',
+    'localhost',
   ];
   const paths = ['org/repo', 'a/b/c', 'org/my repo', 'org/a\tb', 'org/repo '];
   const suffixes = [
@@ -184,10 +193,141 @@ test('every accepted remote reads back unchanged from its stored form', () => {
           if (stored !== undefined) {
             checked += 1;
             expect(normalizeStoredRemote(stored)).toBe(stored);
+            expect(normalizeRemoteInput(stored)).toBe(stored);
           }
         }
       }
     }
   }
   expect(checked).toBeGreaterThan(100);
+});
+
+// A client that reads a remote back and writes it again sends the stored
+// `host/path` form, so a write accepts it unchanged (MMR-827).
+test('a written remote normalizes the same way twice, from every accepted shape', () => {
+  const hosts = ['github.com', 'GitHub.COM', 'localhost', 'a@b.com', 'my_host.example'];
+  const paths = ['org/repo', 'a/b/c', 'org/my repo', 'org/a\tb', 'org/repo '];
+  const suffixes = ['', '/', '.git', ' .git', '/.git/', '\u00a0.git'];
+  const shapes = [...REMOTE_FORMS, (host: string, path: string) => `${host}/${path}`];
+  let checked = 0;
+  for (const shape of shapes) {
+    for (const host of hosts) {
+      for (const path of paths) {
+        for (const suffix of suffixes) {
+          const raw = shape(host, path + suffix);
+          const once = (() => {
+            try {
+              return normalizeRemoteInput(raw);
+            } catch {
+              return undefined;
+            }
+          })();
+          if (once !== undefined) {
+            checked += 1;
+            expect(normalizeRemoteInput(once)).toBe(once);
+            const strict = tryNormalizeRemote(raw);
+            if (strict !== undefined) {
+              expect(once).toBe(strict);
+            }
+          }
+        }
+      }
+    }
+  }
+  expect(checked).toBeGreaterThan(200);
+});
+
+test.each([
+  ['github.com/dbtlr/mimir', 'github.com/dbtlr/mimir'],
+  ['  GitHub.com/Org/Repo.git/ ', 'github.com/Org/Repo'],
+  ['localhost/repo', 'localhost/repo'],
+  ['git@github.com:dbtlr/mimir.git', 'github.com/dbtlr/mimir'],
+])('a written remote %j normalizes to %s', (raw, expected) => {
+  expect(normalizeRemoteInput(raw)).toBe(expected);
+});
+
+// Only a written remote takes the scheme-less form; a git origin that is a
+// local path stays unrecognized, so binding never records one (MMR-827).
+test.each([
+  '../r',
+  './r',
+  '../upstream/repo',
+  '/srv/git/r.git',
+  'foo:bar',
+  'github.com',
+  'github.com/',
+  '~/src/repo',
+  '~user/repo',
+  '$HOME/repo',
+  'a@b.com/o/r',
+  'localhost:22/o/r',
+])('%j is refused as a written remote', (raw) => {
+  expect(() => normalizeRemoteInput(raw)).toThrow(/git remote/i);
+});
+
+test.each(['github.com/o/r', 'localhost/repo', '../upstream/repo'])(
+  'the strict reader still refuses the scheme-less %j',
+  (raw) => {
+    expect(tryNormalizeRemote(raw)).toBeUndefined();
+  },
+);
+
+// A host that starts with `.`, `~`, or `$` would store a value that reads as a
+// local path, and Git refuses a host that starts with `-` (MMR-827).
+test.each([
+  'https://.github.com/o/r',
+  'git@.github.com:o/r',
+  'https://~u/o/r',
+  'https://$home/o/r',
+  'ssh://-x.com/o/r',
+])('%j is refused for a host that starts like a local path or an option', (raw) => {
+  expect(() => normalizeRemote(raw)).toThrow(/git remote/i);
+});
+
+// The host rule keeps every real host: IP addresses, names that start with a
+// digit or `_` (an OpenSSH alias), and names that merely start with `file`.
+test.each([
+  ['git@10.0.0.1:o/r', '10.0.0.1/o/r'],
+  ['https://1password.com/o/r', '1password.com/o/r'],
+  ['git@_gh:o/r', '_gh/o/r'],
+  ['git@+work:team/repo.git', '+work/team/repo'],
+  ['fileserver.example.com:o/r', 'fileserver.example.com/o/r'],
+  ['filesystem://h.example/o/r', 'h.example/o/r'],
+])('%j is kept as the remote %s', (raw, expected) => {
+  expect(normalizeRemote(raw)).toBe(expected);
+  expect(normalizeRemoteInput(expected)).toBe(expected);
+});
+
+// No remote holds a NUL, and a text column in PostgreSQL cannot store one, so
+// it is refused as not a remote rather than failing at the store (MMR-827).
+test.each(['https://\u0000github.com/o/r', 'git@github.com:o/\u0000r', '\u0000github.com/o/r'])(
+  '%j is refused for holding a NUL',
+  (raw) => {
+    expect(() => normalizeRemoteInput(raw)).toThrow(/git remote/i);
+    expect(tryNormalizeRemote(raw)).toBeUndefined();
+  },
+);
+
+test('a file URL is refused in any case', () => {
+  expect(() => normalizeRemote('FILE://localhost/srv/r.git')).toThrow(/git remote/i);
+});
+
+test('a refused written remote is named as written, not as its https reading', () => {
+  let message = '';
+  try {
+    normalizeRemoteInput('  github.com/?x ');
+  } catch (error) {
+    message = (error as Error).message;
+  }
+  expect(message).toContain('"  github.com/?x "');
+  expect(message).not.toContain('https://');
+});
+
+// Suffix stripping is one backward scan, so a long run of suffixes cannot stall
+// a write (MMR-827).
+test('a long run of .git suffixes normalizes in linear time', () => {
+  const started = performance.now();
+  expect(normalizeRemoteInput(`h.example/x${'.git'.repeat(200_000)}`)).toBe('h.example/x');
+  expect(normalizeRemote(`https://h.example/x${' /'.repeat(200_000)}`)).toBe('h.example/x');
+  expect(performance.now() - started).toBeLessThan(1000);
 });
