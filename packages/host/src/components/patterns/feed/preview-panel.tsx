@@ -21,13 +21,16 @@ export type PreviewFact = { label: string; value: ReactNode };
  * The card's one action, which the preview offers as its one solid button.
  * The panel closes as it runs, and `onAction` gets the selected card's own
  * button: when the action leaves the panel for another surface (a bundle's
- * walkthrough), that button is the surface's opener.
+ * walkthrough), that button is the surface's opener. It gets the footer
+ * button that ran it too, from the press itself: a click in Safari focuses
+ * no button (WebKit bug 22261), so a refused write returns focus there
+ * (MMR-789).
  */
 export type PreviewAction = {
   label: string;
   /** The accessible name, when the label alone does not say what it acts on ("Answer HUGI-15"). */
   name?: string;
-  onAction: (cardButton: HTMLElement | null) => void;
+  onAction: (cardButton: HTMLElement | null, control: HTMLElement) => void;
   /**
    * The action cannot run now (offline, or its write in flight): it stays
    * focusable and `aria-disabled`, and a press does nothing (MMR-721).
@@ -433,14 +436,14 @@ function PreviewContent({
             variant="action"
             aria-label={action.name}
             aria-disabled={action.disabled === true ? true : undefined}
-            onClick={() => {
+            onClick={(event) => {
               if (action.disabled === true) {
                 return;
               }
               if (action.keepsOpen !== true) {
                 onClose();
               }
-              action.onAction(null);
+              action.onAction(null, event.currentTarget);
             }}
             className={FOOTER_BUTTON}
           >

@@ -868,20 +868,22 @@ describe('preview panel footer', () => {
     // The feature moves nothing itself: the sheet lands focus on the next surface's opener.
     handedOn.mockReturnValueOnce(undefined);
     await userEvent.click(card('Keep run logs and make them readable'));
-    await userEvent.click(within(panel()).getByRole('button', { name: 'Answer HUGI-15' }));
+    const footer = within(panel()).getByRole('button', { name: 'Answer HUGI-15' });
+    await userEvent.click(footer);
     expect(screen.queryByRole('dialog')).toBeNull();
     const own = screen.getByRole('button', { name: 'Answer HUGI-15' });
-    expect(handedOn).toHaveBeenCalledExactlyOnceWith(own);
+    expect(handedOn).toHaveBeenCalledExactlyOnceWith(own, footer);
     expect(own).toHaveFocus();
   });
 
   it('closes for the card’s action and hands it the card’s own button, where focus can land', async () => {
     await renderFeed();
     await userEvent.click(card('Keep run logs and make them readable'));
-    await userEvent.click(within(panel()).getByRole('button', { name: 'Answer HUGI-15' }));
+    const footer = within(panel()).getByRole('button', { name: 'Answer HUGI-15' });
+    await userEvent.click(footer);
     expect(screen.queryByRole('dialog')).toBeNull();
     const own = screen.getByRole('button', { name: 'Answer HUGI-15' });
-    expect(handedOn).toHaveBeenCalledExactlyOnceWith(own);
+    expect(handedOn).toHaveBeenCalledExactlyOnceWith(own, footer);
     expect(own).toHaveFocus();
     expect(answered).not.toHaveBeenCalled();
   });

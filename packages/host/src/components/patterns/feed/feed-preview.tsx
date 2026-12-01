@@ -207,10 +207,10 @@ export function FeedPreview({
       ...given,
       action: {
         ...action,
-        onAction: () => {
+        onAction: (_none: HTMLElement | null, control: HTMLElement) => {
           const own = cardButton(cardOf(opener.current));
           handedTo.current = own;
-          action.onAction(own);
+          action.onAction(own, control);
         },
       },
     };
