@@ -101,11 +101,25 @@ const PROJECT_ROWS: RowGroupRow[] = [
   },
 ];
 
+/** A Tasks list preset door, as Home's spare-minute rows open them. */
+const preset = (key: string, show: string) => ({
+  params: { key },
+  search: { show },
+  to: '/p/$key/tasks' as const,
+});
+
+/** Home's spare-minute rows (MMR-753): doors where one project holds the count, plain rows where it spans projects. */
 const SPARE_MINUTE: RowGroupRow[] = [
-  { count: 12, name: 'Seeds to triage', to: { params: { key: 'MMR' }, to: '/p/$key/seeds' } },
-  { count: 15, name: 'To groom', to: tasks('MMR', 'ready') },
-  { count: 44, name: 'Going cold', to: tasks('MMR', 'live') },
-  { count: 0, name: 'Waiting on others', to: tasks('MMR', 'awaiting') },
+  { count: 15, name: 'To groom', to: preset('MMR', 'to-groom') },
+  {
+    count: 12,
+    name: 'Seeds to triage',
+    to: { params: { key: 'MMR' }, search: { show: 'to-triage' }, to: '/p/$key/seeds' },
+  },
+  { count: 0, name: 'Ready to start', to: preset('MMR', 'ready') },
+  { count: 44, name: 'Going cold', to: preset('MMR', 'going-cold') },
+  { count: 3, name: 'Waiting on others' },
+  { count: 2, name: 'Doctor findings' },
 ];
 
 function finished(id: string, status: Status, title: string, time: string, absorbedBy?: string) {
