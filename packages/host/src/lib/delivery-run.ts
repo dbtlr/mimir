@@ -1,7 +1,15 @@
-import type { EngineDecision, EngineDelivery, EngineNode, StatusWord } from '@mimir/contract';
+import { abandonStandsIn } from '@mimir/contract';
+import type {
+  ConsoleOutput,
+  EngineDecision,
+  EngineDelivery,
+  EngineNode,
+  StatusWord,
+} from '@mimir/contract';
 
 import { dayAndTime } from './day-folds';
-import { STATUS_ORDER } from './status';
+import { STATUS_ORDER, isStatusWord } from './status';
+import { describeTransition } from './timeline';
 import { shippedTime } from './work-page';
 
 /*
@@ -297,13 +305,17 @@ function isLifecycle(word: string | null): word is EngineDelivery['lifecycle'] {
   return word !== null && Object.hasOwn(LIFECYCLE, word);
 }
 
+/** A row's reason, or none when it is blank, so no dash trails the row. */
+function reasonOf(reason: string | null): string | undefined {
+  return reason === null || reason.trim() === '' ? undefined : reason;
+}
+
 /** A delivery history row as a journal event. */
 function historyEvent(
   entry: EngineDelivery['history'][number],
   titles: ReadonlyMap<string, string>,
 ): JournalEntry {
-  const reason = entry.reason ?? undefined;
-  const base = { at: entry.at, kind: 'event' as const, reason };
+  const base = { at: entry.at, kind: 'event' as const, reason: reasonOf(entry.reason) };
   switch (entry.kind) {
     case 'lifecycle': {
       const lifecycle = isLifecycle(entry.to_value) ? LIFECYCLE[entry.to_value] : undefined;
@@ -343,21 +355,44 @@ function historyEvent(
   }
 }
 
+/** A member's status change while it was a member: a lifecycle or hold row of its log. */
+type MemberTransition = ConsoleOutput<'deliveryJournal'>['transitions'][number];
+
+/**
+ * A member's status change as a journal event, in the task timeline's words
+ * ("Started", "Submitted for review", "Staged", "Completed"), its dot in the
+ * hue of the status it moved to; a cleared hold has none.
+ */
+function transitionEvent(row: MemberTransition, titles: ReadonlyMap<string, string>): JournalEntry {
+  return {
+    at: row.at,
+    hue: isStatusWord(row.to) ? row.to : null,
+    id: row.task,
+    kind: 'event',
+    lead: describeTransition(row).label,
+    reason: reasonOf(row.reason),
+    text: titles.get(row.task),
+  };
+}
+
 /**
  * The Journal tab's rows, oldest first: the run's creation, its lifecycle and
- * holds, its members joining, leaving, and released, its decisions in every
- * status with their reason and how each was settled, and its journal notes.
- * `titles` names each task the history names, members or not, so a row keeps
- * its title after the task leaves or the run ends.
+ * holds, its members joining, leaving, and released, each member's status
+ * changes while it was a member (its abandon standing in for the member row), its decisions in every status with their
+ * reason and how each was settled, and its journal notes. `titles` names each
+ * task the history names, members or not, so a row keeps its title after the
+ * task leaves or the run ends.
  */
 export function deliveryJournal({
   delivery,
   titles,
+  transitions,
   decisions,
   notes,
 }: {
   delivery: EngineDelivery;
   titles: readonly { id: string; title: string }[];
+  transitions: readonly MemberTransition[];
   decisions: readonly JournalDecision[];
   notes: readonly { at: Date; content: string; number: number }[];
 }): JournalEntry[] {
@@ -373,7 +408,10 @@ export function deliveryJournal({
   }));
   const entries: JournalEntry[] = [
     { at: delivery.created_at, hue: null, kind: 'event', lead: 'Created' },
-    ...delivery.history.map((entry) => historyEvent(entry, titleOf)),
+    ...delivery.history
+      .filter((entry) => !abandonStandsIn(entry, transitions))
+      .map((entry) => historyEvent(entry, titleOf)),
+    ...transitions.map((row) => transitionEvent(row, titleOf)),
     ...decided,
     ...notes.map((n) => ({
       at: n.at,

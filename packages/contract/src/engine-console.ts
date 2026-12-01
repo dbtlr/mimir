@@ -162,6 +162,17 @@ export const consoleSchemas = {
       journal: engineViews.scratchpad.shape.journal,
       // The title of each task the run's history names, members or not.
       titles: z.array(z.object({ id: z.string(), title: z.string() })),
+      // Each member's status changes (lifecycle and hold rows) while it was a member, oldest first.
+      transitions: z.array(
+        z.object({
+          at: z.date(),
+          from: z.string().nullable(),
+          kind: z.enum(['lifecycle', 'hold']),
+          reason: z.string().nullable(),
+          task: z.string(),
+          to: z.string().nullable(),
+        }),
+      ),
     }),
   },
   deliveryPage: {
@@ -180,10 +191,13 @@ export const consoleSchemas = {
       ),
       // The journal's newest five, newest first; the Journal tab reads the whole of it alone.
       journal: engineViews.scratchpad.shape.journal,
-      // How many notes and decisions (in every status) the Journal holds, for its tab's count.
+      // How many notes, decisions (in every status), history rows, and member status changes the Journal holds, for its tab's count.
+      // `history` leaves out a member's `abandoned` row where the task's own abandon row, with its reason, stands in for it.
       journalSize: z.object({
         decisions: z.number().int().nonnegative(),
+        history: z.number().int().nonnegative(),
         notes: z.number().int().nonnegative(),
+        transitions: z.number().int().nonnegative(),
       }),
       members: z.array(engineViews.node),
       now: consoleEngineViews.work.shape.now,

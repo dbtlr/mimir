@@ -80,7 +80,7 @@ export function deliveryPageFixture(): ConsoleOutput<'deliveryPage'> {
       },
     ],
     journal: [{ at: DELIVERY_AT, content: 'Stopped for your call', number: 1 }],
-    journalSize: { decisions: 1, notes: 1 },
+    journalSize: { decisions: 1, history: 0, notes: 1, transitions: 0 },
     members: [engineTask({ id: 'MMR-3', status: 'in_progress', title: 'Build the page' })],
     now: [
       {

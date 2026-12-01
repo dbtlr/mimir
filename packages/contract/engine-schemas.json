@@ -3299,9 +3299,40 @@
                       "required": ["id", "title"],
                       "additionalProperties": false
                     }
+                  },
+                  "transitions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "format": "date-time",
+                          "type": "string",
+                          "x-mimir-type": "Date"
+                        },
+                        "from": {
+                          "type": ["string", "null"]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": ["lifecycle", "hold"]
+                        },
+                        "reason": {
+                          "type": ["string", "null"]
+                        },
+                        "task": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["at", "from", "kind", "reason", "task", "to"],
+                      "additionalProperties": false
+                    }
                   }
                 },
-                "required": ["decided", "journal", "titles"],
+                "required": ["decided", "journal", "titles", "transitions"],
                 "additionalProperties": false
               }
             },
@@ -3363,13 +3394,23 @@
                         "minimum": 0,
                         "maximum": 9007199254740991
                       },
+                      "history": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
                       "notes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "transitions": {
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 9007199254740991
                       }
                     },
-                    "required": ["decisions", "notes"],
+                    "required": ["decisions", "history", "notes", "transitions"],
                     "additionalProperties": false
                   },
                   "members": {

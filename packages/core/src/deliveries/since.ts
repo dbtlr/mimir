@@ -87,12 +87,64 @@ export type SinceSources = {
 export type Span = { start: string; end: string | null };
 
 /**
- * Each task's membership spans. A span starts at a `joined` row and ends at the
- * task's next `left`, `released`, or `abandoned` row. A span that `abandoned`
- * ended runs on to the task's next lifecycle row to `abandoned` at or after the
- * member row, so the abandon and its reason are in the feed; `abandonedAt` holds
- * those instants per task. When the delivery landed, its `landed` lifecycle row
- * ends every span still open. A span still open after that has no upper bound.
+ * One span of one task's membership, as the delivery's history alone gives it.
+ * `untilAbandon` marks a span a task `abandon` ended: it runs on from `end` to
+ * the task's next lifecycle row to `abandoned`, which the transition log holds.
+ */
+export type MemberWindow = Span & { task: string; untilAbandon: boolean };
+
+/**
+ * Every membership span the history records, in the order they started. A span
+ * starts at a `joined` row and ends at the task's next `left`, `released`, or
+ * `abandoned` row; a `joined` row while the task's span is open starts none. When the delivery landed, its `landed` lifecycle row ends
+ * every span still open. A span still open after that has no upper bound.
+ * `history` is in log order.
+ */
+export function memberWindows(
+  history: readonly Pick<DeliveryHistory, 'at' | 'kind' | 'task' | 'to_value'>[],
+): MemberWindow[] {
+  const landed = history.find((row) => row.kind === 'lifecycle' && row.to_value === 'landed');
+  const windows: MemberWindow[] = [];
+  const open = new Map<string, MemberWindow>();
+  for (const row of history) {
+    if (row.kind !== 'member' || row.task === null) {
+      continue;
+    }
+    if (row.to_value === 'joined') {
+      // A join while the task is already a member changes nothing: its span runs on from the first.
+      if (open.has(row.task)) {
+        continue;
+      }
+      const window: MemberWindow = {
+        end: null,
+        start: row.at,
+        task: row.task,
+        untilAbandon: false,
+      };
+      windows.push(window);
+      open.set(row.task, window);
+      continue;
+    }
+    const window = open.get(row.task);
+    if (window !== undefined) {
+      window.end = row.at;
+      window.untilAbandon = row.to_value === 'abandoned';
+      open.delete(row.task);
+    }
+  }
+  if (landed !== undefined) {
+    for (const window of open.values()) {
+      window.end = landed.at;
+    }
+  }
+  return windows;
+}
+
+/**
+ * Each task's membership spans ({@link memberWindows}), with each span a task
+ * `abandon` ended run on to the task's next lifecycle row to `abandoned` at or
+ * after the member row, so the abandon and its reason are in the feed;
+ * `abandonedAt` holds those instants per task.
  */
 export function memberSpans(
   history: readonly SinceHistoryRow[],
@@ -100,33 +152,17 @@ export function memberSpans(
 ): Map<string, Span[]> {
   // Row ids are the history's order; the caller's order is not relied on.
   const ordered = history.toSorted((a, b) => a.id - b.id);
-  const landed = ordered.find((row) => row.kind === 'lifecycle' && row.to_value === 'landed');
   const spans = new Map<string, Span[]>();
-  for (const row of ordered) {
-    if (row.kind !== 'member' || row.task === null) {
-      continue;
-    }
-    const mine = spans.get(row.task) ?? [];
-    spans.set(row.task, mine);
-    if (row.to_value === 'joined') {
-      mine.push({ end: null, start: row.at });
-      continue;
-    }
-    const open = mine.at(-1);
-    if (open === undefined || open.end !== null) {
-      continue;
-    }
-    open.end =
-      row.to_value === 'abandoned'
-        ? (abandonedAt[row.task]?.toSorted().find((at) => at >= row.at) ?? row.at)
-        : row.at;
-  }
-  if (landed !== undefined) {
-    for (const mine of spans.values()) {
-      for (const span of mine) {
-        span.end ??= landed.at;
-      }
-    }
+  for (const { task, start, end, untilAbandon } of memberWindows(ordered)) {
+    const mine = spans.get(task) ?? [];
+    spans.set(task, mine);
+    mine.push({
+      end:
+        untilAbandon && end !== null
+          ? (abandonedAt[task]?.toSorted().find((at) => at >= end) ?? end)
+          : end,
+      start,
+    });
   }
   return spans;
 }

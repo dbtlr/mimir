@@ -100,7 +100,7 @@ function page(list: Decision[] = decisions()): Page {
     },
     followUps: [],
     journal: [],
-    journalSize: { decisions: list.length, notes: 0 },
+    journalSize: { decisions: list.length, history: 0, notes: 0, transitions: 0 },
     members: [task('MMR-3', 'Build the page'), task('MMR-4', 'Wire the rail')],
     now: [],
     phase: engineTask({ id: 'MMR-2', status: 'in_progress', title: 'Console phase' }),
@@ -713,7 +713,12 @@ test('Close leaves the mode and shows the page', async () => {
 });
 
 test('Close keeps the tab the walkthrough opened over', async () => {
-  vi.mocked(deliveryJournal).mockResolvedValue({ decided: [], journal: [], titles: [] });
+  vi.mocked(deliveryJournal).mockResolvedValue({
+    decided: [],
+    journal: [],
+    titles: [],
+    transitions: [],
+  });
   const { layer, router } = await openDelivery('/p/MMR/d3?tab=journal&mode=decisions');
   await heading(layer, 'Question 1?');
   fireEvent.click(button(layer, 'Close the walkthrough'));

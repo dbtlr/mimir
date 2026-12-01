@@ -88,7 +88,7 @@ function page(list: Decision[]): Page {
     },
     followUps: [],
     journal: [],
-    journalSize: { decisions: 0, notes: 0 },
+    journalSize: { decisions: 0, history: 0, notes: 0, transitions: 0 },
     members: [task('MMR-3', 'Build the page'), task('MMR-4', 'Wire the rail')],
     now: [],
     phase: engineTask({ id: 'MMR-2', status: 'in_progress', title: 'Console phase' }),

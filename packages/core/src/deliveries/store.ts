@@ -9,6 +9,27 @@ import { validation } from '../errors';
 import type { StoreWriter } from '../store';
 import type { SinceSources } from './since';
 
+/** One status change a member task logged while it was a member: a lifecycle or hold row. */
+export type MemberTransition = {
+  task: string;
+  kind: 'lifecycle' | 'hold';
+  from: string | null;
+  to: string | null;
+  reason: string | null;
+  at: string;
+};
+
+/**
+ * A delivery's history and the size of its Journal from one snapshot: how
+ * many history rows the Journal shows (each member `abandoned` row the task's
+ * own abandon stands in for left out, `abandonStandsIn`) and how many member
+ * status changes it holds.
+ */
+export type JournalSize = {
+  history: DeliveryHistory[];
+  size: { history: number; transitions: number };
+};
+
 /**
  * The delivery storage seam (MMR-676, ADR 0042): one attempt to deliver a
  * phase, a project-anchored record beside the work tree with its own `KEY-dN`
@@ -100,6 +121,17 @@ export type DeliveryStore = {
    * snapshot and unfiltered: the pure functions of `./since` pick the events.
    */
   sinceSources: (key: string, seq: number) => Promise<SinceSources>;
+  /**
+   * The lifecycle and hold rows the delivery's member tasks logged while they
+   * were members (`memberWindows` in `./since`), both ends of each span included,
+   * oldest first (MMR-822): a delivery's Journal reads its members' status
+   * changes. The history the spans come from and the rows they bound are read
+   * in one snapshot, and the database filters by span, so a read never loads
+   * a member's history from outside it.
+   */
+  memberTransitions: (key: string, seq: number) => Promise<MemberTransition[]>;
+  /** The delivery's history and how many of its rows and member status changes its Journal shows, in one snapshot. */
+  journalSize: (key: string, seq: number) => Promise<JournalSize>;
   /** Run rules and member writes against one consistent write transaction. */
   transact: (
     key: string,

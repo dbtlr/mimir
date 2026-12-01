@@ -1,0 +1,1 @@
+- Fix a delivery's since read (`mimir get KEY-dN --since`) so a second join recorded while the task is already a member keeps the first membership span, instead of leaving it open with no end (MMR-822). Only an imported delivery history can hold such a join; the verbs refuse it.

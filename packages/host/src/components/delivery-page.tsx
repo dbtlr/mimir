@@ -294,15 +294,25 @@ function journalKeys(entries: readonly JournalEntry[]): { entry: JournalEntry; k
 
 /**
  * The Journal tab's count from the page read, which does not carry the whole
- * journal: the run's creation, its history rows, its decisions, and its notes.
- * A snapshot cached before `journalSize` existed is dropped by the persisted
- * cache's buster; if one slips past it, the read's own lengths give a
- * best-effort count, possibly low, that the next poll corrects.
+ * journal: the run's creation, the history rows the Journal shows, its
+ * members' status changes, its decisions, and its notes. A snapshot cached
+ * before `journalSize` (or its `history` and `transitions`) existed is dropped
+ * by the persisted cache's buster; if one slips past it, the read's own
+ * lengths give a best-effort count that the next poll corrects.
  */
 export function journalCount(read: DeliveryRead): number {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- a restored older snapshot lacks it
-  const size = read.journalSize ?? { decisions: read.decisions.length, notes: read.journal.length };
-  return 1 + read.delivery.history.length + size.decisions + size.notes;
+  const size = read.journalSize ?? {
+    decisions: read.decisions.length,
+    history: read.delivery.history.length,
+    notes: read.journal.length,
+    transitions: 0,
+  };
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- a restored older snapshot lacks them
+  const history = size.history ?? read.delivery.history.length;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- a restored older snapshot lacks it
+  const transitions = size.transitions ?? 0;
+  return 1 + history + transitions + size.decisions + size.notes;
 }
 
 /** The Journal before its read lands: a placeholder, or a line saying the read failed. */
@@ -335,6 +345,8 @@ export function DeliveryJournal({ delivery }: { delivery: DeliveryRead['delivery
       delivery,
       notes: data.journal,
       titles: data.titles,
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- a restored older snapshot lacks it
+      transitions: data.transitions ?? [],
     });
     return foldByDay(journalKeys(entries).toReversed(), {
       at: ({ entry }) => entry.at,

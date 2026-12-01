@@ -1,4 +1,4 @@
-import type { Kysely, SqlBool } from 'kysely';
+import type { Expression, Kysely, RawBuilder, SqlBool } from 'kysely';
 import { sql } from 'kysely';
 
 import type { Store } from '../store';
@@ -104,6 +104,33 @@ const codecs: ValueCodecs = {
   list: { decode: fromStored, encode: toStored },
 };
 
+/** An instant as `StoreDialect.instant` reads one: date, time, a fraction of 1 to 9 digits, and `Z` or an offset up to 14 hours. */
+const ISO_INSTANT = String.raw`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-](0\d|1[0-4]):[0-5]\d)$`;
+
+/** The digits after an instant's decimal point. */
+const FRACTION = String.raw`\.(\d+)`;
+
+/**
+ * `StoreDialect.instant` in Postgres. The pattern fixes the shape; the date
+ * and time must read back unchanged (`timestamp` would carry a leap second
+ * or 24:00 on), each step guarded so no cast raises. The fraction is kept as
+ * written, never rounded through a `timestamp`'s microseconds.
+ */
+function instantKey(value: Expression<string>): RawBuilder<string | null> {
+  const local = sql`substr(${value}, 1, 19)`;
+  const zone = sql`(case when right(${value}, 1) = 'Z' then '+00:00' else right(${value}, 6) end)`;
+  const utc = sql`to_char((${local} || ${zone})::timestamptz at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS')`;
+  return sql<string | null>`(case when ${value} ~ ${ISO_INSTANT} then
+    case when pg_input_is_valid(${local}, 'timestamp') then
+      case when to_char(${local}::timestamp, 'YYYY-MM-DD"T"HH24:MI:SS') = ${local} then
+        case when length(${utc}) = 19 and substr(${utc}, 1, 4) >= '0100' then
+          ${utc} || '.' || rpad(coalesce(substring(${value} from ${FRACTION}), ''), 9, '0')
+        end
+      end
+    end
+  end)`;
+}
+
 export const postgresDialect: StoreDialect = {
   // Force the deferred constraints (the `node.parent_id` foreign key) now.
   checkDeferredConstraints: async (tx) => {
@@ -116,6 +143,7 @@ export const postgresDialect: StoreDialect = {
   databaseInstant: (offsetMs = 0) =>
     sql<string>`to_char((statement_timestamp() + ${offsetMs}::double precision * interval '1 millisecond') at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
   hasSchemaVersionTable,
+  instant: instantKey,
   isUniqueViolation,
   label: 'Postgres',
   // A transaction-scoped advisory lock: a second admission waits here until

@@ -1,4 +1,6 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
+
+import { consoleSchemas } from '@mimir/contract';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { LocalEngine } from './engine';
@@ -6,6 +8,13 @@ import { bootPglite } from './store-postgres/testing';
 import { backends } from './testing/conformance';
 
 beforeAll(bootPglite);
+
+const BASE = Date.UTC(2026, 10, 16, 9, 0, 0);
+/** Move the process clock to `second` seconds past a fixed base, so each step has its own stamp. */
+const step = (second: number): void => {
+  setSystemTime(new Date(BASE + second * 1000));
+};
+const at = (second: number): Date => new Date(BASE + second * 1000);
 
 /** A project with one phase, a live delivery over one member, and a task to follow up on. */
 async function seeded(store: Parameters<typeof createProject>[0]) {
@@ -30,6 +39,18 @@ async function seeded(store: Parameters<typeof createProject>[0]) {
       recommended: 1,
     });
   return { decide, delivery, engine, follow, phase, task };
+}
+
+/** An imported hold row parking `id` at `instant`, spelled as the document gives it. */
+function park(id: string, instant: string) {
+  return {
+    at: instant,
+    from_value: 'none',
+    kind: 'hold' as const,
+    node_id: id,
+    reason: null,
+    to_value: 'parked',
+  };
 }
 
 describe.each(backends)('delivery console page ($name)', (backend) => {
@@ -152,7 +173,7 @@ describe.each(backends)('delivery console page ($name)', (backend) => {
         'Entry 4',
         'Entry 3',
       ]);
-      expect(page.journalSize).toEqual({ decisions: 2, notes: 7 });
+      expect(page.journalSize).toEqual({ decisions: 2, history: 1, notes: 7, transitions: 0 });
     } finally {
       await f.close();
     }
@@ -223,6 +244,276 @@ describe.each(backends)('delivery console page ($name)', (backend) => {
       expect(journal.titles).toEqual([{ id: task.id, title: 'Member' }]);
     } finally {
       await f.close();
+    }
+  });
+
+  // MMR-822: a member's status changes while it was a member, bounded by its spans in the database.
+  test('the Journal read carries each member’s status changes while it was a member, and the page counts them', async () => {
+    step(0);
+    const f = await backend.make();
+    try {
+      const { delivery, engine, follow, phase, task } = await seeded(f.store);
+      const stranger = await createTask(f.store, { parentId: phase.id, title: 'Stranger' });
+      step(5);
+      // Before it joined: not the run's.
+      await engine.park({ id: follow.id, reason: 'later' });
+      step(6);
+      await engine.unpark({ id: follow.id });
+      step(10);
+      await engine.update({ delivery: delivery.id, id: follow.id });
+      step(15);
+      await engine.deliveryUpdate({ agreement: 'Ship it', id: delivery.id });
+      await engine.deliveryStart({ id: delivery.id });
+      step(20);
+      await engine.start({ harness: 'codex', id: task.id, session: 's' });
+      step(21);
+      // Never a member.
+      await engine.start({ harness: 'codex', id: stranger.id, session: 't' });
+      step(25);
+      await engine.park({ id: follow.id, reason: 'waiting on docs' });
+      step(30);
+      await engine.submit({ id: task.id });
+      step(40);
+      await engine.stage({ id: task.id });
+      step(45);
+      await engine.update({ delivery: null, id: follow.id });
+      step(46);
+      // After it left: not the run's.
+      await engine.unpark({ id: follow.id });
+      step(50);
+      await engine.deliverySubmit({ id: delivery.id });
+      step(60);
+      await engine.deliveryLand({ id: delivery.id });
+      step(70);
+      // After the landing: not the run's.
+      await engine.reopen({ id: task.id });
+      const journal = await engine.console.deliveryJournal({ id: delivery.id });
+      expect(
+        journal.transitions.map((row) => [
+          row.task,
+          row.kind,
+          row.from,
+          row.to,
+          row.reason,
+          row.at,
+        ]),
+      ).toEqual([
+        [task.id, 'lifecycle', 'todo', 'in_progress', null, at(20)],
+        [follow.id, 'hold', 'none', 'parked', 'waiting on docs', at(25)],
+        [task.id, 'lifecycle', 'in_progress', 'under_review', null, at(30)],
+        [task.id, 'lifecycle', 'under_review', 'staged', null, at(40)],
+        [task.id, 'lifecycle', 'staged', 'done', null, at(60)],
+      ]);
+      const page = await engine.console.deliveryPage({ id: delivery.id });
+      expect(page.journalSize.transitions).toBe(5);
+    } finally {
+      setSystemTime();
+      await f.close();
+    }
+  });
+
+  test('a member’s abandon reads with its reason, and a run with no members has no status changes', async () => {
+    step(0);
+    const f = await backend.make();
+    try {
+      const { delivery, engine, phase, task } = await seeded(f.store);
+      step(10);
+      await engine.abandon({ id: task.id, reason: 'not needed' });
+      step(20);
+      await engine.reopen({ id: task.id });
+      const journal = await engine.console.deliveryJournal({ id: delivery.id });
+      expect(journal.transitions.map((row) => [row.to, row.reason, row.at])).toEqual([
+        ['abandoned', 'not needed', at(10)],
+      ]);
+      // The abandon, with its reason, stands in for the member's `abandoned` history row: one Journal row.
+      const page = await engine.console.deliveryPage({ id: delivery.id });
+      expect(page.delivery.history.map((row) => row.to_value)).toEqual(['joined', 'abandoned']);
+      expect(page.journalSize).toMatchObject({ history: 1, transitions: 1 });
+      const empty = await engine.deliveryCreate({ phase: phase.id, title: 'Empty' });
+      expect((await engine.console.deliveryJournal({ id: empty.id })).transitions).toEqual([]);
+      expect((await engine.console.deliveryPage({ id: empty.id })).journalSize.transitions).toBe(0);
+    } finally {
+      setSystemTime();
+      await f.close();
+    }
+  });
+
+  test('a leave and a later change that land during the read stay out of it', async () => {
+    for (const read of ['journal', 'page'] as const) {
+      step(0);
+      const f = await backend.make();
+      try {
+        const { delivery, engine, task } = await seeded(f.store);
+        const load = f.store.deliveries.load.bind(f.store.deliveries);
+        let raced = false;
+        // The read loads the delivery; the task leaves, then parks, before the read goes on.
+        f.store.deliveries.load = async (key, seq) => {
+          const loaded = await load(key, seq);
+          if (!raced) {
+            raced = true;
+            step(20);
+            await engine.update({ delivery: null, id: task.id });
+            step(30);
+            await engine.park({ id: task.id });
+          }
+          return loaded;
+        };
+        if (read === 'journal') {
+          const journal = await engine.console.deliveryJournal({ id: delivery.id });
+          expect(journal.transitions).toEqual([]);
+        } else {
+          const page = await engine.console.deliveryPage({ id: delivery.id });
+          expect(page.journalSize.transitions).toBe(0);
+          // The history the page shows is the one it counts.
+          expect(page.journalSize.history).toBe(page.delivery.history.length);
+        }
+        expect(raced).toBe(true);
+      } finally {
+        setSystemTime();
+        await f.close();
+      }
+    }
+  });
+
+  test('a second join while the task is a member keeps its first span', async () => {
+    step(0);
+    const f = await backend.make();
+    const g = await backend.make();
+    try {
+      const { delivery, engine, task } = await seeded(f.store);
+      step(10);
+      await engine.deliveryUpdate({ agreement: 'Ship it', id: delivery.id });
+      await engine.deliveryStart({ id: delivery.id });
+      step(20);
+      await engine.start({ harness: 'codex', id: task.id, session: 's' });
+      step(25);
+      await engine.submit({ id: task.id });
+      step(30);
+      await engine.stage({ id: task.id });
+      step(35);
+      await engine.deliverySubmit({ id: delivery.id });
+      step(40);
+      await engine.deliveryLand({ id: delivery.id });
+      step(50);
+      // After the landing: not the run's.
+      await engine.reopen({ id: task.id });
+      const document = await f.store.export();
+      const history = document.deliveries[0]?.history ?? [];
+      expect(history[0]).toMatchObject({ kind: 'member', task: task.id, to_value: 'joined' });
+      // An imported document joins the member a second time while it is one.
+      history.splice(1, 0, { ...history[0]!, at: at(11).toISOString() });
+      await g.store.import(document, { dryRun: false, mode: 'fresh' });
+      const imported = new LocalEngine(g.store);
+      const expected = ['in_progress', 'under_review', 'staged', 'done'];
+      const journal = await imported.console.deliveryJournal({ id: delivery.id });
+      expect(journal.transitions.map((row) => row.to)).toEqual(expected);
+      const page = await imported.console.deliveryPage({ id: delivery.id });
+      expect(page.journalSize.transitions).toBe(4);
+      const since = await imported.deliverySince({ id: delivery.id, since: at(-1) });
+      expect(
+        since.events.filter((event) => event.record === task.id).map((event) => event.to),
+      ).toEqual(expected);
+    } finally {
+      setSystemTime();
+      await f.close();
+      await g.close();
+    }
+  });
+
+  test('an imported change reads at its instant, and one with no instant stays out', async () => {
+    step(0);
+    const f = await backend.make();
+    const g = await backend.make();
+    try {
+      const { delivery, engine, task } = await seeded(f.store);
+      step(20);
+      await engine.park({ id: task.id, reason: 'waiting' });
+      step(30);
+      await engine.unpark({ id: task.id });
+      const document = await f.store.export();
+      const [parked, unparked] = document.transitions.filter((row) => row.node_id === task.id);
+      if (parked === undefined || unparked === undefined) {
+        throw new Error('the fixture logged no hold');
+      }
+      // at(20) spelled with an offset, and a value that is no instant at all.
+      parked.at = '2026-11-16T04:00:20.000-05:00';
+      unparked.at = 'unknown';
+      await g.store.import(document, { dryRun: false, mode: 'fresh' });
+      const imported = new LocalEngine(g.store);
+      const journal = await imported.console.deliveryJournal({ id: delivery.id });
+      expect(journal.transitions.map((row) => [row.to, row.at])).toEqual([['parked', at(20)]]);
+      expect(() => consoleSchemas.deliveryJournal.output.parse(journal)).not.toThrow();
+      const page = await imported.console.deliveryPage({ id: delivery.id });
+      expect(page.journalSize.transitions).toBe(1);
+    } finally {
+      setSystemTime();
+      await f.close();
+      await g.close();
+    }
+  });
+
+  test('an imported change compares at its full precision, and a day or year that is no instant stays out', async () => {
+    step(0);
+    const f = await backend.make();
+    const g = await backend.make();
+    try {
+      const { delivery, engine, follow, task } = await seeded(f.store);
+      step(10);
+      await engine.update({ delivery: delivery.id, id: follow.id });
+      step(20);
+      await engine.update({ delivery: null, id: follow.id });
+      const document = await f.store.export();
+      const history = document.deliveries[0]?.history ?? [];
+      expect(history[0]).toMatchObject({ task: task.id, to_value: 'joined' });
+      // The task joins a millisecond after the base.
+      history[0] = { ...history[0]!, at: '2026-11-16T09:00:00.001Z' };
+      const transitions = [
+        ...document.transitions,
+        // A tenth of a millisecond after the follow-up left at 09:00:20.000.
+        park(follow.id, '2026-11-16T09:00:20.0001Z'),
+        // Before the task joined, though it rounds up to the join's millisecond.
+        park(task.id, '2026-11-16T09:00:00.0006Z'),
+        // No such day, and a year past 9999.
+        park(task.id, '2026-11-31T00:00:00.000Z'),
+        park(task.id, '+010000-01-01T00:00:00.001Z'),
+        // Inside the span, read to the millisecond.
+        park(task.id, '2026-11-16T09:00:30.0004Z'),
+      ];
+      await g.store.import({ ...document, transitions }, { dryRun: false, mode: 'fresh' });
+      const imported = new LocalEngine(g.store);
+      const journal = await imported.console.deliveryJournal({ id: delivery.id });
+      expect(journal.transitions.map((row) => [row.task, row.to, row.at])).toEqual([
+        [task.id, 'parked', at(30)],
+      ]);
+      const page = await imported.console.deliveryPage({ id: delivery.id });
+      expect(page.journalSize.transitions).toBe(1);
+    } finally {
+      setSystemTime();
+      await f.close();
+      await g.close();
+    }
+  });
+
+  test('an imported duplicate of a member’s abandoned row is counted as the Journal shows it', async () => {
+    step(0);
+    const f = await backend.make();
+    const g = await backend.make();
+    try {
+      const { delivery, engine, task } = await seeded(f.store);
+      step(10);
+      await engine.abandon({ id: task.id, reason: 'not needed' });
+      const document = await f.store.export();
+      const history = document.deliveries[0]?.history ?? [];
+      expect(history.map((row) => row.to_value)).toEqual(['joined', 'abandoned']);
+      history.push({ ...history[1]! });
+      await g.store.import(document, { dryRun: false, mode: 'fresh' });
+      const page = await new LocalEngine(g.store).console.deliveryPage({ id: delivery.id });
+      // The task's abandon stands in for both copies: the Journal shows the join alone.
+      expect(page.journalSize).toMatchObject({ history: 1, transitions: 1 });
+    } finally {
+      setSystemTime();
+      await f.close();
+      await g.close();
     }
   });
 
