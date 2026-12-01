@@ -12,7 +12,7 @@ import type { Harness } from './form-sheet/serve';
  * place, at a phone's width and a desktop's. The page's rhythm (the chip row
  * 8 below the search and 32 above the first head's row, the room under the
  * last card), the phone Filter sheet's grip, seam, and first view, which
- * ends a field gap after Tag at 390 × 844, and the desktop Filter panel, whose
+ * ends a field gap after Size at 390 × 844, and the desktop Filter panel, whose
  * body fills the room between its header and the footer on its bottom edge.
  */
 
@@ -161,7 +161,7 @@ test('the last card sits 40 above the end of the page on a phone and 48 on a des
   }
 });
 
-test('the phone Filter sheet shows its grip and seam, and its first view ends a field gap after Tag', async ({
+test('the phone Filter sheet shows its grip and seam, and its first view ends a field gap after Size', async ({
   page,
 }) => {
   await openList(page, PHONE);
@@ -195,13 +195,16 @@ test('the phone Filter sheet shows its grip and seam, and its first view ends a 
   });
   expect(edge).toBe(seam);
 
-  // The first view ends a field gap below Tag, with Sort wholly below it.
+  // The first view ends a field gap below Size, the last field that fits whole, with
+  // Tag wholly below it. Show's seven options take three rows of pills (To groom and
+  // Waiting on others joined them in MMR-802 and MMR-803), so at 844 Tag no longer fits
+  // in the sheet's 88% and the first view ends one field earlier than it once did.
   const body = await boxOf(sheet.locator('[data-slot="filter-sheet-body"]'));
+  const size = await boxOf(sheet.getByRole('group', { name: 'Size' }));
   const tag = await boxOf(sheet.getByRole('group', { name: 'Tag' }));
-  const sort = await boxOf(sheet.getByRole('radiogroup', { name: 'Sort' }).locator('xpath=..'));
-  expect(body.bottom - tag.bottom).toBeGreaterThanOrEqual(24);
+  expect(body.bottom - size.bottom).toBeGreaterThanOrEqual(24);
   // Each box rounds to whole px on its own, so allow the one px that can part them.
-  expect(sort.top).toBeGreaterThanOrEqual(body.bottom - 1);
+  expect(tag.top).toBeGreaterThanOrEqual(body.bottom - 1);
 });
 
 /** Checks the desktop Filter panel's footer sits on its bottom edge, with the body filling the room above it. */
