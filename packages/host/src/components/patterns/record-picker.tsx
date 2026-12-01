@@ -184,7 +184,6 @@ export function RecordPicker({
           aria-haspopup="listbox"
           aria-invalid={failed ? true : undefined}
           aria-describedby={failed ? errorId : undefined}
-          className={failed ? 'border-status-blocked' : undefined}
         >
           {chosen === undefined ? (
             <span id={valueId} className="text-ink-dim">
