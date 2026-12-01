@@ -126,8 +126,9 @@ delivers it to a device
 ([ADR 0045](decisions/0045-operator-notifications.md)).
 
 **Notifier**: The host module that compares the needs-you set across checks
-and emits a notification event for each new entry someone other than the
-operator caused ([ADR 0045](decisions/0045-operator-notifications.md)).
+and emits a notification event for each new entry, unless the check that found
+it has causes and every one of them is the recipient
+([ADR 0045](decisions/0045-operator-notifications.md)).
 
 **Channel**: A way a notification event reaches a device, through
 `deliver(event)`. The Web Push channel encrypts each event to every subscribed

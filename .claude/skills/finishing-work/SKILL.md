@@ -105,7 +105,7 @@ surface shows. A PR that only drops a fragment adds none, so it takes the
 `loom changelog write` writes it; the fragment is what makes parallel PRs
 conflict-free.
 
-**Completion criterion:** either the PR adds a fragment for this change and
+**Completion criterion:** either the PR adds or amends a fragment for this change and
 `bun run --cwd packages/cli loom changelog check` passes, **or** the PR carries the
 `skip-changelog` label. One of the two is true before you submit — there is no
 third option.

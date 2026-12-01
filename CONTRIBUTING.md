@@ -340,9 +340,10 @@ The service worker precaches that shell and excludes `/auth`, `/trpc`,
 binary does not embed them: the console ships only in the host image.
 
 To serve a built host outside Docker, run `bun run --cwd packages/host start`
-(`scripts/start.ts`). It validates the configuration and binds `MIMIR_PORT`.
-Importing `.output/server/index.mjs` directly binds Nitro's default port 3000 on
-every interface.
+(`scripts/start.ts`). It validates the configuration and binds `MIMIR_PORT` on
+every interface (`0.0.0.0`), as the container does. Importing
+`.output/server/index.mjs` directly skips that validation and binds Nitro's
+default port 3000 instead.
 
 The console's query persister may restore an older read after mount, so
 `isFetchedAfterMount` does not show that a read is fresh. Judge freshness by
