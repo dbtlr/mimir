@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test';
 
-import { normalizeRemote, normalizeStoredRemote, tryNormalizeRemote } from './remote';
+import {
+  normalizeRemote,
+  normalizeRemoteInput,
+  normalizeStoredRemote,
+  tryNormalizeRemote,
+} from './remote';
 
 test.each([
   ['git@github.com:dbtlr/mimir.git', 'github.com/dbtlr/mimir'],
@@ -160,6 +165,8 @@ test('every accepted remote reads back unchanged from its stored form', () => {
     '[host.com]',
     '',
     '@',
+    '.github.com',
+    'localhost',
   ];
   const paths = ['org/repo', 'a/b/c', 'org/my repo', 'org/a\tb', 'org/repo '];
   const suffixes = [
@@ -184,10 +191,81 @@ test('every accepted remote reads back unchanged from its stored form', () => {
           if (stored !== undefined) {
             checked += 1;
             expect(normalizeStoredRemote(stored)).toBe(stored);
+            expect(normalizeRemoteInput(stored)).toBe(stored);
           }
         }
       }
     }
   }
   expect(checked).toBeGreaterThan(100);
+});
+
+// A client that reads a remote back and writes it again sends the stored
+// `host/path` form, so a write accepts it unchanged (MMR-827).
+test('a written remote normalizes the same way twice, from every accepted shape', () => {
+  const hosts = ['github.com', 'GitHub.COM', 'localhost', 'a@b.com', 'my_host.example'];
+  const paths = ['org/repo', 'a/b/c', 'org/my repo', 'org/a\tb', 'org/repo '];
+  const suffixes = ['', '/', '.git', ' .git', '/.git/', '\u00a0.git'];
+  const shapes = [...REMOTE_FORMS, (host: string, path: string) => `${host}/${path}`];
+  let checked = 0;
+  for (const shape of shapes) {
+    for (const host of hosts) {
+      for (const path of paths) {
+        for (const suffix of suffixes) {
+          const raw = shape(host, path + suffix);
+          const once = (() => {
+            try {
+              return normalizeRemoteInput(raw);
+            } catch {
+              return undefined;
+            }
+          })();
+          if (once !== undefined) {
+            checked += 1;
+            expect(normalizeRemoteInput(once)).toBe(once);
+            const strict = tryNormalizeRemote(raw);
+            if (strict !== undefined) {
+              expect(once).toBe(strict);
+            }
+          }
+        }
+      }
+    }
+  }
+  expect(checked).toBeGreaterThan(200);
+});
+
+test.each([
+  ['github.com/dbtlr/mimir', 'github.com/dbtlr/mimir'],
+  ['  GitHub.com/Org/Repo.git/ ', 'github.com/Org/Repo'],
+  ['localhost/repo', 'localhost/repo'],
+  ['git@github.com:dbtlr/mimir.git', 'github.com/dbtlr/mimir'],
+])('a written remote %j normalizes to %s', (raw, expected) => {
+  expect(normalizeRemoteInput(raw)).toBe(expected);
+});
+
+// Only a written remote takes the scheme-less form; a git origin that is a
+// local path stays unrecognized, so binding never records one (MMR-827).
+test.each([
+  '../r',
+  './r',
+  '../upstream/repo',
+  '/srv/git/r.git',
+  'foo:bar',
+  'github.com',
+  'github.com/',
+])('%j is refused as a written remote', (raw) => {
+  expect(() => normalizeRemoteInput(raw)).toThrow(/git remote/i);
+});
+
+test.each(['github.com/o/r', 'localhost/repo', '../upstream/repo'])(
+  'the strict reader still refuses the scheme-less %j',
+  (raw) => {
+    expect(tryNormalizeRemote(raw)).toBeUndefined();
+  },
+);
+
+test('a host that starts with a dot is refused, since a write could not read it back', () => {
+  expect(() => normalizeRemote('https://.github.com/o/r')).toThrow(/git remote/i);
+  expect(() => normalizeRemote('git@.github.com:o/r')).toThrow(/git remote/i);
 });

@@ -279,6 +279,26 @@ for (const backend of backends) {
     },
   );
 
+  // A client edits the remote it read, so the stored form writes back (MMR-827).
+  itOnSqlite('a project remote read back writes back, unchanged or edited', async () => {
+    const store = await fresh();
+    await base(store);
+    const read = (await updateProject(store, 'MMR', { remote: 'git@github.com:dbtlr/mimir.git' }))
+      .remote;
+    expect(read).toBe('github.com/dbtlr/mimir');
+
+    expect((await updateProject(store, 'MMR', { remote: read })).remote).toBe(read);
+    expect((await updateProject(store, 'MMR', { remote: 'github.com/dbtlr/renamed' })).remote).toBe(
+      'github.com/dbtlr/renamed',
+    );
+
+    const created = await createProject(store, { key: 'REM', name: 'R', remote: 'GitHub.com/o/r' });
+    expect(created.remote).toBe('github.com/o/r');
+
+    const error = await errorOf(updateProject(store, 'MMR', { remote: '../upstream/repo' }));
+    expect(error.code).toBe('validation');
+  });
+
   itOnSqlite('createProject takes a remote and refuses one that is not a Git remote', async () => {
     const store = await fresh();
     const created = await createProject(store, {

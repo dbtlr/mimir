@@ -12,7 +12,7 @@ import { renderArtifactRef } from '../ids';
 import type { Node, Project } from '../model';
 import { reorderTask } from '../rank';
 import type { RankPosition } from '../rank';
-import { normalizeRemote } from '../remote';
+import { normalizeRemoteInput } from '../remote';
 import { resolveNodeTokenInSet, resolveProjectKeyInSet } from '../resolve-set';
 import type { NodePatch, ProjectPatch, Store, StoreWriter } from '../store';
 import { now } from '../time';
@@ -394,7 +394,7 @@ export async function updateProject(
       patch.remote =
         fields.remote === null || fields.remote.trim() === ''
           ? null
-          : normalizeRemote(fields.remote);
+          : normalizeRemoteInput(fields.remote);
     }
 
     const wroteNext = await applyNextSection(w, 'project', id, fields.next);

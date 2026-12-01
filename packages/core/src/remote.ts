@@ -40,7 +40,9 @@ function stripSuffixes(path: string | undefined): string | undefined {
  * `/`, whitespace, or `.git` removed. The user part ends at the last `@`, as
  * OpenSSH reads it. A host holding `?`, `#`, a backslash, or a bracket (an IPv6
  * literal such as `[::1]`, MMR-613) is refused, so every accepted result is one
- * `normalizeStoredRemote` keeps unchanged (MMR-612). The ssh and https forms of
+ * `normalizeStoredRemote` keeps unchanged (MMR-612). A host that starts with `.`
+ * is refused, so every accepted result is one `normalizeRemoteInput` keeps
+ * unchanged (MMR-827). The ssh and https forms of
  * one repository compare equal.
  * The path keeps its case, since hosting paths can be case-sensitive. Anything
  * that is not a recognizable remote is refused.
@@ -52,13 +54,43 @@ export function normalizeRemote(raw: string): string {
   const scpHostOk = scp !== null && (scp[1] !== undefined || (scp[2] ?? '').includes('.'));
   const host = (url?.[1] ?? (scpHostOk ? scp[2] : undefined))?.toLowerCase();
   const path = stripSuffixes((url?.[2] ?? (scpHostOk ? scp[3] : undefined))?.replace(/^\/+/, ''));
-  if (host === undefined || path === undefined || path === '' || /[?#]/.test(path)) {
+  if (
+    host === undefined ||
+    host.startsWith('.') ||
+    path === undefined ||
+    path === '' ||
+    /[?#]/.test(path)
+  ) {
     throw validation(
       `not a Git remote: ${JSON.stringify(raw)}`,
       'use the clone URL, such as git@github.com:owner/repo.git or https://github.com/owner/repo',
     );
   }
   return `${host}/${path}`;
+}
+
+/**
+ * A scheme-less `host/path`, the form `normalizeRemote` produces. The host holds
+ * no character the URL form refuses and does not start with `.`, so a local path
+ * such as `./repo` or `../upstream/repo` is not one.
+ */
+const SCHEMELESS = /^(?!\.)[^\s:@/?#\\[\]]+\/./;
+
+/**
+ * Normalize a remote a client writes to a project: a clone URL or scp form, as
+ * `normalizeRemote` takes, or the stored `host/path` form a read returns, so a
+ * remote read back can be written back. The stored form is read as
+ * `https://host/path`, so the result is the same however often it is applied.
+ * Only writes take the scheme-less form: a git origin goes through
+ * `normalizeRemote`, so a local-path origin is never read as a remote (MMR-827).
+ */
+export function normalizeRemoteInput(raw: string): string {
+  const text = raw.trim();
+  const remote =
+    tryNormalizeRemote(text) ??
+    (SCHEMELESS.test(text) ? tryNormalizeRemote(`https://${text}`) : undefined);
+  // A refusal names the remote as written, not the `https://` reading of it.
+  return remote ?? normalizeRemote(raw);
 }
 
 /** `normalizeRemote`, or `undefined` when `raw` is not a recognizable network remote. */
