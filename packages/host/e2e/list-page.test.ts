@@ -196,7 +196,7 @@ test('the phone Filter sheet shows its grip and seam, and its first view ends a 
   expect(edge).toBe(seam);
 
   // The first view ends a field gap below Size, the last field that fits whole, with
-  // Tag wholly below it. Show's seven presets take three rows of pills (To groom and
+  // Tag wholly below it. Show's seven options take three rows of pills (To groom and
   // Waiting on others joined them in MMR-802 and MMR-803), so at 844 Tag no longer fits
   // in the sheet's 88% and the first view ends one field earlier than it once did.
   const body = await boxOf(sheet.locator('[data-slot="filter-sheet-body"]'));
