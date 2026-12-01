@@ -41,12 +41,12 @@ branch names, timestamps-as-data. Both are self-hosted through Fontsource
 | Section head in a feed (Needs you, Now) | 15 / 22 | 600 | ink-bright; its count 13 / 20 ink-dim inside the heading | `text-section` | **adopted (MMR-719)**: feed sections were headed by the 12px all-caps microlabel in ink-dim, the faintest text in the section |
 | Row or card title in a feed | 16 / 22 | 500 | ink-bright | `text-title` | **adopted (MMR-718)**: rows were `text-body` (14, regular) and phone cards `text-card-mobile` (15); a title must lead its meta |
 | Day label of a day fold | 14 / 20 | 500 | ink, one step above the ink-dim rows it heads; its count 13 / 20 ink-dim | `text-label` | **adopted (MMR-719)**: was 12px mono, a date is not machine vocabulary |
-| Group heading inside a form (Advanced, Lifecycle) | 16 / 24 | 600 | ink-bright | `text-base` | **adopted (MMR-743)**: groups today use the 10.5px microlabel, under the floor |
+| Group heading inside a form (Advanced, Planning, Links) | 16 / 24 | 600 | ink-bright | `text-base` | **adopted (MMR-743)**: groups today use the 10.5px microlabel, under the floor |
 | Control text (input value, option label, select value) | 15 / 22 | 400 | ink-bright | `text-[15px] leading-[22px]` (Input, Textarea) | existing |
 | Field label | 14 / 20 | 500 | ink | `text-label` | **adopted (MMR-743)**: `FIELD_LABEL_CLASS` is 12px ink-dim; a label must read before its control |
 | Body, prose | 14 / 23 (1.65) | 400 | ink | `text-body` | existing |
 | Button label | 14 / 20 | 600 | per variant | `text-label` | size and weight existing (ActionButton `default`); the token **adopted (MMR-743)** |
-| Help, context line, meta, a footer note, a group's explanation (Lifecycle) | 13 / 20, measure 440, `text-wrap: pretty` | 400 | ink-dim | `text-meta` | **adopted (MMR-743)** for help: `FieldDescription` is 12px ink-faint (2.6:1 on light) |
+| Help, context line, meta, a footer note, a group's explanation | 13 / 20, measure 440, `text-wrap: pretty` | 400 | ink-dim | `text-meta` | **adopted (MMR-743)** for help: `FieldDescription` is 12px ink-faint (2.6:1 on light) |
 | Group heading inside a menu (a provider over its models) | 13 / 20 | 500 | ink-dim | `text-meta` | **adopted (MMR-743)** |
 | Status word | 13 / 20 | 600 | ink-bright; the hue only on its dot | `text-meta` | **adopted (MMR-718)**: the word drew in its status hue on a 12% wash, uppercase at 10.5 on headers |
 | Record ID or project key alone in a row's ID or key column | 12.5, on the row's line, mono | 400 | ink-dim | `text-mono-id` | **adopted (MMR-718)**: was 11.5 in ink-faint; an ID that shares a line with sans text (a meta line, a header's status line) takes the line's 13 |
@@ -79,7 +79,7 @@ Rules:
   look like a label.
 - **Measure.** Prose aims for about 70 characters a line; 70 is a target,
   not a hard limit. A form has one measure for all its prose: help text and
-  a group's explanation (Lifecycle) both wrap at 440px (about 70 characters
+  a group's explanation both wrap at 440px (about 70 characters
   at 13px), set `text-wrap: pretty`, so one paragraph never wraps at a
   different width from the help above it. Under a narrow control, help still
   runs past the control's edge to that cap. A parenthetical list of examples
@@ -233,7 +233,7 @@ only inside compact chips and menus (existing, `gap-1.5`); forms do not use it.
 | A lone checkbox row after a field | 24 from the control above to the row's text; the row's extra height is pulled back with a negative margin | **adopted (MMR-743)** |
 | One group and the next | 32, a `line` hairline, then 24 | **adopted (MMR-743)** |
 | Group heading (ink-bright 16/600) and its first label (ink 14/500) | 20, line box to line box. A collapsible heading is a 44 (phone) or 36 (desktop) button; its extra height is pulled back so the visible 20 holds | **adopted (MMR-743)** |
-| Group heading and its explanation (Lifecycle's paragraph) | 12, line box to line box: the paragraph belongs to the heading more tightly than a field does | **adopted (MMR-743)** |
+| Group heading and its explanation paragraph | 12, line box to line box: the paragraph belongs to the heading more tightly than a field does | **adopted (MMR-743)** |
 | Help line and the button it explains (Archive) | 16 | **adopted (MMR-743)** |
 
 Help is not bound by a narrow control: it starts 8 below the control and
@@ -330,7 +330,7 @@ header, footer, edges, and phone height: see Feed blocks, Preview panel.
   end lands on a clean rest. Because the resting clearance equals the field
   gap, the end can rest between any two fields at every width, so the added
   room stays small. When content that is not a field follows the last block
-  (Lifecycle's explanation and Archive), the end may also rest where that
+  (a group's explanation, or a button under it), the end may also rest where that
   block is hidden whole. Example: Launch in T3 with Advanced open rests with
   Reasoning effort 24 below the header. A 32 desktop clearance was tried in
   MMR-743's mocks: the end could rest only where a group started, which left
@@ -843,12 +843,13 @@ phone, full screen                      desktop, 640 panel
   sheet open after the commit and clears the draft for the next. New task
   keeps the selected Type and Home. The second commit still closes the sheet.
 - **Phone tab order.** With no Cancel on a phone, the last control of the body
-  sits next to the commit in tab order: in Project settings, Tab from Archive
-  project lands on Save, and Shift+Tab from Save lands on Archive. Archive
-  runs at once, so a slip of one key archives; its Notice's Undo softens that,
-  and Archive is held while a Save runs.
-- A destructive or lifecycle group (Archive) is the last group of the
-  scrolling body, in DOM order. No CSS `order` rearranges a form.
+  sits next to the commit in tab order: in Edit project, Tab from Remote
+  lands on Save, and Shift+Tab from Save lands on Remote. An action that runs
+  at once, such as Archive project, is a row in the record's More, not a
+  button in its edit sheet (MMR-794), so no slip of one key past the last
+  field runs it.
+- A destructive or lifecycle group is the last group of the scrolling body,
+  in DOM order. No CSS `order` rearranges a form.
 - Rarely used settings sit in a collapsed group (Advanced) at the end of the
   body, so the common form fits above the commit at 390 × 844 and 1280 × 800.
   The task edit sheet departs from this as approved (MMR-731): its Planning
@@ -884,9 +885,6 @@ The forms built on these numbers (MMR-743), for checking a build against them:
   below it, wraps at 440, and quotes the real key once one exists. The footer
   note is "Joins the project list in the sidebar." Create project waits
   for a title and a key.
-- **Project settings.** The same form without Key; the context line reads
-  "Project key `MMR`". Save stays enabled while the title is set. Lifecycle
-  is the last group: its explanation, then Archive project 16 below it.
 - **Launch in T3.** System (`asgard`, mono), Project ("Mimir", the title),
   Model ("Sonnet 5.5"; an identifier such as `gpt-6.1-sol` in mono), each model
   option (Reasoning effort as `low`, `medium`, `high`), and Runtime, then
@@ -920,6 +918,25 @@ The forms built on these numbers (MMR-743), for checking a build against them:
   comma to add a tag.") and External ref (optional). It opens on Title; Save
   waits for a title, and for Open questions after Needs answers; closing
   returns focus to More.
+- **Edit initiative** and **Edit phase** (**adopted (MMR-793)**). Opened
+  by Edit in an initiative's or phase's More, first in it, before Edit
+  direction…; the context line is "`MMR-640` Upkeep", the saved title. The
+  task sheet's layout and Save: Title, Summary, and Description, then
+  Planning: Completion (a field Segmented Control, Finishes then Open-ended,
+  help "Finishes rolls up to done with its last task. Open-ended stays open
+  and keeps taking work."); a phase adds Target (optional, free text) and
+  Parent (always set, so no marker: a Record picker of its project's
+  initiatives, ungrouped). Then Links: Tags. No Size, Priority, Grooming, or
+  External ref: the Engine refuses them on a container. It opens on Title;
+  Save waits for a title; closing returns focus to More.
+- **Edit project** (**adopted (MMR-794)**). Opened by Edit in a project's
+  More; the context line reads "Project key `MMR`". Title (the project's
+  name) and Description, then Links: Tags and Remote (optional, mono, help
+  "The git remote agents read this project’s code from."). The task sheet's
+  Save; it opens on Title and Save waits for a title. It has no Lifecycle
+  group: Archive project is the last row of the project's More, after a
+  separator below Edit and Edit direction…, and runs at once with no
+  confirm; its Notice holds 10 s with Undo, and the page returns to Home.
 - **Edit direction** (**adopted (MMR-818)**). Opened by _Edit direction…_ in
   a project's, initiative's, or phase's More; the context line is
   "`MMR-717` Record patterns", the saved title. One field, Direction (the

@@ -269,7 +269,7 @@ describe('project page (MMR-450, MMR-470, MMR-726)', () => {
     await expect(screen.findByRole('dialog', { name: 'New task' })).resolves.toBeDefined();
   });
 
-  it('opens the project settings from Edit in More, and the direction from Edit direction…', async () => {
+  it('opens the edit sheet from Edit in More, then Edit direction…, then Archive project', async () => {
     serveProject();
     await renderRoute(consoleRoutes, '/p/MMR', quietClient());
 
@@ -279,12 +279,13 @@ describe('project page (MMR-450, MMR-470, MMR-726)', () => {
       within(more)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toStrictEqual(['Edit', 'Edit direction…', 'Cancel']);
+    ).toStrictEqual(['Edit', 'Edit direction…', 'Archive project', 'Cancel']);
     await userEvent.click(within(more).getByRole('button', { name: 'Edit' }));
-    await expect(screen.findByLabelText(/title/i)).resolves.toHaveValue('Mimir');
+    const sheet = await screen.findByRole('dialog', { name: 'Edit project' });
+    expect(within(sheet).getByRole('textbox', { name: 'Title' })).toHaveValue('Mimir');
   });
 
-  it('disables Edit, Edit direction…, and New task in its header while offline', async () => {
+  it('disables Edit, Edit direction…, Archive project, and New task in its header while offline', async () => {
     serveProject();
     vi.mocked(list).mockRejectedValue(new TypeError('fetch failed'));
     await renderRoute(consoleRoutes, '/p/MMR/tasks', quietClient());
@@ -297,6 +298,7 @@ describe('project page (MMR-450, MMR-470, MMR-726)', () => {
     const more = await screen.findByRole('dialog', { name: 'Mimir' });
     expect(within(more).getByRole('button', { name: 'Edit' })).toBeDisabled();
     expect(within(more).getByRole('button', { name: 'Edit direction…' })).toBeDisabled();
+    expect(within(more).getByRole('button', { name: 'Archive project' })).toBeDisabled();
   });
 
   it.each([
@@ -360,15 +362,15 @@ describe('a project change closes what its header opened (MMR-726)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Norn' })).toBeDefined();
   });
 
-  it('closes the project settings opened for Mimir', async () => {
+  it('closes the edit sheet opened for Mimir', async () => {
     const testRouter = await onMimirAfterNorn();
     const more = await screen.findByRole('dialog', { name: 'Mimir' });
     await userEvent.click(within(more).getByRole('button', { name: 'Edit' }));
-    await screen.findByRole('dialog', { name: 'Project settings' });
+    await screen.findByRole('dialog', { name: 'Edit project' });
 
     await goBackToNorn(testRouter);
 
-    expect(screen.queryByRole('dialog', { name: 'Project settings' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Edit project' })).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: 'Norn' })).toBeDefined();
   });
 });

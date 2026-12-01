@@ -20,7 +20,6 @@ export function NewProjectSheet({
   return (
     <ProjectForm
       key={opening}
-      mode="create"
       open={open}
       onClose={() => {
         onOpenChange(false);

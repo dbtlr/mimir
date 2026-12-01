@@ -5,10 +5,16 @@
 // list-page.test.ts, fit-segments.test.ts, record-picker-edge.test.ts), the
 // shell's phone touch targets (touch-targets.test.ts), the drawer's Jump to
 // (drawer-jump.test.ts), and the body and label line heights (type-rhythm.test.ts).
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { FormField, FormSheet, FormTextInput } from '../../src/components/patterns/form-sheet';
+import {
+  FormField,
+  FormGroup,
+  FormSheet,
+  FormTextArea,
+  FormTextInput,
+} from '../../src/components/patterns/form-sheet';
 import { NoticeHost, toast } from '../../src/components/patterns/notice';
 import {
   Walkthrough,
@@ -23,8 +29,8 @@ import {
   WalkthroughNote,
   WalkthroughRow,
 } from '../../src/components/patterns/walkthrough';
-import { ProjectForm } from '../../src/components/project-form';
 import { T3LaunchForm } from '../../src/components/t3-launch-form';
+import { ActionButton } from '../../src/components/ui/action-button';
 import { reachableSystem } from '../../src/test/t3-fixtures';
 import { DeckPage } from './deck-page';
 import { EditSheetsPage } from './edit-sheets-page';
@@ -39,11 +45,54 @@ const form = params.get('form') ?? 't3';
 const theme = params.get('theme') ?? 'dark';
 document.documentElement.dataset.theme = theme;
 
-const PROJECT = {
-  description: 'The work tool: tasks, the work hierarchy, and frozen artifacts.',
-  id: 'MMR',
-  title: 'Mimir',
-};
+/**
+ * The short form the focus and style checks measure (`form=project`): two text
+ * fields, then a group whose explanation describes its one button. It keeps
+ * the shape the project settings form had before projects moved to their edit
+ * sheet (MMR-794), so the checks still measure the Form sheet on a short body.
+ */
+function ShortForm({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const explanationId = useId();
+  return (
+    <FormSheet
+      open={open}
+      onClose={onClose}
+      title="Project settings"
+      context={
+        <>
+          Project key <span className="ml-1 font-mono">MMR</span>
+        </>
+      }
+      commitLabel="Save"
+      onCommit={onClose}
+    >
+      <FormField label="Title">
+        <FormTextInput name="title" defaultValue="Mimir" />
+      </FormField>
+      <FormField label="Description" optional>
+        <FormTextArea
+          name="description"
+          defaultValue="The work tool: tasks, the work hierarchy, and frozen artifacts."
+        />
+      </FormField>
+      <FormGroup
+        title="Lifecycle"
+        explanationId={explanationId}
+        explanation="Archiving freezes the project and hides it everywhere by default — board, picker, tasks, attention. Unarchive it from its page, which the project switcher lists under Archived. Reversible any time; nothing is deleted."
+      >
+        <ActionButton
+          size="form"
+          variant="formOutline"
+          aria-describedby={explanationId}
+          onClick={onClose}
+          className="-mt-1 self-start"
+        >
+          Archive project
+        </ActionButton>
+      </FormGroup>
+    </FormSheet>
+  );
+}
 
 function Harness() {
   const [open, setOpen] = useState(true);
@@ -134,16 +183,7 @@ function Harness() {
           onClose={close}
         />
       ) : (
-        <ProjectForm
-          mode="edit"
-          open={open}
-          onClose={close}
-          project={PROJECT}
-          onSave={() => Promise.resolve()}
-          onArchive={close}
-          archiving={false}
-          offline={false}
-        />
+        <ShortForm open={open} onClose={close} />
       )}
     </main>
   );

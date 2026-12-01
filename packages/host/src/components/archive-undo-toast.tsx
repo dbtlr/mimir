@@ -6,8 +6,8 @@ import { toast } from './patterns/notice';
  * the MMR-736 refinement's rule 4). Deliberately the ONLY safety on archive:
  * there is no confirm dialog on either side; Undo unarchives.
  *
- * `duration` overrides the toast's five-second default. The project-settings
- * Archive (MMR-230) passes a longer window: it may still be the nearest
+ * `duration` overrides the toast's five-second default. Archive project in a
+ * project's More (MMR-794) passes a longer window: it may still be the nearest
  * recovery affordance at the moment of archive, so it holds longer than a
  * passing confirmation would.
  */
