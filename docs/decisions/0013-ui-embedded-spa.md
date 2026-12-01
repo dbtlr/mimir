@@ -1126,7 +1126,8 @@ filter the `list` read already takes.
 - **The presets are the URL's `show`:**
   - `in-flight`: in progress, under review, staged, and queued, the core's
     in-flight words (`isInFlightWord`), the ones Home's Now counts;
-  - `ready`: ready;
+  - `ready`: ready (2026-12-01, MMR-792: the groomed ready tasks, labelled
+    _Ready to start_; see the MMR-792 refinement below);
   - `going-cold`: the live tasks the `stale` verdict holds, the work
     page's `?is=stale` predicate;
   - `shipped-week`: done tasks whose `completed_at` falls in the seven
@@ -1405,7 +1406,9 @@ changes.
   you has no _See all_ on a scoped page, because the Needs you page spans
   every project, and neither has Up next, because the
   _Ready_ preset also lists ready tasks still to groom (the mismatch
-  MMR-792 records on Home). Every other row and head is plain until
+  MMR-792 records on Home). (2026-12-01, MMR-792: the preset lists the
+  groomed ready tasks, and Up next's _See all_ opens it; see the MMR-792
+  refinement below.) Every other row and head is plain until
   its destination exists: the Tasks list's filter to an initiative or phase
   (MMR-801), which also brings the initiative and phase pages' doors, the
   Shipped split rows' links, and a closing "All N tasks" row; and the To
@@ -1673,3 +1676,42 @@ rows the shaping doc lists, because nothing derived them across projects.
   `show=to-groom` and Waiting on others on `show=waiting-on-others`, and the
   list's count equals the row's. When the count spans projects, the row keeps
   its count with no link.
+
+## Refinement (2026-12-01, MMR-792): Ready to start opens the groomed ready tasks
+
+Home's Ready to start row counts each project's runnable tasks (`isRunnable`:
+groomed, awaiting nothing, ranked), but its door opened the Tasks list's
+`ready` preset, every task whose status word is `ready`, ungroomed ones
+included. The row could count 2 and open 5, and the ungroomed ready tasks
+were also counted under To groom (the MMR-802 refinement). The work is
+front-end only: `grooming` is a field the `list` read already filters with
+`eq`.
+
+- **The `ready` preset lists the groomed ready tasks.** It reads `status:
+  ready` with the field filter `grooming eq groomed`, as `to-groom` reads
+  `grooming eq not_groomed`. A task whose status word is `ready` is a todo
+  task with no hold and nothing awaited, so it is in the rankable set (ADR
+  0007), and every write that leaves a task there gives it a rank; groomed,
+  it is exactly a runnable task. The preset's total therefore equals Home's
+  Ready to start count for that project, and a scoped page's Up next total
+  for that scope. One path breaks the equality: a transfer import carries a
+  rankable task's rank as written, so a hand-made document can hold a
+  ready task with no rank. That task is listed but not counted until import
+  gives it a rank (MMR-837).
+- **Its label is "Ready to start",** Home's row's name, on the preset chip
+  ("Remove Ready to start"), the Filter sheet's Show option, and the count
+  line ("3 tasks ready to start"). The URL keeps `show=ready`, so existing
+  links open the narrowed preset.
+- **Ready to start and To groom split the ready tasks.** A ready task is in
+  at most one of them: groomed in Ready to start, `not_groomed` in To groom. A
+  ready task that `needs_answers` is in neither; it stays in _Needs you_.
+- **Up next gains its _See all_.** The MMR-727 refinement left Up next plain
+  because the preset held more than the section counted. On a project, Up
+  next's _See all_ opens `show=ready`; on an initiative or phase, it adds
+  `in=ID` (the MMR-801 refinement). With nothing startable, Up next's unlocks
+  row alone keeps the section and its head has no _See all_.
+
+Considered and rejected: keeping every ready task under _Ready_ and giving
+Home's row a new preset. Two presets would list the groomed ready tasks, one
+of them also listing what To groom lists, and Up next would still have no
+door that matched its count.

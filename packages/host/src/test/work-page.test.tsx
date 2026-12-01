@@ -366,7 +366,7 @@ describe('the scoped Work tab (MMR-727)', () => {
     expect(hrefOf(now, 'See all in Now')).toBe('/p/MMR/tasks?show=in-flight');
   });
 
-  it('shows three of the tasks that can start as cards, each starting its task', async () => {
+  it('shows three of the tasks that can start as cards, and See all opens the project’s Ready to start', async () => {
     await openBusyProject();
 
     const next = await section('Up next');
@@ -375,7 +375,7 @@ describe('the scoped Work tab (MMR-727)', () => {
       'Add the Postgres dialect',
       'Add the MySQL dialect',
     ]);
-    expect(within(next).queryByRole('link', { name: /See all/ })).toBeNull();
+    expect(hrefOf(next, 'See all in Up next')).toBe('/p/MMR/tasks?show=ready');
     fireEvent.click(within(next).getByRole('button', { name: 'Start MMR-20' }));
     await waitFor(() => {
       expect(start).toHaveBeenCalledWith({ data: { id: 'MMR-20' } });
@@ -506,6 +506,7 @@ describe('the scoped Work tab (MMR-727)', () => {
     expect(within(next).getByRole('heading', { level: 2 })).toHaveTextContent(/^Up next$/);
     expect(cardTitles(next)).toStrictEqual([]);
     expect(hrefOf(next, 'Unlocks when MMR-11 lands 1')).toBe('/p/MMR/11');
+    expect(within(next).queryByRole('link', { name: /See all/ })).toBeNull();
   });
 
   it('holds Start offline, still focusable', async () => {
@@ -610,6 +611,13 @@ describe('the scoped Work tab (MMR-727)', () => {
 
     const now = await section('Now');
     expect(hrefOf(now, 'See all in Now')).toBe('/p/MMR/tasks?in=MMR-105&show=in-flight');
+  });
+
+  it('opens a phase’s Up next in its Ready to start', async () => {
+    await open(PHASE_SCOPE, engineWork({ frontier: busyWork().frontier }));
+
+    const next = await section('Up next');
+    expect(hrefOf(next, 'See all in Up next')).toBe('/p/MMR/tasks?in=MMR-105&show=ready');
   });
 
   it('counts a project’s spare-minute work, opening Seeds, Going cold, and Record health', async () => {

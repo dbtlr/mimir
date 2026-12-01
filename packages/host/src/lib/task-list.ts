@@ -34,7 +34,7 @@ export type TaskSort = (typeof TASK_SORTS)[number];
 export const PRESET_LABEL: Record<TaskPreset, string> = {
   'going-cold': 'Going cold',
   'in-flight': 'In flight',
-  ready: 'Ready',
+  ready: 'Ready to start',
   'shipped-week': 'Shipped, last 7 days',
   'to-groom': 'To groom',
   'waiting-on-others': 'Waiting on others',
@@ -200,7 +200,9 @@ const PRESET_SELECTOR: Record<TaskPreset, string> = {
  * The list read a Tasks URL sends (ADR 0013, MMR-724 refinement). A preset
  * picks its universe: in flight is in progress, under review, staged, and
  * queued, core's in-flight words (`isInFlightWord`), which Home's Now counts;
- * ready is ready; to groom is the ready or awaiting tasks not yet groomed;
+ * ready to start is the ready tasks already groomed, which are exactly the
+ * runnable ones Home's row and Up next count (MMR-792); to groom is the ready
+ * or awaiting tasks not yet groomed, so the two split the ready tasks;
  * waiting on others is the blocked tasks whose block owner is others; going cold is the live tasks the stale verdict holds;
  * shipped in the last 7 days is the done tasks whose `completed_at`
  * falls in the seven days ending today in `zone`, bare dates bounded at both
@@ -243,6 +245,9 @@ export function taskListFilters(
     );
     filters.timeZone = zone;
   }
+  if (show === 'ready') {
+    fieldFilters.push({ field: 'grooming', op: 'eq', value: 'groomed' });
+  }
   if (show === 'to-groom') {
     fieldFilters.push({ field: 'grooming', op: 'eq', value: 'not_groomed' });
   }
@@ -282,7 +287,7 @@ export function countLine(
       return `${n} ${tasks} in flight`;
     }
     case 'ready': {
-      return `${n} ${tasks} ready`;
+      return `${n} ${tasks} ready to start`;
     }
     case 'going-cold': {
       return `${n} ${tasks} going cold`;

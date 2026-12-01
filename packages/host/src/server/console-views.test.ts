@@ -376,3 +376,63 @@ test('the To groom and Waiting on others rows count what their Tasks presets lis
     await parity.close();
   }
 });
+
+/** A list page's task IDs, sorted. */
+const listedIds = (page: { items: readonly { id: string }[] }) =>
+  page.items.map((task) => task.id).toSorted();
+
+// Ready to start (MMR-792): Home's row and a scoped page's Up next count the
+// runnable tasks, and their door is the Tasks list's `ready` preset, so the
+// preset lists exactly those, and none of them is also under To groom.
+test('the Ready to start preset lists what Home and Up next count, apart from To groom', async () => {
+  const parity = await createTestStore();
+  try {
+    const { store } = parity;
+    await createProject(store, { key: 'RDY', name: 'Ready' });
+    const init = await createInitiative(store, { projectId: 'RDY', title: 'Arc' });
+    const phaseA = await createPhase(store, { parentId: init.id, title: 'A' });
+    const phaseB = await createPhase(store, { parentId: init.id, title: 'B' });
+    const make = async (parent: string, title: string) =>
+      (await createTask(store, { parentId: parent, title })).id;
+    const groomedA = await make(phaseA.id, 'groomed in A');
+    const groomedB = await make(phaseB.id, 'groomed in B');
+    const groomedAwaiting = await make(phaseA.id, 'groomed, awaiting');
+    const asked = await make(phaseA.id, 'asked');
+    const parkedGroomed = await make(phaseB.id, 'groomed, parked');
+    await make(phaseA.id, 'ungroomed in A');
+    await make(phaseB.id, 'ungroomed in B');
+    await make(init.id, 'ungroomed under the initiative');
+    await depend(store, groomedAwaiting, [groomedA]);
+    await groomTasks(store, [groomedA, groomedB, groomedAwaiting, parkedGroomed], 'groomed');
+    await groomTasks(store, [asked], 'needs_answers', 'why?');
+    await parkTask(store, parkedGroomed);
+
+    const { listInput, taskContainer, taskListFilters } = await tasksListCode();
+    const engine = new LocalEngine(store);
+    const tree = await engine.tree({ id: 'RDY' });
+    const listed = async (show: 'ready' | 'to-groom', scope?: string) => {
+      const container = taskContainer(tree, scope);
+      const read = listInput(taskListFilters({ show }, { container, project: 'RDY', zone: 'UTC' }));
+      if (read === undefined) {
+        throw new Error(`the ${show} preset names no status selector`);
+      }
+      return engine.list(read);
+    };
+    const project = await engine.console.projectWork({ project: 'RDY', timeZone: 'UTC' });
+    const phase = await engine.console.nodeWork({ id: phaseA.id, timeZone: 'UTC' });
+    const ready = await listed('ready');
+    const readyInA = await listed('ready', phaseA.id);
+    expect(listedIds(ready)).toEqual([groomedA, groomedB].toSorted());
+    expect(ready.total).toBe(project.frontier.runnable.length);
+    expect(listedIds(readyInA)).toEqual([groomedA]);
+    expect(readyInA.total).toBe(phase.frontier.runnable.length);
+    const { projects } = await engine.console.review({ timeZone: 'UTC' });
+    expect(projects.find((each) => each.key === 'RDY')?.runnable).toBe(ready.total);
+
+    const toGroom = listedIds(await listed('to-groom'));
+    expect(toGroom).toHaveLength(3);
+    expect(toGroom.filter((id) => listedIds(ready).includes(id))).toEqual([]);
+  } finally {
+    await parity.close();
+  }
+});

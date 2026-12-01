@@ -1,0 +1,1 @@
+- **A project, initiative, or phase page's _Up next_ gains _See all_** (MMR-792). It opens the Tasks list on _Ready to start_ for the same scope, so the list shows the same tasks _Up next_ counts.

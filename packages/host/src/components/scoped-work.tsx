@@ -34,6 +34,7 @@ import type { CardAction } from './patterns/feed/card-actions';
 import { FeedCardList } from './patterns/feed/card-list';
 import type { ListCard } from './patterns/feed/card-list';
 import { FinishedRow } from './patterns/feed/day-fold';
+import type { FeedLink } from './patterns/feed/link';
 import type { Preview } from './patterns/feed/preview-panel';
 import { Quiet } from './patterns/feed/quiet';
 import { RowGroup } from './patterns/feed/row-group';
@@ -98,16 +99,19 @@ function UnlocksRow({ unlocks }: { unlocks: NonNullable<UpNext['unlocks']> }) {
 
 /**
  * Up next: the tasks that can start now as cards whose one action is Start,
- * three at most, under "N can start", then the one row for what unlocks
- * next. With nothing startable, that row alone keeps the section, under a
- * head with no count.
+ * three at most, under "N can start" and a See all into the Tasks list's
+ * Ready to start, which lists the same tasks (MMR-792), then the one row for
+ * what unlocks next. With nothing startable, that row alone keeps the
+ * section, under a head with no count and no See all.
  */
 function UpNextSection({
   next,
+  seeAll,
   offline,
   quiet,
 }: {
   next: UpNext;
+  seeAll: FeedLink;
   offline: boolean;
   quiet: RefObject<HTMLParagraphElement | null>;
 }) {
@@ -118,7 +122,9 @@ function UpNextSection({
   if (next.cards.length === 0) {
     return <FeedSection title="Up next">{unlocks}</FeedSection>;
   }
-  return <UpNextCards next={next} unlocks={unlocks} offline={offline} quiet={quiet} />;
+  return (
+    <UpNextCards next={next} seeAll={seeAll} unlocks={unlocks} offline={offline} quiet={quiet} />
+  );
 }
 
 /**
@@ -128,11 +134,13 @@ function UpNextSection({
  */
 function UpNextCards({
   next,
+  seeAll,
   unlocks,
   offline,
   quiet,
 }: {
   next: UpNext;
+  seeAll: FeedLink;
   unlocks: ReactNode;
   offline: boolean;
   quiet: RefObject<HTMLParagraphElement | null>;
@@ -172,6 +180,7 @@ function UpNextCards({
             count: `${next.total.toLocaleString('en-US')} can start`,
             footer: unlocks === undefined ? undefined : <div className="mt-3">{unlocks}</div>,
             key: 'up-next',
+            seeAll,
             title: 'Up next',
           },
         ]}
@@ -414,7 +423,12 @@ export function ScopedWork({
             seeAll={presetLink(projectKey, 'in-flight', container)}
             agent={agent}
           />
-          <UpNextSection next={next} offline={offline} quiet={quietLine} />
+          <UpNextSection
+            next={next}
+            seeAll={presetLink(projectKey, 'ready', container)}
+            offline={offline}
+            quiet={quietLine}
+          />
           <ShippedSection
             days={shipped.days}
             total={shipped.total}
