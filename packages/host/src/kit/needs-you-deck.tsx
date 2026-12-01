@@ -376,7 +376,15 @@ export function NeedsYouDeckDemo({ only }: { only?: readonly string[] }) {
     <Answering.Provider value={answer}>
       <div className="flex flex-col gap-3" data-kit="needs-you-deck">
         {controls}
-        <NeedsYouDeckView report={report} writes={writes} offline={offline} seeAll={{ to: '/' }} />
+        {/* The deck leads its own box, so it takes no feed-section gap over the controls' 12. */}
+        <div>
+          <NeedsYouDeckView
+            report={report}
+            writes={writes}
+            offline={offline}
+            seeAll={{ to: '/' }}
+          />
+        </div>
       </div>
     </Answering.Provider>
   );
@@ -404,7 +412,10 @@ export function NeedsYouListDemo({ only }: { only?: readonly string[] }) {
     <Answering.Provider value={answer}>
       <div className="flex flex-col gap-3" data-kit="needs-you-list">
         {controls}
-        <NeedsYouListView sections={sections} writes={writes} offline={offline} />
+        {/* The list leads its own box, so it takes no feed-section gap over the controls' 12. */}
+        <div>
+          <NeedsYouListView sections={sections} writes={writes} offline={offline} />
+        </div>
       </div>
     </Answering.Provider>
   );

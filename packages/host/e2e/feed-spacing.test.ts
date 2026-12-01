@@ -70,6 +70,12 @@ for (const width of [390, 1280]) {
           expect(await gapAbove(page, `${block}-${state}-first`)).toBe(0);
         });
       }
+
+      test(`a ${block} keeps 32, not twice it, after the block above it in a flex column`, async ({
+        page,
+      }) => {
+        expect(await gapAbove(page, `${block}-cards-flex`)).toBe(FEED_SECTION_GAP);
+      });
     }
   });
 }

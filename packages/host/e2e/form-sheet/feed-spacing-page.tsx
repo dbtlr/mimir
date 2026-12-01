@@ -46,19 +46,23 @@ function list(cards: readonly ListCard[]) {
 /**
  * A column of its own, `flow-root` so a first child's top margin stays inside
  * it and shows as a gap; `sibling` puts a block with no margin above the feed
- * block, as Home's notifications card sits above the Needs you deck.
+ * block, as Home's notifications card sits above the Needs you deck. A `flex`
+ * column, as the work and delivery pages lay out, keeps every margin, so a
+ * margin set twice would show there as 64.
  */
 function Column({
   name,
   sibling,
+  flex = false,
   children,
 }: {
   name: string;
   sibling: boolean;
+  flex?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div data-column={name} className="mb-16 flow-root">
+    <div data-column={name} className={flex ? 'mb-16 flex flex-col' : 'mb-16 flow-root'}>
       {sibling && (
         <div data-sibling className="h-10 rounded-lg border border-line">
           A block before the feed
@@ -94,6 +98,12 @@ function SpacingRoot() {
         {list([])}
       </Column>
       <Column name="list-cards-first" sibling={false}>
+        {list([CARD])}
+      </Column>
+      <Column name="deck-cards-flex" sibling flex>
+        {deck([CARD])}
+      </Column>
+      <Column name="list-cards-flex" sibling flex>
         {list([CARD])}
       </Column>
     </main>

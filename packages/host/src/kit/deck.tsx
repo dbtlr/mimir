@@ -276,14 +276,17 @@ export function DeckDemo({ initial = 10 }: { initial?: number }) {
           </Fragment>
         ))}
       </div>
-      <FeedDeck
-        title="Needs you"
-        seeAll={{ to: '/' }}
-        cards={deck.map((sample) => sample.card)}
-        preview={(key) => byKey.get(key)?.preview}
-        quiet="Nothing needs you."
-        offline={offline}
-      />
+      {/* The deck leads its own box, so it takes no feed-section gap over the controls' 12. */}
+      <div>
+        <FeedDeck
+          title="Needs you"
+          seeAll={{ to: '/' }}
+          cards={deck.map((sample) => sample.card)}
+          preview={(key) => byKey.get(key)?.preview}
+          quiet="Nothing needs you."
+          offline={offline}
+        />
+      </div>
     </div>
   );
 }
