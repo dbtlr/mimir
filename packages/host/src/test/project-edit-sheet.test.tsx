@@ -124,7 +124,7 @@ describe('project edit sheet: opening and fields', () => {
     expect(remote).toHaveValue('github.com/owner/mimir');
     expect(remote).toHaveClass('font-mono');
     expect(remote).toHaveAccessibleDescription(
-      'A clone URL, such as git@github.com:owner/repo.git. Agents read the project’s code from it.',
+      'A clone URL, or host/path such as github.com/owner/repo. Agents read the project’s code from it.',
     );
     expect(sheet.querySelector('[aria-label="Remove core"]')).not.toBeNull();
     expect(within(sheet).queryByRole('textbox', { name: /Summary/ })).toBeNull();
@@ -176,13 +176,24 @@ describe('project edit sheet: Save', () => {
     ]);
   });
 
+  it('saves the shown host/path remote edited in place, with no refusal', async () => {
+    const sheet = await openSheet();
+    await userEvent.type(within(sheet).getByRole('textbox', { name: /Remote/ }), '2');
+    await save(sheet);
+
+    await closed();
+    expect(vi.mocked(updateProject).mock.calls.map(([o]) => o.data)).toEqual([
+      { id: 'MMR', remote: 'github.com/owner/mimir2' },
+    ]);
+  });
+
   it('saves the title when the Engine refuses the remote, and shows the refusal’s hint under Remote', async () => {
     const sheet = await openSheet();
     vi.mocked(updateProject).mockImplementation(async ({ data }) => {
       if (data.remote !== undefined) {
         throw new MimirError(
           'validation',
-          'not a Git remote: "github.com/owner/mimir2"',
+          'not a Git remote: "../upstream/repo"',
           'use the clone URL, such as git@github.com:owner/repo.git or https://github.com/owner/repo',
         );
       }
@@ -191,7 +202,9 @@ describe('project edit sheet: Save', () => {
     const title = within(sheet).getByRole('textbox', { name: 'Title' });
     await userEvent.clear(title);
     await userEvent.type(title, 'Mimir 2');
-    await userEvent.type(within(sheet).getByRole('textbox', { name: /Remote/ }), '2');
+    const typed = within(sheet).getByRole('textbox', { name: /Remote/ });
+    await userEvent.clear(typed);
+    await userEvent.type(typed, '../upstream/repo');
     await save(sheet);
 
     await within(sheet).findByText("Title saved. The remote didn't.");
@@ -203,7 +216,7 @@ describe('project edit sheet: Save', () => {
     expect(remote).toHaveAttribute('aria-invalid', 'true');
     expect(remote).toHaveAccessibleDescription(
       expect.stringContaining(
-        'Not saved: not a Git remote: "github.com/owner/mimir2". Use the clone URL, such as git@github.com:owner/repo.git or https://github.com/owner/repo.',
+        'Not saved: not a Git remote: "../upstream/repo". Use the clone URL, such as git@github.com:owner/repo.git or https://github.com/owner/repo.',
       ),
     );
   });

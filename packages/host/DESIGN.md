@@ -934,8 +934,8 @@ The forms built on these numbers (MMR-743), for checking a build against them:
 - **Edit project** (**adopted (MMR-794)**). Opened by Edit in a project's
   More; the context line reads "Project key `MMR`". Title (the project's
   name) and Description, then Links: Tags and Remote (optional, mono, help
-  "A clone URL, such as git@github.com:owner/repo.git. Agents read the
-  project’s code from it."). The task sheet's
+  "A clone URL, or host/path such as github.com/owner/repo. Agents read
+  the project’s code from it.", MMR-828). The task sheet's
   Save; it opens on Title and Save waits for a title. It has no Lifecycle
   group: Archive project is the last row of the project's More, after a
   separator below Edit and Edit direction…, and runs at once with no

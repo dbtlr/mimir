@@ -82,7 +82,7 @@ function ProjectEditForm({ project, open, onClose, finalFocus, offline }: Projec
         <FormField
           label="Remote"
           optional
-          help="A clone URL, such as git@github.com:owner/repo.git. Agents read the project’s code from it."
+          help="A clone URL, or host/path such as github.com/owner/repo. Agents read the project’s code from it."
           error={error('remote')}
         >
           <FormTextInput

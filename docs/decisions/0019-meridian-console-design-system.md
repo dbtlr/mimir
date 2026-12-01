@@ -3161,8 +3161,9 @@ numbers, under Examples (Edit initiative and Edit phase, Edit project).
   container. More holds Edit, then _Edit direction…_.
 - **A project's sheet.** Headed "Edit project" with "Project key `MMR`".
   Title (the project's name) and Description, then Links: Tags and Remote
-  (optional, mono, help "A clone URL, such as git@github.com:owner/repo.git.
-  Agents read the project’s code from it."; emptied, it clears). A project's tags go through the same tag and
+  (optional, mono, help "A clone URL, or host/path such as
+  github.com/owner/repo. Agents read the project’s code from it." since
+  MMR-828, which saves the stored form as shown; emptied, it clears). A project's tags go through the same tag and
   untag calls as a node's, the project key as the id. The project form
   (MMR-743) keeps New project only; Project settings and its edit mode
   retire.
