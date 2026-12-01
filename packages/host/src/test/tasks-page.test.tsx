@@ -573,7 +573,7 @@ describe('tasksPage presets (MMR-724)', () => {
 
   it.each<[string, Record<string, unknown>]>([
     ['in-flight', { status: ['in_progress', 'under_review', 'staged', 'queued'] }],
-    ['ready', { status: 'ready' }],
+    ['ready', { filters: [{ field: 'grooming', op: 'eq', value: 'groomed' }], status: 'ready' }],
     ['going-cold', { status: 'live', verdicts: [{ negate: false, verdict: 'stale' }] }],
     [
       'shipped-week',
@@ -597,7 +597,7 @@ describe('tasksPage presets (MMR-724)', () => {
 
   it.each([
     ['in-flight', 'In flight'],
-    ['ready', 'Ready'],
+    ['ready', 'Ready to start'],
     ['going-cold', 'Going cold'],
     ['shipped-week', 'Shipped, last 7 days'],
   ])('?show=%s shows its chip, and removing it returns to every live task', async (show, label) => {
@@ -753,7 +753,10 @@ describe('tasksPage Filter sheet (MMR-724)', () => {
       tags: [tag(name)],
     });
 
-  /** A board for the sheet: three in flight, two ready (one cold), and two finished this week. */
+  /**
+   * A board for the sheet: three in flight, two ready (one groomed, one cold
+   * and still to groom), and two finished this week.
+   */
   const board: EngineNode[] = [
     engineTask({
       id: 'MMR-60',
@@ -764,7 +767,7 @@ describe('tasksPage Filter sheet (MMR-724)', () => {
     }),
     engineTask({ id: 'MMR-61', priority: 'p1', size: 'small', status: 'under_review' }),
     engineTask({ id: 'MMR-62', size: 'large', status: 'staged', tags: [tag('engine')] }),
-    engineTask({ id: 'MMR-63', status: 'ready', tags: [tag('console')] }),
+    engineTask({ grooming: 'groomed', id: 'MMR-63', status: 'ready', tags: [tag('console')] }),
     engineTask({
       id: 'MMR-64',
       status: 'ready',
@@ -798,7 +801,7 @@ describe('tasksPage Filter sheet (MMR-724)', () => {
 
   it.each([
     ['In flight', 'in-flight', 'Show 3 tasks'],
-    ['Ready', 'ready', 'Show 2 tasks'],
+    ['Ready to start', 'ready', 'Show 1 task'],
     ['Going cold', 'going-cold', 'Show 1 task'],
     ['Shipped, last 7 days', 'shipped-week', 'Show 2 tasks'],
   ])(
@@ -865,10 +868,10 @@ describe('tasksPage Filter sheet (MMR-724)', () => {
     const { sheet, testRouter, user } = await openSheet(
       '/p/MMR/tasks?show=in-flight&status=in_progress',
     );
-    await user.click(within(sheet).getByRole('radio', { name: 'Ready' }));
+    await user.click(within(sheet).getByRole('radio', { name: 'Ready to start' }));
     const statuses = within(sheet).getByRole('group', { name: 'Status' });
     expect(within(statuses).getByRole('checkbox', { name: 'Ready' })).toBeChecked();
-    await user.click(await within(sheet).findByRole('button', { name: 'Show 2 tasks' }));
+    await user.click(await within(sheet).findByRole('button', { name: 'Show 1 task' }));
     await waitFor(() => {
       expect(search(testRouter)).toEqual({ show: 'ready' });
     });
@@ -924,7 +927,7 @@ describe('tasksPage Filter sheet (MMR-724)', () => {
 
   it('closes on Escape without applying, and hands focus back to the Filter chip', async () => {
     const { sheet, testRouter, user } = await openSheet();
-    await user.click(within(sheet).getByRole('radio', { name: 'Ready' }));
+    await user.click(within(sheet).getByRole('radio', { name: 'Ready to start' }));
     await user.keyboard('{Escape}');
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
@@ -1185,6 +1188,7 @@ describe('tasksPage narrowed to an initiative or phase (MMR-801)', () => {
 
   const board: EngineNode[] = [
     engineTask({
+      grooming: 'groomed',
       id: 'MMR-20',
       parent: 'MMR-2',
       status: 'ready',
@@ -1193,6 +1197,7 @@ describe('tasksPage narrowed to an initiative or phase (MMR-801)', () => {
     }),
     engineTask({ id: 'MMR-21', parent: 'MMR-1', status: 'in_progress', title: 'Direct task' }),
     engineTask({
+      grooming: 'groomed',
       id: 'MMR-30',
       parent: 'MMR-5',
       status: 'ready',
@@ -1230,14 +1235,14 @@ describe('tasksPage narrowed to an initiative or phase (MMR-801)', () => {
   it('keeps a preset’s chip before Filter, and removing the In chip keeps the preset', async () => {
     const testRouter = await renderTasks('/p/MMR/tasks?show=ready&in=MMR-2');
     await screen.findByText('Wire the phase');
-    expect(chipNames()).toStrictEqual(['Remove Ready', 'Filter', 'Remove In Phase 1']);
+    expect(chipNames()).toStrictEqual(['Remove Ready to start', 'Filter', 'Remove In Phase 1']);
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Remove In Phase 1' }));
     await waitFor(() => {
       expect(search(testRouter)).toEqual({ show: 'ready' });
     });
-    expect(chipNames()).toStrictEqual(['Remove Ready', 'Filter']);
+    expect(chipNames()).toStrictEqual(['Remove Ready to start', 'Filter']);
     await screen.findByText('Elsewhere');
   });
 
@@ -1246,7 +1251,7 @@ describe('tasksPage narrowed to an initiative or phase (MMR-801)', () => {
     await screen.findByText('Wire the phase');
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: 'Remove Ready' }));
+    await user.click(screen.getByRole('button', { name: 'Remove Ready to start' }));
     await waitFor(() => {
       expect(search(testRouter)).toEqual({ in: 'MMR-1' });
     });
@@ -1469,7 +1474,7 @@ describe('tasksPage narrowed to an initiative or phase (MMR-801)', () => {
       ).toStrictEqual(['console']);
     });
 
-    await user.click(within(sheet).getByRole('radio', { name: 'Ready' }));
+    await user.click(within(sheet).getByRole('radio', { name: 'Ready to start' }));
     await user.click(await within(sheet).findByRole('button', { name: 'Show 1 task' }));
     await waitFor(() => {
       expect(search(testRouter)).toEqual({ in: 'MMR-1', show: 'ready' });

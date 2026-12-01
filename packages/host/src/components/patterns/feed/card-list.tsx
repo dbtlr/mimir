@@ -10,6 +10,7 @@ import { listSuccessor } from './card-list-model';
 import type { DeckCardContent } from './deck';
 import type { KeptSuccessor } from './deck-model';
 import { FeedPreview, useFeedPreviewControl } from './feed-preview';
+import type { FeedLink } from './link';
 import type { Preview } from './preview-panel';
 import { Quiet } from './quiet';
 import { FeedSection } from './section-head';
@@ -37,6 +38,8 @@ export type ListSection = {
   title: string;
   count?: number | string;
   cards: readonly ListCard[];
+  /** The head's See all, opening the full list with a filter set (Up next's Ready to start, MMR-792). */
+  seeAll?: FeedLink;
   /** What closes the section under its cards (Up next's unlocks row, MMR-727). */
   footer?: ReactNode;
 };
@@ -276,7 +279,12 @@ function ListBody({
       {cards.length === 0
         ? quiet !== undefined && <Quiet ref={quietLine}>{quiet}</Quiet>
         : sections.map((section) => (
-            <FeedSection key={section.key} title={section.title} count={section.count}>
+            <FeedSection
+              key={section.key}
+              title={section.title}
+              count={section.count}
+              seeAll={section.seeAll}
+            >
               <CardGrid>
                 {section.cards.map((card) => (
                   <div key={card.key} data-list-card={card.key} className="grid">

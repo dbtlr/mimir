@@ -53,7 +53,9 @@ suggests turning them on.
   **Doctor findings**, across projects. A count of zero is left out. When one
   project holds a row's whole count, the row opens that project's list:
   Seeds to triage opens the Seeds list, and every other row except Doctor
-  findings opens the Tasks list. Home lists none of them one by one. Start a
+  findings opens the Tasks list. Ready to start counts the groomed tasks
+  that can start now, and its list shows the same tasks; a ready task not
+  yet groomed is under To groom instead. Home lists none of them one by one. Start a
   runnable task from its project's work page, and triage a seed from the
   seed's own page.
 
@@ -118,7 +120,8 @@ its own address: `/p/MMR` for the project, `/p/MMR/417` for `MMR-417`,
     above them.
   - _Up next_: up to three tasks that can start now, each with Start, and
     one row for the next task, in board order, whose landing unlocks work
-    waiting on it alone, which opens that task.
+    waiting on it alone, which opens that task. Its _See all_ opens the
+    Tasks list on _Ready to start_, every task that can start now.
   - _Shipped this week_: the last seven days as a chart, then the count by
     phase (or by initiative, for tasks directly under one). A phase lists
     its done tasks instead.
@@ -131,11 +134,11 @@ its own address: `/p/MMR` for the project, `/p/MMR/417` for `MMR-417`,
 
   When nothing is running, ready to start, waiting on you, or shipped this
   week, one sentence says so, with how long ago the last task finished. On a
-  project, Now's and Shipped's _See all_ open the Tasks list filtered to the
-  same work, and every _When you have a minute_ row opens its list. On an
-  initiative or phase, Now's and Shipped's _See all_ and the To groom, Going
-  cold, and Waiting on others rows open the Tasks list narrowed to that
-  container, a phase's row under Shipped opens that phase's week, and the
+  project, Now's, Up next's, and Shipped's _See all_ open the Tasks list
+  filtered to the same work, and every _When you have a minute_ row opens its
+  list. On an initiative or phase, Now's, Up next's, and Shipped's _See all_
+  and the To groom, Going cold, and Waiting on others rows open the Tasks list
+  narrowed to that container, a phase's row under Shipped opens that phase's week, and the
   page ends with "All N tasks", every task under it. A phase with a delivery under way shows it on a _Deliveries_
   tab (`?tab=deliveries`). An initiative or phase keeps its notes under a
   Timeline tab, at `?tab=timeline`, and its description and direction under

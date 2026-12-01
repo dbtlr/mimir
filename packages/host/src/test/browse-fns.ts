@@ -164,6 +164,10 @@ function passes(
     case 'parent': {
       return task.parent !== null && wanted.includes(task.parent);
     }
+    case 'grooming': {
+      // A task's grooming is stored; one the fixture leaves out reads as the Engine's default.
+      return wanted.includes(task.grooming ?? 'not_groomed');
+    }
     case 'completed_at': {
       // Only `done` stamps completed_at; a bare date is a day in the caller's zone.
       if (task.completedAt == null || zone === undefined) {
