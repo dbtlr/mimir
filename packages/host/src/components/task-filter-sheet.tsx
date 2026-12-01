@@ -17,7 +17,7 @@ import {
   taskListFilters,
   withShow,
 } from '../lib/task-list';
-import type { TaskFilterDraft, TaskListSearch, TaskSort } from '../lib/task-list';
+import type { TaskContainer, TaskFilterDraft, TaskListSearch, TaskSort } from '../lib/task-list';
 import { FilterPills, FilterSegments, FilterSheet } from './patterns/filter-sheet';
 import type { FilterOption } from './patterns/filter-sheet';
 import type { FinalFocus } from './patterns/opener';
@@ -71,13 +71,17 @@ const statusOptions = (statuses: readonly TaskStatusWord[]): FilterOption<TaskSt
  * checks every status that option holds. A status selector a link carried
  * that no Show option holds (`?status=terminal`) stays, with no Show option
  * checked and no Status field, until Show changes. Finished work folds by
- * day, newest first, so it offers no Sort.
+ * day, newest first, so it offers no Sort. The search and the container
+ * (`in`, MMR-801) have no field and stay through Apply and Clear; the count
+ * and the tags offered come from the read the container narrows.
  */
 export function TaskFilterSheet({
   open,
   onClose,
   project,
   search,
+  container,
+  waiting,
   onApply,
   finalFocus,
 }: {
@@ -86,6 +90,10 @@ export function TaskFilterSheet({
   project: string;
   /** The applied filters, which the fields open on. */
   search: TaskListSearch;
+  /** The container a readable `in` names, which narrows the sheet's count and tags (MMR-801). */
+  container: TaskContainer | undefined;
+  /** Whether the tree that reads `in` is still on its way, holding the sheet's reads. */
+  waiting: boolean;
   onApply: (next: TaskListSearch) => void;
   finalFocus?: FinalFocus;
 }) {
@@ -99,22 +107,23 @@ export function TaskFilterSheet({
     }
   }
 
-  const next = searchOf(draft, search.q);
+  const next = searchOf(draft, { in: search.in, q: search.q });
   const selectsNothing = draft.statuses.length === 0;
+  const zone = browserTimeZone();
   const count = useQuery({
-    ...tasksCountQuery(taskListFilters(next, { project, zone: browserTimeZone() })),
-    enabled: open && !selectsNothing,
+    ...tasksCountQuery(taskListFilters(next, { container, project, zone })),
+    enabled: open && !waiting && !selectsNothing,
     placeholderData: keepPreviousData,
   });
   // The tags offered are those of the tasks the Show option holds, before the draft's own narrowing.
   const tagBase = taskListFilters(
     { show: draft.show === 'all' ? undefined : draft.show, status: draft.carried },
-    { project, zone: browserTimeZone() },
+    { container, project, zone },
   );
   // The last tags stay while a new Show option's read lands, so the Tag field doesn't blink out.
   const tags = useQuery({
     ...taskTagsQuery(tagBase),
-    enabled: open,
+    enabled: open && !waiting,
     placeholderData: keepPreviousData,
   });
   // Tags already applied stay offered, even once no task the Show option holds carries them.

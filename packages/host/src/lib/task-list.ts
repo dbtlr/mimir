@@ -1,8 +1,9 @@
 import { PRIORITY_VALUES, SIZE_VALUES } from '@mimir/contract';
-import type { EngineNode, Priority, Size, TaskStatusWord } from '@mimir/contract';
+import type { EngineNode, EngineTree, Priority, Size, TaskStatusWord } from '@mimir/contract';
 
 import { isFinishedSelection } from '../api/browse-queries';
 import type { TaskFilters } from '../api/browse-queries';
+import { subtreeOf } from './ancestry';
 import { csv } from './comma-list';
 import { lastSevenDays } from './home';
 import { TASK_STATUS_ORDER } from './status';
@@ -69,11 +70,52 @@ export type TaskListSearch = {
   size?: string;
   tag?: string;
   sort?: TaskSort;
+  /** An initiative or phase of the project, narrowing the list to the tasks under it (MMR-801). */
+  in?: string;
 };
 
-/** A link to `project`'s Tasks list with `show` set: Home's See all doors (MMR-724). */
-export function presetLink(project: string, show: TaskPreset) {
-  return { params: { key: project }, search: { show }, to: '/p/$key/tasks' as const };
+/**
+ * A link to `project`'s Tasks list with `show` set: Home's See all doors
+ * (MMR-724), and an initiative's or phase's in that container (MMR-801).
+ */
+export function presetLink(project: string, show: TaskPreset, container?: string) {
+  const search: TaskListSearch = container === undefined ? { show } : { in: container, show };
+  return { params: { key: project }, search, to: '/p/$key/tasks' as const };
+}
+
+/** A link to every task under `container`, any status: its page's closing "All N tasks" row (MMR-801). */
+export function allTasksLink(project: string, container: string) {
+  const search: TaskListSearch = { in: container, status: 'all' };
+  return { params: { key: project }, search, to: '/p/$key/tasks' as const };
+}
+
+/** The initiative or phase a URL's `in` reads as: its title, and every container its tasks sit directly in. */
+export type TaskContainer = { id: string; title: string; parents: string[] };
+
+/**
+ * The container `id` names in the project's `tree` (ADR 0013, MMR-801
+ * refinement): an initiative with every phase under it, or a phase alone, so
+ * a `parent in (…)` filter reaches its tasks at any depth. None for an id the
+ * tree does not hold (unknown, or another project's), a task, the project
+ * itself, or a tree not read yet.
+ */
+export function taskContainer(
+  tree: EngineTree | undefined,
+  id: string | undefined,
+): TaskContainer | undefined {
+  const node = tree === undefined || id === undefined ? undefined : subtreeOf(tree, id);
+  if (node === undefined || (node.type !== 'initiative' && node.type !== 'phase')) {
+    return undefined;
+  }
+  const parents: string[] = [];
+  const walk = (each: EngineTree) => {
+    if (each.type !== 'task') {
+      parents.push(each.id);
+      each.children.forEach(walk);
+    }
+  };
+  walk(node);
+  return { id: node.id, parents, title: node.title };
 }
 
 export const isTaskPreset = (value: string | undefined): value is TaskPreset =>
@@ -146,11 +188,17 @@ const PRESET_SELECTOR: Record<TaskPreset, string> = {
  * falls in the seven days ending today in `zone`, bare dates bounded at both
  * ends (ADR 0029), the window Home's Shipped counts. With no preset, `status` is any selector a link carries, and the
  * default is every live task. Priority, size, and tag narrow it as any-of
- * field filters.
+ * field filters, and the `container` a readable `in` names narrows it to the
+ * tasks under it (MMR-801); an `in` with no container narrows nothing.
  */
 export function taskListFilters(
   search: TaskListSearch,
-  { project, zone, now = Date.now() }: { project: string; zone: string; now?: number },
+  {
+    project,
+    zone,
+    now = Date.now(),
+    container,
+  }: { project: string; zone: string; now?: number; container?: TaskContainer },
 ): TaskFilters {
   const filters: TaskFilters = { lede: true, project };
   const { show } = search;
@@ -166,6 +214,9 @@ export function taskListFilters(
     filters.q = search.q;
   }
   const fieldFilters: NonNullable<TaskFilters['filters']> = [];
+  if (container !== undefined) {
+    fieldFilters.push({ field: 'parent', op: 'in', value: container.parents.join(',') });
+  }
   if (show === 'shipped-week') {
     const { first, today } = lastSevenDays(zone, now);
     fieldFilters.push(
@@ -324,10 +375,15 @@ export function withShow(
 const listOf = (values: readonly string[]) => (values.length > 0 ? values.join(',') : undefined);
 
 /**
- * The URL a draft applies as, keeping the search text. Defaults leave the URL,
- * and so does a sort for finished work, which takes none.
+ * The URL a draft applies as, keeping what the sheet holds no field for: the
+ * search text and the container (`in`, MMR-801). Defaults leave the URL, and
+ * so does a sort for finished work, which takes none.
  */
-export function searchOf(draft: TaskFilterDraft, q: string | undefined): TaskListSearch {
+export function searchOf(
+  draft: TaskFilterDraft,
+  kept: Pick<TaskListSearch, 'q' | 'in'>,
+): TaskListSearch {
+  const { q } = kept;
   const preset = draft.show === 'all' ? undefined : draft.show;
   const universe = presetStatuses(preset);
   const narrowed = draft.statuses.length > 0 && draft.statuses.length < universe.length;
@@ -345,6 +401,7 @@ export function searchOf(draft: TaskFilterDraft, q: string | undefined): TaskLis
     ...(size === undefined ? {} : { size }),
     ...(tag === undefined ? {} : { tag }),
     ...(draft.sort === 'recent' || draftIsFinished(draft) ? {} : { sort: draft.sort }),
+    ...(kept.in === undefined ? {} : { in: kept.in }),
   };
 }
 

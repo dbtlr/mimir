@@ -352,13 +352,17 @@ export const artifactsRoute = createRoute({
   validateSearch: validateArtifactsSearch,
 });
 
-/** A Tasks URL: a preset, any status selector a link carries, the search, and the Filter sheet's fields (MMR-724). */
+/**
+ * A Tasks URL: a preset, any status selector a link carries, the search, the
+ * Filter sheet's fields (MMR-724), and the container it narrows to (MMR-801).
+ */
 export type TasksSearch = TaskListSearch;
 
 const validateTasksSearch = (search: Record<string, unknown>): TasksSearch => {
   const show = textParam(search.show);
   const sort = textParam(search.sort);
   return {
+    in: textParam(search.in),
     priority: textParam(search.priority),
     q: textParam(search.q),
     show: isTaskPreset(show) ? show : undefined,

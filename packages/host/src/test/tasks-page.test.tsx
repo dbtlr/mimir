@@ -6,11 +6,14 @@ import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 
 import { FINISHED_PAGE_SIZE } from '../api/browse-queries';
 import { list } from '../api/fns/browse';
+import { tree as shellTree } from '../api/fns/shell';
 import { tasksRoute } from '../router';
 import { taskSet } from './browse-fixtures';
 import { answerList, failBrowseReads, serveBrowse, serveListSelecting } from './browse-fns';
+import { FIXTURE_AT, engineTree } from './engine-fixtures';
 import { engineTask } from './node-fixtures';
 import { renderRoute } from './router';
+import { failShellReads, serveShell } from './shell-fns';
 import { serveViews } from './views-fns';
 
 vi.mock('../api/fns/nodes');
@@ -1132,5 +1135,198 @@ describe('tasksPage Filter sheet (MMR-724)', () => {
     expect(within(sheet).getByRole('radiogroup', { name: 'Sort' })).toBeVisible();
     await user.click(within(sheet).getByRole('radio', { name: 'Shipped, last 7 days' }));
     expect(within(sheet).queryByRole('radiogroup', { name: 'Sort' })).toBeNull();
+  });
+});
+
+/** A tag as a task carries it. */
+const tagged = (name: string) => ({ createdAt: FIXTURE_AT, tag: name });
+
+/** The chip row's buttons, by name, in order. */
+const chipNames = () =>
+  within(document.querySelector('[data-slot="list-chips"]') as HTMLElement)
+    .getAllByRole('button')
+    .map((b) => b.getAttribute('aria-label'));
+
+describe('tasksPage narrowed to an initiative or phase (MMR-801)', () => {
+  /** Mimir: Console work holds Phase 1 and a direct task; Upkeep holds a phase of its own. */
+  const TREE = engineTree({ id: 'MMR', status: 'in_progress', title: 'Mimir', type: 'project' }, [
+    engineTree({ id: 'MMR-1', status: 'in_progress', title: 'Console work', type: 'initiative' }, [
+      engineTree({ id: 'MMR-2', status: 'in_progress', title: 'Phase 1', type: 'phase' }, [
+        engineTree({ id: 'MMR-20', status: 'ready', type: 'task' }),
+      ]),
+      engineTree({ id: 'MMR-21', status: 'in_progress', type: 'task' }),
+    ]),
+    engineTree({ id: 'MMR-4', status: 'ready', title: 'Upkeep', type: 'initiative' }, [
+      engineTree({ id: 'MMR-5', status: 'ready', title: 'Chores', type: 'phase' }, [
+        engineTree({ id: 'MMR-30', status: 'ready', type: 'task' }),
+      ]),
+    ]),
+  ]);
+
+  const board: EngineNode[] = [
+    engineTask({
+      id: 'MMR-20',
+      parent: 'MMR-2',
+      status: 'ready',
+      tags: [tagged('console')],
+      title: 'Wire the phase',
+    }),
+    engineTask({ id: 'MMR-21', parent: 'MMR-1', status: 'in_progress', title: 'Direct task' }),
+    engineTask({
+      id: 'MMR-30',
+      parent: 'MMR-5',
+      status: 'ready',
+      tags: [tagged('chores')],
+      title: 'Elsewhere',
+    }),
+  ];
+
+  const parentFilter = { field: 'parent', op: 'in', value: 'MMR-1,MMR-2' };
+
+  beforeEach(() => {
+    vi.mocked(list).mockClear();
+    vi.mocked(shellTree).mockClear();
+    serveShell({ trees: { MMR: TREE } });
+    serveBrowse({ tasks: board });
+    serveListSelecting(board);
+  });
+
+  it('lists the tasks under an initiative at any depth, with its chip after Filter', async () => {
+    await renderTasks('/p/MMR/tasks?in=MMR-1');
+    await screen.findByText('Wire the phase');
+    expect(screen.getByText('Direct task')).toBeVisible();
+    expect(screen.queryByText('Elsewhere')).toBeNull();
+    expect(chipNames()).toStrictEqual(['Filter', 'Remove In Console work']);
+    expect(screen.getByRole('button', { name: 'Remove In Console work' })).toHaveTextContent(
+      'In Console work',
+    );
+    // No read went out before the tree said what the container holds.
+    expect(nodeReads().length).toBeGreaterThan(0);
+    for (const read of nodeReads()) {
+      expect(read.filters).toContainEqual(parentFilter);
+    }
+  });
+
+  it('keeps a preset’s chip before Filter, and removing the In chip keeps the preset', async () => {
+    const testRouter = await renderTasks('/p/MMR/tasks?show=ready&in=MMR-2');
+    await screen.findByText('Wire the phase');
+    expect(chipNames()).toStrictEqual(['Remove Ready', 'Filter', 'Remove In Phase 1']);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Remove In Phase 1' }));
+    await waitFor(() => {
+      expect(search(testRouter)).toEqual({ show: 'ready' });
+    });
+    expect(chipNames()).toStrictEqual(['Remove Ready', 'Filter']);
+    await screen.findByText('Elsewhere');
+  });
+
+  it('removing the preset keeps the container', async () => {
+    const testRouter = await renderTasks('/p/MMR/tasks?show=ready&in=MMR-1');
+    await screen.findByText('Wire the phase');
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Remove Ready' }));
+    await waitFor(() => {
+      expect(search(testRouter)).toEqual({ in: 'MMR-1' });
+    });
+    expect(chipNames()).toStrictEqual(['Filter', 'Remove In Console work']);
+  });
+
+  it.each([
+    ['an unknown id', 'MMR-404'],
+    ['a task', 'MMR-20'],
+    ['the project', 'MMR'],
+    ['another project’s id', 'NRN-1'],
+  ])('ignores an `in` naming %s, keeping it in the URL', async (_what, id) => {
+    const testRouter = await renderTasks(`/p/MMR/tasks?in=${id}`);
+    await screen.findByText('Elsewhere');
+    expect(chipNames()).toStrictEqual(['Filter']);
+    expect(nodeReads().at(-1)).toStrictEqual({
+      facets: ['home', 'lede'],
+      project: 'MMR',
+      status: 'live',
+    });
+    expect(search(testRouter)).toMatchObject({ in: id });
+  });
+
+  it('waits for the tree rather than read every task and then narrow', async () => {
+    const held = Promise.withResolvers<void>();
+    vi.mocked(shellTree).mockImplementation(async () => {
+      await held.promise;
+      return TREE;
+    });
+    await renderTasks('/p/MMR/tasks?in=MMR-1');
+    await screen.findByRole('searchbox', { name: 'Search tasks' });
+    await waitFor(() => {
+      expect(shellTree).toHaveBeenCalled();
+    });
+    expect(list).not.toHaveBeenCalled();
+    expect(screen.queryByText('No tasks match.')).toBeNull();
+
+    held.resolve();
+    await screen.findByText('Wire the phase');
+    expect(nodeReads().at(-1)?.filters).toStrictEqual([parentFilter]);
+  });
+
+  it('shows the list’s load failure when the tree read fails with nothing cached', async () => {
+    failShellReads(new Error('down'));
+    await renderTasks('/p/MMR/tasks?in=MMR-1');
+    await expect(
+      screen.findByText(/Unreachable — is the Mimir host running\?/),
+    ).resolves.toBeDefined();
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it('counts and offers tags from the narrowed read, and keeps the container through Apply', async () => {
+    const { sheet, testRouter, user } = await openSheet('/p/MMR/tasks?in=MMR-1');
+    await expect(
+      within(sheet).findByRole('button', { name: 'Show 2 tasks' }),
+    ).resolves.toBeEnabled();
+    const tags = await within(sheet).findByRole('group', { name: 'Tag' });
+    await waitFor(() => {
+      expect(
+        within(tags)
+          .getAllByRole('checkbox')
+          .map((box) => (box as HTMLInputElement).value),
+      ).toStrictEqual(['console']);
+    });
+
+    await user.click(within(sheet).getByRole('radio', { name: 'Ready' }));
+    await user.click(await within(sheet).findByRole('button', { name: 'Show 1 task' }));
+    await waitFor(() => {
+      expect(search(testRouter)).toEqual({ in: 'MMR-1', show: 'ready' });
+    });
+  });
+
+  it('keeps the container through Clear', async () => {
+    const { sheet, testRouter, user } = await openSheet('/p/MMR/tasks?show=ready&in=MMR-1');
+    await user.click(within(sheet).getByRole('button', { name: 'Clear' }));
+    await user.click(await within(sheet).findByRole('button', { name: 'Show 2 tasks' }));
+    await waitFor(() => {
+      expect(search(testRouter)).toEqual({ in: 'MMR-1' });
+    });
+  });
+
+  it('lists every task under the container, finished ones too, from its All N tasks link', async () => {
+    const done = engineTask({
+      completedAt: FIXTURE_AT,
+      id: 'MMR-22',
+      lifecycle: 'done',
+      parent: 'MMR-2',
+      status: 'done',
+      title: 'Shipped one',
+    });
+    serveListSelecting([...board, done]);
+    await renderTasks('/p/MMR/tasks?in=MMR-1&status=all');
+    await screen.findByText('Shipped one');
+    expect(screen.getByText('Wire the phase')).toBeVisible();
+    expect(chipNames()).toStrictEqual(['Remove All', 'Filter', 'Remove In Console work']);
+    expect(nodeReads().at(-1)).toStrictEqual({
+      facets: ['home', 'lede'],
+      filters: [parentFilter],
+      project: 'MMR',
+      status: 'all',
+    });
   });
 });
