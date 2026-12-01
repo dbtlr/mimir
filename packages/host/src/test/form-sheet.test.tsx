@@ -836,6 +836,46 @@ describe('focus scroll', () => {
     ).toBe(294);
   });
 
+  it('passes over a rest that would leave the next block cut by the footer', () => {
+    // The project sheet at 1280x600: Tags at 382–454 rests at 358, and Remote follows at 506–626.
+    // At 104 Tags shows whole, but the footer at 525 cuts Remote; at 314 Remote clears it by 69.
+    const project = {
+      blocks: [
+        { bottom: 104, top: 32 },
+        { bottom: 281, top: 128 },
+        { bottom: 362, top: 338 },
+        { bottom: 454, top: 382 },
+        { bottom: 626, top: 506 },
+      ],
+      clientHeight: 421,
+      endClearance: 40,
+      holdClearance: 0,
+      maxScroll: 358,
+      rests: [0, 104, 314, 358],
+      scrollTop: 0,
+    };
+    expect(
+      focusScroll({ controlBottom: 455, controlTop: 409, fieldTop: 382, rest: 358 }, project),
+    ).toBe(314);
+  });
+
+  it('takes the nearest rest clear of the header when none clears the footer too', () => {
+    // Scrolled past a field at 80–152: at 0 and at 56 the block at 180–310 starts in the
+    // 200 tall body and runs past the footer, so no rest that shows the field clears both bars.
+    const crowded = {
+      ...moved,
+      blocks: [
+        { bottom: 152, top: 80 },
+        { bottom: 310, top: 180 },
+      ],
+      rests: [0, 56, 156],
+      scrollTop: 300,
+    };
+    expect(
+      focusScroll({ controlBottom: 152, controlTop: 108, fieldTop: 80, rest: 56 }, crowded),
+    ).toBe(56);
+  });
+
   it('scrolls to the top of a control taller than the body', () => {
     const short = { ...scroll, clientHeight: 80, rests: [] };
     expect(

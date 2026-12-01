@@ -104,6 +104,8 @@ export type BodyScroll = {
   holdClearance: number;
   /** Every rest, from `restsOf`. */
   rests: readonly number[];
+  /** Every block's extent, so a rest leaves no block cut by the footer; none when omitted. */
+  blocks?: readonly BlockExtent[];
 };
 
 /**
@@ -113,12 +115,22 @@ export type BodyScroll = {
  * need only show its control. Otherwise it lands on a rest that shows the
  * whole field: its block a field gap below the header, the control clear of
  * the footer by the body's end padding. The rests are the top, each block's,
- * and the end, and the nearest to the current scroll wins. When no rest holds
- * the field, it scrolls the least that shows it whole, with the end padding
- * when both fit. When even the control is taller than the body, it shows its top.
+ * and the end, and the nearest to the current scroll wins, first of those that
+ * leave every block in view clear of the footer by the end padding too, then
+ * of any. When no rest holds the field, it scrolls the least that shows it
+ * whole, with the end padding when both fit. When even the control is taller
+ * than the body, it shows its top.
  */
 export function focusScroll(place: FocusedPlace, scroll: BodyScroll): number | null {
-  const { scrollTop, clientHeight, maxScroll, endClearance, holdClearance, rests } = scroll;
+  const {
+    scrollTop,
+    clientHeight,
+    maxScroll,
+    endClearance,
+    holdClearance,
+    rests,
+    blocks = [],
+  } = scroll;
   const { rest: own, fieldTop, controlTop, controlBottom } = place;
   const top =
     controlBottom - fieldTop <= clientHeight ? Math.min(fieldTop, controlTop) : controlTop;
@@ -132,8 +144,16 @@ export function focusScroll(place: FocusedPlace, scroll: BodyScroll): number | n
     .map(clamp)
     .filter((at) => at >= low - 0.5 && at <= own + 0.5)
     .toSorted((x, y) => Math.abs(x - scrollTop) - Math.abs(y - scrollTop));
-  if (fits[0] !== undefined) {
-    return fits[0];
+  // A block that starts in view at `at` ends clear of the footer by the end padding.
+  const clearsFooter = (at: number) =>
+    blocks.every(
+      (block) =>
+        block.top >= at + clientHeight - 0.5 ||
+        block.bottom + endClearance <= at + clientHeight + 0.5,
+    );
+  const fit = fits.find(clearsFooter) ?? fits[0];
+  if (fit !== undefined) {
+    return fit;
   }
   const least = controlBottom - clientHeight;
   if (least > controlTop) {
@@ -232,7 +252,9 @@ export type MeasureRests = (element: HTMLElement) => MeasuredRests;
 
 /**
  * Brings the body's focused control into view, outline and all, when focus
- * sits on a body control, as `keep` says. The rows the body clips off its top
+ * sits on a body control, as `keep` says, judged from the body's scroll at
+ * `scrollTop` (its current scroll unless given): a control whole in view there
+ * leaves the body at `scrollTop`. The rows the body clips off its top
  * (`topClip`) count as hidden, so the outline clears them.
  */
 function keepFocusInView({
@@ -241,12 +263,14 @@ function keepFocusInView({
   keep,
   measure,
   topClip,
+  scrollTop = element.scrollTop,
 }: {
   element: HTMLElement;
   room: number;
   keep: FocusKeep;
   measure: MeasureRests;
   topClip: number;
+  scrollTop?: number;
 }) {
   const focused = element.ownerDocument.activeElement;
   if (
@@ -265,23 +289,25 @@ function keepFocusInView({
   const endClearance = Number.isNaN(padding) ? FIELD_GAP : padding - room;
   const controlTop = control.top - ring - topClip - origin;
   const field = keep === 'whole' ? undefined : extents[holder];
-  const target = focusScroll(
-    {
-      controlBottom: control.bottom + ring - origin,
-      controlTop,
-      fieldTop: field?.top ?? controlTop,
-      rest: rests[holder] ?? control.top - origin - FIELD_GAP,
-    },
-    {
-      clientHeight: element.clientHeight,
-      endClearance: keep === 'whole' ? 0 : endClearance,
-      holdClearance: keep === 'clear' ? endClearance : 0,
-      maxScroll: element.scrollHeight - element.clientHeight,
-      rests,
-      scrollTop: element.scrollTop,
-    },
-  );
-  if (target !== null) {
+  const target =
+    focusScroll(
+      {
+        controlBottom: control.bottom + ring - origin,
+        controlTop,
+        fieldTop: field?.top ?? controlTop,
+        rest: rests[holder] ?? control.top - origin - FIELD_GAP,
+      },
+      {
+        blocks: extents,
+        clientHeight: element.clientHeight,
+        endClearance: keep === 'whole' ? 0 : endClearance,
+        holdClearance: keep === 'clear' ? endClearance : 0,
+        maxScroll: element.scrollHeight - element.clientHeight,
+        rests,
+        scrollTop,
+      },
+    ) ?? scrollTop;
+  if (Math.abs(target - element.scrollTop) >= 0.5) {
     element.scrollTop = target;
   }
 }
@@ -322,17 +348,28 @@ export function useRestingBody({
     let keyboardFocus = false;
     // Whether a focus move is being dispatched, while the drawer's own reveal is dropped (below).
     let focusMoving = false;
+    // The body's scroll before the browser's own focus scroll: read as focus leaves its
+    // last control (`focusout` comes before that scroll), and at each key and each scroll
+    // event for a focus that arrives from nowhere. A scroll event comes a frame after its
+    // scroll, so not yet for a focus move's.
+    let settledScroll = element.scrollTop;
+    const readScroll = () => {
+      settledScroll = element.scrollTop;
+    };
     const onKey = () => {
       lastInput = 'key';
       focusMoving = false;
+      settledScroll = element.scrollTop;
     };
     const onPointer = () => {
       lastInput = 'pointer';
       focusMoving = false;
     };
-    // Focus moves before the browser scrolls it into view, so a control this
-    // scroll shows whole needs no scroll of the browser's own. Focus inside a
-    // popup moves nothing; focus back on its trigger takes the usual rule.
+    // Chromium has already scrolled a control that Tab focuses out of view, to its
+    // centre, when `focusin` arrives, and that centre is no rest. So the rule judges
+    // the move from the scroll before it: a field whole in view there stays there,
+    // and one that was not moves to a rest. Focus inside a popup moves nothing;
+    // focus back on its trigger takes the usual rule.
     const onFocusIn = (event: FocusEvent) => {
       const focused = event.target;
       if (!(focused instanceof Element)) {
@@ -343,7 +380,14 @@ export function useRestingBody({
       }
       keyboardFocus = isKeyboardFocus(focused, lastInput);
       if (keyboardFocus) {
-        keepFocusInView({ element, keep: 'moved', measure, room: roomRef.current, topClip });
+        keepFocusInView({
+          element,
+          keep: 'moved',
+          measure,
+          room: roomRef.current,
+          scrollTop: settledScroll,
+          topClip,
+        });
       }
     };
     // The drawer reveals a newly focused control too, 16 from the body's edge and
@@ -373,7 +417,11 @@ export function useRestingBody({
     owner.addEventListener('focusin', startFocusMove, true);
     view?.addEventListener('focusin', endFocusMove);
     element.addEventListener('focusin', onFocusIn);
+    element.addEventListener('scroll', readScroll, { passive: true });
+    owner.addEventListener('focusout', readScroll, true);
     const stopListening = () => {
+      element.removeEventListener('scroll', readScroll);
+      owner.removeEventListener('focusout', readScroll, true);
       owner.removeEventListener('keydown', onKey, true);
       owner.removeEventListener('pointerdown', onPointer, true);
       owner.removeEventListener('mousedown', onPointer, true);
