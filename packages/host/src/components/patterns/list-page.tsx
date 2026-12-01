@@ -51,7 +51,7 @@ export function ListPage({
     <section aria-label={label} className="w-full md:pb-2">
       {/* The line holds its height while the count is on its way, so nothing below moves. */}
       <div className={cn('flex min-h-5 items-center justify-between gap-3', filtered && 'mb-4')}>
-        <p data-slot="list-count" className="m-0 min-w-0 text-meta text-ink-dim">
+        <p data-slot="list-count" className="m-0 min-w-0 text-meta leading-5 text-ink-dim">
           {count}
         </p>
         {countAction}

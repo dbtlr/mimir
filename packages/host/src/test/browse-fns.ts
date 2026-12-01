@@ -192,7 +192,7 @@ function passes(
 /**
  * The tasks a `list` read selects from `tasks`, as the Engine answers for the
  * inputs the console sends: the status selectors, the stale verdict, priority,
- * size, tag, parent, and a `completed_at` window, the `limit` window, and the whole
+ * size, tag, parent, grooming, and a `completed_at` window, the `limit` window, and the whole
  * `total`. Rows keep the order `tasks` gives them.
  */
 export function answerList(tasks: readonly EngineNode[], input: EngineInput<'list'>) {

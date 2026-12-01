@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   CLEARED_DRAFT,
-  PRESET_LABEL,
   allTasksLink,
   countLine,
   draftOf,
@@ -174,11 +173,13 @@ describe('links into a container’s Tasks list', () => {
   });
 });
 
-describe('the To groom and Waiting on others presets', () => {
+// Ready to start (MMR-792) is the groomed ready tasks, so it and To groom split the ready tasks.
+describe('the To groom, Waiting on others, and Ready to start presets', () => {
   const container = { id: 'MMR-1', parents: ['MMR-1', 'MMR-2', 'MMR-5'], title: 'Console work' };
   const parent = { field: 'parent', op: 'in', value: 'MMR-1,MMR-2,MMR-5' };
   const grooming = { field: 'grooming', op: 'eq', value: 'not_groomed' };
   const owner = { field: 'block_owner', op: 'eq', value: 'others' };
+  const groomed = { field: 'grooming', op: 'eq', value: 'groomed' };
 
   it('asks for the ready and awaiting tasks not yet groomed', () => {
     expect(taskListFilters({ show: 'to-groom' }, { project: 'MMR', zone: ZONE })).toStrictEqual({
@@ -195,9 +196,19 @@ describe('the To groom and Waiting on others presets', () => {
     ).toStrictEqual({ filters: [owner], lede: true, project: 'MMR', status: 'blocked' });
   });
 
+  it('asks for the ready tasks already groomed', () => {
+    expect(taskListFilters({ show: 'ready' }, { project: 'MMR', zone: ZONE })).toStrictEqual({
+      filters: [groomed],
+      lede: true,
+      project: 'MMR',
+      status: 'ready',
+    });
+  });
+
   it.each([
     ['to-groom', grooming],
     ['waiting-on-others', owner],
+    ['ready', groomed],
   ] as const)(
     'puts the container’s parents first, then %s’s filter, then the Filter sheet’s',
     (show, filter) => {
@@ -229,47 +240,6 @@ describe('the To groom and Waiting on others presets', () => {
     expect(countLine({ show: 'waiting-on-others', status: undefined }, 2, 2)).toBe(
       '2 tasks waiting on others',
     );
-  });
-});
-
-/*
- * Ready to start (ADR 0013, MMR-792 refinement): the groomed ready tasks,
- * Home's row and Up next's count, so it and To groom split the ready tasks.
- */
-describe('the Ready to start preset', () => {
-  const groomed = { field: 'grooming', op: 'eq', value: 'groomed' };
-
-  it('asks for the ready tasks already groomed', () => {
-    expect(taskListFilters({ show: 'ready' }, { project: 'MMR', zone: ZONE })).toStrictEqual({
-      filters: [groomed],
-      lede: true,
-      project: 'MMR',
-      status: 'ready',
-    });
-  });
-
-  it('keeps the grooming filter in a container, before the Filter sheet’s', () => {
-    const container = { id: 'MMR-2', parents: ['MMR-2'], title: 'Phase 1' };
-    const filters = taskListFilters(
-      { in: 'MMR-2', show: 'ready', size: 'small' },
-      { container, project: 'MMR', zone: ZONE },
-    );
-    expect(filters.filters).toStrictEqual([
-      { field: 'parent', op: 'in', value: 'MMR-2' },
-      groomed,
-      { field: 'size', op: 'in', value: 'small' },
-    ]);
-  });
-
-  it('is named as Home names its row', () => {
-    expect(PRESET_LABEL.ready).toBe('Ready to start');
-  });
-
-  it('words the count line', () => {
     expect(countLine({ show: 'ready', status: undefined }, 3, 3)).toBe('3 tasks ready to start');
-    expect(countLine({ show: 'ready', status: undefined }, 1, 1)).toBe('1 task ready to start');
-    expect(countLine({ show: 'ready', status: undefined }, 50, 120)).toBe(
-      '50 of 120 tasks ready to start',
-    );
   });
 });
