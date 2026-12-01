@@ -271,14 +271,32 @@ test.each(['github.com/o/r', 'localhost/repo', '../upstream/repo'])(
   },
 );
 
-// Every DNS name and IP address starts with a letter or digit; a host that does
-// not would store a value that reads as a local path (MMR-827).
+// Every hostname and IP address starts with a letter or digit, and an OpenSSH
+// alias may start with `_`; any other host would store a value that reads as a
+// local path (MMR-827).
 test.each(['https://.github.com/o/r', 'git@.github.com:o/r', 'https://~u/o/r', 'ssh://-x.com/o/r'])(
-  '%j is refused for a host that does not start with a letter or digit',
+  '%j is refused for a host that does not start with a letter, digit, or _',
   (raw) => {
     expect(() => normalizeRemote(raw)).toThrow(/git remote/i);
   },
 );
+
+// The host rule keeps every real host: IP addresses, names that start with a
+// digit or `_` (an OpenSSH alias), and names that merely start with `file`.
+test.each([
+  ['git@10.0.0.1:o/r', '10.0.0.1/o/r'],
+  ['https://1password.com/o/r', '1password.com/o/r'],
+  ['git@_gh:o/r', '_gh/o/r'],
+  ['fileserver.example.com:o/r', 'fileserver.example.com/o/r'],
+  ['filesystem://h.example/o/r', 'h.example/o/r'],
+])('%j is kept as the remote %s', (raw, expected) => {
+  expect(normalizeRemote(raw)).toBe(expected);
+  expect(normalizeRemoteInput(expected)).toBe(expected);
+});
+
+test('a file URL is refused in any case', () => {
+  expect(() => normalizeRemote('FILE://localhost/srv/r.git')).toThrow(/git remote/i);
+});
 
 test('a refused written remote is named as written, not as its https reading', () => {
   let message = '';
