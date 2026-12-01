@@ -419,6 +419,20 @@ describe('the notifications card on Home (MMR-734)', () => {
     expect(removed).toStrictEqual([]);
   });
 
+  it('says why a denied Turn on did not work even while the reread of the host never answers (MMR-834)', async () => {
+    servePush();
+    const browser = fakeBrowser();
+    browser.promptAnswer = 'denied';
+    await openHome(browser);
+    // The reread after Turn on stalls: the answer must not wait for it.
+    vi.mocked(pushStatus).mockImplementation(async () => Promise.withResolvers<never>().promise);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
+    const shown = await screen.findByRole('region', { name: CARD });
+    await within(shown).findByText('Notifications are blocked in this browser.');
+    expect(within(shown).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+  });
+
   it('cannot be answered while the host is unreachable', async () => {
     failShellReads();
     await openHome(fakeBrowser(), {

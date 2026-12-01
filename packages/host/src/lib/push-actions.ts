@@ -298,9 +298,9 @@ export async function applyHeal(
       if (made === null) {
         return;
       }
-      const sent = await sendOrRetry(browser, status, readStatus, made, async () =>
-        recordMuted(browser.readRecord()),
-      );
+      // Read once: a retry under a fresh key keeps the kinds this heal began with, whatever another tab writes meanwhile.
+      const muted = recordMuted(browser.readRecord());
+      const sent = await sendOrRetry(browser, status, readStatus, made, async () => muted);
       if (FINAL_REFUSALS.has(sent.answer.state)) {
         await forget(browser);
         return;

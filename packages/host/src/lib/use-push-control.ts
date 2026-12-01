@@ -91,18 +91,23 @@ export function usePushControl() {
     const ready = status;
     // Asking from any surface answers Home's suggestion (MMR-734).
     browser.answerSuggestion();
-    let outcome: TurnOnOutcome | undefined;
     // Started from the click itself: the permission prompt needs the user's activation.
-    await whileBusy(async () => {
-      outcome = await turnOn(
+    setBusy(true);
+    setNotice(undefined);
+    try {
+      const outcome = await turnOn(
         browser,
         ready,
         async () => client.fetchQuery({ ...pushStatusQuery, staleTime: 0 }),
         async () => client.fetchQuery({ ...pushDevicesQuery, staleTime: 0 }),
       );
       setNotice(turnOnNotice(outcome));
-    });
-    return outcome;
+      return outcome;
+    } finally {
+      setBusy(false);
+      // The answer stands without the reread, so a stalled refetch never holds Home's card on "Turning on…".
+      void reload();
+    }
   };
 
   const turnOffHere = async () => {
