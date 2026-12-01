@@ -23,7 +23,7 @@ import { FilterPills, FilterSegments, FilterSheet } from './patterns/filter-shee
 import type { FilterOption } from './patterns/filter-sheet';
 import type { FinalFocus } from './patterns/opener';
 import { SIZE_GLYPH } from './signal-badges';
-import { StatusDot } from './status-dot';
+import { StatusDot } from './ui/status-dot';
 
 /** The Show options: every preset, then every live task. */
 const SHOW_OPTIONS: FilterOption<TaskFilterDraft['show']>[] = [

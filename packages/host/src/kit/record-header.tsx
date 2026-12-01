@@ -6,8 +6,8 @@ import { RecordHeader } from '../components/patterns/record-header';
 import type { TrailStep } from '../components/patterns/record-header';
 import { RecordTabs } from '../components/patterns/record-tabs';
 import { RecordMore, moreEntries } from '../components/record-head';
-import { StatusBadge } from '../components/status-badge';
 import { ActionButton } from '../components/ui/action-button';
+import { StatusBadge } from '../components/ui/status-badge';
 import { nodeLink } from '../lib/record-url';
 import { Section } from './section';
 

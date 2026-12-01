@@ -13,7 +13,7 @@ import {
   BannerText,
   StateBanner,
 } from '../components/patterns/state-banner';
-import { StatusDot } from '../components/status-dot';
+import { StatusDot } from '../components/ui/status-dot';
 import { Section } from './section';
 
 /*

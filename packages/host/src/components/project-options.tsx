@@ -5,8 +5,8 @@ import type { ReactNode } from 'react';
 import { usePinProject } from '../api/shell-mutations';
 import { cn } from '../lib/cn';
 import { STATUS_META } from '../lib/status';
-import { StatusDot } from './status-dot';
 import { SnowflakeIcon } from './ui/icons';
+import { StatusDot } from './ui/status-dot';
 
 /*
  * The parts of the project switcher's rows (MMR-497): a project's content,

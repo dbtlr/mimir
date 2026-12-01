@@ -16,7 +16,6 @@ import { RecordHeader } from '../components/patterns/record-header';
 import { RecordPending } from '../components/patterns/record-pending';
 import { RecordTabs } from '../components/patterns/record-tabs';
 import { RECORD_TYPE_LABEL, RecordMore, moreEntries, recordTrail } from '../components/record-head';
-import { StatusBadge } from '../components/status-badge';
 import {
   T3LaunchSettingsHost,
   canLaunchOnT3,
@@ -26,6 +25,7 @@ import { TaskEditSheet } from '../components/task-edit-sheet';
 import { TaskDetails, TaskWork } from '../components/task-page';
 import type { ScratchpadRow } from '../components/task-page';
 import { ActionButton } from '../components/ui/action-button';
+import { StatusBadge } from '../components/ui/status-badge';
 import {
   ArtifactsTab,
   ContainerPage,

@@ -1,9 +1,9 @@
 import type { SeedLane, StatusWord as Status } from '@mimir/contract';
 import type { ReactNode } from 'react';
 
-import { cn } from '../lib/cn';
-import { SEED_LANE_DOT } from '../lib/seed-lanes';
-import { STATUS_META } from '../lib/status';
+import { cn } from '../../lib/cn';
+import { SEED_LANE_DOT } from '../../lib/seed-lanes';
+import { STATUS_META } from '../../lib/status';
 import { StatusDot } from './status-dot';
 
 /**

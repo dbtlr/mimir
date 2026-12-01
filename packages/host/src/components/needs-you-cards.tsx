@@ -17,7 +17,7 @@ import type { DeckCardContent } from './patterns/feed/deck';
 import type { FeedLink } from './patterns/feed/link';
 import { PreviewRelation } from './patterns/feed/preview-panel';
 import type { Preview } from './patterns/feed/preview-panel';
-import { StatusBadge, StatusWord } from './status-badge';
+import { StatusBadge, StatusWord } from './ui/status-badge';
 
 /*
  * The needs-you cards as the console draws and acts on them (ADR 0019,

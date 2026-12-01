@@ -1,7 +1,7 @@
 import type { StatusWord } from '@mimir/contract';
 
-import { cn } from '../lib/cn';
-import { STATUS_META } from '../lib/status';
+import { cn } from '../../lib/cn';
+import { STATUS_META } from '../../lib/status';
 
 /** The status atom: a 7px dot in the status color; in-flight work pulses. */
 export function StatusDot({ status, className }: { status: StatusWord; className?: string }) {

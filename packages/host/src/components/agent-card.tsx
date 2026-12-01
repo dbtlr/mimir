@@ -18,10 +18,10 @@ import { visibleGrooming } from '../lib/grooming';
 import { projectKeyOf } from '../lib/project-key';
 import { nodeLink } from '../lib/record-url';
 import { ago } from '../lib/time';
-import { StatusDot } from './status-dot';
 import { StopRunDialog } from './stop-run-dialog';
 import type { StopTarget } from './stop-run-dialog';
 import { ActionButton } from './ui/action-button';
+import { StatusDot } from './ui/status-dot';
 
 /*
  * The Groom with agent card on a task's page (ADR 0041, MMR-633): what the

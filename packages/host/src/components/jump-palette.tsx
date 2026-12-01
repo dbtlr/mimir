@@ -26,9 +26,9 @@ import { lazySheet } from './lazy-sheet';
 import { RecordPalette } from './patterns/record-picker';
 import type { PaletteChoice, PaletteGroup, PaletteHint } from './patterns/record-picker';
 import { useSeedCapture } from './seed-capture';
-import { StatusDot } from './status-dot';
 import { iconButtonClass } from './ui/icon-button';
 import { SearchIcon } from './ui/icons';
+import { StatusDot } from './ui/status-dot';
 
 const AuthoringSheet = lazySheet(async () => (await import('./authoring-sheet')).AuthoringSheet);
 

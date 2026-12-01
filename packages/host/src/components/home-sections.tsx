@@ -20,7 +20,7 @@ import { RowGroup } from './patterns/feed/row-group';
 import { FeedSection } from './patterns/feed/section-head';
 import { ShippedSummary } from './patterns/feed/shipped-summary';
 import type { ShippedDay } from './patterns/feed/shipped-summary';
-import { StatusBadge } from './status-badge';
+import { StatusBadge } from './ui/status-badge';
 
 /*
  * The feed sections Home and a scoped Work tab share (ADR 0013, MMR-722,

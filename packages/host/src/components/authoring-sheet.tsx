@@ -28,10 +28,10 @@ import {
 import { toast } from './patterns/notice';
 import { useOpeningKey } from './patterns/opening';
 import { SIZE_GLYPH } from './signal-badges';
-import { StatusDot } from './status-dot';
 import { FIELD_LABEL_CLASS, FORM_PROSE_CLASS } from './ui/field';
 import { CloseIcon } from './ui/icons';
 import { SegmentedControl } from './ui/segmented-control';
+import { StatusDot } from './ui/status-dot';
 
 const TYPE_OPTIONS = [
   { label: 'Task', value: 'task' },

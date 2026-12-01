@@ -7,7 +7,7 @@ import { join, relative } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { StatusBadge, StatusWord } from '../components/status-badge';
+import { StatusBadge, StatusWord } from '../components/ui/status-badge';
 import { STATUS_META, STATUS_ORDER } from '../lib/status';
 
 /**

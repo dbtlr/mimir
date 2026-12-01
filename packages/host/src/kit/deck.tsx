@@ -5,8 +5,8 @@ import { AttentionLead } from '../components/needs-you-cards';
 import { FeedDeck } from '../components/patterns/feed/deck';
 import type { DeckCard, DeckWrite } from '../components/patterns/feed/deck';
 import type { Preview } from '../components/patterns/feed/preview-panel';
-import { StatusBadge } from '../components/status-badge';
 import { ActionButton } from '../components/ui/action-button';
+import { StatusBadge } from '../components/ui/status-badge';
 import { deliveryLink, nodeLink } from '../lib/record-url';
 import { Section } from './section';
 

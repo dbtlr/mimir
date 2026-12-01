@@ -39,10 +39,10 @@ import { ListFold, ListFolds } from './patterns/list-page';
 import { RunStrip } from './patterns/run-strip';
 import { BannerText, StateBanner } from './patterns/state-banner';
 import { NeedsYouUnread } from './scoped-work';
-import { StatusBadge } from './status-badge';
-import { StatusDot } from './status-dot';
 import { FactTime } from './task-page';
 import { Skeleton } from './ui/skeleton';
+import { StatusBadge } from './ui/status-badge';
+import { StatusDot } from './ui/status-dot';
 import { DetailsSection, RelationRow } from './work-page';
 
 /*

@@ -18,8 +18,8 @@ import { LinkifiedText } from './linkified-text';
 import { Fact, Facts } from './patterns/facts';
 import { Reason } from './patterns/reason';
 import { BannerActions, BannerFacts, BannerText, StateBanner } from './patterns/state-banner';
-import { LaneDot } from './status-badge';
 import { ActionButton } from './ui/action-button';
+import { LaneDot } from './ui/status-badge';
 
 /*
  * The one card that leads a seed's Work (ADR 0019, MMR-814 refinement), on

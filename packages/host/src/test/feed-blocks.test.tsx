@@ -491,16 +491,15 @@ describe('feed row group options (MMR-790)', () => {
   });
 });
 
-function finished(id: string, title: string, time: string, note?: string) {
+function finished(id: string, title: string, time: string, reason?: string) {
   return (
     <FinishedRow
       key={id}
       to={nodeLink(id)}
-      dot={<span />}
-      status={note === undefined ? 'Done' : 'Abandoned'}
+      status={reason === undefined ? 'done' : 'abandoned'}
       title={title}
       time={time}
-      note={note}
+      reason={reason}
     />
   );
 }
@@ -536,7 +535,7 @@ describe('feed day folds', () => {
       label: 'Today',
       rows: [
         finished('MMR-718', 'Readable type', '08:06'),
-        finished('MMR-737', 'Stop-run dialog', '05:12', 'Abandoned: absorbed by MMR-740'),
+        finished('MMR-737', 'Stop-run dialog', '05:12', 'absorbed by MMR-740'),
         finished('MMR-746', 'Loom 0.20', '04:40'),
       ],
     },
@@ -745,8 +744,7 @@ describe('feed day folds', () => {
     await renderInRouter(
       <FinishedRow
         to={nodeLink('MMR-1')}
-        dot={<span />}
-        status="Done"
+        status="done"
         title="Home becomes one feed column, opening with the day"
         time="09:00"
       />,
@@ -760,17 +758,30 @@ describe('feed day folds', () => {
     );
   });
 
-  it('keeps a dot’s own text out of the row’s name', async () => {
+  it('draws its own dot and reads the status label first in its name', async () => {
+    await renderInRouter(
+      <FinishedRow to={nodeLink('MMR-1')} status="done" title="One" time="09:00" />,
+    );
+    const link = screen.getByRole('link');
+    expect(link).toHaveAccessibleName('Done: One 09:00');
+    expect(link.querySelector('.bg-status-done')).not.toBeNull();
+  });
+
+  it('draws an abandoned row’s bright status word, then the reason', async () => {
     await renderInRouter(
       <FinishedRow
         to={nodeLink('MMR-1')}
-        dot={<span>Completed</span>}
-        status="Done"
+        status="abandoned"
+        reason="absorbed by MMR-2"
         title="One"
         time="09:00"
       />,
     );
-    expect(screen.getByRole('link')).toHaveAccessibleName('Done: One 09:00');
+    const link = screen.getByRole('link');
+    expect(link).toHaveAccessibleName('Abandoned: One Abandoned: absorbed by MMR-2 09:00');
+    expect(within(link).getByText('Abandoned', { selector: '.text-ink-bright' })).toHaveClass(
+      'font-semibold',
+    );
   });
 
   it('hands focus past a revealed row’s disabled control to the one that takes it', async () => {

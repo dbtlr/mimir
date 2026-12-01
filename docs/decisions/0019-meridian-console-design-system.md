@@ -1318,7 +1318,9 @@ which one the console keeps is an open design pass.
 | Navigation drawer | the sidebar below `lg`, opened by the top bar's menu button (MMR-799) | Navigation drawer | Drawer |
 
 Plain parts in `components/ui` that wrap no UI SDK behavior (`ActionButton`,
-`IconButton`, `Badge`, `Card`, the icons, and `Skeleton`) are no pattern.
+`IconButton`, `Badge`, `Card`, the icons, `Skeleton`, and the status parts
+`StatusDot`, `StatusWord`, `StatusBadge`, and `LaneBadge`, MMR-747) are no
+pattern.
 Features use them directly, for a one-tap action such as _Approve_, _Turn on_,
 or _Resume_.
 

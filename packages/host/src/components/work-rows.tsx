@@ -15,8 +15,8 @@ import { DecisionActions } from './decision-actions';
 import { GroomingAnswerDialog } from './grooming-answer-dialog';
 import { GroomingBadge } from './grooming-chip';
 import { SizeBadge, StaleBadge } from './signal-badges';
-import { StatusDot } from './status-dot';
 import { ActionButton } from './ui/action-button';
+import { StatusDot } from './ui/status-dot';
 
 /*
  * Rows for what needs the operator and their in-place actions, shared by the
