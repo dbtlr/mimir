@@ -39,6 +39,27 @@ own task has no separate worker identity.
 **Helper agent**: An agent delegated a piece of a task by its responsible worker.
 Its identity is not attached to the task.
 
+**Container**: A node that holds other work: a project, an initiative, or a
+phase. Its status is a rollup over its direct children
+([ADR 0001](decisions/0001-task-status-two-axes-derived-rollup.md)). The console
+sidebar lists containers, never ordinary tasks: Home is the root and its
+children are projects. Only initiatives and phases can be open-ended; ADR
+0001's open-ended refinement (MMR-204) says "a project is never a container" in
+that sense alone.
+_Avoid_: calling a task a container
+
+**Home**: The console's `/` page
+([ADR 0013](decisions/0013-ui-embedded-spa.md)): a day title and summary,
+Needs you as a deck, Now, Shipped this week, and When you have a minute.
+`?mode=focus` is the focus queue.
+_Avoid_: review page (the retired name)
+
+**Needs you deck**: Home's ranked cards of the needs-you set. A delivery's or a
+project's provisional decisions form one bundle card, so the deck counts cards
+while the top-bar alert counts records
+([ADR 0019](decisions/0019-meridian-console-design-system.md), MMR-721 and
+MMR-723 refinements). The full list is the Needs you page, `/needs-you`.
+
 **Staged**: A task whose review and checks passed and whose code is accepted
 on its branch, but not yet on `main`. It is not terminal: it leaves by `done`
 when the code lands, or by `return` for rework
@@ -74,8 +95,8 @@ answer taken, and a class, and it links the tasks built on that answer. It is
 `provisional` until the operator confirms or overturns it, and an overturn
 annotates every linked task
 ([ADR 0043](decisions/0043-the-decision-record.md)). A question that stops the
-work stays `needs_answers` or `block --on you`. The console’s review page groups stopped deliveries, provisional decisions,
-and tasks waiting on the operator under "Needs you".
+work stays `needs_answers` or `block --on you`. In the console, Home's Needs you deck and the Needs you page (`/needs-you`)
+group stopped deliveries, provisional decisions, and tasks waiting on the operator.
 
 **Option detail**: An optional sentence or two of context an agent gives one
 option of a decision, for an answer its short text cannot carry alone. Most
@@ -103,6 +124,14 @@ the recipient. It names the record,
 carries one line of its text, and gives the console path that opens it. A channel
 delivers it to a device
 ([ADR 0045](decisions/0045-operator-notifications.md)).
+
+**Notifier**: The host module that compares the needs-you set across checks
+and emits a notification event for each new entry someone other than the
+operator caused ([ADR 0045](decisions/0045-operator-notifications.md)).
+
+**Channel**: A way a notification event reaches a device, through
+`deliver(event)`. The Web Push channel encrypts each event to every subscribed
+browser ([ADR 0045](decisions/0045-operator-notifications.md)).
 
 **Checklist item**: A small, numbered item on a task that is added, then
 checked or dropped with a reason. Checked and dropped are final, and items

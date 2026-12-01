@@ -97,7 +97,10 @@ body), no headings except a breaking fragment's migration. Links are relative to
 `packages/cli/` (`../../docs/…`). The kind decides the next version, so choose it
 deliberately. Add the fragment on the branch, in the same PR — not at the release
 cut. v0.12 deferred every entry to the cut and the per-PR record drifted for a
-whole cycle. Never edit `packages/cli/CHANGELOG.md` directly — the release cut's
+whole cycle. A follow-up to a change whose fragment is still pending (not yet
+cut into a release) amends that fragment instead of adding a new one, so the
+entry describes what ships; drop a pending fragment whose behavior no shipped
+surface shows. Never edit `packages/cli/CHANGELOG.md` directly — the release cut's
 `loom changelog write` writes it; the fragment is what makes parallel PRs
 conflict-free.
 

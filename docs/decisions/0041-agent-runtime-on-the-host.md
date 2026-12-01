@@ -571,3 +571,15 @@ needed a new column, and the estimate could be gamed when a turn's input
 jumps. Stopping at the gate needs no migration, and it normally settles on a
 result that covers every turn. A run whose stream ends without a result keeps
 the fallback above.
+
+## Refinement (2026-12-01, MMR-829): run liveness reads the database clock
+
+Heartbeats, admission, the stale cutoff, and the runner's status and cancel
+compare against `StoreDialect.databaseInstant` and `RunStore.databaseNow`,
+never a host clock. Hosts need not agree on wall time, and a host with a skewed
+clock cannot free a live run's slot.
+
+On Postgres, `databaseInstant` is `statement_timestamp()`, not `now()`:
+admission waits on a lock inside its transaction, and `now()` is the
+transaction's start, so its cutoff would predate that wait and keep a run that
+went stale during it counted as live.
