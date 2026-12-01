@@ -271,15 +271,17 @@ test.each(['github.com/o/r', 'localhost/repo', '../upstream/repo'])(
   },
 );
 
-// Every hostname and IP address starts with a letter or digit, and an OpenSSH
-// alias may start with `_`; any other host would store a value that reads as a
-// local path (MMR-827).
-test.each(['https://.github.com/o/r', 'git@.github.com:o/r', 'https://~u/o/r', 'ssh://-x.com/o/r'])(
-  '%j is refused for a host that does not start with a letter, digit, or _',
-  (raw) => {
-    expect(() => normalizeRemote(raw)).toThrow(/git remote/i);
-  },
-);
+// A host that starts with `.`, `~`, or `$` would store a value that reads as a
+// local path, and Git refuses a host that starts with `-` (MMR-827).
+test.each([
+  'https://.github.com/o/r',
+  'git@.github.com:o/r',
+  'https://~u/o/r',
+  'https://$home/o/r',
+  'ssh://-x.com/o/r',
+])('%j is refused for a host that starts like a local path or an option', (raw) => {
+  expect(() => normalizeRemote(raw)).toThrow(/git remote/i);
+});
 
 // The host rule keeps every real host: IP addresses, names that start with a
 // digit or `_` (an OpenSSH alias), and names that merely start with `file`.
@@ -287,6 +289,7 @@ test.each([
   ['git@10.0.0.1:o/r', '10.0.0.1/o/r'],
   ['https://1password.com/o/r', '1password.com/o/r'],
   ['git@_gh:o/r', '_gh/o/r'],
+  ['git@+work:team/repo.git', '+work/team/repo'],
   ['fileserver.example.com:o/r', 'fileserver.example.com/o/r'],
   ['filesystem://h.example/o/r', 'h.example/o/r'],
 ])('%j is kept as the remote %s', (raw, expected) => {
@@ -307,4 +310,13 @@ test('a refused written remote is named as written, not as its https reading', (
   }
   expect(message).toContain('"  github.com/?x "');
   expect(message).not.toContain('https://');
+});
+
+// Suffix stripping is one backward scan, so a long run of suffixes cannot stall
+// a write (MMR-827).
+test('a long run of .git suffixes normalizes in linear time', () => {
+  const started = performance.now();
+  expect(normalizeRemoteInput(`h.example/x${'.git'.repeat(200_000)}`)).toBe('h.example/x');
+  expect(normalizeRemote(`https://h.example/x${' /'.repeat(200_000)}`)).toBe('h.example/x');
+  expect(performance.now() - started).toBeLessThan(1000);
 });

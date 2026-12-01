@@ -389,8 +389,10 @@ export async function updateProject(
     if (fields.pinned !== undefined) {
       patch.pinned = fields.pinned;
     }
-    if (fields.remote !== undefined) {
-      // Null or a blank string clears the remote.
+    // Null or a blank string clears the remote. The remote as read is no change,
+    // even one stored before today's rules, so a client may send every field
+    // back (MMR-827).
+    if (fields.remote !== undefined && fields.remote?.trim() !== project.remote) {
       patch.remote =
         fields.remote === null || fields.remote.trim() === ''
           ? null

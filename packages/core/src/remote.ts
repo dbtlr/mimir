@@ -21,24 +21,30 @@ const URL_LIKE = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/\s\\?#]*@)?([^:/\s\\@?#[\]]+)(?::
 /**
  * Drop trailing slashes, whitespace, and a `.git` suffix (any case) until none
  * remain, so `repo / .git /` settles and no trailing space survives (MMR-612).
+ * One backward scan, so a long run of suffixes costs linear time (MMR-827).
  */
 function stripSuffixes(path: string | undefined): string | undefined {
-  let current = path;
-  while (current !== undefined) {
-    const next = current.replace(/[\s/]+$/, '').replace(/\.git$/i, '');
-    if (next === current) {
-      return current;
-    }
-    current = next;
+  if (path === undefined) {
+    return undefined;
   }
-  return current;
+  let end = path.length;
+  while (end > 0) {
+    if (/[\s/]/.test(path.charAt(end - 1))) {
+      end -= 1;
+    } else if (end >= 4 && path.slice(end - 4, end).toLowerCase() === '.git') {
+      end -= 4;
+    } else {
+      break;
+    }
+  }
+  return path.slice(0, end);
 }
 
 /**
- * A host starts with a letter or digit, as every hostname and IP address does,
- * or with `_`, as an OpenSSH `Host` alias may.
+ * A host that starts with `.`, `~`, or `$` reads as a local path, such as
+ * `../repo` or `~/repo`, and Git refuses a host that starts with `-`.
  */
-const HOST_START = /^[\p{L}\p{N}_]/u;
+const NOT_A_HOST_START = /^[.~$-]/;
 
 /**
  * Reduce a Git remote URL to the identity of its repository: `host/path`, with
@@ -46,10 +52,10 @@ const HOST_START = /^[\p{L}\p{N}_]/u;
  * `/`, whitespace, or `.git` removed. The user part ends at the last `@`, as
  * OpenSSH reads it. A host holding `?`, `#`, a backslash, or a bracket (an IPv6
  * literal such as `[::1]`, MMR-613) is refused, so every accepted result is one
- * `normalizeStoredRemote` keeps unchanged (MMR-612). A host must start with a
- * letter, digit, or `_`, so no accepted result starts with `.`, `~`, or another
- * character a host cannot start with, as `../repo` and `~/repo` do, and every
- * one is a remote `normalizeRemoteInput` keeps unchanged (MMR-827). A `file:` URL is a local
+ * `normalizeStoredRemote` keeps unchanged (MMR-612). A host that starts with
+ * `.`, `~`, `$`, or `-` is refused, so no accepted result starts the way a local
+ * path such as `../repo` or `~/repo` does, and every one is a remote
+ * `normalizeRemoteInput` keeps unchanged (MMR-827). A `file:` URL is a local
  * path, even with a host, and is refused. The ssh and https forms of one
  * repository compare equal.
  * The path keeps its case, since hosting paths can be case-sensitive. Anything
@@ -64,7 +70,7 @@ export function normalizeRemote(raw: string): string {
   const path = stripSuffixes((url?.[2] ?? (scpHostOk ? scp[3] : undefined))?.replace(/^\/+/, ''));
   if (
     host === undefined ||
-    !HOST_START.test(host) ||
+    NOT_A_HOST_START.test(host) ||
     /^file:/i.test(text) ||
     path === undefined ||
     path === '' ||

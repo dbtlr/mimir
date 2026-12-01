@@ -299,6 +299,27 @@ for (const backend of backends) {
     expect(error.code).toBe('validation');
   });
 
+  // A remote stored before today's rules may fail them; writing it back as read
+  // is still no change, so a client that saves every field is not refused (MMR-827).
+  itOnSqlite(
+    'a legacy remote written back unchanged is kept, and an edit to it is checked',
+    async () => {
+      const store = await fresh();
+      await base(store);
+      await store.transact((w) => w.updateProject('MMR', { remote: '.github.com/o/r' }));
+
+      const kept = await updateProject(store, 'MMR', {
+        name: 'Renamed',
+        remote: '.github.com/o/r',
+      });
+      expect(kept.remote).toBe('.github.com/o/r');
+      expect(kept.name).toBe('Renamed');
+
+      const error = await errorOf(updateProject(store, 'MMR', { remote: '.github.com/o/other' }));
+      expect(error.code).toBe('validation');
+    },
+  );
+
   itOnSqlite('createProject takes a remote and refuses one that is not a Git remote', async () => {
     const store = await fresh();
     const created = await createProject(store, {
