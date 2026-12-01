@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 import { FINISHED_PAGE_SIZE } from '../api/browse-queries';
 import { list } from '../api/fns/browse';
 import { tree as shellTree } from '../api/fns/shell';
+import { POLL_MS } from '../api/queries';
 import { tasksRoute } from '../router';
 import { taskSet } from './browse-fixtures';
 import { answerList, failBrowseReads, serveBrowse, serveListSelecting } from './browse-fns';
@@ -1395,6 +1396,16 @@ describe('tasksPage narrowed to an initiative or phase (MMR-801)', () => {
         name: 'console',
       }),
     ).resolves.toBeDefined();
+  });
+
+  it('polls the tree while `in` narrows the list, so moved phases follow the rows', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { refetchInterval: false, retry: false } },
+    });
+    await renderRoute([tasksRoute], '/p/MMR/tasks?in=MMR-1', client);
+    await screen.findByText('Wire the phase');
+    const observers = client.getQueryCache().find({ queryKey: ['tree', 'MMR'] })?.observers ?? [];
+    expect(observers.map((observer) => observer.options.refetchInterval)).toContain(POLL_MS);
   });
 
   it('makes no read from the Filter sheet while the tree loads', async () => {
