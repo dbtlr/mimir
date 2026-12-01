@@ -48,8 +48,9 @@ suggests turning them on.
 - **Shipped this week** shows how many tasks finished as done on each of the
   last seven days, with today's count so far, then the count for each project.
   An abandoned task is not counted.
-- **When you have a minute** counts what can wait: **Seeds to triage**,
-  **Ready to start**, **Going cold**, and **Doctor findings**, across projects.
+- **When you have a minute** counts what can wait: **To groom**, **Seeds to
+  triage**, **Ready to start**, **Going cold**, **Waiting on others**, and
+  **Doctor findings**, across projects.
   A count of zero is left out. Home lists none of them one by one. Start a
   runnable task from its project's work page, and triage a seed from the
   seed's own page.
