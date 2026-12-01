@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedDeck } from '../components/patterns/feed/deck';
 import type { DeckAction, DeckCard, FeedDeckHandle } from '../components/patterns/feed/deck';
 import { nodeLink } from '../lib/record-url';
+import { pressAndDropFocus } from './press-and-drop-focus';
 import { renderInRouter } from './router';
 import { stubViewport } from './viewport';
 import type { Viewport } from './viewport';
@@ -442,6 +443,53 @@ describe('writes', () => {
       calls.write?.();
     });
     expect(target('D-2')).toHaveFocus();
+  });
+
+  // Safari's click focuses no button (WebKit bug 22261), so the control that ran is the one pressed.
+  it('returns a refused write’s focus to the card’s button a click ran it from without focusing it', async () => {
+    const calls: { write?: () => void } = {};
+    await renderDeck([deckCard('D-1', stopAction('D-1', calls))], 'desktop');
+    const button = screen.getByRole('button', { name: 'Clear stop D-1' });
+    pressAndDropFocus(button);
+    act(() => {
+      target('D-1').focus();
+    });
+    act(() => {
+      calls.write?.();
+    });
+    expect(button).toHaveFocus();
+  });
+
+  it('returns a refused write’s focus to the button a Safari click left on the page body', async () => {
+    const calls: { write?: () => void } = {};
+    await renderDeck([deckCard('D-1', stopAction('D-1', calls))], 'desktop');
+    const button = screen.getByRole('button', { name: 'Clear stop D-1' });
+    act(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    pressAndDropFocus(button);
+    expect(document.activeElement).toBe(document.body);
+    act(() => {
+      calls.write?.();
+    });
+    expect(button).toHaveFocus();
+  });
+
+  it('returns a refused write’s focus to the preview’s action a click ran it from without focusing it', async () => {
+    const calls: { write?: () => void } = {};
+    await renderDeck([deckCard('D-1', stopAction('D-1', calls))], 'desktop');
+    await userEvent.click(target('D-1'));
+    const panel = screen.getByRole('dialog');
+    const footer = within(panel).getByRole('button', { name: 'Clear stop D-1' });
+    pressAndDropFocus(footer);
+    expect(clearStop).toHaveBeenLastCalledWith('preview');
+    act(() => {
+      within(panel).getByRole('link', { name: 'Open D-1' }).focus();
+    });
+    act(() => {
+      calls.write?.();
+    });
+    expect(footer).toHaveFocus();
   });
 
   it('disables writes offline but keeps navigation live', async () => {

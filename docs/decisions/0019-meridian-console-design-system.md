@@ -2149,7 +2149,9 @@ that moves focus into the deck first brings its card into view.
   moves focus that has left that card and its preview. On success the card
   leaves only if the refreshed set drops it. A refused write shows its
   toast and the card stays (MMR-695); focus returns to the pressed control
-  only when focus is still in that card or its preview.
+  only when focus is still in that card or its preview. The pressed control
+  is the one the press ran from, not the focused element: a click in Safari
+  focuses no button (MMR-789).
 - **The answer dialog** (`GroomingAnswerDialog`) opens from the card's
   _Answer…_ or its preview's footer. An answer can keep the task at
   `needs_answers`, which the dialog offers as a choice; its note then

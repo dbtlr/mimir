@@ -108,9 +108,9 @@ export function useCardActions<Card extends ActionCard>({
     [offline, pending],
   );
 
+  // `pressed` is the control that ran, from the press: a click in Safari focuses no button.
   const press = useCallback(
-    (card: Card, from: CardPress['from'], button: HTMLElement | null) => {
-      const pressed = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    (card: Card, from: CardPress['from'], button: HTMLElement | null, pressed: HTMLElement) => {
       const write: CardWrite = {
         landed: () => {
           settle(card.key);
@@ -118,12 +118,15 @@ export function useCardActions<Card extends ActionCard>({
         refused: () => {
           settle(card.key);
           const active = document.activeElement;
-          const panel = pressed?.closest(PANEL) ?? null;
+          const panel = pressed.closest(PANEL);
+          // Focus left on the page body (a Safari click focuses nothing) is taken by no one,
+          // so the pressed control takes it back; focus moved to another control stays.
           const stillThere =
-            active !== null &&
-            (cardElement(root.current, identity, card.key)?.contains(active) === true ||
-              panel?.contains(active) === true);
-          if (stillThere && pressed?.isConnected === true) {
+            active === null ||
+            active === document.body ||
+            cardElement(root.current, identity, card.key)?.contains(active) === true ||
+            panel?.contains(active) === true;
+          if (stillThere && pressed.isConnected) {
             pressed.focus();
           }
         },
@@ -156,8 +159,8 @@ export function useCardActions<Card extends ActionCard>({
           keepsOpen: action.kind === 'write',
           label: action.label,
           name: action.name,
-          onAction: (button) => {
-            press(card, 'preview', button);
+          onAction: (button, control) => {
+            press(card, 'preview', button, control);
           },
         },
       };
@@ -183,7 +186,7 @@ export function useCardActions<Card extends ActionCard>({
           : { [RETURN_TARGET_ATTRIBUTE]: action.returnTarget })}
         onClick={(event) => {
           if (!off) {
-            press(card, 'card', event.currentTarget);
+            press(card, 'card', event.currentTarget, event.currentTarget);
           }
         }}
       >
