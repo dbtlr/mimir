@@ -135,9 +135,8 @@ its own address: `/p/MMR` for the project, `/p/MMR/417` for `MMR-417`,
   same work, and every _When you have a minute_ row opens its list. On an
   initiative or phase, Now's and Shipped's _See all_ and the To groom, Going
   cold, and Waiting on others rows open the Tasks list narrowed to that
-  container, a
-  phase's row under Shipped opens that phase's week, and the page ends with
-  "All N tasks", every task under it. A phase with a delivery under way shows it on a _Deliveries_
+  container, a phase's row under Shipped opens that phase's week, and the
+  page ends with "All N tasks", every task under it. A phase with a delivery under way shows it on a _Deliveries_
   tab (`?tab=deliveries`). An initiative or phase keeps its notes under a
   Timeline tab, at `?tab=timeline`, and its description and direction under
   Details. The sidebar shows it with its phases, and the trail above its title
