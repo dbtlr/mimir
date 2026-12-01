@@ -34,16 +34,21 @@ function stripSuffixes(path: string | undefined): string | undefined {
   return current;
 }
 
+/** A host starts with a letter or digit, as every DNS name and IP address does. */
+const HOST_START = /^[\p{L}\p{N}]/u;
+
 /**
  * Reduce a Git remote URL to the identity of its repository: `host/path`, with
  * the scheme, credentials, and port dropped, the host lowercased, and a trailing
  * `/`, whitespace, or `.git` removed. The user part ends at the last `@`, as
  * OpenSSH reads it. A host holding `?`, `#`, a backslash, or a bracket (an IPv6
  * literal such as `[::1]`, MMR-613) is refused, so every accepted result is one
- * `normalizeStoredRemote` keeps unchanged (MMR-612). A host that starts with `.`
- * is refused, so every accepted result is one `normalizeRemoteInput` keeps
- * unchanged (MMR-827). The ssh and https forms of
- * one repository compare equal.
+ * `normalizeStoredRemote` keeps unchanged (MMR-612). A host must start with a
+ * letter or digit, as every DNS name and IP address does, so no accepted result
+ * reads as a local path such as `../repo` or `~/repo`, and every one is a remote
+ * `normalizeRemoteInput` keeps unchanged (MMR-827). A `file:` URL is a local
+ * path, even with a host, and is refused. The ssh and https forms of one
+ * repository compare equal.
  * The path keeps its case, since hosting paths can be case-sensitive. Anything
  * that is not a recognizable remote is refused.
  */
@@ -56,7 +61,8 @@ export function normalizeRemote(raw: string): string {
   const path = stripSuffixes((url?.[2] ?? (scpHostOk ? scp[3] : undefined))?.replace(/^\/+/, ''));
   if (
     host === undefined ||
-    host.startsWith('.') ||
+    !HOST_START.test(host) ||
+    /^file:/i.test(text) ||
     path === undefined ||
     path === '' ||
     /[?#]/.test(path)
@@ -70,11 +76,11 @@ export function normalizeRemote(raw: string): string {
 }
 
 /**
- * A scheme-less `host/path`, the form `normalizeRemote` produces. The host holds
- * no character the URL form refuses and does not start with `.`, so a local path
- * such as `./repo` or `../upstream/repo` is not one.
+ * A scheme-less `host/path`, the form `normalizeRemote` produces: no scheme, user
+ * part, or port. Reading it as `https://host/path` applies `normalizeRemote`'s
+ * host rule, which refuses a local path such as `../upstream/repo`.
  */
-const SCHEMELESS = /^(?!\.)[^\s:@/?#\\[\]]+\/./;
+const SCHEMELESS = /^[^\s:@/?#\\[\]]+\/./;
 
 /**
  * Normalize a remote a client writes to a project: a clone URL or scp form, as

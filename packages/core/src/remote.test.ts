@@ -45,6 +45,7 @@ test.each([
   '/srv/git/r.git',
   '../r',
   'file:///srv/git/r.git',
+  'file://localhost/srv/r.git',
   'https://github.com/o/r?x=1',
   'https://github.com/o/r#frag',
 ])('%j is refused as not a network remote', (raw) => {
@@ -254,6 +255,11 @@ test.each([
   'foo:bar',
   'github.com',
   'github.com/',
+  '~/src/repo',
+  '~user/repo',
+  '$HOME/repo',
+  'a@b.com/o/r',
+  'localhost:22/o/r',
 ])('%j is refused as a written remote', (raw) => {
   expect(() => normalizeRemoteInput(raw)).toThrow(/git remote/i);
 });
@@ -265,7 +271,22 @@ test.each(['github.com/o/r', 'localhost/repo', '../upstream/repo'])(
   },
 );
 
-test('a host that starts with a dot is refused, since a write could not read it back', () => {
-  expect(() => normalizeRemote('https://.github.com/o/r')).toThrow(/git remote/i);
-  expect(() => normalizeRemote('git@.github.com:o/r')).toThrow(/git remote/i);
+// Every DNS name and IP address starts with a letter or digit; a host that does
+// not would store a value that reads as a local path (MMR-827).
+test.each(['https://.github.com/o/r', 'git@.github.com:o/r', 'https://~u/o/r', 'ssh://-x.com/o/r'])(
+  '%j is refused for a host that does not start with a letter or digit',
+  (raw) => {
+    expect(() => normalizeRemote(raw)).toThrow(/git remote/i);
+  },
+);
+
+test('a refused written remote is named as written, not as its https reading', () => {
+  let message = '';
+  try {
+    normalizeRemoteInput('  github.com/?x ');
+  } catch (error) {
+    message = (error as Error).message;
+  }
+  expect(message).toContain('"  github.com/?x "');
+  expect(message).not.toContain('https://');
 });
