@@ -316,7 +316,10 @@ header, footer, edges, and phone height: see Feed blocks, Preview panel.
   or a collapsible heading by its text, not its pulled-back tap row, and when
   the field gap would leave a sliver of the block above showing (a group
   heading sits 20 above its first label), the rest hides that block whole and
-  the label sits 20 below the header.
+  the label sits 20 below the header. The body clips its top pixel row
+  (`clip-path: inset(1px 0 0 0)`), so a focused control's 1px outline at a
+  rest never paints on the header line; before any scroll that row is
+  padding.
 - **Focus moves to a rest.** When a control takes focus out of view, the
   body scrolls to the nearest rest that shows its field whole, the control
   clear of the footer by the body's bottom padding; when no rest holds it, it
@@ -931,7 +934,8 @@ The forms built on these numbers (MMR-743), for checking a build against them:
 - **Edit project** (**adopted (MMR-794)**). Opened by Edit in a project's
   More; the context line reads "Project key `MMR`". Title (the project's
   name) and Description, then Links: Tags and Remote (optional, mono, help
-  "The git remote agents read this project’s code from."). The task sheet's
+  "A clone URL, such as git@github.com:owner/repo.git. Agents read the
+  project’s code from it."). The task sheet's
   Save; it opens on Title and Save waits for a title. It has no Lifecycle
   group: Archive project is the last row of the project's More, after a
   separator below Edit and Edit direction…, and runs at once with no

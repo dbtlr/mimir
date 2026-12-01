@@ -11,7 +11,7 @@ import { consoleRoutes } from '../router';
 import { serveBrowse } from './browse-fns';
 import { engineTree } from './engine-fixtures';
 import { engineContainer, engineTag } from './node-fixtures';
-import { serveNodes } from './node-fns';
+import { failNotes, serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
 import { stubViewport } from './viewport';
@@ -77,10 +77,12 @@ afterEach(() => {
 });
 
 /** Render the page for `node`, then open its edit sheet from More, and return the sheet. */
-async function openSheet(node: EngineNode) {
+async function openSheet(
+  node: EngineNode,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   serveShell({ trees: { MMR: TREE } });
   serveNodes({ nodes: [node], notes: { [node.id]: [] } });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await renderRoute(consoleRoutes, `/p/MMR/${node.id.replace('MMR-', '')}`, client);
   await screen.findByRole('heading', { level: 1 });
   await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
@@ -179,6 +181,26 @@ describe('container edit sheet: Save', () => {
     await closed('Edit initiative');
     expect(sent(update)).toStrictEqual([{ id: 'MMR-1', openEnded: true, title: 'Stores' }]);
     expect(move).not.toHaveBeenCalled();
+  });
+
+  it('holds Save, keeping the draft, while a failed read has the page offline', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const sheet = await openSheet(phase(), client);
+    const title = within(sheet).getByRole('textbox', { name: 'Title' });
+    await userEvent.clear(title);
+    await userEvent.type(title, 'Postgres');
+    // An errored read over loaded data is the console's offline signal.
+    failNotes();
+    await client.invalidateQueries({ queryKey: ['node', 'MMR-2', 'annotations'] });
+    await screen.findByText(/Offline — last synced/i);
+
+    const commit = within(sheet).getByRole('button', { name: 'Save' });
+    await waitFor(() => {
+      expect(commit).toBeDisabled();
+    });
+    await userEvent.click(commit);
+    expect(update).not.toHaveBeenCalled();
+    expect(title).toHaveValue('Postgres');
   });
 
   it('untags a removed chip', async () => {

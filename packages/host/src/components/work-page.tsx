@@ -205,6 +205,7 @@ export function ContainerHead({
         <ProjectEditSheet
           project={record}
           open={editing === 'record'}
+          offline={offline}
           finalFocus={() => more.current}
           onClose={closeEditing}
         />
@@ -213,6 +214,7 @@ export function ContainerHead({
           node={record}
           tree={tree}
           open={editing === 'record'}
+          offline={offline}
           finalFocus={() => more.current}
           onClose={closeEditing}
         />

@@ -9,8 +9,10 @@ import { capitalized } from './sentence-case';
  * writes one Save sends and what is said when some fail. A task, container,
  * or project sheet holds a draft and the snapshot taken when it opened; its
  * Save sends only what changed, as separate Engine writes: one content update
- * for its own fields, one tag or untag per changed tag, a move, and a task's
- * grooming change. Each record type sends a subset of these kinds. What saved
+ * for its own fields (a project's remote goes in an update of its own, so a
+ * refused remote holds back nothing else), one tag or untag per changed tag, a
+ * move, and a task's grooming change. Each record type sends a subset of these
+ * kinds. What saved
  * joins the snapshot (`settleWrites`), so a Save after a partial failure sends
  * only what failed.
  */

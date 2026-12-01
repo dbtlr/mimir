@@ -25,9 +25,8 @@ export type BlockExtent = { top: number; bottom: number };
  * block above it showing (a heading 20 above its first label). A block that
  * opens the body, at its top padding (`topPadding`), rests at the top, so the
  * first field keeps that padding (24 on a phone, 32 from `md` up). When content
- * that is not a block follows the last one (`contentFollows`: Lifecycle's
- * explanation and Archive), the scroll that hides that last block whole is a
- * rest too.
+ * that is not a block follows the last one (`contentFollows`), the scroll
+ * that hides that last block whole is a rest too.
  */
 export function restsOf(
   blocks: readonly BlockExtent[],

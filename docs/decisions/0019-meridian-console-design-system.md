@@ -3140,7 +3140,9 @@ numbers, under Examples (Edit initiative and Edit phase, Edit project).
   their failures, and `useRecordEdit` (`lib/use-record-edit.ts`) runs them.
   Each record type brings its draft and the subset of writes it sends: a task
   the content update, tags, move, and grooming; a container the content
-  update, tags, and a phase's move; a project the content update and tags.
+  update, tags, and a phase's move; a project the content update, the
+  remote's own update (so an Engine refusal of the remote holds back nothing
+  else), and tags.
   The rules are MMR-731's, unchanged: only what changed, one write after
   another, the sheet closing on the refetched record, and a partial failure
   keeping it open with the error under each failed field, the footer note,
@@ -3159,8 +3161,8 @@ numbers, under Examples (Edit initiative and Edit phase, Edit project).
   container. More holds Edit, then _Edit direction…_.
 - **A project's sheet.** Headed "Edit project" with "Project key `MMR`".
   Title (the project's name) and Description, then Links: Tags and Remote
-  (optional, mono, help "The git remote agents read this project’s code
-  from."; emptied, it clears). A project's tags go through the same tag and
+  (optional, mono, help "A clone URL, such as git@github.com:owner/repo.git.
+  Agents read the project’s code from it."; emptied, it clears). A project's tags go through the same tag and
   untag calls as a node's, the project key as the id. The project form
   (MMR-743) keeps New project only; Project settings and its edit mode
   retire.

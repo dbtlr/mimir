@@ -534,9 +534,9 @@ export function FormCheckRow({
 
 export type FormGroupProps = {
   title: string;
-  /** A paragraph under the heading, at the form's prose measure (Lifecycle's). */
+  /** A paragraph under the heading, at the form's prose measure. */
   explanation?: ReactNode;
-  /** The explanation's id, so a control in the group (Archive) can be described by it. */
+  /** The explanation's id, so a control in the group can be described by it. */
   explanationId?: string;
   /** Folds the group behind its heading, closed at first: rarely used settings (Advanced). */
   collapsible?: boolean;
@@ -545,8 +545,8 @@ export type FormGroupProps = {
 
 /**
  * A group of fields at the end of the body: 32 below the last field, a `line`
- * hairline, then 24 to its 16/600 heading. A destructive or lifecycle group
- * (Archive) is the last one, in DOM order as on screen.
+ * hairline, then 24 to its 16/600 heading. A destructive group is the last
+ * one, in DOM order as on screen.
  */
 export function FormGroup({
   title,

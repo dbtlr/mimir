@@ -10,7 +10,7 @@ import { consoleRoutes } from '../router';
 import { serveBrowse } from './browse-fns';
 import { engineTree } from './engine-fixtures';
 import { engineTag, engineTask } from './node-fixtures';
-import { serveNodes } from './node-fns';
+import { failNotes, serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
 import { stubViewport } from './viewport';
@@ -66,10 +66,12 @@ afterEach(() => {
 });
 
 /** Render the task page for `node`. */
-async function openTask(node: EngineNode) {
+async function openTask(
+  node: EngineNode,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   serveShell({ trees: { MMR: TREE } });
   const world = serveNodes({ nodes: [node], notes: { [node.id]: [] } });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await renderRoute(consoleRoutes, `/p/MMR/${node.id.replace('MMR-', '')}`, client);
   await screen.findByRole('heading', { level: 1 });
   return world;
@@ -300,6 +302,27 @@ describe('task edit sheet: Save sends only what changed', () => {
     await userEvent.type(summary, '{Backspace}');
     expect(summary).not.toHaveAttribute('aria-invalid');
     expect(within(sheet).getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('holds Save, keeping the draft, while a failed read has the page offline', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await openTask(todo(), client);
+    const sheet = await openEdit();
+    const title = within(sheet).getByRole('textbox', { name: 'Title' });
+    await userEvent.clear(title);
+    await userEvent.type(title, 'SQLite store');
+    // An errored read over loaded data is the console's offline signal.
+    failNotes();
+    await client.invalidateQueries({ queryKey: ['node', 'MMR-417', 'annotations'] });
+    await screen.findByText(/Offline — last synced/i);
+
+    const commit = within(sheet).getByRole('button', { name: 'Save' });
+    await waitFor(() => {
+      expect(commit).toBeDisabled();
+    });
+    await userEvent.click(commit);
+    expect(update).not.toHaveBeenCalled();
+    expect(title).toHaveValue('SQLite store');
   });
 
   it('shows the description rendered on Preview, as the task page does', async () => {

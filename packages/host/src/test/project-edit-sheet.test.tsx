@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { tag, untag } from '../api/fns/nodes';
+import { getNode, tag, untag } from '../api/fns/nodes';
 import { archive, unarchive, updateProject } from '../api/fns/shell';
 import type { NoticeHost, toast as realToast } from '../components/patterns/notice';
 import { consoleRoutes } from '../router';
@@ -77,7 +77,7 @@ async function openProject(project: EngineNode = MIMIR) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = await renderRoute(consoleRoutes, '/p/MMR', client);
   await screen.findByRole('heading', { level: 1, name: project.title });
-  return view.router;
+  return { client, router: view.router };
 }
 
 /** Choose the row named `name` from the open page's More. */
@@ -240,6 +240,27 @@ describe('project edit sheet: Save', () => {
     expect(within(sheet).getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
+  it('holds Save, keeping the draft, while a failed project read has the page offline', async () => {
+    const { client } = await openProject();
+    await chooseMore('Edit');
+    const sheet = await screen.findByRole('dialog', { name: 'Edit project' });
+    const title = within(sheet).getByRole('textbox', { name: 'Title' });
+    await userEvent.clear(title);
+    await userEvent.type(title, 'Mimir engine');
+    // An errored read over loaded data is the console's offline signal.
+    vi.mocked(getNode).mockRejectedValue(new TypeError('fetch failed'));
+    await client.invalidateQueries({ queryKey: ['project', 'MMR'] });
+    await screen.findByText(/Offline — last synced/i);
+
+    const commit = within(sheet).getByRole('button', { name: 'Save' });
+    await waitFor(() => {
+      expect(commit).toBeDisabled();
+    });
+    await userEvent.click(commit);
+    expect(updateProject).not.toHaveBeenCalled();
+    expect(title).toHaveValue('Mimir engine');
+  });
+
   it('stays open on a failed write, names what saved, reads Close, and raises no toast', async () => {
     stubViewport('desktop');
     const sheet = await openSheet();
@@ -275,7 +296,7 @@ const toastShown = (text: string) =>
 
 describe('Archive project in More (ADR 0015, MMR-794)', () => {
   it('archives with no confirm, raises the Undo Notice for ten seconds, and returns to Home', async () => {
-    const router = await openProject();
+    const { router } = await openProject();
     await chooseMore('Archive project');
 
     await waitFor(() => {

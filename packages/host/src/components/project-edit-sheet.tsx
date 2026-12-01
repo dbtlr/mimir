@@ -21,6 +21,8 @@ export type ProjectEditSheetProps = {
   open: boolean;
   onClose: () => void;
   finalFocus?: FinalFocus;
+  /** The page's host read failed: Save holds on the draft until it recovers. */
+  offline?: boolean;
 };
 
 export function ProjectEditSheet(props: ProjectEditSheetProps) {
@@ -28,7 +30,7 @@ export function ProjectEditSheet(props: ProjectEditSheetProps) {
   return <ProjectEditForm key={`${props.project.id}:${String(opening)}`} {...props} />;
 }
 
-function ProjectEditForm({ project, open, onClose, finalFocus }: ProjectEditSheetProps) {
+function ProjectEditForm({ project, open, onClose, finalFocus, offline }: ProjectEditSheetProps) {
   // The sheet reports each failure on its field and in its footer, so its writes raise no toast.
   const update = useUpdateProject(project.id, { silent: true });
   // The project's content and remote updates are its own; its tag changes are a node's.
@@ -51,7 +53,7 @@ function ProjectEditForm({ project, open, onClose, finalFocus }: ProjectEditShee
         </>
       }
       commitLabel="Save"
-      commitDisabled={projectSaveWaits(draft)}
+      commitDisabled={offline === true || projectSaveWaits(draft)}
       finalFocus={finalFocus}
       {...sheet}
     >

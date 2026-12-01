@@ -69,13 +69,16 @@ export function SheetBody({
   children: ReactNode;
 }) {
   const room = useRestingBody({ body, measure: measureRests });
+  // At a rest the next label sits 24 below the header, so a focused control's
+  // 1px outline would paint on the header line; clipping the body's top pixel
+  // row hides it. Before any scroll that row is padding, so nothing else changes.
   return (
     <div
       ref={body}
       data-slot={slot}
       onScroll={onScroll}
       style={room > 0 ? { paddingBottom: `calc(var(--sheet-body-end) + ${String(room)}px)` } : {}}
-      className="relative min-h-0 flex-1 overflow-y-auto px-5 pt-6 pb-(--sheet-body-end) [--sheet-body-end:2rem] md:px-8 md:pt-8 md:[--sheet-body-end:2.5rem]"
+      className="relative min-h-0 flex-1 overflow-y-auto px-5 pt-6 pb-(--sheet-body-end) [clip-path:inset(1px_0_0_0)] [--sheet-body-end:2rem] md:px-8 md:pt-8 md:[--sheet-body-end:2.5rem]"
     >
       <div className="flex flex-col gap-6">{children}</div>
     </div>

@@ -49,6 +49,8 @@ export type ContainerEditSheetProps = {
   open: boolean;
   onClose: () => void;
   finalFocus?: FinalFocus;
+  /** The page's host read failed: Save holds on the draft until it recovers. */
+  offline?: boolean;
 };
 
 export function ContainerEditSheet(props: ContainerEditSheetProps) {
@@ -56,7 +58,14 @@ export function ContainerEditSheet(props: ContainerEditSheetProps) {
   return <ContainerEditForm key={`${props.node.id}:${String(opening)}`} {...props} />;
 }
 
-function ContainerEditForm({ node, tree, open, onClose, finalFocus }: ContainerEditSheetProps) {
+function ContainerEditForm({
+  node,
+  tree,
+  open,
+  onClose,
+  finalFocus,
+  offline,
+}: ContainerEditSheetProps) {
   const phase = node.type === 'phase';
   const { draft, change, error, sheet } = useRecordEdit({
     initial: () => containerDraft(node),
@@ -75,7 +84,7 @@ function ContainerEditForm({ node, tree, open, onClose, finalFocus }: ContainerE
         </>
       }
       commitLabel="Save"
-      commitDisabled={containerSaveWaits(draft)}
+      commitDisabled={offline === true || containerSaveWaits(draft)}
       finalFocus={finalFocus}
       {...sheet}
     >

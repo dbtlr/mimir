@@ -70,6 +70,8 @@ export type TaskEditSheetProps = {
   open: boolean;
   onClose: () => void;
   finalFocus?: FinalFocus;
+  /** The page's host read failed: Save holds on the draft until it recovers. */
+  offline?: boolean;
 };
 
 export function TaskEditSheet(props: TaskEditSheetProps) {
@@ -77,7 +79,7 @@ export function TaskEditSheet(props: TaskEditSheetProps) {
   return <TaskEditForm key={`${props.node.id}:${String(opening)}`} {...props} />;
 }
 
-function TaskEditForm({ node, tree, open, onClose, finalFocus }: TaskEditSheetProps) {
+function TaskEditForm({ node, tree, open, onClose, finalFocus, offline }: TaskEditSheetProps) {
   const sendNode = useNodeWrites(node.id);
   // The sheet reports each failure on its field and in its footer, so its writes raise no toast.
   const groom = useGroom(node.id, { silent: true });
@@ -101,7 +103,7 @@ function TaskEditForm({ node, tree, open, onClose, finalFocus }: TaskEditSheetPr
         </>
       }
       commitLabel="Save"
-      commitDisabled={saveWaits(draft)}
+      commitDisabled={offline === true || saveWaits(draft)}
       finalFocus={finalFocus}
       {...sheet}
     >
