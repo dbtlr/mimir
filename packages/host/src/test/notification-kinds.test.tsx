@@ -365,7 +365,7 @@ describe('this browser’s kinds', () => {
       expect(screen.getByRole('button', { name: 'Turn off' })).toBeDisabled();
     });
     expect(screen.getByRole('button', { name: 'Reset push key…' })).toBeDisabled();
-    // Base UI's switch is a span: disabled is aria-disabled.
+    // UI SDK's switch marks disabled with aria-disabled.
     expect(within(group).getByRole('switch', { name: 'Decisions to confirm' })).toHaveAttribute(
       'aria-disabled',
       'true',
