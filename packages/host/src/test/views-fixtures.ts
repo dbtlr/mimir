@@ -88,7 +88,7 @@ export function frontierRow(
   overrides: TaskFields,
   row: Partial<Omit<FrontierTask, 'task'>> = {},
 ): FrontierTask {
-  return { awaitingOn: [], breakDown: false, stale: false, task: workTask(overrides), ...row };
+  return { awaitingOn: [], stale: false, task: workTask(overrides), ...row };
 }
 
 /** A task that finished inside the shipped window. */

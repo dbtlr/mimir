@@ -55,7 +55,6 @@ function consoleViewSchemas<T extends z.ZodType>(instant: T) {
   ]);
   const frontierRow = z.object({
     awaitingOn: z.array(z.string()),
-    breakDown: z.boolean(),
     stale,
     task: node,
   });

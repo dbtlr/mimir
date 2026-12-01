@@ -800,8 +800,6 @@ export type WorkFrontierTask = {
   task: NodeView;
   /** The unsettled prerequisite ids it awaits (own or inherited); empty when ready. */
   awaitingOn: string[];
-  /** Always false: no frontier row is a container (break-down rows are gone). */
-  breakDown: boolean;
   /** This task is past the stale threshold (going cold lists it as well). */
   stale: boolean;
 };

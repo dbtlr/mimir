@@ -471,7 +471,6 @@ export async function frontierRowOf(
 ): Promise<WorkFrontierTask> {
   return {
     awaitingOn: entry.awaitingOn.map((ref) => ref.id),
-    breakDown: entry.node.type !== 'task',
     stale: source.buckets.staleIds.has(entry.node.id),
     task: await source.viewOf(entry.node),
   };

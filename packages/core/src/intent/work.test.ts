@@ -514,7 +514,6 @@ test('to_groom holds an ungroomed task awaiting a prerequisite that itself await
     [b, [a]],
     [c, [b]],
   ]);
-  expect(report.frontier.toGroom.every((r) => !r.breakDown)).toBe(true);
 });
 
 test('to_groom leaves out groomed, needs-answers, blocked, and parked tasks, and runnable is unchanged', async () => {

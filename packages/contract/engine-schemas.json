@@ -7488,9 +7488,6 @@
               "type": "string"
             }
           },
-          "breakDown": {
-            "type": "boolean"
-          },
           "stale": {
             "$ref": "#/$defs/__schema101"
           },
@@ -7498,7 +7495,7 @@
             "$ref": "#/$defs/__schema103"
           }
         },
-        "required": ["awaitingOn", "breakDown", "stale", "task"],
+        "required": ["awaitingOn", "stale", "task"],
         "additionalProperties": false
       },
       "__schema106": {
