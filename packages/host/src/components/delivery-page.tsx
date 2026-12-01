@@ -195,11 +195,8 @@ export function DeliveryWork({ read, offline }: { read: DeliveryRead; offline: b
   const scope = useMemo(() => [d.id, ...decisions.map((x) => x.id)], [d.id, decisions]);
   return (
     <div className="flex flex-col">
-      {d.hold !== 'none' && (
-        <div className="mb-8">
-          <HoldBanner delivery={d} />
-        </div>
-      )}
+      {/* A flex column keeps both margins: Needs you below sets the 32 between them. */}
+      <HoldBanner delivery={d} />
       {review.data === undefined ? (
         <NeedsYouUnread failed={review.isError} />
       ) : (

@@ -1,0 +1,115 @@
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+} from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+
+import { FeedCardList } from '../../src/components/patterns/feed/card-list';
+import type { ListCard } from '../../src/components/patterns/feed/card-list';
+import { FeedDeck } from '../../src/components/patterns/feed/deck';
+import type { DeckCard } from '../../src/components/patterns/feed/deck';
+import type { Preview } from '../../src/components/patterns/feed/preview-panel';
+
+/** One card for both blocks: a deck card is a list card with the same fields. */
+const CARD: DeckCard & ListCard = {
+  action: { kind: 'write', label: 'Start', name: 'Start MMR-1', run: () => undefined },
+  card: { id: 'MMR-1', lead: 'Ready', title: 'A card to space' },
+  key: 'MMR-1',
+  previewKey: 'MMR-1',
+};
+
+const PREVIEW: Omit<Preview, 'action'> = {
+  lead: 'Ready',
+  open: { to: '/' },
+  reason: 'A card to space.',
+  title: 'A card to space',
+};
+
+function deck(cards: readonly DeckCard[]) {
+  return (
+    <FeedDeck title="Needs you" cards={cards} preview={() => PREVIEW} quiet="Nothing needs you." />
+  );
+}
+
+function list(cards: readonly ListCard[]) {
+  return (
+    <FeedCardList
+      sections={cards.length === 0 ? [] : [{ cards, count: 1, key: 'up-next', title: 'Up next' }]}
+      preview={() => PREVIEW}
+      quiet="Nothing to start."
+    />
+  );
+}
+
+/**
+ * A column of its own, `flow-root` so a first child's top margin stays inside
+ * it and shows as a gap; `sibling` puts a block with no margin above the feed
+ * block, as Home's notifications card sits above the Needs you deck.
+ */
+function Column({
+  name,
+  sibling,
+  children,
+}: {
+  name: string;
+  sibling: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div data-column={name} className="mb-16 flow-root">
+      {sibling && (
+        <div data-sibling className="h-10 rounded-lg border border-line">
+          A block before the feed
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
+function SpacingRoot() {
+  return (
+    <main className="mx-auto max-w-[900px] px-3.5 py-4 md:px-5">
+      <Column name="deck-quiet-after" sibling>
+        {deck([])}
+      </Column>
+      <Column name="deck-cards-after" sibling>
+        {deck([CARD])}
+      </Column>
+      <Column name="deck-quiet-first" sibling={false}>
+        {deck([])}
+      </Column>
+      <Column name="deck-cards-first" sibling={false}>
+        {deck([CARD])}
+      </Column>
+      <Column name="list-quiet-after" sibling>
+        {list([])}
+      </Column>
+      <Column name="list-cards-after" sibling>
+        {list([CARD])}
+      </Column>
+      <Column name="list-quiet-first" sibling={false}>
+        {list([])}
+      </Column>
+      <Column name="list-cards-first" sibling={false}>
+        {list([CARD])}
+      </Column>
+    </main>
+  );
+}
+
+const router = createRouter({
+  history: createMemoryHistory(),
+  routeTree: createRootRoute({ component: SpacingRoot }),
+});
+
+/**
+ * The feed deck and card list after a sibling block and first in their
+ * column, each in its card state and its quiet state, under a bare memory
+ * router since a feed card's preview reads the router (e2e/feed-spacing.test.ts).
+ */
+export function FeedSpacingPage() {
+  return <RouterProvider router={router} />;
+}
