@@ -100,7 +100,8 @@ cut. v0.12 deferred every entry to the cut and the per-PR record drifted for a
 whole cycle. A follow-up to a change whose fragment is still pending (not yet
 cut into a release) amends that fragment instead of adding a new one, so the
 entry describes what ships; drop a pending fragment whose behavior no shipped
-surface shows. Never edit `packages/cli/CHANGELOG.md` directly — the release cut's
+surface shows. A PR that only drops a fragment adds none, so it takes the
+`skip-changelog` label, as below. Never edit `packages/cli/CHANGELOG.md` directly — the release cut's
 `loom changelog write` writes it; the fragment is what makes parallel PRs
 conflict-free.
 
