@@ -359,9 +359,10 @@ describe('every task under a container', () => {
     expect(tasksUnder(TREE, 'MMR-5')).toBe(3);
   });
 
-  it('counts none under an empty phase, or one the tree does not hold', () => {
+  it('counts none under an empty phase, or a scope the Tasks list’s `in` cannot read', () => {
     expect(tasksUnder(TREE, 'MMR-14')).toBe(0);
     expect(tasksUnder(TREE, 'MMR-404')).toBe(0);
+    expect(tasksUnder(TREE, 'MMR')).toBe(0);
     expect(tasksUnder(undefined, 'MMR-1')).toBe(0);
   });
 });

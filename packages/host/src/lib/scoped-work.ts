@@ -6,6 +6,7 @@ import type { ShippedDay } from '../components/patterns/feed/shipped-summary';
 import { subtreeOf } from './ancestry';
 import { lastSevenDays, shippedDays, statusSince } from './home';
 import type { MinuteRow } from './home';
+import { taskContainer } from './task-list';
 import { childTally, dayOf, isFinishedStatus } from './work-page';
 
 /*
@@ -298,14 +299,19 @@ export function lastFinishedAt(tree: EngineTree | undefined, scope: string): Dat
 
 /**
  * How many tasks are under `scope` in the tree at any depth, any status: an
- * initiative's or phase's closing "All N tasks" (MMR-801). None for a scope
- * the tree does not hold, or a tree not read yet.
+ * initiative's or phase's closing "All N tasks" (MMR-801). It counts the tasks
+ * sitting directly in the containers the Tasks list's `in` filter reads
+ * (`taskContainer`), so the count and the list it opens agree. None for a
+ * scope that is no initiative or phase of the tree, or a tree not read yet.
  */
 export function tasksUnder(tree: EngineTree | undefined, scope: string): number {
-  const node = tree === undefined ? undefined : subtreeOf(tree, scope);
-  const count = (each: EngineTree): number =>
-    each.children.reduce((sum, child) => sum + (child.type === 'task' ? 1 : 0) + count(child), 0);
-  return node === undefined ? 0 : count(node);
+  const container = taskContainer(tree, scope);
+  if (tree === undefined || container === undefined) {
+    return 0;
+  }
+  const tasksIn = (id: string) =>
+    subtreeOf(tree, id)?.children.filter((child) => child.type === 'task').length ?? 0;
+  return container.parents.reduce((sum, id) => sum + tasksIn(id), 0);
 }
 
 /** Whole calendar days in `zone` from `from`'s day to `now`'s. */
