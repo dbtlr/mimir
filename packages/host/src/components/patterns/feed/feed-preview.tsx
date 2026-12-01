@@ -140,11 +140,18 @@ function usable(element: HTMLElement | null): element is HTMLElement {
 export function FeedPreview({
   preview,
   fallbackFocus,
+  className,
   children,
 }: {
   preview: (key: string) => Preview | undefined;
   /** Where focus goes when the panel closes and the card that opened it has left (MMR-721). */
   fallbackFocus?: () => HTMLElement | null;
+  /**
+   * The feed's wrapper classes. A feed that is itself a page's section sets
+   * the gap between feed sections here, since its own section is the
+   * wrapper's first child (MMR-833).
+   */
+  className?: string;
   children: ReactNode;
 }) {
   const [selected, setSelected] = useState<Selection | null>(null);
@@ -276,6 +283,7 @@ export function FeedPreview({
       <div
         ref={feed}
         data-slot="feed-preview"
+        className={className}
         onClick={onFeedClick}
         onKeyDown={(event) => {
           if (event.key === 'Escape' && selected !== null && !event.defaultPrevented) {

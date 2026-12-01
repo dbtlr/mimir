@@ -129,7 +129,9 @@ export function FeedDeck({ cards, preview, offline = false, ref, ...rest }: Feed
   const actions = useCardActions({ cards, identity: IDENTITY, offline, preview, root });
 
   return (
+    // The feed's wrapper is the page's feed section; its own section is the wrapper's first child.
     <FeedPreview
+      className="mt-8 first:mt-0"
       preview={actions.preview}
       fallbackFocus={() =>
         root.current?.querySelector<HTMLElement>(`[data-current] ${TARGET}`) ?? quietLine.current

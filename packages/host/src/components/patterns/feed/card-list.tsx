@@ -84,7 +84,9 @@ export function FeedCardList({
   const actions = useCardActions({ cards, identity: IDENTITY, offline, preview, root });
 
   return (
+    // The feed's wrapper is the page's feed section; its own section is the wrapper's first child.
     <FeedPreview
+      className="mt-8 first:mt-0"
       preview={actions.preview}
       // The panel's return once its card has left: where the list already moved focus, else the first card.
       fallbackFocus={() => {

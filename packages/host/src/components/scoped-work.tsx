@@ -163,7 +163,7 @@ function UpNextCards({
     };
   });
   return (
-    // The list draws its own section, the first in the list's box; the 32 between feed sections is set here.
+    // The list is this box's first child, so its own 32 between feed sections resolves to 0 here: the box carries it.
     <div ref={block} className="mt-8 first:mt-0">
       <FeedCardList
         sections={[
