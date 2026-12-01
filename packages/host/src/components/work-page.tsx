@@ -114,6 +114,7 @@ export function ProjectHead({ record, offline }: { record: EngineNode; offline: 
     <ContainerHead
       record={record}
       offline={offline}
+      holdEdit={archive.pending}
       lifecycle={[
         {
           disabled: offline || archive.pending,
@@ -132,17 +133,21 @@ export function ProjectHead({ record, offline }: { record: EngineNode; offline: 
  * summary, New task as its main action, and More with what else it offers:
  * Edit, which opens the record's edit sheet, Edit direction…, and the
  * `lifecycle` rows (a project's Archive project, from ProjectHead). A project
- * has no summary of its own, so its description stands in for one.
+ * has no summary of its own, so its description stands in for one. `holdEdit`
+ * disables Edit while a lifecycle write is in flight: an archive leaves the
+ * page, and would take an edit sheet's refusal with it.
  */
 export function ContainerHead({
   record,
   tree,
   offline,
+  holdEdit = false,
   lifecycle,
 }: {
   record: EngineNode;
   tree?: EngineTree;
   offline: boolean;
+  holdEdit?: boolean;
   lifecycle?: ActionMenuAction[];
 }) {
   const isProject = record.type === 'project';
@@ -154,7 +159,7 @@ export function ContainerHead({
     : { id: record.id, kind: 'node' };
   const edit: ActionMenuAction[] = [
     {
-      disabled: offline,
+      disabled: offline || holdEdit,
       key: 'edit',
       kind: 'action',
       label: 'Edit',

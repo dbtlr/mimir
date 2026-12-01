@@ -163,9 +163,7 @@ export type FormSheetProps = {
   stayOpenOnCommit?: boolean;
   /** The form cannot be sent yet: its required fields are empty. */
   commitDisabled?: boolean;
-  /** Recheck an interlock at submit time, before a pending render can disable the button. */
-  canCommit?: () => boolean;
-  /** A call the caller runs is in flight (such as Archive): the commit disables and the sheet holds. */
+  /** A call the caller runs outside the commit is in flight: the commit disables and the sheet holds. */
   pending?: boolean;
   /** One line on what the commit leads to; it sits with the commit and describes it. */
   note?: ReactNode;
@@ -192,7 +190,6 @@ export function FormSheet({
   secondaryCommit,
   stayOpenOnCommit = false,
   commitDisabled = false,
-  canCommit,
   pending = false,
   note,
   noteTone = 'default',
@@ -212,7 +209,7 @@ export function FormSheet({
   const noteId = useId();
   const [scrolled, setScrolled] = useState(false);
 
-  const sendable = () => !busy && !disabled && onlineManager.isOnline() && canCommit?.() !== false;
+  const sendable = () => !busy && !disabled && onlineManager.isOnline();
 
   const send = () => {
     if (!sendable()) {

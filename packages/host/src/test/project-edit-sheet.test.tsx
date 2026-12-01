@@ -335,6 +335,20 @@ describe('Archive project in More (ADR 0015, MMR-794)', () => {
     ).resolves.toBeDisabled();
   });
 
+  it('holds Edit while an archive is in flight, so no edit saves into a page about to leave', async () => {
+    await openProject();
+    vi.mocked(archive).mockReturnValue(Promise.withResolvers<never>().promise);
+    await chooseMore('Archive project');
+    await waitFor(() => {
+      expect(archive).toHaveBeenCalledOnce();
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
+    await expect(
+      screen.findByText('Edit', { selector: 'button, [role="menuitem"]' }),
+    ).resolves.toBeDisabled();
+  });
+
   it('Undo on the Notice unarchives the project', async () => {
     await openProject();
     await chooseMore('Archive project');

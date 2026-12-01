@@ -441,6 +441,29 @@ for (const { width, height, padding } of [
   });
 }
 
+// oxlint-disable-next-line vitest/prefer-each -- Playwright has no `each`; this is its pattern
+for (const { width, height, lines } of [
+  { height: 460, lines: 11, width: 390 },
+  { height: 440, lines: 10, width: 1280 },
+]) {
+  test(`Shift+Tab back onto a Description taller than the body keeps its outline below the clipped top row, at ${String(width)} wide`, async ({
+    browser,
+  }) => {
+    const { context, page } = await openAsShown(browser, 'project', { height, width });
+    const description = page.getByRole('textbox', { name: /Description/ });
+    await description.fill(
+      Array.from({ length: lines }, (_, line) => `A line of content ${String(line)}`).join('\n'),
+    );
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('textbox', { name: /Tags/ })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(description).toBeFocused();
+    // The body clips its top pixel row, so the outline must start at least that far down.
+    expect((await clearance(page)).top).toBeGreaterThanOrEqual(1);
+    await context.close();
+  });
+}
+
 test('a phone’s model list opened, arrowed, and closed by keyboard leaves the form where it was', async ({
   browser,
 }) => {
