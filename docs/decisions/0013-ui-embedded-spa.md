@@ -1565,23 +1565,30 @@ front-end only: `parent` is a field the `list` read already filters with
   narrows the list to the tasks under that container at any depth: an
   initiative's direct tasks and its phases' tasks, or a phase's tasks. The
   console expands the id from the project tree into the container and every
-  phase under it, and sends `parent in (…)` with `type` `task`, so a phase is
-  never a row. It combines with `show`, `status`, `q`, and the Filter sheet's
-  fields, each narrowing the other.
-- **`in` shows as its own removable chip,** "In: " and the container's
-  title, beside a preset's chip; removing one keeps the other. The Filter
-  sheet carries `in` through Apply and adds no field for it.
-- **An `in` the list cannot read drops.** An id that is unknown, archived,
-  outside the project, or names a task or the project itself gives no chip
-  and no narrowing, as a `show` naming no preset is ignored. While the tree
-  loads, the list waits for it rather than read every task and then narrow.
+  phase under it and sends `parent in (…)`; the `list` read returns tasks
+  alone while no `type` filter widens it. It combines with `show`, `status`,
+  `q`, and the Filter sheet's fields, each narrowing the other.
+- **`in` shows as a Carried chip** (`packages/host/DESIGN.md`, List page):
+  after Filter, its words then its value, "In" and the container's title,
+  named "Remove In <title>". A long title ends in an ellipsis on one line.
+  A preset's chip, or a carried `status` chip such as _All_, keeps its place
+  before Filter, and removing either chip keeps the other.
+- **The Filter sheet keeps `in`** through Apply and Clear, as it keeps `q`,
+  and adds no field for it. Its commit count and the tags it offers come from
+  the read narrowed by `in`, so "Show N tasks" names what the list will show.
+- **An `in` the list cannot read is ignored,** as a `show` naming no preset
+  is: an id that is unknown, outside the project, or names a task or the
+  project itself gives no chip and no narrowing, and the URL keeps it. While
+  the tree loads, the list waits for it rather than read every task and then
+  narrow; when the tree read fails with nothing cached, the list shows its
+  load failure.
 - **There is no direct-only filter.** The sidebar no longer lists tasks
   (MMR-730), so nothing links to an initiative's direct tasks alone.
 - **The initiative and phase pages' doors open it,** under the MMR-727 rule
   that a link appears only where its destination shows the same set: Now's
   _See all_ opens `show=in-flight&in=ID`, Shipped this week's
   `show=shipped-week&in=ID`, and the Going cold row `show=going-cold&in=ID`.
-  A project's doors stay as they are.
+  A project's _See all_ and Going cold doors stay as they are.
 - **A Shipped split row links when its part is a phase:** on a project or
   an initiative, that phase's row opens `show=shipped-week&in=PHASE`. A row
   for an initiative's direct tasks, or the scope's own, stays plain, since
@@ -1590,7 +1597,8 @@ front-end only: `parent` is a field the `list` read already filters with
 - **Initiative and phase pages close with "All N tasks",** a row last on the
   page, after the parts. N is every task under the container in the project
   tree, any status, and the row opens `in=ID&status=all`, which lists the
-  same tasks. With no task under the container, the row is left out. A
+  same tasks; it loads unwindowed, bounded by the container. With no task
+  under the container, the row is left out. A
   project's page has none, because its _Tasks_ tab is that list (the MMR-727
   refinement).
 
