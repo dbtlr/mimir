@@ -1,10 +1,12 @@
 import type { EngineNode } from '@mimir/contract';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, defaultScheduler, notifyManager, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getNode, groom, move, tag, untag, update } from '../api/fns/nodes';
+import { getNode, groom, move, start, tag, untag, update } from '../api/fns/nodes';
+import { tree } from '../api/fns/shell';
+import { createQueryClient } from '../api/query-client';
 import { toast } from '../components/patterns/notice';
 import { consoleRoutes } from '../router';
 import { serveBrowse } from './browse-fns';
@@ -90,6 +92,12 @@ async function moreRows() {
 async function openSheet(node: EngineNode) {
   await openTask(node);
   return openEdit();
+}
+
+/** Open the task page's More and return its Edit row. */
+async function editRow() {
+  await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
+  return screen.findByText('Edit', { selector: 'button, [role="menuitem"]' });
 }
 
 /** Open the edit sheet from the open task page's More, and return the sheet. */
@@ -566,5 +574,392 @@ describe('task edit sheet: a Save that partly fails', () => {
 
     await within(sheet).findByText('Nothing saved.');
     expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+describe('task edit sheet: the connection drops mid-Save (MMR-796)', () => {
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
+  it('leaves no unhandled rejection when a read paused offline fails on reconnect', async () => {
+    stubViewport('desktop');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const world = await openTask(todo(), client);
+    const read = vi.mocked(getNode).getMockImplementation()!;
+    const next = todo({ title: 'Acknowledged title' });
+    vi.mocked(getNode).mockImplementation(async (input) => {
+      if (input.data.facets?.length !== 1 && world.nodes[0] === next) {
+        throw new TypeError('fetch failed on reconnect');
+      }
+      return read(input);
+    });
+    vi.mocked(update).mockImplementation(async () => {
+      world.nodes = [next];
+      onlineManager.setOnline(false);
+      return next;
+    });
+
+    const sheet = await openEdit();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Title' }), {
+      target: { value: next.title },
+    });
+    await save(sheet);
+    await within(sheet).findByText(/Saved, but the page didn't refresh/);
+    const footer = sheet.querySelector<HTMLElement>('[data-slot="form-sheet-footer"]')!;
+    await userEvent.click(within(footer).getByRole('button', { name: 'Close' }));
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    await waitFor(() => {
+      expect(client.getQueryState(['node', 'MMR-417'])?.status).toBe('error');
+    });
+  });
+
+  it('sends no write once the browser is offline, names what landed, and sends nothing on reconnect', async () => {
+    stubViewport('desktop');
+    const sheet = await openSheet(todo());
+    const landing = Promise.withResolvers<Awaited<ReturnType<typeof update>>>();
+    vi.mocked(update).mockReturnValueOnce(landing.promise);
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Title' }), '!');
+    await userEvent.click(sheet.querySelector('[aria-label="Remove ui"]')!);
+    await save(sheet);
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledOnce();
+    });
+
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    landing.resolve(todo({ title: 'Add the SQLite dialect!' }));
+
+    await within(sheet).findByText("Title saved. The tag changes didn't.");
+    expect(
+      within(sheet).getByText("Tags not changed: you're offline. Save again to change them."),
+    ).toBeVisible();
+    expect(within(sheet).getByRole('button', { name: 'Save' })).not.toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    await settle();
+    expect(untag).not.toHaveBeenCalled();
+  });
+
+  it('stays open until the saved record is read back, so a reopen starts from what saved', async () => {
+    stubViewport('desktop');
+    const world = await openTask(todo());
+    vi.mocked(update).mockImplementation(async ({ data }) => {
+      const { id, ...fields } = data;
+      world.nodes = world.nodes.map((n) => (n.id === id ? ({ ...n, ...fields } as EngineNode) : n));
+      // The browser goes offline as the write lands, so the refetch after it pauses.
+      onlineManager.setOnline(false);
+      return world.nodes.find((n) => n.id === id)!;
+    });
+    const sheet = await openEdit();
+    const title = within(sheet).getByRole('textbox', { name: 'Title' });
+    await userEvent.clear(title);
+    await userEvent.type(title, 'First save');
+    await save(sheet);
+
+    await within(sheet).findByText("Saved, but the page didn't refresh. Save again to refresh it.");
+    const footer = sheet.querySelector<HTMLElement>('[data-slot="form-sheet-footer"]')!;
+    expect(within(footer).getByRole('button', { name: 'Close' })).toBeVisible();
+
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    vi.mocked(update).mockClear();
+    await save(sheet);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Edit task' })).toBeNull();
+    });
+    expect(update).not.toHaveBeenCalled();
+    const again = await openEdit();
+    expect(within(again).getByRole('textbox', { name: 'Title' })).toHaveValue('First save');
+  });
+
+  it('stays open when the read after a landed write fails', async () => {
+    stubViewport('desktop');
+    const sheet = await openSheet(todo());
+    vi.mocked(update).mockImplementation(async ({ data }) => {
+      vi.mocked(getNode).mockRejectedValue(new TypeError('fetch failed'));
+      return todo({ title: data.title });
+    });
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Title' }), '!');
+    await save(sheet);
+
+    await within(sheet).findByText("Saved, but the page didn't refresh. Save again to refresh it.");
+    expect(screen.getByRole('dialog', { name: 'Edit task' })).toBe(sheet);
+  });
+
+  it('clears a failed Size’s error once the saved size is chosen again', async () => {
+    stubViewport('desktop');
+    const sheet = await openSheet(todo({ size: 'small' }));
+    vi.mocked(update).mockRejectedValueOnce(new Error("the host didn't answer"));
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Medium' }));
+    await save(sheet);
+    const size = within(sheet).getByRole('radiogroup', { name: 'Size' });
+    await waitFor(() => {
+      expect(size).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Small' }));
+
+    expect(size).not.toHaveAttribute('aria-invalid', 'true');
+    expect(within(sheet).queryByText(/Not saved: the host didn't answer/)).toBeNull();
+  });
+
+  it('turns Edit off while the browser is offline', async () => {
+    stubViewport('desktop');
+    await openTask(todo());
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+
+    const edit = await editRow();
+    expect(edit).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('keeps Edit off until a save the sheet could not read back has, so a reopen starts from it', async () => {
+    stubViewport('desktop');
+    const world = await openTask(todo());
+    const served = vi.mocked(getNode).getMockImplementation()!;
+    const hold = Promise.withResolvers<void>();
+    const saved = todo({ title: 'Acknowledged title' });
+    vi.mocked(getNode).mockImplementation(async (input) => {
+      if (world.nodes[0] === saved && input.data.facets?.length !== 1) {
+        await hold.promise;
+      }
+      return served(input);
+    });
+    vi.mocked(update).mockImplementation(async () => {
+      world.nodes = [saved];
+      onlineManager.setOnline(false);
+      return saved;
+    });
+    const sheet = await openEdit();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Title' }), {
+      target: { value: saved.title },
+    });
+    await save(sheet);
+    await within(sheet).findByText(/Saved, but the page didn't refresh/);
+    const footer = sheet.querySelector<HTMLElement>('[data-slot="form-sheet-footer"]')!;
+    await userEvent.click(within(footer).getByRole('button', { name: 'Close' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Edit task' })).toBeNull();
+    });
+
+    // Back online, the record's read is still on its way: Edit waits for it.
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    const edit = await editRow();
+    expect(edit).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{Escape}');
+    hold.resolve();
+    await screen.findByRole('heading', { level: 1, name: saved.title });
+
+    const again = await openEdit();
+    const title = within(again).getByRole('textbox', { name: 'Title' });
+    expect(title).toHaveValue(saved.title);
+    fireEvent.change(title, { target: { value: 'Add the SQLite dialect' } });
+    await save(again);
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('shows an outcome, not a busy Save, when the read-back pauses offline on its retry', async () => {
+    stubViewport('desktop');
+    const client = createQueryClient();
+    // The production client's retry, sooner, so the test stays quick.
+    client.setQueryDefaults(['node', 'MMR-417'], { retryDelay: 50 });
+    await openTask(todo(), client);
+    const served = vi.mocked(getNode).getMockImplementation()!;
+    const held = Promise.withResolvers<EngineNode>();
+    let wrote = false;
+    vi.mocked(getNode).mockImplementation(async (input) =>
+      wrote && input.data.id === 'MMR-417' && input.data.facets?.length !== 1
+        ? held.promise
+        : served(input),
+    );
+    vi.mocked(update).mockImplementation(async ({ data }) => {
+      wrote = true;
+      return todo({ title: data.title });
+    });
+    const sheet = await openEdit();
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Title' }), '!');
+    await save(sheet);
+    const record = () => client.getQueryState(['node', 'MMR-417'])?.fetchStatus;
+    await waitFor(() => {
+      expect(record()).toBe('fetching');
+    });
+
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    held.reject(new TypeError('fetch failed'));
+    // The production client retries once, and pauses that retry offline.
+    await waitFor(() => {
+      expect(record()).toBe('paused');
+    });
+
+    await within(sheet).findByText(/Saved, but the page didn't refresh/);
+    expect(within(sheet).getByRole('button', { name: 'Save' })).not.toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+  });
+
+  it('closes once a grooming change reads back, while the other reads are still on their way', async () => {
+    stubViewport('desktop');
+    const world = await openTask(todo());
+    vi.mocked(groom).mockImplementation(async () => {
+      world.nodes = [todo({ grooming: 'groomed' })];
+      // The tree's refetch never lands.
+      vi.mocked(tree).mockReturnValue(
+        Promise.withResolvers<Awaited<ReturnType<typeof tree>>>().promise,
+      );
+      return world.nodes;
+    });
+    const sheet = await openEdit();
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Groomed' }));
+    await save(sheet);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Edit task' })).toBeNull();
+    });
+  });
+
+  it('opens on the record the cache holds, even before the page has drawn it', async () => {
+    stubViewport('desktop');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const world = await openTask(todo(), client);
+    const served = vi.mocked(getNode).getMockImplementation()!;
+    const hold = Promise.withResolvers<void>();
+    const saved = todo({ title: 'Acknowledged title' });
+    vi.mocked(getNode).mockImplementation(async (input) => {
+      if (world.nodes[0] === saved && input.data.facets?.length !== 1) {
+        await hold.promise;
+      }
+      return served(input);
+    });
+    vi.mocked(update).mockImplementation(async () => {
+      world.nodes = [saved];
+      onlineManager.setOnline(false);
+      return saved;
+    });
+    const sheet = await openEdit();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Title' }), {
+      target: { value: saved.title },
+    });
+    await save(sheet);
+    await within(sheet).findByText(/Saved, but the page didn't refresh/);
+    const footer = sheet.querySelector<HTMLElement>('[data-slot="form-sheet-footer"]')!;
+    await userEvent.click(within(footer).getByRole('button', { name: 'Close' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Edit task' })).toBeNull();
+    });
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+
+    // The read lands in the cache, but the page's observer has not yet passed it on.
+    const pending: (() => void)[] = [];
+    notifyManager.setScheduler((notify) => {
+      pending.push(notify);
+    });
+    try {
+      hold.resolve();
+      await waitFor(() => {
+        expect(client.getQueryData<EngineNode>(['node', 'MMR-417'])?.title).toBe(saved.title);
+      });
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Add the SQLite dialect');
+      const again = await openEdit();
+      expect(within(again).getByRole('textbox', { name: 'Title' })).toHaveValue(saved.title);
+    } finally {
+      notifyManager.setScheduler(defaultScheduler);
+      act(() => {
+        for (const notify of pending.splice(0)) {
+          notify();
+        }
+      });
+    }
+  });
+
+  it('closes only on a read that started after the write, not one already on its way', async () => {
+    stubViewport('desktop');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const world = await openTask(todo(), client);
+    const served = vi.mocked(getNode).getMockImplementation()!;
+    const stale = Promise.withResolvers<void>();
+    let holdNext = true;
+    vi.mocked(getNode).mockImplementation(async (input) => {
+      if (holdNext && input.data.facets?.length !== 1) {
+        holdNext = false;
+        // Read before the write lands, answered after it.
+        const before = await served(input);
+        await stale.promise;
+        return before;
+      }
+      return served(input);
+    });
+    const ack = Promise.withResolvers<void>();
+    vi.mocked(update).mockImplementation(async ({ data }) => {
+      await ack.promise;
+      world.nodes = [todo({ title: data.title })];
+      return world.nodes[0]!;
+    });
+    const sheet = await openEdit();
+    void client.refetchQueries({ exact: true, queryKey: ['node', 'MMR-417'] });
+    await waitFor(() => {
+      expect(holdNext).toBe(false);
+    });
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Acknowledged title' },
+    });
+    await save(sheet);
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledOnce();
+    });
+    ack.resolve();
+    stale.resolve();
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Edit task' })).toBeNull();
+    });
+    expect(client.getQueryData<EngineNode>(['node', 'MMR-417'])?.title).toBe('Acknowledged title');
+  });
+
+  it('leaves Edit on while another write’s read is on its way', async () => {
+    stubViewport('desktop');
+    await openTask(todo());
+    const served = vi.mocked(getNode).getMockImplementation()!;
+    const hold = Promise.withResolvers<void>();
+    let started = false;
+    vi.mocked(getNode).mockImplementation(async (input) => {
+      if (started && input.data.facets?.length !== 1) {
+        await hold.promise;
+      }
+      return served(input);
+    });
+    vi.mocked(start).mockImplementation(async () => {
+      started = true;
+      return todo();
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await waitFor(() => {
+      expect(start).toHaveBeenCalledOnce();
+    });
+
+    try {
+      const edit = await editRow();
+      expect(edit).not.toHaveAttribute('aria-disabled', 'true');
+    } finally {
+      hold.resolve();
+    }
   });
 });

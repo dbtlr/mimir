@@ -1,5 +1,6 @@
 import type { EngineNode, EngineTree } from '@mimir/contract';
 
+import { nodeQuery } from '../api/node-queries';
 import {
   CONTAINER_EDIT,
   containerDraft,
@@ -68,8 +69,10 @@ function ContainerEditForm({
 }: ContainerEditSheetProps) {
   const phase = node.type === 'phase';
   const { draft, change, error, sheet } = useRecordEdit({
-    initial: () => containerDraft(node),
+    initial: containerDraft,
     model: CONTAINER_EDIT,
+    record: nodeQuery(node.id).queryKey,
+    saved: node,
     send: useNodeWrites(node.id),
   });
 

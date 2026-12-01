@@ -100,7 +100,8 @@ export type GroomInput = {
 /**
  * Set a task's grooming state (ADR 0033) through its own route, not the plain
  * update. It stays pending until the refetches land, so the dialog closes on
- * fresh data and cannot write the same note twice.
+ * fresh data and cannot write the same note twice. With `readsBack`, it
+ * settles once the write is acknowledged and refreshes in the background.
  */
 export function useGroom(id: string, options?: WriteOptions) {
   const invalidate = useInvalidateOnWrite();
@@ -115,7 +116,7 @@ export function useGroom(id: string, options?: WriteOptions) {
         : (err: Error) => {
             toast.error(err.message);
           },
-    onSettled: invalidate,
+    onSettled: options?.readsBack === true ? () => void invalidate() : invalidate,
   });
 }
 
@@ -194,6 +195,12 @@ export type WriteOptions = {
    * owner per flow, never both.
    */
   silent?: boolean;
+  /**
+   * The caller reads its own record back (an edit sheet, MMR-796), so a write
+   * that would wait for every refetch settles once the server acknowledges
+   * it, and the rest refresh in the background.
+   */
+  readsBack?: boolean;
 };
 
 export function useDepend(options?: WriteOptions) {

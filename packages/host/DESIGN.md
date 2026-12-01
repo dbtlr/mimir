@@ -871,6 +871,19 @@ phone, full screen                      desktop, 640 panel
   in its help's place ("Not moved: the host didn't answer. Save again to move
   it."); and the desktop footer's Cancel reads Close, since what saved stays
   saved (**adopted (MMR-731)**).
+- **A commit the connection dropped under** (an edit sheet, MMR-796) sends
+  nothing more once the browser is offline: each unsent field takes the
+  partial-failure error with the reason "you're offline", and the footer
+  names what saved. The sheet closes only once its record reads back, on a
+  read that started after the last write. When every write saved but that
+  read failed or paused, the footer note reads "Saved, but the page didn't
+  refresh. Save again to refresh it." in the danger ink, and Cancel reads
+  Close. (When a write also failed, the partial-failure note stands.) The
+  next Save with no field changed sends nothing: it reads the record again,
+  or closes at once when a read in the background has already landed. Edit
+  in the record's More is disabled while the browser is offline or a sheet's
+  Save to the record has not read back; another write's refresh leaves it
+  on, and the sheet opens on the newest record the console has read.
 
 ### Examples
 

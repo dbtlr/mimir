@@ -3151,6 +3151,24 @@ numbers, under Examples (Edit initiative and Edit phase, Edit project).
   Close for Cancel, and what saved joining the snapshot. Title, Summary,
   Description, and Tags are one set of fields the sheets share
   (`components/record-edit-fields.tsx`).
+- **When the connection drops mid-Save (MMR-796).** Under ADR 0013 §5's
+  rule of no queued writes, a write Save reaches after the browser goes
+  offline is not sent: it fails at once, its field's error reads "you're
+  offline" (on a project's Remote, "Not saved: you're offline. Save again
+  to save it."), and the partial-failure footer names what saved. Save
+  closes the sheet only once the record itself has been read back, by a
+  read started after the last write that supersedes any read already on
+  its way; the other reads a write stales refresh in the background. When
+  every write saved but the record's read fails, or pauses offline, the
+  sheet stays open with the footer note "Saved, but the page didn't
+  refresh. Save again to refresh it.", and Cancel reads Close; when a write
+  also failed, the partial-failure note stands instead. The next Save with
+  no field changed sends nothing: it reads the record again, or closes at
+  once when a read in the background has already landed. Edit in More is
+  disabled while the browser is offline and while a sheet's Save to the
+  record has not read back; another write's refresh leaves it on. The sheet
+  takes its snapshot from the newest record the console has read when it
+  opens, so it never opens on the values a write replaced.
 - **An initiative's or phase's sheet.** Headed "Edit initiative" or "Edit
   phase" with the ID and saved title. Title, Summary, and Description, then
   Planning: Completion, a field Segmented Control (Finishes, Open-ended) for
