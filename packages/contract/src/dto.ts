@@ -792,15 +792,15 @@ export type WorkNeedsYouRow =
     };
 
 /**
- * A frontier row: a task that is ready or awaiting only prerequisites one step
- * from done, or (in `toGroom` only) an initiative or phase that reads to break
- * down. `task.type` tells them apart.
+ * A frontier row: a task that is ready or awaiting. In `runnable` and
+ * `nextToUnlock` its prerequisites are at most one step from done; a `toGroom`
+ * row may be any distance from startable.
  */
 export type WorkFrontierTask = {
   task: NodeView;
   /** The unsettled prerequisite ids it awaits (own or inherited); empty when ready. */
   awaitingOn: string[];
-  /** The row is a container with no children (ADR 0033), not a task. */
+  /** Always false: no frontier row is a container (break-down rows are gone). */
   breakDown: boolean;
   /** This task is past the stale threshold (going cold lists it as well). */
   stale: boolean;
@@ -832,8 +832,9 @@ export type WorkFrontier = {
   /** Groomed and awaiting, grouped by the prerequisite each waits on. */
   nextToUnlock: WorkUnlockGroup[];
   /**
-   * Not groomed, ready or awaiting within the frontier, in rank order; then the
-   * containers that read to break down, in board order.
+   * Every ungroomed, un-held todo task in scope that is ready or awaiting, at
+   * any distance from startable, in rank order. A needs-answers task is in
+   * needs-you instead.
    */
   toGroom: WorkFrontierTask[];
   /** Blocked with an owner of `others`, started or not, oldest update first (blocking clears rank). */
@@ -852,8 +853,7 @@ export type WorkShippedTask = {
 
 /**
  * The console work page for a project or one container's subtree. Rows are
- * tasks, plus the containers that read to break down in `frontier.toGroom`. No
- * section is capped.
+ * tasks. No section is capped.
  */
 export type WorkReport = {
   scope: WorkScope;

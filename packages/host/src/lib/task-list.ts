@@ -16,7 +16,14 @@ import { TASK_STATUS_ORDER } from './status';
  */
 
 /** The presets, as the URL's `show` spells them. No preset is every live task. */
-export const TASK_PRESETS = ['in-flight', 'ready', 'going-cold', 'shipped-week'] as const;
+export const TASK_PRESETS = [
+  'in-flight',
+  'ready',
+  'going-cold',
+  'shipped-week',
+  'to-groom',
+  'waiting-on-others',
+] as const;
 export type TaskPreset = (typeof TASK_PRESETS)[number];
 
 /** The sorts the Filter sheet offers; `recent` is the default and leaves the URL. */
@@ -29,6 +36,8 @@ export const PRESET_LABEL: Record<TaskPreset, string> = {
   'in-flight': 'In flight',
   ready: 'Ready',
   'shipped-week': 'Shipped, last 7 days',
+  'to-groom': 'To groom',
+  'waiting-on-others': 'Waiting on others',
 };
 
 const isTerminal = (word: TaskStatusWord) => word === 'done' || word === 'abandoned';
@@ -49,6 +58,12 @@ export function presetStatuses(show: TaskPreset | undefined): readonly TaskStatu
     }
     case 'shipped-week': {
       return ['done'];
+    }
+    case 'to-groom': {
+      return ['ready', 'awaiting'];
+    }
+    case 'waiting-on-others': {
+      return ['blocked'];
     }
     case 'going-cold':
     case undefined: {
@@ -177,13 +192,16 @@ const PRESET_SELECTOR: Record<TaskPreset, string> = {
   'in-flight': 'in_progress,under_review,staged,queued',
   ready: 'ready',
   'shipped-week': 'done',
+  'to-groom': 'ready,awaiting',
+  'waiting-on-others': 'blocked',
 };
 
 /**
  * The list read a Tasks URL sends (ADR 0013, MMR-724 refinement). A preset
  * picks its universe: in flight is in progress, under review, staged, and
  * queued, core's in-flight words (`isInFlightWord`), which Home's Now counts;
- * ready is ready; going cold is the live tasks the stale verdict holds;
+ * ready is ready; to groom is the ready or awaiting tasks not yet groomed;
+ * waiting on others is the blocked tasks whose block owner is others; going cold is the live tasks the stale verdict holds;
  * shipped in the last 7 days is the done tasks whose `completed_at`
  * falls in the seven days ending today in `zone`, bare dates bounded at both
  * ends (ADR 0029), the window Home's Shipped counts. With no preset, `status` is any selector a link carries, and the
@@ -225,6 +243,12 @@ export function taskListFilters(
     );
     filters.timeZone = zone;
   }
+  if (show === 'to-groom') {
+    fieldFilters.push({ field: 'grooming', op: 'eq', value: 'not_groomed' });
+  }
+  if (show === 'waiting-on-others') {
+    fieldFilters.push({ field: 'block_owner', op: 'eq', value: 'others' });
+  }
   const { priorities, sizes, tags } = narrowing(search);
   for (const [field, values] of [
     ['priority', priorities],
@@ -265,6 +289,12 @@ export function countLine(
     }
     case 'shipped-week': {
       return `${n} shipped in the last 7 days`;
+    }
+    case 'to-groom': {
+      return `${n} ${tasks} to groom`;
+    }
+    case 'waiting-on-others': {
+      return `${n} ${tasks} waiting on others`;
     }
     case undefined: {
       if (view.status === undefined || csv(view.status).includes('live')) {

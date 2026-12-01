@@ -314,20 +314,24 @@ describe('When you have a minute, per scope', () => {
         work,
       }),
     ).toStrictEqual([
-      { count: 1, name: 'To groom' },
+      { count: 1, door: { list: 'tasks', project: 'MMR', show: 'to-groom' }, name: 'To groom' },
       {
         count: 5,
         door: { list: 'seeds', project: 'MMR', show: 'to-triage' },
         name: 'Seeds to triage',
       },
       { count: 1, door: { list: 'tasks', project: 'MMR', show: 'going-cold' }, name: 'Going cold' },
-      { count: 0, name: 'Waiting on others' },
+      {
+        count: 0,
+        door: { list: 'tasks', project: 'MMR', show: 'waiting-on-others' },
+        name: 'Waiting on others',
+      },
       { count: 4, door: { list: 'doctor', project: 'MMR' }, name: 'Record health findings' },
     ]);
   });
 
   it.each(['initiative', 'phase'] as const)(
-    'leaves seeds and Record health off an initiative or phase (%s), Going cold opening its list',
+    'leaves seeds and Record health off an initiative or phase (%s), every row opening the Tasks list in it',
     (kind) => {
       expect(
         scopedMinuteRows({
@@ -338,13 +342,21 @@ describe('When you have a minute, per scope', () => {
           work,
         }),
       ).toStrictEqual([
-        { count: 1, name: 'To groom' },
+        {
+          count: 1,
+          door: { in: 'MMR-5', list: 'tasks', project: 'MMR', show: 'to-groom' },
+          name: 'To groom',
+        },
         {
           count: 1,
           door: { in: 'MMR-5', list: 'tasks', project: 'MMR', show: 'going-cold' },
           name: 'Going cold',
         },
-        { count: 0, name: 'Waiting on others' },
+        {
+          count: 0,
+          door: { in: 'MMR-5', list: 'tasks', project: 'MMR', show: 'waiting-on-others' },
+          name: 'Waiting on others',
+        },
       ]);
     },
   );

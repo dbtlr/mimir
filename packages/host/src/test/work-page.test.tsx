@@ -619,13 +619,12 @@ describe('the scoped Work tab (MMR-727)', () => {
     expect(hrefOf(minute, 'Seeds to triage 5')).toBe('/p/MMR/seeds?show=to-triage');
     expect(hrefOf(minute, 'Going cold 1')).toBe('/p/MMR/tasks?show=going-cold');
     expect(hrefOf(minute, 'Record health findings 3')).toBe('/doctor?project=MMR');
-    // To groom and Waiting on others wait for their presets.
-    expect(within(minute).getByText('To groom')).toBeVisible();
-    expect(within(minute).getByText('Waiting on others')).toBeVisible();
-    expect(within(minute).getAllByRole('link')).toHaveLength(3);
+    expect(hrefOf(minute, 'To groom 1')).toBe('/p/MMR/tasks?show=to-groom');
+    expect(hrefOf(minute, 'Waiting on others 1')).toBe('/p/MMR/tasks?show=waiting-on-others');
+    expect(within(minute).getAllByRole('link')).toHaveLength(5);
   });
 
-  it('counts a phase’s spare-minute work with no seeds or Record health, Going cold opening its list', async () => {
+  it('counts a phase’s spare-minute work with no seeds or Record health, each row opening its list', async () => {
     serveBrowse({ health: recordHealth({ finding_total: 3 }) });
     await open(PHASE_SCOPE, busyWork());
 
@@ -639,7 +638,11 @@ describe('the scoped Work tab (MMR-727)', () => {
       within(minute)
         .getAllByRole('link')
         .map((row) => row.getAttribute('href')),
-    ).toStrictEqual(['/p/MMR/tasks?in=MMR-105&show=going-cold']);
+    ).toStrictEqual([
+      '/p/MMR/tasks?in=MMR-105&show=to-groom',
+      '/p/MMR/tasks?in=MMR-105&show=going-cold',
+      '/p/MMR/tasks?in=MMR-105&show=waiting-on-others',
+    ]);
   });
 
   it('closes a phase’s page with every task under it, after the other sections', async () => {
