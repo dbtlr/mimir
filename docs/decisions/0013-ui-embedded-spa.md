@@ -1571,11 +1571,12 @@ front-end only: `parent` is a field the `list` read already filters with
 - **`in` shows as a Carried chip** (`packages/host/DESIGN.md`, List page):
   after Filter, its words then its value, "In" and the container's title,
   named "Remove In <title>". A long title ends in an ellipsis on one line.
-  A preset's chip, or a carried `status` chip such as _All_, keeps its place
-  before Filter, and removing either chip keeps the other.
+  DESIGN.md's Carried chip row gains this example and the ellipsis.
+  A preset's chip, or a link's `status` chip such as _All_ (the preset chip's
+  place, the MMR-724 refinement), keeps its place before Filter, and removing either chip keeps the other.
 - **The Filter sheet keeps `in`** through Apply and Clear, as it keeps `q`,
   and adds no field for it. Its commit count and the tags it offers come from
-  the read narrowed by `in`, so "Show N tasks" names what the list will show.
+  the read narrowed by a readable `in`, so "Show N tasks" names what the list will show.
 - **An `in` the list cannot read is ignored,** as a `show` naming no preset
   is: an id that is unknown, outside the project, or names a task or the
   project itself gives no chip and no narrowing, and the URL keeps it. While
