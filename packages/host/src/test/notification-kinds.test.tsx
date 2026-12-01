@@ -794,8 +794,9 @@ describe('the record keeps this browser’s kinds', () => {
     });
   });
 
-  it('Turn on sends the kinds of a record still on, and none otherwise', async () => {
-    servePush({ devices: [] });
+  it('Turn on sends the kinds of a record still on for this host, and none otherwise', async () => {
+    // Still on: a heal that could not finish left the record naming a row the host lists on its key (MMR-834).
+    servePush({ devices: [{ ...mine, muted: ['decisions'] }] });
     const kept = fakeBrowser({ permission: 'granted', record: onRecord(['decisions']) });
     await turnOn(kept, readyWith(SERVED_KEY), async () => pushStatus());
     expect(subscribePush).toHaveBeenLastCalledWith({
@@ -808,6 +809,30 @@ describe('the record keeps this browser’s kinds', () => {
       data: expect.objectContaining({ muted: [] }),
     });
     expect(fresh.record).toMatchObject({ muted: [] });
+  });
+
+  it('Turn on starts with every kind on over a record of another key or one the host does not list (MMR-834)', async () => {
+    servePush({ devices: [other] });
+    const earlierHost = fakeBrowser({
+      record: {
+        endpoint: 'https://push.example/earlier',
+        muted: ['decisions', 'delivery_stopped'],
+        serverKey: 'BEarlierHostKey',
+        state: 'on',
+      },
+    });
+    await turnOn(earlierHost, readyWith(SERVED_KEY), async () => pushStatus());
+    expect(subscribePush).toHaveBeenLastCalledWith({
+      data: expect.objectContaining({ muted: [] }),
+    });
+    expect(earlierHost.record).toMatchObject({ muted: [], serverKey: SERVED_KEY });
+
+    const unlisted = fakeBrowser({ permission: 'granted', record: onRecord(['decisions']) });
+    await turnOn(unlisted, readyWith(SERVED_KEY), async () => pushStatus());
+    expect(subscribePush).toHaveBeenLastCalledWith({
+      data: expect.objectContaining({ muted: [] }),
+    });
+    expect(unlisted.record).toMatchObject({ muted: [] });
   });
 
   it('a saved change patches only an on record for that endpoint, starting from the row', async () => {

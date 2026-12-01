@@ -915,7 +915,8 @@ push adapter, and the card never shows again in that browser. A Turn on whose
 prompt was dismissed leaves permission at `default`, so the recorded answer is
 what keeps the card away. Turn on on the card runs the Notifications page's
 Turn on. While it runs, the card stays. If the browser ends on, or permission
-ends denied, the card leaves. Any other outcome stays on the card with the
+ends denied, the card leaves (2026-12-01, MMR-834: only when the browser ends
+on; see that refinement). Any other outcome stays on the card with the
 page's wording and a link to Settings › Notifications, until Close or until
 the review page is left. Storage that cannot be read counts as unanswered, so
 the card can show again rather than never. An iPhone in Safari outside the
@@ -1033,7 +1034,8 @@ the record in this order, once per console load:
 Elsewhere:
 
 - **Turn on** sends the record's `muted` when the record is `on` and has one,
-  and `muted: []` otherwise. A browser that shows Off while its record is
+  and `muted: []` otherwise (2026-12-01, MMR-834: only when the record is
+  still on for this host; see that refinement). A browser that shows Off while its record is
   still `on`, after a heal that could not finish, keeps its choice when that
   Turn on succeeds; one that is refused or fails clears the record, as the
   MMR-711 refinement says, and its kinds with it. A browser turned on from
@@ -1153,3 +1155,32 @@ Each switch is the console's switch (ADR 0019, the MMR-712 refinement).
 - **Moving kinds over by endpoint in Subscribe** (the heal naming the old
   endpoint). It covers a new endpoint but not a reset, which deletes the old
   row first. The record covers both.
+
+## Refinement (2026-12-01, MMR-834): a Turn on that does not end on says why, and starts every kind on
+
+An origin can serve more than one host over time, so a browser can hold an
+`on` record, and a subscription, that an earlier host's Turn on left, under
+that host's key and with its kinds.
+
+- **Home's card leaves only when this browser ends on.** Every other outcome
+  of its Turn on stays on the card with a sentence and the link to Settings ›
+  Notifications. A permission that ends denied says that notifications are
+  blocked in this browser, and the linked page says how to undo it. Before
+  this, a denial took the card away without a word, though the browser could
+  still be allowed afterward from its own site settings.
+- **Turn on keeps the record's kinds only while the record is still on for
+  this host.** The record was made under the served key, or under no key it
+  kept, and the host's list, read when Turn on runs, holds its endpoint on
+  the current key. That is the case the MMR-712 refinement keeps: a heal that
+  could not finish. A record made under another key, or for an endpoint the
+  host does not list, sends `muted: []`, so a host never takes kinds chosen
+  for another host or for a row it no longer holds. A list that cannot be
+  read counts as not holding the endpoint.
+
+### Known limit
+
+The heal is unchanged. Once permission is granted, a record an earlier host
+on the same origin left still makes the healer act on its next load, and its
+resubscribe sends that record's kinds to this host. A heal cannot tell that
+record from this host's own after a key reset, since both name a key other
+than the served one and an endpoint the host does not list.

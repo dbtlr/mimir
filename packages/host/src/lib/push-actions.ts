@@ -1,4 +1,5 @@
 import {
+  pushDevices,
   resetPushKey,
   sendTestPush,
   setPushKind,
@@ -18,7 +19,7 @@ import { sameEndpoint } from './push-endpoint';
 import { decideHeal, healApplies } from './push-heal';
 import type { HealAction, HealInput } from './push-heal';
 import { deviceLabel } from './push-identity';
-import { HEAL_RUNNING_TEXT, subscribeRefusalText } from './push-text';
+import { HEAL_RUNNING_TEXT, subscribeRefusalText, TURN_ON_FAILED_TEXT } from './push-text';
 
 /*
  * What the Notifications page and the healer do (ADR 0045, MMR-711): the
@@ -45,6 +46,34 @@ type Ready = Extract<PushStatus, { state: 'ready' }>;
 /** The kinds a subscribe carries for this browser: the record's, when it knows them (ADR 0045, MMR-712). */
 const recordMuted = (record: ThisDeviceRecord | null): PushEventKind[] | undefined =>
   record?.state === 'on' ? record.muted : undefined;
+
+/**
+ * The kinds Turn on carries (ADR 0045, MMR-712 and MMR-834): the record's,
+ * only while it is still on for this host, made under the served key (or one
+ * it did not keep) and listed by the host on that key; every kind on
+ * otherwise. A record an earlier host on this origin left, or one the host no
+ * longer lists, never mutes a new subscription. A list that cannot be read
+ * counts as not listing it.
+ */
+async function turnOnMuted(
+  record: ThisDeviceRecord | null,
+  status: Ready,
+): Promise<PushEventKind[]> {
+  const muted = recordMuted(record);
+  if (
+    record?.state !== 'on' ||
+    muted === undefined ||
+    muted.length === 0 ||
+    (record.serverKey !== null && record.serverKey !== status.publicKey)
+  ) {
+    return [];
+  }
+  const devices = await pushDevices().catch(() => undefined);
+  const listed =
+    devices?.state === 'listed' &&
+    devices.devices.some((row) => row.currentKey && sameEndpoint(row.endpoint, record.endpoint));
+  return listed ? muted : [];
+}
 
 /** Send a subscription to the host under this browser's generated label, with the kinds to mute when given. */
 async function send(
@@ -149,13 +178,14 @@ export async function turnOn(
     if (!(await healSettled())) {
       return BUSY;
     }
-    // A record still on keeps its kinds; any other turn on starts with every kind on.
+    // A record still on for this host keeps its kinds; any other turn on starts with every kind on.
+    const muted = await turnOnMuted(browser.readRecord(), status);
     const sent = await sendOrRetry(
       browser,
       status,
       readStatus,
       await browser.subscribe(status.publicKey),
-      recordMuted(browser.readRecord()) ?? [],
+      muted,
     );
     const { answer, status: used } = sent;
     if (answer.state === 'subscribed') {
@@ -170,7 +200,7 @@ export async function turnOn(
     };
   } catch {
     await forget(browser).catch(() => {});
-    return { kind: 'failed', message: "This browser couldn't turn notifications on. Try again." };
+    return { kind: 'failed', message: TURN_ON_FAILED_TEXT };
   }
 }
 

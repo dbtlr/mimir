@@ -72,6 +72,12 @@ export const THAT_BROWSER_GONE_TEXT = 'That browser is no longer subscribed.';
 export const HEAL_RUNNING_TEXT =
   "Another update to this browser's notifications is still running. Try again in a moment.";
 
+/** What Turn on answers when this browser could not subscribe. */
+export const TURN_ON_FAILED_TEXT = "This browser couldn't turn notifications on. Try again.";
+
+/** What Home's card answers when Turn on's prompt ends denied; Settings › Notifications says how to undo it (MMR-834). */
+export const TURN_ON_BLOCKED_TEXT = 'Notifications are blocked in this browser.';
+
 /** Where to undo a block, by platform and browser. */
 export function deniedHelp(identity: BrowserIdentity): string {
   const { platform, browser } = identity;

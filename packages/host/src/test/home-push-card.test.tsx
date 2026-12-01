@@ -9,8 +9,8 @@ import type { PushStatus } from '../api/fns/push';
 import type { PushBrowser } from '../lib/push-browser';
 import { PushBrowserContext } from '../lib/use-push-browser';
 import { consoleRoutes } from '../router';
-import { CONSOLE_ORIGIN, fakeBrowser, IPHONE, servePush } from './push-fns';
-import type { FakeBrowser } from './push-fns';
+import { CONSOLE_ORIGIN, device, fakeBrowser, IPHONE, servePush } from './push-fns';
+import type { FakeBrowser, PushWorld } from './push-fns';
 import { renderRoute } from './router';
 import { failShellReads, serveShell } from './shell-fns';
 import { stubViewport } from './viewport';
@@ -65,10 +65,18 @@ async function settle() {
 /** Open Home on `browser`, with the host's push channel answering `status`. */
 async function openHome(
   browser: FakeBrowser,
-  options: { status?: PushStatus; viewport?: Viewport; client?: QueryClient } = {},
+  options: {
+    status?: PushStatus;
+    viewport?: Viewport;
+    client?: QueryClient;
+    world?: Partial<PushWorld>;
+  } = {},
 ) {
   stubViewport(options.viewport ?? 'desktop');
-  const world = servePush(options.status === undefined ? {} : { status: options.status });
+  const world = servePush({
+    ...options.world,
+    ...(options.status === undefined ? {} : { status: options.status }),
+  });
   const view = await renderRoute(
     consoleRoutes,
     '/',
@@ -81,6 +89,30 @@ async function openHome(
 }
 
 const card = () => screen.queryByRole('region', { name: CARD });
+
+/** What an earlier host on this origin left in the browser: on, with kinds muted, under another key (MMR-834). */
+const STALE = {
+  held: {
+    applicationServerKey: 'BEarlierHostKey',
+    auth: 'auth-old',
+    endpoint: 'https://push.example/earlier',
+    p256dh: 'p256-old',
+  },
+  record: {
+    endpoint: 'https://push.example/earlier',
+    muted: ['decisions', 'delivery_stopped'],
+    serverKey: 'BEarlierHostKey',
+    state: 'on',
+  },
+} as const;
+const ANOTHER_DEVICE = device({
+  endpoint: 'https://push.example/another',
+  label: 'Android · Chrome',
+});
+
+/** A browser holding an earlier host's record and subscription, whose permission is still `default`. */
+const staleBrowser = () =>
+  fakeBrowser({ held: STALE.held, record: { ...STALE.record, muted: [...STALE.record.muted] } });
 
 describe('the notifications card on Home (MMR-734)', () => {
   it.each<Viewport>(['desktop', 'phone'])(
@@ -294,6 +326,57 @@ describe('the notifications card on Home (MMR-734)', () => {
     expect(
       within(shown).getByRole('link', { name: 'Turn on in Settings › Notifications' }),
     ).toBeDefined();
+  });
+
+  it("Turn on over an earlier host's record subscribes with every kind on, and leaves (MMR-834)", async () => {
+    const browser = staleBrowser();
+    const { world } = await openHome(browser, { world: { devices: [ANOTHER_DEVICE] } });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
+    await waitFor(() => {
+      expect(card()).toBeNull();
+    });
+    expect(subscribePush).toHaveBeenCalledOnce();
+    expect(subscribePush).toHaveBeenCalledWith({
+      data: expect.objectContaining({ muted: [] }),
+    });
+    expect(
+      world.devices.find((row) => row.endpoint === browser.held?.endpoint)?.muted,
+    ).toStrictEqual([]);
+    expect(browser.record).toMatchObject({ muted: [], state: 'on' });
+  });
+
+  it('stays and says why when the browser blocks the prompt, leaving no row and no record change (MMR-834)', async () => {
+    const browser = staleBrowser();
+    browser.promptAnswer = 'denied';
+    const { view, world } = await openHome(browser, { world: { devices: [ANOTHER_DEVICE] } });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
+    const shown = await screen.findByRole('region', { name: CARD });
+    await within(shown).findByText('Notifications are blocked in this browser.');
+    expect(
+      within(shown).getByRole('link', { name: 'Turn on in Settings › Notifications' }),
+    ).toHaveAttribute('href', '/settings/notifications');
+    expect(subscribePush).not.toHaveBeenCalled();
+    expect(world.devices).toStrictEqual([ANOTHER_DEVICE]);
+
+    await userEvent.click(within(shown).getByRole('button', { name: 'Close' }));
+    expect(card()).toBeNull();
+    expect(browser.record).toMatchObject({ muted: ['decisions', 'delivery_stopped'] });
+
+    // Later in the same load the operator allows notifications in the browser and turns them on in Settings.
+    browser.permission = 'granted';
+    browser.promptAnswer = 'granted';
+    await act(async () => {
+      await view.router.navigate({ to: '/settings/notifications' });
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
+    await waitFor(() => {
+      expect(subscribePush).toHaveBeenCalledOnce();
+    });
+    expect(subscribePush).toHaveBeenCalledWith({
+      data: expect.objectContaining({ muted: [] }),
+    });
   });
 
   it('cannot be answered while the host is unreachable', async () => {

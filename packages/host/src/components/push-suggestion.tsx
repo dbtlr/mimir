@@ -2,9 +2,11 @@ import { Link } from '@tanstack/react-router';
 import { useRef, useState, useSyncExternalStore } from 'react';
 
 import { useFocusHandoff } from '../lib/focus-main';
+import type { TurnOnOutcome } from '../lib/push-actions';
 import { couldSuggestTurningOn, suggestsTurningOn } from '../lib/push-this-device';
 import { usePushBrowser } from '../lib/use-push-browser';
-import { usePushControl } from '../lib/use-push-control';
+import { suggestionNotice, usePushControl } from '../lib/use-push-control';
+import type { PushNotice } from '../lib/use-push-control';
 import { ConfirmCard } from './ui/confirm-card';
 
 /*
@@ -16,8 +18,8 @@ import { ConfirmCard } from './ui/confirm-card';
 
 const TITLE = 'Get notified when something needs you';
 
-/** How far this mount got with the card: unanswered, turned on, or put away. */
-type Answer = 'open' | 'turning_on' | 'gone';
+/** How far this mount got with the card: unanswered, turning on, done turning on with why it did not work, or put away. */
+type Answer = 'open' | 'turning_on' | { notice: PushNotice } | 'gone';
 
 /**
  * The card, when this browser could take it. Whether it could is read at
@@ -37,7 +39,6 @@ function PushSuggestionCard({ offline }: { offline: boolean }) {
   const control = usePushControl();
   const [answer, setAnswer] = useState<Answer>('open');
   const frame = useRef<HTMLElement>(null);
-  const { busy, notice } = control;
   const { browser } = control;
   // Read live: another tab may answer while this one is open, or before the host's status loads.
   const answeredElsewhere = useSyncExternalStore(
@@ -45,11 +46,26 @@ function PushSuggestionCard({ offline }: { offline: boolean }) {
     browser.suggestionAnswered,
     () => false,
   );
-  const gone = answer === 'gone' || (answer === 'turning_on' && !busy && notice === undefined);
+  // Only a Turn on that ended subscribed takes the card away; any other answer stays to say why (MMR-834).
+  const gone = answer === 'gone';
   const visible =
     !gone &&
     (answer !== 'open' ||
       (!answeredElsewhere && suggestsTurningOn(control.state, browser.snapshot())));
+
+  /** Turn on, then leave when this browser ended on, or stay to say why it did not. */
+  const turnOn = async () => {
+    let outcome: TurnOnOutcome | undefined;
+    try {
+      // Nothing is awaited before this call, so the permission prompt keeps the click's activation.
+      outcome = await control.turnOn();
+    } catch {
+      // One that throws did not turn on, and says so as one that never ran.
+      outcome = undefined;
+    }
+    const notice = suggestionNotice(outcome);
+    setAnswer(notice === undefined ? 'gone' : { notice });
+  };
 
   // A card that leaves holding focus takes the focused control with it: hand focus to the page.
   useFocusHandoff({ block: frame, present: visible });
@@ -71,7 +87,7 @@ function PushSuggestionCard({ offline }: { offline: boolean }) {
             setAnswer('turning_on');
             // Called from the click itself: the permission prompt needs the user's activation.
             // Turn on records the answer in this browser.
-            void control.turnOn();
+            void turnOn();
             // The buttons leave while it runs: keep focus in the card.
             frame.current?.focus();
           },
@@ -93,6 +109,8 @@ function PushSuggestionCard({ offline }: { offline: boolean }) {
   }
 
   // Turning on: the card stays while it runs, and afterwards only to say why it did not work.
+  const running = answer === 'turning_on';
+  const notice = typeof answer === 'object' ? answer.notice : undefined;
   return (
     <ConfirmCard
       ref={frame}
@@ -118,7 +136,7 @@ function PushSuggestionCard({ offline }: { offline: boolean }) {
         )
       }
       cancel={
-        busy
+        running
           ? undefined
           : {
               autoFocus: true,
@@ -129,7 +147,7 @@ function PushSuggestionCard({ offline }: { offline: boolean }) {
             }
       }
     >
-      {busy ? 'Turning notifications on…' : undefined}
+      {running ? 'Turning notifications on…' : undefined}
     </ConfirmCard>
   );
 }
