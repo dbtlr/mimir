@@ -41,9 +41,16 @@ function gapAbove(page: Page, column: string): Promise<number> {
     if (first === null || first === undefined) {
       throw new Error(`No feed block in ${name}`);
     }
-    const sibling = box.querySelector('[data-sibling] > *');
+    // Only a column the feed leads measures from its top; any other must hold the card.
+    const leads = name.endsWith('-first');
+    const card = box.querySelector('[data-sibling] > *');
+    if (!leads && card === null) {
+      throw new Error(`No notifications card above the feed block in ${name}`);
+    }
     const above =
-      sibling === null ? box.getBoundingClientRect().top : sibling.getBoundingClientRect().bottom;
+      leads || card === null
+        ? box.getBoundingClientRect().top
+        : card.getBoundingClientRect().bottom;
     return Math.round(first.getBoundingClientRect().top - above);
   }, column);
 }
