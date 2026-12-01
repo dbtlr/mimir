@@ -11,6 +11,7 @@ import {
   scopeCards,
   scopedMinuteRows,
   shippedSplit,
+  tasksUnder,
   upNext,
 } from '../lib/scoped-work';
 import { engineTree } from './engine-fixtures';
@@ -220,9 +221,9 @@ describe('Shipped this week, split one level down', () => {
       kind: 'parts',
       rows: [
         // One each: tree order, a container before what it holds, breaks the tie.
-        { count: 1, id: 'MMR-1', name: 'Console work' },
-        { count: 1, id: 'MMR-5', name: 'Phase 2' },
-        { count: 1, id: 'MMR-16', name: 'Phase 3' },
+        { count: 1, id: 'MMR-1', name: 'Console work', phase: false },
+        { count: 1, id: 'MMR-5', name: 'Phase 2', phase: true },
+        { count: 1, id: 'MMR-16', name: 'Phase 3', phase: true },
       ],
     });
   });
@@ -239,14 +240,19 @@ describe('Shipped this week, split one level down', () => {
       count: 2,
       id: 'MMR-16',
       name: 'Phase 3',
+      phase: true,
     });
   });
 
-  it('names a container the tree has not read by its ID', () => {
+  it('names a container the tree has not read by its ID, and calls none of them a phase', () => {
     const split = shippedSplit({ now: NOW, rows, scope: project, tree: undefined, zone: ZONE });
     expect(
-      split.breakdown.kind === 'parts' && split.breakdown.rows.map((row) => row.name),
-    ).toStrictEqual(['MMR-1', 'MMR-16', 'MMR-5']);
+      split.breakdown.kind === 'parts' && split.breakdown.rows.map((row) => [row.name, row.phase]),
+    ).toStrictEqual([
+      ['MMR-1', false],
+      ['MMR-16', false],
+      ['MMR-5', false],
+    ]);
   });
 
   it('splits an initiative’s by phase, its direct tasks under its own title', () => {
@@ -260,9 +266,10 @@ describe('Shipped this week, split one level down', () => {
     expect(split.breakdown).toStrictEqual({
       kind: 'parts',
       rows: [
-        { count: 2, id: 'MMR-5', name: 'Phase 2' },
-        { count: 1, id: 'MMR-1', name: 'Console work' },
-        { count: 1, id: 'MMR-16', name: 'Phase 3' },
+        { count: 2, id: 'MMR-5', name: 'Phase 2', phase: true },
+        // The initiative's direct tasks: not a phase, so its row stays plain.
+        { count: 1, id: 'MMR-1', name: 'Console work', phase: false },
+        { count: 1, id: 'MMR-16', name: 'Phase 3', phase: true },
       ],
     });
   });
@@ -299,7 +306,13 @@ describe('When you have a minute, per scope', () => {
 
   it('counts a project’s To groom, Seeds to triage, Going cold, Waiting on others, and Record health, with their doors', () => {
     expect(
-      scopedMinuteRows({ findings: 4, kind: 'project', project: 'MMR', untriaged: 5, work }),
+      scopedMinuteRows({
+        findings: 4,
+        project: 'MMR',
+        scope: { id: 'MMR', kind: 'project' },
+        untriaged: 5,
+        work,
+      }),
     ).toStrictEqual([
       { count: 1, name: 'To groom' },
       {
@@ -313,14 +326,43 @@ describe('When you have a minute, per scope', () => {
     ]);
   });
 
-  it('leaves seeds and Record health off an initiative or phase, and gives it no doors', () => {
-    expect(
-      scopedMinuteRows({ findings: 4, kind: 'phase', project: 'MMR', untriaged: 5, work }),
-    ).toStrictEqual([
-      { count: 1, name: 'To groom' },
-      { count: 1, name: 'Going cold' },
-      { count: 0, name: 'Waiting on others' },
-    ]);
+  it.each(['initiative', 'phase'] as const)(
+    'leaves seeds and Record health off an initiative or phase (%s), Going cold opening its list',
+    (kind) => {
+      expect(
+        scopedMinuteRows({
+          findings: 4,
+          project: 'MMR',
+          scope: { id: 'MMR-5', kind },
+          untriaged: 5,
+          work,
+        }),
+      ).toStrictEqual([
+        { count: 1, name: 'To groom' },
+        {
+          count: 1,
+          door: { in: 'MMR-5', list: 'tasks', project: 'MMR', show: 'going-cold' },
+          name: 'Going cold',
+        },
+        { count: 0, name: 'Waiting on others' },
+      ]);
+    },
+  );
+});
+
+describe('every task under a container', () => {
+  it('counts an initiative’s tasks at any depth, any status', () => {
+    expect(tasksUnder(TREE, 'MMR-1')).toBe(6);
+  });
+
+  it('counts a phase’s tasks', () => {
+    expect(tasksUnder(TREE, 'MMR-5')).toBe(3);
+  });
+
+  it('counts none under an empty phase, or one the tree does not hold', () => {
+    expect(tasksUnder(TREE, 'MMR-14')).toBe(0);
+    expect(tasksUnder(TREE, 'MMR-404')).toBe(0);
+    expect(tasksUnder(undefined, 'MMR-1')).toBe(0);
   });
 });
 

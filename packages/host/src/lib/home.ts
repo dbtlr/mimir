@@ -216,10 +216,11 @@ export function oneProject(keys: readonly string[]): string | undefined {
 /**
  * Where a spare-minute row leads: a Tasks preset or a Seeds view in one
  * project, the lists being per project, or a project's Record health
- * (a scoped page's, MMR-727).
+ * (a scoped page's, MMR-727). A Tasks preset may be `in` an initiative or
+ * phase (MMR-801).
  */
 export type MinuteDoor =
-  | { list: 'tasks'; project: string; show: TaskPreset }
+  | { list: 'tasks'; project: string; show: TaskPreset; in?: string }
   | { list: 'seeds'; project: string; show: SeedShow }
   | { list: 'doctor'; project: string };
 

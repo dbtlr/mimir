@@ -60,7 +60,8 @@ export type RowGroupColumns = {
  * minute" rows). A row with no destination is plain: no chevron, no hover
  * fill (MMR-722). A row counting zero is left out unless the group keeps it
  * (`keepZero`). A capped group ends in `more`, a row of the same shape that
- * opens the full list with a filter set. A `framed` group is a section's
+ * opens the full list with a filter set; a group of no rows is that door
+ * alone (a scoped page's closing "All N tasks", MMR-801). A `framed` group is a section's
  * whole block beside a framed section, in a card's frame as the Shipped
  * summary's breakdown sits in its card (MMR-722, MMR-780).
  *
@@ -85,7 +86,8 @@ export function RowGroup({
   /** The list's accessible name ("Shipped by project"). */
   label: string;
   rows: readonly RowGroupRow[];
-  more?: { name: string; count: number; to: FeedLink };
+  /** The closing door; `shows: { kind: 'none' }` when its name already says its count ("All 12 tasks"). */
+  more?: Pick<RowGroupRow, 'name' | 'count' | 'shows'> & { to: FeedLink };
   framed?: boolean;
   /** Keep the rows that count zero. */
   keepZero?: boolean;
