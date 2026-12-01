@@ -1,6 +1,6 @@
 import type { EngineNode, EngineTree, NodeRef } from '@mimir/contract';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
@@ -8,6 +8,7 @@ import { agentActivityQuery } from '../api/agent-queries';
 import { HostFaultError, isEngineRefusal } from '../api/errors';
 import type { DirectionTarget } from '../api/node-mutations';
 import { browserTimeZone } from '../api/queries';
+import { useArchiveProject, useUnarchiveProject } from '../api/shell-mutations';
 import { treeQuery } from '../api/shell-queries';
 import { phaseDeliveriesQuery, reviewQuery, workQuery } from '../api/view-queries';
 import { scopedRun } from '../lib/agent-card';
@@ -22,6 +23,8 @@ import { STATUS_META } from '../lib/status';
 import { absoluteTime } from '../lib/time';
 import { newestArtifacts, shippedTime } from '../lib/work-page';
 import type { RecordArtifact } from '../lib/work-page';
+import { archivedUndoToast } from './archive-undo-toast';
+import { ContainerEditSheet } from './container-edit-sheet';
 import { PhaseDeliveries } from './delivery-summary';
 import { DirectionProse, DirectionSheet } from './direction-sheet';
 import { MarkdownBody } from './markdown-body';
@@ -35,7 +38,7 @@ import type { FeedLink } from './patterns/feed/link';
 import { RecordHeader } from './patterns/record-header';
 import { RecordTabs } from './patterns/record-tabs';
 import type { RecordTab } from './patterns/record-tabs';
-import { ProjectSettings } from './project-settings';
+import { ProjectEditSheet } from './project-edit-sheet';
 import { RECORD_TYPE_LABEL, RecordMore, moreEntries, recordTrail } from './record-head';
 import { ScopedWork } from './scoped-work';
 import { StatusBadge, StatusWord } from './status-badge';
@@ -69,40 +72,101 @@ export function RecordColumn({ offline, children }: { offline: boolean; children
 }
 
 /**
+ * Archive a project from its More (ADR 0015, MMR-794): no confirm, since the
+ * Notice's Undo is the safety; and since the archived project 404s, the page
+ * returns to Home.
+ */
+function useArchiveFromMore(project: EngineNode) {
+  const navigate = useNavigate();
+  const archive = useArchiveProject(project.id);
+  const unarchive = useUnarchiveProject(project.id);
+  // Pending shows only after a render; this holds a second activation in the same task.
+  const sent = useRef(false);
+  return {
+    pending: archive.isPending,
+    run: () => {
+      if (sent.current) {
+        return;
+      }
+      sent.current = true;
+      archive.mutate(undefined, {
+        onSettled: () => {
+          sent.current = false;
+        },
+        onSuccess: () => {
+          // The Notice holds for 10s, past the 5s default: with no confirm, its Undo
+          // may be the nearest unarchive at the moment of archive. The archived
+          // project's page is the durable path.
+          archivedUndoToast(project.title, () => unarchive.mutate(undefined), {
+            duration: 10_000,
+          });
+          void navigate({ to: '/' });
+        },
+      });
+    },
+  };
+}
+
+/** A project's header: ContainerHead, with Archive project below a separator in its More. */
+export function ProjectHead({ record, offline }: { record: EngineNode; offline: boolean }) {
+  const archive = useArchiveFromMore(record);
+  return (
+    <ContainerHead
+      record={record}
+      offline={offline}
+      holdEdit={archive.pending}
+      lifecycle={[
+        {
+          disabled: offline || archive.pending,
+          key: 'archive',
+          kind: 'action',
+          label: 'Archive project',
+          onSelect: archive.run,
+        },
+      ]}
+    />
+  );
+}
+
+/**
  * A project's, initiative's, or phase's header: its trail, status, type, and
- * summary, New task as its main action, and More with what else it offers.
- * A project has no summary of its own, so its description stands in for one.
+ * summary, New task as its main action, and More with what else it offers:
+ * Edit, which opens the record's edit sheet, Edit direction…, and the
+ * `lifecycle` rows (a project's Archive project, from ProjectHead). A project
+ * has no summary of its own, so its description stands in for one. `holdEdit`
+ * disables Edit while a lifecycle write is in flight: an archive leaves the
+ * page, and would take an edit sheet's refusal with it.
  */
 export function ContainerHead({
   record,
   tree,
   offline,
+  holdEdit = false,
+  lifecycle,
 }: {
   record: EngineNode;
   tree?: EngineTree;
   offline: boolean;
+  holdEdit?: boolean;
+  lifecycle?: ActionMenuAction[];
 }) {
   const isProject = record.type === 'project';
   const projectKey = projectKeyOf(record.id);
-  const [editing, setEditing] = useState<'project' | 'direction' | null>(null);
+  const [editing, setEditing] = useState<'record' | 'direction' | null>(null);
   const more = useRef<HTMLButtonElement>(null);
   const subject: DirectionTarget = isProject
     ? { key: record.id, kind: 'project' }
     : { id: record.id, kind: 'node' };
   const edit: ActionMenuAction[] = [
-    ...(isProject
-      ? [
-          {
-            disabled: offline,
-            key: 'edit',
-            kind: 'action' as const,
-            label: 'Edit',
-            onSelect: () => {
-              setEditing('project');
-            },
-          },
-        ]
-      : []),
+    {
+      disabled: offline || holdEdit,
+      key: 'edit',
+      kind: 'action',
+      label: 'Edit',
+      onSelect: () => {
+        setEditing('record');
+      },
+    },
     {
       disabled: offline,
       key: 'direction',
@@ -113,6 +177,9 @@ export function ContainerHead({
       },
     },
   ];
+  const closeEditing = () => {
+    setEditing(null);
+  };
   return (
     <>
       <RecordHeader
@@ -133,20 +200,28 @@ export function ContainerHead({
             <RecordMore
               title={record.title}
               recordId={record.id}
-              entries={moreEntries([edit])}
+              entries={moreEntries([edit, lifecycle ?? []])}
               triggerRef={more}
             />
           </>
         }
       />
-      {isProject && (
-        <ProjectSettings
+      {isProject ? (
+        <ProjectEditSheet
           project={record}
+          open={editing === 'record'}
           offline={offline}
-          open={editing === 'project'}
-          onClose={() => {
-            setEditing(null);
-          }}
+          finalFocus={() => more.current}
+          onClose={closeEditing}
+        />
+      ) : (
+        <ContainerEditSheet
+          node={record}
+          tree={tree}
+          open={editing === 'record'}
+          offline={offline}
+          finalFocus={() => more.current}
+          onClose={closeEditing}
         />
       )}
       <DirectionSheet
@@ -155,9 +230,7 @@ export function ContainerHead({
         next={record.next}
         open={editing === 'direction'}
         finalFocus={() => more.current}
-        onClose={() => {
-          setEditing(null);
-        }}
+        onClose={closeEditing}
       />
     </>
   );

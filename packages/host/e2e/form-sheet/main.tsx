@@ -23,7 +23,6 @@ import {
   WalkthroughNote,
   WalkthroughRow,
 } from '../../src/components/patterns/walkthrough';
-import { ProjectForm } from '../../src/components/project-form';
 import { T3LaunchForm } from '../../src/components/t3-launch-form';
 import { reachableSystem } from '../../src/test/t3-fixtures';
 import { DeckPage } from './deck-page';
@@ -39,18 +38,17 @@ const form = params.get('form') ?? 't3';
 const theme = params.get('theme') ?? 'dark';
 document.documentElement.dataset.theme = theme;
 
-const PROJECT = {
-  description: 'The work tool: tasks, the work hierarchy, and frozen artifacts.',
-  id: 'MMR',
-  title: 'Mimir',
-};
-
 function Harness() {
   const [open, setOpen] = useState(true);
   const close = () => {
     setOpen(false);
   };
-  if (form === 'seed-filter' || form === 'task-edit') {
+  if (
+    form === 'seed-filter' ||
+    form === 'task-edit' ||
+    form === 'container-edit' ||
+    form === 'project'
+  ) {
     return <EditSheetsPage sheet={form} />;
   }
   if (form === 'walkthrough') {
@@ -123,28 +121,15 @@ function Harness() {
       >
         Open
       </button>
-      {form === 't3' ? (
-        <T3LaunchForm
-          open={open}
-          taskId="MMR-743"
-          taskTitle={params.get('taskTitle') ?? 'Form sheet pattern'}
-          systems={[reachableSystem()]}
-          remembered={null}
-          onLaunch={close}
-          onClose={close}
-        />
-      ) : (
-        <ProjectForm
-          mode="edit"
-          open={open}
-          onClose={close}
-          project={PROJECT}
-          onSave={() => Promise.resolve()}
-          onArchive={close}
-          archiving={false}
-          offline={false}
-        />
-      )}
+      <T3LaunchForm
+        open={open}
+        taskId="MMR-743"
+        taskTitle={params.get('taskTitle') ?? 'Form sheet pattern'}
+        systems={[reachableSystem()]}
+        remembered={null}
+        onLaunch={close}
+        onClose={close}
+      />
     </main>
   );
 }

@@ -97,8 +97,10 @@ function bodyControls(page: Page, form: string): Locator[] {
   if (form === 'project') {
     return [
       page.getByRole('textbox', { name: 'Title' }),
+      page.getByRole('tab', { name: 'Write' }),
       page.getByRole('textbox', { name: /Description/ }),
-      page.getByRole('button', { name: 'Archive project' }),
+      page.getByRole('textbox', { name: /Tags/ }),
+      page.getByRole('textbox', { name: /Remote/ }),
     ];
   }
   return [
@@ -180,7 +182,9 @@ async function cutAtEnd(page: Page): Promise<string[]> {
 const SWEEP = [
   { form: 't3', heights: [280, 320, 360, 400, 440, 480, 520, 560, 640, 844], width: 390 },
   { form: 't3', heights: [400, 440, 480, 520, 560, 640, 800], width: 1280 },
-  { form: 'project', heights: [280, 300, 320, 360, 400, 480, 560, 844], width: 390 },
+  // Below 360 a phone's body is shorter than Remote with its two-line help and the
+  // field gap above it, so no end of scroll can rest the project sheet's last field whole.
+  { form: 'project', heights: [360, 400, 440, 480, 560, 844], width: 390 },
   { form: 'project', heights: [400, 440, 480, 520, 560, 640, 800], width: 1280 },
 ];
 
@@ -417,8 +421,8 @@ for (const { width, height, padding } of [
   }) => {
     const { context, page } = await openAsShown(browser, 'project', { height, width });
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('textbox', { name: 'Description' })).toBeFocused();
-    // Description shows whole at this height, so the Tab moves nothing.
+    await expect(page.getByRole('tab', { name: 'Write' })).toBeFocused();
+    // Description's Write tab shows whole at this height, so the Tab moves nothing.
     expect(await bodyScroll(page)).toBe(0);
     const body = page.locator('[data-slot=form-sheet-body]');
     const box = await body.boundingBox();
@@ -433,6 +437,29 @@ for (const { width, height, padding } of [
     await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
     const at = await clearance(page);
     expect(at.firstBlock).toBe(padding);
+    await context.close();
+  });
+}
+
+// oxlint-disable-next-line vitest/prefer-each -- Playwright has no `each`; this is its pattern
+for (const { width, height, lines } of [
+  { height: 460, lines: 11, width: 390 },
+  { height: 440, lines: 10, width: 1280 },
+]) {
+  test(`Shift+Tab back onto a Description taller than the body keeps its outline below the clipped top row, at ${String(width)} wide`, async ({
+    browser,
+  }) => {
+    const { context, page } = await openAsShown(browser, 'project', { height, width });
+    const description = page.getByRole('textbox', { name: /Description/ });
+    await description.fill(
+      Array.from({ length: lines }, (_, line) => `A line of content ${String(line)}`).join('\n'),
+    );
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('textbox', { name: /Tags/ })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(description).toBeFocused();
+    // The body clips its top pixel row, so the outline must start at least that far down.
+    expect((await clearance(page)).top).toBeGreaterThanOrEqual(1);
     await context.close();
   });
 }

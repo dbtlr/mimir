@@ -230,6 +230,7 @@ function TaskRecord({
         node={node}
         tree={tree}
         open={editing}
+        offline={offline}
         finalFocus={() => more.current}
         onClose={() => {
           setEditing(false);

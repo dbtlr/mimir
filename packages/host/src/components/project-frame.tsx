@@ -13,7 +13,7 @@ import { RecordTabs } from './patterns/record-tabs';
 import type { RecordTab } from './patterns/record-tabs';
 import { UnavailableProject } from './project-unavailable';
 import { Skeleton } from './ui/skeleton';
-import { ContainerHead, RecordColumn } from './work-page';
+import { ProjectHead, RecordColumn } from './work-page';
 
 /** A project page's tabs: Work and Details at `/p/KEY`, the rest its browsers. */
 export type ProjectTab = 'work' | 'tasks' | 'seeds' | 'artifacts' | 'details';
@@ -143,7 +143,7 @@ export function ProjectFrame({
           // Keyed by the project: the frame outlives a change of project (Back
           // to a cached one), and an editor opened from More must close with
           // the project it was opened for rather than save into the next.
-          <ContainerHead key={project.data.id} record={project.data} offline={offline} />
+          <ProjectHead key={project.data.id} record={project.data} offline={offline} />
         )}
         <RecordTabs
           manual

@@ -173,6 +173,19 @@ test('a field’s focus ring is its accent edge joined by a 1px solid outline', 
   await context.close();
 });
 
+test('the body clips its top pixel row, so a focus outline at a rest stays under the header', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: { height: 800, width: 1280 } });
+  const page = await context.newPage();
+  await openForm(page, 'project');
+  const clip = await page
+    .locator('[data-slot=form-sheet-body]')
+    .evaluate((body) => getComputedStyle(body).clipPath);
+  expect(clip).toBe('inset(1px 0px 0px)');
+  await context.close();
+});
+
 test('a Select trigger and a collapsible heading draw their focus rings solid', async ({
   browser,
 }) => {

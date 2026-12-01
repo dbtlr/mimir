@@ -3,6 +3,7 @@ import { useMutation, useMutationState, useQueryClient } from '@tanstack/react-q
 import { toast } from '../components/patterns/notice';
 import { archive, create, unarchive, updateProject } from './fns/shell';
 import { useInvalidateOnWrite } from './mutations';
+import type { WriteOptions } from './node-mutations';
 import { projectsQuery } from './shell-queries';
 
 /*
@@ -50,15 +51,17 @@ export type UpdateProjectInput = {
   description?: string | null;
   /** Owned direction prose (ADR 0026) — replace-whole, re-authored per session. */
   next?: string | null;
+  /** The project's Git remote; `null` clears it. */
+  remote?: string | null;
 };
 
-/** Edit a project's fields; the form's `title` is the project's name. */
-export function useUpdateProject(key: string) {
+/** Edit a project's fields; the sheet's `title` is the project's name. */
+export function useUpdateProject(key: string, options?: WriteOptions) {
   const invalidate = useInvalidateOnWrite();
   return useMutation({
     mutationFn: ({ title, ...fields }: UpdateProjectInput) =>
       updateProject({ data: { ...fields, id: key, name: title } }),
-    onError: (err: Error) => toast.error(err.message),
+    onError: options?.silent === true ? undefined : (err: Error) => toast.error(err.message),
     onSettled: () => void invalidate(),
   });
 }

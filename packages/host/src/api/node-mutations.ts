@@ -227,6 +227,10 @@ export type UpdateNodeInput = {
   priority?: Priority | null;
   size?: Size | null;
   externalRef?: string | null;
+  /** Containers only: an open-ended one never rolls up to done. */
+  openEnded?: boolean;
+  /** Phases only: free text, cleared with `null`. */
+  target?: string | null;
 };
 
 export function useUpdateNode(id: string, options?: WriteOptions) {

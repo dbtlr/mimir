@@ -3125,3 +3125,64 @@ holds the numbers, under Seed page.
 card and verbs, the outcome banner's reason and links, Details, the
 Timeline, and the Edit sheet; `seed-page-lib.test.ts` checks the lane words,
 the outcome, the timeline rows, and the Became summary.
+
+## Refinement (2026-12-01, MMR-793 and MMR-794): every record edits on one sheet
+
+Edit in an initiative's, phase's, or project's More opens a Form sheet in the
+task edit sheet's layout (the MMR-731 refinement), so every record in the
+console edits the same way. The operator picked variant A, "Two segments:
+Finishes | Open-ended", from three mocks of Completion; a two-member design
+review council reviewed it over three rounds. `packages/host/DESIGN.md` holds the
+numbers, under Examples (Edit initiative and Edit phase, Edit project).
+
+- **One Save for every sheet.** The task sheet's Save moves into one shared
+  place: the shared model (`lib/record-edit.ts`) plans the writes and words
+  their failures, and `useRecordEdit` (`lib/use-record-edit.ts`) runs them.
+  Each record type brings its draft and the subset of writes it sends: a task
+  the content update, tags, move, and grooming; a container the content
+  update, tags, and a phase's move; a project the content update, the
+  remote's own update (so an Engine refusal of the remote holds back nothing
+  else), and tags.
+  The rules are MMR-731's, unchanged: only what changed, one write after
+  another, the sheet closing on the refetched record, and a partial failure
+  keeping it open with the error under each failed field, the footer note,
+  Close for Cancel, and what saved joining the snapshot. Title, Summary,
+  Description, and Tags are one set of fields the sheets share
+  (`components/record-edit-fields.tsx`).
+- **An initiative's or phase's sheet.** Headed "Edit initiative" or "Edit
+  phase" with the ID and saved title. Title, Summary, and Description, then
+  Planning: Completion, a field Segmented Control (Finishes, Open-ended) for
+  `open_ended`, with one help line, "Finishes rolls up to done with its last
+  task. Open-ended stays open and keeps taking work."; a phase adds Target
+  (optional free text; emptied, it clears) and Parent, a Record picker of
+  its project's initiatives only, with no optional marker, since the Engine
+  takes a phase under nothing else. Then Links: Tags. The sheet offers no
+  size, priority, grooming, or external ref, which the Engine refuses on a
+  container. More holds Edit, then _Edit direction…_.
+- **A project's sheet.** Headed "Edit project" with "Project key `MMR`".
+  Title (the project's name) and Description, then Links: Tags and Remote
+  (optional, mono, help "A clone URL, such as git@github.com:owner/repo.git.
+  Agents read the project’s code from it."; emptied, it clears). A project's tags go through the same tag and
+  untag calls as a node's, the project key as the id. The project form
+  (MMR-743) keeps New project only; Project settings and its edit mode
+  retire.
+- **Archive project leaves the sheet for More.** The project sheet has no
+  Lifecycle group. Archive project is the last row of the project's More,
+  after a separator below Edit and _Edit direction…_. It runs at once, with
+  no confirm (ADR 0015), raises the Undo Notice for 10 s, and returns to
+  Home, as the Lifecycle button did. As a More row it can no longer sit one
+  Tab from Save on a phone. This supersedes the MMR-726 refinement's "a
+  project's More holds Edit, which opens the project's settings".
+- Edit and Archive project are disabled offline, as every More row is.
+
+Considered and not picked for Completion: radio rows with a hint under each
+(variant B), about 20 taller in Planning; and one Open-ended checkbox
+(variant C), which leaves the unchecked state, a container that finishes,
+unsaid on screen.
+
+`packages/host/src/test/container-edit-sheet.test.tsx` and
+`project-edit-sheet.test.tsx` check each sheet through its page's More: the
+fields per type, the writes each sends, a partial failure, focus, and
+Archive; `container-edit.test.ts` and `project-edit.test.ts` check the
+writes a draft plans; `src/server/project-tags.test.ts` checks that the
+Engine takes a project key as a tag target.

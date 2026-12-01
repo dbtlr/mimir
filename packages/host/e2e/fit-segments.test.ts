@@ -6,7 +6,8 @@ import type { Harness } from './form-sheet/serve';
 
 /*
  * The `fit` Segmented tracks in Chromium (DESIGN.md, A form): the Seeds
- * Filter's Show and a task's Size, Priority, and Grooming. On a phone each
+ * Filter's Show, a task's Size, Priority, and Grooming, and an initiative's or
+ * phase's Completion. On a phone each
  * segment is at least 44 wide and its label never runs past it; a label wraps
  * to two lines only when the row cannot hold it on one, as at 320. From `md`
  * up the segments share the track in equal widths.
@@ -25,6 +26,7 @@ test.afterAll(async () => {
 const SHEETS = [
   { form: 'seed-filter', tracks: ['Show'] },
   { form: 'task-edit', tracks: ['Size', 'Priority', 'Grooming'] },
+  { form: 'container-edit', tracks: ['Completion'] },
 ];
 
 /** The phone minimum, in CSS pixels. */

@@ -25,9 +25,8 @@ export type BlockExtent = { top: number; bottom: number };
  * block above it showing (a heading 20 above its first label). A block that
  * opens the body, at its top padding (`topPadding`), rests at the top, so the
  * first field keeps that padding (24 on a phone, 32 from `md` up). When content
- * that is not a block follows the last one (`contentFollows`: Lifecycle's
- * explanation and Archive), the scroll that hides that last block whole is a
- * rest too.
+ * that is not a block follows the last one (`contentFollows`), the scroll
+ * that hides that last block whole is a rest too.
  */
 export function restsOf(
   blocks: readonly BlockExtent[],
@@ -233,18 +232,21 @@ export type MeasureRests = (element: HTMLElement) => MeasuredRests;
 
 /**
  * Brings the body's focused control into view, outline and all, when focus
- * sits on a body control, as `keep` says.
+ * sits on a body control, as `keep` says. The rows the body clips off its top
+ * (`topClip`) count as hidden, so the outline clears them.
  */
 function keepFocusInView({
   element,
   room,
   keep,
   measure,
+  topClip,
 }: {
   element: HTMLElement;
   room: number;
   keep: FocusKeep;
   measure: MeasureRests;
+  topClip: number;
 }) {
   const focused = element.ownerDocument.activeElement;
   if (
@@ -261,7 +263,7 @@ function keepFocusInView({
   const holder = blocks.findIndex((block) => block.contains(focused));
   const padding = Number.parseFloat(getComputedStyle(element).paddingBottom);
   const endClearance = Number.isNaN(padding) ? FIELD_GAP : padding - room;
-  const controlTop = control.top - ring - origin;
+  const controlTop = control.top - ring - topClip - origin;
   const field = keep === 'whole' ? undefined : extents[holder];
   const target = focusScroll(
     {
@@ -298,9 +300,12 @@ function keepFocusInView({
 export function useRestingBody({
   body,
   measure,
+  topClip = 0,
 }: {
   body: RefObject<HTMLElement | null>;
   measure: MeasureRests;
+  /** The px the body clips off its top edge, which a focused control's outline must clear. */
+  topClip?: number;
 }): number {
   const [room, setRoom] = useState(0);
   const roomRef = useRef(0);
@@ -338,7 +343,7 @@ export function useRestingBody({
       }
       keyboardFocus = isKeyboardFocus(focused, lastInput);
       if (keyboardFocus) {
-        keepFocusInView({ element, keep: 'moved', measure, room: roomRef.current });
+        keepFocusInView({ element, keep: 'moved', measure, room: roomRef.current, topClip });
       }
     };
     // The drawer reveals a newly focused control too, 16 from the body's edge and
@@ -392,7 +397,13 @@ export function useRestingBody({
       }
       // A body that shrinks (a phone's keyboard) or a field that grows keeps focus in view:
       // clear of the footer for a keyboard focus, and only whole for a pointer's.
-      keepFocusInView({ element, keep: keyboardFocus ? 'clear' : 'whole', measure, room: next });
+      keepFocusInView({
+        element,
+        keep: keyboardFocus ? 'clear' : 'whole',
+        measure,
+        room: next,
+        topClip,
+      });
     };
     onResize();
     const observer = new ResizeObserver(onResize);
@@ -405,7 +416,7 @@ export function useRestingBody({
       stopListening();
       observer.disconnect();
     };
-  }, [body, measure]);
+  }, [body, measure, topClip]);
 
   return room;
 }

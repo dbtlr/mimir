@@ -559,13 +559,13 @@ describe('container page (MMR-450)', () => {
     }
   });
 
-  it('makes New task its main action, filing into itself, with Edit direction… in More', async () => {
+  it('makes New task its main action, filing into itself, with Edit and Edit direction… in More', async () => {
     serve(phase);
     await renderRoute(consoleRoutes, '/p/MMR/2', quietClient());
 
     const head = await header();
     expect(actionsOf(head)).toStrictEqual(['New task', 'More actions for MMR-2']);
-    await expect(moreRows()).resolves.toStrictEqual(['Edit direction…']);
+    await expect(moreRows()).resolves.toStrictEqual(['Edit', 'Edit direction…']);
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Edit direction…' }),
     );
@@ -574,7 +574,7 @@ describe('container page (MMR-450)', () => {
     );
   });
 
-  it('disables New task and Edit direction… while offline', async () => {
+  it('disables New task, Edit, and Edit direction… while offline', async () => {
     serve(phase);
     failNotes();
     await renderRoute(consoleRoutes, '/p/MMR/2', quietClient());
@@ -582,6 +582,7 @@ describe('container page (MMR-450)', () => {
     await screen.findByText(/Offline/);
     expect(within(await header()).getByRole('button', { name: 'New task' })).toBeDisabled();
     const sheet = await openMore();
+    expect(within(sheet).getByRole('button', { name: 'Edit' })).toBeDisabled();
     expect(within(sheet).getByRole('button', { name: 'Edit direction…' })).toBeDisabled();
   });
 
