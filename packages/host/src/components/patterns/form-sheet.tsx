@@ -123,7 +123,7 @@ const FormSheetBusy = createContext(false);
 /**
  * True while the Form sheet around the caller holds: its commit runs, or the
  * caller reports its own call pending. A body control that acts on its own
- * (Archive) disables with it, so it cannot run while a Save is in flight.
+ * disables with it, so it cannot run while a Save is in flight.
  */
 export function useFormSheetBusy(): boolean {
   return useContext(FormSheetBusy);
