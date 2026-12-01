@@ -9,7 +9,7 @@ import { HostFaultError } from '../api/errors';
 import { start } from '../api/fns/nodes';
 import { tree as shellTree } from '../api/fns/shell';
 import { nodeWork, projectWork, review } from '../api/fns/views';
-import type { WorkReport } from '../api/view-queries';
+import type { ShippedTask, WorkReport } from '../api/view-queries';
 import type { RecordArtifact } from '../lib/work-page';
 import { nodeRoute, projectRoute } from '../router';
 import { recordHealth } from './browse-fixtures';
@@ -764,6 +764,64 @@ describe('an initiative’s Work tab (MMR-727)', () => {
     expect(hrefOf(parts, /Maintenance/)).toBe('/p/MMR/121');
     // No task is under it, so it has no All tasks row.
     expect(screen.queryByRole('link', { name: /^All \d+ tasks/ })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'All tasks' })).toBeNull();
+  });
+
+  /** Open the initiative's page on `tree`, its work read shipping `shipped`. */
+  async function openInitiative(initiativeTree: EngineTree, shipped: ShippedTask[] = []) {
+    serveShell({ trees: { MMR: initiativeTree } });
+    serveNodes({ nodes: [{ ...INITIATIVE, distribution: { done: 1, ready: 1 } }] });
+    serveViews({
+      nodes: {
+        'MMR-120': {
+          ...engineWork({ shipped }),
+          scope: { id: 'MMR-120', kind: 'initiative', title: 'Standing work' },
+        },
+      },
+    });
+    await renderRoute(routes, '/p/MMR/120', quietClient());
+  }
+
+  it('splits its Shipped by phase, a phase’s row opening its week and its own tasks’ row plain', async () => {
+    await openInitiative(
+      engineTree({ id: 'MMR', status: 'in_progress', title: 'Mimir', type: 'project' }, [
+        node('MMR-120', 'initiative', 'in_progress', 'Standing work', [
+          node('MMR-121', 'phase', 'in_progress', 'Maintenance', [leaf('MMR-122', 'done')]),
+          leaf('MMR-123', 'done'),
+        ]),
+      ]),
+      [
+        shippedRow('MMR-122', '2026-10-12T20:30:00.000Z', { parent: 'MMR-121' }),
+        shippedRow('MMR-123', '2026-10-12T14:00:00.000Z', { parent: 'MMR-120' }),
+      ],
+    );
+
+    const shipped = await section('Shipped this week');
+    const rows = within(shipped).getByRole('list', { name: 'Shipped by part' });
+    expect(
+      within(rows)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent)
+        .toSorted(),
+    ).toStrictEqual(['Maintenance 1', 'Standing work 1']);
+    expect(
+      within(rows)
+        .getAllByRole('link')
+        .map((row) => [row.textContent, row.getAttribute('href')]),
+    ).toStrictEqual([['Maintenance 1', '/p/MMR/tasks?in=MMR-121&show=shipped-week']]);
+  });
+
+  it('names a lone task under it in the singular', async () => {
+    await openInitiative(
+      engineTree({ id: 'MMR', status: 'in_progress', title: 'Mimir', type: 'project' }, [
+        node('MMR-120', 'initiative', 'in_progress', 'Standing work', [
+          node('MMR-121', 'phase', 'in_progress', 'Maintenance', [leaf('MMR-122', 'ready')]),
+        ]),
+      ]),
+    );
+
+    const all = await screen.findByRole('link', { name: 'All 1 task' });
+    expect(all).toHaveAttribute('href', '/p/MMR/tasks?in=MMR-120&status=all');
   });
 
   it('closes with every task under the initiative, its phases’ included, after the parts', async () => {
