@@ -1632,9 +1632,10 @@ list can show, so its membership changes with its door.
   `ready` or `awaiting`, at any distance from startable, in rank order. A task
   that needs answers stays in _Needs you_. The frontier's one-step rule now
   governs only _Runnable now_ and _Next to unlock_.
-- **Empty initiatives and phases leave the work page.** No section lists a
-  container that reads _to break down_ (ADR 0033 §6), and the work report's
-  frontier rows no longer carry `break_down`.
+- **Empty initiatives and phases leave To groom.** The work report lists no
+  container that reads _to break down_ (ADR 0033 §6), and its frontier rows no
+  longer carry `break_down`. The page's _Initiatives_ or _Phases_ section still
+  lists an empty child, marked _Empty_.
 - **The Tasks list gains two presets:** `to-groom` reads `status:
   ready,awaiting` with the field filter `grooming eq not_groomed`, and
   `waiting-on-others` reads `status: blocked` with `block_owner eq others`.

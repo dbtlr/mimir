@@ -136,7 +136,8 @@ work belongs to that same process, and the skill no longer recommends it.
 
 The MMR-467 refinement had the work page list containers that read _to break
 down_ under _To groom_. _To groom_ now lists tasks alone: every ungroomed task
-that is ready or awaiting (ADR 0013, MMR-802 refinement). An initiative or
-phase with no children has no row on the work page. §6 and the MMR-467
-refinement still define when a container reads _to break down_, but no
-console view shows that state now.
+that is ready or awaiting (ADR 0013, MMR-802 refinement), and the Engine's
+work report lists no container. An initiative or phase with no children still
+appears in its parent's _Initiatives_ or _Phases_ section, marked _Empty_. §6
+and the MMR-467 refinement still define when a container reads _to break
+down_.

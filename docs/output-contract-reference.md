@@ -236,11 +236,11 @@ has no CLI or MCP form yet. The field names below are the report's snake_case
 specification names; the Engine returns them in camelCase (`needsYou`,
 `goingCold`, `startedAt`, `submittedAt`) with `Date` instants.
 
-The envelope is one composite object. Rows are tasks, and no section is
+The envelope is one composite object. Rows are tasks (`needs_you` also holds delivery and decision rows), and no section is
 capped. A row appears in the first section that claims it: `now`, `needs_you`,
 `frontier`, `shipped`. `going_cold` is the one exception and repeats tasks the
-other sections show. Parked tasks have no row. Every row is the lean node object
-`list`/`next` emit with the section's fields folded on, and every row carries
+other sections show. Parked tasks have no row. Every task row is the lean node
+object `list`/`next` emit with the section's fields folded on, and carries
 `stale` (true once the task is past the stale threshold; a finished task is
 never stale, so it is always false on `shipped` rows).
 

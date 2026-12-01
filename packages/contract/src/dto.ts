@@ -820,8 +820,9 @@ export type WorkWaitingTask = {
 };
 
 /**
- * The frontier: work one step from startable, split by what the operator can do
- * with it, plus the tasks that wait on others. A groomed, ready task with no rank
+ * The frontier: groomed work one step from startable, split by what the
+ * operator can do with it, plus every ungroomed task to groom (at any distance)
+ * and the tasks that wait on others. A groomed, ready task with no rank
  * has no row, as `next` omits it.
  */
 export type WorkFrontier = {
