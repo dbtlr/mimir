@@ -87,6 +87,11 @@ async function openForm(page: Page, form: string) {
     await advanced.click();
     await page.getByRole('radio', { name: 'New worktree' }).click();
     await expect(page.getByLabel('Branch')).toBeVisible();
+    // Let Advanced's height animation finish: tabbing while it runs lets the shrinking content
+    // clamp the body's scroll off a rest after the resting rules have placed it.
+    await page
+      .locator('[data-slot=collapsible-panel]')
+      .evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
     // Focus starts again on the first field, as on opening.
     await page.getByRole('combobox', { name: 'System' }).focus();
   }
@@ -116,11 +121,16 @@ function bodyControls(page: Page, form: string): Locator[] {
   ];
 }
 
-/** Tabs through every control in the body, forward then back, and returns any it hid. */
+/**
+ * Tabs through every control in the body, forward then back, and returns any it
+ * hid, and any move that scrolled the body off a rest: a block other than the
+ * focused field cut under the header. The focused field itself may be cut when
+ * the body is too short for a rest to hold it, which then shows its control whole.
+ */
 async function hiddenWhileTabbing(page: Page, form: string): Promise<string[]> {
   const hidden: string[] = [];
   const controls = bodyControls(page, form);
-  const check = async (control: Locator, step: string) => {
+  const check = async (control: Locator, step: string, before: number) => {
     await expect(control).toBeFocused();
     // The scroll that keeps focus in view runs in the same task as the move.
     const at = await placement(page);
@@ -130,53 +140,97 @@ async function hiddenWhileTabbing(page: Page, form: string): Promise<string[]> {
         `${step} ${at.name}: ${String(Math.round(at.above))} above, ${String(Math.round(at.below))} below`,
       );
     }
+    if (Math.abs((await bodyScroll(page)) - before) >= 0.5) {
+      for (const cut of await cutBlocks(page, { exceptFocused: true })) {
+        hidden.push(`${step} ${at.name} cuts ${cut}`);
+      }
+    }
   };
   for (const [index, control] of controls.entries()) {
+    const before = await bodyScroll(page);
     if (index > 0) {
       await page.keyboard.press('Tab');
     }
-    await check(control, index === 0 ? 'start' : 'Tab');
+    await check(control, index === 0 ? 'start' : 'Tab', before);
   }
   await page.keyboard.press('Tab');
   await expect(page.locator('[data-slot=form-sheet-footer] :focus')).toBeVisible();
   for (let index = controls.length - 1; index >= 0; index -= 1) {
+    const before = await bodyScroll(page);
     await page.keyboard.press('Shift+Tab');
-    await check(controls[index], 'Shift+Tab');
+    await check(controls[index], 'Shift+Tab', before);
   }
   return hidden;
 }
 
+/** A body block's visible extent against the body's top edge, in px. */
+type ShownBlock = { name: string; top: number; bottom: number; focused: boolean };
+
 /**
- * The blocks the end of a scroll leaves too close to the header or cut by it:
- * any whose visible extent starts above the tightest gap and ends below the
- * header. A block's
- * visible extent is its box less the height a negative margin pulls back (a
- * check row's or a collapsible heading's tap row).
+ * The body's height and its blocks' visible extents against its top edge. A
+ * block's visible extent is its box less the height a negative margin pulls
+ * back (a check row's or a collapsible heading's tap row).
  */
-async function cutAtEnd(page: Page): Promise<string[]> {
-  const body = page.locator('[data-slot=form-sheet-body]');
-  await body.evaluate((element) => {
-    element.scrollTop = element.scrollHeight;
-  });
-  await page.waitForTimeout(100);
-  return body.evaluate((element, gap) => {
+function shownBlocks(page: Page): Promise<{ height: number; blocks: ShownBlock[] }> {
+  return page.locator('[data-slot=form-sheet-body]').evaluate((element) => {
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- it runs in the page, inside this callback
     const pull = (node: Element | null, side: 'marginTop' | 'marginBottom') =>
       node === null ? 0 : Math.max(0, -Number.parseFloat(getComputedStyle(node)[side]));
-    const top = element.getBoundingClientRect().top;
-    return [...element.querySelectorAll('[data-form-block]')]
-      .map((block) => {
-        const rect = block.getBoundingClientRect();
-        const first = block.firstElementChild;
-        return {
-          bottom: rect.bottom - Math.max(pull(block, 'marginBottom'), pull(first, 'marginBottom')),
-          name: (block.textContent ?? '').slice(0, 16),
-          top: rect.top + Math.max(pull(block, 'marginTop'), pull(first, 'marginTop')),
-        };
-      })
-      .filter((extent) => extent.bottom > top + 0.5 && extent.top < top + gap - 0.5)
-      .map((extent) => `${extent.name} from ${String(Math.round(extent.top - top))}`);
-  }, TIGHTEST_GAP);
+    const frame = element.getBoundingClientRect();
+    const focused = document.activeElement;
+    const blocks = [...element.querySelectorAll('[data-form-block]')].map((block) => {
+      const rect = block.getBoundingClientRect();
+      const first = block.firstElementChild;
+      return {
+        bottom:
+          rect.bottom -
+          frame.top -
+          Math.max(pull(block, 'marginBottom'), pull(first, 'marginBottom')),
+        focused: focused !== null && block.contains(focused),
+        name: (block.textContent ?? '').slice(0, 16),
+        top: rect.top - frame.top + Math.max(pull(block, 'marginTop'), pull(first, 'marginTop')),
+      };
+    });
+    return { blocks, height: element.clientHeight };
+  });
+}
+
+/**
+ * The blocks the body's scroll leaves too close to the header or cut by it, so
+ * it is not at a rest: any whose visible extent starts above the tightest gap
+ * and ends below the header, which shows a control without its label or a
+ * sliver of a field. `exceptFocused` leaves out the block that holds the focused control.
+ */
+async function cutBlocks(page: Page, { exceptFocused = false } = {}): Promise<string[]> {
+  const { blocks } = await shownBlocks(page);
+  return blocks
+    .filter((block) => !(exceptFocused && block.focused))
+    .filter((block) => block.bottom > 0.5 && block.top < TIGHTEST_GAP - 0.5)
+    .map((block) => `${block.name} from ${String(Math.round(block.top))}`);
+}
+
+/**
+ * The blocks the body's scroll leaves cut by the footer or closer to it than
+ * the body's end padding (`endPadding`): any that starts in view and ends past
+ * that clearance, so the last visible block does not clear the footer.
+ */
+async function cutAtFooter(page: Page, endPadding: number): Promise<string[]> {
+  const { blocks, height } = await shownBlocks(page);
+  return blocks
+    .filter((block) => block.top < height - 0.5 && block.bottom > height - endPadding + 0.5)
+    .map(
+      (block) =>
+        `${block.name} from ${String(Math.round(block.top))} to ${String(Math.round(block.bottom))} of ${String(height)}`,
+    );
+}
+
+/** The blocks the end of a scroll leaves too close to the header or cut by it. */
+async function cutAtEnd(page: Page): Promise<string[]> {
+  await page.locator('[data-slot=form-sheet-body]').evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await page.waitForTimeout(100);
+  return cutBlocks(page);
 }
 
 const SWEEP = [
@@ -337,6 +391,96 @@ test('focus back from a desktop model list lands on its trigger whole, clear of 
   const at = await clearance(page);
   expect(at.top).toBeGreaterThanOrEqual(0);
   expect(at.bottom).toBeGreaterThanOrEqual(0);
+  await context.close();
+});
+
+// Chromium scrolls a control that Tab focuses below the view to its centre before the
+// body hears of the move, which leaves the field above cut under the header. The rest
+// the body moves to instead clears both bars: no block cut under the header, and the
+// last visible block clear of the footer by the body's end padding.
+// oxlint-disable-next-line vitest/prefer-each -- Playwright has no `each`; this is its pattern
+for (const { form, width, endPadding } of [
+  { endPadding: 40, form: 'project', width: 1280 },
+  { endPadding: 32, form: 'container-edit', width: 390 },
+  { endPadding: 40, form: 'task-edit', width: 1280 },
+]) {
+  test(`a forward Tab onto a field below the view rests the ${form} sheet's body, at ${String(width)}x600`, async ({
+    browser,
+  }) => {
+    const { context, page } = await openAsShown(browser, form, { height: 600, width });
+    expect(await bodyScroll(page)).toBe(0);
+    const failures: string[] = [];
+    const scrolls: number[] = [0];
+    // Every tab stop in the body, from the first field down to the footer.
+    while (scrolls.length < 20) {
+      await page.keyboard.press('Tab');
+      const at = await placement(page);
+      if (!at.inBody) {
+        break;
+      }
+      const scroll = await bodyScroll(page);
+      const moved = scroll !== scrolls.at(-1);
+      scrolls.push(scroll);
+      if (at.above > 0.5 || at.below > 0.5) {
+        failures.push(`${at.name} hidden: ${String(Math.round(at.above))} above`);
+      }
+      for (const cut of await cutBlocks(page)) {
+        failures.push(`Tab to ${at.name} at ${String(scroll)} cuts ${cut}`);
+      }
+      // A Tab that moves the body lands it on a rest at the footer's edge too.
+      for (const cut of moved ? await cutAtFooter(page, endPadding) : []) {
+        failures.push(`Tab to ${at.name} at ${String(scroll)} leaves at the footer ${cut}`);
+      }
+    }
+    // The Tabs reach a field below the first view, so the body scrolls.
+    expect(scrolls.some((scroll) => scroll > 0)).toBe(true);
+    expect(failures).toEqual([]);
+    await context.close();
+  });
+}
+
+test('a focus move judges the body from its scroll as focus leaves, set in the same task', async ({
+  browser,
+}) => {
+  const { context, page } = await openAsShown(browser, 'project', { height: 600, width: 1280 });
+  const tags = page.getByRole('textbox', { name: /Tags/ });
+  // A scroll and a focus move in one task: no scroll event reports 240 before focus moves.
+  const moved = await tags.evaluate((element) => {
+    const body = element.closest('[data-slot=form-sheet-body]');
+    if (!(body instanceof HTMLElement) || !(element instanceof HTMLElement)) {
+      throw new Error('no form body');
+    }
+    body.scrollTop = 240;
+    element.focus({ preventScroll: true });
+    return body.scrollTop;
+  });
+  // Tags shows whole at 240, so the move leaves the body there.
+  expect(moved).toBe(240);
+  // A Tab whose own keydown handler scrolls the body, after the body reads the key.
+  await page.getByRole('textbox', { name: 'Title' }).focus();
+  await page.locator('[data-slot=form-sheet-body]').evaluate((body) => {
+    body.scrollTop = 0;
+  });
+  await page.waitForTimeout(100);
+  await page.getByRole('textbox', { name: /Description/ }).evaluate((element) => {
+    const body = element.closest('[data-slot=form-sheet-body]');
+    if (!(body instanceof HTMLElement)) {
+      throw new Error('no form body');
+    }
+    element.addEventListener(
+      'keydown',
+      (event) => {
+        if (event instanceof KeyboardEvent && event.key === 'Tab') {
+          body.scrollTop = 240;
+        }
+      },
+      { once: true },
+    );
+  });
+  await page.getByRole('textbox', { name: /Description/ }).focus();
+  await page.keyboard.press('Tab');
+  await expect(tags).toBeFocused();
+  expect(await bodyScroll(page)).toBe(240);
   await context.close();
 });
 
