@@ -279,7 +279,6 @@ export async function workPageOf(store: Store, id: string, opts: WorkOptions): P
     })),
   );
 
-  const groomed = buckets.frontier.filter((e) => e.node.grooming === 'groomed');
   const toGroom = await Promise.all(
     buckets.toGroom.map((node) =>
       frontierRowOf(source, { awaitingOn: buildAwaitingOn(set, node.id), node }),
@@ -295,7 +294,7 @@ export async function workPageOf(store: Store, id: string, opts: WorkOptions): P
   );
   const nextToUnlock = await groupByPrerequisite(
     set,
-    groomed.filter((e) => e.awaitingOn.length > 0),
+    buckets.frontier.filter((e) => e.awaitingOn.length > 0),
     (entry) => frontierRowOf(source, entry),
   );
 
@@ -330,7 +329,7 @@ export type WorkBuckets = {
   /** Queued, in progress, or under review: the work in flight. */
   now: Node[];
   needsYou: { node: Node; reason: WorkNeedsYouReason }[];
-  /** Todo, un-held tasks at most one step from startable. */
+  /** Groomed, todo, un-held tasks at most one step from startable. */
   frontier: FrontierEntry[];
   /** Ungroomed, un-held todo tasks that are ready or awaiting, at any distance from startable. */
   toGroom: Node[];
@@ -375,11 +374,12 @@ export function classifyWork(
     } else if (word === 'blocked' && node.block_owner === 'others') {
       buckets.waitingOnOthers.push(node);
     } else if (node.lifecycle === 'todo' && node.hold === 'none') {
-      const awaitingOn = frontierPrereqs(set, node);
-      if (awaitingOn !== undefined) {
-        buckets.frontier.push({ awaitingOn, node });
-      }
-      if (node.grooming === 'not_groomed' && (word === 'ready' || word === 'awaiting')) {
+      if (node.grooming === 'groomed') {
+        const awaitingOn = frontierPrereqs(set, node);
+        if (awaitingOn !== undefined) {
+          buckets.frontier.push({ awaitingOn, node });
+        }
+      } else if (word === 'ready' || word === 'awaiting') {
         buckets.toGroom.push(node);
       }
     } else if (
