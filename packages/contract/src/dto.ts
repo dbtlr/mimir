@@ -899,6 +899,13 @@ export type ReviewProject = ReviewProjectRef & {
   goingCold: number;
   /** `doctor` findings owned by the project. */
   findings: number;
+  /**
+   * Ungroomed, un-held todo tasks that are ready or awaiting, at any distance
+   * from startable: the length of the project's work-page `frontier.toGroom`.
+   */
+  toGroom: number;
+  /** Tasks blocked with an owner of `others`: the length of the project's work-page `frontier.waitingOnOthers`. */
+  waitingOnOthers: number;
 };
 
 /** A work-page row on the review page, tagged with the key of the project it belongs to. */

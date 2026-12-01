@@ -220,8 +220,10 @@ function reportOf(rows: readonly Row[]): ReviewReport {
     name,
     needsYou: rows.filter((row) => projectOf(row) === key).length,
     runnable: 0,
+    toGroom: 0,
     triage: 0,
     untriaged: 0,
+    waitingOnOthers: 0,
   });
   return {
     needsYou: keys.map((key) => ({

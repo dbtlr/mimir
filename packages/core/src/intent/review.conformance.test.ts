@@ -5,6 +5,7 @@ import {
   abandonTask,
   annotate,
   archiveProject,
+  blockTask,
   completeTask,
   groomTasks,
   parkTask,
@@ -26,8 +27,9 @@ beforeAll(bootPglite);
  * The review page's cross-project work rows (MMR-504): `now` and `shipped`
  * come from the same builders as the per-project work page, so a project's
  * rows in the review equal that project's work report. The project list
- * carries the counts Home and the rail read; its `runnable` and `goingCold`
- * equal the lengths of the project's work-page sections (MMR-763). Across
+ * carries the counts Home and the rail read; its `runnable`, `goingCold`,
+ * `toGroom`, and `waitingOnOthers` equal the lengths of the project's
+ * work-page sections (MMR-763, MMR-753). Across
  * projects the lists have their own order: `now` most recently started first,
  * `shipped` newest first.
  */
@@ -160,6 +162,12 @@ for (const backend of backends) {
         await groomTasks(store, [secondRunnable], 'groomed');
         const secondCold = await task(store, key, fx.phase, `${key} second cold`);
         await rawPatchNode(store, secondCold, { updated_at: '2020-02-01T00:00:00.000Z' });
+        await blockTask(
+          store,
+          await task(store, key, fx.phase, `${key} waiting`),
+          'vendor',
+          'others',
+        );
         // Groomed but unranked: on the frontier, yet not runnable.
         const unranked = await task(store, key, fx.phase, `${key} unranked`);
         await groomTasks(store, [unranked], 'groomed');
@@ -181,6 +189,8 @@ for (const backend of backends) {
         expect(page.shipped.length).toBeGreaterThan(1);
         expect(page.frontier.runnable.length).toBeGreaterThan(1);
         expect(page.goingCold.length).toBeGreaterThan(1);
+        expect(page.frontier.toGroom.length).toBeGreaterThan(0);
+        expect(page.frontier.waitingOnOthers.length).toBeGreaterThan(0);
         // The staleness of a task in another section is carried on its row.
         expect(page.now.some((r) => r.stale)).toBe(true);
         expect(page.frontier.runnable.some((r) => r.stale)).toBe(true);
@@ -194,6 +204,8 @@ for (const backend of backends) {
         expect(report.projects.find((p) => p.key === key)).toMatchObject({
           goingCold: page.goingCold.length,
           runnable: page.frontier.runnable.length,
+          toGroom: page.frontier.toGroom.length,
+          waitingOnOthers: page.frontier.waitingOnOthers.length,
         });
       }
       expect(report.now.some((r) => r.scratchpads.length > 0)).toBe(true);

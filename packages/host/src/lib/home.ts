@@ -240,15 +240,29 @@ function doorTo(
   return project === undefined ? {} : { door: { ...to, project } };
 }
 
-type ProjectCount = 'untriaged' | 'runnable' | 'goingCold' | 'findings';
+type ProjectCount =
+  | 'toGroom'
+  | 'untriaged'
+  | 'runnable'
+  | 'goingCold'
+  | 'waitingOnOthers'
+  | 'findings';
 
-/** What can wait for a spare minute, across projects, in Home's order. */
+/**
+ * What can wait for a spare minute, across projects: a scoped page's rows in
+ * its order, with Home's own Ready to start and Doctor findings (MMR-753).
+ */
 export function minuteRows(report: ReviewReport): MinuteRow[] {
   const sum = (count: ProjectCount) =>
     report.projects.reduce((n, project) => n + project[count], 0);
   const holding = (count: ProjectCount) =>
     report.projects.filter((project) => project[count] > 0).map((project) => project.key);
   return [
+    {
+      count: sum('toGroom'),
+      name: 'To groom',
+      ...doorTo(holding('toGroom'), { list: 'tasks', show: 'to-groom' }),
+    },
     {
       count: sum('untriaged'),
       name: 'Seeds to triage',
@@ -263,6 +277,11 @@ export function minuteRows(report: ReviewReport): MinuteRow[] {
       count: sum('goingCold'),
       name: 'Going cold',
       ...doorTo(holding('goingCold'), { list: 'tasks', show: 'going-cold' }),
+    },
+    {
+      count: sum('waitingOnOthers'),
+      name: 'Waiting on others',
+      ...doorTo(holding('waitingOnOthers'), { list: 'tasks', show: 'waiting-on-others' }),
     },
     { count: sum('findings'), name: 'Doctor findings' },
   ];

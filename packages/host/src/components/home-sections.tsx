@@ -30,9 +30,9 @@ import { StatusBadge } from './status-badge';
  * The page decides each section's rows and doors: Home's span projects and
  * open a list only when all of their work is one project's; a project's Work
  * tab opens its own lists. An initiative's or phase's Now and Shipped, and
- * its Going cold row, open the Tasks list in that container (MMR-801); its
- * To groom and Waiting on others rows stay plain until their lists can
- * narrow to it. A row with nowhere to go is a plain row.
+ * its To groom, Going cold, and Waiting on others rows, open the Tasks list in
+ * that container (MMR-801, MMR-802, MMR-803). A row with nowhere to go is a
+ * plain row.
  */
 
 /** The width from which Home shows six Now cards rather than four: the deck's and the preview's 768. */

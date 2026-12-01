@@ -89,8 +89,8 @@ function busy(overrides: Partial<ReviewReport> = {}): ReviewReport {
     ...NEEDS,
     now: NINE,
     projects: projectsWith({
-      LM: { runnable: 1 },
-      MMR: { findings: 2, goingCold: 1, untriaged: 2 },
+      LM: { runnable: 1, waitingOnOthers: 1 },
+      MMR: { findings: 2, goingCold: 1, toGroom: 3, untriaged: 2 },
     }),
     shipped: [
       shipped('MMR-1', minutesAgo(30)),
@@ -303,15 +303,17 @@ describe('Home at / (ADR 0013, MMR-722 refinement)', () => {
     expect(screen.queryByRole('region', { name: /^Shipped/ })).toBeNull();
   });
 
-  it('counts the spare-minute work, Seeds to triage, Ready, and Going cold opening their one project’s list', async () => {
+  it('counts the spare-minute work, each row but Doctor findings opening its one project’s list', async () => {
     await openHome(busy());
 
     const spare = section(/^When you have a minute/);
     const rows = within(spare).getAllByRole('listitem');
     expect(rows.map((row) => row.textContent)).toEqual([
+      'To groom 3',
       'Seeds to triage 2',
       'Ready to start 1',
       'Going cold 1',
+      'Waiting on others 1',
       'Doctor findings 2',
     ]);
     expect(
@@ -319,9 +321,11 @@ describe('Home at / (ADR 0013, MMR-722 refinement)', () => {
         .getAllByRole('link')
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
+      ['To groom 3', '/p/MMR/tasks?show=to-groom'],
       ['Seeds to triage 2', '/p/MMR/seeds?show=to-triage'],
       ['Ready to start 1', '/p/LM/tasks?show=ready'],
       ['Going cold 1', '/p/MMR/tasks?show=going-cold'],
+      ['Waiting on others 1', '/p/LM/tasks?show=waiting-on-others'],
     ]);
   });
 
@@ -367,17 +371,13 @@ describe('Home’s See all doors (MMR-724)', () => {
     expect(within(now).queryByRole('link', { name: /^See all/ })).toBeNull();
   });
 
-  it('keeps Seeds to triage, Ready, and Going cold as plain counts when they span projects', async () => {
-    await openHome(
-      busy({
-        projects: projectsWith({
-          LM: { goingCold: 1, runnable: 1, untriaged: 1 },
-          MMR: { goingCold: 1, runnable: 1, untriaged: 1 },
-        }),
-      }),
-    );
+  it('keeps every spare-minute row a plain count when its work spans projects', async () => {
+    const each = { goingCold: 1, runnable: 1, toGroom: 1, untriaged: 1, waitingOnOthers: 1 };
+    await openHome(busy({ projects: projectsWith({ LM: each, MMR: each }) }));
 
     const spare = section(/^When you have a minute/);
+    expect(within(spare).getByText('To groom').closest('a')).toBeNull();
+    expect(within(spare).getByText('Waiting on others').closest('a')).toBeNull();
     expect(within(spare).getByText('Seeds to triage').closest('a')).toBeNull();
     expect(within(spare).getByText('Ready to start').closest('a')).toBeNull();
     expect(within(spare).getByText('Going cold').closest('a')).toBeNull();

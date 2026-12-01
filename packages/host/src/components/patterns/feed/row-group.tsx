@@ -58,7 +58,8 @@ export type RowGroupColumns = {
  * A row group (ADR 0019, MMR-719 refinement): compact rows of counts, each a
  * link when it has somewhere to go (counts by project, the "When you have a
  * minute" rows). A row with no destination is plain: no chevron, no hover
- * fill (MMR-722). A row counting zero is left out unless the group keeps it
+ * fill (MMR-722); beside doors it keeps the chevron's slot empty, so every
+ * count shares one right edge (MMR-753). A row counting zero is left out unless the group keeps it
  * (`keepZero`). A capped group ends in `more`, a row of the same shape that
  * opens the full list with a filter set; a group of no rows is that door
  * alone (a scoped page's closing "All N tasks", MMR-801). A `framed` group is a section's
@@ -100,21 +101,24 @@ export function RowGroup({
   after?: ReactNode;
 }) {
   const layout: Layout = { columns };
+  const shown = rows.filter((row) => keepZero || row.count > 0);
+  // A plain row lines its count up with the doors' counts only when the group has doors.
+  const besideDoors =
+    columns === undefined &&
+    ((more !== undefined && more.count > 0) || shown.some((row) => row.to !== undefined));
   const items = (
     <>
-      {rows
-        .filter((row) => keepZero || row.count > 0)
-        .map((row) => (
-          // Keyed by the row itself, so neither a row reaching zero nor a row
-          // inserted or moved remounts a focused door and drops its focus.
-          <li key={rowKey(row)} className={columns === undefined ? undefined : SUBGRID}>
-            {row.to === undefined ? (
-              <PlainRow row={row} layout={layout} />
-            ) : (
-              <Door row={row} to={row.to} layout={layout} />
-            )}
-          </li>
-        ))}
+      {shown.map((row) => (
+        // Keyed by the row itself, so neither a row reaching zero nor a row
+        // inserted or moved remounts a focused door and drops its focus.
+        <li key={rowKey(row)} className={columns === undefined ? undefined : SUBGRID}>
+          {row.to === undefined ? (
+            <PlainRow row={row} layout={layout} besideDoors={besideDoors} />
+          ) : (
+            <Door row={row} to={row.to} layout={layout} />
+          )}
+        </li>
+      ))}
       {more !== undefined && more.count > 0 && (
         <li>
           <Door row={more} to={more.to} layout={layout} more />
@@ -361,10 +365,22 @@ function RowText({
   );
 }
 
-function PlainRow({ row, layout }: { row: RowGroupRow; layout: Layout }) {
+/** A door's chevron box: a plain row beside doors keeps one empty. */
+const CHEVRON = 'size-3.5 shrink-0 text-ink-dim';
+
+function PlainRow({
+  row,
+  layout,
+  besideDoors,
+}: {
+  row: RowGroupRow;
+  layout: Layout;
+  besideDoors: boolean;
+}) {
   return (
     <div className={rowBox(layout)}>
       <RowText row={row} layout={layout} />
+      {besideDoors && <span aria-hidden="true" data-slot="row-chevron-slot" className={CHEVRON} />}
     </div>
   );
 }
@@ -395,7 +411,7 @@ function Door({
       <RowText row={row} layout={layout} more={more} />
       <svg
         aria-hidden="true"
-        className="size-3.5 shrink-0 text-ink-dim"
+        className={CHEVRON}
         fill="none"
         stroke="currentColor"
         strokeLinecap="round"

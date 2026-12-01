@@ -3679,10 +3679,16 @@
                         "runnable": {
                           "type": "number"
                         },
+                        "toGroom": {
+                          "type": "number"
+                        },
                         "triage": {
                           "type": "number"
                         },
                         "untriaged": {
+                          "type": "number"
+                        },
+                        "waitingOnOthers": {
                           "type": "number"
                         }
                       },
@@ -3695,8 +3701,10 @@
                         "live",
                         "needsYou",
                         "runnable",
+                        "toGroom",
                         "triage",
-                        "untriaged"
+                        "untriaged",
+                        "waitingOnOthers"
                       ],
                       "additionalProperties": false
                     }

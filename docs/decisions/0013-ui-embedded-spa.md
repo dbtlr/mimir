@@ -926,6 +926,8 @@ Needs you.
   5. _When you have a minute_, count rows in a framed row group: Seeds to
      triage (untriaged seeds across projects), Ready to start (the runnable
      tasks), Going cold, and Doctor findings. A row at zero is left out.
+     (2026-12-01, MMR-753: To groom and Waiting on others join them, in the
+     scoped pages' order; see the MMR-753 refinement below.)
 - **The counts.** The deck's head reads both numbers, "N cards, M items": the
   cards it shows, and the needs-you records they hold, which is the count the
   top-bar alert shows. The alert does not change. This narrows ADR 0019's
@@ -947,6 +949,9 @@ Needs you.
   (2026-11-26, MMR-763: the spare-minute rows sum per-project counts on the
   review report's `projects`; the report no longer lists the seeds, runnable
   tasks, or going-cold tasks behind them.)
+  (2026-12-01, MMR-753: the spare-minute rows gain To groom and Waiting on
+  others, and follow the scoped pages' order; see the MMR-753 refinement
+  below.)
 - **Home's spare-minute work no longer acts in place.** The rail's runnable
   tasks with _Start_ and untriaged seeds with their verbs (the MMR-476 and
   MMR-503 refinements' in-place triage) are now counts. Each project's work
@@ -1160,7 +1165,8 @@ filter the `list` read already takes.
   with no link. Seeds to triage and Doctor findings stay plain rows. This
   completes the MMR-722 refinement's "No See all … until the list pages
   land". (2026-11-25, MMR-725: Seeds to triage gains its door; see
-  the MMR-725 refinement below.)
+  the MMR-725 refinement below.) (2026-12-01, MMR-753: To groom and Waiting
+  on others gain doors by the same rule; see the MMR-753 refinement below.)
 
 Considered and rejected: a cross-project Tasks list for Home's doors. It
 would change the list read's contract (one project per read), where
@@ -1644,3 +1650,26 @@ list can show, so its membership changes with its door.
   Waiting on others opens `show=waiting-on-others`. On an initiative or phase
   page, each adds `in=ID` (the MMR-801 refinement). Every _When you have a
   minute_ row on a scoped work page now opens its list.
+
+## Refinement (2026-12-01, MMR-753): Home counts To groom and Waiting on others
+
+The MMR-722 refinement gave Home's _When you have a minute_ the four counts the
+review report already held, and left out the To groom and Waiting on others
+rows the shaping doc lists, because nothing derived them across projects.
+
+- **The review report counts both per project.** Each `projects` entry adds
+  `toGroom` and `waitingOnOthers`, the lengths of that project's work report
+  `frontier.toGroom` and `frontier.waitingOnOthers` (the MMR-802 and MMR-803
+  refinement's sets). Both come from the one `classifyWork` pass the work page
+  uses, so a project's two numbers equal its page's rows. `triage` does not
+  change: it stays untriaged seeds, going cold, and findings.
+- **Home shows six rows, in the scoped pages' order:** To groom, Seeds to
+  triage, Ready to start, Going cold, Waiting on others, and Doctor findings.
+  Ready to start and Doctor findings are Home's own; the others share their
+  names and order with a project page's rows. A row at zero is still left
+  out.
+- **The new rows are doors by the same rule as the others.** When one project
+  holds the whole count, To groom opens that project's Tasks list on
+  `show=to-groom` and Waiting on others on `show=waiting-on-others`, and the
+  list's count equals the row's. When the count spans projects, the row keeps
+  its count with no link.
