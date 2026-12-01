@@ -130,7 +130,10 @@ its own address: `/p/MMR` for the project, `/p/MMR/417` for `MMR-417`,
   week, one sentence says so, with how long ago the last task finished. On a
   project, Now's and Shipped's _See all_ open the Tasks list filtered to the
   same work, and the Seeds to triage, Going cold, and Record health rows open
-  their lists. A phase with a delivery under way shows it on a _Deliveries_
+  their lists. On an initiative or phase, Now's and Shipped's _See all_ and
+  the Going cold row open the Tasks list narrowed to that container, a
+  phase's row under Shipped opens that phase's week, and the page ends with
+  "All N tasks", every task under it. A phase with a delivery under way shows it on a _Deliveries_
   tab (`?tab=deliveries`). An initiative or phase keeps its notes under a
   Timeline tab, at `?tab=timeline`, and its description and direction under
   Details. The sidebar shows it with its phases, and the trail above its title
@@ -287,7 +290,10 @@ record's description or summary under its title, and every row opens the
 record's own page. On a phone the previews are hidden, and the groups stay.
 
 Routes and filters are encoded in the URL, so a specific view can be bookmarked
-or shared.
+or shared. `?in=ID` narrows the Tasks list to the tasks under an initiative or
+phase, at any depth, and shows an _In_ chip with its title after _Filter_;
+remove the chip to list the whole project again. The Filter sheet keeps it, and
+an ID that names no initiative or phase of the project is ignored.
 
 ## Understand offline behavior
 
