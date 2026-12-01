@@ -306,12 +306,23 @@ export function lastFinishedAt(tree: EngineTree | undefined, scope: string): Dat
  */
 export function tasksUnder(tree: EngineTree | undefined, scope: string): number {
   const container = taskContainer(tree, scope);
-  if (tree === undefined || container === undefined) {
+  const root = tree === undefined ? undefined : subtreeOf(tree, scope);
+  if (container === undefined || root === undefined) {
     return 0;
   }
-  const tasksIn = (id: string) =>
-    subtreeOf(tree, id)?.children.filter((child) => child.type === 'task').length ?? 0;
-  return container.parents.reduce((sum, id) => sum + tasksIn(id), 0);
+  const parents = new Set(container.parents);
+  let count = 0;
+  const walk = (node: EngineTree) => {
+    for (const child of node.children) {
+      if (child.type === 'task') {
+        count += parents.has(node.id) ? 1 : 0;
+      } else {
+        walk(child);
+      }
+    }
+  };
+  walk(root);
+  return count;
 }
 
 /** Whole calendar days in `zone` from `from`'s day to `now`'s. */
