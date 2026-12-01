@@ -17,11 +17,12 @@ import {
   scopeCards,
   scopedMinuteRows,
   shippedSplit,
+  tasksUnder,
   upNext,
 } from '../lib/scoped-work';
 import type { Part, Parts, ShippedBreakdown, UpNext } from '../lib/scoped-work';
 import { STATUS_META } from '../lib/status';
-import { presetLink } from '../lib/task-list';
+import { allTasksLink, presetLink } from '../lib/task-list';
 import { ago, relativeTime } from '../lib/time';
 import { dayOf } from '../lib/work-page';
 import { MinuteSection, NowSection, ShippedSection } from './home-sections';
@@ -50,8 +51,11 @@ import { AgentFacts, AgentNowRow, useRowStop } from './work-sections';
  * next, and Shipped this week, each left out when empty, or one quiet sentence
  * in their place when all four are; then When you have a minute and the parts.
  * A link appears only where its destination shows the same set: a project's
- * Now, Shipped, Seeds to triage, Going cold, and Record health; and the rows
- * that open one record's page. Every other row and head is plain.
+ * Now, Shipped, Seeds to triage, Going cold, and Record health; an
+ * initiative's or phase's Now, Shipped, and Going cold, in the Tasks list
+ * narrowed to it, its Shipped rows for a phase, and its closing "All N tasks"
+ * (MMR-801); and the rows that open one record's page. Every other row and
+ * head is plain.
  */
 
 /** An Up next card's preview: its status, that it can start now, and what it says of itself. */
@@ -200,8 +204,19 @@ function ShippedTaskRow({ row, zone }: { row: ShippedTask; zone: string }) {
   );
 }
 
-/** Shipped's counts one level down as plain rows, or a phase's done tasks as rows to their pages. */
-function ShippedBreakdownRows({ breakdown, zone }: { breakdown: ShippedBreakdown; zone: string }) {
+/**
+ * Shipped's counts one level down, a phase's row opening that phase's week
+ * and the rest plain, or a phase's done tasks as rows to their pages.
+ */
+function ShippedBreakdownRows({
+  breakdown,
+  projectKey,
+  zone,
+}: {
+  breakdown: ShippedBreakdown;
+  projectKey: string;
+  zone: string;
+}) {
   if (breakdown.kind === 'tasks') {
     return (
       <ul aria-label="Shipped tasks" className="m-0 list-none divide-y divide-line p-0">
@@ -216,7 +231,12 @@ function ShippedBreakdownRows({ breakdown, zone }: { breakdown: ShippedBreakdown
   return (
     <RowGroup
       label="Shipped by part"
-      rows={breakdown.rows.map(({ id, name, count }) => ({ count, id, name }))}
+      rows={breakdown.rows.map(({ id, name, count, phase }) => ({
+        count,
+        id,
+        name,
+        to: phase ? presetLink(projectKey, 'shipped-week', id) : undefined,
+      }))}
     />
   );
 }
@@ -263,6 +283,31 @@ function PartsSection({ parts }: { parts: Parts }) {
     <FeedSection title={title} count={count}>
       <RowGroup label={title} rows={parts.open.map(partRow)} keepZero framed after={fold} />
     </FeedSection>
+  );
+}
+
+/**
+ * The closing door of an initiative's or phase's page: every task under it,
+ * any status, in the Tasks list. Left out with no task under it.
+ */
+function AllTasksRow({
+  count,
+  projectKey,
+  scope,
+}: {
+  count: number;
+  projectKey: string;
+  scope: string;
+}) {
+  const name = `All ${count.toLocaleString('en-US')} ${count === 1 ? 'task' : 'tasks'}`;
+  return (
+    <div className="mt-8">
+      <RowGroup
+        label="All tasks"
+        rows={[]}
+        more={{ count, name, shows: { kind: 'none' }, to: allTasksLink(projectKey, scope) }}
+      />
+    </div>
   );
 }
 
@@ -329,6 +374,9 @@ export function ScopedWork({
     shipped.total === 0;
   const untriaged = review?.projects.find((project) => project.key === projectKey)?.untriaged ?? 0;
   const parts = partsOf(tree, scope.id);
+  // A project's own lists are its; an initiative's or phase's are its project's, narrowed to it.
+  const container = isProject ? undefined : scope.id;
+  const allTasks = isProject ? 0 : tasksUnder(tree, scope.id);
   const agent: NowAgent | undefined =
     agentRun === null
       ? undefined
@@ -363,28 +411,35 @@ export function ScopedWork({
           )}
           <NowSection
             rows={now}
-            seeAll={isProject ? presetLink(projectKey, 'in-flight') : undefined}
+            seeAll={presetLink(projectKey, 'in-flight', container)}
             agent={agent}
           />
           <UpNextSection next={next} offline={offline} quiet={quietLine} />
           <ShippedSection
             days={shipped.days}
             total={shipped.total}
-            breakdown={<ShippedBreakdownRows breakdown={shipped.breakdown} zone={zone} />}
-            seeAll={isProject ? presetLink(projectKey, 'shipped-week') : undefined}
+            breakdown={
+              <ShippedBreakdownRows
+                breakdown={shipped.breakdown}
+                projectKey={projectKey}
+                zone={zone}
+              />
+            }
+            seeAll={presetLink(projectKey, 'shipped-week', container)}
           />
         </div>
       )}
       <MinuteSection
         rows={scopedMinuteRows({
           findings,
-          kind: scope.kind,
           project: projectKey,
+          scope,
           untriaged,
           work,
         })}
       />
       {parts !== undefined && <PartsSection parts={parts} />}
+      {allTasks > 0 && <AllTasksRow count={allTasks} projectKey={projectKey} scope={scope.id} />}
       {stop.dialog}
     </div>
   );

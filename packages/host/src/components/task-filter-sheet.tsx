@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { taskTagsQuery, tasksCountQuery } from '../api/browse-queries';
+import type { TaskFilters } from '../api/browse-queries';
 import { browserTimeZone } from '../api/queries';
 import { STATUS_META } from '../lib/status';
 import {
@@ -17,7 +18,7 @@ import {
   taskListFilters,
   withShow,
 } from '../lib/task-list';
-import type { TaskFilterDraft, TaskListSearch, TaskSort } from '../lib/task-list';
+import type { TaskContainer, TaskFilterDraft, TaskListSearch, TaskSort } from '../lib/task-list';
 import { FilterPills, FilterSegments, FilterSheet } from './patterns/filter-sheet';
 import type { FilterOption } from './patterns/filter-sheet';
 import type { FinalFocus } from './patterns/opener';
@@ -63,6 +64,10 @@ const statusOptions = (statuses: readonly TaskStatusWord[]): FilterOption<TaskSt
     value: status,
   }));
 
+/** The containers a read's `parent in` filter names (MMR-801), or none. */
+const parentOf = (filters: TaskFilters['filters']) =>
+  filters?.find((filter) => filter.field === 'parent')?.value;
+
 /**
  * The Tasks list's Filter sheet (ADR 0013, MMR-724 refinement): Show (the
  * presets, then every live task), Status within it, Priority, Size, Tag, and
@@ -71,13 +76,17 @@ const statusOptions = (statuses: readonly TaskStatusWord[]): FilterOption<TaskSt
  * checks every status that option holds. A status selector a link carried
  * that no Show option holds (`?status=terminal`) stays, with no Show option
  * checked and no Status field, until Show changes. Finished work folds by
- * day, newest first, so it offers no Sort.
+ * day, newest first, so it offers no Sort. The search and the container
+ * (`in`, MMR-801) have no field and stay through Apply and Clear; the count
+ * and the tags offered come from the read the container narrows.
  */
 export function TaskFilterSheet({
   open,
   onClose,
   project,
   search,
+  container,
+  waiting,
   onApply,
   finalFocus,
 }: {
@@ -86,6 +95,10 @@ export function TaskFilterSheet({
   project: string;
   /** The applied filters, which the fields open on. */
   search: TaskListSearch;
+  /** The container a readable `in` names, which narrows the sheet's count and tags (MMR-801). */
+  container: TaskContainer | undefined;
+  /** Whether the tree that reads `in` is still on its way, holding the sheet's reads. */
+  waiting: boolean;
   onApply: (next: TaskListSearch) => void;
   finalFocus?: FinalFocus;
 }) {
@@ -99,32 +112,43 @@ export function TaskFilterSheet({
     }
   }
 
-  const next = searchOf(draft, search.q);
+  const next = searchOf(draft, { in: search.in, q: search.q });
   const selectsNothing = draft.statuses.length === 0;
+  const zone = browserTimeZone();
   const count = useQuery({
-    ...tasksCountQuery(taskListFilters(next, { project, zone: browserTimeZone() })),
-    enabled: open && !selectsNothing,
+    ...tasksCountQuery(taskListFilters(next, { container, project, zone })),
+    enabled: open && !waiting && !selectsNothing,
     placeholderData: keepPreviousData,
   });
   // The tags offered are those of the tasks the Show option holds, before the draft's own narrowing.
   const tagBase = taskListFilters(
     { show: draft.show === 'all' ? undefined : draft.show, status: draft.carried },
-    { project, zone: browserTimeZone() },
+    { container, project, zone },
   );
-  // The last tags stay while a new Show option's read lands, so the Tag field doesn't blink out.
+  // The last tags stay while a new Show option's read lands, so the Tag field doesn't blink out,
+  // but not across a change of container: those tags are another set of tasks'.
+  const tagParents = parentOf(tagBase.filters);
   const tags = useQuery({
     ...taskTagsQuery(tagBase),
-    enabled: open,
-    placeholderData: keepPreviousData,
+    enabled: open && !waiting,
+    placeholderData: (previous, previousQuery) => {
+      const base = previousQuery?.queryKey[2];
+      return typeof base === 'object' && parentOf(base.filters) === tagParents
+        ? previous
+        : undefined;
+    },
   });
   // Tags already applied stay offered, even once no task the Show option holds carries them.
-  const tagOptions = [...new Set([...(tags.data ?? []), ...draft.tags])].map((tag) => ({
-    label: tag,
-    value: tag,
-  }));
+  // While the tree loads the reads' keys are the unnarrowed list's, so their cached answers are not this list's.
+  const tagOptions = [...new Set([...(waiting ? [] : (tags.data ?? [])), ...draft.tags])].map(
+    (tag) => ({
+      label: tag,
+      value: tag,
+    }),
+  );
 
   // While a changed draft's count loads, the last draft's number is not this one's.
-  const counted = count.isPlaceholderData ? undefined : count.data;
+  const counted = count.isPlaceholderData || waiting ? undefined : count.data;
   const total = selectsNothing ? 0 : counted;
   const commitLabel =
     total === undefined ? 'Show tasks' : `Show ${String(total)} ${total === 1 ? 'task' : 'tasks'}`;

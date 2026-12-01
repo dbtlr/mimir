@@ -6,6 +6,7 @@ import type { ShippedDay } from '../components/patterns/feed/shipped-summary';
 import { subtreeOf } from './ancestry';
 import { lastSevenDays, shippedDays, statusSince } from './home';
 import type { MinuteRow } from './home';
+import { taskContainer } from './task-list';
 import { childTally, dayOf, isFinishedStatus } from './work-page';
 
 /*
@@ -69,8 +70,12 @@ export function upNext(frontier: Frontier): UpNext {
   };
 }
 
-/** One container's shipped count on a project's or initiative's Shipped split. */
-export type ShippedPart = { id: string; name: string; count: number };
+/**
+ * One container's shipped count on a project's or initiative's Shipped split.
+ * A `phase` row opens that phase's Shipped this week (MMR-801); an
+ * initiative's direct tasks, or the scope's own, stay plain.
+ */
+export type ShippedPart = { id: string; name: string; count: number; phase: boolean };
 
 /** How many done tasks a phase's Shipped lists. */
 const SHIPPED_TASKS_CAP = 3;
@@ -85,15 +90,15 @@ export type ShippedBreakdown =
 
 export type ShippedSplit = { days: ShippedDay[]; total: number; breakdown: ShippedBreakdown };
 
-/** A container's place in tree order, its title, and the container that holds it. */
-type Container = { index: number; title: string; parent?: string };
+/** A container's place in tree order, its title and type, and the container that holds it. */
+type Container = { index: number; title: string; type: EngineTree['type']; parent?: string };
 
 /** The containers of `tree` in tree order (each before what it holds), by ID. */
 function containerOrder(tree: EngineTree | undefined): Map<string, Container> {
   const order = new Map<string, Container>();
   const walk = (node: EngineTree, parent?: string) => {
     if (node.type !== 'task') {
-      order.set(node.id, { index: order.size, parent, title: node.title });
+      order.set(node.id, { index: order.size, parent, title: node.title, type: node.type });
     }
     for (const child of node.children) {
       walk(child, node.id);
@@ -180,6 +185,7 @@ export function shippedSplit({
       count,
       id,
       name: id === scope.id ? scope.title : (order.get(id)?.title ?? id),
+      phase: order.get(id)?.type === 'phase',
     }))
     .toSorted(
       (a, b) =>
@@ -199,17 +205,19 @@ export function shippedSplit({
  * break down alike), Seeds to triage (a project's only, since a seed belongs to
  * a project), Going cold, Waiting on others, and Record health findings (a
  * project's only). A project's Seeds to triage, Going cold, and Record health
- * rows open their lists; every other row is plain until its list exists.
+ * rows open their lists, and an initiative's or phase's Going cold opens the
+ * Tasks list in that container (MMR-801); every other row is plain until its
+ * list exists.
  */
 export function scopedMinuteRows({
   work,
-  kind,
+  scope,
   project,
   untriaged,
   findings,
 }: {
   work: Pick<WorkReport, 'frontier' | 'goingCold'>;
-  kind: WorkScope['kind'];
+  scope: Pick<WorkScope, 'id' | 'kind'>;
   project: string;
   untriaged: number;
   findings: number;
@@ -217,8 +225,9 @@ export function scopedMinuteRows({
   const toGroom = { count: work.frontier.toGroom.length, name: 'To groom' };
   const waiting = { count: work.frontier.waitingOnOthers.length, name: 'Waiting on others' };
   const cold = work.goingCold.length;
-  if (kind !== 'project') {
-    return [toGroom, { count: cold, name: 'Going cold' }, waiting];
+  if (scope.kind !== 'project') {
+    const door = { in: scope.id, list: 'tasks', project, show: 'going-cold' } as const;
+    return [toGroom, { count: cold, door, name: 'Going cold' }, waiting];
   }
   return [
     toGroom,
@@ -286,6 +295,34 @@ export function lastFinishedAt(tree: EngineTree | undefined, scope: string): Dat
     walk(node);
   }
   return latest;
+}
+
+/**
+ * How many tasks are under `scope` in the tree at any depth, any status: an
+ * initiative's or phase's closing "All N tasks" (MMR-801). It counts the tasks
+ * sitting directly in the containers the Tasks list's `in` filter reads
+ * (`taskContainer`), so the count and the list it opens agree. None for a
+ * scope that is no initiative or phase of the tree, or a tree not read yet.
+ */
+export function tasksUnder(tree: EngineTree | undefined, scope: string): number {
+  const container = taskContainer(tree, scope);
+  const root = tree === undefined ? undefined : subtreeOf(tree, scope);
+  if (container === undefined || root === undefined) {
+    return 0;
+  }
+  const parents = new Set(container.parents);
+  let count = 0;
+  const walk = (node: EngineTree) => {
+    for (const child of node.children) {
+      if (child.type === 'task') {
+        count += parents.has(node.id) ? 1 : 0;
+      } else {
+        walk(child);
+      }
+    }
+  };
+  walk(root);
+  return count;
 }
 
 /** Whole calendar days in `zone` from `from`'s day to `now`'s. */

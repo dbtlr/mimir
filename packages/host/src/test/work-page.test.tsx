@@ -9,7 +9,7 @@ import { HostFaultError } from '../api/errors';
 import { start } from '../api/fns/nodes';
 import { tree as shellTree } from '../api/fns/shell';
 import { nodeWork, projectWork, review } from '../api/fns/views';
-import type { WorkReport } from '../api/view-queries';
+import type { ShippedTask, WorkReport } from '../api/view-queries';
 import type { RecordArtifact } from '../lib/work-page';
 import { nodeRoute, projectRoute } from '../router';
 import { recordHealth } from './browse-fixtures';
@@ -527,7 +527,7 @@ describe('the scoped Work tab (MMR-727)', () => {
     expect(start).not.toHaveBeenCalled();
   });
 
-  it('splits a project’s Shipped by phase as plain rows, and See all opens Shipped this week', async () => {
+  it('splits a project’s Shipped by phase, a phase’s row opening its week, and See all opens Shipped this week', async () => {
     await openBusyProject();
 
     const shipped = await section('Shipped this week');
@@ -537,7 +537,11 @@ describe('the scoped Work tab (MMR-727)', () => {
         .getAllByRole('listitem')
         .map((row) => row.textContent),
     ).toStrictEqual(['Work page 2', 'Console work 1']);
-    expect(within(rows).queryByRole('link')).toBeNull();
+    expect(
+      within(rows)
+        .getAllByRole('link')
+        .map((row) => [row.textContent, row.getAttribute('href')]),
+    ).toStrictEqual([['Work page 2', '/p/MMR/tasks?in=MMR-105&show=shipped-week']]);
     expect(hrefOf(shipped, 'See all in Shipped this week')).toBe('/p/MMR/tasks?show=shipped-week');
   });
 
@@ -586,7 +590,7 @@ describe('the scoped Work tab (MMR-727)', () => {
     expect(errors.mock.calls.flat().map(String).join('\n')).not.toMatch(/same key/);
   });
 
-  it('lists a phase’s done tasks as its Shipped, each opening its page, with no See all', async () => {
+  it('lists a phase’s done tasks as its Shipped, each opening its page, and See all opens its week', async () => {
     await open(PHASE_SCOPE, engineWork({ shipped: busyWork().shipped }));
 
     const shipped = await section('Shipped this week');
@@ -596,7 +600,16 @@ describe('the scoped Work tab (MMR-727)', () => {
         .getAllByRole('link')
         .map((row) => row.getAttribute('href')),
     ).toStrictEqual(['/p/MMR/31', '/p/MMR/33', '/p/MMR/32']);
-    expect(within(shipped).queryByRole('link', { name: /See all/ })).toBeNull();
+    expect(hrefOf(shipped, 'See all in Shipped this week')).toBe(
+      '/p/MMR/tasks?in=MMR-105&show=shipped-week',
+    );
+  });
+
+  it('opens a phase’s Now in its In flight', async () => {
+    await open(PHASE_SCOPE, engineWork({ now: [nowRow] }));
+
+    const now = await section('Now');
+    expect(hrefOf(now, 'See all in Now')).toBe('/p/MMR/tasks?in=MMR-105&show=in-flight');
   });
 
   it('counts a project’s spare-minute work, opening Seeds, Going cold, and Record health', async () => {
@@ -612,7 +625,7 @@ describe('the scoped Work tab (MMR-727)', () => {
     expect(within(minute).getAllByRole('link')).toHaveLength(3);
   });
 
-  it('counts a phase’s spare-minute work with no seeds or Record health, every row plain', async () => {
+  it('counts a phase’s spare-minute work with no seeds or Record health, Going cold opening its list', async () => {
     serveBrowse({ health: recordHealth({ finding_total: 3 }) });
     await open(PHASE_SCOPE, busyWork());
 
@@ -622,7 +635,27 @@ describe('the scoped Work tab (MMR-727)', () => {
         .getAllByRole('listitem')
         .map((row) => row.textContent),
     ).toStrictEqual(['To groom 1', 'Going cold 1', 'Waiting on others 1']);
-    expect(within(minute).queryByRole('link')).toBeNull();
+    expect(
+      within(minute)
+        .getAllByRole('link')
+        .map((row) => row.getAttribute('href')),
+    ).toStrictEqual(['/p/MMR/tasks?in=MMR-105&show=going-cold']);
+  });
+
+  it('closes a phase’s page with every task under it, after the other sections', async () => {
+    await open(PHASE_SCOPE, busyWork());
+
+    const minute = await section('When you have a minute');
+    const all = await screen.findByRole('link', { name: 'All 2 tasks' });
+    expect(all).toHaveAttribute('href', '/p/MMR/tasks?in=MMR-105&status=all');
+    expect(minute.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('gives a project’s page no All tasks row, its Tasks tab being that list', async () => {
+    await openBusyProject();
+
+    await section('Initiatives');
+    expect(screen.queryByRole('link', { name: /^All \d+ tasks/ })).toBeNull();
   });
 
   it('lists a project’s initiatives last, in tree order, the finished ones in a closed fold', async () => {
@@ -729,6 +762,88 @@ describe('an initiative’s Work tab (MMR-727)', () => {
     await screen.findByRole('tab', { name: 'Work', selected: true });
     const parts = await section('Phases');
     expect(hrefOf(parts, /Maintenance/)).toBe('/p/MMR/121');
+    // No task is under it, so it has no All tasks row.
+    expect(screen.queryByRole('link', { name: /^All \d+ tasks/ })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'All tasks' })).toBeNull();
+  });
+
+  /** Open the initiative's page on `tree`, its work read shipping `shipped`. */
+  async function openInitiative(initiativeTree: EngineTree, shipped: ShippedTask[] = []) {
+    serveShell({ trees: { MMR: initiativeTree } });
+    serveNodes({ nodes: [{ ...INITIATIVE, distribution: { done: 1, ready: 1 } }] });
+    serveViews({
+      nodes: {
+        'MMR-120': {
+          ...engineWork({ shipped }),
+          scope: { id: 'MMR-120', kind: 'initiative', title: 'Standing work' },
+        },
+      },
+    });
+    await renderRoute(routes, '/p/MMR/120', quietClient());
+  }
+
+  it('splits its Shipped by phase, a phase’s row opening its week and its own tasks’ row plain', async () => {
+    await openInitiative(
+      engineTree({ id: 'MMR', status: 'in_progress', title: 'Mimir', type: 'project' }, [
+        node('MMR-120', 'initiative', 'in_progress', 'Standing work', [
+          node('MMR-121', 'phase', 'in_progress', 'Maintenance', [leaf('MMR-122', 'done')]),
+          leaf('MMR-123', 'done'),
+        ]),
+      ]),
+      [
+        shippedRow('MMR-122', '2026-10-12T20:30:00.000Z', { parent: 'MMR-121' }),
+        shippedRow('MMR-123', '2026-10-12T14:00:00.000Z', { parent: 'MMR-120' }),
+      ],
+    );
+
+    const shipped = await section('Shipped this week');
+    const rows = within(shipped).getByRole('list', { name: 'Shipped by part' });
+    expect(
+      within(rows)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent)
+        .toSorted(),
+    ).toStrictEqual(['Maintenance 1', 'Standing work 1']);
+    expect(
+      within(rows)
+        .getAllByRole('link')
+        .map((row) => [row.textContent, row.getAttribute('href')]),
+    ).toStrictEqual([['Maintenance 1', '/p/MMR/tasks?in=MMR-121&show=shipped-week']]);
+  });
+
+  it('names a lone task under it in the singular', async () => {
+    await openInitiative(
+      engineTree({ id: 'MMR', status: 'in_progress', title: 'Mimir', type: 'project' }, [
+        node('MMR-120', 'initiative', 'in_progress', 'Standing work', [
+          node('MMR-121', 'phase', 'in_progress', 'Maintenance', [leaf('MMR-122', 'ready')]),
+        ]),
+      ]),
+    );
+
+    const all = await screen.findByRole('link', { name: 'All 1 task' });
+    expect(all).toHaveAttribute('href', '/p/MMR/tasks?in=MMR-120&status=all');
+  });
+
+  it('closes with every task under the initiative, its phases’ included, after the parts', async () => {
+    const busy = engineTree({ id: 'MMR', status: 'in_progress', title: 'Mimir', type: 'project' }, [
+      node('MMR-120', 'initiative', 'in_progress', 'Standing work', [
+        node('MMR-121', 'phase', 'in_progress', 'Maintenance', [
+          leaf('MMR-122', 'done'),
+          leaf('MMR-123', 'ready'),
+        ]),
+        leaf('MMR-124', 'abandoned'),
+      ]),
+    ]);
+    serveShell({ trees: { MMR: busy } });
+    serveNodes({ nodes: [{ ...INITIATIVE, distribution: { done: 1, ready: 1 } }] });
+    serveViews();
+    await renderRoute(routes, '/p/MMR/120', quietClient());
+
+    const parts = await section('Phases');
+    const all = await screen.findByRole('link', { name: 'All 3 tasks' });
+    expect(all).toHaveAttribute('href', '/p/MMR/tasks?in=MMR-120&status=all');
+    expect(parts.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(parts.contains(all)).toBe(false);
   });
 
   it('keeps the URL on Work while a cached tree from before its first phase refetches', async () => {

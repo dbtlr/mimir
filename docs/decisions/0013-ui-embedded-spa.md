@@ -1397,7 +1397,9 @@ changes.
   its destination exists: the Tasks list's filter to an initiative or phase
   (MMR-801), which also brings the initiative and phase pages' doors, the
   Shipped split rows' links, and a closing "All N tasks" row; and the To
-  groom (MMR-802) and Waiting on others (MMR-803) presets.
+  groom (MMR-802) and Waiting on others (MMR-803) presets. (2026-12-01,
+  MMR-801: the Tasks list's `in` filter and its doors; see the MMR-801
+  refinement below.)
 
 Considered and rejected:
 
@@ -1550,3 +1552,63 @@ Considered and rejected:
   container list would then move between the project's tabs.
 - Pinning the slot in the drawer while the list scrolls. On a short phone the
   list would keep about five rows in a second scroller.
+
+## Refinement (2026-12-01, MMR-801): the Tasks list narrows to an initiative or phase
+
+The MMR-727 refinement left the initiative and phase pages' doors plain until
+the Tasks list could show a container's tasks. The list gains that filter, a
+URL value like the MMR-724 refinement's, and the doors open it. The work is
+front-end only: `parent` is a field the `list` read already filters with
+`in`.
+
+- **`in` names an initiative or phase of the project.** `/p/KEY/tasks?in=ID`
+  narrows the list to the tasks under that container at any depth: an
+  initiative's direct tasks and its phases' tasks, or a phase's tasks. The
+  console expands the id from the project tree into the container and every
+  phase under it and sends `parent in (…)`; the `list` read returns tasks
+  alone while no `type` filter widens it. It combines with `show`, `status`,
+  `q`, and the Filter sheet's fields, each narrowing the other.
+- **`in` shows as a Carried chip** (`packages/host/DESIGN.md`, List page):
+  after Filter, its words then its value, "In" and the container's title,
+  named "Remove In <title>". A long title ends in an ellipsis on one line.
+  DESIGN.md's Carried chip row gains this example and the ellipsis.
+  A preset's chip, or a link's `status` chip such as _All_ (the preset chip's
+  place, the MMR-724 refinement), keeps its place before Filter, and removing either chip keeps the other.
+- **The Filter sheet keeps `in`** through Apply and Clear, as it keeps `q`,
+  and adds no field for it. Its commit count and the tags it offers come from
+  the read narrowed by a readable `in`, so "Show N tasks" names what the list will show.
+- **An `in` the list cannot read is ignored,** as a `show` naming no preset
+  is: an id that is unknown, outside the project, or names a task or the
+  project itself gives no chip and no narrowing, and the URL keeps it. While
+  the tree loads, the list waits for it rather than read every task and then
+  narrow; when the tree read fails with nothing cached, the list shows its
+  load failure.
+- **There is no direct-only filter.** The sidebar no longer lists tasks
+  (MMR-730), so nothing links to an initiative's direct tasks alone.
+- **The initiative and phase pages' doors open it,** under the MMR-727 rule
+  that a link appears only where its destination shows the same set: Now's
+  _See all_ opens `show=in-flight&in=ID`, Shipped this week's
+  `show=shipped-week&in=ID`, and the Going cold row `show=going-cold&in=ID`.
+  A project's _See all_ and Going cold doors stay as they are.
+- **A Shipped split row links when its part is a phase:** on a project or
+  an initiative, that phase's row opens `show=shipped-week&in=PHASE`. A row
+  for an initiative's direct tasks, or the scope's own, stays plain, since
+  `in` on that initiative would also count its phases' tasks. A phase's task
+  rows keep opening their tasks.
+- **Initiative and phase pages close with "All N tasks",** a row last on the
+  page, after the parts. N is every task under the container in the project
+  tree, any status, and the row opens `in=ID&status=all`, which lists the
+  same tasks; it loads unwindowed, bounded by the container. With no task
+  under the container, the row is left out. A
+  project's page has none, because its _Tasks_ tab is that list (the MMR-727
+  refinement).
+
+Considered and rejected:
+
+- A direct-only variant (`in` with a depth). Nothing would link to it, and
+  the Shipped split's direct-task rows stay plain instead.
+- Sending the container alone and letting the engine walk the subtree. It
+  would change the `list` read's contract, where the console already holds
+  the tree.
+- Linking an initiative's direct-task Shipped row to the whole initiative.
+  Its count and the list's would differ.

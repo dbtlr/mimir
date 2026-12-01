@@ -44,6 +44,7 @@ import {
 import { ago, relativeTime } from '../lib/time';
 import { useListWindow } from '../lib/use-list-window';
 import { useSearchText } from '../lib/use-search-text';
+import { useTaskContainer } from '../lib/use-task-container';
 import { shippedTime } from '../lib/work-page';
 import { tasksRoute } from '../router';
 import type { TasksSearch } from '../router';
@@ -225,14 +226,17 @@ function TaskCard({ node, goingCold }: { node: EngineNode; goingCold: boolean })
  * by the day they finished. Every filter is in the URL (`show`, `status`,
  * `q`, `priority`, `size`, `tag`, `sort`), so a link opens the same list; a
  * status a link carries that no Show option holds (`?status=terminal`) still
- * filters, as its own chip.
+ * filters, as its own chip. `in` narrows the list to an initiative's or a
+ * phase's tasks (MMR-801), as a chip after Filter, once the project tree says
+ * what the container holds.
  */
 export function TasksPage() {
   const navigate = useNavigate();
   const { key: project } = tasksRoute.useParams();
   const search = tasksRoute.useSearch();
   const zone = browserTimeZone();
-  const filters = taskListFilters(search, { project, zone });
+  const { container, tree, waiting, failed: treeFailed } = useTaskContainer(project, search.in);
+  const filters = taskListFilters(search, { container, project, zone });
   const finishedOnly = isFinishedSelection(filters.status);
 
   const {
@@ -242,9 +246,15 @@ export function TasksPage() {
     loadingMore,
     loadMoreFailed,
     loadMore,
-  } = useListWindow(filters, (windows) => tasksBrowserQuery(filters, windows));
-  const loadedTasks = shown?.items;
+  } = useListWindow(filters, (windows) => ({
+    ...tasksBrowserQuery(filters, windows),
+    enabled: !waiting,
+  }));
+  // While the tree loads the read's key is the unnarrowed list's, so its cached rows are not this list's.
+  const loadedTasks = waiting ? undefined : shown?.items;
   const totalTasks = shown?.total;
+  // While the tree loads, the list's read is the unnarrowed one's, so its state is not this list's.
+  const frameReads = [...(waiting ? [] : [tasks]), ...(search.in === undefined ? [] : [tree])];
   const searchRef = useRef<HTMLDivElement>(null);
   const filterChip = useRef<HTMLButtonElement>(null);
   const [filtering, setFiltering] = useState(false);
@@ -296,7 +306,7 @@ export function TasksPage() {
   const folds = days.length > 0 && <DayFolds days={days} cap={FINISHED_DAY_CAP} />;
 
   return (
-    <ProjectFrame projectKey={project} tab="tasks" reads={[tasks]}>
+    <ProjectFrame projectKey={project} tab="tasks" reads={frameReads}>
       <ListPage
         label="Tasks"
         count={
@@ -333,11 +343,22 @@ export function TasksPage() {
                 setFiltering(true);
               }}
             />
+            {container !== undefined && (
+              <PresetChip
+                label={`In ${container.title}`}
+                onRemove={() => {
+                  searchRef.current?.querySelector('input')?.focus();
+                  setFilter({ in: undefined });
+                }}
+              />
+            )}
           </>
         }
       >
-        {tasks.isPending && loadedTasks === undefined && <Skeleton className="h-40" />}
-        {tasks.isError && loadedTasks === undefined && (
+        {(tasks.isPending || waiting) && !treeFailed && loadedTasks === undefined && (
+          <Skeleton className="h-40" />
+        )}
+        {((tasks.isError && !waiting) || treeFailed) && loadedTasks === undefined && (
           <p className="text-meta text-status-blocked-foreground">
             Unreachable — is the Mimir host running?
           </p>
@@ -397,6 +418,8 @@ export function TasksPage() {
         }}
         project={project}
         search={search}
+        container={container}
+        waiting={waiting}
         finalFocus={() => filterChip.current}
         onApply={(next) => {
           void navigate({

@@ -29,8 +29,10 @@ import { StatusBadge } from './status-badge';
  * spare-minute work as count rows. Each hides when it has nothing to show.
  * The page decides each section's rows and doors: Home's span projects and
  * open a list only when all of their work is one project's; a project's Work
- * tab opens its own lists, and an initiative's or phase's rows stay plain
- * until their lists exist. A row with nowhere to go is a plain row.
+ * tab opens its own lists. An initiative's or phase's Now and Shipped, and
+ * its Going cold row, open the Tasks list in that container (MMR-801); its
+ * To groom and Waiting on others rows stay plain until their lists can
+ * narrow to it. A row with nowhere to go is a plain row.
  */
 
 /** The width from which Home shows six Now cards rather than four: the deck's and the preview's 768. */
@@ -205,7 +207,7 @@ export function ShippedByProject({ week }: { week: ShippedWeek }) {
 function doorLink(door: MinuteDoor): FeedLink {
   switch (door.list) {
     case 'tasks': {
-      return presetLink(door.project, door.show);
+      return presetLink(door.project, door.show, door.in);
     }
     case 'seeds': {
       return seedShowLink(door.project, door.show);
