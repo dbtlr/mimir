@@ -128,10 +128,12 @@ export function TaskFilterSheet({
   });
   // Tags already applied stay offered, even once no task the Show option holds carries them.
   // While the tree loads the reads' keys are the unnarrowed list's, so their cached answers are not this list's.
-  const tagOptions = [...new Set([...(waiting ? [] : (tags.data ?? [])), ...draft.tags])].map((tag) => ({
-    label: tag,
-    value: tag,
-  }));
+  const tagOptions = [...new Set([...(waiting ? [] : (tags.data ?? [])), ...draft.tags])].map(
+    (tag) => ({
+      label: tag,
+      value: tag,
+    }),
+  );
 
   // While a changed draft's count loads, the last draft's number is not this one's.
   const counted = count.isPlaceholderData || waiting ? undefined : count.data;

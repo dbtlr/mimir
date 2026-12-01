@@ -11,8 +11,8 @@ import { tasksRoute } from '../router';
 import { taskSet } from './browse-fixtures';
 import { answerList, failBrowseReads, serveBrowse, serveListSelecting } from './browse-fns';
 import { FIXTURE_AT, engineProject, engineTree } from './engine-fixtures';
-import { serveNodes } from './node-fns';
 import { engineTask } from './node-fixtures';
+import { serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { failShellReads, serveShell } from './shell-fns';
 import { serveViews } from './views-fns';
@@ -1151,6 +1151,21 @@ const chipNames = () =>
     .getAllByRole('button')
     .map((b) => b.getAttribute('aria-label'));
 
+/** Open the unnarrowed list so its rows are cached, then narrow it to Console work. */
+async function narrowAfterUnnarrowed() {
+  const testRouter = await renderTasks('/p/MMR/tasks');
+  await screen.findByText('Elsewhere');
+  return async () => {
+    await act(async () => {
+      await testRouter.navigate({
+        params: { key: 'MMR' },
+        search: { in: 'MMR-1' },
+        to: '/p/$key/tasks',
+      });
+    });
+  };
+}
+
 describe('tasksPage narrowed to an initiative or phase (MMR-801)', () => {
   /** Mimir: Console work holds Phase 1 and a direct task; Upkeep holds a phase of its own. */
   const TREE = engineTree({ id: 'MMR', status: 'in_progress', title: 'Mimir', type: 'project' }, [
@@ -1293,21 +1308,6 @@ describe('tasksPage narrowed to an initiative or phase (MMR-801)', () => {
     expect(shellTree).not.toHaveBeenCalled();
   });
 
-  /** Open the unnarrowed list so its rows are cached, then narrow it to Console work. */
-  async function narrowAfterUnnarrowed() {
-    const testRouter = await renderTasks('/p/MMR/tasks');
-    await screen.findByText('Elsewhere');
-    return async () => {
-      await act(async () => {
-        await testRouter.navigate({
-          params: { key: 'MMR' },
-          search: { in: 'MMR-1' },
-          to: '/p/$key/tasks',
-        });
-      });
-    };
-  }
-
   it('shows no cached unnarrowed rows while the tree loads', async () => {
     const narrow = await narrowAfterUnnarrowed();
     const held = Promise.withResolvers<void>();
@@ -1353,7 +1353,9 @@ describe('tasksPage narrowed to an initiative or phase (MMR-801)', () => {
     expect(within(sheet).queryByRole('group', { name: 'Tag' })).toBeNull();
     expect(list).not.toHaveBeenCalled();
     held.resolve();
-    await expect(within(sheet).findByRole('button', { name: 'Show 2 tasks' })).resolves.toBeVisible();
+    await expect(
+      within(sheet).findByRole('button', { name: 'Show 2 tasks' }),
+    ).resolves.toBeVisible();
   });
 
   it('offers no cached unnarrowed count or tags in the Filter sheet while the tree loads', async () => {
@@ -1379,7 +1381,9 @@ describe('tasksPage narrowed to an initiative or phase (MMR-801)', () => {
     expect(within(sheet).getByRole('button', { name: 'Show tasks' })).toBeVisible();
     expect(within(sheet).queryByRole('group', { name: 'Tag' })).toBeNull();
     held.resolve();
-    await expect(within(sheet).findByRole('button', { name: 'Show 2 tasks' })).resolves.toBeVisible();
+    await expect(
+      within(sheet).findByRole('button', { name: 'Show 2 tasks' }),
+    ).resolves.toBeVisible();
   });
 
   it('counts and offers tags from the narrowed read, and keeps the container through Apply', async () => {
