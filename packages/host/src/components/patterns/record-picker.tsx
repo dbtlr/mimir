@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import type { ComponentProps, KeyboardEvent, ReactNode, RefObject } from 'react';
 
 import { cn } from '../../lib/cn';
@@ -29,6 +29,7 @@ import { ArrowDownIcon, ArrowUpIcon, CommandKeyIcon, EnterKeyIcon } from '../ui/
 import { BLOCK_PROPS } from './form-block';
 import { useFinalFocus } from './opener';
 import type { FinalFocus } from './opener';
+import { useScrollCue } from './scroll-cue';
 
 /*
  * Record picker (ADR 0019, MMR-736): use it to pick a record found by search,
@@ -309,8 +310,7 @@ export function RecordSwitcher({
   const acted = useRef(false);
   // The search box unmounts with the popup, so a pick or Escape hands focus back to the button.
   const returnFocus = useRef(false);
-  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
-  const { scrolled, continues } = useScrollCue(scroller);
+  const { attach: scrollerRef, scrolled, continues } = useScrollCue();
   return (
     <Combobox
       value={value}
@@ -414,7 +414,7 @@ export function RecordSwitcher({
          * scroll padding: UI SDK reveals a hovered row too, so padding walked the list away under
          * the pointer (MMR-800 review).
          */}
-        <div ref={setScroller} tabIndex={-1} className="min-h-0 overflow-y-auto">
+        <div ref={scrollerRef} tabIndex={-1} className="min-h-0 overflow-y-auto">
           <ComboboxList aria-label={listLabel}>{children}</ComboboxList>
           {after}
         </div>
@@ -429,43 +429,6 @@ export function RecordSwitcher({
       </ComboboxContent>
     </Combobox>
   );
-}
-
-/**
- * The overflow cue of a list that scrolls between a fixed head and foot
- * (DESIGN.md, Preview panel): whether it has scrolled from its top (the head's
- * shadow) and whether it runs on below its visible end (the foot's cue). It
- * reads again on a scroll, and as the list or its box changes size.
- */
-function useScrollCue(scroller: HTMLElement | null): { scrolled: boolean; continues: boolean } {
-  const [cue, setCue] = useState({ continues: false, scrolled: false });
-  useLayoutEffect(() => {
-    if (scroller === null) {
-      return undefined;
-    }
-    const report = () => {
-      const scrolled = scroller.scrollTop > 0;
-      const continues = scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1;
-      setCue((was) =>
-        was.scrolled === scrolled && was.continues === continues ? was : { continues, scrolled },
-      );
-    };
-    report();
-    scroller.addEventListener('scroll', report, { passive: true });
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(report);
-    observer?.observe(scroller);
-    const list = scroller.firstElementChild;
-    if (list !== null) {
-      observer?.observe(list);
-    }
-    return () => {
-      scroller.removeEventListener('scroll', report);
-      observer?.disconnect();
-      // The popup unmounts its list on close; a reopen starts at the top, uncued.
-      setCue({ continues: false, scrolled: false });
-    };
-  }, [scroller]);
-  return cue;
 }
 
 const TABBABLE = 'button:enabled, a[href], input:enabled, [tabindex]:not([tabindex="-1"])';

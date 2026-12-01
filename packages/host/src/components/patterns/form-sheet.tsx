@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
+import { createContext, useContext, useId, useRef } from 'react';
 import type { ComponentProps, ReactNode, RefObject } from 'react';
 
 import { cn } from '../../lib/cn';
@@ -32,6 +32,7 @@ import { useFinalFocus } from './opener';
 import type { FinalFocus } from './opener';
 import { useOpening } from './opening';
 import { RecordPicker } from './record-picker';
+import { useScrollCue } from './scroll-cue';
 import { SHEET_FOOTER_CLASS, SheetBody, SheetClose } from './sheet-chrome';
 
 /*
@@ -84,37 +85,6 @@ function caretAfterOpeningSelect(field: HTMLElement) {
   for (const type of ['keydown', 'pointerdown', 'blur']) {
     field.addEventListener(type, () => watch.abort(), { signal });
   }
-}
-
-/**
- * The scrolling body, which rests by the Sheets rule (`useRestingBody`) over
- * the form's blocks. It mounts with the sheet's content, so it measures what
- * is shown, and reports whether it has scrolled, for the header's shadow.
- */
-function FormBody({
-  body,
-  onScrolled,
-  children,
-}: {
-  body: RefObject<HTMLDivElement | null>;
-  onScrolled: (scrolled: boolean) => void;
-  children: ReactNode;
-}) {
-  useEffect(() => {
-    onScrolled(false);
-  }, [onScrolled]);
-
-  return (
-    <SheetBody
-      body={body}
-      slot="form-sheet-body"
-      onScroll={(event) => {
-        onScrolled(event.currentTarget.scrollTop > 0);
-      }}
-    >
-      {children}
-    </SheetBody>
-  );
 }
 
 /** Whether the sheet's commit, or the caller's own call, is in flight, for a control in its body. */
@@ -207,7 +177,7 @@ export function FormSheet({
   const commitButton = useRef<HTMLButtonElement>(null);
   const secondaryButton = useRef<HTMLButtonElement>(null);
   const noteId = useId();
-  const [scrolled, setScrolled] = useState(false);
+  const { attach: attachBodyScroll, scrolled } = useScrollCue();
 
   const sendable = () => !busy && !disabled && onlineManager.isOnline();
 
@@ -280,9 +250,9 @@ export function FormSheet({
             </div>
             <SheetClose disabled={busy} onClick={onClose} className="-my-2 md:-my-1" />
           </header>
-          <FormBody body={body} onScrolled={setScrolled}>
+          <SheetBody body={body} slot="form-sheet-body" scrollerRef={attachBodyScroll}>
             <FormSheetBusy.Provider value={busy}>{children}</FormSheetBusy.Provider>
-          </FormBody>
+          </SheetBody>
           <div data-slot="form-sheet-footer" className={SHEET_FOOTER_CLASS}>
             {note !== undefined && (
               <p

@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { KeyboardEvent, ReactNode, RefObject } from 'react';
 
 import { cn } from '../../../lib/cn';
@@ -9,6 +9,7 @@ import { CloseIcon } from '../../ui/icons';
 import type { FinalFocus } from '../opener';
 import { restsOf, useRestingBody } from '../resting-body';
 import type { BlockExtent, MeasuredRests } from '../resting-body';
+import { useScrollCue } from '../scroll-cue';
 import type { FeedLink } from './link';
 import { FeedStatusLine } from './status-line';
 import { tabNeighbour, tabSequence } from './tab-order';
@@ -341,8 +342,7 @@ function PreviewContent({
   title: RefObject<HTMLHeadingElement | null>;
   onClose: () => void;
 }) {
-  const [scrolled, setScrolled] = useState(false);
-  const [continues, setContinues] = useState(false);
+  const { attach: bodyRef, scrolled, continues, overflows } = useScrollCue();
   const { action } = preview;
 
   useEffect(() => {
@@ -381,7 +381,7 @@ function PreviewContent({
           <CloseIcon className="size-5 md:size-[18px]" />
         </button>
       </header>
-      <PreviewBody onScrolled={setScrolled} onContinues={setContinues}>
+      <PreviewBody scrollerRef={bodyRef} overflows={overflows}>
         <div data-slot="preview-prose">
           <div className="text-base leading-[25px] text-pretty text-ink-bright [&_b]:font-semibold [&_strong]:font-semibold">
             {preview.reason}
@@ -491,45 +491,27 @@ function measureRests(element: HTMLElement): MeasuredRests {
  * so the keyboard can scroll it (WCAG 2.1.1).
  */
 function PreviewBody({
-  onScrolled,
-  onContinues,
+  scrollerRef,
+  overflows,
   children,
 }: {
-  onScrolled: (scrolled: boolean) => void;
-  onContinues: (continues: boolean) => void;
+  scrollerRef: (body: HTMLDivElement | null) => void;
+  overflows: boolean;
   children: ReactNode;
 }) {
   const body = useRef<HTMLDivElement>(null);
   const room = useRestingBody({ body, measure: measureRests });
-  const [overflows, setOverflows] = useState(false);
-
-  useLayoutEffect(() => {
-    const element = body.current;
-    if (element === null) {
-      return undefined;
-    }
-    const report = () => {
-      onScrolled(element.scrollTop > 0);
-      onContinues(element.scrollTop + element.clientHeight < element.scrollHeight - 1);
-      setOverflows(element.scrollHeight - 1 > element.clientHeight);
-    };
-    report();
-    element.addEventListener('scroll', report, { passive: true });
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(report);
-    observer?.observe(element);
-    const content = element.firstElementChild;
-    if (content !== null) {
-      observer?.observe(content);
-    }
-    return () => {
-      element.removeEventListener('scroll', report);
-      observer?.disconnect();
-    };
-  }, [onScrolled, onContinues]);
+  const ref = useCallback(
+    (element: HTMLDivElement | null) => {
+      body.current = element;
+      scrollerRef(element);
+    },
+    [scrollerRef],
+  );
 
   return (
     <div
-      ref={body}
+      ref={ref}
       data-slot="preview-body"
       {...(overflows ? { 'aria-label': 'Details', role: 'region', tabIndex: 0 } : {})}
       style={room > 0 ? { paddingBottom: `calc(var(--preview-body-end) + ${String(room)}px)` } : {}}

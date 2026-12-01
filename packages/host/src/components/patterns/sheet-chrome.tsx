@@ -1,4 +1,5 @@
-import type { ReactNode, RefObject, UIEvent } from 'react';
+import { useCallback } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 import { cn } from '../../lib/cn';
 import { CloseIcon } from '../ui/icons';
@@ -59,6 +60,11 @@ export function measureRests(element: HTMLElement): MeasuredRests {
  */
 const BODY_TOP_CLIP = 1;
 
+/** Point a ref the caller owns at the element it was given. */
+function holdElement(ref: RefObject<HTMLDivElement | null>, element: HTMLDivElement | null) {
+  ref.current = element;
+}
+
 /**
  * The scrolling body between a sheet's bars: 24 top, 32 bottom, and 20 sides
  * on a phone, 32, 40, and 32 from `md` up, its blocks 24 apart. It rests by
@@ -68,21 +74,28 @@ const BODY_TOP_CLIP = 1;
 export function SheetBody({
   body,
   slot,
-  onScroll,
+  scrollerRef,
   children,
 }: {
   body: RefObject<HTMLDivElement | null>;
   /** The body's `data-slot` ("form-sheet-body"). */
   slot: string;
-  onScroll?: (event: UIEvent<HTMLDivElement>) => void;
+  /** The scroll cue's ref (`useScrollCue`), when the sheet's header or footer shows the cue. */
+  scrollerRef?: (body: HTMLDivElement | null) => void;
   children: ReactNode;
 }) {
   const room = useRestingBody({ body, measure: measureRests, topClip: BODY_TOP_CLIP });
+  const ref = useCallback(
+    (element: HTMLDivElement | null) => {
+      holdElement(body, element);
+      scrollerRef?.(element);
+    },
+    [body, scrollerRef],
+  );
   return (
     <div
-      ref={body}
+      ref={ref}
       data-slot={slot}
-      onScroll={onScroll}
       style={{
         clipPath: `inset(${String(BODY_TOP_CLIP)}px 0 0 0)`,
         ...(room > 0 ? { paddingBottom: `calc(var(--sheet-body-end) + ${String(room)}px)` } : {}),
