@@ -62,23 +62,42 @@ test('sandbox host runs the development server in the host package with loopback
 
 test('sandbox host timeout stops descendants and retains the sandbox', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mimir-host-timeout-'));
+  const startup = new AbortController();
   let descendant: number | undefined;
   try {
     const host = join(root, 'packages', 'host');
     await mkdir(host, { recursive: true });
     await writeFile(join(host, 'package.json'), JSON.stringify({ scripts: { dev: 'sh dev.sh' } }));
-    // One Bun startup, then a shell that becomes the descendant we observe.
+    // The shell publishes its PID, then becomes sleep with the same PID.
     await writeFile(join(host, 'dev.sh'), 'echo $$ > started; exec sleep 60');
+    const started = join(host, 'started');
+    const published = async () => {
+      const marker = Bun.file(started);
+      return (await marker.exists()) && /^[1-9]\d*\n$/.test(await marker.text());
+    };
+    const waitUntilReady = async () => {
+      const deadline = performance.now() + 2_000;
+      while (!startup.signal.aborted && performance.now() < deadline) {
+        if (await published()) {
+          return;
+        }
+        await Bun.sleep(10);
+      }
+      // A late wake past the deadline still counts a PID written before it.
+      if (!(await published())) {
+        throw new Error('Sandbox host fixture did not write its PID.');
+      }
+    };
     let failure: unknown;
     try {
-      await launchHost(root, authority, { timeout: 200 });
+      await launchHost(root, authority, { timeout: { milliseconds: 0, waitUntilReady } });
     } catch (error) {
       failure = error;
     }
     expect(failure).toBeInstanceOf(Error);
     expect(failure instanceof Error && failure.message).toContain('timed out');
     expect(failure instanceof Error && failure.message).toContain('sandbox remains available');
-    descendant = Number((await readFile(join(host, 'started'), 'utf8')).trim());
+    descendant = Number((await readFile(started, 'utf8')).trim());
     expect(descendant).toBeGreaterThan(0);
     const deadline = performance.now() + 1_000;
     while (!stopped(descendant) && performance.now() < deadline) {
@@ -86,6 +105,7 @@ test('sandbox host timeout stops descendants and retains the sandbox', async () 
     }
     expect(stopped(descendant)).toBe(true);
   } finally {
+    startup.abort();
     if (descendant !== undefined) {
       killDescendant(descendant);
     }
