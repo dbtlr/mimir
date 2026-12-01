@@ -71,3 +71,22 @@ test('leadDirection trims the project narrative and every container, keeping cou
 test('leadDirection leaves an absent project narrative absent', () => {
   expect(leadDirection({ containers: [], count: 0, project: null }, 'MMR').project).toBeNull();
 });
+
+test('a lead paragraph of exactly the cap reads whole, and one character more is cut', () => {
+  const exact = `${'a'.repeat(DIRECTION_LEAD_CAP - 5)} bcde`;
+  expect(directionLead(exact, 'MMR-4')).toBe(exact);
+  expect(directionLead(`${exact}f`, 'MMR-4')).toBe(
+    `${'a'.repeat(DIRECTION_LEAD_CAP - 5)}…\n\n${pointer('MMR-4')}`,
+  );
+});
+
+test('a word ending exactly at the cap is kept when a space follows it', () => {
+  const head = `${'a'.repeat(DIRECTION_LEAD_CAP - 5)} bcde`;
+  expect(directionLead(`${head} f`, 'MMR-4')).toBe(`${head}…\n\n${pointer('MMR-4')}`);
+});
+
+test('a cut with no space never splits a surrogate pair', () => {
+  const text = `${'a'.repeat(DIRECTION_LEAD_CAP - 1)}😀bbb`;
+  const [cut] = directionLead(text, 'MMR-4').split('\n\n');
+  expect(cut).toBe(`${'a'.repeat(DIRECTION_LEAD_CAP - 1)}…`);
+});

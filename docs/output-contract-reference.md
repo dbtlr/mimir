@@ -221,7 +221,8 @@ paragraph, cut at 600 characters at a word boundary, followed by a line naming
 ```
 
 The MCP `overview` tool returns the identical envelope; the Engine's `console.overview`
-returns the same report with camelCase fields and `Date` instants.
+returns the same report with camelCase fields and `Date` instants, except that
+its `direction` carries each narrative whole.
 
 ## The work page (console report, MMR-469)
 

@@ -11,15 +11,23 @@ import type { OverviewDirection } from '@mimir/contract';
 export const DIRECTION_LEAD_CAP = 600;
 
 const PARAGRAPH_BREAK = /\n[ \t]*\n/;
+const HIGH_SURROGATE_AT_END = /[\uD800-\uDBFF]$/;
 
-/** Cut `text` to at most the cap, at the last word boundary when one exists. */
+/**
+ * Cut `text` to at most the cap, at the last word boundary when one exists. The
+ * search reads one character past the cap, so a word ending exactly at the cap
+ * stays whole; a cut with no boundary steps back off a surrogate pair's high half.
+ */
 function capped(text: string): string {
   if (text.length <= DIRECTION_LEAD_CAP) {
     return text;
   }
+  const space = text.slice(0, DIRECTION_LEAD_CAP + 1).search(/\s\S*$/);
+  if (space > 0) {
+    return `${text.slice(0, space).trimEnd()}…`;
+  }
   const head = text.slice(0, DIRECTION_LEAD_CAP);
-  const space = head.search(/\s\S*$/);
-  return `${(space > 0 ? head.slice(0, space) : head).trimEnd()}…`;
+  return `${HIGH_SURROGATE_AT_END.test(head) ? head.slice(0, -1) : head}…`;
 }
 
 /**
