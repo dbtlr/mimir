@@ -26,7 +26,7 @@ test.afterAll(async () => {
 const FEED_SECTION_GAP = 32;
 
 /**
- * The gap above a column's feed block: from the sibling block's bottom, or
+ * The gap above a column's feed block: from the bottom of Home's notifications card above it, or
  * from the column's top when the block leads it. The block's first box is
  * its section, or its quiet line.
  */
@@ -41,7 +41,7 @@ function gapAbove(page: Page, column: string): Promise<number> {
     if (first === null || first === undefined) {
       throw new Error(`No feed block in ${name}`);
     }
-    const sibling = box.querySelector('[data-sibling]');
+    const sibling = box.querySelector('[data-sibling] > *');
     const above =
       sibling === null ? box.getBoundingClientRect().top : sibling.getBoundingClientRect().bottom;
     return Math.round(first.getBoundingClientRect().top - above);
@@ -58,7 +58,7 @@ for (const width of [390, 1280]) {
 
     for (const block of ['deck', 'list']) {
       for (const state of ['quiet', 'cards']) {
-        test(`a ${block} in its ${state} state keeps 32 after the block above it`, async ({
+        test(`a ${block} in its ${state} state keeps 32 below Home's notifications card`, async ({
           page,
         }) => {
           expect(await gapAbove(page, `${block}-${state}-after`)).toBe(FEED_SECTION_GAP);
@@ -71,7 +71,7 @@ for (const width of [390, 1280]) {
         });
       }
 
-      test(`a ${block} keeps 32, not twice it, after the block above it in a flex column`, async ({
+      test(`a ${block} keeps 32, not twice it, below the card in a flex column`, async ({
         page,
       }) => {
         expect(await gapAbove(page, `${block}-cards-flex`)).toBe(FEED_SECTION_GAP);

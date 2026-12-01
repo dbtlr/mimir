@@ -11,6 +11,7 @@ import type { ListCard } from '../../src/components/patterns/feed/card-list';
 import { FeedDeck } from '../../src/components/patterns/feed/deck';
 import type { DeckCard } from '../../src/components/patterns/feed/deck';
 import type { Preview } from '../../src/components/patterns/feed/preview-panel';
+import { ConfirmCard } from '../../src/components/ui/confirm-card';
 
 /** One card for both blocks: a deck card is a list card with the same fields. */
 const CARD: DeckCard & ListCard = {
@@ -45,8 +46,9 @@ function list(cards: readonly ListCard[]) {
 
 /**
  * A column of its own, `flow-root` so a first child's top margin stays inside
- * it and shows as a gap; `sibling` puts a block with no margin above the feed
- * block, as Home's notifications card sits above the Needs you deck. A `flex`
+ * it and shows as a gap; `sibling` puts Home's notifications card, the real
+ * ConfirmCard with the card's words, above the feed block, as it sits above
+ * the Needs you deck on Home. A `flex`
  * column, as the work and delivery pages lay out, keeps every margin, so a
  * margin set twice would show there as 64.
  */
@@ -64,8 +66,16 @@ function Column({
   return (
     <div data-column={name} className={flex ? 'mb-16 flex flex-col' : 'mb-16 flow-root'}>
       {sibling && (
-        <div data-sibling className="h-10 rounded-lg border border-line">
-          A block before the feed
+        // The wrapper only marks the card for the test, which measures from the card's own box.
+        <div data-sibling>
+          <ConfirmCard
+            title="Get notified when something needs you"
+            confirm={{ label: 'Turn on', onClick: () => undefined, variant: 'outline' }}
+            cancel={{ label: 'Not now', onClick: () => undefined }}
+          >
+            This browser shows a notification when a record waits on you. You can turn it off any
+            time in Settings › Notifications.
+          </ConfirmCard>
         </div>
       )}
       {children}
