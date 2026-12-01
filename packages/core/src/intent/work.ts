@@ -228,13 +228,14 @@ function abandonedOf(
  *   stopped deliveries, decisions with work built on them, tasks blocked on
  *   `you`, needs-answers todos (the latest note is the question), then the
  *   remaining provisional decisions; newest first within each kind.
- * - `frontier`: groomed todo tasks at most one step from startable. Groomed and
- *   ready are `runnable` (`next` order); groomed and awaiting are `nextToUnlock`.
- *   A groomed, ready task with no rank has no row, as `next` omits it.
- *   `toGroom` is every ungroomed, un-held todo task in scope that is ready or
- *   awaiting, at any distance from startable, in rank order. A needs-answers
- *   task is in `needsYou`, not here. `waitingOnOthers` holds the tasks blocked with an owner of `others`,
- *   oldest update first (blocking clears rank, so rank order is not available).
+ * - `frontier`: what to start, groom, or wait on. Groomed todo tasks at most
+ *   one step from startable: ready ones are `runnable` (`next` order), awaiting
+ *   ones are `nextToUnlock`, and a ready one with no rank has no row, as `next`
+ *   omits it. `toGroom` is every ungroomed, un-held todo task in scope that is
+ *   ready or awaiting, at any distance from startable, in rank order. A
+ *   needs-answers task is in `needsYou`, not here. `waitingOnOthers` holds the
+ *   tasks blocked with an owner of `others`, oldest update first (blocking
+ *   clears rank, so rank order is not available).
  * - `shipped`: done or abandoned during the last 7 caller-local calendar days
  *   (today included, in `timeZone`), newest first.
  * - `goingCold`: every stale task in scope, oldest first. It is the one section
