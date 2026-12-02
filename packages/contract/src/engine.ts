@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { checklistSchemas } from './checklist';
 import { decisionSchemas } from './decision';
 import { deliverySchemas } from './delivery';
-import { FACET_NAMES } from './dto';
+import { FACET_NAMES, LIST_FACET_NAMES } from './dto';
 import type { ConsoleEngine } from './engine-console';
 import { nodeWriteSchemas } from './engine-node-writes';
 import { seedScratchSchemas } from './engine-seed-scratch';
@@ -28,7 +28,9 @@ export type EngineTree = z.output<typeof engineViews.tree>;
 /** One cross-record search hit, as `search` and `console.search` return it. */
 export type EngineSearchHit = z.output<typeof engineViews.searchSet>['items'][number];
 
+/** The facets every node read accepts; `list` alone adds the list-only ones (MMR-849). */
 const facets = z.array(z.enum(FACET_NAMES)).optional();
+const listFacets = z.array(z.enum(LIST_FACET_NAMES)).optional();
 const count = z.number().int().nonnegative().optional();
 /** A bare project key (ADR 0006), the grammar every rendered id starts with. */
 export const PROJECT_KEY_PATTERN = /^[A-Z]{2,4}$/;
@@ -98,6 +100,7 @@ export const engineSchemas = {
   },
   list: {
     input: nextInput.extend({
+      facets: listFacets,
       offset: count,
       status: z.union([statusSelector, z.array(statusSelector)]).optional(),
       tag: z.string().optional(),

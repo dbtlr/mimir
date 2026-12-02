@@ -32,7 +32,7 @@ import type { Store } from '../store';
 import { now } from '../time';
 import { recordNeedsYou, byNeedsYouRowOrder } from './needs-you';
 import { byRankOrder } from './queries';
-import { buildAwaitingOn, buildNodeView } from './view';
+import { abandonedOf, buildAwaitingOn, buildNodeView } from './view';
 
 /**
  * The work page (MMR-469): the console's per-scope derivation. A scope is a
@@ -206,15 +206,6 @@ function submittedAtOf(task: Node, history: readonly HistoryEntry[]): string | n
   }
   const submit = latestOf(history.filter((h) => h.kind === 'lifecycle' && h.to === 'under_review'));
   return submit?.at ?? task.updated_at;
-}
-
-/** The abandon transition's time and reason; falls back to the row's stamp when the log is silent. */
-function abandonedOf(
-  task: Node,
-  history: readonly HistoryEntry[],
-): { at: string; reason: string | null } {
-  const entry = latestOf(history.filter((h) => h.kind === 'lifecycle' && h.to === 'abandoned'));
-  return { at: entry?.at ?? task.updated_at, reason: entry?.reason ?? null };
 }
 
 /**
@@ -501,16 +492,13 @@ export async function shippedRowsOf(
   if (window === undefined) {
     return [];
   }
-  const abandonSections = await store.bodySections.readSectionsMany(
+  const latest = await store.transitions.latestLifecycle(
     buckets.shippedCandidates.filter((n) => n.lifecycle === 'abandoned').map((n) => n.id),
-    { history: true },
   );
   const shipped: WorkShippedTask[] = [];
   for (const node of buckets.shippedCandidates) {
     const abandoned =
-      node.lifecycle === 'abandoned'
-        ? abandonedOf(node, abandonSections.get(node.id)?.history ?? [])
-        : undefined;
+      node.lifecycle === 'abandoned' ? abandonedOf(node, latest.get(node.id)) : undefined;
     const finishedAt = abandoned?.at ?? node.completed_at ?? node.updated_at;
     if (withinWindow(window, finishedAt)) {
       shipped.push({

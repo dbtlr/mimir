@@ -88,6 +88,21 @@ test('malformed input reads as a sentence naming the field, not an issue dump', 
   expect(refusal.message).not.toContain('"code"');
 });
 
+test('only list accepts the list-only abandonReason facet (MMR-849)', async () => {
+  // Untyped, as a wire call arrives: only `list`'s input type admits the facet.
+  const facets = ['abandonReason'] as never[];
+  expect((await engine.list({ facets, project: 'ENG' })).total).toBe(1);
+  for (const refused of [
+    engine.getNode({ facets, id }),
+    engine.next({ facets, project: 'ENG' }),
+    engine.tree({ facets, id }),
+    engine.projects({ facets }),
+    engine.projectsByRemote({ facets, remote: 'github.com/a/b' }),
+  ]) {
+    expect((await errorOf(refused)).code).toBe('validation');
+  }
+});
+
 test('every operation-registry verb is a LocalEngine method taking its fact arguments', async () => {
   for (const spec of OP_SPECS) {
     expect(typeof Reflect.get(engine, spec.verb)).toBe('function');

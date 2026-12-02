@@ -3,6 +3,7 @@ import type {
   ArtifactDetail,
   ArtifactSummary,
   FacetName,
+  ListFacetName,
   FieldFilter,
   NodeView,
   OverviewAttentionTask,
@@ -49,7 +50,13 @@ import { deriveLede } from '../seeds/lede';
 import type { Store } from '../store';
 import type { SessionRow } from './sessions';
 import { SESSION_SUMMARY_TAG, groupSessionRows, joinSessionSummaries } from './sessions';
-import { buildArtifactDetail, buildAwaitingOn, buildNodeView, buildProjectView } from './view';
+import {
+  abandonedOf,
+  buildArtifactDetail,
+  buildAwaitingOn,
+  buildNodeView,
+  buildProjectView,
+} from './view';
 
 /**
  * The intent layer — the read surface both the CLI and MCP render. Commands
@@ -386,7 +393,8 @@ export type ListOptions = {
   limit?: number;
   /** Matched rows to skip before the `limit` window — pages the ordered list (MMR-460). */
   offset?: number;
-  facets?: readonly FacetName[];
+  /** The node facets, plus the list-only ones (MMR-849) that only this read fills. */
+  facets?: readonly ListFacetName[];
 };
 
 /**
@@ -484,6 +492,9 @@ export async function listNodes(
   if (facets.has('lede')) {
     await attachNodeLedes(store, items);
   }
+  if (facets.has('abandonReason')) {
+    await attachAbandonReasons(store, set, items);
+  }
   return setResult(items, matched.length, start);
 }
 
@@ -522,6 +533,41 @@ async function attachNodeLedes(store: Store, items: NodeView[]): Promise<void> {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`mimir: node lede read failed — listing without previews (${message})`);
+  }
+}
+
+/**
+ * Attach the `abandonReason` facet to the abandoned `items`, in place: the
+ * reason on each one's latest lifecycle transition when that transition is the
+ * abandon, else null. One batched store read over the returned window picks
+ * just that row per task, never a whole history.
+ *
+ * The reason is decorative like the lede, so a rejected read never fails the
+ * list: the abandoned rows degrade to `abandonReason: null` and the fault is
+ * noted on stderr (ADR 0017's diagnosability rule — degraded, never silent).
+ */
+async function attachAbandonReasons(
+  store: Store,
+  set: DerivationSet,
+  items: NodeView[],
+): Promise<void> {
+  const abandoned = items.filter((item) => item.lifecycle === 'abandoned');
+  if (abandoned.length === 0) {
+    return;
+  }
+  try {
+    const latest = await store.transitions.latestLifecycle(abandoned.map((item) => item.id));
+    for (const item of abandoned) {
+      const node = set.nodeById.get(item.id);
+      item.abandonReason =
+        node === undefined ? null : abandonedOf(node, latest.get(item.id)).reason;
+    }
+  } catch (error) {
+    for (const item of abandoned) {
+      item.abandonReason = null;
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`mimir: abandon reason read failed — listing without reasons (${message})`);
   }
 }
 

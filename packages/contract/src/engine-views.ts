@@ -54,6 +54,7 @@ function historyEntryFields<T extends z.ZodType>(instant: T) {
 export function nodeSchema<T extends z.ZodType>(instant: T) {
   const { at, from, reason, to } = historyEntryFields(instant);
   return z.object({
+    abandonReason: z.string().nullable().optional(),
     annotations: z.array(z.object({ content: z.string(), createdAt: instant })).optional(),
     archivedAt: instant.nullable().optional(),
     artifactCount: z.number().optional(),

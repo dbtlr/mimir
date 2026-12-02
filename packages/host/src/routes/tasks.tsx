@@ -131,6 +131,12 @@ function groupLive(
   })).filter((g) => g.items.length > 0);
 }
 
+/** The abandon reason a row shows: none when the stored reason is absent or blank. */
+function shownReason(node: EngineNode): string | undefined {
+  const reason = node.abandonReason?.trim();
+  return reason === undefined || reason === '' ? undefined : reason;
+}
+
 /** One finished task as a fold's row: its dot, title, and time; an abandoned one says so. */
 function finishedRow(node: EngineNode, zone: string): ReactElement {
   return (
@@ -140,6 +146,7 @@ function finishedRow(node: EngineNode, zone: string): ReactElement {
       status={node.status}
       title={node.title}
       time={shippedTime(finishedAt(node), zone)}
+      reason={shownReason(node)}
     />
   );
 }

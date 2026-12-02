@@ -59,6 +59,6 @@ export function createSqlStore(db: Kysely<DB>, dialect: StoreDialect): Store {
     search: createSqlSearchStore(db, dialect),
     seeds: createSqlSeedStore(db, dialect),
     transact: (fn) => dialect.write(db, (tx) => fn(createSqlWriter(tx, dialect))),
-    transitions: createSqlTransitionsFeed(db),
+    transitions: createSqlTransitionsFeed(db, dialect),
   };
 }

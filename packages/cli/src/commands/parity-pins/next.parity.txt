@@ -714,6 +714,18 @@ exit 2
 |   "message": "unknown column: bogus"
 | }
 
+### next -s MMR --col abandonReason
+exit 2
+--- stdout
+--- failure
+| {
+|   "code": "usage",
+|   "hints": [
+|     "try 'mimir list --status abandoned --col abandonReason -f records'"
+|   ],
+|   "message": "'abandonReason' is a list column; 'next' does not show it"
+| }
+
 ### next -s NOPE
 exit 1
 --- stdout

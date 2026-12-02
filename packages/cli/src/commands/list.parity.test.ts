@@ -95,6 +95,13 @@ const CASES: ParityCase[] = [
     scope: 'MMR',
   }),
   list('list -s MMR --col lede -f records', { col: ['lede'], format: 'records', scope: 'MMR' }),
+  // A done row carries no abandon reason, so the list-only column adds no key to it.
+  list('list -s MMR --status done --col abandonReason -f json', {
+    col: ['abandonReason'],
+    format: 'json',
+    scope: 'MMR',
+    status: 'done',
+  }),
   // A value outside a closed vocabulary is an empty set with a warning, not a failure.
   list('list -s MMR --eq priority:p9', { eq: ['priority:p9'], scope: 'MMR' }),
   list('list -s MMR --eq priority:p9 -f json', {

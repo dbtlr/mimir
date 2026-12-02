@@ -5,6 +5,8 @@
  */
 import {
   FACET_NAMES,
+  LIST_FACET_NAMES,
+  LIST_ONLY_FACET_NAMES,
   MimirError,
   PRIORITY_VALUES,
   PROJECT_STATUS_SELECTOR_VALUES,
@@ -18,6 +20,7 @@ import {
 import type {
   DateOp,
   FacetName,
+  ListFacetName,
   FieldFilter,
   Priority,
   ProjectStatusSelector,
@@ -54,12 +57,25 @@ const BASE_COLUMN_NAMES = [
   'completed',
 ] as const;
 
+/** The node reads that take `--col` facets. */
+export type ColumnVerb = 'next' | 'list' | 'get';
+/** The facets `verb` accepts at `--col`: `list` adds the list-only ones (MMR-849). */
+export type ColumnFacet<V extends ColumnVerb> = V extends 'list' ? ListFacetName : FacetName;
+
 /**
  * The `--col` facets, comma-separated or repeated. `content` is the artifact
- * body and a node simply has none; `lede` is a list column, refused on `get`.
+ * body and a node simply has none; `lede` is a list column, refused on `get`;
+ * the list-only facets (`abandonReason`) are refused on every verb but `list`
+ * and left out of the other verbs' column hints.
  */
-export function parseFacets(cols: readonly string[], verb: 'next' | 'list' | 'get'): FacetName[] {
-  const facets: FacetName[] = [];
+export function parseFacets<V extends ColumnVerb>(
+  cols: readonly string[],
+  verb: V,
+): ColumnFacet<V>[];
+export function parseFacets(cols: readonly string[], verb: ColumnVerb): ListFacetName[] {
+  const accepted: readonly ListFacetName[] = verb === 'list' ? LIST_FACET_NAMES : FACET_NAMES;
+  const offered = [...accepted, 'content'].join(', ');
+  const facets: ListFacetName[] = [];
   for (const raw of cols.flatMap((c) => c.split(','))) {
     const col = raw.trim();
     if (col === '' || col === 'content') {
@@ -68,14 +84,22 @@ export function parseFacets(cols: readonly string[], verb: 'next' | 'list' | 'ge
     if (col.startsWith('.')) {
       throw usage(`columns are flat now: --col ${col.slice(1)} (the dot prefix was dropped)`);
     }
-    if (!isMember(col, FACET_NAMES)) {
+    if (isMember(col, LIST_ONLY_FACET_NAMES) && verb !== 'list') {
+      throw usage(
+        `'${col}' is a list column; '${verb}' does not show it`,
+        // abandonReason is the one list-only column: the live list holds no abandoned
+        // task, so the hint asks for them, and the table shows no facet, so records.
+        `try 'mimir list --status abandoned --col ${col} -f records'`,
+      );
+    }
+    if (!isMember(col, accepted)) {
       if (isMember(col, BASE_COLUMN_NAMES)) {
         throw usage(
           `--col adds optional columns; '${col}' is always shown`,
-          `optional columns: ${[...FACET_NAMES, 'content'].join(', ')}`,
+          `optional columns: ${offered}`,
         );
       }
-      throw usage(`unknown column: ${col}`, `columns: ${[...FACET_NAMES, 'content'].join(', ')}`);
+      throw usage(`unknown column: ${col}`, `columns: ${offered}`);
     }
     if (col === 'lede' && verb === 'get') {
       throw usage(

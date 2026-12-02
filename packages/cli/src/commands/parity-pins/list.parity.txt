@@ -896,6 +896,44 @@ exit 0
 |   hold reason  needs a reviewer
 |   block owner  you
 
+### list -s MMR --status done --col abandonReason -f json
+exit 0
+--- stdout
+| {
+|   "returned": 1,
+|   "starts_at": 0,
+|   "total": 1,
+|   "tasks": [
+|     {
+|       "id": "MMR-7",
+|       "parent": "MMR-2",
+|       "status": "done",
+|       "title": "Spike",
+|       "type": "task",
+|       "summary": null,
+|       "priority": null,
+|       "size": null,
+|       "lifecycle": "done",
+|       "grooming": "not_groomed",
+|       "hold": "none",
+|       "hold_reason": null,
+|       "block_owner": null,
+|       "external_ref": null,
+|       "delivery": null,
+|       "upstream": null,
+|       "host": null,
+|       "harness": null,
+|       "session": null,
+|       "worker_harness": null,
+|       "worker_session": null,
+|       "branch": null,
+|       "completed_at": "2026-10-01T12:00:00.000Z",
+|       "created_at": "2026-10-01T12:00:00.000Z",
+|       "updated_at": "2026-10-01T12:00:00.000Z"
+|     }
+|   ]
+| }
+
 ### list -s MMR --eq priority:p9
 exit 0
 --- stdout
@@ -1046,7 +1084,7 @@ exit 2
 | {
 |   "code": "usage",
 |   "hints": [
-|     "columns: deps, description, next, annotations, artifacts, history, tags, children, distribution, leafCounts, artifactCount, seedCounts, verdicts, home, lede, content"
+|     "columns: deps, description, next, annotations, artifacts, history, tags, children, distribution, leafCounts, artifactCount, seedCounts, verdicts, home, lede, abandonReason, content"
 |   ],
 |   "message": "unknown column: bogus"
 | }

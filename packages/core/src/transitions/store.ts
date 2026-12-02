@@ -20,4 +20,18 @@ export type TransitionsOptions = {
  */
 export type TransitionsFeed = {
   list: (opts?: TransitionsOptions) => Promise<TransitionsResult>;
+  /**
+   * Each named node's LATEST lifecycle transition (MMR-849): the row with the
+   * highest log id among the node's `lifecycle` rows, and no other. A node with
+   * no lifecycle row is absent from the map. The database picks the row, so a
+   * node's earlier history never enters the process.
+   */
+  latestLifecycle: (nodeIds: readonly string[]) => Promise<ReadonlyMap<string, LatestLifecycle>>;
+};
+
+/** A node's latest lifecycle transition, as {@link TransitionsFeed.latestLifecycle} reads it. */
+export type LatestLifecycle = {
+  to: string | null;
+  reason: string | null;
+  at: string;
 };
