@@ -526,6 +526,19 @@ describe('the tabs', () => {
     expect(deliveryJournal).toHaveBeenCalledWith({ data: { id: 'MMR-d3' } });
   });
 
+  // The thread's top hairline closes off what sits above the days, so a Journal
+  // with nothing above them draws only the tab row's rule (MMR-847).
+  it.each([
+    { artifacts: [], rules: 0, what: 'no frozen journal' },
+    { artifacts: ['MMR-a1'], rules: 1, what: 'a frozen journal' },
+  ])('Journal with $what draws $rules hairline above its days', async ({ artifacts, rules }) => {
+    await openWith({ journal: { artifacts, scratchpad: null } });
+    fireEvent.click(screen.getByRole('tab', { name: /^Journal/ }));
+    await screen.findByText('Stopped for your call');
+    const panel = screen.getByRole('tabpanel');
+    expect(panel.querySelectorAll('.border-t.border-line')).toHaveLength(rules);
+  });
+
   // A failed refresh over loaded rows reads as the page's offline state, as any console read does.
   it('Journal marks its rows stale when a refresh of them fails, and holds the verbs', async () => {
     const { qc } = await openWith({ hold: 'stopped' });

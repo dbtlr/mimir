@@ -371,7 +371,7 @@ export function DeliveryJournal({ delivery }: { delivery: DeliveryRead['delivery
       {data === undefined ? (
         <JournalUnread failed={query.isError} />
       ) : (
-        <DayFolds days={days} cap={Number.POSITIVE_INFINITY} thread />
+        <DayFolds days={days} cap={Number.POSITIVE_INFINITY} thread ruled={artifacts.length > 0} />
       )}
     </div>
   );

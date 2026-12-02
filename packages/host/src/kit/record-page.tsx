@@ -153,7 +153,7 @@ export function RecordPageKit() {
             onCommit={noop}
           />
         </div>
-        <DayFolds days={DAYS} cap={Number.POSITIVE_INFINITY} thread />
+        <DayFolds days={DAYS} cap={Number.POSITIVE_INFINITY} thread ruled />
       </Sample>
     </Section>
   );

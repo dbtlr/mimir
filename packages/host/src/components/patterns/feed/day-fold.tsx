@@ -345,17 +345,21 @@ export type FoldDay = {
  * Days of finished work, newest first; only the latest day starts open. When a
  * new latest day arrives (the day rolls over and a refetch adds it), the folds
  * start over: the new day opens and the others close. `thread` hangs each
- * day's rows on one thread, as a record's timeline does (MMR-728), and draws
- * a hairline above the first day too, closing off what sits above the days.
+ * day's rows on one thread, as a record's timeline does (MMR-728). `ruled`
+ * draws a hairline above the first day, closing off what sits above the days,
+ * such as the Timeline's composer; with nothing above them, the tab row's own
+ * rule is the only one (MMR-847).
  */
 export function DayFolds({
   days,
   cap,
   thread = false,
+  ruled = false,
 }: {
   days: readonly FoldDay[];
   cap: number;
   thread?: boolean;
+  ruled?: boolean;
 }) {
   const latest = days[0]?.key;
   const [openFor, setOpenFor] = useState(latest);
@@ -369,7 +373,7 @@ export function DayFolds({
     setOpen(new Set(latest === undefined ? [] : [latest]));
   }
   return (
-    <div className={cn('flex flex-col', thread && 'border-t border-line')}>
+    <div className={cn('flex flex-col', ruled && 'border-t border-line')}>
       {days.map((day) => (
         <DayFold
           key={day.key}
