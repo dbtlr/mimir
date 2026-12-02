@@ -202,6 +202,15 @@ export function inPopup(focused: Element, body: Element): boolean {
   return false;
 }
 
+/** The keys whose default action scrolls the body, smoothly in Chromium. */
+const SCROLL_KEYS = new Set([' ', 'ArrowDown', 'ArrowUp', 'End', 'Home', 'PageDown', 'PageUp']);
+
+/**
+ * How long after a scroll key the body must have moved for the key to count as
+ * scrolling it; a smooth scroll is well under way by then.
+ */
+const KEY_SCROLL_CHECK_MS = 120;
+
 /** The input that last came before a focus move: a key, a pointer press, or none yet. */
 export type LastInput = 'key' | 'pointer' | null;
 
@@ -346,7 +355,8 @@ function revealInHead(element: HTMLElement, focused: Element) {
  * would cut a block under the header, and when the keyboard moves focus to a
  * control whose field (label and control, outline and all) is not wholly in
  * view, it scrolls to the nearest rest that shows it whole; a field already in
- * view stays where it is. A pointer's focus, and focus inside a popup a control
+ * view stays where it is, and it checks again when a scroll still moving at the
+ * focus move settles. A pointer's focus, and focus inside a popup a control
  * opens, move nothing. It does not snap: a mandatory snap could rest the
  * focused field under a bar, and a scroll left mid-way stays where it is. The
  * body's one child is its content, which it measures as it resizes.
@@ -389,17 +399,65 @@ export function useRestingBody({
     // event for a focus that arrives from nowhere. A scroll event comes a frame after its
     // scroll, so not yet for a focus move's.
     let settledScroll = element.scrollTop;
+    // A keyboard smooth scroll (PageDown, Space, an arrow) carries on past a Tab that
+    // focuses a field it still shows whole, and a script's write does not cancel it. So a
+    // keyboard focus that arrives while a scroll key's scroll may still be moving
+    // (`keyScrolling`, from that key to the next `scrollend`) arms `restOnSettle`, and the
+    // field is judged again when the scroll settles. A scroll key that moves nothing (Home
+    // in a text field, Space on a checkbox) stops counting once `KEY_SCROLL_CHECK_MS` pass
+    // with the body where the key found it. The operator's next scroll key,
+    // press, or wheel disarms it, and so does a settle that leaves the field where it is;
+    // typing into the focused field does not.
+    let keyScrolling = false;
+    let restOnSettle = false;
+    let keyCheck: ReturnType<typeof setTimeout> | undefined;
     const readScroll = () => {
       settledScroll = element.scrollTop;
     };
-    const onKey = () => {
+    const stopKeyScroll = () => {
+      keyScrolling = false;
+      restOnSettle = false;
+    };
+    const onKey = (event: KeyboardEvent) => {
       lastInput = 'key';
       focusMoving = false;
+      if (SCROLL_KEYS.has(event.key)) {
+        restOnSettle = false;
+        keyScrolling = true;
+        const from = element.scrollTop;
+        clearTimeout(keyCheck);
+        keyCheck = setTimeout(() => {
+          if (Math.abs(element.scrollTop - from) < 0.5) {
+            stopKeyScroll();
+          }
+        }, KEY_SCROLL_CHECK_MS);
+      }
       settledScroll = element.scrollTop;
     };
     const onPointer = () => {
       lastInput = 'pointer';
       focusMoving = false;
+      stopKeyScroll();
+    };
+    const onWheel = () => {
+      stopKeyScroll();
+    };
+    const onScrollEnd = () => {
+      keyScrolling = false;
+      if (!restOnSettle) {
+        return;
+      }
+      const before = element.scrollTop;
+      keepFocusInView({
+        element,
+        head: head?.current ?? null,
+        keep: 'moved',
+        measure,
+        room: roomRef.current,
+        topClip,
+      });
+      // A settle that moved the body waits for its own `scrollend` to judge the field again.
+      restOnSettle = Math.abs(element.scrollTop - before) >= 0.5;
     };
     // Chromium has already scrolled a control that Tab focuses out of view, to its
     // centre, when `focusin` arrives, and that centre is no rest. So the rule judges
@@ -415,6 +473,7 @@ export function useRestingBody({
         return;
       }
       keyboardFocus = isKeyboardFocus(focused, lastInput);
+      restOnSettle = keyboardFocus && keyScrolling;
       if (keyboardFocus && head?.current?.contains(focused) === true) {
         revealInHead(element, focused);
       } else if (keyboardFocus) {
@@ -460,9 +519,14 @@ export function useRestingBody({
     view?.addEventListener('focusin', endFocusMove);
     element.addEventListener('focusin', onFocusIn);
     element.addEventListener('scroll', readScroll, { passive: true });
+    element.addEventListener('scrollend', onScrollEnd);
+    owner.addEventListener('wheel', onWheel, { capture: true, passive: true });
     owner.addEventListener('focusout', readScroll, true);
     const stopListening = () => {
       element.removeEventListener('scroll', readScroll);
+      clearTimeout(keyCheck);
+      element.removeEventListener('scrollend', onScrollEnd);
+      owner.removeEventListener('wheel', onWheel, true);
       owner.removeEventListener('focusout', readScroll, true);
       owner.removeEventListener('keydown', onKey, true);
       owner.removeEventListener('pointerdown', onPointer, true);
