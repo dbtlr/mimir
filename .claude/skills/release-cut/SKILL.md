@@ -20,8 +20,8 @@ and deletes the fragments. There is no cycle to open afterwards.
 - Preview the release: `bun run --cwd packages/cli loom changelog write --dry-run`
   prints the section and `Next version: X.Y.Z`. That is the target version. It
   fails when no fragments are pending — then there is nothing to ship; stop.
-  (`finishing-work` + `changelog-guard` keep the fragments honest per-PR; the cut
-  trusts them.)
+  (`finishing-work` + `changelog-guard` keep each fragment honest per-PR; the
+  cut checks the section as a whole, in step 2.)
 - No published prerelease has a base above `X.Y.Z` (`gh release list`); a cut
   below one leaves `self-update --channel next` serving the higher build. The
   prerelease tagger refuses that state, so a red tagger run on `main` means
@@ -39,6 +39,14 @@ On a branch:
   `## vX.Y.Z - YYYY-MM-DD` section to `packages/cli/CHANGELOG.md`, sets
   `packages/cli/package.json` `"version"` to `X.Y.Z`, and deletes the consumed
   fragments. It needs full git history; a shallow clone fails it.
+- Read the new section whole, as a reader of this release. Each entry was
+  written when its PR merged, so a later change in the same cycle can leave it
+  **outdated**: a control promised "in a later release" that ships here, or a
+  page, action, or destination a later entry moves or replaces. Rewrite each
+  outdated entry in `CHANGELOG.md` to the shipped state, naming the later
+  change when that helps. Done when every entry holds for the release as cut.
+  v0.31.0's section shipped six outdated entries that review caught only
+  after the PR opened.
 - Refresh the lockfile: `bun install`, which rewrites the `"version"` line under
   `bun.lock`'s `"packages/cli"` entry.
 - Stage and commit together: `packages/cli/package.json`, `bun.lock`,
