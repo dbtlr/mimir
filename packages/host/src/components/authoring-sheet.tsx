@@ -6,12 +6,13 @@ import type { KeyboardEvent, ReactNode } from 'react';
 
 import { tasksQuery } from '../api/browse-queries';
 import type { DepCandidate } from '../api/browse-queries';
-import { useCreateNode, useDepend } from '../api/node-mutations';
+import { DEPEND_OFFLINE, useCreateNode, useDepend } from '../api/node-mutations';
 import type { CreateNodeInput, CreatedNode } from '../api/node-mutations';
 import { usePromoteSeed } from '../api/seed-mutations';
 import type { PromoteSeedInput } from '../api/seed-mutations';
 import { projectsQuery, treeQuery } from '../api/shell-queries';
 import { cn } from '../lib/cn';
+import { useBrowserOnline } from '../lib/connectivity';
 import { homeOptions } from '../lib/parent-options';
 import type { AuthoringType } from '../lib/parent-options';
 import { projectKeyOf } from '../lib/project-key';
@@ -139,6 +140,13 @@ function AuthoringForm({
   // Partial-failure marker: the node a prior submit created whose depend
   // failed — the next submit retries the attach instead of re-creating.
   const [created, setCreated] = useState<CreatedNode | null>(null);
+  // The depend write refused because the browser was offline (not a server refusal).
+  const [createdOffline, setCreatedOffline] = useState(false);
+  // The offline wording follows the connection, so it never says offline once Retry deps can run.
+  const online = useBrowserOnline();
+  // Bumped by Create another's reset; the effect below focuses Title once the
+  // fieldset a retry left disabled has rendered enabled again.
+  const [titleFocusTick, setTitleFocusTick] = useState(0);
   const navigate = useNavigate();
   const titleRef = useRef<HTMLInputElement>(null);
   // The description auto-fills from the (late) promote body only until the user
@@ -333,8 +341,14 @@ function AuthoringForm({
     setSize(null);
     setTagsText('');
     setTagEntryOpen(false);
-    titleRef.current?.focus();
+    setTitleFocusTick((n) => n + 1);
   }
+
+  useEffect(() => {
+    if (titleFocusTick > 0) {
+      titleRef.current?.focus();
+    }
+  }, [titleFocusTick]);
 
   // The Form sheet closes when this resolves, unless Create another keeps it
   // open for the next record; a rejection keeps it open, fields intact.
@@ -347,14 +361,18 @@ function AuthoringForm({
       try {
         await depend.mutateAsync({ id: node.id, on: deps.map((d) => d.id) });
       } catch (error) {
-        // Create landed, depend failed — accepted non-atomicity: the hook
-        // toasts the error and the sheet stays open in a retry-deps posture
-        // pinned to the created node (visible + linked below the fields).
+        // Create landed, depend failed — accepted non-atomicity. The hook
+        // toasts the error (promote mode recaps it itself, above), and the
+        // sheet stays open in a retry-deps posture pinned to the created node
+        // (visible + linked below the fields). An offline refusal (the write
+        // itself refuses, MMR-845) takes its reason into the status line.
         setCreated(node);
+        setCreatedOffline(error instanceof Error && error.message === DEPEND_OFFLINE);
         throw error;
       }
     }
     setCreated(null);
+    setCreatedOffline(false);
     if (openAfter) {
       void navigate(nodeLink(node.id));
     } else if (createAnother) {
@@ -783,8 +801,7 @@ function AuthoringForm({
             role="status"
             className={cn(BLOCK_PROPS.className, FIELD_SHELL, 'px-3 py-2 text-xs text-ink')}
           >
-            <span className="font-mono text-tag text-ink-dim">{created.id}</span> created —
-            dependencies not yet attached.{' '}
+            <RetryStatus id={created.id} refusedOffline={createdOffline} online={online} />{' '}
             <Link
               {...nodeLink(created.id)}
               onClick={(e) => {
@@ -859,6 +876,40 @@ function HomeProjectOptions({
           <span className="truncate">{p.title}</span>
         </button>
       ))}
+    </>
+  );
+}
+
+/**
+ * The retry posture's account of a partial create. A dependency write refused
+ * offline says so while the browser is offline, and drops "offline" once it is
+ * back, when Retry deps can run (ADR 0013 §5, MMR-845).
+ */
+function RetryStatus({
+  id,
+  refusedOffline,
+  online,
+}: {
+  id: string;
+  refusedOffline: boolean;
+  online: boolean;
+}) {
+  const mono = <span className="font-mono text-tag text-ink-dim">{id}</span>;
+  if (!refusedOffline) {
+    return <>{mono} created — dependencies not yet attached.</>;
+  }
+  if (!online) {
+    return (
+      <>
+        Created {mono}, but you're offline, so its dependencies weren't added. Retry deps once
+        you're back online.
+      </>
+    );
+  }
+  return (
+    <>
+      Created {mono}, but its dependencies weren't added while you were offline. Retry deps to add
+      them.
     </>
   );
 }
