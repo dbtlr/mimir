@@ -443,7 +443,7 @@ follow Sheets, panels, dialogs; the rest is its own.
 | Where | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |
 | Surface | a bottom sheet over the scrim, `well-850`, 12 top corners; its top edge a 1px `sheet-seam`; `shadow-2xl` in dark, and in light the upward shadow of a Select's bottom list (`0 -12px 32px`, `#17242f` at 14%) | a 440 panel from the right, from the top bar's measured bottom (`--top-bar-height`) to the viewport's bottom, with no scrim; `well-850`; its left edge 1px `ink-ghost` in dark and `line-bright` in light; `shadow-2xl` in dark, and in light `shadow-panel` (`-4px 0 12px`, `#17242f` at 12%), cast left and short so it ends clear of the selected card 20 beside the panel: that card's `accent` edge keeps 3.06:1 against the ground, where `shadow-overlay`'s 48 blur darkened it to 2.99:1 (Chromium, 1280) | **adopted (MMR-720)** |
-| Height | fits its content, up to 88% of the visible viewport; the grip, header, and footer stay put and only the body scrolls | the panel's full height below the bar; the header and footer stay put and only the body scrolls | **adopted (MMR-720)** |
+| Height | fits its content, up to 88% of the visible viewport; the grip, header, and footer stay put and only the body scrolls, until the header would crowd the body: when the content overflows and the pinned header would leave the body less than its own padding and two lines of the reason (24 + 32 + 2 × 25 = 106 at the default text size, 162 at 200%), the header unpins and scrolls with the body, and only the grip and footer stay put | the panel's full height below the bar; the header and footer stay put and only the body scrolls, until the header would crowd the body by the same rule (32 + 40 + 2 × 25 = 122 at the default text size, 194 at 200%) | **adopted (MMR-720)**; the unpinning **adopted (MMR-762)** |
 | Grip | 40 × 4, full radius, `ink-faint` (decoration), 8 below the sheet's top edge | none | **adopted (MMR-720)**: `DrawerGrip` sits 12 below the edge |
 | Header | 12 top (below the grip), 16 bottom, 20 left, 56 right to clear Close; a `line` hairline under it | 28 top, 20 bottom, 32 left, 64 right; a `line` hairline under it | **adopted (MMR-720)** |
 | Status line | the card's own status line (13 / 20 `ink-dim`: the status badge (or _Decisions_, _Stopped_, or _Question_ after its dot), the ID in 13 mono, the age at the right), 8 above the title | same | **adopted (MMR-720)** |
@@ -526,6 +526,21 @@ Rules:
   carries the cue in dark, where the shadow does not show on `well-850` and
   `line-bright` is about 1.4:1; `ink-ghost` measures 2.5:1 against the
   footer's `well-850` (Chromium, 390).
+- **A header that would crowd the body scrolls with it** (Height). A long
+  title at a large text size on a short viewport, such as a landscape phone
+  at 200% text, can make the pinned header and the footer fill the cap, so
+  the body gets no room and the footer's Open and the card's action are
+  clipped. The title stays unclamped. Instead, past the Height row's
+  threshold, the header and the body scroll together under the pinned footer,
+  and the footer stays whole. The threshold is the body's least useful view:
+  its own padding and two lines of the reason, measured in the layout, so it
+  grows with the text size. The room it weighs is the same pinned or not, so
+  the header does not flip between the two. Unpinned, the header casts no
+  scroll shadow, since it scrolls away itself. The footer's overflow cue and
+  the resting rules follow the part that scrolls. The Details region keeps
+  its place between Close and the footer, and focusing it moves nothing.
+  Close scrolls away with the header. Tab or Shift+Tab to it brings it back
+  into view, and Escape and the scrim still close the sheet.
 - **Swipe-down closes the sheet only from the body's top.** With the body
   scrolled, the gesture scrolls the body back up. A tap on the scrim closes
   the sheet.

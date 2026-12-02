@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedCard } from '../components/patterns/feed/card';
 import { CardGrid } from '../components/patterns/feed/card-grid';
 import { FeedPreview } from '../components/patterns/feed/feed-preview';
-import { PreviewPanel } from '../components/patterns/feed/preview-panel';
+import { PreviewPanel, headerPins } from '../components/patterns/feed/preview-panel';
 import type { Preview } from '../components/patterns/feed/preview-panel';
 import { ActionButton } from '../components/ui/action-button';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '../components/ui/menu';
@@ -1116,5 +1116,31 @@ describe('preview panel on a phone', () => {
     });
     expect(element.scrollTop).toBe(178);
     vi.restoreAllMocks();
+  });
+});
+
+/*
+ * When the header unpins (DESIGN.md, Preview panel, Height; MMR-762): the
+ * header stays pinned while everything fits or while it leaves the body its
+ * least, its padding and two lines of the reason (56 + 50 on a phone). Past
+ * that it scrolls with the body. e2e/preview-panel.test.ts proves the layout.
+ */
+describe('the preview header’s pin', () => {
+  const minBody = 106;
+
+  it('stays pinned while the header and body fit the room', () => {
+    expect(headerPins({ body: 100, header: 300, minBody, room: 400 })).toBe(true);
+  });
+
+  it('stays pinned while it leaves an overflowing body its least', () => {
+    expect(headerPins({ body: 600, header: 200, minBody, room: 306 })).toBe(true);
+  });
+
+  it('unpins when, pinned, it would leave an overflowing body less than its least', () => {
+    expect(headerPins({ body: 600, header: 201, minBody, room: 306 })).toBe(false);
+  });
+
+  it('unpins when the header alone outgrows the room', () => {
+    expect(headerPins({ body: 600, header: 500, minBody, room: 240 })).toBe(false);
   });
 });

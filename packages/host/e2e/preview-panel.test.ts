@@ -1,0 +1,247 @@
+import { expect, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+
+import { serveHarness } from './form-sheet/serve';
+import type { Harness } from './form-sheet/serve';
+
+/*
+ * The preview panel's pinned header (DESIGN.md, Preview panel, Height;
+ * MMR-762): the header and footer stay put while the body scrolls, until a
+ * long title at a large text size on a short viewport would leave the body too
+ * little room. Then the header scrolls with the body, so the footer's Open and
+ * the card's action stay whole and reachable. Layout and scrolling are
+ * Chromium's, so this runs here.
+ */
+
+let harness: Harness;
+
+test.beforeAll(async () => {
+  harness = await serveHarness();
+});
+
+test.afterAll(async () => {
+  await harness.close();
+});
+
+/** A landscape phone wide enough for the desktop panel (from 768), and one under it, which gets the bottom sheet. */
+const LANDSCAPE_PANEL = { height: 390, width: 844 };
+const LANDSCAPE_SHEET = { height: 375, width: 667 };
+const PORTRAIT = { height: 844, width: 390 };
+
+async function openPreview(
+  page: Page,
+  viewport: { width: number; height: number },
+  query: string,
+): Promise<Locator> {
+  await page.setViewportSize(viewport);
+  await page.goto(`${harness.origin}?form=preview-panel&${query}`);
+  const panel = page.locator('[data-slot="drawer-content"]');
+  await expect(panel).toBeVisible();
+  // The sheet rises before it rests; measure it at rest.
+  await expect.poll(() => panel.evaluate((element) => element.getAnimations().length)).toBe(0);
+  return panel;
+}
+
+const header = (panel: Locator) => panel.locator('header');
+const footer = (panel: Locator) => panel.locator('[data-slot="preview-footer"]');
+const open = (page: Page) => page.getByRole('link', { name: 'Open MMR-762' });
+const action = (page: Page) => page.getByRole('button', { name: 'Start MMR-762' });
+const close = (page: Page) => page.getByRole('button', { name: 'Close preview' });
+
+/** The panel's scroll container: the element under the header that scrolls. */
+function scroller(panel: Locator): Locator {
+  return panel.locator('[data-slot="preview-scroller"]');
+}
+
+/** Scrolls the panel to its end with real wheel input over the part that scrolls. */
+async function wheelToEnd(page: Page, panel: Locator) {
+  const box = await scroller(panel).boundingBox();
+  if (box === null) {
+    throw new Error('The scroller has no box');
+  }
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 8);
+  for (let turn = 0; turn < 20; turn += 1) {
+    await page.mouse.wheel(0, 400);
+  }
+  // Wheel scrolling animates, and runs on past the end it clamps at: wait until
+  // whichever part scrolls has rested at its end for a few frames.
+  await expect
+    .poll(() =>
+      panel.evaluate(
+        (element) =>
+          new Promise<boolean>((resolve) => {
+            const parts = [...element.querySelectorAll<HTMLElement>('[data-slot^="preview-"]')];
+            const tops = () => parts.map((part) => part.scrollTop).join(',');
+            const before = tops();
+            setTimeout(() => {
+              const atEnd = parts.some(
+                (part) =>
+                  getComputedStyle(part).overflowY === 'auto' &&
+                  part.scrollHeight > part.clientHeight + 1 &&
+                  part.scrollHeight - part.clientHeight - part.scrollTop < 1,
+              );
+              resolve(atEnd && tops() === before);
+            }, 250);
+          }),
+      ),
+    )
+    .toBe(true);
+}
+
+/** Waits until no part of the panel has scrolled for a few frames. */
+async function expectScrollSettled(panel: Locator) {
+  await expect
+    .poll(() =>
+      panel.evaluate(
+        (element) =>
+          new Promise<boolean>((resolve) => {
+            const parts = [...element.querySelectorAll<HTMLElement>('[data-slot^="preview-"]')];
+            const tops = () => parts.map((part) => part.scrollTop).join(',');
+            const before = tops();
+            setTimeout(() => {
+              resolve(tops() === before);
+            }, 250);
+          }),
+      ),
+    )
+    .toBe(true);
+}
+
+/** The footer's box lies whole inside the panel and the viewport. */
+async function expectFooterWhole(page: Page, panel: Locator) {
+  const viewport = page.viewportSize();
+  const sheet = await panel.boundingBox();
+  const bar = await footer(panel).boundingBox();
+  if (viewport === null || sheet === null || bar === null) {
+    throw new Error('No box to measure');
+  }
+  expect(bar.height).toBeGreaterThan(0);
+  expect(bar.y).toBeGreaterThanOrEqual(sheet.y - 0.5);
+  expect(bar.y + bar.height).toBeLessThanOrEqual(sheet.y + sheet.height + 0.5);
+  expect(bar.y + bar.height).toBeLessThanOrEqual(viewport.height + 0.5);
+  await expect(open(page)).toBeInViewport({ ratio: 1 });
+  await expect(action(page)).toBeInViewport({ ratio: 1 });
+  // A trial click checks that the button itself, not a clipped neighbour, takes the press.
+  await open(page).click({ trial: true });
+  await action(page).click({ trial: true });
+}
+
+for (const [name, viewport] of [
+  ['the desktop panel', LANDSCAPE_PANEL],
+  ['the bottom sheet', LANDSCAPE_SHEET],
+] as const) {
+  test.describe(`${name} on a landscape phone at 200% text with a long title`, () => {
+    test('keeps the footer whole, with Open and the action clickable', async ({ page }) => {
+      const panel = await openPreview(page, viewport, 'title=long&text=200');
+      await expectFooterWhole(page, panel);
+    });
+
+    test('scrolls the header away with the body, uncued, and keeps the footer’s cue', async ({
+      page,
+    }) => {
+      const panel = await openPreview(page, viewport, 'title=long&text=200');
+      await expect(footer(panel)).toHaveAttribute('data-continues', '');
+      await wheelToEnd(page, panel);
+      await expect(header(panel)).not.toBeInViewport();
+      await expect(header(panel)).not.toHaveAttribute('data-scrolled');
+      await expect(footer(panel)).not.toHaveAttribute('data-continues');
+      await expectFooterWhole(page, panel);
+      await action(page).click();
+      await expect(panel).toBeHidden();
+    });
+
+    test('brings Close back into view when the keyboard focuses it', async ({ page }) => {
+      const panel = await openPreview(page, viewport, 'title=long&text=200');
+      await wheelToEnd(page, panel);
+      await expect(close(page)).not.toBeInViewport();
+      await open(page).focus();
+      await page.keyboard.press('Shift+Tab');
+      // The Details region, between Close and the footer, takes focus without moving the scroll.
+      const before = await scroller(panel).evaluate((element) => element.scrollTop);
+      await expect(page.getByRole('region', { name: 'Details' })).toBeFocused();
+      expect(await scroller(panel).evaluate((element) => element.scrollTop)).toBe(before);
+      await page.keyboard.press('Shift+Tab');
+      await expect(close(page)).toBeFocused();
+      await expect(close(page)).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Enter');
+      await expect(panel).toBeHidden();
+    });
+
+    test('scrolls by keyboard from the Details region', async ({ page }) => {
+      const panel = await openPreview(page, viewport, 'title=long&text=200');
+      await page.getByRole('region', { name: 'Details' }).focus();
+      const before = await scroller(panel).evaluate((element) => element.scrollTop);
+      await page.keyboard.press('PageDown');
+      await expect
+        .poll(() => scroller(panel).evaluate((element) => element.scrollTop))
+        .toBeGreaterThan(before);
+    });
+
+    test('opens at its top, header and all, when a press opens it', async ({ page }) => {
+      const panel = await openPreview(page, viewport, 'title=long&text=200');
+      await page.keyboard.press('Escape');
+      await expect(panel).toBeHidden();
+      await page.getByRole('button', { name: 'Show preview' }).click();
+      await expect(panel).toBeVisible();
+      await expect(page.getByRole('heading', { name: /^Move the installation/u })).toBeFocused();
+      // Past the open slide and the drawer's reveal of the focused title, the view stays at the top.
+      await page.waitForTimeout(1000);
+      expect(await scroller(panel).evaluate((element) => element.scrollTop)).toBe(0);
+      await expect(close(page)).toBeInViewport({ ratio: 1 });
+    });
+
+    test('closes on Escape with the header scrolled away', async ({ page }) => {
+      const panel = await openPreview(page, viewport, 'title=long&text=200');
+      await wheelToEnd(page, panel);
+      await page.keyboard.press('Escape');
+      await expect(panel).toBeHidden();
+    });
+  });
+}
+
+// Only the bottom sheet is modal; the desktop panel lets Tab out to the feed (`tabOn`).
+test.describe('the bottom sheet on a landscape phone at 200% text with a long title', () => {
+  test('reveals Close when Tab wraps to it from the footer', async ({ page }) => {
+    const panel = await openPreview(page, LANDSCAPE_SHEET, 'title=long&text=200');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('region', { name: 'Details' })).toBeFocused();
+    await page.keyboard.press('End');
+    await expectScrollSettled(panel);
+    await expect(close(page)).not.toBeInViewport();
+    // Open, the action, then the focus trap wraps to Close at the top of the header.
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(close(page)).toBeFocused();
+    await expectScrollSettled(panel);
+    const room = await scroller(panel).boundingBox();
+    const button = await close(page).boundingBox();
+    if (room === null || button === null) {
+      throw new Error('No box to measure');
+    }
+    expect(button.y).toBeGreaterThanOrEqual(room.y - 0.5);
+    expect(button.y + button.height).toBeLessThanOrEqual(room.y + room.height + 0.5);
+    await expect(close(page)).toBeInViewport({ ratio: 1 });
+  });
+});
+
+test.describe('the normal case', () => {
+  for (const [name, viewport, query] of [
+    ['a phone at its usual text with a long title', PORTRAIT, 'title=long'],
+    ['a phone at 200% text with a short title', PORTRAIT, 'text=200'],
+    ['the landscape panel at its usual text', LANDSCAPE_PANEL, ''],
+  ] as const) {
+    test(`${name} keeps the header pinned, with its scroll shadow`, async ({ page }) => {
+      const panel = await openPreview(page, viewport, query);
+      await expect(header(panel)).not.toHaveAttribute('data-scrolled');
+      await expect(footer(panel)).toHaveAttribute('data-continues', '');
+      const pinned = await header(panel).boundingBox();
+      await wheelToEnd(page, panel);
+      await expect(header(panel)).toHaveAttribute('data-scrolled', '');
+      await expect(footer(panel)).not.toHaveAttribute('data-continues');
+      expect(await header(panel).boundingBox()).toEqual(pinned);
+      await expectFooterWhole(page, panel);
+    });
+  }
+});
