@@ -43,3 +43,6 @@ packages/host/.tanstack/
 
 # Per-worktree scratch (temp builds, fixtures, experiment output)
 .scratch/
+
+# Bun compile temp output a killed `bun build --compile` leaves behind
+.*.bun-build
