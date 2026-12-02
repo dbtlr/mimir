@@ -264,6 +264,7 @@ function keepFocusInView({
   measure,
   topClip,
   scrollTop = element.scrollTop,
+  head,
 }: {
   element: HTMLElement;
   room: number;
@@ -271,17 +272,25 @@ function keepFocusInView({
   measure: MeasureRests;
   topClip: number;
   scrollTop?: number;
+  head: HTMLElement | null;
 }) {
   const focused = element.ownerDocument.activeElement;
   if (
     !(focused instanceof HTMLElement) ||
     focused === element ||
     !element.contains(focused) ||
+    head?.contains(focused) === true ||
     inPopup(focused, element)
   ) {
     return;
   }
   const { blocks, extents, origin, rests } = measure(element);
+  // A focused region that holds the blocks (a body under a header that scrolls with it) is
+  // the scroll's own tab stop, not a control in it: focusing it moves nothing. A focusable
+  // block itself (a choice row) is a control, so the hold must be strict.
+  if (blocks.some((block) => block !== focused && focused.contains(block))) {
+    return;
+  }
   const control = focused.getBoundingClientRect();
   const ring = ringReach(focused);
   const holder = blocks.findIndex((block) => block.contains(focused));
@@ -313,6 +322,25 @@ function keepFocusInView({
 }
 
 /**
+ * Scrolls the body the least that shows a focused control in its scrolling
+ * header whole, outline and all. The browser reveals a control Tab reaches,
+ * but not one a focus trap's wrap focuses, and the drawer's reveal is dropped
+ * for the head, so a wrap from the footer to Close lands here.
+ */
+function revealInHead(element: HTMLElement, focused: Element) {
+  const view = element.getBoundingClientRect();
+  const top = view.top + element.clientTop;
+  const bottom = top + element.clientHeight;
+  const control = focused.getBoundingClientRect();
+  const ring = ringReach(focused);
+  if (control.top - ring < top) {
+    element.scrollTop -= top - (control.top - ring);
+  } else if (control.bottom + ring > bottom) {
+    element.scrollTop += Math.min(control.bottom + ring - bottom, control.top - ring - top);
+  }
+}
+
+/**
  * Keeps a sheet's scrolling body resting cleanly (DESIGN.md, Sheets): it
  * returns the bottom room the body adds when the natural end of its scroll
  * would cut a block under the header, and when the keyboard moves focus to a
@@ -327,11 +355,19 @@ export function useRestingBody({
   body,
   measure,
   topClip = 0,
+  head,
 }: {
   body: RefObject<HTMLElement | null>;
   measure: MeasureRests;
   /** The px the body clips off its top edge, which a focused control's outline must clear. */
   topClip?: number;
+  /**
+   * A header that scrolls with the body (the preview's, unpinned). A keyboard
+   * focus in it scrolls the body only the least that shows the control whole,
+   * with no rest, and the drawer's own reveal is dropped, so the title focused
+   * on open stays put.
+   */
+  head?: RefObject<HTMLElement | null>;
 }): number {
   const [room, setRoom] = useState(0);
   const roomRef = useRef(0);
@@ -379,9 +415,12 @@ export function useRestingBody({
         return;
       }
       keyboardFocus = isKeyboardFocus(focused, lastInput);
-      if (keyboardFocus) {
+      if (keyboardFocus && head?.current?.contains(focused) === true) {
+        revealInHead(element, focused);
+      } else if (keyboardFocus) {
         keepFocusInView({
           element,
+          head: head?.current ?? null,
           keep: 'moved',
           measure,
           room: roomRef.current,
@@ -395,6 +434,7 @@ export function useRestingBody({
     // the pointer and the form behind a popup. The rule above has decided that move, so
     // the body drops the drawer's scroll while focus moves, from the document's capture
     // of `focusin` to the window's, and takes it otherwise (a phone keyboard's rise).
+    // It drops it always while focus sits in the head, which `revealInHead` reveals.
     const startFocusMove = () => {
       focusMoving = true;
     };
@@ -405,7 +445,9 @@ export function useRestingBody({
     Object.defineProperty(element, 'scrollBy', {
       configurable: true,
       value: (...args: unknown[]) => {
-        if (!focusMoving) {
+        const focused = owner.activeElement;
+        const inHead = focused !== null && head?.current?.contains(focused) === true;
+        if (!focusMoving && !inHead) {
           // oxlint-disable-next-line typescript/unbound-method -- applied to the body itself
           Reflect.apply(Element.prototype.scrollBy, element, args);
         }
@@ -447,6 +489,7 @@ export function useRestingBody({
       // clear of the footer for a keyboard focus, and only whole for a pointer's.
       keepFocusInView({
         element,
+        head: head?.current ?? null,
         keep: keyboardFocus ? 'clear' : 'whole',
         measure,
         room: next,
@@ -464,7 +507,7 @@ export function useRestingBody({
       stopListening();
       observer.disconnect();
     };
-  }, [body, measure, topClip]);
+  }, [body, measure, topClip, head]);
 
   return room;
 }

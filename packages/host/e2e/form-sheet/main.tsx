@@ -3,7 +3,8 @@
 // without layout cannot make (form-sheet-focus.test.ts, walkthrough-layer.test.ts,
 // feed-deck.test.ts, feed-spacing.test.ts, needs-you-deck.test.ts, needs-you-page.test.ts,
 // list-page.test.ts, fit-segments.test.ts, record-picker-edge.test.ts,
-// control-invalid-edge.test.ts, selected-card-edge.test.ts, now-stop-focus.test.ts), the
+// control-invalid-edge.test.ts, selected-card-edge.test.ts, now-stop-focus.test.ts,
+// preview-panel.test.ts), the
 // shell's phone touch targets (touch-targets.test.ts), the drawer's Jump to
 // (drawer-jump.test.ts), and the body and label line heights (type-rhythm.test.ts).
 import { useEffect, useState } from 'react';
@@ -34,6 +35,7 @@ import { InvalidEdgesPage } from './invalid-edges-page';
 import { NeedsYouDeckPage } from './needs-you-deck-page';
 import { NeedsYouPageHarness } from './needs-you-page';
 import { NowStopPage } from './now-stop-page';
+import { PreviewPanelPage } from './preview-panel-page';
 import { SelectedCardPage } from './selected-card-page';
 import { TasksPageHarness } from './tasks-page';
 import { TouchTargetsPage } from './touch-targets-page';
@@ -77,6 +79,9 @@ function Harness() {
   }
   if (form === 'now-stop') {
     return <NowStopPage />;
+  }
+  if (form === 'preview-panel') {
+    return <PreviewPanelPage />;
   }
   if (form === 'tasks-page') {
     return <TasksPageHarness />;

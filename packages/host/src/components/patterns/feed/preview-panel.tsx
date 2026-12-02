@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode, RefObject } from 'react';
 
 import { cn } from '../../../lib/cn';
@@ -115,7 +115,9 @@ const FOOTER_BUTTON =
  * panel under the top bar, non-modal and without a scrim, so the feed beside
  * it stays live. Opening and switching move focus to the title; on desktop
  * nothing traps it, so `tabBack` and `tabOn` carry Tab out to the feed. The
- * header and footer stay put and only the body scrolls. It reads no data; a
+ * header and footer stay put and only the body scrolls, unless the pinned
+ * header would leave the body too little room (`headerPins`): then the header
+ * scrolls with the body and only the footer stays. It reads no data; a
  * `FeedPreview` usually drives it.
  */
 export function PreviewPanel({
@@ -333,7 +335,102 @@ function useTabFromOutside({
   }, [active, tabBack, tabOn, title]);
 }
 
-/** The header, body, and footer of one record's preview. */
+/** The heights `headerPins` weighs, in px. */
+export type PinRoom = {
+  /** The room under the grip and above the footer, inside the cap. */
+  room: number;
+  /** The header's height. */
+  header: number;
+  /** The body's full height, its padding included, as it would scroll. */
+  body: number;
+  /** The least the body may show: its own padding and two lines of the reason. */
+  minBody: number;
+};
+
+/**
+ * Whether the preview's header stays pinned above the scrolling body
+ * (DESIGN.md, Preview panel, Height). It does while everything fits, and
+ * while, pinned, it leaves the body at least `minBody`. Past that (a long
+ * title at a large text size on a short viewport) the header scrolls with the
+ * body, so the footer keeps its place whole. The room it weighs is the same
+ * pinned or not, so the choice never flips back and forth.
+ */
+export function headerPins({ room, header, body, minBody }: PinRoom): boolean {
+  return header + body <= room + 1 || room - header >= minBody;
+}
+
+/** The px of a computed length, or `fallback` when it is not one (no layout). */
+function px(value: string, fallback = 0): number {
+  const parsed = Number.parseFloat(value);
+  return Number.isNaN(parsed) ? fallback : parsed;
+}
+
+/**
+ * Measures `headerPins` as the panel resizes: the scroller's room, the
+ * header, and the body's content. A panel with no layout yet (a header with
+ * no height) keeps the header pinned.
+ */
+function useHeaderPin({
+  scroller,
+  header,
+  body,
+}: {
+  scroller: RefObject<HTMLDivElement | null>;
+  header: RefObject<HTMLElement | null>;
+  body: RefObject<HTMLDivElement | null>;
+}): boolean {
+  const [pinned, setPinned] = useState(true);
+  useLayoutEffect(() => {
+    const room = scroller.current;
+    const head = header.current;
+    const scrolling = body.current;
+    if (room === null || head === null || scrolling === null) {
+      return undefined;
+    }
+    const decide = () => {
+      if (head.offsetHeight === 0) {
+        setPinned(true);
+        return;
+      }
+      const style = getComputedStyle(scrolling);
+      // The bottom room the resting rules add is not the body's own: it goes when nothing scrolls.
+      const restRoom = px(scrolling.dataset.room ?? '');
+      const reason = scrolling.querySelector('[data-slot="preview-reason"]');
+      const line = reason === null ? 0 : px(getComputedStyle(reason).lineHeight);
+      const minBody = px(style.paddingTop) + px(style.paddingBottom) - restRoom + 2 * line;
+      setPinned(
+        headerPins({
+          body: scrolling.scrollHeight - restRoom,
+          header: head.offsetHeight,
+          minBody,
+          room: room.clientHeight,
+        }),
+      );
+    };
+    decide();
+    if (typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    const observer = new ResizeObserver(decide);
+    observer.observe(room);
+    observer.observe(head);
+    const content = scrolling.firstElementChild;
+    if (content !== null) {
+      observer.observe(content);
+    }
+    return () => {
+      observer.disconnect();
+    };
+  }, [scroller, header, body]);
+  return pinned;
+}
+
+/**
+ * The header, body, and footer of one record's preview. The scroller holds the
+ * header and the body: pinned, it clips and only the body scrolls under the
+ * header; unpinned (`headerPins`), it scrolls itself, header and body together.
+ * The scroll cue and the resting rules follow whichever one scrolls.
+ */
 function PreviewContent({
   open,
   preview,
@@ -345,8 +442,18 @@ function PreviewContent({
   title: RefObject<HTMLHeadingElement | null>;
   onClose: () => void;
 }) {
-  const { attach: bodyRef, scrolled, continues, overflows } = useScrollCue();
+  const scroller = useRef<HTMLDivElement>(null);
+  const header = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const pinned = useHeaderPin({ body, header, scroller });
+  const scrolls = pinned ? body : scroller;
+  const room = useRestingBody({ body: scrolls, head: header, measure: measureRests });
+  const { attach, scrolled, continues, overflows } = useScrollCue();
   const { action } = preview;
+
+  useLayoutEffect(() => {
+    attach(scrolls.current);
+  }, [attach, scrolls]);
 
   useEffect(() => {
     if (open) {
@@ -356,62 +463,79 @@ function PreviewContent({
 
   return (
     <>
-      <header
-        data-scrolled={scrolled ? '' : undefined}
-        className="relative z-10 shrink-0 border-b border-line bg-well-850 pt-3 pr-14 pb-4 pl-5 transition-shadow data-scrolled:elevation-edge md:pt-7 md:pr-16 md:pb-5 md:pl-8"
-      >
-        <FeedStatusLine
-          lead={preview.lead}
-          recordId={preview.id}
-          project={preview.project}
-          age={preview.age}
-          className="mb-2 leading-5"
-        />
-        <DrawerTitle
-          ref={title}
-          tabIndex={-1}
-          className="m-0 rounded text-dossier leading-6 font-semibold text-pretty text-ink-bright wrap-anywhere outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent"
-        >
-          {preview.title}
-        </DrawerTitle>
-        <button
-          type="button"
-          aria-label="Close preview"
-          data-slot="preview-close"
-          onClick={onClose}
-          className="absolute top-0 right-2 inline-flex size-11 items-center justify-center rounded-lg text-ink-dim transition-colors hover:bg-line hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:top-5 md:right-[22px] md:size-9"
-        >
-          <CloseIcon className="size-5 md:size-[18px]" />
-        </button>
-      </header>
-      <PreviewBody scrollerRef={bodyRef} overflows={overflows}>
-        <div data-slot="preview-prose">
-          <div className="text-base leading-[25px] text-pretty text-ink-bright [&_b]:font-semibold [&_strong]:font-semibold">
-            {preview.reason}
-          </div>
-          {preview.text !== undefined && (
-            <div data-slot="preview-text" className="mt-3 text-body text-pretty text-ink">
-              {preview.text}
-            </div>
-          )}
-        </div>
-        {preview.facts !== undefined && preview.facts.length > 0 && (
-          <dl className="mt-5 mb-0 grid grid-cols-[104px_minmax(0,1fr)] gap-x-4 gap-y-3.5 border-t border-line pt-5">
-            {preview.facts.map((fact) => (
-              <div
-                key={fact.label}
-                data-slot="preview-fact"
-                className="col-span-2 grid grid-cols-subgrid"
-              >
-                <dt className="pt-px text-meta leading-5 text-ink-dim">{fact.label}</dt>
-                <dd className="m-0 text-body leading-[22px] text-ink-bright wrap-anywhere">
-                  {fact.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
+      <div
+        ref={scroller}
+        data-slot="preview-scroller"
+        data-pinned={pinned ? '' : undefined}
+        className={cn(
+          'flex min-h-0 flex-1 flex-col overscroll-contain',
+          pinned ? 'overflow-hidden' : 'overflow-y-auto',
         )}
-      </PreviewBody>
+      >
+        <div className={pinned ? 'flex min-h-0 flex-1 flex-col' : undefined}>
+          <header
+            ref={header}
+            // Unpinned, the header scrolls away itself: it casts no shadow on the body.
+            data-scrolled={pinned && scrolled ? '' : undefined}
+            className="relative z-10 shrink-0 border-b border-line bg-well-850 pt-3 pr-14 pb-4 pl-5 transition-shadow data-scrolled:elevation-edge md:pt-7 md:pr-16 md:pb-5 md:pl-8"
+          >
+            <FeedStatusLine
+              lead={preview.lead}
+              recordId={preview.id}
+              project={preview.project}
+              age={preview.age}
+              className="mb-2 leading-5"
+            />
+            <DrawerTitle
+              ref={title}
+              tabIndex={-1}
+              className="m-0 rounded text-dossier leading-6 font-semibold text-pretty text-ink-bright wrap-anywhere outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent"
+            >
+              {preview.title}
+            </DrawerTitle>
+            <button
+              type="button"
+              aria-label="Close preview"
+              data-slot="preview-close"
+              onClick={onClose}
+              className="absolute top-0 right-2 inline-flex size-11 items-center justify-center rounded-lg text-ink-dim transition-colors hover:bg-line hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:top-5 md:right-[22px] md:size-9"
+            >
+              <CloseIcon className="size-5 md:size-[18px]" />
+            </button>
+          </header>
+          <PreviewBody bodyRef={body} pinned={pinned} room={room} overflows={overflows}>
+            <div data-slot="preview-prose">
+              <div
+                data-slot="preview-reason"
+                className="text-base leading-[25px] text-pretty text-ink-bright [&_b]:font-semibold [&_strong]:font-semibold"
+              >
+                {preview.reason}
+              </div>
+              {preview.text !== undefined && (
+                <div data-slot="preview-text" className="mt-3 text-body text-pretty text-ink">
+                  {preview.text}
+                </div>
+              )}
+            </div>
+            {preview.facts !== undefined && preview.facts.length > 0 && (
+              <dl className="mt-5 mb-0 grid grid-cols-[104px_minmax(0,1fr)] gap-x-4 gap-y-3.5 border-t border-line pt-5">
+                {preview.facts.map((fact) => (
+                  <div
+                    key={fact.label}
+                    data-slot="preview-fact"
+                    className="col-span-2 grid grid-cols-subgrid"
+                  >
+                    <dt className="pt-px text-meta leading-5 text-ink-dim">{fact.label}</dt>
+                    <dd className="m-0 text-body leading-[22px] text-ink-bright wrap-anywhere">
+                      {fact.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </PreviewBody>
+        </div>
+      </div>
       <div
         data-slot="preview-footer"
         data-continues={continues ? '' : undefined}
@@ -485,40 +609,38 @@ function measureRests(element: HTMLElement): MeasuredRests {
 }
 
 /**
- * The body, the one part that scrolls. It rests by the Sheets rule
- * (`useRestingBody`): a scroll left mid-way stays, the end of its scroll rests
- * on a whole fact, and a control the keyboard focuses out of view scrolls to a
- * rest that shows it whole. It reports whether it has scrolled (the header's
- * shadow) and whether it runs on under the footer (the footer's cue). While
- * its content overflows it is a named tab stop, between Close and the footer,
- * so the keyboard can scroll it (WCAG 2.1.1).
+ * The body, the part that scrolls while the header is pinned. It rests by the
+ * Sheets rule (`useRestingBody`, in `PreviewContent`, which adds its bottom
+ * `room`): a scroll left mid-way stays, the end of its scroll rests on a whole
+ * fact, and a control the keyboard focuses out of view scrolls to a rest that
+ * shows it whole. Unpinned, it scrolls with the header instead, by the same
+ * rules. While its content overflows it is a named tab stop, between Close and
+ * the footer, so the keyboard can scroll it (WCAG 2.1.1).
  */
 function PreviewBody({
-  scrollerRef,
+  bodyRef,
+  pinned,
+  room,
   overflows,
   children,
 }: {
-  scrollerRef: (body: HTMLDivElement | null) => void;
+  bodyRef: RefObject<HTMLDivElement | null>;
+  pinned: boolean;
+  room: number;
   overflows: boolean;
   children: ReactNode;
 }) {
-  const body = useRef<HTMLDivElement>(null);
-  const room = useRestingBody({ body, measure: measureRests });
-  const ref = useCallback(
-    (element: HTMLDivElement | null) => {
-      body.current = element;
-      scrollerRef(element);
-    },
-    [scrollerRef],
-  );
-
   return (
     <div
-      ref={ref}
+      ref={bodyRef}
       data-slot="preview-body"
+      data-room={room > 0 ? room : undefined}
       {...(overflows ? { 'aria-label': 'Details', role: 'region', tabIndex: 0 } : {})}
       style={room > 0 ? { paddingBottom: `calc(var(--preview-body-end) + ${String(room)}px)` } : {}}
-      className="min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent px-5 pt-6 pb-(--preview-body-end) [--preview-body-end:2rem] md:px-8 md:pt-8 md:[--preview-body-end:2.5rem]"
+      className={cn(
+        'outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent px-5 pt-6 pb-(--preview-body-end) [--preview-body-end:2rem] md:px-8 md:pt-8 md:[--preview-body-end:2.5rem]',
+        pinned ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : 'shrink-0',
+      )}
     >
       <div>{children}</div>
     </div>
