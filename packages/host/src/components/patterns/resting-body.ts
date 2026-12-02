@@ -205,11 +205,70 @@ export function inPopup(focused: Element, body: Element): boolean {
 /** The keys whose default action scrolls the body, smoothly in Chromium. */
 const SCROLL_KEYS = new Set([' ', 'ArrowDown', 'ArrowUp', 'End', 'Home', 'PageDown', 'PageUp']);
 
+/** How long a fold's end pin lasts: a fold's height animation is well over by then. */
+const PIN_MS = 1000;
+
+/** The keys that scroll the body down; the rest of SCROLL_KEYS scroll it up. */
+const DOWN_KEYS = new Set([' ', 'ArrowDown', 'End', 'PageDown']);
+
+/** Controls that take every scroll key for themselves: text, lists, and ranges. */
+const TAKES_SCROLL_KEYS =
+  'textarea, select, [contenteditable]:not([contenteditable="false"]), input[type="range"], [role="listbox"], [role="menu"], [role="slider"], [role="spinbutton"], [role="combobox"], [role="grid"], [role="tree"]';
+
+/** Input types that type text, which takes every scroll key but the page keys. */
+const NOT_TEXT_INPUTS = new Set([
+  'button',
+  'checkbox',
+  'color',
+  'file',
+  'image',
+  'radio',
+  'reset',
+  'submit',
+]);
+
+/** Whether the focused `target` takes `key` itself (a caret, a choice, a press), so the body does not scroll. */
+function takesKey(target: Element, key: string): boolean {
+  if (target.closest(TAKES_SCROLL_KEYS) !== null) {
+    return true;
+  }
+  if (target instanceof HTMLInputElement && !NOT_TEXT_INPUTS.has(target.type)) {
+    return key !== 'PageDown' && key !== 'PageUp';
+  }
+  const role = target.getAttribute('role');
+  const choice =
+    (target instanceof HTMLInputElement && target.type === 'radio') ||
+    role === 'radio' ||
+    role === 'tab';
+  if (choice && key !== 'PageDown' && key !== 'PageUp') {
+    return true;
+  }
+  return (
+    key === ' ' &&
+    target.closest(
+      'button, summary, input, [role="button"], [role="checkbox"], [role="switch"], [role="tab"], [role="radio"]',
+    ) !== null
+  );
+}
+
 /**
- * How long after a scroll key the body must have moved for the key to count as
- * scrolling it; a smooth scroll is well under way by then.
+ * Whether a key scrolls `body`: a scroll key with no modifier, that the focused
+ * control does not take, toward an end the body has not reached (MMR-838).
  */
-const KEY_SCROLL_CHECK_MS = 120;
+export function keyScrollsBody(event: KeyboardEvent, body: HTMLElement): boolean {
+  if (!SCROLL_KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey) {
+    return false;
+  }
+  // A key pressed outside the body (the header's Close) scrolls something else, if anything.
+  if (!(event.target instanceof Node) || !body.contains(event.target)) {
+    return false;
+  }
+  if (event.target instanceof Element && takesKey(event.target, event.key)) {
+    return false;
+  }
+  const down = DOWN_KEYS.has(event.key) && !(event.key === ' ' && event.shiftKey);
+  return down ? body.scrollTop < body.scrollHeight - body.clientHeight - 0.5 : body.scrollTop > 0.5;
+}
 
 /** The input that last came before a focus move: a key, a pointer press, or none yet. */
 export type LastInput = 'key' | 'pointer' | null;
@@ -331,6 +390,26 @@ function keepFocusInView({
 }
 
 /**
+ * Puts a body's scroll on its end rest when it is on no rest: the smallest rest
+ * at or past the natural end, or that end plus the room when none is. The rest
+ * itself, since the room's whole-pixel end can sit a sliver past it (MMR-843).
+ * Returns the scroll it leaves.
+ */
+function restAtEnd(
+  element: HTMLElement,
+  rests: readonly number[],
+  naturalEnd: number,
+  room: number,
+): number {
+  if (rests.some((rest) => Math.abs(rest - element.scrollTop) < 1)) {
+    return element.scrollTop;
+  }
+  const endRest = rests.filter((rest) => rest > naturalEnd - 1).toSorted((x, y) => x - y)[0];
+  element.scrollTop = endRest ?? naturalEnd + room;
+  return element.scrollTop;
+}
+
+/**
  * Scrolls the body the least that shows a focused control in its scrolling
  * header whole, outline and all. The browser reveals a control Tab reaches,
  * but not one a focus trap's wrap focuses, and the drawer's reveal is dropped
@@ -403,16 +482,31 @@ export function useRestingBody({
     // focuses a field it still shows whole, and a script's write does not cancel it. So a
     // keyboard focus that arrives while a scroll key's scroll may still be moving
     // (`keyScrolling`, from that key to the next `scrollend`) arms `restOnSettle`, and the
-    // field is judged again when the scroll settles. A scroll key that moves nothing (Home
-    // in a text field, Space on a checkbox) stops counting once `KEY_SCROLL_CHECK_MS` pass
-    // with the body where the key found it. The operator's next scroll key,
-    // press, or wheel disarms it, and so does a settle that leaves the field where it is;
-    // typing into the focused field does not.
+    // field is judged again when the scroll settles. Only a key that scrolls the body counts
+    // (`keyScrollsBody`): not one the focused control takes, such as Home in a text field or
+    // Space on a checkbox, nor one toward an end the body has reached. The operator's next
+    // scroll key, press, or wheel disarms it, and so does a settle that leaves the field
+    // where it is; typing into the focused field does not.
     let keyScrolling = false;
     let restOnSettle = false;
-    let keyCheck: ReturnType<typeof setTimeout> | undefined;
+    // Whether shrinking content clamped a scroll that was at the end, so the resizes of
+    // that fold keep it on the end rest (MMR-843): until `PIN_MS` pass, the operator's
+    // next key, press, or wheel, or a scroll the pin did not make moves the body.
+    let pinnedToEnd = false;
+    let pinnedAt = 0;
+    let pinWrote = Number.NaN;
+    // Whether the body's scroll was at its end at its last scroll or resize.
+    let atEnd = false;
+    const readEnd = () => {
+      atEnd = element.scrollTop >= element.scrollHeight - element.clientHeight - 1;
+    };
     const readScroll = () => {
       settledScroll = element.scrollTop;
+      const clamped = element.scrollTop >= element.scrollHeight - element.clientHeight - 1;
+      if (pinnedToEnd && !clamped && Math.abs(element.scrollTop - pinWrote) >= 1) {
+        pinnedToEnd = false;
+      }
+      readEnd();
     };
     const stopKeyScroll = () => {
       keyScrolling = false;
@@ -421,26 +515,22 @@ export function useRestingBody({
     const onKey = (event: KeyboardEvent) => {
       lastInput = 'key';
       focusMoving = false;
-      if (SCROLL_KEYS.has(event.key)) {
+      if (keyScrollsBody(event, element)) {
         restOnSettle = false;
         keyScrolling = true;
-        const from = element.scrollTop;
-        clearTimeout(keyCheck);
-        keyCheck = setTimeout(() => {
-          if (Math.abs(element.scrollTop - from) < 0.5) {
-            stopKeyScroll();
-          }
-        }, KEY_SCROLL_CHECK_MS);
       }
+      pinnedToEnd = false;
       settledScroll = element.scrollTop;
     };
     const onPointer = () => {
       lastInput = 'pointer';
       focusMoving = false;
       stopKeyScroll();
+      pinnedToEnd = false;
     };
     const onWheel = () => {
       stopKeyScroll();
+      pinnedToEnd = false;
     };
     const onScrollEnd = () => {
       keyScrolling = false;
@@ -524,7 +614,6 @@ export function useRestingBody({
     owner.addEventListener('focusout', readScroll, true);
     const stopListening = () => {
       element.removeEventListener('scroll', readScroll);
-      clearTimeout(keyCheck);
       element.removeEventListener('scrollend', onScrollEnd);
       owner.removeEventListener('wheel', onWheel, true);
       owner.removeEventListener('focusout', readScroll, true);
@@ -539,15 +628,36 @@ export function useRestingBody({
     if (typeof ResizeObserver === 'undefined') {
       return stopListening;
     }
+    // The body's scroll height at the last resize, to tell content that shrank.
+    let lastHeight = element.scrollHeight;
     const onResize = () => {
       if (element.clientHeight === 0) {
         return;
       }
       const naturalEnd = element.scrollHeight - roomRef.current - element.clientHeight;
-      const next = restingRoom(naturalEnd, measure(element).rests);
+      const { rests } = measure(element);
+      const next = restingRoom(naturalEnd, rests);
       if (next !== roomRef.current) {
         roomRef.current = next;
         setRoom(next);
+      }
+      // Content that shrinks under a body scrolled to its end (a fold closing there) has
+      // the browser clamp the scroll to the new end, which is no rest, so a block shows cut
+      // under the header (MMR-843). Such a clamp pins the body to its end rest (the rest
+      // itself, since the room's whole-pixel end can sit a sliver past it) through the
+      // resizes that follow, since a fold closes over several frames and the rests move
+      // with it, until the operator's next key, press, or wheel.
+      const height = element.scrollHeight;
+      if (atEnd && height < lastHeight && element.scrollTop >= height - element.clientHeight - 1) {
+        pinnedToEnd = true;
+        pinnedAt = performance.now();
+      }
+      lastHeight = height;
+      if (pinnedToEnd && performance.now() - pinnedAt > PIN_MS) {
+        pinnedToEnd = false;
+      }
+      if (pinnedToEnd) {
+        pinWrote = restAtEnd(element, rests, naturalEnd, next);
       }
       // A body that shrinks (a phone's keyboard) or a field that grows keeps focus in view:
       // clear of the footer for a keyboard focus, and only whole for a pointer's.
@@ -559,6 +669,7 @@ export function useRestingBody({
         room: next,
         topClip,
       });
+      readEnd();
     };
     onResize();
     const observer = new ResizeObserver(onResize);

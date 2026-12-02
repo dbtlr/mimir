@@ -721,7 +721,8 @@ test('typing after a Tab during a PageDown’s smooth scroll still leaves the fi
   await page.keyboard.press('Tab');
   await page.keyboard.press('PageDown');
   await page.keyboard.press('Tab');
-  await page.keyboard.type('a');
+  // A space and a letter: Description takes both, so neither cancels the check.
+  await page.keyboard.type(' a');
   await expect(page.getByRole('textbox', { name: /Description/ })).toBeFocused();
   await page.waitForTimeout(450);
   const at = await placement(page);
@@ -738,12 +739,123 @@ test('a scroll key that moves nothing leaves a later scroll alone, at 1280x600',
 }) => {
   const { context, page } = await openAsShown(browser, 'project', { height: 600, width: 1280 });
   await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
+  // Title takes Home for its caret, so it arms nothing, however soon the next scroll comes.
   await page.keyboard.press('Home');
-  // The operator's pace: the key has found nothing to scroll before the next one.
-  await page.waitForTimeout(250);
   await page.keyboard.press('Tab');
   const body = page.locator('[data-slot=form-sheet-body]');
   const end = await body.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+    return element.scrollHeight - element.clientHeight;
+  });
+  await page.waitForTimeout(450);
+  expect(await bodyScroll(page)).toBeGreaterThanOrEqual(end - 1);
+  await context.close();
+});
+// Folding Advanced with the body at its end shrinks the content under the scroll, and
+// Chromium clamps the scroll to the new end, which is no rest: a block shows cut under
+// the header. The body puts a scroll that was at its end back on its end rest (MMR-843).
+// oxlint-disable-next-line vitest/prefer-each -- Playwright has no `each`; this is its pattern
+for (const viewport of [
+  { height: 360, width: 390 },
+  { height: 400, width: 390 },
+  { height: 440, width: 1280 },
+]) {
+  test(`folding Advanced at the end of the body leaves it on a rest, at ${String(viewport.width)}x${String(viewport.height)}`, async ({
+    browser,
+  }) => {
+    const phone = viewport.width < 768;
+    const context = await browser.newContext({ hasTouch: phone, isMobile: phone, viewport });
+    const page = await context.newPage();
+    await openForm(page, 't3');
+    const body = page.locator('[data-slot=form-sheet-body]');
+    // The operator scrolls to the end by wheel, which rests there.
+    await body.hover();
+    await page.mouse.wheel(0, 3000);
+    await page.waitForTimeout(500);
+    const advanced = page.getByRole('button', { name: 'Advanced' });
+    // Focus Advanced where it is, as the keyboard leaves it, without the browser's reveal.
+    await advanced.evaluate((element) => {
+      element.focus({ preventScroll: true });
+    });
+    await page.keyboard.press('Enter');
+    await expect(page.getByLabel('Branch')).toBeHidden();
+    await page.waitForTimeout(600);
+    expect(await cutBlocks(page)).toEqual([]);
+    await expect(advanced).toBeFocused();
+    await context.close();
+  });
+}
+
+// The pin is the fold's own: a fold that closes with the body mid-way leaves it there,
+// and a later scroll or resize is left alone (MMR-843).
+test('folding Advanced mid-way leaves the body where it was, at 390x400', async ({ browser }) => {
+  const viewport = { height: 400, width: 390 };
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport });
+  const page = await context.newPage();
+  await openForm(page, 't3');
+  const body = page.locator('[data-slot=form-sheet-body]');
+  const before = await body.evaluate((element) => {
+    element.scrollTop = 380;
+    return element.scrollTop;
+  });
+  await page.waitForTimeout(300);
+  const advanced = page.getByRole('button', { name: 'Advanced' });
+  await advanced.evaluate((element) => {
+    element.focus({ preventScroll: true });
+  });
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Branch')).toBeHidden();
+  await page.waitForTimeout(600);
+  expect(Math.abs((await bodyScroll(page)) - before)).toBeLessThan(1);
+  await context.close();
+});
+
+test('a scroll after a fold at the end is left alone by a later resize, at 390x400', async ({
+  browser,
+}) => {
+  const viewport = { height: 400, width: 390 };
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport });
+  const page = await context.newPage();
+  await openForm(page, 't3');
+  const body = page.locator('[data-slot=form-sheet-body]');
+  await body.hover();
+  await page.mouse.wheel(0, 3000);
+  await page.waitForTimeout(500);
+  const advanced = page.getByRole('button', { name: 'Advanced' });
+  await advanced.evaluate((element) => {
+    element.focus({ preventScroll: true });
+  });
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Branch')).toBeHidden();
+  await page.waitForTimeout(600);
+  await page
+    .getByRole('button', { name: /^Close/ })
+    .first()
+    .evaluate((element) => {
+      (element as HTMLElement).focus({ preventScroll: true });
+    });
+  await body.evaluate((element) => {
+    element.scrollTop = 23;
+  });
+  await page.waitForTimeout(300);
+  await page.setViewportSize({ height: 420, width: 390 });
+  await page.waitForTimeout(600);
+  expect(Math.abs((await bodyScroll(page)) - 23)).toBeLessThan(1);
+  await context.close();
+});
+
+// A scroll key pressed outside the body (the header's Close) scrolls nothing there, so
+// it arms nothing: a later script's scroll is left where it ends.
+test('a scroll key pressed on the header arms nothing for the body, at 1280x600', async ({
+  browser,
+}) => {
+  const { context, page } = await openAsShown(browser, 'project', { height: 600, width: 1280 });
+  await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('PageDown');
+  await page.waitForTimeout(450);
+  await page.keyboard.press('Tab');
+  const end = await page.locator('[data-slot=form-sheet-body]').evaluate((element) => {
     element.scrollTop = element.scrollHeight;
     return element.scrollHeight - element.clientHeight;
   });
