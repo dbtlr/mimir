@@ -1,7 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import {
+  MutationCache,
+  QueryClient,
+  QueryClientProvider,
+  onlineManager,
+} from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, onTestFinished, vi } from 'vitest';
 
 import {
   block,
@@ -17,6 +22,7 @@ import {
 } from '../api/fns/nodes';
 import { create, updateProject } from '../api/fns/shell';
 import {
+  DEPEND_OFFLINE,
   useCreateNode,
   useDepend,
   useGroom,
@@ -212,6 +218,32 @@ describe('authoring mutation hooks', () => {
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith('would create a cycle');
     });
+  });
+
+  it('useDepend refuses offline inside the write: a drop right after it starts sends nothing on reconnect (MMR-845)', async () => {
+    onTestFinished(() => {
+      onlineManager.setOnline(true);
+    });
+    // The connection drops once the mutation is pending, after a caller's own
+    // check and before the write runs (the mutation cache's onMutate runs there).
+    const client = new QueryClient({
+      mutationCache: new MutationCache({ onMutate: () => onlineManager.setOnline(false) }),
+    });
+    const { result } = renderHook(() => useDepend({ silent: true }), {
+      wrapper: wrapper(client),
+    });
+    await act(async () => {
+      await expect(result.current.mutateAsync({ id: 'MMR-99', on: ['MMR-7'] })).rejects.toThrow(
+        DEPEND_OFFLINE,
+      );
+    });
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(depend).not.toHaveBeenCalled();
   });
 
   it('useUndepend removes the dependencies (symmetry)', async () => {

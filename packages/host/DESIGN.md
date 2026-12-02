@@ -908,6 +908,9 @@ phone, full screen                      desktop, 640 panel
   in the record's More is disabled while the browser is offline or a sheet's
   Save to the record has not read back; another write's refresh leaves it
   on, and the sheet opens on the newest record the console has read.
+  New task and Promote seed do the same for their follow-on dependency write:
+  it refuses offline and reports the partial create. New task offers Retry
+  deps; Promote seed's recap names the task to add them on.
 
 ### Examples
 

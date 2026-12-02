@@ -1,5 +1,5 @@
 import type { EngineTree } from '@mimir/contract';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, onTestFinished, vi } from 'vitest';
@@ -205,6 +205,66 @@ describe('authoringSheet', () => {
       expect(depend).toHaveBeenCalledWith({ data: { id: 'MMR-99', on: ['MMR-40'] } });
     });
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+
+  it('a connection that drops mid-create sends no dependency write on reconnect (MMR-845)', async () => {
+    const user = userEvent.setup();
+    const { onOpenChange } = await renderSheet();
+    await sheetReady();
+    const { promise: pending, resolve: finishCreate } =
+      Promise.withResolvers<ReturnType<typeof created>>();
+    vi.mocked(create).mockReturnValueOnce(pending);
+    onTestFinished(() => {
+      onlineManager.setOnline(true);
+    });
+
+    await user.type(screen.getByLabelText('Title'), 'Wire auth');
+    await user.type(screen.getByRole('combobox'), 'auth');
+    await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(create).toHaveBeenCalledOnce());
+
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    finishCreate(created('MMR-99'));
+
+    // The sheet reports the partial create and frees its commits to retry.
+    await screen.findByRole('button', { name: 'Retry deps' });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      "Created MMR-99, but you're offline, so its dependencies weren't added. Retry deps once you're back online.",
+    );
+    expect(toast.error).toHaveBeenCalledOnce();
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(depend).not.toHaveBeenCalled();
+    // Back online, the status no longer says offline: Retry deps can run now.
+    expect(screen.getByRole('status')).toHaveTextContent(
+      "Created MMR-99, but its dependencies weren't added while you were offline. Retry deps to add them.",
+    );
+  });
+
+  it('Create another focuses Title after a successful Retry deps (the retry left its fieldset disabled)', async () => {
+    const user = userEvent.setup();
+    await renderSheet();
+    await sheetReady();
+    vi.mocked(depend).mockRejectedValueOnce(new Error('would create a cycle'));
+
+    await user.click(screen.getByLabelText('Create another'));
+    await user.type(screen.getByLabelText('Title'), 'Wire auth');
+    await user.type(screen.getByRole('combobox'), 'auth');
+    await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    await user.click(await screen.findByRole('button', { name: 'Retry deps' }));
+
+    await waitFor(() => expect(screen.getByLabelText('Title')).toHaveValue(''));
+    expect(screen.getByLabelText('Title')).toHaveFocus();
   });
 
   it('a removed dep chip is not applied', async () => {
@@ -785,6 +845,49 @@ describe('authoringSheet', () => {
       });
       expect(toast.success).toHaveBeenCalledWith('Promoted MMR-s1 → MMR-42');
       await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    });
+
+    it('a connection that drops mid-promote sends no dependency write on reconnect (MMR-845)', async () => {
+      const user = userEvent.setup();
+      const { promise: pending, resolve: finishPromote } =
+        Promise.withResolvers<typeof promotion>();
+      vi.mocked(seedPromote).mockReturnValueOnce(pending);
+      onTestFinished(() => {
+        onlineManager.setOnline(true);
+      });
+      const { onOpenChange } = await renderSheet({
+        context: <span>Promote seed</span>,
+        prefill: { title: 'Tree lens scroll' },
+        promote: { kind: 'bug', seedId: 'MMR-s1' },
+      });
+      await promoteReady();
+
+      await user.click(screen.getByRole('button', { name: /depends on · optional/i }));
+      await user.type(screen.getByRole('combobox'), 'auth');
+      await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
+      await user.click(screen.getByRole('button', { name: 'Promote' }));
+      await waitFor(() => expect(seedPromote).toHaveBeenCalledOnce());
+
+      act(() => {
+        onlineManager.setOnline(false);
+      });
+      finishPromote(promotion);
+
+      // Promote keeps its documented close-and-recap contract (MMR-248, MMR-273).
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          "Promoted MMR-s1 → MMR-42, but its dependencies didn't attach — add them on the task.",
+        ),
+      );
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+
+      act(() => {
+        onlineManager.setOnline(true);
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(depend).not.toHaveBeenCalled();
     });
 
     it('surfaces a partial failure honestly when the deps chain fails after promote', async () => {

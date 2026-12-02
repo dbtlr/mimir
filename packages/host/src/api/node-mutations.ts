@@ -1,6 +1,6 @@
 import { PRIORITY_VALUES, SIZE_VALUES } from '@mimir/contract';
 import type { EngineInput, EngineNode, Grooming, Priority, Size } from '@mimir/contract';
-import { useMutation } from '@tanstack/react-query';
+import { onlineManager, useMutation } from '@tanstack/react-query';
 
 import { toast } from '../components/patterns/notice';
 import type { TransitionVerb } from '../lib/transitions';
@@ -203,11 +203,25 @@ export type WriteOptions = {
   readsBack?: boolean;
 };
 
+/** Why a dependency write refused offline did not send (ADR 0013 §5: no queued writes). */
+export const DEPEND_OFFLINE = "You're offline, so the dependencies weren't added.";
+
+/**
+ * `networkMode: 'always'` keeps TanStack from pausing the write offline, where
+ * reconnect would send it with no click; the refusal sits right before the POST
+ * so no gap remains between a caller's check and the send (MMR-845).
+ */
 export function useDepend(options?: WriteOptions) {
   const invalidate = useInvalidateOnWrite();
   const silent = options?.silent === true;
   return useMutation({
-    mutationFn: ({ id, on }: DependInput) => depend({ data: { id, on } }),
+    mutationFn: ({ id, on }: DependInput) => {
+      if (!onlineManager.isOnline()) {
+        throw new Error(DEPEND_OFFLINE);
+      }
+      return depend({ data: { id, on } });
+    },
+    networkMode: 'always',
     onError: silent ? undefined : (err: Error) => toast.error(err.message),
     onSettled: () => void invalidate(),
   });
