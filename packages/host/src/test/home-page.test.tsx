@@ -8,6 +8,7 @@ import { review } from '../api/fns/views';
 import type { ReviewReport } from '../api/view-queries';
 import { consoleRoutes } from '../router';
 import { serveBrowse, serveListSelecting } from './browse-fns';
+import { engineProject } from './engine-fixtures';
 import { decision, question, report, stopped } from './needs-you-fixtures';
 import { engineTask } from './node-fixtures';
 import { renderRoute } from './router';
@@ -472,6 +473,65 @@ describe('Home before it has projects', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'Monday, 23 November' });
     expect(screen.queryByText('No projects yet.')).toBeNull();
+  });
+
+  it('leads a board whose every project is archived to the archived projects (MMR-791)', async () => {
+    serveViews({ review: engineReview() });
+    serveShell({
+      archived: [
+        engineProject({ archivedAt: new Date(), id: 'SKL', title: 'Skald' }),
+        engineProject({ archivedAt: new Date(), id: 'GJL', title: 'Gjallarhorn' }),
+      ],
+    });
+    const user = userEvent.setup();
+    await renderRoute(consoleRoutes, '/');
+
+    await expect(screen.findByText('Every project is archived.')).resolves.toBeDefined();
+    expect(screen.queryByText('No projects yet.')).toBeNull();
+    expect(screen.queryByRole('region', { name: /Needs you/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: '+ New project' }).length).toBeGreaterThan(0);
+    const door = screen.getByRole('link', { name: 'See 2 archived projects' });
+    expect(door).toHaveAttribute('href', '/projects');
+
+    await user.click(door);
+    // The Projects page keeps the archive in its Archived fold.
+    await user.click(await screen.findByRole('button', { name: 'Archived 2' }));
+    const archived = screen.getByRole('list', { name: 'Archived projects' });
+    expect(within(archived).getByText('Skald')).toBeInTheDocument();
+  });
+
+  it('keeps the focus queue when the last active project is archived from it', async () => {
+    serveViews({ review: engineReview() });
+    serveShell({
+      archived: [engineProject({ archivedAt: new Date(), id: 'SKL', title: 'Skald' })],
+    });
+    await renderRoute(consoleRoutes, '/?mode=focus');
+
+    await expect(screen.findByRole('main')).resolves.toBeDefined();
+    await waitFor(() => {
+      expect(screen.queryByText('Every project is archived.')).toBeNull();
+    });
+    expect(screen.queryByRole('link', { name: /archived project/ })).toBeNull();
+  });
+
+  it('names one archived project in the singular', async () => {
+    serveViews({ review: engineReview() });
+    serveShell({
+      archived: [engineProject({ archivedAt: new Date(), id: 'SKL', title: 'Skald' })],
+    });
+    await renderRoute(consoleRoutes, '/');
+
+    await expect(
+      screen.findByRole('link', { name: 'See 1 archived project' }),
+    ).resolves.toBeDefined();
+  });
+
+  it('offers neither prompt to a board with active projects', async () => {
+    await openHome(quiet());
+
+    expect(screen.queryByText('No projects yet.')).toBeNull();
+    expect(screen.queryByText('Every project is archived.')).toBeNull();
+    expect(screen.queryByRole('link', { name: /archived project/ })).toBeNull();
   });
 
   it('asks for the review in the browser’s time zone', async () => {

@@ -16,7 +16,9 @@ import { NeedsYouDeck } from '../components/needs-you-deck';
 import { needsYouCards } from '../components/needs-you-deck-model';
 import { NewProjectSheet } from '../components/new-project-sheet';
 import { OfflineBanner } from '../components/offline-banner';
+import { FEED_FOCUS_RING, FEED_LINK_TEXT } from '../components/patterns/feed/link';
 import { RecordPending } from '../components/patterns/record-pending';
+import { WayLink } from '../components/patterns/way-link';
 import { PushSuggestion } from '../components/push-suggestion';
 import { ActionButton } from '../components/ui/action-button';
 import { cn } from '../lib/cn';
@@ -35,7 +37,9 @@ import { reviewRoute } from '../router';
  * the Shipped week, and what can wait for a spare minute. Projects live in
  * the sidebar, so the page has no rail. One read (`console.review`) feeds all
  * of it, and the top-bar alert reads the same entry. `?mode=focus` is the
- * focus queue, unchanged.
+ * focus queue, unchanged. With no active project, Home is one prompt instead:
+ * New project, and in a board whose every project is archived, a link to them
+ * on `/projects` (MMR-791).
  */
 
 /** The page title and the summary sentence, over a hairline. */
@@ -78,22 +82,44 @@ export function ReviewPage() {
   }
   const report = review.data;
 
-  // Only a confirmed-empty archive makes a fresh store: an archived read still
-  // in flight, or failed, may yet hold every project.
-  if (report.projects.length === 0 && archived.data?.length === 0) {
-    // A fresh store's one useful action is creating a project.
+  // Only a confirmed archive decides a board with no active project: an
+  // archived read still in flight, or failed, may yet hold every project. The
+  // focus queue keeps its own end, so archiving the last project from it does
+  // not swap the queue for this prompt.
+  const archivedCount = archived.data?.length;
+  if (mode !== 'focus' && report.projects.length === 0 && archivedCount !== undefined) {
+    // A fresh store's one useful action is creating a project; a board whose
+    // every project is archived also leads to the archive, as the shell frames
+    // no sidebar to reach it from (MMR-791).
     return (
       <>
         <OfflineBanner {...conn} />
         <main className={cn(PAGE_COLUMN, 'flex flex-1 flex-col items-start gap-3 p-5')}>
-          <p className="text-xs text-ink-dim">No projects yet.</p>
-          <ActionButton
-            className="px-3.5 py-1.5"
-            disabled={conn.offline}
-            onClick={() => setCreating(true)}
-          >
-            + New project
-          </ActionButton>
+          <p className="text-xs text-ink-dim">
+            {archivedCount === 0 ? 'No projects yet.' : 'Every project is archived.'}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <ActionButton
+              className="min-h-11 px-3.5 py-1.5 md:min-h-9"
+              disabled={conn.offline}
+              onClick={() => setCreating(true)}
+            >
+              + New project
+            </ActionButton>
+            {archivedCount > 0 && (
+              <WayLink
+                link={{ to: '/projects' }}
+                className={cn(
+                  'inline-flex min-h-11 items-center rounded-md px-1 text-meta leading-5 font-medium md:min-h-9',
+                  FEED_LINK_TEXT,
+                  FEED_FOCUS_RING,
+                )}
+              >
+                See {archivedCount.toLocaleString('en-US')} archived{' '}
+                {archivedCount === 1 ? 'project' : 'projects'}
+              </WayLink>
+            )}
+          </div>
         </main>
         {sheet}
       </>
