@@ -3175,7 +3175,10 @@ numbers, under Examples (Edit initiative and Edit phase, Edit project).
   no field changed sends nothing: it reads the record again, or closes at
   once when a read in the background has already landed. Edit in More is
   disabled while the browser is offline and while a sheet's Save to the
-  record has not read back; another write's refresh leaves it on. The sheet
+  record has not read back; another write's refresh leaves it on. Edit is
+  off from a Save's first write until the record reads back, even after the
+  sheet and its page have gone; a record whose cached read was dropped and
+  read again starts unlocked (MMR-842). The sheet
   takes its snapshot from the newest record the console has read when it
   opens, so it never opens on the values a write replaced.
 - **An initiative's or phase's sheet.** Headed "Edit initiative" or "Edit
