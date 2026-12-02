@@ -88,10 +88,19 @@ async function openForm(page: Page, form: string) {
     await page.getByRole('radio', { name: 'New worktree' }).click();
     await expect(page.getByLabel('Branch')).toBeVisible();
     // Let Advanced's height animation finish: tabbing while it runs lets the shrinking content
-    // clamp the body's scroll off a rest after the resting rules have placed it.
-    await page
-      .locator('[data-slot=collapsible-panel]')
-      .evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+    // clamp the body's scroll off a rest after the resting rules have placed it. An animation
+    // the panel cancels and restarts rejects its `finished`, so wait out whichever runs next.
+    await page.locator('[data-slot=collapsible-panel]').evaluate(async (el) => {
+      for (let round = 0; round < 5; round += 1) {
+        const running = el
+          .getAnimations()
+          .filter((animation) => animation.playState !== 'finished');
+        if (running.length === 0) {
+          return;
+        }
+        await Promise.allSettled(running.map((animation) => animation.finished));
+      }
+    });
     // Focus starts again on the first field, as on opening.
     await page.getByRole('combobox', { name: 'System' }).focus();
   }
@@ -678,5 +687,67 @@ test('the task edit sheet opens on Title with the caret after the saved title, n
     };
   });
   expect(caret).toStrictEqual({ end: caret.length, length: caret.length, start: caret.length });
+  await context.close();
+});
+
+// A PageDown's smooth scroll runs on after the next Tab: Chromium focuses Description
+// early in that scroll, where it shows whole, and then carries the body on past it. A
+// script's write does not cancel a keyboard smooth scroll, so the body re-rests the
+// focused field once the scroll settles.
+test('a Tab during a PageDown’s smooth scroll leaves the newly focused field whole on a rest, at 1280x600', async ({
+  browser,
+}) => {
+  const { context, page } = await openAsShown(browser, 'project', { height: 600, width: 1280 });
+  await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('PageDown');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('textbox', { name: /Description/ })).toBeFocused();
+  await page.waitForTimeout(450);
+  const at = await placement(page);
+  expect(at.inBody).toBe(true);
+  expect(at.above).toBeLessThanOrEqual(0.5);
+  expect(at.below).toBeLessThanOrEqual(0.5);
+  expect(await cutBlocks(page)).toEqual([]);
+  await context.close();
+});
+
+// Typing into the newly focused field keeps the check: the scroll still settles past it.
+test('typing after a Tab during a PageDown’s smooth scroll still leaves the field whole on a rest, at 1280x600', async ({
+  browser,
+}) => {
+  const { context, page } = await openAsShown(browser, 'project', { height: 600, width: 1280 });
+  await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('PageDown');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('a');
+  await expect(page.getByRole('textbox', { name: /Description/ })).toBeFocused();
+  await page.waitForTimeout(450);
+  const at = await placement(page);
+  expect(at.inBody).toBe(true);
+  expect(at.above).toBeLessThanOrEqual(0.5);
+  expect(at.below).toBeLessThanOrEqual(0.5);
+  await context.close();
+});
+
+// A scroll key that scrolls nothing (Home in a text field) arms nothing: a later
+// script's scroll is left where it ends.
+test('a scroll key that moves nothing leaves a later scroll alone, at 1280x600', async ({
+  browser,
+}) => {
+  const { context, page } = await openAsShown(browser, 'project', { height: 600, width: 1280 });
+  await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
+  await page.keyboard.press('Home');
+  // The operator's pace: the key has found nothing to scroll before the next one.
+  await page.waitForTimeout(250);
+  await page.keyboard.press('Tab');
+  const body = page.locator('[data-slot=form-sheet-body]');
+  const end = await body.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+    return element.scrollHeight - element.clientHeight;
+  });
+  await page.waitForTimeout(450);
+  expect(await bodyScroll(page)).toBeGreaterThanOrEqual(end - 1);
   await context.close();
 });
