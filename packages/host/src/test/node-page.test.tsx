@@ -676,6 +676,10 @@ describe('container page (MMR-450)', () => {
         'true',
       );
       expect(screen.queryByText(QUIET)).toBeNull();
+      // The composer sits above the days, so a hairline closes it off (MMR-847).
+      expect(screen.getByRole('tabpanel').querySelectorAll('.border-t.border-line')).toHaveLength(
+        1,
+      );
     });
 
     it('opens on the tab its URL names, as on a reload, and Work takes the parameter back out', async () => {

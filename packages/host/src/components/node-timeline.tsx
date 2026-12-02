@@ -241,7 +241,7 @@ export function RecordTimeline({
         <AnnotationComposer nodeId={nodeId} offline={offline} />
       </div>
       {pending && <Skeleton className="mb-3 h-12 w-full" />}
-      <DayFolds days={days} cap={Number.POSITIVE_INFINITY} thread />
+      <DayFolds days={days} cap={Number.POSITIVE_INFINITY} thread ruled />
     </div>
   );
 }
