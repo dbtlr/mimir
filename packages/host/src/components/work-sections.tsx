@@ -45,9 +45,15 @@ export function Empty({ lead, children }: { lead: string; children?: ReactNode }
  * confirm keeps the run it opened on, so a poll that swaps the running run
  * while it is open cannot redirect the stop. The confirm lives outside the
  * row's actions and its section renders it, so a refusal stays readable after a
- * refresh hides the button or removes the row of a run that just ended.
+ * refresh hides the button or removes the row of a run that just ended. The
+ * button names its task in `data-run-stop`, and `returnFocus` finds where the
+ * confirm sends focus for that task once the button that opened it is gone or
+ * moved (MMR-806).
  */
-export function useRowStop(run: AgentRun | undefined): { button: ReactNode; dialog: ReactNode } {
+export function useRowStop(
+  run: AgentRun | undefined,
+  returnFocus?: (task: string) => HTMLElement | null,
+): { button: ReactNode; dialog: ReactNode } {
   const [target, setTarget] = useState<StopTarget | null>(null);
   const button =
     run?.cancellable === true ? (
@@ -55,6 +61,7 @@ export function useRowStop(run: AgentRun | undefined): { button: ReactNode; dial
         size="sm"
         variant="destructiveOutline"
         aria-label={`Stop run on ${run.task}`}
+        data-run-stop={run.task}
         title="Stop run"
         className={cn('min-w-8 px-2', PHONE_TOUCH_TARGET, 'max-md:min-w-11')}
         onClick={() => {
@@ -68,6 +75,7 @@ export function useRowStop(run: AgentRun | undefined): { button: ReactNode; dial
     target === null ? null : (
       <StopRunDialog
         target={target}
+        finalFocus={returnFocus === undefined ? undefined : () => returnFocus(target.task)}
         onClose={() => {
           setTarget(null);
         }}

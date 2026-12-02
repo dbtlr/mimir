@@ -6,7 +6,7 @@ import { useStartTask } from '../api/node-mutations';
 import { needsYouId } from '../api/view-queries';
 import type { FrontierTask, ReviewReport, ShippedTask, WorkReport } from '../api/view-queries';
 import type { AgentRun } from '../lib/agent-card';
-import { useFocusHandoff } from '../lib/focus-main';
+import { focusPage, useFocusHandoff } from '../lib/focus-main';
 import { lastSevenDays, weekday } from '../lib/home';
 import { nodeLink } from '../lib/record-url';
 import {
@@ -26,7 +26,7 @@ import { allTasksLink, presetLink } from '../lib/task-list';
 import { ago, relativeTime } from '../lib/time';
 import { dayOf } from '../lib/work-page';
 import { MinuteSection, NowSection, ShippedSection } from './home-sections';
-import type { NowAgent } from './home-sections';
+import type { NowAgent, NowHandle } from './home-sections';
 import { settle } from './needs-you-cards';
 import { NeedsYouDeck } from './needs-you-deck';
 import { needsYouCards } from './needs-you-deck-model';
@@ -365,7 +365,12 @@ export function ScopedWork({
   const { tree, review, reviewFailed, findings, agentRun } = reads;
   const { scope } = work;
   const isProject = scope.kind === 'project';
-  const stop = useRowStop(agentRun ?? undefined);
+  // Stop's confirm returns focus through Now, which knows where the run's Stop, card, or row is now.
+  const nowSection = useRef<NowHandle>(null);
+  const stop = useRowStop(
+    agentRun ?? undefined,
+    (task) => nowSection.current?.stopLanding(task) ?? focusPage(),
+  );
   const needsYou = useMemo(() => work.needsYou.map(needsYouId), [work.needsYou]);
   // Until the review lands, the work read's own needs-you rows say whether the deck will hold any.
   const cards =
@@ -421,6 +426,7 @@ export function ScopedWork({
             rows={now}
             seeAll={presetLink(projectKey, 'in-flight', container)}
             agent={agent}
+            handle={nowSection}
           />
           <UpNextSection
             next={next}

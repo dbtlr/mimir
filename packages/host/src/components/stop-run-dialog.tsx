@@ -4,6 +4,7 @@ import { useCancelGroom } from '../api/agent-queries';
 import type { GroomCancelResult } from '../api/fns/agent';
 import { cancelAnswerText, formatTokens } from '../lib/agent-card';
 import { DestructiveConfirm } from './patterns/destructive-confirm';
+import type { FinalFocus } from './patterns/opener';
 
 /*
  * Stopping an agent run (ADR 0041's cancel refinement, MMR-635): the confirm
@@ -24,7 +25,16 @@ type Refusal = Exclude<GroomCancelResult, { state: 'cancelling' }>;
  * while it is open: closing unmounts the whole dialog, so each opening starts
  * with the question.
  */
-export function StopRunDialog({ target, onClose }: { target: StopTarget; onClose: () => void }) {
+export function StopRunDialog({
+  target,
+  onClose,
+  finalFocus,
+}: {
+  target: StopTarget;
+  onClose: () => void;
+  /** Where focus goes on close, for a caller whose Stop may be gone or moved by then. */
+  finalFocus?: FinalFocus;
+}) {
   const [refusal, setRefusal] = useState<Refusal | undefined>();
   const stop = useCancelGroom((answer) => {
     if (answer.state === 'cancelling') {
@@ -37,6 +47,7 @@ export function StopRunDialog({ target, onClose }: { target: StopTarget; onClose
     <DestructiveConfirm
       open
       onClose={onClose}
+      finalFocus={finalFocus}
       title={`Stop the agent on ${target.task}?`}
       cancelLabel="Keep running"
       commitLabel="Stop run"

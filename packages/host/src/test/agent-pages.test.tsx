@@ -299,6 +299,37 @@ describe('Now on the work page', () => {
     ).resolves.toBeInTheDocument();
   });
 
+  // ADR 0019: focus never falls to the page body. Chromium proves the landing (e2e/now-stop-focus.test.ts).
+  it('returns the confirm’s focus to the run’s card when the run ended under it', async () => {
+    serveShell({ trees: { MMR: TREE } });
+    serveNodes({ nodes: [PROJECT] });
+    serveViews({
+      projects: {
+        MMR: engineWork({
+          now: [nowRow({ id: 'MMR-640', status: 'queued', title: 'Show each clone’s last sync' })],
+        }),
+      },
+    });
+    const state = serveAgent({
+      activity: runningActivity({ cancellable: true }, 'Show each clone’s last sync'),
+    });
+    await renderRoute(consoleRoutes, '/p/MMR', quietClient());
+    await userEvent.click(await screen.findByRole('button', { name: 'Stop run on MMR-640' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Stop the agent on MMR-640?' });
+    // Another tab stopped the run and it ended: the poll reads no run, and Stop leaves the card.
+    state.activity = { running: null };
+    await vi.advanceTimersByTimeAsync(10_500);
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', { hidden: true, name: 'Stop run on MMR-640' }),
+      ).toBeNull();
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Keep running' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Show each clone’s last sync' })).toHaveFocus();
+    });
+  });
+
   it('marks a stopping run with a badge and its meta, and offers no button', async () => {
     await openProject(runningActivity({ stopping: true }));
     const { row } = await rowOf('Show each clone’s last sync time');
