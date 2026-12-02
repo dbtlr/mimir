@@ -245,3 +245,108 @@ test.describe('the normal case', () => {
     });
   }
 });
+
+/*
+ * Text size (DESIGN.md, Preview panel; MMR-839): the reason, the fact values,
+ * and Close grow with the operator's text size. At 200% text a fixed line
+ * height leaves the lines of 32px glyphs 25 apart, so they overlap; a relative
+ * one keeps them apart. At the usual text size the numbers stay DESIGN.md's.
+ */
+const DESKTOP = { height: 900, width: 1280 };
+
+type TextMeasure = { font: number; line: number; overlaps: string[] };
+
+/**
+ * The computed font size and line height of the first element `selector`
+ * matches in the panel, and every pair of its glyph boxes on different lines
+ * that overlap: each text node's line fragments, from a Range, against every
+ * other's.
+ */
+async function measureText(panel: Locator, selector: string): Promise<TextMeasure> {
+  return panel
+    .locator(selector)
+    .first()
+    .evaluate((element) => {
+      const style = getComputedStyle(element);
+      const boxes: { text: string; box: DOMRect }[] = [];
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        if ((node.textContent ?? '').trim() === '') {
+          continue;
+        }
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const box of range.getClientRects()) {
+          boxes.push({ box, text: (node.textContent ?? '').slice(0, 20) });
+        }
+      }
+      const overlaps: string[] = [];
+      for (const [index, a] of boxes.entries()) {
+        for (const b of boxes.slice(index + 1)) {
+          const otherLine = Math.abs(a.box.top - b.box.top) > 2;
+          const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+          const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+          if (otherLine && across > 0 && down > 0.5) {
+            overlaps.push(`"${a.text}" and "${b.text}" by ${down.toFixed(1)}`);
+          }
+        }
+      }
+      return {
+        font: Number.parseFloat(style.fontSize),
+        line: Number.parseFloat(style.lineHeight),
+        overlaps,
+      };
+    });
+}
+
+for (const [name, viewport, closeSize, glyphSize, closeRight] of [
+  ['the desktop panel', DESKTOP, 36, 18, 22],
+  ['the bottom sheet', PORTRAIT, 44, 20, 8],
+] as const) {
+  for (const [scale, query] of [
+    [1, ''],
+    [2, 'text=200'],
+  ] as const) {
+    test.describe(`${name} at ${String(scale * 100)}% text`, () => {
+      test('sets the reason and the fact values in line heights that scale with the text', async ({
+        page,
+      }) => {
+        const panel = await openPreview(page, viewport, query);
+        const reason = await measureText(panel, '[data-slot="preview-reason"]');
+        expect(reason).toEqual({ font: 16 * scale, line: 25 * scale, overlaps: [] });
+        const facts = panel.locator('[data-slot="preview-fact"] dd');
+        await expect(facts).toHaveCount(5);
+        for (let index = 0; index < 5; index += 1) {
+          const value = await measureText(
+            panel,
+            `[data-slot="preview-fact"]:nth-child(${String(index + 1)}) dd`,
+          );
+          expect(value).toEqual({ font: 14 * scale, line: 22 * scale, overlaps: [] });
+        }
+      });
+
+      test('sizes Close and its glyph with the text, centred on the status line', async ({
+        page,
+      }) => {
+        const panel = await openPreview(page, viewport, query);
+        const hit = await close(page).boundingBox();
+        const glyph = await close(page).locator('svg').boundingBox();
+        const sheet = await panel.boundingBox();
+        const status = await header(panel).locator('> div').first().boundingBox();
+        const statusLine = await header(panel)
+          .locator('> div')
+          .first()
+          .evaluate((element) => Number.parseFloat(getComputedStyle(element).lineHeight));
+        if (hit === null || glyph === null || sheet === null || status === null) {
+          throw new Error('No box to measure');
+        }
+        expect(hit.width).toBeCloseTo(closeSize * scale, 0);
+        expect(hit.height).toBeCloseTo(closeSize * scale, 0);
+        expect(glyph.width).toBeCloseTo(glyphSize * scale, 0);
+        expect(glyph.height).toBeCloseTo(glyphSize * scale, 0);
+        expect(sheet.x + sheet.width - (hit.x + hit.width)).toBeCloseTo(closeRight * scale, 0);
+        expect(hit.y + hit.height / 2).toBeCloseTo(status.y + statusLine / 2, 0);
+      });
+    });
+  }
+}
