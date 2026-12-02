@@ -31,7 +31,7 @@ import { BLOCK_PROPS } from './form-block';
 import { useFinalFocus } from './opener';
 import type { FinalFocus } from './opener';
 import { useOpening } from './opening';
-import { RecordPicker } from './record-picker';
+import { MultiRecordPicker, RecordPicker } from './record-picker';
 import { useScrollCue } from './scroll-cue';
 import { SHEET_FOOTER_CLASS, SheetBody, SheetClose } from './sheet-chrome';
 
@@ -258,7 +258,7 @@ export function FormSheet({
               <p
                 id={noteId}
                 className={cn(
-                  'basis-full text-meta leading-5 md:mr-auto md:basis-auto md:pr-4',
+                  'basis-full text-meta leading-5 text-pretty md:mr-auto md:basis-auto md:pr-4',
                   noteTone === 'error' ? 'text-status-blocked-foreground' : 'text-ink-dim',
                 )}
               >
@@ -456,6 +456,15 @@ export function FormProseEditor({ preview, className, ...props }: FormProseEdito
 export function FormRecordPicker({ disabled, ...props }: ComponentProps<typeof RecordPicker>) {
   const busy = useFormSheetBusy();
   return <RecordPicker {...props} disabled={busy || disabled} />;
+}
+
+/** A picker of several records that holds its chips and search while the sheet commits. */
+export function FormMultiRecordPicker({
+  disabled,
+  ...props
+}: ComponentProps<typeof MultiRecordPicker>) {
+  const busy = useFormSheetBusy();
+  return <MultiRecordPicker {...props} disabled={busy || disabled} />;
 }
 
 /**

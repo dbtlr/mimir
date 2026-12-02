@@ -139,10 +139,6 @@ function smallLiterals(text: string): string[] {
  * and a stale allowance fails too.
  */
 const DECORATION: Record<string, { count: number; why: string }> = {
-  'components/authoring-sheet.tsx': {
-    count: 2,
-    why: 'the › after the home label and the ▾ picker chevron',
-  },
   'components/crumbs.tsx': { count: 1, why: 'the › separators between crumbs' },
   'components/decisions-walkthrough/rail.tsx': {
     count: 1,
@@ -201,10 +197,12 @@ function fixedLeadings(text: string): string[] {
 }
 
 /**
- * Files allowed a fixed number of px line heights, written before the rule
- * (MMR-839). The count is exact, as DECORATION's is, so a new one fails and a
- * fixed one must leave the list. Most pair a fixed `text-[15px]`, so their
- * lines keep apart but do not grow; the rest set rem text and overlap at 200%.
+ * Files allowed a fixed number of px line heights: those written before the
+ * rule (MMR-839), and a line beside a fixed `text-[15px]`, which by design does
+ * not grow either (MMR-846's chip input). The count is exact, as DECORATION's
+ * is, so a new one fails and a fixed one must leave the list. Most pair a fixed
+ * `text-[15px]`, so their lines keep apart but do not grow; the rest set rem
+ * text and overlap at 200% (MMR-851).
  */
 const FIXED_LEADING_KNOWN: Record<string, { count: number; why: string }> = {
   'components/browser-list.tsx': { count: 1, why: 'beside a fixed text-[15px]: does not grow' },
@@ -243,6 +241,10 @@ const FIXED_LEADING_KNOWN: Record<string, { count: number; why: string }> = {
   'components/task-page.tsx': {
     count: 1,
     why: '"No description." in text-body (rem), one line',
+  },
+  'components/ui/combobox.tsx': {
+    count: 1,
+    why: 'the form-size chip input beside a fixed text-[15px], as the Input: does not grow',
   },
   'components/ui/input.tsx': { count: 1, why: 'beside a fixed text-[15px]: does not grow' },
   'components/ui/select.tsx': { count: 1, why: 'beside a fixed text-[15px]: does not grow' },

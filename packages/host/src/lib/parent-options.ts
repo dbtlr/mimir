@@ -10,7 +10,7 @@ export type ParentOption = {
 /** What the authoring sheet can create (projects have their own sheet, MMR-230). */
 export type AuthoringType = 'task' | 'phase' | 'initiative';
 
-/** A legal home for the type being authored; `openEnded` feeds the ∞ marker. */
+/** A legal home for the type being authored; `openEnded` picks the bug's suggested standing home. */
 export type HomeOption = {
   openEnded: boolean;
 } & ParentOption;

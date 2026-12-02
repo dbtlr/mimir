@@ -5,12 +5,17 @@ import { cn } from '../../lib/cn';
 import {
   Combobox,
   ComboboxButton,
+  ComboboxChip,
+  ComboboxChipRemove,
+  ComboboxChips,
+  ComboboxChipsInput,
   ComboboxContent,
   ComboboxEmpty,
   ComboboxGroup,
   ComboboxGroupLabel,
   ComboboxInput,
   ComboboxItem,
+  ComboboxLabel,
   ComboboxList,
   ComboboxPlainTrigger,
 } from '../ui/combobox';
@@ -25,6 +30,7 @@ import {
   CommandList,
 } from '../ui/command';
 import { Dialog, DialogBackdrop, DialogClose, DialogContent } from '../ui/dialog';
+import { FieldOptional, FORM_PROSE_CLASS } from '../ui/field';
 import { ArrowDownIcon, ArrowUpIcon, CommandKeyIcon, EnterKeyIcon } from '../ui/icons';
 import { BLOCK_PROPS } from './form-block';
 import { useFinalFocus } from './opener';
@@ -37,6 +43,9 @@ import { useScrollCue } from './scroll-cue';
  *
  * - `RecordPicker`, a form's field: a 44px control showing the chosen record's
  *   key and title, which opens a Combobox popup with its search box inside.
+ * - `MultiRecordPicker`, a form's field for several records (a task's Depends
+ *   on): the chosen keys as chips in a 44px box whose text searches, as
+ *   the caller answers it, for more.
  * - `RecordSwitcher`, a picker anchored to a header button (the project
  *   switcher): a Combobox with its search box in the popup, over rows the
  *   caller draws, with a key that acts on the highlighted row.
@@ -64,6 +73,8 @@ export type RecordPickerProps = {
   /** The line shown when nothing matches the search. */
   emptyText: string;
   disabled?: boolean;
+  /** Help 8 below, only for a surprising choice: New task's suggested home for a bug. */
+  help?: ReactNode;
   /** What went wrong with the choice (a move that failed): the edge turns invalid and the error stands 8 below. */
   error?: ReactNode;
 };
@@ -128,12 +139,15 @@ export function RecordPicker({
   searchLabel,
   emptyText,
   disabled = false,
+  help,
   error,
 }: RecordPickerProps) {
   const labelId = useId();
   const valueId = useId();
   const errorId = useId();
+  const helpId = useId();
   const failed = error !== undefined && error !== null;
+  const helpedId = !failed && help !== undefined && help !== null ? helpId : undefined;
   const [query, setQuery] = useState('');
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
   const returnFocus = useRef(false);
@@ -183,7 +197,7 @@ export function RecordPicker({
           aria-labelledby={`${labelId} ${valueId}`}
           aria-haspopup="listbox"
           aria-invalid={failed ? true : undefined}
-          aria-describedby={failed ? errorId : undefined}
+          aria-describedby={failed ? errorId : helpedId}
         >
           {chosen === undefined ? (
             <span id={valueId} className="text-ink-dim">
@@ -231,7 +245,121 @@ export function RecordPicker({
           {error}
         </p>
       )}
+      {helpedId !== undefined && (
+        <p id={helpedId} className={FORM_PROSE_CLASS}>
+          {help}
+        </p>
+      )}
     </div>
+  );
+}
+
+export type MultiRecordPickerProps = {
+  /** The field's label, which names the search box. */
+  label: string;
+  /** Marks the field optional, beside its label. */
+  optional?: boolean;
+  /** Help 8 below the box, only for behavior its label does not say. */
+  help?: ReactNode;
+  /** The chosen records, in the order they were chosen. */
+  value: readonly PickerRecord[];
+  onValueChange: (records: PickerRecord[]) => void;
+  /** The box's text. The caller searches by it; each choice clears it. */
+  query: string;
+  onQueryChange: (query: string) => void;
+  /** The records the caller found for `query`, shown as given; a chosen one carries the check. */
+  records: readonly PickerRecord[];
+  /** `records` answer an older query, or none yet: the popup says so in place of `emptyText`. */
+  searching?: boolean;
+  /** The line shown when nothing matches the search. */
+  emptyText: string;
+  disabled?: boolean;
+};
+
+/**
+ * Several records found by search (a task's Depends on): a multiple Combobox
+ * whose chosen keys sit as chips in the box, before the text that searches.
+ * The list opens while the box holds text; choosing a row toggles it and
+ * clears the text, Backspace in the empty box removes the last chip, and each
+ * chip's remove names its key.
+ */
+export function MultiRecordPicker({
+  label,
+  optional = false,
+  help,
+  value,
+  onValueChange,
+  query,
+  onQueryChange,
+  records,
+  searching = false,
+  emptyText,
+  disabled = false,
+}: MultiRecordPickerProps) {
+  const helpId = useId();
+  const [open, setOpen] = useState(false);
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const known = new Map([...records, ...value].map((record) => [record.id, record]));
+  const hasHelp = help !== undefined && help !== null;
+  return (
+    <Combobox
+      multiple
+      value={value.map((record) => record.id)}
+      disabled={disabled}
+      filter={false}
+      autoHighlight
+      query={query}
+      onQueryChange={(next) => {
+        onQueryChange(next);
+      }}
+      open={open && query.trim() !== ''}
+      onOpenChange={(next) => {
+        setOpen(next);
+      }}
+      itemToLabel={(id) => id}
+      onValueChange={(ids) => {
+        onValueChange(ids.flatMap((id) => known.get(id) ?? []));
+      }}
+    >
+      <div {...BLOCK_PROPS} className={cn(BLOCK_PROPS.className, 'flex flex-col gap-2')}>
+        <ComboboxLabel className="flex items-baseline">
+          {label}
+          {optional && <FieldOptional />}
+        </ComboboxLabel>
+        <ComboboxChips ref={setBox} size="field">
+          {value.map((record) => (
+            <ComboboxChip key={record.id} value={record.id} size="field">
+              <span className="font-mono [font-size-adjust:var(--mono-adjust)]">{record.id}</span>
+              <ComboboxChipRemove size="field" aria-label={`Remove ${record.id}`} />
+            </ComboboxChip>
+          ))}
+          <ComboboxChipsInput size="field" aria-describedby={hasHelp ? helpId : undefined} />
+        </ComboboxChips>
+        {hasHelp && (
+          <p id={helpId} className={FORM_PROSE_CLASS}>
+            {help}
+          </p>
+        )}
+      </div>
+      {/* With rows to show, at least three rows tall (44 on a phone, 32 from md), so
+          a box low in the form opens its list above itself rather than into a
+          sliver under it; an empty or searching list keeps its own height (MMR-846). */}
+      <ComboboxContent
+        anchor={box}
+        className={cn(
+          'gap-1 border-ink-faint bg-well-800 p-1 light:shadow-menu',
+          records.length > 0 && !searching && 'min-h-37 md:min-h-32',
+        )}
+      >
+        <ComboboxEmpty>
+          {(records.length === 0 || searching) && (searching ? 'Searching…' : emptyText)}
+        </ComboboxEmpty>
+        <ComboboxList>
+          {/* The last search's rows hide while the next runs, so none is picked stale. */}
+          {!searching && records.map((record) => <PickerRow key={record.id} record={record} />)}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   );
 }
 
