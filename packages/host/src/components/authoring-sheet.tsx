@@ -1,11 +1,10 @@
-import type { EngineNode, Priority, SeedKind, Size } from '@mimir/contract';
+import type { Priority, SeedKind, Size } from '@mimir/contract';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { tasksQuery } from '../api/browse-queries';
-import type { DepCandidate } from '../api/browse-queries';
 import { DEPEND_OFFLINE, useCreateNode, useDepend } from '../api/node-mutations';
 import type { CreateNodeInput, CreatedNode } from '../api/node-mutations';
 import { usePromoteSeed } from '../api/seed-mutations';
@@ -14,7 +13,7 @@ import { projectsQuery, treeQuery } from '../api/shell-queries';
 import { cn } from '../lib/cn';
 import { useBrowserOnline } from '../lib/connectivity';
 import { homeOptions } from '../lib/parent-options';
-import type { AuthoringType } from '../lib/parent-options';
+import type { AuthoringType, HomeOption } from '../lib/parent-options';
 import { projectKeyOf } from '../lib/project-key';
 import { nodeLink } from '../lib/record-url';
 import { BLOCK_PROPS } from './patterns/form-block';
@@ -23,16 +22,17 @@ import {
   FormField,
   FormGroup,
   FormGrowTextArea,
+  FormMultiRecordPicker,
+  FormRecordPicker,
   FormSheet,
   FormTextInput,
 } from './patterns/form-sheet';
 import { toast } from './patterns/notice';
 import { useOpeningKey } from './patterns/opening';
+import type { PickerRecord } from './patterns/record-picker';
+import { TagsField } from './record-edit-fields';
 import { PriorityField, SizeField } from './signal-fields';
-import { FIELD_LABEL_CLASS, FORM_PROSE_CLASS } from './ui/field';
-import { CloseIcon } from './ui/icons';
 import { SegmentedControl } from './ui/segmented-control';
-import { StatusDot } from './ui/status-dot';
 
 const TYPE_OPTIONS = [
   { label: 'Task', value: 'task' },
@@ -41,15 +41,23 @@ const TYPE_OPTIONS = [
 ] as const satisfies readonly { label: string; value: AuthoringType }[];
 
 const SEARCH_DEBOUNCE_MS = 250;
-const DEP_HELPER =
-  "this task won't read ready until its prerequisites are done — inherited by any children";
+const DEP_CANDIDATES = 8;
+const DEP_HELP = "This task won't read ready until these are done.";
 
 /** The hairline field shell (mock 19a's .16 border on the page well). */
 const FIELD_SHELL = 'rounded-[9px] border border-line-bright bg-well-900';
 
-/** DOM id for a dep-results option — the combobox's aria-activedescendant target. */
-function depOptionDomId(id: string) {
-  return `authoring-dep-option-${id}`;
+/** A home as the Record picker lists it: initiatives, then phases, as Edit task's Parent does. */
+function homeRecords(homes: readonly HomeOption[]): PickerRecord[] {
+  const records = homes.map((home) => ({
+    group: home.type === 'initiative' ? 'Initiatives' : 'Phases',
+    id: home.id,
+    title: home.label,
+  }));
+  return [
+    ...records.filter((record) => record.group === 'Initiatives'),
+    ...records.filter((record) => record.group === 'Phases'),
+  ];
 }
 
 /** MMR-248 seam: the promote flow pre-fills these without forking the sheet. */
@@ -93,9 +101,10 @@ export type AuthoringSheetProps = {
 
 /**
  * The authoring sheet (Meridian 19a, MMR-227) — one create surface for
- * task / phase / initiative behind a type selector, with a project-spanning
- * HOME picker, always-visible markdown description, and a DEPENDS-ON chip
- * field, in the Form sheet (ADR 0019, MMR-736; MMR-819). Nodes are born
+ * task / phase / initiative behind a type selector, with Parent (and Project only with no project scope)
+ * Record pickers, always-visible markdown description, and Depends on as a
+ * Record picker of several tasks, in the Form sheet (ADR 0019, MMR-736;
+ * MMR-819; MMR-846). Every field holds while a commit runs. Nodes are born
  * `new`; no status control exists here (ADR 0019 §5). "Create & open", the
  * sheet's second commit, lands on the new node's page.
  * Deps apply post-create (`/depend`) — accepted non-atomicity: on a depend
@@ -125,17 +134,12 @@ function AuthoringForm({
     prefill?.home !== undefined ? projectKeyOf(prefill.home) : (projectKey ?? ''),
   );
   const [parentPick, setParentPick] = useState(prefill?.home ?? '');
-  const [homeOpen, setHomeOpen] = useState(false);
-  const [deps, setDeps] = useState<DepCandidate[]>([]);
+  const [deps, setDeps] = useState<PickerRecord[]>([]);
   const [depSearch, setDepSearch] = useState('');
   const [depQ, setDepQ] = useState('');
-  const [depActive, setDepActive] = useState(0);
-  const [depsOpen, setDepsOpen] = useState(false);
   const [priority, setPriority] = useState<Priority | null>(null);
   const [size, setSize] = useState<Size | null>(null);
-  // Raw tag text (MMR-257): parsing never rewrites what is typed mid-typing.
-  const [tagsText, setTagsText] = useState('');
-  const [tagEntryOpen, setTagEntryOpen] = useState(false);
+  const [tags, setTags] = useState<string[]>([]);
   const [createAnother, setCreateAnother] = useState(false);
   // Partial-failure marker: the node a prior submit created whose depend
   // failed — the next submit retries the attach instead of re-creating.
@@ -155,8 +159,15 @@ function AuthoringForm({
 
   const projects = useQuery({ ...projectsQuery, enabled: open });
   const projectItems = projects.data ?? [];
-  const projKey = projectPick !== '' ? projectPick : (projectItems[0]?.id ?? '');
-  const projTitle = projectItems.find((p) => p.id === projKey)?.title ?? projKey;
+  // A task never moves to another project: opened in one (its page, the jump palette
+  // inside it, a seed's, a prefilled parent's), the sheet takes that project, even one
+  // that arrives after it opened, names it in its context line, and offers no Project
+  // field. Only an opening with no project scope chooses one, the first listed by default.
+  const fixedProject = prefill?.home !== undefined ? projectKeyOf(prefill.home) : projectKey;
+  const projectFixed = fixedProject !== undefined;
+  const projKey = fixedProject ?? (projectPick !== '' ? projectPick : (projectItems[0]?.id ?? ''));
+  const projName = projectItems.find((p) => p.id === projKey)?.title;
+  const projTitle = projName ?? projKey;
 
   const tree = useQuery({
     ...treeQuery(projKey),
@@ -188,7 +199,6 @@ function AuthoringForm({
     }
     const t = setTimeout(() => {
       setDepQ(depSearch);
-      setDepActive(0);
     }, SEARCH_DEBOUNCE_MS);
     return () => {
       clearTimeout(t);
@@ -207,24 +217,20 @@ function AuthoringForm({
     ...tasksQuery({ q: depQ }),
     enabled: type === 'task' && depQ.trim() !== '',
   });
+  // A chosen task leaves the list, so it does not crowd out the other matches.
   const depOptions = (depQuery.data ?? [])
-    .filter((n) => !deps.some((d) => d.id === n.id))
-    .slice(0, 8);
-  const depListOpen = type === 'task' && depSearch.trim() !== '' && depQ.trim() !== '';
-  const depActiveOption = depOptions[depActive] ?? depOptions[0];
-
-  function closePopupOnEscape() {
-    if (homeOpen) {
-      setHomeOpen(false);
-      return true;
-    }
-    if (depListOpen) {
-      setDepSearch('');
-      setDepQ('');
-      return true;
-    }
-    return false;
-  }
+    .filter(({ id }) => !deps.some((dep) => dep.id === id))
+    .slice(0, DEP_CANDIDATES)
+    .map(({ id, title: depTitle }) => ({ id, title: depTitle }));
+  // Searching while the typed text runs ahead of the read, or the read has no answer yet;
+  // a background refetch of the same search keeps its rows (MMR-846).
+  const depSearching =
+    depSearch !== depQ || (depQ.trim() !== '' && depQuery.isPending && !depQuery.isPaused);
+  // A search paused offline with nothing read yet waits for the connection, not a reply.
+  const depEmpty =
+    depQuery.isPaused && depQuery.data === undefined
+      ? "You're offline, so tasks can't be searched."
+      : 'No open tasks match.';
 
   const create = useCreateNode();
   // MMR-273: create mode has no other narrator for a depend failure, so the
@@ -233,14 +239,11 @@ function AuthoringForm({
   // silencing the hook here is what keeps that outcome to one toast, not two.
   const depend = useDepend({ silent: promote !== undefined });
   const promoteSeed = usePromoteSeed(promote?.seedId ?? '');
-  // The Form sheet holds both commits while one runs, so this is the form alone.
+  // The Form sheet holds both commits while one runs, so this is the form alone. A retry
+  // attaches to the task already saved, so the form's Parent no longer decides it.
   const canCreate =
-    offline !== true && !homesPending && title.trim() !== '' && effectiveParent !== '';
-
-  const tags = tagsText
-    .split(',')
-    .map((t) => t.trim())
-    .filter((t) => t.length > 0);
+    offline !== true &&
+    (created !== null || (!homesPending && title.trim() !== '' && effectiveParent !== ''));
 
   // The shared signal assembly (MMR-248) — description/tags plus the task-only
   // priority/size — folded onto whichever payload (create or promote) so the two
@@ -339,8 +342,7 @@ function AuthoringForm({
     setDepQ('');
     setPriority(null);
     setSize(null);
-    setTagsText('');
-    setTagEntryOpen(false);
+    setTags([]);
     setTitleFocusTick((n) => n + 1);
   }
 
@@ -380,43 +382,21 @@ function AuthoringForm({
     }
   }
 
-  function pickDep(n: DepCandidate | undefined) {
-    if (n === undefined) {
-      return;
-    }
-    setDeps((d) => [...d, n]);
-    setDepSearch('');
-    setDepQ('');
-    setDepActive(0);
-  }
-
-  function handleDepKey(e: KeyboardEvent<HTMLInputElement>) {
-    if (!depListOpen || depOptions.length === 0) {
-      // Enter mid-search must not fire Create with a half-typed dependency.
-      if (e.key === 'Enter' && depSearch.trim() !== '') {
-        e.preventDefault();
-      }
-      return;
-    }
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setDepActive((i) => Math.min(i + 1, depOptions.length - 1));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setDepActive((i) => Math.max(i - 1, 0));
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      pickDep(depActiveOption);
-    }
-  }
-
   return (
     <FormSheet
       open={open}
       onClose={() => onOpenChange(false)}
-      onEscape={closePopupOnEscape}
       title={promote !== undefined ? 'Promote seed' : `New ${type}`}
-      context={context}
+      context={
+        context ??
+        (projectFixed && projKey !== '' ? (
+          <>
+            <span className="font-mono">{projKey}</span>
+            {/* The key alone until the project's name is read, never the key twice. */}
+            {projName === undefined ? null : ` ${projName}`}
+          </>
+        ) : undefined)
+      }
       commitLabel={submitActionLabel()}
       onCommit={() => (promote !== undefined ? handlePromote(false) : handleCreate(false))}
       secondaryCommit={{
@@ -436,7 +416,7 @@ function AuthoringForm({
     >
       <>
         {/* Retry posture (node created, deps pending) freezes everything the
-            already-created node can no longer absorb — only DEPENDS ON and the
+            already-created node can no longer absorb — only Depends on and the
             commits stay live. */}
         <fieldset
           disabled={created !== null}
@@ -464,148 +444,42 @@ function AuthoringForm({
             />
           </FormField>
 
-          {/* ── HOME — the type-governed legal-parent picker ───────────────── */}
-          <div {...BLOCK_PROPS} className={cn(BLOCK_PROPS.className, 'flex flex-col gap-2')}>
-            <span id="authoring-home-label" className={FIELD_LABEL_CLASS}>
-              Home
-            </span>
-            <div className="relative">
-              <button
-                type="button"
-                aria-labelledby="authoring-home-label"
-                aria-haspopup="listbox"
-                aria-expanded={homeOpen}
-                aria-controls="authoring-home-options"
-                onClick={() => setHomeOpen((o) => !o)}
-                className={cn(
-                  FIELD_SHELL,
-                  'flex w-full items-center gap-2 px-[13px] py-2.5 text-left transition-colors hover:border-line-bright focus-visible:outline-2 focus-visible:outline-accent',
-                )}
-              >
-                <span className="shrink-0 font-mono text-mono-id text-ink-dim">
-                  {projKey === '' ? '—' : projKey}
-                </span>
-                <span className="truncate text-meta font-medium text-ink-bright">
-                  {projKey === '' ? 'No projects' : projTitle}
-                </span>
-                {type !== 'initiative' && (
-                  <>
-                    <span aria-hidden className="text-ink-ghost">
-                      ›
-                    </span>
-                    <span className="truncate text-meta font-medium text-ink-bright">
-                      {homesPending ? 'loading…' : (pickedHome?.label ?? 'No legal home')}
-                    </span>
-                    {pickedHome?.openEnded === true && (
-                      <span
-                        className="font-mono text-mono-id text-accent-foreground"
-                        title="open-ended"
-                      >
-                        ∞
-                      </span>
-                    )}
-                    {suggestedHome !== undefined && pickedHome?.id === suggestedHome.id && (
-                      <span className="text-micro text-ink-dim">
-                        suggested — bug → standing home
-                      </span>
-                    )}
-                  </>
-                )}
-                <span aria-hidden className="ml-auto text-ink-ghost">
-                  ▾
-                </span>
-              </button>
-              {homeOpen && (
-                <>
-                  {/* click-away scrim for the picker (below the listbox, above the sheet) */}
-                  <button
-                    type="button"
-                    aria-hidden
-                    tabIndex={-1}
-                    onClick={() => setHomeOpen(false)}
-                    className="fixed inset-0 z-10 cursor-default"
-                  />
-                  <div
-                    id="authoring-home-options"
-                    role="listbox"
-                    aria-labelledby="authoring-home-label"
-                    className="absolute inset-x-0 top-full z-20 mt-1 flex max-h-64 flex-col gap-px overflow-y-auto rounded-[9px] border border-line-bright bg-well-850 p-1 shadow-2xl light:shadow-menu"
-                  >
-                    {type === 'initiative' ? (
-                      <HomeProjectOptions
-                        projectItems={projectItems}
-                        projKey={projKey}
-                        onPick={(id) => {
-                          setProjectPick(id);
-                          setParentPick('');
-                          setHomeOpen(false);
-                        }}
-                      />
-                    ) : (
-                      <>
-                        {projectItems.length > 1 && (
-                          <div className="flex flex-wrap items-center gap-1 border-b border-line px-1.5 pt-1 pb-1.5">
-                            {projectItems.map((p) => (
-                              <button
-                                key={p.id}
-                                type="button"
-                                onClick={() => {
-                                  setProjectPick(p.id);
-                                  setParentPick('');
-                                }}
-                                className={cn(
-                                  'rounded-full px-2 py-0.5 font-mono text-micro text-ink-dim inset-ring inset-ring-line transition-colors hover:text-ink',
-                                  p.id === projKey &&
-                                    'bg-accent/12 text-accent-foreground inset-ring-accent/24',
-                                )}
-                              >
-                                {p.id}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                        {homesPending && (
-                          <p className="px-2 py-1.5 text-xs text-ink-dim">loading…</p>
-                        )}
-                        {!homesPending && homes.length === 0 && (
-                          <p className="px-2 py-1.5 text-xs text-ink-dim">
-                            No legal home in {projKey === '' ? 'this project' : projKey}.
-                          </p>
-                        )}
-                        {homes.map((h) => (
-                          <button
-                            key={h.id}
-                            type="button"
-                            role="option"
-                            aria-selected={h.id === effectiveParent}
-                            onClick={() => {
-                              setParentPick(h.id);
-                              setHomeOpen(false);
-                            }}
-                            className={cn(
-                              'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-meta text-ink transition-colors hover:bg-well-800 hover:text-ink-bright',
-                              h.depth === 1 && 'pl-6',
-                              h.id === effectiveParent && 'bg-accent/12 text-ink-bright',
-                            )}
-                          >
-                            <span className="truncate">{h.label}</span>
-                            {h.openEnded && (
-                              <span
-                                className="font-mono text-mono-id text-accent-foreground"
-                                title="open-ended"
-                              >
-                                ∞
-                              </span>
-                            )}
-                          </button>
-                        ))}
-                      </>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
+          {/* Parent is type-governed: an initiative lives in the project itself, a phase in an
+              initiative, a task in either. Project is a field only with no project scope. */}
+          {!projectFixed && (
+            <FormRecordPicker
+              label="Project"
+              records={projectItems.map((p) => ({ id: p.id, title: p.title }))}
+              value={projKey === '' ? null : projKey}
+              onValueChange={(id) => {
+                setProjectPick(id);
+                setParentPick('');
+              }}
+              placeholder="Choose a project…"
+              searchLabel="Find a project"
+              emptyText="No projects match."
+              disabled={created !== null}
+            />
+          )}
+          {type !== 'initiative' && (
+            <FormRecordPicker
+              label="Parent"
+              records={homeRecords(homes)}
+              value={pickedHome?.id ?? null}
+              onValueChange={setParentPick}
+              placeholder={homePlaceholder(homesPending, tree.isError, projTitle)}
+              searchLabel={type === 'phase' ? 'Find an initiative' : 'Find an initiative or phase'}
+              emptyText={
+                type === 'phase' ? 'No initiatives match.' : 'No initiatives or phases match.'
+              }
+              help={
+                suggestedHome !== undefined && pickedHome?.id === suggestedHome.id
+                  ? 'Suggested for a bug: the project’s one standing container.'
+                  : undefined
+              }
+              disabled={created !== null}
+            />
+          )}
 
           {/* ── description — always visible, markdown ok ──────────────────── */}
           <FormField
@@ -625,112 +499,38 @@ function AuthoringForm({
           </FormField>
         </fieldset>
 
-        {/* ── DEPENDS ON — chip field + task search (tasks only) ─────────── */}
-        {/* Always-visible in create mode; a collapsed disclosure in promote mode
-            (MMR-248) — the promote endpoint takes no deps, so declared blockers
-            are chained onto the spawned task after it germinates. */}
-        {type === 'task' && (
-          <div {...BLOCK_PROPS} className={cn(BLOCK_PROPS.className, 'flex flex-col gap-2')}>
-            {promote === undefined ? (
-              <label htmlFor="authoring-dep-search" className={FIELD_LABEL_CLASS}>
-                Depends on
-              </label>
-            ) : (
-              <button
-                type="button"
-                aria-expanded={depsOpen}
-                onClick={() => setDepsOpen((o) => !o)}
-                className="flex items-center gap-2 self-start rounded focus-visible:outline-2 focus-visible:outline-accent"
-              >
-                <span className={FIELD_LABEL_CLASS}>Depends on · optional</span>
-                <span aria-hidden className="text-micro text-ink-dim">
-                  {depsOpen ? '⌃' : '⌄'}
-                </span>
-              </button>
-            )}
-            {(promote === undefined || depsOpen) && (
-              <>
-                <div className="relative">
-                  <div
-                    className={cn(
-                      FIELD_SHELL,
-                      'flex flex-wrap items-center gap-1.5 px-[11px] py-2',
-                    )}
-                  >
-                    {deps.map((d) => (
-                      <span
-                        key={d.id}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-line/70 py-1 pr-1 pl-2.5 inset-ring inset-ring-line-bright"
-                      >
-                        <StatusDot status={d.status} className="size-[5px]" />
-                        <span className="font-mono text-tag text-ink-dim">{d.id}</span>
-                        <span className="max-w-48 truncate text-xs text-ink">{d.title}</span>
-                        <button
-                          type="button"
-                          aria-label={`Remove dependency ${d.id}`}
-                          onClick={() => setDeps((cur) => cur.filter((x) => x.id !== d.id))}
-                          className="-my-2.5 flex min-h-11 min-w-11 items-center justify-center rounded-full text-ink-dim transition-colors hover:text-ink-bright sm:my-0 sm:min-h-0 sm:min-w-0 sm:px-1"
-                        >
-                          <CloseIcon className="size-3 [stroke-width:2.5] md:size-3" />
-                        </button>
-                      </span>
-                    ))}
-                    <input
-                      id="authoring-dep-search"
-                      role="combobox"
-                      aria-expanded={depListOpen}
-                      aria-controls="authoring-dep-results"
-                      aria-autocomplete="list"
-                      aria-activedescendant={
-                        depListOpen && depActiveOption !== undefined
-                          ? depOptionDomId(depActiveOption.id)
-                          : undefined
-                      }
-                      value={depSearch}
-                      onChange={(e) => setDepSearch(e.target.value)}
-                      onKeyDown={handleDepKey}
-                      placeholder="search tasks…"
-                      className="min-w-32 flex-1 bg-transparent text-xs text-ink caret-accent outline-none placeholder:text-ink-dim"
-                    />
-                  </div>
-                  {depListOpen && (
-                    <div
-                      id="authoring-dep-results"
-                      role="listbox"
-                      aria-label="Matching tasks"
-                      className="absolute inset-x-0 top-full z-20 mt-1 flex max-h-56 flex-col gap-px overflow-y-auto rounded-[9px] border border-line-bright bg-well-850 p-1 shadow-2xl light:shadow-menu"
-                    >
-                      {depQuery.isPending && (
-                        <p className="px-2 py-1.5 text-xs text-ink-dim">searching…</p>
-                      )}
-                      {!depQuery.isPending && depOptions.length === 0 && (
-                        <p className="px-2 py-1.5 text-xs text-ink-dim">No tasks match.</p>
-                      )}
-                      {depOptions.map((n, i) => (
-                        <button
-                          key={n.id}
-                          id={depOptionDomId(n.id)}
-                          type="button"
-                          role="option"
-                          aria-selected={i === depActive}
-                          onClick={() => pickDep(n)}
-                          className={cn(
-                            'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left transition-colors hover:bg-well-800',
-                            i === depActive && 'bg-well-800',
-                          )}
-                        >
-                          <StatusDot status={n.status} className="size-[5px]" />
-                          <span className="font-mono text-tag text-ink-dim">{n.id}</span>
-                          <span className="truncate text-xs text-ink">{n.title}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <p className={FORM_PROSE_CLASS}>{DEP_HELPER}</p>
-              </>
-            )}
-          </div>
+        {/* Depends on, tasks only: in create mode it shows, and stays editable in the retry
+            posture; in promote mode (MMR-248) it folds, as the promote endpoint takes no deps
+            and they are chained onto the spawned task after it germinates. */}
+        {type === 'task' && promote === undefined && (
+          <FormMultiRecordPicker
+            label="Depends on"
+            optional
+            help={DEP_HELP}
+            value={deps}
+            onValueChange={setDeps}
+            query={depSearch}
+            onQueryChange={setDepSearch}
+            records={depOptions}
+            searching={depSearching}
+            emptyText={depEmpty}
+          />
+        )}
+        {type === 'task' && promote !== undefined && (
+          // Promote seed folds Depends on, as the form folds Signals (DESIGN.md, New task).
+          <FormGroup title="Depends on" optional collapsible>
+            <FormMultiRecordPicker
+              label="Tasks"
+              help={DEP_HELP}
+              value={deps}
+              onValueChange={setDeps}
+              query={depSearch}
+              onQueryChange={setDepSearch}
+              records={depOptions}
+              searching={depSearching}
+              emptyText={depEmpty}
+            />
+          </FormGroup>
         )}
 
         {/* Signals, folded behind the form's collapsible group heading. The
@@ -745,52 +545,8 @@ function AuthoringForm({
                 <PriorityField value={priority} onChange={setPriority} />
               </>
             )}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {!tagEntryOpen &&
-                tags.map((t) => (
-                  <span
-                    key={t}
-                    className="inline-flex items-center gap-1 rounded-full bg-line/70 py-0.5 pr-1 pl-2 font-mono text-tag text-ink inset-ring inset-ring-line"
-                  >
-                    {t}
-                    <button
-                      type="button"
-                      aria-label={`Remove tag ${t}`}
-                      onClick={() => setTagsText(tags.filter((x) => x !== t).join(', '))}
-                      className="-my-2.5 flex min-h-11 min-w-11 items-center justify-center rounded-full text-ink-dim transition-colors hover:text-ink-bright sm:my-0 sm:min-h-0 sm:min-w-0 sm:px-1"
-                    >
-                      <CloseIcon className="size-3 [stroke-width:2.5] md:size-3" />
-                    </button>
-                  </span>
-                ))}
-              {tagEntryOpen ? (
-                <input
-                  aria-label="Tags"
-                  // autofocus lands on the just-revealed entry, not sheet-open
-                  // oxlint-disable-next-line jsx-a11y/no-autofocus
-                  autoFocus
-                  value={tagsText}
-                  onChange={(e) => setTagsText(e.target.value)}
-                  onBlur={() => setTagEntryOpen(false)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      setTagEntryOpen(false);
-                    }
-                  }}
-                  placeholder="comma-separated tags"
-                  className={cn(FIELD_SHELL, 'px-2 py-1 font-mono text-tag text-ink outline-none')}
-                />
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setTagEntryOpen(true)}
-                  className="min-h-11 rounded-full border border-dashed border-line-bright px-2.5 py-1 font-mono text-micro text-ink-dim transition-colors hover:text-ink sm:min-h-0"
-                >
-                  + tag
-                </button>
-              )}
-            </div>
+            {/* Edit task's Tags; Create another starts it empty again. */}
+            <TagsField key={titleFocusTick} value={tags} onChange={setTags} />
           </FormGroup>
         </fieldset>
 
@@ -845,41 +601,6 @@ function AuthoringForm({
   );
 }
 
-/** The initiative case: the home IS a project — the picker collapses to project rows. */
-function HomeProjectOptions({
-  projectItems,
-  projKey,
-  onPick,
-}: {
-  projectItems: EngineNode[];
-  projKey: string;
-  onPick: (id: string) => void;
-}) {
-  if (projectItems.length === 0) {
-    return <p className="px-2 py-1.5 text-xs text-ink-dim">No projects yet.</p>;
-  }
-  return (
-    <>
-      {projectItems.map((p) => (
-        <button
-          key={p.id}
-          type="button"
-          role="option"
-          aria-selected={p.id === projKey}
-          onClick={() => onPick(p.id)}
-          className={cn(
-            'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-meta text-ink transition-colors hover:bg-well-800 hover:text-ink-bright',
-            p.id === projKey && 'bg-accent/12 text-ink-bright',
-          )}
-        >
-          <span className="font-mono text-mono-id text-ink-dim">{p.id}</span>
-          <span className="truncate">{p.title}</span>
-        </button>
-      ))}
-    </>
-  );
-}
-
 /**
  * The retry posture's account of a partial create. A dependency write refused
  * offline says so while the browser is offline, and drops "offline" once it is
@@ -912,4 +633,15 @@ function RetryStatus({
       them.
     </>
   );
+}
+
+/** What Parent says with no parent to show: still loading, unread, or none in the project yet. */
+function homePlaceholder(pending: boolean, failed: boolean, projectTitle: string): string {
+  if (pending) {
+    return 'Loading…';
+  }
+  if (failed) {
+    return `Couldn't load the initiatives and phases in ${projectTitle}`;
+  }
+  return `No initiatives in ${projectTitle} yet`;
 }

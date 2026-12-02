@@ -98,7 +98,7 @@ async function renderSheet(props: Partial<AuthoringSheetProps> = {}) {
   const rerender = (extra: Partial<AuthoringSheetProps>) => {
     rerenderSheet(sheet(extra));
   };
-  return { onOpenChange, rerender, router };
+  return { client, onOpenChange, rerender, router };
 }
 
 /**
@@ -110,9 +110,19 @@ async function titleFocused() {
   await waitFor(() => expect(screen.getByLabelText('Title')).toHaveFocus());
 }
 
-/** The sheet is interactable once the tree resolved into the HOME row and the title took focus. */
+/** The retry posture's status line, beside the picker's own result announcements. */
+const retryStatus = () =>
+  screen.getAllByRole('status').find((line) => line.textContent.includes('MMR-99'));
+
+/** The Depends on search box: "Depends on" in New task, "Tasks" under Promote's Depends on fold. */
+const depsBox = () => screen.getByRole('combobox', { name: /^(Depends on|Tasks)/ });
+
+/** The Parent picker's button, named by its label and the parent it shows. */
+const homeButton = () => screen.getByRole('button', { name: /^Parent/ });
+
+/** The sheet is interactable once the tree resolved into Home and the title took focus. */
 async function sheetReady() {
-  await screen.findByText('build');
+  await waitFor(() => expect(homeButton()).toHaveAccessibleName(/build/));
   await titleFocused();
 }
 
@@ -146,15 +156,17 @@ describe('authoringSheet', () => {
     expect(screen.getByRole('radio', { name: 'Phase' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Initiative' })).toBeInTheDocument();
     expect(screen.getByLabelText('Title')).toHaveFocus();
-    expect(screen.getByText('Home')).toBeInTheDocument();
+    // Opened in a project, the sheet names it in its context line and offers no Project field.
+    expect(sheet).toHaveTextContent('MMR Mimir');
+    expect(screen.queryByRole('button', { name: /^Project/ })).not.toBeInTheDocument();
+    expect(homeButton()).toHaveAccessibleName(/MMR-1 — build/);
     expect(screen.getByLabelText(/^Description/)).toBeInTheDocument();
     expect(screen.getByText('markdown ok')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('search tasks…')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "this task won't read ready until its prerequisites are done — inherited by any children",
-      ),
-    ).toBeInTheDocument();
+    // Depends on is a form field: no placeholder, its help in sentence case.
+    expect(depsBox()).not.toHaveAttribute('placeholder');
+    expect(depsBox()).toHaveAccessibleDescription(
+      "This task won't read ready until these are done.",
+    );
     expect(screen.getByRole('button', { expanded: false, name: /^Signals/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Create another')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create' })).toBeInTheDocument();
@@ -171,17 +183,148 @@ describe('authoringSheet', () => {
     await sheetReady();
 
     await user.click(screen.getByRole('radio', { name: 'Phase' }));
-    await user.click(screen.getByRole('button', { expanded: false, name: /home/i }));
+    await user.click(homeButton());
     await expect(screen.findByRole('option', { name: /build/ })).resolves.toBeInTheDocument();
     expect(screen.getByRole('option', { name: /Polish/ })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /Phase 0/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('option', { name: /build/ }));
 
+    // An initiative's parent is the project itself, so Parent leaves.
     await user.click(screen.getByRole('radio', { name: 'Initiative' }));
-    await user.click(screen.getByRole('button', { expanded: false, name: /home/i }));
-    expect(screen.getByRole('option', { name: /Mimir/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Parent/ })).not.toBeInTheDocument();
+  });
+
+  // A task never moves to another project; only an opening with no project scope (the jump
+  // palette outside any project) chooses one, from every project.
+  it('offers a Project field only when opened with no project, for choosing where the task goes', async () => {
+    const user = userEvent.setup();
+    await renderSheet({ projectKey: undefined });
+    await sheetReady();
+    await user.click(screen.getByRole('button', { name: /^Project/ }));
+    await expect(screen.findByRole('option', { name: /Mimir/ })).resolves.toBeInTheDocument();
     expect(screen.getByRole('option', { name: /Website/ })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: /build/ })).not.toBeInTheDocument();
+  });
+
+  it('with no project scope, choosing another project resets Parent and creates there (MMR-846)', async () => {
+    const user = userEvent.setup();
+    const { onOpenChange } = await renderSheet({ projectKey: undefined });
+    await sheetReady();
+    // A parent other than the default, then a switch away and back: the pick does not survive.
+    await user.click(homeButton());
+    await user.click(await screen.findByRole('option', { name: /Polish/ }));
+    await waitFor(() => {
+      expect(homeButton()).toHaveAccessibleName(/MMR-9/);
+    });
+    const pickProject = async (name: RegExp) => {
+      await user.click(screen.getByRole('button', { name: /^Project/ }));
+      await user.click(await screen.findByRole('option', { name }));
+    };
+    await pickProject(/Website/);
+    await waitFor(() => {
+      expect(homeButton()).toHaveAccessibleName(/WEB-1/);
+    });
+    await pickProject(/Mimir/);
+    await waitFor(() => {
+      expect(homeButton()).toHaveAccessibleName(/MMR-1/);
+    });
+    await pickProject(/Website/);
+    await waitFor(() => {
+      expect(homeButton()).toHaveAccessibleName(/WEB-1/);
+    });
+    await user.type(screen.getByLabelText('Title'), 'Landing copy');
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => {
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ parent: 'WEB-1' }) }),
+      );
+    });
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+
+  it('takes a project that arrives after the sheet opened, not the first listed (MMR-846)', async () => {
+    const { rerender } = await renderSheet({ projectKey: undefined });
+    await sheetReady();
+    rerender({ projectKey: 'WEB' });
+    const sheet = screen.getByRole('dialog', { name: 'New task' });
+    await waitFor(() => {
+      expect(sheet).toHaveTextContent('WEB Website');
+    });
+    expect(screen.queryByRole('button', { name: /^Project/ })).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(homeButton()).toHaveAccessibleName(/WEB-1/);
+    });
+  });
+
+  it('leaves a chosen dependency out of the list, so the other matches stay reachable (MMR-846)', async () => {
+    // Nine matches against a list of eight: choosing one frees its slot for the ninth.
+    const nine = Array.from({ length: 9 }, (_, i) =>
+      engineTask({ id: `MMR-${String(60 + i)}`, status: 'ready', title: `auth step ${String(i)}` }),
+    );
+    serveBrowse({ tasks: nine });
+    const user = userEvent.setup();
+    await renderSheet();
+    await sheetReady();
+    await user.type(depsBox(), 'auth');
+    await user.click(await screen.findByRole('option', { name: /MMR-60/ }));
+    await user.type(depsBox(), 'auth');
+    await expect(screen.findByRole('option', { name: /MMR-68/ })).resolves.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /MMR-60/ })).toBeNull();
+    expect(screen.getAllByRole('option')).toHaveLength(8);
+  });
+
+  it('hides the last search rows while the next one runs, so none can be picked stale (MMR-846)', async () => {
+    const user = userEvent.setup();
+    await renderSheet();
+    await sheetReady();
+    await user.type(depsBox(), 'auth');
+    await screen.findByRole('option', { name: /MMR-40/ });
+    await user.type(depsBox(), 'x');
+    expect(screen.queryByRole('option', { name: /MMR-40/ })).toBeNull();
+    expect(screen.getByText('Searching…')).toBeInTheDocument();
+  });
+
+  it('keeps the rows shown while their own search refetches in the background (MMR-846)', async () => {
+    const user = userEvent.setup();
+    const { client } = await renderSheet();
+    await sheetReady();
+    await user.type(depsBox(), 'auth');
+    await screen.findByRole('option', { name: /MMR-40/ });
+    // The same search reads again (a focus or reconnect refetch) and has not answered yet.
+    vi.mocked(consoleOpenTasks).mockReturnValue(
+      // oxlint-disable-next-line promise/avoid-new -- a read that never answers
+      new Promise(() => undefined),
+    );
+    act(() => {
+      void client.refetchQueries({ type: 'active' });
+    });
+    await waitFor(() => {
+      expect(client.isFetching()).toBeGreaterThan(0);
+    });
+    // Let the refetch's observer update reach React while the read is still pending.
+    await act(async () => {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      setTimeout(resolve, 0);
+      await promise;
+    });
+    expect(client.isFetching()).toBeGreaterThan(0);
+    expect(screen.getByRole('option', { name: /MMR-40/ })).toBeInTheDocument();
+  });
+
+  it('says a Depends on search waits for the connection, not that it is searching, while offline (MMR-846)', async () => {
+    const user = userEvent.setup();
+    onTestFinished(() => {
+      onlineManager.setOnline(true);
+    });
+    await renderSheet();
+    await sheetReady();
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    await user.type(depsBox(), 'auth');
+    await expect(
+      screen.findByText("You're offline, so tasks can't be searched."),
+    ).resolves.toBeInTheDocument();
+    expect(screen.queryByText('Searching…')).toBeNull();
   });
 
   it('creates a task, then applies DEPENDS-ON via /depend, and closes', async () => {
@@ -190,10 +333,10 @@ describe('authoringSheet', () => {
     await sheetReady();
 
     await user.type(screen.getByLabelText('Title'), 'Wire auth');
-    await user.type(screen.getByRole('combobox'), 'auth');
+    await user.type(depsBox(), 'auth');
     await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
-    // picking appends a chip; the remove control is a real button
-    expect(screen.getByLabelText('Remove dependency MMR-40')).toBeInTheDocument();
+    // Picking appends a chip; its remove is a real button.
+    expect(screen.getByRole('button', { name: 'Remove MMR-40' })).toBeInTheDocument();
     // The picker asks the host for every board's open tasks matching the text.
     expect(consoleOpenTasks).toHaveBeenCalledWith({ data: { q: 'auth' } });
 
@@ -219,7 +362,7 @@ describe('authoringSheet', () => {
     });
 
     await user.type(screen.getByLabelText('Title'), 'Wire auth');
-    await user.type(screen.getByRole('combobox'), 'auth');
+    await user.type(depsBox(), 'auth');
     await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
     await user.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(create).toHaveBeenCalledOnce());
@@ -231,7 +374,7 @@ describe('authoringSheet', () => {
 
     // The sheet reports the partial create and frees its commits to retry.
     await screen.findByRole('button', { name: 'Retry deps' });
-    expect(screen.getByRole('status')).toHaveTextContent(
+    expect(retryStatus()).toHaveTextContent(
       "Created MMR-99, but you're offline, so its dependencies weren't added. Retry deps once you're back online.",
     );
     expect(toast.error).toHaveBeenCalledOnce();
@@ -245,9 +388,60 @@ describe('authoringSheet', () => {
     });
     expect(depend).not.toHaveBeenCalled();
     // Back online, the status no longer says offline: Retry deps can run now.
-    expect(screen.getByRole('status')).toHaveTextContent(
+    expect(retryStatus()).toHaveTextContent(
       "Created MMR-99, but its dependencies weren't added while you were offline. Retry deps to add them.",
     );
+  });
+
+  // MMR-846: a chip removed mid-Create left the POST attaching it; Home switched mid-Create
+  // left Retry deps validating against a project with no legal parent.
+  it('holds Parent, Depends on, and Tags while a Create commit runs, as the rest of the form holds', async () => {
+    const user = userEvent.setup();
+    const { onOpenChange } = await renderSheet();
+    await sheetReady();
+    const { promise: pending, resolve: finishCreate } =
+      Promise.withResolvers<ReturnType<typeof created>>();
+    vi.mocked(create).mockReturnValueOnce(pending);
+
+    await user.type(screen.getByLabelText('Title'), 'Wire auth');
+    await user.type(screen.getByRole('combobox', { name: /^Depends on/ }), 'auth');
+    await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
+    await user.click(screen.getByRole('button', { name: /^Signals/ }));
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(create).toHaveBeenCalledOnce());
+
+    expect(screen.getByRole('button', { name: /^Parent/ })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: /^Tags/ })).toHaveAttribute('data-disabled');
+    expect(screen.getByRole('combobox', { name: /^Depends on/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Remove .*MMR-40$/ })).toBeDisabled();
+
+    finishCreate(created('MMR-99'));
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(depend).toHaveBeenCalledExactlyOnceWith({ data: { id: 'MMR-99', on: ['MMR-40'] } });
+  });
+
+  it('Retry deps sends against the saved task even when the form’s Parent no longer resolves', async () => {
+    const user = userEvent.setup();
+    await renderSheet();
+    await sheetReady();
+    vi.mocked(depend).mockRejectedValueOnce(new Error('would create a cycle'));
+    // The create's refetch finds no legal home left in the project.
+    vi.mocked(tree).mockResolvedValue(treeNode('MMR', 'Mimir', 'project'));
+
+    await user.type(screen.getByLabelText('Title'), 'Wire auth');
+    await user.type(screen.getByRole('combobox', { name: /^Depends on/ }), 'auth');
+    await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    const retry = await screen.findByRole('button', { name: 'Retry deps' });
+    // The Home the form shows went with the refetch.
+    await waitFor(() => expect(homeButton()).not.toHaveAccessibleName(/build/));
+
+    expect(retry).toBeEnabled();
+    await user.click(retry);
+    await waitFor(() =>
+      expect(depend).toHaveBeenLastCalledWith({ data: { id: 'MMR-99', on: ['MMR-40'] } }),
+    );
+    expect(create).toHaveBeenCalledOnce();
   });
 
   it('Create another focuses Title after a successful Retry deps (the retry left its fieldset disabled)', async () => {
@@ -258,7 +452,7 @@ describe('authoringSheet', () => {
 
     await user.click(screen.getByLabelText('Create another'));
     await user.type(screen.getByLabelText('Title'), 'Wire auth');
-    await user.type(screen.getByRole('combobox'), 'auth');
+    await user.type(depsBox(), 'auth');
     await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
     await user.click(screen.getByRole('button', { name: 'Create' }));
     await user.click(await screen.findByRole('button', { name: 'Retry deps' }));
@@ -273,9 +467,9 @@ describe('authoringSheet', () => {
     await sheetReady();
 
     await user.type(screen.getByLabelText('Title'), 'Solo');
-    await user.type(screen.getByRole('combobox'), 'auth');
+    await user.type(depsBox(), 'auth');
     await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
-    await user.click(screen.getByLabelText('Remove dependency MMR-40'));
+    await user.click(screen.getByRole('button', { name: 'Remove MMR-40' }));
 
     await user.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(create).toHaveBeenCalledOnce());
@@ -290,7 +484,7 @@ describe('authoringSheet', () => {
     await sheetReady();
 
     await user.type(screen.getByLabelText('Title'), 'Wire auth');
-    await user.type(screen.getByRole('combobox'), 'auth');
+    await user.type(depsBox(), 'auth');
     await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
     await user.click(screen.getByRole('button', { name: 'Create' }));
 
@@ -302,15 +496,15 @@ describe('authoringSheet', () => {
 
     // The created node stays visible + linked so the user can retry the dep.
     await screen.findByRole('button', { name: 'Retry deps' });
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'MMR-99 created — dependencies not yet attached.',
-    );
+    expect(retryStatus()).toHaveTextContent('MMR-99 created — dependencies not yet attached.');
     // Fields the created node can no longer absorb are frozen…
     expect(screen.getByLabelText('Title')).toBeDisabled();
     expect(screen.getByLabelText(/^Description/)).toBeDisabled();
     expect(screen.getByRole('radio', { name: 'Phase' })).toBeDisabled();
+    expect(homeButton()).toBeDisabled();
     // …while the dep chips stay editable for the retry.
-    expect(screen.getByLabelText('Remove dependency MMR-40')).toBeEnabled();
+    expect(depsBox()).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Remove MMR-40' })).toBeEnabled();
 
     // "open it" links to the created node's page without any further write.
     const openIt = screen.getByRole('link', { name: 'open it' });
@@ -346,7 +540,7 @@ describe('authoringSheet', () => {
     await sheetReady();
 
     await user.type(screen.getByLabelText('Title'), 'Wire auth');
-    await user.type(screen.getByRole('combobox'), 'auth');
+    await user.type(depsBox(), 'auth');
     await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
     await user.click(screen.getByRole('button', { name: 'Create' }));
 
@@ -359,35 +553,23 @@ describe('authoringSheet', () => {
     expect(depend).toHaveBeenLastCalledWith({ data: { id: 'MMR-99', on: ['MMR-40'] } });
   });
 
-  it('esc closes the innermost popup first — the HOME dropdown — not the sheet', async () => {
+  it('Escape closes the Parent picker first, not the sheet', async () => {
     const user = userEvent.setup();
     const { onOpenChange } = await renderSheet();
     await sheetReady();
 
     await user.type(screen.getByLabelText('Title'), 'Precious typing');
-    await user.click(screen.getByRole('button', { expanded: false, name: /home/i }));
-    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    await user.click(homeButton());
+    await expect(screen.findByRole('listbox')).resolves.toBeInTheDocument();
 
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Title')).toHaveValue('Precious typing');
 
-    // With no popup open, esc dismisses the sheet itself.
+    // With no popup open, Escape dismisses the sheet itself.
     await user.keyboard('{Escape}');
     expect(onOpenChange).toHaveBeenCalledWith(false);
-  });
-
-  it('links the HOME trigger to its listbox via aria-controls', async () => {
-    const user = userEvent.setup();
-    await renderSheet();
-    await sheetReady();
-
-    const trigger = screen.getByRole('button', { expanded: false, name: /home/i });
-    expect(trigger).toHaveAttribute('aria-controls', 'authoring-home-options');
-
-    await user.click(trigger);
-    expect(screen.getByRole('listbox')).toHaveAttribute('id', 'authoring-home-options');
   });
 
   it('esc closes the open DEPENDS-ON results list before the sheet', async () => {
@@ -395,47 +577,12 @@ describe('authoringSheet', () => {
     const { onOpenChange } = await renderSheet();
     await sheetReady();
 
-    await user.type(screen.getByRole('combobox'), 'auth');
+    await user.type(depsBox(), 'auth');
     await screen.findByRole('option', { name: /MMR-40/ });
 
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('option', { name: /MMR-40/ })).not.toBeInTheDocument();
     expect(onOpenChange).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ['Home', 'Close'],
-    ['Home', 'Cancel'],
-    ['Matching tasks', 'Create & open'],
-    ['Matching tasks', 'Create'],
-  ])('Escape closes %s before the sheet when %s has focus', async (popup, button) => {
-    stubViewport('desktop');
-    const user = userEvent.setup();
-    const { onOpenChange } = await renderSheet();
-    await sheetReady();
-    const sheet = screen.getByRole('dialog', { name: 'New task' });
-    const title = within(sheet).getByLabelText('Title');
-    await user.type(title, 'Keep this draft');
-
-    if (popup === 'Home') {
-      await user.click(within(sheet).getByRole('button', { name: 'Home' }));
-    } else {
-      await user.type(within(sheet).getByRole('combobox', { name: 'Depends on' }), 'auth');
-      await within(sheet).findByRole('option', { name: /MMR-40/ });
-    }
-    expect(within(sheet).getByRole('listbox', { name: popup })).toBeInTheDocument();
-    const control = within(sheet).getByRole('button', { name: button });
-    act(() => control.focus());
-    expect(control).toHaveFocus();
-
-    await user.keyboard('{Escape}');
-    expect(onOpenChange).not.toHaveBeenCalled();
-    expect(within(sheet).queryByRole('listbox', { name: popup })).not.toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: 'New task' })).toBe(sheet);
-    expect(title).toHaveValue('Keep this draft');
-
-    await user.keyboard('{Escape}');
-    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
   });
 
   it('names the sheet for the type it creates', async () => {
@@ -503,29 +650,27 @@ describe('authoringSheet', () => {
     await renderSheet();
     await sheetReady();
 
-    const box = screen.getByRole('combobox');
+    const box = depsBox();
     expect(box).not.toHaveAttribute('aria-activedescendant');
     await user.type(box, 'auth');
-    await screen.findByRole('option', { name: /MMR-40/ });
-    expect(box).toHaveAttribute('aria-activedescendant', 'authoring-dep-option-MMR-40');
+    const first = await screen.findByRole('option', { name: /MMR-40/ });
+    await waitFor(() => expect(box).toHaveAttribute('aria-activedescendant', first.id));
 
     await user.keyboard('{ArrowDown}');
-    expect(box).toHaveAttribute('aria-activedescendant', 'authoring-dep-option-MMR-41');
-    expect(screen.getByRole('option', { name: /MMR-41/ })).toHaveAttribute(
-      'id',
-      'authoring-dep-option-MMR-41',
+    expect(box).toHaveAttribute(
+      'aria-activedescendant',
+      screen.getByRole('option', { name: /MMR-41/ }).id,
     );
   });
 
-  it('Create another clears the title, keeps Type and Home, and stays open with Title focused', async () => {
+  it('Create another clears the title, keeps Type and Parent, and stays open with Title focused', async () => {
     const user = userEvent.setup();
     const { onOpenChange } = await renderSheet();
     await sheetReady();
 
     await user.click(screen.getByRole('radio', { name: 'Phase' }));
-    const home = screen.getByRole('button', { name: 'Home' });
-    await user.click(home);
-    await user.click(screen.getByRole('option', { name: /Polish/ }));
+    await user.click(homeButton());
+    await user.click(await screen.findByRole('option', { name: /Polish/ }));
     await user.click(screen.getByLabelText('Create another'));
     await user.type(screen.getByLabelText('Title'), 'First of many');
     await user.click(screen.getByRole('button', { name: 'Create' }));
@@ -533,7 +678,7 @@ describe('authoringSheet', () => {
     await waitFor(() => expect(screen.getByLabelText('Title')).toHaveValue(''));
     expect(screen.getByLabelText('Title')).toHaveFocus();
     expect(screen.getByRole('radio', { name: 'Phase' })).toBeChecked();
-    expect(home).toHaveTextContent('Polish');
+    expect(homeButton()).toHaveAccessibleName(/Polish/);
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
@@ -555,8 +700,8 @@ describe('authoringSheet', () => {
     await sheetReady();
 
     await user.click(screen.getByRole('radio', { name: 'Phase' }));
-    // DEPENDS ON is task-level — hidden for containers
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    // Depends on is task-level, hidden for containers.
+    expect(screen.queryByRole('combobox', { name: /^Depends on/ })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Title'), 'Hardening');
     await user.click(screen.getByRole('button', { name: 'Create' }));
 
@@ -592,8 +737,7 @@ describe('authoringSheet', () => {
     await user.click(screen.getByRole('button', { name: /^Signals/ }));
     await user.click(screen.getByRole('radio', { name: 'p1' }));
     await user.click(screen.getByRole('radio', { name: 'Small' }));
-    await user.click(screen.getByRole('button', { name: '+ tag' }));
-    await user.type(screen.getByLabelText('Tags'), 'ui, meridian');
+    await user.type(screen.getByRole('textbox', { name: /^Tags/ }), 'ui, meridian');
     await user.keyboard('{Enter}');
 
     await user.click(screen.getByRole('button', { name: 'Create' }));
@@ -701,7 +845,7 @@ describe('authoringSheet', () => {
       context: <span>Promote seed</span>,
       prefill: { description: 'From a seed.', home: 'MMR-7', title: 'Promoted' },
     });
-    await screen.findByText('Phase 5 — UI');
+    await waitFor(() => expect(homeButton()).toHaveAccessibleName(/Phase 5 — UI/));
     expect(screen.getByLabelText('Title')).toHaveValue('Promoted');
     expect(screen.getByLabelText(/^Description/)).toHaveValue('From a seed.');
     // The caller's context line describes the sheet, under its title.
@@ -723,8 +867,8 @@ describe('authoringSheet', () => {
       expect(screen.queryByRole('radio', { name: 'Task' })).not.toBeInTheDocument();
       // DEPENDS ON is present but collapsed by default — the field stays hidden
       // until the disclosure is opened (deps are chained onto the spawned task)
-      expect(screen.getByRole('button', { name: /depends on · optional/i })).toBeInTheDocument();
-      expect(screen.queryByPlaceholderText('search tasks…')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^depends on/i })).toBeInTheDocument();
+      expect(screen.queryByRole('combobox', { name: /^Tasks/ })).not.toBeInTheDocument();
       // provenance contract, verbatim — and the word "dispose" appears nowhere
       expect(document.body.textContent).toContain(
         'The task links back to MMR-s1; when it settles, the seed surfaces as ready to resolve — your verdict, never auto-closed.',
@@ -791,8 +935,10 @@ describe('authoringSheet', () => {
       });
       await promoteReady();
       // MMR-9 'Polish' is the only open-ended container → the suggested home
-      expect(screen.getByText('suggested — bug → standing home')).toBeInTheDocument();
-      expect(screen.getByText('Polish')).toBeInTheDocument();
+      expect(homeButton()).toHaveAccessibleName(/Polish/);
+      expect(homeButton()).toHaveAccessibleDescription(
+        'Suggested for a bug: the project’s one standing container.',
+      );
     });
 
     it('offers no suggestion for a non-bug kind — silent first-home fallback', async () => {
@@ -802,9 +948,9 @@ describe('authoringSheet', () => {
         promote: { kind: 'idea', seedId: 'MMR-s2' },
       });
       await promoteReady();
-      expect(screen.queryByText('suggested — bug → standing home')).not.toBeInTheDocument();
+      expect(screen.queryByText(/^Suggested/)).not.toBeInTheDocument();
       // the picker falls back to the first legal home, silently
-      expect(screen.getByText('build')).toBeInTheDocument();
+      expect(homeButton()).toHaveAccessibleName(/build/);
     });
 
     it('offers no suggestion when the project has no standing home, even for a bug', async () => {
@@ -815,8 +961,8 @@ describe('authoringSheet', () => {
         promote: { kind: 'bug', seedId: 'WEB-s1' },
       });
       await promoteReady();
-      expect(screen.queryByText('suggested — bug → standing home')).not.toBeInTheDocument();
-      expect(screen.getByText('launch')).toBeInTheDocument();
+      expect(screen.queryByText(/^Suggested/)).not.toBeInTheDocument();
+      expect(homeButton()).toHaveAccessibleName(/launch/);
     });
 
     it('expands DEPENDS ON and chains /depend onto the spawned task after promote', async () => {
@@ -830,8 +976,8 @@ describe('authoringSheet', () => {
       await promoteReady();
 
       // the field is collapsed by default — open the disclosure, then pick a dep
-      await user.click(screen.getByRole('button', { name: /depends on · optional/i }));
-      await user.type(screen.getByRole('combobox'), 'auth');
+      await user.click(screen.getByRole('button', { name: /^depends on/i }));
+      await user.type(depsBox(), 'auth');
       await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
 
       await user.click(screen.getByRole('button', { name: 'Promote' }));
@@ -845,6 +991,23 @@ describe('authoringSheet', () => {
       });
       expect(toast.success).toHaveBeenCalledWith('Promoted MMR-s1 → MMR-42');
       await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    });
+
+    it('folds Depends on back after opening it, as a collapsible heading does (MMR-846)', async () => {
+      const user = userEvent.setup();
+      await renderSheet({
+        context: <span>Promote seed</span>,
+        prefill: { title: 'Tree lens scroll' },
+        promote: { kind: 'bug', seedId: 'MMR-s1' },
+      });
+      await promoteReady();
+      const fold = screen.getByRole('button', { name: /^depends on/i });
+      await user.click(fold);
+      expect(fold).toHaveAttribute('aria-expanded', 'true');
+      expect(depsBox()).toBeVisible();
+      await user.click(fold);
+      expect(fold).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('combobox', { name: /^Tasks/ })).toBeNull();
     });
 
     it('a connection that drops mid-promote sends no dependency write on reconnect (MMR-845)', async () => {
@@ -862,8 +1025,8 @@ describe('authoringSheet', () => {
       });
       await promoteReady();
 
-      await user.click(screen.getByRole('button', { name: /depends on · optional/i }));
-      await user.type(screen.getByRole('combobox'), 'auth');
+      await user.click(screen.getByRole('button', { name: /^depends on/i }));
+      await user.type(depsBox(), 'auth');
       await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
       await user.click(screen.getByRole('button', { name: 'Promote' }));
       await waitFor(() => expect(seedPromote).toHaveBeenCalledOnce());
@@ -901,8 +1064,8 @@ describe('authoringSheet', () => {
       vi.mocked(depend).mockRejectedValue(new Error('would create a cycle'));
       await promoteReady();
 
-      await user.click(screen.getByRole('button', { name: /depends on · optional/i }));
-      await user.type(screen.getByRole('combobox'), 'auth');
+      await user.click(screen.getByRole('button', { name: /^depends on/i }));
+      await user.type(depsBox(), 'auth');
       await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
       await user.click(screen.getByRole('button', { name: 'Promote' }));
 

@@ -3219,3 +3219,34 @@ fields per type, the writes each sends, a partial failure, focus, and
 Archive; `container-edit.test.ts` and `project-edit.test.ts` check the
 writes a draft plans; `src/server/project-tags.test.ts` checks that the
 Engine takes a project key as a tag target.
+
+## Refinement (2026-12-02, MMR-846): New task on the Form sheet's Record pickers
+
+New task drew its Home and Depends on with hand-built popups and its tags as
+an unlabelled pill. It now uses the Form sheet's own controls, as the pattern
+table maps them:
+
+- **Parent is Edit task's Parent picker, and the project is fixed.** A task
+  never moves to another project, so New task opened in a project names it in
+  its context line and offers no Project field; the field labelled Parent
+  (grouped by Initiatives and Phases) chooses where in that project the task
+  goes. An initiative's parent is its project, so it shows no Parent. Only an
+  opening with no project scope (the jump palette outside any project) adds a
+  Project field, File a seed's Project picker, before Parent.
+- **Depends on is the Record picker's multi shape.** It picks several records
+  as task-ID chips, each with a "Remove MMR-N" button, at the Tags field's
+  form size (32 chips, rows 44 apart on a phone and 38 on desktop); it has no
+  chevron and no placeholder, and its list opens only while the box holds
+  text, a pick clearing the text. The Combobox chips take a `field` size for
+  it. Promote seed folds this field under a collapsible "Depends on" heading,
+  as the form folds Signals, its field labelled "Tasks".
+- **Tags is Edit task's Tags field.**
+- **While Create runs, Project, Parent, Depends on, and Tags hold** with the
+  rest of the form, and Retry deps writes against the created task, not the
+  form's current Home.
+
+Decisions MMR-q4 (overturned: the project is fixed and the field is Parent),
+MMR-q5 (the multi shape), and MMR-q6 (Depends on stays visible; with the
+project fixed the common form fits above Create) record the choices.
+`e2e/authoring-sheet-controls.test.ts` checks the edges, heights, and focus
+of these fields in Chromium.

@@ -867,7 +867,7 @@ phone, full screen                      desktop, 640 panel
   the two share the bottom bar, each half its width. A form that files several
   in a row (Create another, a checkbox row at the end of the body) keeps the
   sheet open after the commit and clears the draft for the next. New task
-  keeps the selected Type and Home. The second commit still closes the sheet.
+  keeps the selected Type and Parent. The second commit still closes the sheet.
 - **Phone tab order.** With no Cancel on a phone, the last control of the body
   sits next to the commit in tab order: in Edit project, Tab from Remote
   lands on Save, and Shift+Tab from Save lands on Remote. An action that runs
@@ -880,6 +880,10 @@ phone, full screen                      desktop, 640 panel
   body, so the common form fits above the commit at 390 × 844 and 1280 × 800.
   The task edit sheet departs from this as approved (MMR-731): its Planning
   group may start below the fold at 1280 × 800, under a long description.
+  New task opened with no project (the jump palette outside any project)
+  departs too (MMR-q6): with its Project field, Depends on may start at the
+  fold at 1280 × 800, kept visible; a press on it reveals the whole box and
+  its focus ring above the commit. Opened in a project, it fits.
   A field that only matters for one choice (Branch, for New worktree) appears
   only when that choice is made.
 - A Select shows the value alone ("Sonnet 5.5"). When options come in groups,
@@ -936,9 +940,16 @@ The forms built on these numbers (MMR-743), for checking a build against them:
   Reasoning effort 24 below the header, adding about 50 of bottom room.
 - **New task** (**adopted (MMR-819)**). Opened by New task and the jump
   palette; titled for its type ("New task", "New phase", "New initiative").
-  Type (a Segmented Control: Task, Phase, Initiative), Title, Home (the
-  type-governed home picker), Description (optional, help "markdown ok"),
-  Depends on (tasks only, the chip field with its task search), then Signals,
+  Its context line names the project it was opened in (the key in mono, then
+  the name); a task never moves to another project, so there is no Project
+  field, except when it opens with no project (the jump palette outside any
+  project), where Project (File a seed's Project picker) comes after Title.
+  Type (a Segmented Control: Task, Phase, Initiative), Title, Parent (Edit
+  task's Parent picker, its Initiatives and Phases groups; left out for an
+  initiative, whose parent is the project; help "Suggested for a bug: the
+  project's one standing container." when it applies), Description (optional, help "markdown ok"), Depends on (tasks
+  only, optional: the Record picker's multi shape, task-ID chips at the Tags
+  field's size, the list open while the box holds text; MMR-846), then Signals,
   folded, and the Create another row. The commit is Create, the second commit
   Create & open; after a dependency fails to attach they read Retry deps and
   Retry deps & open. It opens on Title. **Promote seed** is the same form with

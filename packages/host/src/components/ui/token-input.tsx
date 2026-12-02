@@ -153,10 +153,10 @@ export const CHIP_REMOVE_CLASS =
  * area on a phone. A phone's rows are at least 44 apart, so the tap areas of
  * wrapped rows never overlap; the field is about 47 tall with one row of chips.
  */
-const FIELD_CHIP_CLASS =
+export const FIELD_CHIP_CLASS =
   'mx-0.5 inline-flex h-8 items-center rounded-full bg-well-800 pl-3 align-middle text-label whitespace-nowrap text-ink-bright inset-ring inset-ring-line-bright max-md:my-1.5 data-[selected]:inset-ring-accent';
 
-const FIELD_CHIP_REMOVE_CLASS =
+export const FIELD_CHIP_REMOVE_CLASS =
   'relative inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-dim hover:bg-line/50 hover:text-ink-bright focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent max-md:after:absolute max-md:after:-inset-1.5 data-[disabled]:cursor-not-allowed';
 
 /** The editor of a form field: rows of 32 chips 44 apart on a phone and 38 from `md`, in a 44 field. */
