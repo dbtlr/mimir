@@ -77,10 +77,16 @@ export const actionButtonVariants = cva(
 export type ActionButtonProps = ComponentProps<'button'> &
   VariantProps<typeof actionButtonVariants>;
 
+/**
+ * `data-variant` names the button's look, so a surface that restyles the
+ * buttons it holds can leave one look alone (a selected feed card keeps Stop's
+ * red hairline, MMR-805) without matching class strings.
+ */
 export function ActionButton({ className, size, variant, type, ...props }: ActionButtonProps) {
   return (
     <button
       type={type ?? 'button'}
+      data-variant={variant ?? 'action'}
       className={cn(actionButtonVariants({ size, variant }), className)}
       {...props}
     />
