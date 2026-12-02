@@ -1,8 +1,9 @@
-import { useRef } from 'react';
-import type { ReactNode } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import type { ReactNode, Ref, RefObject } from 'react';
 
 import type { NowTask } from '../api/view-queries';
 import { cn } from '../lib/cn';
+import { focusMain } from '../lib/focus-main';
 import { nowCount, nowShown, statusSince } from '../lib/home';
 import type { MinuteDoor, MinuteRow, ShippedWeek } from '../lib/home';
 import { nodeLink } from '../lib/record-url';
@@ -46,6 +47,19 @@ type NowRow = NowTask & { project?: string };
  * what its task's card carries in place of that row: the run's facts and Stop.
  */
 export type NowAgent = { task: string; row: ReactNode; detail: ReactNode; action: ReactNode };
+
+/**
+ * Where focus goes once a run's Stop is gone from Now (MMR-806): the task's
+ * Stop where it shows now, else its card's preview target, else its row's
+ * link, else Now's head. Null when Now is not on the page.
+ */
+export type StopLanding = (task: string) => HTMLElement | null;
+
+/** What a scoped page asks its Now section: where Stop's confirm returns focus. */
+export type NowHandle = { stopLanding: StopLanding };
+
+/** A run's Stop carries its task in this attribute (`useRowStop`). */
+const RUN_STOP = 'data-run-stop';
 
 /** "Started 12m ago.", "Queued 1h ago.", or "Submitted 35m ago.": when the status began. */
 function sinceSentence(row: NowRow): string {
@@ -104,18 +118,22 @@ export function NowSection({
   names,
   seeAll,
   agent,
+  handle,
 }: {
   rows: readonly NowRow[];
   names?: ReadonlyMap<string, string>;
   seeAll?: FeedLink;
   agent?: NowAgent;
+  /** Where Stop's confirm returns focus, while the section is on the page. */
+  handle?: Ref<NowHandle>;
 }) {
   const desktop = useMediaQuery(DESKTOP);
   const body = useRef<HTMLDivElement>(null);
+  const shown = rows.slice(0, nowShown(rows.length, { desktop }));
+  const stopHandoff = useStopHandoff(body, shown, handle);
   if (rows.length === 0 && agent === undefined) {
     return null;
   }
-  const shown = rows.slice(0, nowShown(rows.length, { desktop }));
   const byId = new Map(shown.map((row) => [row.task.id, row]));
   const agentRow = agent === undefined || byId.has(agent.task) ? undefined : agent.row;
   return (
@@ -126,9 +144,12 @@ export function NowSection({
     >
       {agentRow !== undefined && <div className={cn(rows.length > 0 && 'mb-3')}>{agentRow}</div>}
       <FeedPreview
-        // When a refetch or a narrower cap drops the card that opened the preview, focus a shown card.
+        // When a refetch or a narrower cap drops the card that opened the preview, focus a shown
+        // card, unless a Stop that held focus left in the same change: its landing comes first.
         fallbackFocus={() =>
-          body.current?.querySelector<HTMLElement>('[data-slot="feed-card-target"]') ?? null
+          stopHandoff.claim() ??
+          body.current?.querySelector<HTMLElement>('[data-slot="feed-card-target"]') ??
+          null
         }
         preview={(key) => {
           const row = byId.get(key);
@@ -159,6 +180,113 @@ export function NowSection({
       </FeedPreview>
     </FeedSection>
   );
+}
+
+/**
+ * Keeps a run's Stop from dropping focus to the page body (ADR 0019, MMR-806).
+ * When the Stop that held focus leaves, because the run turned to stopping or
+ * ended, or remounts elsewhere, because the card cap moved the run between its
+ * card and its own row, focus lands where `landing` says, else on the page's
+ * `<main>` when Now itself left. Focus the operator moved off Stop is left
+ * alone. Stop's confirm asks `handle` the same. `claim` takes that landing for
+ * a closing preview, whose own return runs before this hook's.
+ */
+function useStopHandoff(
+  body: RefObject<HTMLElement | null>,
+  shown: readonly NowRow[],
+  handle: Ref<NowHandle> | undefined,
+) {
+  const held = useRef<{ element: Element; task: string } | null>(null);
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const { target } = event;
+      const stop = target instanceof Element ? target.closest(`[${RUN_STOP}]`) : null;
+      const task = stop?.getAttribute(RUN_STOP);
+      held.current =
+        stop != null && task != null && body.current?.closest('section')?.contains(stop) === true
+          ? { element: stop, task }
+          : null;
+    };
+    // Focus that leaves for nothing (a press on the page) lets go; focus lost to a removal does not.
+    const onFocusOut = (event: FocusEvent) => {
+      const { target } = event;
+      if (event.relatedTarget !== null) {
+        return;
+      }
+      queueMicrotask(() => {
+        const element = held.current?.element;
+        if (element === target && element.isConnected && document.activeElement !== element) {
+          held.current = null;
+        }
+      });
+    };
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+    };
+  }, [body]);
+
+  // Read each render, once the commit has moved Stop: `shown` is the cards the DOM now holds.
+  const landing: StopLanding = (task) => {
+    const root = body.current?.closest('section');
+    if (root == null) {
+      return null;
+    }
+    const stop = root.querySelector<HTMLElement>(`[${RUN_STOP}="${CSS.escape(task)}"]`);
+    if (stop !== null) {
+      return stop;
+    }
+    const index = shown.findIndex((row) => row.task.id === task);
+    const card =
+      index === -1 ? undefined : body.current?.querySelectorAll('[data-slot="feed-card"]')[index];
+    const target = card?.querySelector<HTMLElement>('[data-slot="feed-card-target"]');
+    if (target != null) {
+      return target;
+    }
+    const row = root.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(task)}"] a`);
+    if (row !== null) {
+      return row;
+    }
+    // The head is no control: it takes focus as the page's main region does.
+    const head = root.querySelector<HTMLElement>('h2');
+    if (head !== null && !head.hasAttribute('tabindex')) {
+      head.tabIndex = -1;
+    }
+    return head;
+  };
+
+  useImperativeHandle(handle, () => ({ stopLanding: landing }));
+
+  /** The landing of a Stop that held focus and left, once: null when no such Stop is pending. */
+  const claim = (): HTMLElement | null => {
+    const lost = held.current;
+    if (lost === null || lost.element.isConnected) {
+      return null;
+    }
+    held.current = null;
+    return landing(lost.task);
+  };
+
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (active !== null && active !== document.body) {
+      return;
+    }
+    const lost = held.current;
+    if (lost === null || lost.element.isConnected) {
+      return;
+    }
+    const to = claim();
+    if (to === null) {
+      focusMain();
+    } else {
+      to.focus();
+    }
+  });
+
+  return { claim };
 }
 
 /**
