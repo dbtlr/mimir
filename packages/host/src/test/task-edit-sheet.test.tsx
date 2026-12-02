@@ -1,3 +1,4 @@
+import { MimirError } from '@mimir/contract';
 import type { EngineNode } from '@mimir/contract';
 import { QueryClient, defaultScheduler, notifyManager, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -961,5 +962,430 @@ describe('task edit sheet: the connection drops mid-Save (MMR-796)', () => {
     } finally {
       hold.resolve();
     }
+  });
+});
+
+/** A second task beside MMR-417, for a test to leave the first task's page for. */
+const other = () => todo({ id: 'MMR-418', title: 'Add the Postgres dialect' });
+
+/**
+ * Render MMR-417's page for `node`, with `other()` served beside it. Returns
+ * the served world, the router, and `visit`, which goes to a path and waits
+ * for its heading.
+ */
+async function openBeside(node: EngineNode, client: QueryClient) {
+  serveShell({ trees: { MMR: TREE } });
+  const world = serveNodes({ nodes: [node, other()], notes: { [node.id]: [], 'MMR-418': [] } });
+  const { router } = await renderRoute(consoleRoutes, '/p/MMR/417', client);
+  await screen.findByRole('heading', { level: 1 });
+  const visit = async (path: string, title: string) => {
+    await act(async () => {
+      await router.navigate({ to: path });
+    });
+    await screen.findByRole('heading', { level: 1, name: title });
+  };
+  return { router, visit, world };
+}
+
+/** Wait for the query client to drop MMR-417's cached read. */
+async function evicted(client: QueryClient) {
+  await waitFor(() => {
+    expect(client.getQueryCache().find({ exact: true, queryKey: ['node', 'MMR-417'] })).toBe(
+      undefined,
+    );
+  });
+}
+
+describe('task edit sheet: the Save gate outlives the page (MMR-842)', () => {
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
+  it('keeps Edit off when the page is left mid-Save and returned to, until the read-back lands', async () => {
+    stubViewport('desktop');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { visit, world } = await openBeside(todo(), client);
+    const served = vi.mocked(getNode).getMockImplementation()!;
+    const read = Promise.withResolvers<void>();
+    let wrote = false;
+    let removed = false;
+    // Record reads started after the last write (the untag) landed: the read-back.
+    let readsBack = 0;
+    vi.mocked(getNode).mockImplementation(async (input) => {
+      if (wrote && input.data.id === 'MMR-417' && input.data.facets?.length !== 1) {
+        if (removed) {
+          readsBack += 1;
+        }
+        await read.promise;
+      }
+      return served(input);
+    });
+    vi.mocked(update).mockImplementation(async ({ data }) => {
+      const { id, ...fields } = data;
+      world.nodes = world.nodes.map((n) => (n.id === id ? ({ ...n, ...fields } as EngineNode) : n));
+      wrote = true;
+      return world.nodes.find((n) => n.id === id)!;
+    });
+    const removal = Promise.withResolvers<void>();
+    vi.mocked(untag).mockImplementation(async ({ data }) => {
+      await removal.promise;
+      const [record, ...rest] = world.nodes;
+      world.nodes = [{ ...record!, tags: record!.tags?.filter((t) => t.tag !== 'ui') }, ...rest];
+      return { ...data, removed: data.tags.length };
+    });
+
+    const sheet = await openEdit();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Acknowledged title' },
+    });
+    await userEvent.click(sheet.querySelector('[aria-label="Remove ui"]')!);
+    await save(sheet);
+    await waitFor(() => {
+      expect(untag).toHaveBeenCalledOnce();
+    });
+
+    await visit('/p/MMR/418', other().title);
+    await visit('/p/MMR/417', 'Add the SQLite dialect');
+    const edit = await editRow();
+    expect(edit).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{Escape}');
+
+    removed = true;
+    removal.resolve();
+    // Every write has landed and the read-back is on its way: Edit stays off through it.
+    await waitFor(() => {
+      expect(readsBack).toBeGreaterThan(0);
+    });
+    await expect(editRow()).resolves.toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{Escape}');
+    read.resolve();
+    await screen.findByRole('heading', { level: 1, name: 'Acknowledged title' });
+    const again = await openEdit();
+    expect(within(again).getByRole('textbox', { name: 'Title' })).toHaveValue('Acknowledged title');
+  });
+
+  it('leaves Edit on after a read that unlocked it, once the record’s query is evicted and read anew', async () => {
+    stubViewport('desktop');
+    const client = new QueryClient({
+      defaultOptions: { queries: { gcTime: 75, retry: false } },
+    });
+    const { visit, world } = await openBeside(todo(), client);
+    const saved = todo({ title: 'Acknowledged title' });
+    vi.mocked(update).mockImplementation(async () => {
+      world.nodes = [saved, other()];
+      // The browser goes offline as the write lands, so the read-back pauses.
+      onlineManager.setOnline(false);
+      return saved;
+    });
+    const sheet = await openEdit();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Title' }), {
+      target: { value: saved.title },
+    });
+    await save(sheet);
+    await within(sheet).findByText(/Saved, but the page didn't refresh/);
+    const footer = sheet.querySelector<HTMLElement>('[data-slot="form-sheet-footer"]')!;
+    await userEvent.click(within(footer).getByRole('button', { name: 'Close' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Edit task' })).toBeNull();
+    });
+
+    // Back online, the paused read lands and unlocks Edit.
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    await screen.findByRole('heading', { level: 1, name: saved.title });
+    await expect(editRow()).resolves.not.toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{Escape}');
+
+    await visit('/p/MMR/418', other().title);
+    await evicted(client);
+    await visit('/p/MMR/417', saved.title);
+
+    await expect(editRow()).resolves.not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  // Two reads started before a write and still on their way (MMR-842, round 2).
+  it('leaves no read stranded when the page is left twice during a Save, so the record can still be evicted', async () => {
+    stubViewport('desktop');
+    const client = new QueryClient({ defaultOptions: { queries: { gcTime: 75, retry: false } } });
+    const { router, visit, world } = await openBeside(todo(), client);
+    const served = vi.mocked(getNode).getMockImplementation()!;
+    const stale = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    let holdNext = false;
+    vi.mocked(getNode).mockImplementation(async (input) => {
+      if (holdNext && input.data.id === 'MMR-417' && input.data.facets?.length !== 1) {
+        holdNext = false;
+        const before = await served(input);
+        started.resolve();
+        await stale.promise;
+        return before;
+      }
+      return served(input);
+    });
+    const commit = Promise.withResolvers<void>();
+    vi.mocked(update).mockImplementation(async ({ data }) => {
+      await commit.promise;
+      world.nodes = [todo({ title: data.title }), other()];
+      return world.nodes[0]!;
+    });
+
+    const sheet = await openEdit();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Acknowledged title' },
+    });
+    await save(sheet);
+    await waitFor(() => expect(update).toHaveBeenCalledOnce());
+    await visit('/p/MMR/418', other().title);
+    await evicted(client);
+    holdNext = true;
+    await act(async () => {
+      await router.navigate({ params: { key: 'MMR', seq: '417' }, to: '/p/$key/$seq' });
+    });
+    await started.promise;
+    await visit('/p/MMR/418', other().title);
+    const query = client.getQueryCache().find({ exact: true, queryKey: ['node', 'MMR-417'] });
+    expect(query?.getObserversCount()).toBe(0);
+    expect(query?.state.fetchStatus).toBe('fetching');
+    commit.resolve();
+    await settle();
+    stale.resolve();
+    await settle();
+    expect(query?.state.fetchStatus).toBe('idle');
+    await evicted(client);
+  });
+
+  it('opens on the saved values when a read from before the write settles just as the Save reads back', async () => {
+    stubViewport('desktop');
+    const client = new QueryClient({ defaultOptions: { queries: { gcTime: 75, retry: false } } });
+    const { router, visit, world } = await openBeside(todo(), client);
+    const served = vi.mocked(getNode).getMockImplementation()!;
+    const stale = Promise.withResolvers<EngineNode>();
+    const started = Promise.withResolvers<void>();
+    let holdNext = false;
+    vi.mocked(getNode).mockImplementation((input) => {
+      if (holdNext && input.data.id === 'MMR-417' && input.data.facets?.length !== 1) {
+        holdNext = false;
+        started.resolve();
+        return stale.promise;
+      }
+      return served(input);
+    });
+    const commit = Promise.withResolvers<void>();
+    vi.mocked(update).mockImplementation(async ({ data }) => {
+      await commit.promise;
+      const saved = todo({ title: data.title });
+      world.nodes = [saved, other()];
+      return saved;
+    });
+    const unlisten = client.getMutationCache().subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'success') {
+        stale.resolve(todo());
+      }
+    });
+    try {
+      const sheet = await openEdit();
+      fireEvent.change(within(sheet).getByRole('textbox', { name: 'Title' }), {
+        target: { value: 'Acknowledged title' },
+      });
+      await save(sheet);
+      await waitFor(() => expect(update).toHaveBeenCalledOnce());
+      await visit('/p/MMR/418', other().title);
+      await evicted(client);
+      holdNext = true;
+      await act(async () => {
+        await router.navigate({ params: { key: 'MMR', seq: '417' }, to: '/p/$key/$seq' });
+      });
+      await started.promise;
+      commit.resolve();
+      await settle();
+      const again = await openEdit();
+      expect(within(again).getByRole('textbox', { name: 'Title' })).toHaveValue(
+        'Acknowledged title',
+      );
+    } finally {
+      unlisten();
+    }
+  });
+});
+
+describe('task edit sheet: the Save gate counts only a read of what saved (MMR-842)', () => {
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
+  it('opens on the saved values when the page read anew left before the last write landed', async () => {
+    stubViewport('desktop');
+    const client = new QueryClient({
+      defaultOptions: { queries: { gcTime: 75, retry: false } },
+    });
+    const { router, visit, world } = await openBeside(todo(), client);
+    const served = vi.mocked(getNode).getMockImplementation()!;
+    const stale = Promise.withResolvers<void>();
+    let holdNext = false;
+    vi.mocked(getNode).mockImplementation(async (input) => {
+      if (holdNext && input.data.id === 'MMR-417' && input.data.facets?.length !== 1) {
+        holdNext = false;
+        // Read before the write lands, answered after it.
+        const before = await served(input);
+        await stale.promise;
+        return before;
+      }
+      return served(input);
+    });
+    const commit = Promise.withResolvers<void>();
+    vi.mocked(update).mockImplementation(async ({ data }) => {
+      await commit.promise;
+      const { id, ...fields } = data;
+      world.nodes = world.nodes.map((n) => (n.id === id ? ({ ...n, ...fields } as EngineNode) : n));
+      return world.nodes.find((n) => n.id === id)!;
+    });
+
+    const sheet = await openEdit();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Acknowledged title' },
+    });
+    await save(sheet);
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledOnce();
+    });
+    await visit('/p/MMR/418', other().title);
+    await evicted(client);
+    holdNext = true;
+    await act(async () => {
+      void router.navigate({ params: { key: 'MMR', seq: '417' }, to: '/p/$key/$seq' });
+    });
+    await waitFor(() => {
+      expect(holdNext).toBe(false);
+    });
+
+    commit.resolve();
+    await settle();
+    stale.resolve();
+    await settle();
+
+    const edit = await editRow();
+    expect(edit).not.toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{Escape}');
+    const again = await openEdit();
+    expect(within(again).getByRole('textbox', { name: 'Title' })).toHaveValue('Acknowledged title');
+  });
+
+  it('reads the record back after a write whose answer was lost, so a reopen starts from it', async () => {
+    stubViewport('desktop');
+    const world = await openTask(todo());
+    const served = vi.mocked(getNode).getMockImplementation()!;
+    const hold = Promise.withResolvers<void>();
+    let wrote = false;
+    vi.mocked(getNode).mockImplementation(async (input) => {
+      if (wrote && input.data.facets?.length !== 1) {
+        await hold.promise;
+      }
+      return served(input);
+    });
+    vi.mocked(update).mockImplementation(async ({ data }) => {
+      world.nodes = [todo({ title: data.title })];
+      wrote = true;
+      // The host wrote it, but its answer never arrived.
+      throw new TypeError('fetch failed');
+    });
+
+    const sheet = await openEdit();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Acknowledged title' },
+    });
+    await save(sheet);
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledOnce();
+    });
+    await settle();
+    try {
+      expect(within(sheet).getByRole('button', { name: 'Save' })).toHaveAttribute(
+        'aria-busy',
+        'true',
+      );
+    } finally {
+      hold.resolve();
+    }
+    await within(sheet).findByText('Nothing saved.');
+    const footer = sheet.querySelector<HTMLElement>('[data-slot="form-sheet-footer"]')!;
+    await userEvent.click(within(footer).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Edit task' })).toBeNull();
+    });
+
+    const again = await openEdit();
+    expect(within(again).getByRole('textbox', { name: 'Title' })).toHaveValue('Acknowledged title');
+  });
+
+  it('turns Edit back on once a Save that partly failed has read back and closed', async () => {
+    stubViewport('desktop');
+    const world = await openTask(todo());
+    vi.mocked(update).mockImplementation(async ({ data }) => {
+      const { id, ...fields } = data;
+      world.nodes = world.nodes.map((n) => (n.id === id ? ({ ...n, ...fields } as EngineNode) : n));
+      return world.nodes.find((n) => n.id === id)!;
+    });
+    vi.mocked(untag).mockRejectedValueOnce(new MimirError('conflict', 'the tag is held'));
+
+    const sheet = await openEdit();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Acknowledged title' },
+    });
+    await userEvent.click(sheet.querySelector('[aria-label="Remove ui"]')!);
+    await save(sheet);
+    await within(sheet).findByText("Title saved. The tag changes didn't.");
+    const footer = sheet.querySelector<HTMLElement>('[data-slot="form-sheet-footer"]')!;
+    await userEvent.click(within(footer).getByRole('button', { name: 'Close' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Edit task' })).toBeNull();
+    });
+
+    const edit = await editRow();
+    expect(edit).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  // The Save's own refresh starts after its write, so its answer is the read-back:
+  // a later read that fails must not leave Edit off on values already shown (MMR-842).
+  it('counts the refresh its own write started as the read-back, starting no second read that could fail', async () => {
+    stubViewport('desktop');
+    const world = await openTask(todo());
+    vi.mocked(update).mockImplementation(async ({ data }) => {
+      const { id, ...fields } = data;
+      world.nodes = world.nodes.map((n) => (n.id === id ? ({ ...n, ...fields } as EngineNode) : n));
+      return world.nodes.find((n) => n.id === id)!;
+    });
+    const served = vi.mocked(getNode).getMockImplementation()!;
+    // Once a read has delivered the saved title, every later read of the record fails.
+    let delivered = false;
+    let failedReads = 0;
+    vi.mocked(getNode).mockImplementation(async (input) => {
+      if (input.data.id === 'MMR-417' && input.data.facets?.length !== 1) {
+        if (delivered) {
+          failedReads += 1;
+          throw new TypeError('fetch failed');
+        }
+        const node = await served(input);
+        delivered = node.title === 'Acknowledged title';
+        return node;
+      }
+      return served(input);
+    });
+
+    const sheet = await openEdit();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Acknowledged title' },
+    });
+    await save(sheet);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Edit task' })).toBeNull();
+    });
+    const edit = await editRow();
+    // Save read the record back once, from its own refresh, and started no other read.
+    expect(failedReads).toBe(0);
+    expect(edit).not.toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(edit);
+    const again = await screen.findByRole('dialog', { name: 'Edit task' });
+    expect(within(again).getByRole('textbox', { name: 'Title' })).toHaveValue('Acknowledged title');
   });
 });

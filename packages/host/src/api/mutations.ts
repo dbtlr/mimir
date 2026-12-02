@@ -1,4 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { hashKey, useQueryClient } from '@tanstack/react-query';
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
 
 /*
  * What every area's writes share: the read keys a write stales and the
@@ -26,9 +27,28 @@ const WRITE_KEYS: readonly (readonly string[])[] = [
  */
 export function useInvalidateOnWrite(): () => Promise<void> {
   const qc = useQueryClient();
-  return async () => {
-    await Promise.all(WRITE_KEYS.map((queryKey) => qc.invalidateQueries({ queryKey })));
-  };
+  return () => invalidateWrites(qc);
+}
+
+/**
+ * Invalidate every read a write can stale. `keep` leaves one query's read on its
+ * way alone rather than restarting it, when a read that started after the write
+ * already answers it (MMR-842).
+ */
+export async function invalidateWrites(
+  qc: QueryClient,
+  options?: { keep?: QueryKey },
+): Promise<void> {
+  const kept = options?.keep === undefined ? undefined : hashKey(options.keep);
+  await Promise.all(
+    WRITE_KEYS.map((queryKey) =>
+      qc.invalidateQueries(
+        kept === undefined
+          ? { queryKey }
+          : { predicate: (query) => query.queryHash !== kept, queryKey },
+      ),
+    ),
+  );
 }
 
 /** park/block/abandon/return/reopen carry a trimmed reason; plain verbs send no body. */

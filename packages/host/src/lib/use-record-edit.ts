@@ -1,8 +1,9 @@
 import { hashKey, onlineManager, useQueryClient } from '@tanstack/react-query';
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import type { Query, QueryClient, QueryKey } from '@tanstack/react-query';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 
-import { useInvalidateOnWrite } from '../api/mutations';
+import { isEngineRefusal } from '../api/errors';
+import { invalidateWrites } from '../api/mutations';
 import { useMoveNode, useTag, useUntag, useUpdateNode } from '../api/node-mutations';
 import type { UpdateNodeInput } from '../api/node-mutations';
 import { useBrowserOnline } from './connectivity';
@@ -32,7 +33,9 @@ type Outcome<Field extends string> = {
  * nothing waits to send on reconnect (ADR 0013 §5, MMR-796). When every
  * write saved but the record's read fails or pauses offline, the sheet stays
  * open, saying the page didn't refresh, and the next Save only reads it
- * again. Spread `sheet` onto the Form sheet.
+ * again. Edit on the record stays off from the first write until the record
+ * reads back, even once the sheet has gone (MMR-842). Spread `sheet` onto the
+ * Form sheet.
  */
 export function useRecordEdit<Draft extends object, Write, Field extends string, Saved>({
   model,
@@ -62,13 +65,22 @@ export function useRecordEdit<Draft extends object, Write, Field extends string,
   const [baseline, setBaseline] = useState(() => initial(qc.getQueryData<Saved>(record) ?? shown));
   const [draft, setDraft] = useState(baseline);
   const [outcome, setOutcome] = useState<Outcome<Field> | null>(null);
-  const invalidate = useInvalidateOnWrite();
 
   // Refresh every read a write stales in the background, and wait only for the
   // record's own read, which says whether the saved values reached the page.
   const readBack = () => {
-    void invalidate();
-    return readRecord(qc, record);
+    // A read already on its way that the refresh would join rather than restart (one
+    // on a query with no data yet, or one nothing observes, which the refresh skips)
+    // may have started before the last write; any other the refresh restarts after it.
+    const query = recordQuery(qc, record);
+    const joinsOld =
+      query?.state.fetchStatus === 'fetching' &&
+      (query.state.data === undefined || query.getObserversCount() === 0);
+    // A read on its way that started after the write is the read-back, so the refresh
+    // leaves it running rather than restarting it.
+    const fresh = query?.state.fetchStatus === 'fetching' && !joinsOld;
+    void invalidateWrites(qc, fresh ? { keep: record } : undefined);
+    return readRecord(qc, record, joinsOld);
   };
 
   const change = (next: Partial<Draft>) => {
@@ -89,10 +101,25 @@ export function useRecordEdit<Draft extends object, Write, Field extends string,
   };
 
   async function save() {
+    const writes = model.writes(baseline, draft);
+    // Edit stays off from the first write through the read-back, even once the
+    // sheet has gone, so a page left and come back to mid-Save never opens on
+    // the values a write replaced.
+    const release = writes.length > 0 ? holdSave(qc, record) : undefined;
+    try {
+      await sendAndReadBack(writes);
+    } finally {
+      release?.();
+    }
+  }
+
+  async function sendAndReadBack(writes: readonly Write[]) {
     const saved: Write[] = [];
     const failed: { write: Write; reason: unknown }[] = [];
+    // A write sent and failed with no refusal from the host may have landed.
+    let unsure = false;
     // One write at a time, so no two race at the record; each runs whether or not the last saved.
-    for (const write of model.writes(baseline, draft)) {
+    for (const write of writes) {
       // Offline, a write would pause and send on reconnect with no Save, so it fails unsent.
       if (!onlineManager.isOnline()) {
         failed.push({ reason: new Error(OFFLINE), write });
@@ -103,12 +130,14 @@ export function useRecordEdit<Draft extends object, Write, Field extends string,
         saved.push(write);
       } catch (reason: unknown) {
         failed.push({ reason, write });
+        unsure ||= !refusedByHost(reason);
       }
     }
     // The sheet closes on the refetched record, so a reopen never starts from
-    // the stale one. A record whose last read-back has not landed since is
-    // read again; one a later read has refreshed closes at once.
-    const read = saved.length > 0 || editUnread(qc, record) ? await readBack() : true;
+    // the stale one. A write that may have landed is read back as a saved one
+    // is. A record whose last read-back has not landed since is read again;
+    // one a later read has refreshed closes at once.
+    const read = saved.length > 0 || unsure || editUnread(qc, record) ? await readBack() : true;
     if (failed.length === 0 && read) {
       return;
     }
@@ -151,37 +180,125 @@ export function useRecordEdit<Draft extends object, Write, Field extends string,
 }
 
 /**
- * The records a sheet's Save wrote to whose read-back has not landed, per
- * query client: each record's key hash, with its read's update count when
- * the read-back started. Kept outside the sheet, so Close and a reopen keep
- * it; only a later successful read of the record clears it.
+ * Whether a failed write's error is the host's definite refusal, so the write
+ * did not land. A transport failure or a host fault (an Engine invariant fault
+ * included) leaves it unknown whether the write landed.
  */
-const unreadEdits = new WeakMap<QueryClient, Map<string, number>>();
-
-function editMarks(qc: QueryClient): Map<string, number> {
-  let marks = unreadEdits.get(qc);
-  if (marks === undefined) {
-    marks = new Map();
-    unreadEdits.set(qc, marks);
-  }
-  return marks;
-}
-
-/** Whether a sheet's Save wrote to `record` and no read of it has landed since. */
-function editUnread(qc: QueryClient, record: QueryKey): boolean {
-  const mark = editMarks(qc).get(hashKey(record));
-  return mark !== undefined && (qc.getQueryState(record)?.dataUpdateCount ?? 0) === mark;
+function refusedByHost(reason: unknown): boolean {
+  return isEngineRefusal(reason) && reason.code !== 'invariant';
 }
 
 /**
- * Read the cached record `record` alone and say whether it landed. The read
- * starts now and supersedes any already on its way, which may have left
- * before the write, so only an answer to this one counts. A read that fails,
- * or pauses because the browser is offline, settles at once as not landed,
- * so Save never waits on a reconnect; the record stays marked unread.
+ * Each query client's edit gates, kept outside the sheets so Close, a
+ * reopen, and leaving the page keep them:
+ * - `saving`: each record's Saves in flight, by key hash, from the first
+ *   write through the read-back.
+ * - `unread`: each record's query whose Save read-back has not landed, with
+ *   its update count when the read-back started. Keyed to the query itself,
+ *   so a query evicted and read anew starts with none; a later successful
+ *   read of the same query moves the count past it, and the mark goes.
+ * - `listeners`: the Edit gates to tell when `saving` changes.
  */
-async function readRecord(qc: QueryClient, record: QueryKey): Promise<boolean> {
-  const query = qc.getQueryCache().find({ exact: true, queryKey: record });
+type EditGates = {
+  saving: Map<string, number>;
+  unread: WeakMap<Query, number>;
+  listeners: Set<() => void>;
+};
+
+const editGates = new WeakMap<QueryClient, EditGates>();
+
+function gatesOf(qc: QueryClient): EditGates {
+  let gates = editGates.get(qc);
+  if (gates === undefined) {
+    gates = { listeners: new Set(), saving: new Map(), unread: new WeakMap() };
+    editGates.set(qc, gates);
+  }
+  return gates;
+}
+
+/** Count a Save to `record` as in flight until the returned release runs. */
+function holdSave(qc: QueryClient, record: QueryKey): () => void {
+  const gates = gatesOf(qc);
+  const hash = hashKey(record);
+  const change = (by: number) => {
+    const count = (gates.saving.get(hash) ?? 0) + by;
+    if (count > 0) {
+      gates.saving.set(hash, count);
+    } else {
+      gates.saving.delete(hash);
+    }
+    for (const listener of gates.listeners) {
+      listener();
+    }
+  };
+  change(1);
+  return () => {
+    change(-1);
+  };
+}
+
+/** The cached query `record` names, if the cache holds it. */
+function recordQuery(qc: QueryClient, record: QueryKey): Query | undefined {
+  return qc.getQueryCache().get(hashKey(record));
+}
+
+/**
+ * Whether a sheet's Save wrote to `record` and no read of its query has landed
+ * since. A mark a read has moved past goes, so a later rewound count cannot
+ * match it again.
+ */
+function editUnread(qc: QueryClient, record: QueryKey): boolean {
+  const query = recordQuery(qc, record);
+  if (query === undefined) {
+    return false;
+  }
+  const { unread } = gatesOf(qc);
+  const mark = unread.get(query);
+  if (mark === undefined) {
+    return false;
+  }
+  if (query.state.dataUpdateCount !== mark) {
+    unread.delete(query);
+    return false;
+  }
+  return true;
+}
+
+/** Whether a sheet's Save to `record` is in flight, or wrote to it and has not read it back. */
+function editHeld(qc: QueryClient, record: QueryKey): boolean {
+  return gatesOf(qc).saving.has(hashKey(record)) || editUnread(qc, record);
+}
+
+/** Settles once `query` has no read on its way: at once when idle, else when its read's answer is applied. */
+function readSettled(qc: QueryClient, query: Query): Promise<void> {
+  if (query.state.fetchStatus !== 'fetching') {
+    return Promise.resolve();
+  }
+  // oxlint-disable-next-line promise/avoid-new -- a cache event has no promise form
+  return new Promise<void>((resolve) => {
+    const unsubscribe = qc.getQueryCache().subscribe((event) => {
+      if (event.query === query && query.state.fetchStatus !== 'fetching') {
+        unsubscribe();
+        resolve();
+      }
+    });
+  });
+}
+
+/**
+ * Read the cached record `record` alone and say whether it landed. A read on
+ * its way that started after the write is joined; one that may have started
+ * before it (`waitOutOld`) is waited out and a new read started, so only an
+ * answer from after the write counts. A read that fails, or pauses because
+ * the browser is offline, settles at once as not landed, so Save never waits
+ * on a reconnect; the record stays marked unread.
+ */
+async function readRecord(
+  qc: QueryClient,
+  record: QueryKey,
+  waitOutOld: boolean,
+): Promise<boolean> {
+  const query = recordQuery(qc, record);
   if (query === undefined) {
     return false;
   }
@@ -196,32 +313,40 @@ async function readRecord(qc: QueryClient, record: QueryKey): Promise<boolean> {
     });
   });
   try {
+    // A read from before the last write (`waitOutOld`) would be joined, and cancelling it
+    // can strand an unobserved query mid-fetch, so the read-back waits for it to settle,
+    // its answer applied, and then starts its own. Otherwise the read on its way is the
+    // write's own refresh, started after it, and the read-back joins it (MMR-842).
+    if (waitOutOld) {
+      await Promise.race([readSettled(qc, query), paused]);
+    }
     // No throwOnError: for a paused query the outer promise settles at once while the inner
     // fetch rejects later on reconnect with no handler. A failed read leaves the query in
     // error, which the state below reports.
-    const fetched = qc.refetchQueries({ exact: true, queryKey: record }, { cancelRefetch: true });
-    // Marked once the read has started: an earlier read landing before then does not count.
-    editMarks(qc).set(query.queryHash, query.state.dataUpdateCount);
+    const fetched = qc.refetchQueries(
+      { exact: true, queryKey: record },
+      { cancelRefetch: waitOutOld },
+    );
+    // Marked once the read has started: only a read landing after then counts.
+    gatesOf(qc).unread.set(query, query.state.dataUpdateCount);
     await Promise.race([fetched, paused]);
   } finally {
     unsubscribe?.();
   }
-  const read = query.state.status === 'success' && !editUnread(qc, record);
-  if (read) {
-    editMarks(qc).delete(query.queryHash);
-  }
-  return read;
+  // A landed read moved the count past the mark, which editUnread then drops.
+  return query.state.status === 'success' && !editUnread(qc, record);
 }
 
-/** Whether Edit may open on `record` now: the browser is online, and no sheet's Save to it waits on its read-back. */
+/** Whether Edit may open on `record` now: the browser is online, and no sheet's Save to it is in flight or waits on its read-back. */
 function editReady(qc: QueryClient, record: QueryKey): boolean {
-  return onlineManager.isOnline() && !editUnread(qc, record);
+  return onlineManager.isOnline() && !editHeld(qc, record);
 }
 
 /**
- * The gate on a record's Edit (ADR 0013 §5, MMR-796): `disabled` while the
- * browser is offline or a sheet's Save to the record has not read back, so
- * the sheet never snapshots the values a write replaced. `ready` checks again
+ * The gate on a record's Edit (ADR 0013 §5, MMR-796, MMR-842): `disabled`
+ * while the browser is offline, or while a sheet's Save to the record is in
+ * flight or has not read back, even after the sheet and its page have gone,
+ * so the sheet never snapshots the values a write replaced. `ready` checks again
  * when Edit is chosen, since the menu may have drawn before either changed.
  * Another write's refresh leaves Edit on: the sheet snapshots the cache's
  * current record when it opens.
@@ -230,15 +355,23 @@ export function useRecordEditGate(record: QueryKey): { disabled: boolean; ready:
   const qc = useQueryClient();
   const online = useBrowserOnline();
   const subscribe = useCallback(
-    (onChange: () => void) => qc.getQueryCache().subscribe(onChange),
+    (onChange: () => void) => {
+      const { listeners } = gatesOf(qc);
+      listeners.add(onChange);
+      const unsubscribe = qc.getQueryCache().subscribe(onChange);
+      return () => {
+        listeners.delete(onChange);
+        unsubscribe();
+      };
+    },
     [qc],
   );
-  const unread = useSyncExternalStore(
+  const held = useSyncExternalStore(
     subscribe,
-    () => editUnread(qc, record),
+    () => editHeld(qc, record),
     () => false,
   );
-  return { disabled: !online || unread, ready: () => editReady(qc, record) };
+  return { disabled: !online || held, ready: () => editReady(qc, record) };
 }
 
 /** A write every node's sheet sends the same way: its content update, a tag change, or a move. */
