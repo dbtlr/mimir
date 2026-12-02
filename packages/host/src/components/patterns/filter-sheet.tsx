@@ -140,7 +140,13 @@ function FilterBody({ children }: { children: ReactNode }) {
       element.style.maxHeight = end === undefined ? '' : `${String(end)}px`;
     };
     fit();
-    const observer = new ResizeObserver(fit);
+    // A fit inside the observer's own callback resizes what it observes, which raises
+    // a ResizeObserver loop error, so the observer fits on the next frame.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
     const content = element.firstElementChild;
     if (content !== null) {
       observer.observe(content);
@@ -150,6 +156,7 @@ function FilterBody({ children }: { children: ReactNode }) {
     // The sheet is sized to the visible viewport, which can change alone (a zoom, a bar).
     view?.visualViewport?.addEventListener('resize', fit);
     return () => {
+      cancelAnimationFrame(frame);
       observer.disconnect();
       view?.removeEventListener('resize', fit);
       view?.visualViewport?.removeEventListener('resize', fit);
