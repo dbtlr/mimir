@@ -16,6 +16,371 @@ cuts them into a new release section at each release
 Sections before v0.26.0 follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 later sections group entries as Breaking Changes, Features, and Fixes.
 
+## v0.31.0 - 2026-12-02
+
+### Breaking Changes
+
+- Add `needsYouFacts` to the Engine's `review` report (MMR-721): for each delivery the Needs you deck shows, its title and its phase's ID and title, and for each set of provisional decisions, the tasks they link that are not abandoned. The store does not change.
+
+### Migration
+
+**Affected surface.** Clients of the Engine's `review` method, the console among them.
+
+**Why.** The Needs you deck names a bundle's delivery, phase, and tasks, which the needs-you rows do not carry.
+
+**Before and after.** The `review` report has `needsYou`, `queue`, and the other sections. It now also has `needsYouFacts: { deliveries, bundles }`. No existing field changes.
+
+**Steps.** Update the host before its clients. A client that builds `review` reports, such as a test fixture, adds `needsYouFacts: { bundles: [], deliveries: [] }`.
+
+**Validation.** Open the console against the updated host and check that the review page loads.
+
+- Add the `seedCounts` facet to a project's record (MMR-787): `{ total, open }`, where `total` counts every seed on the board, settled ones included, and `open` counts the seeds that are neither resolved nor rejected. `mimir get KEY --col seedCounts --format json` carries it as `seed_counts`. The console's project page now draws its Seeds tab from this tally, so the Work, Tasks, and Artifacts tabs no longer load the board's whole seed history every few seconds. The store does not change.
+
+### Migration
+
+**Affected surface.** Clients of the Engine's `getNode` method, the console among them.
+
+**Why.** The project page's Seeds tab needs only how many seeds exist and how many are open, and loading every seed to count them grew with the board's seed history.
+
+**Before and after.** The `facets` list accepts `seedCounts`, and a project read that asks for it carries `seedCounts: { total, open }`. No existing field changes.
+
+**Steps.** Update the host before its clients.
+
+**Validation.** Open a project with seeds in the console against the updated host, and check that the Seeds tab shows with its open count on the Work tab.
+
+- Change the Engine's `review` report to carry Home's counts on each project instead of building rows Home only counts (MMR-763). Each `projects` entry adds `runnable`, `untriaged`, and `findings` beside its existing counts, and the report drops its top-level `runnable`, `goingCold`, `triage`, and `lastFinished`. Home's When you have a minute rows read the per-project counts, so a console poll no longer builds a view of every ready or going-cold task, nor reads the history of recent abandons. The store does not change.
+
+### Migration
+
+**Affected surface.** Clients of the Engine's `review` method, the console among them. No CLI or MCP command reads the `review` report, so the minimum client version does not change.
+
+**Why.** Home shows only how many tasks are ready to start or going cold, and how many seeds and doctor findings wait, so building and sending every row on each poll was wasted work.
+
+**Before and after.** Before, the `review` report had `runnable` and `goingCold` row lists, `triage` groups with each project's untriaged seeds, and `lastFinished`. After, those four fields are gone, and each `projects` entry has `runnable`, `untriaged`, and `findings` counts. `needsYou`, `needsYouFacts`, `queue`, `now`, `shipped`, and the existing project counts do not change.
+
+**Steps.** Update the host before its clients. Then refresh every open console tab: a tab keeps its old console until it refreshes, and the old Home cannot read the new report. A client that reads the removed fields reads the `projects` counts instead. A client that builds `review` reports, such as a test fixture, drops the four fields and adds the three counts to each project.
+
+**Validation.** Open the console against the updated host and check that Home's When you have a minute rows show the same counts as before and open the same lists.
+
+- **Add lifecycle history to the console's seed read (MMR-813).** The seed detail includes its transitions from oldest to newest, with each transition's timestamp and recorded reason.
+
+### Migration
+
+**Affected surface.** Clients of the Engine's `getSeed` method, including the console.
+
+**Why.** The console uses the stored lifecycle history to show when a seed changed lanes and why.
+
+**Before and after.** `getSeed` now returns a `history` array with `at`, `from`, `reason`, and `to` on each entry. A seed with no transitions has an empty array. An entry whose `at` is not a canonical instant, as some imported v0.20 logs carry, is left out of `history`. A new optional `history: false` input returns `history: []` without reading the log, which the CLI and MCP use.
+
+**Steps.** Update the host before its clients.
+
+**Validation.** Read a seed that was parked with a reason through the Engine's `getSeed` method over the wire. Check that the history contains the park transition and its reason in log order. The CLI and MCP deliberately omit seed history.
+
+- **Add a delivery journal read for the console's Journal tab (MMR-816).** The Engine gains `deliveryJournal`, the whole run journal with every decision on the delivery in any status and the titles of the tasks its history names, which the delivery page's Journal tab reads only while it is open. The delivery page read stays capped at its five newest journal notes.
+
+### Migration
+
+**Affected surface.** Clients of the Engine's methods, which gain `deliveryJournal`; the delivery page read keeps its shape apart from a `journalSize` count.
+
+**Why.** The Journal tab needs the whole history of a run, and the page read, which the console polls on every tab, stays small.
+
+**Before and after.** Before, the delivery page read was the only delivery read the console used. After, `deliveryJournal` returns the journal, the decisions in every status, and the named tasks' titles, and the page read adds `journalSize` beside its capped journal.
+
+**Steps.** Update the host before its clients.
+
+**Validation.** Open a delivery's Journal tab in the console and check that it lists the run's notes and its decisions, including a confirmed one, and that the Work tab's requests do not call `deliveryJournal`.
+
+- **Change `overview` to print each direction narrative's opening only (MMR-825).** The direction section shows the first paragraph of the project's and each container's `## Next` narrative, cut at 600 characters at a word boundary, and adds a line naming `mimir get <id>` when anything was left out. This applies to `records`, `json`, and the MCP `overview` tool. Long narratives had pushed the overview past what an agent reads in one pass, and the overview is meant to be read that way at the start of a session. `get` and the Engine's `overview` read still return the narrative whole.
+- **Change the mimir skill to read the board with `-f records` (MMR-825).** `overview` and `triage` print JSON when piped, and an agent's shell is a pipe, so the skill now asks for the records view. The groom-next guidance also keeps a narrative short: one opening paragraph under 600 characters that states the current direction, with history left to session summaries.
+
+### Migration
+
+**Affected surface.** Scripts and agents that read full `## Next` prose from `mimir overview` output, `direction.project` or `direction.containers[].next` in its JSON included.
+
+**Why.** The overview is a session-boot surface. Printed whole, a few long narratives made it larger than one tool read holds, so agents had to page it with `jq`.
+
+**Before and after.**
+
+```sh
+mimir overview -f json | jq -r '.direction.containers[0].next'   # was the whole narrative, now its opening
+mimir get MMR-717 -f json | jq -r '.next'                         # the whole narrative
+```
+
+**Steps.**
+
+1. Read a full narrative with `mimir get <id>` (`mimir get KEY` for the project's).
+2. Keep `overview` for orientation, and expect a trailing `(opening only — run 'mimir get <id>' for the full direction)` line on any narrative it shortened.
+
+**Validation.** Run `mimir overview -f records` on a board whose direction has several paragraphs. Check that each narrative shows one paragraph and names its `get` command, and that `mimir get <id>` prints the full text.
+
+- **To groom counts every ungroomed task you could groom, and opens them** (MMR-802). On a project, initiative, or phase page, the _To groom_ row now counts every ungroomed task that is ready or awaiting a prerequisite, however many steps from startable, and opens the Tasks list on a new _To groom_ preset that lists the same tasks. A task that needs answers stays under _Needs you_. The Engine's work report (`console.projectWork` and `console.nodeWork`) follows: `frontier.toGroom` holds those tasks in rank order and no longer lists initiatives or phases with no children, and frontier rows drop their `breakDown` field. The store does not change.
+
+### Migration
+
+**Affected surface.** Clients of the Engine's `console.projectWork` and `console.nodeWork` methods, the console among them. No CLI or MCP command reads the work report, so the minimum client version does not change.
+
+**Why.** The _To groom_ row counted tasks within one step of startable plus empty initiatives and phases, a set no task list can show, so the row could not open a list whose count matched it.
+
+**Before and after.** Before, `frontier.toGroom` held the ungroomed tasks at most one step from startable, then the initiatives and phases with no children, and each frontier row carried `breakDown` (true for those containers). After, `frontier.toGroom` holds every ungroomed, un-held todo task that is ready or awaiting, in rank order, and no frontier row carries `breakDown`. `runnable`, `nextToUnlock`, and `waitingOnOthers` do not change.
+
+**Steps.** Update the host before its clients. Then refresh every open console tab: a tab keeps its old console until it refreshes. A client that reads `breakDown` drops it, since every frontier row is now a task. A client that builds work reports, such as a test fixture, drops `breakDown` from each frontier row.
+
+**Validation.** Open a project page against the updated host, open its _To groom_ row, and check that the Tasks list's count equals the row's count.
+
+- **Home counts what there is to groom and what waits on others** (MMR-753). Home's _When you have a minute_ gains **To groom** and **Waiting on others**, the same counts a project page shows, summed across projects, and its rows read To groom, Seeds to triage, Ready to start, Going cold, Waiting on others, Doctor findings: a project page's order, with Ready to start and Doctor findings Home's own. When one project holds a row's whole count, the row opens that project's Tasks list on its _To groom_ or _Waiting on others_ preset, which lists the same tasks. The Engine's review report (`console.review`) adds `toGroom` and `waitingOnOthers` to each project's counts. The store does not change.
+
+### Migration
+
+**Affected surface.** Clients of the Engine's `console.review` method, the console among them. No CLI or MCP command reads the review report, so the minimum client version does not change.
+
+**Why.** Home could not count tasks to groom or tasks waiting on others, because the review report held neither count.
+
+**Before and after.** Before, each `projects` entry of the review report carried `findings`, `goingCold`, `inFlight`, `live`, `needsYou`, `runnable`, `triage`, and `untriaged`. After, each also carries `toGroom` (the length of that project's work report `frontier.toGroom`) and `waitingOnOthers` (the length of its `frontier.waitingOnOthers`). No existing field changes, and `triage` still sums `untriaged`, `goingCold`, and `findings`.
+
+**Steps.** Update the host before its clients. Then refresh every open console tab: a tab keeps its old console until it refreshes. A client that builds review reports, such as a test fixture, adds `toGroom` and `waitingOnOthers` to each project.
+
+**Validation.** Open Home against the updated host and check that _To groom_ and _Waiting on others_ equal the sum of those rows on each project's page.
+
+- **The delivery Journal's reads carry the members' status changes (MMR-822).** The Engine's `deliveryJournal` read gains `transitions`, each member's lifecycle and hold changes while it was a member, oldest first, bounded by its membership spans as the delivery's since read bounds them. The delivery page read's `journalSize` gains `transitions`, their count, and `history`, the delivery's history rows the Journal shows, so the Journal tab's count includes the changes. A member's abandon stands in for its `abandoned` history row, carrying the reason, so `history` leaves that row out.
+
+### Migration
+
+**Affected surface.** Clients of the Engine's `deliveryJournal` and `deliveryPage` console reads, and anything that builds their outputs, such as a test fixture.
+
+**Why.** The delivery page's Journal shows when each member started, was submitted, staged, and done, and its tab counts those rows.
+
+**Before and after.** Before, `deliveryJournal` returned `decided`, `journal`, and `titles`, and `journalSize` held `decisions` and `notes`. After, `deliveryJournal` adds `transitions` (`task`, `kind`, `from`, `to`, `reason`, `at`), and `journalSize` adds `transitions` and `history`.
+
+**Steps.** Update the host before its clients. Then refresh every open console tab: a tab keeps its old console until it refreshes. A client that builds these reads adds `transitions` to each, and `history` to `journalSize`.
+
+**Validation.** Open a delivery whose members have started or finished work, open its Journal tab, and check that each member's Started, Submitted for review, Staged, and Completed rows show at their times and that the tab's count includes them.
+
+- **Add the list-only `abandonReason` facet to the Engine's `list` read (MMR-849).** Ask for it in `facets`, or with `mimir list --col abandonReason`, and each abandoned task in the returned window carries `abandonReason`: the reason on its latest lifecycle transition when that transition is the abandon, else `null`. Other rows carry no field. `json` and `jsonl` show it as `abandon_reason`, `null` included, and `records` as an `abandon reason` row, left out when the reason is `null`. Only `list` accepts it: `get`, `next`, `tree`, `projects`, and `projectsByRemote` refuse it. The console's Tasks list asks for it, so an abandoned row in a Finished fold shows its reason under the status word.
+- **The `work` read's Shipped rows take an abandoned task's time and reason from its latest lifecycle transition.** When an imported log ends in a transition other than the abandon, the row shows the task's last update and no reason, as `list` does, rather than an earlier abandon's.
+
+### Migration
+
+**Affected surface.** The Engine's `list` read, and the hosts that serve it to newer clients, the console included.
+
+**Why.** Engine inputs are strict, so a host built before this change refuses a `list` call that names the new facet. A newer client, such as the console's Tasks list, sends it; an older client never does.
+
+**Before and after.**
+
+```ts
+engine.list({ facets: ['home', 'lede'], project: 'MMR', status: 'terminal' });
+engine.list({ facets: ['home', 'lede', 'abandonReason'], project: 'MMR', status: 'terminal' });
+```
+
+**Steps.**
+
+1. Update the host before its clients, so the host answers the new facet before a client asks for it.
+2. Ask for `abandonReason` on `list` only, and read it from a row only when you asked for it.
+
+**Validation.** List finished tasks with the facet and check that an abandoned task carries its reason and a done task carries none. Ask `get` for the facet and check that it is refused.
+
+### Features
+
+- **Send Web Push notifications from the host** (MMR-709). Set `MIMIR_PUSH_CONTACT` to a `mailto:` or `https:` contact, with `MIMIR_URL`, `MIMIR_HOSTS`, and the secret key, and the host sends each needs-you event as an encrypted Web Push to every subscribed browser, and opening a notification opens its record. This is the host side: the console's control for subscribing a device comes in a later release. The host signs with a VAPID key sealed under the secret key, keeps at most 20 subscriptions, and accepts endpoints only on the Apple, Google, Mozilla, and Microsoft push services. A push service's 404 or 410 removes the subscription. A missing or wrong setting warns at startup by name and leaves the channel off. The store schema advances to 23 with a `push_subscriptions` table, which export and import skip. See [Turn on Web Push notifications](../../docs/guides/host.md#turn-on-web-push-notifications).
+
+- **Show each Web Push in the installed console and open its record on a tap** (MMR-710). The console's service worker shows every push the host sends with its title, body, and tag, and alerts again for a push whose tag repeats. A push it cannot read still shows a generic notification, so no push arrives silently. A tap brings an open console window to the record and focuses it, or opens the console at the record; it follows only addresses on the console's own origin. The app icon's badge shows the needs-you count, set by each push and kept current by the open console. On an iPhone the browser shows and opens the declarative push itself, without the service worker.
+
+- Add a Settings area to the console, opened from the "…" menu at every width. Appearance, Devices, Connections, and About are its pages. Devices and the T3 Code connection moved into it, so `/devices` now opens `/settings/devices`, and the T3 sign-in returns to `/settings/connections`. Appearance can follow the system theme again with Match system.
+
+- **Turn on Web Push notifications from the console** (MMR-711). Settings has a new Notifications page, first in "This device", where a browser turns notifications on or off, sends itself a test, and sees every subscribed browser: each other browser's row offers Send test notification and Remove, and a row made for an old key offers only Remove. A browser's label is generated, such as `Mac · Chrome` or `iPhone · Home Screen app`. Each state says what to do next: set up the host, add the console to the Home Screen on an iPhone, or undo a blocked permission. When the console opens, it subscribes a browser again after the host resets its push key, or after the browser drops or replaces its subscription, and leaves a browser that another device removed off. Reset push key asks first, and is the one action when the host cannot open its key.
+
+- **The review page suggests turning on notifications, once** (MMR-734). A browser that can receive Web Push and has not been asked for permission sees a card above Needs you, "Get notified when something needs you", with Turn on and Not now, when the host's push channel is ready. Either answer retires the card in that browser, and so does a Turn on from Settings › Notifications. If Turn on does not work, the card says why and links to Settings › Notifications.
+
+- **Choose which kinds of needs-you records notify each browser** (MMR-712). On Settings › Notifications, a browser that is on gets a "Notify this device about" group with a switch for each kind: stopped deliveries, decisions to confirm, tasks blocked on you, and tasks that need answers. Another subscribed browser's row offers "Choose what notifies…" while it is on the current push key (a row on an old key does not), which opens the same switches in a sheet on a phone or a dialog on a desktop. A switch saves the moment it flips, and the host then sends that browser no push of a muted kind. Every kind is on by default, turning every kind off is allowed, and a test notification still goes through. A browser keeps the choice it last knew when it subscribes again after a push key reset or a new endpoint, and starts with every kind on after Turn off and Turn on. The badge still counts everything that needs you. The host's store moves to schema 24, so update the host before its paired CLIs, as with every schema step.
+
+- **Every `mimir mcp` tool declares whether it reads and whether it deletes** (MMR-697). Each tool in `tools/list` now sets both `readOnlyHint` and `destructiveHint`, so an MCP client or proxy that filters on either hint alone sees an explicit value. The 14 read tools now also say `destructiveHint: false`; before, they left it out, and a client that checks it without `readOnlyHint` took MCP's default of true. Only `scratch_discard`, which deletes a scratchpad and its content, is destructive. `undepend` and `untag` are no longer destructive: they remove an edge that another call restores, as `update` and `scratch_update` do. `scratch_freeze` stays non-destructive because the scratchpad's content is kept as an artifact.
+
+- **Ask through one confirm dialog for Unpair, Deny, and the push key reset** (MMR-740). On Settings › Devices, _Unpair_ now opens a centred confirm dialog instead of swapping in place, and on _Pair a device_, _Deny_ asks before it discards the request. Resetting the push key opens the same dialog instead of a bottom sheet. Each opens on _Cancel_ and ignores a press outside. While the call runs, _Stop run_, _Unpair_, the push key reset, _Deny_, and the answer to a question hold the dialog open: _Cancel_ is disabled, Escape does nothing, and a second press sends nothing. The answer to a question is saved without its leading and trailing spaces. _Cancel_ or Escape returns focus to the button that opened the dialog, also when several buttons open the same one. Stopping an agent run, and every action that takes a reason (park, block, abandon, return, reject, resolve, pause or abandon a delivery, answer a question, and a decision's note), share the same two dialogs.
+
+- **Menus open as a bottom sheet on a phone, and notices share one look** (MMR-742). The top bar's _More_ menu, the T3 launch caret, and another browser's actions on Settings › Notifications now open as a bottom sheet below the tablet width, with rows 44 pixels tall and a _Cancel_ row, and as a menu anchored to the button from there up. The theme in _More_ is now a pair of choices, _Dark_ and _Light_, and picking one leaves the menu open. On Settings › Notifications, another browser's row shows its _•••_ button from the tablet width up, where its menu opens anchored to it. _Remove this browser_ there now asks first, in a centred confirm that opens on _Cancel_, because removing another browser cannot be undone. After _Send test notification_ from a phone's row sheet, focus returns to the row. The archive toast now offers _Undo_ where it said _Unarchive_. Every toast, with its _Retry_ or _Undo_ button, and the offline and update banners go through one notice component.
+
+- **Create and edit records in one Form sheet** (MMR-743). File a seed, New project, Project settings, and Launch in T3 now open as a form that fills the screen on a phone and slides in as a 640px panel from the right on a desktop. A pinned header names the form, and a pinned footer holds the commit, with Cancel beside it on a desktop. The form opens on its first field, keeps the commit disabled until the form can be sent, sends it once, and holds while it saves. Fields are larger and further apart, with 14px labels and 15px values. Help appears only for a field that behaves unexpectedly, such as the seed's _Shift+Enter_ line or the key's permanence. A scrolled form rests with a field's label 24px below the header, and a field you tab to is never hidden under the header or the footer, even on a short screen. Text boxes, menus, and folds show a solid focus ring.
+- **File a seed** keeps the `s` hotkey and Enter to file. Kind is now _Idea_, _Bug_, or _Feature_, and Project is picked by search. The button reads _File seed_.
+- **New project and Project settings** are now one project form, and both label the name _Title_. Settings names the project's key under its title, and _Lifecycle_ with _Archive project_ is the last group of the form. Archiving still asks nothing: the Notice reads _Archived **Mimir**_ with _Undo_.
+- **Launch in T3** names the task under its title and offers System, Project, Model, and Runtime as menus, with reasoning effort in the provider's own words (`low`, `medium`, `high`). Workspace, Branch, and _Plan first_ fold under _Advanced_, and Branch shows only for a new worktree. Closing the form on a desktop now returns focus to the control that opened it instead of the page.
+- **Find records with one picker**: the jump palette is the Record picker in a dialog, and a form's project field opens a searchable list that names the chosen project to a screen reader. The project switcher opens in the Record picker's popup but keeps its own list for now, with sentence-case _Pinned_ and _Recent_ headings.
+- **Notices sit on the page's gutter**: 8px below the top bar and 14px from the sides on a phone, and on the content column's 20px gutter on a desktop, 20px above the version footer. A Notice now has an edge brighter than a card's and a lighter shadow in the light theme, and its action is a text button such as _Undo_.
+- **Another browser's notification kinds** open in the same sheet as the console's other content: from the bottom on a phone and as a 440px panel on a desktop.
+
+- **Install a side copy with `install.sh --unmanaged`** (MMR-746). `install.sh --unmanaged --dir <directory>` installs the binary into that directory with no installation record, no PATH advice, and no post-install command. A side copy has no receipt, so it runs on development directories, not your board. `--unmanaged` needs `--dir`.
+- **Release a feature as a minor version** (MMR-746). Below 1.0, a release with a new feature now bumps the minor, as a breaking change does, and a patch release holds only fixes. A CLI on a newer minor than its host is outside the version window, so update the host before its CLIs after a feature release. See [ADR 0047](../../docs/decisions/0047-below-1-0-a-feature-advances-the-minor.md).
+
+- **Notes and decision answers use one text box each, built to the console's design guidelines** (MMR-744). A task's note composer now starts one line tall and grows with its text to four lines, in the same 15px box as the console's forms, with _Append_ beside it at the same height. While a note saves, its text stays read-only and _Append_ holds. A saved note empties the box and returns focus to it for the next one. A refused note keeps its text and returns focus to _Append_.
+- **The decisions walkthrough answers with arrow-key choices.** Its answers are now a radio group in the console's accent, so the arrow keys move the selection and the whole row, its detail included, takes a tap. While a _Send_ writes, the answers and notes stay readable but cannot change. Its text, buttons, and spacing follow the console's type and spacing scale: 44px controls, the 13px meta voice, and IDs that keep to one line in the header.
+
+- **The console reads at a glance on a phone** (MMR-718). No text that carries information is smaller than 12px, and none draws in the faint inks: IDs, timestamps, captions, counts, hints, and placeholders now use the dim ink, at 4.5:1 or better in both themes. Feed row and card titles are 16px at medium weight, so they lead their 13px meta lines, on phones and desktops alike. A status reads as its coloured dot and a bright semibold word, so _Parked_ and _Abandoned_ are as legible as _In progress_. A record header now leads with its status, then its type and ID. The rules are in ADR 0019's MMR-718 refinement and the console's design guidelines ([DESIGN.md](../host/DESIGN.md)).
+
+- **The Needs you deck is ready to mount** (MMR-721). It shows what needs you as one ranked deck of cards across projects: a stopped delivery with _Clear stop_, a delivery's or a project's provisional decisions in one card with _Review N decisions_, a question, led by _Question_, with _Answer…_ (MMR-752), and a task blocked on you. A phone shows one card at a time with the next one peeking, and a desktop shows pages of four. Each card names its project after its ID. After a decisions walkthrough opened from the deck, Close turns the deck back to that card and focuses its button, even when the card is on another page. The console's `/kit` page shows the deck over sample data; Home will mount it.
+
+- **Home is one feed column** (MMR-722). It opens with the day as its title and one sentence under it that says how many cards need you and how many items they hold, how many tasks are running, and how many shipped this week. Below it come the one-time notifications card when it applies, _Needs you_ as the ranked deck of cards, its head counting both ("10 cards, 26 items"), and _Now_ as title cards for the tasks that moved most recently, four on a phone and six on a desktop, its head reading "6 of 9" when more are running. _Shipped this week_ shows the seven-day chart and a count per project, and _When you have a minute_ counts tasks to groom, seeds to triage, tasks ready to start, tasks going cold, tasks waiting on others, and `doctor` findings (the to-groom and waiting-on-others counts since MMR-753). A section with nothing in it is left out, and when nothing needs you, one line says so. Tapping a _Now_ card opens its preview, as a deck card does. The right rail and its project health strip are gone, since the sidebar lists the projects. Home no longer lists seeds, runnable tasks, or going-cold tasks one by one; the seeds page and each project's work page still do. `/?mode=focus` is unchanged.
+
+- **Record pages share one header, with tabs on projects, initiatives, and phases** (MMR-726). A project, initiative, phase, or task page opens with a quiet trail of its ancestors (a phone folds the middle ones into "…"), the title, a status line that reads the status, then the type and ID, and the summary clamped to three lines with _more_. Beside it sits the one action the record's state calls for: _New task_ on a project, initiative, or phase; _Start_ on a ready task; _Approve_ and _Send back…_ on a task in review, where the review block no longer repeats them; and nothing while an agent runs a task or it waits on others. Everything else is under _More_, grouped as _Edit_ (with _Move…_ and _Set grooming…_), the status changes, the holds, then _Abandon…_ on its own. The _Launch in T3_ split button moves into _More_ as a one-click _Start on <System>_ row per T3 system, the default system first, then _Start in T3…_, which opens the launch settings; and a project's settings open from _More_ › _Edit_. Initiatives and phases trade their right rail and its _Direction_, _About_, and _Artifacts_ chips for _Work_, _Details_, _Timeline_, and _Artifacts_ tabs; a project has _Work_, _Tasks_, _Seeds_, _Artifacts_, and _Details_, its task, seed, and artifact lists now opening under its header. A tab with nothing in it is hidden, and the URL keeps the tab (`?tab=details`), so a reload or a shared link opens the same one. The project's findings chip becomes a _Record health_ row at the top of _Work_. A task keeps its body, its rail, and its _Links_, _Agent_, and _Details_ chips; its _Actions_ chip is gone.
+
+- **_Jump to_ moves to the top of the sidebar, and every page without a rail is one centred column** (MMR-729). On a desktop, with the sidebar beside the page, the top bar holds only the brand, _Needs you_, and "…", and _Jump to…_ leads the sidebar, with its shortcut (⌘K or Ctrl K) beside it. The phone and tablet drawer opens with _Jump to…_ too: choosing it closes the drawer and opens the search. The phone and tablet top bars keep their _Jump to_, and so does any page with no sidebar. ⌘K or Ctrl K still opens the search from any page, though no longer over a confirmation such as _Unpair_, where the `s` capture key now waits too. _Record health_, the not-found and unavailable project pages, an archived project's page, a fresh store's page, and a page still loading now sit in one centred column no wider than 900px, as Home, the work pages, and Settings already do. The task, seed, artifact, and delivery pages keep their right rail for now.
+
+- **The Needs you page lists everything that needs you, by project** (MMR-723). The console has a page at `/needs-you` with Home's cards for every item that needs you, one section per project. The project with the most urgent card comes first, and each section's head counts its cards and the items they hold ("3 cards, 5 items"). A bar at the bottom holds _Work through all_, which opens focus mode; focus mode's _Back to the list_, and its return once nothing is left, now come back to this page instead of Home. The top-bar _Needs you_ alert now opens this page at every width, in place of its popover and its phone sheet, and Home's _Needs you_ deck gains _See all_ to it. The alert's count, its color, and the app badge are unchanged.
+
+- **The Tasks list has presets, a Filter sheet, and doors from Home** (MMR-724). A project's Tasks tab opens with a count line, a search field, and a chip for the active preset. The presets include _In flight_, _Ready_, _Going cold_, and _Shipped, last 7 days_. Each preset is a `show` value in the URL, so a link can open it, and removing its chip shows every live task. _Filter_ opens a sheet with Show, Status, Priority, Size, Tag, and Sort, and nothing changes until its button, which names the result ("Show 5 tasks"), is pressed. Live tasks are cards grouped by status, and a group's heading stays in view while the group scrolls. Shipped tasks are rows folded by day, with only the latest day open. On Home, each project's row in _Shipped this week_ opens that project's _Shipped, last 7 days_, and _Now_, _Ready to start_, and _Going cold_ gain _See all_ when everything in them belongs to one project. Existing `?status=` and `?q=` links still work.
+
+- **The Seeds and Artifacts tabs move onto the list layout, and Home's Seeds to triage row links into it** (MMR-725). A project's Seeds tab opens with a count line that leads with the open seeds and breaks them down by lane ("43 open seeds: 11 to triage, 2 ready to resolve, 15 promoted, 15 parked"), _File a seed_ beside it, a search field, and _Filter_. Seeds are cards grouped by lane that open a preview; Parked and Settled fold after the live lanes. _To triage_, _Ready to resolve_, _Parked_, and _Settled_ are each a `show` value in the URL with a removable chip, and the Filter sheet sets Show and any number of kinds (`kind=bug,feature`). The Artifacts tab lists artifacts newest first, folded by day with only the newest day open and five rows a day before _Show N more_; the list loads 50 at a time with _Show 50 more_ in place of loading on scroll. Its Filter sheet picks one kind, and a tag or date a link carries keeps its own removable chip. An artifact's kind now reads from a `kind:` tag, then from the bare tags `session_summary`, `spec`, `plan`, `mock`, `investigation`, `report`, `spike`, `audit`, and `verification`. On Home, _Seeds to triage_ opens that project's _To triage_ seeds when every seed to triage belongs to one project. The ⌘ glyph now draws from a system symbol font, since the console's fonts have none.
+
+- **The Projects page lists every project, the ones that need you first** (MMR-790). The console has a page at `/projects` with a row for each active project, ordered by how many items need you, then by how much work is live, then by name. On a phone a row shows one count: "2 need you" in the violet pill, else "36 live", else "Nothing live" with the name dimmed. On desktop a row shows five columns: _Need you_, _To triage_, _In flight_, _Live_, and _Going cold_, with a dash for zero. Archived projects sit in a closed _Archived_ fold after the list, and _New project_ sits beside the title. Every row opens the project's page. In the sidebar outside a project, the list of projects ends in _See all N projects_, which opens the page.
+
+- **A task's page opens on Work, with Details, Timeline, and Artifacts a tab away** (MMR-728). The console's task page drops its right rail and its _Links_, _Agent_, and _Details_ chips and takes the one page column, with tabs as initiatives and phases have. _Work_ leads with a card for the task's state: _Agent at work_ while a run is live (the latest note, harness, worker, branch, and _Open in T3_), _Submitted for review_ with the review summary and its pull request, or the hold with its reason (_Blocked on you_ in violet). The description follows, then what the task depends on and blocks. _Details_ holds _Status_, _Record_, and _Run_: _Record_ has the parent, the dates (as "Today, 14:52" or "23 November, 09:14", the full time on hover), and the external ref, and _Run_ keeps the sessions, branch, and host while the task is in review. `?tab=details`, `timeline`, or `artifacts` opens a tab directly. A task blocked on you offers _Unblock_ as its main action.
+- **Every record's timeline is newest first, folded by day** (MMR-728). On task, initiative, and phase pages, _Timeline_ starts with the note box (its button now reads _Add note_), then shows entries newest first under one fold per day, with only the latest day open. Notes are cards on a thread through the events. A note longer than 12 lines is cut at the twelfth line under _Show all N lines_.
+
+- **A task's Edit opens one sheet for everything about it** (MMR-731). In the console, _Edit_ in a task's _More_ opens a sheet (full screen on a phone, a panel from the right on desktop) with the title, summary, and description (with _Write_ and _Preview_), then _Planning_ (size, priority, grooming while the task is to do, and its parent) and _Links_ (tags and the external ref). _Move…_ and _Set grooming…_ leave _More_: the parent and the grooming are fields of the sheet. Choosing _Needs answers_ asks for the open questions, saved as a note on the task; the other grooming states no longer take a note. _Save_ sends only what changed; when part of it fails, the sheet stays open on the field that didn't save, says what did, and a second _Save_ sends only what failed. A size, priority, summary, or external ref can now be cleared from the console.
+
+- **Change a project's, initiative's, or phase's Work tab to Home's page for that record** (MMR-727). It runs Needs you (the deck, kept to the record's work), Now (with a running agent's row and Stop above the cards), Up next (up to three tasks that can start, each with _Start_, and one row for what unlocks next), Shipped this week split by phase or initiative (a phase lists its done tasks), When you have a minute as count rows, and the record's parts with the finished ones folded. When nothing is running, ready, waiting on you, or shipped this week, one sentence says so and when the last task finished. The progress bar, its legend, and the closing "All tasks" link are gone; a project's Record health findings are a spare-minute row. A phase's live deliveries move to a _Deliveries_ tab at `?tab=deliveries`, and an initiative whose only parts are open-ended phases now has Work.
+
+- **The console's sidebar lists containers** (MMR-730). On every page it shows a ← link up one level, the project, initiative, or phase you are in, and the initiatives or phases inside it, each with its status dot and done-over-total count (∞, _parked_, or _Empty_ where that fits). Finished ones fold into one line that closes again when you move on. On Home and other pages outside a project, the list is Home and up to six projects: those that need you first, then pinned, then recent, then **See all N projects**. A task's page outlines the phase or initiative that holds it. The Work, Tasks, Seeds, and Artifacts rows and the full outline are gone, since the project page's tabs reach those lists. The switcher's edge and chevron now match Jump to's.
+
+- **A project's sidebar shows what needs you there** (MMR-804). On every page of a project, the console's sidebar holds a _Needs you_ slot under the switcher. Its head counts the project's Needs you cards. Up to three rows follow in the deck's order, each the card's word (_Question_, _Stopped_, _Decisions_, or _Blocked_) and its title, and each opens where the card's Open leads. _See all N_ opens the project's Work tab when more cards wait. A project with nothing waiting says "Nothing needs you in" and its name. Home, Settings, and archived projects have no slot. See [ADR 0013](../../docs/decisions/0013-ui-embedded-spa.md).
+- **The phone drawer clears the top inset** (MMR-804). On a phone with a notch or status bar, the sidebar drawer's first row no longer sits under it.
+
+- **The sidebar drawer closes with a swipe** (MMR-799). Below 1024 pixels wide, the sidebar's drawer now closes when you drag or flick it toward the left edge, as well as on Escape or a tap outside it. It also closes when you go Back between two tabs of one page or from an in-page link, where it used to stay open. It sits over the same dimmed, blurred backdrop as the console's other sheets. Its rows, its size, and Jump to behave as before.
+
+- **The project switcher works like every other picker** (MMR-800). It now uses the Record picker's search box and list, so it looks and behaves like the jump palette and a form's project field: the highlighted row takes the accent tint, and the current project (or _All projects_ outside a project) carries the picker's check. It still opens on where you are (unless that is an archived project, which stays folded away), and Alt+P still pins the highlighted project. Archived projects stay folded away behind _Show archived · N_, a row of the list after your recent projects: the arrow keys and Enter reach it like any other row, a click or Enter shows the archived projects just below it and keeps the list open, and pressing it again hides them. A search lists the archived projects it matches after the rest, under an _Archived_ heading, so Enter opens an archived project you typed the name of. A long list shows when it scrolls: a shadow under the search box once it has scrolled, and one over _+ New project_ while more rows sit below. Tab from the search box reaches _+ New project_ with the list still open. _All projects_ on the Doctor page still leads home.
+
+- **A record page's More is the ⋯ icon button** (MMR-812). On a project, initiative, phase, or task page, More is now an outlined ⋯ button in the place the labelled More held: after the main action, or alone when the record's state calls for none. It is a 44-pixel square on a phone and 36 from 768 wide, and a screen reader names it "More actions for" and the record's ID. It opens the same menu. See [ADR 0019](../../docs/decisions/0019-meridian-console-design-system.md).
+
+- **An artifact's page reads like the other record pages** (MMR-815). It opens under the record header in the one page column, with no right rail: the trail runs through the work the artifact is attached to, the status line reads "Frozen", the kind sits in the chip row, and More holds _Copy link_ and _Download .md_. Three tabs follow. _Content_, the default, holds the whole body, its headings stepped down on a phone so none outranks the title. _Attached to_ lists the records the artifact is attached to and is hidden when there are none. _Details_ holds the kind, the project, when it froze, and its tags. The rail's list of the host record's other artifacts is gone; that record's _Artifacts_ tab lists them. The sidebar rings the container that ends the trail, not only the project. See [ADR 0013](../../docs/decisions/0013-ui-embedded-spa.md).
+
+- **Edit direction… opens the console's form sheet** (MMR-818). A project's, initiative's, or phase's More opens the direction in the same sheet as the other edit forms: full screen on a phone and a panel from the right on a desktop, titled "Edit direction" with the record's ID and title, and the direction in the Write and Preview editor, whose Preview renders it as the Details tab does. Save still replaces the whole text, a refused write still keeps the draft, and closing returns focus to More. Save waits while the browser is offline.
+
+- **A delivery's page reads like the other record pages, with a run strip under its status line** (MMR-816). It opens under the record header, and on every tab a run strip under the status line shows the run's time against its budget over a bar, and its members done over the total over their distribution, with the legend in words. The status line reads the hold (Paused or Stopped) when there is one, else the lifecycle. Clear stop or Resume is the one main action under a hold, and More holds Pause…, Copy link, and Abandon…. The page's sections move into Work, Tasks, Journal, and Details tabs in the one page column, and the right-hand rail is gone.
+
+- **New task and a seed's Promote open in the console's form sheet** (MMR-819). The sheet now has a visible title for what it creates ("New task", "New phase", "New initiative", or "Promote seed"), a close button, and a footer with Cancel, Create & open, and Create. It fills the phone screen like the console's other forms, and opens as a 640-wide panel from the right on a wider screen. Create another is now a checkbox row at the end of the form, and Promote names the seed under the title. The fields, the home picker, the dependency chips, and the create and promote flows behave as before. The commit buttons no longer show ↵; Enter in a field still creates.
+
+- **A seed's page reads like the other record pages, and a Your call card holds its triage** (MMR-814). It opens under the record header in the one page column, with no right rail: the trail is the project, then its Seeds list; the status line leads with the seed's lane; the chips show its kind and, for a seed another board filed, where it came from; and More holds _Copy link_, with _Edit_ before it while the seed is live. Work opens on a _Your call_ card: one sentence on what each choice does, then the lane's verbs, such as _Promote_, _Reject…_, and _Park…_ on an untriaged seed, with the card in the attention tone when the seed is ready to resolve. Once the seed settles, an outcome banner takes the card's place with the reason its history recorded and links to the tasks it became. _What came of it_ lists those tasks and any task that names the seed upstream. _Details_ holds the kind, who asked, the project, and the dates, and _Timeline_ shows the seed's filing and each lane change with its reason. _Edit_ opens the console's form sheet, with the kind as Idea, Bug, or Feature and the description in the Write and Preview editor. See [ADR 0019](../../docs/decisions/0019-meridian-console-design-system.md).
+
+- **The Tasks list narrows to an initiative or phase, and their pages open it** (MMR-801). `/p/KEY/tasks?in=ID` lists only the tasks under that initiative or phase, at any depth, and shows an _In_ chip with the container's title after _Filter_; removing the chip lists the whole project again. The filter combines with the presets, the search, and the Filter sheet, whose count and tags cover only the narrowed tasks and which keeps `in` through Apply and Clear. An `in` that names no initiative or phase of the project is ignored. On an initiative's or phase's page, Now's and Shipped this week's _See all_ and the Going cold row open the list in that container, a phase's row under Shipped this week opens that phase's week, and the page ends with an "All N tasks" link to every task under it.
+
+- **Initiatives and phases open an edit sheet** (MMR-793). Edit in an initiative's or phase's More opens the console's form sheet in the task edit sheet's layout: Title, Summary, and Description, then Planning with Completion (Finishes or Open-ended), and Links with Tags. A phase adds Target and Parent, which lists its project's initiatives. Save sends only what changed, and a save that partly fails stays open with the error under each field that didn't save, as the task sheet does.
+
+- **Projects open the same edit sheet** (MMR-794). Edit in a project's More opens the form sheet with Title, Description, Tags, and Remote, in place of Project settings, and Save sends only what changed. Archive project moves out of the sheet to its own row at the end of the project's More: it still archives at once with no confirm, shows the Undo notice for ten seconds, and returns to Home.
+
+- **Waiting on others opens its tasks** (MMR-803). On a project, initiative, or phase page, the _Waiting on others_ row opens the Tasks list on a new _Waiting on others_ preset, the tasks blocked with an owner of `others`, so the count and the list agree. The Filter sheet's Show options list both new presets, and a project's `/p/KEY/tasks?show=waiting-on-others` link reads them from the URL.
+
+- **A project, initiative, or phase page's _Up next_ gains _See all_** (MMR-792). It opens the Tasks list on _Ready to start_ for the same scope, so the list shows the same tasks _Up next_ counts.
+
+- **A delivery's Journal shows its members' status changes** (MMR-822). Each member's start, submit for review, stage, completion, and hold changes while it was in the run appear in the Journal's day folds beside the run's own events, each with the task's ID, its title, its reason, and its time, and the Journal tab's count includes them.
+
+### Fixes
+
+- Change the bundled Mimir skill's authoring guide: when a ruling changes a task's contract, rewrite the task's description in the same step, not only an annotation.
+
+- **Fix the phone top bar's small, uneven icons and the fade at its top** (MMR-715). On a phone the top bar holds the project menu, _Jump to_, a 34px _Needs you_ pill, and a new _More_ menu; each icon control is 44px with a 22px icon. The update action and the theme toggle move into _More_, and a waiting update marks the _More_ button. Menu rows take the 44px phone touch target too. The bar is solid with no blur, and the browser's status bar takes the same color. Sheet and dialog close buttons, search fields, and chip remove buttons use the same icons instead of text characters. The desktop top bar keeps its controls, now at one 36px size.
+
+- **Refuse a bad `block --on` value as a usage error** (MMR-681). `mimir block KEY-9 --on me` now exits 2 with code `usage` before it opens the store, as every other enum flag does, instead of exiting 1 with a `validation` error. The message and hint are unchanged: `invalid on: me`, `block on takes one of: you, others`. The skill drift check now catches a bad `--on` value in a skill file.
+
+- **Fix a host started by its launcher refusing its own secret key** (MMR-710). On a host started with `bun scripts/start.ts` or from the container image, every seal or open of a host secret failed: the Web Push channel could not make its VAPID key, so no push was sent, and T3 could not save or read its sign-in. A key the launcher reads now works everywhere in the host.
+
+- **Return focus to the entry that opened the decisions walkthrough when it closes** (MMR-714). Closing a walkthrough that an entry opened, or following the done screen's link back to the page you came from, now puts keyboard focus on the entry you activated, on the review page or the delivery page, instead of losing it. An entry in the _Needs you_ popover or sheet returns focus to the _Needs you_ alert, because the popover is closed. When the entry is gone, because you answered the whole set, focus lands on the page's main region. See [ADR 0019's MMR-714 refinement](../../docs/decisions/0019-meridian-console-design-system.md).
+
+- **Read words after `--` as arguments, and refuse the ones no argument takes** (MMR-746). Mimir now builds on Loom 0.20.0, where words after `--` fill a command's arguments. A title, note, reason, tag, or query that leads with a dash still works, as in `mimir park MMR-3 -- -1 day` or `mimir create task --parent MMR-2 -- --two words`, and now works on `decide`, `confirm`, `overturn`, `decline`, and `create project` too, which refused it before. `mimir bind -- KEY` now binds `KEY`, as `mimir bind KEY` does; it used to ignore the word and print the current binding. A word that no argument takes now fails with exit 2 on every command. Commands that never read words after `--`, such as `get`, `list`, `update`, `seed`, `promote`, and `item check`, used to ignore them and run. The lifecycle verbs and `land` now say `Command "start" accepts 1 argument.` with code `unexpected-argument`, where they said `unexpected argument: <word>` with code `usage`. `item check MMR-3 -- -1` now reads `-1` as the item number and refuses it as not positive. Help lists Loom's `--fields` on every command with `--format`, but Mimir's own `json` and `jsonl` views refuse it with exit 2, and the MCP tools do not take it.
+- **Refuse words beside the flag that replaces them** (MMR-746). `create` with a title and words after `--`, `decline` and `item drop` with `--reason` and reason words, `scratch create` with `--title` and title words, `scratch agenda supersede` with `--reason` and reason words, and `scratch agenda complete` with words after the item number each kept one and dropped the other in silence. Each now fails with `unexpected argument: <words>` and exit 2, and writes nothing. These also refuse, with exit 2 and a message that names the conflict, and write nothing: `create project` refuses a name given both as the argument and as `--name`, `triage` refuses a board given both as the argument and as `--scope`, `scratch agenda add` and `complete` refuse `--reason`, which only `supersede` takes, and `scratch checkpoint` refuses inline text beside `--file -`.
+- **Refuse `mimir mcp --http`** (MMR-746). Loom 0.20.0 offers MCP over HTTP, with no authentication unless the application adds one. Mimir serves MCP over stdin and stdout only, so `mcp --http` fails with exit 2 before any server starts, and an HTTP request would get 401. Help still lists the option.
+- **Known limitation: skills installed by this release cannot be updated by an older one** (MMR-746). Loom 0.20.0 writes the skills installation record in a newer format. Before you downgrade to 0.30.x, run `mimir skills uninstall` with this release, then `mimir skills install` with the older one. After a downgrade, `mimir skills update` and `mimir skills install` fail and name the record. Remove the record and the skill folders it lists, then run `mimir skills install` again.
+
+- **Clear the rank of an imported task that is under review, staged, held, or finished** (MMR-700). Importing a task outside the rankable set now stores no rank for it, as an import already releases the hold of a finished task, so `reorder` refuses it instead of moving it. A task you can pick next keeps its rank, and older exports stay importable.
+
+- **Stop a host whose clock runs ahead from interrupting another host's live agent run** (MMR-698). Agent run heartbeats and the stale cutoff now read the database's clock instead of each host's own, so a second host during an overlapping deploy no longer marks the first host's live run interrupted or admits a second run beside it. The console's running-run status and Stop judge a stale run by the same clock, so a host whose clock is off no longer shows a live run as stopped reporting.
+
+- **A choice list on a phone shows where it starts against the dimmed page** (MMR-720). The top edge of a Select's bottom list now draws in a brighter ink in the dark theme and a darker one in the light theme, so it stands out at 3:1 or better against the dimmed page behind it, wherever the page is scrolled. The light theme's edge measured under 3:1 before.
+- **Sheets open in place on a phone when you ask for reduced motion** (MMR-720). On a touch screen with reduced motion turned on, a sheet such as the seed capture form now appears at once. Before, it still slid up from the bottom.
+
+- **An open answer dialog waits while the console is offline** (MMR-721). When the connection drops while you answer a task's questions, the dialog keeps your answer, and its _Answer_ button does nothing until the console is back online. Before, it sent the answer anyway.
+
+- **Every row in the sidebar drawer is a 44px tap target** (MMR-716). Below 1024px, where the sidebar opens as a drawer, the project switcher, the Settings pages, the _finished initiatives_ fold, and the project list are each at least 44px tall. The project list's rows on a phone, in the sidebar and in the project switcher, grow from 40px to 44px. The desktop sidebar does not change.
+
+- **The _Needs you_ pill in the phone top bar takes a full 44px tap** (MMR-754). The pill still draws 34px tall, but a tap up to 5px above or below it now opens the needs-you sheet, so the pill's tap target meets the 44 × 44 phone minimum, as the icon buttons beside it do. The desktop pill does not change.
+
+- **Fix a double click on a walkthrough's Close going back two pages** (MMR-764). Closing a walkthrough that an entry opened goes back one page to where you were. A fast double click on Close, or Close and then the link back to the page, used to go back twice, past that page or out of the console; a second click is now ignored while the first is going back.
+
+- **Keep typing in a walkthrough note when the window crosses the phone and desktop width** (MMR-770). Resizing the window, or rotating a tablet, across 768px while you type a note used to move focus to the screen's heading, so the next keystrokes missed the note. The note now keeps focus, with your draft and the caret or selection where you left them.
+
+- **Hide the notifications card on Home when another tab answers it** (MMR-758). With Home open in two tabs, answering the card in one tab now hides it in the other at once, so Turn on there no longer asks for permission a second time. If keyboard focus was on the hidden card, it moves to the page.
+
+- **Keep the reset's reload from failing when another browser's kind saves meanwhile** (MMR-759). On Settings › Notifications, saving what another browser notifies about in the moment right after a push key reset could cancel the page's reload of the device list. The page then said "The push key was reset, but this page couldn't reload" and left this browser to heal on its next load. It now reads the list again, and this browser heals at once.
+
+- **Keep a browser's ••• button in place while Settings › Notifications rereads** (MMR-760). While the page reread this browser's subscription, for example after a Send test, every row's actions disappeared, so keyboard focus on one fell to the page. The buttons now stay, unresponsive until the reread ends, with their text still readable, and focus stays where it was.
+
+- **Finished titles on a phone take up to two lines** (MMR-779). In the day folds of finished work, a title on a phone now wraps to a second line before it ends in an ellipsis, so most titles read in full. On a desktop a finished title still keeps to one line.
+
+- **A finished row you are on stays put when newer work finishes** (MMR-761). In the day folds of finished work, when a refresh adds a newer row while keyboard focus is on the last row shown, that row now stays shown and keeps focus, and _Show N more_ counts the rest. Before, the row went under _Show N more_ and focus fell to the page.
+
+- **The size chip reads S, M, or L** (MMR-778). The console's size chip on cards, rows, and record pages now shows its letter in uppercase, and so does the size picker in the authoring sheet. At the chip's small size on a phone, a lowercase l read as a pipe or a 1. Screen readers still hear the size in words, such as "Size large".
+
+- **A save from one project no longer closes the next project's settings** (MMR-768). When you save a project's settings, move to another project before the save finishes, and start editing there, the finished save now leaves the new project's settings sheet open with your draft in it. Before, it closed the sheet and dropped what you had typed. The save itself always went to the project it started on.
+
+- **Launch settings start from a model that can launch** (MMR-769). When a T3 project's default model sits on a provider that offers no runtime mode, the launch settings now start from the first model whose provider offers one, or from your last launched model when it still can. Before, they started with no model chosen.
+
+- **A disabled field keeps its value readable** (MMR-777). The console's shared field controls (text box, text area, tag input, menu, and record picker) now show their value in full-strength secondary ink when disabled, and only the edge and chevron step down, as a disabled commit button already does. A disabled field that is invalid keeps its red edge. Before, the whole field faded to 40% or 50%, and a disabled menu's value measured about 2.4:1 in the light theme. Checkboxes, radios, switches, and outline buttons still fade.
+
+- **Body text in the console keeps one line height** (MMR-749). Every paragraph of body text now draws with the same 23px line, as the console's design guide sets, where most drew at 21px and only a few states reached 23. Labels that are not prose take the tighter 20px label line: a button's label, the project picker's name, the notification switches, and the needs-you count on a phone. So a default button is 32px tall wherever it sits, and the project picker's row in the desktop sidebar and a Settings › Notifications row are each 1px shorter.
+
+- **Say each sidebar row's status in words, not only by its dot's colour** (MMR-807). A screen reader now hears the status of every project, initiative, and phase row in the console sidebar, for example "initiative MMR-1 0/3, Ready", where before a ready initiative and a blocked one read the same. Home's row, which draws no dot, is unchanged. A project row with nothing needing you no longer carries a stray space before the status.
+
+- **Say each project's status in words in the project switcher, not only by its dot's colour** (MMR-808). A screen reader now hears every switcher row's status, for example "MMR Mimir, In progress", and an archived project's row and button end with "Archived". The switcher button says the current project's status too.
+
+- **Tab no longer stops on the project switcher's list** (MMR-809). In a list long enough to scroll, Chromium-based browsers made the list itself an unnamed Tab stop; Tab from the switcher's search box now goes straight to _+ New project_.
+
+- **The delivery page’s sidebar rings its phase** (MMR-817). While a delivery's page is open, the project sidebar rings the phase the delivery belongs to, so the page shows where the run sits in its project. When the delivery is gone, the ring goes back to the project, and the next page does not keep it.
+
+- **A project remote read back can be written back** (MMR-827). A project stores its remote as `host/path`, such as `github.com/owner/repo`, and every read returns that form, but setting it, as in `mimir update KEY --remote github.com/owner/repo` or saving the console's project edit sheet unchanged, was refused with "not a Git remote". Creating or updating a project now takes the stored form as well as a clone URL, lowercases its host, and drops a trailing `/` or `.git`, so a remote edited in place saves. Sending a project's remote back exactly as read is no change, even for one stored before these rules, so a client that saves every field is not refused. A local path such as `../upstream/repo` or `~/src/repo` is still refused, and a clone whose origin is a local path still does not bind by remote.
+- **A remote whose host starts with `.`, `~`, `$`, or `-`, a `file://` URL with a host, or a remote holding a NUL, is refused** (MMR-827). Such a remote, like `https://.github.com/o/r`, was stored as a value that reads as a local path, and an origin of `file://localhost/srv/r.git` read as the network remote `localhost/srv/r`, so `mimir bind` could record it on the project. A remote holding a NUL was refused by a PostgreSQL store with a database error instead of a validation one. All are now refused as not a remote, and a clone with such an origin no longer binds by remote.
+
+- **Counts in a row list line up whether or not a row opens a list** (MMR-753). In a list of count rows, such as Home's _When you have a minute_, a row that opens nothing drew its count further right than the rows that do, because it had no chevron. It now keeps the chevron's space empty, so every count shares one right edge.
+
+- **Fix the gap above the console's _Needs you_ deck when a block sits above it** (MMR-833). On Home, while the card that offers to turn on notifications shows, _Needs you_ or its "Nothing needs you." line sat right under the card. It now sits 32px below, the space between feed sections. A feed card list placed after another block now gets the same space. Pages where the deck or list comes first keep their spacing.
+
+- **Keep Home's notifications card up until this browser is on, and start a new subscription with every kind on** (MMR-834). A Turn on from the card whose permission ends denied now stays on the card, says notifications are blocked in this browser, and links to Settings › Notifications, instead of leaving without a word. A Turn on no longer carries the muted kinds of a local record that an earlier host on the same origin left, or that this host no longer lists, so the new subscription notifies every kind. One the host still lists keeps the kinds its row holds, including a choice made since on another device.
+
+- **Fix Home's _Ready to start_ opening more tasks than it counts** (MMR-792). The row counts the groomed tasks that can start now, but its door opened the Tasks list's _Ready_ preset, which also listed ready tasks still to groom, the ones _To groom_ already counts. The preset, now named _Ready to start_, lists the groomed ready tasks alone, so its count equals the row's, and it and _To groom_ never list the same task. `?show=ready` links keep working.
+
+- Change the console project edit sheet's Remote help to name both forms it accepts, a clone URL or `host/path` such as `github.com/owner/repo`, since the stored form shown in the field now saves as it is (MMR-828).
+
+- **Keep the console's edit sheets honest when the connection drops mid-Save** (MMR-796). In the task, initiative, phase, and project edit sheets, a write that Save reaches after the browser goes offline is no longer held to send on reconnect. It fails at once, its field says "you're offline", and the footer names what saved and what didn't, so nothing sends without another Save. Save now closes the sheet only once the record has been read back. When that read fails, or waits for the connection, the sheet stays open and says the page didn't refresh, and Save never stays busy waiting for a reconnect. Edit in a record's More is off while the browser is offline and until the record has read back a change the sheet saved, and it opens on the newest record the console has read, so reopening it never starts from the old values.
+
+- Fix the console's invalid edge on two controls: a multiple-choice combobox keeps its blocked edge under the pointer, and a select inside an invalid field shows the blocked edge instead of its resting one.
+
+- Fix a delivery's since read (`mimir get KEY-dN --since`) so a second join recorded while the task is already a member keeps the first membership span, instead of leaving it open with no end (MMR-822). Only an imported delivery history can hold such a join; the verbs refuse it.
+
+- **Set a new task's size and priority with the same control the edit sheet uses** (MMR-795). Under _Signals_ in the console's _New task_ and _Promote seed_ sheets, Size (None, Small, Medium, Large) and Priority (None, then `p0` to `p3`) are now full-width segmented controls that select with the accent, as _Edit task_ draws them, instead of small pills that showed sizes as S, M, and L. Choose None to clear a value you picked. _Signals_ itself now opens from a group heading marked optional, as _Advanced_ does in _Launch in T3_. See [ADR 0019's MMR-626 refinement](../../docs/decisions/0019-meridian-console-design-system.md).
+
+- **Return focus to the button that ran a refused _Clear stop_, after a click in Safari** (MMR-789). In the console's _Needs you_ deck and list, a click in macOS Safari does not focus the button it presses. A refused _Clear stop_ then sent focus to whatever held it before the click, when the operator had moved focus into the same card while the write was in flight. Focus now returns to the card's _Clear stop_ or its preview's footer action, whichever ran the write, while focus is still in that card or its preview.
+
+- Fix the console's Form sheets (the edit sheets, New task, and Launch in T3) so a Tab onto a field below the view scrolls the body to a clean rest with the field above hidden whole, instead of leaving it where the browser centred the field, with the control above showing under the header without its label (MMR-832).
+
+- **Keep Stop's red edge on a selected Now card** (MMR-805). On a project, initiative, or phase Work tab, a Now card that carries its running agent's Stop now keeps Stop's red hairline while the card's preview is open. Before, the edge turned grey and only the stop glyph stayed red. The card's outline buttons still step their edge up on the selected card.
+
+- Fix the console's Home when every project is archived: it says so and links to the archived projects on the Projects page, beside New project, where before it offered no way to reach them.
+
+- **Keep keyboard focus on a scoped Work tab's agent run when its Stop leaves or moves** (MMR-806). When the run turns to stopping or ends while Stop's confirm is open, closing the confirm now returns focus to the run's Now card, else its row, else Now's head, instead of the page body. A focused Stop that leaves hands focus on the same way, or to the page's main region when Now leaves with it. When the card cap moves the run between its card and its own row, focus follows Stop to its new place, also while the run's card is previewed.
+
+- **Keep the card preview's footer whole at a large text size** (MMR-762). On a short screen, such as a landscape phone at 200% text, a long title used to push Open and the card's action out of the console's preview. When the header would leave the details too little room, the header now scrolls with them, and the footer stays whole and reachable. The title is never cut short.
+
+- Fix the console's delivery Journal and seed Timeline drawing a second hairline under their tab row (MMR-847). A thread of days draws its top rule only when something sits above it: the task Timeline's note composer, or a delivery's frozen journal link.
+
+- Fix the console's New task and Promote seed sending their dependency write on reconnect when the connection dropped while the task was being created: the write now refuses while offline, New task's sheet says the task was created without its dependencies and Retry deps adds them once back online, and Promote's recap says its dependencies didn't attach (MMR-845).
+
+- **Keep a record's Edit off until a Save reads back, even after leaving its page.** In the task, initiative, phase, and project edit sheets, Edit in a record's More now stays off from a Save's first write until the record has read back, so leaving the page mid-Save and returning no longer opens the sheet on the old values. Edit no longer stays off on a record once the console's cached read of it is dropped and read again (MMR-842).
+
+- Fix the console's preview panel overlapping the lines of its reason and fact values at 200% text (MMR-839). Their line heights now grow with the text size, as do the desktop Close's glyph and its offset from the edge; at the usual text size the panel looks as before.
+
+- Fix the console's Filter sheet raising a "ResizeObserver loop completed with undelivered notifications" error on a phone at large text sizes (MMR-848). The sheet still ends its first view a field gap below the last field that fits whole.
+
+- **Fix a Form sheet field the keyboard focuses while a PageDown or Space scroll is still moving** (MMR-838). The field no longer ends up with its label under the header. When the scroll settles, the body moves to the nearest rest that shows the whole field.
+
+- Fix the console's Form sheet leaving a block cut under its header when a fold closes with the body scrolled to its end (MMR-843). The browser clamps the scroll to the shorter end, and the body now moves it to its end rest, following the fold as it closes.
+
+- Fix the console's New task drawing its home, Depends on, and tags in controls unlike the rest of the form (MMR-846). The field that chooses where the task goes is now Parent, Edit task's parent picker; New task opened in a project names that project in its context line and offers no Project field, since a task never moves to another project (only the jump palette outside any project still asks for one). Depends on is a labelled field of task chips with no placeholder, and Tags is Edit task's tag field. While Create runs, these fields hold as the rest of the form does, so a dependency removed mid-create is no longer still attached, and Retry deps adds the dependencies to the created task even when the form's Parent no longer resolves.
+
 ## v0.30.0 - 2026-11-18
 
 ### Breaking Changes

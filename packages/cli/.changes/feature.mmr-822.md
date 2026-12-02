@@ -1,1 +1,0 @@
-- **A delivery's Journal shows its members' status changes** (MMR-822). Each member's start, submit for review, stage, completion, and hold changes while it was in the run appear in the Journal's day folds beside the run's own events, each with the task's ID, its title, its reason, and its time, and the Journal tab's count includes them.
