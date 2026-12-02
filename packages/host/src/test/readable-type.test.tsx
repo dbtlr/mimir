@@ -184,8 +184,81 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-function scan(): { faint: Map<string, number>; small: string[] } {
+/**
+ * A fixed line height: the `leading-[Npx]` utility, a text size's
+ * `text-base/[Npx]` line-height shorthand, an arbitrary `[line-height:Npx]`
+ * property, or an inline `lineHeight: 'Npx'` (its key quoted or not), in any
+ * letter case. Text sized in rem grows with the operator's text size and a px
+ * line height does not, so at 200% its lines overlap (MMR-839). A rem or
+ * unitless line height grows with it.
+ */
+const FIXED_LEADING =
+  /(?<![\w-])(?:leading-\[[\d.]+px\]|text-(?:\[[^\]\s]*\]|[\w-]+)\/\[[\d.]+px\]|\[line-height:[\d.]+px\])|['"`]?lineHeight['"`]?\s*:\s*['"`][\d.]+px['"`]/gi;
+
+/** The fixed line heights in a class list or source. */
+function fixedLeadings(text: string): string[] {
+  return [...text.matchAll(FIXED_LEADING)].map((m) => m[0]);
+}
+
+/**
+ * Files allowed a fixed number of px line heights, written before the rule
+ * (MMR-839). The count is exact, as DECORATION's is, so a new one fails and a
+ * fixed one must leave the list. Most pair a fixed `text-[15px]`, so their
+ * lines keep apart but do not grow; the rest set rem text and overlap at 200%.
+ */
+const FIXED_LEADING_KNOWN: Record<string, { count: number; why: string }> = {
+  'components/browser-list.tsx': { count: 1, why: 'beside a fixed text-[15px]: does not grow' },
+  'components/decisions-walkthrough/check-step.tsx': {
+    count: 1,
+    why: 'beside a fixed text-[15px]: does not grow',
+  },
+  'components/decisions-walkthrough/parts.tsx': {
+    count: 1,
+    why: 'a text button in text-meta (rem): overlaps when it wraps at 200%',
+  },
+  'components/markdown-body.tsx': {
+    count: 2,
+    why: 'a phone h5 beside a fixed text-[15px], and the body variant in text-body (rem): its lines overlap at 200%',
+  },
+  'components/patterns/feed/day-fold.tsx': {
+    count: 1,
+    why: 'a row’s time in text-meta (rem), one line: at 200% its 26px text outgrows the 22 line',
+  },
+  'components/patterns/form-sheet.tsx': {
+    count: 1,
+    why: 'beside a fixed text-[15px]: does not grow',
+  },
+  'components/patterns/record-picker.tsx': {
+    count: 1,
+    why: 'beside a fixed text-[15px]: does not grow',
+  },
+  'components/patterns/state-banner.tsx': {
+    count: 1,
+    why: 'a banner’s text in text-body (rem): its lines overlap at 200%',
+  },
+  'components/patterns/walkthrough.tsx': {
+    count: 1,
+    why: 'beside a fixed text-[15px]: does not grow',
+  },
+  'components/task-page.tsx': {
+    count: 1,
+    why: '"No description." in text-body (rem), one line',
+  },
+  'components/ui/input.tsx': { count: 1, why: 'beside a fixed text-[15px]: does not grow' },
+  'components/ui/select.tsx': { count: 1, why: 'beside a fixed text-[15px]: does not grow' },
+  'components/ui/textarea.tsx': {
+    count: 1,
+    why: 'the Input’s fixed text-[15px] line: does not grow',
+  },
+  'components/ui/token-input.tsx': {
+    count: 3,
+    why: 'the editor’s row pitch (44, 38) and line (26) beside the Input’s fixed text-[15px]',
+  },
+};
+
+function scan(): { faint: Map<string, number>; small: string[]; leading: Map<string, number> } {
   const faint = new Map<string, number>();
+  const leading = new Map<string, number>();
   const small: string[] = [];
   for (const path of sourceFiles(SRC)) {
     const file = relative(SRC, path);
@@ -197,9 +270,13 @@ function scan(): { faint: Map<string, number>; small: string[] } {
     if (count > 0) {
       faint.set(file, count);
     }
+    const fixed = fixedLeadings(text).length;
+    if (fixed > 0) {
+      leading.set(file, fixed);
+    }
     small.push(...smallLiterals(text).map((literal) => `${file}: ${literal}`));
   }
-  return { faint, small };
+  return { faint, leading, small };
 }
 
 /**
@@ -267,6 +344,45 @@ describe('readable type (MMR-718)', () => {
       .filter(([file, count]) => count !== DECORATION[file]?.count)
       .map(([file, count]) => `${file}: ${count} (allowed ${DECORATION[file]?.count ?? 0})`);
     const stale = Object.keys(DECORATION).filter((file) => !faint.has(file));
+    expect(unexpected).toEqual([]);
+    expect(stale).toEqual([]);
+  });
+});
+
+describe('line heights that grow with the text (MMR-839)', () => {
+  it('reads a px line height in each form as fixed, and a rem or unitless one as not', () => {
+    expect(
+      fixedLeadings(
+        `"text-base leading-[25px]" "md:leading-[22px]" "[line-height:25px]" style={{ lineHeight: '25px' }}`,
+      ),
+    ).toEqual(['leading-[25px]', 'leading-[22px]', '[line-height:25px]', "lineHeight: '25px'"]);
+    expect(
+      fixedLeadings(
+        `"text-base/[25px] text-[15px]/[22px] leading-[25PX]" style={{ 'lineHeight': '25px' }}`,
+      ),
+    ).toEqual(['text-base/[25px]', 'text-[15px]/[22px]', 'leading-[25PX]', "'lineHeight': '25px'"]);
+    expect(fixedLeadings(`"text-base/6 text-base/[1.5625rem] text-body/[1.5]"`)).toEqual([]);
+    expect(
+      fixedLeadings(
+        `"leading-[1.5625rem] leading-6 leading-[1.5] [line-height:1.375rem]" style={{ lineHeight: 1.5 }}`,
+      ),
+    ).toEqual([]);
+  });
+
+  it('sets no px line height in styles.css', () => {
+    // Any letter case: browsers read `25PX` as 25px.
+    const found = [...STYLES.matchAll(/(?<![\w-])(?:--[\w-]+--)?line-height\s*:\s*[\d.]+px/gi)];
+    expect(found.map((m) => m[0])).toEqual([]);
+  });
+
+  it('sets no px line height outside the listed files', () => {
+    const { leading } = scan();
+    const unexpected = [...leading]
+      .filter(([file, count]) => count !== FIXED_LEADING_KNOWN[file]?.count)
+      .map(
+        ([file, count]) => `${file}: ${count} (allowed ${FIXED_LEADING_KNOWN[file]?.count ?? 0})`,
+      );
+    const stale = Object.keys(FIXED_LEADING_KNOWN).filter((file) => !leading.has(file));
     expect(unexpected).toEqual([]);
     expect(stale).toEqual([]);
   });

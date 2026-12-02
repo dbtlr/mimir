@@ -498,16 +498,16 @@ function PreviewContent({
               aria-label="Close preview"
               data-slot="preview-close"
               onClick={onClose}
-              className="absolute top-0 right-2 inline-flex size-11 items-center justify-center rounded-lg text-ink-dim transition-colors hover:bg-line hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:top-5 md:right-[22px] md:size-9"
+              className="absolute top-0 right-2 inline-flex size-11 items-center justify-center rounded-lg text-ink-dim transition-colors hover:bg-line hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:top-5 md:right-5.5 md:size-9"
             >
-              <CloseIcon className="size-5 md:size-[18px]" />
+              <CloseIcon className="size-5 md:size-4.5" />
             </button>
           </header>
           <PreviewBody bodyRef={body} pinned={pinned} room={room} overflows={overflows}>
             <div data-slot="preview-prose">
               <div
                 data-slot="preview-reason"
-                className="text-base leading-[25px] text-pretty text-ink-bright [&_b]:font-semibold [&_strong]:font-semibold"
+                className="text-base leading-[1.5625rem] text-pretty text-ink-bright [&_b]:font-semibold [&_strong]:font-semibold"
               >
                 {preview.reason}
               </div>
@@ -526,7 +526,7 @@ function PreviewContent({
                     className="col-span-2 grid grid-cols-subgrid"
                   >
                     <dt className="pt-px text-meta leading-5 text-ink-dim">{fact.label}</dt>
-                    <dd className="m-0 text-body leading-[22px] text-ink-bright wrap-anywhere">
+                    <dd className="m-0 text-body leading-[1.375rem] text-ink-bright wrap-anywhere">
                       {fact.value}
                     </dd>
                   </div>
