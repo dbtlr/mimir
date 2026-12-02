@@ -11,7 +11,12 @@ import {
   FormTextArea,
   FormTextInput,
 } from '../components/patterns/form-sheet';
-import { focusScroll, restingRoom, restsOf } from '../components/patterns/resting-body';
+import {
+  focusScroll,
+  keyScrollsBody,
+  restingRoom,
+  restsOf,
+} from '../components/patterns/resting-body';
 import { ActionButton } from '../components/ui/action-button';
 import { pressAndDropFocus } from './press-and-drop-focus';
 import { stubViewport } from './viewport';
@@ -881,5 +886,28 @@ describe('focus scroll', () => {
     expect(
       focusScroll({ controlBottom: 400, controlTop: 250, fieldTop: 250, rest: 226 }, short),
     ).toBe(250);
+  });
+});
+
+/** A scrollable body holding `child`, and a key pressed on it. */
+function press(key: string, child: HTMLElement) {
+  const body = document.createElement('div');
+  body.append(child);
+  Object.defineProperty(body, 'scrollHeight', { value: 1000 });
+  Object.defineProperty(body, 'clientHeight', { value: 400 });
+  const event = new KeyboardEvent('keydown', { key });
+  Object.defineProperty(event, 'target', { value: child });
+  return keyScrollsBody(event, body);
+}
+
+describe('keyScrollsBody (MMR-838)', () => {
+  it('counts Space on a link, which scrolls the body rather than following the link', () => {
+    const link = document.createElement('a');
+    link.href = '#help';
+    expect(press(' ', link)).toBe(true);
+  });
+
+  it('does not count Space on a button, which presses it', () => {
+    expect(press(' ', document.createElement('button'))).toBe(false);
   });
 });
