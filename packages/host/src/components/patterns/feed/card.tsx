@@ -117,10 +117,11 @@ export function FeedCard({
         // the stretched target, so a tap beside it still opens the preview.
         // The card holds the button at 44 on a phone and 36 on desktop, whatever
         // size the caller's button sets. On the selected card's wash an outline
-        // button's ink-faint edge falls under 3:1, so it steps up to ink-dim.
+        // button's ink-faint edge falls under 3:1, so it steps up to ink-dim; a
+        // destructive button (a scoped Now card's Stop) keeps its red hairline.
         <div
           data-slot="feed-card-action"
-          className="pointer-events-none relative mt-auto flex pt-3 *:pointer-events-auto *:relative *:z-10 *:min-h-11 group-data-selected/card:*:inset-ring-ink-dim md:*:min-h-9"
+          className="pointer-events-none relative mt-auto flex pt-3 *:pointer-events-auto *:relative *:z-10 *:min-h-11 group-data-selected/card:*:not-data-[variant=destructiveOutline]:inset-ring-ink-dim md:*:min-h-9"
         >
           {action}
         </div>
