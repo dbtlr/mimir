@@ -175,6 +175,7 @@ function fieldPairs(node: NodeView, p: Presentation): [string, string][] {
     ['grooming', node.grooming],
     ['hold', node.hold],
     ['hold reason', node.holdReason],
+    ['abandon reason', node.abandonReason],
     ['block owner', node.blockOwner],
     ['target', node.target],
     ['open-ended', node.open_ended === true ? 'yes' : undefined],

@@ -108,8 +108,13 @@ export function FinishedRow(
             {' '}
             <span
               className={cn(
-                'mt-0.5 block text-meta text-ink-dim',
-                artifact && 'flex min-w-0 items-baseline gap-2 whitespace-nowrap',
+                'mt-0.5 block text-meta leading-5 text-ink-dim',
+                // An abandon reason may be one long unbroken token: it wraps
+                // rather than pushing the time out of the row, two lines at most
+                // on a phone, where the task page holds it whole.
+                artifact
+                  ? 'flex min-w-0 items-baseline gap-2 whitespace-nowrap'
+                  : 'text-pretty wrap-anywhere max-md:line-clamp-2',
               )}
             >
               {second}

@@ -133,7 +133,7 @@ describe('tasksPage (the Tasks list, MMR-454, MMR-724)', () => {
     expect(titlesIn('Ready 2')).toStrictEqual(['Hoist the lookup', 'Doctor the wire']);
     expect(screen.getByText('5 live tasks')).toBeDefined();
     expect(nodeReads()).toContainEqual({
-      facets: ['home', 'lede'],
+      facets: ['home', 'lede', 'abandonReason'],
       project: 'MMR',
       status: 'live',
     });
@@ -191,7 +191,7 @@ describe('tasksPage (the Tasks list, MMR-454, MMR-724)', () => {
     await renderTasks('/p/MMR/tasks?status=terminal');
     await screen.findByRole('button', { name: 'Remove Finished' });
     expect(nodeReads()).toContainEqual({
-      facets: ['home', 'lede'],
+      facets: ['home', 'lede', 'abandonReason'],
       limit: FINISHED_PAGE_SIZE,
       project: 'MMR',
       status: 'terminal',
@@ -488,6 +488,52 @@ describe('tasksPage Finished windows (MMR-460)', () => {
     expect(screen.getByRole('button', { expanded: true })).toHaveTextContent('Monday, 22 June 1');
   });
 
+  it('shows an abandoned row its reason, and a done row none', async () => {
+    const abandoned = engineTask({
+      abandonReason: 'Superseded by the wire rewrite.',
+      id: 'MMR-3003',
+      lifecycle: 'abandoned',
+      status: 'abandoned',
+      title: 'Dead end with a reason',
+      updatedAt: new Date('2026-06-22T15:00:00.000Z'),
+    });
+    const done = engineTask({
+      completedAt: new Date('2026-06-22T14:00:00.000Z'),
+      id: 'MMR-3004',
+      lifecycle: 'done',
+      status: 'done',
+      title: 'Shipped cleanly',
+      updatedAt: new Date('2026-06-22T14:00:00.000Z'),
+    });
+    mockTerminalApi([done, abandoned]);
+    await renderTasks('/p/MMR/tasks?status=terminal');
+    const row = (await screen.findByText('Dead end with a reason')).closest('a') as HTMLElement;
+    expect(row).toHaveTextContent('Abandoned: Superseded by the wire rewrite.');
+    expect(screen.getByText('Shipped cleanly').closest('a')).not.toHaveTextContent('Abandoned');
+  });
+
+  it.each([
+    ['an empty', ''],
+    ['a whitespace-only', ' \n\t '],
+  ])('shows an abandoned row with %s reason its status word alone', async (_, abandonReason) => {
+    mockTerminalApi([
+      engineTask({
+        abandonReason,
+        id: 'MMR-3005',
+        lifecycle: 'abandoned',
+        status: 'abandoned',
+        title: 'Dead end with a blank reason',
+        updatedAt: new Date('2026-06-22T15:00:00.000Z'),
+      }),
+    ]);
+    await renderTasks('/p/MMR/tasks?status=terminal');
+    const row = (await screen.findByText('Dead end with a blank reason')).closest(
+      'a',
+    ) as HTMLElement;
+    // The second line is the status word, with no dangling colon after it.
+    expect(within(row).getByText('Abandoned').parentElement?.textContent).toBe('Abandoned');
+  });
+
   it.each([
     ['/p/MMR/tasks?status=done', 'done'],
     ['/p/MMR/tasks?status=abandoned', 'abandoned'],
@@ -591,7 +637,11 @@ describe('tasksPage presets (MMR-724)', () => {
     mockApi();
     await renderTasks(`/p/MMR/tasks?show=${show}`);
     await waitFor(() => {
-      expect(nodeReads()).toContainEqual({ facets: ['home', 'lede'], project: 'MMR', ...read });
+      expect(nodeReads()).toContainEqual({
+        facets: ['home', 'lede', 'abandonReason'],
+        project: 'MMR',
+        ...read,
+      });
     });
   });
 
@@ -614,7 +664,7 @@ describe('tasksPage presets (MMR-724)', () => {
     expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
     await waitFor(() => {
       expect(nodeReads().at(-1)).toStrictEqual({
-        facets: ['home', 'lede'],
+        facets: ['home', 'lede', 'abandonReason'],
         project: 'MMR',
         status: 'live',
       });
@@ -628,7 +678,7 @@ describe('tasksPage presets (MMR-724)', () => {
     await screen.findByText('Doctor the wire');
     expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
     expect(nodeReads()).toContainEqual({
-      facets: ['home', 'lede'],
+      facets: ['home', 'lede', 'abandonReason'],
       project: 'MMR',
       status: 'live',
     });
@@ -1268,7 +1318,7 @@ describe('tasksPage narrowed to an initiative or phase (MMR-801)', () => {
     await screen.findByText('Elsewhere');
     expect(chipNames()).toStrictEqual(['Filter']);
     expect(nodeReads().at(-1)).toStrictEqual({
-      facets: ['home', 'lede'],
+      facets: ['home', 'lede', 'abandonReason'],
       project: 'MMR',
       status: 'live',
     });
@@ -1505,7 +1555,7 @@ describe('tasksPage narrowed to an initiative or phase (MMR-801)', () => {
     expect(screen.getByText('Wire the phase')).toBeVisible();
     expect(chipNames()).toStrictEqual(['Remove All', 'Filter', 'Remove In Console work']);
     expect(nodeReads().at(-1)).toStrictEqual({
-      facets: ['home', 'lede'],
+      facets: ['home', 'lede', 'abandonReason'],
       filters: [parentFilter],
       project: 'MMR',
       status: 'all',

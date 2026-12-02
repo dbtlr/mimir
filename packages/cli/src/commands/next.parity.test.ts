@@ -109,6 +109,7 @@ const CASES: ParityCase[] = [
   next('next -s MMR --after created_at:someday', { after: ['created_at:someday'], scope: 'MMR' }),
   next('next -s MMR --tz Mars/Base', { scope: 'MMR', tz: 'Mars/Base' }),
   next('next -s MMR --col bogus', { col: ['bogus'], scope: 'MMR' }),
+  next('next -s MMR --col abandonReason', { col: ['abandonReason'], scope: 'MMR' }),
   next('next -s NOPE', { scope: 'NOPE' }),
   // A scope not shaped like a key is a missing project, not a schema fault.
   next('next -s mmr', { scope: 'mmr' }),

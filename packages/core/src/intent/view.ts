@@ -4,6 +4,7 @@ import type {
   AwaitingRef,
   DepsFacet,
   FacetName,
+  ListFacetName,
   NodeRef,
   NodeView,
   TagView,
@@ -27,6 +28,7 @@ import type { Node, Project } from '../model';
 import { verdictsOf } from '../predicates';
 import { interpret } from '../status';
 import type { Store } from '../store';
+import type { LatestLifecycle } from '../transitions';
 
 /**
  * Projection assembly — build a {@link NodeView} from a node row plus the
@@ -50,12 +52,29 @@ function toRef(set: DerivationSet, nodeId: string): NodeRef {
   };
 }
 
+/**
+ * An abandoned task's abandon time and reason, from its latest lifecycle
+ * transition ({@link import('../transitions').TransitionsFeed.latestLifecycle}).
+ * Only a latest row that IS the abandon counts: when the log is silent, or its
+ * latest lifecycle row is something else (an imported log that ends in a
+ * reopen), the time falls back to the row's stamp and the reason is null, never
+ * an earlier abandon's.
+ */
+export function abandonedOf(
+  task: Node,
+  latest: LatestLifecycle | undefined,
+): { at: string; reason: string | null } {
+  return latest?.to === 'abandoned'
+    ? { at: latest.at, reason: latest.reason }
+    : { at: task.updated_at, reason: null };
+}
+
 export async function buildNodeView(
   bodySections: BodySectionStore,
   artifacts: ArtifactStore,
   set: DerivationSet,
   node: Node,
-  facets: ReadonlySet<FacetName> = new Set(),
+  facets: ReadonlySet<ListFacetName> = new Set(),
 ): Promise<NodeView> {
   const parent = node.parent_id === null ? undefined : set.nodeById.get(node.parent_id);
   const view: NodeView = {

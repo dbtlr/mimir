@@ -1035,6 +1035,18 @@ exit 2
 |   "message": "'lede' is a list column; 'get' shows the full record"
 | }
 
+### get MMR-3 --col abandonReason
+exit 2
+--- stdout
+--- failure
+| {
+|   "code": "usage",
+|   "hints": [
+|     "try 'mimir list --status abandoned --col abandonReason -f records'"
+|   ],
+|   "message": "'abandonReason' is a list column; 'get' does not show it"
+| }
+
 ### get MMR-3 --col .history
 exit 2
 --- stdout

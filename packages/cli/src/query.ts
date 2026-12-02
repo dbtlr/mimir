@@ -10,6 +10,7 @@ import { intentEncoders } from '@mimir/contract';
 import type {
   Engine,
   FacetName,
+  ListFacetName,
   FieldFilter,
   Priority,
   Size,
@@ -27,6 +28,7 @@ import {
   parseVerdicts,
   parseZone,
 } from './parse';
+import type { ColumnFacet } from './parse';
 import type { Ports } from './ports';
 import { nodeSetValue } from './render/node-set';
 import type { NodeSetValue } from './render/node-set';
@@ -112,9 +114,12 @@ export type NodeQueryOptions = {
   tz?: string | undefined;
 };
 
-/** The parsed query a node-set read hands the Engine, minus its project and status. */
-export type NodeQuery = {
-  facets: FacetName[];
+/**
+ * The parsed query a node-set read hands the Engine, minus its project and
+ * status. `list` parses its list-only facets too, so its query is `F` wide.
+ */
+export type NodeQuery<F extends ListFacetName = FacetName> = {
+  facets: F[];
   filters: FieldFilter[];
   limit: number | undefined;
   priority: Priority | undefined;
@@ -125,12 +130,18 @@ export type NodeQuery = {
 };
 
 /** Parse every query flag of `verb` into the Engine's query, refusing a bad value as usage. */
+export function parseNodeQuery<V extends 'next' | 'list'>(
+  ports: Ports,
+  options: Readonly<NodeQueryOptions>,
+  hostZone: string,
+  verb: V,
+): NodeQuery<ColumnFacet<V>>;
 export function parseNodeQuery(
   ports: Ports,
   options: Readonly<NodeQueryOptions>,
   hostZone: string,
   verb: 'next' | 'list',
-): NodeQuery {
+): NodeQuery<ListFacetName> {
   const facets = parseFacets(options.col, verb);
   const zone = parseZone(ports.grammar, options.tz, hostZone);
   return {
@@ -175,12 +186,12 @@ export type NodeSetAction = {
  * line a terminal prints for an empty set. `fallbackProject` names the project
  * when neither `-s` nor the clone binding does.
  */
-export async function readNodeSet(
+export async function readNodeSet<V extends 'next' | 'list'>(
   ports: Ports,
   { host, options, out }: NodeSetAction,
-  verb: 'next' | 'list',
+  verb: V,
   empty: (project: string) => string,
-  bind: (query: NodeQuery) => (engine: Engine, project: string) => Promise<unknown>,
+  bind: (query: NodeQuery<ColumnFacet<V>>) => (engine: Engine, project: string) => Promise<unknown>,
   fallbackProject?: string,
 ): Promise<void> {
   const query = parseNodeQuery(ports, options, host.timeZone, verb);

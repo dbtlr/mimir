@@ -254,6 +254,11 @@ export function nodeToWire(node: NodeView): Record<string, unknown> {
   if (node.lede !== undefined) {
     wire.lede = node.lede;
   }
+  // The list-only abandon reason (MMR-849) — present on abandoned rows exactly
+  // when the `abandonReason` facet was asked for.
+  if (node.abandonReason !== undefined) {
+    wire.abandon_reason = node.abandonReason;
+  }
   if (node.home !== undefined) {
     wire.home = {
       parent_id: node.home.parentId,

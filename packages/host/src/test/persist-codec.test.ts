@@ -70,6 +70,11 @@ describe('the persisted snapshot codec', () => {
     expect(PERSIST_BUSTER).not.toBe('mimir-ui-v5.browse4.node4.shell1.view11');
   });
 
+  it('drops Tasks list reads cached before abandoned rows carried their reason (MMR-849)', () => {
+    // The buster every snapshot written before the list read asked for `abandonReason` carries.
+    expect(PERSIST_BUSTER).not.toBe('mimir-ui-v5.browse4.node4.shell1.view12');
+  });
+
   it('reads an unreadable snapshot as stale instead of failing the restore', () => {
     expect(deserializeClient('not json').buster).not.toBe(PERSIST_BUSTER);
   });

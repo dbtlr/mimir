@@ -2,7 +2,7 @@ import { STATUS_SELECTOR_VALUES } from '@mimir/contract';
 import type {
   EngineInput,
   EngineOutput,
-  FacetName,
+  ListFacetName,
   StatusSelector,
   StatusWord,
 } from '@mimir/contract';
@@ -34,7 +34,7 @@ import { browserTimeZone } from './queries';
  * the persister's buster (lib/persist.ts), so a bump drops every snapshot
  * written in the old shape instead of restoring it into the new code.
  */
-export const BROWSE_CACHE_VERSION = 4;
+export const BROWSE_CACHE_VERSION = 5;
 
 /** A seed as the Engine lists it. */
 export type EngineSeed = EngineOutput<'seeds'>[number];
@@ -103,8 +103,8 @@ export type TaskSet = EngineOutput<'list'>;
 const NO_TASKS: TaskSet = { items: [], returned: 0, startsAt: 0, total: 0 };
 
 /** Where a browser row lives, and its preview when the view shows one. */
-const browserFacets = (lede: boolean | undefined): FacetName[] =>
-  lede === true ? ['home', 'lede'] : ['home'];
+const browserFacets = (lede: boolean | undefined): ListFacetName[] =>
+  lede === true ? ['home', 'lede', 'abandonReason'] : ['home', 'abandonReason'];
 
 /** One task the dependency picker offers: its id, title, and status. */
 export type DepCandidate = { id: string; title: string; status: StatusWord };

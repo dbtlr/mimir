@@ -68,6 +68,10 @@ const task = (id: string, over: Partial<NodeView> = {}): NodeView => ({
   ...over,
 });
 
+/** A task's `json` object, with `over` on the task. */
+const taskJson = (over: Partial<NodeView>) =>
+  parseJson<Record<string, unknown>>(formatNodeJson(task('MMR-4', over)));
+
 const set = (items: NodeView[]): SetResult<NodeView> => ({
   items,
   returned: items.length,
@@ -144,6 +148,12 @@ describe('formatNodeJson', () => {
       formatNodeJson(task('MMR-3', { upstream: null })),
     );
     expect(unset.upstream).toBeNull();
+  });
+
+  test('abandon_reason rides the wire when the facet set it, null included, and is absent otherwise (MMR-849)', () => {
+    expect(taskJson({ abandonReason: 'superseded' }).abandon_reason).toBe('superseded');
+    expect(taskJson({ abandonReason: null }).abandon_reason).toBeNull();
+    expect('abandon_reason' in taskJson({})).toBe(false);
   });
 
   test('phase omits task-only fields, includes target', () => {

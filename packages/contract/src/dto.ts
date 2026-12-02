@@ -464,6 +464,12 @@ export type NodeView = {
    * so an empty section and a missing one read alike.
    */
   next?: string;
+  /**
+   * Why an abandoned task was abandoned: the reason on its latest abandon
+   * transition, null when none was given. Set on abandoned tasks only, by the
+   * `abandonReason` facet, which a bulk `list` reads for its window alone.
+   */
+  abandonReason?: string | null;
   deps?: DepsFacet;
   annotations?: AnnotationView[];
   artifacts?: ArtifactView[];
@@ -948,7 +954,10 @@ export type ReviewReport = {
   shipped: ReviewWorkRow<WorkShippedTask>[];
 };
 
-/** The set-valued column names (flat, MMR-38), for `--col` parsing and the cheap-vs-heavy default sets. */
+/**
+ * The set-valued column names (flat, MMR-38), for `--col` parsing and the
+ * cheap-vs-heavy default sets: the facets every node read accepts.
+ */
 export const FACET_NAMES = [
   'deps',
   'description',
@@ -967,6 +976,16 @@ export const FACET_NAMES = [
   'lede',
 ] as const;
 export type FacetName = (typeof FACET_NAMES)[number];
+
+/**
+ * The facets only the bulk `list` read fills (MMR-849). Every other node read
+ * (`get`, `next`, `tree`, `projects`, `projectsByRemote`) refuses them, in the
+ * Engine's input schemas and at `--col`.
+ */
+export const LIST_ONLY_FACET_NAMES = ['abandonReason'] as const;
+/** The facets `list` accepts: every node read's, then the list-only ones. */
+export const LIST_FACET_NAMES = [...FACET_NAMES, ...LIST_ONLY_FACET_NAMES] as const;
+export type ListFacetName = (typeof LIST_FACET_NAMES)[number];
 
 /** Cheap facets included by default on a targeted `get`; `history` stays opt-in.
  * `description` (the body prose, MMR-162) is here — a detail `get` shows it, but

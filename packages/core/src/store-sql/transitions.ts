@@ -1,7 +1,9 @@
 import type { TransitionView } from '@mimir/contract';
 
 import { validation } from '../errors';
-import type { TransitionsFeed } from '../transitions/store';
+import type { LatestLifecycle, TransitionsFeed } from '../transitions/store';
+import { inLists } from './batch';
+import type { StoreDialect } from './dialect';
 import type { Executor } from './schema';
 import { toRowId } from './schema';
 
@@ -39,8 +41,48 @@ function decodeCursor(since: string): Cursor {
   return { at, id };
 }
 
-export function createSqlTransitionsFeed(ex: Executor): TransitionsFeed {
+/**
+ * Each node's latest lifecycle row, one query per `IN`-list chunk. The inner
+ * select takes each node's highest lifecycle id, reading that node's rows off
+ * `idx_transition_node` (`node_id, id`), so its cost grows with the window's
+ * own histories, never the whole log; the outer reads just those rows,
+ * filtered to the same nodes. The result holds at most one row per node.
+ */
+async function latestLifecycle(
+  ex: Executor,
+  dialect: StoreDialect,
+  nodeIds: readonly string[],
+): Promise<ReadonlyMap<string, LatestLifecycle>> {
+  const out = new Map<string, LatestLifecycle>();
+  // Each node id binds twice: in the outer filter and in the inner select.
+  for (const chunk of inLists(nodeIds, dialect.maxParameters, 2)) {
+    const rows = await ex
+      .selectFrom('transition_log')
+      .select(['node_id', 'to_value', 'reason', 'at'])
+      // The outer filter on the window's nodes lets Postgres read the outer rows off
+      // `idx_transition_node` too, rather than scanning the log to join the ids.
+      .where('node_id', 'in', chunk)
+      .where('id', 'in', (eb) =>
+        eb
+          .selectFrom('transition_log')
+          .select((inner) => inner.fn.max('id').as('id'))
+          .where('node_id', 'in', chunk)
+          .where('kind', '=', 'lifecycle')
+          .groupBy('node_id'),
+      )
+      .execute();
+    for (const row of rows) {
+      if (row.node_id !== null) {
+        out.set(row.node_id, { at: row.at, reason: row.reason, to: row.to_value });
+      }
+    }
+  }
+  return out;
+}
+
+export function createSqlTransitionsFeed(ex: Executor, dialect: StoreDialect): TransitionsFeed {
   return {
+    latestLifecycle: (nodeIds) => latestLifecycle(ex, dialect, nodeIds),
     list: async (opts = {}) => {
       if (opts.limit !== undefined && (!Number.isInteger(opts.limit) || opts.limit < 1)) {
         throw validation(`invalid limit ${String(opts.limit)}`);

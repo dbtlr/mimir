@@ -61,6 +61,7 @@ const CASES: ParityCase[] = [
   get('get MMR-3 --col bogus', 'MMR-3', { col: ['bogus'] }),
   get('get MMR-3 --col status', 'MMR-3', { col: ['status'] }),
   get('get MMR-3 --col lede', 'MMR-3', { col: ['lede'] }),
+  get('get MMR-3 --col abandonReason', 'MMR-3', { col: ['abandonReason'] }),
   get('get MMR-3 --col .history', 'MMR-3', { col: ['.history'] }),
   // Faults Loom's parser raises.
   get('get MMR-3 --tz UTC', 'MMR-3', { tz: 'UTC' }),

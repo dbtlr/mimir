@@ -1,1 +1,1 @@
-export type { TransitionsFeed, TransitionsOptions } from './store';
+export type { LatestLifecycle, TransitionsFeed, TransitionsOptions } from './store';

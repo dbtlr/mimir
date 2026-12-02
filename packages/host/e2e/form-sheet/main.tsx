@@ -4,7 +4,7 @@
 // feed-deck.test.ts, feed-spacing.test.ts, needs-you-deck.test.ts, needs-you-page.test.ts,
 // list-page.test.ts, fit-segments.test.ts, record-picker-edge.test.ts,
 // control-invalid-edge.test.ts, selected-card-edge.test.ts, now-stop-focus.test.ts,
-// preview-panel.test.ts), the
+// preview-panel.test.ts, finished-row-wrap.test.ts), the
 // shell's phone touch targets (touch-targets.test.ts), the drawer's Jump to
 // (drawer-jump.test.ts), and the body and label line heights (type-rhythm.test.ts).
 import { useEffect, useState } from 'react';
@@ -31,6 +31,7 @@ import { AuthoringSheetPage } from './authoring-sheet-page';
 import { DeckPage } from './deck-page';
 import { EditSheetsPage } from './edit-sheets-page';
 import { FeedSpacingPage } from './feed-spacing-page';
+import { FinishedRowPage } from './finished-row-page';
 import { InvalidEdgesPage } from './invalid-edges-page';
 import { NeedsYouDeckPage } from './needs-you-deck-page';
 import { NeedsYouPageHarness } from './needs-you-page';
@@ -70,6 +71,9 @@ function Harness() {
   }
   if (form === 'feed-spacing') {
     return <FeedSpacingPage />;
+  }
+  if (form === 'finished-row') {
+    return <FinishedRowPage />;
   }
   if (form === 'needs-you-deck') {
     return <NeedsYouDeckPage />;
