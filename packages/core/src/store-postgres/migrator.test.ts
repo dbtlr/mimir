@@ -89,6 +89,7 @@ test('an upgrade names the migrations it applied and lands the current version',
         '0022_decision_option_details',
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
+        '0025_brief_foundation',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -269,6 +270,7 @@ test('0013_runs upgrades a version-12 store: an empty runs table that admits one
         '0022_decision_option_details',
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
+        '0025_brief_foundation',
       ],
       from: 12,
       to: SCHEMA_VERSION,
@@ -308,6 +310,84 @@ test('0013_runs upgrades a version-12 store: an empty runs table that admits one
       .insertInto('runs')
       .values({ ...row, id: 'r4', state: 'failed' })
       .execute();
+  } finally {
+    await db.destroy();
+  }
+});
+
+test('0025_brief_foundation widens runs in place: every row survives, a brief run needs no task, a groom run still does', async () => {
+  const db = await freshDb();
+  try {
+    for (const statement of [
+      ...initStatements,
+      ...groomingStatements,
+      ...blockOwnerStatements,
+      ...seedParkedStatements,
+      ...projectPinnedStatements,
+      ...projectRemoteStatements,
+      ...taskQueuedStatements,
+      ...mainWorkerStatements,
+      ...deviceTokensStatements,
+      ...pairingRequestsStatements,
+      ...terminalHoldStatements,
+      ...hostSecretsStatements,
+      ...runsStatements,
+    ]) {
+      await sql.raw(statement).execute(db);
+    }
+    await sql`insert into schema_version (version, applied_at) values (1, 't'), (2, 't'), (3, 't'), (4, 't'), (5, 't'), (6, 't'), (7, 't'), (8, 't'), (9, 't'), (10, 't'), (11, 't'), (12, 't'), (13, 't')`.execute(
+      db,
+    );
+    await sql`insert into runs (id, project, task, kind, trigger, state, runner, heartbeat_at, model, reserved_tokens,
+        input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, cost_estimate_usd, usage_settled,
+        started_at, ended_at, outcome)
+      values ('r1', 'MMR', 'MMR-1', 'groom', 'console', 'succeeded', 'a', '2026-01-01T00:00:01.000Z', 'm', 500,
+        1, 2, 3, 4, 0.25, true, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:02.000Z', 'done'),
+        ('r2', 'MMR', 'MMR-2', 'groom', 'schedule', 'running', 'b', '2026-01-01T00:00:05.000Z', 'm', 700,
+        5, 6, 7, 8, null, false, '2026-01-01T00:00:04.000Z', null, null)`.execute(db);
+    const before = (await sql`select * from runs order by id`.execute(db)).rows;
+
+    await upgradeSchema(db);
+
+    expect((await sql`select * from runs order by id`.execute(db)).rows).toEqual(before);
+    const row = {
+      heartbeat_at: 'h',
+      id: 'r3',
+      kind: 'brief',
+      model: 'm',
+      project: 'MMR',
+      reserved_tokens: 1,
+      runner: 'a',
+      started_at: 's',
+      state: 'succeeded',
+      task: null,
+      trigger: 'schedule',
+    } as const;
+    await db.insertInto('runs').values(row).execute();
+    expect(
+      await rejectionOf(
+        db
+          .insertInto('runs')
+          .values({ ...row, id: 'r4', state: 'running' })
+          .execute(),
+      ),
+    ).toContain('duplicate key');
+    expect(
+      await rejectionOf(
+        db
+          .insertInto('runs')
+          .values({ ...row, id: 'r5', kind: 'groom' })
+          .execute(),
+      ),
+    ).toContain('check constraint');
+    expect(
+      await rejectionOf(
+        db
+          .insertInto('runs')
+          .values({ ...row, id: 'r6', kind: 'x' as 'brief' })
+          .execute(),
+      ),
+    ).toContain('check constraint');
   } finally {
     await db.destroy();
   }
@@ -356,6 +436,7 @@ test('0014_task_staged upgrades a version-13 store: nodes survive, staged is adm
         '0022_decision_option_details',
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
+        '0025_brief_foundation',
       ],
       from: 13,
       to: SCHEMA_VERSION,

@@ -292,8 +292,9 @@ export type PushSubscriptionTable = {
 export type RunTable = {
   id: string;
   project: string;
-  task: string;
-  kind: 'groom';
+  /** Null for a run that belongs to a project, not a task (a `brief` run). */
+  task: string | null;
+  kind: 'groom' | 'brief';
   trigger: 'console' | 'schedule';
   state: 'running' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted';
   runner: string;

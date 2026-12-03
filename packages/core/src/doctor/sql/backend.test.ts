@@ -11,7 +11,7 @@ import { postgresDialect } from '../../store-postgres/index';
 import { createPgliteDialect } from '../../store-postgres/pglite';
 import { bootPglite, createEmptyPglite, createPgliteTestStore } from '../../store-postgres/testing';
 import type { StoreDialect } from '../../store-sql/dialect';
-import { upgradeSchema } from '../../store-sql/migrator';
+import { SCHEMA_VERSION, upgradeSchema } from '../../store-sql/migrator';
 import type { DB } from '../../store-sql/schema';
 import { createBunSqliteDialect } from '../../store-sqlite/driver';
 import { sqliteDialect } from '../../store-sqlite/index';
@@ -334,6 +334,10 @@ describe.each(arms)('$name', (arm) => {
         recommended: 1,
       });
       await sql.raw('DROP TABLE push_subscriptions').execute(f.db);
+      if (arm.name === 'postgres') {
+        // 0025 adds this constraint by name; SQLite's rebuild of `runs` can run again as is.
+        await sql.raw('ALTER TABLE runs DROP CONSTRAINT runs_groom_task_check').execute(f.db);
+      }
       await sql.raw('ALTER TABLE decision DROP COLUMN option_details').execute(f.db);
       await f.db.deleteFrom('schema_version').where('version', '>=', 22).execute();
       expect(await upgradeSchema(f.db, arm.dialect)).toMatchObject({
@@ -341,9 +345,10 @@ describe.each(arms)('$name', (arm) => {
           '0022_decision_option_details',
           '0023_push_subscriptions',
           '0024_push_subscription_muted_kinds',
+          '0025_brief_foundation',
         ],
         from: 21,
-        to: 24,
+        to: SCHEMA_VERSION,
       });
       expect(await engine.getDecision({ id: d.id })).toEqual(d);
       expect((await f.store.export()).decisions[0]?.option_details).toBeNull();

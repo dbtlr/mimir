@@ -583,3 +583,15 @@ On Postgres, `databaseInstant` is `statement_timestamp()`, not `now()`:
 admission waits on a lock inside its transaction, and `now()` is the
 transaction's start, so its cutoff would predate that wait and keep a run that
 went stale during it counted as live.
+
+## Refinement (2026-12-03, MMR-862): a run can have another kind and belong to no task
+
+The `runs` table's rule is now: `kind` is `groom` or `brief`; `task` is
+optional; `project` is always named. The table lets `task` be null and requires
+one only for a `groom` run (its `CHECK` is the second guard). Admission refuses
+a `groom` run with no task and a `brief` run with one, before the database
+sees either. A `brief` run belongs to a project, so its `task` is null. Every
+other column, the one-running index, and the absence of foreign keys on
+`project` and `task` are unchanged, so a brief run takes the same one running
+slot, heartbeat, and budget as a groom run. Migration `0025_brief_foundation`
+carries the change on both backends.

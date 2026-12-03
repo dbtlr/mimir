@@ -92,7 +92,8 @@ export type StartRunInput = {
   project: string;
   /** The `todo` task the run acts on, in that project. */
   task: string;
-  kind: Run['kind'];
+  /** Only a groom run starts here: it is the one kind this runner has a grant and a prompt for. */
+  kind: 'groom';
   brief: RunBrief;
   trigger: 'console';
 };
@@ -124,7 +125,7 @@ export type RunRefusal =
    * Another run holds the one running slot. `running` is null when that run
    * ended before it could be read, so starting again may be admitted.
    */
-  | { reason: 'busy'; running: { id: string; task: string; startedAt: string } | null };
+  | { reason: 'busy'; running: { id: string; task: string | null; startedAt: string } | null };
 
 /** How a run ended. `lost` means another host took its row over, so the runner could not close it. */
 export type RunOutcome = {

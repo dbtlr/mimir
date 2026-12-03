@@ -93,6 +93,7 @@ test('opening a new file creates it, migrates it, and puts it in WAL mode', asyn
         '0022_decision_option_details',
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
+        '0025_brief_foundation',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -156,6 +157,7 @@ test('0002_grooming upgrades a version-1 store: tasks not_groomed, containers NU
         '0022_decision_option_details',
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
+        '0025_brief_foundation',
       ],
       from: 1,
       to: SCHEMA_VERSION,
@@ -226,6 +228,7 @@ test('0003_block_owner upgrades a version-2 store: blocked tasks get an owner by
         '0022_decision_option_details',
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
+        '0025_brief_foundation',
       ],
       from: 2,
       to: SCHEMA_VERSION,
@@ -303,6 +306,7 @@ test('0004_seed_parked upgrades a version-3 store: seeds and their history survi
         '0022_decision_option_details',
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
+        '0025_brief_foundation',
       ],
       from: 3,
       to: SCHEMA_VERSION,
@@ -401,6 +405,7 @@ test('0005_project_pinned upgrades a version-4 store: projects keep their data a
         '0022_decision_option_details',
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
+        '0025_brief_foundation',
       ],
       from: 4,
       to: SCHEMA_VERSION,
@@ -472,6 +477,7 @@ test('0006_project_remote upgrades a version-5 store: projects keep their data a
         '0022_decision_option_details',
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
+        '0025_brief_foundation',
       ],
       from: 5,
       to: SCHEMA_VERSION,
@@ -969,6 +975,7 @@ test.each([6, 7])(
               '0022_decision_option_details',
               '0023_push_subscriptions',
               '0024_push_subscription_muted_kinds',
+              '0025_brief_foundation',
             ]
           : [
               '0007_task_queued',
@@ -989,6 +996,7 @@ test.each([6, 7])(
               '0022_decision_option_details',
               '0023_push_subscriptions',
               '0024_push_subscription_muted_kinds',
+              '0025_brief_foundation',
             ],
       );
       const store = createSqliteStore(handle.db);
@@ -1127,6 +1135,7 @@ test('0010_pairing_requests upgrades a version-9 store: pending codes go and dev
         '0022_decision_option_details',
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
+        '0025_brief_foundation',
       ],
       from: 9,
       to: SCHEMA_VERSION,
@@ -1221,6 +1230,7 @@ test('0011_terminal_hold upgrades a version-10 store: terminal tasks lose their 
         '0022_decision_option_details',
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
+        '0025_brief_foundation',
       ],
       from: 10,
       to: SCHEMA_VERSION,
@@ -1292,6 +1302,7 @@ test('0012_host_secrets upgrades a version-11 store: an empty host_secrets table
         '0022_decision_option_details',
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
+        '0025_brief_foundation',
       ],
       from: 11,
       to: SCHEMA_VERSION,
@@ -1359,6 +1370,7 @@ test('0013_runs upgrades a version-12 store: an empty runs table that admits one
         '0022_decision_option_details',
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
+        '0025_brief_foundation',
       ],
       from: 12,
       to: SCHEMA_VERSION,
@@ -1401,6 +1413,89 @@ test('0013_runs upgrades a version-12 store: an empty runs table that admits one
       .insertInto('runs')
       .values({ ...row, id: 'r4', state: 'failed' })
       .execute();
+  } finally {
+    await handle.close();
+  }
+});
+
+test('0025_brief_foundation rebuilds runs: every row survives, a brief run needs no task, a groom run still does', async () => {
+  const old = new Database(path, { create: true });
+  for (const statement of [
+    ...initStatements,
+    ...groomingStatements,
+    ...blockOwnerStatements,
+    ...seedParkedStatements,
+    ...projectPinnedStatements,
+    ...projectRemoteStatements,
+    ...taskQueuedStatements,
+    ...mainWorkerStatements,
+    ...deviceTokensStatements,
+    ...pairingRequestsStatements,
+    ...terminalHoldStatements,
+    ...hostSecretsStatements,
+    ...runsStatements,
+  ]) {
+    old.run(statement);
+  }
+  old.run(
+    `INSERT INTO schema_version (version, applied_at) VALUES (1, 't'), (2, 't'), (3, 't'), (4, 't'), (5, 't'), (6, 't'), (7, 't'), (8, 't'), (9, 't'), (10, 't'), (11, 't'), (12, 't'), (13, 't')`,
+  );
+  old.run(
+    `INSERT INTO runs (id, project, task, kind, trigger, state, runner, heartbeat_at, model, reserved_tokens,
+       input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, cost_estimate_usd, usage_settled,
+       started_at, ended_at, outcome)
+     VALUES ('r1', 'MMR', 'MMR-1', 'groom', 'console', 'succeeded', 'a', '2026-01-01T00:00:01.000Z', 'm', 500,
+       1, 2, 3, 4, 0.25, 1, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:02.000Z', 'done'),
+            ('r2', 'MMR', 'MMR-2', 'groom', 'schedule', 'running', 'b', '2026-01-01T00:00:05.000Z', 'm', 700,
+       5, 6, 7, 8, NULL, 0, '2026-01-01T00:00:04.000Z', NULL, NULL)`,
+  );
+  const before = old.query('SELECT * FROM runs ORDER BY id').all();
+  old.close();
+
+  const handle = await openSqlite(path);
+  try {
+    expect(await readSchemaVersion(handle.db)).toBe(SCHEMA_VERSION);
+    const kept = await sql`SELECT * FROM runs ORDER BY id`.execute(handle.db);
+    expect(kept.rows).toEqual(before);
+    const row = {
+      heartbeat_at: 'h',
+      id: 'r3',
+      kind: 'brief',
+      model: 'm',
+      project: 'MMR',
+      reserved_tokens: 1,
+      runner: 'a',
+      started_at: 's',
+      state: 'succeeded',
+      task: null,
+      trigger: 'schedule',
+    } as const;
+    await handle.db.insertInto('runs').values(row).execute();
+    // The one-running index survived the rebuild.
+    expect(
+      await refusal(
+        handle.db
+          .insertInto('runs')
+          .values({ ...row, id: 'r4', state: 'running' })
+          .execute(),
+      ),
+    ).toContain('UNIQUE');
+    expect(
+      await refusal(
+        handle.db
+          .insertInto('runs')
+          .values({ ...row, id: 'r5', kind: 'groom' })
+          .execute(),
+      ),
+    ).toContain('CHECK');
+    expect(
+      await refusal(
+        handle.db
+          .insertInto('runs')
+          .values({ ...row, id: 'r6', kind: 'x' as 'brief' })
+          .execute(),
+      ),
+    ).toContain('CHECK');
   } finally {
     await handle.close();
   }
@@ -1466,6 +1561,7 @@ test('0014_task_staged upgrades a version-13 store: node rows, ids, links, and s
         '0022_decision_option_details',
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
+        '0025_brief_foundation',
       ],
       from: 13,
       to: SCHEMA_VERSION,

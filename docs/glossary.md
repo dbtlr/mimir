@@ -167,10 +167,12 @@ an `id` on each event so repeats can be dropped
 process's clock, so a write that commits just after a read is read next time.
 It is a best-effort bound, not a guarantee.
 
-**Agent run**: One execution of an agent by the host on behalf of a task, such
-as a grooming run, recorded as a host-owned row with its state, usage, and
-outcome ([ADR 0041](decisions/0041-agent-runtime-on-the-host.md)). An agent
-run is not a task's session and changes none of its handles. It is distinct
+**Agent run**: One execution of an agent by the host, recorded as a host-owned
+row with its kind, state, usage, and outcome
+([ADR 0041](decisions/0041-agent-runtime-on-the-host.md)). A run always names
+its project. Its kind decides whether it also works on a task: a grooming run
+does, and a run that writes a project's brief does not. An agent run is not a
+task's session and changes none of its handles. It is distinct
 from the run a queued task is reserved for (ADR 0026), which is a session in an
 outside harness, and from a **delivery**.
 
