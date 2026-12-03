@@ -186,19 +186,26 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
   only by its edge.
 - **The overlay scrim** is `well-950` at 70% with a 2px blur (existing,
   `OVERLAY_BACKDROP_CLASS`).
-- **An offline page drains its hue and keeps its light.** While a page's
-  reads fail, its scroller (`main`) takes `saturate(0.35)`, with no
-  darkening, and draws the page's `well-900` itself, so the ground is inside
-  the filter with the cards on it. A card then stands off the page as it
-  does online (1.16:1 light, 1.05:1 dark; Chromium, 1280), and each ink
-  keeps its ratio, because the filter keeps a color's lightness: `ink-dim`
-  on the page stays 4.5:1 or better in both themes. The top bar, the
-  sidebar, the offline banner, and the version footer strip sit outside the
-  filter and keep their hue, so a status dot can draw in full hue in the
-  sidebar and drained on the page (**adopted (MMR-771)**, `.offline-demoted`
-  in `styles.css`; the `saturate(0.35) brightness(0.82)` it replaced left
-  the ground outside the filter, so a light card drew darker than its page
-  and a dark card level with it, and it took light `ink-dim` under 4.5:1).
+- **An offline page drains its hue and keeps its light.** While their reads
+  fail, Home, Needs you, Projects, and every record page give their scroller
+  (`main`) `saturate(0.35)`, with no darkening, and the scroller draws the
+  page's `well-900` itself, so the ground is inside the filter with the
+  cards on it. A card then stands off the page as it does online (1.16:1
+  light, 1.05:1 dark; Chromium, 1280). The filter keeps a neutral color's
+  lightness, so each ink keeps its ratio to within 0.1: `ink-dim` on the
+  page measures 4.79:1 light and 6.93:1 dark, against 4.76:1 and 6.99:1
+  online. A hued role moves by about 1 at most, up in light and down in
+  dark, and none falls under its rule (dark `accent` on the page 9.13:1 to
+  8.44:1, light `status-blocked-foreground` on a card 6.29:1 to 7.35:1).
+  The top bar, the sidebar, the offline banner, the version footer strip,
+  a bar under the scroller (the Needs you page's), and an open preview panel
+  sit outside the filter and keep their hue, so a status dot can draw in
+  full hue in the sidebar or the panel and drained on the page (**adopted (MMR-771)**, `.offline-demoted` in
+  `styles.css`; the `saturate(0.35) brightness(0.82)` it replaced left the
+  ground outside the filter, so a light card drew darker than its page and
+  a dark card level with it, and its darkening took dark `ink-dim` on the
+  page from 6.99:1 to 4.84:1). Doctor, Pair, the Settings pages, and the
+  decisions walkthrough show the banner and are not drained (existing).
 - **Control edges meet 3:1 against the surface they sit on.** Where the edge
   is what identifies the control (Input, Textarea, Select trigger, Segmented
   track, Combobox, a menu that floats over the sheet, an outline button), the

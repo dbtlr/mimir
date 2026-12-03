@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Browser, Locator, Page } from '@playwright/test';
 
+import { contrast } from './color';
 import { serveHarness } from './form-sheet/serve';
 import type { Harness } from './form-sheet/serve';
 
@@ -54,14 +55,6 @@ function rgba(color: string): Rgba {
   return { a, b, g, r };
 }
 
-function luminance({ r, g, b }: Rgba): number {
-  const [lr = 0, lg = 0, lb = 0] = [r, g, b].map((value) => {
-    const c = value / 255;
-    return c <= 0.040_45 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
-}
-
 /** The WCAG contrast of `control`'s top edge, composited, against the sheet panel behind it. */
 async function edgeContrast(control: Locator): Promise<number> {
   const colors = await control.evaluate((element) => ({
@@ -72,8 +65,7 @@ async function edgeContrast(control: Locator): Promise<number> {
   const edge = rgba(colors.edge);
   const over = (channel: 'r' | 'g' | 'b') =>
     edge[channel] * edge.a + ground[channel] * (1 - edge.a);
-  const lines = [luminance({ a: 1, b: over('b'), g: over('g'), r: over('r') }), luminance(ground)];
-  return (Math.max(...lines) + 0.05) / (Math.min(...lines) + 0.05);
+  return contrast({ b: over('b'), g: over('g'), r: over('r') }, ground);
 }
 
 /** The sheet's controls under check, the Signals group opened so Tags shows. */

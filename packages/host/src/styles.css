@@ -273,9 +273,12 @@ body {
   }
 }
 
-/* offline: the whole surface is last-known data — demote it, loudly */
+/* offline: the whole surface is last-known data — demote it, loudly. The page's
+   ground is drawn here, inside the filter, so a card and the ground behind it
+   lose their hue together and the card stays the lighter of the two. */
 .offline-demoted {
-  filter: saturate(0.35) brightness(0.82);
+  background: var(--color-well-900);
+  filter: saturate(0.35);
   transition: filter 400ms ease;
 }
 

@@ -42,6 +42,9 @@ const REPORT = report(ROWS, { names: NAMES });
 /** `&late`: the review read lands after the page mounts, as on a cold load. */
 const late = new URLSearchParams(globalThis.location.search).has('late');
 
+/** `&offline`: the host stops answering once the page has its first read, so the page is offline over it. */
+const offline = new URLSearchParams(globalThis.location.search).has('offline');
+
 /** Dispatched on `window` by a test: the `&late` read lands now. */
 const RELEASE_EVENT = 'needs-you-release';
 
@@ -74,7 +77,19 @@ function seededClient(): QueryClient {
   } else {
     client.setQueryData(reviewQuery().queryKey, REPORT);
   }
+  if (offline) {
+    void failNextRead(client);
+  }
   return client;
+}
+
+/** Asks the host for the review read again. The harness has no host, so the read fails and the seeded one stays, in error. */
+async function failNextRead(queries: QueryClient) {
+  try {
+    await queries.fetchQuery({ ...reviewQuery(), staleTime: 0 });
+  } catch {
+    // The failure is what `&offline` asks for.
+  }
 }
 
 const client = seededClient();
