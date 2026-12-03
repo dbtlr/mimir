@@ -919,7 +919,9 @@ Needs you.
      submit, else the start, the moment the card's age counts from), four
      on a phone and six from 768. A card opens its preview, which states the
      status and when it began, and the harness and branch when the task has
-     them;
+     them (2026-12-03, ADR 0019's MMR-873 refinement: the preview no longer
+     states the status and when it began, which the status line and the
+     updates show, and leads with the task's newest note when it has one);
   4. _Shipped this week_, the Shipped summary: seven days ending today, and
      the done tasks by project, most first. An abandoned task did not ship
      and is not counted;
@@ -1057,17 +1059,20 @@ _Needs you_, and "…". This revises both:
   change when a panel opens. The palette waits for the panel: ⌘K or Ctrl K
   does nothing while a dialog is open, and the panel is one. Escape or a
   click in the feed's empty space closes the panel and brings the sidebar
-  back. (2026-12-03, ADR 0019's MMR-873 refinement: no longer. The preview is
-  a modal drawer over the page, the sidebar and its _Jump to_ stay, and
-  ⌘K or Ctrl K still waits while the drawer is open.)
-- **The drawer opens with _Jump to_ as well.** Choosing it closes the drawer
-  and then opens the palette. A phone has two ways in and one search.
+  back. (2026-12-03, ADR 0019's MMR-873 refinement: no longer. The preview
+  panel is a modal drawer over the page, the sidebar and its _Jump to_ stay,
+  and ⌘K or Ctrl K still waits while the preview panel is open.)
+- **The Navigation drawer opens with _Jump to_ as well.** Choosing it closes
+  the Navigation drawer and then opens the palette. A phone has two ways in
+  and one search.
 - **Closing the palette returns focus to what had it** when the palette
   opened. When that can no longer take focus, focus goes to the control
-  that opens the palette where the operator is: the drawer's menu button
-  when the drawer opened it; else the sidebar's _Jump to_, or the top bar's
-  where the bar holds it; else `<main>`. A control in a yielded, inert
-  sidebar does not count.
+  that opens the palette where the operator is: the Navigation drawer's
+  menu button when the Navigation drawer opened it; else the sidebar's
+  _Jump to_, or the top bar's where the bar holds it; else `<main>`. A
+  control in a yielded, inert sidebar does not count. (2026-12-03, ADR
+  0019's MMR-873 refinement: no sidebar yields now, since the preview panel
+  lies over the page.)
 - **A page is one centred column, with no right column.** The column is 900
   wide at most beside the sidebar, including while a page loads. A
   single-purpose page may be narrower (the focus queue 720, pairing 560).

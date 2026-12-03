@@ -451,7 +451,7 @@ column says otherwise.
 | | See all | 13 / 20, 500, `accent-foreground`, underlined on hover (hover keeps the ink: `accent` measures 3.1:1 on a light page), right-aligned; a 44 hit area on a phone; its accessible name names the section ("See all in Now") | **adopted (MMR-719)** |
 | Card | Surface | `well-850`, 1px `line` edge (`line-bright` on hover), 10 radius, `shadow-card` in light; padding 12 top, 16 sides, 16 bottom | **adopted (MMR-719)**; surface existing (`Card`) |
 | | Status line | 13 / 20 ink-dim: the status badge, or for a set of decisions the word _Decisions_ after an attention dot, or _Stopped_ after an attention dot for a stopped delivery, or in the Needs you deck _Question_ after an attention dot for a task that needs answers (MMR-752), then the ID in 13px mono, 8 apart; the age right-aligned on line 1; 8 below it to the title | **adopted (MMR-719)** |
-| | ID link | from 768 up on a screen that can hover (`(hover: hover)`), the status line's ID is a link to the record's page, where the preview's Open leads, named as Open is ("Open LM-708", "Open FLT-d2" on a delivery's bundle, "Open MMR" on a project's), on every card kind that shows an ID. It reads as the plain ID until the card is under the pointer or holds keyboard focus; then `accent-foreground`, underlined, 3 offset. Its target is 36 tall (8 above and below the 20 line, 4 past each end of the ID), inside the card's padding, stacked above the stretched target. In tab order it comes first in the card: the link, the stretched target, the card's button. On `:focus-visible`, the 2px `accent` outline at 2px offset around the ID, 4 radius, as the preview's title takes. While the preview drawer is open it is under the scrim, and a press on it only closes the drawer. Below 768, or where the screen cannot hover, plain text; nothing else is added to the card, and the age stays | **adopted (MMR-873)**: the ID was plain text at every width |
+| | ID link | from 768 up, on every device, the status line's ID is a link to the record's page, where the preview's Open leads, named as Open is ("Open LM-708", "Open FLT-d2" on a delivery's bundle, "Open MMR" on a project's), on every card kind that shows an ID. It reads as the plain ID until the card is under the pointer or holds keyboard focus; then `accent-foreground`, underlined, 3 offset. On a touch screen at that width a tap on the ID opens the record. Its target is 36 tall (8 above and below the 20 line, 4 past each end of the ID), inside the card's padding, stacked above the stretched target. In tab order it comes first in the card: the link, the stretched target, the card's button. On `:focus-visible`, the 2px `accent` outline at 2px offset around the ID, 4 radius, as the preview's title takes. While the preview drawer is open it is under the scrim, and a press on it only closes the drawer. Below 768, plain text; nothing else is added to the card, and the age stays | **adopted (MMR-873)**: the ID was plain text at every width |
 | | Title | `text-title`, wraps; a long word breaks rather than overflow | existing role (MMR-718) |
 | | Detail | 13 / 20 ink-dim, 4 below the title, two lines at most | **adopted (MMR-719)** |
 | | Chip row | the row chips (size, grooming, stale), 4 apart, wrapping; 8 below the title or detail, staying with the content they describe. The size chip shows one uppercase mono letter, S, M, or L, the same width as a lowercase one and never mistaken for a pipe or a 1; its accessible name is the size in words ("Size large") | **adopted (MMR-719)**; the uppercase size letter **adopted (MMR-778)** |
@@ -498,13 +498,13 @@ own.
 | Title | `text-dossier`, 17 / 24, 600, `ink-bright`; it wraps, a long word breaks, and it is never clamped. It takes focus on open (`tabindex="-1"`); on `:focus-visible` only, the 2px `accent` outline at 2px offset that a button takes, with a 4 radius | same | **adopted (MMR-720)**: a Content sheet's title is 14px |
 | Close | a 44 hit area, 20 glyph, `ink-dim`, centred on the status line, 8 from the right edge; named "Close preview" | a 36 hit area, 18 glyph, centred on the status line, 22 from the right edge | **adopted (MMR-720)** |
 | Body | 24 top, 32 bottom, 20 sides | 32 top, 40 bottom, 32 sides | **adopted (MMR-720)**, the Form sheet's |
-| Blocks | a task's body, top to bottom, each block left out when it is empty: the reason; the newest note, when no reason leads; Earlier updates; About this task; the facts. When the card has no reason and the task has no note, About leads without its heading, then the updates, then the facts. A `line` hairline between blocks, 20 above and 20 below it; the first block at the body's top padding. A seed's, a bundle's, and a stopped delivery's previews keep the reason, the text after it, and the facts | same | **adopted (MMR-873)**: a task's body was the reason and the facts |
+| Blocks | a task's body, top to bottom, each block left out when it is empty: the reason, which only a card in the needs-you set has (every other task card's preview, in Now, Up next, and the Tasks list, has no reason and no text after it, so `reason` is optional in `Preview`); the newest note, when no reason leads; Earlier updates; About this task; the facts. When the card has no reason and the task has no note, About leads without its heading, then the updates, then the facts. A `line` hairline between blocks, 20 above and 20 below it; the first block at the body's top padding. A seed's, a bundle's, and a stopped delivery's previews keep the reason, the text after it, and the facts | same | **adopted (MMR-873)**: a task's body was the reason and the facts |
 | Reason | 16 / 25, 400, `ink-bright`, `text-wrap: pretty`, complete sentences; a task's opening sentence, which names its state ("Needs an answer before it can start."), sets in 600 | same | **adopted (MMR-720)** |
 | Text after the reason | `text-body` (14 / 23) `ink`, 12 below the reason, `text-wrap: pretty`; cut at the end of a sentence, never mid-sentence | same | **adopted (MMR-720)** |
 | Leading note | when the card has no reason and the task has a note: a label line, "Note" as a Preview block heading (Type) and the note's age ("9m ago", 13 / 20 `ink-dim`), 8 apart; 8 below it the note's text, 16 / 25 `ink-bright`, rendered as the record timeline renders a note, in full and never cut | same | **adopted (MMR-873)** |
-| Earlier updates | newest first, four at most, rows 8 apart, each one line: the time in 13 mono `ink-dim` in a 44 column, 12 from the text; the event word ("Started", "Note", "Groomed", "Created", the record timeline's wording from `lib/timeline.ts`) 14 / 23, 500, `ink-bright`; then the rest in `ink`, a start's harness in `ink-dim`; cut with an ellipsis at the line's end. When a reason leads, every note is a row, the newest too; a note that leads is not repeated here | same | **adopted (MMR-873)** |
+| Earlier updates | newest first, four at most, rows 8 apart, each one line: the time in 13 mono `ink-dim` in a 44 column, 12 from the text; the record timeline's own label for the entry ("Started", "Queued", "Submitted for review", "Blocked", "Reparented", "Dependency added" from `describeTransition` in `lib/timeline.ts`; "Created" and "Note" from `components/node-timeline.tsx` and `ThreadNote` in `patterns/feed/thread.tsx`) 14 / 23, 500, `ink-bright`; then the detail the timeline gives after that label, if any, in `ink` (a note's text, a transition's detail), its session handles and reason in `ink-dim`; nothing the timeline does not show; cut with an ellipsis at the line's end. When a reason leads, every note is a row, the newest too; a note that leads is not repeated here | same | **adopted (MMR-873)** |
 | About this task | the heading "About this task", a Preview block heading (Type), 12 above its text; the summary, when the task has one, 14 / 23 `ink-bright`; then the description's first paragraph, 14 / 23 `ink`, 12 below the summary, whole. A first paragraph longer than 600 characters of text shows its whole sentences up to the last that ends within 600, and at least its first sentence (Rules). Leading (no reason, no note): no heading, and its opening text, the summary or else the first paragraph, at 16 / 25 `ink-bright` | same | **adopted (MMR-873)** |
-| Show the full description | when the description has more: the Show more button's underlined option, 14 / 20, 500, `accent-foreground`, always underlined (3 offset), a 14 chevron 6 after its words; a 44 target. It opens the rest of the description in place, at once, rendered as the Details tab renders it, and turns into "Show less", its chevron pointing up | a 36 target | **adopted (MMR-873)** |
+| Show the full description | when the description has more: the Show more button's underlined option, 14 / 20, 500, `accent-foreground`, always underlined (3 offset), a 14 chevron 6 after its words; a 44 target. It opens the rest of the description in place, at once, rendered as the Work tab renders it (`TaskDescription`), and turns into "Show less", its chevron pointing up | a 36 target | **adopted (MMR-873)** |
 | Loading | the header, the footer, and the reason when the card has one show at once; `Skeleton` lines stand in for the rest of the body | same | **adopted (MMR-873)** |
 | The read failed | after the reason when the card has one: "This task's details did not load." in 14 / 23 `status-blocked-foreground`; 8 below it, "Open still leads to its page." in 14 / 23 `ink`; 20 below that, an outline _Try again_ (1px `ink-faint` inset edge, `ink-bright` label), 44 tall, that reads again. The footer stays | _Try again_ 36 tall | **adopted (MMR-873)** |
 | Fact list | a definition list 20 below the text above it, then a `line` hairline and 20 to the first fact; a 104 label column and the value column, 16 apart; 14 between facts. Label 13 / 20 `ink-dim`, set 1 down so its baseline meets the value's first line; value 14 / 22 `ink-bright`, a long word breaks | same | **adopted (MMR-720)** |
@@ -520,7 +520,8 @@ Rules:
   Close, or a press anywhere outside the drawer closes it: on the scrim, the
   top bar, a card, or a card's ID. That press does nothing else, so it
   neither navigates nor opens another card's preview; there is no switching
-  from card to card. Escape closes the topmost layer first.
+  from card to card. A press on a notice is not an outside press: the notice
+  acts, and the drawer stays open. Escape closes the topmost layer first.
 - **Opening moves nothing on the page.** The sidebar stays, the feed column
   keeps its place, and the card grid keeps its columns (Card grid). The
   shell makes no room for the drawer.
@@ -529,11 +530,13 @@ Rules:
   uses UI SDK's pointer driver: on a touch screen `driver="auto"` picks the
   scroll-snap driver, which slides even under reduced motion.
 - **Focus is the modal Drawer's, at every width.** Opening moves focus to
-  the title. Tab then visits, in order: Close; the Details region, while the
-  body overflows; "Show the full description" or "Show less"; _Try again_ in
-  the failed state; a link inside an opened description; Open; the card's
-  action. Tab from the last wraps to Close, and Shift+Tab from the title or
-  Close reaches the last. Closing returns focus to the card's stretched
+  the title. Tab then follows the drawer's document order: Close; every
+  focusable control in the body in reading order, such as the Details region
+  while the body overflows, a link in the leading note or in rendered prose,
+  "Show the full description" or "Show less", and _Try again_ in the failed
+  state; then Open; then the card's action. Tab from the last wraps to
+  Close, and Shift+Tab from the title or Close reaches the last. Closing
+  returns focus to the card's stretched
   target that opened it. When the card's action leaves the drawer for
   another surface (a bundle's walkthrough, the answer dialog), that
   surface's opener is the card's own button (ADR 0019, MMR-720 and MMR-721).
@@ -550,8 +553,9 @@ Rules:
   page's own queries, `nodeQuery` and `annotationsQuery`
   (`api/node-queries.ts`), so Open lands on a page already loaded. The
   feature makes the read and hands the pattern its blocks and the read's
-  state; the pattern reads no data (ADR 0019, MMR-873). The card's own facts
-  show at once. Offline, a record read before shows from the persisted
+  state; the pattern reads no data (ADR 0019, MMR-873). What the card
+  already shows (the status line, the title, the reason, the action, and
+  Open) shows at once. Offline, a record read before shows from the persisted
   cache; a record with nothing cached shows the failed state, and reads again
   on reconnect. _Try again_ is a read, so it stays live offline. A seed's, a
   bundle's, and a stopped delivery's previews read nothing.

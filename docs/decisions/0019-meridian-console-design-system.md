@@ -1626,8 +1626,8 @@ cards, not those rows or the focus queue's card.
   card. The stretched target was a link to the record's page until MMR-720
   made it a button that opens the card's preview (the MMR-720 refinement
   below); the preview's Open reaches the record's page. (2026-12-03,
-  MMR-873: from 768 up, on a screen that can hover, the status line's ID is
-  a link to where Open leads.)
+  MMR-873: from 768 up, on every device, the status line's ID is a link to
+  where Open leads.)
   A going-cold card's title is demoted to `ink-dim` (§7, MMR-718).
 - **A row group is a list of doors.** Each row is one link, at least 44px
   tall on a phone and 36px on desktop: an optional key in a mono column of
@@ -1751,7 +1751,7 @@ Open navigates to the record's page.
   card's button runs the button's action. See all, a sidebar link, or
   a top-bar control that navigates closes the panel as it navigates. Clicking empty feed space closes it.
   (2026-12-03, MMR-873: no longer. A press anywhere outside the drawer
-  closes it and does nothing else.)
+  closes it and does nothing else; a press on a notice is not outside it.)
 - **The desktop layout makes room for the panel in three ranges.** The
   console's sidebar sits beside the page from 1024 (`DESKTOP` in
   `routes/shell.tsx`) and is a drawer below it.
@@ -1803,7 +1803,9 @@ Open navigates to the record's page.
   No fact repeats the status line, so there is no Lane, Project, or Oldest
   row: the status line already shows a seed's lane, a bundle's project, and
   the age. (2026-12-03, MMR-873: a task's body adds its newest note, earlier
-  updates, and an About block between the reason and the facts.)
+  updates, and an About block between the reason and the facts. A task's
+  preview has a reason only when its card is in the needs-you set; every
+  other task card's status sentence goes.)
 - **The card whose preview is open is selected.** Its fill takes a 7%
   `accent` wash mixed into `well-850`, lighter than a selected segment's
   `accent/12`, and its 1px edge turns `accent`, as a selected segment's ring
@@ -1839,7 +1841,9 @@ Open navigates to the record's page.
     preview now shows the description's first paragraph, and the rest opens
     in place.)
   - A third action in the footer: the preview never offers more than the
-    card (MMR-a420's principle 4).
+    card (MMR-a420's principle 4). (2026-12-03, MMR-873: it still offers no
+    third action, but a task's preview now shows more of its record than
+    the card does.)
   - A cross-fade on switch, which round 3's mock drew: it would add a fourth
     mover (now a fifth) to §8's exhaustive budget.
   - A list of a bundle's decisions: the walkthrough holds them, and the
@@ -3432,7 +3436,9 @@ column's re-centre travelled with the panel's slide.
 - **A press outside the drawer only closes it.** The page under the scrim
   takes no hover. A press anywhere outside the drawer, on the top bar, a
   card, or a card's ID included, closes the drawer and does nothing else.
-  There is no switching from card to card while it is open.
+  There is no switching from card to card while it is open. A press on a
+  notice is not an outside press: the notice acts, and the drawer stays
+  open.
 - **The selected card keeps its wash and ring under the scrim.** The drawer
   may cover it; the drawer's header names the record.
 - **Below 768 the preview stays the modal bottom sheet** of the MMR-720
@@ -3450,24 +3456,57 @@ width.
 ### What a task's preview shows
 
 A task's preview reads the task's record when it opens: its summary,
-description, history, and notes. The card's own facts (the status line, the
-title, the reason, the action, and Open) show at once, before the read
-answers. The body's blocks, top to bottom, each left out when it is empty:
+description, history, and notes. What the card already shows (the status
+line, the title, the reason, the action, and Open) shows at once, before the
+read answers.
 
-1. **The reason,** when the card has one (a card that needs the operator: a
-   question, a blocked task), as the MMR-720 refinement sets it.
+**A task's preview has a reason only when its card waits on the operator,**
+a card in the needs-you set. The Needs you deck and the Needs you page build
+that reason today: "Needs an answer before it can start." then the
+question, or "Blocked on you." then the hold reason, with no text after it.
+It stays. Every other task card's preview has no reason, and `reason`
+becomes optional in `Preview`. Today those previews set these, and each
+goes:
+
+- **Now** (Home, a scoped page, a delivery's page; `nowPreview` in
+  `components/home-sections.tsx`): the status sentence ("In progress.
+  Started 9m ago."), with no text after it.
+- **Up next** (a scoped page; `upNextPreview` in
+  `components/scoped-work.tsx`): the status sentence ("Ready. It can start
+  now. Last moved 2h ago."), then the task's lede.
+- **The Tasks list** (`taskPreview` in `routes/tasks.tsx`): the status
+  sentence ("In progress. Last moved 2h ago."), then the task's lede.
+
+The status sentence goes because the status line already gives the status
+and the age, and the updates give the start. The lede goes because it is the
+task's summary, or else the start of its description, which the About block
+now shows. A seed's, a decision bundle's, and a stopped delivery's previews
+keep their reason and the text after it.
+
+The body's blocks, top to bottom, each left out when it is empty:
+
+1. **The reason,** when the card has one, as the MMR-720 refinement sets it.
 2. **The newest note in full,** when the card has no reason and the task has
    a note: a label line, "Note" and the note's age ("9m ago"), over the note's
    text. It is never cut.
 3. **Earlier updates,** newest first, four at most, one line each: the time,
-   the event word ("Started", "Note", "Groomed", "Created") in the record
-   timeline's wording, then the rest, cut with an ellipsis at one line. When
-   a reason leads, every note is a row here, the newest too; when the newest
-   note leads, it is not repeated here.
+   the record timeline's own label for that entry, then the detail the
+   timeline gives for it, if any, cut with an ellipsis at one line. Nothing
+   is added that the timeline does not show. The labels are the ones
+   `describeTransition` (`lib/timeline.ts`) gives a transition, such as
+   "Started", "Queued", "Submitted for review", "Blocked", "Reparented", and
+   "Dependency added", and the ones `components/node-timeline.tsx` gives its
+   other entries: "Created" and a note's "Note" (`ThreadNote` in
+   `components/patterns/feed/thread.tsx`). The detail is what the timeline
+   shows after the label: a transition's detail, its session handles
+   (`sessionRoles`, "Main harness/session"), and its reason, or a note's
+   text. When a reason leads, every note is a row here, the newest too; when
+   the newest note leads, it is not repeated here.
 4. **About this task:** the summary when the task has one, then the
    description's first paragraph, whole. When the description has more,
    "Show the full description" opens the rest in place, rendered as the
-   Details tab renders it, and turns into "Show less".
+   Work tab renders it (`TaskDescription` in `components/task-page.tsx`),
+   and turns into "Show less".
 5. **The facts,** the MMR-720 definition list.
 
 When the card has no reason and the task has no note, the About block leads
@@ -3511,12 +3550,13 @@ delivery's.
 - **Focus inside the drawer is the modal Drawer's, at every width.** Opening
   moves focus to the title (`tabindex="-1"`), so a screen reader announces
   the record, and the title shows its ring only on `:focus-visible`. Tab
-  then visits Close; the Details region while the body overflows;
-  "Show the full description" or "Show less"; _Try again_ in the failed
-  state; a link inside an opened description; Open; and the card's action.
-  From the last control Tab wraps to Close, and Shift+Tab from the title or
-  Close reaches the last. The phone sheet keeps the same order, as it is the
-  same modal Drawer.
+  then follows the drawer's document order: Close; every focusable control
+  in the body in reading order, such as the Details region while the body
+  overflows, a link in the leading note or in rendered prose, "Show the full
+  description" or "Show less", and _Try again_ in the failed state; then
+  Open; then the card's action. From the last control Tab wraps to Close,
+  and Shift+Tab from the title or Close reaches the last. The phone sheet
+  keeps the same order, as it is the same modal Drawer.
 - **The page's keys wait while it is open.** The `s` seed capture and ⌘K or
   Ctrl K do nothing while any dialog is open (`lib/use-hotkey.ts`), and the
   drawer is one, as the desktop panel was.
@@ -3527,15 +3567,17 @@ delivery's.
   keyboard. On desktop it keeps clear of the drawer as it kept clear of the
   panel (`clearOfPanel` in `notice.tsx`), its width ending 20 short of the
   drawer's 520; at its narrowest, 208 at 768 and at 1024 beside the sidebar,
-  its text wraps. The shell still learns that a desktop drawer is open, for
+  its text wraps. A press on the toast is not an outside press, so the drawer
+  stays open. The shell still learns that a desktop drawer is open, for
   this alone. On a phone the toast keeps its place under the top bar.
 
 ### The card's link
 
-From 768 up, on a screen that can hover (`(hover: hover)`), the ID in a
-card's status line is a link to the record's page. It reads as the plain ID
-until the card is under the pointer or holds keyboard focus; then it shows
-in `accent-foreground`, underlined. It leads where the preview's Open leads
+From 768 up, on every device, the ID in a card's status line is a link to
+the record's page. It reads as the plain ID until the card is under the
+pointer or holds keyboard focus; then it shows in `accent-foreground`,
+underlined. On a touch screen at that width, a tap on the ID opens the
+record. It leads where the preview's Open leads
 and takes Open's accessible name ("Open LM-708"), so it exists on every card
 kind that shows an ID: a task's, a seed's, a stopped delivery's, and a
 decision bundle's, whose ID is the delivery's ("Open FLT-d2") or the
@@ -3544,10 +3586,7 @@ above the card's stretched target. The ID comes first in the card, so the
 link is first in its tab order: the link, the stretched target, then the
 card's own button. Nothing else is added to the card, and the age stays.
 
-Below 768, and on a screen that cannot hover (a touch tablet above 768), the
-ID is plain text, and Open stays in the preview's footer. The 768 breakpoint
-alone still decides between the drawer and the bottom sheet, so a touch
-tablet above 768 gets the drawer and its Open.
+Below 768 the ID is plain text, and Open stays in the preview's footer.
 
 ### The Needs you deck and page with a modal preview
 
