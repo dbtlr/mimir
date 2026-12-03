@@ -27,7 +27,6 @@ import { SeedFilterSheet } from '../components/seed-filter-sheet';
 import { SeedKindChip } from '../components/seed-kind-chip';
 import { PlusIcon } from '../components/ui/icons';
 import { Skeleton } from '../components/ui/skeleton';
-import { wholeSentences } from '../lib/preview-text';
 import { seedLink } from '../lib/record-url';
 import { SEED_LANE_LABEL, groupSeedsByLane, laneOf } from '../lib/seed-lanes';
 import {
@@ -99,16 +98,6 @@ function seedDetail(seed: EngineSeed): ReactNode {
   }
 }
 
-/**
- * A seed's lede as its preview's text. The Engine cuts a long lede at a word,
- * so the preview ends it at its last whole sentence (MMR-720); a lede with
- * none, or none at all, leaves the text out.
- */
-function ledeText(lede: string | null | undefined): string | undefined {
-  const text = lede == null ? undefined : wholeSentences(lede);
-  return text === '' ? undefined : text;
-}
-
 /** A seed's preview: its lane and when it was filed, its lede, and the work it became. */
 function seedPreview(seed: EngineSeed): Preview {
   const lane = laneOf(seed);
@@ -134,7 +123,7 @@ function seedPreview(seed: EngineSeed): Preview {
         <b>{standing}.</b> Filed {ago(seed.createdAt)}.
       </>
     ),
-    text: ledeText(seed.lede),
+    text: seed.lede === null || seed.lede === undefined || seed.lede === '' ? undefined : seed.lede,
     title: seed.title,
   };
 }
