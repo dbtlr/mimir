@@ -173,6 +173,7 @@ const panel = () => screen.getByRole('dialog');
 const panelTitle = () => within(panel()).getByRole('heading', { level: 2 });
 const body = () => panel().querySelector<HTMLElement>('[data-slot="preview-body"]');
 const scrim = () => document.querySelector<HTMLElement>('[data-slot="drawer-backdrop"]');
+const fallback = () => screen.getByRole('button', { name: 'Fallback' });
 
 describe('feed card as the preview’s opener', () => {
   it('is a button that announces a dialog, named by its title and described by its status line', async () => {
@@ -478,6 +479,35 @@ describe('preview panel footer', () => {
     expect(handedOn).toHaveBeenCalledExactlyOnceWith(own, footer);
     expect(own).toHaveFocus();
     expect(answered).not.toHaveBeenCalled();
+  });
+
+  it('returns focus to the fallback, not the nearest control, when the card’s action leaves the page inert', async () => {
+    const preview: Preview = {
+      ...PREVIEWS['MMR-709']!,
+      // A next surface makes the page under it inert, the card's buttons included.
+      action: {
+        label: 'Answer',
+        onAction: (own) => own?.closest('[data-slot="feed-preview"]')?.setAttribute('inert', ''),
+      },
+    };
+    await renderFeed(
+      'desktop',
+      <>
+        <button type="button">Fallback</button>
+        <FeedPreview preview={() => preview} fallbackFocus={fallback}>
+          <FeedCard
+            previewKey="MMR-709"
+            lead={<span>In progress</span>}
+            title="Send an encrypted Web Push"
+            action={<ActionButton>Answer</ActionButton>}
+          />
+        </FeedPreview>
+        <button type="button">Nearest</button>
+      </>,
+    );
+    await userEvent.click(card('Send an encrypted Web Push'));
+    await userEvent.click(within(panel()).getByRole('button', { name: 'Answer' }));
+    expect(fallback()).toHaveFocus();
   });
 
   it('used directly, closes as its action runs, then runs the action once', async () => {
@@ -931,6 +961,14 @@ describe('preview drawer: a task’s record', () => {
     await openRecord({ state: 'loading' }, 'Blocked on you.');
     expect(blocks()).toStrictEqual(['preview-prose', 'preview-loading']);
     expect(within(panel()).getByRole('status')).toHaveTextContent('Loading this task’s details.');
+    // A 10-tall label line, then three 14-tall text lines.
+    const bars = [...within(panel()).getByRole('status').querySelectorAll('[aria-hidden]')];
+    expect(bars.map((bar) => /\bh-[\d.]+\b/u.exec(bar.className)?.[0])).toStrictEqual([
+      'h-2.5',
+      'h-3.5',
+      'h-3.5',
+      'h-3.5',
+    ]);
     expect(within(panel()).queryByRole('term')).toBeNull();
     expect(within(panel()).getByRole('link', { name: 'Open LM-708' })).toBeVisible();
     expect(within(panel()).getByRole('button', { name: 'Answer LM-708' })).toBeVisible();
