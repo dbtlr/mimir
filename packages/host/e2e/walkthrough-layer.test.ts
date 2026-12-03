@@ -378,6 +378,19 @@ for (const viewport of VIEWPORTS) {
         .toBe('rgba(20, 45, 65, 0.2)');
     });
 
+    test('draws the segments ahead in `line-bright`, which shows on the fixed top in light', async ({
+      page,
+    }) => {
+      test.skip(viewport.name !== 'phone', 'only a phone shows the segmented bar');
+      await page.goto(`${harness.origin}?form=walkthrough&theme=light`);
+      await settled(page, viewport);
+      const ahead = page.locator('[data-slot=walkthrough-steps] span').last();
+      // `well-800` is within a shade of the header's `well-950` in light, so a segment in it vanished.
+      expect(await ahead.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+        'rgba(20, 45, 65, 0.2)',
+      );
+    });
+
     test('shows no cue on a body that fits', async ({ page }) => {
       await page.goto(`${harness.origin}?form=walkthrough`);
       await settled(page, viewport);
@@ -396,30 +409,34 @@ for (const viewport of VIEWPORTS) {
     }) => {
       await page.goto(`${harness.origin}?form=walkthrough&details=long`);
       await settled(page, viewport);
+      const top = page.locator('[data-slot=walkthrough-top]');
       const steps = page.locator('[data-slot=walkthrough-steps]');
-      const parts = await page.evaluate(() => {
-        const box = (selector: string) =>
-          document.querySelector(selector)!.getBoundingClientRect().toJSON() as DOMRect;
-        const top = document.querySelector('[data-slot=walkthrough-top]')!;
-        return {
-          body: box('[data-slot=walkthrough-body]'),
-          close: box('[data-slot=walkthrough-top] button'),
-          fill: getComputedStyle(top).backgroundColor,
-          segment: box('[data-slot=walkthrough-steps] span'),
-          toastTop: document.documentElement.style.getPropertyValue('--layer-top-bar-height'),
-          top: box('[data-slot=walkthrough-top]'),
-        };
-      });
+      const [topBox, bodyBox, closeBox, segmentBox] = await page.evaluate(() =>
+        [
+          '[data-slot=walkthrough-top]',
+          '[data-slot=walkthrough-body]',
+          '[data-slot=walkthrough-top] button',
+          '[data-slot=walkthrough-steps] span',
+        ].map((selector) => {
+          const box = document.querySelector(selector)!.getBoundingClientRect();
+          return { bottom: box.bottom, top: box.top };
+        }),
+      );
       // Scrolling text meets the fixed top's hairline: the body starts where the fixed top ends.
-      expect(parts.body.top).toBe(parts.top.bottom);
-      expect(parts.toastTop).toBe(`${String(parts.top.bottom)}px`);
+      expect(bodyBox.top).toBe(topBox.bottom);
+      const toastTop = await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue('--layer-top-bar-height'),
+      );
+      expect(toastTop).toBe(`${String(topBox.bottom)}px`);
       // `well-950`, the header's fill.
-      expect(parts.fill).toBe('rgb(11, 15, 20)');
+      expect(await top.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+        'rgb(11, 15, 20)',
+      );
       if (viewport.name === 'phone') {
         await expect(steps).toBeVisible();
         // 12 below the title row, then 12 and the 1px hairline to the fixed top's end.
-        expect(parts.segment.top - parts.close.bottom).toBe(12);
-        expect(parts.top.bottom - parts.segment.bottom).toBe(13);
+        expect(segmentBox.top - closeBox.bottom).toBe(12);
+        expect(topBox.bottom - segmentBox.bottom).toBe(13);
       } else {
         await expect(steps).toBeHidden();
       }

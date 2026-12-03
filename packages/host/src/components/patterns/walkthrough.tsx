@@ -314,7 +314,8 @@ function StepBar({ count, current }: { count: number; current: number }) {
             'h-1 flex-1 rounded-sm transition-colors',
             index < current && 'bg-attention/55',
             index === current && 'bg-attention',
-            index > current && 'bg-well-800',
+            // `line-bright` shows on the header's fill in both themes; `well-800` does not in light.
+            index > current && 'bg-line-bright',
           )}
         />
       ))}

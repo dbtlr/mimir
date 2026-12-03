@@ -3292,7 +3292,9 @@ step.
 - **On a phone the segmented bar is part of the fixed top.** It sits on the
   header's `well-950`, 12 below the title row and 12 above the hairline that
   closes the fixed top, so scrolling text meets that hairline and never the
-  segmented bar. The MMR-703 refinement placed the segmented bar under the
+  segmented bar. The segments ahead of the current one draw in `line-bright`,
+  which shows on that fill in both themes; `well-800`, their colour on the
+  body's surface, is within a shade of `well-950` in light. The MMR-703 refinement placed the segmented bar under the
   header's hairline, on the body's surface; this revises that placement. A
   screen without a segmented bar, and every screen from `md` up, keeps its
   header and the hairline under it as they were. A phone's toast sits 8
