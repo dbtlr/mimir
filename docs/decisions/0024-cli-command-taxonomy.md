@@ -304,6 +304,6 @@ error that says so and names the list reads that take `--at-or-after`.
 
 `get KEY-bN` reads one daily brief ([ADR 0048](0048-the-daily-brief.md)), as
 `get` dispatches `KEY-dN` and `KEY-qN`. No other verb acts on a brief: each
-refuses a `KEY-bN` id as a behavioral error, not a parse error. A brief has no
-read verb of its own and no list verb yet. `get` does not set a brief's read
+refuses a `KEY-bN` id as a behavioral error, not a parse error. No verb marks
+a brief read and no verb lists briefs yet. `get` does not set a brief's read
 mark, which records that the console showed the operator its pieces.

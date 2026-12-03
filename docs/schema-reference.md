@@ -23,9 +23,11 @@ These hold for every table; the per-entity sections below don't repeat them.
   | artifact                          | `KEY-aN`  | `artifact`   |
   | seed                              | `KEY-sN`  | `seed`       |
   | delivery                          | `KEY-dN`  | `delivery`   |
+  | decision                          | `KEY-qN`  | `decision`   |
+  | brief                             | `KEY-bN`  | `brief`      |
   | scratchpad                        | UUID v4   | `scratchpad` |
 
-  `KEY` is two to four uppercase letters (`[A-Z]{2,4}`), immutable, and consumer-supplied. `seq`/`N` are per-project sequence integers, 1-based, with one sequence each for nodes, artifacts, seeds, deliveries, and decisions. A sequence component is never reused. Scratchpads are the deliberate exception to the sequenced identity grammar: their temporary identity is a cryptographically generated UUID v4.
+  `KEY` is two to four uppercase letters (`[A-Z]{2,4}`), immutable, and consumer-supplied. `seq`/`N` are per-project sequence integers, 1-based, with one sequence each for nodes, artifacts, seeds, deliveries, decisions, and briefs. A sequence component is never reused. Scratchpads are the deliberate exception to the sequenced identity grammar: their temporary identity is a cryptographically generated UUID v4.
 
 - **Sequences are counters on `project`.** `last_seq`, `last_artifact_seq`, `last_seed_seq`, `last_delivery_seq`, `last_decision_seq`, and `last_brief_seq` hold the highest sequence handed out per kind. Allocation increments the counter inside the writing transaction, so two writers never mint one identity twice. An import writes each counter to the highest imported sequence of its kind.
 
@@ -93,7 +95,7 @@ The scope root. Categorically not a node: it doesn't complete (no status), isn't
 | `briefed`           | boolean | required | the brief switch ([ADR 0048](decisions/0048-the-daily-brief.md)), default false: whether the host writes daily briefs for the project |
 | `remote`            | text    | optional | the normalized Git remote (`host/path`, ssh and https forms equal); not unique ([ADR 0036](decisions/0036-project-binding-through-git-config.md)) |
 | `created_at`        | text    | required | ISO-8601 UTC                                                                              |
-| `updated_at`        | text    | required | ISO-8601 UTC, every write                                                                 |
+| `updated_at`        | text    | required | ISO-8601 UTC, every write except a brief's id allocation, which writes only `last_brief_seq` |
 
 **`last_activity_at` is derived, not stored.** A project read reports the newest of these stamps as `last_activity_at`: the project's own `updated_at`, its nodes' `updated_at`, its `transition_log` entries (node-owned and project-keyed), its nodes' annotations, its seeds' `updated_at`, its artifacts' `updated_at`, and its scratchpads' `updated_at`. A brief is not a source, and allocating a brief id writes only `last_brief_seq`, never the project's `updated_at`, so saving a brief or marking it read does not move the project's last activity ([ADR 0048](decisions/0048-the-daily-brief.md)). Seed history adds no source of its own, because each history row carries the same instant as the seed's `updated_at`. One aggregate query computes it for every project at once, or for a named few when a single project is read; it needs no column and no index beyond the existing `project_key` and foreign-key ones.
 
@@ -301,7 +303,7 @@ One daily brief about one project ([ADR 0048](decisions/0048-the-daily-brief.md)
 | `read_at`      | text    | optional | ISO-8601 UTC; the read mark, set once and never cleared; set at save for a brief with no pieces     |
 | `pieces`       | text    | required | JSON array (`jsonb` on Postgres) of 0 to 4 pieces in the writer's order, written once with the row |
 
-A piece is the contract's `briefPieceSchema`: `theme`, `title`, `brief`, `related_records`, `action_statement`, and `action_prompt`. `read_at` is the only column that changes after the row is written. Saving runs the brief checks first and refuses, inside the write, a project that is archived or whose `briefed` switch is off.
+A piece is the contract's `briefPieceSchema`: `theme`, `title`, `brief`, `related_records`, `action_statement`, and `action_prompt`. `read_at` is the only column that changes after the row is written. Saving refuses an archived project first, then a project whose `briefed` switch is off, both inside the write, and then a brief that fails the checks or whose `page_read_at` is after the save.
 
 ## `scratchpad`
 
@@ -417,7 +419,7 @@ The document carries every **stored fact** and nothing derived. Its top level ho
 | `deliveries`   | deliveries with their own ordered `history`; import writes them after the nodes they name |
 | `delivery_findings` | delivery limitations and declined findings, each with its `delivery`, in project-key, delivery-sequence, then number order; import writes them after the deliveries |
 | `delivery_follow_ups` | delivery follow-up links, each with its `delivery`, in project-key, delivery-sequence, then row order; import writes them after the deliveries and seeds, in that order |
-| `briefs`       | briefs with their pieces and read marks, in project-key then brief-sequence order. Import checks each brief's shape (fields and types, the seven themes, at most four pieces, both action fields set or both null) and that its project exists; it does not rerun the length, ids-in-prose, or citation checks |
+| `briefs`       | briefs with their pieces and read marks, in project-key then brief-sequence order. Import checks each brief's fields and types, the seven themes, at most four pieces, both action fields set or both null, a read mark on a brief with no pieces, and that its project exists; it does not rerun the length, ids-in-prose, or citation checks |
 | `scratchpads`  | scratchpads, whole, including the `delivery` of a run journal                             |
 | `bodySections` | the owned prose of projects and nodes: `description` and the `next` narrative with its presence |
 | `transitions`  | the `transition_log` rows, with their resume handles                                      |

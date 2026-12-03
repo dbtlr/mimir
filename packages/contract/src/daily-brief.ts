@@ -14,7 +14,7 @@ export const BRIEF_THEMES = [
 export type BriefTheme = (typeof BRIEF_THEMES)[number];
 
 /**
- * One piece of a daily brief. The schema states shape only; the host's checks
+ * One piece of a daily brief. The schema states field types only; the host's checks
  * (lengths, pairing, citations, ids in prose) belong to the validator in core.
  * Both action fields are `null` when a piece only asks for attention.
  */
@@ -37,7 +37,7 @@ export const dailyBriefSchema = z.strictObject({
 
 export type DailyBrief = z.infer<typeof dailyBriefSchema>;
 
-/** A saved brief as the store returns it: the wire form, with ISO-8601 UTC instants. */
+/** A saved brief in its serialized form (CLI JSON, the transfer document), with ISO-8601 UTC instants. */
 export const briefRecordSchema = z.strictObject({
   id: z.string(),
   model: z.string(),
@@ -80,24 +80,24 @@ export function encodeBrief(brief: EngineBrief): BriefView {
 }
 
 /**
- * The daily brief's Engine methods (ADR 0048).
+ * The daily brief's flat Engine methods (ADR 0048). The inbox, which spans every
+ * project, is `console.briefInbox` (ADR 0034's console views).
  *
  * - `getBrief` reads one brief by `KEY-bN`; an unknown id or an archived project is not found.
- * - `latestBrief` reads a project's highest-sequence brief, or null when it has none.
- * - `briefInbox` lists, for each active project, its latest brief when that brief has pieces
- *   and is unread, newest saved first.
+ * - `latestBrief` reads a project's highest-sequence brief, or null when it has none; an
+ *   unknown or archived project is not found.
  * - `markBriefRead` sets the read mark once; marking a read brief again changes nothing.
- * - `saveBrief` is the host's brief run's save. It runs the brief checks and refuses, inside
- *   the write, an archived project or one whose brief switch is off. A brief with no pieces
- *   is saved already read. Neither a save nor a read mark moves the project's last activity.
+ *   It refuses as a conflict while the project is archived, read or not.
+ * - `saveBrief` saves what the host's brief run returned. `project` is the run's project and
+ *   `brief` the writer's return, whose own `project` must match it. Refusals, in order: an
+ *   unknown project is not found; an archived project, then a switch that is off, is a
+ *   conflict, both checked inside the write; a `page_read_at` after the save instant, or a
+ *   brief that fails the checks, is a validation refusal that lists every failure. A brief
+ *   with no pieces is saved already read. Neither a save nor a read mark moves the
+ *   project's last activity.
  */
 export function briefSchemas<P extends z.ZodType<string>>(project: P) {
   return {
-    briefInbox: {
-      input: z.strictObject({}),
-      kind: 'query',
-      output: z.array(briefEngineSchema),
-    },
     getBrief: {
       input: z.strictObject({ id: z.string() }),
       kind: 'query',
@@ -115,9 +115,9 @@ export function briefSchemas<P extends z.ZodType<string>>(project: P) {
     },
     saveBrief: {
       input: z.strictObject({
+        brief: dailyBriefSchema,
         model: z.string(),
         page_read_at: z.date(),
-        pieces: z.array(briefPieceSchema),
         project,
       }),
       kind: 'mutation',

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { checklistItemEngineSchema } from './checklist';
+import { briefEngineSchema } from './daily-brief';
 import { decisionViewSchema, decisionEngineSchema } from './decision';
 import { deliveryDetailEngineSchema, deliveryEngineSchema } from './delivery';
 import { engineViews, nodeRefSchema, nodeSchema } from './engine-views';
@@ -151,6 +152,13 @@ const asOf = z.date().optional();
  * for the pages that place a shipped window.
  */
 export const consoleSchemas = {
+  // The inbox (ADR 0048): each active project's latest brief while it has pieces and is
+  // unread, newest saved first, at most one per project.
+  briefInbox: {
+    input: z.strictObject({}),
+    kind: 'query',
+    output: z.array(briefEngineSchema),
+  },
   // A delivery page's Journal tab: read only while the tab is open (MMR-816).
   deliveryJournal: {
     input: z.strictObject({ id: z.string() }),
