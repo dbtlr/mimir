@@ -23,7 +23,7 @@ import {
 import type { Part, Parts, ShippedBreakdown, UpNext } from '../lib/scoped-work';
 import { STATUS_META } from '../lib/status';
 import { allTasksLink, presetLink } from '../lib/task-list';
-import { ago, relativeTime } from '../lib/time';
+import { relativeTime } from '../lib/time';
 import { dayOf } from '../lib/work-page';
 import { MinuteSection, NowSection, ShippedSection } from './home-sections';
 import type { NowAgent, NowHandle } from './home-sections';
@@ -59,22 +59,18 @@ import { AgentFacts, AgentNowRow, useRowStop } from './work-sections';
  * head is plain.
  */
 
-/** An Up next card's preview: its status, that it can start now, and what it says of itself. */
+/**
+ * An Up next card's preview: its status line and its facts. It has no reason,
+ * since the card waits on nobody and the status line gives the status and age.
+ */
 function upNextPreview(row: FrontierTask): Omit<Preview, 'action'> {
   const { task } = row;
-  const text = task.lede ?? task.summary;
   return {
     age: relativeTime(task.updatedAt),
     facts: task.priority == null ? [] : [{ label: 'Priority', value: task.priority }],
     id: task.id,
     lead: <StatusBadge status={task.status} />,
     open: nodeLink(task.id),
-    reason: (
-      <>
-        <b>{STATUS_META[task.status].label}.</b> It can start now. Last moved {ago(task.updatedAt)}.
-      </>
-    ),
-    text: text === null || text === undefined || text === '' ? undefined : text,
     title: task.title,
   };
 }

@@ -139,7 +139,7 @@ describe('tasksPage (the Tasks list, MMR-454, MMR-724)', () => {
     });
   });
 
-  it('each card states its status and ID, and opens a preview with the lede and the task’s page', async () => {
+  it('each card states its status and ID, and opens a preview of its facts and the task’s page, with no reason', async () => {
     mockApi();
     const testRouter = await renderTasks();
     const user = userEvent.setup();
@@ -149,8 +149,9 @@ describe('tasksPage (the Tasks list, MMR-454, MMR-724)', () => {
     expect(card).toHaveAccessibleDescription(/^Under review MMR-11/);
     await user.click(card);
     const preview = await screen.findByRole('dialog', { name: 'Review the cutover' });
-    expect(within(preview).getByText('The lede wins.')).toBeVisible();
-    expect(within(preview).queryByText('The summary loses.')).toBeNull();
+    // The status line already gives the status and its age; the lede is the task's About (MMR-873).
+    expect(within(preview).queryByText(/Last moved/u)).toBeNull();
+    expect(within(preview).queryByText('The lede wins.')).toBeNull();
     expect(within(preview).getByText('Storage cutover')).toBeVisible();
     const open = within(preview).getByRole('link', { name: 'Open MMR-11' });
     expect(open).toHaveAttribute('href', '/p/MMR/11');

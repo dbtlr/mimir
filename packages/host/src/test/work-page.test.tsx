@@ -382,6 +382,26 @@ describe('the scoped Work tab (MMR-727)', () => {
     });
   });
 
+  it('opens an Up next card’s preview on its facts, with no status sentence and no lede', async () => {
+    const runnable = frontierRow('MMR-20', 'Add the SQLite dialect', {
+      lede: 'One dialect per engine.',
+      priority: 'p1',
+    });
+    serve(PROJECT_SCOPE);
+    serveViews({
+      projects: {
+        MMR: engineWork({ frontier: { ...engineWork().frontier, runnable: [runnable] } }),
+      },
+    });
+    await renderRoute(routes, PROJECT_SCOPE.url, quietClient());
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add the SQLite dialect' }));
+    const preview = await screen.findByRole('dialog', { name: 'Add the SQLite dialect' });
+    expect(within(preview).queryByText(/It can start now/u)).toBeNull();
+    expect(within(preview).queryByText('One dialect per engine.')).toBeNull();
+    expect(within(preview).getByRole('definition')).toHaveTextContent('p1');
+  });
+
   it('hands focus to the page when the last task that could start leaves Up next', async () => {
     const runnable = frontierRow('MMR-20', 'Add the SQLite dialect');
     serve(PROJECT_SCOPE);
