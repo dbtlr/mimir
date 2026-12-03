@@ -94,7 +94,8 @@ export function splitDescription(description: string | null | undefined): {
   const definitions = blocks
     .filter(isDefinition)
     .map((node) => description.slice(node.position?.start.offset, node.position?.end.offset));
-  const opening = [description.slice(start, end), ...definitions].join('\n\n');
+  // Definitions go before the opening: after it, an opening that ends in an unclosed fence would swallow them.
+  const opening = [...definitions, description.slice(start, end)].join('\n\n');
   if (!blocks.some((node) => node !== first && !isDefinition(node))) {
     return { opening };
   }

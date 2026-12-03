@@ -531,15 +531,15 @@ function PreviewBlocks({ preview, record }: { preview: Preview; record?: Preview
       const aboutLeads = preview.reason === undefined && note === undefined;
       const aboutBlock = about !== undefined &&
         (about.summary !== undefined || about.opening !== undefined) && (
-          <PreviewAboutBlock about={about} leads={aboutLeads} />
+          <PreviewAboutBlock key="about" about={about} leads={aboutLeads} />
         );
-      const updates = <PreviewUpdates updates={record.updates} />;
+      const updates = <PreviewUpdates key="updates" updates={record.updates} />;
       return (
         <>
           {reason}
           {note !== undefined && <PreviewNoteBlock note={note} />}
-          {aboutLeads ? aboutBlock : updates}
-          {aboutLeads ? updates : aboutBlock}
+          {/* Keyed, so a first note arriving reorders the two without closing an opened description. */}
+          {aboutLeads ? [aboutBlock, updates] : [updates, aboutBlock]}
           {facts}
         </>
       );

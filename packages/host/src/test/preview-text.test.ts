@@ -95,14 +95,20 @@ describe('splitDescription', () => {
     });
   });
 
-  it('opens past leading definitions and carries every definition after the opening', () => {
+  it('opens past leading definitions and carries every definition ahead of the opening', () => {
     expect(
       splitDescription(
         '[d]: https://x.test\n\nShip [it][d].[^1]\n\nThen measure.\n\n[^1]: A note.',
       ),
     ).toStrictEqual({
-      opening: 'Ship [it][d].[^1]\n\n[d]: https://x.test\n\n[^1]: A note.',
+      opening: '[d]: https://x.test\n\n[^1]: A note.\n\nShip [it][d].[^1]',
       rest: '[d]: https://x.test\n\nThen measure.\n\n[^1]: A note.',
+    });
+  });
+
+  it('keeps a carried definition out of an opening that ends in an unclosed fence', () => {
+    expect(splitDescription('[g]: /guide\n\n~~~txt\nhello')).toStrictEqual({
+      opening: '[g]: /guide\n\n~~~txt\nhello',
     });
   });
 

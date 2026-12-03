@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useSyncExternalStore } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FeedCard } from '../components/patterns/feed/card';
@@ -939,6 +940,59 @@ describe('preview drawer: a task’s record', () => {
     await userEvent.click(more);
     expect(more).toHaveAccessibleName('Show the full description');
     expect(rest()).toBeNull();
+  });
+
+  it('keeps an opened description open when the task’s first note arrives', async () => {
+    // A flag the test flips from outside the tree: the drawer is modal, so no control beside it can.
+    const watchers = new Set<() => void>();
+    let arrived = false;
+    const watch = (watcher: () => void) => {
+      watchers.add(watcher);
+      return () => {
+        watchers.delete(watcher);
+      };
+    };
+    const addNote = () => {
+      arrived = true;
+      for (const watcher of watchers) {
+        watcher();
+      }
+    };
+    function Live() {
+      const noted = useSyncExternalStore(watch, () => arrived);
+      const record: PreviewRecord = {
+        about: ABOUT,
+        state: 'read',
+        updates: UPDATES,
+        ...(noted ? { note: { age: 'now', body: 'Kept.' } } : {}),
+      };
+      return (
+        <FeedPreview preview={() => taskPreview(record)}>
+          <FeedCard
+            previewKey="LM-708"
+            lead={<span>In progress</span>}
+            title="A handle’s relative ceiling"
+          />
+        </FeedPreview>
+      );
+    }
+    await renderFeed('desktop', <Live />);
+    await userEvent.click(card('A handle’s relative ceiling'));
+    await userEvent.click(
+      within(panel()).getByRole('button', { name: 'Show the full description' }),
+    );
+    expect(blocks().slice(0, 2)).toStrictEqual(['preview-about', 'preview-updates']);
+    // The note leads now, and About moves below the updates without remounting.
+    act(() => {
+      addNote();
+    });
+    expect(blocks().slice(0, 3)).toStrictEqual([
+      'preview-note',
+      'preview-updates',
+      'preview-about',
+    ]);
+    expect(within(panel()).getByRole('button', { name: 'Show less' })).toBeVisible();
+    expect(within(panel()).getByText('Found by the blind auditor.')).toBeVisible();
   });
 
   it('has no disclosure when the description has nothing more', async () => {
