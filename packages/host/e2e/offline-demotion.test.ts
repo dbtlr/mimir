@@ -79,6 +79,15 @@ function hue({ r, g, b }: Rgb): number {
   return Math.max(r, g, b) - Math.min(r, g, b);
 }
 
+/** The scroller's ground beside the page's column, where only the scroller itself paints. */
+async function groundBesideColumn(page: Page) {
+  const box = await page.locator('main').boundingBox();
+  if (box === null) {
+    throw new Error('the page shows no scroller');
+  }
+  return paintedAt(page, box.x + 10, box.y + box.height / 2);
+}
+
 /** The fill of the solid button in the bar under the page's scroller, as painted. */
 async function barButton(page: Page) {
   const box = await page.getByRole('link', { name: /^Work through/u }).boundingBox();
@@ -105,11 +114,11 @@ for (const theme of ['dark', 'light']) {
 
     test('an offline page’s ground loses its hue with its cards', async ({ page }) => {
       await openPage(page, theme, 'online');
-      const online = await cardAndGround(page);
+      const online = await groundBesideColumn(page);
       await openPage(page, theme, 'offline');
-      const offline = await cardAndGround(page);
+      const offline = await groundBesideColumn(page);
 
-      expect(hue(offline.ground)).toBeLessThan(hue(online.ground));
+      expect(hue(offline)).toBeLessThan(hue(online));
     });
 
     test('ink-dim reads on an offline page as it does online, at 4.5:1 or better', async ({
