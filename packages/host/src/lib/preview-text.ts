@@ -106,16 +106,30 @@ export function splitDescription(description: string | null | undefined): {
   return { opening, rest };
 }
 
-/** The nodes whose children are blocks, which a note's one line runs together with a space. */
-const HOLDS_BLOCKS = new Set(['root', 'blockquote', 'list', 'listItem']);
+/** The nodes whose children are blocks or cells, which a note's one line runs together with a space. */
+const HOLDS_BLOCKS = new Set([
+  'root',
+  'blockquote',
+  'footnoteDefinition',
+  'list',
+  'listItem',
+  'table',
+  'tableRow',
+]);
 
-/** A node's text: its value, an image's alt, a hard break as a space, and its blocks a space apart. */
+/**
+ * A node's text: its value, an image's alt, an HTML node's text without its
+ * tags, a hard break as a space, and its blocks and cells a space apart.
+ */
 function textOf(node: MarkdownNode): string {
   if (node.type === 'break') {
     return ' ';
   }
-  if (node.type === 'image') {
+  if (node.type === 'image' || node.type === 'imageReference') {
     return node.alt ?? '';
+  }
+  if (node.type === 'html') {
+    return node.value.replaceAll(/<[^>]*>/gu, '');
   }
   if ('value' in node) {
     return node.value;
@@ -126,9 +140,15 @@ function textOf(node: MarkdownNode): string {
   return '';
 }
 
-/** A note's text on one line, for its update row: the parsed text, whitespace collapsed. */
+/**
+ * A note's text on one line, for its update row: the text it renders as GFM,
+ * whitespace collapsed. A task item's checkbox, a footnote reference, and a
+ * strikethrough's tildes are markup, so none is text.
+ */
 export function plainText(markdown: string): string {
-  return textOf(fromMarkdown(markdown)).replaceAll(/\s+/gu, ' ').trim();
+  return textOf(parseGfm(markdown, { blocksOnly: false }))
+    .replaceAll(/\s+/gu, ' ')
+    .trim();
 }
 
 /** A note on the record's timeline. */

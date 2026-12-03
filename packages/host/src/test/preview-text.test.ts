@@ -144,6 +144,36 @@ describe('plainText', () => {
   it('keeps a hard line break as a space', () => {
     expect(plainText('First line\\\nsecond line')).toBe('First line second line');
   });
+
+  it('reads a GFM table as its cells’ text, a space apart', () => {
+    expect(plainText('| A | B |\n| --- | --- |\n| C | D |')).toBe('A B C D');
+  });
+
+  it('reads struck text without its tildes', () => {
+    expect(plainText('~~old~~ and new')).toBe('old and new');
+  });
+
+  it('reads a task-list item without its checkbox', () => {
+    expect(plainText('- [x] first\n- [ ] second')).toBe('first second');
+  });
+
+  it('reads an image and a reference image as their alt text', () => {
+    expect(plainText('![Alternate text](https://example.test/image.png)')).toBe('Alternate text');
+    expect(plainText('![Alternate text][pic]\n\n[pic]: https://example.test/image.png')).toBe(
+      'Alternate text',
+    );
+  });
+
+  it('reads HTML as its text without its tags', () => {
+    expect(plainText('<div>some text</div>')).toBe('some text');
+    expect(plainText('This is <strong>bold</strong>.')).toBe('This is bold.');
+  });
+
+  it('drops a footnote reference', () => {
+    expect(plainText('See this[^1].\n\n[^1]: Supporting detail.')).toBe(
+      'See this. Supporting detail.',
+    );
+  });
 });
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 3, 9, minute));
