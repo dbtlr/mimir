@@ -70,18 +70,25 @@ function serve(node = task(), notes = NOTES) {
   return serveNodes({ nodes: [node], notes: { [node.id]: notes } });
 }
 
-/** LM-708's card in a feed, its preview reading the record; with `reason`, a needs-you card's. */
+/**
+ * LM-708's card in a feed, its preview reading the record; with `reason`, a
+ * needs-you card's: "Blocked on you." and the reason's text, if any.
+ */
 async function openPreview({
   reason,
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
-}: { reason?: string; client?: QueryClient } = {}) {
+}: { reason?: { text?: string }; client?: QueryClient } = {}) {
   stubViewport('desktop');
   const preview: Preview = {
     id: 'LM-708',
     lead: <span>In progress</span>,
     open: nodeLink('LM-708'),
-    ...(reason === undefined ? {} : { reason }),
-    record: taskRecord('LM-708', { reasonLeads: reason !== undefined }),
+    ...(reason === undefined
+      ? { record: taskRecord('LM-708') }
+      : {
+          reason: `Blocked on you. ${reason.text ?? ''}`.trim(),
+          record: taskRecord('LM-708', reason),
+        }),
     title: 'A handle’s relative ceiling',
   };
   const rendered = await renderInRouter(
@@ -141,7 +148,7 @@ describe('a task’s preview reads its record', () => {
 
   it('makes every note an update when a reason leads, the newest too', async () => {
     serve();
-    await openPreview({ reason: 'Blocked on you.' });
+    await openPreview({ reason: {} });
     await within(panel()).findByRole('list', { name: 'Earlier updates' });
     expect(within(panel()).queryByRole('heading', { level: 3, name: 'Note' })).toBeNull();
     expect(updates()).toStrictEqual([
@@ -150,6 +157,27 @@ describe('a task’s preview reads its record', () => {
       '22mNote Ruling: the owner chose a new record.',
       '1dCreated',
     ]);
+  });
+
+  it('shows the label alone on an update that repeats the leading reason’s text', async () => {
+    serve(
+      task({
+        history: [
+          {
+            at: minutesAgo(30),
+            from: 'in_progress',
+            kind: 'hold',
+            reason: 'waiting on an external dependency',
+            to: 'blocked',
+          },
+        ],
+        status: 'blocked',
+      }),
+      [],
+    );
+    await openPreview({ reason: { text: 'waiting on an external dependency' } });
+    await within(panel()).findByRole('list', { name: 'Earlier updates' });
+    expect(updates()).toStrictEqual(['30mBlocked', '1dCreated']);
   });
 
   it('shows the summary and the first paragraph cut at a sentence, and the full description in place', async () => {

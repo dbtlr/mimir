@@ -73,7 +73,7 @@ function upNextPreview(row: FrontierTask): Omit<Preview, 'action'> {
     id: task.id,
     lead: <StatusBadge status={task.status} />,
     open: nodeLink(task.id),
-    record: taskRecord(task.id, { reasonLeads: false }),
+    record: taskRecord(task.id),
     title: task.title,
   };
 }

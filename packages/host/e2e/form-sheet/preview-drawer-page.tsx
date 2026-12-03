@@ -148,14 +148,14 @@ const PREVIEWS: Record<string, Preview> = {
     id: 'MMR-10',
     lead: <StatusBadge status="in_progress" />,
     open: nodeLink('MMR-10'),
-    record: taskRecord('MMR-10', { reasonLeads: false }),
+    record: taskRecord('MMR-10'),
     title: 'A task with a long note',
   },
   'MMR-11': {
     id: 'MMR-11',
     lead: <StatusBadge status="in_progress" />,
     open: nodeLink('MMR-11'),
-    record: taskRecord('MMR-11', { reasonLeads: false }),
+    record: taskRecord('MMR-11'),
     title: 'A task whose details fail',
   },
   'MMR-12': {
@@ -165,7 +165,7 @@ const PREVIEWS: Record<string, Preview> = {
     open: nodeLink('MMR-12'),
     reason:
       'Needs an answer before it can start. Which fix: a parse entry point that does not log, or a log on change of state?',
-    record: taskRecord('MMR-12', { reasonLeads: true }),
+    record: taskRecord('MMR-12', {}),
     title: 'Access profile log lines repeat on management config reads and writes',
   },
   'MMR-2': {

@@ -185,7 +185,7 @@ function taskPreview(node: EngineNode): Preview {
     id: node.id,
     lead: <StatusBadge status={node.status} />,
     open: nodeLink(node.id),
-    record: taskRecord(node.id, { reasonLeads: false }),
+    record: taskRecord(node.id),
     title: node.title,
   };
 }

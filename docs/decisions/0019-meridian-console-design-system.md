@@ -3501,7 +3501,8 @@ The body's blocks, top to bottom, each left out when it is empty:
    shows after the label: a transition's detail, its session handles
    (`sessionRoles`, "Main harness/session"), and its reason, or a note's
    text. When a reason leads, every note is a row here, the newest too; when
-   the newest note leads, it is not repeated here.
+   the newest note leads, it is not repeated here. When a reason leads, a
+   row whose detail repeats the reason's text shows its label alone.
 4. **About this task:** the summary when the task has one, then the
    description's first paragraph, whole. When the description has more,
    "Show the full description" opens the rest in place, rendered as the

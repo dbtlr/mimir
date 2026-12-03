@@ -805,12 +805,18 @@ describe('preview drawer: a task’s record', () => {
     ).toBeVisible();
   });
 
-  it('leaves a note out when a reason leads, since the feature makes every note an update', async () => {
+  it('shows the note the read gives after a reason too: the read alone decides whether a reason leaves it out', async () => {
     await openRecord(
-      { about: ABOUT, note: { age: '9m ago', body: 'Ignored.' }, state: 'read', updates: UPDATES },
+      { about: ABOUT, note: { age: '9m ago', body: 'Kept.' }, state: 'read', updates: UPDATES },
       'Blocked on you.',
     );
-    expect(blocks()).not.toContain('preview-note');
+    expect(blocks()).toStrictEqual([
+      'preview-prose',
+      'preview-note',
+      'preview-updates',
+      'preview-about',
+      'dl',
+    ]);
   });
 
   it('leads with the newest note in full, under "Note" and its age, when no reason does', async () => {

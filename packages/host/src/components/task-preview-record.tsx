@@ -25,30 +25,31 @@ import { TaskDescription } from './task-page';
  * data: this read hands it the record's blocks and the read's state.
  */
 
+/** The reason that leads a needs-you card's preview: the text after its opening sentence, if any. */
+type LeadingReason = { text?: string };
+
 /**
- * The read for a task's preview. `reasonLeads` says the card has a reason
- * (a needs-you card), which leads the preview, so every note is an update.
+ * The read for a task's preview. `reason` is given when the card has one (a
+ * needs-you card), which leads the preview: every note is then an update, and
+ * an update that repeats the reason's text shows its label alone.
  */
-export function taskRecord(
-  id: string,
-  { reasonLeads }: { reasonLeads: boolean },
-): PreviewRecordRead {
-  return (blocks) => <TaskRecordRead id={id} reasonLeads={reasonLeads} blocks={blocks} />;
+export function taskRecord(id: string, reason?: LeadingReason): PreviewRecordRead {
+  return (blocks) => <TaskRecordRead id={id} reason={reason} blocks={blocks} />;
 }
 
 function TaskRecordRead({
   id,
-  reasonLeads,
+  reason,
   blocks,
 }: {
   id: string;
-  reasonLeads: boolean;
+  reason: LeadingReason | undefined;
   blocks: (record: PreviewRecord) => ReactNode;
 }) {
   const node = useQuery(nodeQuery(id));
   const annotations = useQuery(annotationsQuery(id));
   if (node.data !== undefined && annotations.data !== undefined) {
-    return blocks(readRecord(node.data, annotations.data.items, reasonLeads));
+    return blocks(readRecord(node.data, annotations.data.items, reason));
   }
   if (unread(node) || unread(annotations)) {
     return blocks({
@@ -79,10 +80,11 @@ function unread(query: UseQueryResult): boolean {
 function readRecord(
   node: EngineNode,
   notes: readonly NodeAnnotation[],
-  reasonLeads: boolean,
+  reason: LeadingReason | undefined,
 ): PreviewRecord {
   const feed = buildFeed(node.createdAt, node.history, notes);
-  const { note, updates } = previewEntries(feed, { reasonLeads });
+  const { note, updates } = previewEntries(feed, { reasonLeads: reason !== undefined });
+  const repeated = reason?.text?.trim() || undefined;
   return {
     about: aboutOf(node),
     ...(note === undefined
@@ -98,27 +100,33 @@ function readRecord(
           },
         }),
     state: 'read',
-    updates: keyEntries(updates).map(({ item, key }) => updateOf(item, key)),
+    updates: keyEntries(updates).map(({ item, key }) => updateOf(item, key, repeated)),
   };
 }
 
-/** One update's line: its time, the record timeline's label for it, and the detail it gives after that label. */
-function updateOf(item: FeedItem, key: string): PreviewUpdate {
+/**
+ * One update's line: its time, the record timeline's label for it, and the
+ * detail it gives after that label; the label alone when its note's text or
+ * its transition's reason is `repeated`, the leading reason's text.
+ */
+function updateOf(item: FeedItem, key: string, repeated: string | undefined): PreviewUpdate {
   const time = relativeTime(item.at);
   switch (item.variant) {
     case 'created': {
       return { key, label: 'Created', time };
     }
     case 'annotation': {
+      const said = plainText(item.content);
       return {
-        detail: <span className="text-ink">{plainText(item.content)}</span>,
+        ...(said === repeated ? {} : { detail: <span className="text-ink">{said}</span> }),
         key,
         label: 'Note',
         time,
       };
     }
     case 'transition': {
-      const detail = transitionDetail(item.entry);
+      const repeats = repeated !== undefined && item.entry.reason?.trim() === repeated;
+      const detail = repeats ? undefined : transitionDetail(item.entry);
       return {
         ...(detail === undefined ? {} : { detail }),
         key,

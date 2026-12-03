@@ -111,8 +111,8 @@ export function needsYouPreview(card: NeedsYouCard): Omit<Preview, 'action'> {
     lead: leadOf(card.lead),
     open: openLink(open),
     project: card.project,
-    // A task's card has a reason, which leads, so each of its notes is an update.
-    ...(open.kind === 'task' ? { record: taskRecord(open.id, { reasonLeads: true }) } : {}),
+    // A task's card has a reason, which leads its record: each note is an update.
+    ...(open.kind === 'task' ? { record: taskRecord(open.id, reason) } : {}),
     reason:
       reason.strong === undefined ? (
         reason.text

@@ -81,7 +81,7 @@ export type PreviewRecord =
   | { state: 'failed'; retry: () => void }
   | {
       state: 'read';
-      /** The newest note; the feature leaves it out when a reason leads, as every note is then an update. */
+      /** The newest note; the feature alone leaves it out when a reason leads, as every note is then an update. */
       note?: PreviewNote;
       /** Newest first, four at most. */
       updates: readonly PreviewUpdate[];
@@ -529,9 +529,8 @@ function PreviewBlocks({ preview, record }: { preview: Preview; record?: Preview
       );
     }
     case 'read': {
-      const note = preview.reason === undefined ? record.note : undefined;
+      const { note, about } = record;
       const aboutLeads = preview.reason === undefined && note === undefined;
-      const { about } = record;
       const aboutBlock = about !== undefined &&
         (about.summary !== undefined || about.opening !== undefined) && (
           <PreviewAboutBlock about={about} leads={aboutLeads} />

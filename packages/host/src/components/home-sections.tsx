@@ -81,7 +81,7 @@ function nowPreview(row: NowRow, project: string | undefined): Preview {
     lead: <StatusBadge status={task.status} />,
     open: nodeLink(task.id),
     project,
-    record: taskRecord(task.id, { reasonLeads: false }),
+    record: taskRecord(task.id),
     title: task.title,
   };
 }
