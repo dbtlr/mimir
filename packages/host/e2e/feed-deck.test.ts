@@ -316,18 +316,19 @@ test.describe('phone deck', () => {
     await page.mouse.up();
   });
 
-  test('a swipe leaves pinch-zoom to the browser, and one card leaves it all touch', async ({
+  test('a swipe leaves the page its scroll, and one card takes no touch for itself', async ({
     page,
   }) => {
+    // Neither value holds `pinch-zoom`: the console's scale is fixed (viewport-lock.test.ts).
     const touchAction = () =>
       page
         .locator('[data-slot="swipe-viewport"]')
         .evaluate((viewport) => getComputedStyle(viewport).touchAction);
     await openDeck(page);
-    expect(await touchAction()).toBe('pan-y pinch-zoom');
+    expect(await touchAction()).toBe('pan-y');
     await page.getByRole('button', { exact: true, name: '1 card' }).click();
     await expect(group(page, '1 of 1')).toBeVisible();
-    expect(await touchAction()).toBe('auto');
+    expect(await touchAction()).toBe('pan-x pan-y');
   });
 
   test('one card fills the width between the gutters, as it does once the other card leaves', async ({

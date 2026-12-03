@@ -162,6 +162,36 @@ body {
 }
 
 /*
+ * A pull past the page's top or bottom edge stays in the page: it neither
+ * reloads it (Android's pull to refresh) nor drags the whole frame. The root's
+ * value is the one the viewport takes. Only the block axis, so a sideways
+ * swipe still goes back and forward in history.
+ */
+html {
+  overscroll-behavior-y: none;
+}
+
+/*
+ * The console holds its size under a finger, as an installed app does: a touch
+ * pans and taps, and neither a pinch nor a double tap zooms the page. iOS
+ * ignores the viewport tag's `user-scalable=no` for a pinch (`document.tsx`),
+ * so this is what holds there. Every element carries the lock, not the root
+ * alone: Chromium reads a zoom gesture against every ancestor up to the root,
+ * but WebKit starts over at each scroll container, and the page, the sheets,
+ * and the menus all scroll. In the base layer, so an element's own
+ * `touch-*` utility still narrows what it pans. It governs touch input only,
+ * on any screen: a browser's keyboard, mouse, and trackpad zoom still work.
+ */
+@layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    touch-action: pan-x pan-y;
+  }
+}
+
+/*
  * Elevation that switches with the theme (MMR-743). The `--shadow-*` ramp in
  * @theme is light-only (`light:shadow-menu`); these carry a dark value too and
  * the light theme overrides them, so a utility reads one name in both. `edge`
