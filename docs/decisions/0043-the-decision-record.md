@@ -428,7 +428,7 @@ mimir decide "Store snapshots per task or per phase?" \
 ### The console
 
 The decisions walkthrough shows a detail under its option's text ([ADR 0019](0019-meridian-console-design-system.md),
-MMR-705 refinement). Decision rows, chips, the walkthrough's rail, and its
+MMR-705 and MMR-875 refinements). Decision rows, chips, the walkthrough's rail, and its
 check step show no details.
 
 ### Consequences
@@ -453,5 +453,7 @@ check step show no details.
   `overturn --option N` does. A detail paired by position would need a
   placeholder for each option without one, and a miscount would move a
   detail to the wrong option without any error.
-- **No length limit.** No other decision text has one. The walkthrough
-  clamps a long detail, and the skill asks for a sentence or two.
+- **No length limit.** No other decision text has one. The skill asks for a
+  sentence or two. The walkthrough shows a detail whole: it clamped a long
+  one until ADR 0019's MMR-875 refinement, so the skill's guidance is now
+  all that contains a detail's length.

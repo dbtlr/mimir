@@ -353,18 +353,20 @@ header, footer, edges, and phone height: see Feed blocks, Preview panel.
 ### The Walkthrough
 
 The Walkthrough covers the whole console, so it has no sheet edges. Its fixed
-top and each screen's bar stay put while the screen's body scrolls (ADR 0019,
-MMR-703 and MMR-875 refinements).
+top (the offline notice when it shows, the header, and a phone's segmented
+bar) stays put while a screen's body scrolls, and so does the reply bar at
+the foot of a step or of the check step (ADR 0019, MMR-703 and MMR-875
+refinements).
 
 | Where | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |
-| Fixed top | the header on `well-950`: 12 top and bottom, 20 sides, the close's 44 target. On a screen with steps the segmented bar is inside it: 4 tall, 12 below the title row, 12 above the `line` hairline that closes the fixed top | the header alone, 24 sides, the close's 36 target, the `line` hairline under it; the progress reads as text, "2 of 5" | **adopted (MMR-875)**: the bar sat under the header's hairline, on the body's surface |
+| Fixed top | the header on `well-950`: 12 top and bottom, 20 sides, the close's 44 target. On a screen with steps the segmented bar follows on the same fill: 4 tall, 12 below the title row, 12 above the `line` hairline that closes the fixed top | the header, 24 sides, the close's 36 target, the `line` hairline under it; no segmented bar, and the progress reads as text, "2 of 5" | **adopted (MMR-875)**: the segmented bar sat under the header's hairline, on the body's surface |
 | Body | 24 top, 32 bottom, 20 sides | 32 top, 40 bottom, 48 sides, one 600 column | existing |
-| An option's detail | 4 under its option's text: 13 / 20 `ink-dim`, whole at every width, never clamped, with no control to open it; its line breaks show | the same, at the meta measure: 440, `text-wrap: pretty` | **adopted (MMR-875)**: it clamped to 2 lines (3 on desktop) until its option was selected |
-| Scroll cue | once the body has scrolled, the fixed top takes the pinned header's shadow. While the body runs on below the bar, the bar's hairline steps from `line` to `ink-ghost` in dark and `line-bright` in light, and its top edge takes the same shadow. A body that fits shows neither | same | **adopted (MMR-875)**: `useScrollCue`, as the preview panel |
+| An option's detail | 4 under its option's text: 13 / 20 `ink-dim`, whole, never clamped, with no control to open it; measure 440, `text-wrap: pretty`; its line breaks show | same; the measure bites here | **adopted (MMR-875)**: it clamped to 2 lines (3 on desktop) until its option was selected |
+| Scroll cue | once the body has scrolled, the fixed top takes the pinned header's shadow. While the body runs on below the reply bar, the reply bar's hairline steps from `line` to `ink-ghost` in dark and `line-bright` in light, and its top edge takes the upward shadow. A body that fits shows neither, and a screen with no reply bar (done, empty, loading) shows the fixed top's shadow alone | same | **adopted (MMR-875)**: `useScrollCue`, as the preview panel |
 
-Selecting an option changes its radio and its text's ink and nothing else, so
-no row moves under a thumb.
+Selecting an option changes no row's height: only its radio and its text's
+ink change in the answers, so no row moves under a thumb.
 
 ### Toast (the Notice)
 

@@ -3257,34 +3257,47 @@ The MMR-705 refinement clamped an option's detail to two lines (three from
 `md`) and showed it whole only while its option was selected. Reading an
 option then meant selecting it, and moving the selection reflowed the rows.
 This refinement replaces that rule and the sentences that accepted the
-reflow. The rest of the MMR-705 refinement stands.
+reflow. The rest of the MMR-705 refinement stands. ADR 0043's MMR-705
+refinement named the clamp as one of two things that contain a long detail;
+it now names the skill's guidance alone.
+
+Three names are used below. The **fixed top** is everything above a screen's
+body: the offline notice when it shows, the header, and on a phone the
+segmented bar. The **segmented bar** is the phone's progress under the title
+row. The **reply bar** is the bar at the foot of a step or of the check
+step.
 
 - **Every detail shows whole.** A detail is never clamped, and no control
   opens or closes it. An option reads the same selected or not, apart from
   its radio and its text, which is `ink-bright` when selected. Selecting an
   option changes no row's height.
 - **A detail keeps the meta measure.** It wraps at 440px with
-  `text-wrap: pretty`, as the console's help and meta prose does, so a long
-  detail reads at about 70 characters a line from `md` up. Its line breaks
-  still show.
+  `text-wrap: pretty` at every width, as the console's help and meta prose
+  does, so a long detail reads at about 70 characters a line from `md` up.
+  Its line breaks still show.
 - **The row is unchanged.** The whole row, the detail included, is still one
   label that selects its option, and the radio's name and description are as
   the MMR-705 refinement set them.
-- **The Walkthrough shows the scroll cue.** A screen's body scrolls between
-  the layer's fixed top and the screen's bar. Once the body has scrolled, the
-  fixed top takes the pinned header's shadow. While the body runs on below
-  the bar, the bar's hairline steps from `line` to `ink-ghost` in dark and to
-  `line-bright` in light, and its top edge takes the same shadow; both go
-  when the body reaches its end. A body that fits shows neither. This is the
-  cue the Form sheet and the preview panel show, and it belongs to the
-  Walkthrough pattern, so every screen of a Walkthrough has it.
-- **On a phone the segmented bar is part of the fixed top.** It sits inside
-  the header's fill, 12 below the title row and 12 above the hairline that
+- **The Walkthrough shows the scroll cue.** A screen's body scrolls under the
+  fixed top and, on a step or the check step, above the reply bar. Once the
+  body has scrolled, the fixed top takes the pinned header's shadow. While
+  the body runs on below the reply bar, the reply bar's hairline steps from
+  `line` to `ink-ghost` in dark and to `line-bright` in light, and its top
+  edge takes the upward shadow; both go when the body reaches its end. A
+  body that fits shows neither. A screen with no reply bar (the done, empty,
+  and loading screens) shows the fixed top's shadow alone, and gains no bar.
+  This is the preview panel's cue, of which the Form sheet shows the top
+  half. It belongs to the Walkthrough pattern, so every screen of a
+  Walkthrough has it.
+- **On a phone the segmented bar is part of the fixed top.** It sits on the
+  header's `well-950`, 12 below the title row and 12 above the hairline that
   closes the fixed top, so scrolling text meets that hairline and never the
-  bar. The MMR-703 refinement placed the bar under the header, on the body's
-  surface; this revises that placement. A screen without the bar, and every
-  screen from `md` up, keeps the header as it was. A phone's toast sits 8
-  below the fixed top, the bar included.
+  segmented bar. The MMR-703 refinement placed the segmented bar under the
+  header's hairline, on the body's surface; this revises that placement. A
+  screen without a segmented bar, and every screen from `md` up, keeps its
+  header and the hairline under it as they were. A phone's toast sits 8
+  below the fixed top, which is where the MMR-703 refinement's "8 below the
+  layer's header" now falls.
 
 `e2e/walkthrough-layer.test.ts` checks in Chromium that an unselected
 option's long detail shows whole, that selecting moves no row, and that the
