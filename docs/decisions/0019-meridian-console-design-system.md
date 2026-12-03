@@ -84,7 +84,9 @@ absorbing it as an ever-growing list of refinements.
 8. **The motion budget is exhaustive.** Four movers: the in-progress pulse
    dot, the detail panel/sheet slide, and note expand/collapse. (2026-11-22,
    MMR-720: the preview panel's slide includes the sidebar's exit and return
-   and the feed column's re-centre that travel with it.) (2026-11-23,
+   and the feed column's re-centre that travel with it. 2026-12-03,
+   MMR-873: no longer; the preview is a drawer over the page, and only the
+   drawer slides.) (2026-11-23,
    MMR-721: the fourth, the phone Needs you deck's turn from one card to the
    next.) Nothing else
    moves — no hover lifts, no springs. Adding a fifth mover is a revisit of
@@ -1282,6 +1284,8 @@ What a surface holds decides which one is used:
   right, 440px for content and 640px for a form. A Sheet is modal, with one
   exception (2026-11-22, MMR-720): the preview panel is non-modal from `md`
   up, a Drawer with `modal={false}` and no scrim, and modal below `md`.
+  (2026-12-03, MMR-873: no longer an exception. The preview panel is a modal
+  520 drawer over its own scrim from `md` up, so every Sheet is modal.)
 - **Popup**: a short list anchored to its button, either a menu or a
   picker's results.
 - **Navigation drawer** (2026-11-28, MMR-799): the sidebar below `lg`. It is
@@ -1310,7 +1314,7 @@ which one the console keeps is an open design pass.
 | Record picker | a record found by search | Popup; a Dialog for the jump palette | Combobox, Listbox, Command |
 | Form sheet | creating or editing a record, with several fields | Sheet | Drawer, Field, Input, Textarea, Token Input, with Choice and Record picker |
 | Content sheet | a record's or a row's content and settings that apply as they change, closed by Done or the caller's own actions | Sheet, 440 from `md` up | Drawer |
-| Preview panel | a feed card's key facts, its one action, and Open, opened by the card's tap (MMR-720) | Sheet, 440 from `md` up and non-modal there; a modal bottom sheet below `md` | Drawer |
+| Preview panel | a feed card's key facts, its one action, and Open, opened by the card's tap (MMR-720) | Sheet, 440 from `md` up and non-modal there; a modal bottom sheet below `md` (2026-12-03, MMR-873: a modal 520 drawer over its own scrim from `md` up, and a task's preview shows more of its record) | Drawer |
 | Composer | text added in place, such as an annotation | inline | Textarea |
 | Action menu | a list of actions, including a record's More | Popup, or a Sheet below `md` | Menu, Drawer, Separator, Radio |
 | Suggestion | a one-time offer on a page | card | `ConfirmCard`'s `card` surface |
@@ -1621,7 +1625,9 @@ cards, not those rows or the focus queue's card.
   target as a separate target, so a tap beside the button still reaches the
   card. The stretched target was a link to the record's page until MMR-720
   made it a button that opens the card's preview (the MMR-720 refinement
-  below); the preview's Open reaches the record's page.
+  below); the preview's Open reaches the record's page. (2026-12-03,
+  MMR-873: from 768 up, on a screen that can hover, the status line's ID is
+  a link to where Open leads.)
   A going-cold card's title is demoted to `ink-dim` (§7, MMR-718).
 - **A row group is a list of doors.** Each row is one link, at least 44px
   tall on a phone and 36px on desktop: an optional key in a mono column of
@@ -1701,6 +1707,9 @@ Open navigates to the record's page.
   line and title, the facts that matter, the card's one action, and Open
   (MMR-a420's principle 4). It adds no third action, and it does not show the record's
   full description: Open reaches the record's page for the rest.
+  (2026-12-03, MMR-873: a task's preview now shows its latest note, earlier
+  updates, summary, and the description's first paragraph, with the rest in
+  place; it still adds no action. See the MMR-873 refinement below.)
 - **On desktop the panel is non-modal.** A 440 panel slides in from the
   right, starting at the top bar's measured bottom (`--top-bar-height`), so
   the bar's Needs you alert and More stay in reach. It is a Drawer with
@@ -1711,7 +1720,9 @@ Open navigates to the record's page.
   are the pattern's to apply. This is the one non-modal Sheet (the Sheet
   surface and the patterns table above). On a switch the selected card's
   ring moves, the panel's content changes in place at once, and its body
-  scrolls back to the top.
+  scrolls back to the top. (2026-12-03, MMR-873: no longer. From `md` up the
+  preview is a modal 520 drawer over its own scrim, and a press outside it
+  only closes it; nothing switches.)
 - **The card's tap is a button that opens the preview.** The stretched
   target that MMR-719 made a link becomes a button with
   `aria-haspopup="dialog"`, because a tap no longer navigates. Open in the
@@ -1732,11 +1743,15 @@ Open navigates to the record's page.
   it closes. When the card's action leaves the panel for another surface, as
   a bundle's walkthrough does, the panel closes and that surface's opener is
   the selected card's own button, so focus returns there as the MMR-714
-  refinement describes.
+  refinement describes. (2026-12-03, MMR-873: on desktop too the drawer is
+  modal and holds focus until it closes; the handoff to the card's own button
+  stands.)
 - **What a click does while the panel is open.** Clicking the selected card
   closes the panel. Clicking another card switches it, but clicking that
   card's button runs the button's action. See all, a sidebar link, or
   a top-bar control that navigates closes the panel as it navigates. Clicking empty feed space closes it.
+  (2026-12-03, MMR-873: no longer. A press anywhere outside the drawer
+  closes it and does nothing else.)
 - **The desktop layout makes room for the panel in three ranges.** The
   console's sidebar sits beside the page from 1024 (`DESKTOP` in
   `routes/shell.tsx`) and is a drawer below it.
@@ -1749,6 +1764,9 @@ Open navigates to the record's page.
   - From 1600 up the sidebar stays, and the feed column re-centres 220 to
     the left, half the panel's width, in step with the panel's slide, and
     moves back as the panel closes.
+
+  (2026-12-03, MMR-873: no longer. The drawer lies over the page, and
+  opening it moves neither the sidebar nor the column.)
 - **A feed's columns follow its own width, not the viewport's.** From `md`
   up, a card grid shows two columns only when two cards of 300 or more fit:
   612 of grid, or 652 of room with the column's 20 gutters. This changes the
@@ -1757,11 +1775,14 @@ Open navigates to the record's page.
   keeps two columns at every desktop width, since 768 without a sidebar
   column and 1024 beside it both leave a 728 grid. An open feed is one
   column from 768 to 1091 and two from 1092. At 1024 the `md` rule would
-  have drawn two cards of 266 beside the panel.
+  have drawn two cards of 266 beside the panel. (2026-12-03, MMR-873: the
+  container rule stays, but the open drawer no longer narrows the feed, so
+  a feed keeps its columns while it is open.)
 - **The selected card stays in view.** A reflow on open, switch, or close can
   move the selected card, as when two columns become one. After any such
   reflow, the selected card scrolls into view, at once rather than smoothly. The feed and the panel scroll
-  separately.
+  separately. (2026-12-03, MMR-873: no longer; opening the drawer causes no
+  reflow.)
 - **The footer is Open, then the card's action.** Open is always an outline,
   and it stands alone when the card has no button. The card's action follows
   it as the panel's one solid button, even where the card draws that action
@@ -1781,13 +1802,15 @@ Open navigates to the record's page.
   dependency, a bundle's task) is plain text, its ID and title, not a link.
   No fact repeats the status line, so there is no Lane, Project, or Oldest
   row: the status line already shows a seed's lane, a bundle's project, and
-  the age.
+  the age. (2026-12-03, MMR-873: a task's body adds its newest note, earlier
+  updates, and an About block between the reason and the facts.)
 - **The card whose preview is open is selected.** Its fill takes a 7%
   `accent` wash mixed into `well-850`, lighter than a selected segment's
   `accent/12`, and its 1px edge turns `accent`, as a selected segment's ring
   is. The ring moves when the preview switches. The card's outline button
   takes an `ink-dim` edge, since its `ink-faint` edge falls under 3:1 on the
-  wash.
+  wash. (2026-12-03, MMR-873: the selected card keeps its wash and ring under
+  the drawer's scrim, and the preview no longer switches.)
 - **On a phone the preview panel is a bottom sheet that fits its content.**
   It grows with its content up to 88% of the visible viewport, over a tappable scrim.
   The grip, the header with Close centred on the status line, and the footer
@@ -1805,12 +1828,16 @@ Open navigates to the record's page.
   sidebar's exit and return and the feed column's re-centre that travel with it (the
   2026-11-22 amendment to §8). A switch adds no cross-fade, which would be a
   fourth mover (now a fifth). Under `prefers-reduced-motion` the panel does not slide: the
-  panel, the sidebar, and the feed column change at once.
+  panel, the sidebar, and the feed column change at once. (2026-12-03,
+  MMR-873: only the drawer slides now; the sidebar and the column stay.)
 - **Considered and rejected.**
   - A scrim on desktop, as the Content sheet draws: a click on another card
     would land on the scrim and close the panel instead of switching it.
+    (2026-12-03, MMR-873: adopted, with a lighter scrim and no switching.)
   - The record's full description in the body: the preview shows the facts
-    that matter, and Open reaches the rest.
+    that matter, and Open reaches the rest. (2026-12-03, MMR-873: a task's
+    preview now shows the description's first paragraph, and the rest opens
+    in place.)
   - A third action in the footer: the preview never offers more than the
     card (MMR-a420's principle 4).
   - A cross-fade on switch, which round 3's mock drew: it would add a fourth
@@ -2013,6 +2040,8 @@ Below 768 the deck shows one card at a time.
 From 768 the deck shows a page of four cards in the Card grid of the
 MMR-720 refinement: two by two at two columns, and four stacked when the grid
 is one column, as beside an open preview panel from 768 to 1091.
+(2026-12-03, MMR-873: the open preview no longer narrows the grid, so the
+deck keeps its columns while the drawer is open.)
 
 - **Paging moves four cards.** The range "1–4 of 10" and the arrows,
   "Previous page" and "Next page", sit in the section head, left of _See
@@ -2020,6 +2049,8 @@ is one column, as beside an open preview panel from 768 to 1091.
   beside the panel at 768, the range and arrows move together to a line of
   their own under the name, at the right. The head then grows by that line,
   a second row as tall as the arrows, and keeps its 12 to the cards.
+  (2026-12-03, MMR-873: the 288 column is gone, as the drawer no longer
+  narrows the feed; the wrap stays for a head that cannot hold the pager.)
 - **Every page holds one grid height.** When the deck has more than one
   page, each page takes two rows of the deck's tallest card (four rows in
   one column), so a short last page keeps its height and the section below
@@ -2051,7 +2082,8 @@ that moves focus into the deck first brings its card into view.
   desktop a page turn makes the new page's first card current. Focus
   entering a card makes it current, and so does opening its preview or
   switching the preview to it. The preview rule also covers a click that
-  does not focus the button, as in Safari.
+  does not focus the button, as in Safari. (2026-12-03, MMR-873: the preview
+  no longer switches; opening it still makes its card current.)
 - **What is shown follows the current card.** The phone always shows the
   current card, wherever a refetch moves it. On desktop the current card is
   anchored while a card holds focus or has the open preview: the page shown
@@ -2066,6 +2098,8 @@ that moves focus into the deck first brings its card into view.
   while another card's preview is open, the focused card is current and
   desktop shows the page that holds it. The open preview closes if its card
   is no longer on the shown page, and focus stays on the focused card.
+  (2026-12-03, MMR-873: this can no longer happen. The modal drawer holds
+  focus while it is open, so the open preview alone anchors the deck.)
 - **Crossing 768 never changes the current card,** anchored or not: a
   crossing is neither a turn nor a leave. Desktop shows the page that holds
   the current card, and the phone shows that card.
@@ -2114,7 +2148,8 @@ that moves focus into the deck first brings its card into view.
   card to the incoming card's target; on desktop that is the target of the
   new page's first card. A desktop page turn also closes the open preview
   (The preview follows its card), and focus that was in it moves the same
-  way.
+  way. (2026-12-03, MMR-873: no page turn happens while the modal drawer is
+  open.)
 - **A deck control that unmounts hands focus on.** A pager control that
   holds focus keeps it while it survives, as an arrow at an end does. A
   pager unmounts when the deck drops to one card on the phone or four on
@@ -2140,13 +2175,18 @@ that moves focus into the deck first brings its card into view.
   returning to the card. On desktop a page turn closes the open preview;
   focus stays on an arrow that took it, and otherwise follows the turn
   rule above. On the phone the preview's bottom sheet is modal: the deck
-  takes no swipe or key until the sheet is dismissed.
+  takes no swipe or key until the sheet is dismissed. (2026-12-03, MMR-873:
+  the preview is modal on desktop too, so no page turns while it is open,
+  and the deck takes no key until it closes. A previewed card that leaves
+  still closes it.)
 - **A write in flight** marks that card's button and its preview's footer
   action, which are one write, `aria-disabled` rather than natively
   disabled, so focus stays on the pressed control; the other cards stay
   live. A preview stays open while a write from its footer is in flight,
   but the operator may still turn the page, close the preview, or switch it
-  to another card, and the write goes on. When the write settles, it never
+  to another card, and the write goes on. (2026-12-03, MMR-873: the
+  operator may close the preview, and the write goes on; turning the page
+  or opening another card's preview waits until the drawer has closed.) When the write settles, it never
   moves focus that has left that card and its preview. On success the card
   leaves only if the refreshed set drops it. A refused write shows its
   toast and the card stays (MMR-695); focus returns to the pressed control
@@ -2413,7 +2453,8 @@ the alert) carry a dated note where they stand.
   shows its key, as a card's status line does.
 - **Cards stack on a phone and sit in the Card grid from `md`,** by the
   Card grid's container rule (MMR-720), so beside an open preview the
-  sections drop to one column exactly as Home's feed does.
+  sections drop to one column exactly as Home's feed does. (2026-12-03,
+  MMR-873: the open drawer no longer narrows the sections.)
 - **The page head** is Home's: the title "Needs you" and one sentence,
   "N cards, M items in K projects." (singular at one), over a hairline.
   M is the alert's count, the set's records. The sections' items add up
@@ -2463,6 +2504,8 @@ the alert) carry a dated note where they stand.
   return (ADR 0013, MMR-723 refinement) lands on it.
 - **With the preview open on desktop** the bar spans the room left of the
   panel, where the column sits; the panel keeps its own footer.
+  (2026-12-03, MMR-873: the bar keeps its place under the scrim, and the
+  drawer lies over its right end.)
 
 ### The list's state
 
@@ -2584,7 +2627,8 @@ blocks, List page.
 A list's filters are a Sheet (MMR-736) of its own kind, beside the Content
 sheet: content-sized from the bottom below `md` and a 440 panel from the
 right from `md` up, **modal at every width**, as every Sheet but the
-preview panel is. Escape, an outside press, and its close back out with
+preview panel is (2026-12-03, MMR-873: the preview is modal now too).
+Escape, an outside press, and its close back out with
 nothing applied, and focus returns to the Filter chip.
 
 - **Nothing applies until its commit,** which names what it will show
@@ -2614,7 +2658,8 @@ Considered and rejected:
   beside the feed because a tap on another card switches it; a filter's
   draft has nothing to switch to, and a press outside that discarded a
   draft unseen would lose work. The mock drew the desktop panel without a
-  scrim; the build keeps the Sheet's scrim.
+  scrim; the build keeps the Sheet's scrim. (2026-12-03, MMR-873: the
+  preview no longer switches either; it is a modal drawer.)
 
 `packages/host/src/test/tasks-page.test.tsx` checks the presets from the URL
 and the sheet, their reads and chips, the sheet's count, apply, Clear, and
@@ -3347,3 +3392,206 @@ behind a persistent offline banner"; the drained page is the quiet half.
 card against the page and `ink-dim` on the page against their online
 contrast, that the ground loses its hue, and that the bar under the page
 keeps its own.
+
+## Refinement (2026-12-03, MMR-873): the preview is a drawer over the page
+
+The MMR-720 preview panel repeated its card: it showed the status line, the
+title, a reason the card already gave, and facts. On desktop it also pushed
+the page: from 1024 to 1599 the sidebar slid out, and from 1600 the feed
+column re-centred, so opening a preview moved the console under the
+operator's eye. The preview becomes a **drawer over the page** that shows more
+of a task's record, and a card's ID becomes a link to its record. The
+operator picked variant C, "Digest: the newest note leads", from three mocks;
+a two-member design review scored its third round 9 from both reviewers.
+`packages/host/DESIGN.md` holds the numbers, under Feed blocks, Preview
+panel. The pattern keeps its name, the preview panel (`PreviewPanel`).
+
+It overturns three MMR-720 rules, each marked where it stands: "A preview
+offers no action the card does not", as far as it kept the record's
+description out (the preview still adds no action); the non-modal desktop
+panel and the three ranges in which the layout made room for it; and §8's
+2026-11-22 amendment, under which the sidebar's exit and return and the
+column's re-centre travelled with the panel's slide.
+
+### The surface
+
+- **From 768 up the preview is a 520 drawer from the right,** from the top
+  bar's measured bottom (`--top-bar-height`) to the viewport's bottom. Its
+  fill, left edge, and shadow are the MMR-720 panel's. It is a modal Drawer,
+  as every other Sheet is: it holds focus until it closes, Escape closes it,
+  and closing returns focus to the card that opened it.
+- **It lies over a scrim of its own:** the overlay scrim's colour
+  (`well-950`) at 45%, with no blur, over the page below the top bar. The
+  top bar is not dimmed. Each theme keeps its one scrim colour. The dimmed
+  page is inert, as it is under the standard scrim, so the text contrast
+  rules, which bind live surfaces, do not apply under it.
+- **Opening moves nothing on the page.** The sidebar stays, the feed column
+  keeps its place, and the card grid keeps its columns. The drawer alone
+  slides in and out, so the preview takes §8's sheet slide and nothing more.
+  Under `prefers-reduced-motion` nothing slides.
+- **A press outside the drawer only closes it.** The page under the scrim
+  takes no hover. A press anywhere outside the drawer, on the top bar, a
+  card, or a card's ID included, closes the drawer and does nothing else.
+  There is no switching from card to card while it is open.
+- **The selected card keeps its wash and ring under the scrim.** The drawer
+  may cover it; the drawer's header names the record.
+- **Below 768 the preview stays the modal bottom sheet** of the MMR-720
+  refinement, with the new content.
+
+What goes with the old panel: the three layout ranges; the preview room
+(`preview-room.tsx`) that the shell read to make room; the selected card
+scrolling into view after a reflow; the desktop panel's own Tab stepping
+(`tab-order.ts`) and its listed limits, since a modal drawer holds focus as
+every sheet does; and the click rules of a non-modal panel. The card grid's
+container rule (two columns only when two cards of 300 fit) stays. It is a
+rule about the grid's width, and the open drawer no longer changes that
+width.
+
+### What a task's preview shows
+
+A task's preview reads the task's record when it opens: its summary,
+description, history, and notes. The card's own facts (the status line, the
+title, the reason, the action, and Open) show at once, before the read
+answers. The body's blocks, top to bottom, each left out when it is empty:
+
+1. **The reason,** when the card has one (a card that needs the operator: a
+   question, a blocked task), as the MMR-720 refinement sets it.
+2. **The newest note in full,** when the card has no reason and the task has
+   a note: a label line, "Note" and the note's age ("9m ago"), over the note's
+   text. It is never cut.
+3. **Earlier updates,** newest first, four at most, one line each: the time,
+   the event word ("Started", "Note", "Groomed", "Created") in the record
+   timeline's wording, then the rest, cut with an ellipsis at one line. When
+   a reason leads, every note is a row here, the newest too; when the newest
+   note leads, it is not repeated here.
+4. **About this task:** the summary when the task has one, then the
+   description's first paragraph, whole. When the description has more,
+   "Show the full description" opens the rest in place, rendered as the
+   Details tab renders it, and turns into "Show less".
+5. **The facts,** the MMR-720 definition list.
+
+When the card has no reason and the task has no note, the About block leads
+without its heading, its opening text set as a lead is, and the updates
+follow it. A `line` hairline separates the blocks.
+
+States:
+
+- **Loading:** the header, the footer, and the reason when the card has one
+  show at once; a skeleton stands in for the rest.
+- **The read failed:** "This task's details did not load.", then "Open still
+  leads to its page.", then an outline _Try again_ that reads again. The
+  footer stays.
+
+The footer is unchanged: Open, then the card's action as the one solid
+button. A seed's preview and a decision bundle's preview, which read nothing,
+keep the content they have and take the new surface, as does a stopped
+delivery's.
+
+### Rules the design left to the contract
+
+- **The read is the record page's.** A task's preview reads with the record
+  page's own queries, `nodeQuery` and `annotationsQuery`
+  (`api/node-queries.ts`), so the preview and the page share one cache
+  entry and Open lands on a page already loaded. The feature layer makes the
+  read and hands the preview its blocks and the read's state, so the pattern
+  still reads no data of its own, as the three-layer rule requires.
+  Offline (ADR 0013 §5), a record the console has read before shows from the
+  persisted cache. A record with nothing cached shows the failed state rather
+  than a skeleton that never ends, and the read runs again on reconnect, as
+  every read does. _Try again_ is a read, not a write, so it stays live
+  offline.
+- **A first paragraph is cut only at a sentence's end.** Counted on its text
+  without markup, a first paragraph longer than 240 characters, the seed
+  lede's budget (`SEED_LEDE_BUDGET` in `packages/core/src/seeds/lede.ts`),
+  shows its whole sentences up to the last one that ends within 240. A first
+  sentence longer than 240 shows whole. A sentence ends at `.`, `!`, or `?`
+  followed by a space, the split `firstSentence` in
+  `components/needs-you-deck-model.ts` makes. No ellipsis is added: "Show
+  the full description" says that more follows. The disclosure opens at
+  once, with no height animation, as a day fold does (§8).
+- **Focus inside the drawer is the modal Drawer's, at every width.** Opening
+  moves focus to the title (`tabindex="-1"`), so a screen reader announces
+  the record, and the title shows its ring only on `:focus-visible`. Tab
+  then visits Close; the Details region while the body overflows;
+  "Show the full description" or "Show less"; _Try again_ in the failed
+  state; a link inside an opened description; Open; and the card's action.
+  From the last control Tab wraps to Close, and Shift+Tab from the title or
+  Close reaches the last. The phone sheet keeps the same order, as it is the
+  same modal Drawer.
+- **The page's keys wait while it is open.** The `s` seed capture and ⌘K or
+  Ctrl K do nothing while any dialog is open (`lib/use-hotkey.ts`), and the
+  drawer is one, as the desktop panel was.
+- **A Notice shows above the scrim.** A toast raised while the drawer is
+  open, such as a refused write from its footer, sits above the scrim and
+  the drawer in the top layer, as UI SDK's Toast does over a modal dialog.
+  Its Undo, Retry, and Dismiss take a pointer, and F6 reaches it from the
+  keyboard. On desktop it keeps clear of the drawer as it kept clear of the
+  panel (`clearOfPanel` in `notice.tsx`), its width ending 20 short of the
+  drawer's 520; at its narrowest, 208 at 768 and at 1024 beside the sidebar,
+  its text wraps. The shell still learns that a desktop drawer is open, for
+  this alone. On a phone the toast keeps its place under the top bar.
+
+### The card's link
+
+From 768 up, on a screen that can hover (`(hover: hover)`), the ID in a
+card's status line is a link to the record's page. It reads as the plain ID
+until the card is under the pointer or holds keyboard focus; then it shows
+in `accent-foreground`, underlined. It leads where the preview's Open leads
+and takes Open's accessible name ("Open LM-708"), so it exists on every card
+kind that shows an ID: a task's, a seed's, a stopped delivery's, and a
+decision bundle's, whose ID is the delivery's ("Open FLT-d2") or the
+project's key ("Open MMR"). Its 36 target lies inside the card's padding and
+above the card's stretched target. The ID comes first in the card, so the
+link is first in its tab order: the link, the stretched target, then the
+card's own button. Nothing else is added to the card, and the age stays.
+
+Below 768, and on a screen that cannot hover (a touch tablet above 768), the
+ID is plain text, and Open stays in the preview's footer. The 768 breakpoint
+alone still decides between the drawer and the bottom sheet, so a touch
+tablet above 768 gets the drawer and its Open.
+
+### The Needs you deck and page with a modal preview
+
+The MMR-721 and MMR-723 rules about the open preview keep what can still
+happen:
+
+- **The preview follows its card.** When the previewed card leaves on a
+  refetch, the drawer closes and focus follows the deck's or the list's
+  rules for a card that left. On desktop the deck still shows the page that
+  holds the previewed card, which anchors it.
+- **What can no longer happen.** The pager and the arrow keys sit under the
+  scrim or outside the drawer's focus, so no page turn, swipe, or switch
+  happens while the preview is open, on desktop as on the phone. Focus cannot
+  rest on one card while another card's preview is open, so the open preview
+  alone anchors the deck. A write from the footer stays in flight after the
+  drawer closes, and the operator turns the page only once it has closed.
+- **The grid no longer narrows.** The deck keeps its two columns, and the
+  Needs you page's sections keep theirs, while the drawer is open. The
+  page's _Work through all_ bar keeps its place under the scrim, and the
+  drawer lies over its right end.
+
+### Considered and rejected
+
+- **Removing the preview, so a card's tap navigates:** the operator kept the
+  preview and had it show more than the card, so a feed is read without
+  leaving it; the card's ID link is the direct way to the record.
+- **A 480 drawer with no dimming that switches from card to card** (variant
+  A): the summary, the three latest updates cut to three lines, and the
+  description folded to seven lines. The operator picked variant C over it.
+- **A 640 drawer over the standard blurred scrim, showing the whole record**
+  (variant B): the Edit sheet's width, with the full description and every
+  recent update in full, in the record page's order. The operator picked
+  variant C over it.
+- **An Open button in place of the card's age on hover** (variants A and B):
+  it hid the age and added a control to the card. The ID already names the
+  record, so it becomes the link, and the age stays.
+- **A link to the record's page for the full description:** a second route
+  to where Open leads. The disclosure opens the rest in place.
+- **Cutting the description by a line count:** a line count can end
+  mid-sentence. The first paragraph shows whole and is cut only at a
+  sentence's end.
+- **Lifting the selected card above the dim:** the drawer may cover the
+  card, and its header names the record.
+- **A second scrim colour for the light theme:** each theme keeps one scrim
+  colour; the drawer's scrim is the overlay scrim's colour at a lower
+  strength.

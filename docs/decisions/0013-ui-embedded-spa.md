@@ -1057,7 +1057,9 @@ _Needs you_, and "…". This revises both:
   change when a panel opens. The palette waits for the panel: ⌘K or Ctrl K
   does nothing while a dialog is open, and the panel is one. Escape or a
   click in the feed's empty space closes the panel and brings the sidebar
-  back.
+  back. (2026-12-03, ADR 0019's MMR-873 refinement: no longer. The preview is
+  a modal drawer over the page, the sidebar and its _Jump to_ stay, and
+  ⌘K or Ctrl K still waits while the drawer is open.)
 - **The drawer opens with _Jump to_ as well.** Choosing it closes the drawer
   and then opens the palette. A phone has two ways in and one search.
 - **Closing the palette returns focus to what had it** when the palette
@@ -1089,6 +1091,8 @@ state; this refinement sets where it sits in the console.
   (`aria-current="page"`), and activating it there changes nothing: the
   URL does not change, so an open preview stays open (ADR 0019's MMR-720
   rule closes the panel only when a top-bar control navigates).
+  (2026-12-03, ADR 0019's MMR-873 refinement: the preview is now a modal
+  drawer, and a press on the top bar, the alert included, only closes it.)
 - **Home's Needs you section links to the page.** The deck's head gains
   _See all_ ("See all in Needs you") to `/needs-you`. This narrows the
   MMR-722 refinement's "No See all" for Needs you; Now, Shipped, and the
