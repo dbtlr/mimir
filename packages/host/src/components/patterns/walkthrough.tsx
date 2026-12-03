@@ -265,16 +265,17 @@ function useHoldFocus(heading: RefObject<HTMLHeadingElement | null>, busy: boole
 
 /**
  * The name of the CSS variable that holds how far below the viewport's top
- * the open layer's header ends, its bottom hairline. NoticeHost places a
+ * the open layer's fixed top ends, at its bottom hairline. NoticeHost places a
  * phone's Notice 8 below it, as it does below the console's top bar.
  */
 export const LAYER_TOP_BAR_VARIABLE = '--layer-top-bar-height';
 
 /**
  * While the layer is open, sets `LAYER_TOP_BAR_VARIABLE` on the root from the
- * measured top of the layer: the banner, when one shows, and the header. It
- * reads layout offsets, not the bounding box, so the layer's entry scale does
- * not skew it; the layer covers the viewport from its top edge.
+ * measured fixed top: the banner, when one shows, the header, and a phone's
+ * segmented bar. It reads layout offsets, not the bounding box, so the
+ * layer's entry scale does not skew it; the layer covers the viewport from
+ * its top edge.
  */
 function useLayerTopBar(top: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
@@ -361,7 +362,7 @@ export function WalkthroughBody({ children }: { children: ReactNode }) {
 }
 
 /**
- * The bar at the foot of a screen: a hairline above, the header's `line`, and
+ * The bar at the foot of a screen: a hairline above, the fixed top's `line`, and
  * the commit in it. While the body runs on below it, the hairline steps to
  * the overflow cue's edge and the bar casts the upward shadow.
  */

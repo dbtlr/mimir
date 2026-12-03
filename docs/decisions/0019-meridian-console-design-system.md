@@ -3273,8 +3273,10 @@ step.
   option changes no row's height.
 - **A detail keeps the meta measure.** It wraps at 440px with
   `text-wrap: pretty` at every width, as the console's help and meta prose
-  does, so a long detail reads at about 70 characters a line from `md` up.
-  Its line breaks still show.
+  does, so a long detail reads at about 70 characters a line wherever its
+  column is wider than that: beside the rail, from a viewport of about 880.
+  A narrower column, a phone's or a small desktop's, wraps a detail at its own
+  width. Its line breaks still show.
 - **The row is unchanged.** The whole row, the detail included, is still one
   label that selects its option, and the radio's name and description are as
   the MMR-705 refinement set them.

@@ -131,7 +131,9 @@ function BuiltOn({
         {tasks.map((id) => (
           <li key={id} className="flex items-baseline gap-2 py-1 text-body">
             <span className="shrink-0 font-mono whitespace-nowrap text-ink-dim">{id}</span>
-            {titles.has(id) && <span className="text-ink wrap-anywhere">{titles.get(id)}</span>}
+            {titles.has(id) && (
+              <span className="text-pretty text-ink wrap-anywhere">{titles.get(id)}</span>
+            )}
           </li>
         ))}
       </ul>
