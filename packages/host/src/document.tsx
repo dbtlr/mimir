@@ -13,7 +13,16 @@ export function Document({ children }: { children: ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+        {/* The scale is fixed at 1, so the console holds its size on a phone as an
+            installed app does. `maximum-scale` stops iOS zooming the page when a
+            field under 16px takes focus (control text is 15px) and leaving it
+            zoomed. `user-scalable=no` stops a pinch in Android browsers; iOS
+            ignores it for a pinch, where the `touch-action` lock in
+            `styles.css` holds instead. Desktop browsers ignore the tag. */}
+        <meta
+          name="viewport"
+          content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+        />
         <meta name="theme-color" content={WELL_950.dark} />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <link rel="icon" type="image/svg+xml" href="/icons/mimir.svg" />
