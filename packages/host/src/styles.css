@@ -179,8 +179,8 @@ html {
  * alone: Chromium reads a zoom gesture against every ancestor up to the root,
  * but WebKit starts over at each scroll container, and the page, the sheets,
  * and the menus all scroll. In the base layer, so an element's own
- * `touch-*` utility still narrows what it pans. It governs touch input only: a
- * desktop browser's own zoom still works.
+ * `touch-*` utility still narrows what it pans. It governs touch input only,
+ * on any screen: a browser's keyboard, mouse, and trackpad zoom still work.
  */
 @layer base {
   *,
