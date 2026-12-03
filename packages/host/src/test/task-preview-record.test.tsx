@@ -203,7 +203,7 @@ describe('a task’s preview reads its record', () => {
     ).toBeVisible();
     // Eight sentences of 87 characters, 703 in all, show whole.
     expect(paragraph('Sentence 1').textContent).toBe(SENTENCES.join(' '));
-    expect(within(panel()).getByText('The second paragraph.')).not.toBeVisible();
+    expect(within(panel()).queryByText('The second paragraph.')).toBeNull();
     await userEvent.click(
       within(panel()).getByRole('button', { name: 'Show the full description' }),
     );

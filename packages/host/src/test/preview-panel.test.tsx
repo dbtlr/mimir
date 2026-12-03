@@ -927,17 +927,18 @@ describe('preview drawer: a task’s record', () => {
   it('opens the rest of the description in place and closes it again', async () => {
     await openRecord({ about: ABOUT, state: 'read', updates: [] }, 'Why.');
     const more = within(panel()).getByRole('button', { name: 'Show the full description' });
-    const rest = within(panel()).getByText('Found by the blind auditor.');
+    const rest = () => within(panel()).queryByText('Found by the blind auditor.');
     expect(more).toHaveAttribute('aria-expanded', 'false');
-    expect(rest).not.toBeVisible();
+    // The rest is not rendered until it opens, so a closed preview never parses it.
+    expect(rest()).toBeNull();
     await userEvent.click(more);
     expect(more).toHaveAccessibleName('Show less');
     expect(more).toHaveAttribute('aria-expanded', 'true');
-    expect(rest).toBeVisible();
+    expect(rest()).toBeVisible();
     expect(more).toHaveFocus();
     await userEvent.click(more);
     expect(more).toHaveAccessibleName('Show the full description');
-    expect(rest).not.toBeVisible();
+    expect(rest()).toBeNull();
   });
 
   it('has no disclosure when the description has nothing more', async () => {

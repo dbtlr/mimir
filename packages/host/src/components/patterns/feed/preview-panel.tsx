@@ -631,8 +631,9 @@ function PreviewAboutBlock({ about, leads }: { about: PreviewAbout; leads: boole
         )}
         {rest !== undefined && (
           <>
+            {/* The rest mounts only while it shows, so a closed preview never parses it. */}
             <div id={restId} hidden={!open} className="mt-3">
-              {rest}
+              {open && rest}
             </div>
             <ShowMoreButton
               expanded={open}
