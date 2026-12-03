@@ -300,15 +300,13 @@ function useHeaderPin({
         return;
       }
       const style = getComputedStyle(scrolling);
-      // The bottom room the resting rules add is not the body's own: it goes when nothing scrolls.
-      const restRoom = px(scrolling.dataset.room ?? '');
       // The lead is the first block's 16 / 25 text: the reason, the leading note, or About's opening.
       const lead = scrolling.querySelector('[data-lead]');
       const line = lead === null ? 0 : px(getComputedStyle(lead).lineHeight);
-      const minBody = px(style.paddingTop) + px(style.paddingBottom) - restRoom + 2 * line;
+      const minBody = px(style.paddingTop) + px(style.paddingBottom) + 2 * line;
       setPinned(
         headerPins({
-          body: scrolling.scrollHeight - restRoom,
+          body: scrolling.scrollHeight,
           header: head.offsetHeight,
           minBody,
           room: room.clientHeight,
@@ -355,7 +353,7 @@ function PreviewContent({
   const body = useRef<HTMLDivElement>(null);
   const pinned = useHeaderPin({ body, header, scroller });
   const scrolls = pinned ? body : scroller;
-  const room = useRestingBody({ body: scrolls, head: header, measure: measureRests });
+  useRestingBody({ body: scrolls, head: header, measure: measureRests });
   const { attach, scrolled, continues, overflows } = useScrollCue();
   const { action } = preview;
 
@@ -377,7 +375,7 @@ function PreviewContent({
         data-slot="preview-scroller"
         data-pinned={pinned ? '' : undefined}
         className={cn(
-          'flex min-h-0 flex-1 flex-col overscroll-contain',
+          'flex min-h-0 flex-1 flex-col overscroll-contain [overflow-anchor:none]',
           pinned ? 'overflow-hidden' : 'overflow-y-auto',
         )}
       >
@@ -413,7 +411,7 @@ function PreviewContent({
               <CloseIcon className="size-5 md:size-4.5" />
             </button>
           </header>
-          <PreviewBody bodyRef={body} pinned={pinned} room={room} overflows={overflows}>
+          <PreviewBody bodyRef={body} pinned={pinned} overflows={overflows}>
             {preview.record === undefined ? (
               <PreviewBlocks preview={preview} />
             ) : (
@@ -745,28 +743,33 @@ function measureRests(element: HTMLElement): MeasuredRests {
   }
   const topPadding = Number.parseFloat(getComputedStyle(element).paddingTop);
   const rests = restsOf(extents, false, Number.isNaN(topPadding) ? 0 : topPadding);
-  return { blocks, extents, origin, rests };
+  // The end of the scroll is a rest too, so the body adds no room past its padding.
+  return {
+    blocks,
+    extents,
+    origin,
+    rests: [...rests, element.scrollHeight - element.clientHeight],
+  };
 }
 
 /**
  * The body, the part that scrolls while the header is pinned. It rests by the
- * Sheets rule (`useRestingBody`, in `PreviewContent`, which adds its bottom
- * `room`): a scroll left mid-way stays, the end of its scroll rests on a whole
- * fact, and a control the keyboard focuses out of view scrolls to a rest that
- * shows it whole. Unpinned, it scrolls with the header instead, by the same
- * rules. While its content overflows it is a named tab stop, between Close and
- * the footer, so the keyboard can scroll it (WCAG 2.1.1).
+ * Sheets rule (`useRestingBody`, in `PreviewContent`): a scroll left mid-way
+ * stays, and a control the keyboard focuses out of view scrolls to a rest that
+ * shows it whole; it adds no room past its bottom padding, so its end is the
+ * last fact's. Scroll anchoring is off, so opening the description below the
+ * view's top moves nothing. Unpinned, it scrolls with the header instead, by
+ * the same rules. While its content overflows it is a named tab stop, between
+ * Close and the footer, so the keyboard can scroll it (WCAG 2.1.1).
  */
 function PreviewBody({
   bodyRef,
   pinned,
-  room,
   overflows,
   children,
 }: {
   bodyRef: RefObject<HTMLDivElement | null>;
   pinned: boolean;
-  room: number;
   overflows: boolean;
   children: ReactNode;
 }) {
@@ -774,11 +777,9 @@ function PreviewBody({
     <div
       ref={bodyRef}
       data-slot="preview-body"
-      data-room={room > 0 ? room : undefined}
       {...(overflows ? { 'aria-label': 'Details', role: 'region', tabIndex: 0 } : {})}
-      style={room > 0 ? { paddingBottom: `calc(var(--preview-body-end) + ${String(room)}px)` } : {}}
       className={cn(
-        'outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent px-5 pt-6 pb-(--preview-body-end) [--preview-body-end:2rem] md:px-8 md:pt-8 md:[--preview-body-end:2.5rem]',
+        'px-5 pt-6 pb-8 outline-none [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent md:px-8 md:pt-8 md:pb-10',
         pinned ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : 'shrink-0',
       )}
     >

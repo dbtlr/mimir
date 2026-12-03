@@ -707,7 +707,7 @@ describe('preview panel on a phone', () => {
     vi.restoreAllMocks();
   });
 
-  it('adds the bottom room that rests the end of a capped body’s scroll on a whole fact', async () => {
+  it('adds no room past its padding: the end of a capped body’s scroll is a rest', async () => {
     const resize = stubResizeObserver();
     await renderFeed('phone');
     await userEvent.click(card('Keep run logs and make them readable'));
@@ -715,10 +715,10 @@ describe('preview panel on a phone', () => {
     if (element === null) {
       throw new Error('no body');
     }
-    // The natural end at 200 would cut the first fact (198–220) under the header; 220 rests the second 14 below it.
+    // The natural end at 200 cuts the first fact (198–220) under the header, and stays the end.
     layOutCappedBody(element, 400);
     resize(element);
-    expect(element.style.paddingBottom).toBe('calc(var(--preview-body-end) + 20px)');
+    expect(element.style.paddingBottom).toBe('');
     vi.restoreAllMocks();
   });
 

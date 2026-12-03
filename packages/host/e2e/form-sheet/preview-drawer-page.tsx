@@ -16,6 +16,7 @@ import { reviewQuery } from '../../src/api/view-queries';
 import { FeedCard } from '../../src/components/patterns/feed/card';
 import { CardGrid } from '../../src/components/patterns/feed/card-grid';
 import { FeedPreview } from '../../src/components/patterns/feed/feed-preview';
+import { PreviewRelation } from '../../src/components/patterns/feed/preview-panel';
 import type { Preview } from '../../src/components/patterns/feed/preview-panel';
 import { toast } from '../../src/components/patterns/notice';
 import { taskRecord } from '../../src/components/task-preview-record';
@@ -39,12 +40,16 @@ const LONG_NOTE = Array.from(
     `Point ${String(index + 1)} of the task agreement: the change ships in one pull request, and the agent merges it once the checks are green and the review passes.`,
 ).join(' ');
 
-/** A description whose first paragraph runs past 600 characters, then a second. */
-const LONG_DESCRIPTION = `${Array.from(
-  { length: 9 },
-  (_, index) =>
-    `Sentence ${String(index + 1)} says where the configuration walk starts and where it stops.`,
-).join(' ')}\n\nThe second paragraph.`;
+/** A description whose long first paragraph is followed by more: a paragraph, a heading, and a list. */
+const LONG_DESCRIPTION = [
+  Array.from(
+    { length: 9 },
+    (_, index) =>
+      `Sentence ${String(index + 1)} says where the configuration walk starts and where it stops.`,
+  ).join(' '),
+  'The second paragraph.',
+  '## Acceptance\n\n- A relative ceiling resolves against the handle.\n- The deviation entry is removed.',
+].join('\n\n');
 
 /**
  * The task records the page's cache holds, so their previews read them at
@@ -144,7 +149,20 @@ const PREVIEWS: Record<string, Preview> = {
     title: 'A short preview',
   },
   'MMR-10': {
-    facts: [{ label: 'Size', value: 'Small' }],
+    facts: [
+      { label: 'Size', value: 'Small' },
+      {
+        label: 'Depends on',
+        value: (
+          <PreviewRelation
+            id="MMR-9"
+            title="A handle’s working directory is read once, when the handle is made, and never again"
+          />
+        ),
+      },
+      // Enough facts that the disclosure can scroll to the body's top at any width.
+      ...MANY_FACTS.slice(0, 20),
+    ],
     id: 'MMR-10',
     lead: <StatusBadge status="in_progress" />,
     open: nodeLink('MMR-10'),

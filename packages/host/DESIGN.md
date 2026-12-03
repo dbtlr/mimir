@@ -565,23 +565,28 @@ Rules:
   whatever its length; a long one scrolls with the body. The headings and
   breaks before it stay in the rest that "Show the full description"
   opens. A description of headings alone shows whole, with no disclosure.
-- **A capped sheet scrolls freely and rests clean at its end and on focus.**
+- **A capped sheet scrolls freely, ends at its padding, and rests clean on focus.**
   When the body runs past the 88% cap, it scrolls under the pinned bars by
   the rules of Sheets, panels, dialogs (`patterns/resting-body.ts`, which the
   Form sheet shares). A scroll the operator leaves mid-way stays where it is;
-  nothing snaps or settles. The body adds the bottom room that lands the
-  natural end of its scroll on a clean rest, and a control the keyboard
-  focuses out of view scrolls to the nearest rest that shows it whole. The
-  blocks are the reason with the text after it, as one block, since 12 apart
-  neither could keep the field gap; the leading note; Earlier updates; About
-  this task, its heading with its text; then each fact. A tall first block
-  means the end's added room is not always small (MMR-720 measured 91 to 138
-  at 320 wide). A block after a hairline rests 20 below the header with the
-  hairline hidden, as the first fact does, and a later fact 14, the list's
-  own row gap. A block taller than the body (a long note, an opened
-  description, a bundle's long Tasks)
-  simply scrolls, and the end shows its last line clear of the footer by the
-  body's bottom padding. The drawer on desktop scrolls by the same rules.
+  nothing snaps or settles. Unlike a Form sheet's, the body adds no bottom
+  room: the end of its scroll is a rest, the last fact clear of the footer by
+  the body's bottom padding (32 on a phone, 40 from `md` up), so the body
+  never shows empty room past that padding (MMR-873: a tall About block
+  made the end's room 404 at 390 wide). A control the keyboard focuses out
+  of view scrolls to the nearest rest that shows it whole. The blocks are
+  the reason with the text after it, as one block, since 12 apart neither
+  could keep the field gap; the leading note; Earlier updates; About this
+  task, its heading with its text; then each fact. A block after a hairline
+  rests 20 below the header with the hairline hidden, as the first fact
+  does, and a later fact 14, the list's own row gap. A block taller than the
+  body (a long note, an opened description, a bundle's long Tasks) simply
+  scrolls. The body and the scroller take `overflow-anchor: none`: opening
+  the description moves no scroll, so its first revealed line appears where
+  the button was and the button moves down with its end, where Chromium's
+  scroll anchoring held the button still and scrolled the revealed text out
+  of view above it. Closing it leaves the focused button in view, with the
+  opening above it. The drawer on desktop scrolls by the same rules.
   Once the body has scrolled, the header
   gains the pinned header's scroll shadow. While the body continues under the
   footer, on the phone and on desktop alike, the footer shows the overflow cue: its hairline steps from `line` to

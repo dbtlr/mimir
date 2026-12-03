@@ -187,6 +187,101 @@ test.describe('the disclosure', () => {
   }
 });
 
+/** The body's scroll, and where the disclosure, the rest, the opening, and the last fact lie in the viewport. */
+async function readBody(drawer: Locator) {
+  return drawer.locator('[data-slot="preview-body"]').evaluate((body) => {
+    const button = body.querySelector('[aria-controls]');
+    const rest = document.getElementById(button?.getAttribute('aria-controls') ?? '');
+    const opening = rest?.previousElementSibling;
+    const fact = [...body.querySelectorAll('[data-slot="preview-fact"]')].at(-1);
+    const view = body.getBoundingClientRect();
+    return {
+      button: button?.getBoundingClientRect().toJSON() as DOMRect,
+      fact: fact?.getBoundingClientRect().toJSON() as DOMRect,
+      maxScroll: body.scrollHeight - body.clientHeight,
+      opening: opening?.getBoundingClientRect().toJSON() as DOMRect,
+      rest: rest?.getBoundingClientRect().toJSON() as DOMRect,
+      scrollTop: body.scrollTop,
+      view: view.toJSON() as DOMRect,
+    };
+  });
+}
+
+/** Scrolls the body so the disclosure sits 1 under the header, the opening's text out of view above it, or as near as the scroll allows. */
+async function scrollDisclosureToTop(drawer: Locator) {
+  await drawer.locator('[data-slot="preview-body"]').evaluate((body) => {
+    const button = body.querySelector('[aria-controls]');
+    if (button !== null) {
+      body.scrollTop += button.getBoundingClientRect().top - body.getBoundingClientRect().top - 1;
+    }
+  });
+  await expectAtRest(drawer.page());
+}
+
+/** Scrolls the body to its end. */
+async function scrollToEnd(drawer: Locator) {
+  await drawer.locator('[data-slot="preview-body"]').evaluate((body) => {
+    body.scrollTop = body.scrollHeight;
+  });
+  await expectAtRest(drawer.page());
+}
+
+test.describe('opening and closing the description', () => {
+  for (const [name, viewport, endPadding] of [
+    ['at 390', PHONE, 32],
+    ['at 1280', DESKTOP, 40],
+  ] as const) {
+    test(`${name}, opening moves no scroll: the rest starts where the button was, and the button moves down`, async ({
+      page,
+    }) => {
+      await openFeed(page, viewport);
+      const drawer = await openPreview(page, LONG_NOTE);
+      await scrollDisclosureToTop(drawer);
+      const before = await readBody(drawer);
+      await drawer.getByRole('button', { name: 'Show the full description' }).click();
+      await expect(drawer.getByText('The second paragraph.')).toBeVisible();
+      const after = await readBody(drawer);
+      expect(after.scrollTop).toBe(before.scrollTop);
+      expect(after.rest.top).toBeGreaterThanOrEqual(before.button.top);
+      expect(after.rest.top).toBeLessThanOrEqual(before.button.top + 12);
+      expect(after.button.top).toBeGreaterThan(before.button.top + after.rest.height);
+    });
+
+    test(`${name}, the body ends at its last fact and its bottom padding, ${String(endPadding)}, and the footer's cue goes there`, async ({
+      page,
+    }) => {
+      await openFeed(page, viewport);
+      const drawer = await openPreview(page, LONG_NOTE);
+      const footer = drawer.locator('[data-slot="preview-footer"]');
+      for (const step of ['closed', 'opened'] as const) {
+        if (step === 'opened') {
+          await drawer.getByRole('button', { name: 'Show the full description' }).click();
+        }
+        await scrollToEnd(drawer);
+        const end = await readBody(drawer);
+        expect(end.view.bottom - end.fact.bottom, step).toBeGreaterThanOrEqual(endPadding - 1);
+        expect(end.view.bottom - end.fact.bottom, step).toBeLessThanOrEqual(endPadding + 1);
+        await expect(footer).not.toHaveAttribute('data-continues');
+      }
+    });
+
+    test(`${name}, closing brings the opening back into view`, async ({ page }) => {
+      await openFeed(page, viewport);
+      const drawer = await openPreview(page, LONG_NOTE);
+      await drawer.getByRole('button', { name: 'Show the full description' }).click();
+      await scrollDisclosureToTop(drawer);
+      await drawer.getByRole('button', { name: 'Show less' }).click();
+      await expect(drawer.getByText('The second paragraph.')).toBeHidden();
+      await expectAtRest(page);
+      const closed = await readBody(drawer);
+      // Two lines of the opening at least, and the button, show in the body.
+      expect(closed.opening.bottom).toBeGreaterThanOrEqual(closed.view.top + 46);
+      expect(closed.button.top).toBeGreaterThanOrEqual(closed.view.top);
+      expect(closed.button.bottom).toBeLessThanOrEqual(closed.view.bottom);
+    });
+  }
+});
+
 test.describe('the loading bars', () => {
   for (const theme of ['dark', 'light'] as const) {
     test(`read as loading on the drawer in ${theme}: at least 1.5:1, quieter than text`, async ({

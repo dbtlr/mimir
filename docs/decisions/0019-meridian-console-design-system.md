@@ -3547,6 +3547,14 @@ delivery's.
   in the rest that "Show the full description" opens, and a description of
   headings alone shows whole, with no disclosure. The disclosure opens at
   once, with no height animation, as a day fold does (§8).
+- **The body keeps the reading position and ends at its padding.** Opening
+  the description moves no scroll: the first revealed line appears where the
+  button was, and the button moves down with the text's end, so the body
+  turns off the browser's scroll anchoring, which held the button still and
+  scrolled the revealed text out of view. Closing it leaves the button in
+  view with the opening above it. The body adds no bottom room past its
+  padding, unlike a Form sheet: with a long first paragraph, the room that
+  rested the end on a clean block left hundreds of pixels of empty body.
 - **Focus inside the drawer is the modal Drawer's, at every width.** Opening
   moves focus to the title (`tabindex="-1"`), so a screen reader announces
   the record, and the title shows its ring only on `:focus-visible`. Tab
