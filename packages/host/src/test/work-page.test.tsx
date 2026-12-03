@@ -16,7 +16,7 @@ import { recordHealth } from './browse-fixtures';
 import { serveBrowse } from './browse-fns';
 import { engineProject, engineTree } from './engine-fixtures';
 import { blocked, question, report as reviewOf } from './needs-you-fixtures';
-import { engineContainer } from './node-fixtures';
+import { engineContainer, engineTask } from './node-fixtures';
 import { failNotes, serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
@@ -388,6 +388,13 @@ describe('the scoped Work tab (MMR-727)', () => {
       priority: 'p1',
     });
     serve(PROJECT_SCOPE);
+    // The preview reads the task's record as it opens (MMR-873).
+    serveNodes({
+      nodes: [
+        PROJECT_SCOPE.record,
+        engineTask({ id: 'MMR-20', status: 'ready', title: 'Add the SQLite dialect' }),
+      ],
+    });
     serveViews({
       projects: {
         MMR: engineWork({ frontier: { ...engineWork().frontier, runnable: [runnable] } }),
@@ -399,7 +406,7 @@ describe('the scoped Work tab (MMR-727)', () => {
     const preview = await screen.findByRole('dialog', { name: 'Add the SQLite dialect' });
     expect(within(preview).queryByText(/It can start now/u)).toBeNull();
     expect(within(preview).queryByText('One dialect per engine.')).toBeNull();
-    expect(within(preview).getByRole('definition')).toHaveTextContent('p1');
+    await expect(within(preview).findByRole('definition')).resolves.toHaveTextContent('p1');
   });
 
   it('hands focus to the page when the last task that could start leaves Up next', async () => {

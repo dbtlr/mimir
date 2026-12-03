@@ -25,6 +25,7 @@ import {
 import { ProjectFrame } from '../components/project-frame';
 import { SizeBadge, StaleBadge } from '../components/signal-badges';
 import { TaskFilterSheet } from '../components/task-filter-sheet';
+import { taskRecord } from '../components/task-preview-record';
 import { Skeleton } from '../components/ui/skeleton';
 import { StatusBadge } from '../components/ui/status-badge';
 import { foldByDay } from '../lib/day-folds';
@@ -165,9 +166,9 @@ function foldDays(items: readonly EngineNode[], zone: string): FoldDay[] {
 }
 
 /**
- * A live task's card preview: its status line and where it sits. It has no
- * reason, since the card waits on nobody and the status line gives the status
- * and its age.
+ * A live task's card preview: its status line, its record, and where it sits.
+ * It has no reason, since the card waits on nobody and the status line gives
+ * the status and its age.
  */
 function taskPreview(node: EngineNode): Preview {
   const facts = [
@@ -184,6 +185,7 @@ function taskPreview(node: EngineNode): Preview {
     id: node.id,
     lead: <StatusBadge status={node.status} />,
     open: nodeLink(node.id),
+    record: taskRecord(node.id, { reasonLeads: false }),
     title: node.title,
   };
 }

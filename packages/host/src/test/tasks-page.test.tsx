@@ -2,10 +2,11 @@ import type { EngineNode } from '@mimir/contract';
 import { QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, onTestFinished, vi } from 'vitest';
 
 import { FINISHED_PAGE_SIZE } from '../api/browse-queries';
 import { list } from '../api/fns/browse';
+import { getNode } from '../api/fns/nodes';
 import { tree as shellTree } from '../api/fns/shell';
 import { POLL_MS } from '../api/queries';
 import { tasksRoute } from '../router';
@@ -141,6 +142,16 @@ describe('tasksPage (the Tasks list, MMR-454, MMR-724)', () => {
 
   it('each card states its status and ID, and opens a preview of its facts and the task’s page, with no reason', async () => {
     mockApi();
+    // The preview reads the task's record as it opens (MMR-873); every other read answers as before.
+    vi.mocked(getNode).mockImplementation(async ({ data }) => {
+      const node = rows.find((row) => row.id === data.id);
+      return node === undefined
+        ? Promise.withResolvers<never>().promise
+        : { ...node, annotations: [] };
+    });
+    onTestFinished(() => {
+      vi.mocked(getNode).mockReset();
+    });
     const testRouter = await renderTasks();
     const user = userEvent.setup();
     await screen.findByText('Doctor the wire');
@@ -152,7 +163,7 @@ describe('tasksPage (the Tasks list, MMR-454, MMR-724)', () => {
     // The status line already gives the status and its age; the lede is the task's About (MMR-873).
     expect(within(preview).queryByText(/Last moved/u)).toBeNull();
     expect(within(preview).queryByText('The lede wins.')).toBeNull();
-    expect(within(preview).getByText('Storage cutover')).toBeVisible();
+    await expect(within(preview).findByText('Storage cutover')).resolves.toBeVisible();
     const open = within(preview).getByRole('link', { name: 'Open MMR-11' });
     expect(open).toHaveAttribute('href', '/p/MMR/11');
     await user.click(open);

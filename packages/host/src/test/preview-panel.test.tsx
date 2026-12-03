@@ -5,8 +5,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedCard } from '../components/patterns/feed/card';
 import { CardGrid } from '../components/patterns/feed/card-grid';
 import { FeedPreview } from '../components/patterns/feed/feed-preview';
-import { PreviewPanel, headerPins } from '../components/patterns/feed/preview-panel';
-import type { Preview } from '../components/patterns/feed/preview-panel';
+import {
+  PreviewPanel,
+  PreviewRelation,
+  headerPins,
+} from '../components/patterns/feed/preview-panel';
+import type {
+  Preview,
+  PreviewAbout,
+  PreviewProse,
+  PreviewRecord,
+  PreviewUpdate,
+} from '../components/patterns/feed/preview-panel';
 import { ActionButton } from '../components/ui/action-button';
 import { nodeLink, recordLink } from '../lib/record-url';
 import { renderInRouter } from './router';
@@ -703,7 +713,7 @@ describe('preview panel on a phone', () => {
 /*
  * When the header unpins (DESIGN.md, Preview panel, Height; MMR-762): the
  * header stays pinned while everything fits or while it leaves the body its
- * least, its padding and two lines of the reason (56 + 50 on a phone). Past
+ * least, its padding and two lines of the lead (56 + 50 on a phone). Past
  * that it scrolls with the body. e2e/preview-panel.test.ts proves the layout.
  */
 describe('the preview header’s pin', () => {
@@ -723,5 +733,250 @@ describe('the preview header’s pin', () => {
 
   it('unpins when the header alone outgrows the room', () => {
     expect(headerPins({ body: 600, header: 500, minBody, room: 240 })).toBe(false);
+  });
+});
+
+/*
+ * A task's record in its preview (ADR 0019, MMR-873 refinement; DESIGN.md,
+ * Preview panel, Blocks): the feature reads it and hands each state to the
+ * panel's blocks. Which block leads, and what loading and a failed read show.
+ */
+
+const UPDATES: PreviewUpdate[] = [
+  { detail: <span>Main claude-code/abc</span>, key: 'started', label: 'Started', time: '9m' },
+  { detail: <span>Ruling: a new record.</span>, key: 'note', label: 'Note', time: '22m' },
+  { key: 'created', label: 'Created', time: '1d' },
+];
+
+/** About's paragraph, which says the size the panel asked for. */
+const opening = (prose: PreviewProse) => <p data-prose={prose}>The configuration walk.</p>;
+
+const ABOUT: PreviewAbout = {
+  opening,
+  rest: <p>Found by the blind auditor.</p>,
+  summary: 'A relative ceiling resolves against the handle.',
+};
+
+/** A task's preview whose record is `record`, with a reason when `reason` is given. */
+function taskPreview(record: PreviewRecord, reason?: string): Preview {
+  return {
+    action: { label: 'Answer', name: 'Answer LM-708', onAction: handedOn },
+    facts: [{ label: 'Size', value: 'Small' }],
+    id: 'LM-708',
+    lead: <span>In progress</span>,
+    open: nodeLink('LM-708'),
+    ...(reason === undefined ? {} : { reason }),
+    record: (blocks) => blocks(record),
+    title: 'A handle’s relative ceiling',
+  };
+}
+
+async function openRecord(record: PreviewRecord, reason?: string) {
+  await renderFeed(
+    'desktop',
+    <FeedPreview preview={() => taskPreview(record, reason)}>
+      <FeedCard
+        previewKey="LM-708"
+        lead={<span>In progress</span>}
+        title="A handle’s relative ceiling"
+      />
+    </FeedPreview>,
+  );
+  await userEvent.click(card('A handle’s relative ceiling'));
+}
+
+/** The body's blocks in order, by their slot. */
+const blocks = () =>
+  [...(body()?.querySelectorAll('[data-preview-block]') ?? [])].map(
+    (block) => block.getAttribute('data-slot') ?? block.tagName.toLowerCase(),
+  );
+
+/** The text the body leads with, the one marked as the lead. */
+const lead = () => body()?.querySelector('[data-lead]');
+
+describe('preview drawer: a task’s record', () => {
+  it('leads with the reason when the card has one, then the updates, About under its heading, and the facts', async () => {
+    await openRecord({ about: ABOUT, state: 'read', updates: UPDATES }, 'Blocked on you.');
+    expect(blocks()).toStrictEqual(['preview-prose', 'preview-updates', 'preview-about', 'dl']);
+    expect(lead()).toHaveTextContent('Blocked on you.');
+    expect(
+      within(panel()).getByRole('heading', { level: 3, name: 'About this task' }),
+    ).toBeVisible();
+  });
+
+  it('leaves a note out when a reason leads, since the feature makes every note an update', async () => {
+    await openRecord(
+      { about: ABOUT, note: { age: '9m ago', body: 'Ignored.' }, state: 'read', updates: UPDATES },
+      'Blocked on you.',
+    );
+    expect(blocks()).not.toContain('preview-note');
+  });
+
+  it('leads with the newest note in full, under "Note" and its age, when no reason does', async () => {
+    await openRecord({
+      about: ABOUT,
+      note: { age: '9m ago', body: <p>Task agreement, confirmed.</p> },
+      state: 'read',
+      updates: UPDATES,
+    });
+    expect(blocks()).toStrictEqual(['preview-note', 'preview-updates', 'preview-about', 'dl']);
+    expect(lead()).toHaveTextContent('Task agreement, confirmed.');
+    const note = within(panel()).getByRole('heading', { level: 3, name: 'Note' });
+    expect(note.parentElement).toHaveTextContent('Note9m ago');
+    expect(
+      within(panel()).getByRole('heading', { level: 3, name: 'About this task' }),
+    ).toBeVisible();
+  });
+
+  it('with no reason and no note, leads with About without its heading, its summary at the lead’s size, then the updates', async () => {
+    await openRecord({ about: ABOUT, state: 'read', updates: UPDATES });
+    expect(blocks()).toStrictEqual(['preview-about', 'preview-updates', 'dl']);
+    expect(lead()).toHaveTextContent('A relative ceiling resolves against the handle.');
+    expect(lead()?.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(['text-base', 'leading-[1.5625rem]', 'text-ink-bright']),
+    );
+    expect(within(panel()).queryByRole('heading', { level: 3 })).toBeNull();
+    expect(body()?.querySelector('[data-prose]')).toHaveAttribute('data-prose', 'body');
+  });
+
+  it('with no summary either, sets the description’s first paragraph as the lead', async () => {
+    await openRecord({ about: { opening }, state: 'read', updates: [] });
+    expect(blocks()).toStrictEqual(['preview-about', 'dl']);
+    expect(lead()).toHaveTextContent('The configuration walk.');
+    expect(body()?.querySelector('[data-prose]')).toHaveAttribute('data-prose', 'lead');
+  });
+
+  it('under its heading, sets a summary alone and a paragraph alone at the body’s size', async () => {
+    await openRecord({ about: { summary: 'Only a summary.' }, state: 'read', updates: [] }, 'Why.');
+    expect(within(panel()).getByText('Only a summary.').className.split(/\s+/)).toEqual(
+      expect.arrayContaining(['text-body', 'text-ink-bright']),
+    );
+  });
+
+  it('leaves out every empty part: no updates, no About, no facts', async () => {
+    await renderFeed(
+      'desktop',
+      <FeedPreview
+        preview={() => ({
+          ...taskPreview({ about: {}, state: 'read', updates: [] }),
+          facts: [],
+        })}
+      >
+        <FeedCard
+          previewKey="LM-708"
+          lead={<span>In progress</span>}
+          title="A handle’s relative ceiling"
+        />
+      </FeedPreview>,
+    );
+    await userEvent.click(card('A handle’s relative ceiling'));
+    expect(blocks()).toStrictEqual([]);
+  });
+
+  it('lists each update on one line: its time, then the timeline’s label, then its detail', async () => {
+    await openRecord({ state: 'read', updates: UPDATES });
+    const rows = within(
+      within(panel()).getByRole('list', { name: 'Earlier updates' }),
+    ).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toStrictEqual([
+      '9mStarted Main claude-code/abc',
+      '22mNote Ruling: a new record.',
+      '1dCreated',
+    ]);
+    const words = rows[0]?.querySelector('time')?.nextElementSibling;
+    expect(words?.className.split(/\s+/)).toContain('truncate');
+  });
+
+  it('opens the rest of the description in place and closes it again', async () => {
+    await openRecord({ about: ABOUT, state: 'read', updates: [] }, 'Why.');
+    const more = within(panel()).getByRole('button', { name: 'Show the full description' });
+    const rest = within(panel()).getByText('Found by the blind auditor.');
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(rest).not.toBeVisible();
+    await userEvent.click(more);
+    expect(more).toHaveAccessibleName('Show less');
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(rest).toBeVisible();
+    expect(more).toHaveFocus();
+    await userEvent.click(more);
+    expect(more).toHaveAccessibleName('Show the full description');
+    expect(rest).not.toBeVisible();
+  });
+
+  it('has no disclosure when the description has nothing more', async () => {
+    await openRecord({ about: { opening }, state: 'read', updates: [] });
+    expect(within(panel()).queryByRole('button', { name: /description/ })).toBeNull();
+  });
+
+  it('puts the disclosure in the tab order between Close and Open', async () => {
+    await openRecord({ about: ABOUT, state: 'read', updates: [] });
+    await userEvent.tab();
+    expect(within(panel()).getByRole('button', { name: 'Close preview' })).toHaveFocus();
+    await userEvent.tab();
+    expect(
+      within(panel()).getByRole('button', { name: 'Show the full description' }),
+    ).toHaveFocus();
+    await userEvent.tab();
+    expect(within(panel()).getByRole('link', { name: 'Open LM-708' })).toHaveFocus();
+  });
+
+  it('while loading, shows the reason, a skeleton for the rest, and the footer', async () => {
+    await openRecord({ state: 'loading' }, 'Blocked on you.');
+    expect(blocks()).toStrictEqual(['preview-prose', 'preview-loading']);
+    expect(within(panel()).getByRole('status')).toHaveTextContent('Loading this task’s details.');
+    expect(within(panel()).queryByRole('term')).toBeNull();
+    expect(within(panel()).getByRole('link', { name: 'Open LM-708' })).toBeVisible();
+    expect(within(panel()).getByRole('button', { name: 'Answer LM-708' })).toBeVisible();
+  });
+
+  it('when the read failed, says so, that Open still works, and reads again on Try again', async () => {
+    const retry = vi.fn();
+    await openRecord({ retry, state: 'failed' });
+    expect(blocks()).toStrictEqual(['preview-failed']);
+    const failed = within(panel()).getByText('This task’s details did not load.');
+    expect(failed.className.split(/\s+/)).toContain('text-status-blocked-foreground');
+    expect(within(panel()).getByText('Open still leads to its page.')).toBeVisible();
+    expect(within(panel()).queryByRole('term')).toBeNull();
+    await userEvent.tab();
+    await userEvent.tab();
+    const again = within(panel()).getByRole('button', { name: 'Try again' });
+    expect(again).toHaveFocus();
+    await userEvent.click(again);
+    expect(retry).toHaveBeenCalledOnce();
+    expect(within(panel()).getByRole('link', { name: 'Open LM-708' })).toBeVisible();
+  });
+
+  it('puts a failed read after the reason', async () => {
+    await openRecord({ retry: vi.fn(), state: 'failed' }, 'Blocked on you.');
+    expect(blocks()).toStrictEqual(['preview-prose', 'preview-failed']);
+  });
+});
+
+describe('preview drawer: a relation', () => {
+  it('hangs a wrapped title under its own first character, with the ID’s space kept for the reader', async () => {
+    await renderFeed(
+      'desktop',
+      <FeedPreview
+        preview={() => ({
+          ...PREVIEWS['MMR-709'],
+          facts: [{ label: 'Depends on', value: <PreviewRelation id="MMR-862" title="A run" /> }],
+          id: 'MMR-709',
+          lead: <span>In progress</span>,
+          open: nodeLink('MMR-709'),
+          title: 'Send an encrypted Web Push',
+        })}
+      >
+        <FeedCard
+          previewKey="MMR-709"
+          lead={<span>In progress</span>}
+          title="Send an encrypted Web Push"
+        />
+      </FeedPreview>,
+    );
+    await userEvent.click(card('Send an encrypted Web Push'));
+    const relation = within(panel()).getByRole('definition').firstElementChild;
+    expect(relation).toHaveTextContent('MMR-862 A run');
+    expect(relation?.className.split(/\s+/)).toContain('flex');
+    expect(relation?.lastElementChild?.className.split(/\s+/)).toContain('min-w-0');
   });
 });

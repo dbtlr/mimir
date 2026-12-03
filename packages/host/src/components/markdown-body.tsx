@@ -233,15 +233,21 @@ const PREVIEW_CODE_PROSE = 'prose-pre:overflow-hidden';
 /**
  * The text scales a host can ask for. `default` is the reading scale;
  * `body` is `text-body`, 14 / 23 at every width, for the task page's prose
- * (its description, a state banner's, a timeline note's).
+ * (its description, a state banner's, a timeline note's); `lead` is a
+ * preview's lead, 16 / 25 in `ink-bright` (DESIGN.md, Preview panel).
  */
-export type MarkdownSize = 'default' | 'body';
+export type MarkdownSize = 'default' | 'body' | 'lead';
 
 const SIZE_PROSE: Record<MarkdownSize, string> = {
   // A paragraph's last line never holds a single word (DESIGN.md).
   body: 'text-body leading-[23px] text-pretty',
   default: 'text-[0.84375rem] leading-[1.75] max-md:text-sm',
+  lead: 'text-base leading-[1.5625rem] text-pretty',
 };
+
+/** The lead's prose in `ink-bright`, set after INK_PROSE so it wins. */
+const LEAD_INK =
+  '[--tw-prose-body:var(--color-ink-bright)] [--tw-prose-invert-body:var(--color-ink-bright)]';
 
 /**
  * Height clamps in line units: `lh` resolves against the article's own
@@ -450,6 +456,7 @@ export function MarkdownBody({
         BLOCK_PROSE,
         SIZE_PROSE[size],
         INK_PROSE,
+        size === 'lead' && LEAD_INK,
         INLINE_CODE_PROSE,
         CODE_BLOCK_PROSE,
         clamp === 3 ? PREVIEW_CODE_PROSE : BODY_CODE_PROSE,

@@ -44,16 +44,30 @@ function ThreadRow({ dot, children }: { dot: ReactNode; children: ReactNode }) {
  * One event: its words (14 / 20, the feature sets the lead in `ink-bright`
  * and the detail in `ink-dim`), then its time in 13 mono `ink-dim` at the
  * right. A long event wraps, and the time holds to its first line.
+ *
+ * The `compact` option is one line off the thread, as a preview's earlier
+ * updates list them (DESIGN.md, Preview panel): no dot, the time first in
+ * a 44 column, 12 before the words at 14 / 23, which end in an ellipsis
+ * where the line does.
  */
-export function ThreadEvent({
-  dot,
-  time,
-  children,
-}: {
-  dot: ReactNode;
-  time: string;
-  children: ReactNode;
-}) {
+export function ThreadEvent(
+  props:
+    | { compact?: false; dot: ReactNode; time: string; children: ReactNode }
+    | { compact: true; time: string; children: ReactNode },
+) {
+  const { time, children } = props;
+  if (props.compact === true) {
+    return (
+      <div
+        data-slot="thread-event"
+        className="grid grid-cols-[44px_minmax(0,1fr)] items-baseline gap-x-3 text-body text-ink"
+      >
+        <time className="font-mono text-meta whitespace-nowrap text-ink-dim">{time}</time>
+        <div className="truncate">{children}</div>
+      </div>
+    );
+  }
+  const { dot } = props;
   return (
     <ThreadRow dot={dot}>
       <div className="flex items-baseline gap-2 py-px text-label text-ink">

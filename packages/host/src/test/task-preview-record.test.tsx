@@ -1,0 +1,244 @@
+import type { EngineNode } from '@mimir/contract';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
+import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { getNode } from '../api/fns/nodes';
+import { annotationsQuery, nodeQuery } from '../api/node-queries';
+import { FeedCard } from '../components/patterns/feed/card';
+import { FeedPreview } from '../components/patterns/feed/feed-preview';
+import type { Preview } from '../components/patterns/feed/preview-panel';
+import { taskRecord } from '../components/task-preview-record';
+import { nodeLink } from '../lib/record-url';
+import { engineNote, engineTask } from './node-fixtures';
+import { serveNodes } from './node-fns';
+import { renderInRouter } from './router';
+import { stubViewport } from './viewport';
+
+vi.mock('../api/fns/nodes');
+
+/*
+ * A task card's preview reads its record (ADR 0019, MMR-873 refinement) with
+ * the record page's own queries, and shows the note that leads, the earlier
+ * updates, and About this task, or the read's state.
+ */
+
+afterEach(() => {
+  onlineManager.setOnline(true);
+});
+
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+
+const SENTENCES = Array.from(
+  { length: 8 },
+  (_, index) => `Sentence ${String(index + 1)} ${'of the description '.repeat(4).trim()}.`,
+);
+
+/** LM-708: created a day ago, started 9m ago in a session, with two notes and a long description. */
+function task(overrides: Partial<EngineNode> = {}): EngineNode {
+  return engineTask({
+    createdAt: minutesAgo(24 * 60),
+    description: `${SENTENCES.join(' ')}\n\nThe second paragraph.`,
+    history: [
+      {
+        at: minutesAgo(9),
+        from: 'todo',
+        handles: { harness: 'claude-code', session: 'abc' },
+        kind: 'lifecycle',
+        reason: null,
+        to: 'in_progress',
+      },
+    ],
+    id: 'LM-708',
+    status: 'in_progress',
+    summary: 'A relative ceiling resolves against the handle.',
+    title: 'A handle’s relative ceiling',
+    ...overrides,
+  });
+}
+
+const NOTES = [
+  engineNote('Ruling: the owner chose a **new record**.', minutesAgo(22).toISOString()),
+  engineNote(
+    'Task agreement:\n\n- ship in one PR\n- merge when green',
+    minutesAgo(5).toISOString(),
+  ),
+];
+
+function serve(node = task(), notes = NOTES) {
+  return serveNodes({ nodes: [node], notes: { [node.id]: notes } });
+}
+
+/** LM-708's card in a feed, its preview reading the record; with `reason`, a needs-you card's. */
+async function openPreview({
+  reason,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+}: { reason?: string; client?: QueryClient } = {}) {
+  stubViewport('desktop');
+  const preview: Preview = {
+    id: 'LM-708',
+    lead: <span>In progress</span>,
+    open: nodeLink('LM-708'),
+    ...(reason === undefined ? {} : { reason }),
+    record: taskRecord('LM-708', { reasonLeads: reason !== undefined }),
+    title: 'A handle’s relative ceiling',
+  };
+  const rendered = await renderInRouter(
+    <FeedPreview preview={() => preview}>
+      <FeedCard
+        previewKey="LM-708"
+        lead={<span>In progress</span>}
+        title="A handle’s relative ceiling"
+      />
+    </FeedPreview>,
+    client,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'A handle’s relative ceiling' }));
+  return { ...rendered, client };
+}
+
+const panel = () => screen.getByRole('dialog');
+/** The rendered paragraph in the drawer that starts with `start`. */
+const paragraph = (start: string) =>
+  within(panel()).getByText(
+    (_, element) => element?.tagName === 'P' && (element.textContent?.startsWith(start) ?? false),
+  );
+const updates = () =>
+  within(within(panel()).getByRole('list', { name: 'Earlier updates' }))
+    .getAllByRole('listitem')
+    .map((row) => row.textContent);
+
+describe('a task’s preview reads its record', () => {
+  it('shows a skeleton until the record answers, then the newest note in full leading', async () => {
+    serve();
+    const served = vi.mocked(getNode).getMockImplementation();
+    const answer = Promise.withResolvers<void>();
+    vi.mocked(getNode).mockImplementation(async (options) => {
+      await answer.promise;
+      return served?.(options) ?? Promise.reject(new Error('not served'));
+    });
+    await openPreview();
+    expect(within(panel()).getByRole('status')).toHaveTextContent('Loading this task’s details.');
+    answer.resolve();
+    const note = await within(panel()).findByRole('heading', { level: 3, name: 'Note' });
+    expect(note.parentElement).toHaveTextContent('Note5m ago');
+    const list = within(panel()).getAllByRole('list')[0];
+    expect(list).toHaveTextContent('ship in one PR');
+    expect(within(list ?? panel()).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('lists the earlier updates with the record timeline’s labels, the leading note left out', async () => {
+    serve();
+    await openPreview();
+    await within(panel()).findByRole('heading', { level: 3, name: 'Note' });
+    expect(updates()).toStrictEqual([
+      '9mStarted Main claude-code/abc',
+      '22mNote Ruling: the owner chose a new record.',
+      '1dCreated',
+    ]);
+  });
+
+  it('makes every note an update when a reason leads, the newest too', async () => {
+    serve();
+    await openPreview({ reason: 'Blocked on you.' });
+    await within(panel()).findByRole('list', { name: 'Earlier updates' });
+    expect(within(panel()).queryByRole('heading', { level: 3, name: 'Note' })).toBeNull();
+    expect(updates()).toStrictEqual([
+      '5mNote Task agreement: ship in one PR merge when green',
+      '9mStarted Main claude-code/abc',
+      '22mNote Ruling: the owner chose a new record.',
+      '1dCreated',
+    ]);
+  });
+
+  it('shows the summary and the first paragraph cut at a sentence, and the full description in place', async () => {
+    serve();
+    await openPreview();
+    await within(panel()).findByRole('heading', { level: 3, name: 'About this task' });
+    expect(
+      within(panel()).getByText('A relative ceiling resolves against the handle.'),
+    ).toBeVisible();
+    // Eight sentences of 87 characters: six end within 600, so the seventh waits for the disclosure.
+    expect(paragraph('Sentence 1').textContent).toBe(SENTENCES.slice(0, 6).join(' '));
+    expect(paragraph('Sentence 7')).not.toBeVisible();
+    expect(within(panel()).getByText('The second paragraph.')).not.toBeVisible();
+    await userEvent.click(
+      within(panel()).getByRole('button', { name: 'Show the full description' }),
+    );
+    expect(paragraph('Sentence 7')).toBeVisible();
+    expect(within(panel()).getByText('The second paragraph.')).toBeVisible();
+    expect(within(panel()).getByRole('button', { name: 'Show less' })).toBeVisible();
+  });
+
+  it('reads with the record page’s own queries, so Open lands on a page already loaded', async () => {
+    serve();
+    const { client } = await openPreview();
+    await within(panel()).findByRole('heading', { level: 3, name: 'Note' });
+    expect(client.getQueryData(nodeQuery('LM-708').queryKey)?.title).toBe(
+      'A handle’s relative ceiling',
+    );
+    expect(client.getQueryData(annotationsQuery('LM-708').queryKey)?.items).toHaveLength(2);
+  });
+
+  it('shows a done task’s and an abandoned task’s last moves, with the reason the timeline gives', async () => {
+    serve(
+      task({
+        history: [
+          {
+            at: minutesAgo(30),
+            from: 'in_progress',
+            kind: 'lifecycle',
+            reason: 'superseded by LM-710',
+            to: 'abandoned',
+          },
+        ],
+        status: 'abandoned',
+      }),
+      [],
+    );
+    await openPreview();
+    await within(panel()).findByRole('list', { name: 'Earlier updates' });
+    expect(updates()).toStrictEqual(['30mAbandoned — superseded by LM-710', '1dCreated']);
+  });
+
+  it('says the read failed, and Try again reads again', async () => {
+    serve();
+    vi.mocked(getNode).mockRejectedValueOnce(new Error('unreachable'));
+    await openPreview();
+    await expect(
+      within(panel()).findByText('This task’s details did not load.'),
+    ).resolves.toBeVisible();
+    expect(within(panel()).getByText('Open still leads to its page.')).toBeVisible();
+    await userEvent.click(within(panel()).getByRole('button', { name: 'Try again' }));
+    await expect(
+      within(panel()).findByRole('heading', { level: 3, name: 'Note' }),
+    ).resolves.toBeVisible();
+  });
+
+  it('offline, shows a record read before from the cache', async () => {
+    serve();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(nodeQuery('LM-708').queryKey, task());
+    client.setQueryData(annotationsQuery('LM-708').queryKey, { items: NOTES });
+    onlineManager.setOnline(false);
+    await openPreview({ client });
+    expect(within(panel()).getByRole('heading', { level: 3, name: 'Note' })).toBeVisible();
+  });
+
+  it('offline with nothing cached, shows the failed state and reads again on reconnect', async () => {
+    serve();
+    onlineManager.setOnline(false);
+    await openPreview();
+    expect(within(panel()).getByText('This task’s details did not load.')).toBeVisible();
+    expect(within(panel()).getByRole('button', { name: 'Try again' })).not.toHaveAttribute(
+      'aria-disabled',
+    );
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    await expect(
+      within(panel()).findByRole('heading', { level: 3, name: 'Note' }),
+    ).resolves.toBeVisible();
+  });
+});

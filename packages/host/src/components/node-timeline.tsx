@@ -193,7 +193,7 @@ function entryIdentity(item: FeedItem): string {
  * older entry arrives. The repeat count leads, ended by a colon no count holds,
  * so a twin's key never matches another entry's identity.
  */
-function keyEntries(items: readonly FeedItem[]): { item: FeedItem; key: string }[] {
+export function keyEntries(items: readonly FeedItem[]): { item: FeedItem; key: string }[] {
   const seen = new Map<string, number>();
   return items.map((item) => {
     const identity = entryIdentity(item);

@@ -41,6 +41,7 @@ import { RowGroup } from './patterns/feed/row-group';
 import type { RowGroupRow } from './patterns/feed/row-group';
 import { FeedSection } from './patterns/feed/section-head';
 import { ListFold } from './patterns/list-page';
+import { taskRecord } from './task-preview-record';
 import { Skeleton } from './ui/skeleton';
 import { StatusBadge } from './ui/status-badge';
 import { StatusDot } from './ui/status-dot';
@@ -60,8 +61,9 @@ import { AgentFacts, AgentNowRow, useRowStop } from './work-sections';
  */
 
 /**
- * An Up next card's preview: its status line and its facts. It has no reason,
- * since the card waits on nobody and the status line gives the status and age.
+ * An Up next card's preview: its status line, its record, and its facts. It
+ * has no reason, since the card waits on nobody and the status line gives the
+ * status and age.
  */
 function upNextPreview(row: FrontierTask): Omit<Preview, 'action'> {
   const { task } = row;
@@ -71,6 +73,7 @@ function upNextPreview(row: FrontierTask): Omit<Preview, 'action'> {
     id: task.id,
     lead: <StatusBadge status={task.status} />,
     open: nodeLink(task.id),
+    record: taskRecord(task.id, { reasonLeads: false }),
     title: task.title,
   };
 }

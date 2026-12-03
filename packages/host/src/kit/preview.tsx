@@ -9,6 +9,7 @@ import { SizeBadge } from '../components/signal-badges';
 import { ActionButton } from '../components/ui/action-button';
 import { LaneBadge, StatusBadge, StatusWord } from '../components/ui/status-badge';
 import { nodeLink, seedLink } from '../lib/record-url';
+import { PreviewRecordKit } from './preview-record';
 import { Section } from './section';
 
 /*
@@ -16,7 +17,8 @@ import { Section } from './section';
  * data: a task waiting on an answer, a decision bundle, a seed, an in-flight
  * task with no button and no reason, a task whose facts reach the phone
  * sheet's 88% cap, and a bundle whose Tasks fact is taller than the capped
- * body. Tap a card to open its preview; a press outside it closes it.
+ * body. Tap a card to open its preview; a press outside it closes it. Below
+ * them, a task's record in each of its states (`PreviewRecordKit`).
  */
 
 /** No surface follows in /kit, so focus goes to the card's own button, the next surface's opener. */
@@ -315,6 +317,7 @@ export function PreviewKit() {
             />
           </CardGrid>
         </FeedPreview>
+        <PreviewRecordKit />
       </div>
     </Section>
   );

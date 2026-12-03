@@ -20,6 +20,7 @@ import { RowGroup } from './patterns/feed/row-group';
 import { FeedSection } from './patterns/feed/section-head';
 import { ShippedSummary } from './patterns/feed/shipped-summary';
 import type { ShippedDay } from './patterns/feed/shipped-summary';
+import { taskRecord } from './task-preview-record';
 import { StatusBadge } from './ui/status-badge';
 
 /*
@@ -61,9 +62,9 @@ export type NowHandle = { stopLanding: StopLanding };
 const RUN_STOP = 'data-run-stop';
 
 /**
- * A Now card's preview: its status line and where its agent works. It has no
- * reason, since the card waits on nobody and the status line gives the status
- * and when it began.
+ * A Now card's preview: its status line, its record, and where its agent
+ * works. It has no reason, since the card waits on nobody and the status line
+ * gives the status and when it began.
  */
 function nowPreview(row: NowRow, project: string | undefined): Preview {
   const { task } = row;
@@ -80,6 +81,7 @@ function nowPreview(row: NowRow, project: string | undefined): Preview {
     lead: <StatusBadge status={task.status} />,
     open: nodeLink(task.id),
     project,
+    record: taskRecord(task.id, { reasonLeads: false }),
     title: task.title,
   };
 }

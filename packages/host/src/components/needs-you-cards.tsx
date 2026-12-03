@@ -17,6 +17,7 @@ import type { DeckCardContent } from './patterns/feed/deck';
 import type { FeedLink } from './patterns/feed/link';
 import { PreviewRelation } from './patterns/feed/preview-panel';
 import type { Preview } from './patterns/feed/preview-panel';
+import { taskRecord } from './task-preview-record';
 import { StatusBadge, StatusWord } from './ui/status-badge';
 
 /*
@@ -110,6 +111,8 @@ export function needsYouPreview(card: NeedsYouCard): Omit<Preview, 'action'> {
     lead: leadOf(card.lead),
     open: openLink(open),
     project: card.project,
+    // A task's card has a reason, which leads, so each of its notes is an update.
+    ...(open.kind === 'task' ? { record: taskRecord(open.id, { reasonLeads: true }) } : {}),
     reason:
       reason.strong === undefined ? (
         reason.text
