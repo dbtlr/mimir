@@ -503,7 +503,7 @@ own.
 | Text after the reason | `text-body` (14 / 23) `ink`, 12 below the reason, `text-wrap: pretty`; cut at the end of a sentence, never mid-sentence | same | **adopted (MMR-720)** |
 | Leading note | when the card has no reason and the task has a note: a label line, "Note" as a Preview block heading (Type) and the note's age ("9m ago", 13 / 20 `ink-dim`), 8 apart; 8 below it the note's text, 16 / 25 `ink-bright`, rendered as the record timeline renders a note, in full and never cut | same | **adopted (MMR-873)** |
 | Earlier updates | newest first, four at most, rows 8 apart, each one line: the time in 13 mono `ink-dim` in a 44 column, 12 from the text; the record timeline's own label for the entry ("Started", "Queued", "Submitted for review", "Blocked", "Reparented", "Dependency added" from `describeTransition` in `lib/timeline.ts`; "Created" and "Note" from `components/node-timeline.tsx` and `ThreadNote` in `patterns/feed/thread.tsx`) 14 / 23, 500, `ink-bright`; then the detail the timeline gives after that label, if any, in `ink` (a note's text, a transition's detail), its session handles and reason in `ink-dim`; nothing the timeline does not show; cut with an ellipsis at the line's end. When a reason leads, every note is a row, the newest too; a note that leads is not repeated here. When a reason leads, a row whose detail repeats the reason's text shows its label alone | same | **adopted (MMR-873)** |
-| About this task | the heading "About this task", a Preview block heading (Type), 12 above its text; the summary, when the task has one, 14 / 23 `ink-bright`; then the description's first paragraph, 14 / 23 `ink`, 12 below the summary, whole. A first paragraph longer than 600 characters of text shows its whole sentences up to the last that ends within 600, and at least its first sentence (Rules). Leading (no reason, no note): no heading, and its opening text, the summary or else the first paragraph, at 16 / 25 `ink-bright` | same | **adopted (MMR-873)** |
+| About this task | the heading "About this task", a Preview block heading (Type), 12 above its text; the summary, when the task has one, 14 / 23 `ink-bright`; then the description's first paragraph, 14 / 23 `ink`, 12 below the summary, whole at any length; a long one scrolls with the body (Rules). Leading (no reason, no note): no heading, and its opening text, the summary or else the first paragraph, at 16 / 25 `ink-bright` | same | **adopted (MMR-873)** |
 | Show the full description | when the description has more: the Show more button's underlined option, 14 / 20, 500, `accent-foreground`, always underlined (3 offset), a 14 chevron 6 after its words; a 44 target. It opens the rest of the description in place, at once, rendered as the Work tab renders it (`TaskDescription`), and turns into "Show less", its chevron pointing up | a 36 target | **adopted (MMR-873)** |
 | Loading | the header, the footer, and the reason when the card has one show at once; `Skeleton` lines stand in for the rest of the body: a 10-tall label line, then three 14-tall text lines | same | **adopted (MMR-873)** |
 | The read failed | after the reason when the card has one: "This task's details did not load." in 14 / 23 `status-blocked-foreground`; 8 below it, "Open still leads to its page." in 14 / 23 `ink`; 20 below that, an outline _Try again_ (1px `ink-faint` inset edge, `ink-bright` label), 44 tall, that reads again. The footer stays | _Try again_ 36 tall | **adopted (MMR-873)** |
@@ -559,14 +559,12 @@ Rules:
   cache; a record with nothing cached shows the failed state, and reads again
   on reconnect. _Try again_ is a read, so it stays live offline. A seed's, a
   bundle's, and a stopped delivery's previews read nothing.
-- **A first paragraph is cut only at a sentence's end.** The first paragraph
-  is the description's first block that is not a heading or a thematic
-  break; the headings and breaks before it stay in the rest that "Show the
-  full description" opens. Its length is counted on its text without markup. Past 600 characters, about eight lines
-  at the drawer's width, it shows its whole sentences up to the last that
-  ends within 600, and at least its first sentence, whole. A sentence ends at `.`, `!`, or `?` before a space,
-  as `firstSentence` (`components/needs-you-deck-model.ts`) splits one. No
-  ellipsis is added; "Show the full description" follows.
+- **The description's first paragraph shows whole.** The first paragraph
+  is the description's first top-level block that is not a heading or a
+  thematic break, as the Markdown parser reads it (`lib/preview-text.ts`),
+  whatever its length; a long one scrolls with the body. The headings and
+  breaks before it stay in the rest that "Show the full description"
+  opens. A description of headings alone shows whole, with no disclosure.
 - **A capped sheet scrolls freely and rests clean at its end and on focus.**
   When the body runs past the 88% cap, it scrolls under the pinned bars by
   the rules of Sheets, panels, dialogs (`patterns/resting-body.ts`, which the

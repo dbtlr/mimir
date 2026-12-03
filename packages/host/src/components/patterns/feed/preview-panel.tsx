@@ -69,7 +69,7 @@ export type PreviewProse = 'lead' | 'body';
 /** A task's About block: its summary and its description's first paragraph, then the rest behind a disclosure. */
 export type PreviewAbout = {
   summary?: string;
-  /** The description's first paragraph, cut at a sentence's end past 600 characters, rendered at `prose`. */
+  /** The description's first paragraph, whole, rendered at `prose`. */
   opening?: (prose: PreviewProse) => ReactNode;
   /** The rest of the description, rendered as the Work tab renders it, which "Show the full description" opens. */
   rest?: ReactNode;

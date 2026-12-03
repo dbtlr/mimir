@@ -180,21 +180,19 @@ describe('a task’s preview reads its record', () => {
     expect(updates()).toStrictEqual(['30mBlocked', '1dCreated']);
   });
 
-  it('shows the summary and the first paragraph cut at a sentence, and the full description in place', async () => {
+  it('shows the summary and the long first paragraph whole, and the full description in place', async () => {
     serve();
     await openPreview();
     await within(panel()).findByRole('heading', { level: 3, name: 'About this task' });
     expect(
       within(panel()).getByText('A relative ceiling resolves against the handle.'),
     ).toBeVisible();
-    // Eight sentences of 87 characters: six end within 600, so the seventh waits for the disclosure.
-    expect(paragraph('Sentence 1').textContent).toBe(SENTENCES.slice(0, 6).join(' '));
-    expect(paragraph('Sentence 7')).not.toBeVisible();
+    // Eight sentences of 87 characters, 703 in all, show whole.
+    expect(paragraph('Sentence 1').textContent).toBe(SENTENCES.join(' '));
     expect(within(panel()).getByText('The second paragraph.')).not.toBeVisible();
     await userEvent.click(
       within(panel()).getByRole('button', { name: 'Show the full description' }),
     );
-    expect(paragraph('Sentence 7')).toBeVisible();
     expect(within(panel()).getByText('The second paragraph.')).toBeVisible();
     expect(within(panel()).getByRole('button', { name: 'Show less' })).toBeVisible();
   });

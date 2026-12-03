@@ -3540,16 +3540,12 @@ delivery's.
   than a skeleton that never ends, and the read runs again on reconnect, as
   every read does. _Try again_ is a read, not a write, so it stays live
   offline.
-- **A first paragraph is cut only at a sentence's end.** The first paragraph
-  is the description's first block that is not a heading or a thematic
-  break; the headings and breaks before it stay in the rest that "Show the
-  full description" opens. Counted on its text
-  without markup, a first paragraph longer than 600 characters, about eight
-  lines at the drawer's width, shows its whole sentences up to the last one
-  that ends within 600. A first sentence longer than 600 shows whole. A sentence ends at `.`, `!`, or `?`
-  followed by a space, the split `firstSentence` in
-  `components/needs-you-deck-model.ts` makes. No ellipsis is added: "Show
-  the full description" says that more follows. The disclosure opens at
+- **The description's first paragraph shows whole.** The first paragraph is
+  the description's first top-level block, as the console's Markdown parser
+  reads it, that is not a heading or a thematic break, whatever its length;
+  a long one scrolls with the body. The headings and breaks before it stay
+  in the rest that "Show the full description" opens, and a description of
+  headings alone shows whole, with no disclosure. The disclosure opens at
   once, with no height animation, as a day fold does (§8).
 - **Focus inside the drawer is the modal Drawer's, at every width.** Opening
   moves focus to the title (`tabindex="-1"`), so a screen reader announces
@@ -3630,8 +3626,10 @@ happen:
 - **A link to the record's page for the full description:** a second route
   to where Open leads. The disclosure opens the rest in place.
 - **Cutting the description by a line count:** a line count can end
-  mid-sentence. The first paragraph shows whole and is cut only at a
-  sentence's end.
+  mid-sentence. The first paragraph shows whole.
+- **Cutting a long first paragraph at a sentence's end within 600
+  characters:** finding a sentence's end in Markdown source needs an inline
+  parser of its own, and the body scrolls.
 - **Lifting the selected card above the dim:** the drawer may cover the
   card, and its header names the record.
 - **A second scrim colour for the light theme:** each theme keeps one scrim
