@@ -1,11 +1,11 @@
 import type { DecisionHistory, DecisionView } from '@mimir/contract';
 import type { Kysely } from 'kysely';
 
-import { assertBoardActive } from '../archive-lock';
 import { carriesNoDetail, optionDetailsFault } from '../decisions/option-details';
 import type { DecisionStore } from '../decisions/store';
 import { invariant, notFound, validation } from '../errors';
 import type { ExportedDecision } from '../export';
+import { lockActiveBoard } from './archive-lock';
 import { inLists, insertBatched } from './batch';
 import type { StoreDialect } from './dialect';
 import type { DB, Executor, DecisionTable } from './schema';
@@ -246,13 +246,8 @@ export function createSqlDecisionStore(db: Kysely<DB>, dialect: StoreDialect): D
     create: (prepare) =>
       dialect.write(db, async (tx) => {
         const value = await prepare(createSqlWriter(tx, dialect));
-        const project = await tx
-          .selectFrom('project')
-          .selectAll()
-          .where('key', '=', value.project_key)
-          .executeTakeFirst();
-        assertBoardActive(project, value.project_key);
-        const seq = (project?.last_decision_seq ?? 0) + 1;
+        const project = await lockActiveBoard(tx, value.project_key);
+        const seq = project.last_decision_seq + 1;
         if (seq > 2147483647) {
           throw validation('decision ids exhausted');
         }
@@ -331,10 +326,7 @@ export function createSqlDecisionStore(db: Kysely<DB>, dialect: StoreDialect): D
         if (!prior) {
           throw notFound(`${id} doesn't exist`);
         }
-        assertBoardActive(
-          await createSqlWriter(tx, dialect).loadProject(prior.project_key),
-          prior.project_key,
-        );
+        await lockActiveBoard(tx, prior.project_key);
         if (prior.lifecycle !== 'provisional') {
           throw validation(
             `${id} is ${prior.lifecycle}; this decision refuses every write`,

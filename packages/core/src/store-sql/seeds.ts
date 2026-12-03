@@ -1,7 +1,7 @@
 import type { HistoryEntry } from '@mimir/contract';
 import type { Kysely, Transaction } from 'kysely';
 
-import { notFound, projectNotFound, validation } from '../errors';
+import { notFound, validation } from '../errors';
 import type { ExportedSeed } from '../export';
 import { renderSeedRef } from '../ids';
 import type { SeedRecord, SeedStore } from '../seeds/store';
@@ -12,6 +12,7 @@ import {
   seedEdgesHint,
 } from '../seeds/store';
 import { now } from '../time';
+import { lockActiveBoard } from './archive-lock';
 import { inLists, insertBatched } from './batch';
 import type { StoreDialect } from './dialect';
 import { storedProse } from './prose';
@@ -193,15 +194,13 @@ export function createSqlSeedStore(db: Kysely<DB>, dialect: StoreDialect): SeedS
 
     async create(input) {
       return dialect.write(db, async (tx) => {
+        await lockActiveBoard(tx, input.key);
         const allocated = await tx
           .updateTable('project')
           .set((eb) => ({ last_seed_seq: eb('last_seed_seq', '+', 1) }))
           .where('key', '=', input.key)
           .returning('last_seed_seq')
-          .executeTakeFirst();
-        if (allocated === undefined) {
-          throw projectNotFound(input.key);
-        }
+          .executeTakeFirstOrThrow();
         const seq = allocated.last_seed_seq;
         const timestamp = now();
         const description = storedProse(input.description);
@@ -240,6 +239,7 @@ export function createSqlSeedStore(db: Kysely<DB>, dialect: StoreDialect): SeedS
 
     async germinate(key, seq, nodeStem) {
       await dialect.write(db, async (tx) => {
+        await lockActiveBoard(tx, key);
         const row = await mutableRow(tx, key, seq);
         assertLiveSeed(
           row.id,
@@ -335,6 +335,7 @@ export function createSqlSeedStore(db: Kysely<DB>, dialect: StoreDialect): SeedS
 
     async patch(key, seq, patch) {
       await dialect.write(db, async (tx) => {
+        await lockActiveBoard(tx, key);
         const row = await mutableRow(tx, key, seq);
         assertLiveSeed(
           row.id,
@@ -362,6 +363,7 @@ export function createSqlSeedStore(db: Kysely<DB>, dialect: StoreDialect): SeedS
 
     async transition(key, seq, to, reason) {
       await dialect.write(db, async (tx) => {
+        await lockActiveBoard(tx, key);
         const row = await mutableRow(tx, key, seq);
         if (!canTransitionSeed(row.lifecycle, to)) {
           throw validation(`a seed cannot move ${row.lifecycle} → ${to}`, seedEdgesHint());
