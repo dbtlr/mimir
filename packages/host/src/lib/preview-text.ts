@@ -91,11 +91,18 @@ export function splitDescription(description: string | null | undefined): {
   if (start === undefined || end === undefined) {
     return { opening: description.trim() };
   }
-  const definitions = blocks
-    .filter(isDefinition)
-    .map((node) => description.slice(node.position?.start.offset, node.position?.end.offset));
-  // Definitions go before the opening: after it, an opening that ends in an unclosed fence would swallow them.
-  const opening = [...definitions, description.slice(start, end)].join('\n\n');
+  // Definitions keep their source order around the opening, so the first definition of a label
+  // still wins, an opening that ends in an unclosed fence swallows none, and a later footnote
+  // definition never takes an indented opening as its continuation.
+  const definitions = blocks.filter(isDefinition);
+  const sourceOf = (node: Root['children'][number]) =>
+    description.slice(node.position?.start.offset, node.position?.end.offset);
+  const before = (node: Root['children'][number]) => (node.position?.start.offset ?? 0) < start;
+  const opening = [
+    ...definitions.filter(before).map(sourceOf),
+    description.slice(start, end),
+    ...definitions.filter((node) => !before(node)).map(sourceOf),
+  ].join('\n\n');
   if (!blocks.some((node) => node !== first && !isDefinition(node))) {
     return { opening };
   }

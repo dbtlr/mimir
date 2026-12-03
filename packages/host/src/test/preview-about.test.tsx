@@ -70,6 +70,20 @@ describe('aboutOf renders a description’s opening and rest as the whole render
     expect(opening).not.toContain('After.');
   });
 
+  it('resolves a label by its first definition, as the whole description does', () => {
+    const description = '> See the [guide].\n>\n> [guide]: /first\n\nMore.\n\n[guide]: /second';
+    expect(whole(description)).toContain('href="/first"');
+    const { opening } = split(description);
+    expect(opening).toContain('href="/first"');
+    expect(opening).not.toContain('/second');
+  });
+
+  it('shows an indented code opening as code when a footnote definition follows it', () => {
+    const { opening } = split('    code\n\nText.[^1]\n\n[^1]: A note.');
+    expect(opening).toContain('<pre');
+    expect(opening).toContain('code');
+  });
+
   it('keeps no rest when what follows the opening is definitions alone', () => {
     const { opening, rest } = split('Read the [guide].\n\n[guide]: https://example.test');
     expect(opening).toContain('<a href="https://example.test"');

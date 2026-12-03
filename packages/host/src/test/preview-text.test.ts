@@ -95,14 +95,21 @@ describe('splitDescription', () => {
     });
   });
 
-  it('opens past leading definitions and carries every definition ahead of the opening', () => {
+  it('opens past leading definitions and carries every definition in its source order', () => {
     expect(
       splitDescription(
         '[d]: https://x.test\n\nShip [it][d].[^1]\n\nThen measure.\n\n[^1]: A note.',
       ),
     ).toStrictEqual({
-      opening: '[d]: https://x.test\n\n[^1]: A note.\n\nShip [it][d].[^1]',
+      opening: '[d]: https://x.test\n\nShip [it][d].[^1]\n\n[^1]: A note.',
       rest: '[d]: https://x.test\n\nThen measure.\n\n[^1]: A note.',
+    });
+  });
+
+  it('keeps a later footnote definition after an indented opening, which it would otherwise swallow', () => {
+    expect(splitDescription('    code\n\nText.[^1]\n\n[^1]: A note.')).toStrictEqual({
+      opening: '    code\n\n[^1]: A note.',
+      rest: 'Text.[^1]\n\n[^1]: A note.',
     });
   });
 
