@@ -95,12 +95,22 @@ function factValue(fact: NeedsYouFact): ReactNode {
 }
 
 /**
- * A task's parent: its ID, then its title from the task's record, which the
- * preview has read before it shows its facts. It reads the cache alone.
+ * A task's parent: its ID then its title, both from the task's record, which
+ * the preview has read before it shows its facts, so a task moved since the
+ * feed row was read never pairs the row's parent ID with the record's parent
+ * title. Before the record is read, the row's ID alone. It reads the cache alone.
  */
 function ParentRelation({ id, task }: { id: string; task: string }) {
-  const title = useQuery({ ...nodeQuery(task), enabled: false }).data?.home?.parentTitle;
-  return <PreviewRelation id={id} {...(title == null ? {} : { title })} />;
+  const home = useQuery({ ...nodeQuery(task), enabled: false }).data?.home;
+  if (home?.parentId == null) {
+    return <PreviewRelation id={id} />;
+  }
+  return (
+    <PreviewRelation
+      id={home.parentId}
+      {...(home.parentTitle == null ? {} : { title: home.parentTitle })}
+    />
+  );
 }
 
 /** A card's feed-card content: its lead, ID, project, age, title, and detail. */

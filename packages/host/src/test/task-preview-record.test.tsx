@@ -109,6 +109,16 @@ async function openPreview({
   return { ...rendered, client };
 }
 
+/** LM-708's needs-you card, blocked, its feed row naming LM-700 as its parent. */
+function reparentedCard() {
+  const row = needsYouRow({ id: 'LM-708', parent: 'LM-700', status: 'blocked' }, 'blocked');
+  const [card] = needsYouCards(report([row]));
+  if (card === undefined) {
+    throw new Error('no card');
+  }
+  return card;
+}
+
 const panel = () => screen.getByRole('dialog');
 /** The rendered paragraph in the drawer that starts with `start`. */
 const paragraph = (start: string) =>
@@ -234,6 +244,40 @@ describe('a task’s preview reads its record', () => {
       .mocked(getNode)
       .mock.calls.filter(([options]) => options.data.facets?.includes('home') === true);
     expect(reads).toHaveLength(1);
+  });
+
+  it('names a reparented task’s parent by the ID and title its record gives, not the row’s ID', async () => {
+    serve(
+      task({
+        home: {
+          parentId: 'LM-701',
+          parentOpenEnded: false,
+          parentTitle: 'Plugins read their config through the handle',
+          projectKey: 'LM',
+        },
+      }),
+    );
+    // The feed row still names the parent the task had before it moved.
+    const card = reparentedCard();
+    stubViewport('desktop');
+    await renderInRouter(
+      <FeedPreview preview={() => ({ ...needsYouPreview(card) })}>
+        <FeedCard previewKey="LM-708" lead={<span>Blocked</span>} title={card.title} />
+      </FeedPreview>,
+      new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: card.title }));
+    const parent = await within(panel()).findByText('Parent');
+    expect(parent.nextElementSibling?.textContent).toBe(
+      'LM-701 Plugins read their config through the handle',
+    );
+  });
+
+  it('names a task’s parent by the row’s ID alone before its record is read', async () => {
+    const fact = needsYouPreview(reparentedCard()).facts?.find(({ label }) => label === 'Parent');
+    await renderInRouter(<dd data-testid="parent">{fact?.value}</dd>, new QueryClient());
+    expect(screen.getByTestId('parent').textContent).toBe('LM-700');
+    expect(vi.mocked(getNode)).not.toHaveBeenCalled();
   });
 
   it('reads with the record page’s own queries, so Open lands on a page already loaded', async () => {
