@@ -350,11 +350,27 @@ header, footer, edges, and phone height: see Feed blocks, Preview panel.
   whose first field is a Choice already set (a seed's Kind) opens on the
   field the operator fills next.
 
+### The Walkthrough
+
+The Walkthrough covers the whole console, so it has no sheet edges. Its fixed
+top and each screen's bar stay put while the screen's body scrolls (ADR 0019,
+MMR-703 and MMR-875 refinements).
+
+| Where | Phone (< 768) | Desktop (≥ 768) | Mark |
+| --- | --- | --- | --- |
+| Fixed top | the header on `well-950`: 12 top and bottom, 20 sides, the close's 44 target. On a screen with steps the segmented bar is inside it: 4 tall, 12 below the title row, 12 above the `line` hairline that closes the fixed top | the header alone, 24 sides, the close's 36 target, the `line` hairline under it; the progress reads as text, "2 of 5" | **adopted (MMR-875)**: the bar sat under the header's hairline, on the body's surface |
+| Body | 24 top, 32 bottom, 20 sides | 32 top, 40 bottom, 48 sides, one 600 column | existing |
+| An option's detail | 4 under its option's text: 13 / 20 `ink-dim`, whole at every width, never clamped, with no control to open it; its line breaks show | the same, at the meta measure: 440, `text-wrap: pretty` | **adopted (MMR-875)**: it clamped to 2 lines (3 on desktop) until its option was selected |
+| Scroll cue | once the body has scrolled, the fixed top takes the pinned header's shadow. While the body runs on below the bar, the bar's hairline steps from `line` to `ink-ghost` in dark and `line-bright` in light, and its top edge takes the same shadow. A body that fits shows neither | same | **adopted (MMR-875)**: `useScrollCue`, as the preview panel |
+
+Selecting an option changes its radio and its text's ink and nothing else, so
+no row moves under a thumb.
+
 ### Toast (the Notice)
 
 | Where | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |
-| Place | top, 8 below the app bar's bottom hairline, 14 from the sides, the phone page's gutter, so its edges line up with the cards below it; it never covers the bar or sits on its hairline. While a Walkthrough covers the console, 8 below the layer's header instead | bottom left on the content column's 20 gutter: 20 from the content area's left edge (past the sidebar when it shows) and 20 above the content area's bottom edge, past the version footer's strip, 356 wide | **adopted (MMR-743)**: `NoticeHost` places it from the bar and footer heights the shell measures, `--top-bar-height` and `--version-footer-height`; an open Walkthrough sets `--layer-top-bar-height` from its header (MMR-744) |
+| Place | top, 8 below the app bar's bottom hairline, 14 from the sides, the phone page's gutter, so its edges line up with the cards below it; it never covers the bar or sits on its hairline. While a Walkthrough covers the console, 8 below the layer's fixed top instead | bottom left on the content column's 20 gutter: 20 from the content area's left edge (past the sidebar when it shows) and 20 above the content area's bottom edge, past the version footer's strip, 356 wide | **adopted (MMR-743)**: `NoticeHost` places it from the bar and footer heights the shell measures, `--top-bar-height` and `--version-footer-height`; an open Walkthrough sets `--layer-top-bar-height` from its fixed top (MMR-744), which holds a phone's segmented bar (MMR-875) |
 | Surface | `well-850`, 8 radius, and an edge brighter than a card's `line`: in dark a 1px `ink-ghost` edge (about 2.5:1), since tone and edge alone carry it; in light a 1px `line-bright` edge with the menu's drop (`0 8px 24px`, `#17242f` at 12%) plus a 2px contact shadow (`0 2px 6px`, at 10%). The overlay ramp's 48px drop washed out the card under it, so the light shadow is the menu's | same | **adopted (MMR-743)**: today `well-900` (the page's own fill) with `shadow-2xl` |
 | Padding | 4 around the action, 16 before the text | same | **adopted (MMR-743)** |
 | Text | 14 / 20 ink; the record's name ink-bright 600 | same | **adopted (MMR-743)** |
