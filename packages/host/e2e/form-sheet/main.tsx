@@ -184,7 +184,11 @@ const ANSWERS =
       ]
     : [
         { label: 'Keep the rail', value: 'keep' },
-        { detail: 'Drops the rail and its tests.', label: 'Remove it on desktop', value: 'remove' },
+        {
+          detail: 'Drops the rail\nand its tests.',
+          label: 'Remove it on desktop',
+          value: 'remove',
+        },
         { label: 'Something else', value: 'custom' },
       ];
 

@@ -314,6 +314,21 @@ for (const viewport of VIEWPORTS) {
       }
     });
 
+    test('shows a detail’s line break', async ({ page }) => {
+      await page.goto(`${harness.origin}?form=walkthrough`);
+      await settled(page, viewport);
+      // "Drops the rail", a break, "and its tests.": two 20px lines of words that fit on one.
+      const height = await page
+        .getByRole('radio', { name: 'Remove it on desktop' })
+        .evaluate(
+          (radio) =>
+            document
+              .getElementById(radio.getAttribute('aria-describedby') ?? '')!
+              .getBoundingClientRect().height,
+        );
+      expect(height).toBe(40);
+    });
+
     test('selecting an option moves no row', async ({ page }) => {
       await page.goto(`${harness.origin}?form=walkthrough&details=long`);
       await settled(page, viewport);
