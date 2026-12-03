@@ -158,6 +158,13 @@ const PREVIEWS: Record<string, Preview> = {
     record: taskRecord('MMR-11'),
     title: 'A task whose details fail',
   },
+  'MMR-13': {
+    id: 'MMR-13',
+    lead: <StatusBadge status="in_progress" />,
+    open: nodeLink('MMR-13'),
+    record: (blocks) => blocks({ state: 'loading' }),
+    title: 'A task whose details are loading',
+  },
   'MMR-12': {
     action: { label: 'Answer…', name: 'Answer MMR-12', onAction: () => undefined },
     id: 'MMR-12',
@@ -266,6 +273,12 @@ function FeedPage() {
               id="MMR-12"
               title="Access profile log lines repeat on management config reads and writes"
             />
+            <FeedCard
+              previewKey="MMR-13"
+              lead={<StatusBadge status="in_progress" />}
+              id="MMR-13"
+              title="A task whose details are loading"
+            />
           </CardGrid>
         </FeedPreview>
       </div>
@@ -303,7 +316,8 @@ const router = createRouter({
  * with Retry, which counts its presses on the body's `data-retried`. A press
  * on the card's own Start counts on the main's `data-presses`
  * (e2e/preview-drawer.test.ts). Three task cards read their records, which
- * the cache holds for two of them (e2e/preview-record.test.ts). A card's ID
+ * the cache holds for two of them, and a fourth's read never answers
+ * (e2e/preview-record.test.ts). A card's ID
  * link lands on a stand-in record page that names the record, and the short
  * preview's card shows a project's name and an age (e2e/card-id-link.test.ts).
  */

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
+import { contrast, paintedAt } from './color';
 import { serveHarness } from './form-sheet/serve';
 import type { Harness } from './form-sheet/serve';
 
@@ -182,6 +183,26 @@ test.describe('the disclosure', () => {
         'aria-expanded',
         'true',
       );
+    });
+  }
+});
+
+test.describe('the loading bars', () => {
+  for (const theme of ['dark', 'light'] as const) {
+    test(`read as loading on the drawer in ${theme}: at least 1.5:1, quieter than text`, async ({
+      page,
+    }) => {
+      // The shell's theme follows the system's.
+      await page.emulateMedia({ colorScheme: theme });
+      await openFeed(page);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const drawer = await openPreview(page, 'A task whose details are loading');
+      const bar = await boxOf(drawer.locator('[data-slot="preview-loading"] [aria-hidden]').nth(1));
+      const fill = await paintedAt(page, bar.x + bar.width / 2, bar.y + bar.height / 2);
+      const ground = await paintedAt(page, bar.x + bar.width / 2, bar.y - 6);
+      const ratio = contrast(fill, ground);
+      expect(ratio).toBeGreaterThanOrEqual(1.5);
+      expect(ratio).toBeLessThan(3);
     });
   }
 });
