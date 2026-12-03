@@ -4,7 +4,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { annotationsQuery, nodeQuery } from '../api/node-queries';
-import { plainText, previewEntries, splitDescription } from '../lib/task-preview';
+import { plainText, previewEntries, splitDescription } from '../lib/preview-text';
 import { ago, relativeTime } from '../lib/time';
 import { buildFeed, describeTransition, sessionIdentity } from '../lib/timeline';
 import type { FeedItem, HistoryEntry, NodeAnnotation } from '../lib/timeline';

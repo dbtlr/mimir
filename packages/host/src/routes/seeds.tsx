@@ -27,6 +27,7 @@ import { SeedFilterSheet } from '../components/seed-filter-sheet';
 import { SeedKindChip } from '../components/seed-kind-chip';
 import { PlusIcon } from '../components/ui/icons';
 import { Skeleton } from '../components/ui/skeleton';
+import { wholeSentences } from '../lib/preview-text';
 import { seedLink } from '../lib/record-url';
 import { SEED_LANE_LABEL, groupSeedsByLane, laneOf } from '../lib/seed-lanes';
 import {
@@ -37,7 +38,6 @@ import {
   seedsMatching,
 } from '../lib/seed-list';
 import type { SeedListSearch, SeedShow } from '../lib/seed-list';
-import { wholeSentences } from '../lib/task-preview';
 import { ago, relativeTime } from '../lib/time';
 import { useSearchText } from '../lib/use-search-text';
 import { seedsRoute } from '../router';

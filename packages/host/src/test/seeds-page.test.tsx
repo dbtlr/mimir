@@ -160,7 +160,8 @@ describe('seedsPage (the Seeds list, MMR-725)', () => {
     mockApi([
       seedIn('untriaged', {
         id: 'MMR-s1',
-        lede: 'The list jumps on every refetch. It loses the place the operator was reading at…',
+        // The Engine cuts a lede at its 240 budget, at a word, and marks the cut with "…".
+        lede: `The list jumps on every refetch. ${'It loses the place the operator was reading and '.repeat(5).slice(0, 206)}…`,
         title: 'Scroll snaps to top',
       }),
     ]);

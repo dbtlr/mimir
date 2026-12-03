@@ -1,10 +1,10 @@
 import type { FeedItem } from './timeline';
 
 /*
- * What a task's preview shows of its record (ADR 0019, MMR-873 refinement;
- * DESIGN.md, Preview panel): the note that leads, the earlier updates, and
- * where the description's first paragraph is cut. Plain data; the preview's
- * feature renders it.
+ * The text a feed card's preview shows (ADR 0019, MMR-720 and MMR-873
+ * refinements; DESIGN.md, Preview panel): a task's leading note and earlier
+ * updates, where its description's opening is cut, and a seed's lede ended at
+ * a whole sentence. Plain data; the preview's feature renders it.
  */
 
 /** A first paragraph longer than this many characters of text is cut at a sentence's end. */
@@ -13,11 +13,21 @@ export const OPENING_LIMIT = 600;
 /** The earlier updates a preview lists at most. */
 export const PREVIEW_UPDATES = 4;
 
-/** A sentence's end: just past its `.`, `!`, or `?`, in the source and in its text without markup. */
-type SentenceEnd = { source: number; text: number };
+/**
+ * A sentence's end: just past its `.`, `!`, or `?`, in the source and in its
+ * text without markup, and whether an emphasis opened before it is still open.
+ */
+type SentenceEnd = { source: number; text: number; inEmphasis: boolean };
 
-/** A link or image, `[text](url)` or `![alt](url "title")`: its text counts, its URL does not. */
-const LINK = /!?\[([^\]]*)\]\([^)\s]*(?:\s+"[^"]*")?\)/uy;
+/**
+ * A link or image, `[text](url)` or `![alt](url "title")`: its text counts, its
+ * URL does not. Its text holds no bracket, so the scan from one `[` stops at
+ * the next bracket and reading stays linear in the source.
+ */
+const LINK = /!?\[([^[\]]*)\]\([^)\s]*(?:\s+"[^"]*")?\)/uy;
+
+/** A code span's or fenced block's opening run: backticks, or three or more tildes. */
+const CODE_RUN = /`+|~{3,}/uy;
 
 const WORD = /[\p{L}\p{N}]/u;
 
@@ -34,13 +44,16 @@ function isEmphasis(source: string, index: number): boolean {
 
 /**
  * Reads inline markdown as its text: emphasis markers and link URLs go, code
- * spans keep their text, and an escape keeps the character it escapes. A
- * sentence ends at `.`, `!`, or `?` before whitespace, as `firstSentence`
- * splits one, never inside a code span or a link's text.
+ * spans and fenced blocks (backtick or `~~~`) keep their text, and an escape
+ * keeps the character it escapes. A sentence ends at `.`, `!`, or `?` before
+ * whitespace, as `firstSentence` splits one, never inside a code span, a fence,
+ * or a link's text. An emphasis run closes the open run it repeats (`**` the
+ * last `**`), else opens one.
  */
 function readInline(source: string): { text: string; ends: SentenceEnd[] } {
   let text = '';
   const ends: SentenceEnd[] = [];
+  const emphasis: string[] = [];
   let index = 0;
   while (index < source.length) {
     const char = source.charAt(index);
@@ -49,14 +62,12 @@ function readInline(source: string): { text: string; ends: SentenceEnd[] } {
       index += 2;
       continue;
     }
-    if (char === '`') {
-      const run = /`+/uy;
-      run.lastIndex = index;
-      const fence = run.exec(source)?.[0] ?? '`';
+    CODE_RUN.lastIndex = index;
+    const fence = CODE_RUN.exec(source)?.[0];
+    if (fence !== undefined) {
       const close = source.indexOf(fence, index + fence.length);
-      const end = close === -1 ? index + fence.length : close + fence.length;
       text += close === -1 ? fence : source.slice(index + fence.length, close);
-      index = end;
+      index = close === -1 ? index + fence.length : close + fence.length;
       continue;
     }
     LINK.lastIndex = index;
@@ -67,13 +78,23 @@ function readInline(source: string): { text: string; ends: SentenceEnd[] } {
       continue;
     }
     if (isEmphasis(source, index)) {
-      index += 1;
+      let end = index + 1;
+      while (source[end] === char && isEmphasis(source, end)) {
+        end += 1;
+      }
+      const run = source.slice(index, end);
+      if (emphasis.at(-1) === run) {
+        emphasis.pop();
+      } else {
+        emphasis.push(run);
+      }
+      index = end;
       continue;
     }
     text += char;
     index += 1;
     if ('.!?'.includes(char) && /\s/u.test(source.charAt(index))) {
-      ends.push({ source: index, text: text.length });
+      ends.push({ inEmphasis: emphasis.length > 0, source: index, text: text.length });
     }
   }
   return { ends, text };
@@ -83,7 +104,8 @@ function readInline(source: string): { text: string; ends: SentenceEnd[] } {
  * A paragraph cut at a sentence's end (DESIGN.md, Preview panel, Rules): one
  * of `limit` characters of text or fewer shows whole; a longer one shows its
  * whole sentences up to the last that ends within `limit`, and at least its
- * first sentence. `rest` is what the cut leaves for "Show the full
+ * first sentence. A cut that would leave an emphasis open is not made: the
+ * paragraph shows whole. `rest` is what the cut leaves for "Show the full
  * description". No ellipsis is added.
  */
 export function cutAtSentence(
@@ -96,7 +118,7 @@ export function cutAtSentence(
     return { shown: source };
   }
   const end = ends.findLast((each) => each.text <= limit) ?? ends[0];
-  if (end === undefined) {
+  if (end === undefined || end.inEmphasis) {
     return { shown: source };
   }
   return { rest: source.slice(end.source).trim(), shown: source.slice(0, end.source) };
@@ -124,11 +146,51 @@ function firstBlock(markdown: string): { first: string; after: string } {
   return { after: '', first: markdown };
 }
 
+/** A line that is a heading on its own (ATX, `## Objective`) or a thematic break (`---`, `***`, `___`). */
+const HEADING_OR_BREAK =
+  /^ {0,3}(?:#{1,6}(?:[ \t]|$)|(?:-[ \t]*){3,}$|(?:\*[ \t]*){3,}$|(?:_[ \t]*){3,}$)/u;
+
+/** A setext heading's underline, under its text's lines. */
+const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-+)[ \t]*$/u;
+
 /**
- * A description as a preview's About block shows it: its first paragraph,
- * cut at a sentence's end past 600 characters of text, then the rest, which
- * "Show the full description" opens in place. Empty when there is no
- * description.
+ * Where a description's opening starts: past its leading headings (ATX or
+ * setext), thematic breaks, and blank lines. A line index.
+ */
+function openingLine(lines: readonly string[]): number {
+  let index = 0;
+  while (index < lines.length) {
+    const line = lines[index] ?? '';
+    if (line.trim() === '' || HEADING_OR_BREAK.test(line)) {
+      index += 1;
+      continue;
+    }
+    if (FENCE.test(line) || BLOCK_MARKER.test(line)) {
+      return index;
+    }
+    // A run of text lines is a setext heading when an underline ends it.
+    let end = index;
+    while (
+      end < lines.length &&
+      (lines[end] ?? '').trim() !== '' &&
+      !SETEXT_UNDERLINE.test(lines[end] ?? '')
+    ) {
+      end += 1;
+    }
+    if (end === lines.length || !SETEXT_UNDERLINE.test(lines[end] ?? '')) {
+      return index;
+    }
+    index = end + 1;
+  }
+  return index;
+}
+
+/**
+ * A description as a preview's About block shows it: its opening, the first
+ * block that is not a heading or a thematic break, cut at a sentence's end
+ * past 600 characters of text; then the rest in its order, the headings and
+ * breaks before the opening included, which "Show the full description"
+ * opens in place. Empty when there is no description.
  */
 export function splitDescription(description: string | null | undefined): {
   opening?: string;
@@ -138,20 +200,41 @@ export function splitDescription(description: string | null | undefined): {
   if (markdown === '') {
     return {};
   }
-  const { first, after } = firstBlock(markdown);
+  const lines = markdown.split('\n');
+  const start = openingLine(lines);
+  const before = lines.slice(0, start).join('\n').trim();
+  const { first, after } = firstBlock(lines.slice(start).join('\n'));
+  if (first.trim() === '') {
+    return { rest: markdown };
+  }
   const { shown, rest } = cutAtSentence(first);
-  const remainder = [rest ?? '', after].filter((part) => part !== '').join('\n\n');
+  const remainder = [before, rest ?? '', after].filter((part) => part !== '').join('\n\n');
   return remainder === '' ? { opening: shown } : { opening: shown, rest: remainder };
 }
 
 /**
- * A lede the Engine cut at its budget, which ends in "…", ends at its last
- * whole sentence instead, so a preview never shows half a sentence (DESIGN.md,
- * Preview panel, Text after the reason). Undefined when no sentence is whole;
- * a lede that was not cut is kept as it is.
+ * The Engine's lede budget in characters, its "…" included: `SEED_LEDE_BUDGET`
+ * in `packages/core/src/seeds/lede.ts`, which the console's bundle cannot
+ * import.
+ */
+const LEDE_BUDGET = 240;
+
+/**
+ * The most a cut lede falls short of the budget: the Engine cuts at the last
+ * space within it, dropping the part of a word that ran past it.
+ */
+const LEDE_CUT_WORD = 30;
+
+/**
+ * A lede the Engine cut at its budget ends at its last whole sentence
+ * instead, so a preview never shows half a sentence (DESIGN.md, Preview
+ * panel, Text after the reason). The Engine cuts only text longer than the
+ * budget, at a word, and marks the cut with "…", so a cut lede ends in "…"
+ * within a word of the budget; a shorter lede, its author's "…" included, is
+ * kept as it is. Undefined when no sentence of a cut lede is whole.
  */
 export function wholeSentences(lede: string): string | undefined {
-  if (!lede.endsWith('…')) {
+  if (!lede.endsWith('…') || lede.length <= LEDE_BUDGET - LEDE_CUT_WORD) {
     return lede;
   }
   const cut = lede.slice(0, -1);

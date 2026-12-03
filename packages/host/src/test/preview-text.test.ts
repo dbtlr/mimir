@@ -6,13 +6,13 @@ import {
   previewEntries,
   splitDescription,
   wholeSentences,
-} from '../lib/task-preview';
+} from '../lib/preview-text';
 import type { FeedItem } from '../lib/timeline';
 
 /*
- * What a task's preview shows of its record (ADR 0019, MMR-873 refinement):
- * which notes lead or become update rows, and where a description's first
- * paragraph is cut.
+ * The text a feed card's preview shows (ADR 0019, MMR-720 and MMR-873
+ * refinements): which notes lead or become update rows, where a description's
+ * first paragraph is cut, and where a seed's lede ends.
  */
 
 /** A sentence of `length` characters of text, its full stop included. */
@@ -59,6 +59,19 @@ describe('cutAtSentence', () => {
     expect(cutAtSentence(`${asks} ${says} ${more}`)).toStrictEqual({
       rest: more,
       shown: `${asks} ${says}`,
+    });
+  });
+
+  it('shows the paragraph whole when the cut would leave an emphasis open', () => {
+    const paragraph = `**${[sentence(300), sentence(299), sentence(100, 'b')].join(' ')}** After.`;
+    expect(cutAtSentence(paragraph)).toStrictEqual({ shown: paragraph });
+  });
+
+  it('still cuts after an emphasis that closes before the cut', () => {
+    const sentences = [`*${sentence(300)}*`, sentence(250, 'b'), sentence(100, 'c')];
+    expect(cutAtSentence(sentences.join(' '))).toStrictEqual({
+      rest: sentences[2],
+      shown: sentences.slice(0, 2).join(' '),
     });
   });
 
@@ -116,21 +129,99 @@ describe('splitDescription', () => {
       rest: 'After.',
     });
   });
+
+  it('opens past a leading heading on the first paragraph, and keeps the heading in the rest', () => {
+    expect(splitDescription('## Objective\n\nShip the drawer. It covers the page.')).toStrictEqual({
+      opening: 'Ship the drawer. It covers the page.',
+      rest: '## Objective',
+    });
+  });
+
+  it('skips leading headings and thematic breaks, whether or not a blank line follows them', () => {
+    expect(
+      splitDescription('# Plan\n## Objective\n***\nShip the drawer.\n\n## Acceptance\n\n- Done.'),
+    ).toStrictEqual({
+      opening: 'Ship the drawer.',
+      rest: '# Plan\n## Objective\n***\n\n## Acceptance\n\n- Done.',
+    });
+  });
+
+  it('skips a leading setext heading', () => {
+    expect(splitDescription('Objective\n---------\n\nShip the drawer.')).toStrictEqual({
+      opening: 'Ship the drawer.',
+      rest: 'Objective\n---------',
+    });
+  });
+
+  it('opens on a first block that is a list or a quote', () => {
+    expect(splitDescription('## Steps\n\n- Ship it.\n- Measure it.')).toStrictEqual({
+      opening: '- Ship it.\n- Measure it.',
+      rest: '## Steps',
+    });
+    expect(splitDescription('> Quoted first.\n\nAfter.')).toStrictEqual({
+      opening: '> Quoted first.',
+      rest: 'After.',
+    });
+  });
+
+  it('has no opening when the description is headings alone', () => {
+    expect(splitDescription('## Objective\n\n---')).toStrictEqual({
+      rest: '## Objective\n\n---',
+    });
+  });
+
+  it('never cuts inside a ~~~ fence, as inside a backtick fence', () => {
+    const body = `${sentence(400)} ${sentence(400, 'b')}`;
+    for (const mark of ['```', '~~~']) {
+      const fence = `${mark}\n${body}\n${mark}`;
+      expect(splitDescription(`${fence}\n\nAfter.`)).toStrictEqual({
+        opening: fence,
+        rest: 'After.',
+      });
+    }
+  });
+
+  it('reads 40,000 unclosed brackets in well under a second', () => {
+    for (const source of ['[a '.repeat(40_000), `${'['.repeat(40_000)}]`]) {
+      const started = performance.now();
+      splitDescription(source);
+      expect(performance.now() - started).toBeLessThan(250);
+    }
+  });
 });
+
+/** A lede the Engine cut at its 240 budget: `whole`, then an unfinished sentence, then "…". */
+function cutLede(whole: string): string {
+  return `${`${whole} ${'and then more '.repeat(30)}`.slice(0, 239)}…`;
+}
 
 describe('wholeSentences', () => {
   it('keeps a lede that was not cut', () => {
     expect(wholeSentences('One sentence. And a fragment')).toBe('One sentence. And a fragment');
   });
 
-  it('drops a cut lede’s unfinished sentence and its ellipsis', () => {
-    expect(wholeSentences('First one. Second one! The third was cut…')).toBe(
-      'First one. Second one!',
+  it('keeps a short lede its author ended with an ellipsis', () => {
+    expect(wholeSentences('Maybe revisit the retry budget once the queue settles…')).toBe(
+      'Maybe revisit the retry budget once the queue settles…',
+    );
+    expect(wholeSentences('Ship the cache. Then measure whether it helps…')).toBe(
+      'Ship the cache. Then measure whether it helps…',
     );
   });
 
+  it('ends a lede cut at the budget at its last whole sentence', () => {
+    const lede = cutLede('First one. Second one!');
+    expect(lede).toHaveLength(240);
+    expect(wholeSentences(lede)).toBe('First one. Second one!');
+  });
+
+  it('ends a lede the Engine cut a word short of the budget at its last whole sentence', () => {
+    const lede = `${cutLede('First one. Second one!').slice(0, 228).trimEnd()}…`;
+    expect(wholeSentences(lede)).toBe('First one. Second one!');
+  });
+
   it('has nothing when a cut lede has no whole sentence', () => {
-    expect(wholeSentences('One long sentence that the budget cut…')).toBeUndefined();
+    expect(wholeSentences(cutLede('One long sentence'))).toBeUndefined();
   });
 });
 

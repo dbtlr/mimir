@@ -559,8 +559,10 @@ Rules:
   cache; a record with nothing cached shows the failed state, and reads again
   on reconnect. _Try again_ is a read, so it stays live offline. A seed's, a
   bundle's, and a stopped delivery's previews read nothing.
-- **A first paragraph is cut only at a sentence's end.** Its length is
-  counted on its text without markup. Past 600 characters, about eight lines
+- **A first paragraph is cut only at a sentence's end.** The first paragraph
+  is the description's first block that is not a heading or a thematic
+  break; the headings and breaks before it stay in the rest that "Show the
+  full description" opens. Its length is counted on its text without markup. Past 600 characters, about eight lines
   at the drawer's width, it shows its whole sentences up to the last that
   ends within 600, and at least its first sentence, whole. A sentence ends at `.`, `!`, or `?` before a space,
   as `firstSentence` (`components/needs-you-deck-model.ts`) splits one. No

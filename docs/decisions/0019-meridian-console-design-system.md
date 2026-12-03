@@ -3539,7 +3539,10 @@ delivery's.
   than a skeleton that never ends, and the read runs again on reconnect, as
   every read does. _Try again_ is a read, not a write, so it stays live
   offline.
-- **A first paragraph is cut only at a sentence's end.** Counted on its text
+- **A first paragraph is cut only at a sentence's end.** The first paragraph
+  is the description's first block that is not a heading or a thematic
+  break; the headings and breaks before it stay in the rest that "Show the
+  full description" opens. Counted on its text
   without markup, a first paragraph longer than 600 characters, about eight
   lines at the drawer's width, shows its whole sentences up to the last one
   that ends within 600. A first sentence longer than 600 shows whole. A sentence ends at `.`, `!`, or `?`

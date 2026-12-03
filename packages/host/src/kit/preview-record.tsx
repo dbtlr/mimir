@@ -12,8 +12,8 @@ import type {
 import { TaskDescription } from '../components/task-page';
 import { ActionButton } from '../components/ui/action-button';
 import { StatusBadge, StatusWord } from '../components/ui/status-badge';
+import { splitDescription } from '../lib/preview-text';
 import { nodeLink } from '../lib/record-url';
-import { splitDescription } from '../lib/task-preview';
 
 /*
  * A task's preview with its record (ADR 0019, MMR-873 refinement) over
