@@ -21,12 +21,18 @@ import { Radio, RadioGroup } from '../ui/radio';
 import { Textarea } from '../ui/textarea';
 import { useFinalFocus } from './opener';
 import { useOpening } from './opening';
+import { useScrollCue } from './scroll-cue';
+import type { ScrollCue } from './scroll-cue';
 
-/** What a Walkthrough's parts share: whether a commit holds the layer, how to run one, and its heading. */
+/** What a Walkthrough's parts share: whether a commit holds the layer, how to run one, its heading, and the scroll cue. */
 type WalkthroughState = {
   busy: boolean;
   commit: ReturnType<typeof useOpening>['commit'];
   heading: RefObject<HTMLHeadingElement | null>;
+  /** The screen's body hands itself to the scroll cue. */
+  scroller: ScrollCue['attach'];
+  /** The body runs on below the reply bar. */
+  continues: boolean;
   note: NoteFocus;
 };
 
@@ -120,9 +126,10 @@ export type WalkthroughProps = {
 };
 
 /**
- * Walkthrough (ADR 0019, MMR-736 and MMR-703 refinements): use it for a
- * guided series of answers, one screen at a time. A Dialog that covers the
- * whole console at every width; the console beneath is inert. Each screen's
+ * Walkthrough (ADR 0019, MMR-736, MMR-703, and MMR-875 refinements): use it
+ * for a guided series of answers, one screen at a time. A Dialog that covers
+ * the whole console at every width; the console beneath is inert. A screen's
+ * body scrolls under the fixed top and shows the scroll cue. Each screen's
  * heading takes focus as it shows, never a commit, so a key held down writes
  * nothing. Answers are a `WalkthroughChoices` (Radio: the arrow keys move the
  * selection) and a `WalkthroughNote`. A `WalkthroughCommit` runs once at a
@@ -155,7 +162,11 @@ export function Walkthrough({
   const top = useRef<HTMLDivElement | null>(null);
   useLayerTopBar(top);
   const note = useNoteFocus();
-  const state = useMemo(() => ({ busy, commit, heading, note }), [busy, commit, note]);
+  const { attach: scroller, scrolled, continues } = useScrollCue();
+  const state = useMemo(
+    () => ({ busy, commit, continues, heading, note, scroller }),
+    [busy, commit, continues, note, scroller],
+  );
   return (
     <WalkthroughContext value={state}>
       <Dialog
@@ -179,9 +190,15 @@ export function Walkthrough({
           finalFocus={returnTo}
           className="gap-0 overflow-hidden p-0"
         >
-          <div ref={top}>
+          {/* The fixed top: the banner, the header, and a phone's segmented bar, closed by one hairline. */}
+          <div
+            ref={top}
+            data-slot="walkthrough-top"
+            data-scrolled={scrolled ? '' : undefined}
+            className="relative z-10 border-b border-line bg-well-950 transition-shadow data-scrolled:elevation-edge"
+          >
             {banner}
-            <header className="flex items-center gap-3 border-b border-line bg-well-950 px-5 py-3 md:px-6">
+            <header className="flex items-center gap-3 px-5 py-3 md:px-6">
               <DialogClose aria-label={closeLabel} disabled={busy} className={iconButtonClass}>
                 <CloseIcon />
               </DialogClose>
@@ -200,8 +217,8 @@ export function Walkthrough({
                 </p>
               )}
             </header>
+            {steps !== null && steps !== undefined && <StepBar {...steps} />}
           </div>
-          {steps !== null && steps !== undefined && <StepBar {...steps} />}
           <div className="flex min-h-0 flex-1">
             {aside}
             <div className="flex min-w-0 flex-1 flex-col">{children}</div>
@@ -282,10 +299,14 @@ function useLayerTopBar(top: RefObject<HTMLElement | null>) {
   }, [top]);
 }
 
-/** The phone's progress: one segment for each step, done ones dimmer violet, the current one full. */
+/**
+ * The phone's progress: one segment for each step, done ones dimmer violet,
+ * the current one full. It is part of the fixed top, 12 under the header's
+ * title row and 12 above the hairline, so scrolling text never meets it.
+ */
 function StepBar({ count, current }: { count: number; current: number }) {
   return (
-    <div aria-hidden className="flex gap-1 px-5 pt-3 md:hidden">
+    <div aria-hidden data-slot="walkthrough-steps" className="flex gap-1 px-5 pb-3 md:hidden">
       {Array.from({ length: count }, (_, index) => (
         <span
           key={index}
@@ -321,20 +342,36 @@ export function WalkthroughHeading({ className, children, ...props }: ComponentP
 
 /**
  * The scrolling body of a screen, above its bar, on the 600px measure. Its
- * text is prose, 14 / 23; a meta line in it sets its own 13 / 20.
+ * text is prose, 14 / 23; a meta line in it sets its own 13 / 20. It feeds
+ * the scroll cue: the fixed top's shadow once it has scrolled, and the bar's
+ * edge while it runs on below.
  */
 export function WalkthroughBody({ children }: { children: ReactNode }) {
+  const { scroller } = useWalkthrough();
   return (
-    <div className="flex-1 overflow-y-auto px-5 pt-6 pb-8 md:px-12 md:pt-8 md:pb-10">
+    <div
+      ref={scroller}
+      data-slot="walkthrough-body"
+      className="flex-1 overflow-y-auto px-5 pt-6 pb-8 md:px-12 md:pt-8 md:pb-10"
+    >
       <div className="flex flex-col text-body md:max-w-[600px]">{children}</div>
     </div>
   );
 }
 
-/** The bar at the foot of a screen: a hairline above, the header's `line`, and the commit in it. */
+/**
+ * The bar at the foot of a screen: a hairline above, the header's `line`, and
+ * the commit in it. While the body runs on below it, the hairline steps to
+ * the overflow cue's edge and the bar casts the upward shadow.
+ */
 export function WalkthroughBar({ children }: { children: ReactNode }) {
+  const { continues } = useWalkthrough();
   return (
-    <footer className="border-t border-line bg-well-950 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:px-12 md:py-4">
+    <footer
+      data-slot="walkthrough-bar"
+      data-continues={continues ? '' : undefined}
+      className="relative z-10 border-t border-line bg-well-950 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-[box-shadow,border-color] data-continues:border-ink-ghost data-continues:elevation-edge-up light:data-continues:border-line-bright md:px-12 md:py-4"
+    >
       <div className="flex flex-col gap-2 md:max-w-[600px]">{children}</div>
     </footer>
   );
@@ -524,7 +561,7 @@ export type WalkthroughChoice = {
   value: string;
   /** The option's text, which names its radio; flags beside it may join the name. */
   label: ReactNode;
-  /** More about the option, under it: it describes the radio and is clamped until chosen. */
+  /** More about the option, under it, shown whole: it describes the radio. */
   detail?: ReactNode;
 };
 
@@ -597,10 +634,8 @@ export function WalkthroughChoices({
               {hasDetail && (
                 <span
                   id={detailId}
-                  className={cn(
-                    'text-meta leading-5 whitespace-pre-line text-ink-dim wrap-anywhere',
-                    !chosen && 'line-clamp-2 md:line-clamp-3',
-                  )}
+                  // Whole, chosen or not, at the meta measure: reading an option never takes selecting it.
+                  className="max-w-[440px] text-meta leading-5 text-pretty whitespace-pre-line text-ink-dim wrap-anywhere"
                 >
                   {choice.detail}
                 </span>

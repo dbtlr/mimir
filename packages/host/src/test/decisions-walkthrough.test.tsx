@@ -1046,16 +1046,14 @@ test('an option detail sits under its option, out of the radio name, and describ
   expect(detail.textContent).toBe(DETAIL);
 });
 
-test('clicking the detail selects its option; the clamp lifts when selected', async () => {
+test('clicking the detail selects its option', async () => {
   vi.mocked(deliveryPage).mockResolvedValue(page(withDetail()));
   const { layer } = await openDelivery();
   await heading(layer, 'Question 1?');
-  const detail = within(layer).getByText(/First line/);
-  expect(detail).toHaveClass('line-clamp-2', 'md:line-clamp-3');
-  fireEvent.click(detail);
-  expect(within(layer).getByRole('radio', { name: /^Remove/ })).toBeChecked();
-  expect(detail).not.toHaveClass('line-clamp-2');
-  expect(detail).not.toHaveClass('md:line-clamp-3');
+  const remove = within(layer).getByRole('radio', { name: /^Remove/ });
+  expect(remove).not.toBeChecked();
+  fireEvent.click(within(layer).getByText(/First line/));
+  expect(remove).toBeChecked();
 });
 
 test('clicking a detail while a Send writes leaves the selection alone', async () => {

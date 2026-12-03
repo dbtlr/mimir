@@ -255,10 +255,10 @@ describe('WalkthroughChoices', () => {
       'aria-describedby',
     );
     const detail = within(layer).getByText(/Drops the rail/);
-    expect(detail).toHaveClass('line-clamp-2', 'md:line-clamp-3', 'whitespace-pre-line');
+    // Its line breaks show; that it shows whole, selected or not, is Chromium's to prove (e2e/walkthrough-layer.test.ts).
+    expect(detail).toHaveClass('whitespace-pre-line');
     await userEvent.click(detail);
     expect(remove).toBeChecked();
-    expect(detail).not.toHaveClass('line-clamp-2');
   });
 });
 

@@ -169,11 +169,24 @@ if (root !== null) {
   createRoot(root).render(<Harness />);
 }
 
-const ANSWERS = [
-  { label: 'Keep the rail', value: 'keep' },
-  { detail: 'Drops the rail and its tests.', label: 'Remove it on desktop', value: 'remove' },
-  { label: 'Something else', value: 'custom' },
-];
+/** Long enough to run past three lines at the 440 measure, and to make a screen of three overflow at 1280 x 800. */
+const LONG_DETAIL =
+  'The rail lists every decision of the set beside the step, with the answer chosen so far, so the operator sees what is left without leaving the question. It costs 300 pixels of the width, which a phone does not have, and it repeats the progress the header already shows. Removing it leaves the header as the only place that says how far along the set is, and the check step as the only place that lists the answers together.';
+
+/** `?details=long` gives every option a long detail, so the body overflows and a clamp would show. */
+const ANSWERS =
+  params.get('details') === 'long'
+    ? [
+        { detail: LONG_DETAIL, label: 'Keep the rail', value: 'keep' },
+        { detail: LONG_DETAIL, label: 'Remove it on desktop', value: 'remove' },
+        { detail: LONG_DETAIL, label: 'Remove it everywhere', value: 'remove-all' },
+        { label: 'Something else', value: 'custom' },
+      ]
+    : [
+        { label: 'Keep the rail', value: 'keep' },
+        { detail: 'Drops the rail and its tests.', label: 'Remove it on desktop', value: 'remove' },
+        { label: 'Something else', value: 'custom' },
+      ];
 
 const QUESTIONS = ['Keep the rail beside the steps?', 'Group the refused answers?'];
 
