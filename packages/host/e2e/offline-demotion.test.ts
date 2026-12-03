@@ -2,15 +2,17 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import { contrast, luminance, paintedAt } from './color';
+import type { Rgb } from './color';
 import { serveHarness } from './form-sheet/serve';
 import type { Harness } from './form-sheet/serve';
 
 /*
  * The offline page's dimming (DESIGN.md, Color roles; ADR 0019, MMR-771
  * refinement) in Chromium, in both themes, from the pixels it paints: a card
- * stands off the page as it does online, `ink-dim` keeps its online contrast
- * on the page, and the strip under the page is left as it is online. The page is the Needs
- * you page over a seeded read; `&offline` fails its next read.
+ * stands off the page as it does online, the page's ground loses its hue with
+ * its cards, `ink-dim` keeps its online contrast on the page, and the bar under
+ * the page keeps its online color. The page is the Needs you page over a
+ * seeded read; `&offline` fails its next read.
  */
 
 let harness: Harness;
@@ -72,13 +74,19 @@ async function inkDimAndGround(page: Page) {
   };
 }
 
-/** The strip under the page's scroller, as painted. */
-async function stripUnderPage(page: Page) {
-  const box = await page.locator('footer').boundingBox();
+/** How far a color is from grey: the gap between its highest and lowest channels. */
+function hue({ r, g, b }: Rgb): number {
+  return Math.max(r, g, b) - Math.min(r, g, b);
+}
+
+/** The fill of the solid button in the bar under the page's scroller, as painted. */
+async function barButton(page: Page) {
+  const box = await page.getByRole('link', { name: /^Work through/u }).boundingBox();
   if (box === null) {
-    throw new Error('the page shows no footer strip');
+    throw new Error('the page shows no bar');
   }
-  return paintedAt(page, box.x + 8, box.y + box.height / 2);
+  // Inside the button's left padding, clear of its label and its corners.
+  return paintedAt(page, box.x + 6, box.y + box.height / 2);
 }
 
 // oxlint-disable-next-line vitest/prefer-each -- Playwright has no `each`; this is its pattern
@@ -95,6 +103,15 @@ for (const theme of ['dark', 'light']) {
       expect(Math.abs(drift)).toBeLessThan(0.02);
     });
 
+    test('an offline page’s ground loses its hue with its cards', async ({ page }) => {
+      await openPage(page, theme, 'online');
+      const online = await cardAndGround(page);
+      await openPage(page, theme, 'offline');
+      const offline = await cardAndGround(page);
+
+      expect(hue(offline.ground)).toBeLessThan(hue(online.ground));
+    });
+
     test('ink-dim reads on an offline page as it does online, at 4.5:1 or better', async ({
       page,
     }) => {
@@ -105,16 +122,18 @@ for (const theme of ['dark', 'light']) {
 
       const ratio = contrast(offline.ink, offline.ground);
       expect(ratio).toBeGreaterThanOrEqual(4.5);
-      // Draining hue keeps a color's lightness to within rounding; a darkened page moves this by 1.6 or more.
+      // Draining hue keeps a color's lightness to within rounding. The darkening it replaced moved
+      // this by 1.6 in light and 2.1 in dark.
       expect(Math.abs(ratio - contrast(online.ink, online.ground))).toBeLessThan(0.2);
     });
 
-    test('the strip under an offline page keeps its online color', async ({ page }) => {
+    test('the bar under an offline page keeps its online color', async ({ page }) => {
       await openPage(page, theme, 'online');
-      const online = await stripUnderPage(page);
+      const online = await barButton(page);
       await openPage(page, theme, 'offline');
 
-      expect(await stripUnderPage(page)).toStrictEqual(online);
+      expect(hue(online)).toBeGreaterThan(0);
+      expect(await barButton(page)).toStrictEqual(online);
     });
   });
 }

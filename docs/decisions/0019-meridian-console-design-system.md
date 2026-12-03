@@ -3325,9 +3325,10 @@ frame around it, and this refinement sets its values.
   roles, holds the figures).
 - **The page's ground is inside the filter.** The scroller draws `well-900`
   itself. Before, the ground showed through from the body, outside the
-  filter, so a card lost its hue while the ground behind it kept its own: a
-  light card drew darker than its page, and a dark card level with it. With
-  the ground inside, a card stands off the page as it does online. The
+  filter, so a card lost its hue and darkened while the ground behind it did
+  neither: a light card drew darker than its page, and a dark card level
+  with it. With the ground inside, a card and its ground lose their hue
+  together, and a card stands off the page as it does online. The
   darkening does not return with it: computed from the tokens, light
   `ink-dim` on a darkened ground would be about 4.2:1.
 - **The frame stays outside it.** The top bar, the sidebar, the offline
@@ -3342,5 +3343,7 @@ frame around it, and this refinement sets its values.
 
 The banner still carries the loud half of ADR 0013 §5's "visually demoted,
 behind a persistent offline banner"; the drained page is the quiet half.
-`e2e/offline-demotion.test.ts` checks a card against the page and `ink-dim`
-on the page against their online contrast in Chromium, in both themes.
+`e2e/offline-demotion.test.ts` checks, in Chromium and in both themes, a
+card against the page and `ink-dim` on the page against their online
+contrast, that the ground loses its hue, and that the bar under the page
+keeps its own.
