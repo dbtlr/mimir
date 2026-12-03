@@ -1,7 +1,5 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FeedCard } from '../components/patterns/feed/card';
@@ -10,16 +8,17 @@ import { FeedPreview } from '../components/patterns/feed/feed-preview';
 import { PreviewPanel, headerPins } from '../components/patterns/feed/preview-panel';
 import type { Preview } from '../components/patterns/feed/preview-panel';
 import { ActionButton } from '../components/ui/action-button';
-import { Menu, MenuContent, MenuItem, MenuTrigger } from '../components/ui/menu';
 import { nodeLink, recordLink } from '../lib/record-url';
 import { renderInRouter } from './router';
 import { stubViewport } from './viewport';
 import type { Viewport } from './viewport';
 
 /*
- * The preview panel (ADR 0019, MMR-720 refinement): a feed card's tap opens
- * its preview, a non-modal panel from `md` up and a modal bottom sheet below.
- * Layout, ink, and motion are a real browser's to check; jsdom has none.
+ * The preview panel (ADR 0019, MMR-720 and MMR-873 refinements): a feed card's
+ * tap opens its preview, a modal drawer over a scrim of its own from `md` up
+ * and a modal bottom sheet below. Layout, ink, motion, the inert page, and
+ * where a press lands are a real browser's to check (e2e/preview-drawer.test.ts);
+ * jsdom has none.
  */
 
 afterEach(() => {
@@ -47,162 +46,50 @@ const PREVIEWS: Record<string, Preview> = {
     title: 'Keep run logs and make them readable',
   },
   'MMR-709': {
+    facts: [{ label: 'Harness', value: 'Claude Code' }],
     id: 'MMR-709',
     lead: <span>In progress</span>,
     open: nodeLink('MMR-709'),
-    reason: 'The agent is building it.',
     title: 'Send an encrypted Web Push',
   },
   'MMR-715': {
     id: 'MMR-715',
     lead: <span>Under review</span>,
     open: nodeLink('MMR-715'),
-    reason: 'Waiting on your review.',
     title: 'Mobile top bar',
   },
 };
 
-/**
- * The sample feed; `gone` is a record that has left it, whose card has no
- * preview any more, `last` leaves no control after it on the page, and
- * `previews` stands in for the sample previews.
- */
-function Feed({
-  gone,
-  last = false,
-  previews = PREVIEWS,
-}: {
-  gone?: string;
-  last?: boolean;
-  previews?: Record<string, Preview>;
-}) {
+/** The sample feed; `gone` is a record that has left it, whose card has no preview any more. */
+function Feed({ gone }: { gone?: string }) {
   return (
-    <>
-      <button type="button">Before the feed</button>
-      <FeedPreview preview={(key) => (key === gone ? undefined : previews[key])}>
-        <CardGrid>
-          <FeedCard
-            previewKey="HUGI-15"
-            lead={<span>Ready</span>}
-            id="HUGI-15"
-            title="Keep run logs and make them readable"
-            action={
-              <ActionButton variant="formOutline" aria-label="Answer HUGI-15" onClick={answered}>
-                Answer
-              </ActionButton>
-            }
-          />
-          <FeedCard
-            previewKey="MMR-709"
-            lead={<span>In progress</span>}
-            id="MMR-709"
-            title="Send an encrypted Web Push"
-          />
-          <FeedCard
-            previewKey="MMR-715"
-            lead={<span>Under review</span>}
-            id="MMR-715"
-            title="Mobile top bar"
-          />
-        </CardGrid>
-        <div role="img" aria-label="Lanes this week" />
-        <div inert>
-          <button type="button">Behind a dialog</button>
-        </div>
-        <button type="button" hidden>
-          Folded away
-        </button>
-      </FeedPreview>
-      {!last && <button type="button">After the feed</button>}
-    </>
-  );
-}
-
-/** A feed whose one card sits beside a menu, for the Escape order. */
-function FeedWithMenu() {
-  return (
-    <FeedPreview preview={(key) => PREVIEWS[key]}>
-      <FeedCard
-        previewKey="MMR-709"
-        lead={<span>In progress</span>}
-        title="Send an encrypted Web Push"
-      />
-      <Menu>
-        <MenuTrigger render={<ActionButton variant="outline" />}>Sort</MenuTrigger>
-        <MenuContent>
-          <MenuItem>Newest first</MenuItem>
-        </MenuContent>
-      </Menu>
+    <FeedPreview preview={(key) => (key === gone ? undefined : PREVIEWS[key])}>
+      <CardGrid>
+        <FeedCard
+          previewKey="HUGI-15"
+          lead={<span>Ready</span>}
+          id="HUGI-15"
+          title="Keep run logs and make them readable"
+          action={
+            <ActionButton variant="formOutline" aria-label="Answer HUGI-15" onClick={answered}>
+              Answer
+            </ActionButton>
+          }
+        />
+        <FeedCard
+          previewKey="MMR-709"
+          lead={<span>In progress</span>}
+          id="MMR-709"
+          title="Send an encrypted Web Push"
+        />
+        <FeedCard
+          previewKey="MMR-715"
+          lead={<span>Under review</span>}
+          id="MMR-715"
+          title="Mobile top bar"
+        />
+      </CardGrid>
     </FeedPreview>
-  );
-}
-
-/** A feed whose card with no button is followed by a control out of the tab order and a disclosure. */
-function FeedWithDisclosure() {
-  return (
-    <FeedPreview preview={(key) => PREVIEWS[key]}>
-      <FeedCard
-        previewKey="MMR-709"
-        lead={<span>In progress</span>}
-        title="Send an encrypted Web Push"
-      />
-      <button type="button" tabIndex={-1}>
-        Out of the tab order
-      </button>
-      <details>
-        <summary>Why it runs long</summary>
-        <p>Every device needs its own key.</p>
-      </details>
-      <FeedCard previewKey="MMR-715" lead={<span>Under review</span>} title="Mobile top bar" />
-    </FeedPreview>
-  );
-}
-
-/** A feed whose card with no button is followed by `after`, then another card. */
-function FeedWithAfterCard({ after }: { after: ReactNode }) {
-  return (
-    <FeedPreview preview={(key) => PREVIEWS[key]}>
-      <FeedCard
-        previewKey="MMR-709"
-        lead={<span>In progress</span>}
-        title="Send an encrypted Web Push"
-      />
-      {after}
-      <FeedCard previewKey="MMR-715" lead={<span>Under review</span>} title="Mobile top bar" />
-    </FeedPreview>
-  );
-}
-
-/** MMR-709's preview with a `tabindex="1"` control in a fact, in the sample feed. */
-function FeedWithPositiveTabindex() {
-  const withCopy: Preview = {
-    ...PREVIEWS['MMR-709']!,
-    facts: [
-      {
-        label: 'Branch',
-        value: (
-          // oxlint-disable-next-line jsx-a11y/tabindex-no-positive -- the case under test
-          <button type="button" tabIndex={1}>
-            Copy the branch
-          </button>
-        ),
-      },
-    ],
-  };
-  return <Feed previews={{ ...PREVIEWS, 'MMR-709': withCopy }} />;
-}
-
-/** Three radios named `size`, `checked` among them when given. */
-function SizeRadios({ checked }: { checked?: string }) {
-  return (
-    <fieldset>
-      {['Small', 'Medium', 'Large'].map((size) => (
-        <label key={size}>
-          <input type="radio" name="size" value={size} defaultChecked={size === checked} />
-          {size}
-        </label>
-      ))}
-    </fieldset>
   );
 }
 
@@ -268,18 +155,14 @@ async function renderFeed(viewport: Viewport = 'desktop', ui = <Feed />) {
   stubViewport(viewport);
   answered.mockClear();
   handedOn.mockClear();
-  const rendered = await renderInRouter(ui);
-  // jsdom lays nothing out, so a hidden control is shown to `checkVisibility` unless told.
-  for (const hidden of document.querySelectorAll<HTMLElement>('[hidden]')) {
-    Object.defineProperty(hidden, 'checkVisibility', { configurable: true, value: () => false });
-  }
-  return rendered;
+  return renderInRouter(ui);
 }
 
 const card = (title: string) => screen.getByRole('button', { name: title });
 const panel = () => screen.getByRole('dialog');
 const panelTitle = () => within(panel()).getByRole('heading', { level: 2 });
 const body = () => panel().querySelector<HTMLElement>('[data-slot="preview-body"]');
+const scrim = () => document.querySelector<HTMLElement>('[data-slot="drawer-backdrop"]');
 
 describe('feed card as the preview’s opener', () => {
   it('is a button that announces a dialog, named by its title and described by its status line', async () => {
@@ -298,7 +181,7 @@ describe('feed card as the preview’s opener', () => {
   });
 });
 
-describe('preview panel: open, switch, close', () => {
+describe('preview drawer: open and close', () => {
   it('opens on the card’s tap, names the dialog by the record, and moves focus to its title', async () => {
     await renderFeed();
     await userEvent.click(card('Keep run logs and make them readable'));
@@ -308,97 +191,41 @@ describe('preview panel: open, switch, close', () => {
     expect(card('Keep run logs and make them readable')).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('is non-modal from md up, so another card switches it in place', async () => {
+  it('is modal from md up, over a scrim of its own: well-950 at 45%, unblurred, below the top bar', async () => {
     await renderFeed();
-    await userEvent.click(card('Keep run logs and make them readable'));
-    expect(panel()).not.toHaveAttribute('aria-modal', 'true');
-    expect(document.querySelector('[data-slot="drawer-backdrop"]')).toBeNull();
     await userEvent.click(card('Send an encrypted Web Push'));
-    expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    expect(panel()).toHaveAccessibleName('Send an encrypted Web Push');
-    expect(panelTitle()).toHaveFocus();
-    expect(card('Keep run logs and make them readable')).toHaveAttribute('aria-expanded', 'false');
-    expect(card('Send an encrypted Web Push')).toHaveAttribute('aria-expanded', 'true');
+    expect(panel()).toHaveAttribute('aria-modal', 'true');
+    expect(scrim()?.className.split(/\s+/)).toEqual(
+      expect.arrayContaining([
+        'md:top-(--top-bar-height)',
+        'md:bg-well-950/45',
+        'md:backdrop-blur-none',
+      ]),
+    );
   });
 
-  it('scrolls the body back to the top on a switch', async () => {
+  it('is 520 wide from md up, from the top bar’s measured bottom', async () => {
     await renderFeed();
-    await userEvent.click(card('Keep run logs and make them readable'));
-    const scrolled = body();
-    expect(scrolled).not.toBeNull();
-    if (scrolled === null) {
-      return;
+    await userEvent.click(card('Send an encrypted Web Push'));
+    expect(panel().className.split(/\s+/)).toEqual(
+      expect.arrayContaining([
+        'data-[side=right]:w-[min(100vw,520px)]',
+        'data-[side=right]:mt-(--top-bar-height)',
+      ]),
+    );
+  });
+
+  it('closes on a press on its scrim, and focus returns to the card', async () => {
+    await renderFeed();
+    await userEvent.click(card('Send an encrypted Web Push'));
+    const pressed = scrim();
+    if (pressed === null) {
+      throw new Error('no scrim');
     }
-    scrolled.scrollTop = 120;
-    await userEvent.click(card('Send an encrypted Web Push'));
-    expect(body()?.scrollTop).toBe(0);
-  });
-
-  it('closes on a second tap of the selected card', async () => {
-    await renderFeed();
-    await userEvent.click(card('Keep run logs and make them readable'));
-    await userEvent.click(card('Keep run logs and make them readable'));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(card('Keep run logs and make them readable')).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('runs another card’s own button without switching', async () => {
-    await renderFeed();
-    await userEvent.click(card('Send an encrypted Web Push'));
-    await userEvent.click(screen.getByRole('button', { name: 'Answer HUGI-15' }));
-    expect(answered).toHaveBeenCalledOnce();
-    expect(panel()).toHaveAccessibleName('Send an encrypted Web Push');
-  });
-
-  it('closes on a click in empty feed space, and returns focus to the card', async () => {
-    await renderFeed();
-    await userEvent.click(card('Send an encrypted Web Push'));
-    const grid = card('Send an encrypted Web Push').closest('[data-slot="card-grid"]');
-    expect(grid).not.toBeNull();
-    if (grid === null) {
-      return;
-    }
-    await userEvent.click(grid);
+    await userEvent.click(pressed);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(card('Send an encrypted Web Push')).toHaveFocus();
-  });
-
-  it('closes on a click on a chart in the feed, which is not a control', async () => {
-    await renderFeed();
-    await userEvent.click(card('Send an encrypted Web Push'));
-    await userEvent.click(screen.getByRole('img', { name: 'Lanes this week' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('stays open for a click in something the feed portals out, a control or not', async () => {
-    stubViewport('desktop');
-    await renderInRouter(
-      <FeedPreview preview={(key) => PREVIEWS[key]}>
-        <FeedCard
-          previewKey="MMR-709"
-          lead={<span>In progress</span>}
-          title="Send an encrypted Web Push"
-        />
-        {createPortal(
-          <div role="img" aria-label="Portaled chart">
-            <button type="button">Portaled sort</button>
-          </div>,
-          document.body,
-        )}
-      </FeedPreview>,
-    );
-    await userEvent.click(card('Send an encrypted Web Push'));
-    await userEvent.click(screen.getByRole('button', { name: 'Portaled sort' }));
-    expect(panel()).toBeVisible();
-    await userEvent.click(screen.getByRole('img', { name: 'Portaled chart' }));
-    expect(panel()).toBeVisible();
-  });
-
-  it('stays open for a click outside the feed', async () => {
-    await renderFeed();
-    await userEvent.click(card('Send an encrypted Web Push'));
-    await userEvent.click(screen.getByRole('button', { name: 'Before the feed' }));
-    expect(panel()).toBeVisible();
+    expect(card('Send an encrypted Web Push')).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('closes as the page navigates', async () => {
@@ -410,16 +237,15 @@ describe('preview panel: open, switch, close', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('Close returns focus to the card that opened the latest preview', async () => {
+  it('Close returns focus to the card that opened it', async () => {
     await renderFeed();
-    await userEvent.click(card('Keep run logs and make them readable'));
     await userEvent.click(card('Mobile top bar'));
     await userEvent.click(within(panel()).getByRole('button', { name: 'Close preview' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(card('Mobile top bar')).toHaveFocus();
   });
 
-  it('Escape closes it from the panel, and focus returns to the card', async () => {
+  it('Escape closes it, and focus returns to the card', async () => {
     await renderFeed();
     await userEvent.click(card('Send an encrypted Web Push'));
     await userEvent.keyboard('{Escape}');
@@ -436,14 +262,16 @@ describe('preview panel: open, switch, close', () => {
     await userEvent.click(card('Mobile top bar'));
     expect(panel()).toHaveAccessibleName('Mobile top bar');
   });
+});
 
-  it('Escape from another card in the feed closes it, and focus returns to the card that opened it', async () => {
+describe('preview drawer: a task card with no reason', () => {
+  it('opens its body on the facts, with no reason and no hairline above them', async () => {
     await renderFeed();
     await userEvent.click(card('Send an encrypted Web Push'));
-    card('Mobile top bar').focus();
-    await userEvent.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(card('Send an encrypted Web Push')).toHaveFocus();
+    expect(panel().querySelector('[data-slot="preview-reason"]')).toBeNull();
+    const facts = within(panel()).getByRole('term').closest('dl');
+    expect(facts).toBe(body()?.querySelector('dl:first-child'));
+    expect(within(panel()).getByRole('definition')).toHaveTextContent('Claude Code');
   });
 });
 
@@ -477,7 +305,7 @@ function Sections({ both }: { both: boolean }) {
   );
 }
 
-describe('preview panel: the selected card', () => {
+describe('preview drawer: the selected card', () => {
   it('marks the selected card and gives it the accent edge, and only that card', async () => {
     await renderFeed();
     await userEvent.click(card('Send an encrypted Web Push'));
@@ -488,38 +316,16 @@ describe('preview panel: the selected card', () => {
     expect(other).not.toHaveAttribute('data-selected');
   });
 
-  it('tells apart two cards for one record in two sections: a tap on the other selects it, and closing returns focus there', async () => {
+  it('tells apart two cards for one record in two sections, and closing returns focus to the one that opened it', async () => {
     stubViewport('desktop');
-    await renderInRouter(
-      <FeedPreview preview={(key) => PREVIEWS[key]}>
-        <section aria-label="Needs you">
-          <FeedCard
-            previewKey="MMR-709"
-            lead={<span>In progress</span>}
-            title="Send an encrypted Web Push"
-          />
-        </section>
-        <section aria-label="In flight">
-          <FeedCard
-            previewKey="MMR-709"
-            lead={<span>In progress</span>}
-            title="Send an encrypted Web Push"
-          />
-        </section>
-      </FeedPreview>,
-    );
-    await userEvent.click(inSection('Needs you'));
-    expect(inSection('Needs you')).toHaveAttribute('aria-expanded', 'true');
-    expect(inSection('In flight')).toHaveAttribute('aria-expanded', 'false');
+    await renderInRouter(<Sections both />);
     await userEvent.click(inSection('In flight'));
-    expect(panel()).toHaveAccessibleName('Send an encrypted Web Push');
-    expect(panelTitle()).toHaveFocus();
-    expect(inSection('Needs you')).toHaveAttribute('aria-expanded', 'false');
     expect(inSection('In flight')).toHaveAttribute('aria-expanded', 'true');
+    expect(inSection('Needs you')).toHaveAttribute('aria-expanded', 'false');
     expect(inSection('In flight').closest('[data-slot="feed-card"]')).toHaveAttribute(
       'data-selected',
     );
-    await userEvent.click(inSection('In flight'));
+    await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(inSection('In flight')).toHaveFocus();
   });
@@ -533,71 +339,29 @@ describe('preview panel: the selected card', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(inSection('In flight')).toHaveAttribute('aria-expanded', 'false');
   });
-
-  it('scrolls into view on open, and again when a reflow changes the feed’s width', async () => {
-    const resize = stubResizeObserver();
-    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
-    await renderFeed();
-    const feed = document.querySelector<HTMLElement>('[data-slot="feed-preview"]');
-    if (feed === null) {
-      throw new Error('no feed');
-    }
-    let width = 1240;
-    vi.spyOn(feed, 'getBoundingClientRect').mockImplementation(() =>
-      DOMRect.fromRect({ height: 600, width }),
-    );
-    await userEvent.click(card('Mobile top bar'));
-    const selected = card('Mobile top bar').closest('[data-slot="feed-card"]');
-    expect(scrolled.mock.contexts).toEqual([selected]);
-    expect(scrolled).toHaveBeenLastCalledWith({ behavior: 'instant', block: 'nearest' });
-    scrolled.mockClear();
-    resize(feed);
-    expect(scrolled).not.toHaveBeenCalled();
-    width = 800;
-    resize(feed);
-    expect(scrolled.mock.contexts).toEqual([selected]);
-    vi.restoreAllMocks();
-  });
 });
 
-describe('preview panel: Escape and the layers above it', () => {
-  it('closes an open menu in the feed first, then the panel', async () => {
-    stubViewport('desktop');
-    await renderInRouter(<FeedWithMenu />);
-    await userEvent.click(card('Send an encrypted Web Push'));
-    await userEvent.click(screen.getByRole('button', { name: 'Sort' }));
-    // The menu takes focus once it has opened; Escape before that would land on the feed.
-    await waitFor(() => {
-      expect(screen.getByRole('menu').contains(document.activeElement)).toBe(true);
-    });
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => {
-      expect(screen.queryByRole('menu')).toBeNull();
-    });
-    expect(panel()).toBeVisible();
-    await userEvent.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-});
-
-describe('preview panel: tab order on desktop', () => {
-  it('Shift+Tab from the title goes back to the selected card, with the panel left open', async () => {
+describe('preview drawer: tab order', () => {
+  it('Close follows the title, and Tab holds to the drawer: from the last control it wraps to Close', async () => {
     await renderFeed();
-    await userEvent.click(card('Send an encrypted Web Push'));
-    await userEvent.tab({ shift: true });
-    expect(card('Send an encrypted Web Push')).toHaveFocus();
-    expect(panel()).toBeVisible();
-  });
-
-  it('Close follows the title, and Shift+Tab from Close goes back through the title to the card', async () => {
-    await renderFeed();
-    await userEvent.click(card('Send an encrypted Web Push'));
+    await userEvent.click(card('Keep run logs and make them readable'));
+    const close = within(panel()).getByRole('button', { name: 'Close preview' });
     await userEvent.tab();
-    expect(within(panel()).getByRole('button', { name: 'Close preview' })).toHaveFocus();
+    expect(close).toHaveFocus();
+    await userEvent.tab();
+    expect(within(panel()).getByRole('link', { name: 'Open HUGI-15' })).toHaveFocus();
+    await userEvent.tab();
+    expect(within(panel()).getByRole('button', { name: 'Answer HUGI-15' })).toHaveFocus();
+    await userEvent.tab();
+    expect(close).toHaveFocus();
+  });
+
+  it('Shift+Tab from Close reaches the drawer’s last control, not the page', async () => {
+    await renderFeed();
+    await userEvent.click(card('Keep run logs and make them readable'));
+    within(panel()).getByRole('button', { name: 'Close preview' }).focus();
     await userEvent.tab({ shift: true });
-    expect(panelTitle()).toHaveFocus();
-    await userEvent.tab({ shift: true });
-    expect(card('Send an encrypted Web Push')).toHaveFocus();
+    expect(within(panel()).getByRole('button', { name: 'Answer HUGI-15' })).toHaveFocus();
   });
 
   it('steps through the body between Close and Open while it overflows, and passes it by once it fits', async () => {
@@ -629,190 +393,6 @@ describe('preview panel: tab order on desktop', () => {
     await userEvent.tab();
     expect(open).toHaveFocus();
     vi.restoreAllMocks();
-  });
-
-  it('Tab from the last button goes on to the selected card’s own button', async () => {
-    await renderFeed();
-    await userEvent.click(card('Keep run logs and make them readable'));
-    within(panel()).getByRole('button', { name: 'Answer HUGI-15' }).focus();
-    await userEvent.tab();
-    expect(
-      screen.getAllByRole('button', { name: 'Answer HUGI-15' }).find((b) => !panel().contains(b)),
-    ).toHaveFocus();
-  });
-
-  it('Tab from the last button goes on to the next card when the selected one has no button', async () => {
-    await renderFeed();
-    await userEvent.click(card('Send an encrypted Web Push'));
-    within(panel()).getByRole('link', { name: 'Open MMR-709' }).focus();
-    await userEvent.tab();
-    expect(card('Mobile top bar')).toHaveFocus();
-  });
-});
-
-describe('preview panel: tab order from outside on desktop', () => {
-  it('Tab from the selected card goes into the panel, to its title', async () => {
-    await renderFeed();
-    await userEvent.click(card('Send an encrypted Web Push'));
-    card('Send an encrypted Web Push').focus();
-    await userEvent.tab();
-    expect(panelTitle()).toHaveFocus();
-  });
-
-  it('Shift+Tab from the control after the selected card goes back into the panel, to its last button', async () => {
-    await renderFeed();
-    await userEvent.click(card('Keep run logs and make them readable'));
-    screen
-      .getAllByRole('button', { name: 'Answer HUGI-15' })
-      .find((button) => !panel().contains(button))
-      ?.focus();
-    await userEvent.tab({ shift: true });
-    expect(within(panel()).getByRole('button', { name: 'Answer HUGI-15' })).toHaveFocus();
-  });
-
-  it('Tab from the feed’s last card goes past the panel to the control after it', async () => {
-    await renderFeed();
-    await userEvent.click(card('Keep run logs and make them readable'));
-    card('Mobile top bar').focus();
-    await userEvent.tab();
-    expect(screen.getByRole('button', { name: 'After the feed' })).toHaveFocus();
-  });
-
-  it('Shift+Tab from the control after the panel goes past it to the feed’s last card', async () => {
-    await renderFeed();
-    await userEvent.click(card('Keep run logs and make them readable'));
-    screen.getByRole('button', { name: 'After the feed' }).focus();
-    await userEvent.tab({ shift: true });
-    expect(card('Mobile top bar')).toHaveFocus();
-  });
-
-  it('Tab from the page’s last control sets the panel inert for that key alone, so focus leaves the page', async () => {
-    await renderFeed('desktop', <Feed last />);
-    await userEvent.click(card('Keep run logs and make them readable'));
-    card('Mobile top bar').focus();
-    const inertDuringKey: boolean[] = [];
-    const record = () => {
-      inertDuringKey.push(panel().inert);
-    };
-    globalThis.addEventListener('keydown', record);
-    await userEvent.tab();
-    globalThis.removeEventListener('keydown', record);
-    expect(inertDuringKey).toEqual([true]);
-    await waitFor(() => {
-      expect(panel().inert).toBe(false);
-    });
-  });
-
-  it('Tab from the last button of the last card’s panel skips the panel, a closed region, and a hidden control', async () => {
-    await renderFeed();
-    await userEvent.click(card('Mobile top bar'));
-    within(panel()).getByRole('link', { name: 'Open MMR-715' }).focus();
-    await userEvent.tab();
-    expect(screen.getByRole('button', { name: 'After the feed' })).toHaveFocus();
-  });
-});
-
-describe('preview panel: tab order through a disclosure', () => {
-  it('Tab from the last button reaches a disclosure after the card, past a control out of the tab order', async () => {
-    stubViewport('desktop');
-    await renderInRouter(<FeedWithDisclosure />);
-    await userEvent.click(card('Send an encrypted Web Push'));
-    within(panel()).getByRole('link', { name: 'Open MMR-709' }).focus();
-    await userEvent.tab();
-    expect(screen.getByText('Why it runs long')).toHaveFocus();
-  });
-
-  it('Shift+Tab from that disclosure goes back into the panel, to its last button', async () => {
-    stubViewport('desktop');
-    await renderInRouter(<FeedWithDisclosure />);
-    await userEvent.click(card('Send an encrypted Web Push'));
-    screen.getByText('Why it runs long').focus();
-    await userEvent.tab({ shift: true });
-    expect(within(panel()).getByRole('link', { name: 'Open MMR-709' })).toHaveFocus();
-  });
-});
-
-describe('preview panel: tab order past a positive tabindex', () => {
-  it('Tab steps from the title to Close, then the panel’s own order, then out after the card', async () => {
-    await renderFeed('desktop', <FeedWithPositiveTabindex />);
-    await userEvent.click(card('Send an encrypted Web Push'));
-    const reached: Element[] = [];
-    for (let step = 0; step < 4; step += 1) {
-      await userEvent.tab();
-      if (document.activeElement !== null) {
-        reached.push(document.activeElement);
-      }
-    }
-    expect(reached).toEqual([
-      within(panel()).getByRole('button', { name: 'Close preview' }),
-      within(panel()).getByRole('button', { name: 'Copy the branch' }),
-      within(panel()).getByRole('link', { name: 'Open MMR-709' }),
-      card('Mobile top bar'),
-    ]);
-  });
-
-  it('Shift+Tab steps back through the panel to Close, the title, and the card', async () => {
-    await renderFeed('desktop', <FeedWithPositiveTabindex />);
-    await userEvent.click(card('Send an encrypted Web Push'));
-    within(panel()).getByRole('link', { name: 'Open MMR-709' }).focus();
-    const close = within(panel()).getByRole('button', { name: 'Close preview' });
-    const copy = within(panel()).getByRole('button', { name: 'Copy the branch' });
-    const reached: Element[] = [];
-    for (let step = 0; step < 4; step += 1) {
-      await userEvent.tab({ shift: true });
-      if (document.activeElement !== null) {
-        reached.push(document.activeElement);
-      }
-    }
-    expect(reached).toEqual([copy, close, panelTitle(), card('Send an encrypted Web Push')]);
-  });
-});
-
-describe('preview panel: tab order into an editor and a radio group', () => {
-  it('Tab from the last button reaches an editing host after the card, which has no tabindex', async () => {
-    stubViewport('desktop');
-    await renderInRouter(
-      <FeedWithAfterCard
-        after={
-          <div contentEditable suppressContentEditableWarning aria-label="Note">
-            <b>Draft</b>
-          </div>
-        }
-      />,
-    );
-    const editor = screen.getByRole('generic', { name: 'Note' });
-    for (const element of [editor, ...editor.querySelectorAll('*')]) {
-      // Chromium reports an editing host and what it holds as editable; jsdom does not.
-      Object.defineProperty(element, 'isContentEditable', { configurable: true, value: true });
-    }
-    await userEvent.click(card('Send an encrypted Web Push'));
-    within(panel()).getByRole('link', { name: 'Open MMR-709' }).focus();
-    await userEvent.tab();
-    expect(editor).toHaveFocus();
-  });
-
-  it.each([
-    ['Medium', 'Medium'],
-    [undefined, 'Small'],
-  ])(
-    'Tab from the last button reaches a radio group at its stop (checked: %s)',
-    async (checked, stop) => {
-      stubViewport('desktop');
-      await renderInRouter(<FeedWithAfterCard after={<SizeRadios checked={checked} />} />);
-      await userEvent.click(card('Send an encrypted Web Push'));
-      within(panel()).getByRole('link', { name: 'Open MMR-709' }).focus();
-      await userEvent.tab();
-      expect(screen.getByRole('radio', { name: stop })).toHaveFocus();
-    },
-  );
-
-  it('Shift+Tab from an unchecked group’s first radio goes back into the panel, to its last button', async () => {
-    stubViewport('desktop');
-    await renderInRouter(<FeedWithAfterCard after={<SizeRadios />} />);
-    await userEvent.click(card('Send an encrypted Web Push'));
-    screen.getByRole('radio', { name: 'Small' }).focus();
-    await userEvent.tab({ shift: true });
-    expect(within(panel()).getByRole('link', { name: 'Open MMR-709' })).toHaveFocus();
   });
 });
 
@@ -848,6 +428,7 @@ describe('preview panel footer', () => {
     );
     await userEvent.click(card('Web Push notifications'));
     expect(within(panel()).getByRole('link', { name: 'Open MMR-706' })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(card('Loom CLI'));
     expect(within(panel()).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/p/LM');
   });

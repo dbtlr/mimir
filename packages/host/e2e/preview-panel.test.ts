@@ -23,7 +23,7 @@ test.afterAll(async () => {
   await harness.close();
 });
 
-/** A landscape phone wide enough for the desktop panel (from 768), and one under it, which gets the bottom sheet. */
+/** A landscape phone wide enough for the desktop drawer (from 768), and one under it, which gets the bottom sheet. */
 const LANDSCAPE_PANEL = { height: 390, width: 844 };
 const LANDSCAPE_SHEET = { height: 375, width: 667 };
 const PORTRAIT = { height: 844, width: 390 };
@@ -127,7 +127,7 @@ async function expectFooterWhole(page: Page, panel: Locator) {
 }
 
 for (const [name, viewport] of [
-  ['the desktop panel', LANDSCAPE_PANEL],
+  ['the desktop drawer', LANDSCAPE_PANEL],
   ['the bottom sheet', LANDSCAPE_SHEET],
 ] as const) {
   test.describe(`${name} on a landscape phone at 200% text with a long title`, () => {
@@ -199,32 +199,37 @@ for (const [name, viewport] of [
   });
 }
 
-// Only the bottom sheet is modal; the desktop panel lets Tab out to the feed (`tabOn`).
-test.describe('the bottom sheet on a landscape phone at 200% text with a long title', () => {
-  test('reveals Close when Tab wraps to it from the footer', async ({ page }) => {
-    const panel = await openPreview(page, LANDSCAPE_SHEET, 'title=long&text=200');
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('region', { name: 'Details' })).toBeFocused();
-    await page.keyboard.press('End');
-    await expectScrollSettled(panel);
-    await expect(close(page)).not.toBeInViewport();
-    // Open, the action, then the focus trap wraps to Close at the top of the header.
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    await expect(close(page)).toBeFocused();
-    await expectScrollSettled(panel);
-    const room = await scroller(panel).boundingBox();
-    const button = await close(page).boundingBox();
-    if (room === null || button === null) {
-      throw new Error('No box to measure');
-    }
-    expect(button.y).toBeGreaterThanOrEqual(room.y - 0.5);
-    expect(button.y + button.height).toBeLessThanOrEqual(room.y + room.height + 0.5);
-    await expect(close(page)).toBeInViewport({ ratio: 1 });
+// Both are modal Drawers, so Tab wraps from the footer to Close in each (MMR-873).
+for (const [name, viewport] of [
+  ['the desktop drawer', LANDSCAPE_PANEL],
+  ['the bottom sheet', LANDSCAPE_SHEET],
+] as const) {
+  test.describe(`${name} on a landscape phone at 200% text with a long title`, () => {
+    test('reveals Close when Tab wraps to it from the footer', async ({ page }) => {
+      const panel = await openPreview(page, viewport, 'title=long&text=200');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('region', { name: 'Details' })).toBeFocused();
+      await page.keyboard.press('End');
+      await expectScrollSettled(panel);
+      await expect(close(page)).not.toBeInViewport();
+      // Open, the action, then the focus trap wraps to Close at the top of the header.
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await expect(close(page)).toBeFocused();
+      await expectScrollSettled(panel);
+      const room = await scroller(panel).boundingBox();
+      const button = await close(page).boundingBox();
+      if (room === null || button === null) {
+        throw new Error('No box to measure');
+      }
+      expect(button.y).toBeGreaterThanOrEqual(room.y - 0.5);
+      expect(button.y + button.height).toBeLessThanOrEqual(room.y + room.height + 0.5);
+      await expect(close(page)).toBeInViewport({ ratio: 1 });
+    });
   });
-});
+}
 
 test.describe('the normal case', () => {
   for (const [name, viewport, query] of [
@@ -300,7 +305,7 @@ async function measureText(panel: Locator, selector: string): Promise<TextMeasur
 }
 
 for (const [name, viewport, closeSize, glyphSize, closeRight] of [
-  ['the desktop panel', DESKTOP, 36, 18, 22],
+  ['the desktop drawer', DESKTOP, 36, 18, 22],
   ['the bottom sheet', PORTRAIT, 44, 20, 8],
 ] as const) {
   for (const [scale, query] of [

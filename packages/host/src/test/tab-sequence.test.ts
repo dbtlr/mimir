@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { tabNeighbour, tabSequence } from '../components/patterns/feed/tab-order';
+import { tabSequence } from '../components/patterns/tab-sequence';
 
 function mount(html: string): HTMLElement {
   const root = document.createElement('div');
@@ -134,38 +134,5 @@ describe('tabSequence: radio groups', () => {
         '<form><input type="radio" name="size" value="c"></form><input type="radio" value="d"><input type="radio" value="e">',
     );
     expect(radios(root)).toEqual(['a', 'b', 'c', 'd', 'e']);
-  });
-});
-
-describe('tabNeighbour', () => {
-  it('reaches a radio group at its checked radio, and leaves it from there', () => {
-    const root = mount(
-      '<button>Open</button><input type="radio" name="size" value="a"><input type="radio" name="size" value="b" checked><button>Next</button>',
-    );
-    const [open, next] = root.querySelectorAll('button');
-    const checked = root.querySelector<HTMLElement>('input:checked')!;
-    expect(tabNeighbour({ from: open!, skip: null })).toBe(checked);
-    expect(tabNeighbour({ backward: true, from: next!, skip: null })).toBe(checked);
-    expect(tabNeighbour({ from: checked, skip: null })).toBe(next);
-  });
-
-  it('leaves an unchecked group from the radio that has focus, either way', () => {
-    const root = mount(
-      '<button>Open</button><input type="radio" name="size" value="a"><input type="radio" name="size" value="b"><button>Next</button>',
-    );
-    const [open, next] = root.querySelectorAll('button');
-    const [first, last] = root.querySelectorAll('input');
-    expect(tabNeighbour({ from: open!, skip: null })).toBe(first);
-    expect(tabNeighbour({ backward: true, from: next!, skip: null })).toBe(last);
-    expect(tabNeighbour({ backward: true, from: first!, skip: null })).toBe(open);
-    expect(tabNeighbour({ from: last!, skip: null })).toBe(next);
-  });
-
-  it('steps from a card past a disabled control to the next one Tab reaches', () => {
-    const root = mount(
-      '<button>Open</button><button disabled tabindex="0">Pending</button><button>Next</button>',
-    );
-    const [open] = root.querySelectorAll('button');
-    expect(tabNeighbour({ from: open!, skip: null })?.textContent).toBe('Next');
   });
 });

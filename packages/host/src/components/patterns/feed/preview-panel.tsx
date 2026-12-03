@@ -10,9 +10,10 @@ import type { FinalFocus } from '../opener';
 import { restsOf, useRestingBody } from '../resting-body';
 import type { BlockExtent, MeasuredRests } from '../resting-body';
 import { useScrollCue } from '../scroll-cue';
+import { tabSequence } from '../tab-sequence';
 import type { FeedLink } from './link';
+import { useReportDesktopPreview } from './preview-open';
 import { FeedStatusLine } from './status-line';
-import { tabNeighbour, tabSequence } from './tab-order';
 
 /** One fact in a preview's definition list. */
 export type PreviewFact = { label: string; value: ReactNode };
@@ -41,10 +42,10 @@ export type PreviewAction = {
 };
 
 /**
- * What a preview shows (ADR 0019, MMR-720 refinement), from the feature: the
- * card's status line and title, the reason the item is here in complete
- * sentences, optional text after it (a seed's, cut at a sentence's end), the
- * facts that matter, the card's action, and where Open leads.
+ * What a preview shows (ADR 0019, MMR-720 and MMR-873 refinements), from the
+ * feature: the card's status line and title, the reason the item is here in
+ * complete sentences, optional text after it (a seed's, cut at a sentence's
+ * end), the facts that matter, the card's action, and where Open leads.
  */
 export type Preview = {
   lead: ReactNode;
@@ -53,7 +54,13 @@ export type Preview = {
   project?: ReactNode;
   age?: string;
   title: string;
-  reason: ReactNode;
+  /**
+   * Why the item is here. A task's preview has one only when its card waits on
+   * the operator (the needs-you set); a seed's, a bundle's, and a stopped
+   * delivery's always do.
+   */
+  reason?: ReactNode;
+  /** The text after the reason; it shows only with one. */
   text?: ReactNode;
   facts?: readonly PreviewFact[];
   open: FeedLink;
@@ -92,16 +99,10 @@ export type PreviewPanelProps = {
   open: boolean;
   onClose: () => void;
   preview: Preview | undefined;
-  /** Which preview the panel shows, one per opener (one record can have a card in two sections); a change while it is open is a switch. */
+  /** Which preview the panel shows, one per opener (one record can have a card in two sections); each mounts its content afresh. */
   shownKey: string | undefined;
-  /** Where focus goes on close: the card that opened the latest preview. */
+  /** Where focus goes on close: the card that opened the preview. */
   finalFocus?: FinalFocus;
-  /** Where Shift+Tab from the title goes on desktop, where nothing traps focus. */
-  tabBack?: () => HTMLElement | null;
-  /** Where Tab from the panel's last control goes on desktop. */
-  tabOn?: (panel: HTMLElement) => HTMLElement | null;
-  /** Runs once the panel has finished closing, after its slide. */
-  onClosed?: () => void;
 };
 
 /** A button in the footer: on a phone it shares the row in equal tracks and wraps its label. */
@@ -109,77 +110,40 @@ const FOOTER_BUTTON =
   'max-md:h-auto max-md:min-h-11 max-md:min-w-0 max-md:px-3 max-md:py-2.5 max-md:text-center max-md:whitespace-normal';
 
 /**
- * The preview panel (ADR 0019, MMR-720 refinement): a feed card's key facts,
- * its one action, and Open. Below `md` a modal bottom sheet over the scrim
- * that fits its content up to 88% of the visible viewport; from `md` up a 440
- * panel under the top bar, non-modal and without a scrim, so the feed beside
- * it stays live. Opening and switching move focus to the title; on desktop
- * nothing traps it, so `tabBack` and `tabOn` carry Tab out to the feed. The
- * header and footer stay put and only the body scrolls, unless the pinned
- * header would leave the body too little room (`headerPins`): then the header
- * scrolls with the body and only the footer stays. It reads no data; a
- * `FeedPreview` usually drives it.
+ * The preview panel (ADR 0019, MMR-720 and MMR-873 refinements): a feed card's
+ * key facts, its one action, and Open, in a modal Drawer at every width. Below
+ * `md` a bottom sheet over the overlay scrim that fits its content up to 88% of
+ * the visible viewport; from `md` up a 520 drawer from the top bar's bottom,
+ * over a lighter scrim of its own, so opening it moves nothing on the page.
+ * Focus goes to the title on open and back to the opener on close, and the
+ * drawer holds it between. The header and footer stay put and only the body
+ * scrolls, unless the pinned header would leave the body too little room
+ * (`headerPins`): then the header scrolls with the body and only the footer
+ * stays. It reads no data; a `FeedPreview` usually drives it.
  */
-export function PreviewPanel({
-  open,
-  onClose,
-  preview,
-  shownKey,
-  finalFocus,
-  tabBack,
-  tabOn,
-  onClosed,
-}: PreviewPanelProps) {
+export function PreviewPanel({ open, onClose, preview, shownKey, finalFocus }: PreviewPanelProps) {
   const desktop = useDrawerSide() === 'right';
   const title = useRef<HTMLHeadingElement>(null);
-
-  useTabFromOutside({ active: open && desktop && preview !== undefined, tabBack, tabOn, title });
-
-  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (!desktop || event.key !== 'Tab' || !(event.target instanceof HTMLElement)) {
-      return;
-    }
-    const next = tabInPanel({
-      backward: event.shiftKey,
-      from: event.target,
-      panel: event.currentTarget,
-      tabBack,
-      tabOn,
-      title: title.current,
-    });
-    if (next !== null && next !== undefined) {
-      event.preventDefault();
-      next.focus();
-    }
-  };
+  const shown = open && preview !== undefined;
+  useReportDesktopPreview(shown && desktop);
 
   return (
     <Drawer
-      open={open && preview !== undefined}
-      modal={!desktop}
+      open={shown}
       onOpenChange={(next) => {
         if (!next) {
           onClose();
         }
       }}
-      onOpenChangeComplete={(next) => {
-        if (!next) {
-          onClosed?.();
-        }
-      }}
     >
-      {/* The desktop panel draws no scrim: a press on another card must reach it. */}
-      {!desktop && <DrawerBackdrop />}
+      <DrawerBackdrop size="preview" />
       <DrawerContent
         size="preview"
         initialFocus={() => title.current}
         finalFocus={finalFocus}
-        onKeyDown={onKeyDown}
         className="gap-0 overflow-hidden p-0 data-[side=bottom]:pb-0"
       >
         {preview !== undefined && (
-          // A switch remounts the content: it changes in place at once, the
-          // body starts at its top, and focus moves to the new title.
           <PreviewContent
             key={shownKey}
             open={open}
@@ -194,145 +158,20 @@ export function PreviewPanel({
 }
 
 /**
- * The panel's controls in the order Tab visits them: Close first, as it
- * follows the title, then the rest in the browser's order for the panel.
+ * Shift+Tab from the title goes to the drawer's last control. The title sits
+ * out of the tab order (`tabindex="-1"`), so UI SDK's focus trap does not wrap
+ * from it, and the browser would carry focus out of the page.
  */
-function panelSequence(
-  panel: HTMLElement,
-  { backward, from }: { backward: boolean; from: HTMLElement | null },
-): HTMLElement[] {
-  const controls = tabSequence(panel, { backward, from });
-  const close = controls.find((control) => control.dataset.slot === 'preview-close');
-  return close === undefined
-    ? controls
-    : [close, ...controls.filter((control) => control !== close)];
-}
-
-/**
- * Where Tab from `from` inside the desktop panel goes. The panel steps through
- * its own sequence itself, so a positive `tabindex` in it, which the browser
- * would visit before the whole page, keeps its place in the panel. The title,
- * out of the sequence (`tabindex="-1"`), comes first: Shift+Tab from it goes to
- * the selected card (`tabBack`), and Tab from the last control to the control
- * after the card's stretched target (`tabOn`). `null` leaves the key to the browser.
- */
-function tabInPanel({
-  from,
-  backward,
-  panel,
-  title,
-  tabBack,
-  tabOn,
-}: {
-  from: HTMLElement;
-  backward: boolean;
-  panel: HTMLElement;
-  title: HTMLElement | null;
-  tabBack: (() => HTMLElement | null) | undefined;
-  tabOn: ((panel: HTMLElement) => HTMLElement | null) | undefined;
-}): HTMLElement | null | undefined {
-  const controls = panelSequence(panel, { backward, from });
-  if (from === title) {
-    return backward ? tabBack?.() : controls[0];
+function wrapBackFromTitle(event: KeyboardEvent<HTMLElement>) {
+  if (event.key !== 'Tab' || !event.shiftKey) {
+    return;
   }
-  const index = controls.indexOf(from);
-  if (index === -1) {
-    return null;
+  const drawer = event.currentTarget.closest<HTMLElement>('[data-slot="drawer-content"]');
+  const last = drawer === null ? undefined : tabSequence(drawer, { backward: true }).at(-1);
+  if (last !== undefined) {
+    event.preventDefault();
+    last.focus();
   }
-  if (backward) {
-    return controls[index - 1] ?? title;
-  }
-  return controls[index + 1] ?? tabOn?.(panel);
-}
-
-/** Where a Tab from outside the panel goes, or `leave` when only the panel is left before the page's end. */
-type TabFromOutside = HTMLElement | 'leave' | null;
-
-/**
- * The desktop panel's place in the tab order from outside it: it sits after
- * the selected card's stretched target (`card`) and before the control after
- * it (`cardNext`). Tab from anywhere else passes the panel by, so focus never
- * loops back into it and Tab past the page's end leaves the document. `null`
- * leaves the key to the browser.
- */
-function tabFromOutside({
-  from,
-  backward,
-  panel,
-  title,
-  card,
-  cardNext,
-}: {
-  from: HTMLElement;
-  backward: boolean;
-  panel: HTMLElement;
-  title: HTMLElement | null;
-  card: HTMLElement | null;
-  cardNext: HTMLElement | null;
-}): TabFromOutside {
-  if (!backward && from === card) {
-    return title;
-  }
-  if (backward && from === cardNext) {
-    return panelSequence(panel, { backward: true, from: null }).at(-1) ?? title;
-  }
-  const native = tabNeighbour({ backward, from, skip: null });
-  if (native === null || !panel.contains(native)) {
-    return null;
-  }
-  return tabNeighbour({ backward, from, skip: panel }) ?? 'leave';
-}
-
-/** Carries Tab from outside the open desktop panel by `tabFromOutside`'s order. */
-function useTabFromOutside({
-  active,
-  tabBack,
-  tabOn,
-  title,
-}: {
-  active: boolean;
-  tabBack: (() => HTMLElement | null) | undefined;
-  tabOn: ((panel: HTMLElement) => HTMLElement | null) | undefined;
-  title: RefObject<HTMLHeadingElement | null>;
-}) {
-  useEffect(() => {
-    if (!active) {
-      return undefined;
-    }
-    const owner = title.current?.ownerDocument ?? document;
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Tab' || event.defaultPrevented || event.altKey || event.ctrlKey) {
-        return;
-      }
-      const panel = title.current?.closest<HTMLElement>('[data-slot="drawer-content"]') ?? null;
-      const from = event.target;
-      if (panel === null || !(from instanceof HTMLElement) || panel.contains(from)) {
-        return;
-      }
-      const next = tabFromOutside({
-        backward: event.shiftKey,
-        card: tabBack?.() ?? null,
-        cardNext: tabOn?.(panel) ?? null,
-        from,
-        panel,
-        title: title.current,
-      });
-      if (next === 'leave') {
-        // Nothing but the panel lies ahead: it sits out this one key, so focus leaves the page.
-        panel.inert = true;
-        setTimeout(() => {
-          panel.inert = false;
-        }, 0);
-      } else if (next !== null) {
-        event.preventDefault();
-        next.focus();
-      }
-    };
-    owner.addEventListener('keydown', onKey);
-    return () => {
-      owner.removeEventListener('keydown', onKey);
-    };
-  }, [active, tabBack, tabOn, title]);
 }
 
 /** The heights `headerPins` weighs, in px. */
@@ -455,6 +294,7 @@ function PreviewContent({
     attach(scrolls.current);
   }, [attach, scrolls]);
 
+  // The title takes focus on a touch's open too, where UI SDK would focus the drawer itself.
   useEffect(() => {
     if (open) {
       title.current?.focus({ preventScroll: true });
@@ -489,6 +329,7 @@ function PreviewContent({
             <DrawerTitle
               ref={title}
               tabIndex={-1}
+              onKeyDown={wrapBackFromTitle}
               className="m-0 rounded text-dossier leading-6 font-semibold text-pretty text-ink-bright wrap-anywhere outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent"
             >
               {preview.title}
@@ -504,21 +345,24 @@ function PreviewContent({
             </button>
           </header>
           <PreviewBody bodyRef={body} pinned={pinned} room={room} overflows={overflows}>
-            <div data-slot="preview-prose">
-              <div
-                data-slot="preview-reason"
-                className="text-base leading-[1.5625rem] text-pretty text-ink-bright [&_b]:font-semibold [&_strong]:font-semibold"
-              >
-                {preview.reason}
-              </div>
-              {preview.text !== undefined && (
-                <div data-slot="preview-text" className="mt-3 text-body text-pretty text-ink">
-                  {preview.text}
+            {preview.reason !== undefined && (
+              <div data-slot="preview-prose">
+                <div
+                  data-slot="preview-reason"
+                  className="text-base leading-[1.5625rem] text-pretty text-ink-bright [&_b]:font-semibold [&_strong]:font-semibold"
+                >
+                  {preview.reason}
                 </div>
-              )}
-            </div>
+                {preview.text !== undefined && (
+                  <div data-slot="preview-text" className="mt-3 text-body text-pretty text-ink">
+                    {preview.text}
+                  </div>
+                )}
+              </div>
+            )}
             {preview.facts !== undefined && preview.facts.length > 0 && (
-              <dl className="mt-5 mb-0 grid grid-cols-[104px_minmax(0,1fr)] gap-x-4 gap-y-3.5 border-t border-line pt-5">
+              // A hairline separates it from a block above; leading the body, it has none.
+              <dl className="mb-0 grid grid-cols-[104px_minmax(0,1fr)] gap-x-4 gap-y-3.5 not-first:mt-5 not-first:border-t not-first:border-line not-first:pt-5">
                 {preview.facts.map((fact) => (
                   <div
                     key={fact.label}

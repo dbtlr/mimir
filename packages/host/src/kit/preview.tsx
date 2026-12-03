@@ -12,11 +12,11 @@ import { nodeLink, seedLink } from '../lib/record-url';
 import { Section } from './section';
 
 /*
- * The preview panel (ADR 0019, MMR-720 refinement) over sample data: a task
- * waiting on an answer, a decision bundle, a seed, a card with no button, and a
- * task whose facts reach the phone sheet's 88% cap, and a bundle whose Tasks
- * fact is taller than the capped body. Tap a card to open its
- * preview, another to switch it; no page adopts the panel yet (MMR-722 on).
+ * The preview panel (ADR 0019, MMR-720 and MMR-873 refinements) over sample
+ * data: a task waiting on an answer, a decision bundle, a seed, an in-flight
+ * task with no button and no reason, a task whose facts reach the phone
+ * sheet's 88% cap, and a bundle whose Tasks fact is taller than the capped
+ * body. Tap a card to open its preview; a press outside it closes it.
  */
 
 /** No surface follows in /kit, so focus goes to the card's own button, the next surface's opener. */
@@ -78,12 +78,6 @@ const PREVIEWS: Record<string, Preview> = {
     id: 'MMR-709',
     lead: <StatusBadge status="in_progress" />,
     open: nodeLink('MMR-709'),
-    reason: (
-      <>
-        <b>The agent is building it.</b> Latest note: task agreement confirmed; the agent merges
-        when CI is green and the review panel passes.
-      </>
-    ),
     title: 'Send an encrypted Web Push to every subscribed device',
   },
   'MMR-s41': {
@@ -221,7 +215,7 @@ export function PreviewKit() {
     <Section title="Preview panel">
       <div className="flex max-w-[900px] flex-col gap-3" data-kit="preview">
         <p className="m-0 text-meta text-ink-dim">
-          Tap a card to open its preview; tap another to switch it, the selected card to close it.
+          Tap a card to open its preview; a press outside it, Close, or Escape closes it.
         </p>
         <FeedPreview preview={(key) => PREVIEWS[key]}>
           <CardGrid>

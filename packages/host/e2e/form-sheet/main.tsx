@@ -4,7 +4,8 @@
 // feed-deck.test.ts, feed-spacing.test.ts, needs-you-deck.test.ts, needs-you-page.test.ts,
 // list-page.test.ts, fit-segments.test.ts, record-picker-edge.test.ts,
 // control-invalid-edge.test.ts, selected-card-edge.test.ts, now-stop-focus.test.ts,
-// preview-panel.test.ts, finished-row-wrap.test.ts, offline-demotion.test.ts), the
+// preview-panel.test.ts, preview-drawer.test.ts, finished-row-wrap.test.ts,
+// offline-demotion.test.ts), the
 // shell's phone touch targets (touch-targets.test.ts), the drawer's Jump to
 // (drawer-jump.test.ts), and the body and label line heights (type-rhythm.test.ts).
 import { useEffect, useState } from 'react';
@@ -36,6 +37,7 @@ import { InvalidEdgesPage } from './invalid-edges-page';
 import { NeedsYouDeckPage } from './needs-you-deck-page';
 import { NeedsYouPageHarness } from './needs-you-page';
 import { NowStopPage } from './now-stop-page';
+import { PreviewDrawerPage } from './preview-drawer-page';
 import { PreviewPanelPage } from './preview-panel-page';
 import { SelectedCardPage } from './selected-card-page';
 import { TasksPageHarness } from './tasks-page';
@@ -86,6 +88,9 @@ function Harness() {
   }
   if (form === 'preview-panel') {
     return <PreviewPanelPage />;
+  }
+  if (form === 'preview-drawer') {
+    return <PreviewDrawerPage />;
   }
   if (form === 'tasks-page') {
     return <TasksPageHarness />;

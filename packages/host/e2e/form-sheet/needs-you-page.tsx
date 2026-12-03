@@ -10,7 +10,7 @@ import {
 import { useEffect } from 'react';
 
 import { reviewQuery } from '../../src/api/view-queries';
-import { PreviewRoomProvider } from '../../src/components/patterns/feed/preview-room';
+import { PreviewOpenProvider } from '../../src/components/patterns/feed/preview-open';
 import { NeedsYouPage } from '../../src/routes/needs-you';
 import { ShellColumns } from '../../src/routes/shell';
 import { blocked, decision, question, report, stopped } from '../../src/test/needs-you-fixtures';
@@ -103,7 +103,7 @@ const REORDER_EVENT = 'needs-you-reorder';
 /** The shell's frame around the routed page: its columns, and a stand-in for the version footer strip. */
 const root = createRootRoute({
   component: () => (
-    <PreviewRoomProvider>
+    <PreviewOpenProvider>
       <div className="flex h-dvh flex-col overflow-hidden">
         <ShellColumns sidebar={undefined}>
           <Outlet />
@@ -112,7 +112,7 @@ const root = createRootRoute({
           </footer>
         </ShellColumns>
       </div>
-    </PreviewRoomProvider>
+    </PreviewOpenProvider>
   ),
 });
 

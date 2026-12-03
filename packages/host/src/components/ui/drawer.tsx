@@ -20,8 +20,9 @@ import { OVERLAY_BACKDROP_CLASS, OVERLAY_DESCRIPTION_CLASS, OVERLAY_TITLE_CLASS 
  * (MMR-799), 300 wide up to 88vw on the sidebar's well-950. UI SDK fixes `side` per
  * Drawer, so `Drawer` picks it from the viewport unless the caller passes one;
  * a drawer that crosses `md` while open slides to the new edge. The preview
- * panel (MMR-720) is its own size: a content-sized bottom sheet capped at 88%
- * of the visible viewport, and from `md` a 440 panel under the top bar.
+ * panel (MMR-720, MMR-873) is its own size: a content-sized bottom sheet capped
+ * at 88% of the visible viewport, and from `md` a 520 drawer under the top bar,
+ * over a lighter scrim of its own that leaves the top bar undimmed.
  */
 
 /** Trigger and Close carry behavior only; render Close as an ActionButton. */
@@ -53,9 +54,25 @@ export function Drawer({ side, driver, ...props }: ComponentProps<typeof SdkDraw
   return <SdkDrawer side={side ?? responsiveSide} driver={responsiveDriver} {...props} />;
 }
 
-export function DrawerBackdrop({ className, ...props }: ComponentProps<typeof SdkDrawerBackdrop>) {
+/*
+ * The overlay scrim, or from `md` the preview drawer's: the same well-950 at
+ * 45% with no blur, from the top bar's measured bottom, so the bar is not dimmed.
+ */
+const BACKDROP_CLASS = {
+  overlay: '',
+  preview: 'md:top-(--top-bar-height) md:bg-well-950/45 md:backdrop-blur-none',
+} as const;
+
+export function DrawerBackdrop({
+  className,
+  size = 'overlay',
+  ...props
+}: ComponentProps<typeof SdkDrawerBackdrop> & { size?: keyof typeof BACKDROP_CLASS }) {
   return (
-    <SdkDrawerBackdrop className={mergeClassName(OVERLAY_BACKDROP_CLASS, className)} {...props} />
+    <SdkDrawerBackdrop
+      className={mergeClassName(OVERLAY_BACKDROP_CLASS, BACKDROP_CLASS[size], className)}
+      {...props}
+    />
   );
 }
 
@@ -79,10 +96,10 @@ const SIZE_CLASS = {
   // The sidebar below `lg` (MMR-799): its own well-950 surface and 12 padding, clear of the phone's insets.
   navigation:
     'gap-0 bg-well-950 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]',
-  // The panel starts at the top bar's measured bottom, so the bar stays in reach beside it.
+  // The drawer starts at the top bar's measured bottom, where its scrim starts.
   preview:
     'data-[side=bottom]:max-h-[calc(var(--visual-viewport-height,100dvh)*0.88)] data-[side=bottom]:border-sheet-seam light:data-[side=bottom]:elevation-sheet-up ' +
-    'data-[side=right]:mt-(--top-bar-height) data-[side=right]:h-[calc(100dvh-var(--top-bar-height,0px))] data-[side=right]:w-[min(100vw,440px)] data-[side=right]:border-ink-ghost light:data-[side=right]:border-line-bright light:data-[side=right]:shadow-panel',
+    'data-[side=right]:mt-(--top-bar-height) data-[side=right]:h-[calc(100dvh-var(--top-bar-height,0px))] data-[side=right]:w-[min(100vw,520px)] data-[side=right]:border-ink-ghost light:data-[side=right]:border-line-bright light:data-[side=right]:shadow-panel',
 } as const;
 
 /**

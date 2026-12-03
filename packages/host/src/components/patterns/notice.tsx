@@ -76,8 +76,8 @@ export const toast = Object.assign(
  * below the layer's fixed top instead, from `--layer-top-bar-height`, which the
  * layer sets on the root while it is open. A Notice floats over what is under it, the first
  * card or a route's banner, and the page does not move for it (DESIGN.md, Toast).
- * While a desktop preview panel is open (`clearOfPanel`), a toast narrows to
- * end 20 short of the panel's 440, so the panel never covers it.
+ * While a desktop preview drawer is open (`clearOfPanel`), a toast narrows to
+ * end 20 short of the drawer's 520, so neither covers the other.
  */
 export function NoticeHost({
   offsetPastSidebar = false,
@@ -93,8 +93,8 @@ export function NoticeHost({
         offsetPastSidebar && 'lg:left-[calc(16rem+20px)]',
         clearOfPanel &&
           (offsetPastSidebar
-            ? 'md:max-w-[calc(100vw-16rem-480px)]'
-            : 'md:max-w-[calc(100vw-480px)]'),
+            ? 'md:max-w-[calc(100vw-16rem-560px)]'
+            : 'md:max-w-[calc(100vw-560px)]'),
       )}
     />
   );

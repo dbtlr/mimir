@@ -148,7 +148,8 @@ describe('the attention alert', () => {
     });
   });
 
-  it('is the current page on the Needs you page, where activating it keeps the open preview', async () => {
+  // The page under the drawer is inert in a browser, so the press does nothing else (e2e/preview-drawer.test.ts).
+  it('is the current page on the Needs you page, where a press on it closes an open preview and stays', async () => {
     const { testRouter } = await renderAt('/needs-you', twoProjects());
     const alert = await screen.findByRole('link', { name: '3 need you' });
     expect(alert).toHaveAttribute('aria-current', 'page');
@@ -157,7 +158,7 @@ describe('the attention alert', () => {
 
     await userEvent.click(alert);
     expect(testRouter.state.location.href).toBe('/needs-you');
-    expect(screen.getByRole('dialog', { name: 'Ship the plugin' })).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: 'Ship the plugin' })).toBeNull();
   });
 });
 
