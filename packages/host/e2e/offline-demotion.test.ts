@@ -79,6 +79,21 @@ function hue({ r, g, b }: Rgb): number {
   return Math.max(r, g, b) - Math.min(r, g, b);
 }
 
+/** A block of `accent` inside the first card, as painted: a hued color on a card. */
+async function accentInCard(page: Page) {
+  const box = await page
+    .locator('[data-slot="feed-card"]')
+    .first()
+    .evaluate((card) => {
+      const swatch = document.createElement('div');
+      swatch.style.cssText = 'width:16px;height:16px;background:var(--color-accent)';
+      card.prepend(swatch);
+      const { x, y } = swatch.getBoundingClientRect();
+      return { x, y };
+    });
+  return paintedAt(page, box.x + 8, box.y + 8);
+}
+
 /** The scroller's ground beside the page's column, where only the scroller itself paints. */
 async function groundBesideColumn(page: Page) {
   const box = await page.locator('main').boundingBox();
@@ -114,11 +129,12 @@ for (const theme of ['dark', 'light']) {
 
     test('an offline page’s ground loses its hue with its cards', async ({ page }) => {
       await openPage(page, theme, 'online');
-      const online = await groundBesideColumn(page);
+      const online = { accent: await accentInCard(page), ground: await groundBesideColumn(page) };
       await openPage(page, theme, 'offline');
-      const offline = await groundBesideColumn(page);
+      const offline = { accent: await accentInCard(page), ground: await groundBesideColumn(page) };
 
-      expect(hue(offline)).toBeLessThan(hue(online));
+      expect(hue(offline.ground)).toBeLessThan(hue(online.ground));
+      expect(hue(offline.accent)).toBeLessThan(hue(online.accent));
     });
 
     test('ink-dim reads on an offline page as it does online, at 4.5:1 or better', async ({
