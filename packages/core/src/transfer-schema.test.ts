@@ -109,18 +109,23 @@ test.each(['todo', 'queued', 'in_progress', 'under_review'] as const)(
  * What each older document version lacks, and the default the parse gives it.
  * A key added at version N is missing from every document older than N: the
  * node `grooming` key at 2, `block_owner` at 3, the project `pinned` key at 4,
- * `remote` at 5, and the node worker handles at 7. Version 6 added no key.
+ * `remote` at 5, the node worker handles at 7, and the project `briefed` key at 16. Versions 6 and 8 to 15 added no project key; the 6 and 15 rows stand for them.
  * `store-conformance.norn-export.test.ts` imports a real version-1 document
  * end to end; these rows read every older version through the parse alone.
  */
 const WORKER = ['worker_harness', 'worker_session'] as const;
 const legacyVersions = [
-  { nodes: ['grooming', 'block_owner', ...WORKER], projects: ['pinned', 'remote'], version: 1 },
-  { nodes: ['block_owner', ...WORKER], projects: ['pinned', 'remote'], version: 2 },
-  { nodes: [...WORKER], projects: ['pinned', 'remote'], version: 3 },
-  { nodes: [...WORKER], projects: ['remote'], version: 4 },
-  { nodes: [...WORKER], projects: [], version: 5 },
-  { nodes: [...WORKER], projects: [], version: 6 },
+  {
+    nodes: ['grooming', 'block_owner', ...WORKER],
+    projects: ['pinned', 'remote', 'briefed'],
+    version: 1,
+  },
+  { nodes: ['block_owner', ...WORKER], projects: ['pinned', 'remote', 'briefed'], version: 2 },
+  { nodes: [...WORKER], projects: ['pinned', 'remote', 'briefed'], version: 3 },
+  { nodes: [...WORKER], projects: ['remote', 'briefed'], version: 4 },
+  { nodes: [...WORKER], projects: ['briefed'], version: 5 },
+  { nodes: [...WORKER], projects: ['briefed'], version: 6 },
+  { nodes: [...WORKER], projects: ['briefed'], version: 15 },
 ] as const;
 
 type NodeDefault = (typeof legacyVersions)[number]['nodes'][number];
@@ -138,7 +143,11 @@ const NODE_DEFAULTS: Record<NodeDefault, (node: StoreExport['nodes'][number]) =>
   worker_harness: () => null,
   worker_session: () => null,
 };
-const PROJECT_DEFAULTS: Record<ProjectDefault, unknown> = { pinned: false, remote: null };
+const PROJECT_DEFAULTS: Record<ProjectDefault, unknown> = {
+  briefed: false,
+  pinned: false,
+  remote: null,
+};
 
 /** A record as an older version wrote it: without the given keys at all. */
 function strip(record: object, keys: readonly string[]): Record<string, unknown> {
@@ -149,16 +158,18 @@ function strip(record: object, keys: readonly string[]): Record<string, unknown>
 // rows prove the default, and main-worker.test.ts proves a version-7 import
 // keeps a worker it carries.
 test('the fixture states a value other than the default for every grooming, owner, pin and remote key a legacy row drops', () => {
-  expect(document.schema_version).toBe(15);
+  expect(document.schema_version).toBe(16);
   expect(document.nodes.map((node) => [node.type, node.grooming, node.block_owner])).toEqual([
     ['initiative', null, null],
     ['phase', null, null],
     ['task', 'groomed', null],
     ['task', 'needs_answers', 'others'],
   ]);
-  expect(document.projects.map((project) => [project.pinned, project.remote])).toEqual([
-    [true, 'github.com/dbtlr/mimir'],
-    [false, null],
+  expect(
+    document.projects.map((project) => [project.pinned, project.remote, project.briefed]),
+  ).toEqual([
+    [true, 'github.com/dbtlr/mimir', true],
+    [false, null, true],
   ]);
 });
 
@@ -207,14 +218,14 @@ test('a blocked task with no owner key takes the owner its upstream implies', ()
 test('a version this binary does not know is refused, never read lossily', () => {
   let refusal: unknown;
   try {
-    parseTransferDocument({ ...structuredClone(document), schema_version: 16 });
+    parseTransferDocument({ ...structuredClone(document), schema_version: 17 });
   } catch (error) {
     refusal = error;
   }
   expect(refusal).toBeInstanceOf(MimirError);
   expect(refusal).toMatchObject({
-    hint: 'this binary reads schema versions 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15',
-    message: 'unsupported transfer document schema version 16',
+    hint: 'this binary reads schema versions 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16',
+    message: 'unsupported transfer document schema version 17',
   });
 });
 

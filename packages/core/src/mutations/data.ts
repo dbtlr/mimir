@@ -353,13 +353,15 @@ export type UpdateProjectFields = {
   next?: string | null;
   /** Pin or unpin the project (MMR-493) — the operator's "keep at hand" mark. */
   pinned?: boolean;
+  /** Turn the project's daily brief on or off (MMR-863). */
+  briefed?: boolean;
   /** A Git remote URL, stored normalized (MMR-543); null clears it. */
   remote?: string | null;
 };
 
 /**
  * The dumb scalar patcher for a project row (MMR-88): `name`, `description`, and
- * `pinned` (MMR-493), and `remote` (MMR-543) are its mutable columns — `key` is immutable — joined since MMR-321 by
+ * `pinned` (MMR-493), `briefed` (MMR-863), and `remote` (MMR-543) are its mutable columns — `key` is immutable — joined since MMR-321 by
  * the `## Next` body section, which is written through the same transaction and
  * guarded by the same co-written `updated_at` stamp. No transition log
  * (projects have no status). Returns the updated project row directly.
@@ -388,6 +390,9 @@ export async function updateProject(
     }
     if (fields.pinned !== undefined) {
       patch.pinned = fields.pinned;
+    }
+    if (fields.briefed !== undefined) {
+      patch.briefed = fields.briefed;
     }
     // Null or a blank string clears the remote. The remote as read, exactly or
     // trimmed, is no change, even one stored before today's rules, so a client

@@ -83,6 +83,7 @@ export type ProjectPatch = {
   description?: string | null;
   archived_at?: string | null;
   pinned?: boolean;
+  briefed?: boolean;
   remote?: string | null;
   updated_at?: string;
 };

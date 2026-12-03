@@ -128,6 +128,10 @@ mimir annotate KEY-9 "Realized the parser must be rewritten; filed KEY-12."
   lists pinned projects first. Only a project takes it — a task, container,
   seed, or artifact refuses the flag. The `update` tool takes `pinned: true`
   to pin, and `pinned: false` or `not-pinned: true` to unpin.
+- `update KEY --briefed` turns a project's brief switch on (`--not-briefed` turns
+  it off); a project starts off. Only a project takes it. The `update` tool takes
+  `briefed: true` to turn it on, and `briefed: false` or `not-briefed: true` to
+  turn it off.
 - `update KEY --remote <url>` sets a project's Git remote, stored normalized so
   ssh and https forms compare equal; a blank value clears it. `create project
   --remote` sets it at creation. Only a project takes it. The `update` and

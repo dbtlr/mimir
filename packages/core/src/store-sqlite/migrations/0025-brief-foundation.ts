@@ -10,6 +10,11 @@
  *    copy keeps every row and column, the original is dropped, the copy is
  *    renamed into place, and the one-running index is created again. `runs`
  *    has no foreign keys and nothing references it.
+ * 2. `project` gains the brief switch (MMR-863), `briefed`: whether the host
+ *    writes daily briefs for the project. A boolean is an `integer` checked to
+ *    0 or 1, as `pinned` is, and `ADD COLUMN` takes the `NOT NULL DEFAULT` and
+ *    `CHECK` on a STRICT table, so no rebuild is needed. Every existing project
+ *    reads off (0).
  */
 export const statements: readonly string[] = [
   `CREATE TABLE runs_next (
@@ -45,4 +50,6 @@ export const statements: readonly string[] = [
   `DROP TABLE runs`,
   `ALTER TABLE runs_next RENAME TO runs`,
   `CREATE UNIQUE INDEX runs_one_running ON runs (state) WHERE state = 'running'`,
+  `ALTER TABLE project ADD COLUMN briefed integer NOT NULL DEFAULT 0
+     CHECK (briefed IN (0, 1))`,
 ];

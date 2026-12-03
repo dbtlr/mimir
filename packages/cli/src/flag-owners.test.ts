@@ -109,6 +109,16 @@ const REDIRECTS: readonly { spelling: string; command: string; hint: string }[] 
   },
   {
     command: 'list',
+    hint: `'--briefed' turns on a project's daily brief: mimir update <KEY> --briefed (undo with --not-briefed)`,
+    spelling: '--briefed',
+  },
+  {
+    command: 'list',
+    hint: `'--not-briefed' turns off a project's daily brief: mimir update <KEY> --not-briefed`,
+    spelling: '--not-briefed',
+  },
+  {
+    command: 'list',
     hint: `'--remote' sets a project's Git remote at create project / update KEY`,
     spelling: '--remote',
   },

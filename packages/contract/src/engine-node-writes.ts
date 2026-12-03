@@ -299,6 +299,7 @@ export function nodeWriteSchemas(project: z.ZodString) {
     },
     updateProject: {
       input: z.strictObject({
+        briefed: z.boolean().optional(),
         description: nullableText,
         id: project,
         name: z.string().optional(),

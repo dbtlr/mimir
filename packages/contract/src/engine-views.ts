@@ -71,6 +71,7 @@ export function nodeSchema<T extends z.ZodType>(instant: T) {
       .optional(),
     blockOwner: z.enum(BLOCK_OWNER_VALUES).nullable().optional(),
     branch: z.string().nullable().optional(),
+    briefed: z.boolean().optional(),
     children: z.array(nodeRefSchema).optional(),
     completedAt: instant.nullable().optional(),
     createdAt: instant,

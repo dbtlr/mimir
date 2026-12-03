@@ -52,19 +52,21 @@ export type ExportedDecision = Omit<DecisionView, 'option_details'> & {
  * The transfer document's own schema version, bumped on any shape change so an
  * older binary refuses a document it would read lossily. Version 2 adds the
  * node `grooming` key (ADR 0033); version 3 adds the node `block_owner` key
- * (ADR 0001, MMR-438); version 4 adds the project `pinned` key (MMR-493); version 5 adds the project `remote` key (MMR-543); version 6 admits queued task reservations (MMR-564); version 7 adds optional whole-task worker handles and assignment history (MMR-568); version 8 admits staged tasks (MMR-675); version 9 adds delivery records and their allocation counter (MMR-676); version 11 adds decision records (MMR-677); version 12 adds checklist items (MMR-678); version 13 adds delivery findings and the delivery of run journals (MMR-691); version 14 adds delivery follow-up links (MMR-693); version 15 adds option details (MMR-705).
+ * (ADR 0001, MMR-438); version 4 adds the project `pinned` key (MMR-493); version 5 adds the project `remote` key (MMR-543); version 6 admits queued task reservations (MMR-564); version 7 adds optional whole-task worker handles and assignment history (MMR-568); version 8 admits staged tasks (MMR-675); version 9 adds delivery records and their allocation counter (MMR-676); version 11 adds decision records (MMR-677); version 12 adds checklist items (MMR-678); version 13 adds delivery findings and the delivery of run journals (MMR-691); version 14 adds delivery follow-up links (MMR-693); version 15 adds option details (MMR-705); version 16 adds the project `briefed` key (MMR-863).
  */
-export const STORE_EXPORT_SCHEMA_VERSION = 15;
+export const STORE_EXPORT_SCHEMA_VERSION = 16;
 
 /**
  * Every version this binary imports. A version-1 document predates `grooming`
  * and imports with each task `not_groomed`; a version-1 or -2 document predates
  * `block_owner`, so each blocked task imports with the owner its `upstream`
  * implies (`others` with one, else `you`); a document older than version 4
- * predates `pinned`, so each project imports unpinned; one older than version 5 predates `remote`, so
- * each project imports without one. At every version, a done or abandoned task
- * imports unheld (MMR-616): a `blocked` or `parked` hold an older binary's
- * terminal verbs left is released, as is a stray reason beside no hold.
+ * predates `pinned`, so each project imports unpinned; one older than version 5
+ * predates `remote`, so each project imports without one; one older than
+ * version 16 predates `briefed`, so each project imports with the brief off. At
+ * every version, a done or abandoned task imports unheld (MMR-616): a `blocked`
+ * or `parked` hold an older binary's terminal verbs left is released, as is a
+ * stray reason beside no hold.
  */
 export const READABLE_STORE_EXPORT_SCHEMA_VERSIONS: readonly number[] = [
   1,
@@ -81,6 +83,7 @@ export const READABLE_STORE_EXPORT_SCHEMA_VERSIONS: readonly number[] = [
   12,
   13,
   14,
+  15,
   STORE_EXPORT_SCHEMA_VERSION,
 ];
 

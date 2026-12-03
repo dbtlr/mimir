@@ -63,6 +63,8 @@ const CASES: SetupCase[] = [
   argv(['update', 'MMR', '--clear-desc']),
   argv(['update', 'MMR', '--pinned']),
   argv(['update', 'MMR', '--not-pinned']),
+  argv(['update', 'MMR', '--briefed']),
+  argv(['update', 'MMR', '--not-briefed']),
   argv(['update', 'MMR', '--remote', 'git@github.com:dbtlr/other.git']),
   argv(['update', 'MMR', '--remote', '']),
   argv(['update', 'XX', '--pinned', '--name', 'Other']),
@@ -145,10 +147,12 @@ const CASES: SetupCase[] = [
   argv(['update', 'MMR-a1', '--worker-session', 'worker']),
   argv(['update', 'MMR-3', '--pinned']),
   argv(['update', 'MMR-3', '--not-pinned']),
+  argv(['update', 'MMR-3', '--briefed']),
   argv(['update', 'MMR-3', '--name', 'x']),
   argv(['update', 'MMR-3', '--remote', 'git@github.com:a/b.git']),
   argv(['update', 'MMR-3', '--open-ended', '--not-open-ended']),
   argv(['update', 'MMR', '--pinned', '--not-pinned']),
+  argv(['update', 'MMR', '--briefed', '--not-briefed']),
   argv(['update', 'MMR', '--title', 'x']),
   argv(['update', 'MMR', '--summary', 'x']),
   argv(['update', 'MMR', '-p', 'p1']),
@@ -158,6 +162,7 @@ const CASES: SetupCase[] = [
   argv(['update', 'XX', '--remote', 'git@github.com:dbtlr/mimir.git']),
   argv(['update', 'MMR-a1', '--pinned']),
   argv(['update', 'MMR-s1', '--pinned']),
+  argv(['update', 'MMR-s1', '--not-briefed']),
 ];
 
 writeCases(import.meta.url, CASES);

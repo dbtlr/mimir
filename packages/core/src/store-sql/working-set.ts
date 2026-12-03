@@ -68,6 +68,7 @@ export function toNode(row: NodeRow, dialect: StoreDialect): Node {
 export function toProject(row: ProjectRow, dialect: StoreDialect): Project {
   return {
     archived_at: row.archived_at,
+    briefed: dialect.codecs.bool.decode(row.briefed),
     created_at: row.created_at,
     description: storedProse(row.description),
     key: row.key,

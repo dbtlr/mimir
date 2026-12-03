@@ -338,6 +338,8 @@ describe.each(arms)('$name', (arm) => {
         // 0025 adds this constraint by name; SQLite's rebuild of `runs` can run again as is.
         await sql.raw('ALTER TABLE runs DROP CONSTRAINT runs_groom_task_check').execute(f.db);
       }
+      // 0025 adds this column; the step cannot add it twice.
+      await sql.raw('ALTER TABLE project DROP COLUMN briefed').execute(f.db);
       await sql.raw('ALTER TABLE decision DROP COLUMN option_details').execute(f.db);
       await f.db.deleteFrom('schema_version').where('version', '>=', 22).execute();
       expect(await upgradeSchema(f.db, arm.dialect)).toMatchObject({

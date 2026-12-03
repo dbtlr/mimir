@@ -1,12 +1,14 @@
 /**
  * `update <id>`: change a task, phase, or initiative, a project, an artifact,
  * a seed, or a delivery. A project takes its own flags (`--name`, `--pinned`,
+ * `--briefed`,
  * `--remote`), an artifact `--title` and `--summary`, a seed `--title`,
  * `--kind`, and `--desc`, a delivery `--title`, `--agreement`, `--time-cap`,
  * `--ref`, and its handles, a node takes the rest, and a flag aimed at the
  * wrong kind is refused by name.
  */
 import { Command } from '@loomcli/core';
+import type { SuppliedInputs } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import {
@@ -71,6 +73,8 @@ type UpdateOptions = {
   name?: string;
   pinned?: boolean;
   'not-pinned'?: boolean;
+  briefed?: boolean;
+  'not-briefed'?: boolean;
   remote?: string;
   kind?: string;
   ascii: boolean;
@@ -80,11 +84,21 @@ type UpdateOptions = {
 const PROJECT_ONLY_FLAGS = [
   ['pinned', 'pinned'],
   ['not-pinned', 'pinned'],
+  ['briefed', 'given a daily brief'],
+  ['not-briefed', 'given a daily brief'],
   ['name', 'renamed'],
   ['remote', 'given a Git remote'],
 ] as const;
 
 const given = (value: unknown): boolean => value !== undefined && value !== false;
+
+/**
+ * A project flag sent as an explicit false (`--no-pinned`, or an MCP caller's
+ * `pinned: false`) names the flag as much as its `--not-` pair does, so every
+ * id that refuses the flag refuses this too.
+ */
+const negatedProjectFlag = (flag: string, supplied: SuppliedInputs['options']): boolean =>
+  (flag === 'pinned' || flag === 'briefed') && supplied[flag] === false;
 
 /** What an id names, in the words a refusal uses. */
 const NOUNS = {
@@ -166,10 +180,12 @@ function refuseInapplicableFields(options: UpdateOptions, kind: 'artifact' | 'se
 function refuseProjectOnlyFlags(
   options: UpdateOptions,
   kind: Exclude<keyof typeof NOUNS, 'project'>,
+  supplied: SuppliedInputs['options'],
 ): void {
   for (const [flag, rule] of PROJECT_ONLY_FLAGS) {
-    if (given(options[flag])) {
-      const message = `--${flag} doesn't apply to ${NOUNS[kind]} — only a project can be ${rule}`;
+    const negated = negatedProjectFlag(flag, supplied);
+    if (given(options[flag]) || negated) {
+      const message = `--${negated ? 'no-' : ''}${flag} doesn't apply to ${NOUNS[kind]} — only a project can be ${rule}`;
       // A seed's refusal is usage-class, like its other node-only flags.
       throw kind === 'seed' ? new MimirUsageError(message) : new MimirError('validation', message);
     }
@@ -290,14 +306,24 @@ const updateViews = recordViews<UpdateEcho>({
 });
 
 export function updateCommand(ports: Ports) {
-  async function updateProject(id: string, options: UpdateOptions) {
+  async function updateProject(
+    id: string,
+    options: UpdateOptions,
+    supplied: SuppliedInputs['options'],
+  ) {
     refuseNodeOnlyFlags(options);
     refuseKind(options, 'project');
-    // An explicit `pinned: false` (an MCP caller's, or `--pinned=false`) unpins, like `--not-pinned`.
+    // A flag not given leaves its field alone; an explicit `pinned: false` or `briefed: false`
+    // (an MCP caller's) turns it off, like its `--not-` flag.
     const pinned = flagPair(
       options.pinned,
-      options['not-pinned'] === true || options.pinned === false ? true : undefined,
+      options['not-pinned'] === true || supplied.pinned === false ? true : undefined,
       'at most one of --pinned | --not-pinned',
+    );
+    const briefed = flagPair(
+      options.briefed,
+      options['not-briefed'] === true || supplied.briefed === false ? true : undefined,
+      'at most one of --briefed | --not-briefed',
     );
     const description = descriptionOf(options);
     const next = directionOf(options);
@@ -305,6 +331,7 @@ export function updateCommand(ports: Ports) {
     return withProjectHint(id, () =>
       withClearHint(() =>
         engine.updateProject({
+          briefed,
           description,
           id,
           name: options.name,
@@ -381,222 +408,244 @@ export function updateCommand(ports: Ports) {
     return seedEcho(ports, seed, `updated ${seed.id}${suffix}`, presentation);
   }
 
-  return new Command('update', {
-    description:
-      'Change a task, phase, or initiative (KEY-seq), a project (KEY), an artifact (KEY-aN), a seed (KEY-sN), a delivery (KEY-dN), or a decision (KEY-qN).',
-    extensions: [
-      helpCommand({
-        examples: [
-          {
-            command: 'update MMR-16 --title "Wire the store once"',
-            note: 'retitle a task',
-          },
-          {
-            command: 'update MMR-16 -p p1 --size m',
-            note: 'priority and size',
-          },
-          {
-            command: 'update MMR-4 --direction "Next: …"',
-            note: "a container's ## Next narrative",
-          },
-          { command: 'update MMR-4 --clear-direction', note: "clear a container's narrative" },
-          { command: 'update MMR-3 --clear-desc', note: 'clear a description' },
-          { command: 'update MMR --pinned', note: 'pin a project' },
-          { command: 'update MMR-a1 --title "…"', note: 'retitle an artifact' },
-          { command: 'update MMR-s1 --kind bug', note: "change a seed's kind" },
-          {
-            command: 'update MMR --remote git@github.com:dbtlr/mimir.git',
-            note: "a project's remote",
-          },
-        ],
-      }),
-      mcpCommand({
-        annotations: { ...writeHints, idempotent: true },
-      }),
-    ],
-  })
-    .argument('id', {
-      description: 'KEY-seq, KEY, KEY-aN, KEY-sN, KEY-dN, or KEY-qN.',
-      required: true,
+  return (
+    new Command('update', {
+      description:
+        'Change a task, phase, or initiative (KEY-seq), a project (KEY), an artifact (KEY-aN), a seed (KEY-sN), a delivery (KEY-dN), or a decision (KEY-qN).',
+      extensions: [
+        helpCommand({
+          examples: [
+            {
+              command: 'update MMR-16 --title "Wire the store once"',
+              note: 'retitle a task',
+            },
+            {
+              command: 'update MMR-16 -p p1 --size m',
+              note: 'priority and size',
+            },
+            {
+              command: 'update MMR-4 --direction "Next: …"',
+              note: "a container's ## Next narrative",
+            },
+            { command: 'update MMR-4 --clear-direction', note: "clear a container's narrative" },
+            { command: 'update MMR-3 --clear-desc', note: 'clear a description' },
+            { command: 'update MMR --pinned', note: 'pin a project' },
+            { command: 'update MMR-a1 --title "…"', note: 'retitle an artifact' },
+            { command: 'update MMR-s1 --kind bug', note: "change a seed's kind" },
+            {
+              command: 'update MMR --remote git@github.com:dbtlr/mimir.git',
+              note: "a project's remote",
+            },
+          ],
+        }),
+        mcpCommand({
+          annotations: { ...writeHints, idempotent: true },
+        }),
+      ],
     })
-    .option('follow-up', { ...text('Link a task or seed to a delivery; repeat.'), multiple: true })
-    .option('unfollow-up', {
-      ...text('Unlink a task or seed from a delivery; repeat.'),
-      multiple: true,
-    })
-    .option('task', { ...text('Link a task to a decision; repeat.'), multiple: true })
-    .option('untask', { ...text('Unlink a task from a decision; repeat.'), multiple: true })
-    .option('agreement', text('Replace the delivery agreement.'))
-    .option('clear-agreement', { description: 'Clear the delivery agreement.', type: 'boolean' })
-    .option('time-cap', text('Delivery minutes, or none to clear.'))
-    .option('title', text('The new title.'))
-    .option('desc', text('The new description.'))
-    .option('clear-desc', {
-      description: 'Clear the description. Blank --desc text is refused.',
-      type: 'boolean',
-    })
-    .option('direction', text("A container's ## Next narrative."))
-    .option('clear-direction', {
-      description: 'Clear the ## Next narrative. Blank --direction text is refused.',
-      type: 'boolean',
-    })
-    .option('summary', text('A one-line summary.'))
-    .option('priority', { ...text('p0, p1, p2, or p3.', 'p0..p3'), short: 'p' })
-    .option('size', text('s, m, or l.', 's|m|l'))
-    .option('target', text("A phase's target, such as 2026-11.", 'date'))
-    .option('ref', text("A task's external reference.", 'ref'))
-    .option('delivery', text('Join a delivery, or none to leave.', 'KEY-dN|none'))
-    .option('upstream', text("A task's seed on another board, or none to clear.", 'KEY-sN|none'))
-    .option('host', text('Resume handle: the host working on it.'))
-    .option('harness', text('Main conversation: the agent harness.'))
-    .option('session', text('Main conversation: the session id.'))
-    .option('worker-harness', text('Whole-task worker: the agent harness.'))
-    .option('worker-session', text('Whole-task worker: the session id.'))
-    .option('branch', text('Resume handle: the Git branch.'))
-    .option('open-ended', {
-      description: 'Mark a phase or initiative open-ended.',
-      type: 'boolean',
-    })
-    .option('not-open-ended', {
-      description: 'Mark it not open-ended.',
-      type: 'boolean',
-    })
-    .option('name', text("A project's new name."))
-    .option('pinned', { description: 'Pin a project.', type: 'boolean' })
-    .option('not-pinned', { description: 'Unpin a project.', type: 'boolean' })
-    .option('remote', text("A project's Git remote; blank clears it.", 'url'))
-    .option('kind', {
-      ...text(`A seed's kind: ${SEED_KIND_VALUES.join(', ')}.`, 'kind'),
-      short: 'k',
-    })
-    .option('ascii', asciiOption)
-    .result<UpdateEcho>({ views: updateViews })
-    .views({ records: updateViews.records }, { default: 'records' })
-    .action(async ({ args, host, options, out }) => {
-      const presentation = presentationOf(host, options.ascii);
-      const kind = ports.grammar.idKind(args.id);
-      if (kind === 'decision') {
-        const allowed = new Set([
-          'task',
-          'untask',
-          'delivery',
-          'ascii',
-          'format',
-          'input',
-          'color',
-          'quiet',
-          'verbose',
-          'help',
-          'version',
-        ]);
-        for (const [flag, value] of Object.entries(options)) {
-          if (given(value) && !(Array.isArray(value) && value.length === 0) && !allowed.has(flag)) {
-            throw new MimirError(
-              'validation',
-              `--${flag} doesn't apply to a decision`,
-              'pass --task, --untask, or --delivery',
-            );
+      .argument('id', {
+        description: 'KEY-seq, KEY, KEY-aN, KEY-sN, KEY-dN, or KEY-qN.',
+        required: true,
+      })
+      .option('follow-up', {
+        ...text('Link a task or seed to a delivery; repeat.'),
+        multiple: true,
+      })
+      .option('unfollow-up', {
+        ...text('Unlink a task or seed from a delivery; repeat.'),
+        multiple: true,
+      })
+      .option('task', { ...text('Link a task to a decision; repeat.'), multiple: true })
+      .option('untask', { ...text('Unlink a task from a decision; repeat.'), multiple: true })
+      .option('agreement', text('Replace the delivery agreement.'))
+      .option('clear-agreement', { description: 'Clear the delivery agreement.', type: 'boolean' })
+      .option('time-cap', text('Delivery minutes, or none to clear.'))
+      .option('title', text('The new title.'))
+      .option('desc', text('The new description.'))
+      .option('clear-desc', {
+        description: 'Clear the description. Blank --desc text is refused.',
+        type: 'boolean',
+      })
+      .option('direction', text("A container's ## Next narrative."))
+      .option('clear-direction', {
+        description: 'Clear the ## Next narrative. Blank --direction text is refused.',
+        type: 'boolean',
+      })
+      .option('summary', text('A one-line summary.'))
+      .option('priority', { ...text('p0, p1, p2, or p3.', 'p0..p3'), short: 'p' })
+      .option('size', text('s, m, or l.', 's|m|l'))
+      .option('target', text("A phase's target, such as 2026-11.", 'date'))
+      .option('ref', text("A task's external reference.", 'ref'))
+      .option('delivery', text('Join a delivery, or none to leave.', 'KEY-dN|none'))
+      .option('upstream', text("A task's seed on another board, or none to clear.", 'KEY-sN|none'))
+      .option('host', text('Resume handle: the host working on it.'))
+      .option('harness', text('Main conversation: the agent harness.'))
+      .option('session', text('Main conversation: the session id.'))
+      .option('worker-harness', text('Whole-task worker: the agent harness.'))
+      .option('worker-session', text('Whole-task worker: the session id.'))
+      .option('branch', text('Resume handle: the Git branch.'))
+      .option('open-ended', {
+        description: 'Mark a phase or initiative open-ended.',
+        type: 'boolean',
+      })
+      .option('not-open-ended', {
+        description: 'Mark it not open-ended.',
+        type: 'boolean',
+      })
+      .option('name', text("A project's new name."))
+      // Both polarities keep an MCP caller's explicit false, which turns the field off.
+      .option('pinned', { description: 'Pin a project.', polarity: 'both', type: 'boolean' })
+      .option('not-pinned', { description: 'Unpin a project.', type: 'boolean' })
+      .option('briefed', {
+        description: "Turn a project's brief switch on.",
+        polarity: 'both',
+        type: 'boolean',
+      })
+      .option('not-briefed', { description: "Turn a project's brief switch off.", type: 'boolean' })
+      .option('remote', text("A project's Git remote; blank clears it.", 'url'))
+      .option('kind', {
+        ...text(`A seed's kind: ${SEED_KIND_VALUES.join(', ')}.`, 'kind'),
+        short: 'k',
+      })
+      .option('ascii', asciiOption)
+      .result<UpdateEcho>({ views: updateViews })
+      .views({ records: updateViews.records }, { default: 'records' })
+      .action(async ({ args, host, options, out, supplied }) => {
+        const presentation = presentationOf(host, options.ascii);
+        const kind = ports.grammar.idKind(args.id);
+        if (kind === 'decision') {
+          const allowed = new Set([
+            'task',
+            'untask',
+            'delivery',
+            'ascii',
+            'format',
+            'input',
+            'color',
+            'quiet',
+            'verbose',
+            'help',
+            'version',
+          ]);
+          for (const [flag, value] of Object.entries(options)) {
+            const negated = negatedProjectFlag(flag, supplied.options);
+            if (
+              (given(value) || negated) &&
+              !(Array.isArray(value) && value.length === 0) &&
+              !allowed.has(flag)
+            ) {
+              throw new MimirError(
+                'validation',
+                `--${negated ? 'no-' : ''}${flag} doesn't apply to a decision`,
+                'pass --task, --untask, or --delivery',
+              );
+            }
           }
+          const result = await (
+            await ports.engine()
+          ).decisionUpdate({
+            delivery: options.delivery === 'none' ? null : options.delivery,
+            id: args.id,
+            tasks: options.task.length ? options.task : undefined,
+            untasks: options.untask.length ? options.untask : undefined,
+          });
+          const decision = encodeDecision(result);
+          await out.results({ decision, kind, presentation, wire: { ...decision } });
+          return;
         }
-        const result = await (
-          await ports.engine()
-        ).decisionUpdate({
-          delivery: options.delivery === 'none' ? null : options.delivery,
-          id: args.id,
-          tasks: options.task.length ? options.task : undefined,
-          untasks: options.untask.length ? options.untask : undefined,
-        });
-        const decision = encodeDecision(result);
-        await out.results({ decision, kind, presentation, wire: { ...decision } });
-        return;
-      }
-      if (options.task.length || options.untask.length) {
-        throw new MimirUsageError('--task and --untask apply only to a decision');
-      }
-      if (kind === 'delivery') {
-        const allowed = new Set([
-          'title',
-          'ref',
-          'branch',
-          'host',
-          'harness',
-          'session',
-          'agreement',
-          'clear-agreement',
-          'time-cap',
-          'ascii',
-        ]);
-        for (const [flag, value] of Object.entries(options).filter(
-          ([candidate]) =>
-            FIELD_FLAGS.some(([field]) => field === candidate) ||
-            PROJECT_ONLY_FLAGS.some(([field]) => field === candidate) ||
-            candidate === 'kind',
-        )) {
-          if (given(value) && !allowed.has(flag)) {
-            throw new MimirUsageError(`--${flag} doesn't apply to a delivery`);
+        if (options.task.length || options.untask.length) {
+          throw new MimirUsageError('--task and --untask apply only to a decision');
+        }
+        if (kind === 'delivery') {
+          const allowed = new Set([
+            'title',
+            'ref',
+            'branch',
+            'host',
+            'harness',
+            'session',
+            'agreement',
+            'clear-agreement',
+            'time-cap',
+            'ascii',
+          ]);
+          for (const [flag, value] of Object.entries(options).filter(
+            ([candidate]) =>
+              FIELD_FLAGS.some(([field]) => field === candidate) ||
+              PROJECT_ONLY_FLAGS.some(([field]) => field === candidate) ||
+              candidate === 'kind',
+          )) {
+            const negated = negatedProjectFlag(flag, supplied.options);
+            if ((given(value) || negated) && !allowed.has(flag)) {
+              throw new MimirUsageError(
+                `--${negated ? 'no-' : ''}${flag} doesn't apply to a delivery`,
+              );
+            }
           }
+          const agreement = proseOrClear(
+            options.agreement,
+            options['clear-agreement'],
+            'at most one of --agreement | --clear-agreement',
+          );
+          const timeCap = parseTimeCap(options['time-cap']);
+          const engine = await ports.engine();
+          const delivery = encodeDelivery(
+            await withClearHint(() =>
+              engine.deliveryUpdate({
+                agreement,
+                branch: options.branch,
+                external_ref: options.ref,
+                follow_ups: options['follow-up'],
+                harness: options.harness,
+                host: options.host,
+                id: args.id,
+                session: options.session,
+                time_cap_minutes: timeCap,
+                title: options.title,
+                unfollow_ups: options['unfollow-up'],
+              }),
+            ),
+          );
+          await out.results({ delivery, kind, presentation, wire: { ...delivery } });
+          return;
         }
-        const agreement = proseOrClear(
-          options.agreement,
-          options['clear-agreement'],
-          'at most one of --agreement | --clear-agreement',
-        );
-        const timeCap = parseTimeCap(options['time-cap']);
-        const engine = await ports.engine();
-        const delivery = encodeDelivery(
-          await withClearHint(() =>
-            engine.deliveryUpdate({
-              agreement,
-              branch: options.branch,
-              external_ref: options.ref,
-              follow_ups: options['follow-up'],
-              harness: options.harness,
-              host: options.host,
-              id: args.id,
-              session: options.session,
-              time_cap_minutes: timeCap,
-              title: options.title,
-              unfollow_ups: options['unfollow-up'],
-            }),
-          ),
-        );
-        await out.results({ delivery, kind, presentation, wire: { ...delivery } });
-        return;
-      }
-      if (
-        given(options.agreement) ||
-        given(options['clear-agreement']) ||
-        given(options['time-cap'])
-      ) {
-        throw new MimirUsageError('agreement and time-cap apply only to a delivery');
-      }
-      if (options['follow-up'].length || options['unfollow-up'].length) {
-        throw new MimirUsageError('--follow-up and --unfollow-up apply only to a delivery');
-      }
-      if (kind === 'project') {
-        const written = await updateProject(args.id, options);
-        await out.results(nodeEcho(ports, written, presentation));
-        return;
-      }
-      if (kind === 'artifact' || kind === 'seed') {
-        refuseProjectOnlyFlags(options, kind);
-        refuseInapplicableFields(options, kind);
+        if (
+          given(options.agreement) ||
+          given(options['clear-agreement']) ||
+          given(options['time-cap'])
+        ) {
+          throw new MimirUsageError('agreement and time-cap apply only to a delivery');
+        }
+        if (options['follow-up'].length || options['unfollow-up'].length) {
+          throw new MimirUsageError('--follow-up and --unfollow-up apply only to a delivery');
+        }
+        if (kind === 'project') {
+          const written = await updateProject(args.id, options, supplied.options);
+          await out.results(nodeEcho(ports, written, presentation));
+          return;
+        }
+        if (kind === 'artifact' || kind === 'seed') {
+          refuseProjectOnlyFlags(options, kind, supplied.options);
+          refuseInapplicableFields(options, kind);
+          await out.results(
+            kind === 'artifact'
+              ? await updateArtifact(args.id, options, presentation)
+              : await updateSeed(args.id, options, presentation),
+          );
+          return;
+        }
+        // A token that names no kind is the Engine's to refuse as missing, as the old CLI did.
+        if (kind === 'node') {
+          refuseProjectOnlyFlags(options, 'node', supplied.options);
+          refuseKind(options, 'node');
+        }
+        const id = nodeToken(ports.grammar, args.id);
+        const written = await updateNode(id, options);
+        const labels = changedLabels(options);
+        const suffix = labels.length > 0 ? ` (${labels.join(', ')})` : '';
         await out.results(
-          kind === 'artifact'
-            ? await updateArtifact(args.id, options, presentation)
-            : await updateSeed(args.id, options, presentation),
+          nodeEcho(ports, written, presentation, (rid) => `updated ${rid}${suffix}`),
         );
-        return;
-      }
-      // A token that names no kind is the Engine's to refuse as missing, as the old CLI did.
-      if (kind === 'node') {
-        refuseProjectOnlyFlags(options, 'node');
-        refuseKind(options, 'node');
-      }
-      const id = nodeToken(ports.grammar, args.id);
-      const written = await updateNode(id, options);
-      const labels = changedLabels(options);
-      const suffix = labels.length > 0 ? ` (${labels.join(', ')})` : '';
-      await out.results(nodeEcho(ports, written, presentation, (rid) => `updated ${rid}${suffix}`));
-    });
+      })
+  );
 }

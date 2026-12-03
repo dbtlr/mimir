@@ -1449,12 +1449,25 @@ test('0025_brief_foundation rebuilds runs: every row survives, a brief run needs
             ('r2', 'MMR', 'MMR-2', 'groom', 'schedule', 'running', 'b', '2026-01-01T00:00:05.000Z', 'm', 700,
        5, 6, 7, 8, NULL, 0, '2026-01-01T00:00:04.000Z', NULL, NULL)`,
   );
+  old.run(
+    `INSERT INTO project (key, name, description, last_seq, created_at, updated_at)
+     VALUES ('MMR', 'Mimir', NULL, 2, 'c', 'u')`,
+  );
   const before = old.query('SELECT * FROM runs ORDER BY id').all();
   old.close();
 
   const handle = await openSqlite(path);
   try {
     expect(await readSchemaVersion(handle.db)).toBe(SCHEMA_VERSION);
+    // Part 2: a project that predates the migration reads with its brief switch off; the column is a 0/1 flag.
+    const briefed = async () =>
+      (await sql`SELECT briefed FROM project WHERE key = 'MMR'`.execute(handle.db)).rows;
+    expect(await briefed()).toEqual([{ briefed: 0 }]);
+    await sql`UPDATE project SET briefed = 1 WHERE key = 'MMR'`.execute(handle.db);
+    expect(await briefed()).toEqual([{ briefed: 1 }]);
+    expect(
+      await refusal(sql`UPDATE project SET briefed = 2 WHERE key = 'MMR'`.execute(handle.db)),
+    ).toContain('CHECK');
     const kept = await sql`SELECT * FROM runs ORDER BY id`.execute(handle.db);
     expect(kept.rows).toEqual(before);
     const row = {

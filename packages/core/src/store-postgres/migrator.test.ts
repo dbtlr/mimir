@@ -345,11 +345,17 @@ test('0025_brief_foundation widens runs in place: every row survives, a brief ru
         1, 2, 3, 4, 0.25, true, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:02.000Z', 'done'),
         ('r2', 'MMR', 'MMR-2', 'groom', 'schedule', 'running', 'b', '2026-01-01T00:00:05.000Z', 'm', 700,
         5, 6, 7, 8, null, false, '2026-01-01T00:00:04.000Z', null, null)`.execute(db);
+    await sql`insert into project (key, name, description, last_seq, created_at, updated_at)
+      values ('MMR', 'Mimir', null, 2, 'c', 'u')`.execute(db);
     const before = (await sql`select * from runs order by id`.execute(db)).rows;
 
     await upgradeSchema(db);
 
     expect((await sql`select * from runs order by id`.execute(db)).rows).toEqual(before);
+    // Part 2: a project that predates the migration reads with its brief switch off.
+    expect((await sql`select briefed from project where key = 'MMR'`.execute(db)).rows).toEqual([
+      { briefed: false },
+    ]);
     const row = {
       heartbeat_at: 'h',
       id: 'r3',

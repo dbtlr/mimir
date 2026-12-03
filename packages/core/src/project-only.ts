@@ -2,7 +2,7 @@ import type { Identity } from './ids';
 
 /**
  * The project-only applicability rule, shared by every transport that accepts a
- * project-only write: only a project can be pinned (MMR-493) or renamed through
+ * project-only write: only a project can be pinned (MMR-493), given a daily brief (MMR-863), or renamed through
  * `name` (MMR-499). A task, container, seed, or artifact refuses it, so a caller
  * who typed the wrong id learns so rather than having the flag silently dropped.
  */

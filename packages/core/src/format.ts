@@ -186,6 +186,9 @@ export function nodeToWire(node: NodeView): Record<string, unknown> {
   if (node.pinned !== undefined) {
     wire.pinned = node.pinned;
   }
+  if (node.briefed !== undefined) {
+    wire.briefed = node.briefed;
+  }
   if (node.remote !== undefined) {
     wire.remote = node.remote;
   }

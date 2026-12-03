@@ -444,6 +444,11 @@ export type NodeView = {
   // pinned projects first.
   pinned?: boolean;
 
+  // bare — project-only: the brief switch (MMR-863), always present on a project
+  // view (true or false), absent on every other node. It decides whether the host
+  // writes daily briefs for the project.
+  briefed?: boolean;
+
   // bare — project-only: the normalized Git remote (`host/path`, MMR-543), null
   // when none is set; always present on a project view, absent on every other node.
   remote?: string | null;

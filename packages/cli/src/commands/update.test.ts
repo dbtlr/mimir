@@ -131,3 +131,97 @@ test('a clear flag sent false (an MCP caller) is not given', () => {
   expect(proseOrClear(undefined, true, 'usage')).toBeNull();
   expect(() => proseOrClear('New.', true, 'usage')).toThrow('usage');
 });
+
+// A flag not given leaves its field alone; only its own flag or its `--not-` pair changes it.
+describe("update keeps a project's pin and brief switch unless a flag names them", () => {
+  let board: ParityBoard;
+  beforeAll(async () => {
+    board = await parityBoard();
+  });
+  beforeEach(async () => {
+    await board.engine.updateProject({ briefed: true, id: 'MMR', pinned: true });
+  });
+  afterAll(async () => {
+    await board.close();
+  });
+  const update = (...argv: string[]) => runArgv(board.app('MMR'), ['update', 'MMR', ...argv]);
+  const flags = async () => {
+    const project = await board.engine.getNode({ id: 'MMR' });
+    return { briefed: project.briefed, pinned: project.pinned };
+  };
+  const read = async (id: string) =>
+    (await runArgv(board.app('MMR'), ['get', id, '-f', 'json'])).stdout;
+
+  test.each([
+    ['--name', 'Renamed'],
+    ['--remote', 'git@example.com:mimir.git'],
+    ['--direction', 'A new course.'],
+    ['--desc', 'New prose.'],
+  ])('%s keeps both on', async (flag, value) => {
+    expect((await update(flag, value)).exitCode).toBe(0);
+    expect(await flags()).toEqual({ briefed: true, pinned: true });
+  });
+
+  test.each([true, false])('--briefed leaves pinned %p as it was', async (pinned) => {
+    await board.engine.updateProject({ briefed: false, id: 'MMR', pinned });
+    expect((await update('--briefed')).exitCode).toBe(0);
+    expect(await flags()).toEqual({ briefed: true, pinned });
+  });
+
+  test.each([true, false])('--pinned leaves briefed %p as it was', async (briefed) => {
+    await board.engine.updateProject({ briefed, id: 'MMR', pinned: false });
+    expect((await update('--pinned')).exitCode).toBe(0);
+    expect(await flags()).toEqual({ briefed, pinned: true });
+  });
+
+  test.each([
+    ['--pinned', '--not-pinned'],
+    ['--briefed', '--not-briefed'],
+  ])('%s with %s is a usage error', async (on, off) => {
+    expect((await update(on, off)).exitCode).toBe(2);
+    expect(await flags()).toEqual({ briefed: true, pinned: true });
+  });
+
+  // The `--no-` spelling names the flag as much as `--not-` does, so a task refuses it too.
+  test.each(['--no-pinned', '--no-briefed'])('%s on a task is refused', async (flag) => {
+    const run = await runArgv(board.app('MMR'), ['update', 'MMR-3', flag]);
+    expect(run.exitCode).toBe(1);
+    expect(run.stderr).toContain(`${flag} doesn't apply to a task or container`);
+  });
+
+  describe('on a delivery or a decision', () => {
+    beforeAll(async () => {
+      await board.engine.deliveryCreate({ phase: 'MMR-2', title: 'Attempt' });
+      await board.engine.decide({
+        class: 'other',
+        options: ['Here', 'There'],
+        project: 'MMR',
+        question: 'Where?',
+        recommended: 1,
+      });
+    });
+    test.each(['--no-pinned', '--no-briefed'])('%s refuses the whole update', async (flag) => {
+      const delivery = await runArgv(board.app('MMR'), [
+        'update',
+        'MMR-d1',
+        '--title',
+        'Changed',
+        flag,
+      ]);
+      expect(delivery.exitCode).toBe(2);
+      expect(delivery.stderr).toContain(`${flag} doesn't apply to a delivery`);
+      expect(await read('MMR-d1')).not.toContain('Changed');
+
+      const decision = await runArgv(board.app('MMR'), [
+        'update',
+        'MMR-q1',
+        '--task',
+        'MMR-4',
+        flag,
+      ]);
+      expect(decision.exitCode).toBe(1);
+      expect(decision.stderr).toContain(`${flag} doesn't apply to a decision`);
+      expect(await read('MMR-q1')).not.toContain('MMR-4');
+    });
+  });
+});
