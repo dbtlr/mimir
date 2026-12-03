@@ -13,6 +13,7 @@ import { CardGrid } from '../components/patterns/feed/card-grid';
 import { DayFolds, FinishedRow } from '../components/patterns/feed/day-fold';
 import type { FoldDay } from '../components/patterns/feed/day-fold';
 import { FeedPreview } from '../components/patterns/feed/feed-preview';
+import { PreviewRelation } from '../components/patterns/feed/preview-panel';
 import type { Preview } from '../components/patterns/feed/preview-panel';
 import { Quiet } from '../components/patterns/feed/quiet';
 import {
@@ -172,7 +173,19 @@ function foldDays(items: readonly EngineNode[], zone: string): FoldDay[] {
  */
 function taskPreview(node: EngineNode): Preview {
   const facts = [
-    ...(node.home?.parentTitle == null ? [] : [{ label: 'Parent', value: node.home.parentTitle }]),
+    ...(node.home?.parentId == null
+      ? []
+      : [
+          {
+            label: 'Parent',
+            value: (
+              <PreviewRelation
+                id={node.home.parentId}
+                {...(node.home.parentTitle == null ? {} : { title: node.home.parentTitle })}
+              />
+            ),
+          },
+        ]),
     ...(node.priority == null ? [] : [{ label: 'Priority', value: node.priority }]),
     ...(node.harness == null ? [] : [{ label: 'Harness', value: node.harness }]),
     ...(node.branch == null

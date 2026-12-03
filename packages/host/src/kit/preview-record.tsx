@@ -35,6 +35,7 @@ const note = (text: string) => (
 
 /** A transition's or note's one-line detail, in the inks the feature gives it. */
 const handles = (text: string) => <span className="font-mono text-meta text-ink-dim">{text}</span>;
+const detail = (text: string) => <span className="font-mono text-meta text-ink">{text}</span>;
 const said = (text: string) => <span className="text-ink">{text}</span>;
 const why = (text: string) => <span className="text-ink-dim">— {text}</span>;
 
@@ -49,7 +50,7 @@ const LM_708_UPDATES: PreviewUpdate[] = [
     time: '22m',
   },
   { key: 'queued', label: 'Queued', time: '3h' },
-  { detail: said('LM-702'), key: 'dependency', label: 'Dependency added', time: '1d' },
+  { detail: detail('LM-702'), key: 'dependency', label: 'Dependency added', time: '1d' },
 ];
 
 const LM_708_DESCRIPTION = [

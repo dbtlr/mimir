@@ -1,7 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 
+import { nodeQuery } from '../api/node-queries';
 import { deliveryLink, nodeLink } from '../lib/record-url';
 import { relativeTime } from '../lib/time';
 import { markState, useOpenerPath } from '../lib/walkthrough-mark';
@@ -86,7 +88,19 @@ function factValue(fact: NeedsYouFact): ReactNode {
   if ('text' in fact) {
     return fact.text;
   }
+  if ('parent' in fact) {
+    return <ParentRelation id={fact.parent} task={fact.task} />;
+  }
   return fact.ids.map((id) => <PreviewRelation key={id} id={id} />);
+}
+
+/**
+ * A task's parent: its ID, then its title from the task's record, which the
+ * preview has read before it shows its facts. It reads the cache alone.
+ */
+function ParentRelation({ id, task }: { id: string; task: string }) {
+  const title = useQuery({ ...nodeQuery(task), enabled: false }).data?.home?.parentTitle;
+  return <PreviewRelation id={id} {...(title == null ? {} : { title })} />;
 }
 
 /** A card's feed-card content: its lead, ID, project, age, title, and detail. */

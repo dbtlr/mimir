@@ -44,7 +44,7 @@ const PREVIEWS: Record<string, Preview> = {
     action: { label: 'Answer', name: 'Answer HUGI-15', onAction: handOn },
     age: '1d',
     facts: [
-      { label: 'Parent', value: 'Hugi 0.4: run history' },
+      { label: 'Parent', value: <PreviewRelation id="HUGI-9" title="Hugi 0.4: run history" /> },
       { label: 'Size', value: 'Medium' },
       { label: 'Priority', value: 'High' },
       {
@@ -73,7 +73,7 @@ const PREVIEWS: Record<string, Preview> = {
   'MMR-709': {
     age: '50m',
     facts: [
-      { label: 'Parent', value: 'Mimir 0.6: Web Push' },
+      { label: 'Parent', value: <PreviewRelation id="MMR-700" title="Mimir 0.6: Web Push" /> },
       { label: 'Size', value: 'Large' },
       { label: 'Started', value: 'Saturday 22 November' },
     ],
@@ -103,7 +103,10 @@ const PREVIEWS: Record<string, Preview> = {
     action: { label: 'Answer', name: 'Answer NORN-560', onAction: handOn },
     age: '2d',
     facts: [
-      { label: 'Parent', value: 'Norn 1.2: signed releases' },
+      {
+        label: 'Parent',
+        value: <PreviewRelation id="NORN-530" title="Norn 1.2: signed releases" />,
+      },
       { label: 'Size', value: 'Large' },
       { label: 'Priority', value: 'High' },
       {

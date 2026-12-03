@@ -6,15 +6,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { getNode } from '../api/fns/nodes';
 import { annotationsQuery, nodeQuery } from '../api/node-queries';
+import { needsYouPreview } from '../components/needs-you-cards';
+import { needsYouCards } from '../components/needs-you-deck-model';
 import { FeedCard } from '../components/patterns/feed/card';
 import { FeedPreview } from '../components/patterns/feed/feed-preview';
 import type { Preview } from '../components/patterns/feed/preview-panel';
 import { taskRecord } from '../components/task-preview-record';
 import { nodeLink } from '../lib/record-url';
+import { report } from './needs-you-fixtures';
 import { engineNote, engineTask } from './node-fixtures';
 import { serveNodes } from './node-fns';
 import { renderInRouter } from './router';
 import { stubViewport } from './viewport';
+import { needsYouRow } from './views-fixtures';
 
 vi.mock('../api/fns/nodes');
 
@@ -195,6 +199,41 @@ describe('a task’s preview reads its record', () => {
     );
     expect(within(panel()).getByText('The second paragraph.')).toBeVisible();
     expect(within(panel()).getByRole('button', { name: 'Show less' })).toBeVisible();
+  });
+
+  it('names a needs-you task’s parent by its ID and the title its record gives', async () => {
+    serve(
+      task({
+        home: {
+          parentId: 'LM-700',
+          parentOpenEnded: false,
+          parentTitle: 'Plugins read their config through the handle',
+          projectKey: 'LM',
+        },
+      }),
+    );
+    const row = needsYouRow({ id: 'LM-708', parent: 'LM-700', status: 'blocked' }, 'blocked');
+    const [card] = needsYouCards(report([row]));
+    if (card === undefined) {
+      throw new Error('no card');
+    }
+    stubViewport('desktop');
+    await renderInRouter(
+      <FeedPreview preview={() => ({ ...needsYouPreview(card) })}>
+        <FeedCard previewKey="LM-708" lead={<span>Blocked</span>} title={card.title} />
+      </FeedPreview>,
+      new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: card.title }));
+    const parent = await within(panel()).findByText('Parent');
+    expect(parent.nextElementSibling).toHaveTextContent(
+      'LM-700 Plugins read their config through the handle',
+    );
+    // One read of the record, the preview's own: the title asks for nothing more.
+    const reads = vi
+      .mocked(getNode)
+      .mock.calls.filter(([options]) => options.data.facets?.includes('home') === true);
+    expect(reads).toHaveLength(1);
   });
 
   it('reads with the record page’s own queries, so Open lands on a page already loaded', async () => {

@@ -163,7 +163,9 @@ describe('tasksPage (the Tasks list, MMR-454, MMR-724)', () => {
     // The status line already gives the status and its age; the lede is the task's About (MMR-873).
     expect(within(preview).queryByText(/Last moved/u)).toBeNull();
     expect(within(preview).queryByText('The lede wins.')).toBeNull();
-    await expect(within(preview).findByText('Storage cutover')).resolves.toBeVisible();
+    const parent = await within(preview).findByText('Parent');
+    // A relation reads its ID, then its title (DESIGN.md, Relation row).
+    expect(parent.nextElementSibling).toHaveTextContent('MMR-1 Storage cutover');
     const open = within(preview).getByRole('link', { name: 'Open MMR-11' });
     expect(open).toHaveAttribute('href', '/p/MMR/11');
     await user.click(open);
