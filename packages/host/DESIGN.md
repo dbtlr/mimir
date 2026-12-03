@@ -565,6 +565,9 @@ Rules:
   whatever its length; a long one scrolls with the body. The headings and
   breaks before it stay in the rest that "Show the full description"
   opens. A description of headings alone shows whole, with no disclosure.
+  A link-reference or footnote definition is never the first paragraph, and
+  each part renders with the description's definitions, so its references
+  resolve.
 - **A capped sheet scrolls freely, ends at its padding, and rests clean on focus.**
   When the body runs past the 88% cap, it scrolls under the pinned bars by
   the rules of Sheets, panels, dialogs (`patterns/resting-body.ts`, which the

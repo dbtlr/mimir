@@ -1,4 +1,6 @@
 import { fromMarkdown } from 'mdast-util-from-markdown';
+import { gfmFromMarkdown } from 'mdast-util-gfm';
+import { gfm } from 'micromark-extension-gfm';
 
 import type { FeedItem } from './timeline';
 
@@ -19,9 +21,9 @@ type Root = ReturnType<typeof fromMarkdown>;
 type MarkdownNode = Root | Root['children'][number];
 
 /**
- * Turns off the parser's inline constructs: blocks are found before inline
- * text is read, so the split needs none, and some take seconds on long runs of
- * brackets or emphasis markers (`'[a]('.repeat(40_000)`).
+ * Turns off the parser's inline constructs, GFM's included: blocks are found
+ * before inline text is read, so the split needs none, and some take seconds
+ * on long runs of brackets or emphasis markers (`'[a]('.repeat(40_000)`).
  */
 const BLOCKS_ONLY = {
   disable: {
@@ -31,22 +33,47 @@ const BLOCKS_ONLY = {
       'characterEscape',
       'characterReference',
       'codeText',
+      'emailAutolink',
+      'gfmFootnoteCall',
+      'gfmPotentialFootnoteCall',
       'hardBreakEscape',
       'htmlText',
       'labelEnd',
       'labelStartImage',
       'labelStartLink',
+      'protocolAutolink',
+      'strikethrough',
+      'tasklistCheck',
+      'wwwAutolink',
     ],
   },
 };
 
+/** A note or description as `MarkdownBody` reads it: GFM tables, footnotes, task lists, and strikethrough. */
+function parseGfm(markdown: string, { blocksOnly }: { blocksOnly: boolean }): Root {
+  return fromMarkdown(markdown, {
+    extensions: blocksOnly ? [gfm(), BLOCKS_ONLY] : [gfm()],
+    mdastExtensions: [gfmFromMarkdown()],
+  });
+}
+
+/** A link-reference or footnote definition, which renders nothing of its own. */
+function isDefinition(node: Root['children'][number]): boolean {
+  return node.type === 'definition' || node.type === 'footnoteDefinition';
+}
+
+/** A whole blank line at the start of a text, with any line ending. */
+const LEADING_BLANK_LINES = /^(?:[ \t]*(?:\r\n|\r|\n))+/u;
+
 /**
  * A description as a preview's About block shows it: its opening, the source
- * of the first top-level block that is not a heading or a thematic break,
- * whole; then the rest in its order, the headings and breaks before the
- * opening included, which "Show the full description" opens in place. A
- * description of headings alone is all opening. Empty when there is no
- * description.
+ * of the first top-level block that is not a heading, a thematic break, or a
+ * definition, whole; then the rest in its order, the headings, breaks, and
+ * definitions before the opening included, which "Show the full description"
+ * opens in place. The opening carries every top-level definition's source
+ * after it, and the rest holds them all already, so a reference resolves in
+ * either part. A description of headings alone is all opening; a rest of
+ * definitions alone is none. Empty when there is no description.
  */
 export function splitDescription(description: string | null | undefined): {
   opening?: string;
@@ -55,24 +82,28 @@ export function splitDescription(description: string | null | undefined): {
   if (description == null || description.trim() === '') {
     return {};
   }
-  const first = fromMarkdown(description, { extensions: [BLOCKS_ONLY] }).children.find(
-    (node) => node.type !== 'heading' && node.type !== 'thematicBreak',
+  const blocks = parseGfm(description, { blocksOnly: true }).children;
+  const first = blocks.find(
+    (node) => node.type !== 'heading' && node.type !== 'thematicBreak' && !isDefinition(node),
   );
   const start = first?.position?.start.offset;
   const end = first?.position?.end.offset;
   if (start === undefined || end === undefined) {
     return { opening: description.trim() };
   }
-  const opening = description.slice(start, end);
+  const definitions = blocks
+    .filter(isDefinition)
+    .map((node) => description.slice(node.position?.start.offset, node.position?.end.offset));
+  const opening = [description.slice(start, end), ...definitions].join('\n\n');
+  if (!blocks.some((node) => node !== first && !isDefinition(node))) {
+    return { opening };
+  }
   // Only blank lines go from the front of what follows: an indented code block keeps its indent.
-  const after = description
-    .slice(end)
-    .replace(/^(?:[ \t]*\n)+/u, '')
-    .trimEnd();
+  const after = description.slice(end).replace(LEADING_BLANK_LINES, '').trimEnd();
   const rest = [description.slice(0, start).trim(), after]
     .filter((part) => part !== '')
     .join('\n\n');
-  return rest === '' ? { opening } : { opening, rest };
+  return { opening, rest };
 }
 
 /** The nodes whose children are blocks, which a note's one line runs together with a space. */

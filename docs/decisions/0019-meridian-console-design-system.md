@@ -3545,8 +3545,11 @@ delivery's.
   reads it, that is not a heading or a thematic break, whatever its length;
   a long one scrolls with the body. The headings and breaks before it stay
   in the rest that "Show the full description" opens, and a description of
-  headings alone shows whole, with no disclosure. The disclosure opens at
-  once, with no height animation, as a day fold does (§8).
+  headings alone shows whole, with no disclosure. A link-reference or
+  footnote definition is never the first paragraph, and each part renders
+  with the description's definitions, so its references resolve. The
+  disclosure opens at once, with no height animation, as a day fold does
+  (§8).
 - **The body keeps the reading position and ends at its padding.** Opening
   the description moves no scroll: the first revealed line appears where the
   button was, and the button moves down with the text's end, so the body

@@ -16,7 +16,6 @@ import type {
   PreviewRecordRead,
   PreviewUpdate,
 } from './patterns/feed/preview-panel';
-import { TaskDescription } from './task-page';
 
 /*
  * A task card's preview reads its record (ADR 0019, MMR-873 refinement) with
@@ -190,6 +189,15 @@ export function aboutOf({
             </MarkdownBody>
           ),
         }),
-    ...(rest === undefined ? {} : { rest: <TaskDescription text={rest} /> }),
+    // The Work tab's description body, untrimmed: an indented code block that leads the rest keeps its indent.
+    ...(rest === undefined
+      ? {}
+      : {
+          rest: (
+            <MarkdownBody breaks size="body" className="max-w-[70ch]">
+              {rest}
+            </MarkdownBody>
+          ),
+        }),
   };
 }

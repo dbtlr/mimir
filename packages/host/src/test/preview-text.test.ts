@@ -95,6 +95,24 @@ describe('splitDescription', () => {
     });
   });
 
+  it('opens past leading definitions and carries every definition after the opening', () => {
+    expect(
+      splitDescription(
+        '[d]: https://x.test\n\nShip [it][d].[^1]\n\nThen measure.\n\n[^1]: A note.',
+      ),
+    ).toStrictEqual({
+      opening: 'Ship [it][d].[^1]\n\n[d]: https://x.test\n\n[^1]: A note.',
+      rest: '[d]: https://x.test\n\nThen measure.\n\n[^1]: A note.',
+    });
+  });
+
+  it('strips only whole blank lines, Windows ones included, from the front of the rest', () => {
+    expect(splitDescription('Opening.\r\n\r\n    code\r\n')).toStrictEqual({
+      opening: 'Opening.',
+      rest: '    code',
+    });
+  });
+
   it('reads 40,000 unclosed links in under a second', () => {
     for (const source of ['[a '.repeat(40_000), '[a]('.repeat(40_000)]) {
       const started = performance.now();
