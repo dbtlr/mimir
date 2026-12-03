@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
+import { paintedAt } from './color';
 import { serveHarness } from './form-sheet/serve';
 import type { Harness } from './form-sheet/serve';
 
@@ -149,6 +150,31 @@ test.describe('the drawer and its scrim', () => {
       return [column(0), column(1)];
     }, shot.toString('base64'));
     expect(last).toBe(inner);
+  });
+
+  test('on a phone, at rest, draws the footer’s hairline and Open’s top edge each one device pixel tall', async ({
+    page,
+  }) => {
+    // UI SDK's will-change held at rest kept the sheet's layer as rastered mid-slide: each edge spread over 2 to 3 rows.
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openFeed(page, { height: 860, width: 390 });
+    const sheet = await openPreview(page, 'A short preview');
+    const footer = await boxOf(sheet.locator('[data-slot="preview-footer"]'));
+    const open = await boxOf(sheet.getByRole('link', { name: 'Open MMR-1' }));
+    for (const [edge, x, y] of [
+      ['the footer’s hairline', footer.x + 40, footer.y],
+      ['Open’s top edge', open.x + open.width / 2, open.y],
+    ] as const) {
+      const rows = [];
+      for (let row = Math.round(y) - 3; row <= Math.round(y) + 3; row += 1) {
+        rows.push(await paintedAt(page, x, row));
+      }
+      const [ground] = rows;
+      const marked = rows.filter(
+        (color) => color.r !== ground?.r || color.g !== ground.g || color.b !== ground.b,
+      );
+      expect(marked, edge).toHaveLength(1);
+    }
   });
 
   for (const colorScheme of ['dark', 'light'] as const) {
