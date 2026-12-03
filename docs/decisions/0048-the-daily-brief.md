@@ -231,8 +231,16 @@ artifact.
 | Read mark | When the console first showed the operator its pieces, or none while it is unread             |
 
 - **Only the host's brief run saves a brief, and saving refuses a brief that
-  fails the checks.** The host supplies the model's name. Saving is not a CLI
-  or MCP verb; reading briefs and marking one read are open to every client.
+  fails the checks.** The host supplies the model's name. Saving is the
+  Engine method `saveBrief`, which the host's brief run calls. It has no CLI
+  command or MCP tool. The wire carries it as it carries every Engine method,
+  so a paired device could call it; a paired device acts as the operator
+  ([ADR 0038](0038-device-pairing-and-the-version-window.md)), and every check
+  below still applies. Reading briefs and marking one read are Engine methods
+  open to every client: `getBrief`, `latestBrief`, `briefInbox`, and
+  `markBriefRead`. Of these, only `getBrief` reaches the CLI and MCP, through
+  `get KEY-bN`; the other three are recorded exceptions in the CLI's surface
+  test until an agent needs them.
   Saving also refuses when the project is archived or its switch is off at
   the moment of the save, so a run that outlives a switch-off saves nothing.
   A run that fails, times out, or returns a brief the checks refuse saves
@@ -466,8 +474,9 @@ must still meet the rule that the writer reads the board and nothing else:
 - With MMR-864, both stores gain a brief table, and `project` gains a brief
   counter. The store export then carries briefs and their read marks, and its
   version increments again. The Engine contract and the wire gain, for every
-  client, reads of a brief, the latest brief, and the inbox, and mark read;
-  how the host's brief run saves comes with MMR-864.
+  client, reads of a brief, the latest brief, and the inbox, and mark read,
+  and the host's brief run saves through `saveBrief`. The store migration is
+  `0026_brief_store`, and the transfer document version becomes 17.
   These additions stay inside the version window for older clients
   ([ADR 0038](0038-device-pairing-and-the-version-window.md)), but an Engine
   contract change still ships with a breaking-named changelog fragment in a
