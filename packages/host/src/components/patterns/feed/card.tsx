@@ -2,9 +2,8 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 
 import { cn } from '../../../lib/cn';
-import { useMediaQuery } from '../../../lib/use-media-query';
 import { cardVariants } from '../../ui/card';
-import { DRAWER_DESKTOP_QUERY } from '../../ui/drawer';
+import { useDrawerSide } from '../../ui/drawer';
 import { useCardPreview } from './feed-preview';
 import { FeedStatusLine } from './status-line';
 
@@ -62,7 +61,7 @@ export function FeedCard({
   const chipsId = useId();
   const { selected, open, link } = useCardPreview(previewKey);
   // From 768 up the ID is the link to the record; below it, plain text (MMR-873).
-  const linksId = useMediaQuery(DRAWER_DESKTOP_QUERY);
+  const linksId = useDrawerSide() === 'right';
   // A slot given `false` or `null` (`chips={stale && <StaleBadge />}`) is empty.
   const hasChips = chips !== undefined && chips !== null && chips !== false;
   const hasAction = action !== undefined && action !== null && action !== false;

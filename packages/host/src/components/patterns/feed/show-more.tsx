@@ -52,9 +52,7 @@ export function ShowMoreButton({
       {...props}
     >
       {children}
-      {disclosure && (
-        <ChevronDownIcon className={cn('size-3.5 md:size-3.5', expanded && 'rotate-180')} />
-      )}
+      {disclosure && <ChevronDownIcon className={cn('size-3.5', expanded && 'rotate-180')} />}
     </button>
   );
 }

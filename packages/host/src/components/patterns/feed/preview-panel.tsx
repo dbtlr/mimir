@@ -653,16 +653,16 @@ function PreviewAboutBlock({ about, leads }: { about: PreviewAbout; leads: boole
   );
 }
 
-/** While the record loads: skeleton lines in the place of the blocks it will fill. */
+/** While the record loads: a 10-tall label line, then three 14-tall text lines, in the place of the blocks it will fill. */
 function PreviewLoading() {
   return (
     <div data-slot="preview-loading" data-preview-block="" className={BLOCK}>
       <div data-rest="" role="status" className="flex flex-col">
         <span className="sr-only">Loading this task’s details.</span>
         <Skeleton aria-hidden className="h-2.5 w-24 rounded-full bg-line" />
-        <Skeleton aria-hidden className="mt-6 h-2.5 w-full rounded-full bg-line" />
-        <Skeleton aria-hidden className="mt-3 h-2.5 w-[94%] rounded-full bg-line" />
-        <Skeleton aria-hidden className="mt-3 h-2.5 w-3/5 rounded-full bg-line" />
+        <Skeleton aria-hidden className="mt-6 h-3.5 w-full rounded-full bg-line" />
+        <Skeleton aria-hidden className="mt-3 h-3.5 w-[94%] rounded-full bg-line" />
+        <Skeleton aria-hidden className="mt-3 h-3.5 w-3/5 rounded-full bg-line" />
       </div>
     </div>
   );
