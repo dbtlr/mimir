@@ -186,6 +186,19 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
   only by its edge.
 - **The overlay scrim** is `well-950` at 70% with a 2px blur (existing,
   `OVERLAY_BACKDROP_CLASS`).
+- **An offline page drains its hue and keeps its light.** While a page's
+  reads fail, its scroller (`main`) takes `saturate(0.35)`, with no
+  darkening, and draws the page's `well-900` itself, so the ground is inside
+  the filter with the cards on it. A card then stands off the page as it
+  does online (1.16:1 light, 1.05:1 dark; Chromium, 1280), and each ink
+  keeps its ratio, because the filter keeps a color's lightness: `ink-dim`
+  on the page stays 4.5:1 or better in both themes. The top bar, the
+  sidebar, the offline banner, and the version footer strip sit outside the
+  filter and keep their hue, so a status dot can draw in full hue in the
+  sidebar and drained on the page (**adopted (MMR-771)**, `.offline-demoted`
+  in `styles.css`; the `saturate(0.35) brightness(0.82)` it replaced left
+  the ground outside the filter, so a light card drew darker than its page
+  and a dark card level with it, and it took light `ink-dim` under 4.5:1).
 - **Control edges meet 3:1 against the surface they sit on.** Where the edge
   is what identifies the control (Input, Textarea, Select trigger, Segmented
   track, Combobox, a menu that floats over the sheet, an outline button), the
