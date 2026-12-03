@@ -15,6 +15,7 @@ import {
   fileSeed,
   LocalEngine,
   startTask,
+  updateProject,
 } from '@mimir/core';
 import { createTestStore, errorOf, pairTestDevice, WINDOW_VERSION } from '@mimir/core/testing';
 import type { TestStore } from '@mimir/core/testing';
@@ -102,6 +103,25 @@ beforeAll(async () => {
     question: 'Where?',
     recommended: 1,
   });
+  await updateProject(store, 'OTH', { briefed: true });
+  await local.saveBrief({
+    brief: {
+      pieces: [
+        {
+          action_prompt: null,
+          action_statement: null,
+          brief: 'The decision is open.',
+          related_records: ['OTH-q1'],
+          theme: 'urgent',
+          title: 'A question waits',
+        },
+      ],
+      project: 'OTH',
+    },
+    model: 'writer-1',
+    page_read_at: new Date('2020-01-01T00:00:00.000Z'),
+    project: 'OTH',
+  });
   const handle = createEngineHandler(local, {
     verifyToken: fixture.tokens.verify,
     version: WINDOW_VERSION,
@@ -172,6 +192,14 @@ const reads: { [K in ReadMethod]: ReadCase<K> } = {
     },
     input: () => ({ content: true, id: ids.artifact }),
   },
+  getBrief: {
+    check: (brief) => {
+      expect(brief.id).toBe('OTH-b1');
+      expect(brief.saved_at).toBeInstanceOf(Date);
+      expect(brief.page_read_at).toBeInstanceOf(Date);
+    },
+    input: () => ({ id: 'OTH-b1' }),
+  },
   getDecision: {
     check: (row) => {
       expect(row.question).toBe('Where?');
@@ -194,6 +222,13 @@ const reads: { [K in ReadMethod]: ReadCase<K> } = {
       expect(seed.updatedAt).toBeInstanceOf(Date);
     },
     input: () => ({ content: true, id: ids.seed }),
+  },
+  latestBrief: {
+    check: (brief) => {
+      expect(brief?.id).toBe('OTH-b1');
+      expect(brief?.read_at).toBeNull();
+    },
+    input: () => ({ project: 'OTH' }),
   },
   list: {
     check: (set) => {

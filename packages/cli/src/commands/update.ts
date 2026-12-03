@@ -21,6 +21,7 @@ import {
 
 import { MimirUsageError } from '../failures';
 import {
+  BRIEF_HINT,
   flagPair,
   nodeToken,
   parseUpstream,
@@ -513,6 +514,9 @@ export function updateCommand(ports: Ports) {
       .action(async ({ args, host, options, out, supplied }) => {
         const presentation = presentationOf(host, options.ascii);
         const kind = ports.grammar.idKind(args.id);
+        if (kind === 'brief') {
+          throw new MimirError('validation', `${args.id} is a brief`, BRIEF_HINT);
+        }
         if (kind === 'decision') {
           const allowed = new Set([
             'task',

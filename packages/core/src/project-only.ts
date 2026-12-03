@@ -19,6 +19,9 @@ export function identityNoun(kind: Identity['kind']): string {
     case 'decision': {
       return 'a decision (use get, update, confirm, or overturn; decide records a new decision)';
     }
+    case 'brief': {
+      return 'a brief';
+    }
     case 'delivery': {
       return 'a delivery';
     }

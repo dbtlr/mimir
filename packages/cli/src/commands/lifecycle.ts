@@ -32,7 +32,7 @@ import type {
 import { fillFromShell, t3HostFromShell } from '@mimir/helpers';
 
 import { MimirUsageError } from '../failures';
-import { nodeToken, withListHint, withProjectHint } from '../node-input';
+import { BRIEF_HINT, nodeToken, withListHint, withProjectHint } from '../node-input';
 import { asciiOption, text, writeHints } from '../options';
 import { reasonWords } from '../parse';
 import type { Ports } from '../ports';
@@ -373,6 +373,9 @@ async function runVerb(ports: Ports, call: Invocation): Promise<LifecycleEcho> {
       `${call.id} is a decision`,
       'use get, update, confirm, or overturn; decide records a new decision',
     );
+  }
+  if (ports.grammar.idKind(call.id) === 'brief') {
+    throw new MimirError('validation', `${call.id} is a brief`, BRIEF_HINT);
   }
   if (ports.grammar.idKind(call.id) === 'delivery') {
     refuseDeliverySubject(call.verb, call.id);

@@ -103,7 +103,8 @@ describe('parseIdentity', () => {
     expect(parseIdentity('MMR-')).toBeNull(); // dangling separator
     expect(parseIdentity('MMR-a')).toBeNull(); // artifact marker, no seq
     expect(parseIdentity('MMR-s')).toBeNull(); // seed marker, no seq
-    expect(parseIdentity('MMR-b1')).toBeNull(); // unknown marker
+    expect(parseIdentity('MMR-x1')).toBeNull(); // unknown marker
+    expect(parseIdentity('MMR-b')).toBeNull(); // brief marker, no seq
     expect(parseIdentity('#1')).toBeNull(); // the dead Phase-3 echo form
   });
 });

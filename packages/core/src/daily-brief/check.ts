@@ -10,7 +10,7 @@ import type { Store } from '../store';
 import { checkBrief, idsToResolve, readBrief } from './validate';
 import type { BriefValidation } from './validate';
 
-type RecordIdentity = Exclude<Identity, { kind: 'project' }>;
+type RecordIdentity = Exclude<Identity, { kind: 'project' | 'brief' }>;
 type OfKind<K extends RecordIdentity['kind']> = Extract<RecordIdentity, { kind: K }>;
 
 /**
@@ -79,7 +79,8 @@ export async function checkDailyBrief(
   const wanted = [...idsToResolve(reading, projectKeys)]
     .map((id) => parseIdentity(id))
     .filter(
-      (identity): identity is RecordIdentity => identity !== null && identity.kind !== 'project',
+      (identity): identity is RecordIdentity =>
+        identity !== null && identity.kind !== 'project' && identity.kind !== 'brief',
     )
     .filter(({ key }) => activeProjects.has(key));
   const resolvable = await existingIds(store, wanted, activeProjects);

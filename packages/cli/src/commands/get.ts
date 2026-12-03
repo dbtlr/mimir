@@ -1,11 +1,12 @@
 /**
  * `get <id>`: one full record, routed by the id's grammar to the Engine's
- * node, artifact, seed, or delivery read.
+ * node, artifact, seed, delivery, decision, or brief read.
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import {
+  encodeBrief,
   encodeDecision,
   CHEAP_FACETS,
   encodeDelivery,
@@ -62,6 +63,10 @@ async function readRecord(
   since?: Date,
 ): Promise<GetValue> {
   const kind = ports.grammar.idKind(id);
+  if (kind === 'brief') {
+    const brief = encodeBrief(await (await ports.engine()).getBrief({ id }));
+    return { brief, kind, presentation, wire: { ...brief } };
+  }
   if (kind === 'decision') {
     const result = await (await ports.engine()).getDecision({ id });
     const decision = encodeDecision(result);
@@ -126,7 +131,7 @@ async function readRecord(
 export function getCommand(ports: Ports) {
   return new Command('get', {
     description:
-      'Read one full record: a task, phase, or initiative (KEY-seq), a project (KEY), an artifact (KEY-aN), a seed (KEY-sN), a delivery (KEY-dN), or a decision (KEY-qN).',
+      'Read one full record: a task, phase, or initiative (KEY-seq), a project (KEY), an artifact (KEY-aN), a seed (KEY-sN), a delivery (KEY-dN), a decision (KEY-qN), or a brief (KEY-bN).',
     extensions: [
       helpCommand({
         examples: [
@@ -136,6 +141,7 @@ export function getCommand(ports: Ports) {
           { command: 'get MMR-a1 --col content', note: "an artifact's frozen body" },
           { command: 'get MMR-s1', note: 'a seed, with its description' },
           { command: 'get MMR-d1', note: 'a delivery, with its history' },
+          { command: 'get MMR-b1', note: 'a daily brief, with its pieces and when it was read' },
           {
             command: 'get MMR-d1 --since 2026-11-16T09:00:00Z',
             note: "a delivery's changes after that instant, with the cursor for the next read",
@@ -146,7 +152,7 @@ export function getCommand(ports: Ports) {
     ],
   })
     .argument('id', {
-      description: 'KEY-seq, KEY, KEY-aN, KEY-sN, KEY-dN, or KEY-qN.',
+      description: 'KEY-seq, KEY, KEY-aN, KEY-sN, KEY-dN, KEY-qN, or KEY-bN.',
       required: true,
     })
     .option('col', colOption)

@@ -10,6 +10,7 @@ import { MimirError, intentEncoders, SEED_KIND_VALUES } from '@mimir/contract';
 import type { SeedKind } from '@mimir/contract';
 
 import { MimirUsageError } from '../failures';
+import { BRIEF_HINT } from '../node-input';
 import { asciiOption, scopeOption, tagOption, text, writeHints } from '../options';
 import { parsePriority, parseSeedKind, parseSize, reasonWords } from '../parse';
 import type { Ports } from '../ports';
@@ -26,6 +27,9 @@ const boundOption = {
 /** The seed id `verb` takes, refused as usage when the token is not shaped like one. */
 function requireSeedId(ports: Ports, verb: string, token: string): string {
   const kind = ports.grammar.idKind(token);
+  if (kind === 'brief') {
+    throw new MimirError('validation', `${verb} does not apply to a brief: ${token}`, BRIEF_HINT);
+  }
   if (kind === 'decision' || kind === 'delivery') {
     throw new MimirError(
       'validation',

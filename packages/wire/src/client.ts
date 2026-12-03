@@ -108,6 +108,22 @@ export class RemoteEngine extends UniformEngineBase implements Engine {
     return domainResult(this.client.decisionUpdate.mutate(input));
   }
 
+  getBrief(input: EngineInput<'getBrief'>) {
+    return domainResult(this.client.getBrief.query(input));
+  }
+
+  latestBrief(input: EngineInput<'latestBrief'>) {
+    return domainResult(this.client.latestBrief.query(input));
+  }
+
+  markBriefRead(input: EngineInput<'markBriefRead'>) {
+    return domainResult(this.client.markBriefRead.mutate(input));
+  }
+
+  saveBrief(input: EngineInput<'saveBrief'>) {
+    return domainResult(this.client.saveBrief.mutate(input));
+  }
+
   getDecision(input: EngineInput<'getDecision'>) {
     return domainResult(this.client.getDecision.query(input));
   }
@@ -369,6 +385,8 @@ function isMutation(value: unknown): value is { mutate: (input: unknown) => Prom
 /** The console namespace's bindings, one query procedure per method. */
 function consoleBindings(client: TRPCClient<EngineRouter>): ConsoleEngine {
   return {
+    briefInbox: (input: ConsoleInput<'briefInbox'>) =>
+      domainResult(client.console.briefInbox.query(input)),
     deliveryJournal: (input: ConsoleInput<'deliveryJournal'>) =>
       domainResult(client.console.deliveryJournal.query(input)),
     deliveryPage: (input: ConsoleInput<'deliveryPage'>) =>

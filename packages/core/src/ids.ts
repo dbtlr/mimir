@@ -27,6 +27,7 @@ export type Identity =
   | { kind: 'artifact'; key: string; seq: number }
   | { kind: 'seed'; key: string; seq: number }
   | { kind: 'decision'; key: string; seq: number }
+  | { kind: 'brief'; key: string; seq: number }
   | { kind: 'delivery'; key: string; seq: number };
 
 /** The key every id starts with, as pattern source: two to four uppercase letters. */
@@ -36,10 +37,11 @@ export const ID_KEY_SOURCE = '[A-Z]{2,4}';
  * The letter between the key and the sequence in each record kind's id; a
  * node's id has none. The grammar's one list of record kinds: the patterns
  * below are built from it, and so is the daily brief's matcher for ids in
- * text, which adds the brief letter this list does not hold yet.
+ * text.
  */
 export const RECORD_ID_LETTERS = {
   artifact: 'a',
+  brief: 'b',
   decision: 'q',
   delivery: 'd',
   seed: 's',
@@ -53,6 +55,7 @@ const ARTIFACT_PATTERN = idPattern(RECORD_ID_LETTERS.artifact);
 const SEED_PATTERN = idPattern(RECORD_ID_LETTERS.seed);
 const DECISION_PATTERN = idPattern(RECORD_ID_LETTERS.decision);
 const DELIVERY_PATTERN = idPattern(RECORD_ID_LETTERS.delivery);
+const BRIEF_PATTERN = idPattern(RECORD_ID_LETTERS.brief);
 
 /** Render a project key + sequence as the external `KEY-seq` node id. */
 export function renderId(ref: NodeRef): string {
@@ -127,7 +130,7 @@ export function parseId(id: string): NodeRef | null {
   return { key, seq: Number(seqText) };
 }
 
-/** Parse any rendered identity — `KEY` | `KEY-seq` | `KEY-aN` | `KEY-sN` | `KEY-dN` — or `null` if malformed. */
+/** Parse any rendered identity — `KEY` | `KEY-seq` | `KEY-aN` | `KEY-sN` | `KEY-dN` | `KEY-qN` | `KEY-bN` — or `null` if malformed. */
 export function parseIdentity(token: string): Identity | null {
   if (PROJECT_PATTERN.test(token)) {
     return { key: token, kind: 'project' };
@@ -154,6 +157,10 @@ export function parseIdentity(token: string): Identity | null {
   if (delivery !== null) {
     return { ...delivery, kind: 'delivery' };
   }
+  const brief = parseBriefRef(token);
+  if (brief !== null) {
+    return { ...brief, kind: 'brief' };
+  }
   const node = parseId(token);
   if (node !== null) {
     return { key: node.key, kind: 'node', seq: node.seq };
@@ -175,4 +182,17 @@ export function parseDeliveryRef(id: string): NodeRef | null {
 
 export function renderDecisionRef(ref: NodeRef): string {
   return `${ref.key}-q${String(ref.seq)}`;
+}
+
+/** Render a project key + brief sequence as the external `KEY-bN` brief id (MMR-864). */
+export function renderBriefRef(ref: NodeRef): string {
+  return `${ref.key}-b${String(ref.seq)}`;
+}
+
+/** Parse a `KEY-bN` brief id without treating it as a tree node, or `null` if it isn't one. */
+export function parseBriefRef(id: string): NodeRef | null {
+  const match = BRIEF_PATTERN.exec(id);
+  const key = match?.[1];
+  const seq = match?.[2];
+  return key === undefined || seq === undefined ? null : { key, seq: Number(seq) };
 }

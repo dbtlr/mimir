@@ -217,6 +217,10 @@ export function createEngineRouter(engine: Engine) {
       .output(engineSchemas.confirm.output)
       .mutation(({ input }) => engine.confirm(input)),
     console: t.router({
+      briefInbox: procedure
+        .input((value: unknown) => parseEngineInput(consoleSchemas.briefInbox.input, value))
+        .output(consoleSchemas.briefInbox.output)
+        .query(({ input }) => engine.console.briefInbox(input)),
       deliveryJournal: procedure
         .input((value: unknown) => parseEngineInput(consoleSchemas.deliveryJournal.input, value))
         .output(consoleSchemas.deliveryJournal.output)
@@ -334,6 +338,10 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.getArtifact.input, value))
       .output(engineSchemas.getArtifact.output)
       .query(({ input }) => engine.getArtifact(input)),
+    getBrief: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.getBrief.input, value))
+      .output(engineSchemas.getBrief.output)
+      .query(({ input }) => engine.getBrief(input)),
     getDecision: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.getDecision.input, value))
       .output(engineSchemas.getDecision.output)
@@ -362,10 +370,18 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.itemDrop.input, value))
       .output(engineSchemas.itemDrop.output)
       .mutation(({ input }) => engine.itemDrop(input)),
+    latestBrief: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.latestBrief.input, value))
+      .output(engineSchemas.latestBrief.output)
+      .query(({ input }) => engine.latestBrief(input)),
     list: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.list.input, value))
       .output(engineSchemas.list.output)
       .query(({ input }) => engine.list(input)),
+    markBriefRead: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.markBriefRead.input, value))
+      .output(engineSchemas.markBriefRead.output)
+      .mutation(({ input }) => engine.markBriefRead(input)),
     next: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.next.input, value))
       .output(engineSchemas.next.output)
@@ -390,6 +406,10 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.projectsByRemote.input, value))
       .output(engineSchemas.projectsByRemote.output)
       .query(({ input }) => engine.projectsByRemote(input)),
+    saveBrief: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.saveBrief.input, value))
+      .output(engineSchemas.saveBrief.output)
+      .mutation(({ input }) => engine.saveBrief(input)),
     scratchAgendaAdd: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.scratchAgendaAdd.input, value))
       .output(engineSchemas.scratchAgendaAdd.output)

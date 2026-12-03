@@ -17,6 +17,7 @@ import { isCanonicalInstant, now } from '../time';
 /** What a non-task id names, in the words a refusal uses. */
 const KIND_NOUN = {
   artifact: 'an artifact',
+  brief: 'a brief',
   decision: 'a decision',
   delivery: 'a delivery',
   project: 'a project',
