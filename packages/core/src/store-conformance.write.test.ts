@@ -1095,6 +1095,40 @@ for (const backend of backends) {
     expect((await store.seeds.loadHistory(seed.key, seed.seq))?.length).toBe(1);
   });
 
+  it('every seed write refuses an archived board inside the write itself (MMR-685)', async () => {
+    const store = await fresh();
+    const { second } = await base(store);
+    const seed = await store.seeds.create({
+      description: null,
+      key: 'MMR',
+      kind: 'idea',
+      requester: null,
+      title: 'Cutover',
+    });
+    // The verbs check the board first; the store must hold the lock too, so an
+    // archive that lands between that check and the write cannot be overwritten.
+    await archiveProject(store, 'MMR');
+    const writes = [
+      () =>
+        store.seeds.create({
+          description: null,
+          key: 'MMR',
+          kind: 'idea',
+          requester: null,
+          title: 'After archive',
+        }),
+      () => store.seeds.patch(seed.key, seed.seq, { title: 'After archive' }),
+      () => store.seeds.transition(seed.key, seed.seq, 'parked', 'after archive'),
+      () => store.seeds.germinate(seed.key, seed.seq, second.id),
+    ];
+    for (const write of writes) {
+      expect((await errorOf(write())).code).toBe('conflict');
+    }
+    expect(await store.seeds.load(seed.key, seed.seq, { content: true })).toEqual(seed);
+    expect(await store.seeds.loadHistory(seed.key, seed.seq)).toEqual([]);
+    expect(await store.seeds.load('MMR', seed.seq + 1)).toBeUndefined();
+  });
+
   itOnSqlite('a terminal seed refuses both germinate and patch', async () => {
     const store = await fresh();
     const { second } = await base(store);

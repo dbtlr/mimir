@@ -1,7 +1,6 @@
 import type { DeliveryFindingRecord, DeliveryHistory } from '@mimir/contract';
 import type { Kysely, Transaction } from 'kysely';
 
-import { assertBoardActive } from '../archive-lock';
 import { ENDED_TASK_LIFECYCLES, joinable, joinDelivery } from '../deliveries/membership';
 import { assertLiveDelivery, isTerminalDelivery } from '../deliveries/store';
 import type { DeliveryStore, StoredDelivery } from '../deliveries/store';
@@ -9,6 +8,7 @@ import { notFound, validation } from '../errors';
 import type { StoreExport } from '../export';
 import { renderDeliveryRef } from '../ids';
 import { now } from '../time';
+import { lockActiveBoard } from './archive-lock';
 import { inLists, insertBatched } from './batch';
 import { visibleFollowUps, writeFollowUps } from './delivery-follow-ups';
 import { appendDeliveryHistory } from './delivery-history';
@@ -110,21 +110,6 @@ async function storedOf(
 /** The largest seq both stores can hold: the columns and the transfer schema are int32. */
 const MAX_DELIVERY_SEQ = 2_147_483_647;
 
-/**
- * Hold the board's archive lock inside the write it guards. The verbs check it
- * first for their error; this read sits in the same transaction as the write, so
- * an archive that commits between that check and the write cannot be overwritten.
- */
-async function lockActiveBoard(tx: Transaction<DB>, key: string): Promise<number> {
-  const project = await tx
-    .selectFrom('project')
-    .select(['archived_at', 'last_delivery_seq'])
-    .where('key', '=', key)
-    .executeTakeFirst();
-  assertBoardActive(project, key);
-  return project?.last_delivery_seq ?? 0;
-}
-
 /** A delivery's entries in number order. */
 async function loadFindings(ex: Executor, id: string): Promise<DeliveryFindingRecord[]> {
   return ex
@@ -169,7 +154,7 @@ export function createSqlDeliveryStore(db: Kysely<DB>, dialect: StoreDialect): D
 
     create(input) {
       return dialect.write(db, async (tx) => {
-        const last = await lockActiveBoard(tx, input.key);
+        const last = (await lockActiveBoard(tx, input.key)).last_delivery_seq;
         if (last >= MAX_DELIVERY_SEQ) {
           throw validation(`project ${input.key} has used every delivery id it can hold`);
         }
