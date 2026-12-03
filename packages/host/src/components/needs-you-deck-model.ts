@@ -36,7 +36,10 @@ export type NeedsYouOpen =
   | { kind: 'task'; id: string };
 
 /** A preview fact: a sentence or name, or records listed by ID alone. */
-export type NeedsYouFact = { label: string; text: string } | { label: string; ids: string[] };
+export type NeedsYouFact =
+  | { label: string; text: string }
+  | { label: string; ids: string[] }
+  | { label: string; parent: string; task: string };
 
 /** A card's one action, by what it does. */
 export type NeedsYouAction =
@@ -222,10 +225,10 @@ function stoppedDelivery(
   };
 }
 
-/** A task's facts: its parent by ID, its size, and its priority, each when it has one. */
+/** A task's facts: its parent, its size, and its priority, each when it has one. */
 function factsOfTask(task: TaskRow['task']): NeedsYouFact[] {
   return [
-    ...(task.parent === null ? [] : [{ ids: [task.parent], label: 'Parent' }]),
+    ...(task.parent === null ? [] : [{ label: 'Parent', parent: task.parent, task: task.id }]),
     ...(task.size === undefined || task.size === null
       ? []
       : [{ label: 'Size', text: `${task.size.charAt(0).toUpperCase()}${task.size.slice(1)}` }]),

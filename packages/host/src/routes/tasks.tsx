@@ -13,6 +13,7 @@ import { CardGrid } from '../components/patterns/feed/card-grid';
 import { DayFolds, FinishedRow } from '../components/patterns/feed/day-fold';
 import type { FoldDay } from '../components/patterns/feed/day-fold';
 import { FeedPreview } from '../components/patterns/feed/feed-preview';
+import { PreviewRelation } from '../components/patterns/feed/preview-panel';
 import type { Preview } from '../components/patterns/feed/preview-panel';
 import { Quiet } from '../components/patterns/feed/quiet';
 import {
@@ -25,6 +26,7 @@ import {
 import { ProjectFrame } from '../components/project-frame';
 import { SizeBadge, StaleBadge } from '../components/signal-badges';
 import { TaskFilterSheet } from '../components/task-filter-sheet';
+import { taskRecord } from '../components/task-preview-record';
 import { Skeleton } from '../components/ui/skeleton';
 import { StatusBadge } from '../components/ui/status-badge';
 import { foldByDay } from '../lib/day-folds';
@@ -40,7 +42,7 @@ import {
   extraFilterCount,
   taskListFilters,
 } from '../lib/task-list';
-import { ago, relativeTime } from '../lib/time';
+import { relativeTime } from '../lib/time';
 import { useListWindow } from '../lib/use-list-window';
 import { useSearchText } from '../lib/use-search-text';
 import { useTaskContainer } from '../lib/use-task-container';
@@ -164,29 +166,39 @@ function foldDays(items: readonly EngineNode[], zone: string): FoldDay[] {
   });
 }
 
-/** A live task's card preview: its status and last move, its lede, and where it sits. */
+/**
+ * A live task's card preview: its status line, its record, and where it sits.
+ * It has no reason, since the card waits on nobody and the status line gives
+ * the status and its age.
+ */
 function taskPreview(node: EngineNode): Preview {
   const facts = [
-    ...(node.home?.parentTitle == null ? [] : [{ label: 'Parent', value: node.home.parentTitle }]),
+    ...(node.home?.parentId == null
+      ? []
+      : [
+          {
+            label: 'Parent',
+            value: (
+              <PreviewRelation
+                id={node.home.parentId}
+                {...(node.home.parentTitle == null ? {} : { title: node.home.parentTitle })}
+              />
+            ),
+          },
+        ]),
     ...(node.priority == null ? [] : [{ label: 'Priority', value: node.priority }]),
     ...(node.harness == null ? [] : [{ label: 'Harness', value: node.harness }]),
     ...(node.branch == null
       ? []
       : [{ label: 'Branch', value: <span className="font-mono">{node.branch}</span> }]),
   ];
-  const text = node.lede ?? node.summary;
   return {
     age: relativeTime(node.updatedAt),
     facts,
     id: node.id,
     lead: <StatusBadge status={node.status} />,
     open: nodeLink(node.id),
-    reason: (
-      <>
-        <b>{STATUS_META[node.status].label}.</b> Last moved {ago(node.updatedAt)}.
-      </>
-    ),
-    text: text === null || text === undefined || text === '' ? undefined : text,
+    record: taskRecord(node.id),
     title: node.title,
   };
 }

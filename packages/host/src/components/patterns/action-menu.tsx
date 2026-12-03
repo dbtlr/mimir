@@ -37,7 +37,7 @@ import {
 } from '../ui/menu';
 import { Radio, RadioGroup } from '../ui/radio';
 import { Separator } from '../ui/separator';
-import { reachable, tabSequence } from './feed/tab-order';
+import { reachable, tabSequence } from './tab-sequence';
 
 /*
  * Action menu (ADR 0019, MMR-736): use it for a list of actions, including a

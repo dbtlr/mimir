@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { cn } from '../../../lib/cn';
 import { cardVariants } from '../../ui/card';
+import { useDrawerSide } from '../../ui/drawer';
 import { useCardPreview } from './feed-preview';
 import { FeedStatusLine } from './status-line';
 
@@ -11,9 +12,11 @@ import { FeedStatusLine } from './status-line';
  * title, an optional detail line, an optional chip row, and at most one button.
  * The whole card is one button that opens the card's preview: the title's
  * button stretches over the card, so a tap anywhere on it, beside the button
- * too, opens the preview, and a tap on the selected card closes it. The card's
- * own button is stacked over that target as its own target. A card sits inside
- * a `FeedPreview`, which holds which card is selected.
+ * too, opens the preview. The card's own button is stacked over that target as
+ * its own target. A card sits inside a `FeedPreview`, which holds which card is
+ * selected. From 768 up the ID in its status line is a link to where its
+ * preview's Open leads (MMR-873 refinement), stacked above the stretched
+ * target and first in the card's tab order.
  *
  * `lead` is what the item is, from the feature: a task's status badge, or the
  * word _Decisions_ after an attention dot. The target's accessible description
@@ -56,7 +59,9 @@ export function FeedCard({
 }) {
   const statusId = useId();
   const chipsId = useId();
-  const { selected, toggle } = useCardPreview(previewKey);
+  const { selected, open, link } = useCardPreview(previewKey);
+  // From 768 up the ID is the link to the record; below it, plain text (MMR-873).
+  const linksId = useDrawerSide() === 'right';
   // A slot given `false` or `null` (`chips={stale && <StaleBadge />}`) is empty.
   const hasChips = chips !== undefined && chips !== null && chips !== false;
   const hasAction = action !== undefined && action !== null && action !== false;
@@ -76,6 +81,7 @@ export function FeedCard({
         id={statusId}
         lead={lead}
         recordId={id}
+        recordLink={linksId ? link : undefined}
         project={project}
         age={age}
         className="mb-2"
@@ -93,7 +99,7 @@ export function FeedCard({
           aria-expanded={selected}
           aria-describedby={describedBy}
           onClick={(event) => {
-            toggle(event.currentTarget);
+            open(event.currentTarget);
           }}
           // The ring is drawn on the stretched overlay, so it rings the whole
           // card. `outline-none` sets the outline style the overlay inherits, so

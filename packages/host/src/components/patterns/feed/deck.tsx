@@ -215,7 +215,7 @@ function DeckBody({
 }) {
   const headingId = useId();
   const desktop = useDrawerSide() === 'right';
-  const { openKey, modal, close } = useFeedPreviewControl();
+  const { openKey, close } = useFeedPreviewControl();
   // A refetch that arrives during a swipe applies once the swipe settles.
   const [duringDrag, setDuringDrag] = useState<readonly DeckCard[] | null>(null);
   const cards = duringDrag ?? incoming;
@@ -251,7 +251,7 @@ function DeckBody({
       announce(`${String(first)}–${String(last)} of ${String(keys.length)}`);
     }
   } else if (seen.open !== openCard) {
-    // Opening or switching a preview makes its card current.
+    // Opening a preview makes its card current.
     setSeen({ ...seen, open: openCard });
     if (openCard !== null) {
       setCurrent(openCard);
@@ -261,7 +261,8 @@ function DeckBody({
   const index = Math.max(0, current === null ? 0 : keys.indexOf(current));
   const page = pageOf(index);
   const pages = pageCount(keys.length);
-  const sheetOpen = modal && openKey !== null;
+  // The open preview is modal at every width: nothing turns the deck under it.
+  const previewOpen = openKey !== null;
 
   const owner = useRef<FocusOwner | null>(null);
   const openCardNow = useRef(openCard);
@@ -391,7 +392,7 @@ function DeckBody({
   }, [close, desktop, keys, openCard, page]);
 
   const turn = (delta: DeckTurn) => {
-    if (sheetOpen) {
+    if (previewOpen) {
       return;
     }
     const target = desktop ? (page + delta) * DECK_PAGE : index + delta;
@@ -403,8 +404,8 @@ function DeckBody({
     // Only this deck's cards: focus in another deck's card stays there.
     const fromCard =
       active !== null &&
-      ((root.current?.contains(active) === true && active.closest('[data-deck-card]') !== null) ||
-        (desktop && openKey !== null && active.closest(PANEL) !== null));
+      root.current?.contains(active) === true &&
+      active.closest('[data-deck-card]') !== null;
     flushSync(() => {
       setCurrent(next);
       setInstant(false);
@@ -413,9 +414,6 @@ function DeckBody({
       focusIn(next, 'target');
     }
     if (desktop) {
-      if (openKey !== null) {
-        close();
-      }
       const { first, last } = deckRange({ count: keys.length, page: pageOf(target) });
       announce(`${String(first)}–${String(last)} of ${String(keys.length)}`);
     } else if (!fromCard) {
@@ -523,7 +521,7 @@ function DeckBody({
           count={keys.length}
           itemKey={current ?? ''}
           instant={instant}
-          enabled={!sheetOpen}
+          enabled={!previewOpen}
           onTurn={turn}
           onDragChange={(dragging) => {
             setDuringDrag(dragging ? incoming : null);

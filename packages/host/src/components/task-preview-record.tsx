@@ -1,0 +1,203 @@
+import type { EngineNode } from '@mimir/contract';
+import { useQuery } from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+
+import { annotationsQuery, nodeQuery } from '../api/node-queries';
+import { plainText, previewEntries, splitDescription } from '../lib/preview-text';
+import { ago, relativeTime } from '../lib/time';
+import { buildFeed, transitionParts } from '../lib/timeline';
+import type { FeedItem, NodeAnnotation } from '../lib/timeline';
+import { MarkdownBody } from './markdown-body';
+import { keyEntries } from './node-timeline';
+import type {
+  PreviewAbout,
+  PreviewRecord,
+  PreviewRecordRead,
+  PreviewUpdate,
+} from './patterns/feed/preview-panel';
+
+/*
+ * A task card's preview reads its record (ADR 0019, MMR-873 refinement) with
+ * the record page's own queries, so the preview and the page share one cache
+ * entry and Open lands on a page already loaded. The preview panel reads no
+ * data: this read hands it the record's blocks and the read's state.
+ */
+
+/** The reason that leads a needs-you card's preview: the text after its opening sentence, if any. */
+type LeadingReason = { text?: string };
+
+/**
+ * The read for a task's preview. `reason` is given when the card has one (a
+ * needs-you card), which leads the preview: every note is then an update, and
+ * an update that repeats the reason's text shows its label alone.
+ */
+export function taskRecord(id: string, reason?: LeadingReason): PreviewRecordRead {
+  return (blocks) => <TaskRecordRead id={id} reason={reason} blocks={blocks} />;
+}
+
+function TaskRecordRead({
+  id,
+  reason,
+  blocks,
+}: {
+  id: string;
+  reason: LeadingReason | undefined;
+  blocks: (record: PreviewRecord) => ReactNode;
+}) {
+  const node = useQuery(nodeQuery(id));
+  const annotations = useQuery(annotationsQuery(id));
+  if (node.data !== undefined && annotations.data !== undefined) {
+    return blocks(readRecord(node.data, annotations.data.items, reason));
+  }
+  if (unread(node) || unread(annotations)) {
+    return blocks({
+      retry: () => {
+        void node.refetch();
+        void annotations.refetch();
+      },
+      state: 'failed',
+    });
+  }
+  return blocks({ state: 'loading' });
+}
+
+/**
+ * A read with nothing to show that is not under way: it failed, or it waits
+ * offline with nothing cached. Offline it reads again on reconnect, as every
+ * read does.
+ */
+function unread(query: UseQueryResult): boolean {
+  return (
+    query.data === undefined &&
+    query.fetchStatus !== 'fetching' &&
+    (query.isError || query.fetchStatus === 'paused')
+  );
+}
+
+/** The record's blocks: the note that leads, the earlier updates, and About this task. */
+function readRecord(
+  node: EngineNode,
+  notes: readonly NodeAnnotation[],
+  reason: LeadingReason | undefined,
+): PreviewRecord {
+  const feed = buildFeed(node.createdAt, node.history, notes);
+  const { note, updates } = previewEntries(feed, { reasonLeads: reason !== undefined });
+  const repeated = reason?.text?.trim() || undefined;
+  return {
+    about: aboutOf(node),
+    ...(note === undefined
+      ? {}
+      : {
+          note: {
+            age: ago(note.at),
+            body: (
+              <MarkdownBody breaks size="lead">
+                {note.content}
+              </MarkdownBody>
+            ),
+          },
+        }),
+    state: 'read',
+    updates: keyEntries(updates).map(({ item, key }) => updateOf(item, key, repeated)),
+  };
+}
+
+/**
+ * One update's line: its time, the record timeline's label for it, and the
+ * detail it gives after that label; the label alone when its note's text or
+ * its transition's reason is `repeated`, the leading reason's text.
+ */
+function updateOf(item: FeedItem, key: string, repeated: string | undefined): PreviewUpdate {
+  const time = relativeTime(item.at);
+  switch (item.variant) {
+    case 'created': {
+      return { key, label: 'Created', time };
+    }
+    case 'annotation': {
+      const said = plainText(item.content);
+      return {
+        ...(said === repeated ? {} : { detail: <span className="text-ink">{said}</span> }),
+        key,
+        label: 'Note',
+        time,
+      };
+    }
+    case 'transition': {
+      const parts = transitionParts(item.entry);
+      const repeats = repeated !== undefined && parts.reason?.trim() === repeated;
+      const detail = repeats ? undefined : transitionDetail(parts);
+      return {
+        ...(detail === undefined ? {} : { detail }),
+        key,
+        label: parts.label,
+        time,
+      };
+    }
+    default: {
+      const _exhaustive: never = item;
+      return _exhaustive;
+    }
+  }
+}
+
+/**
+ * What the record timeline shows after a transition's label, on one line: its
+ * detail in `ink`, then its session handles and its reason in `ink-dim`.
+ */
+function transitionDetail({
+  detail,
+  handles: roles,
+  reason,
+}: ReturnType<typeof transitionParts>): ReactNode {
+  const handles = roles.join(' · ');
+  if (detail === undefined && handles === '' && reason === undefined) {
+    return undefined;
+  }
+  return (
+    <>
+      {detail !== undefined && <span className="font-mono text-meta text-ink">{detail}</span>}
+      {detail !== undefined && handles !== '' && ' '}
+      {handles !== '' && <span className="font-mono text-meta text-ink-dim">{handles}</span>}
+      {reason !== undefined && (
+        <span className="text-ink-dim">
+          {detail === undefined && handles === '' ? '' : ' '}— {reason}
+        </span>
+      )}
+    </>
+  );
+}
+
+/**
+ * About this task: the summary, the description's first paragraph, and the
+ * rest it opens. The kit builds its samples' About blocks with it too.
+ */
+export function aboutOf({
+  summary: given,
+  description,
+}: Pick<EngineNode, 'summary' | 'description'>): PreviewAbout {
+  const summary = given?.trim() ?? '';
+  const { opening, rest } = splitDescription(description);
+  return {
+    ...(summary === '' ? {} : { summary }),
+    ...(opening === undefined
+      ? {}
+      : {
+          opening: (prose) => (
+            <MarkdownBody breaks size={prose}>
+              {opening}
+            </MarkdownBody>
+          ),
+        }),
+    // The Work tab's description body, untrimmed: an indented code block that leads the rest keeps its indent.
+    ...(rest === undefined
+      ? {}
+      : {
+          rest: (
+            <MarkdownBody breaks size="body" className="max-w-[70ch]">
+              {rest}
+            </MarkdownBody>
+          ),
+        }),
+  };
+}

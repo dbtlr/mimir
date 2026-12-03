@@ -8,9 +8,8 @@ import { nowCount, nowShown, statusSince } from '../lib/home';
 import type { MinuteDoor, MinuteRow, ShippedWeek } from '../lib/home';
 import { nodeLink } from '../lib/record-url';
 import { seedShowLink } from '../lib/seed-list';
-import { STATUS_META } from '../lib/status';
 import { presetLink } from '../lib/task-list';
-import { ago, relativeTime } from '../lib/time';
+import { relativeTime } from '../lib/time';
 import { useMediaQuery } from '../lib/use-media-query';
 import { FeedCard } from './patterns/feed/card';
 import { CardGrid } from './patterns/feed/card-grid';
@@ -21,6 +20,7 @@ import { RowGroup } from './patterns/feed/row-group';
 import { FeedSection } from './patterns/feed/section-head';
 import { ShippedSummary } from './patterns/feed/shipped-summary';
 import type { ShippedDay } from './patterns/feed/shipped-summary';
+import { taskRecord } from './task-preview-record';
 import { StatusBadge } from './ui/status-badge';
 
 /*
@@ -61,19 +61,11 @@ export type NowHandle = { stopLanding: StopLanding };
 /** A run's Stop carries its task in this attribute (`useRowStop`). */
 const RUN_STOP = 'data-run-stop';
 
-/** "Started 12m ago.", "Queued 1h ago.", or "Submitted 35m ago.": when the status began. */
-function sinceSentence(row: NowRow): string {
-  const { status } = row.task;
-  let verb = 'Started';
-  if (status === 'queued') {
-    verb = 'Queued';
-  } else if (status === 'under_review' || status === 'staged') {
-    verb = 'Submitted';
-  }
-  return `${verb} ${ago(statusSince(row))}.`;
-}
-
-/** A Now card's preview: its status and when it began, and where its agent works. */
+/**
+ * A Now card's preview: its status line, its record, and where its agent
+ * works. It has no reason, since the card waits on nobody and the status line
+ * gives the status and when it began.
+ */
 function nowPreview(row: NowRow, project: string | undefined): Preview {
   const { task } = row;
   const facts = [
@@ -89,11 +81,7 @@ function nowPreview(row: NowRow, project: string | undefined): Preview {
     lead: <StatusBadge status={task.status} />,
     open: nodeLink(task.id),
     project,
-    reason: (
-      <>
-        <b>{STATUS_META[task.status].label}.</b> {sinceSentence(row)}
-      </>
-    ),
+    record: taskRecord(task.id),
     title: task.title,
   };
 }

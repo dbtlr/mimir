@@ -106,20 +106,3 @@ export function tabSequence(
   const ordered = [...positive, ...reached.filter((element) => element.tabIndex <= 0)];
   return oneStopPerGroup(ordered, { backward, from });
 }
-
-/** The control Tab reaches after `from` (before it, `backward`), outside `skip`. */
-export function tabNeighbour({
-  from,
-  skip,
-  backward = false,
-}: {
-  from: HTMLElement;
-  skip: Element | null;
-  backward?: boolean;
-}): HTMLElement | null {
-  const all = tabSequence(from.ownerDocument, { backward, from }).filter(
-    (element) => element === from || skip?.contains(element) !== true,
-  );
-  const index = all.indexOf(from);
-  return index === -1 ? null : (all[index + (backward ? -1 : 1)] ?? null);
-}

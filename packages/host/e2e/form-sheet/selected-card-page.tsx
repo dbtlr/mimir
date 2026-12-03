@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   RouterProvider,
   createMemoryHistory,
@@ -55,6 +56,9 @@ const router = createRouter({
   routeTree: createRootRoute({ component: SelectedCardRoot }),
 });
 
+/** The Now card's preview reads its task's record (MMR-873); the harness has no host, so it fails. */
+const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
 /**
  * A scoped Now card carrying its agent's Stop (MMR-727), the real red-hairline
  * button `useRowStop` builds, beside a card list's card with its outline
@@ -62,5 +66,9 @@ const router = createRouter({
  * A bare memory router, since a feed card's preview reads the router.
  */
 export function SelectedCardPage() {
-  return <RouterProvider router={router} />;
+  return (
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  );
 }

@@ -38,6 +38,7 @@ branch names, timestamps-as-data. Both are self-hosted through Fontsource
 | Sheet or Dialog title (a form) | 21 / 28, tracking -0.01em | 600 | ink-bright | `text-header` | **adopted (MMR-743)** in the Form sheet; a Dialog's question title keeps `OVERLAY_TITLE_CLASS` (14px) |
 | Record title | 17 / 24 on a phone; 21 / 28, tracking -0.01em, from 768 | 700 | ink-bright | `text-dossier`, `md:text-header` | existing; corrected with MMR-726, as this row read 17 / 600 at every width while the record pages set 700 and step to 21 from 768 |
 | Preview panel title | 17 / 24 | 600 | ink-bright | `text-dossier` | **adopted (MMR-720)**: the Content sheet's title is 14 / 600 (`text-body`) |
+| Preview block heading ("About this task", the leading note's "Note") | 13 / 20 | 600 | ink-dim | `text-meta`, `font-semibold` | **adopted (MMR-873)** |
 | Section head in a feed (Needs you, Now) | 15 / 22 | 600 | ink-bright; its count 13 / 20 ink-dim inside the heading | `text-section` | **adopted (MMR-719)**: feed sections were headed by the 12px all-caps microlabel in ink-dim, the faintest text in the section |
 | Row or card title in a feed | 16 / 22 | 500 | ink-bright | `text-title` | **adopted (MMR-718)**: rows were `text-body` (14, regular) and phone cards `text-card-mobile` (15); a title must lead its meta |
 | Day label of a day fold | 14 / 20 | 500 | ink, one step above the ink-dim rows it heads; its count 13 / 20 ink-dim | `text-label` | **adopted (MMR-719)**: was 12px mono, a date is not machine vocabulary |
@@ -185,7 +186,11 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
   on `well-900` differs by under 2% luminance, so a control in a Dialog reads
   only by its edge.
 - **The overlay scrim** is `well-950` at 70% with a 2px blur (existing,
-  `OVERLAY_BACKDROP_CLASS`).
+  `OVERLAY_BACKDROP_CLASS`). The preview drawer's scrim, from 768 up, is the
+  same `well-950` at 45% with no blur, below the top bar, which stays
+  undimmed (**adopted (MMR-873)**, Feed blocks, Preview panel). Each theme
+  keeps its one scrim colour. The page under a scrim is inert, so the text
+  contrast rules, which bind live surfaces, do not apply under it.
 - **An offline page drains its hue and keeps its light.** While their reads
   fail, Home, Needs you, Projects, and every record page give their scroller
   (`main`) `saturate(0.35)`, with no darkening, and the scroller draws the
@@ -324,7 +329,8 @@ Header and footer are separated from the body by a `line` hairline, and both
 stay put while the body scrolls. Nothing below a form's commit row scrolls.
 
 The preview panel keeps these sides and the body's padding, but has its own
-header, footer, edges, and phone height: see Feed blocks, Preview panel.
+width, scrim, header, footer, edges, and phone height: see Feed blocks,
+Preview panel.
 
 - **A footer note says what the commit leads to,** so it lives in the footer.
   Each commit button references it with `aria-describedby`.
@@ -445,12 +451,13 @@ column says otherwise.
 | | See all | 13 / 20, 500, `accent-foreground`, underlined on hover (hover keeps the ink: `accent` measures 3.1:1 on a light page), right-aligned; a 44 hit area on a phone; its accessible name names the section ("See all in Now") | **adopted (MMR-719)** |
 | Card | Surface | `well-850`, 1px `line` edge (`line-bright` on hover), 10 radius, `shadow-card` in light; padding 12 top, 16 sides, 16 bottom | **adopted (MMR-719)**; surface existing (`Card`) |
 | | Status line | 13 / 20 ink-dim: the status badge, or for a set of decisions the word _Decisions_ after an attention dot, or _Stopped_ after an attention dot for a stopped delivery, or in the Needs you deck _Question_ after an attention dot for a task that needs answers (MMR-752), then the ID in 13px mono, 8 apart; the age right-aligned on line 1; 8 below it to the title | **adopted (MMR-719)** |
+| | ID link | from 768 up, on every device, the status line's ID is a link to the record's page, where the preview's Open leads, named as Open is ("Open LM-708", "Open FLT-d2" on a delivery's bundle, "Open MMR" on a project's), on every card kind that shows an ID. It reads as the plain ID until the card is under the pointer or holds keyboard focus; then `accent-foreground`, underlined, 3 offset. On a touch screen at that width a tap on the ID opens the record. Its target is 36 tall (8 above and below the 20 line, 4 past each end of the ID), inside the card's padding, stacked above the stretched target. In tab order it comes first in the card: the link, the stretched target, the card's button. On `:focus-visible`, the 2px `accent` outline at 2px offset around the ID, 4 radius, as the preview's title takes. While the preview drawer is open it is under the scrim, and a press on it only closes the drawer. Below 768, plain text; nothing else is added to the card, and the age stays | **adopted (MMR-873)**: the ID was plain text at every width |
 | | Title | `text-title`, wraps; a long word breaks rather than overflow | existing role (MMR-718) |
 | | Detail | 13 / 20 ink-dim, 4 below the title, two lines at most | **adopted (MMR-719)** |
 | | Chip row | the row chips (size, grooming, stale), 4 apart, wrapping; 8 below the title or detail, staying with the content they describe. The size chip shows one uppercase mono letter, S, M, or L, the same width as a lowercase one and never mistaken for a pipe or a 1; its accessible name is the size in words ("Size large") | **adopted (MMR-719)**; the uppercase size letter **adopted (MMR-778)** |
 | | Button | one at most; at least 44 tall on a phone and 36 on desktop, which the card holds whatever the caller's button sets; at least 12 below the content above it, held to the card's bottom so buttons line up across a grid row | **adopted (MMR-719)** |
 | | Between cards | 8 in a stack; 12 in a desktop grid, where the cards of a row share its height, so a card without a button keeps room at its foot | **adopted (MMR-719)** |
-| Card grid | Columns | a stack below `md`. From `md` up, two columns only when the grid itself is at least 612 wide (two cards of 300 and the 12 gap), a container query on the grid, not the viewport's `md` alone. With the column's 20 gutters that is 652 of room. A closed feed is two columns at every desktop width (768 with no sidebar column and 1024 beside the 256 sidebar both leave a 728 grid); an open one is one column from 768 to 1091 and two from 1092 (see Preview panel) | **adopted (MMR-720)**: `CardGrid` turned two columns at `md` (`md:grid-cols-2`), whatever the room |
+| Card grid | Columns | a stack below `md`. From `md` up, two columns only when the grid itself is at least 612 wide (two cards of 300 and the 12 gap), a container query on the grid, not the viewport's `md` alone. With the column's 20 gutters that is 652 of room. A feed is two columns at every desktop width (768 with no sidebar column and 1024 beside the 256 sidebar both leave a 728 grid), and an open preview drawer changes neither the grid's width nor its columns | **adopted (MMR-720)**: `CardGrid` turned two columns at `md` (`md:grid-cols-2`), whatever the room; the open drawer's no change **adopted (MMR-873)**: beside the open panel a feed was one column from 768 to 1091 |
 | Row group | Row | a link, at least 44 tall on a phone and 36 on desktop, a `line` hairline between rows; its text at the section head's left edge, its hover fill 4 past it | **adopted (MMR-719)** |
 | | Key | `text-mono-id` ink-dim, in a column at least 48 wide | **adopted (MMR-719)** |
 | | Name | `text-title` in ink, a step under a card title's ink-bright, so a door does not read as a work item; two lines at most | **adopted (MMR-719)** |
@@ -473,93 +480,119 @@ column says otherwise.
 
 #### Preview panel
 
-The card's preview (ADR 0019's MMR-720 refinement), in
-`src/components/patterns/feed`. The preview panel shows as a bottom sheet
-below 768, a modal Drawer over the scrim, and as a panel from the right from
-768, a Drawer with `modal={false}` and no scrim. Its sides and body padding
-follow Sheets, panels, dialogs; the rest is its own.
+The card's preview (ADR 0019's MMR-720 and MMR-873 refinements), in
+`src/components/patterns/feed`. The preview panel is a modal Drawer at every
+width: a bottom sheet over the overlay scrim below 768, and from 768 a 520
+drawer from the right, under the top bar, over a lighter scrim of its own.
+Its sides and body padding follow Sheets, panels, dialogs; the rest is its
+own.
 
 | Where | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |
-| Surface | a bottom sheet over the scrim, `well-850`, 12 top corners; its top edge a 1px `sheet-seam`; `shadow-2xl` in dark, and in light the upward shadow of a Select's bottom list (`0 -12px 32px`, `#17242f` at 14%) | a 440 panel from the right, from the top bar's measured bottom (`--top-bar-height`) to the viewport's bottom, with no scrim; `well-850`; its left edge 1px `ink-ghost` in dark and `line-bright` in light; `shadow-2xl` in dark, and in light `shadow-panel` (`-4px 0 12px`, `#17242f` at 12%), cast left and short so it ends clear of the selected card 20 beside the panel: that card's `accent` edge keeps 3.06:1 against the ground, where `shadow-overlay`'s 48 blur darkened it to 2.99:1 (Chromium, 1280) | **adopted (MMR-720)** |
-| Height | fits its content, up to 88% of the visible viewport; the grip, header, and footer stay put and only the body scrolls, until the header would crowd the body: when the content overflows and the pinned header would leave the body less than its own padding and two lines of the reason (24 + 32 + 2 × 25 = 106 at the default text size, 212 at 200%), the header unpins and scrolls with the body, and only the grip and footer stay put | the panel's full height below the bar; the header and footer stay put and only the body scrolls, until the header would crowd the body by the same rule (32 + 40 + 2 × 25 = 122 at the default text size, 244 at 200%) | **adopted (MMR-720)**; the unpinning **adopted (MMR-762)** |
+| Surface | a bottom sheet over the scrim, `well-850`, 12 top corners; its top edge a 1px `sheet-seam`; `shadow-2xl` in dark, and in light the upward shadow of a Select's bottom list (`0 -12px 32px`, `#17242f` at 14%) | a 520 drawer from the right, from the top bar's measured bottom (`--top-bar-height`) to the viewport's bottom; `well-850`; its left edge 1px `ink-ghost` in dark and `line-bright` in light; `shadow-2xl` in dark, and in light `shadow-panel` (`-4px 0 12px`, `#17242f` at 12%). It may cover the selected card | **adopted (MMR-873)**: was a 440 panel with no scrim, its light shadow cast short to end clear of the selected card beside it (MMR-720) |
+| Scrim | the overlay scrim (`well-950` at 70% with its 2px blur) over the whole screen | the overlay scrim's colour, `well-950`, at 45% with no blur, from the top bar's bottom to the viewport's bottom; the top bar is not dimmed. Each theme keeps its one scrim colour. The page under it is inert and takes no hover | **adopted (MMR-873)**: the desktop panel drew no scrim |
+| Height | fits its content, up to 88% of the visible viewport; the grip, header, and footer stay put and only the body scrolls, until the header would crowd the body: when the content overflows and the pinned header would leave the body less than its own padding and two lines of the lead (the first block's 16 / 25 text: the reason, the note, or the About block's opening text) (24 + 32 + 2 × 25 = 106 at the default text size, 212 at 200%), the header unpins and scrolls with the body, and only the grip and footer stay put | the drawer's full height below the bar; the header and footer stay put and only the body scrolls, until the header would crowd the body by the same rule (32 + 40 + 2 × 25 = 122 at the default text size, 244 at 200%) | **adopted (MMR-720)**; the unpinning **adopted (MMR-762)**; the lead in place of the reason **adopted (MMR-873)** |
 | Grip | 40 × 4, full radius, `ink-faint` (decoration), 8 below the sheet's top edge | none | **adopted (MMR-720)**: `DrawerGrip` sits 12 below the edge |
 | Header | 12 top (below the grip), 16 bottom, 20 left, 56 right to clear Close; a `line` hairline under it | 28 top, 20 bottom, 32 left, 64 right; a `line` hairline under it | **adopted (MMR-720)** |
-| Status line | the card's own status line (13 / 20 `ink-dim`: the status badge (or _Decisions_, _Stopped_, or _Question_ after its dot), the ID in 13 mono, the age at the right), 8 above the title | same | **adopted (MMR-720)** |
-| Title | `text-dossier`, 17 / 24, 600, `ink-bright`; it wraps, a long word breaks, and it is never clamped. It takes focus on open and switch (`tabindex="-1"`); on `:focus-visible` only, the 2px `accent` outline at 2px offset that a button takes, with a 4 radius | same | **adopted (MMR-720)**: a Content sheet's title is 14px |
+| Status line | the card's own status line (13 / 20 `ink-dim`: the status badge (or _Decisions_, _Stopped_, or _Question_ after its dot), the ID in 13 mono, the age at the right), 8 above the title; its ID is plain text, never the card's ID link | same | **adopted (MMR-720)** |
+| Title | `text-dossier`, 17 / 24, 600, `ink-bright`; it wraps, a long word breaks, and it is never clamped. It takes focus on open (`tabindex="-1"`); on `:focus-visible` only, the 2px `accent` outline at 2px offset that a button takes, with a 4 radius | same | **adopted (MMR-720)**: a Content sheet's title is 14px |
 | Close | a 44 hit area, 20 glyph, `ink-dim`, centred on the status line, 8 from the right edge; named "Close preview" | a 36 hit area, 18 glyph, centred on the status line, 22 from the right edge | **adopted (MMR-720)** |
 | Body | 24 top, 32 bottom, 20 sides | 32 top, 40 bottom, 32 sides | **adopted (MMR-720)**, the Form sheet's |
+| Blocks | a task's body, top to bottom, each block left out when it is empty: the reason, which only a card in the needs-you set has (every other task card's preview, in Now, Up next, and the Tasks list, has no reason and no text after it, so `reason` is optional in `Preview`); the newest note, when no reason leads; Earlier updates; About this task; the facts. When the card has no reason and the task has no note, About leads without its heading, then the updates, then the facts. A `line` hairline between blocks, 20 above and 20 below it; the first block at the body's top padding. A seed's, a bundle's, and a stopped delivery's previews keep the reason, the text after it, and the facts | same | **adopted (MMR-873)**: a task's body was the reason and the facts |
 | Reason | 16 / 25, 400, `ink-bright`, `text-wrap: pretty`, complete sentences; a task's opening sentence, which names its state ("Needs an answer before it can start."), sets in 600 | same | **adopted (MMR-720)** |
 | Text after the reason | `text-body` (14 / 23) `ink`, 12 below the reason, `text-wrap: pretty`; cut at the end of a sentence, never mid-sentence | same | **adopted (MMR-720)** |
+| Leading note | when the card has no reason and the task has a note: a label line, "Note" as a Preview block heading (Type) and the note's age ("9m ago", 13 / 20 `ink-dim`), 8 apart; 8 below it the note's text, 16 / 25 `ink-bright`, rendered as the record timeline renders a note, in full and never cut | same | **adopted (MMR-873)** |
+| Earlier updates | newest first, four at most, rows 8 apart, each one line: the time in 13 mono `ink-dim` in a 44 column, 12 from the text; the record timeline's own label for the entry ("Started", "Queued", "Submitted for review", "Blocked", "Reparented", "Dependency added" from `describeTransition` in `lib/timeline.ts`; "Created" and "Note" from `components/node-timeline.tsx` and `ThreadNote` in `patterns/feed/thread.tsx`) 14 / 23, 500, `ink-bright`; then the detail the timeline gives after that label, if any, in `ink` (a note's text, a transition's detail), its session handles and reason in `ink-dim`; nothing the timeline does not show; cut with an ellipsis at the line's end. When a reason leads, every note is a row, the newest too; a note that leads is not repeated here. When a reason leads, a row whose detail repeats the reason's text shows its label alone | same | **adopted (MMR-873)** |
+| About this task | the heading "About this task", a Preview block heading (Type), 12 above its text; the summary, when the task has one, 14 / 23 `ink-bright`; then the description's first paragraph, 14 / 23 `ink`, 12 below the summary, whole at any length; a long one scrolls with the body (Rules). Leading (no reason, no note): no heading, and its opening text, the summary or else the first paragraph, at 16 / 25 `ink-bright` | same | **adopted (MMR-873)** |
+| Show the full description | when the description has more: the Show more button's underlined option, 14 / 20, 500, `accent-foreground`, always underlined (3 offset), a 14 chevron 6 after its words; a 44 target. It opens the rest of the description in place, at once, rendered as the Work tab renders it (`TaskDescription`), and turns into "Show less", its chevron pointing up | a 36 target | **adopted (MMR-873)** |
+| Loading | the header, the footer, and the reason when the card has one show at once; `Skeleton` lines stand in for the rest of the body: a 10-tall label line, then three 14-tall text lines, filled `ink-ghost`, which measures 2.46:1 on the drawer's `well-850` in dark and 2.27:1 in light (Chromium): it reads as loading and stays quieter than text | same | **adopted (MMR-873)** |
+| The read failed | after the reason when the card has one: "This task's details did not load." in 14 / 23 `status-blocked-foreground`; 8 below it, "Open still leads to its page." in 14 / 23 `ink`; 20 below that, an outline _Try again_ (1px `ink-faint` inset edge, `ink-bright` label), 44 tall, that reads again. The footer stays | _Try again_ 36 tall | **adopted (MMR-873)** |
 | Fact list | a definition list 20 below the text above it, then a `line` hairline and 20 to the first fact; a 104 label column and the value column, 16 apart; 14 between facts. Label 13 / 20 `ink-dim`, set 1 down so its baseline meets the value's first line; value 14 / 22 `ink-bright`, a long word breaks | same | **adopted (MMR-720)** |
-| Relation (a parent, a dependency, a bundle's task) | plain text, not a link: the ID in mono `ink-dim` at the line's size with `--mono-adjust`, 6 before its title; one relation a line, 4 apart | same | **adopted (MMR-720)** |
-| Footer | a `line` hairline above; 12 top, 12 + `env(safe-area-inset-bottom)` bottom, 20 sides. Two equal tracks 12 apart, Open then the action; each button at least 44 tall with 10 / 12 padding, its label centred and wrapping inside the button, both buttons the row's height. Open alone fills the row | 16 top and bottom, 32 sides; right-aligned, content width, 12 apart, Open then the action; 44 tall, 20 side padding | **adopted (MMR-720)** |
+| Relation (a parent, a dependency, a bundle's task) | plain text, not a link: the ID in mono `ink-dim` at the line's size with `--mono-adjust`, 6 before its title; one relation a line, 4 apart. A title that wraps hangs under its own first character, not under the ID | same | **adopted (MMR-720)**; the hanging indent **adopted (MMR-873)**: a wrapped title ran back under the ID |
+| Footer | a `line` hairline above, the overflow cue while the body runs on under it (Rules); 12 top, 12 + `env(safe-area-inset-bottom)` bottom, 20 sides. Two equal tracks 12 apart, Open then the action; each button at least 44 tall with 10 / 12 padding, its label centred and wrapping inside the button, both buttons the row's height. Open alone fills the row | 16 top and bottom, 32 sides; right-aligned, content width, 12 apart, Open then the action; 44 tall, 20 side padding; the same overflow cue | **adopted (MMR-720)**; the cue on desktop **adopted (MMR-873)** |
 | Open | an outline button (1px `ink-faint` inset edge, `ink-bright` label), always; its accessible name adds the ID it leads to: the record's ("Open HUGI-15"), or for a delivery's bundle, the delivery's ("Open FLT-d2"); for a project's bundle, the project's key its header shows ("Open MMR") | same | **adopted (MMR-720)** |
-| The card's action | the panel's one solid `action` button, whatever variant the card draws it in | same | **adopted (MMR-720)** |
-| The selected card | the card whose preview is open: its fill `accent` mixed 7% into `well-850` (a mixed color, not opacity), lighter than a selected segment's `accent/12` wash because it lies under a whole card's body text, which must keep 4.5:1 (the built-UI rating checks it); its 1px edge `accent` in place of `line`, the full-strength ring a selected segment takes; its outline button's edge steps from `ink-faint` to `ink-dim`, keeping 3:1 on the wash; a destructive button (a scoped Now card's Stop, Feed blocks › Now's agent row) keeps its MMR-635 red hairline | same | **adopted (MMR-720, MMR-805)** |
+| The card's action | the preview's one solid `action` button, whatever variant the card draws it in | same | **adopted (MMR-720)** |
+| The selected card | the card whose preview is open, under the scrim while the drawer is open: its fill `accent` mixed 7% into `well-850` (a mixed color, not opacity), lighter than a selected segment's `accent/12` wash because it lies under a whole card's body text, which must keep 4.5:1 (the built-UI rating checks it); its 1px edge `accent` in place of `line`, the full-strength ring a selected segment takes; its outline button's edge steps from `ink-faint` to `ink-dim`, keeping 3:1 on the wash; a destructive button (a scoped Now card's Stop, Feed blocks › Now's agent row) keeps its MMR-635 red hairline | same | **adopted (MMR-720, MMR-805)**; kept under the scrim **adopted (MMR-873)** |
 
 Rules:
 
-- **The desktop layout makes room in three ranges.** The sidebar sits
-  beside the page from 1024 (`DESKTOP` in `routes/shell.tsx`) and is a
-  drawer below it. The feed column is 900 at most, with 20 gutters from
-  `md`.
-  - **768 to 1023:** no sidebar column. The panel sits beside the feed, and
-    the feed's columns follow the card grid's container rule.
-  - **1024 to 1599:** the 256 sidebar slides out with the panel and back as
-    it closes, and the column centres in the space left of the panel: 840 at
-    1280.
-  - **1600 and up:** the sidebar stays, and the column re-centres 220 to the
-    left, half the panel's width, in step with the slide.
-
-  The feed scrolls on its own, apart from the panel.
-- **Columns follow the room** (Card grid, above). Beside the open panel the
-  feed is two columns of 394 at 1280 and of 424 at 1680, and one column of
-  544 at 1024 and of 288 at 768.
-- **The selected card scrolls into view** after any reflow on open, switch, or
-  close.
-- **Focus.** Open and switch move focus to the title. On desktop nothing
-  traps it: Close follows the title in tab order, so Shift+Tab from the title reaches the selected card, and Tab from
-  the last footer button reaches the control after the selected card's stretched target (its own button, else the next card). The panel holds that place both ways: Tab from the card's target reaches the title, Shift+Tab from the control after it reaches the last footer button, and Tab from anywhere else passes the panel by, so focus never loops back into it and Tab past the page's end leaves the document. Escape closes the topmost layer first (a menu, the jump palette, or the sidebar drawer), then the panel. On a phone the bottom
-  sheet is modal and holds focus until it closes. Closing returns focus to
-  the card that opened the latest preview, and a switch makes the newly
-  clicked card that opener. `useFinalFocus` (`patterns/opener.ts`) captures
-  the opener only when `open` turns true, and a switch keeps `open` true, so
-  the pattern sets the opener itself on a switch.
-- **The panel's tab stepping covers what the pattern renders.** The desktop
-  panel steps Tab itself (`patterns/feed/tab-order.ts`), so it models the
-  browser's order only for the controls a preview holds: the title, Close,
-  Open, and the card's action, beside facts that are plain text (ADR 0019,
-  MMR-720), in a feed of feed blocks. A fact holds no form control, link, or
-  editable text. Known and not modelled, and outside that boundary: a
-  focused control inside an editable region, a radio group whose checked
-  radio is disabled or hidden, the radio Chromium remembers in a group with
-  none checked, a Tab begun from a clicked `tabindex="-1"` control, and two
-  unchecked radios right after a card with no button. A preview that needs
-  such a control in a fact revisits this rule first (MMR-s106).
-- **A switch changes the content in place at once** and resets the body's
-  scroll to the top; a cross-fade would be a fifth mover (ADR 0019 §8).
-  Under `prefers-reduced-motion` there is no slide; the panel, the sidebar,
-  and the column change at once. The phone sheet then uses UI SDK's pointer
-  driver: on a touch screen `driver="auto"` picks the scroll-snap driver,
-  which slides even under reduced motion.
-- **A capped sheet scrolls freely and rests clean at its end and on focus.**
+- **The drawer is modal, and a press outside it only closes it.** Escape,
+  Close, or a press anywhere outside the drawer closes it: on the scrim, the
+  top bar, a card, or a card's ID. That press does nothing else, so it
+  neither navigates nor opens another card's preview; there is no switching
+  from card to card. A press on a notice is not an outside press: the notice
+  acts, and the drawer stays open. Escape closes the topmost layer first.
+- **Opening moves nothing on the page.** The sidebar stays, the feed column
+  keeps its place, and the card grid keeps its columns (Card grid). The
+  shell makes no room for the drawer.
+- **Only the drawer slides,** in on open and out on close, as ADR 0019 §8's sheet
+  slide. Under `prefers-reduced-motion` nothing slides. The phone sheet then
+  uses UI SDK's pointer driver: on a touch screen `driver="auto"` picks the
+  scroll-snap driver, which slides even under reduced motion.
+- **Focus is the modal Drawer's, at every width.** Opening moves focus to
+  the title. Tab then follows the drawer's document order: Close; every
+  focusable control in the body in reading order, such as the Details region
+  while the body overflows, a link in the leading note or in rendered prose,
+  "Show the full description" or "Show less", and _Try again_ in the failed
+  state; then Open; then the card's action. Tab from the last wraps to
+  Close, and Shift+Tab from the title or Close reaches the last. Closing
+  returns focus to the card's stretched
+  target that opened it. When the card's action leaves the drawer for
+  another surface (a bundle's walkthrough, the answer dialog), that
+  surface's opener is the card's own button (ADR 0019, MMR-720 and MMR-721).
+- **The page's keys wait.** The `s` seed capture and ⌘K or Ctrl K do nothing
+  while the drawer is open, as while any dialog is (`lib/use-hotkey.ts`).
+- **A Notice shows above the scrim.** A toast raised while the drawer is
+  open sits above the scrim and the drawer, its controls usable, and F6
+  reaches it from the keyboard (UI SDK's Toast). On desktop it ends 20 short
+  of the drawer's 520 (`clearOfPanel`, `max-width: 100vw − 560`, less the
+  sidebar's 256 where it shows), so the drawer never covers it and it never
+  covers the drawer; at its narrowest, 208 at 768 and at 1024, its text
+  wraps. On a phone it keeps its place under the top bar (Toast).
+- **A task's preview reads its record when it opens,** with the record
+  page's own queries, `nodeQuery` and `annotationsQuery`
+  (`api/node-queries.ts`), so Open lands on a page already loaded. The
+  feature makes the read and hands the pattern its blocks and the read's
+  state; the pattern reads no data (ADR 0019, MMR-873). What the card
+  already shows (the status line, the title, the reason, the action, and
+  Open) shows at once. Offline, a record read before shows from the persisted
+  cache; a record with nothing cached shows the failed state, and reads again
+  on reconnect. _Try again_ is a read, so it stays live offline. A seed's, a
+  bundle's, and a stopped delivery's previews read nothing.
+- **The description's first paragraph shows whole.** The first paragraph
+  is the description's first top-level block that is not a heading or a
+  thematic break, as the Markdown parser reads it (`lib/preview-text.ts`),
+  whatever its length; a long one scrolls with the body. The headings and
+  breaks before it stay in the rest that "Show the full description"
+  opens. A description of headings alone shows whole, with no disclosure.
+  A link-reference or footnote definition is never the first paragraph, and
+  each part renders with the description's definitions, so its references
+  resolve.
+- **A capped sheet scrolls freely, ends at its padding, and rests clean on focus.**
   When the body runs past the 88% cap, it scrolls under the pinned bars by
   the rules of Sheets, panels, dialogs (`patterns/resting-body.ts`, which the
   Form sheet shares). A scroll the operator leaves mid-way stays where it is;
-  nothing snaps or settles. The body adds the bottom room that lands the
-  natural end of its scroll on a clean rest, and a control the keyboard
-  focuses out of view scrolls to the nearest rest that shows it whole. The
-  blocks are the reason with the text after it, as one block, since 12 apart
-  neither could keep the field gap, then each fact. That tall first block
-  means the end's added room is not always small: at 320 wide it reaches 91
-  to 138. A fact's rest sits a field gap above it or hides the block above it
-  whole, so the first fact rests 20 below the header with the fact list's
-  hairline hidden, and a later fact 14, the list's own row gap. A fact taller than the body (a bundle's long Tasks)
-  simply scrolls, and the end shows its last line clear of the footer by the
-  body's bottom padding. Once the body has scrolled, the header
+  nothing snaps or settles. Unlike a Form sheet's, the body adds no bottom
+  room: the end of its scroll is a rest, the last fact clear of the footer by
+  the body's bottom padding (32 on a phone, 40 from `md` up), so the body
+  never shows empty room past that padding (MMR-873: a tall About block
+  made the end's room 404 at 390 wide). A control the keyboard focuses out
+  of view scrolls to the nearest rest that shows it whole. The blocks are
+  the reason with the text after it, as one block, since 12 apart neither
+  could keep the field gap; the leading note; Earlier updates; About this
+  task, its heading with its text; then each fact. A block after a hairline
+  rests 20 below the header with the hairline hidden, as the first fact
+  does, and a later fact 14, the list's own row gap. A block taller than the
+  body (a long note, an opened description, a bundle's long Tasks) simply
+  scrolls. The body and the scroller take `overflow-anchor: none`: opening
+  the description moves no scroll, so its first revealed line appears where
+  the button was and the button moves down with its end, where Chromium's
+  scroll anchoring held the button still and scrolled the revealed text out
+  of view above it. Closing it leaves the focused button in view, with the
+  opening above it. The drawer on desktop scrolls by the same rules.
+  Once the body has scrolled, the header
   gains the pinned header's scroll shadow. While the body continues under the
-  footer, the footer shows the overflow cue: its hairline steps from `line` to
+  footer, on the phone and on desktop alike, the footer shows the overflow cue: its hairline steps from `line` to
   `ink-ghost` in dark and to `line-bright` in light, and its top edge gains
   the same shadow, and all go when the body reaches its end. The hairline
   carries the cue in dark, where the shadow does not show on `well-850` and
@@ -572,7 +605,7 @@ Rules:
   clipped. The title stays unclamped. Instead, past the Height row's
   threshold, the header and the body scroll together under the pinned footer,
   and the footer stays whole. The threshold is the body's least useful view:
-  its own padding and two lines of the reason, measured in the layout, so it
+  its own padding and two lines of the lead, measured in the layout, so it
   grows with the text size. The room it weighs is the same pinned or not, so
   the header does not flip between the two. Unpinned, the header casts no
   scroll shadow, since it scrolls away itself. The footer's overflow cue and
@@ -609,10 +642,10 @@ preview panel uses.
 
 | Where | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |
-| Layout | one card at a time, its left edge on the page's 14 gutter; the deck runs past the right gutter to the screen's edge. The card is the width less 14, the 8 gap, and the 38 peek: 330 at 390, 260 at 320 | a page of four cards in the Card grid, 12 apart: two by two at two columns, four stacked at one column (beside the open preview panel from 768 to 1091) | **adopted (MMR-721)** |
+| Layout | one card at a time, its left edge on the page's 14 gutter; the deck runs past the right gutter to the screen's edge. The card is the width less 14, the 8 gap, and the 38 peek: 330 at 390, 260 at 320 | a page of four cards in the Card grid, 12 apart: two by two at two columns, four stacked at one column; an open preview drawer changes neither | **adopted (MMR-721)**; the open drawer **adopted (MMR-873)**: four stacked beside the open panel from 768 to 1091 |
 | Peek | the next card's first 38 at the screen's right edge, 8 after the current card, in full ink; out of the tab order and `aria-hidden`, but not the HTML `inert` attribute, since a tap on it turns the deck. Its tap target takes in the 8 gap, 46 wide, meeting the 44 minimum (Sizes). None at the last card, whose right stays empty | none | **adopted (MMR-721)** |
 | Height | every card takes the deck's tallest card's height, so the pager never moves | with more than one page, every page holds two rows of the deck's tallest card (four rows at one column), so a short last page keeps its height and the next section never moves; one page draws its own rows | **adopted (MMR-721)** |
-| Pager | centred under the deck, 8 below the cards: Previous, the position, Next, 12 apart | in the section head, right-aligned before See all: the range, then the two arrows 8 apart; 12 between the range, the arrows, and See all. When the head cannot hold it on one line (the 288 column beside the panel at 768), the range and arrows wrap together to a line under the name, at the right; the head grows by that line, a second row as tall as the arrows (36), and keeps its 12 to the cards | **adopted (MMR-721)** |
+| Pager | centred under the deck, 8 below the cards: Previous, the position, Next, 12 apart | in the section head, right-aligned before See all: the range, then the two arrows 8 apart; 12 between the range, the arrows, and See all. When the head cannot hold it on one line, the range and arrows wrap together to a line under the name, at the right; the head grows by that line, a second row as tall as the arrows (36), and keeps its 12 to the cards | **adopted (MMR-721)** |
 | Arrow | 44 square | 36 square | **adopted (MMR-721)** |
 | Arrow, live | 8 radius, a 20 chevron in `ink-dim`, a 1px `ink-dim` inset edge: the arrows sit on the page's `well-900`, where an `ink-faint` edge measured 2.63:1 in light (Control edges meet 3:1) | same | **adopted (MMR-721)** |
 | Arrow, at an end | the chevron in `ink-faint` (the disabled-glyph ink), the edge `line`; `aria-disabled`, still focusable, does nothing | same | **adopted (MMR-721)** |
@@ -637,7 +670,7 @@ panel's; the page adds only what is below.
 | Page head | Home's page head (Pages): the title "Needs you" (`text-page`), 4 to the sentence "10 cards, 26 items in 3 projects." (`text-body` ink, singular at one), 20 to a `line` hairline, 32 to the first section; 16 top | the same, 24 top; the column 900 at most | **adopted (MMR-723)** |
 | Section | one per project: the Section head with the project's name and its worded count "3 cards, 5 items" (the records its cards hold), no See all; 32 between sections (Between feed sections) | same | **adopted (MMR-723)** |
 | Cards | the Card block, stacked 8 apart; the status line, and the preview's, leave out the project's name, which the section head carries | in the Card grid by its container rule, 12 apart | **adopted (MMR-723)** |
-| Bar | the page's last row, full width, under its scroller and above the version footer strip; `well-850`; padding 12 top and bottom, 14 sides, with no safe-area inset of its own (the footer strip lies below it); the solid _Work through all N_ (_Work through 1 item_ at one) fills it, 44 tall | the page's last row across the main area (from the sidebar's edge, or the screen's left when the sidebar yields, to the right edge, or to the open panel's left edge), above the version footer strip; `well-850`; 16 top and bottom; its content in the page's 900 column with its 20 gutters: the note "One item at a time, in queue order across projects, then back here." (13 / 20 `ink-dim`) at the left, the solid at the right, content width, 44 tall, 20 side padding, at least 16 apart. When they cannot share a line, the note stacks 8 above a full-width button | **adopted (MMR-723)** |
+| Bar | the page's last row, full width, under its scroller and above the version footer strip; `well-850`; padding 12 top and bottom, 14 sides, with no safe-area inset of its own (the footer strip lies below it); the solid _Work through all N_ (_Work through 1 item_ at one) fills it, 44 tall | the page's last row across the main area (from the sidebar's edge, or the screen's left where no sidebar is beside the page, to the right edge; an open preview drawer lies over its right end, under the scrim), above the version footer strip; `well-850`; 16 top and bottom; its content in the page's 900 column with its 20 gutters: the note "One item at a time, in queue order across projects, then back here." (13 / 20 `ink-dim`) at the left, the solid at the right, content width, 44 tall, 20 side padding, at least 16 apart. When they cannot share a line, the note stacks 8 above a full-width button | **adopted (MMR-723)**; the open drawer **adopted (MMR-873)**: the bar ended at the open panel's left edge, and the screen's left while the sidebar yielded |
 | Bar edge | a 1px top edge: while the scroller has more below, the overflow cue of the Preview panel's footer (`ink-ghost` in dark, `line-bright` in light, with its upward shadow); once it reaches its end, `line` with no shadow | same | **adopted (MMR-723)** |
 | Room under the last section | 40, Home's column bottom padding (`routes/review.tsx`); the scroller ends at the bar's top edge | 48 | **adopted (MMR-723)** |
 | Empty | the title alone, then the quiet line "Nothing needs you." 32 below it (Quiet line); no sentence, hairline, sections, or bar | same | **adopted (MMR-723)** |
@@ -655,7 +688,7 @@ finished rows the Day fold's, and its preview the Preview panel's.
 | Count line | 13 / 20 `ink-dim`, in words ("9 tasks in flight", "42 shipped in the last 7 days"; "50 of 120 …" while a window hides some), 20 below the tabs; its line keeps its height while the read is on its way | 24 below the tabs | **adopted (MMR-724)** |
 | Count line, Seeds | leads with the open seeds, the Seeds tab's number, and breaks down every open lane that holds any, so the parts sum: "43 open seeds: 11 to triage, 2 ready to resolve, 15 promoted, 15 parked"; a view counts its lane ("11 seeds to triage", "15 parked seeds"); "No seeds" with none | same | **adopted (MMR-725)** |
 | Count-line action | one text action at the line's right (Seeds' _File a seed_): a 16 glyph, then its words, 6 apart, 13 / 20, 500, `accent-foreground`, underlined on hover, as See all; a 44 tap target, pulled back above and below so the line keeps its 20 | a 36 target | **adopted (MMR-725)** |
-| Search | 16 below the count line, on its own row: 44 tall, 6 radius, `well-950`, a 1px `ink-dim` edge on the page ground (accent while focused), a 16 search glyph in `ink-dim`, 15 / 22 text, the placeholder names what the read matches ("Search titles and IDs"; "Search titles" on Artifacts, whose read matches titles only) in `ink-dim`; full width | the width of the Card grid's first track (about 424 in the 900 column, about 394 beside the open panel), full width wherever the grid stacks | **adopted (MMR-724)**: `BrowserSearch`, the list page's one search box |
+| Search | 16 below the count line, on its own row: 44 tall, 6 radius, `well-950`, a 1px `ink-dim` edge on the page ground (accent while focused), a 16 search glyph in `ink-dim`, 15 / 22 text, the placeholder names what the read matches ("Search titles and IDs"; "Search titles" on Artifacts, whose read matches titles only) in `ink-dim`; full width | the width of the Card grid's first track (about 424 in the 900 column), full width wherever the grid stacks | **adopted (MMR-724)**: `BrowserSearch`, the list page's one search box |
 | Chip row | 8 below the search, measured to the pills; chips 8 apart, wrapping. The preset as one chip, then Filter. The row pulls back the 4 each 44 tap area adds above and below its pill, so the tap areas add no height | 8 below the search; wrapped rows 8 apart | **adopted (MMR-724)** |
 | Chip | a 36 pill, 12 side padding, 14 / 20 at 500 `ink-bright` with a 1px `ink-dim` edge, in a 44 tap area that also reaches 4 past each side, half the 8 between chips, so no tap area is under 44 wide (MMR-725) | the 36 pill alone | **adopted (MMR-724)** |
 | Preset chip | the accent wash (`accent/12`, a 1px `accent` edge), its label 600 `accent-foreground`, then a 16 close glyph; the whole chip removes it, named "Remove In flight" | same | **adopted (MMR-724)** |
@@ -860,6 +893,7 @@ card inside a sheet.
 | Dialog | `min(92vw, 380px)`; `wide` `min(92vw, 560px)`; `full` the whole viewport | existing (`dialog.tsx`) |
 | Sheet, content | bottom sheet below 768; 440 right panel from 768 | existing (`drawer.tsx`) |
 | Sheet, form | full screen below 768; 640 right panel from 768, so 576 of field width | existing (`drawer.tsx`) |
+| Preview panel | content-sized bottom sheet below 768; 520 drawer from 768, under the top bar | **adopted (MMR-873)**: was a 440 panel (MMR-720) |
 | Breakpoint where a sheet becomes a panel | 768 (`md`) | existing (`DRAWER_DESKTOP_QUERY`) |
 | Navigation drawer | 300, at most 88vw, full height, from the left, below 1024 (`lg`); the sidebar's `well-950` with 12 padding, not the Sheet's `well-850` panel | **adopted (MMR-799)** (`NavigationDrawer`) |
 | Content column | 900 max, centred (see Page column under Pages). Single-purpose pages use 560–720 | **adopted (MMR-729)** (`PAGE_COLUMN` in `lib/page-column.ts`) |

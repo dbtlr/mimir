@@ -233,14 +233,19 @@ describe('desktop deck', () => {
     expect(target('T-1')).toHaveFocus();
   });
 
-  it('closes the open preview on a page turn and leaves focus on the arrow that turned it', async () => {
+  it('turns no page while a preview is open: the arrow keys wait, and the preview stays', async () => {
     await renderDeck(cardsOf(keys(10)), 'desktop');
     await userEvent.click(target('T-2'));
     expect(screen.getByRole('dialog')).toHaveAccessibleName('Card T-2');
-    const next = screen.getByRole('button', { name: 'Next page' });
-    await userEvent.click(next);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(next).toHaveFocus();
+    // A browser keeps focus in the modal drawer; jsdom lets a card under it take focus, and still nothing turns.
+    act(() => {
+      target('T-3').focus();
+    });
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Card T-2');
+    expect(screen.getByRole('heading', { name: /^Needs you/u }).parentElement).toHaveTextContent(
+      '1–4 of 10',
+    );
   });
 
   it('keeps an unanchored page and refills it when an earlier card leaves', async () => {
@@ -276,20 +281,6 @@ describe('desktop deck', () => {
       '5–8 of 8',
     );
     expect(screen.getByRole('dialog')).toHaveAccessibleName('Card T-2');
-  });
-
-  it('closes the preview when a refetch moves its card off the page a focused card holds', async () => {
-    const { refetch } = await renderDeck(cardsOf(keys(8)), 'desktop');
-    await userEvent.click(target('T-2'));
-    act(() => {
-      target('T-3').focus();
-    });
-    refetch(cardsOf(['T-1', 'T-3', 'T-4', 'T-5', 'T-6', 'T-2', 'T-7', 'T-8']));
-    expect(screen.getByRole('heading', { name: /^Needs you/u }).parentElement).toHaveTextContent(
-      '1–4 of 8',
-    );
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(target('T-3')).toHaveFocus();
   });
 
   it('keeps the current card when the viewport crosses 768', async () => {

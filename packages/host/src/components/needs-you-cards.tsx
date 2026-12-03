@@ -1,7 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 
+import { nodeQuery } from '../api/node-queries';
 import { deliveryLink, nodeLink } from '../lib/record-url';
 import { relativeTime } from '../lib/time';
 import { markState, useOpenerPath } from '../lib/walkthrough-mark';
@@ -17,6 +19,7 @@ import type { DeckCardContent } from './patterns/feed/deck';
 import type { FeedLink } from './patterns/feed/link';
 import { PreviewRelation } from './patterns/feed/preview-panel';
 import type { Preview } from './patterns/feed/preview-panel';
+import { taskRecord } from './task-preview-record';
 import { StatusBadge, StatusWord } from './ui/status-badge';
 
 /*
@@ -85,7 +88,29 @@ function factValue(fact: NeedsYouFact): ReactNode {
   if ('text' in fact) {
     return fact.text;
   }
+  if ('parent' in fact) {
+    return <ParentRelation id={fact.parent} task={fact.task} />;
+  }
   return fact.ids.map((id) => <PreviewRelation key={id} id={id} />);
+}
+
+/**
+ * A task's parent: its ID then its title, both from the task's record, which
+ * the preview has read before it shows its facts, so a task moved since the
+ * feed row was read never pairs the row's parent ID with the record's parent
+ * title. Before the record is read, the row's ID alone. It reads the cache alone.
+ */
+function ParentRelation({ id, task }: { id: string; task: string }) {
+  const home = useQuery({ ...nodeQuery(task), enabled: false }).data?.home;
+  if (home?.parentId == null) {
+    return <PreviewRelation id={id} />;
+  }
+  return (
+    <PreviewRelation
+      id={home.parentId}
+      {...(home.parentTitle == null ? {} : { title: home.parentTitle })}
+    />
+  );
 }
 
 /** A card's feed-card content: its lead, ID, project, age, title, and detail. */
@@ -110,6 +135,8 @@ export function needsYouPreview(card: NeedsYouCard): Omit<Preview, 'action'> {
     lead: leadOf(card.lead),
     open: openLink(open),
     project: card.project,
+    // A task's card has a reason, which leads its record: each note is an update.
+    ...(open.kind === 'task' ? { record: taskRecord(open.id, reason) } : {}),
     reason:
       reason.strong === undefined ? (
         reason.text

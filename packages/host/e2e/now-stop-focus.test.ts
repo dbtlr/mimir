@@ -140,19 +140,6 @@ test.describe('a focused Stop', () => {
     await expect(page.getByRole('main')).toBeFocused();
   });
 
-  test('keeps focus on Stop across the card cap while the run’s card is previewed', async ({
-    page,
-  }) => {
-    await openPage(page, '&cards=4');
-    await page.getByRole('button', { name: TASK }).click();
-    await expect(page.getByRole('button', { name: 'Close preview' })).toBeVisible();
-    await page.getByRole('button', { name: 'Stop run on MMR-640' }).focus();
-    // The cap drops the previewed card: its preview closes as Stop moves to the run's row.
-    await page.setViewportSize(PHONE);
-    const row = page.locator('[data-row-id="MMR-640"]');
-    await expect(row.getByRole('button', { name: 'Stop run on MMR-640' })).toBeFocused();
-  });
-
   test('leaves focus alone when the operator had moved it off Stop', async ({ page }) => {
     await openPage(page, '&cards=4');
     await page.getByRole('button', { name: 'Stop run on MMR-640' }).focus();

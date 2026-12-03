@@ -1,18 +1,22 @@
 import { Link } from '@tanstack/react-router';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode, RefObject } from 'react';
 
 import { cn } from '../../../lib/cn';
 import { ActionButton, actionButtonVariants } from '../../ui/action-button';
 import { Drawer, DrawerBackdrop, DrawerContent, DrawerTitle, useDrawerSide } from '../../ui/drawer';
 import { CloseIcon } from '../../ui/icons';
+import { Skeleton } from '../../ui/skeleton';
 import type { FinalFocus } from '../opener';
 import { restsOf, useRestingBody } from '../resting-body';
 import type { BlockExtent, MeasuredRests } from '../resting-body';
 import { useScrollCue } from '../scroll-cue';
+import { tabSequence } from '../tab-sequence';
 import type { FeedLink } from './link';
+import { useReportDesktopPreview } from './preview-open';
+import { ShowMoreButton } from './show-more';
 import { FeedStatusLine } from './status-line';
-import { tabNeighbour, tabSequence } from './tab-order';
+import { ThreadEvent } from './thread';
 
 /** One fact in a preview's definition list. */
 export type PreviewFact = { label: string; value: ReactNode };
@@ -40,11 +44,63 @@ export type PreviewAction = {
   keepsOpen?: boolean;
 };
 
+/** A task's newest note, which leads its preview when no reason does. */
+export type PreviewNote = {
+  /** How long ago it was written ("9m ago"). */
+  age: string;
+  /** Its text in full, rendered as the record timeline renders a note, at the lead's size (`PreviewProse`). */
+  body: ReactNode;
+};
+
+/** One of a task's earlier updates, one line in its preview. */
+export type PreviewUpdate = {
+  key: string;
+  /** When it happened ("22m"). */
+  time: string;
+  /** The record timeline's own label for it ("Started", "Note"). */
+  label: string;
+  /** What the timeline shows after that label: a transition's detail, handles, and reason, or a note's text. */
+  detail?: ReactNode;
+};
+
+/** The size the About block's opening text takes: the lead's 16 / 25 `ink-bright`, or the body's 14 / 23 `ink`. */
+export type PreviewProse = 'lead' | 'body';
+
+/** A task's About block: its summary and its description's first paragraph, then the rest behind a disclosure. */
+export type PreviewAbout = {
+  summary?: string;
+  /** The description's first paragraph, whole, rendered at `prose`. */
+  opening?: (prose: PreviewProse) => ReactNode;
+  /** The rest of the description, rendered as the Work tab renders it, which "Show the full description" opens. */
+  rest?: ReactNode;
+};
+
+/** The read of a task's record, as its preview shows it (ADR 0019, MMR-873 refinement). */
+export type PreviewRecord =
+  | { state: 'loading' }
+  | { state: 'failed'; retry: () => void }
+  | {
+      state: 'read';
+      /** The newest note; the feature alone leaves it out when a reason leads, as every note is then an update. */
+      note?: PreviewNote;
+      /** Newest first, four at most. */
+      updates: readonly PreviewUpdate[];
+      about?: PreviewAbout;
+    };
+
 /**
- * What a preview shows (ADR 0019, MMR-720 refinement), from the feature: the
- * card's status line and title, the reason the item is here in complete
- * sentences, optional text after it (a seed's, cut at a sentence's end), the
- * facts that matter, the card's action, and where Open leads.
+ * The feature's read of a task's record. The pattern reads no data: it hands
+ * the read its blocks, and the read renders them with each state it reaches,
+ * so the feature's queries run while the preview is open.
+ */
+export type PreviewRecordRead = (blocks: (record: PreviewRecord) => ReactNode) => ReactNode;
+
+/**
+ * What a preview shows (ADR 0019, MMR-720 and MMR-873 refinements), from the
+ * feature: the card's status line and title, the reason the item is here in
+ * complete sentences, optional text after it (a seed's, cut at a sentence's
+ * end), a task's record, the facts that matter, the card's action, and where
+ * Open leads.
  */
 export type Preview = {
   lead: ReactNode;
@@ -53,8 +109,20 @@ export type Preview = {
   project?: ReactNode;
   age?: string;
   title: string;
-  reason: ReactNode;
+  /**
+   * Why the item is here. A task's preview has one only when its card waits on
+   * the operator (the needs-you set); a seed's, a bundle's, and a stopped
+   * delivery's always do.
+   */
+  reason?: ReactNode;
+  /** The text after the reason; it shows only with one. */
   text?: ReactNode;
+  /**
+   * A task's record: its newest note, earlier updates, and About block, read
+   * as the preview opens. A seed's, a bundle's, and a stopped delivery's
+   * previews have none.
+   */
+  record?: PreviewRecordRead;
   facts?: readonly PreviewFact[];
   open: FeedLink;
   /** The ID Open leads to when the header names no record (a delivery's bundle), for Open's name. */
@@ -62,28 +130,33 @@ export type Preview = {
   action?: PreviewAction;
 };
 
-/** Open's accessible name: "Open" and the ID it leads to, the record's own or the bundle's destination. */
-function openName({ id, openId }: Preview): string | undefined {
+/**
+ * Open's accessible name: "Open" and the ID it leads to, the record's own or
+ * the bundle's destination. A card's ID link takes the same name (MMR-873).
+ */
+export function openName({ id, openId }: Pick<Preview, 'id' | 'openId'>): string | undefined {
   const target = id ?? openId;
   return target === undefined ? undefined : `Open ${target}`;
 }
 
 /**
  * A relation in a fact (a parent, a dependency, a bundle's task): plain text,
- * its ID then its title, or its ID alone when the fact carries no title.
+ * its ID then its title, or its ID alone when the fact carries no title. A
+ * title that wraps hangs under its own first character, not under the ID.
  */
 export function PreviewRelation({ id, title }: { id: string; title?: string }) {
   return (
-    <span className="block not-first:mt-1">
-      <span
-        className={cn(
-          'font-mono text-ink-dim [font-size-adjust:var(--mono-adjust)]',
-          title !== undefined && 'mr-1.5',
-        )}
-      >
+    <span className="flex items-baseline gap-1.5 not-first:mt-1">
+      <span className="shrink-0 font-mono text-ink-dim [font-size-adjust:var(--mono-adjust)]">
         {id}
       </span>
-      {title !== undefined && <> {title}</>}
+      {/* A flex item drops this space from the layout; the accessible text keeps it. */}
+      {title !== undefined && (
+        <>
+          {' '}
+          <span className="min-w-0 text-pretty">{title}</span>
+        </>
+      )}
     </span>
   );
 }
@@ -92,16 +165,10 @@ export type PreviewPanelProps = {
   open: boolean;
   onClose: () => void;
   preview: Preview | undefined;
-  /** Which preview the panel shows, one per opener (one record can have a card in two sections); a change while it is open is a switch. */
+  /** Which preview the panel shows, one per opener (one record can have a card in two sections); each mounts its content afresh. */
   shownKey: string | undefined;
-  /** Where focus goes on close: the card that opened the latest preview. */
+  /** Where focus goes on close: the card that opened the preview. */
   finalFocus?: FinalFocus;
-  /** Where Shift+Tab from the title goes on desktop, where nothing traps focus. */
-  tabBack?: () => HTMLElement | null;
-  /** Where Tab from the panel's last control goes on desktop. */
-  tabOn?: (panel: HTMLElement) => HTMLElement | null;
-  /** Runs once the panel has finished closing, after its slide. */
-  onClosed?: () => void;
 };
 
 /** A button in the footer: on a phone it shares the row in equal tracks and wraps its label. */
@@ -109,77 +176,42 @@ const FOOTER_BUTTON =
   'max-md:h-auto max-md:min-h-11 max-md:min-w-0 max-md:px-3 max-md:py-2.5 max-md:text-center max-md:whitespace-normal';
 
 /**
- * The preview panel (ADR 0019, MMR-720 refinement): a feed card's key facts,
- * its one action, and Open. Below `md` a modal bottom sheet over the scrim
- * that fits its content up to 88% of the visible viewport; from `md` up a 440
- * panel under the top bar, non-modal and without a scrim, so the feed beside
- * it stays live. Opening and switching move focus to the title; on desktop
- * nothing traps it, so `tabBack` and `tabOn` carry Tab out to the feed. The
- * header and footer stay put and only the body scrolls, unless the pinned
- * header would leave the body too little room (`headerPins`): then the header
- * scrolls with the body and only the footer stays. It reads no data; a
- * `FeedPreview` usually drives it.
+ * The preview panel (ADR 0019, MMR-720 and MMR-873 refinements): a feed card's
+ * key facts, a task's record, its one action, and Open, in a modal Drawer at
+ * every width. Below
+ * `md` a bottom sheet over the overlay scrim that fits its content up to 88% of
+ * the visible viewport; from `md` up a 520 drawer from the top bar's bottom,
+ * over a lighter scrim of its own, so opening it moves nothing on the page.
+ * Focus goes to the title on open and back to the opener on close, and the
+ * drawer holds it between. The header and footer stay put and only the body
+ * scrolls, unless the pinned header would leave the body too little room
+ * (`headerPins`): then the header scrolls with the body and only the footer
+ * stays. It reads no data: a task's record comes through the feature's read
+ * (`Preview.record`), and a `FeedPreview` usually drives it.
  */
-export function PreviewPanel({
-  open,
-  onClose,
-  preview,
-  shownKey,
-  finalFocus,
-  tabBack,
-  tabOn,
-  onClosed,
-}: PreviewPanelProps) {
+export function PreviewPanel({ open, onClose, preview, shownKey, finalFocus }: PreviewPanelProps) {
   const desktop = useDrawerSide() === 'right';
   const title = useRef<HTMLHeadingElement>(null);
-
-  useTabFromOutside({ active: open && desktop && preview !== undefined, tabBack, tabOn, title });
-
-  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (!desktop || event.key !== 'Tab' || !(event.target instanceof HTMLElement)) {
-      return;
-    }
-    const next = tabInPanel({
-      backward: event.shiftKey,
-      from: event.target,
-      panel: event.currentTarget,
-      tabBack,
-      tabOn,
-      title: title.current,
-    });
-    if (next !== null && next !== undefined) {
-      event.preventDefault();
-      next.focus();
-    }
-  };
+  const shown = open && preview !== undefined;
+  useReportDesktopPreview(shown && desktop);
 
   return (
     <Drawer
-      open={open && preview !== undefined}
-      modal={!desktop}
+      open={shown}
       onOpenChange={(next) => {
         if (!next) {
           onClose();
         }
       }}
-      onOpenChangeComplete={(next) => {
-        if (!next) {
-          onClosed?.();
-        }
-      }}
     >
-      {/* The desktop panel draws no scrim: a press on another card must reach it. */}
-      {!desktop && <DrawerBackdrop />}
+      <DrawerBackdrop size="preview" />
       <DrawerContent
         size="preview"
         initialFocus={() => title.current}
         finalFocus={finalFocus}
-        onKeyDown={onKeyDown}
         className="gap-0 overflow-hidden p-0 data-[side=bottom]:pb-0"
       >
         {preview !== undefined && (
-          // A switch remounts the content: it changes in place at once, the
-          // body starts at its top, and focus moves to the new title.
           <PreviewContent
             key={shownKey}
             open={open}
@@ -194,145 +226,20 @@ export function PreviewPanel({
 }
 
 /**
- * The panel's controls in the order Tab visits them: Close first, as it
- * follows the title, then the rest in the browser's order for the panel.
+ * Shift+Tab from the title goes to the drawer's last control. The title sits
+ * out of the tab order (`tabindex="-1"`), so UI SDK's focus trap does not wrap
+ * from it, and the browser would carry focus out of the page.
  */
-function panelSequence(
-  panel: HTMLElement,
-  { backward, from }: { backward: boolean; from: HTMLElement | null },
-): HTMLElement[] {
-  const controls = tabSequence(panel, { backward, from });
-  const close = controls.find((control) => control.dataset.slot === 'preview-close');
-  return close === undefined
-    ? controls
-    : [close, ...controls.filter((control) => control !== close)];
-}
-
-/**
- * Where Tab from `from` inside the desktop panel goes. The panel steps through
- * its own sequence itself, so a positive `tabindex` in it, which the browser
- * would visit before the whole page, keeps its place in the panel. The title,
- * out of the sequence (`tabindex="-1"`), comes first: Shift+Tab from it goes to
- * the selected card (`tabBack`), and Tab from the last control to the control
- * after the card's stretched target (`tabOn`). `null` leaves the key to the browser.
- */
-function tabInPanel({
-  from,
-  backward,
-  panel,
-  title,
-  tabBack,
-  tabOn,
-}: {
-  from: HTMLElement;
-  backward: boolean;
-  panel: HTMLElement;
-  title: HTMLElement | null;
-  tabBack: (() => HTMLElement | null) | undefined;
-  tabOn: ((panel: HTMLElement) => HTMLElement | null) | undefined;
-}): HTMLElement | null | undefined {
-  const controls = panelSequence(panel, { backward, from });
-  if (from === title) {
-    return backward ? tabBack?.() : controls[0];
+function wrapBackFromTitle(event: KeyboardEvent<HTMLElement>) {
+  if (event.key !== 'Tab' || !event.shiftKey) {
+    return;
   }
-  const index = controls.indexOf(from);
-  if (index === -1) {
-    return null;
+  const drawer = event.currentTarget.closest<HTMLElement>('[data-slot="drawer-content"]');
+  const last = drawer === null ? undefined : tabSequence(drawer, { backward: true }).at(-1);
+  if (last !== undefined) {
+    event.preventDefault();
+    last.focus();
   }
-  if (backward) {
-    return controls[index - 1] ?? title;
-  }
-  return controls[index + 1] ?? tabOn?.(panel);
-}
-
-/** Where a Tab from outside the panel goes, or `leave` when only the panel is left before the page's end. */
-type TabFromOutside = HTMLElement | 'leave' | null;
-
-/**
- * The desktop panel's place in the tab order from outside it: it sits after
- * the selected card's stretched target (`card`) and before the control after
- * it (`cardNext`). Tab from anywhere else passes the panel by, so focus never
- * loops back into it and Tab past the page's end leaves the document. `null`
- * leaves the key to the browser.
- */
-function tabFromOutside({
-  from,
-  backward,
-  panel,
-  title,
-  card,
-  cardNext,
-}: {
-  from: HTMLElement;
-  backward: boolean;
-  panel: HTMLElement;
-  title: HTMLElement | null;
-  card: HTMLElement | null;
-  cardNext: HTMLElement | null;
-}): TabFromOutside {
-  if (!backward && from === card) {
-    return title;
-  }
-  if (backward && from === cardNext) {
-    return panelSequence(panel, { backward: true, from: null }).at(-1) ?? title;
-  }
-  const native = tabNeighbour({ backward, from, skip: null });
-  if (native === null || !panel.contains(native)) {
-    return null;
-  }
-  return tabNeighbour({ backward, from, skip: panel }) ?? 'leave';
-}
-
-/** Carries Tab from outside the open desktop panel by `tabFromOutside`'s order. */
-function useTabFromOutside({
-  active,
-  tabBack,
-  tabOn,
-  title,
-}: {
-  active: boolean;
-  tabBack: (() => HTMLElement | null) | undefined;
-  tabOn: ((panel: HTMLElement) => HTMLElement | null) | undefined;
-  title: RefObject<HTMLHeadingElement | null>;
-}) {
-  useEffect(() => {
-    if (!active) {
-      return undefined;
-    }
-    const owner = title.current?.ownerDocument ?? document;
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Tab' || event.defaultPrevented || event.altKey || event.ctrlKey) {
-        return;
-      }
-      const panel = title.current?.closest<HTMLElement>('[data-slot="drawer-content"]') ?? null;
-      const from = event.target;
-      if (panel === null || !(from instanceof HTMLElement) || panel.contains(from)) {
-        return;
-      }
-      const next = tabFromOutside({
-        backward: event.shiftKey,
-        card: tabBack?.() ?? null,
-        cardNext: tabOn?.(panel) ?? null,
-        from,
-        panel,
-        title: title.current,
-      });
-      if (next === 'leave') {
-        // Nothing but the panel lies ahead: it sits out this one key, so focus leaves the page.
-        panel.inert = true;
-        setTimeout(() => {
-          panel.inert = false;
-        }, 0);
-      } else if (next !== null) {
-        event.preventDefault();
-        next.focus();
-      }
-    };
-    owner.addEventListener('keydown', onKey);
-    return () => {
-      owner.removeEventListener('keydown', onKey);
-    };
-  }, [active, tabBack, tabOn, title]);
 }
 
 /** The heights `headerPins` weighs, in px. */
@@ -343,7 +250,7 @@ export type PinRoom = {
   header: number;
   /** The body's full height, its padding included, as it would scroll. */
   body: number;
-  /** The least the body may show: its own padding and two lines of the reason. */
+  /** The least the body may show: its own padding and two lines of the lead. */
   minBody: number;
 };
 
@@ -393,14 +300,13 @@ function useHeaderPin({
         return;
       }
       const style = getComputedStyle(scrolling);
-      // The bottom room the resting rules add is not the body's own: it goes when nothing scrolls.
-      const restRoom = px(scrolling.dataset.room ?? '');
-      const reason = scrolling.querySelector('[data-slot="preview-reason"]');
-      const line = reason === null ? 0 : px(getComputedStyle(reason).lineHeight);
-      const minBody = px(style.paddingTop) + px(style.paddingBottom) - restRoom + 2 * line;
+      // The lead is the first block's 16 / 25 text: the reason, the leading note, or About's opening.
+      const lead = scrolling.querySelector('[data-lead]');
+      const line = lead === null ? 0 : px(getComputedStyle(lead).lineHeight);
+      const minBody = px(style.paddingTop) + px(style.paddingBottom) + 2 * line;
       setPinned(
         headerPins({
-          body: scrolling.scrollHeight - restRoom,
+          body: scrolling.scrollHeight,
           header: head.offsetHeight,
           minBody,
           room: room.clientHeight,
@@ -447,7 +353,7 @@ function PreviewContent({
   const body = useRef<HTMLDivElement>(null);
   const pinned = useHeaderPin({ body, header, scroller });
   const scrolls = pinned ? body : scroller;
-  const room = useRestingBody({ body: scrolls, head: header, measure: measureRests });
+  useRestingBody({ body: scrolls, head: header, measure: measureRests });
   const { attach, scrolled, continues, overflows } = useScrollCue();
   const { action } = preview;
 
@@ -455,6 +361,7 @@ function PreviewContent({
     attach(scrolls.current);
   }, [attach, scrolls]);
 
+  // The title takes focus on a touch's open too, where UI SDK would focus the drawer itself.
   useEffect(() => {
     if (open) {
       title.current?.focus({ preventScroll: true });
@@ -468,7 +375,7 @@ function PreviewContent({
         data-slot="preview-scroller"
         data-pinned={pinned ? '' : undefined}
         className={cn(
-          'flex min-h-0 flex-1 flex-col overscroll-contain',
+          'flex min-h-0 flex-1 flex-col overscroll-contain [overflow-anchor:none]',
           pinned ? 'overflow-hidden' : 'overflow-y-auto',
         )}
       >
@@ -489,6 +396,7 @@ function PreviewContent({
             <DrawerTitle
               ref={title}
               tabIndex={-1}
+              onKeyDown={wrapBackFromTitle}
               className="m-0 rounded text-dossier leading-6 font-semibold text-pretty text-ink-bright wrap-anywhere outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent"
             >
               {preview.title}
@@ -503,35 +411,11 @@ function PreviewContent({
               <CloseIcon className="size-5 md:size-4.5" />
             </button>
           </header>
-          <PreviewBody bodyRef={body} pinned={pinned} room={room} overflows={overflows}>
-            <div data-slot="preview-prose">
-              <div
-                data-slot="preview-reason"
-                className="text-base leading-[1.5625rem] text-pretty text-ink-bright [&_b]:font-semibold [&_strong]:font-semibold"
-              >
-                {preview.reason}
-              </div>
-              {preview.text !== undefined && (
-                <div data-slot="preview-text" className="mt-3 text-body text-pretty text-ink">
-                  {preview.text}
-                </div>
-              )}
-            </div>
-            {preview.facts !== undefined && preview.facts.length > 0 && (
-              <dl className="mt-5 mb-0 grid grid-cols-[104px_minmax(0,1fr)] gap-x-4 gap-y-3.5 border-t border-line pt-5">
-                {preview.facts.map((fact) => (
-                  <div
-                    key={fact.label}
-                    data-slot="preview-fact"
-                    className="col-span-2 grid grid-cols-subgrid"
-                  >
-                    <dt className="pt-px text-meta leading-5 text-ink-dim">{fact.label}</dt>
-                    <dd className="m-0 text-body leading-[1.375rem] text-ink-bright wrap-anywhere">
-                      {fact.value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+          <PreviewBody bodyRef={body} pinned={pinned} overflows={overflows}>
+            {preview.record === undefined ? (
+              <PreviewBlocks preview={preview} />
+            ) : (
+              preview.record((record) => <PreviewBlocks preview={preview} record={record} />)
             )}
           </PreviewBody>
         </div>
@@ -579,54 +463,314 @@ function PreviewContent({
   );
 }
 
-/** The fact list's top hairline, which a rest hides with the prose above it. */
+/** The `line` hairline between two blocks, 20 above and 20 below it; the first block has none. */
+const BLOCK = 'not-first:mt-5 not-first:border-t not-first:border-line not-first:pt-5';
+
+/** A lead's text: 16 / 25 `ink-bright`, the reason's, a leading note's, or a leading About's. */
+const LEAD_TEXT = 'text-base leading-[1.5625rem] text-pretty text-ink-bright';
+
+/** A Preview block heading ("About this task", a leading note's "Note"): 13 / 20, 600, `ink-dim`. */
+const BLOCK_HEADING = 'm-0 text-meta font-semibold text-ink-dim';
+
+/**
+ * The body's blocks (DESIGN.md, Preview panel, Blocks), each left out when it
+ * is empty. Without a record: the reason and the text after it, then the
+ * facts. A task's record adds, once read, the newest note when no reason
+ * leads, the earlier updates, and About this task, before the facts; with no
+ * reason and no note, About leads without its heading, then the updates.
+ * While the record loads or after its read failed, that state stands in for
+ * everything after the reason.
+ */
+function PreviewBlocks({ preview, record }: { preview: Preview; record?: PreviewRecord }) {
+  const reason = preview.reason !== undefined && (
+    <div data-slot="preview-prose" data-preview-block="" className={BLOCK}>
+      <div data-rest="">
+        <div
+          data-slot="preview-reason"
+          data-lead=""
+          className={cn(LEAD_TEXT, '[&_b]:font-semibold [&_strong]:font-semibold')}
+        >
+          {preview.reason}
+        </div>
+        {preview.text !== undefined && (
+          <div data-slot="preview-text" className="mt-3 text-body text-pretty text-ink">
+            {preview.text}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+  const facts = <PreviewFacts facts={preview.facts} />;
+  if (record === undefined) {
+    return (
+      <>
+        {reason}
+        {facts}
+      </>
+    );
+  }
+  switch (record.state) {
+    case 'loading': {
+      return (
+        <>
+          {reason}
+          <PreviewLoading />
+        </>
+      );
+    }
+    case 'failed': {
+      return (
+        <>
+          {reason}
+          <PreviewFailed retry={record.retry} />
+        </>
+      );
+    }
+    case 'read': {
+      const { note, about } = record;
+      const aboutLeads = preview.reason === undefined && note === undefined;
+      const aboutBlock = about !== undefined &&
+        (about.summary !== undefined || about.opening !== undefined) && (
+          <PreviewAboutBlock key="about" about={about} leads={aboutLeads} />
+        );
+      const updates = <PreviewUpdates key="updates" updates={record.updates} />;
+      return (
+        <>
+          {reason}
+          {note !== undefined && <PreviewNoteBlock note={note} />}
+          {/* Keyed, so a first note arriving reorders the two without closing an opened description. */}
+          {aboutLeads ? [aboutBlock, updates] : [updates, aboutBlock]}
+          {facts}
+        </>
+      );
+    }
+    default: {
+      const _exhaustive: never = record;
+      return _exhaustive;
+    }
+  }
+}
+
+/** The newest note in full under its label line: "Note" and its age, 8 apart, 8 above the text. */
+function PreviewNoteBlock({ note }: { note: PreviewNote }) {
+  return (
+    <div data-slot="preview-note" data-preview-block="" className={BLOCK}>
+      <div data-rest="">
+        <div className="flex items-baseline gap-2">
+          <h3 className={BLOCK_HEADING}>Note</h3>
+          <span className="text-meta text-ink-dim">{note.age}</span>
+        </div>
+        <div data-lead="" className={cn('mt-2', LEAD_TEXT)}>
+          {note.body}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The earlier updates, newest first, one line each, 8 apart; nothing when there are none. */
+function PreviewUpdates({ updates }: { updates: readonly PreviewUpdate[] }) {
+  if (updates.length === 0) {
+    return null;
+  }
+  return (
+    <div data-slot="preview-updates" data-preview-block="" className={BLOCK}>
+      <ul
+        data-rest=""
+        aria-label="Earlier updates"
+        className="m-0 flex list-none flex-col gap-2 p-0"
+      >
+        {updates.map((update) => (
+          <li key={update.key}>
+            <ThreadEvent compact time={update.time}>
+              <span className="font-medium text-ink-bright">{update.label}</span>
+              {update.detail !== undefined && <> {update.detail}</>}
+            </ThreadEvent>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * About this task: its heading 12 above the summary, 14 / 23 `ink-bright`,
+ * then the description's first paragraph, 14 / 23 `ink`, 12 below it. Leading,
+ * it has no heading and its opening text (the summary, else the paragraph)
+ * takes the lead's 16 / 25. "Show the full description" opens the rest in
+ * place, at once, and turns into "Show less".
+ */
+function PreviewAboutBlock({ about, leads }: { about: PreviewAbout; leads: boolean }) {
+  const [open, setOpen] = useState(false);
+  const restId = useId();
+  const { summary, opening, rest } = about;
+  const summaryLeads = leads && summary !== undefined;
+  const openingLeads = leads && summary === undefined;
+  return (
+    <div data-slot="preview-about" data-preview-block="" className={BLOCK}>
+      <div data-rest="">
+        {!leads && <h3 className={cn(BLOCK_HEADING, 'mb-3')}>About this task</h3>}
+        {summary !== undefined && (
+          <p
+            data-lead={summaryLeads ? '' : undefined}
+            className={cn(
+              'm-0',
+              summaryLeads ? LEAD_TEXT : 'text-body text-pretty text-ink-bright',
+            )}
+          >
+            {summary}
+          </p>
+        )}
+        {opening !== undefined && (
+          <div
+            data-lead={openingLeads ? '' : undefined}
+            className={cn(summary !== undefined && 'mt-3', openingLeads && LEAD_TEXT)}
+          >
+            {opening(openingLeads ? 'lead' : 'body')}
+          </div>
+        )}
+        {rest !== undefined && (
+          <>
+            {/* The rest mounts only while it shows, so a closed preview never parses it. */}
+            <div id={restId} hidden={!open} className="mt-3">
+              {open && rest}
+            </div>
+            <ShowMoreButton
+              expanded={open}
+              aria-controls={restId}
+              className="mt-1 ml-0"
+              onClick={() => {
+                setOpen((shown) => !shown);
+              }}
+            >
+              {open ? 'Show less' : 'Show the full description'}
+            </ShowMoreButton>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** While the record loads: a 10-tall label line, then three 14-tall text lines, in the place of the blocks it will fill. */
+function PreviewLoading() {
+  return (
+    <div data-slot="preview-loading" data-preview-block="" className={BLOCK}>
+      <div data-rest="" role="status" className="flex flex-col">
+        <span className="sr-only">Loading this task’s details.</span>
+        <Skeleton aria-hidden className="h-2.5 w-24 rounded-full bg-ink-ghost" />
+        <Skeleton aria-hidden className="mt-6 h-3.5 w-full rounded-full bg-ink-ghost" />
+        <Skeleton aria-hidden className="mt-3 h-3.5 w-[94%] rounded-full bg-ink-ghost" />
+        <Skeleton aria-hidden className="mt-3 h-3.5 w-3/5 rounded-full bg-ink-ghost" />
+      </div>
+    </div>
+  );
+}
+
+/** The read failed: what happened, that Open still works, and Try again, which reads again. */
+function PreviewFailed({ retry }: { retry: () => void }) {
+  return (
+    <div data-slot="preview-failed" data-preview-block="" className={BLOCK}>
+      <div data-rest="">
+        <p className="m-0 text-body text-pretty text-status-blocked-foreground">
+          This task’s details did not load.
+        </p>
+        <p className="m-0 mt-2 text-body text-pretty text-ink">Open still leads to its page.</p>
+        <div className="mt-5">
+          <ActionButton size="form" variant="formOutline" className="md:h-9" onClick={retry}>
+            Try again
+          </ActionButton>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The facts as a definition list: a 104 label column and the value column, 16
+ * apart, 14 between facts. A hairline separates it from a block above; leading
+ * the body, it has none.
+ */
+function PreviewFacts({ facts }: { facts: readonly PreviewFact[] | undefined }) {
+  if (facts === undefined || facts.length === 0) {
+    return null;
+  }
+  return (
+    <dl
+      data-preview-block=""
+      className={cn('mb-0 grid grid-cols-[104px_minmax(0,1fr)] gap-x-4 gap-y-3.5', BLOCK)}
+    >
+      {facts.map((fact) => (
+        <div
+          key={fact.label}
+          data-slot="preview-fact"
+          data-rest=""
+          className="col-span-2 grid grid-cols-subgrid"
+        >
+          <dt className="pt-px text-meta leading-5 text-ink-dim">{fact.label}</dt>
+          <dd className="m-0 text-body leading-[1.375rem] text-ink-bright wrap-anywhere">
+            {fact.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A block's top hairline, which a rest hides with the block above it. */
 const HAIRLINE = 1;
 
 /**
- * The body's blocks and their rests (`restsOf`): the reason and the text after
- * it as one block, since the text carries on from the reason, then each fact.
- * The prose block runs on to the fact list's hairline, so the first fact's rest
- * hides that hairline whole, as a form's rest hides a group heading.
+ * The body's rests (`restsOf`), one per resting block: the reason with the
+ * text after it, since the text carries on from the reason; the leading note;
+ * the updates; About, its heading with its text; then each fact. A block runs
+ * on to the hairline of the block after it, so that block's rest hides the
+ * hairline whole, as a form's rest hides a group heading.
  */
 function measureRests(element: HTMLElement): MeasuredRests {
   const origin = element.getBoundingClientRect().top - element.scrollTop;
-  const prose = element.querySelector('[data-slot="preview-prose"]');
-  const facts = [...element.querySelectorAll('[data-slot="preview-fact"]')];
-  const list = element.querySelector('dl');
-  const extentOf = (block: Element): BlockExtent => {
-    const rect = block.getBoundingClientRect();
-    return { bottom: rect.bottom - origin, top: rect.top - origin };
-  };
-  const blocks = prose === null ? facts : [prose, ...facts];
-  const extents = blocks.map(extentOf);
-  const [first] = extents;
-  if (prose !== null && list !== null && first !== undefined) {
-    first.bottom = list.getBoundingClientRect().top - origin + HAIRLINE;
+  const blocks: Element[] = [];
+  const extents: BlockExtent[] = [];
+  for (const group of element.querySelectorAll('[data-preview-block]')) {
+    const above = extents.at(-1);
+    if (above !== undefined) {
+      above.bottom = group.getBoundingClientRect().top - origin + HAIRLINE;
+    }
+    for (const block of group.querySelectorAll('[data-rest]')) {
+      const rect = block.getBoundingClientRect();
+      blocks.push(block);
+      extents.push({ bottom: rect.bottom - origin, top: rect.top - origin });
+    }
   }
   const topPadding = Number.parseFloat(getComputedStyle(element).paddingTop);
   const rests = restsOf(extents, false, Number.isNaN(topPadding) ? 0 : topPadding);
-  return { blocks, extents, origin, rests };
+  // The end of the scroll is a rest too, so the body adds no room past its padding.
+  return {
+    blocks,
+    extents,
+    origin,
+    rests: [...rests, element.scrollHeight - element.clientHeight],
+  };
 }
 
 /**
  * The body, the part that scrolls while the header is pinned. It rests by the
- * Sheets rule (`useRestingBody`, in `PreviewContent`, which adds its bottom
- * `room`): a scroll left mid-way stays, the end of its scroll rests on a whole
- * fact, and a control the keyboard focuses out of view scrolls to a rest that
- * shows it whole. Unpinned, it scrolls with the header instead, by the same
- * rules. While its content overflows it is a named tab stop, between Close and
- * the footer, so the keyboard can scroll it (WCAG 2.1.1).
+ * Sheets rule (`useRestingBody`, in `PreviewContent`): a scroll left mid-way
+ * stays, and a control the keyboard focuses out of view scrolls to a rest that
+ * shows it whole; it adds no room past its bottom padding, so its end is the
+ * last fact's. Scroll anchoring is off, so opening the description below the
+ * view's top moves nothing. Unpinned, it scrolls with the header instead, by
+ * the same rules. While its content overflows it is a named tab stop, between
+ * Close and the footer, so the keyboard can scroll it (WCAG 2.1.1).
  */
 function PreviewBody({
   bodyRef,
   pinned,
-  room,
   overflows,
   children,
 }: {
   bodyRef: RefObject<HTMLDivElement | null>;
   pinned: boolean;
-  room: number;
   overflows: boolean;
   children: ReactNode;
 }) {
@@ -634,11 +778,9 @@ function PreviewBody({
     <div
       ref={bodyRef}
       data-slot="preview-body"
-      data-room={room > 0 ? room : undefined}
       {...(overflows ? { 'aria-label': 'Details', role: 'region', tabIndex: 0 } : {})}
-      style={room > 0 ? { paddingBottom: `calc(var(--preview-body-end) + ${String(room)}px)` } : {}}
       className={cn(
-        'outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent px-5 pt-6 pb-(--preview-body-end) [--preview-body-end:2rem] md:px-8 md:pt-8 md:[--preview-body-end:2.5rem]',
+        'px-5 pt-6 pb-8 outline-none [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent md:px-8 md:pt-8 md:pb-10',
         pinned ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : 'shrink-0',
       )}
     >

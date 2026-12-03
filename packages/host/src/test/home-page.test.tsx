@@ -269,6 +269,8 @@ describe('Home at / (ADR 0013, MMR-722 refinement)', () => {
       'href',
       '/p/MMR/709',
     );
+    // No status sentence: the status line already gives the status and its age (MMR-873).
+    expect(within(preview).queryByText(/Started .* ago\./u)).toBeNull();
   });
 
   it('summarises the shipped week by day and by project, each project a door to its finished week', async () => {

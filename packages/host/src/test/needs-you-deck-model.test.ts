@@ -318,7 +318,7 @@ describe('a task', () => {
     );
     const [card] = needsYouCards(report([row]));
     expect(card?.preview.facts).toEqual([
-      { ids: ['MMR-3'], label: 'Parent' },
+      { label: 'Parent', parent: 'MMR-3', task: 'MMR-8' },
       { label: 'Size', text: 'Small' },
       { label: 'Priority', text: 'p1' },
     ]);

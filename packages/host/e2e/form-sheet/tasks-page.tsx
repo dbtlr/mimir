@@ -12,7 +12,7 @@ import { taskTagsQuery, tasksBrowserQuery, tasksCountQuery } from '../../src/api
 import { projectQuery } from '../../src/api/node-queries';
 import { browserTimeZone } from '../../src/api/queries';
 import { archivedProjectsQuery } from '../../src/api/shell-queries';
-import { PreviewRoomProvider } from '../../src/components/patterns/feed/preview-room';
+import { PreviewOpenProvider } from '../../src/components/patterns/feed/preview-open';
 import { taskListFilters } from '../../src/lib/task-list';
 import { createConsoleRouter, tasksRoute } from '../../src/router';
 import { ShellColumns } from '../../src/routes/shell';
@@ -91,13 +91,13 @@ createConsoleRouter();
 
 const root = createRootRoute({
   component: () => (
-    <PreviewRoomProvider>
+    <PreviewOpenProvider>
       <div className="flex h-dvh flex-col overflow-hidden">
         <ShellColumns sidebar={undefined}>
           <Outlet />
         </ShellColumns>
       </div>
-    </PreviewRoomProvider>
+    </PreviewOpenProvider>
   ),
 });
 

@@ -201,7 +201,6 @@ const FEED_CARDS: Record<string, Omit<Preview, 'open'>> = {
   'LM-561': {
     id: 'LM-561',
     lead: <StatusBadge status="in_progress" />,
-    reason: 'Going cold: nothing has moved in six days.',
     title: 'Reuse the command graph between runs',
   },
   'MMR-706': {
@@ -213,26 +212,22 @@ const FEED_CARDS: Record<string, Omit<Preview, 'open'>> = {
   'MMR-709': {
     id: 'MMR-709',
     lead: <StatusBadge status="in_progress" />,
-    reason: 'The agent is building it.',
     title: 'Send an encrypted Web Push to every subscribed device',
   },
   'MMR-715': {
     id: 'MMR-715',
     lead: <StatusBadge status="under_review" />,
-    reason: 'Waiting on your review.',
     title: 'Mobile top bar: one icon size, 44px targets, and a solid bar',
   },
   'NORN-1536': {
     id: 'NORN-1536',
     lead: <StatusBadge status="under_review" />,
-    reason: 'Waiting on your review, and going cold.',
     title:
       'Every release channel promotes only the highest verified version, even when two tags land in one minute',
   },
   'NORN-536': {
     id: 'NORN-536',
     lead: <StatusBadge status="in_progress" />,
-    reason: 'The agent is building it.',
     title:
       'Layer 6.1 exit walk: a real host process serves the wire end to end under the release gate',
   },

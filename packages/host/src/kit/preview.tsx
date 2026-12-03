@@ -9,14 +9,16 @@ import { SizeBadge } from '../components/signal-badges';
 import { ActionButton } from '../components/ui/action-button';
 import { LaneBadge, StatusBadge, StatusWord } from '../components/ui/status-badge';
 import { nodeLink, seedLink } from '../lib/record-url';
+import { PreviewRecordKit } from './preview-record';
 import { Section } from './section';
 
 /*
- * The preview panel (ADR 0019, MMR-720 refinement) over sample data: a task
- * waiting on an answer, a decision bundle, a seed, a card with no button, and a
- * task whose facts reach the phone sheet's 88% cap, and a bundle whose Tasks
- * fact is taller than the capped body. Tap a card to open its
- * preview, another to switch it; no page adopts the panel yet (MMR-722 on).
+ * The preview panel (ADR 0019, MMR-720 and MMR-873 refinements) over sample
+ * data: a task waiting on an answer, a decision bundle, a seed, an in-flight
+ * task with no button and no reason, a task whose facts reach the phone
+ * sheet's 88% cap, and a bundle whose Tasks fact is taller than the capped
+ * body. Tap a card to open its preview; a press outside it closes it. Below
+ * them, a task's record in each of its states (`PreviewRecordKit`).
  */
 
 /** No surface follows in /kit, so focus goes to the card's own button, the next surface's opener. */
@@ -42,7 +44,7 @@ const PREVIEWS: Record<string, Preview> = {
     action: { label: 'Answer', name: 'Answer HUGI-15', onAction: handOn },
     age: '1d',
     facts: [
-      { label: 'Parent', value: 'Hugi 0.4: run history' },
+      { label: 'Parent', value: <PreviewRelation id="HUGI-9" title="Hugi 0.4: run history" /> },
       { label: 'Size', value: 'Medium' },
       { label: 'Priority', value: 'High' },
       {
@@ -71,19 +73,13 @@ const PREVIEWS: Record<string, Preview> = {
   'MMR-709': {
     age: '50m',
     facts: [
-      { label: 'Parent', value: 'Mimir 0.6: Web Push' },
+      { label: 'Parent', value: <PreviewRelation id="MMR-700" title="Mimir 0.6: Web Push" /> },
       { label: 'Size', value: 'Large' },
       { label: 'Started', value: 'Saturday 22 November' },
     ],
     id: 'MMR-709',
     lead: <StatusBadge status="in_progress" />,
     open: nodeLink('MMR-709'),
-    reason: (
-      <>
-        <b>The agent is building it.</b> Latest note: task agreement confirmed; the agent merges
-        when CI is green and the review panel passes.
-      </>
-    ),
     title: 'Send an encrypted Web Push to every subscribed device',
   },
   'MMR-s41': {
@@ -107,7 +103,10 @@ const PREVIEWS: Record<string, Preview> = {
     action: { label: 'Answer', name: 'Answer NORN-560', onAction: handOn },
     age: '2d',
     facts: [
-      { label: 'Parent', value: 'Norn 1.2: signed releases' },
+      {
+        label: 'Parent',
+        value: <PreviewRelation id="NORN-530" title="Norn 1.2: signed releases" />,
+      },
       { label: 'Size', value: 'Large' },
       { label: 'Priority', value: 'High' },
       {
@@ -221,7 +220,8 @@ export function PreviewKit() {
     <Section title="Preview panel">
       <div className="flex max-w-[900px] flex-col gap-3" data-kit="preview">
         <p className="m-0 text-meta text-ink-dim">
-          Tap a card to open its preview; tap another to switch it, the selected card to close it.
+          Tap a card to open its preview; a press outside it, Close, or Escape closes it. From 768
+          up a card’s ID is a link to its record, shown as one while the card is hovered or focused.
         </p>
         <FeedPreview preview={(key) => PREVIEWS[key]}>
           <CardGrid>
@@ -321,6 +321,7 @@ export function PreviewKit() {
             />
           </CardGrid>
         </FeedPreview>
+        <PreviewRecordKit />
       </div>
     </Section>
   );
