@@ -73,7 +73,7 @@ export const toast = Object.assign(
  * height an ancestor sets as `--version-footer-height`; on a phone, at the top (a bottom sheet's footer owns the bottom), 8
  * below the top bar whose height an ancestor sets as `--top-bar-height`, on the
  * phone page's 14px gutter. While a Walkthrough covers the console, it sits 8
- * below the layer's header instead, from `--layer-top-bar-height`, which the
+ * below the layer's fixed top instead, from `--layer-top-bar-height`, which the
  * layer sets on the root while it is open. A Notice floats over what is under it, the first
  * card or a route's banner, and the page does not move for it (DESIGN.md, Toast).
  * While a desktop preview panel is open (`clearOfPanel`), a toast narrows to

@@ -289,5 +289,177 @@ for (const viewport of VIEWPORTS) {
         timeout: 3000,
       });
     });
+
+    test('shows an unselected option’s long detail whole, at the meta measure', async ({
+      page,
+    }) => {
+      await page.goto(`${harness.origin}?form=walkthrough&details=long`);
+      await settled(page, viewport);
+      const remove = page.getByRole('radio', { name: 'Remove it on desktop' });
+      await expect(remove).not.toBeChecked();
+      const detail = await remove.evaluate((radio) => {
+        const element = document.getElementById(radio.getAttribute('aria-describedby') ?? '')!;
+        const text = document.createRange();
+        text.selectNodeContents(element);
+        const box = element.getBoundingClientRect();
+        return { box: box.height, text: text.getBoundingClientRect().height, width: box.width };
+      });
+      // Taller than the three lines (60) a clamp kept, with every line of its text inside its box.
+      expect(detail.box).toBeGreaterThan(60);
+      expect(detail.text).toBeLessThanOrEqual(detail.box);
+      if (viewport.name === 'desktop') {
+        expect(detail.width).toBe(440);
+      } else {
+        expect(detail.width).toBeLessThan(440);
+      }
+    });
+
+    test('shows a detail’s line break', async ({ page }) => {
+      await page.goto(`${harness.origin}?form=walkthrough`);
+      await settled(page, viewport);
+      // "Drops the rail", a break, "and its tests.": two 20px lines of words that fit on one.
+      const height = await page
+        .getByRole('radio', { name: 'Remove it on desktop' })
+        .evaluate(
+          (radio) =>
+            document
+              .getElementById(radio.getAttribute('aria-describedby') ?? '')!
+              .getBoundingClientRect().height,
+        );
+      expect(height).toBe(40);
+    });
+
+    test('selecting an option moves no row', async ({ page }) => {
+      await page.goto(`${harness.origin}?form=walkthrough&details=long`);
+      await settled(page, viewport);
+      const layer = page.getByRole('dialog', { name: 'Deliver the console' });
+      // Offsets within the scrolling body, so the scroll a click causes does not count.
+      const rows = () =>
+        layer
+          .getByRole('radiogroup')
+          .evaluate((group) =>
+            [...group.querySelectorAll('label')].map((row) => [row.offsetTop, row.offsetHeight]),
+          );
+      const before = await rows();
+      expect(before).toHaveLength(4);
+      await layer.getByRole('radio', { name: 'Remove it everywhere' }).click();
+      await expect(layer.getByRole('radio', { name: 'Remove it everywhere' })).toBeChecked();
+      expect(await rows()).toStrictEqual(before);
+    });
+
+    test('shows the scroll cue while the body runs on, and clears it at each end', async ({
+      page,
+    }) => {
+      await page.goto(`${harness.origin}?form=walkthrough&details=long`);
+      await settled(page, viewport);
+      const top = page.locator('[data-slot=walkthrough-top]');
+      const bar = page.locator('[data-slot=walkthrough-bar]');
+      const shadow = (part: typeof top) =>
+        part.evaluate((element) => getComputedStyle(element).boxShadow);
+      const edge = () => bar.evaluate((element) => getComputedStyle(element).borderTopColor);
+      // At rest the body runs on below the reply bar, and nothing has scrolled above.
+      await expect(bar).toHaveAttribute('data-continues', '');
+      await expect(top).not.toHaveAttribute('data-scrolled');
+      // `ink-ghost`, the dark theme's cue edge.
+      await expect.poll(edge).toBe('rgb(77, 88, 102)');
+      expect(await shadow(bar)).not.toBe('none');
+      expect(await shadow(top)).toBe('none');
+      // Mid scroll, both show.
+      const body = page.locator('[data-slot=walkthrough-body]');
+      const overflow = await body.evaluate(
+        (element) => element.scrollHeight - element.clientHeight,
+      );
+      expect(overflow).toBeGreaterThan(40);
+      await body.hover();
+      await page.mouse.wheel(0, Math.floor(overflow / 2));
+      await expect(top).toHaveAttribute('data-scrolled', '');
+      await expect(bar).toHaveAttribute('data-continues', '');
+      expect(await shadow(top)).not.toBe('none');
+      // At the end the reply bar rests on its `line` hairline again.
+      await page.mouse.wheel(0, 5000);
+      await expect(bar).not.toHaveAttribute('data-continues');
+      await expect(top).toHaveAttribute('data-scrolled', '');
+      await expect.poll(() => shadow(bar)).toBe('none');
+      await expect.poll(edge).toBe('rgba(140, 190, 215, 0.1)');
+      // Back at the top, the fixed top rests without its shadow and the reply bar's cue returns.
+      await page.mouse.wheel(0, -5000);
+      await expect(top).not.toHaveAttribute('data-scrolled');
+      await expect(bar).toHaveAttribute('data-continues', '');
+      await expect.poll(() => shadow(top)).toBe('none');
+    });
+
+    test('steps the reply bar’s hairline to `line-bright` in light', async ({ page }) => {
+      await page.goto(`${harness.origin}?form=walkthrough&details=long&theme=light`);
+      await settled(page, viewport);
+      const bar = page.locator('[data-slot=walkthrough-bar]');
+      await expect(bar).toHaveAttribute('data-continues', '');
+      await expect
+        .poll(() => bar.evaluate((element) => getComputedStyle(element).borderTopColor))
+        .toBe('rgba(20, 45, 65, 0.2)');
+    });
+
+    test('draws the segments ahead in `line-bright`, which shows on the fixed top in light', async ({
+      page,
+    }) => {
+      test.skip(viewport.name !== 'phone', 'only a phone shows the segmented bar');
+      await page.goto(`${harness.origin}?form=walkthrough&theme=light`);
+      await settled(page, viewport);
+      const ahead = page.locator('[data-slot=walkthrough-steps] span').last();
+      // `well-800` is within a shade of the header's `well-950` in light, so a segment in it vanished.
+      expect(await ahead.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+        'rgba(20, 45, 65, 0.2)',
+      );
+    });
+
+    test('shows no cue on a body that fits', async ({ page }) => {
+      await page.goto(`${harness.origin}?form=walkthrough`);
+      await settled(page, viewport);
+      const top = page.locator('[data-slot=walkthrough-top]');
+      const bar = page.locator('[data-slot=walkthrough-bar]');
+      await expect(bar).toBeVisible();
+      await expect(bar).not.toHaveAttribute('data-continues');
+      await expect(top).not.toHaveAttribute('data-scrolled');
+      for (const part of [top, bar]) {
+        expect(await part.evaluate((element) => getComputedStyle(element).boxShadow)).toBe('none');
+      }
+    });
+
+    test('ends the fixed top where the body starts, with a phone’s segmented bar inside it', async ({
+      page,
+    }) => {
+      await page.goto(`${harness.origin}?form=walkthrough&details=long`);
+      await settled(page, viewport);
+      const top = page.locator('[data-slot=walkthrough-top]');
+      const steps = page.locator('[data-slot=walkthrough-steps]');
+      const [topBox, bodyBox, closeBox, segmentBox] = await page.evaluate(() =>
+        [
+          '[data-slot=walkthrough-top]',
+          '[data-slot=walkthrough-body]',
+          '[data-slot=walkthrough-top] button',
+          '[data-slot=walkthrough-steps] span',
+        ].map((selector) => {
+          const box = document.querySelector(selector)!.getBoundingClientRect();
+          return { bottom: box.bottom, top: box.top };
+        }),
+      );
+      // Scrolling text meets the fixed top's hairline: the body starts where the fixed top ends.
+      expect(bodyBox.top).toBe(topBox.bottom);
+      const toastTop = await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue('--layer-top-bar-height'),
+      );
+      expect(toastTop).toBe(`${String(topBox.bottom)}px`);
+      // `well-950`, the header's fill.
+      expect(await top.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+        'rgb(11, 15, 20)',
+      );
+      if (viewport.name === 'phone') {
+        await expect(steps).toBeVisible();
+        // 12 below the title row, then 12 and the 1px hairline to the fixed top's end.
+        expect(segmentBox.top - closeBox.bottom).toBe(12);
+        expect(topBox.bottom - segmentBox.bottom).toBe(13);
+      } else {
+        await expect(steps).toBeHidden();
+      }
+    });
   });
 }

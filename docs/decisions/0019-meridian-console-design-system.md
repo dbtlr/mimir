@@ -3250,3 +3250,59 @@ MMR-q5 (the multi shape), and MMR-q6 (Depends on stays visible; with the
 project fixed the common form fits above Create) record the choices.
 `e2e/authoring-sheet-controls.test.ts` checks the edges, heights, and focus
 of these fields in Chromium.
+
+## Refinement (2026-12-03, MMR-875): an option's detail shows whole, and the walkthrough says when it scrolls
+
+The MMR-705 refinement clamped an option's detail to two lines (three from
+`md`) and showed it whole only while its option was selected. Reading an
+option then meant selecting it, and moving the selection reflowed the rows.
+This refinement replaces that rule and the sentences that accepted the
+reflow. The rest of the MMR-705 refinement stands. ADR 0043's MMR-705
+refinement named the clamp as one of two things that contain a long detail;
+it now names the skill's guidance alone.
+
+Three names are used below. The **fixed top** is everything above a screen's
+body: the offline notice when it shows, the header, and on a phone the
+segmented bar. The **segmented bar** is the phone's progress under the title
+row. The **reply bar** is the bar at the foot of a step or of the check
+step.
+
+- **Every detail shows whole.** A detail is never clamped, and no control
+  opens or closes it. An option reads the same selected or not, apart from
+  its radio and its text, which is `ink-bright` when selected. Selecting an
+  option changes no row's height.
+- **A detail keeps the meta measure.** It wraps at 440px with
+  `text-wrap: pretty` at every width, as the console's help and meta prose
+  does, so a long detail reads at about 70 characters a line wherever its
+  column is wider than that: beside the rail, from a viewport of about 880.
+  A narrower column, a phone's or a small desktop's, wraps a detail at its own
+  width. Its line breaks still show.
+- **The row is unchanged.** The whole row, the detail included, is still one
+  label that selects its option, and the radio's name and description are as
+  the MMR-705 refinement set them.
+- **The Walkthrough shows the scroll cue.** A screen's body scrolls under the
+  fixed top and, on a step or the check step, above the reply bar. Once the
+  body has scrolled, the fixed top takes the pinned header's shadow. While
+  the body runs on below the reply bar, the reply bar's hairline steps from
+  `line` to `ink-ghost` in dark and to `line-bright` in light, and its top
+  edge takes the upward shadow; both go when the body reaches its end. A
+  body that fits shows neither. A screen with no reply bar (the done, empty,
+  and loading screens) shows the fixed top's shadow alone, and gains no bar.
+  This is the preview panel's cue, of which the Form sheet shows the top
+  half. It belongs to the Walkthrough pattern, so every screen of a
+  Walkthrough has it.
+- **On a phone the segmented bar is part of the fixed top.** It sits on the
+  header's `well-950`, 12 below the title row and 12 above the hairline that
+  closes the fixed top, so scrolling text meets that hairline and never the
+  segmented bar. The segments ahead of the current one draw in `line-bright`,
+  which shows on that fill in both themes; `well-800`, their colour on the
+  body's surface, is within a shade of `well-950` in light. The MMR-703 refinement placed the segmented bar under the
+  header's hairline, on the body's surface; this revises that placement. A
+  screen without a segmented bar, and every screen from `md` up, keeps its
+  header and the hairline under it as they were. A phone's toast sits 8
+  below the fixed top, which is where the MMR-703 refinement's "8 below the
+  layer's header" now falls.
+
+`e2e/walkthrough-layer.test.ts` checks in Chromium that an unselected
+option's long detail shows whole, that selecting moves no row, and that the
+cue shows and clears at both edges.
