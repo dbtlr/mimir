@@ -3501,10 +3501,9 @@ delivery's.
   every read does. _Try again_ is a read, not a write, so it stays live
   offline.
 - **A first paragraph is cut only at a sentence's end.** Counted on its text
-  without markup, a first paragraph longer than 240 characters, the seed
-  lede's budget (`SEED_LEDE_BUDGET` in `packages/core/src/seeds/lede.ts`),
-  shows its whole sentences up to the last one that ends within 240. A first
-  sentence longer than 240 shows whole. A sentence ends at `.`, `!`, or `?`
+  without markup, a first paragraph longer than 600 characters, about eight
+  lines at the drawer's width, shows its whole sentences up to the last one
+  that ends within 600. A first sentence longer than 600 shows whole. A sentence ends at `.`, `!`, or `?`
   followed by a space, the split `firstSentence` in
   `components/needs-you-deck-model.ts` makes. No ellipsis is added: "Show
   the full description" says that more follows. The disclosure opens at
