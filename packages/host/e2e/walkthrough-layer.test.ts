@@ -381,6 +381,11 @@ for (const viewport of VIEWPORTS) {
       await expect(top).toHaveAttribute('data-scrolled', '');
       await expect.poll(() => shadow(bar)).toBe('none');
       await expect.poll(edge).toBe('rgba(140, 190, 215, 0.1)');
+      // Back at the top, the fixed top rests without its shadow and the reply bar's cue returns.
+      await page.mouse.wheel(0, -5000);
+      await expect(top).not.toHaveAttribute('data-scrolled');
+      await expect(bar).toHaveAttribute('data-continues', '');
+      await expect.poll(() => shadow(top)).toBe('none');
     });
 
     test('steps the reply bar’s hairline to `line-bright` in light', async ({ page }) => {
