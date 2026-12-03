@@ -176,13 +176,6 @@ const PREVIEWS: Record<string, Preview> = {
     record: taskRecord('MMR-11'),
     title: 'A task whose details fail',
   },
-  'MMR-13': {
-    id: 'MMR-13',
-    lead: <StatusBadge status="in_progress" />,
-    open: nodeLink('MMR-13'),
-    record: (blocks) => blocks({ state: 'loading' }),
-    title: 'A task whose details are loading',
-  },
   'MMR-12': {
     action: { label: 'Answer…', name: 'Answer MMR-12', onAction: () => undefined },
     id: 'MMR-12',
@@ -192,6 +185,13 @@ const PREVIEWS: Record<string, Preview> = {
       'Needs an answer before it can start. Which fix: a parse entry point that does not log, or a log on change of state?',
     record: taskRecord('MMR-12', {}),
     title: 'Access profile log lines repeat on management config reads and writes',
+  },
+  'MMR-13': {
+    id: 'MMR-13',
+    lead: <StatusBadge status="in_progress" />,
+    open: nodeLink('MMR-13'),
+    record: (blocks) => blocks({ state: 'loading' }),
+    title: 'A task whose details are loading',
   },
   'MMR-2': {
     facts: MANY_FACTS,

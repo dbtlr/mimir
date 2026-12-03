@@ -52,25 +52,26 @@ export function splitDescription(description: string | null | undefined): {
   opening?: string;
   rest?: string;
 } {
-  const markdown = description ?? '';
-  if (markdown.trim() === '') {
+  if (description == null || description.trim() === '') {
     return {};
   }
-  const first = fromMarkdown(markdown, { extensions: [BLOCKS_ONLY] }).children.find(
+  const first = fromMarkdown(description, { extensions: [BLOCKS_ONLY] }).children.find(
     (node) => node.type !== 'heading' && node.type !== 'thematicBreak',
   );
   const start = first?.position?.start.offset;
   const end = first?.position?.end.offset;
   if (start === undefined || end === undefined) {
-    return { opening: markdown.trim() };
+    return { opening: description.trim() };
   }
-  const opening = markdown.slice(start, end);
+  const opening = description.slice(start, end);
   // Only blank lines go from the front of what follows: an indented code block keeps its indent.
-  const after = markdown
+  const after = description
     .slice(end)
     .replace(/^(?:[ \t]*\n)+/u, '')
     .trimEnd();
-  const rest = [markdown.slice(0, start).trim(), after].filter((part) => part !== '').join('\n\n');
+  const rest = [description.slice(0, start).trim(), after]
+    .filter((part) => part !== '')
+    .join('\n\n');
   return rest === '' ? { opening } : { opening, rest };
 }
 
