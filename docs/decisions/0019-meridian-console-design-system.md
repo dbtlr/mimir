@@ -73,7 +73,8 @@ absorbing it as an ever-growing list of refinements.
    every surface; anything unlisted converts by token table alone: washes gain
    an inset ring; glow becomes a real shadow ramp (shadow from ink, not
    black); demotion drops an ink tier instead of opacity (opacity is reserved
-   for the offline full-page demotion); machine ground stays dark (source/code
+   for the offline full-page demotion, which is a filter on the page's
+   scroller, refined below, MMR-771); machine ground stays dark (source/code
    readouts keep the dark well inside light surfaces — the inversion marks the
    boundary between UI and record; inline code is refined below, MMR-445);
    amber text on white uses the darkened family, the bright variant is
@@ -3306,3 +3307,43 @@ step.
 `e2e/walkthrough-layer.test.ts` checks in Chromium that an unselected
 option's long detail shows whole, that selecting moves no row, and that the
 cue shows and clears at both edges.
+
+## Refinement (2026-12-03, MMR-771): the offline page drains hue and keeps light
+
+This supersedes §7's "opacity is reserved for the offline full-page
+demotion": the demotion is a filter, it covers a page's scroller and not the
+frame around it, and this refinement sets its values.
+
+- **The filter is `saturate(0.35)`, with no darkening.** It was
+  `saturate(0.35) brightness(0.82)`. Measured in Chromium, the darkening
+  never took `ink-dim` under the 4.5:1 that information text keeps on every
+  well (the MMR-718 refinement), but it cost the dark page a third of that
+  contrast (6.99:1 online, 4.84:1 offline), and an offline page is where the
+  operator reads last-known data. Draining the hue keeps a neutral color's
+  lightness, so every ink keeps its online ratio to within 0.1; a hued role
+  moves by about 1 at most and none falls under its rule (DESIGN.md, Color
+  roles, holds the figures).
+- **The page's ground is inside the filter.** The scroller draws `well-900`
+  itself. Before, the ground showed through from the body, outside the
+  filter, so a card lost its hue and darkened while the ground behind it did
+  neither: a light card drew darker than its page, and a dark card level
+  with it. With the ground inside, a card and its ground lose their hue
+  together, and a card stands off the page as it does online. The
+  darkening does not return with it: computed from the tokens, light
+  `ink-dim` on a darkened ground would be about 4.2:1.
+- **The frame stays outside it.** The top bar, the sidebar, the offline
+  banner, the version footer strip, a bar under the scroller (the Needs you
+  page's, the MMR-723 refinement), and an open preview panel (the MMR-720
+  refinement) keep their hue, as they did. A status can then draw in full
+  hue in the sidebar or the panel and drained on the page at once; that is
+  the frame reading as live beside a stale page, not a fault.
+- **Which pages drain is unchanged.** Home, Needs you, Projects, and every
+  record page drain. Doctor, Pair, the Settings pages, and the decisions
+  walkthrough show the banner without it, as before.
+
+The banner still carries the loud half of ADR 0013 §5's "visually demoted,
+behind a persistent offline banner"; the drained page is the quiet half.
+`e2e/offline-demotion.test.ts` checks, in Chromium and in both themes, a
+card against the page and `ink-dim` on the page against their online
+contrast, that the ground loses its hue, and that the bar under the page
+keeps its own.
