@@ -154,7 +154,7 @@ export function PreviewRelation({ id, title }: { id: string; title?: string }) {
       {title !== undefined && (
         <>
           {' '}
-          <span className="min-w-0">{title}</span>
+          <span className="min-w-0 text-pretty">{title}</span>
         </>
       )}
     </span>
