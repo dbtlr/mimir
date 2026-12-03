@@ -156,6 +156,22 @@ describe('seedsPage (the Seeds list, MMR-725)', () => {
     });
   });
 
+  it('ends a cut lede in its preview at its last whole sentence, never mid-sentence', async () => {
+    mockApi([
+      seedIn('untriaged', {
+        id: 'MMR-s1',
+        lede: 'The list jumps on every refetch. It loses the place the operator was reading at…',
+        title: 'Scroll snaps to top',
+      }),
+    ]);
+    const user = userEvent.setup();
+    await renderSeeds();
+    await user.click(await screen.findByRole('button', { name: 'Scroll snaps to top' }));
+    const preview = await screen.findByRole('dialog', { name: 'Scroll snaps to top' });
+    const text = preview.querySelector('[data-slot="preview-text"]');
+    expect(text).toHaveTextContent(/^The list jumps on every refetch\.$/u);
+  });
+
   it.each([
     ['to-triage', 'To triage', 'Scroll snaps to top', '1 seed to triage'],
     ['ready-to-resolve', 'Ready to resolve', 'Offline banner flicker', '1 seed ready to resolve'],

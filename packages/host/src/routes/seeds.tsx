@@ -37,6 +37,7 @@ import {
   seedsMatching,
 } from '../lib/seed-list';
 import type { SeedListSearch, SeedShow } from '../lib/seed-list';
+import { wholeSentences } from '../lib/task-preview';
 import { ago, relativeTime } from '../lib/time';
 import { useSearchText } from '../lib/use-search-text';
 import { seedsRoute } from '../router';
@@ -98,6 +99,16 @@ function seedDetail(seed: EngineSeed): ReactNode {
   }
 }
 
+/**
+ * A seed's lede as its preview's text. The Engine cuts a long lede at a word,
+ * so the preview ends it at its last whole sentence (MMR-720); a lede with
+ * none, or none at all, leaves the text out.
+ */
+function ledeText(lede: string | null | undefined): string | undefined {
+  const text = lede == null ? undefined : wholeSentences(lede);
+  return text === '' ? undefined : text;
+}
+
 /** A seed's preview: its lane and when it was filed, its lede, and the work it became. */
 function seedPreview(seed: EngineSeed): Preview {
   const lane = laneOf(seed);
@@ -123,7 +134,7 @@ function seedPreview(seed: EngineSeed): Preview {
         <b>{standing}.</b> Filed {ago(seed.createdAt)}.
       </>
     ),
-    text: seed.lede === null || seed.lede === undefined || seed.lede === '' ? undefined : seed.lede,
+    text: ledeText(seed.lede),
     title: seed.title,
   };
 }
