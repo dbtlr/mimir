@@ -164,9 +164,20 @@ describe('plainText', () => {
     );
   });
 
-  it('reads HTML as its text without its tags', () => {
-    expect(plainText('<div>some text</div>')).toBe('some text');
-    expect(plainText('This is <strong>bold</strong>.')).toBe('This is bold.');
+  it('keeps angle-bracketed text, which the rendered note shows as written', () => {
+    expect(plainText('Blocked: needs Option<String> handling')).toBe(
+      'Blocked: needs Option<String> handling',
+    );
+    expect(plainText('line one<br>line two')).toBe('line one<br>line two');
+    expect(plainText('<span title="Waiting > 5m">Restart</span>')).toBe(
+      '<span title="Waiting > 5m">Restart</span>',
+    );
+  });
+
+  it('reads a long run of unclosed tags in well under a second', () => {
+    const started = performance.now();
+    plainText(`<div>\n${'<'.repeat(40_000)}`);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 
   it('drops a footnote reference', () => {

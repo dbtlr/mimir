@@ -118,8 +118,10 @@ const HOLDS_BLOCKS = new Set([
 ]);
 
 /**
- * A node's text: its value, an image's alt, an HTML node's text without its
- * tags, a hard break as a space, and its blocks and cells a space apart.
+ * A node's text: its value, an image's alt, a hard break as a space, and its
+ * blocks and cells a space apart. Raw HTML keeps its tags, as the rendered note
+ * shows them: `MarkdownBody` draws HTML as literal text, so `Option<String>`
+ * stays whole.
  */
 function textOf(node: MarkdownNode): string {
   if (node.type === 'break') {
@@ -127,9 +129,6 @@ function textOf(node: MarkdownNode): string {
   }
   if (node.type === 'image' || node.type === 'imageReference') {
     return node.alt ?? '';
-  }
-  if (node.type === 'html') {
-    return node.value.replaceAll(/<[^>]*>/gu, '');
   }
   if ('value' in node) {
     return node.value;
