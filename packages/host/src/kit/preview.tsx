@@ -217,7 +217,8 @@ export function PreviewKit() {
     <Section title="Preview panel">
       <div className="flex max-w-[900px] flex-col gap-3" data-kit="preview">
         <p className="m-0 text-meta text-ink-dim">
-          Tap a card to open its preview; a press outside it, Close, or Escape closes it.
+          Tap a card to open its preview; a press outside it, Close, or Escape closes it. From 768
+          up a card’s ID is a link to its record, shown as one while the card is hovered or focused.
         </p>
         <FeedPreview preview={(key) => PREVIEWS[key]}>
           <CardGrid>

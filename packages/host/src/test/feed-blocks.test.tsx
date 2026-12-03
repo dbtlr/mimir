@@ -1,17 +1,19 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FeedCard } from '../components/patterns/feed/card';
 import { CardGrid } from '../components/patterns/feed/card-grid';
 import { DayFolds, FinishedRow } from '../components/patterns/feed/day-fold';
 import { FeedPreview } from '../components/patterns/feed/feed-preview';
+import type { Preview } from '../components/patterns/feed/preview-panel';
 import { RowGroup } from '../components/patterns/feed/row-group';
 import { FeedSection } from '../components/patterns/feed/section-head';
 import { ShippedSummary, chartName, shortCount } from '../components/patterns/feed/shipped-summary';
-import { nodeLink } from '../lib/record-url';
+import { deliveryLink, nodeLink, seedLink } from '../lib/record-url';
 import { renderInRouter } from './router';
+import { stubViewport } from './viewport';
 
 /*
  * The feed blocks (ADR 0019, MMR-719 refinement): each block's behavior at its
@@ -137,6 +139,154 @@ describe('feed card', () => {
     expect(screen.getByRole('button', { name: 'Mobile top bar' })).toHaveAccessibleDescription(
       'Under review MMR-715 15m',
     );
+  });
+});
+
+/** The previews behind the ID-link cards: where each one's Open leads, as the features set it. */
+const LINKED: Record<string, Preview> = {
+  'FLT-d2': {
+    id: 'FLT-d2',
+    lead: <span>Decisions</span>,
+    open: deliveryLink('FLT-d2'),
+    title: 'Fleet rollout',
+  },
+  MMR: {
+    id: 'MMR',
+    lead: <span>Decisions</span>,
+    open: { params: { key: 'MMR' }, to: '/p/$key' },
+    title: 'Mimir',
+  },
+  'MMR-709': {
+    id: 'MMR-709',
+    lead: <span>In progress</span>,
+    open: nodeLink('MMR-709'),
+    title: 'Send an encrypted Web Push',
+  },
+  'MMR-s41': {
+    id: 'MMR-s41',
+    lead: <span>Untriaged</span>,
+    open: seedLink('MMR-s41'),
+    title: 'Search drops results',
+  },
+};
+
+/** A task card with its own button, a seed's card, and a delivery's and a project's decision bundles. */
+function linkedFeed() {
+  return renderInRouter(
+    <FeedPreview preview={(key) => LINKED[key]}>
+      <FeedCard
+        previewKey="MMR-709"
+        lead={<span>In progress</span>}
+        id="MMR-709"
+        age="50m"
+        title="Send an encrypted Web Push"
+        action={<button type="button">Start MMR-709</button>}
+      />
+      <FeedCard
+        previewKey="MMR-s41"
+        lead={<span>Untriaged</span>}
+        id="MMR-s41"
+        title="Search drops results"
+      />
+      <FeedCard
+        previewKey="FLT-d2"
+        lead={<span>Decisions</span>}
+        id="FLT-d2"
+        title="Fleet rollout"
+      />
+      <FeedCard previewKey="MMR" lead={<span>Decisions</span>} id="MMR" title="Mimir" />
+    </FeedPreview>,
+  );
+}
+
+describe('feed card ID link (MMR-873)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('links the ID to where its preview’s Open leads, named as Open is, on every card kind', async () => {
+    stubViewport('desktop');
+    await linkedFeed();
+    expect(screen.getByRole('link', { name: 'Open MMR-709' })).toHaveAttribute(
+      'href',
+      '/p/MMR/709',
+    );
+    expect(screen.getByRole('link', { name: 'Open MMR-s41' })).toHaveAttribute(
+      'href',
+      '/p/MMR/s41',
+    );
+    expect(screen.getByRole('link', { name: 'Open FLT-d2' })).toHaveAttribute('href', '/p/FLT/d2');
+    expect(screen.getByRole('link', { name: 'Open MMR' })).toHaveAttribute('href', '/p/MMR');
+    expect(screen.getByRole('link', { name: 'Open MMR-709' })).toHaveTextContent(/^MMR-709$/u);
+  });
+
+  it('leaves the card’s description the plain status line', async () => {
+    stubViewport('desktop');
+    await linkedFeed();
+    expect(
+      screen.getByRole('button', { name: 'Send an encrypted Web Push' }),
+    ).toHaveAccessibleDescription('In progress MMR-709 50m');
+  });
+
+  it('keeps the ID plain text below 768', async () => {
+    stubViewport(767);
+    await linkedFeed();
+    expect(screen.queryAllByRole('link')).toEqual([]);
+    expect(screen.getByText('MMR-709')).toBeVisible();
+  });
+
+  it('turns to a link and back as the viewport crosses 768', async () => {
+    const resize = stubViewport(768);
+    await linkedFeed();
+    expect(screen.getAllByRole('link')).toHaveLength(4);
+    resize('phone');
+    expect(screen.queryAllByRole('link')).toEqual([]);
+  });
+
+  it('navigates on a press, and does not open the preview', async () => {
+    stubViewport('desktop');
+    const user = userEvent.setup();
+    const { router } = await linkedFeed();
+    await user.click(screen.getByRole('link', { name: 'Open MMR-709' }));
+    expect(router.state.location.pathname).toBe('/p/MMR/709');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send an encrypted Web Push' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('comes first in the card’s tab order: the link, the stretched target, the card’s button', async () => {
+    stubViewport('desktop');
+    const user = userEvent.setup();
+    await linkedFeed();
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'Open MMR-709' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Send an encrypted Web Push' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Start MMR-709' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'Open MMR-s41' })).toHaveFocus();
+  });
+
+  it('leaves the preview’s own status line a plain ID, so Open is the preview’s one link', async () => {
+    stubViewport('desktop');
+    const user = userEvent.setup();
+    await linkedFeed();
+    await user.click(screen.getByRole('button', { name: 'Send an encrypted Web Push' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getAllByRole('link')).toHaveLength(1);
+    expect(within(dialog).getByRole('link')).toHaveTextContent('Open');
+    expect(within(dialog).getByRole('link')).toHaveAccessibleName('Open MMR-709');
+  });
+
+  it('draws no link for a card whose preview gives no destination', async () => {
+    stubViewport('desktop');
+    await inFeed(
+      <FeedCard previewKey="MMR-1" lead={<span>Ready</span>} id="MMR-1" title="No preview" />,
+    );
+    expect(screen.queryAllByRole('link')).toEqual([]);
   });
 });
 

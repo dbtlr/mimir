@@ -227,7 +227,8 @@ test.describe('focus is the modal Drawer’s', () => {
     await page.keyboard.press('Tab');
     await expect(close).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('link', { name: 'Open MMR-3' })).toBeFocused();
+    // The dialog's Open: the card's ID link under the scrim shares its name (MMR-873).
+    await expect(page.getByRole('dialog').getByRole('link', { name: 'Open MMR-3' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: 'Refuse MMR-3' })).toBeFocused();
     await page.keyboard.press('Tab');

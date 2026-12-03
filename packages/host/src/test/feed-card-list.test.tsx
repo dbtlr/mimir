@@ -88,8 +88,13 @@ describe('the sections', () => {
         .map((button) => button.textContent),
     ).toStrictEqual(['Card F-1', 'Card F-2']);
     expect(screen.getByRole('region', { name: 'Mimir 1 cards' })).toBeInTheDocument();
-    // A section head is not a link.
-    expect(within(fleet).queryByRole('link')).toBeNull();
+    // A section head is not a link; the only links are the cards' IDs (MMR-873).
+    expect(within(fleet).getByRole('heading', { level: 2 }).closest('a')).toBeNull();
+    expect(
+      within(fleet)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toStrictEqual(['F-1', 'F-2']);
   });
 
   it('puts the return-target name a card’s action names on its button', async () => {

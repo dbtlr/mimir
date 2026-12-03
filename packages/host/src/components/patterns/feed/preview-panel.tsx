@@ -130,8 +130,11 @@ export type Preview = {
   action?: PreviewAction;
 };
 
-/** Open's accessible name: "Open" and the ID it leads to, the record's own or the bundle's destination. */
-function openName({ id, openId }: Preview): string | undefined {
+/**
+ * Open's accessible name: "Open" and the ID it leads to, the record's own or
+ * the bundle's destination. A card's ID link takes the same name (MMR-873).
+ */
+export function openName({ id, openId }: Pick<Preview, 'id' | 'openId'>): string | undefined {
   const target = id ?? openId;
   return target === undefined ? undefined : `Open ${target}`;
 }

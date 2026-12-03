@@ -12,8 +12,9 @@ import {
 import type { ReactNode } from 'react';
 
 import { cardButton } from './card-button';
-import { PreviewPanel } from './preview-panel';
+import { PreviewPanel, openName } from './preview-panel';
 import type { Preview } from './preview-panel';
+import type { RecordLink } from './status-line';
 
 /** The selected card: its own identity, since one record can have a card in two sections, and its record's key. */
 type Selection = { card: string; key: string };
@@ -26,21 +27,27 @@ type FeedPreviewState = {
   /** The `previewKey` of the open preview's card. */
   openKey: string | null;
   close: () => void;
+  /** Where a card's preview's Open leads, and Open's name, for the card's ID link. */
+  linkOf: (key: string) => RecordLink | undefined;
 };
 
 const FeedPreviewContext = createContext<FeedPreviewState | null>(null);
 
-/** A card's part in its feed's preview: whether this card is the selected one, and its tap. */
+/**
+ * A card's part in its feed's preview: whether this card is the selected one,
+ * its tap, and where its preview's Open leads (the card's ID link, MMR-873).
+ */
 export function useCardPreview(key: string): {
   selected: boolean;
   open: (opener: HTMLElement) => void;
+  link: RecordLink | undefined;
 } {
   const card = useId();
   const state = useContext(FeedPreviewContext);
   if (state === null) {
     throw new Error('A FeedCard opens its preview, so it sits inside a FeedPreview.');
   }
-  const { selected, open, release } = state;
+  const { selected, open, release, linkOf } = state;
   // The selected copy of a card can leave while another copy of its record stays,
   // so the selection follows the card itself, not only its record's preview.
   useLayoutEffect(
@@ -50,6 +57,7 @@ export function useCardPreview(key: string): {
     [card, key, release],
   );
   return {
+    link: linkOf(key),
     open: (opener) => {
       open({ card, key }, opener);
     },
@@ -86,7 +94,8 @@ function usable(element: HTMLElement | null): element is HTMLElement {
  * modal: while it is open the page is inert, so a press outside it only closes
  * it and no other card can open. A navigation, or the selected card leaving,
  * closes it too, and closing returns focus to the card that opened it.
- * `preview` maps a card's `previewKey` to what its preview shows.
+ * `preview` maps a card's `previewKey` to what its preview shows; its Open is
+ * where the card's ID link leads too.
  */
 export function FeedPreview({
   preview,
@@ -160,8 +169,18 @@ export function FeedPreview({
 
   const openKey = isOpen ? selected.key : null;
   const state = useMemo(
-    () => ({ close, open, openKey, release, selected: selected?.card ?? null }),
-    [close, open, openKey, release, selected],
+    () => ({
+      close,
+      linkOf: (key: string): RecordLink | undefined => {
+        const target = preview(key);
+        return target === undefined ? undefined : { name: openName(target), to: target.open };
+      },
+      open,
+      openKey,
+      release,
+      selected: selected?.card ?? null,
+    }),
+    [close, open, openKey, preview, release, selected],
   );
 
   return (

@@ -180,7 +180,8 @@ describe('feed card as the preview’s opener', () => {
     const opener = card('Keep run logs and make them readable');
     expect(opener).toHaveAttribute('aria-haspopup', 'dialog');
     expect(opener).toHaveAccessibleDescription('Ready HUGI-15');
-    expect(screen.queryByRole('link')).toBeNull();
+    // The card is not a link; from 768 up only its ID is (MMR-873).
+    expect(opener.closest('a')).toBeNull();
   });
 
   it('keeps its own button a separate target that runs its action without opening the preview', async () => {

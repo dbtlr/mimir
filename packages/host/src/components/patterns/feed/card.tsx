@@ -2,7 +2,9 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 
 import { cn } from '../../../lib/cn';
+import { useMediaQuery } from '../../../lib/use-media-query';
 import { cardVariants } from '../../ui/card';
+import { DRAWER_DESKTOP_QUERY } from '../../ui/drawer';
 import { useCardPreview } from './feed-preview';
 import { FeedStatusLine } from './status-line';
 
@@ -13,7 +15,9 @@ import { FeedStatusLine } from './status-line';
  * button stretches over the card, so a tap anywhere on it, beside the button
  * too, opens the preview. The card's own button is stacked over that target as
  * its own target. A card sits inside a `FeedPreview`, which holds which card is
- * selected.
+ * selected. From 768 up the ID in its status line is a link to where its
+ * preview's Open leads (MMR-873 refinement), stacked above the stretched
+ * target and first in the card's tab order.
  *
  * `lead` is what the item is, from the feature: a task's status badge, or the
  * word _Decisions_ after an attention dot. The target's accessible description
@@ -56,7 +60,9 @@ export function FeedCard({
 }) {
   const statusId = useId();
   const chipsId = useId();
-  const { selected, open } = useCardPreview(previewKey);
+  const { selected, open, link } = useCardPreview(previewKey);
+  // From 768 up the ID is the link to the record; below it, plain text (MMR-873).
+  const linksId = useMediaQuery(DRAWER_DESKTOP_QUERY);
   // A slot given `false` or `null` (`chips={stale && <StaleBadge />}`) is empty.
   const hasChips = chips !== undefined && chips !== null && chips !== false;
   const hasAction = action !== undefined && action !== null && action !== false;
@@ -76,6 +82,7 @@ export function FeedCard({
         id={statusId}
         lead={lead}
         recordId={id}
+        recordLink={linksId ? link : undefined}
         project={project}
         age={age}
         className="mb-2"

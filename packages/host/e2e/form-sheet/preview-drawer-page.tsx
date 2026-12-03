@@ -5,6 +5,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  useParams,
 } from '@tanstack/react-router';
 import { useState } from 'react';
 
@@ -231,6 +232,8 @@ function FeedPage() {
               previewKey="MMR-1"
               lead={<StatusBadge status="in_progress" />}
               id="MMR-1"
+              project="Mimir"
+              age="9m"
               title="A short preview"
             />
             <FeedCard
@@ -270,6 +273,12 @@ function FeedPage() {
   );
 }
 
+/** Where a card's ID link lands: a stand-in for the record's page that names the record. */
+function RecordPage() {
+  const { key, seq } = useParams({ strict: false });
+  return <main id="main">{`Record ${key ?? ''}-${seq ?? ''}`}</main>;
+}
+
 const client = seededClient();
 
 const root = createRootRoute({ component: Shell });
@@ -278,6 +287,7 @@ const router = createRouter({
   history: createMemoryHistory({ initialEntries: ['/p/MMR'] }),
   routeTree: root.addChildren([
     createRoute({ component: FeedPage, getParentRoute: () => root, path: '/p/$key' }),
+    createRoute({ component: RecordPage, getParentRoute: () => root, path: '/p/$key/$seq' }),
     createRoute({
       component: () => <main id="main">Home</main>,
       getParentRoute: () => root,
@@ -293,7 +303,9 @@ const router = createRouter({
  * with Retry, which counts its presses on the body's `data-retried`. A press
  * on the card's own Start counts on the main's `data-presses`
  * (e2e/preview-drawer.test.ts). Three task cards read their records, which
- * the cache holds for two of them (e2e/preview-record.test.ts).
+ * the cache holds for two of them (e2e/preview-record.test.ts). A card's ID
+ * link lands on a stand-in record page that names the record, and the short
+ * preview's card shows a project's name and an age (e2e/card-id-link.test.ts).
  */
 export function PreviewDrawerPage() {
   return (
