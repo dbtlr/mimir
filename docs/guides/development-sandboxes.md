@@ -45,6 +45,16 @@ store as the second argument, such as the checkout's own `.dev/store.sqlite`, to
 read a different board. The command uses the system time zone and leaves the
 store data and schema as they are.
 
+## Print and check the daily brief prompt
+
+Run `bun run brief-prompt AUR` to print the daily brief writer's prompt for the
+fixture project, with its packed page and today's date filled in. Run
+`bun run brief-check brief.json AUR` to check a brief file against the same
+store: it exits 0 with one line when every check passes, 1 with one line per
+failure when one does not, and 2 when the file or the project is missing. Both
+take an optional store path last, default to the docs fixture store, and write
+nothing.
+
 ## Smoke-test a CLI build
 
 The installed `mimir` is the live installation, and it reaches the live board

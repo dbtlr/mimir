@@ -19,3 +19,5 @@ export * from './delivery';
 export * from './decision';
 
 export * from './checklist';
+
+export * from './daily-brief';

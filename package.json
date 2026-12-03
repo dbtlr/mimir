@@ -12,6 +12,8 @@
     "contract:snapshot": "bun packages/contract/scripts/engine-schema-snapshot.ts && vp fmt packages/contract/engine-schemas.json",
     "fixtures:docs": "bun packages/cli/scripts/generate-docs-fixture.ts",
     "packed-page": "bun packages/cli/scripts/print-packed-page.ts",
+    "brief-prompt": "bun packages/cli/scripts/print-brief-prompt.ts",
+    "brief-check": "bun packages/cli/scripts/check-brief.ts",
     "build:ui": "bun run --cwd packages/host build",
     "dev:ui": "bun run --cwd packages/host dev",
     "check": "vp check",
