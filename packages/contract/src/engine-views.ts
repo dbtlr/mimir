@@ -275,6 +275,13 @@ function viewSchemas<T extends z.ZodType>(instant: T) {
         shown: z.number(),
       }),
     }),
+    /** One project's board packed into one Markdown page. */
+    packedPage: z.strictObject({
+      bytes: z.number().int().nonnegative(),
+      markdown: z.string(),
+      project: z.string(),
+      shortened: z.boolean(),
+    }),
     scratchpad: z.object({
       agenda: z.array(
         z.object({

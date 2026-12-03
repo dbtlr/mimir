@@ -118,6 +118,11 @@ export const engineSchemas = {
     kind: 'query',
     output: engineViews.overview,
   },
+  packedPage: {
+    input: z.strictObject({ project, timeZone: z.string() }),
+    kind: 'query',
+    output: engineViews.packedPage,
+  },
   projects: {
     input: z.strictObject({ facets, status: z.enum(PROJECT_STATUS_SELECTOR_VALUES).optional() }),
     kind: 'query',

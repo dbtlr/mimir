@@ -204,6 +204,10 @@ export class RemoteEngine extends UniformEngineBase implements Engine {
     return domainResult(this.client.overview.query(input));
   }
 
+  packedPage(input: EngineInput<'packedPage'>) {
+    return domainResult(this.client.packedPage.query(input));
+  }
+
   projects(input: EngineInput<'projects'>) {
     return domainResult(this.client.projects.query(input));
   }

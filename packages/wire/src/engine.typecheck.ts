@@ -10,6 +10,7 @@ import type {
   NodeView,
   OverviewReport,
   OverviewScratchpad,
+  PackedPage,
   ReviewReport,
   Scratchpad,
   SearchHit,
@@ -59,6 +60,7 @@ type CoreProjections = {
   nodeSet: SetResult<NodeView>;
   nodes: NodeView[];
   overview: OverviewReport;
+  packedPage: PackedPage;
   scratchpad: Scratchpad;
   scratchpadRows: OverviewScratchpad[];
   searchSet: SetResult<SearchHit>;

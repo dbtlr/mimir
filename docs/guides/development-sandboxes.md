@@ -37,6 +37,14 @@ MCP binding against it. Tests do not use the live installation or its database.
 State lives under `.dev/sandboxes/<sandbox-id>`. Each Postgres sandbox has its own
 authority file, directories, and run records. Treat these files as generated state.
 
+## Print a project's packed page
+
+Run `bun run fixtures:docs` and then `bun run packed-page AUR` to print the Aurora
+board as Markdown from the docs fixture. Pass the path of another existing SQLite
+store as the second argument, such as the checkout's own `.dev/store.sqlite`, to
+read a different board. The command uses the system time zone and leaves the
+store data and schema as they are.
+
 ## Smoke-test a CLI build
 
 The installed `mimir` is the live installation, and it reaches the live board

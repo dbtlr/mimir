@@ -713,6 +713,9 @@ export type OverviewDirection = {
   containers: OverviewDirectionContainer[];
 };
 
+/** One project's board packed into one Markdown page, and its UTF-8 size (`packedPage`). */
+export type PackedPage = { project: string; markdown: string; bytes: number; shortened: boolean };
+
 /**
  * The `mimir overview` composite (MMR-278, expanded MMR-322) — one project's
  * session-boot orientation surface, a `report`-kind read (ADR 0024). The

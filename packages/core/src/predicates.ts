@@ -1,5 +1,6 @@
 import type { Verdicts } from '@mimir/contract';
 
+import { isDeliveryMember } from './deliveries/membership';
 import type { DerivationSet } from './derive';
 import {
   hasUnsettledPrereq,
@@ -24,6 +25,18 @@ export function isReady(set: DerivationSet, task: Node): boolean {
     return false;
   }
   return !hasUnsettledPrereq(set, task.id);
+}
+
+/**
+ * `next`'s selection: a ranked, ready task. Without `delivery` it is one no
+ * live delivery reserves (the ready queue); with one, a member of that delivery.
+ */
+export function isNextCandidate(set: DerivationSet, task: Node, delivery?: string): boolean {
+  if (task.rank === null || !isReady(set, task)) {
+    return false;
+  }
+  const member = isDeliveryMember(task, set.ws.deliveries.get(task.delivery ?? ''));
+  return delivery === undefined ? !member : member && task.delivery === delivery;
 }
 
 /** `awaiting` — `ready`'s involuntary sibling: todo + un-held but with ≥1 unsettled prerequisite. */

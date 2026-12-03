@@ -62,6 +62,7 @@ import {
   upstreamTasksOf,
 } from './intent/console';
 import { deliveryJournalOf, deliveryPageOf, phaseDeliveriesOf } from './intent/delivery-page';
+import { packedPageOf } from './packed-page';
 import { listProjects, listProjectsByRemote, nodeTree } from './resource';
 import { createScratchpadService } from './scratchpads';
 import type { ScratchpadService } from './scratchpads';
@@ -339,6 +340,12 @@ export class LocalEngine extends UniformEngineBase implements Engine {
     }
     const rows = (await this.scratchpads.list(project)).toSorted(compareScratchpadRows);
     return intentViews.scratchpadRows.parse(rows.map(overviewScratchpadOf));
+  }
+
+  async packedPage(input: EngineInput<'packedPage'>) {
+    refuseDecisionInput(input);
+    const { project, timeZone } = parseEngineInput(engineSchemas.packedPage.input, input);
+    return intentViews.packedPage.parse(await packedPageOf(this.store, project, { timeZone }));
   }
 
   async search(input: EngineInput<'search'>) {

@@ -42,15 +42,17 @@ function decodeCursor(since: string): Cursor {
 }
 
 /**
- * Each node's latest lifecycle row, one query per `IN`-list chunk. The inner
- * select takes each node's highest lifecycle id, reading that node's rows off
- * `idx_transition_node` (`node_id, id`), so its cost grows with the window's
- * own histories, never the whole log; the outer reads just those rows,
- * filtered to the same nodes. The result holds at most one row per node.
+ * Each node's latest transition of one `kind`, one query per `IN`-list chunk.
+ * The inner select takes each node's highest id of that kind, reading that
+ * node's rows off `idx_transition_node` (`node_id, id`), so its cost grows
+ * with the named nodes' own histories, never the whole log; the outer reads
+ * just those rows, filtered to the same nodes. The result holds at most one
+ * row per node.
  */
-async function latestLifecycle(
+export async function latestTransitions(
   ex: Executor,
   dialect: StoreDialect,
+  kind: 'lifecycle' | 'hold',
   nodeIds: readonly string[],
 ): Promise<ReadonlyMap<string, LatestLifecycle>> {
   const out = new Map<string, LatestLifecycle>();
@@ -59,7 +61,7 @@ async function latestLifecycle(
     const rows = await ex
       .selectFrom('transition_log')
       .select(['node_id', 'to_value', 'reason', 'at'])
-      // The outer filter on the window's nodes lets Postgres read the outer rows off
+      // The outer filter on the named nodes lets Postgres read the outer rows off
       // `idx_transition_node` too, rather than scanning the log to join the ids.
       .where('node_id', 'in', chunk)
       .where('id', 'in', (eb) =>
@@ -67,7 +69,7 @@ async function latestLifecycle(
           .selectFrom('transition_log')
           .select((inner) => inner.fn.max('id').as('id'))
           .where('node_id', 'in', chunk)
-          .where('kind', '=', 'lifecycle')
+          .where('kind', '=', kind)
           .groupBy('node_id'),
       )
       .execute();
@@ -82,7 +84,7 @@ async function latestLifecycle(
 
 export function createSqlTransitionsFeed(ex: Executor, dialect: StoreDialect): TransitionsFeed {
   return {
-    latestLifecycle: (nodeIds) => latestLifecycle(ex, dialect, nodeIds),
+    latestLifecycle: (nodeIds) => latestTransitions(ex, dialect, 'lifecycle', nodeIds),
     list: async (opts = {}) => {
       if (opts.limit !== undefined && (!Number.isInteger(opts.limit) || opts.limit < 1)) {
         throw validation(`invalid limit ${String(opts.limit)}`);

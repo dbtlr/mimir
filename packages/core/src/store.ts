@@ -19,6 +19,7 @@ import type { DecisionStore } from './decisions/store';
 import type { StoredDelivery, DeliveryStore } from './deliveries/store';
 import type { ImportOptions, ImportReport, StoreExport } from './export';
 import type { Artifact, Dependency, Node, Project } from './model';
+import type { PackedPageStore } from './packed-page/store';
 import type { ScratchpadStore } from './scratchpads/store';
 import type { SearchStore } from './search/store';
 import type { SeedStore } from './seeds/store';
@@ -410,6 +411,8 @@ export type Store = {
    * limits, so a search never loads the store into the process.
    */
   readonly search: SearchStore;
+
+  readonly packedPage: PackedPageStore;
 
   /**
    * The body-section read slice (MMR-154, ADR 0016 Phase 3) — a node's

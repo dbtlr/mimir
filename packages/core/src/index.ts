@@ -13,6 +13,7 @@ export * from './ops';
 export * from './mutations';
 export * from './derive';
 export * from './predicates';
+export { packedPageOf } from './packed-page';
 export * from './rank';
 export * from './ids';
 export * from './resolve-set';

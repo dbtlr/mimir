@@ -532,6 +532,30 @@
             "required": ["kind", "schema"],
             "additionalProperties": false
           },
+          "packedPage": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "query"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "$ref": "#/$defs/__schema4"
+                  },
+                  "timeZone": {
+                    "type": "string"
+                  }
+                },
+                "required": ["project", "timeZone"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "schema"],
+            "additionalProperties": false
+          },
           "projects": {
             "type": "object",
             "properties": {
@@ -2974,6 +2998,7 @@
           "list",
           "next",
           "overview",
+          "packedPage",
           "projects",
           "projectsByRemote",
           "scratchGet",
@@ -4101,6 +4126,38 @@
               },
               "schema": {
                 "$ref": "#/$defs/__schema111"
+              }
+            },
+            "required": ["kind", "schema"],
+            "additionalProperties": false
+          },
+          "packedPage": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "query"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "bytes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "markdown": {
+                    "type": "string"
+                  },
+                  "project": {
+                    "type": "string"
+                  },
+                  "shortened": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["bytes", "markdown", "project", "shortened"],
+                "additionalProperties": false
               }
             },
             "required": ["kind", "schema"],
@@ -5657,6 +5714,7 @@
           "list",
           "next",
           "overview",
+          "packedPage",
           "projects",
           "projectsByRemote",
           "scratchGet",

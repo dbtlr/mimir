@@ -378,6 +378,10 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.overview.input, value))
       .output(engineSchemas.overview.output)
       .query(({ input }) => engine.overview(input)),
+    packedPage: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.packedPage.input, value))
+      .output(engineSchemas.packedPage.output)
+      .query(({ input }) => engine.packedPage(input)),
     projects: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.projects.input, value))
       .output(engineSchemas.projects.output)

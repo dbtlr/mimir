@@ -175,13 +175,18 @@ export function isTerminalWord(word: StatusWord): boolean {
 
 /**
  * In flight = reserved, under way, or at its review gate (ADR 0013, MMR-615
- * refinement). The overview's in-flight list and the work page's Now share
- * this one rule, so their counts agree.
+ * refinement), furthest along first. The overview's in-flight list and the
+ * work page's Now share this one rule, so their counts agree.
  */
+export const IN_FLIGHT_WORDS = [
+  'in_progress',
+  'under_review',
+  'staged',
+  'queued',
+] as const satisfies readonly StatusWord[];
+
 export function isInFlightWord(word: StatusWord): boolean {
-  return (
-    word === 'queued' || word === 'in_progress' || word === 'under_review' || word === 'staged'
-  );
+  return IN_FLIGHT_WORDS.some((inFlight) => inFlight === word);
 }
 
 /** Idle = no live work under the node: an all-terminal rollup, or empty (`new`). */

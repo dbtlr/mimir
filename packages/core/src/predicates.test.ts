@@ -4,7 +4,16 @@ import type { Hold, Lifecycle } from '@mimir/contract';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { deriveSet } from './derive';
-import { isAwaiting, isBlocked, isBlocking, isOrphaned, isReady, isStale } from './predicates';
+import { LocalEngine } from './engine';
+import {
+  isAwaiting,
+  isBlocked,
+  isBlocking,
+  isNextCandidate,
+  isOrphaned,
+  isReady,
+  isStale,
+} from './predicates';
 import type { Store } from './store';
 import { createTestStore, nodeIdOf, projectIdOf, rawDep, rawPatchNode } from './testing/store';
 
@@ -92,6 +101,27 @@ test('a task inherits its ancestor phase prerequisite (reads awaiting, clears to
   await patch(key, p1task.seq, { lifecycle: 'done' });
   expect(isReady(await setOf(), await reload(key, t.seq))).toBe(true);
   expect(isAwaiting(await setOf(), await reload(key, t.seq))).toBe(false);
+});
+
+test('next takes a ranked ready task that no live delivery reserves, or a member of the named one', async () => {
+  const { key, phase } = await fixture();
+  const phaseId = await nodeIdOf(store, `${key}-${String(phase.seq)}`);
+  const free = await createTask(store, { parentId: phaseId, title: 'free' });
+  const unranked = await createTask(store, { parentId: phaseId, title: 'unranked' });
+  await rawPatchNode(store, unranked.id, { rank: null });
+  const member = await createTask(store, { parentId: phaseId, title: 'member' });
+  const delivery = await new LocalEngine(store).deliveryCreate({
+    phase: phaseId,
+    tasks: [member.id],
+    title: 'run',
+  });
+  const set = await setOf();
+  const node = (id: string) => set.nodeById.get(id)!;
+  expect(isNextCandidate(set, node(free.id))).toBe(true);
+  expect(isNextCandidate(set, node(unranked.id))).toBe(false);
+  expect(isNextCandidate(set, node(member.id))).toBe(false);
+  expect(isNextCandidate(set, node(member.id), delivery.id)).toBe(true);
+  expect(isNextCandidate(set, node(free.id), delivery.id)).toBe(false);
 });
 
 test('a held task is neither ready nor awaiting', async () => {
