@@ -26,6 +26,8 @@ color roles, spacing, control sizes, radii, and layout widths.
     (`navigation-drawer.tsx`).
   - The left Drawer is still moving after it opens, so tests and screenshots
     wait for it to rest (`e2e/drawer-touch.test.ts`).
+  - Drawer content keeps an inline `will-change: translate` at rest, which the
+    preview drawer overrides (`drawer.tsx`).
   - Combobox reveals the highlighted row on pointer hover, closes on Tab with
     reason `focus-out`, fires no `onValueChange` when the same value is chosen
     again, and a refused controlled change calls `details.cancel()`

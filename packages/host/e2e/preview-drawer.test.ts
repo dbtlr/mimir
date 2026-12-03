@@ -126,6 +126,31 @@ test.describe('the drawer and its scrim', () => {
     expect(box.y + box.height).toBeCloseTo(DESKTOP.height, 0);
   });
 
+  test('at rest, its last pixel column draws what the column beside it does: the slide leaves no stale marks', async ({
+    page,
+  }) => {
+    // With UI SDK's will-change held at rest, the stale marks show on most runs, not every one.
+    await openFeed(page);
+    const box = await boxOf(await openPreview(page, 'A task whose details fail'));
+    const shot = await page.screenshot({
+      clip: { height: box.height, width: 2, x: DESKTOP.width - 2, y: box.y },
+    });
+    const [inner, last] = await page.evaluate(async (png) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d');
+      context?.drawImage(image, 0, 0);
+      const column = (x: number) =>
+        [...(context?.getImageData(x, 0, 1, image.height).data ?? [])].join(',');
+      return [column(0), column(1)];
+    }, shot.toString('base64'));
+    expect(last).toBe(inner);
+  });
+
   for (const colorScheme of ['dark', 'light'] as const) {
     test(`lies over a scrim of its own in ${colorScheme}: well-950 at 45%, unblurred, leaving the top bar undimmed`, async ({
       page,

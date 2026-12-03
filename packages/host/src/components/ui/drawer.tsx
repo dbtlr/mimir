@@ -97,7 +97,12 @@ const SIZE_CLASS = {
   navigation:
     'gap-0 bg-well-950 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]',
   // The drawer starts at the top bar's measured bottom, where its scrim starts.
+  // From `md` it drops UI SDK's inline `will-change: translate`: Chromium keeps
+  // stale pixels from the slide in the viewport's last column, beside the
+  // drawer's footer and hairlines, while that hint holds its layer. Its slide
+  // is a CSS transition, which Chromium composites without the hint.
   preview:
+    'data-[side=right]:will-change-auto! ' +
     'data-[side=bottom]:max-h-[calc(var(--visual-viewport-height,100dvh)*0.88)] data-[side=bottom]:border-sheet-seam light:data-[side=bottom]:elevation-sheet-up ' +
     'data-[side=right]:mt-(--top-bar-height) data-[side=right]:h-[calc(100dvh-var(--top-bar-height,0px))] data-[side=right]:w-[min(100vw,520px)] data-[side=right]:border-ink-ghost light:data-[side=right]:border-line-bright light:data-[side=right]:shadow-panel',
 } as const;
