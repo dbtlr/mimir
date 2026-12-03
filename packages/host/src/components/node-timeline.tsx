@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 
 import { browserTimeZone } from '../api/queries';
 import { foldByDay } from '../lib/day-folds';
-import { describeTransition, sessionRoles } from '../lib/timeline';
+import { transitionParts } from '../lib/timeline';
 import type { FeedItem, HistoryEntry } from '../lib/timeline';
 import { shippedTime } from '../lib/work-page';
 import { AnnotationComposer } from './annotation-composer';
@@ -39,9 +39,7 @@ const TRANSITION_DOT: Record<string, string> = {
 const NOTE_CLAMP = 12;
 
 function TransitionLine({ entry }: { entry: HistoryEntry }) {
-  const { label, detail } = describeTransition(entry);
-  const roles =
-    entry.kind === 'assignment' || entry.handles === undefined ? [] : sessionRoles(entry.handles);
+  const { label, detail, handles: roles, reason } = transitionParts(entry);
   return (
     <p>
       <span className="font-medium text-ink-bright">{label}</span>
@@ -62,10 +60,10 @@ function TransitionLine({ entry }: { entry: HistoryEntry }) {
           ))}
         </span>
       )}
-      {entry.reason != null && (
+      {reason !== undefined && (
         <span className="text-ink-dim">
           {' — '}
-          <LinkifiedText>{entry.reason}</LinkifiedText>
+          <LinkifiedText>{reason}</LinkifiedText>
         </span>
       )}
     </p>

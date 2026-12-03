@@ -6,8 +6,8 @@ import type { ReactNode } from 'react';
 import { annotationsQuery, nodeQuery } from '../api/node-queries';
 import { plainText, previewEntries, splitDescription } from '../lib/preview-text';
 import { ago, relativeTime } from '../lib/time';
-import { buildFeed, describeTransition, sessionIdentity } from '../lib/timeline';
-import type { FeedItem, HistoryEntry, NodeAnnotation } from '../lib/timeline';
+import { buildFeed, transitionParts } from '../lib/timeline';
+import type { FeedItem, NodeAnnotation } from '../lib/timeline';
 import { MarkdownBody } from './markdown-body';
 import { keyEntries } from './node-timeline';
 import type {
@@ -125,12 +125,13 @@ function updateOf(item: FeedItem, key: string, repeated: string | undefined): Pr
       };
     }
     case 'transition': {
-      const repeats = repeated !== undefined && item.entry.reason?.trim() === repeated;
-      const detail = repeats ? undefined : transitionDetail(item.entry);
+      const parts = transitionParts(item.entry);
+      const repeats = repeated !== undefined && parts.reason?.trim() === repeated;
+      const detail = repeats ? undefined : transitionDetail(parts);
       return {
         ...(detail === undefined ? {} : { detail }),
         key,
-        label: describeTransition(item.entry).label,
+        label: parts.label,
         time,
       };
     }
@@ -145,13 +146,13 @@ function updateOf(item: FeedItem, key: string, repeated: string | undefined): Pr
  * What the record timeline shows after a transition's label, on one line: its
  * detail in `ink`, then its session handles and its reason in `ink-dim`.
  */
-function transitionDetail(entry: HistoryEntry): ReactNode {
-  const { detail } = describeTransition(entry);
-  const handles =
-    entry.kind === 'assignment' || entry.handles === undefined
-      ? ''
-      : sessionIdentity(entry.handles);
-  if (detail === undefined && handles === '' && entry.reason == null) {
+function transitionDetail({
+  detail,
+  handles: roles,
+  reason,
+}: ReturnType<typeof transitionParts>): ReactNode {
+  const handles = roles.join(' · ');
+  if (detail === undefined && handles === '' && reason === undefined) {
     return undefined;
   }
   return (
@@ -159,19 +160,25 @@ function transitionDetail(entry: HistoryEntry): ReactNode {
       {detail !== undefined && <span className="font-mono text-meta text-ink">{detail}</span>}
       {detail !== undefined && handles !== '' && ' '}
       {handles !== '' && <span className="font-mono text-meta text-ink-dim">{handles}</span>}
-      {entry.reason != null && (
+      {reason !== undefined && (
         <span className="text-ink-dim">
-          {detail === undefined && handles === '' ? '' : ' '}— {entry.reason}
+          {detail === undefined && handles === '' ? '' : ' '}— {reason}
         </span>
       )}
     </>
   );
 }
 
-/** About this task: the summary, the description's first paragraph, and the rest it opens. */
-function aboutOf(node: EngineNode): PreviewAbout {
-  const summary = node.summary?.trim() ?? '';
-  const { opening, rest } = splitDescription(node.description);
+/**
+ * About this task: the summary, the description's first paragraph, and the
+ * rest it opens. The kit builds its samples' About blocks with it too.
+ */
+export function aboutOf({
+  summary: given,
+  description,
+}: Pick<EngineNode, 'summary' | 'description'>): PreviewAbout {
+  const summary = given?.trim() ?? '';
+  const { opening, rest } = splitDescription(description);
   return {
     ...(summary === '' ? {} : { summary }),
     ...(opening === undefined

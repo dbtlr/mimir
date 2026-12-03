@@ -5,14 +5,12 @@ import { FeedPreview } from '../components/patterns/feed/feed-preview';
 import { PreviewRelation } from '../components/patterns/feed/preview-panel';
 import type {
   Preview,
-  PreviewAbout,
   PreviewRecord,
   PreviewUpdate,
 } from '../components/patterns/feed/preview-panel';
-import { TaskDescription } from '../components/task-page';
+import { aboutOf } from '../components/task-preview-record';
 import { ActionButton } from '../components/ui/action-button';
 import { StatusBadge, StatusWord } from '../components/ui/status-badge';
-import { splitDescription } from '../lib/preview-text';
 import { nodeLink } from '../lib/record-url';
 
 /*
@@ -34,24 +32,6 @@ const note = (text: string) => (
     {text}
   </MarkdownBody>
 );
-
-/** The About block a feature builds from a summary and a description. */
-function about(summary: string | undefined, description: string | undefined): PreviewAbout {
-  const { opening, rest } = splitDescription(description);
-  return {
-    ...(summary === undefined ? {} : { summary }),
-    ...(opening === undefined
-      ? {}
-      : {
-          opening: (prose) => (
-            <MarkdownBody breaks size={prose}>
-              {opening}
-            </MarkdownBody>
-          ),
-        }),
-    ...(rest === undefined ? {} : { rest: <TaskDescription text={rest} /> }),
-  };
-}
 
 /** A transition's or note's one-line detail, in the inks the feature gives it. */
 const handles = (text: string) => <span className="font-mono text-meta text-ink-dim">{text}</span>;
@@ -87,7 +67,7 @@ const RECORD_PREVIEWS: Record<string, Preview & { kitRecord: PreviewRecord }> = 
     facts: [{ label: 'Size', value: 'Small' }],
     id: 'CPA-17',
     kitRecord: {
-      about: about(undefined, CPA_17_DESCRIPTION),
+      about: aboutOf({ description: CPA_17_DESCRIPTION }),
       state: 'read',
       updates: [
         {
@@ -126,10 +106,10 @@ const RECORD_PREVIEWS: Record<string, Preview & { kitRecord: PreviewRecord }> = 
     ],
     id: 'LM-708',
     kitRecord: {
-      about: about(
-        'A relative ceiling resolves against the handle, not the process.',
-        LM_708_DESCRIPTION,
-      ),
+      about: aboutOf({
+        description: LM_708_DESCRIPTION,
+        summary: 'A relative ceiling resolves against the handle, not the process.',
+      }),
       note: {
         age: '9m ago',
         body: note(
@@ -179,10 +159,10 @@ const RECORD_PREVIEWS: Record<string, Preview & { kitRecord: PreviewRecord }> = 
     ],
     id: 'MMR-863',
     kitRecord: {
-      about: about(
-        undefined,
-        'A project carries a brief switch, on or off. It is off for existing projects and for new ones. It is board data set through the Engine, so every client can read and change it. The CLI and MCP set it on update, with a flag pair that follows --pinned and --not-pinned, and project reads report it. An archived project keeps its value and never gets a brief.\n\nThe daily brief reads the switch before it writes anything.',
-      ),
+      about: aboutOf({
+        description:
+          'A project carries a brief switch, on or off. It is off for existing projects and for new ones. It is board data set through the Engine, so every client can read and change it. The CLI and MCP set it on update, with a flag pair that follows --pinned and --not-pinned, and project reads report it. An archived project keeps its value and never gets a brief.\n\nThe daily brief reads the switch before it writes anything.',
+      }),
       state: 'read',
       updates: [
         { detail: handles('Main t3/9c01'), key: 'started', label: 'Started', time: '2m' },
@@ -199,10 +179,9 @@ const RECORD_PREVIEWS: Record<string, Preview & { kitRecord: PreviewRecord }> = 
     age: '4h',
     id: 'MMR-870',
     kitRecord: {
-      about: about(
-        'Ship the console’s service worker with the build’s own version stamp.',
-        undefined,
-      ),
+      about: aboutOf({
+        summary: 'Ship the console’s service worker with the build’s own version stamp.',
+      }),
       note: {
         age: '4h ago',
         body: note(
@@ -222,10 +201,10 @@ const RECORD_PREVIEWS: Record<string, Preview & { kitRecord: PreviewRecord }> = 
     facts: [{ label: 'Size', value: 'Medium' }],
     id: 'MMR-871',
     kitRecord: {
-      about: about(
-        undefined,
-        'The preview drawer replaces the side panel on desktop. It opens over the page.',
-      ),
+      about: aboutOf({
+        description:
+          'The preview drawer replaces the side panel on desktop. It opens over the page.',
+      }),
       state: 'read',
       updates: [
         { key: 'approved', label: 'Approved', time: '1d' },

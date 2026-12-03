@@ -70,6 +70,26 @@ function assignmentDetail(snapshot: string | null): string {
   }
 }
 
+/**
+ * What the record timeline shows for a transition, in its order: the label,
+ * the detail, the session handles (an assignment's are its detail), and the
+ * reason. The timeline and a task's preview each set them in their own ink.
+ */
+export function transitionParts(entry: HistoryEntry): {
+  label: string;
+  detail?: string;
+  handles: string[];
+  reason?: string;
+} {
+  const handles =
+    entry.kind === 'assignment' || entry.handles === undefined ? [] : sessionRoles(entry.handles);
+  return {
+    ...describeTransition(entry),
+    handles,
+    ...(entry.reason == null ? {} : { reason: entry.reason }),
+  };
+}
+
 /** Human label + optional detail for a transition_log entry (mirrors the verbs that wrote it). */
 export function describeTransition(e: HistoryEntry): { label: string; detail?: string } {
   switch (e.kind) {
