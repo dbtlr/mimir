@@ -38,6 +38,7 @@ import { statements as decisionOptionDetails } from './migrations/0022-decision-
 import { statements as pushSubscriptions } from './migrations/0023-push-subscriptions';
 import { statements as pushSubscriptionMutedKinds } from './migrations/0024-push-subscription-muted-kinds';
 import { statements as briefFoundation } from './migrations/0025-brief-foundation';
+import { statements as briefStore } from './migrations/0026-brief-store';
 
 /**
  * The SQLite dialect of the shared SQL store (ADR 0032) — the local tier's
@@ -138,6 +139,7 @@ export const sqliteDialect: StoreDialect = {
   },
   instant: instantKey,
   isUniqueViolation,
+  jsonArrayLength: (value) => sql<number>`json_array_length(${value})`,
   label: 'SQLite',
   // A write transaction already holds the database's one write lock from
   // `BEGIN IMMEDIATE` (see ./driver), so no other admission can interleave.
@@ -170,6 +172,7 @@ export const sqliteDialect: StoreDialect = {
     '0023_push_subscriptions': pushSubscriptions,
     '0024_push_subscription_muted_kinds': pushSubscriptionMutedKinds,
     '0025_brief_foundation': briefFoundation,
+    '0026_brief_store': briefStore,
   },
   // A local store migrates forward whenever it is opened (ADR 0032 Decision
   // 3), so a gap only shows to a reader that skipped the opener.

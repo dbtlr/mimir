@@ -75,6 +75,9 @@ export type StoreDialect = {
    */
   instant: (value: Expression<string>) => RawBuilder<string | null>;
 
+  /** The element count of a JSON array column (`brief.pieces`). */
+  jsonArrayLength: (value: Expression<unknown>) => Expression<number>;
+
   /** Is this driver error a unique-key violation? */
   isUniqueViolation: (error: unknown) => boolean;
 

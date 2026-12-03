@@ -46,6 +46,7 @@ test('a v0.20 Norn export imports into the SQLite store and re-exports unchanged
     const withDefaults: StoreExport = {
       ...document,
       artifacts: document.artifacts.map((artifact) => ({ ...artifact, delivery: null })),
+      briefs: [],
       checklist_items: [],
       decisions: [],
       deliveries: [],
@@ -62,11 +63,11 @@ test('a v0.20 Norn export imports into the SQLite store and re-exports unchanged
       projects: document.projects.map((project) => ({
         ...project,
         briefed: false,
-        counters: { ...project.counters, decision: 0, delivery: 0 },
+        counters: { ...project.counters, brief: 0, decision: 0, delivery: 0 },
         pinned: false,
         remote: null,
       })),
-      schema_version: 16,
+      schema_version: 17,
       scratchpads: document.scratchpads.map((pad) => ({ ...pad, delivery: null })),
     };
     const reexported = await target.store.export();

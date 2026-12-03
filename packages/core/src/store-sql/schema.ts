@@ -1,5 +1,7 @@
 import type {
   ChecklistItemState,
+  BriefPiece,
+  BriefView,
   DecisionView,
   DecisionHistory,
   BlockOwner,
@@ -104,6 +106,7 @@ export type ProjectTable = {
   last_seed_seq: Generated<number>;
   last_delivery_seq: Generated<number>;
   last_decision_seq: Generated<number>;
+  last_brief_seq: Generated<number>;
   next_present: Generated<Stored<boolean>>;
   next_text: string | null;
   created_at: string;
@@ -337,6 +340,9 @@ export type DeliveryTable = {
 /** A delivery's append-only log; its insertion id is its order. */
 export type DeliveryHistoryTable = DeliveryHistory & { id: RowId; delivery_id: string };
 
+/** A brief row: the view, with its pieces in the driver's JSON form. */
+export type BriefTable = Omit<BriefView, 'pieces'> & { pieces: Stored<BriefPiece[]> };
+
 export type DecisionTable = Omit<
   DecisionView,
   'tasks' | 'history' | 'options' | 'option_details'
@@ -366,6 +372,7 @@ export type ChecklistItemTable = {
 };
 
 export type DB = {
+  brief: BriefTable;
   checklist_item: ChecklistItemTable;
   decision: DecisionTable;
   decision_task: { decision_id: string; task: string };

@@ -86,6 +86,7 @@ lane('upgradeSchema builds the schema from empty, and the gate then passes', asy
           '0023_push_subscriptions',
           '0024_push_subscription_muted_kinds',
           '0025_brief_foundation',
+          '0026_brief_store',
         ],
         from: 0,
         to: SCHEMA_VERSION,

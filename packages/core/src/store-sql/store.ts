@@ -3,6 +3,7 @@ import type { Kysely } from 'kysely';
 import type { Store } from '../store';
 import { createSqlArtifactStore } from './artifacts';
 import { createSqlBodySectionStore } from './body-sections';
+import { createSqlBriefStore } from './briefs';
 import { createSqlChecklistStore } from './checklist';
 import { createSqlDecisionStore } from './decisions';
 import { createSqlDeliveryStore } from './deliveries';
@@ -47,6 +48,7 @@ export function createSqlStore(db: Kysely<DB>, dialect: StoreDialect): Store {
   return {
     artifacts: createSqlArtifactStore(db, dialect),
     bodySections: createSqlBodySectionStore(db, dialect),
+    briefs: createSqlBriefStore(db, dialect),
     checklist: createSqlChecklistStore(db, dialect),
     decisions: createSqlDecisionStore(db, dialect),
     deliveries: createSqlDeliveryStore(db, dialect),

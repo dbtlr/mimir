@@ -38,6 +38,7 @@ export const MIGRATIONS = [
   { name: '0023_push_subscriptions', version: 23 },
   { name: '0024_push_subscription_muted_kinds', version: 24 },
   { name: '0025_brief_foundation', version: 25 },
+  { name: '0026_brief_store', version: 26 },
 ] as const;
 
 export type Migration = (typeof MIGRATIONS)[number];

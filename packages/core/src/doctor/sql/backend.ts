@@ -193,12 +193,13 @@ async function checkDanglingEdge(db: Kysely<DB>): Promise<DoctorFinding[]> {
   });
 }
 
-/** The four per-project sequence counters, and the column each allocates for. */
+/** The per-project sequence counters, and the column each allocates for. */
 const COUNTERS = [
   { column: 'last_seq', highest: 'node_max', kind: 'node' },
   { column: 'last_artifact_seq', highest: 'artifact_max', kind: 'artifact' },
   { column: 'last_seed_seq', highest: 'seed_max', kind: 'seed' },
   { column: 'last_delivery_seq', highest: 'delivery_max', kind: 'delivery' },
+  { column: 'last_brief_seq', highest: 'brief_max', kind: 'brief' },
 ] as const;
 
 /**
@@ -214,17 +215,20 @@ async function checkCounterBehind(db: Kysely<DB>): Promise<DoctorFinding[]> {
     last_artifact_seq: number;
     last_seed_seq: number;
     last_delivery_seq: number;
+    last_brief_seq: number;
     node_max: number;
     artifact_max: number;
     seed_max: number;
     delivery_max: number;
+    brief_max: number;
   }>`
     select p.key,
-           p.last_seq, p.last_artifact_seq, p.last_seed_seq, p.last_delivery_seq,
+           p.last_seq, p.last_artifact_seq, p.last_seed_seq, p.last_delivery_seq, p.last_brief_seq,
            (select coalesce(max(seq), 0) from node     where project_key = p.key) as node_max,
            (select coalesce(max(seq), 0) from artifact where project_key = p.key) as artifact_max,
            (select coalesce(max(seq), 0) from seed     where project_key = p.key) as seed_max,
-           (select coalesce(max(seq), 0) from delivery where project_key = p.key) as delivery_max
+           (select coalesce(max(seq), 0) from delivery where project_key = p.key) as delivery_max,
+           (select coalesce(max(seq), 0) from brief    where project_key = p.key) as brief_max
       from project p
      order by p.key
   `.execute(db);

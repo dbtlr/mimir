@@ -1,4 +1,5 @@
 import type {
+  BriefView,
   DeliveryFollowUpRecord,
   ChecklistRecord,
   DecisionView,
@@ -52,9 +53,9 @@ export type ExportedDecision = Omit<DecisionView, 'option_details'> & {
  * The transfer document's own schema version, bumped on any shape change so an
  * older binary refuses a document it would read lossily. Version 2 adds the
  * node `grooming` key (ADR 0033); version 3 adds the node `block_owner` key
- * (ADR 0001, MMR-438); version 4 adds the project `pinned` key (MMR-493); version 5 adds the project `remote` key (MMR-543); version 6 admits queued task reservations (MMR-564); version 7 adds optional whole-task worker handles and assignment history (MMR-568); version 8 admits staged tasks (MMR-675); version 9 adds delivery records and their allocation counter (MMR-676); version 11 adds decision records (MMR-677); version 12 adds checklist items (MMR-678); version 13 adds delivery findings and the delivery of run journals (MMR-691); version 14 adds delivery follow-up links (MMR-693); version 15 adds option details (MMR-705); version 16 adds the project `briefed` key (MMR-863).
+ * (ADR 0001, MMR-438); version 4 adds the project `pinned` key (MMR-493); version 5 adds the project `remote` key (MMR-543); version 6 admits queued task reservations (MMR-564); version 7 adds optional whole-task worker handles and assignment history (MMR-568); version 8 admits staged tasks (MMR-675); version 9 adds delivery records and their allocation counter (MMR-676); version 11 adds decision records (MMR-677); version 12 adds checklist items (MMR-678); version 13 adds delivery findings and the delivery of run journals (MMR-691); version 14 adds delivery follow-up links (MMR-693); version 15 adds option details (MMR-705); version 16 adds the project `briefed` key (MMR-863); version 17 adds briefs and the brief allocation counter (MMR-864).
  */
-export const STORE_EXPORT_SCHEMA_VERSION = 16;
+export const STORE_EXPORT_SCHEMA_VERSION = 17;
 
 /**
  * Every version this binary imports. A version-1 document predates `grooming`
@@ -63,7 +64,7 @@ export const STORE_EXPORT_SCHEMA_VERSION = 16;
  * implies (`others` with one, else `you`); a document older than version 4
  * predates `pinned`, so each project imports unpinned; one older than version 5
  * predates `remote`, so each project imports without one; one older than
- * version 16 predates `briefed`, so each project imports with the brief off. At
+ * version 16 predates `briefed`, so each project imports with the brief off; one older than version 17 predates briefs, so it imports with none and a zero brief counter. At
  * every version, a done or abandoned task imports unheld (MMR-616): a `blocked`
  * or `parked` hold an older binary's terminal verbs left is released, as is a
  * stray reason beside no hold.
@@ -84,12 +85,13 @@ export const READABLE_STORE_EXPORT_SCHEMA_VERSIONS: readonly number[] = [
   13,
   14,
   15,
+  16,
   STORE_EXPORT_SCHEMA_VERSION,
 ];
 
 /**
  * One project's sequence-allocation state (ADR 0006): the highest sequence
- * handed out per kind, one counter per id grammar (`KEY-N`, `KEY-aN`, `KEY-sN`, `KEY-dN`).
+ * handed out per kind, one counter per id grammar (`KEY-N`, `KEY-aN`, `KEY-sN`, `KEY-dN`, `KEY-qN`, `KEY-bN`).
  *
  * Carried explicitly: the store keeps them as columns and must write them at
  * import, so the document states them rather than making a backend re-derive
@@ -101,6 +103,7 @@ export type ExportedCounters = {
   seed: number;
   delivery: number;
   decision: number;
+  brief: number;
 };
 
 /** A project row plus its allocation state. */
@@ -166,6 +169,8 @@ export type ExportedBodySections = {
  * would a `Store` read surface that this omits?".
  */
 export type StoreExport = {
+  /** Daily briefs and their read marks (ADR 0048), in project-key then brief-sequence order. */
+  briefs: readonly BriefView[];
   /** A task's checklist items (ADR 0044), in project-key, task-sequence, then number order. */
   checklist_items: readonly ChecklistRecord[];
   decisions: readonly ExportedDecision[];

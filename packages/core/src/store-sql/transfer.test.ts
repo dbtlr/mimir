@@ -182,6 +182,7 @@ function document(overrides: Partial<StoreExport> = {}): StoreExport {
     annotations: [],
     artifacts: [],
     bodySections: [],
+    briefs: [],
     checklist_items: [],
     decisions: [],
     deliveries: [],
@@ -194,7 +195,7 @@ function document(overrides: Partial<StoreExport> = {}): StoreExport {
       {
         archived_at: null,
         briefed: false,
-        counters: { artifact: 0, decision: 0, delivery: 0, node: 1, seed: 0 },
+        counters: { artifact: 0, brief: 0, decision: 0, delivery: 0, node: 1, seed: 0 },
         created_at: STAMP,
         description: null,
         key: 'MMR',
@@ -341,6 +342,7 @@ function wideDocument(count: number): StoreExport {
     annotations: [],
     artifacts: [],
     bodySections: [],
+    briefs: [],
     checklist_items: [],
     decisions: [],
     deliveries: [],
@@ -353,7 +355,7 @@ function wideDocument(count: number): StoreExport {
       {
         archived_at: null,
         briefed: false,
-        counters: { artifact: 0, decision: 0, delivery: 0, node: count, seed: 0 },
+        counters: { artifact: 0, brief: 0, decision: 0, delivery: 0, node: count, seed: 0 },
         created_at: STAMP,
         description: null,
         key: 'WIDE',
