@@ -30,6 +30,7 @@ import type { Node } from '../model';
 import { isStale } from '../predicates';
 import type { Store } from '../store';
 import { now } from '../time';
+import type { LatestLifecycle } from '../transitions/store';
 import { recordNeedsYou, byNeedsYouRowOrder } from './needs-you';
 import { byRankOrder } from './queries';
 import { abandonedOf, buildAwaitingOn, buildNodeView } from './view';
@@ -479,11 +480,39 @@ function runnableRowsOf(source: WorkRowSource): Promise<WorkFrontierTask[]> {
   );
 }
 
+/** A task that finished inside the shipped window: when, and for an abandon, why. */
+export type Finish = { node: Node; finishedAt: string; abandonReason: string | null };
+
 /**
- * The `shipped` rows inside `window`, newest first. The higher seq (created
- * later, so most likely finished later) breaks a same-millisecond tie, then the
- * project key, so the order is total across projects.
+ * The shipped candidates that finished inside `window`, newest first. An
+ * abandoned task finished at its abandon ({@link abandonedOf} over `latest`,
+ * its latest lifecycle transition); a done task at `completed_at`. The higher
+ * seq (created later, so most likely finished later) breaks a same-millisecond
+ * tie, then the project key, so the order is total across projects.
  */
+export function finishesIn(
+  candidates: readonly Node[],
+  latest: ReadonlyMap<string, LatestLifecycle>,
+  window: InstantWindow,
+): Finish[] {
+  const finishes: Finish[] = [];
+  for (const node of candidates) {
+    const abandoned =
+      node.lifecycle === 'abandoned' ? abandonedOf(node, latest.get(node.id)) : undefined;
+    const finishedAt = abandoned?.at ?? node.completed_at ?? node.updated_at;
+    if (withinWindow(window, finishedAt)) {
+      finishes.push({ abandonReason: abandoned?.reason ?? null, finishedAt, node });
+    }
+  }
+  return finishes.toSorted(
+    (a, b) =>
+      cmpStr(b.finishedAt, a.finishedAt) ||
+      b.node.seq - a.node.seq ||
+      cmpStr(a.node.project_id, b.node.project_id),
+  );
+}
+
+/** The `shipped` rows inside `window`, in {@link finishesIn} order. */
 export async function shippedRowsOf(
   source: WorkRowSource,
   window: InstantWindow | undefined,
@@ -495,25 +524,15 @@ export async function shippedRowsOf(
   const latest = await store.transitions.latestLifecycle(
     buckets.shippedCandidates.filter((n) => n.lifecycle === 'abandoned').map((n) => n.id),
   );
-  const shipped: WorkShippedTask[] = [];
-  for (const node of buckets.shippedCandidates) {
-    const abandoned =
-      node.lifecycle === 'abandoned' ? abandonedOf(node, latest.get(node.id)) : undefined;
-    const finishedAt = abandoned?.at ?? node.completed_at ?? node.updated_at;
-    if (withinWindow(window, finishedAt)) {
-      shipped.push({
-        abandonReason: abandoned?.reason ?? null,
+  return Promise.all(
+    finishesIn(buckets.shippedCandidates, latest, window).map(
+      async ({ abandonReason, finishedAt, node }) => ({
+        abandonReason,
         finishedAt,
         stale: buckets.staleIds.has(node.id),
         task: await source.viewOf(node),
-      });
-    }
-  }
-  return shipped.toSorted(
-    (a, b) =>
-      cmpStr(b.finishedAt, a.finishedAt) ||
-      seqOf(b.task.id) - seqOf(a.task.id) ||
-      cmpStr(projectKeyOf(a.task.id), projectKeyOf(b.task.id)),
+      }),
+    ),
   );
 }
 
@@ -529,8 +548,6 @@ function goingColdRowsOf(source: WorkRowSource): Promise<NodeView[]> {
       .map(source.viewOf),
   );
 }
-
-const seqOf = (id: string): number => Number(id.slice(id.lastIndexOf('-') + 1));
 
 /** The project key of a `KEY-seq` node id. */
 export const projectKeyOf = (id: string): string => id.slice(0, id.lastIndexOf('-'));

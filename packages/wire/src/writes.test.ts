@@ -215,11 +215,12 @@ const writes: WriteCase[] = [
   ),
   write(
     'updateProject',
-    'name, direction, and pin',
-    () => ({ id: 'ENG', name: 'Engine two', next: 'Direction', pinned: true }),
+    'name, direction, pin, and brief switch',
+    () => ({ briefed: true, id: 'ENG', name: 'Engine two', next: 'Direction', pinned: true }),
     (node) => {
       expect(node.title).toBe('Engine two');
       expect(node.pinned).toBe(true);
+      expect(node.briefed).toBe(true);
       expect(node.next).toBe('Direction');
     },
   ),

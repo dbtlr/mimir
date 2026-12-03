@@ -71,6 +71,7 @@ export function nodeSchema<T extends z.ZodType>(instant: T) {
       .optional(),
     blockOwner: z.enum(BLOCK_OWNER_VALUES).nullable().optional(),
     branch: z.string().nullable().optional(),
+    briefed: z.boolean().optional(),
     children: z.array(nodeRefSchema).optional(),
     completedAt: instant.nullable().optional(),
     createdAt: instant,
@@ -274,6 +275,13 @@ function viewSchemas<T extends z.ZodType>(instant: T) {
         ),
         shown: z.number(),
       }),
+    }),
+    /** One project's board packed into one Markdown page. */
+    packedPage: z.strictObject({
+      bytes: z.number().int().nonnegative(),
+      markdown: z.string(),
+      project: z.string(),
+      shortened: z.boolean(),
     }),
     scratchpad: z.object({
       agenda: z.array(

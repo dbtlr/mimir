@@ -33,6 +33,7 @@ export function engineProject(overrides: Partial<EngineNode> = {}): EngineNode {
   seq += 1;
   const id = overrides.id ?? `P${String(seq)}`;
   return {
+    briefed: false,
     createdAt: FIXTURE_AT,
     description: null,
     distribution: {},

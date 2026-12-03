@@ -121,6 +121,16 @@ export const FLAG_OWNERS: readonly FlagOwner[] = [
     owner: ['update'],
   },
   {
+    flag: 'briefed',
+    hint: `'--briefed' turns on a project's daily brief: mimir update <KEY> --briefed (undo with --not-briefed)`,
+    owner: ['update'],
+  },
+  {
+    flag: 'not-briefed',
+    hint: `'--not-briefed' turns off a project's daily brief: mimir update <KEY> --not-briefed`,
+    owner: ['update'],
+  },
+  {
     flag: 'remote',
     hint: `'--remote' sets a project's Git remote at create project / update KEY`,
     owner: ['create', 'update'],

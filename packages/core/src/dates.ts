@@ -380,7 +380,11 @@ export function intersectWindows(a: InstantWindow, b: InstantWindow): InstantWin
  * 1)` opens in `zone` and closes when today closes. A 23- or 25-hour day keeps
  * its real length.
  */
-export function recentDaysWindow(asOf: string, days: number, zone: string): InstantWindow {
+export function recentDaysWindow(
+  asOf: string,
+  days: number,
+  zone: string,
+): { from: InstantBound; until: InstantBound } {
   if (requireTimeZone(zone) === undefined) {
     throw validation('a caller timezone is required', timeZoneHint);
   }

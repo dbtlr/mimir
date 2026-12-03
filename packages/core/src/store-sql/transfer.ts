@@ -158,6 +158,7 @@ export async function exportSqlStore(ex: Executor, dialect: StoreDialect): Promi
     const row = countersByKey.get(project.key);
     exportedProjects.push({
       archived_at: project.archived_at,
+      briefed: project.briefed,
       counters: {
         artifact: row?.last_artifact_seq ?? 0,
         decision: row?.last_decision_seq ?? 0,
@@ -616,6 +617,7 @@ async function applyImport(
       newProjects.add(project.key);
       projectRows.push({
         archived_at: project.archived_at,
+        briefed: dialect.codecs.bool.encode(project.briefed),
         created_at: project.created_at,
         description: project.description,
         key: project.key,

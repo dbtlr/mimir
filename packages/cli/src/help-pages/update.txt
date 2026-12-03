@@ -35,8 +35,10 @@ OPTIONS
       --open-ended              Mark a phase or initiative open-ended.
       --not-open-ended          Mark it not open-ended.
       --name <text>             A project's new name.
-      --pinned                  Pin a project.
+      --[no-]pinned             Pin a project.
       --not-pinned              Unpin a project.
+      --[no-]briefed            Turn a project's brief switch on.
+      --not-briefed             Turn a project's brief switch off.
       --remote <url>            A project's Git remote; blank clears it.
   -k, --kind <kind>             A seed's kind: idea, bug, feature.
       --ascii                   Print without color, in ASCII glyphs.

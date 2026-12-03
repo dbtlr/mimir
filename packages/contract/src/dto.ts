@@ -444,6 +444,11 @@ export type NodeView = {
   // pinned projects first.
   pinned?: boolean;
 
+  // bare — project-only: the brief switch (MMR-863), always present on a project
+  // view (true or false), absent on every other node. It decides whether the host
+  // writes daily briefs for the project.
+  briefed?: boolean;
+
   // bare — project-only: the normalized Git remote (`host/path`, MMR-543), null
   // when none is set; always present on a project view, absent on every other node.
   remote?: string | null;
@@ -712,6 +717,9 @@ export type OverviewDirection = {
   /** Containers with live work AND prose set — deduped, board order, capped at 5. */
   containers: OverviewDirectionContainer[];
 };
+
+/** One project's board packed into one Markdown page, and its UTF-8 size (`packedPage`). */
+export type PackedPage = { project: string; markdown: string; bytes: number; shortened: boolean };
 
 /**
  * The `mimir overview` composite (MMR-278, expanded MMR-322) — one project's

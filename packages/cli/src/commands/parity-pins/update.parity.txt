@@ -834,6 +834,37 @@ exit 0
 --- state
 unchanged
 
+### update argv: MMR --briefed
+exit 0
+--- stdout
+| MMR
+|   type           project
+|   status         > in_progress (rollup over 1 direct child)
+|   title          mimir
+|   description    The work-state store.
+|   briefed        yes
+|   remote         github.com/dbtlr/mimir
+|   last activity  2026-10-01 12:00 UTC
+|   children       MMR-1 · Platform (in_progress)
+|   distribution   in_progress:1
+--- state
+~ projects[MMR].briefed: false -> true
+
+### update argv: MMR --not-briefed
+exit 0
+--- stdout
+| MMR
+|   type           project
+|   status         > in_progress (rollup over 1 direct child)
+|   title          mimir
+|   description    The work-state store.
+|   remote         github.com/dbtlr/mimir
+|   last activity  2026-10-01 12:00 UTC
+|   children       MMR-1 · Platform (in_progress)
+|   distribution   in_progress:1
+--- state
+unchanged
+
 ### update argv: MMR --remote git@github.com:dbtlr/other.git
 exit 0
 --- stdout
@@ -1876,6 +1907,18 @@ exit 1
 --- state
 unchanged
 
+### update argv: MMR-3 --briefed
+exit 1
+--- stdout
+--- failure
+| {
+|   "code": "validation",
+|   "hints": [],
+|   "message": "--briefed doesn't apply to a task or container — only a project can be given a daily brief"
+| }
+--- state
+unchanged
+
 ### update argv: MMR-3 --name x
 exit 1
 --- stdout
@@ -1920,6 +1963,18 @@ exit 2
 |   "code": "usage",
 |   "hints": [],
 |   "message": "at most one of --pinned | --not-pinned"
+| }
+--- state
+unchanged
+
+### update argv: MMR --briefed --not-briefed
+exit 2
+--- stdout
+--- failure
+| {
+|   "code": "usage",
+|   "hints": [],
+|   "message": "at most one of --briefed | --not-briefed"
 | }
 --- state
 unchanged
@@ -2033,6 +2088,18 @@ exit 2
 |   "code": "usage",
 |   "hints": [],
 |   "message": "--pinned doesn't apply to a seed — only a project can be pinned"
+| }
+--- state
+unchanged
+
+### update argv: MMR-s1 --not-briefed
+exit 2
+--- stdout
+--- failure
+| {
+|   "code": "usage",
+|   "hints": [],
+|   "message": "--not-briefed doesn't apply to a seed — only a project can be given a daily brief"
 | }
 --- state
 unchanged

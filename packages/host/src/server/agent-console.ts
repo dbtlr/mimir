@@ -60,12 +60,20 @@ function stopDetail(outcome: string): string | null {
   return rest === '' ? null : rest;
 }
 
-/** One run row as the console shows it; an ended run is never stopping or cancellable. */
+/**
+ * Whether a run is one the console's groom views show. A run of another kind
+ * has no view yet, so those views treat it as not theirs to show.
+ */
+const isGroomRun = (run: Run): run is Run & { kind: 'groom'; task: string } =>
+  run.kind === 'groom' && run.task !== null;
+
+/** One groom run row as the console shows it; an ended run is never stopping or cancellable. */
 function runView(
-  run: Run,
+  run: Run & { kind: 'groom'; task: string },
   flags: { stale: boolean; stopping: boolean; cancellable: boolean },
 ): AgentRunView {
   const { cancellable, stale, stopping } = flags;
+  const { task } = run;
   // A ceiling stop also ends `cancelled`; only the console's prefix tells them apart.
   const stoppedFromConsole =
     run.state === 'cancelled' && (run.outcome?.startsWith(CONSOLE_CANCEL_OUTCOME) ?? false);
@@ -75,7 +83,7 @@ function runView(
     endedAt: run.ended_at === null ? null : new Date(run.ended_at),
     heartbeatAt: new Date(run.heartbeat_at),
     id: run.id,
-    kind: run.kind,
+    kind: 'groom',
     model: run.model,
     outcome: run.outcome,
     project: run.project,
@@ -86,7 +94,7 @@ function runView(
     stopDetail: stoppedFromConsole && run.outcome !== null ? stopDetail(run.outcome) : null,
     stoppedFromConsole,
     stopping,
-    task: run.task,
+    task,
     usedTokens: usageTotal({
       cacheReadTokens: run.cache_read_tokens,
       cacheWriteTokens: run.cache_write_tokens,
@@ -96,9 +104,12 @@ function runView(
   };
 }
 
-/** The running run as the console shows it, with what this process's registry knows of it. */
+/**
+ * The running run as the console shows it, with what this process's registry
+ * knows of it; null when nothing runs or the running run is not a groom run.
+ */
 const runningView = (running: RunningRun | null) =>
-  running === null
+  running === null || !isGroomRun(running.run)
     ? null
     : runView(running.run, {
         cancellable: running.held && !running.ending && !running.stopping && !running.stale,
@@ -156,13 +167,14 @@ function groomRefusal(refusal: RunRefusal): GroomRefusal {
       };
     }
     case 'busy': {
+      // A holder with no task is not a groom run, so the console names no holder.
       const { running } = refusal;
+      if (running === null || running.task === null) {
+        return { reason: 'busy', running: null };
+      }
       return {
         reason: 'busy',
-        running:
-          running === null
-            ? null
-            : { id: running.id, startedAt: new Date(running.startedAt), task: running.task },
+        running: { id: running.id, startedAt: new Date(running.startedAt), task: running.task },
       };
     }
     default: {
@@ -210,7 +222,7 @@ export function createAgentConsole(options: AgentConsoleOptions): AgentConsole {
 
   const lastRun = async (target: { project: string; task: string }) => {
     const run = await runs.lastEnded(target.task);
-    return run === undefined || run.project !== target.project
+    return run === undefined || run.project !== target.project || !isGroomRun(run)
       ? null
       : runView(run, { cancellable: false, stale: false, stopping: false });
   };

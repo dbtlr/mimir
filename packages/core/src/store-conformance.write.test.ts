@@ -255,6 +255,23 @@ for (const backend of backends) {
     expect((await store.loadProjects()).map((project) => project.pinned)).toEqual([false]);
   });
 
+  it('a project is born with its brief switch off, and updateProject turns it on and off', async () => {
+    const store = await fresh();
+    await base(store);
+    expect((await store.loadProjects()).map((project) => project.briefed)).toEqual([false]);
+
+    const on = await updateProject(store, 'MMR', { briefed: true });
+    expect(on.briefed).toBe(true);
+    // The switch is the only thing the patch touched.
+    expect(on.name).toBe('Mimir');
+    expect(on.pinned).toBe(false);
+    expect((await store.loadProjects()).map((project) => project.briefed)).toEqual([true]);
+
+    const off = await updateProject(store, 'MMR', { briefed: false });
+    expect(off.briefed).toBe(false);
+    expect((await store.loadProjects()).map((project) => project.briefed)).toEqual([false]);
+  });
+
   itOnSqlite(
     'a project remote is stored normalized, changes by update, and clears with null',
     async () => {

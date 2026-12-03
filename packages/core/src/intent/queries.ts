@@ -28,7 +28,6 @@ import type { ArtifactListQuery } from '../artifacts/store';
 import { dateFilterWindows } from '../dates';
 import type { DateFilter } from '../dates';
 import { requireDeliveryRef } from '../deliveries/intent';
-import { isDeliveryMember } from '../deliveries/membership';
 import type { DerivationSet } from '../derive';
 import {
   deriveSet,
@@ -43,7 +42,14 @@ import { notFound, projectNotFound, validation } from '../errors';
 import { canonicalSetOrder } from '../export';
 import { parseIdentity, renderArtifactRef, renderDeliveryRef, renderSeedRef } from '../ids';
 import type { Node } from '../model';
-import { isAwaiting, isBlocking, isOrphaned, isReady, isStale } from '../predicates';
+import {
+  isAwaiting,
+  isBlocking,
+  isNextCandidate,
+  isOrphaned,
+  isReady,
+  isStale,
+} from '../predicates';
 import { compileFilters } from '../query';
 import type { QueryRow } from '../query';
 import { deriveLede } from '../seeds/lede';
@@ -336,26 +342,18 @@ export async function nextTasks(
     .filter(
       (n) =>
         n.type === 'task' &&
-        (delivery === undefined
-          ? !isDeliveryMember(n, set.ws.deliveries.get(n.delivery ?? ''))
-          : n.delivery === delivery && isDeliveryMember(n, set.ws.deliveries.get(delivery))) &&
-        n.lifecycle === 'todo' &&
-        n.hold === 'none' &&
-        n.rank !== null &&
         !set.archivedProjects.has(n.project_id) &&
         (scopeId === undefined || n.project_id === scopeId) &&
         (matchesQ === undefined || matchesQ(n)) &&
         (opts.priority === undefined || n.priority === opts.priority) &&
-        (opts.size === undefined || n.size === opts.size),
+        (opts.size === undefined || n.size === opts.size) &&
+        isNextCandidate(set, n, delivery),
     )
     .toSorted(byProjectRank(set));
 
   const verdicts = opts.verdicts ?? [];
   const ready: Node[] = [];
   for (const row of candidates) {
-    if (!isReady(set, row)) {
-      continue;
-    }
     if (!passesVerdicts(set, row, verdicts)) {
       continue;
     }

@@ -305,6 +305,7 @@ export async function buildProjectView(
 ): Promise<NodeView> {
   const distribution = rootDistribution(set, project.key);
   const view: NodeView = {
+    briefed: project.briefed,
     createdAt: project.created_at,
     description: project.description,
     id: project.key,

@@ -166,6 +166,31 @@ describe('card', () => {
     expect(await agentConsole.card(TARGET)).toEqual({ state: 'unconfigured' });
   });
 
+  test('shows the last groom run and no running run while a brief run with no task holds the slot', async () => {
+    const { agentConsole } = console_({
+      lastEnded: runRow(),
+      status: {
+        ...READY,
+        running: {
+          ...NOT_HELD,
+          run: runRow({
+            ended_at: null,
+            kind: 'brief',
+            outcome: null,
+            state: 'running',
+            task: null,
+          }),
+          stale: false,
+        },
+      },
+    });
+    expect(await agentConsole.card(TARGET)).toMatchObject({
+      lastRun: RUN_VIEW,
+      running: null,
+      state: 'ready',
+    });
+  });
+
   test('reads unconfigured when the runtime is ready but reports no budget', async () => {
     const { agentConsole } = console_({ status: { ...READY, budget: null, model: null } });
     expect(await agentConsole.card(TARGET)).toEqual({ state: 'unconfigured' });
@@ -285,6 +310,26 @@ describe('activity', () => {
     expect(await agentConsole.activity()).toEqual({ running: null });
   });
 
+  test('reads no running run while a brief run with no task holds the slot', async () => {
+    const { agentConsole } = console_({
+      status: {
+        ...READY,
+        running: {
+          ...NOT_HELD,
+          run: runRow({
+            ended_at: null,
+            kind: 'brief',
+            outcome: null,
+            state: 'running',
+            task: null,
+          }),
+          stale: false,
+        },
+      },
+    });
+    expect(await agentConsole.activity()).toEqual({ running: null });
+  });
+
   test('reads no running run while agent runs are unconfigured, even with a row left running', async () => {
     const { agentConsole } = console_({
       status: {
@@ -400,6 +445,20 @@ describe('startGroom', () => {
   test.each(refusals)("reads the runner's $name refusal", async ({ reads, refusal }) => {
     const { agentConsole } = console_({ start: { started: false, ...refusal } });
     expect(await agentConsole.startGroom(TARGET)).toEqual({ refusal: reads, state: 'refused' });
+  });
+
+  test('reads a busy refusal held by a brief run with no task as a holder-less busy', async () => {
+    const { agentConsole } = console_({
+      start: {
+        reason: 'busy',
+        running: { id: 'run-2', startedAt: '2026-11-08T10:00:00.000Z', task: null },
+        started: false,
+      },
+    });
+    expect(await agentConsole.startGroom(TARGET)).toEqual({
+      refusal: { reason: 'busy', running: null },
+      state: 'refused',
+    });
   });
 
   test("passes the runner's other refusals through unchanged", async () => {

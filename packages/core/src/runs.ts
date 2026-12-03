@@ -26,7 +26,8 @@ export type RunUsage = {
 export type AdmitRun = {
   id: string;
   project: string;
-  task: string;
+  /** The task a run works on; null for a run that belongs to the project alone. A `groom` run requires one. */
+  task: string | null;
   kind: Run['kind'];
   trigger: Run['trigger'];
   runner: string;
@@ -269,6 +270,12 @@ export function createRunStore({
       assertStaleWindow(input.staleAfterMs);
       assertTokenCount('reservedTokens', input.reservedTokens);
       assertTokenCount('dailyTokens', input.budget.dailyTokens);
+      if (input.kind === 'groom' && input.task === null) {
+        throw validation('a groom run works on a task, so it needs a task');
+      }
+      if (input.kind === 'brief' && input.task !== null) {
+        throw validation('a brief run belongs to a project, so it takes no task');
+      }
       const since = instant(instantMs(input.budget.since));
       const at = instant();
       try {

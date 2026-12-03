@@ -8,11 +8,9 @@ import type { ParityBoard } from './testing/fixture';
 import { loomMcpSession } from './testing/mcp';
 
 /**
- * Every Engine method is claimed by a CLI command or MCP tool that runs through
- * it, and the console's `console.*` methods stay off both surfaces (ADR 0034,
- * decisions 6 and the 2026-10-18 refinements). The commands are read from the
- * Application's graph and the tools from a live MCP session, so a command added
- * without its Engine method named here fails.
+ * The Engine method inventory accounts for the CLI and MCP surfaces and the
+ * methods reserved for Engine callers. The commands come from the Application
+ * graph and the tools from a live MCP session (ADR 0034 decision 6).
  */
 
 /** One CLI command and/or MCP tool, and the Engine method(s) it runs through. */
@@ -160,13 +158,18 @@ test('every claimed CLI command and MCP tool is registered and runs through exis
   }
 });
 
-test('every Engine method is claimed by the CLI or MCP surface', () => {
-  const claimed = new Set(SURFACES.flatMap(({ methods }) => methods));
-  expect(Object.keys(engineSchemas).filter((method) => !claimed.has(method))).toEqual([]);
-});
+// The host serves this read for its brief run, and a development command prints it. It has no CLI command or MCP tool.
+const ENGINE_ONLY_METHODS = ['packedPage'] satisfies (keyof typeof engineSchemas)[];
 
 /** Spelling-blind form, so `node_work`, `nodeWork`, and `node-work` compare equal. */
 const flatName = (name: string): string => name.replaceAll(/[^a-z]/gi, '').toLowerCase();
+
+test('every Engine method is claimed by the CLI or MCP surface or reserved for Engine callers', () => {
+  const claimed = new Set(SURFACES.flatMap(({ methods }) => methods));
+  expect(Object.keys(engineSchemas).filter((method) => !claimed.has(method))).toEqual(
+    ENGINE_ONLY_METHODS,
+  );
+});
 
 /** Console views whose name a project-scoped flat method also carries. */
 const SHARED_CONSOLE_NAMES: ReadonlySet<string> = new Set(['overview', 'search']);

@@ -97,6 +97,7 @@ export type ProjectTable = {
   description: string | null;
   archived_at: string | null;
   pinned: Generated<Stored<boolean>>;
+  briefed: Generated<Stored<boolean>>;
   remote: string | null;
   last_seq: Generated<number>;
   last_artifact_seq: Generated<number>;
@@ -292,8 +293,9 @@ export type PushSubscriptionTable = {
 export type RunTable = {
   id: string;
   project: string;
-  task: string;
-  kind: 'groom';
+  /** Null for a run that belongs to a project, not a task (a `brief` run). */
+  task: string | null;
+  kind: 'groom' | 'brief';
   trigger: 'console' | 'schedule';
   state: 'running' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted';
   runner: string;

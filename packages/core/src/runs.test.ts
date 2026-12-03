@@ -278,6 +278,70 @@ describe.each([
     expect((await runs.admit(admission('r2'))).admitted).toBe(true);
   });
 
+  test('a brief run belongs to a project and no task: it is admitted, heartbeats, and closes', async () => {
+    const { advance, runs } = await fixture();
+    const admitted = await runs.admit({ ...admission('b1'), kind: 'brief', task: null });
+    expect(admitted).toMatchObject({
+      admitted: true,
+      run: { kind: 'brief', project: 'MMR', state: 'running', task: null },
+    });
+    advance(5_000);
+    expect(await runs.heartbeat('b1', 'host-a')).toBe('held');
+    expect(
+      await runs.close('b1', 'host-a', {
+        costEstimateUsd: null,
+        outcome: 'briefed',
+        state: 'succeeded',
+        usage: USAGE,
+        usageSettled: true,
+      }),
+    ).toBe('held');
+    expect(await runs.get('b1')).toMatchObject({ state: 'succeeded', task: null });
+  });
+
+  test('a groom run with no task is refused, and the slot stays free', async () => {
+    const { runs } = await fixture();
+    expect(await failureOf(runs.admit({ ...admission('g1'), task: null }))).toMatchObject({
+      code: 'validation',
+    });
+    expect(await runs.get('g1')).toBeUndefined();
+    expect((await runs.admit(admission('g2'))).admitted).toBe(true);
+  });
+
+  test('the database refuses a groom run with no task and a kind it does not know', async () => {
+    const { db } = await fixture();
+    const row = {
+      heartbeat_at: 'h',
+      id: 'x',
+      kind: 'brief',
+      model: 'm',
+      project: 'MMR',
+      reserved_tokens: 1,
+      runner: 'a',
+      started_at: 's',
+      state: 'failed',
+      task: null,
+      trigger: 'console',
+    } as const;
+    await db.insertInto('runs').values(row).execute();
+    expect(
+      await failureOf(
+        db
+          .insertInto('runs')
+          .values({ ...row, id: 'y', kind: 'groom' })
+          .execute(),
+      ),
+    ).toBeInstanceOf(Error);
+    expect(
+      await failureOf(
+        db
+          .insertInto('runs')
+          .values({ ...row, id: 'z', kind: 'x' as 'brief' })
+          .execute(),
+      ),
+    ).toBeInstanceOf(Error);
+  });
+
   test('the owner heartbeats, records usage, and closes with settled usage and cost', async () => {
     const { advance, runs } = await fixture();
     await runs.admit(admission('r1'));
@@ -641,6 +705,14 @@ describe.each([
 // on SQLite alone.
 describe('SQLite run validation', () => {
   const fixture = runsFixture({ dialect: sqliteDialect, open: createSqliteTestStore });
+
+  test('a brief run that names a task is refused, and no row is written', async () => {
+    const { runs } = await fixture();
+    expect(
+      await failureOf(runs.admit({ ...admission('b1'), kind: 'brief', task: 'MMR-7' })),
+    ).toMatchObject({ code: 'validation' });
+    expect(await runs.get('b1')).toBeUndefined();
+  });
 
   test('admit and recoverStale refuse a stale window that is not a finite number above zero and at most a day', async () => {
     const { runs } = await fixture();

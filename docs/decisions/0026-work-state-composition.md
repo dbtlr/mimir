@@ -18,7 +18,7 @@ to a brief whose rollup tax went unpaid. This is the substrate mismatch Mimir
 was founded on, resurfacing one layer up: a hand-maintained work-state section
 is a cached rollup, and a cached rollup is itself a sync surface (ADR 0001).
 
-The shape was settled in the MMR-318 arc (design-of-record: artifact MMR-a60);
+The shape was settled in the MMR-318 arc;
 this ADR records the decision rules.
 
 **Decision 1 — composition over synchronization.** Work state is composed into

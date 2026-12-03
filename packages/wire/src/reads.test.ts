@@ -222,6 +222,14 @@ const reads: { [K in ReadMethod]: ReadCase<K> } = {
     },
     input: () => ({ asOf: new Date('2100-01-01T00:00:00.000Z'), project: 'ENG' }),
   },
+  packedPage: {
+    check: (page) => {
+      expect(page.project).toBe('ENG');
+      expect(page.markdown).toContain(`#1 ${ids.ready} Ready read`);
+      expect(page.bytes).toBe(Buffer.byteLength(page.markdown));
+    },
+    input: () => ({ project: 'ENG', timeZone: 'America/New_York' }),
+  },
   projects: {
     check: (projects) => {
       expect(projects.map((project) => project.id)).toEqual(['ENG', 'OTH']);

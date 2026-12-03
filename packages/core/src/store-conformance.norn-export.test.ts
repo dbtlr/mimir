@@ -61,11 +61,12 @@ test('a v0.20 Norn export imports into the SQLite store and re-exports unchanged
       })),
       projects: document.projects.map((project) => ({
         ...project,
+        briefed: false,
         counters: { ...project.counters, decision: 0, delivery: 0 },
         pinned: false,
         remote: null,
       })),
-      schema_version: 15,
+      schema_version: 16,
       scratchpads: document.scratchpads.map((pad) => ({ ...pad, delivery: null })),
     };
     const reexported = await target.store.export();

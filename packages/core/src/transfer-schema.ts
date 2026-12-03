@@ -179,6 +179,8 @@ export const transferSchema = z.object({
     z
       .object({
         archived_at: nullableText,
+        // Absent before version 16 (MMR-863); the transform defaults it to off.
+        briefed: z.boolean().optional(),
         counters: z.object({
           artifact: integer,
           decision: integer.nonnegative().default(0),
@@ -199,6 +201,7 @@ export const transferSchema = z.object({
       })
       .transform((project) => ({
         ...project,
+        briefed: project.briefed ?? false,
         pinned: project.pinned ?? false,
         remote: project.remote ?? null,
       })),
@@ -222,6 +225,7 @@ export const transferSchema = z.object({
       z.literal(12),
       z.literal(13),
       z.literal(14),
+      z.literal(15),
       z.literal(STORE_EXPORT_SCHEMA_VERSION),
     ])
     .transform((): typeof STORE_EXPORT_SCHEMA_VERSION => STORE_EXPORT_SCHEMA_VERSION),

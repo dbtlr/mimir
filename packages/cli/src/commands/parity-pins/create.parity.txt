@@ -3,84 +3,84 @@ exit 0
 --- stdout
 | [ok] created project GAM
 --- state
-+ projects[GAM]: {"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
++ projects[GAM]: {"briefed":false,"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
 
 ### create argv: project Gamma --key GAM --yes
 exit 0
 --- stdout
 | [ok] created project GAM
 --- state
-+ projects[GAM]: {"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
++ projects[GAM]: {"briefed":false,"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
 
 ### create argv: project Gamma --key GAM -y -f json
 exit 0
 --- stdout
 | {"project":{"key":"GAM","name":"Gamma"}}
 --- state
-+ projects[GAM]: {"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
++ projects[GAM]: {"briefed":false,"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
 
 ### create argv: project Gamma --key GAM -y -f jsonl
 exit 0
 --- stdout
 | {"project":{"key":"GAM","name":"Gamma"}}
 --- state
-+ projects[GAM]: {"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
++ projects[GAM]: {"briefed":false,"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
 
 ### create argv: project Gamma --key GAM -y -f ids
 exit 0
 --- stdout
 | GAM
 --- state
-+ projects[GAM]: {"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
++ projects[GAM]: {"briefed":false,"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
 
 ### create argv: project --name Gamma --key GAM -y
 exit 0
 --- stdout
 | [ok] created project GAM
 --- state
-+ projects[GAM]: {"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
++ projects[GAM]: {"briefed":false,"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
 
 ### create argv: project Gamma --key GAM -y -f table
 exit 0
 --- stdout
 | [ok] created project GAM
 --- state
-+ projects[GAM]: {"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
++ projects[GAM]: {"briefed":false,"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
 
 ### create argv: project Gamma --key GAM -y --ascii
 exit 0
 --- stdout
 | [ok] created project GAM
 --- state
-+ projects[GAM]: {"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
++ projects[GAM]: {"briefed":false,"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
 
 ### create argv: project Gamma --key GAM -y (terminal)
 exit 0
 --- stdout
 | ␛[32m✓␛[39m created project GAM
 --- state
-+ projects[GAM]: {"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
++ projects[GAM]: {"briefed":false,"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
 
 ### create argv: project Gamma --key GAM -y --desc "The third board."
 exit 0
 --- stdout
 | [ok] created project GAM
 --- state
-+ projects[GAM]: {"createdAt":"2026-10-01T12:00:00.000Z","description":"The third board.","id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
++ projects[GAM]: {"briefed":false,"createdAt":"2026-10-01T12:00:00.000Z","description":"The third board.","id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
 
 ### create argv: project Gamma --key GAM -y --remote git@github.com:dbtlr/gamma.git
 exit 0
 --- stdout
 | [ok] created project GAM
 --- state
-+ projects[GAM]: {"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":"github.com/dbtlr/gamma","tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
++ projects[GAM]: {"briefed":false,"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":"github.com/dbtlr/gamma","tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
 
 ### create argv: project Gamma --key GAM -y -t one -t two
 exit 0
 --- stdout
 | [ok] created project GAM
 --- state
-+ projects[GAM]: {"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[{"createdAt":"2026-10-01T12:00:00.000Z","tag":"one"},{"createdAt":"2026-10-01T12:00:00.000Z","tag":"two"}],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
++ projects[GAM]: {"briefed":false,"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":null,"tags":[{"createdAt":"2026-10-01T12:00:00.000Z","tag":"one"},{"createdAt":"2026-10-01T12:00:00.000Z","tag":"two"}],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
 
 ### create argv: project Gamma --key GAM
 exit 2
@@ -215,7 +215,7 @@ exit 0
 --- stdout
 | [ok] created project GAM
 --- state
-+ projects[GAM]: {"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":"github.com/dbtlr/mimir","tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
++ projects[GAM]: {"briefed":false,"createdAt":"2026-10-01T12:00:00.000Z","description":null,"id":"GAM","parent":null,"pinned":false,"remote":"github.com/dbtlr/mimir","tags":[],"title":"Gamma","type":"project","updatedAt":"2026-10-01T12:00:00.000Z"}
 
 ### create argv: project Gamma -y
 exit 2

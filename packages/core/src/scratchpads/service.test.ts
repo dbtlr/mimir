@@ -47,6 +47,7 @@ async function harness() {
       Promise.resolve([
         {
           archived_at: null,
+          briefed: false,
           created_at: T0,
           description: null,
           key: 'MMR',
@@ -172,6 +173,7 @@ describe('ScratchpadService', () => {
       loadProjects: async () => [
         {
           archived_at: T0,
+          briefed: false,
           created_at: T0,
           description: null,
           key: 'ARC',
@@ -200,6 +202,7 @@ describe('ScratchpadService', () => {
       loadProjects: async () => [
         {
           archived_at: null,
+          briefed: false,
           created_at: T0,
           description: null,
           key: 'MMR',

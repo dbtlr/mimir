@@ -180,6 +180,7 @@ export function createSqlWriter(tx: Transaction<DB>, dialect: StoreDialect): Sto
       const timestamp = now();
       const project: Project = {
         archived_at: null,
+        briefed: false,
         created_at: timestamp,
         description: storedProse(row.description),
         key: row.key,
@@ -191,7 +192,11 @@ export function createSqlWriter(tx: Transaction<DB>, dialect: StoreDialect): Sto
       try {
         await tx
           .insertInto('project')
-          .values({ ...project, pinned: bool.encode(project.pinned) })
+          .values({
+            ...project,
+            briefed: bool.encode(project.briefed),
+            pinned: bool.encode(project.pinned),
+          })
           .execute();
       } catch (error) {
         // The verb fences duplicates first; a RAW writer call reaches the key,
@@ -344,9 +349,10 @@ export function createSqlWriter(tx: Transaction<DB>, dialect: StoreDialect): Sto
       if (!(await projectExists(key))) {
         throw invariant('the record vanished mid-transaction');
       }
-      const { pinned, ...rest } = patch;
+      const { briefed, pinned, ...rest } = patch;
       const columns: ProjectUpdate = {
         ...rest,
+        ...(briefed === undefined ? {} : { briefed: bool.encode(briefed) }),
         ...(pinned === undefined ? {} : { pinned: bool.encode(pinned) }),
       };
       if (Object.keys(columns).length === 0) {

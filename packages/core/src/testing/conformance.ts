@@ -242,7 +242,7 @@ export async function seedWorkingSet(store: Store): Promise<void> {
   await submitTask(store, prereq.id);
 
   await updateNode(store, initiative.id, { next: 'land the export, then the import' });
-  await updateProject(store, 'MMR', { next: 'ship the bridge', pinned: true });
+  await updateProject(store, 'MMR', { briefed: true, next: 'ship the bridge', pinned: true });
 
   // A PRESENT but EMPTY `## Next` — the section stored with no prose in it. The verbs cannot author it (blank text is refused and `null` clears), so it
   // goes through the writer directly, co-writing the stamp the write path
@@ -288,6 +288,8 @@ export async function seedWorkingSet(store: Store): Promise<void> {
 
   // Archived last: an archived project refuses further writes, and its archive
   // transition is the project-keyed `## History` row the export must carry.
+  // An archived project keeps its brief switch (MMR-863).
+  await updateProject(store, 'OPS', { briefed: true });
   await archiveProject(store, 'OPS');
 }
 

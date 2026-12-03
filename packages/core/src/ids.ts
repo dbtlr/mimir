@@ -29,10 +29,30 @@ export type Identity =
   | { kind: 'decision'; key: string; seq: number }
   | { kind: 'delivery'; key: string; seq: number };
 
+/** The key every id starts with, as pattern source: two to four uppercase letters. */
+export const ID_KEY_SOURCE = '[A-Z]{2,4}';
+
+/**
+ * The letter between the key and the sequence in each record kind's id; a
+ * node's id has none. The grammar's one list of record kinds: the patterns
+ * below are built from it, and so is the daily brief's matcher for ids in
+ * text, which adds the brief letter this list does not hold yet.
+ */
+export const RECORD_ID_LETTERS = {
+  artifact: 'a',
+  decision: 'q',
+  delivery: 'd',
+  seed: 's',
+} as const;
+
+const idPattern = (letter: string) => new RegExp(`^(${ID_KEY_SOURCE})-${letter}(\\d+)$`);
+
 const PROJECT_PATTERN = PROJECT_KEY_PATTERN;
-const NODE_PATTERN = /^([A-Z]{2,4})-(\d+)$/;
-const ARTIFACT_PATTERN = /^([A-Z]{2,4})-a(\d+)$/;
-const SEED_PATTERN = /^([A-Z]{2,4})-s(\d+)$/;
+const NODE_PATTERN = idPattern('');
+const ARTIFACT_PATTERN = idPattern(RECORD_ID_LETTERS.artifact);
+const SEED_PATTERN = idPattern(RECORD_ID_LETTERS.seed);
+const DECISION_PATTERN = idPattern(RECORD_ID_LETTERS.decision);
+const DELIVERY_PATTERN = idPattern(RECORD_ID_LETTERS.delivery);
 
 /** Render a project key + sequence as the external `KEY-seq` node id. */
 export function renderId(ref: NodeRef): string {
@@ -126,7 +146,7 @@ export function parseIdentity(token: string): Identity | null {
       return { key, kind: 'seed', seq: Number(seqText) };
     }
   }
-  const decision = /^([A-Z]{2,4})-q(\d+)$/.exec(token);
+  const decision = DECISION_PATTERN.exec(token);
   if (decision?.[1] !== undefined && decision[2] !== undefined) {
     return { key: decision[1], kind: 'decision', seq: Number(decision[2]) };
   }
@@ -147,7 +167,7 @@ export function renderDeliveryRef(ref: NodeRef): string {
 }
 /** Parse a delivery identity without treating it as a tree node. */
 export function parseDeliveryRef(id: string): NodeRef | null {
-  const match = /^([A-Z]{2,4})-d(\d+)$/.exec(id);
+  const match = DELIVERY_PATTERN.exec(id);
   const key = match?.[1];
   const seq = match?.[2];
   return key === undefined || seq === undefined ? null : { key, seq: Number(seq) };

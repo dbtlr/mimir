@@ -180,6 +180,7 @@ function fieldPairs(node: NodeView, p: Presentation): [string, string][] {
     ['target', node.target],
     ['open-ended', node.open_ended === true ? 'yes' : undefined],
     ['pinned', node.pinned === true ? 'yes' : undefined],
+    ['briefed', node.briefed === true ? 'yes' : undefined],
     ['remote', node.remote],
     ['external ref', node.externalRef],
     ['delivery', node.delivery],

@@ -36,6 +36,48 @@ test('update with pinned true pins a project and pinned false unpins it, as the 
   expect(await pinnedOf()).toBe(false);
 });
 
+test('update with briefed true turns a project brief on and briefed false turns it off', async () => {
+  const brief = async (): Promise<unknown> =>
+    ((await server.call('get', { id: 'MMR' })).structured as { briefed?: unknown }).briefed;
+  expect(await brief()).toBe(false);
+  expect((await server.call('update', { briefed: true, id: 'MMR' })).isError).toBe(false);
+  expect(await brief()).toBe(true);
+  const off = await server.call('update', { briefed: false, id: 'MMR' });
+  expect(off.isError, off.text).toBe(false);
+  expect(await brief()).toBe(false);
+});
+
+test.each([
+  ['name', 'Renamed'],
+  ['remote', 'git@example.com:mimir.git'],
+  ['direction', 'A new course.'],
+  ['desc', 'New prose.'],
+])('update with %s alone keeps the pin and the brief switch on', async (field, value) => {
+  await board.engine.updateProject({ briefed: true, id: 'MMR', pinned: true });
+  const updated = await server.call('update', { [field]: value, id: 'MMR' });
+  expect(updated.isError, updated.text).toBe(false);
+  const got = (await server.call('get', { id: 'MMR' })).structured as {
+    briefed?: unknown;
+    pinned?: unknown;
+  };
+  expect({ briefed: got.briefed, pinned: got.pinned }).toEqual({ briefed: true, pinned: true });
+});
+
+test('update with briefed true alone keeps the pin, and pinned true alone keeps the switch', async () => {
+  await board.engine.updateProject({ briefed: false, id: 'MMR', pinned: true });
+  expect((await server.call('update', { briefed: true, id: 'MMR' })).isError).toBe(false);
+  expect(await pinnedOf()).toBe(true);
+  await board.engine.updateProject({ briefed: true, id: 'MMR', pinned: false });
+  expect((await server.call('update', { id: 'MMR', pinned: true })).isError).toBe(false);
+  const got = (await server.call('get', { id: 'MMR' })).structured as { briefed?: unknown };
+  expect(got.briefed).toBe(true);
+});
+
+test('briefed true with not-briefed true is refused', async () => {
+  const both = await server.call('update', { briefed: true, id: 'MMR', 'not-briefed': true });
+  expect(both.isError).toBe(true);
+});
+
 test('pinned true with not-pinned true is refused', async () => {
   const both = await server.call('update', { id: 'MMR', 'not-pinned': true, pinned: true });
   expect(both.isError).toBe(true);
