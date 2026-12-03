@@ -175,7 +175,7 @@ Migration 0013 adds a `runs` table in both dialects:
 | `id` | Run id |
 | `project`, `task` | The record the run acts on |
 | `kind` | What the run does: `groom` first |
-| `trigger` | `console`; `schedule` is reserved for the daily briefing (MMR-442) |
+| `trigger` | `console`; `schedule` is reserved for the daily brief (MMR-442) |
 | `state` | `running`, `succeeded`, `failed`, `cancelled`, or `interrupted` |
 | `runner` | The host process instance that owns the run |
 | `heartbeat_at` | Updated by the owning runner while it runs |
@@ -357,7 +357,7 @@ for each published platform, amd64 and arm64.
   repository, so they do not follow a changed remote.
 - Updating the Agent SDK is a release-tested change: the guarantees above are
   re-checked before the pin moves.
-- The daily briefing (MMR-442) and the agent panel (MMR-443) build on this
+- The daily brief (MMR-442) and the agent panel (MMR-443) build on this
   runtime as new run kinds with their own run grants.
 
 ## Refinement (2026-11-06, MMR-631): the clone's git directory and a disposable work tree

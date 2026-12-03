@@ -1,5 +1,5 @@
 ---
-description: Canonical terms for Mimir’s client/host boundary, task session ownership, task lifecycle steps, and deliveries.
+description: Canonical terms for Mimir’s client/host boundary, task session ownership, task lifecycle steps, deliveries, and the daily brief.
 ---
 
 # Mimir glossary
@@ -11,7 +11,8 @@ This glossary defines the client and host boundary terms used in
 [ADR 0041](decisions/0041-agent-runtime-on-the-host.md), the task lifecycle
 terms used in [ADR 0001](decisions/0001-task-status-two-axes-derived-rollup.md),
 the delivery terms used in [ADR 0042](decisions/0042-the-delivery-record.md),
-and the decision record in [ADR 0043](decisions/0043-the-decision-record.md).
+the decision record in [ADR 0043](decisions/0043-the-decision-record.md), and
+the daily brief terms used in [ADR 0048](decisions/0048-the-daily-brief.md).
 
 **Host**: The Mimir server that serves the operator console and remote clients
 and owns their shared store.
@@ -33,10 +34,10 @@ the host's.
 
 **Worker session**: An optional distinct session entrusted with the whole task
 lifecycle. It owns implementation, task-state updates, review, and completion,
-and may delegate smaller pieces to helper agents. A main session working its
+and may delegate smaller parts to helper agents. A main session working its
 own task has no separate worker identity.
 
-**Helper agent**: An agent delegated a piece of a task by its responsible worker.
+**Helper agent**: An agent delegated a part of a task by its responsible worker.
 Its identity is not attached to the task.
 
 **Container**: A node that holds other work: a project, an initiative, or a
@@ -174,6 +175,54 @@ from the run a queued task is reserved for (ADR 0026), which is a session in an
 outside harness, and from a **delivery**.
 
 **Run grant**: The board access an agent run is given: the reads its kind
-needs within its project, and writes limited to its own task or to new records
-linked only to it, such as a planning artifact. An agent run reaches the board only through its run grant, never through the Engine directly. Not
+needs within its project, and any writes limited to its own task or to new
+records linked only to it, such as a planning artifact. An agent run reaches the board only through its run grant, never through the Engine directly. Not
 to be confused with a capability in ADR 0012's sense, a feature of the core.
+
+**Brief**: A project's dated set of up to four pieces, written once by the
+writer starting from the project's packed page, and replaced as the latest by
+the next one; older briefs stay on record. A brief with no pieces is valid. It is
+judgment over the board, not a record of its state
+([ADR 0048](decisions/0048-the-daily-brief.md)). Not the per-project
+knowledge documents [ADR 0026](decisions/0026-work-state-composition.md)
+calls briefs, whose work-state sections it retired; not a piece's `brief`
+field, which is that piece's few sentences; and not what an agent run is told,
+which the host's runner code also calls a run's brief.
+_Avoid_: daily briefing, digest, daily summary
+
+**Piece**: One observation in a brief that leads to one move: a lens, a
+one-sentence title, a few plain sentences, the records it cites, and an action
+prompt with its button label, or neither when it asks only for attention.
+
+**Lens**: The question a piece answers, one of seven fixed themes such as
+`momentum`, `forgotten`, or `outdated`. A piece's `theme` field holds it. Not
+the console's light or dark theme, and not a view of a project, which
+[ADR 0013](decisions/0013-ui-embedded-spa.md) also calls a lens.
+_Avoid_: category, piece type
+
+**Packed page**: One Markdown document that packs a project's board, capped by
+size, for an agent to read in one pass. It is derived each time it is read.
+Not a console page.
+_Avoid_: board dump, snapshot
+
+**Writer**: The agent the host runs to write a brief. It starts from the
+packed page in its prompt, may open records on the project's board read-only
+to check a claim, cannot write, and returns the brief as structured output.
+Which model it runs is a host setting.
+
+**Action prompt**: The text a piece offers as the first message of an agent
+thread. The operator reads it, and can edit it, before starting the thread.
+_Avoid_: action text, suggested task
+
+**Brief switch**: A project's on or off setting that decides whether the host
+writes briefs for it. It starts off.
+
+**Strip**: The line under a brief that counts what changed on its project
+between the previous brief's page time and this brief's, each count opening
+its list. A project's first brief has none.
+
+**Inbox**: A read the Engine serves and the console lists: for each active
+project, its latest brief that has pieces, while that brief is unread, newest
+first, so at most one per project. An unread brief is not part of the
+needs-you set and does not count toward the app badge.
+_Avoid_: brief feed, notifications

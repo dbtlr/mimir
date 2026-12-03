@@ -70,6 +70,7 @@ dogfooded CLI conventions are prior art that ADR 0009 adopts.
 | [0045](0045-operator-notifications.md)                            | Operator notifications — events from entries to the needs-you set  |
 | [0046](0046-console-primitives-on-ui-sdk.md)                     | The console builds on UI SDK primitives and a fixed set of patterns |
 | [0047](0047-below-1-0-a-feature-advances-the-minor.md)            | Below 1.0, a feature advances the minor (supersedes 0039's 0.x version rule) |
+| [0048](0048-the-daily-brief.md)                                   | The daily brief — agent-written judgment over a derived page (proposed) |
 
 Two maintained engineering references live beside this directory:
 [`docs/schema-reference.md`](../schema-reference.md) (the concrete model
