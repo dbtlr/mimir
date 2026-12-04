@@ -389,6 +389,8 @@ function consoleBindings(client: TRPCClient<EngineRouter>): ConsoleEngine {
       domainResult(client.console.briefChanges.query(input)),
     briefInbox: (input: ConsoleInput<'briefInbox'>) =>
       domainResult(client.console.briefInbox.query(input)),
+    briefRecords: (input: ConsoleInput<'briefRecords'>) =>
+      domainResult(client.console.briefRecords.query(input)),
     deliveryJournal: (input: ConsoleInput<'deliveryJournal'>) =>
       domainResult(client.console.deliveryJournal.query(input)),
     deliveryPage: (input: ConsoleInput<'deliveryPage'>) =>

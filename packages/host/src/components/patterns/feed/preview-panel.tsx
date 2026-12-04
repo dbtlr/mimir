@@ -332,6 +332,19 @@ function useHeaderPin({
 }
 
 /**
+ * Whether a preview has a block to show: a reason, a task's record, or a
+ * fact. One with none leaves the body out, so the drawer holds its header and
+ * Open alone.
+ */
+function hasBlocks(preview: Preview): boolean {
+  return (
+    preview.reason !== undefined ||
+    preview.record !== undefined ||
+    (preview.facts !== undefined && preview.facts.length > 0)
+  );
+}
+
+/**
  * The header, body, and footer of one record's preview. The scroller holds the
  * header and the body: pinned, it clips and only the body scrolls under the
  * header; unpinned (`headerPins`), it scrolls itself, header and body together.
@@ -356,6 +369,7 @@ function PreviewContent({
   useRestingBody({ body: scrolls, head: header, measure: measureRests });
   const { attach, scrolled, continues, overflows } = useScrollCue();
   const { action } = preview;
+  const blocks = hasBlocks(preview);
 
   useLayoutEffect(() => {
     attach(scrolls.current);
@@ -384,7 +398,11 @@ function PreviewContent({
             ref={header}
             // Unpinned, the header scrolls away itself: it casts no shadow on the body.
             data-scrolled={pinned && scrolled ? '' : undefined}
-            className="relative z-10 shrink-0 border-b border-line bg-well-850 pt-3 pr-14 pb-4 pl-5 transition-shadow data-scrolled:elevation-edge md:pt-7 md:pr-16 md:pb-5 md:pl-8"
+            className={cn(
+              'relative z-10 shrink-0 bg-well-850 pt-3 pr-14 pb-4 pl-5 transition-shadow data-scrolled:elevation-edge md:pt-7 md:pr-16 md:pb-5 md:pl-8',
+              // With no body, the footer's hairline is the only one under the header.
+              blocks && 'border-b border-line',
+            )}
           >
             <FeedStatusLine
               lead={preview.lead}
@@ -411,13 +429,15 @@ function PreviewContent({
               <CloseIcon className="size-5 md:size-4.5" />
             </button>
           </header>
-          <PreviewBody bodyRef={body} pinned={pinned} overflows={overflows}>
-            {preview.record === undefined ? (
-              <PreviewBlocks preview={preview} />
-            ) : (
-              preview.record((record) => <PreviewBlocks preview={preview} record={record} />)
-            )}
-          </PreviewBody>
+          {blocks && (
+            <PreviewBody bodyRef={body} pinned={pinned} overflows={overflows}>
+              {preview.record === undefined ? (
+                <PreviewBlocks preview={preview} />
+              ) : (
+                preview.record((record) => <PreviewBlocks preview={preview} record={record} />)
+              )}
+            </PreviewBody>
+          )}
         </div>
       </div>
       <div

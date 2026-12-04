@@ -5,6 +5,7 @@ import { briefEngineSchema } from './daily-brief';
 import { decisionViewSchema, decisionEngineSchema } from './decision';
 import { deliveryDetailEngineSchema, deliveryEngineSchema } from './delivery';
 import { engineViews, nodeRefSchema, nodeSchema } from './engine-views';
+import { NODE_TYPE_VALUES } from './enums';
 
 /** A work-page row tagged with the project it belongs to, as the review page lists them. */
 const tagged = <S extends z.ZodRawShape>(shape: S) => z.object({ ...shape, project: z.string() });
@@ -164,13 +165,15 @@ function briefChangeCount<P extends string, S extends z.ZodRawShape>(to: P, sear
  */
 export const consoleSchemas = {
   // The strip (ADR 0048): what changed on a brief's project after its predecessor's page
-  // time, through its own. A first brief has no strip (null); an unknown brief is not found.
+  // time, through its own, and when that predecessor was saved, which names it. A first
+  // brief has no strip (null); an unknown brief is not found.
   briefChanges: {
     input: z.strictObject({ id: z.string() }),
     kind: 'query',
     output: z
       .strictObject({
         previousBriefId: z.string(),
+        previousSavedAt: z.date(),
         seeds: briefChangeCount('/p/$key/seeds', {}),
         sessions: briefChangeCount('/p/$key/artifacts', { tag: z.literal('session_summary') }),
         tasks: briefChangeCount('/p/$key/tasks', { status: z.literal('done') }),
@@ -183,6 +186,24 @@ export const consoleSchemas = {
     input: z.strictObject({}),
     kind: 'query',
     output: z.array(briefEngineSchema),
+  },
+  // The records a brief's pieces cite (ADR 0048), once each in reading order: a record its
+  // project holds now reads its kind and title; any other id, including one whose project
+  // was archived, reads as missing. An unknown brief, or one on an archived project, is not found.
+  briefRecords: {
+    input: z.strictObject({ id: z.string() }),
+    kind: 'query',
+    output: z.array(
+      z.discriminatedUnion('state', [
+        z.strictObject({
+          id: z.string(),
+          kind: z.enum([...NODE_TYPE_VALUES, 'seed', 'artifact', 'delivery', 'decision']),
+          state: z.literal('found'),
+          title: z.string(),
+        }),
+        z.strictObject({ id: z.string(), state: z.literal('missing') }),
+      ]),
+    ),
   },
   // A delivery page's Journal tab: read only while the tab is open (MMR-816).
   deliveryJournal: {

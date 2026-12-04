@@ -366,8 +366,9 @@ the questions the operator asks. §4 is revised:
 - **Shipped is the last seven calendar days**, today included, in the
   caller's time zone (ADR 0029). It lists tasks done or abandoned in that
   window, newest first, grouped by day. An abandoned row shows its reason.
-  Releases and session summaries are not rows; the daily briefing (MMR-442)
-  covers what happened.
+  Releases and session summaries are not rows. (The MMR-868 refinement
+  revises this sentence's account of the daily brief: a brief is judgment,
+  not an account of what happened.)
 - **Going cold is every stale task in scope** (ADR 0019 §9), the same
   predicate as `?is=stale`, oldest first. It repeats rows shown in earlier
   sections so that it answers its own question: what has nobody touched in
@@ -1739,6 +1740,55 @@ Home's row a new preset. Two presets would list the groomed ready tasks, one
 of them also listing what To groom lists, and Up next would still have no
 door that matched its count.
 
+## Refinement (2026-12-04, MMR-868): a project page shows its daily brief
+
+A project's latest daily brief ([ADR 0048](0048-the-daily-brief.md)) reads
+on the project's page, on a tab of its own. ADR 0019's MMR-868 refinement
+holds its look and the shapes it adds.
+
+- **A project's tabs are _Work_, _Brief_, _Tasks_, _Seeds_, _Artifacts_,
+  and _Details_.** _Brief_ always shows: its header holds the project's
+  brief switch, the console's one place to turn it on. `/p/KEY?tab=brief`
+  opens it; Work stays the tab a project opens on.
+- **The tab shows the project's latest brief:** its pieces, each with its
+  lens, claim, support, and cited records, then the strip. It keeps the
+  brief it first showed: when a newer brief is saved while the tab is open,
+  the tab does not swap it in. A line under the meta says a newer brief was
+  written and links to its own page (`/p/KEY/bN`), and a phone keeps its
+  piece position.
+- **A brief's own page, `/p/KEY/bN`, reads that brief** with the same
+  reader and states, under the project's header with _Brief_ selected. When
+  it is not the project's latest, a line under its meta says so and links
+  to the tab ("An earlier brief. Read the latest brief"). Any other
+  spelling of the path (`/p/mmr/B004`) moves to it, a bare `/KEY-bN` moves
+  to it by grammar, as a bare node, seed, or artifact id does, and an
+  unknown brief, or a suffix off the grammar (`/p/KEY/board`), is not found.
+- **Showing a brief's pieces marks that brief read,** on the tab or its own
+  page, by the id of the brief shown (ADR 0048), so a brief saved after the
+  page loaded stays unread until the operator opens it. A brief with no pieces, or one that did not
+  load, is never marked. While the page is offline (§5) the mark is not
+  sent, and nothing waits to send it. While the latest brief has pieces and
+  is unread, the _Brief_ tab carries a dot on every tab of the project's
+  page.
+- **The switch writes `briefed` on the project** as soon as it flips.
+  Turning it off keeps the last brief on the tab. While the page is offline
+  (§5) the switch is disabled. A refused write returns it to the saved
+  position and says why in a polite line under it (ADR 0019's MMR-712
+  refinement).
+- **A cited ID opens its record in the preview drawer,** over the tab; a
+  record that no longer resolves (its project archived) stays listed
+  without a link.
+- **The strip counts what changed since the previous brief:** tasks
+  finished, sessions, and new seeds. Each count opens its list (the Tasks
+  list's finished tasks, the Artifacts list's session summaries, the Seeds
+  list) bounded to the brief's window, a zero count included. The strip
+  names the previous brief by the day it was written. A project's first
+  brief has no strip.
+- **The daily brief is judgment, not an account of what happened.** This
+  revises the Shipped rule's sentence above: the strip counts what changed
+  since the previous brief, the brief's writer reads recent session
+  summaries on its packed page, and nothing in the brief lists releases.
+
 ## Refinement (2026-12-04, MMR-869): the inbox at `/inbox`, and its door in the sidebar
 
 ADR 0048 places the inbox at `/inbox`, a top-level page beside `/needs-you`.
@@ -1753,10 +1803,11 @@ where it sits in the console and where its rows lead.
   the console has shown its pieces, and a row shows only the project and a
   count, so neither listing a brief nor following its row marks it. The
   page that shows the pieces sends the mark.
-- **A row opens its brief's page, `/p/KEY/bN`,** the brief's id split at
-  its hyphen under its project, as every record path is, so the link names
-  the brief the row listed even when a newer one was saved after the inbox
-  loaded (ADR 0048: every link to one brief names its id).
+- **A row opens its brief's page, `/p/KEY/bN`** (the MMR-868 refinement
+  above), the brief's id split at its hyphen under its project, as every
+  record path is, so the link names the brief the row listed even when a
+  newer one was saved after the inbox loaded (ADR 0048: every link to one
+  brief names its id).
 - **The sidebar's Inbox row is its first row after Jump to,** in the
   sidebar beside the page and in the navigation drawer, in the All projects
   and project contexts. Settings' sidebar lists Settings' pages and has no

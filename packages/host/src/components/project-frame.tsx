@@ -1,8 +1,9 @@
-import type { EngineNode } from '@mimir/contract';
+import type { EngineBrief, EngineNode } from '@mimir/contract';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
+import { latestBriefQuery } from '../api/brief-queries';
 import { isNotFound } from '../api/errors';
 import { projectQuery } from '../api/node-queries';
 import { connectivity } from '../lib/connectivity';
@@ -15,12 +16,19 @@ import { UnavailableProject } from './project-unavailable';
 import { Skeleton } from './ui/skeleton';
 import { ProjectHead, RecordColumn } from './work-page';
 
-/** A project page's tabs: Work and Details at `/p/KEY`, the rest its browsers. */
-export type ProjectTab = 'work' | 'tasks' | 'seeds' | 'artifacts' | 'details';
+/** A project page's tabs: Work, Brief, and Details at `/p/KEY`, the rest its browsers. */
+export type ProjectTab = 'work' | 'brief' | 'tasks' | 'seeds' | 'artifacts' | 'details';
+
+/** Whether a brief waits to be read: it has pieces and no read mark (ADR 0048). */
+export function briefUnread(brief: EngineBrief | null | undefined): boolean {
+  return brief != null && brief.pieces.length > 0 && brief.read_at === null;
+}
 
 /**
- * A project's tabs in order (ADR 0013, MMR-726 refinement): Work, Tasks,
- * Seeds, Artifacts, Details. Tasks hides while the project holds no task,
+ * A project's tabs in order (ADR 0013, MMR-726 and MMR-868 refinements): Work,
+ * Brief, Tasks, Seeds, Artifacts, Details. Brief always shows, since it holds
+ * the brief switch, and carries a dot while the latest brief is unread
+ * (`briefUnread`). Tasks hides while the project holds no task,
  * Seeds while it has none, and Artifacts while nothing is frozen to it;
  * Details always shows. The tab being shown always shows, and is the only one
  * while the project's record has not arrived. Seeds reads the record's seed
@@ -30,6 +38,7 @@ export type ProjectTab = 'work' | 'tasks' | 'seeds' | 'artifacts' | 'details';
 export function projectTabs(
   project: EngineNode | undefined,
   current: ProjectTab,
+  unread = false,
 ): RecordTab<ProjectTab>[] {
   // The leaf tally, not the rollup: the rollup counts roots and drops an idle open-ended one.
   const tasks = Object.values(project?.leafCounts ?? {}).some((count) => count > 0);
@@ -37,6 +46,7 @@ export function projectTabs(
   const seeds = project?.seedCounts ?? { open: 0, total: 0 };
   const all: (RecordTab<ProjectTab> & { shown: boolean })[] = [
     { label: 'Work', shown: project !== undefined, value: 'work' },
+    { label: 'Brief', shown: project !== undefined, unread, value: 'brief' },
     { label: 'Tasks', shown: tasks, value: 'tasks' },
     {
       count: seeds.open > 0 ? seeds.open : undefined,
@@ -98,6 +108,11 @@ export function ProjectFrame({
   // stop asking, so a retry or poll cannot swap the notice for the page.
   const archived = useArchivedProject(projectKey);
   const project = useQuery({ ...projectQuery(projectKey), enabled: archived === undefined });
+  // The Brief tab's dot; a miss only drops the dot, so it does not count toward connectivity.
+  const brief = useQuery({
+    ...latestBriefQuery(projectKey),
+    enabled: archived === undefined && project.data?.type === 'project',
+  });
   // A node id in the project segment (`/p/MMR-5/tasks`) names no project either.
   const notProject = project.data !== undefined && project.data.type !== 'project';
   const navigate = useNavigate();
@@ -113,6 +128,9 @@ export function ProjectFrame({
     switch (next) {
       case 'work': {
         return navigate({ params, to: '/p/$key' });
+      }
+      case 'brief': {
+        return navigate({ params, search: { tab: 'brief' }, to: '/p/$key' });
       }
       case 'details': {
         return navigate({ params, search: { tab: 'details' }, to: '/p/$key' });
@@ -147,7 +165,7 @@ export function ProjectFrame({
         )}
         <RecordTabs
           manual
-          tabs={projectTabs(project.data, tab)}
+          tabs={projectTabs(project.data, tab, briefUnread(brief.data))}
           value={tab}
           onSelect={(next) => void open(next)}
         >

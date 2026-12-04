@@ -1,21 +1,25 @@
 import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 
+import { latestBriefQuery } from '../api/brief-queries';
 import { doctorQuery } from '../api/browse-queries';
 import { projectQuery } from '../api/node-queries';
 import { ProjectDecisions } from '../components/decisions-walkthrough';
+import { BriefTab } from '../components/project-brief';
 import { ProjectFrame } from '../components/project-frame';
 import { ContainerDetails, WorkTab } from '../components/work-page';
+import { connectivity } from '../lib/connectivity';
 import { useRememberRecord } from '../lib/recent-records';
 import { useArchivedProject } from '../lib/use-archived-project';
 import { projectRoute } from '../router';
 
 /**
- * `/p/$key` — the project's Work and Details tabs (ADR 0013, MMR-467,
- * MMR-726, and MMR-727 refinements) inside the project's frame, which owns
- * the header, the tab row, and the unavailable and offline states. Work is
- * Home's page scoped to the project, its Record health findings one of the
- * spare-minute rows; `?tab=details` the Direction, the description, and the
- * dates.
+ * `/p/$key` — the project's Work, Brief, and Details tabs (ADR 0013, MMR-467,
+ * MMR-726, MMR-727, and MMR-868 refinements) inside the project's frame, which
+ * owns the header, the tab row, and the unavailable and offline states. Work
+ * is Home's page scoped to the project, its Record health findings one of the
+ * spare-minute rows; `?tab=brief` the latest daily brief and its switch;
+ * `?tab=details` the Direction, the description, and the dates.
  */
 export function ProjectPage() {
   const { key } = projectRoute.useParams();
@@ -32,22 +36,36 @@ export function ProjectPage() {
       ? { id: key, kind: 'project', project: key, title: project.data.title }
       : undefined,
   );
-  const details = tab === 'details';
+  // The Brief tab's own read counts toward the page's connectivity while it shows.
+  const brief = useQuery({
+    ...latestBriefQuery(key),
+    enabled: archived === undefined && tab === 'brief',
+  });
   const offline = project.isError;
 
+  let content: ReactNode;
+  if (project.data === undefined) {
+    content = undefined;
+  } else if (tab === 'details') {
+    content = <ContainerDetails record={project.data} />;
+  } else if (tab === 'brief') {
+    content = (
+      <BriefTab
+        key={project.data.id}
+        project={project.data}
+        offline={connectivity([project, brief]).offline}
+      />
+    );
+  } else {
+    content = (
+      <WorkTab record={project.data} findings={health.data?.finding_total ?? 0} offline={offline} />
+    );
+  }
+
   return (
-    <ProjectFrame projectKey={key} tab={details ? 'details' : 'work'} reads={[]}>
+    <ProjectFrame projectKey={key} tab={tab ?? 'work'} reads={tab === 'brief' ? [brief] : []}>
       {mode === 'decisions' && <ProjectDecisions key={key} projectKey={key} />}
-      {project.data !== undefined &&
-        (details ? (
-          <ContainerDetails record={project.data} />
-        ) : (
-          <WorkTab
-            record={project.data}
-            findings={health.data?.finding_total ?? 0}
-            offline={offline}
-          />
-        ))}
+      {content}
     </ProjectFrame>
   );
 }

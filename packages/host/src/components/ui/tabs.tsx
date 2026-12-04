@@ -78,6 +78,20 @@ export function TabsCount({ className, ...props }: ComponentProps<'span'>) {
   return <span className={cn('text-meta font-normal text-ink-dim', className)} {...props} />;
 }
 
+/**
+ * A tab's unread mark (a project's Brief, ADR 0019 MMR-868): a 7 accent dot,
+ * which the tab's 6 gap sets after the label, named "unread" for assistive
+ * technology.
+ */
+export function TabsUnread() {
+  return (
+    <span data-slot="tabs-unread" className="inline-flex items-center">
+      <span aria-hidden className="size-[7px] rounded-full bg-accent" />
+      <span className="sr-only">unread</span>
+    </span>
+  );
+}
+
 export function TabsPanel({ className, ...props }: ComponentProps<typeof SdkTabsPanel>) {
   return (
     <SdkTabsPanel

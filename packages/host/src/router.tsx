@@ -16,6 +16,9 @@ import {
   artifactLink,
   artifactPath,
   bareIdRedirect,
+  briefIdOf,
+  briefLink,
+  briefPath,
   canonicalProjectKey,
   seedIdOf,
   seedLink,
@@ -36,7 +39,8 @@ import type { T3CallbackReason } from './server/t3-states';
  * project, `/p/KEY` the project's page, `/p/KEY/tasks` (and `/seeds`,
  * `/artifacts`) its browsers,
  * `/p/KEY/417` a work node's page, `/p/KEY/s41` a seed's page, `/p/KEY/a219`
- * an artifact's page, and `/inbox` the unread briefs. The board view is retired (MMR-487). Typed search params
+ * an artifact's page, `/p/KEY/b4` a daily brief's page, and `/inbox` the
+ * unread briefs. The board view is retired (MMR-487). Typed search params
  * carry that contract in the type system.
  */
 
@@ -130,15 +134,18 @@ const validateDecisionsSearch = (search: Record<string, unknown>): DecisionsSear
   mode: search.mode === 'decisions' ? 'decisions' : undefined,
 });
 
+/** The tabs a URL can name at `/p/KEY`; Work, the first, takes no parameter. */
+const PROJECT_TABS = ['brief', 'details'] as const;
+
 export type ProjectSearch = DecisionsSearch & {
-  /** The project's tab at `/p/KEY`; absent = Work. Only `details` is carried (MMR-726). */
-  tab?: 'details';
+  /** The project's tab at `/p/KEY`; absent = Work (MMR-726, MMR-868). */
+  tab?: (typeof PROJECT_TABS)[number];
 };
 
 /**
  * A project's own page: what it is, where it is headed, and what it holds.
- * `?tab=details` opens its Details tab; its other tabs besides Work are the
- * browsers below. Any other `tab` drops.
+ * `?tab=brief` opens its daily brief and `?tab=details` its Details tab; its
+ * other tabs besides Work are the browsers below. Any other `tab` drops.
  */
 export const projectRoute = createRoute({
   beforeLoad: ({ params }) => {
@@ -152,7 +159,7 @@ export const projectRoute = createRoute({
   path: '/p/$key',
   validateSearch: (search: Record<string, unknown>): ProjectSearch => ({
     ...validateDecisionsSearch(search),
-    tab: search.tab === 'details' ? 'details' : undefined,
+    tab: PROJECT_TABS.find((tab) => tab === search.tab),
   }),
 });
 
@@ -192,10 +199,13 @@ export const nodeRoute = createRoute({
  * or undefined when the key or suffix is off the grammar and the page shows
  * not-found.
  */
-function lettered(key: string, letter: 's' | 'a' | 'd', seq: string): string | undefined {
+function lettered(key: string, letter: 's' | 'a' | 'd' | 'b', seq: string): string | undefined {
   const bare = seq.replace(/^0+(?=\d)/, '');
   if (letter === 'd') {
     return deliveryIdOf(key, bare);
+  }
+  if (letter === 'b') {
+    return briefIdOf(key, bare);
   }
   return letter === 's' ? seedIdOf(key, bare) : artifactIdOf(key, bare);
 }
@@ -232,6 +242,27 @@ export const deliveryRoute = createRoute({
     ...validateDecisionsSearch(search),
     tab: DELIVERY_TABS.find((tab) => tab === search.tab),
   }),
+});
+
+/**
+ * A daily brief's page (ADR 0048): the brief id split at its hyphen (`MMR-b4`
+ * → `/p/MMR/b4`), under its project's frame with the Brief tab selected. Any
+ * other spelling (`B004`) moves to it. It takes no search parameters.
+ */
+export const briefRoute = createRoute({
+  beforeLoad: ({ params, location }) => {
+    const id = lettered(params.key, 'b', params.seq);
+    if (id !== undefined && location.pathname !== briefPath(id)) {
+      // oxlint-disable-next-line typescript/only-throw-error -- the router's redirect contract
+      throw redirect({ ...briefLink(id), replace: true });
+    }
+  },
+  component: lazyRouteComponent(
+    warmable(async () => import('./routes/brief')),
+    'BriefPage',
+  ),
+  getParentRoute: () => rootRoute,
+  path: '/p/$key/b{$seq}',
 });
 
 /** The tabs a URL can name on a seed's page; Work, the first, takes no parameter. */
@@ -338,7 +369,7 @@ function textParam(value: unknown): string | undefined {
  * The three browsers sit under their project (ADR 0013, MMR-492 refinement):
  * `/p/KEY/tasks`, `/p/KEY/seeds`, `/p/KEY/artifacts`. These are the view
  * segments the record grammar reserves — a record suffix is all digits or
- * `s`/`a` plus digits — and a static segment outranks the `$seq` param, so
+ * `s`/`a`/`d`/`b` plus digits — and a static segment outranks the `$seq` param, so
  * `/p/KEY/tasks` never reaches a record page. The path names the project, so
  * the search carries filters only.
  */
@@ -646,6 +677,7 @@ export const consoleRoutes = [
   nodeRoute,
   seedRoute,
   deliveryRoute,
+  briefRoute,
   artifactRoute,
   artifactsRoute,
   seedsRoute,

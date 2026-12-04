@@ -14,6 +14,7 @@ import type { ConsoleEngine, Engine, EngineInput, Scratchpad } from '@mimir/cont
 import { addItem, checkItem, dropItem } from './checklist/intent';
 import { briefChangesOf } from './daily-brief/changes';
 import { briefInbox, getBrief, latestBrief, markBriefRead, saveBrief } from './daily-brief/intent';
+import { briefRecordsOf } from './daily-brief/records';
 import { decide, decisions, getDecision, updateDecision, answerDecision } from './decisions/intent';
 import {
   addLimitation,
@@ -643,6 +644,10 @@ function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngin
     async briefInbox(input) {
       parseEngineInput(consoleSchemas.briefInbox.input, input);
       return (await briefInbox(store)).map(decodeBrief);
+    },
+    briefRecords(input) {
+      const { id } = parseEngineInput(consoleSchemas.briefRecords.input, input);
+      return briefRecordsOf(store, id);
     },
     async deliveryJournal(input) {
       return deliveryJournalOf(

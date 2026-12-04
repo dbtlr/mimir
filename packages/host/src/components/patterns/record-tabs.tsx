@@ -1,9 +1,17 @@
 import type { ReactNode } from 'react';
 
-import { Tabs, TabsCount, TabsList, TabsPanel, TabsTab } from '../ui/tabs';
+import { Tabs, TabsCount, TabsList, TabsPanel, TabsTab, TabsUnread } from '../ui/tabs';
 
-/** One of a record page's tabs: its value, its label, and an optional count. */
-export type RecordTab<T extends string> = { value: T; label: string; count?: number };
+/**
+ * One of a record page's tabs: its value, its label, an optional count, and
+ * whether it holds something unread (a project's Brief, MMR-868).
+ */
+export type RecordTab<T extends string> = {
+  value: T;
+  label: string;
+  count?: number;
+  unread?: boolean;
+};
 
 /**
  * A record page's tabs under its header (ADR 0013 and ADR 0019, MMR-726): the
@@ -43,6 +51,7 @@ export function RecordTabs<T extends string>({
           <TabsTab key={tab.value} value={tab.value}>
             {tab.label}{' '}
             {tab.count !== undefined && <TabsCount>{tab.count.toLocaleString('en-US')}</TabsCount>}
+            {tab.unread === true && <TabsUnread />}
           </TabsTab>
         ))}
       </TabsList>

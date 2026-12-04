@@ -3647,6 +3647,126 @@ happen:
   colour; the drawer's scrim is the overlay scrim's colour at a lower
   strength.
 
+## Refinement (2026-12-04, MMR-868): the brief reader, the margin citation list, and the paged reader
+
+A project's daily brief ([ADR 0048](0048-the-daily-brief.md)) reads on its
+own tab of the project page (ADR 0013's MMR-868 refinement). The operator
+picked variant B, "The brief has its own tab, read like a short paper", from
+three mocks, after a design review. Two shapes the pattern set did not hold
+come with it, the **margin citation list** and the **paged reader**, and the
+Walkthrough's segmented bar gains a neutral tone.
+
+### The brief on a desktop
+
+- **The tab reads as one column.** Its header holds the brief's name
+  ("Thursday's brief", 21 / 28, 700, `ink-bright`) over a meta line that says
+  when and by which model it was written, and from the board as it stood
+  when (13 / 20 `ink-dim`). The brief switch sits at the header's right.
+- **A piece is a claim and its support.** Its lens leads, the lens's 16 glyph
+  in `ink-dim` 8 before its name (13 / 20, 600, `ink-bright`). The claim is
+  21 / 28, 700, `ink-bright`, 8 below. Its support is reading type, 16 / 25
+  `ink` with `text-wrap: pretty`, 12 below, on a measure of 600 at most.
+  Pieces are 28 apart vertically, with a `line` hairline between them and
+  under the header.
+- **The strip closes the tab,** under a hairline: "Since Wednesday's brief:"
+  in 13 / 20 `ink-dim`, naming the previous brief by the day it was
+  written, then each count, zero included, as an underlined
+  `accent-foreground` link, 500, whose hit area is 36 tall from 768 and 44
+  on a phone. A project's first brief has no strip.
+- **The brief switch follows the Switch's rule** (the MMR-712 refinement):
+  a refused write returns it to the saved position and says why in a polite
+  line under it. It is disabled while the page is offline.
+
+### The margin citation list
+
+The records a piece rests on, beside it. It is the brief's own block, and
+any later page that shows cited records beside prose uses it.
+
+- **From 768 up it is a 240 margin** 48 right of the piece, behind a `line`
+  rule on its left with 16 inside it. "Rests on" heads it (13 / 20
+  `ink-dim`). Each record is a row 6 above and below: its ID in mono,
+  `accent-foreground` and underlined, over its title in 13 / 20 `ink`,
+  clamped to two lines. The row runs to the rule, so its focus ring clears
+  the ID.
+- **On a phone it follows the support,** 20 below, as rows 44 tall at least
+  with a `line` hairline above each: the ID in an 80 column, the title
+  beside it, clamped to two lines.
+- **It shows four records from 768 and three on a phone;** the rest wait
+  behind the feed's disclosure ("3 more records", `ShowMoreButton` with
+  `expanded`), which opens them in place.
+- **An ID opens its record in the preview drawer** (the MMR-873
+  refinement), and the drawer's Open leads to the record's page. A task's,
+  phase's, or initiative's preview leads with its status and any other
+  record's with its kind ("Artifact"). A task's preview reads its record, as
+  a feed card's does, and a seed's is the seed's own preview; a record with
+  no preview block of its own shows its head and Open. The row is the target,
+  the ID and the title together, with the ring on `:focus-visible` and the
+  title's ink stepping to `ink-bright` under the pointer.
+- **A record that no longer resolves stays listed.** Its ID is plain mono
+  `ink-dim`, not a link, and "No longer on the board" stands in its title's
+  place, 13 / 20 `ink-dim`. A record the read has not answered yet shows
+  its ID and a skeleton title.
+
+### The paged reader
+
+A phone reads a brief one piece to a screen.
+
+- **Under the tab's header, a meta and position row:** the brief's day and
+  time ("Thursday, written 07:02"), and "1 of 4" at the right, its index
+  600 `ink-bright` and tabular. The position is a polite live region.
+- **The Walkthrough's segmented bar follows, in its neutral tone:** done
+  pieces in `ink-bright` at 55%, the current one in `ink-bright`, the ones
+  ahead in `line-bright`. It sits 4 under the row and 16 above the piece.
+- **A bar pins to the bottom of the scroller** on every piece, a short one
+  included, `well-850` with a `line` hairline over it, 12 inside: Previous (44 square) and Next (44 square)
+  around the piece's outline action, which wraps its label in the bar. A
+  piece with no action keeps its arrows in place, and a one-piece brief
+  shows no bar and no arrows. The bar sits after the content, so the last
+  piece's records and the strip clear it when the page has scrolled to its
+  end, and a control the page scrolls to, such as a citation focused from
+  the keyboard, stops above it with its ring. An arrow at an end is `aria-disabled` with the deck's end look, so
+  focus never drops.
+- **Turning a piece** shows the next one at the top of the reader, scrolling
+  the page up to the meta row when it had passed it.
+- **On a phone the strip follows the last piece.**
+
+### The brief's states
+
+- **No brief yet:** with the switch on, "The first brief is written
+  tomorrow morning."; with it off, "Daily briefs are off. Turn the switch
+  on to get a brief each morning." Both 14 / 23 `ink`.
+- **A brief with no pieces:** its meta line, then "Nothing on the board
+  stood out this morning." (or "on Thursday" when it was not written
+  today), then the strip. With the switch off, the note below heads it.
+- **The switch off with a brief:** "Daily briefs are off. The last brief
+  stays below." over the full reader.
+- **A failed run:** the state banner (the MMR-728 refinement), its dot
+  `status-blocked`, says the morning's brief did not finish and why, over
+  the last good brief in the full reader.
+- **An earlier brief on its own page** (`/p/KEY/bN`, not the latest):
+  "An earlier brief. Read the latest brief" in 13 / 20 `ink-dim` under the
+  meta line, 16 under the switch row on a phone, its link
+  `accent-foreground`, 500, underlined.
+- **A newer brief on the tab:** the tab keeps the brief it first showed
+  (ADR 0013's MMR-868 refinement), and "A newer brief was written. Read
+  the new brief" (or "A brief was written." when the tab showed none) sits
+  where the earlier brief's line does, its link to the newer brief's page.
+- **The tab's unread dot** is a 7 `accent` dot 6 after the tab's label,
+  while the project's latest brief has pieces and is unread. It carries
+  the word "unread" for assistive technology.
+
+### Considered and rejected
+
+- **Citation chips under a piece** (variants A and C): bare IDs in pills
+  said nothing until opened. The margin shows each record's title.
+- **The brief as a feed section on Work** (variant A), and **a digest on
+  Work with the brief on its own page** (variant C): the operator picked
+  the tab.
+- **A swipe to turn a piece:** the Needs you deck's swipe track lays its
+  slides side by side, so a short piece would take the tallest piece's
+  height. Previous and Next turn a piece; a swipe can follow when a track
+  pages slides of their own heights.
+
 ## Refinement (2026-12-04, MMR-869): the inbox is a framed Row group with a detail line
 
 The inbox (ADR 0048; ADR 0013, MMR-869 refinement) is built from the design

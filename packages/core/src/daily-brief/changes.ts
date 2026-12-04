@@ -15,7 +15,10 @@ export function changeWindow(previousPage: string, page: string): ChangeWindow {
   return { atOrAfter: new Date(Date.parse(previousPage) + 1).toISOString(), atOrBefore: page };
 }
 
-/** The strip under brief `id`: its counts and the lists they open, or null for a first brief. */
+/**
+ * The strip under brief `id`: its counts and the lists they open, and its
+ * predecessor's id and save time; null for a first brief.
+ */
 export async function briefChangesOf(
   store: Store,
   id: string,
@@ -30,6 +33,7 @@ export async function briefChangesOf(
   const params = { key: brief.project_key };
   return {
     previousBriefId: previous.id,
+    previousSavedAt: new Date(previous.saved_at),
     seeds: { count: seeds, target: { params, search: dates, to: '/p/$key/seeds' } },
     sessions: {
       count: sessions,

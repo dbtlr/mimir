@@ -107,6 +107,15 @@ beforeAll(async () => {
   }
 });
 
+/** When each predecessor the tests name was saved, as the fixture saves it. */
+const SAVED_AT: Record<string, string> = {
+  'BRD-b1': '2026-02-28T08:05:00.000Z',
+  'BRD-b2': '2026-03-01T08:05:00.000Z',
+  'GAP-b1': '2026-02-28T08:05:00.000Z',
+  'OOO-b1': '2026-03-03T08:05:00.000Z',
+  'OOO-b2': '2026-03-03T08:06:00.000Z',
+};
+
 function changes(
   key: string,
   previousBriefId: string,
@@ -118,6 +127,7 @@ function changes(
   const dates = { atOrAfter, atOrBefore };
   return {
     previousBriefId,
+    previousSavedAt: new Date(SAVED_AT[previousBriefId] ?? ''),
     seeds: { count: counts.seeds, target: { params, search: dates, to: '/p/$key/seeds' } },
     sessions: {
       count: counts.sessions,

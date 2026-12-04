@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
 
 import { seedsQuery } from '../api/browse-queries';
 import type { EngineSeed } from '../api/browse-queries';
@@ -10,8 +9,6 @@ import { BrowserSearch } from '../components/browser-list';
 import { FeedCard } from '../components/patterns/feed/card';
 import { CardGrid } from '../components/patterns/feed/card-grid';
 import { FeedPreview } from '../components/patterns/feed/feed-preview';
-import { PreviewRelation } from '../components/patterns/feed/preview-panel';
-import type { Preview } from '../components/patterns/feed/preview-panel';
 import { Quiet } from '../components/patterns/feed/quiet';
 import {
   CountLineAction,
@@ -26,10 +23,10 @@ import { ProjectFrame } from '../components/project-frame';
 import { useSeedCapture } from '../components/seed-capture';
 import { SeedFilterSheet } from '../components/seed-filter-sheet';
 import { SeedKindChip } from '../components/seed-kind-chip';
+import { origin, seedDetail, seedPreview } from '../components/seed-preview';
 import { PlusIcon } from '../components/ui/icons';
 import { Skeleton } from '../components/ui/skeleton';
 import { dateBoundChips } from '../lib/date-bound-chips';
-import { seedLink } from '../lib/record-url';
 import { SEED_LANE_LABEL, groupSeedsByLane, laneOf } from '../lib/seed-lanes';
 import {
   SEED_SHOW_LABEL,
@@ -39,7 +36,7 @@ import {
   seedsMatching,
 } from '../lib/seed-list';
 import type { SeedListSearch, SeedShow } from '../lib/seed-list';
-import { ago, relativeTime } from '../lib/time';
+import { relativeTime } from '../lib/time';
 import { useSearchText } from '../lib/use-search-text';
 import { seedsRoute } from '../router';
 
@@ -50,85 +47,6 @@ const EMPTY_VIEW: Record<SeedShow, string> = {
   settled: 'Nothing has settled yet.',
   'to-triage': 'Nothing to triage. Every seed has a lane.',
 };
-
-/** "from FLT": where a seed was filed, when that is another project. */
-function origin(seed: EngineSeed): ReactNode {
-  return seed.requester !== null && seed.requester !== seed.project ? (
-    <span>
-      from <span className="font-mono">{seed.requester}</span>
-    </span>
-  ) : undefined;
-}
-
-/** The IDs a seed spawned, in mono, comma separated. */
-function spawnedIds(seed: EngineSeed): ReactNode {
-  return seed.spawned.map((id, i) => (
-    <span key={id}>
-      {i > 0 && ', '}
-      <span className="font-mono">{id}</span>
-    </span>
-  ));
-}
-
-/**
- * Where a seed's spawned work stands, the card's detail line: "MMR-699 is
- * done" for a seed ready to resolve, "Became MMR-456" for a promoted one,
- * and the outcome of a settled one.
- */
-function seedDetail(seed: EngineSeed): ReactNode {
-  switch (laneOf(seed)) {
-    case 'ready': {
-      return (
-        <>
-          {spawnedIds(seed)} {seed.spawned.length === 1 ? 'is' : 'are'} done
-        </>
-      );
-    }
-    case 'promoted': {
-      return seed.spawned.length === 0 ? undefined : <>Became {spawnedIds(seed)}</>;
-    }
-    case 'settled': {
-      return seed.lifecycle === 'rejected' ? 'Rejected' : 'Resolved';
-    }
-    case 'untriaged':
-    case 'parked': {
-      return undefined;
-    }
-    default: {
-      return undefined;
-    }
-  }
-}
-
-/** A seed's preview: its lane and when it was filed, its lede, and the work it became. */
-function seedPreview(seed: EngineSeed): Preview {
-  const lane = laneOf(seed);
-  const standing = lane === 'settled' ? seedDetail(seed) : SEED_LANE_LABEL[lane];
-  const facts =
-    seed.spawned.length === 0
-      ? []
-      : [
-          {
-            label: 'Became',
-            value: seed.spawned.map((id) => <PreviewRelation key={id} id={id} />),
-          },
-        ];
-  return {
-    age: relativeTime(seed.createdAt),
-    facts,
-    id: seed.id,
-    lead: <SeedKindChip kind={seed.kind} />,
-    open: seedLink(seed.id),
-    project: origin(seed),
-    reason: (
-      <>
-        <b>{standing}.</b> Filed {ago(seed.createdAt)}.
-      </>
-    ),
-    text: seed.lede === null || seed.lede === undefined || seed.lede === '' ? undefined : seed.lede,
-    title: seed.title,
-  };
-}
 
 /** A seed as a feed card: its kind, ID, origin, and age, the title, and where its work stands. */
 function SeedCard({ seed }: { seed: EngineSeed }) {

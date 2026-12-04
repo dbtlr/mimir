@@ -9,6 +9,7 @@ import { canonicalStringOrder } from '../export';
 import { isCanonicalInstant, now } from '../time';
 import { insertBatched } from './batch';
 import { countBriefChanges } from './brief-changes';
+import { loadCitedRecords } from './brief-records';
 import type { StoreDialect } from './dialect';
 import type { BriefTable, DB, Executor } from './schema';
 
@@ -53,6 +54,7 @@ async function loadRow(ex: Executor, id: string): Promise<BriefTable | undefined
 export function createSqlBriefStore(db: Kysely<DB>, dialect: StoreDialect): BriefStore {
   return {
     changes: (project, window) => countBriefChanges(db, dialect, project, window),
+    cited: (ids) => loadCitedRecords(db, dialect, ids),
     inbox: () =>
       dialect.snapshot(db, async (tx) => {
         // The newest brief with pieces is the project's inbox candidate: an

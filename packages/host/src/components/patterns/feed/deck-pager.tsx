@@ -15,8 +15,11 @@ import { deckRange } from './deck-model';
 /** Which way an arrow turns the deck. */
 export type DeckTurn = -1 | 1;
 
-/** One arrow: 44 square on a phone and 36 from `md`, edged in ink-dim on the page's ground. */
-function PagerArrow({
+/**
+ * One arrow: 44 square on a phone and 36 from `md`, edged in ink-dim on the
+ * page's ground. The paged reader's bar (a project's brief, MMR-868) uses it too.
+ */
+export function PagerArrow({
   turn,
   label,
   atEnd,
