@@ -213,7 +213,12 @@ export type RunOutcome = {
   outcome: string;
   usage: RunUsage;
   usageSettled: boolean;
+  /** The brief a brief run saved, and how many pieces it has; absent when it saved none. */
+  brief?: SavedBrief;
 };
+
+/** A saved brief's id and its piece count, which the morning pass counts (MMR-872). */
+export type SavedBrief = { id: string; pieces: number };
 
 /**
  * A started run, which settles in `finished`, or a refusal. A clone that does
@@ -441,10 +446,18 @@ function describeResult(
     tokenRejected: boolean;
     /** A cancel was recorded before the stream ended. */
     cancelled: boolean;
+    /** The time limit the run passed before its result arrived, when it did. */
+    timedOutAfterMs: number | undefined;
   },
 ): string {
   const { result } = input;
   const summary = resultSummary(input);
+  if (input.timedOutAfterMs !== undefined) {
+    return endedBadly({
+      cancelled: input.cancelled,
+      detail: `the run did not finish within its time limit (${durationText(input.timedOutAfterMs)}) and was stopped (${summary})`,
+    });
+  }
   if (input.tokenRejected) {
     return endedBadly({
       cancelled: input.cancelled,
@@ -464,12 +477,14 @@ function resultState(input: {
   result: SDKResultMessage;
   tokenRejected: boolean;
   cancelled: boolean;
+  /** A result that arrives after the time limit stopped the run does not count. */
+  timedOut: boolean;
 }): RunClosingState {
   if (input.cancelled) {
     return 'cancelled';
   }
   const { result } = input;
-  return result.subtype === 'success' && !result.is_error && !input.tokenRejected
+  return result.subtype === 'success' && !result.is_error && !input.tokenRejected && !input.timedOut
     ? 'succeeded'
     : 'failed';
 }
@@ -550,6 +565,8 @@ type Closing = {
   usage: RunUsage;
   usageSettled: boolean;
   costEstimateUsd: number | null;
+  /** The brief the run saved, which the outcome carries; never written to the row. */
+  brief?: SavedBrief;
 };
 
 /** What an admitted run does: groom a task from its clone, or write its project's brief. */
@@ -866,8 +883,11 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
     const close = async (closing: Closing): Promise<RunOutcome> => {
       // The runner has settled on how the run closes: a cancel from here on answers ending.
       held.ended = true;
-      const write = await runs.close(runId, options.runnerId, closing);
+      const { brief, ...row } = closing;
+      const write = await runs.close(runId, options.runnerId, row);
       return {
+        // A saved brief stays saved even when the row was lost after it.
+        ...(brief === undefined ? {} : { brief }),
         outcome: closing.outcome,
         runId,
         state: write === 'held' ? closing.state : 'lost',
@@ -875,19 +895,18 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
         usageSettled: closing.usageSettled,
       };
     };
-    /** Close a run that never reached the SDK, so it used nothing: failed, or cancelled. */
-    const closeBeforeQuery = (detail: string) =>
-      close(
-        held.cancelled
-          ? cancelledBeforeQuery(detail)
-          : {
-              costEstimateUsd: null,
-              outcome: endedBadly({ cancelled: false, detail }),
-              state: 'failed',
-              usage: NO_USAGE,
-              usageSettled: true,
-            },
-      );
+    /** How a run that never reached the SDK closes: it used nothing, so failed or cancelled at zero. */
+    const beforeQuery = (detail: string): Closing =>
+      held.cancelled
+        ? cancelledBeforeQuery(detail)
+        : {
+            costEstimateUsd: null,
+            outcome: endedBadly({ cancelled: false, detail }),
+            state: 'failed',
+            usage: NO_USAGE,
+            usageSettled: true,
+          };
+    const closeBeforeQuery = (detail: string) => close(beforeQuery(detail));
     // Heartbeats start at admission: a slow clone must not let the row go stale.
     const heartbeat = setInterval(() => {
       void owned(runs.heartbeat(runId, options.runnerId), 'heartbeat');
@@ -945,17 +964,16 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
       const message = error instanceof Error ? error.message : 'unknown error';
       log(`⚠ host: agent run ${runId} faulted: ${message}`);
       const detail = `the runner faulted: ${message}`;
-      // A run cancelled before its query never reached the SDK, so it is charged nothing.
-      const closing =
-        held.cancelled && !held.queryStarted
-          ? cancelledBeforeQuery(detail)
-          : {
-              costEstimateUsd: null,
-              outcome: endedBadly({ cancelled: held.cancelled, detail }),
-              state: held.cancelled ? ('cancelled' as const) : ('failed' as const),
-              usage: meter.streamed(),
-              usageSettled: false,
-            };
+      // A run that faulted before its query never reached the SDK, so it is charged nothing.
+      const closing: Closing = !held.queryStarted
+        ? beforeQuery(detail)
+        : {
+            costEstimateUsd: null,
+            outcome: endedBadly({ cancelled: held.cancelled, detail }),
+            state: held.cancelled ? ('cancelled' as const) : ('failed' as const),
+            usage: meter.streamed(),
+            usageSettled: false,
+          };
       try {
         return await close(closing);
       } catch {
@@ -1029,7 +1047,8 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
     node: { title: string; description: string | null },
     runSettings: EnabledAgentSettings,
   ): Promise<{ prompt: string; pageReadAt: Date } | { failure: string }> => {
-    const { timezone } = runSettings.budget;
+    // The writer's day is the brief schedule's, as the morning pass's is.
+    const { timezone } = runSettings.briefSchedule;
     const pageReadAt = clock();
     let markdown: string;
     try {
@@ -1103,13 +1122,17 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
         const pieces = `${saved.pieces.length} piece${saved.pieces.length === 1 ? '' : 's'}`;
         return {
           ...closing,
+          brief: { id: saved.id, pieces: saved.pieces.length },
           outcome: oneLine(`succeeded: saved ${saved.id} with ${pieces} (${summary})`),
         };
       } catch (error) {
-        if (!isEngineRefusal(error)) {
-          throw error;
+        if (isEngineRefusal(error)) {
+          return failed(`the brief was refused: ${error.message}`);
         }
-        return failed(`the brief was refused: ${error.message}`);
+        // A store fault: the run still closes on the SDK's settled usage and cost.
+        const message = error instanceof Error ? error.message : 'unknown error';
+        log(`⚠ host: agent run ${run.runId}: the brief could not be saved: ${message}`);
+        return failed(`the brief could not be saved: ${message}`);
       }
     };
     return {
@@ -1188,6 +1211,9 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
           if (message.type === 'result') {
             result = message;
             held.ended = true;
+            // The result is the stream's last message: a stream that hangs after it
+            // must not hold the slot, so the run settles on it now.
+            break;
           }
           const now = clock().getTime();
           if (result === undefined && now - recordedAt >= timing.recordEveryMs) {
@@ -1221,6 +1247,8 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
     const settled =
       result === undefined ? undefined : settledUsage(result.modelUsage, meter.streamed());
     if (result !== undefined && settled !== undefined) {
+      // The stream can hand over a result it queued just before the time limit stopped the run.
+      const timedOut = context.aborted() === 'time-limit';
       return context.close(
         await setup.settle(
           {
@@ -1233,10 +1261,11 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
               settled,
               // A brief run cannot start readers, so its line counts none.
               spawns: run.plan.kind === 'brief' ? undefined : meter.spawns(),
+              timedOutAfterMs: timedOut ? setup.timeLimitMs : undefined,
               tokenRejected,
               turns: meter.turns(),
             }),
-            state: resultState({ cancelled: held.cancelled, result, tokenRejected }),
+            state: resultState({ cancelled: held.cancelled, result, timedOut, tokenRejected }),
             usage: settled,
             usageSettled: true,
           },

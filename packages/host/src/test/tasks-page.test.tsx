@@ -996,6 +996,19 @@ describe('tasksPage Filter sheet (MMR-724)', () => {
     });
   });
 
+  it('offers the tags of the tasks finished inside a link’s window, not only the latest finished', async () => {
+    await openSheet(`/p/MMR/tasks?status=done&${STRIP_BOUNDS}`);
+    await waitFor(() => {
+      const tagReads = nodeReads().filter((read) => read.facets?.includes('tags'));
+      expect(tagReads.at(-1)?.filters).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ field: 'completed_at', op: 'at-or-after', value: STRIP_FROM }),
+          expect.objectContaining({ field: 'completed_at', op: 'at-or-before', value: STRIP_TO }),
+        ]),
+      );
+    });
+  });
+
   it('drops a link’s finish-time bounds when the sheet applies live work, which has no finish time', async () => {
     const { sheet, testRouter, user } = await openSheet(`/p/MMR/tasks?status=done&${STRIP_BOUNDS}`);
     await user.click(within(sheet).getByRole('button', { name: 'Clear' }));

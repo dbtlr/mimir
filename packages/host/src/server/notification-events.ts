@@ -1,7 +1,7 @@
 import type { ConsoleOutput } from '@mimir/contract';
 
 import { deliveryPath, nodeLink } from '../lib/record-url';
-import type { PushEventKind } from './push-states';
+import type { NeedsYouEventKind } from './push-states';
 
 /*
  * The notifier's event building (ADR 0045): a member of the needs-you set
@@ -10,7 +10,7 @@ import type { PushEventKind } from './push-states';
  */
 
 /** An event's kind: one of the event table's kinds, listed once in `PUSH_EVENT_KINDS`. */
-export type NotificationKind = PushEventKind;
+export type NotificationKind = NeedsYouEventKind;
 
 /** One notification event: what a channel receives. */
 export type NotificationEvent = {

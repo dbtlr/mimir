@@ -7,6 +7,7 @@ import { useGroomCard, useStartGroom } from '../api/agent-queries';
 import type { AgentBudgetView, AgentRunView, GroomRefusal } from '../api/fns/agent';
 import {
   deriveAgentCard,
+  budgetLeftText,
   formatTokens,
   refusalText,
   resetText,
@@ -456,11 +457,7 @@ function Active({
     case 'budget': {
       return (
         <Frame title="Daily budget reached">
-          <Say>
-            A run reserves {formatTokens(card.budget.runTokens)} tokens and only{' '}
-            {formatTokens(card.budget.remainingTokens)} are left today. The budget resets at{' '}
-            {resetText(card.budget.resetsAt, card.budget.timezone)}.
-          </Say>
+          <Say>{budgetLeftText(card.budget)}</Say>
           <BudgetMeter budget={card.budget} over />
           <div className="flex items-center gap-3">{button}</div>
         </Frame>

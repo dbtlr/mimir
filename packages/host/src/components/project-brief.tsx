@@ -1,5 +1,5 @@
 import type { BriefPiece, EngineBrief, EngineNode } from '@mimir/contract';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -126,15 +126,18 @@ function citedPreview(
   };
 }
 
+/** What the cited records read has answered: the records, `unread` when it failed first, or nothing yet. */
+type CitedRecords = ReadonlyMap<string, CitedRecord> | 'unread' | undefined;
+
 /** A piece's citations, in its own order, from what the records read has answered. */
-function citationsOf(
-  piece: BriefPiece,
-  records: ReadonlyMap<string, CitedRecord> | undefined,
-): Citation[] {
+function citationsOf(piece: BriefPiece, records: CitedRecords): Citation[] {
   return piece.related_records.map((id): Citation => {
-    const record = records?.get(id);
+    if (records === undefined || records === 'unread') {
+      return { id, state: records === undefined ? 'loading' : 'unread' };
+    }
+    const record = records.get(id);
     if (record === undefined) {
-      return { id, state: records === undefined ? 'loading' : 'missing' };
+      return { id, state: 'missing' };
     }
     return record.state === 'found'
       ? { id, state: 'found', title: record.title }
@@ -306,7 +309,7 @@ function DesktopPieces({
   attempts,
 }: {
   brief: EngineBrief;
-  records: ReadonlyMap<string, CitedRecord> | undefined;
+  records: CitedRecords;
   strip: BriefChanges | undefined;
   zone: string;
   attempts: HeldAttempts;
@@ -346,7 +349,7 @@ function PhonePieces({
   attempts,
 }: {
   brief: EngineBrief;
-  records: ReadonlyMap<string, CitedRecord> | undefined;
+  records: CitedRecords;
   strip: BriefChanges | undefined;
   zone: string;
   attempts: HeldAttempts;
@@ -385,20 +388,38 @@ function PhonePieces({
   );
 }
 
+/** How many times the tab sends one brief's read mark: a failed mark is sent once more. */
+const MARK_TRIES = 2;
+
+/** One brief's read mark: in flight, landed, or failed, and how many times it was sent. */
+type MarkAttempt = { id: string; state: 'sending' | 'done' | 'failed'; tries: number };
+
 /**
  * Marks the brief read once its pieces are on screen, by its own id (ADR
  * 0048). While the page is offline nothing is sent; a later render with the
- * pieces still on screen and the page back online marks it then.
+ * pieces still on screen and the page back online marks it then. A mark that
+ * failed is sent again once on a later render, never in a loop.
  */
 function useMarkRead(brief: EngineBrief | null | undefined, offline: boolean) {
   const mark = useMarkBriefRead(offline);
   const unread = brief != null && brief.pieces.length > 0 && brief.read_at === null;
   const id = brief?.id;
-  // The id last sent, so a re-render never marks the same brief twice.
-  const sent = useRef<string | undefined>(undefined);
+  // The last brief's mark, so a re-render never sends one in flight or landed again.
+  const last = useRef<MarkAttempt | undefined>(undefined);
   useEffect(() => {
-    if (unread && id !== undefined && sent.current !== id && mark(id)) {
-      sent.current = id;
+    if (!unread || id === undefined) {
+      return;
+    }
+    const before = last.current?.id === id ? last.current : undefined;
+    if (before !== undefined && (before.state !== 'failed' || before.tries >= MARK_TRIES)) {
+      return;
+    }
+    const attempt: MarkAttempt = { id, state: 'sending', tries: (before?.tries ?? 0) + 1 };
+    const sent = mark(id, (marked) => {
+      attempt.state = marked ? 'done' : 'failed';
+    });
+    if (sent) {
+      last.current = attempt;
     }
   });
 }
@@ -511,22 +532,37 @@ export function BriefTab({
     enabled: brief != null,
   });
   useMarkRead(brief, offline);
-  const refresh = useBriefRefresh({ latest: latest.data, offline, project, zone });
+  // The banner promises the last good brief below only when the brief shown is the latest:
+  // not on an earlier brief's page, nor on a tab that opened before the first brief was saved.
+  const refresh = useBriefRefresh({
+    keepsLatest: brief != null && latest.data?.id === brief.id,
+    offline,
+    project,
+    zone,
+  });
   const { failure } = refresh;
   const retry = <TryAgainButton refresh={refresh} />;
   const on = project.briefed === true;
   const recordMap =
     records.data === undefined ? undefined : new Map(records.data.map((r) => [r.id, r]));
-  // A cited seed's preview is the seed's own, so each cited seed is read with the brief.
-  const citedSeeds = (records.data ?? []).flatMap((r) =>
-    r.state === 'found' && r.kind === 'seed' ? [r.id] : [],
-  );
-  const seedReads = useQueries({ queries: citedSeeds.map((id) => seedQuery(id)) });
+  // A read that failed before it answered says so in each citation, rather than loading for ever.
+  const cited: CitedRecords = recordMap ?? (records.isError ? 'unread' : undefined);
+  // A cited seed's preview is the seed's own, read only while its preview is open;
+  // the last one read stays through the drawer's closing slide.
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const openRecord = openKey === null ? undefined : recordMap?.get(openKey);
+  const openSeed =
+    openRecord?.state === 'found' && openRecord.kind === 'seed' ? openRecord.id : undefined;
+  const seedRead = useQuery({
+    ...seedQuery(openSeed ?? ''),
+    enabled: openSeed !== undefined,
+    placeholderData: keepPreviousData,
+  });
   // A project's first brief reads null: it has no strip.
   const strip = brief == null ? undefined : (changes.data ?? undefined);
   const preview = (key: string) => {
     const record = recordMap?.get(key);
-    const seed = seedReads[citedSeeds.indexOf(key)]?.data;
+    const seed = seedRead.data?.id === key ? seedRead.data : undefined;
     return record?.state === 'found' ? citedPreview(record, seed) : undefined;
   };
 
@@ -577,7 +613,7 @@ export function BriefTab({
           <div className="mt-6">
             <DesktopPieces
               brief={brief}
-              records={recordMap}
+              records={cited}
               strip={strip}
               zone={zone}
               attempts={attempts}
@@ -588,7 +624,7 @@ export function BriefTab({
             <PhonePieces
               key={brief.id}
               brief={brief}
-              records={recordMap}
+              records={cited}
               strip={strip}
               zone={zone}
               attempts={attempts}
@@ -612,7 +648,7 @@ export function BriefTab({
   }
 
   return (
-    <FeedPreview preview={preview}>
+    <FeedPreview preview={preview} onOpenKeyChange={setOpenKey}>
       <div data-slot="brief-tab">
         {desktop ? (
           <div className="flex items-start gap-6">

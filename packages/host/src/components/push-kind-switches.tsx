@@ -9,8 +9,8 @@ import { PUSH_EVENT_KINDS } from '../server/push-states';
 import { Switch } from './ui/switch';
 
 /*
- * The four switches that choose which kinds notify one browser (ADR 0045,
- * MMR-712): this browser's group on the Notifications page, and another
+ * The switches, one per push kind, that choose which kinds notify one browser
+ * (ADR 0045, MMR-712): this browser's group on the Notifications page, and another
  * row's sheet or dialog. A switch saves its one kind when it flips; it shows
  * the new position and is disabled until the host answers, and returns with a
  * sentence when the save fails.
@@ -113,7 +113,9 @@ export function KindSwitches({
           </li>
         ))}
       </ul>
-      {footnote !== undefined && <p className="px-1 text-xs text-ink-dim">{footnote}</p>}
+      {footnote !== undefined && (
+        <p className="px-1 text-xs text-pretty text-ink-dim">{footnote}</p>
+      )}
       <div aria-live="polite" className="flex flex-col gap-1 px-1 text-xs text-ink-dim">
         {failure !== undefined && <p className="font-medium text-ink-bright">{failure}</p>}
         {everyOff && <p>{everyOffText}</p>}

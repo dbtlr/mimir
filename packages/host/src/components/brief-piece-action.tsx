@@ -53,6 +53,9 @@ const NOT_SET_UP = 'Starting a thread needs T3, which is not set up on this host
  * The button's state from the Open in T3 origin (undefined while unread) and
  * the project's catalog. Offline, a catalog not already read says so.
  */
+/** Why a piece's action waits while the browser is offline. */
+const OFFLINE_REASON = 'You’re offline. A thread can start once you’re back.';
+
 export function pieceStartState(
   origin: string | null | undefined,
   catalog: { data: T3Catalog | undefined; isError: boolean },
@@ -60,7 +63,7 @@ export function pieceStartState(
 ): PieceStartState {
   const { data } = catalog;
   if (data === undefined && !online) {
-    return { kind: 'missing', reason: 'You’re offline. A thread can start once you’re back.' };
+    return { kind: 'missing', reason: OFFLINE_REASON };
   }
   if (origin === null) {
     return { kind: 'missing', reason: NOT_SET_UP };
@@ -132,7 +135,7 @@ export function pieceStartFailure(answer: Exclude<T3PieceLaunchResult, { state: 
           return 'This piece no longer has an action to start.';
         }
         case 'message': {
-          return 'The prompt is empty or too long.';
+          return 'The prompt is empty, too long, or holds hidden characters, such as zero-width characters or an emoji joined by one.';
         }
         case 'branch': {
           return 'The branch name is not valid.';
@@ -323,13 +326,24 @@ export function PieceAction({
   const statement = piece?.action_statement ?? null;
   const project = brief.project_key;
   const online = useBrowserOnline();
-  const origin = useQuery({ ...t3OriginQuery, enabled: statement !== null }).data?.origin;
+  const originRead = useQuery({ ...t3OriginQuery, enabled: statement !== null });
+  const origin = originRead.data?.origin;
   // T3 is another service, so its catalog is read on mount and on demand, not polled.
-  const catalog = useQuery({
+  const catalogRead = useQuery({
     ...t3CatalogQuery(project),
     enabled: statement !== null && origin !== null && origin !== undefined,
     refetchInterval: false,
   });
+  // An origin read that failed first stands in for the catalog, so Try again reads it again.
+  const catalog =
+    origin === undefined && originRead.isError
+      ? {
+          data: undefined,
+          isError: true,
+          isFetching: originRead.isFetching,
+          refetch: () => originRead.refetch(),
+        }
+      : catalogRead;
   const connect = useConnectT3((answer) => {
     toast.error(
       answer.state === 'misconfigured'
@@ -344,6 +358,10 @@ export function PieceAction({
     return null;
   }
   const state = pieceStartState(origin, catalog, online);
+  // Offline, the button holds with its reason even over a cached catalog; an open
+  // drawer keeps its draft and refuses at Start (ADR 0013 §5).
+  const shown: PieceStartState =
+    !online && state.kind === 'ready' ? { kind: 'missing', reason: OFFLINE_REASON } : state;
   const attemptKey = `${brief.id}#${index}`;
   const bar = look === 'bar';
   return (
@@ -356,8 +374,8 @@ export function PieceAction({
       <ActionButton
         size="header"
         variant="pageOutline"
-        disabled={state.kind !== 'ready'}
-        aria-describedby={state.kind === 'missing' ? reasonId : undefined}
+        disabled={shown.kind !== 'ready'}
+        aria-describedby={shown.kind === 'missing' ? reasonId : undefined}
         onClick={() => {
           setOpening((count) => count + 1);
           setOpen(true);
@@ -372,7 +390,7 @@ export function PieceAction({
       >
         {statement}
       </ActionButton>
-      {state.kind === 'missing' && (
+      {shown.kind === 'missing' && (
         <p
           id={reasonId}
           className={cn(
@@ -380,8 +398,8 @@ export function PieceAction({
             bar ? 'mt-1 text-center' : 'mt-2',
           )}
         >
-          {state.reason}
-          {state.mend === 'reconnect' && (
+          {shown.reason}
+          {shown.mend === 'reconnect' && (
             <MendButton
               label="Reconnect T3"
               disabled={!online || connect.isPending}
@@ -390,7 +408,7 @@ export function PieceAction({
               }}
             />
           )}
-          {state.mend === 'reread' && (
+          {shown.mend === 'reread' && (
             <MendButton
               label="Try again"
               disabled={!online || catalog.isFetching}

@@ -1,3 +1,5 @@
+import { INBOX_PATH } from '../lib/record-url';
+import { BODY_LIMIT, plainText } from './notification-events';
 import type { NotificationEvent } from './notification-events';
 
 /*
@@ -16,7 +18,7 @@ export type PushNotification = {
   dir: 'ltr';
 };
 
-/** One push's JSON. `app_badge` is the needs-you count; a test push has none. */
+/** One push's JSON. `app_badge` is the needs-you count; a test push and a briefs push have none. */
 export type PushPayload = {
   web_push: 8030;
   notification: PushNotification;
@@ -41,6 +43,31 @@ export function eventPayload(event: NotificationEvent, consoleUrl: string): Push
     notification: notification(
       { body: event.body, tag: `${event.kind}:${event.target}`, title: event.title },
       event.target,
+      consoleUrl,
+    ),
+    web_push: DECLARATIVE,
+  };
+}
+
+const PROJECT_LIST = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
+
+/**
+ * The payload of a morning pass's briefs push (ADR 0045, the MMR-872
+ * refinement): how many projects have a new brief, their keys, and the inbox.
+ * A new brief is not a needs-you entry, so it sets no badge.
+ */
+export function briefsPayload(projects: readonly string[], consoleUrl: string): PushPayload {
+  const count = projects.length;
+  const title =
+    count === 1 ? '1 project has a new brief' : `${String(count)} projects have a new brief`;
+  return {
+    notification: notification(
+      {
+        body: plainText(PROJECT_LIST.format(projects), BODY_LIMIT),
+        tag: `briefs:${INBOX_PATH}`,
+        title,
+      },
+      INBOX_PATH,
       consoleUrl,
     ),
     web_push: DECLARATIVE,

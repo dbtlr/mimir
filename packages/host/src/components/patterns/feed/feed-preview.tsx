@@ -3,6 +3,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -100,10 +101,13 @@ function usable(element: HTMLElement | null): element is HTMLElement {
 export function FeedPreview({
   preview,
   fallbackFocus,
+  onOpenKeyChange,
   className,
   children,
 }: {
   preview: (key: string) => Preview | undefined;
+  /** Told the open preview's key, and null once it closes: a feed that reads a record only while its preview is open. */
+  onOpenKeyChange?: (key: string | null) => void;
   /** Where focus goes when the panel closes and the card that opened it has left (MMR-721). */
   fallbackFocus?: () => HTMLElement | null;
   /**
@@ -168,6 +172,9 @@ export function FeedPreview({
   }, []);
 
   const openKey = isOpen ? selected.key : null;
+  useEffect(() => {
+    onOpenKeyChange?.(openKey);
+  }, [onOpenKeyChange, openKey]);
   const state = useMemo(
     () => ({
       close,

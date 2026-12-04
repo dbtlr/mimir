@@ -137,6 +137,8 @@ export type BriefRunCard =
   | { state: 'unavailable'; reason: 'misconfigured' | 'disconnected' | 'managed-policy' }
   | {
       state: 'ready';
+      /** The day's budget: Refresh is held while it cannot cover a run's reservation. */
+      budget: AgentBudgetView;
       /** The project's most recent brief run, running or ended; null when it has none. */
       latest: BriefRunView | null;
       /** Another run holding the one running slot; null when none does or this project's brief run does. */

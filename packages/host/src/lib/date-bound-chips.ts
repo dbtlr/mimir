@@ -22,17 +22,21 @@ const ZONED_INSTANT = /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/i;
  * written; a zoned instant by its calendar day in `zone`. Anything else shows as is.
  */
 function dateLabel(value: string, zone: string, year: string): string {
-  const at = Date.parse(BARE_DATE.test(value) ? `${value}T00:00:00.000Z` : value);
-  if (Number.isNaN(at) || (!BARE_DATE.test(value) && !ZONED_INSTANT.test(value))) {
+  const bare = BARE_DATE.test(value);
+  const at = Date.parse(bare ? `${value}T00:00:00.000Z` : value);
+  if (Number.isNaN(at) || (!bare && !ZONED_INSTANT.test(value))) {
     return value;
   }
-  const day = BARE_DATE.test(value) ? value : dayOf(at, zone);
+  // The instant itself is formatted, never a day string rebuilt from its parts.
+  const timeZone = bare ? 'UTC' : zone;
+  const inYear =
+    new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric' }).format(at) === year;
   return new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'long',
-    timeZone: 'UTC',
-    ...(day.startsWith(year) ? {} : { year: 'numeric' }),
-  }).format(Date.parse(`${day}T00:00:00.000Z`));
+    timeZone,
+    ...(inYear ? {} : { year: 'numeric' }),
+  }).format(at);
 }
 
 /** The chips a URL's date bounds show, Since before Until. A date outside this year in `zone` names its year. */

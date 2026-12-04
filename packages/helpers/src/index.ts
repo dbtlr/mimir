@@ -14,7 +14,7 @@
 export { detectHarness, fillFromShell, t3HostFromShell } from './harness-env';
 export { describeFault, formatDiagnostic } from './diagnostics';
 export { DEV_PORT, parsePort } from './ports';
-export { codePointLength, isBlankText } from './text';
+export { codePointLength, hasHiddenCharacters, isBlankText } from './text';
 export { UNREADABLE, ago, formatDay, formatInstant, relativeTime } from './time';
 
 /** Minimal Standard Schema v1 surface — inlined to keep this package dependency-free. */

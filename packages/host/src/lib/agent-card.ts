@@ -2,6 +2,7 @@ import type { EngineTree, Grooming } from '@mimir/contract';
 
 import type {
   AgentActivity,
+  AgentBudgetView,
   AgentRunView,
   GroomCancelResult,
   GroomCard,
@@ -90,7 +91,7 @@ export function deriveAgentCard(card: ShownCard, task: string, grooming: Groomin
   if (!card.hasRemote) {
     return { kind: 'no-remote' };
   }
-  if (card.budget.remainingTokens < card.budget.runTokens) {
+  if (!budgetCoversRun(card.budget)) {
     return { kind: 'budget' };
   }
   if (lastRun !== null && ENDED_BADLY.has(lastRun.state)) {
@@ -104,6 +105,16 @@ export function deriveAgentCard(card: ShownCard, task: string, grooming: Groomin
     return { kind: 'answers', run: succeeded };
   }
   return { kind: 'ready' };
+}
+
+/** Why a start would be refused on the day's budget, and when it resets. */
+export function budgetLeftText(budget: AgentBudgetView): string {
+  return `A run reserves ${formatTokens(budget.runTokens)} tokens and only ${formatTokens(budget.remainingTokens)} are left today. The budget resets at ${resetText(budget.resetsAt, budget.timezone)}.`;
+}
+
+/** Whether the day's budget can cover one more run's reservation. */
+export function budgetCoversRun(budget: AgentBudgetView): boolean {
+  return budget.remainingTokens >= budget.runTokens;
 }
 
 /**

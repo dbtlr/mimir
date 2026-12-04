@@ -160,6 +160,14 @@ function briefRun(): BriefRunCard {
   // `empty` has no brief yet while its first one is written.
   const shown = which === 'empty' ? 'running' : which;
   return {
+    budget: {
+      dailyTokens: 20_000_000,
+      remainingTokens: 16_000_000,
+      resetsAt: new Date(Date.now() + 12 * 3_600_000),
+      runTokens: 4_000_000,
+      timezone: 'UTC',
+      usedTokens: 4_000_000,
+    },
     latest: shown === 'failed' || shown === 'running' ? latest[shown] : null,
     otherRun: null,
     state: 'ready',

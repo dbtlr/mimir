@@ -1,7 +1,7 @@
 ---
 title: 'ADR 0048: The daily brief — agent-written judgment over a derived page'
 description: Each project with its brief switch on gets a daily brief, up to four pieces an agent writes starting from one packed page of the board, which it may check by reading the board but cannot change, and the host checks before it saves them. A brief is its own project-anchored record with an id, `KEY-bN`, and a page, `/p/KEY/bN`. Every brief is kept, and the inbox lists each project's latest brief that has pieces, while it is unread.
-status: proposed
+status: accepted
 date: 2026-12-03
 ---
 
@@ -26,8 +26,8 @@ device check passed, or that a phase needs shaping because its description
 is out of date. The daily brief is where Mimir pays an agent to make that
 judgment across a whole project.
 
-The daily brief is phase MMR-442. This record is `proposed` until the code it
-binds merges; the tasks that build that code are named under _Consequences_.
+The daily brief is phase MMR-442. The tasks that build the code this record
+binds are named under _Consequences_.
 
 ## Decision
 
@@ -113,6 +113,15 @@ whether and how often it retries is the brief run's rule (MMR-865).
   60 code points, and an `action_prompt` at most 1,200.
 - `action_statement` and `action_prompt` are both set or both `null`. A set
   one is not blank.
+- No `title`, `brief`, `action_statement`, or `action_prompt` holds a hidden
+  character: a format character (`\p{Cf}`: zero-width characters and joiners,
+  bidi overrides, tag characters), a control character other than a line
+  break or a tab, a supplementary variation selector (U+E0100 to U+E01EF), or
+  two variation selectors in a row, which can encode any text; one U+FE0F
+  after an emoji is ordinary presentation and passes. A reader cannot see one, but a model reads it, so an
+  instruction a prompt injection in board text planted there would reach the
+  agent a piece's action starts unseen. An emoji joined by a zero-width joiner
+  is refused with them. The failure is `<field>_invisible`.
 - A piece cites at least one record and at most 20, and no id twice. Each id
   in `related_records` resolves to a record in an active project in the store.
   It need not be the brief's own project, because a board's text names
@@ -156,10 +165,10 @@ console copy follows them.
 - **The schedule writes only on change; a request writes regardless.** The
   schedule writes a brief for a project whose switch is on when the project
   has no brief yet, or when its last activity is newer than its latest
-  brief's page time. Last activity is the project read's `last_activity_at`,
-  the newest of the stamps the
-  [schema reference](../schema-reference.md) lists. A brief's own save and
-  its read mark do not count as activity. A request (Refresh) writes a brief
+  brief's page time. What counts as activity is the MMR-871 refinement
+  below: the project's board activity, not the project read's
+  `last_activity_at`. A brief's own save and its read mark do not count as
+  activity. A request (Refresh) writes a brief
   whether or not the project changed. On an unchanged project, the new
   brief's strip covers a short window, and if the new brief has pieces, it
   displaces an unread brief from the inbox.
@@ -189,7 +198,7 @@ tasks; work in motion; the ready queue in rank order; parked and stale tasks;
 waiting seeds; and provisional decisions and live deliveries. It is the
 writer's starting point, given whole in its prompt. The page is a
 read, derived each time, served by the Engine method `packedPage`, which the
-host's brief run will call (MMR-865); a development command prints the same
+host's brief run calls (MMR-865); a development command prints the same
 read. It has no CLI command and no MCP tool yet, so other agents cannot read
 it until it gains one.
 

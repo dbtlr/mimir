@@ -39,7 +39,7 @@ const textOrNull = (maxLength: number): JsonSchema => ({
  * MMR-865). It states what a schema can: the shape, the project, the themes,
  * the number of pieces and citations, each field's length in code points, and
  * that text is not blank. The host's checks stay the authority and judge the
- * rest when the brief is saved: zero-width characters, action pairing,
+ * rest when the brief is saved: zero-width and other hidden characters, action pairing,
  * citations that resolve, and record ids in prose.
  */
 export function briefOutputSchema(project: string): JsonSchema {

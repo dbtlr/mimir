@@ -3,13 +3,15 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useMarkBriefRead } from '../api/brief-mutations';
+import { BRIEF_SWITCH_OFFLINE, useBriefSwitch, useMarkBriefRead } from '../api/brief-mutations';
 import { markBriefRead } from '../api/fns/briefs';
+import { updateProject } from '../api/fns/shell';
 import { inboxBrief } from './brief-fixtures';
 import { serveBriefs } from './briefs-fns';
 
 const { toast } = vi.hoisted(() => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('../components/patterns/notice', () => ({ toast }));
+vi.mock('../api/fns/shell');
 
 /*
  * The brief's read mark (ADR 0048) and ADR 0013 §5: no offline write queue,
@@ -72,11 +74,57 @@ describe('the read mark', () => {
     expect(markBriefRead).not.toHaveBeenCalled();
   });
 
+  it('sends nothing on reconnect when the browser drops right after the mark starts', async () => {
+    const { client, mark } = renderMark(false);
+    mark('MMR-b31');
+    onlineManager.setOnline(false);
+    await settle();
+    expect(
+      client
+        .getMutationCache()
+        .getAll()
+        .filter((m) => m.state.isPaused),
+    ).toHaveLength(0);
+    onlineManager.setOnline(true);
+    await settle();
+    expect(markBriefRead).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it('sends nothing while the page’s host read is offline', async () => {
     const { client, mark } = renderMark(true);
     mark('MMR-b31');
     await settle();
     expect(markBriefRead).not.toHaveBeenCalled();
     expect(client.getMutationCache().getAll()).toHaveLength(0);
+  });
+});
+
+describe('the brief switch', () => {
+  // ADR 0013 §5: a flip made as the browser drops is refused before it is
+  // sent, never paused to apply on reconnect without another click.
+  it('refuses a flip made offline, and nothing sends on reconnect', async () => {
+    const client = new QueryClient();
+    const { result } = renderHook(() => useBriefSwitch('MMR'), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    onlineManager.setOnline(false);
+    act(() => {
+      result.current.mutate(true);
+    });
+    await waitFor(() => {
+      expect(result.current.error?.message).toBe(BRIEF_SWITCH_OFFLINE);
+    });
+    expect(
+      client
+        .getMutationCache()
+        .getAll()
+        .filter((m) => m.state.isPaused),
+    ).toHaveLength(0);
+    onlineManager.setOnline(true);
+    await settle();
+    expect(updateProject).not.toHaveBeenCalled();
   });
 });

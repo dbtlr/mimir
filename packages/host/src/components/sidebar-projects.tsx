@@ -7,10 +7,10 @@ import { projectsQuery } from '../api/shell-queries';
 import { reviewQuery } from '../api/view-queries';
 import { cn } from '../lib/cn';
 import { homeShortlist, overlayPins } from '../lib/project-switcher';
+import { INBOX_PATH } from '../lib/record-url';
 import { FEED_LINK_TEXT } from './patterns/feed/link';
 import { NeedsYouCount } from './project-options';
 import { CHILD_INDENT, ContainerRowLink } from './sidebar-containers';
-import { INBOX_PATH } from './sidebar-inbox';
 import { ROW_CURRENT, SIDEBAR_ROW } from './sidebar-selection';
 import { Skeleton } from './ui/skeleton';
 

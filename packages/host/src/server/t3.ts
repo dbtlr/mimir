@@ -1,7 +1,7 @@
 import type { Engine } from '@mimir/contract';
 import { isDeliveryMember, openSecret, sealSecret, tryNormalizeRemote } from '@mimir/core';
 import type { HostSecretStore, SecretKey } from '@mimir/core';
-import { codePointLength, isBlankText } from '@mimir/helpers';
+import { codePointLength, hasHiddenCharacters, isBlankText } from '@mimir/helpers';
 import { z } from 'zod';
 
 import { isEngineRefusal } from '../api/errors';
@@ -772,7 +772,8 @@ export function createT3Adapter(options: T3AdapterOptions) {
   };
 
   /**
-   * A piece's start (ADR 0040, MMR-870 refinement): check the text, read the
+   * A piece's start (ADR 0040, MMR-870 refinement): check the text (not
+   * blank, no hidden characters, within the limit), read the
    * piece, answer a known attempt's thread, then steps 2 and 3 with the
    * operator's text as the first message and the action statement as the
    * title. The attempt is bound to the brief, the piece, the choice, and the
@@ -788,7 +789,12 @@ export function createT3Adapter(options: T3AdapterOptions) {
     if (attempts.conflicts(input.attempt, target, choice)) {
       return { field: 'attempt', state: 'invalid' };
     }
-    if (isBlankText(input.message) || codePointLength(input.message) > T3_PIECE_MESSAGE_LIMIT) {
+    // Hidden characters reach the agent but not the operator's eyes in the drawer.
+    if (
+      isBlankText(input.message) ||
+      hasHiddenCharacters(input.message) ||
+      codePointLength(input.message) > T3_PIECE_MESSAGE_LIMIT
+    ) {
       return { field: 'message', state: 'invalid' };
     }
     const brief = await engine.getBrief({ id: input.brief });

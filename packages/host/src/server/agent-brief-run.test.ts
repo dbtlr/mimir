@@ -24,7 +24,7 @@ import { STRUCTURED_OUTPUT_TOOL } from './agent-gate';
 import { assistant, result, scriptedQuery } from './agent-run-fixtures';
 import type { Script } from './agent-run-fixtures';
 import { BRIEF_MAX_TURNS, BRIEF_SYSTEM_PROMPT, createAgentRunner } from './agent-runner';
-import type { AgentRunner, AgentRunnerOptions, StartBriefRunInput } from './agent-runner';
+import type { AgentRunner, AgentRunnerOptions, RunQuery, StartBriefRunInput } from './agent-runner';
 import { createAgentConnection } from './agent-settings';
 import type { EnabledAgentSettings } from './agent-settings';
 
@@ -272,6 +272,8 @@ describe('a saved brief', () => {
     expect(outcome.outcome).toMatch(
       /^succeeded: saved ENG-b1 with 1 piece \(1 turn; settled \d+ tokens[;)]/,
     );
+    // The schedule's pass reads which brief the run saved (MMR-872).
+    expect(outcome.brief).toEqual({ id: 'ENG-b1', pieces: 1 });
     const saved = await row(start.runId);
     expect(saved).toMatchObject({
       kind: 'brief',
@@ -297,11 +299,45 @@ describe('a saved brief', () => {
     expect(syncs).toBe(0);
   });
 
+  test("the writer's day is the brief schedule's, not the budget's", async () => {
+    time = new Date('2026-11-08T22:30:00.000Z');
+    const { calls, runner: created } = runner(
+      ending(answered({ pieces: [piece()], project: 'ENG' })),
+      {
+        settings: {
+          ...settings(),
+          briefSchedule: { at: '07:00', minuteOfDay: 420, timezone: 'Asia/Tokyo' },
+        },
+      },
+    );
+    await (
+      await started(created)
+    ).finished;
+    expect(calls[0]?.prompt).toContain('Today is 2026-11-09.');
+  });
+
   test('a brief with no pieces is saved, already read', async () => {
     const { runner: created } = runner(ending(answered({ pieces: [], project: 'ENG' })));
     const outcome = await (await started(created)).finished;
     expect(outcome.outcome).toMatch(/^succeeded: saved ENG-b1 with 0 pieces/);
+    expect(outcome.brief).toEqual({ id: 'ENG-b1', pieces: 0 });
     expect((await engine.latestBrief({ project: 'ENG' }))?.read_at).toBeInstanceOf(Date);
+  });
+});
+
+describe('a result ends the stream', () => {
+  test('a run whose stream never closes after its result still settles and saves', async () => {
+    const never = Promise.withResolvers<void>();
+    const { runner: created } = runner(async function* script() {
+      yield assistant('m1', { input: 1_000 });
+      yield answered({ pieces: [piece()], project: 'ENG' });
+      // The stream hangs after its result rather than ending.
+      await never.promise;
+    });
+    const start = await started(created);
+    const outcome = await start.finished;
+    expect(outcome.state).toBe('succeeded');
+    expect(outcome.brief).toEqual({ id: 'ENG-b1', pieces: 1 });
   });
 });
 
@@ -362,6 +398,21 @@ describe('the read-only grant', () => {
 });
 
 /** Run `script` after an earlier brief; the run's row, and the latest brief still the earlier one. */
+/**
+ * A query that hands over a valid answer once the run is stopped, as the SDK
+ * can with a result it queued just before the stop; the stub refuses after one.
+ */
+const answersAfterStop: RunQuery = ({ options }) =>
+  (async function* stream() {
+    yield assistant('m1', { input: 1_000 });
+    const stopped = Promise.withResolvers<void>();
+    options.abortController?.signal.addEventListener('abort', () => stopped.resolve(), {
+      once: true,
+    });
+    await stopped.promise;
+    yield answered({ pieces: [piece()], project: 'ENG' });
+  })();
+
 async function failedRun(script: Script, overrides: Partial<AgentRunnerOptions> = {}) {
   const earlier = await earlierBrief();
   const { runner: created } = runner(script, overrides);
@@ -371,6 +422,7 @@ async function failedRun(script: Script, overrides: Partial<AgentRunnerOptions> 
   const ended = await row(start.runId);
   expect(ended.outcome).toBe(outcome.outcome);
   expect(ended.outcome).toContain('no brief was saved');
+  expect(outcome.brief).toBeUndefined();
   return { ended, outcome };
 }
 
@@ -412,6 +464,56 @@ describe('failure paths: nothing saved, the last good brief kept, the reason on 
     expect(ended.outcome).toBe(
       'failed: the run did not finish within its time limit (0 seconds) and was stopped; no brief was saved',
     );
+  });
+
+  test('an answer the stream had buffered when the time limit passed saves nothing', async () => {
+    const { ended } = await failedRun(async function* unused() {}, {
+      query: answersAfterStop,
+      timing: {
+        briefTimeLimitMs: 30,
+        cancelGraceMs: 60_000,
+        heartbeatMs: 60_000,
+        recordEveryMs: 0,
+        staleAfterMs: 120_000,
+      },
+    });
+    expect(ended.state).toBe('failed');
+    expect(ended.outcome).toContain('time limit');
+  });
+
+  test('a store fault before the writer starts charges nothing, not the reservation', async () => {
+    engine.packedPage = async () => {
+      throw new Error('disk I/O error');
+    };
+    const { calls, runner: created } = runner(
+      ending(answered({ pieces: [piece()], project: 'ENG' })),
+    );
+    const start = await started(created);
+    const outcome = await start.finished;
+    expect(calls).toHaveLength(0);
+    expect(outcome.state).toBe('failed');
+    expect(outcome.outcome).toContain('disk I/O error');
+    expect(outcome.usageSettled).toBe(true);
+    expect(Object.values(outcome.usage).every((tokens) => tokens === 0)).toBe(true);
+    expect((await row(start.runId)).usage_settled).toBe(true);
+  });
+
+  test('a save the store faults on keeps the run’s settled usage and cost', async () => {
+    const earlier = await earlierBrief();
+    engine.saveBrief = async () => {
+      throw new Error('database is locked');
+    };
+    const { runner: created } = runner(ending(answered({ pieces: [piece()], project: 'ENG' })));
+    const start = await started(created);
+    const outcome = await start.finished;
+    expect(await engine.latestBrief({ project: 'ENG' })).toEqual(earlier);
+    const ended = await row(start.runId);
+    expect(ended.state).toBe('failed');
+    expect(ended.outcome).toContain('database is locked');
+    expect(ended.outcome).toContain('no brief was saved');
+    expect(ended.usage_settled).toBe(true);
+    expect(ended.cost_estimate_usd).toBe(1.5);
+    expect(outcome.brief).toBeUndefined();
   });
 
   test('a brief the checks refuse is not saved, and the run says which checks failed', async () => {

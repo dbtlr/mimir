@@ -414,10 +414,15 @@ export function createAgentConsole(options: AgentConsoleOptions): AgentConsole {
     if (status.managedPolicy.length > 0) {
       return { reason: 'managed-policy', state: 'unavailable' };
     }
+    const ready = configured(status);
+    if (ready === null) {
+      return { state: 'unconfigured' };
+    }
     const latest = await runs.latestBrief(target.project);
     const holder = status.running;
     const holdsSlot = holder !== null && latest !== undefined && holder.run.id === latest.id;
     return {
+      budget: ready.budget,
       latest: latest === undefined ? null : briefRunView(latest, holdsSlot && holder.stale),
       otherRun:
         holder === null || holdsSlot || holder.stale ? null : slotHolderView(holderOf(holder)),

@@ -6,11 +6,10 @@ import { engine } from './engine';
 
 /*
  * The daily brief's server functions (ADR 0048): the inbox, a project's latest
- * brief, one brief by its id, the read mark, and the records a brief's pieces
- * cite. Each is one Engine method on the host's shared Engine, named after the method and validated by its contract input schema
- * through `parseEngineInput`. Reads are GETs and writes are POSTs; the strip's
- * counts are `briefChanges` in views.ts, and the cache keys and every other
- * query policy stay in brief-queries.ts.
+ * brief, one brief by its id, the read mark, the records a brief's pieces
+ * cite, and the strip's counts. Each is one Engine method on the host's shared Engine, named after the method and validated by its contract input schema
+ * through `parseEngineInput`. Reads are GETs and writes are POSTs; the cache
+ * keys and every other query policy stay in brief-queries.ts.
  */
 
 /** Each active project's latest unread brief with pieces, newest saved first. */
@@ -52,3 +51,10 @@ export const briefRecords = createServerFn({ method: 'GET' })
     parseEngineInput(consoleSchemas.briefRecords.input, input),
   )
   .handler(async ({ data }) => (await engine()).console.briefRecords(data));
+
+/** What changed on a project between a brief's predecessor and that brief, by brief id. */
+export const briefChanges = createServerFn({ method: 'GET' })
+  .validator((input: ConsoleInput<'briefChanges'>) =>
+    parseEngineInput(consoleSchemas.briefChanges.input, input),
+  )
+  .handler(async ({ data }) => (await engine()).console.briefChanges(data));

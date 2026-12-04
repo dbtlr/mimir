@@ -13,6 +13,7 @@ import { hostAgentRunner } from './agent-runtime';
 import { agentStartupWarnings } from './agent-settings';
 import { createBriefScheduler } from './brief-schedule';
 import type { BriefScheduler } from './brief-schedule';
+import { createBriefsAnnouncer } from './briefs-announcer';
 import type { syncClone } from './clones';
 import type { HostConfig } from './config';
 import { createEngineViews } from './engine-view';
@@ -163,6 +164,12 @@ export async function openHost(
     if (briefSchedule && config.agent.enabled) {
       scheduler = createBriefScheduler({
         agent,
+        // The pass's one push (ADR 0045, MMR-872), through the same channel the notifier uses.
+        announce: createBriefsAnnouncer({
+          channels: isPushReady(config.push) ? [push] : [],
+          log,
+          wallNow: notifierTiming.wallNow,
+        }),
         due: () => built.store.briefs.due(),
         log,
         runnerId: randomUUID(),
@@ -187,7 +194,7 @@ export async function openHost(
       // The agent runtime's console surface (MMR-633): the task card, Now, and Groom with agent.
       agentConsole: createAgentConsole({ agent, engine: views.console, log, runs: built.runs }),
       close: async () => {
-        scheduler?.stop();
+        await scheduler?.stop();
         notifier.close();
         await built.close();
       },

@@ -16,11 +16,12 @@ import { ShowMoreButton } from './feed/show-more';
  * the feature hands it each record's state.
  */
 
-/** One cited record: resolved with its title, gone from the board, or not answered yet. */
+/** One cited record: resolved with its title, gone from the board, not answered yet, or its read failed. */
 export type Citation =
   | { id: string; state: 'found'; title: string }
   | { id: string; state: 'missing' }
-  | { id: string; state: 'loading' };
+  | { id: string; state: 'loading' }
+  | { id: string; state: 'unread' };
 
 /** Where the list sits: the desktop's margin, or a phone's rows under the prose. */
 export type CitationLayout = 'margin' | 'rows';
@@ -30,6 +31,12 @@ const SHOWN: Record<CitationLayout, number> = { margin: 4, rows: 3 };
 
 /** What stands in a missing record's title. */
 export const MISSING_TITLE = 'No longer on the board';
+
+/** What stands in a title whose read failed. */
+export const UNREAD_TITLE = 'Didn’t load';
+
+/** What stands in each unresolved record's title. */
+const PLACEHOLDER = { missing: MISSING_TITLE, unread: UNREAD_TITLE } as const;
 
 /** "1 more record", "3 more records". */
 function moreLabel(count: number): string {
@@ -48,7 +55,7 @@ function CitationTitle({ citation, layout }: { citation: Citation; layout: Citat
         citation.state === 'found' ? 'text-ink group-hover/cite:text-ink-bright' : 'text-ink-dim',
       )}
     >
-      {citation.state === 'found' ? citation.title : MISSING_TITLE}
+      {citation.state === 'found' ? citation.title : PLACEHOLDER[citation.state]}
     </span>
   );
 }

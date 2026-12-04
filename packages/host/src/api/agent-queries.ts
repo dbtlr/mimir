@@ -1,4 +1,10 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  onlineManager,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
 import { toast } from '../components/patterns/notice';
@@ -69,27 +75,39 @@ export const briefRunQuery = (project: string) =>
   });
 
 /**
- * The Brief tab's run read. When this project's brief run leaves `running`,
- * the brief reads refetch, so a brief the run saved appears.
+ * The Brief tab's run read. When this project's latest brief run ends, the
+ * brief reads refetch, so a brief the run saved appears: a run a read saw
+ * running, and a run that started and ended between two reads alike. The
+ * first answer refetches nothing; the briefs it finds are already current.
  */
 export function useBriefRun(project: string) {
   const qc = useQueryClient();
   const read = useQuery(briefRunQuery(project));
   const latest = read.data?.state === 'ready' ? read.data.latest : null;
-  const runningId = latest?.state === 'running' ? latest.id : undefined;
-  const was = useRef<string | undefined>(undefined);
+  const endedId = latest !== null && latest.state !== 'running' ? latest.id : undefined;
+  const answered = read.data !== undefined;
+  const was = useRef<{ endedId: string | undefined } | undefined>(undefined);
   useEffect(() => {
-    if (was.current !== undefined && was.current !== runningId) {
+    if (!answered) {
+      return;
+    }
+    if (was.current !== undefined && endedId !== undefined && was.current.endedId !== endedId) {
       void qc.invalidateQueries({ queryKey: ['briefs'] });
     }
-    was.current = runningId;
-  }, [runningId, qc]);
+    was.current = { endedId };
+  }, [answered, endedId, qc]);
   return read;
 }
 
+/** Why a brief run start made offline did not send (ADR 0013 §5: no queued writes). */
+export const BRIEF_START_OFFLINE = "You're offline, so the brief run didn't start.";
+
 /**
  * Start a project's brief run: Refresh, and the failed run's Try again. A
- * refusal is a state handed to `onRefused`; any answer refreshes the agent reads.
+ * refusal is a state handed to `onRefused`; any answer refreshes the agent
+ * reads. With `networkMode: 'always'` TanStack never pauses the start offline,
+ * where reconnect would send it with no click; the refusal sits right before
+ * the POST, as the T3 starts' does.
  */
 export function useStartBrief(
   project: string,
@@ -97,7 +115,13 @@ export function useStartBrief(
 ) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => startBrief({ data: { project } }),
+    mutationFn: async () => {
+      if (!onlineManager.isOnline()) {
+        throw new Error(BRIEF_START_OFFLINE);
+      }
+      return startBrief({ data: { project } });
+    },
+    networkMode: 'always',
     onError: (err: Error) => toast.error(err.message),
     onSuccess: async (answer) => {
       onRefused(answer.state === 'refused' ? answer.refusal : undefined);

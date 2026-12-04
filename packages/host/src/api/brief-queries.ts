@@ -1,8 +1,7 @@
 import type { ConsoleOutput, EngineBrief } from '@mimir/contract';
 import { queryOptions } from '@tanstack/react-query';
 
-import { briefInbox, briefRecords, getBrief, latestBrief } from './fns/briefs';
-import { briefChanges } from './fns/views';
+import { briefChanges, briefInbox, briefRecords, getBrief, latestBrief } from './fns/briefs';
 
 /*
  * The daily brief's reads (ADR 0048): the inbox, a project's latest brief, one
@@ -50,7 +49,9 @@ export type BriefChanges = NonNullable<ConsoleOutput<'briefChanges'>>;
 /**
  * The strip's counts for one brief, read by its id, so the Brief tab and an
  * earlier brief's own page each count through the brief they show. A
- * project's first brief reads null: it has no strip (ADR 0048).
+ * project's first brief reads null: it has no strip (ADR 0048). A saved
+ * brief's window is fixed, but what it counts can change (a task reopened
+ * elsewhere), so the strip polls like the console's other reads.
  */
 export const briefChangesQuery = (brief: EngineBrief) =>
   queryOptions({

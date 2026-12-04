@@ -1,4 +1,4 @@
-import type { EngineBrief, EngineNode } from '@mimir/contract';
+import type { EngineNode } from '@mimir/contract';
 import { useState } from 'react';
 
 import { useBriefRun, useStartBrief } from '../api/agent-queries';
@@ -35,16 +35,16 @@ export type BriefRefresh = {
 };
 
 /**
- * The tab's run state and its start. `latest` is the project's latest brief
- * as the tab read it: the banner says the last good brief stays when there is one.
+ * The tab's run state and its start. `keepsLatest`: the tab shows the
+ * project's latest brief, so the banner says the last good brief stays below.
  */
 export function useBriefRefresh(input: {
   project: EngineNode;
   offline: boolean;
-  latest: EngineBrief | null | undefined;
+  keepsLatest: boolean;
   zone: string;
 }): BriefRefresh {
-  const { latest, offline, project, zone } = input;
+  const { keepsLatest, offline, project, zone } = input;
   const run = useBriefRun(project.id);
   const [refusal, setRefusal] = useState<BriefRefusal | undefined>();
   const start = useStartBrief(project.id, setRefusal);
@@ -57,7 +57,7 @@ export function useBriefRefresh(input: {
     starting: start.isPending,
   });
   return {
-    failure: briefRunFailure(card, latest != null, zone),
+    failure: briefRunFailure(card, keepsLatest, zone),
     onStart: () => {
       if (state.can) {
         // A new start forgets the last refusal.

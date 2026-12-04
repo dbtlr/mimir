@@ -106,6 +106,13 @@ export type RunStore = {
    */
   claimBriefPass: (day: string, runner: string) => Promise<boolean>;
   /**
+   * Hand back `runner`'s claim on `day`'s pass, so the day can be claimed
+   * again: a host that stops while its claim lands has run no pass, and one
+   * that stops partway through its pass leaves projects still due. Another
+   * runner's claim is left alone.
+   */
+  releaseBriefPass: (day: string, runner: string) => Promise<void>;
+  /**
    * The tokens charged to runs that started at or after `since`, an ISO
    * instant: each run counts {@link chargedTokens}. The host's console reads
    * this with the instant its budget day began; admission makes the same sum
@@ -263,6 +270,14 @@ export function createRunStore({
     return Number(inserted.numInsertedOrUpdatedRows ?? 0) > 0;
   };
 
+  const releaseBriefPass: RunStore['releaseBriefPass'] = async (day, runner) => {
+    await db
+      .deleteFrom('brief_schedule_pass')
+      .where('day', '=', day)
+      .where('runner', '=', runner)
+      .execute();
+  };
+
   // Stored instants are canonical ISO strings, so text order is time order.
   const chargedSince = async (ex: Kysely<DB>, since: string) => {
     const rows = await ex.selectFrom('runs').selectAll().where('started_at', '>=', since).execute();
@@ -414,6 +429,7 @@ export function createRunStore({
       assertStaleWindow(staleAfterMs);
       return (await dialect.write(db, (tx) => markStale(tx, staleAfterMs))).map((row) => row.id);
     },
+    releaseBriefPass,
     running,
     tokensUsedSince: async (since) => chargedSince(db, instant(instantMs(since))),
   };

@@ -42,6 +42,7 @@ const KINDS = [
   'Decisions to confirm',
   'Tasks blocked on you',
   'Tasks that need answers',
+  'New briefs each morning',
 ];
 
 const mine = device({ endpoint: SUBSCRIPTION.endpoint, label: 'Mac · Chrome' });
@@ -285,9 +286,20 @@ describe('this browser’s kinds', () => {
     const switches = within(group).getAllByRole('switch');
     expect(
       KINDS.map((name) => switches.indexOf(within(group).getByRole('switch', { name }))),
-    ).toStrictEqual([0, 1, 2, 3]);
-    expect(switches.map(isOn)).toStrictEqual([true, true, false, true]);
-    expect(group).toHaveTextContent('The badge still counts everything that needs you.');
+    ).toStrictEqual([0, 1, 2, 3, 4]);
+    expect(switches.map(isOn)).toStrictEqual([true, true, false, true, true]);
+    expect(group).toHaveTextContent(
+      'The badge still counts everything that needs you. New briefs never change it.',
+    );
+  });
+
+  it('the morning briefs switch mutes the briefs kind for this browser alone', async () => {
+    await open('phone', { world: { devices: [mine, other] } });
+    const group = await kindsGroup();
+    await userEvent.click(within(group).getByRole('switch', { name: 'New briefs each morning' }));
+    expect(setPushKind).toHaveBeenCalledWith({
+      data: { endpoint: SUBSCRIPTION.endpoint, kind: 'briefs', muted: true },
+    });
   });
 
   it('a flip saves that one kind for this browser, keeps the record, and shows in the row', async () => {
@@ -310,7 +322,9 @@ describe('this browser’s kinds', () => {
 
   it('allows every kind off, and says the browser still takes a test', async () => {
     await open('phone', {
-      world: { devices: [{ ...mine, muted: ['delivery_stopped', 'decisions', 'task_blocked'] }] },
+      world: {
+        devices: [{ ...mine, muted: ['delivery_stopped', 'decisions', 'task_blocked', 'briefs'] }],
+      },
     });
     const group = await kindsGroup();
     await userEvent.click(within(group).getByRole('switch', { name: 'Tasks that need answers' }));
@@ -438,7 +452,7 @@ describe('this browser’s kinds', () => {
           within(group)
             .getAllByRole('switch')
             .map((element) => element.getAttribute('aria-disabled')),
-        ).toStrictEqual(['true', 'true', 'true', 'true']);
+        ).toStrictEqual(['true', 'true', 'true', 'true', 'true']);
       });
     } finally {
       await release();
@@ -483,6 +497,7 @@ describe('another browser’s kinds', () => {
       true,
       false,
       false,
+      true,
       true,
     ]);
     await userEvent.click(within(kinds).getByRole('switch', { name: 'Stopped deliveries' }));
@@ -582,7 +597,10 @@ describe('another browser’s kinds', () => {
   it('says every kind is off for that browser, naming it rather than this one', async () => {
     await open('desktop', {
       world: {
-        devices: [mine, { ...other, muted: ['delivery_stopped', 'decisions', 'task_blocked'] }],
+        devices: [
+          mine,
+          { ...other, muted: ['delivery_stopped', 'decisions', 'task_blocked', 'briefs'] },
+        ],
       },
     });
     const kinds = await openKinds('desktop', 'Android · Chrome');
