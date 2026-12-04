@@ -195,15 +195,20 @@ test.each([
 /** Run the reachability step in a scratch repository whose main has one commit and a tag. */
 async function reaches(pick: (ids: { commit: string; tag: string; other: string }) => string) {
   const directory = await mkdtemp(join(tmpdir(), 'mimir-staging-reach-'));
+  // No user or system Git configuration, so settings such as commit signing
+  // cannot break the fixture or the step.
+  const gitEnv = {
+    ...process.env,
+    GIT_AUTHOR_EMAIL: 'test@example.com',
+    GIT_AUTHOR_NAME: 'test',
+    GIT_COMMITTER_EMAIL: 'test@example.com',
+    GIT_COMMITTER_NAME: 'test',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_NOSYSTEM: '1',
+  };
   const git = (...args: string[]) => {
     const result = Bun.spawnSync(['git', '-C', directory, ...args], {
-      env: {
-        ...process.env,
-        GIT_AUTHOR_EMAIL: 'test@example.com',
-        GIT_AUTHOR_NAME: 'test',
-        GIT_COMMITTER_EMAIL: 'test@example.com',
-        GIT_COMMITTER_NAME: 'test',
-      },
+      env: gitEnv,
     });
     if (result.exitCode !== 0) {
       throw new Error(result.stderr.toString());
@@ -224,7 +229,7 @@ async function reaches(pick: (ids: { commit: string; tag: string; other: string 
       ['bash', '-eo', 'pipefail', '-c', await stepScript('Check that main reaches the commit')],
       {
         cwd: directory,
-        env: { ...process.env, SHA: pick({ commit, other, tag }) },
+        env: { ...gitEnv, SHA: pick({ commit, other, tag }) },
         stderr: 'pipe',
         stdout: 'pipe',
       },
