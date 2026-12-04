@@ -818,6 +818,31 @@ A CLI outside the host's version window is refused until you update it
 The host migrates its own store at startup. The host never downgrades. An image older than the schema refuses startup and asks you
 to update the image.
 
+## Build a staging image for one main commit
+
+A staging deployment can follow main more closely than the release channels.
+The `staging-image.yml` workflow builds the host image for one main commit,
+including a commit that no prerelease built. Start it with the full SHA:
+
+```sh
+gh workflow run staging-image.yml --repo dbtlr/mimir --ref main -f sha=<full sha>
+```
+
+The run is named `staging image <full sha>`. It publishes
+`ghcr.io/dbtlr/mimir-host:sha-<full sha>` for linux/amd64 and writes the
+image's digest to the run summary. Deploy by that digest. The image reports the
+commit's development version, such as `0.32.0-next`, and its
+`org.opencontainers.image.revision` label is the SHA.
+
+- A SHA that is not 40 lowercase hexadecimal characters, or that main does not
+  reach, fails before anything builds.
+- A second run for the same SHA reuses the published image when its revision
+  label matches and it has linux/amd64. Runs for one SHA wait for each other.
+- The workflow never moves `latest`, `next`, or a version tag, and publishes no
+  GitHub Release or CLI binary.
+- The workflow does not check the commit's CI. Choose a commit whose checks
+  passed.
+
 ## Back up the store
 
 Export the store from the host with `mimir-host`, on either backend. `-T`

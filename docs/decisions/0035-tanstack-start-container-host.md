@@ -255,3 +255,21 @@ reads `MIMIR_GIT_CREDENTIALS_FILE`; the settings table above and the host guide
 describe them. The host's clone sync ships with them and is unused until agent
 runs ship. The Claude Code executable and `MIMIR_AGENT_TOKEN_FILE` ship with
 MMR-632.
+
+## Addendum (2026-12-04, MMR-905): staging images by commit
+
+A staging deployment can need an image for a main commit that no release
+built, because the prerelease tagger skips a merge with no pending changelog
+fragments. The dispatch-only `staging-image.yml` workflow builds one on
+request. It takes a full commit SHA that main reaches and publishes
+`ghcr.io/dbtlr/mimir-host:sha-<full sha>` for linux/amd64. The image reports
+the development version of that commit, as an untagged build does, and carries
+the same OCI labels as a release image, with
+`org.opencontainers.image.revision` set to the SHA. A `sha-` tag is a build
+address, not a version or a channel: the workflow never moves `latest`,
+`next`, or a version tag, and publishes no GitHub Release or CLI binary. A
+second request for a SHA reuses the image when its revision label matches and
+it has linux/amd64. The caller chooses the SHA and checks its CI; the
+workflow refuses only a malformed SHA or one main does not reach. The release
+and staging workflows build the image through one shared action, so its labels
+have one definition.
