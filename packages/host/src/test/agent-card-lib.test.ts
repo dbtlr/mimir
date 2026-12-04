@@ -105,6 +105,28 @@ describe('deriveAgentCard', () => {
     expect(derive(card)).toBe('busy');
   });
 
+  it('reads a brief run holding the slot as busy with another run, ahead of every later state', () => {
+    const brief = {
+      id: 'run-b',
+      kind: 'brief' as const,
+      project: 'MMR',
+      stale: false,
+      startedAt: new Date(),
+    };
+    const card = readyCard({
+      budget: agentBudget({ remainingTokens: 0 }),
+      hasRemote: false,
+      lastRun: endedRun('failed', 'x'),
+      otherRun: brief,
+    });
+    expect(deriveAgentCard(card, 'MMR-1', 'not_groomed')).toEqual({
+      kind: 'busy-other',
+      run: brief,
+    });
+    // A stale brief run blocks nothing: the next start interrupts it.
+    expect(derive(readyCard({ otherRun: { ...brief, stale: true } }))).toBe('ready');
+  });
+
   it('reads a missing remote ahead of the budget and the last run', () => {
     const card = readyCard({
       budget: agentBudget({ remainingTokens: 0 }),
@@ -186,8 +208,18 @@ describe('refusalText', () => {
       /reserves 4M tokens and only 2\.9M are left.*resets at 8:00 PM \(midnight UTC\)/,
     ],
     [
-      { reason: 'busy', running: { id: 'r', startedAt: new Date(), task: 'MMR-612' } },
+      {
+        reason: 'busy',
+        running: { id: 'r', kind: 'groom', startedAt: new Date(), task: 'MMR-612' },
+      },
       /one started grooming MMR-612 just now\.$/,
+    ],
+    [
+      {
+        reason: 'busy',
+        running: { id: 'r', kind: 'brief', project: 'MMR', startedAt: new Date() },
+      },
+      /^Agents run one at a time, and one started writing the daily brief for MMR just now\.$/,
     ],
     [{ reason: 'busy', running: null }, /Try again/],
   ];

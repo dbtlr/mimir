@@ -5,17 +5,12 @@ import {
   buildSqliteStore,
   MimirError,
   packedPageOf,
+  projectOneLine,
   renderBriefPrompt,
   systemTimeZone,
 } from '@mimir/core';
 
 const defaultPath = '.dev/fixtures/docs/store.sqlite';
-
-/** The project's first description line, or its name when it has no description. */
-function oneLineOn(project: { name: string; description: string | null }): string {
-  const first = project.description?.split('\n').find((line) => line.trim() !== '');
-  return first?.trim() ?? project.name;
-}
 
 async function main() {
   const [key, path = defaultPath, ...extra] = process.argv.slice(2);
@@ -38,7 +33,7 @@ async function main() {
     const date = asOf.toLocaleDateString('en-CA', { timeZone });
     const prompt = renderBriefPrompt({
       date,
-      oneLine: found === undefined ? project : oneLineOn(found),
+      oneLine: found === undefined ? project : projectOneLine(found),
       packedPage: markdown,
       project,
     });

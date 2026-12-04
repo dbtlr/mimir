@@ -8,6 +8,7 @@ import type { HookCallback, PermissionResult } from '@anthropic-ai/claude-agent-
 
 import { createAgentGate } from './agent-gate';
 import {
+  buildBriefRunOptions,
   buildRunOptions,
   MANAGED_POLICY_PATHS,
   presentManagedPolicy,
@@ -210,4 +211,37 @@ test('a policy directory the host cannot inspect counts as present', async () =>
   } finally {
     await chmod(join(root, 'Library/Application Support/ClaudeCode'), 0o700);
   }
+});
+
+test('a brief run discovers nothing either, and has no built-in tool and no subagent', () => {
+  const run = input();
+  const schema = { type: 'object' };
+  const options = buildBriefRunOptions({
+    ...run,
+    outputSchema: schema,
+    workDirectory: '/data/agent/runs/run-1/work',
+  });
+  const groom = buildRunOptions(run);
+  expect(options.tools).toEqual([]);
+  expect(options.agents).toBeUndefined();
+  expect(options.cwd).toBe('/data/agent/runs/run-1/work');
+  expect(options.outputFormat).toEqual({ schema, type: 'json_schema' });
+  expect(options.mcpServers).toEqual({ mimir: run.grant });
+  for (const pinned of [
+    'settingSources',
+    'strictMcpConfig',
+    'permissionMode',
+    'canUseTool',
+    'env',
+    'hooks',
+    'model',
+    'maxTurns',
+    'systemPrompt',
+    'pathToClaudeCodeExecutable',
+    'abortController',
+  ] as const) {
+    expect(options[pinned]).toEqual(groom[pinned]);
+  }
+  expect(options.allowedTools).toBeUndefined();
+  expect(options.plugins).toBeUndefined();
 });

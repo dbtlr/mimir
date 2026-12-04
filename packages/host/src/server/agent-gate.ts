@@ -298,3 +298,60 @@ export function createAgentGate(options: AgentGateOptions): HookCallback {
     }
   };
 }
+
+/**
+ * The tool Claude Code gives a run that asks for structured output: the run
+ * answers by calling it, and the CLI validates its input against the schema
+ * before it ends the run (probed on Claude Code 2.1.318, MMR-865).
+ */
+export const STRUCTURED_OUTPUT_TOOL = 'StructuredOutput';
+
+/** What a brief run's gate is built from. */
+export type BriefGateOptions = {
+  /** The brief grant's tools, by their full `mcp__<server>__<tool>` names. */
+  grantToolNames: readonly string[];
+  /** Whether the operator has cancelled the run; once true, every call stops the run. */
+  cancelled: () => boolean;
+};
+
+/** A brief run's whole policy: its grant's reads and its answer, from the main agent only. */
+function decideBrief(input: HookInput, grantTools: ReadonlySet<string>): Decision {
+  if (input.hook_event_name !== 'PreToolUse') {
+    return deny('the gate answers only PreToolUse');
+  }
+  const tool = input.tool_name;
+  if (input.agent_id !== undefined) {
+    return deny('a brief run starts no subagents');
+  }
+  if (grantTools.has(tool)) {
+    return allow("a read of the run's grant");
+  }
+  if (tool === STRUCTURED_OUTPUT_TOOL) {
+    return allow("the run's answer");
+  }
+  return deny(
+    `${tool === '' ? 'an unnamed tool' : tool} is not available in a brief run: it reads the board and nothing else`,
+  );
+}
+
+/**
+ * A brief run's one gate (ADR 0041's MMR-865 refinement): a PreToolUse hook,
+ * deny by default. It allows the brief grant's reads and the structured
+ * output answer from the main agent, and nothing else: no file reads, no
+ * subagents, no writes. Once the run is cancelled it denies every call and
+ * stops the run, as the groom run's gate does.
+ */
+export function createBriefGate(options: BriefGateOptions): HookCallback {
+  const grantTools = new Set(options.grantToolNames);
+  return async (input) => {
+    if (options.cancelled()) {
+      return stopped();
+    }
+    try {
+      const decision = decideBrief(input, grantTools);
+      return options.cancelled() ? stopped() : output(decision);
+    } catch {
+      return options.cancelled() ? stopped() : output(deny('the gate could not decide this call'));
+    }
+  };
+}

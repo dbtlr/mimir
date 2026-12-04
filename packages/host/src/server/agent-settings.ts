@@ -12,6 +12,8 @@ export const AGENT_TOKEN_SETTING = 'MIMIR_AGENT_TOKEN_FILE';
 
 /** The run limits and model a run uses when its setting is unset or unusable (MMR-632). */
 export const AGENT_DEFAULTS = {
+  /** The daily brief's writer (ADR 0048). */
+  briefModel: 'claude-fable-5-2',
   dailyTokens: 10_000_000,
   maxTurns: 50,
   model: 'claude-opus-5-5',
@@ -21,6 +23,7 @@ export const AGENT_DEFAULTS = {
 
 /** A tuning setting: a bad value warns and falls back to its default. */
 export type AgentTuningSetting =
+  | 'MIMIR_AGENT_BRIEF_MODEL'
   | 'MIMIR_AGENT_BUDGET_TIMEZONE'
   | 'MIMIR_AGENT_DAILY_TOKENS'
   | 'MIMIR_AGENT_MAX_TURNS'
@@ -58,7 +61,10 @@ export type AgentSettings =
       /** Whether Host filtering (`MIMIR_HOSTS`) is set; agents require it. */
       hostFiltering: boolean;
       budget: AgentBudget;
+      /** The model a groom run uses. */
       model: string;
+      /** The model a brief run uses: the daily brief's writer. */
+      briefModel: string;
       fallbacks: AgentFallback[];
       problems: AgentMisconfiguration[];
     };
@@ -135,19 +141,20 @@ function readTuning(env: NodeJS.ProcessEnv) {
       });
     }
   }
-  let model: string = AGENT_DEFAULTS.model;
-  if (env.MIMIR_AGENT_MODEL !== undefined) {
-    if (MODEL_PATTERN.test(env.MIMIR_AGENT_MODEL)) {
-      model = env.MIMIR_AGENT_MODEL;
-    } else {
-      fallbacks.push({
-        fallback: AGENT_DEFAULTS.model,
-        problem: 'invalid',
-        setting: 'MIMIR_AGENT_MODEL',
-      });
+  const modelId = (setting: 'MIMIR_AGENT_MODEL' | 'MIMIR_AGENT_BRIEF_MODEL', fallback: string) => {
+    const raw = env[setting];
+    if (raw === undefined) {
+      return fallback;
     }
-  }
-  return { budget: { dailyTokens, maxTurns, runTokens, timezone }, fallbacks, model };
+    if (MODEL_PATTERN.test(raw)) {
+      return raw;
+    }
+    fallbacks.push({ fallback, problem: 'invalid', setting });
+    return fallback;
+  };
+  const model = modelId('MIMIR_AGENT_MODEL', AGENT_DEFAULTS.model);
+  const briefModel = modelId('MIMIR_AGENT_BRIEF_MODEL', AGENT_DEFAULTS.briefModel);
+  return { briefModel, budget: { dailyTokens, maxTurns, runTokens, timezone }, fallbacks, model };
 }
 
 /**

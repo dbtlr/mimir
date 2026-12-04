@@ -243,6 +243,7 @@ function actionFor(view: AgentCardView): Action | undefined {
       return { disabled: false, label: 'Groom again', solid: false };
     }
     case 'busy':
+    case 'busy-other':
     case 'budget':
     case 'no-remote': {
       return { disabled: true, label: 'Groom with agent', solid: true };
@@ -421,6 +422,17 @@ function Active({
               {view.run.task}
             </Link>{' '}
             {ago(view.run.startedAt)}.
+          </Say>
+          <div className="flex items-center gap-3">{button}</div>
+        </Frame>
+      );
+    }
+    case 'busy-other': {
+      return (
+        <Frame title="Another run is going">
+          <Say>
+            Agents run one at a time. An agent started writing the daily brief for{' '}
+            {view.run.project} {ago(view.run.startedAt)}.
           </Say>
           <div className="flex items-center gap-3">{button}</div>
         </Frame>

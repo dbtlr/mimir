@@ -97,6 +97,8 @@ export type UsageMeter = {
   reachedCeiling: () => boolean;
   /** The spawns charged. */
   spawns: () => number;
+  /** The main loop's model requests counted so far: the unit `maxTurns` limits. */
+  turns: () => number;
 };
 
 /** A fresh meter for one run. */
@@ -137,6 +139,7 @@ export function createUsageMeter(options: UsageMeterOptions): UsageMeter {
     spawns: () => spawns,
     streamed,
     total,
+    turns: () => turns.size,
   };
 }
 

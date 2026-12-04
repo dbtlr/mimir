@@ -3,13 +3,7 @@ import { mkdir, mkdtemp, readdir, realpath, rm, stat, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type {
-  HookCallback,
-  McpSdkServerConfigWithInstance,
-  Options,
-  SDKMessage,
-  SyncHookJSONOutput,
-} from '@anthropic-ai/claude-agent-sdk';
+import type { SDKMessage, SyncHookJSONOutput } from '@anthropic-ai/claude-agent-sdk';
 import {
   createInitiative,
   createPhase,
@@ -23,11 +17,11 @@ import {
 import type { RunStore } from '@mimir/core';
 import { createSqliteTestStore } from '@mimir/core/testing';
 import type { SqliteTestStore } from '@mimir/core/testing';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 
+import { assistant, MODEL, modelUsage, result, scriptedQuery } from './agent-run-fixtures';
+import type { Script } from './agent-run-fixtures';
 import { CANCEL_GRACE_MS, createAgentRunner, RUNNER_TIMING } from './agent-runner';
-import type { AgentRunner, AgentRunnerOptions, RunQuery } from './agent-runner';
+import type { AgentRunner, AgentRunnerOptions } from './agent-runner';
 import { agentState, createAgentConnection, readAgentToken } from './agent-settings';
 import type { AgentConnection, EnabledAgentSettings } from './agent-settings';
 import { NO_USAGE, PER_TURN_OUTPUT_ALLOWANCE, SPAWN_ALLOWANCE } from './agent-usage';
@@ -40,157 +34,7 @@ import type { CloneSyncOptions, CloneSyncResult } from './clones';
  */
 
 const BRIEF = { prompt: 'Groom the task.', systemPrompt: 'You groom tasks.' };
-const MODEL = 'claude-opus-5-5';
-
-/** What a script can see and do while its run streams. */
-type ScriptContext = {
-  options: Options;
-  prompt: string;
-  /** Resolves when the runner aborts the run. */
-  aborted: Promise<void>;
-  /** Ask the gate about one tool call from the main agent. */
-  gate: (tool: string, input: Record<string, unknown>) => Promise<'allow' | 'deny'>;
-  /** Ask the gate about one main-agent call and answer its whole output. */
-  ask: (tool: string, input: Record<string, unknown>) => Promise<SyncHookJSONOutput>;
-  /** Call one grant tool through a real MCP client; whether it was refused. */
-  grant: (tool: string, args: Record<string, unknown>) => Promise<{ refused: boolean }>;
-};
-type Script = (context: ScriptContext) => AsyncGenerator<SDKMessage>;
-
-/** A stand-in for the SDK's query: it runs `script` and ends with an error once aborted, as the SDK does. */
-function scriptedQuery(script: Script) {
-  const calls: { prompt: string; options: Options }[] = [];
-  const query: RunQuery = ({ options, prompt }) => {
-    calls.push({ options, prompt });
-    const signal = options.abortController?.signal;
-    if (signal === undefined) {
-      throw new Error('the runner must pass an abort controller');
-    }
-    const { promise: aborted, resolve: onAbort } = Promise.withResolvers<void>();
-    signal.addEventListener('abort', () => onAbort(), { once: true });
-    const hook = options.hooks?.PreToolUse?.[0]?.hooks[0] as HookCallback;
-    const ask: ScriptContext['ask'] = async (tool, input) =>
-      (await hook(
-        {
-          cwd: options.cwd ?? '',
-          hook_event_name: 'PreToolUse',
-          permission_mode: 'dontAsk',
-          session_id: 's',
-          tool_input: input,
-          tool_name: tool,
-          tool_use_id: 't',
-          transcript_path: '',
-        },
-        't',
-        { signal: new AbortController().signal },
-      )) as SyncHookJSONOutput;
-    const context: ScriptContext = {
-      aborted,
-      ask,
-      gate: async (tool, input) => {
-        const answer = await hook(
-          {
-            cwd: options.cwd ?? '',
-            hook_event_name: 'PreToolUse',
-            permission_mode: 'dontAsk',
-            session_id: 's',
-            tool_input: input,
-            tool_name: tool,
-            tool_use_id: 't',
-            transcript_path: '',
-          },
-          't',
-          { signal: new AbortController().signal },
-        );
-        const output = answer as { hookSpecificOutput: { permissionDecision: 'allow' | 'deny' } };
-        return output.hookSpecificOutput.permissionDecision;
-      },
-      grant: async (tool, args) => {
-        const server = Object.values(options.mcpServers ?? {})[0] as McpSdkServerConfigWithInstance;
-        const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
-        await server.instance.connect(serverSide);
-        const client = new Client({ name: 'runner-test', version: '1.0.0' });
-        await client.connect(clientSide);
-        const answer = await client.callTool({ arguments: args, name: tool });
-        await client.close();
-        return { refused: answer.isError === true };
-      },
-      options,
-      prompt,
-    };
-    return (async function* stream() {
-      for await (const message of script(context)) {
-        if (signal.aborted) {
-          throw new Error('Claude Code process aborted by user');
-        }
-        yield message;
-      }
-      if (signal.aborted) {
-        throw new Error('Claude Code process aborted by user');
-      }
-    })();
-  };
-  return { calls, query };
-}
-
-type Usage = { input: number; output?: number; read?: number; write?: number };
-
-/** A main-loop assistant message; `agent` makes it a subagent's. */
-function assistant(id: string, used: Usage, extra: Record<string, unknown> = {}): SDKMessage {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  return {
-    message: {
-      content: [],
-      id,
-      model: MODEL,
-      role: 'assistant',
-      usage: {
-        cache_creation_input_tokens: used.write ?? 0,
-        cache_read_input_tokens: used.read ?? 0,
-        input_tokens: used.input,
-        output_tokens: used.output ?? 1,
-      },
-    },
-    parent_tool_use_id: null,
-    session_id: 's',
-    type: 'assistant',
-    uuid: crypto.randomUUID(),
-    ...extra,
-  } as unknown as SDKMessage;
-}
-
-const modelUsage = (input: number, output: number, read = 0, write = 0) => ({
-  cacheCreationInputTokens: write,
-  cacheReadInputTokens: read,
-  contextWindow: 200_000,
-  costUSD: 0.25,
-  inputTokens: input,
-  maxOutputTokens: 32_000,
-  outputTokens: output,
-  webSearchRequests: 0,
-});
-
-/** A result message. */
-function result(fields: Record<string, unknown> = {}): SDKMessage {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  return {
-    duration_api_ms: 1,
-    duration_ms: 1,
-    is_error: false,
-    modelUsage: { [MODEL]: modelUsage(100, 2_000, 50_000, 4_000) },
-    num_turns: 3,
-    permission_denials: [],
-    result: 'Groomed.',
-    session_id: 's',
-    stop_reason: 'end_turn',
-    subtype: 'success',
-    total_cost_usd: 1.5,
-    type: 'result',
-    usage: {},
-    uuid: crypto.randomUUID(),
-    ...fields,
-  } as unknown as SDKMessage;
-}
+const BRIEF_MODEL = 'claude-fable-5-2';
 
 let root: string;
 let dataDirectory: string;
@@ -208,6 +52,7 @@ let syncResult: () => Promise<CloneSyncResult>;
 const settings = (
   overrides: Partial<EnabledAgentSettings['budget']> = {},
 ): EnabledAgentSettings => ({
+  briefModel: BRIEF_MODEL,
   budget: {
     dailyTokens: 10_000_000,
     maxTurns: 50,
@@ -282,7 +127,13 @@ function runner(script: Script, overrides: Partial<AgentRunnerOptions> = {}) {
       syncs.push(options);
       return syncResult();
     },
-    timing: { cancelGraceMs: 60_000, heartbeatMs: 60_000, recordEveryMs: 0, staleAfterMs: 120_000 },
+    timing: {
+      briefTimeLimitMs: 60_000,
+      cancelGraceMs: 60_000,
+      heartbeatMs: 60_000,
+      recordEveryMs: 0,
+      staleAfterMs: 120_000,
+    },
     ...overrides,
   });
   return { calls: scripted.calls, lines, runner: created };
@@ -385,6 +236,8 @@ describe('admission to settlement', () => {
       usageSettled: true,
     });
     expect(outcome.outcome).not.toContain('\n');
+    // Turns are the main loop's model requests, once per message id; the subagent's are not.
+    expect(outcome.outcome).toMatch(/^succeeded: 2 turns; 0 readers; settled \d+ tokens/);
     // In flight, the row held the main loop's streamed usage, once per id, and no allowance.
     expect(seen).toEqual({
       row: expect.objectContaining({
@@ -723,7 +576,13 @@ describe('in flight', () => {
         yield result();
       },
       {
-        timing: { cancelGraceMs: 60_000, heartbeatMs: 5, recordEveryMs: 0, staleAfterMs: 120_000 },
+        timing: {
+          briefTimeLimitMs: 60_000,
+          cancelGraceMs: 60_000,
+          heartbeatMs: 5,
+          recordEveryMs: 0,
+          staleAfterMs: 120_000,
+        },
       },
     );
     const start = await started(created);
@@ -1312,7 +1171,13 @@ describe('cancel', () => {
         abortedAt = Date.now();
       },
       {
-        timing: { cancelGraceMs: 20, heartbeatMs: 60_000, recordEveryMs: 0, staleAfterMs: 120_000 },
+        timing: {
+          briefTimeLimitMs: 60_000,
+          cancelGraceMs: 20,
+          heartbeatMs: 60_000,
+          recordEveryMs: 0,
+          staleAfterMs: 120_000,
+        },
       },
     );
     const start = await started(created);
@@ -1569,6 +1434,7 @@ describe('cancel', () => {
 
 /** Timing with a grace period short enough to wait out. */
 const SHORT_GRACE = {
+  briefTimeLimitMs: 60_000,
   cancelGraceMs: 47,
   heartbeatMs: 60_000,
   recordEveryMs: 0,

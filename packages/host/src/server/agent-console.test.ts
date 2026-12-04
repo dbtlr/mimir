@@ -6,7 +6,7 @@ import type { Run } from '@mimir/core';
 
 import { createAgentConsole } from './agent-console';
 import type { AgentConsoleOptions } from './agent-console';
-import { parseGroomCancelTarget, parseGroomTarget } from './agent-console-input';
+import { parseBriefTarget, parseGroomCancelTarget, parseGroomTarget } from './agent-console-input';
 import type { GroomCancelResult, GroomRefusal } from './agent-console-states';
 import { CONSOLE_CANCEL_OUTCOME } from './agent-runner';
 import type {
@@ -16,6 +16,7 @@ import type {
   CancelRunResult,
   RunOutcome,
   RunRefusal,
+  StartBriefRunInput,
   StartRunInput,
 } from './agent-runner';
 import { groomBrief } from './groom-brief';
@@ -120,11 +121,13 @@ function console_(
     status?: AgentStatus;
     lastEnded?: Run;
     start?: Awaited<ReturnType<AgentRunner['startRun']>>;
+    briefStart?: Awaited<ReturnType<AgentRunner['startBriefRun']>>;
     cancel?: CancelRunResult;
     engine?: Pick<Engine, 'getNode'>;
   } = {},
 ) {
   const starts: StartRunInput[] = [];
+  const briefStarts: StartBriefRunInput[] = [];
   const cancels: string[] = [];
   const lastEndedFor: string[] = [];
   const lines: string[] = [];
@@ -133,6 +136,10 @@ function console_(
       cancelRun: async (runId) => {
         cancels.push(runId);
         return fields.cancel ?? { answer: 'unknown' };
+      },
+      startBriefRun: async (input) => {
+        briefStarts.push(input);
+        return fields.briefStart ?? { reason: 'unconfigured', started: false };
       },
       startRun: async (input) => {
         starts.push(input);
@@ -149,7 +156,14 @@ function console_(
       },
     },
   };
-  return { agentConsole: createAgentConsole(options), cancels, lastEndedFor, lines, starts };
+  return {
+    agentConsole: createAgentConsole(options),
+    briefStarts,
+    cancels,
+    lastEndedFor,
+    lines,
+    starts,
+  };
 }
 
 describe('card', () => {
@@ -166,7 +180,7 @@ describe('card', () => {
     expect(await agentConsole.card(TARGET)).toEqual({ state: 'unconfigured' });
   });
 
-  test('shows the last groom run and no running run while a brief run with no task holds the slot', async () => {
+  test('names a brief run holding the slot as another run, and keeps the last groom run', async () => {
     const { agentConsole } = console_({
       lastEnded: runRow(),
       status: {
@@ -186,6 +200,13 @@ describe('card', () => {
     });
     expect(await agentConsole.card(TARGET)).toMatchObject({
       lastRun: RUN_VIEW,
+      otherRun: {
+        id: 'run-1',
+        kind: 'brief',
+        project: 'ENG',
+        stale: false,
+        startedAt: new Date(runRow().started_at),
+      },
       running: null,
       state: 'ready',
     });
@@ -252,6 +273,7 @@ describe('card', () => {
       hasRemote: true,
       lastRun: RUN_VIEW,
       model: MODEL,
+      otherRun: null,
       running: null,
       state: 'ready',
       tokenModifiedAt: new Date('2026-11-01T00:00:00.000Z'),
@@ -428,11 +450,22 @@ describe('startGroom', () => {
       name: 'busy',
       reads: {
         reason: 'busy',
-        running: { id: 'run-2', startedAt: new Date('2026-11-08T10:00:00.000Z'), task: 'ENG-9' },
+        running: {
+          id: 'run-2',
+          kind: 'groom',
+          startedAt: new Date('2026-11-08T10:00:00.000Z'),
+          task: 'ENG-9',
+        },
       },
       refusal: {
         reason: 'busy',
-        running: { id: 'run-2', startedAt: '2026-11-08T10:00:00.000Z', task: 'ENG-9' },
+        running: {
+          id: 'run-2',
+          kind: 'groom',
+          project: 'ENG',
+          startedAt: '2026-11-08T10:00:00.000Z',
+          task: 'ENG-9',
+        },
       },
     },
     {
@@ -447,16 +480,30 @@ describe('startGroom', () => {
     expect(await agentConsole.startGroom(TARGET)).toEqual({ refusal: reads, state: 'refused' });
   });
 
-  test('reads a busy refusal held by a brief run with no task as a holder-less busy', async () => {
+  test("reads a busy refusal held by a brief run as that project's brief run", async () => {
     const { agentConsole } = console_({
       start: {
         reason: 'busy',
-        running: { id: 'run-2', startedAt: '2026-11-08T10:00:00.000Z', task: null },
+        running: {
+          id: 'run-2',
+          kind: 'brief',
+          project: 'ENG',
+          startedAt: '2026-11-08T10:00:00.000Z',
+          task: null,
+        },
         started: false,
       },
     });
     expect(await agentConsole.startGroom(TARGET)).toEqual({
-      refusal: { reason: 'busy', running: null },
+      refusal: {
+        reason: 'busy',
+        running: {
+          id: 'run-2',
+          kind: 'brief',
+          project: 'ENG',
+          startedAt: new Date('2026-11-08T10:00:00.000Z'),
+        },
+      },
       state: 'refused',
     });
   });
@@ -681,5 +728,79 @@ describe('the server functions’ input', () => {
       project: 'MMR',
       task: 'MMR-640',
     });
+  });
+});
+
+describe('startBrief', () => {
+  test("starts the project's brief run from the console and logs its outcome once it settles", async () => {
+    const { promise: finished, resolve } = Promise.withResolvers<RunOutcome>();
+    const { agentConsole, briefStarts, lines } = console_({
+      briefStart: { finished, runId: 'run-b', started: true },
+    });
+    expect(await agentConsole.startBrief({ project: 'ENG' })).toEqual({
+      runId: 'run-b',
+      state: 'started',
+    });
+    expect(briefStarts).toEqual([{ kind: 'brief', project: 'ENG', trigger: 'console' }]);
+    resolve({
+      outcome: 'succeeded: saved ENG-b1 with 2 pieces (9 turns)',
+      runId: 'run-b',
+      state: 'succeeded',
+      usage: { cacheReadTokens: 0, cacheWriteTokens: 0, inputTokens: 1, outputTokens: 1 },
+      usageSettled: true,
+    });
+    await finished;
+    await Promise.resolve();
+    expect(lines).toEqual([
+      'host: agent run run-b on ENG (succeeded): succeeded: saved ENG-b1 with 2 pieces (9 turns)',
+    ]);
+  });
+
+  test.each([
+    { reason: 'brief-off' },
+    { reason: 'project-archived' },
+    { reason: 'project-not-found' },
+    { reason: 'brief-names-task' },
+    { reason: 'unconfigured' },
+  ] as const)("passes the runner's $reason refusal through", async (refusal) => {
+    const { agentConsole } = console_({ briefStart: { started: false, ...refusal } });
+    expect(await agentConsole.startBrief({ project: 'ENG' })).toEqual({
+      refusal,
+      state: 'refused',
+    });
+  });
+
+  test("reads a busy refusal with the holder's instant as a date", async () => {
+    const { agentConsole } = console_({
+      briefStart: {
+        reason: 'busy',
+        running: {
+          id: 'run-2',
+          kind: 'groom',
+          project: 'ENG',
+          startedAt: '2026-11-08T10:00:00.000Z',
+          task: 'ENG-9',
+        },
+        started: false,
+      },
+    });
+    expect(await agentConsole.startBrief({ project: 'ENG' })).toEqual({
+      refusal: {
+        reason: 'busy',
+        running: {
+          id: 'run-2',
+          kind: 'groom',
+          startedAt: new Date('2026-11-08T10:00:00.000Z'),
+          task: 'ENG-9',
+        },
+      },
+      state: 'refused',
+    });
+  });
+
+  test('refuses a malformed target before any start', () => {
+    expect(() => parseBriefTarget({ project: '' })).toThrow();
+    expect(() => parseBriefTarget({ project: 'ENG', task: 'ENG-1' })).toThrow();
+    expect(parseBriefTarget({ project: 'ENG' })).toEqual({ project: 'ENG' });
   });
 });

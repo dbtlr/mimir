@@ -631,13 +631,16 @@ valid logs a warning that names the setting, and the host uses the default.
 | `MIMIR_AGENT_RUN_TOKENS` | The tokens the host reserves for one run when it starts, and the estimate at which it stops the run. A run's final usage total can still be higher; see [Know what the token budget counts](#know-what-the-token-budget-counts). A value above the daily budget warns, and the host uses the daily budget. | `4000000` |
 | `MIMIR_AGENT_MAX_TURNS` | The most turns one run may take. | `50` |
 | `MIMIR_AGENT_BUDGET_TIMEZONE` | The IANA time zone whose midnight starts a new budget day, such as `America/New_York`. Case does not matter: `utc` is stored as `UTC`. A UTC offset such as `+05:00` is not valid. | `UTC` |
-| `MIMIR_AGENT_MODEL` | The model a run asks for. | `claude-opus-5-5` |
+| `MIMIR_AGENT_MODEL` | The model a grooming run asks for. | `claude-opus-5-5` |
+| `MIMIR_AGENT_BRIEF_MODEL` | The model a brief run asks for: the writer of a project's daily brief. | `claude-fable-5-2` |
 | `MIMIR_AGENT_CLAUDE_PATH` | The Claude Code executable a run starts. The image sets it to `/usr/local/bin/claude`, the Claude Code release the host's Agent SDK is pinned to. A path that is not an executable file turns agent runs off with a warning. | The SDK's own executable |
 
-A run reads only the project's clone and reaches the board only through its
-run grant: reads within the task's project, and notes, a grooming state, and
-planning artifacts on the run's own task. It has no shell, write, or web
-tools. It may start read-only subagents, but never in the background.
+A grooming run reads only the project's clone and reaches the board only
+through its run grant: reads within the task's project, and notes, a grooming
+state, and planning artifacts on the run's own task. It has no shell, write,
+or web tools. It may start read-only subagents, but never in the background.
+A brief run reads the project's board and nothing else: no clone, no files,
+no subagents, and no writes.
 
 ### Know what the token budget counts
 
@@ -727,6 +730,37 @@ Only the host process that started a run can stop it. During a deploy, while
 an old container still runs a run, the new one shows no **Stop** for it; that
 run finishes, or stops reporting and is interrupted by the next start.
 
+### Write a project's daily brief
+
+A brief run writes one project's daily brief. The writer reads the project's
+packed page and may open records on that project's board to check a claim.
+It cannot change the board. The host checks the brief it returns and saves it
+as the project's latest brief.
+
+1. Turn the project's brief switch on: `mimir update <KEY> --briefed`.
+2. Inside the host container, run `mimir-host brief run <KEY>`. The command
+   waits for the run and prints its outcome:
+
+   ```text
+   ✓ wrote the brief for MMR: succeeded: saved MMR-b3 with 2 pieces (31 turns; settled 2410000 tokens)
+   ```
+
+   Ctrl-C, or SIGTERM to the command, stops the run. The writer finishes the
+   step it is on, the run closes as cancelled, saves nothing, and is charged
+   what it really used. The command waits for that, up to the 5-minute grace
+   period a stopped run has; a second Ctrl-C quits at once and leaves the run
+   to be interrupted later.
+
+A brief run takes the one running slot and the daily budget that grooming
+runs use, and it reserves `MIMIR_AGENT_RUN_TOKENS` like any other run. It may
+take up to 60 turns and 20 minutes; a run past either limit stops. A brief run
+is refused for an unknown or archived project and for a project whose switch
+is off. A run that fails, runs out of time, or returns a brief that the host's
+checks refuse saves nothing. The project's latest brief stays as it was, the
+command exits 1, and the run's outcome lists each failed check. While a brief
+run holds the slot, the **Groom with agent** card says that an agent is
+writing that project's brief.
+
 ## Administer the host with mimir-host
 
 The image carries `mimir-host`, the operator CLI. Run it inside the
@@ -748,6 +782,7 @@ store, or a schema other than the image's, is refused and left unchanged.
 | `unpair <device>` | Revokes the device's token, keeps its row, and discards its requests. |
 | `tokens [--all]` | Lists user, device, created, last used, and revoked. `--all` adds revoked tokens. |
 | `doctor [-s KEY]` | Reports the record-health findings that the console shows. Exits 0 after a scan. |
+| `brief run <KEY>` | Writes the project's daily brief now as a brief run, waits for it, and prints what it saved. Exits 1 with the reason when it saves nothing. See [Write a project's daily brief](#write-a-projects-daily-brief). |
 | `store export <file\|->` | Writes the transfer document. Refuses to overwrite a file. |
 | `store import <file\|-> [--apply] [--resume]` | Reads a transfer document. A preview unless `--apply`. |
 

@@ -72,6 +72,7 @@ export function readyCard(
     hasRemote: true,
     lastRun: null,
     model: 'claude-opus-5-5',
+    otherRun: null,
     running: null,
     state: 'ready',
     tokenModifiedAt: new Date('2026-11-01T00:00:00.000Z'),

@@ -1,19 +1,32 @@
 import { createServerFn } from '@tanstack/react-start';
 
-import { parseGroomCancelTarget, parseGroomTarget } from '../../server/agent-console-input';
-import type { GroomCancelTarget, GroomTarget } from '../../server/agent-console-states';
+import {
+  parseBriefTarget,
+  parseGroomCancelTarget,
+  parseGroomTarget,
+} from '../../server/agent-console-input';
+import type {
+  BriefTarget,
+  GroomCancelTarget,
+  GroomTarget,
+} from '../../server/agent-console-states';
 import { agentConsole } from './engine';
 
 export type {
   AgentActivity,
   AgentBudgetView,
   AgentRunView,
+  BriefRefusal,
+  BriefStartResult,
+  BriefTarget,
   GroomCancelResult,
   GroomCancelTarget,
   GroomCard,
   GroomRefusal,
   GroomStartResult,
   GroomTarget,
+  OtherRunView,
+  SlotHolderView,
 } from '../../server/agent-console-states';
 
 /*
@@ -43,3 +56,12 @@ export const startGroom = createServerFn({ method: 'POST' })
 export const cancelGroom = createServerFn({ method: 'POST' })
   .validator((input: GroomCancelTarget) => parseGroomCancelTarget(input))
   .handler(async ({ data }) => (await agentConsole()).cancelGroom(data));
+
+/**
+ * Start one project's brief run (ADR 0048): started, or why not. The run
+ * settles in the background, and its outcome goes to the host's log and the
+ * run's row. Nothing in the console calls it yet.
+ */
+export const startBrief = createServerFn({ method: 'POST' })
+  .validator((input: BriefTarget) => parseBriefTarget(input))
+  .handler(async ({ data }) => (await agentConsole()).startBrief(data));

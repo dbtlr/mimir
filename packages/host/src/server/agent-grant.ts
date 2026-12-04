@@ -14,8 +14,8 @@ import { CANCELLED_REASON } from './agent-gate';
 /** The grant's MCP server name; its tools reach the gate as `mcp__mimir__<tool>`. */
 export const GRANT_SERVER = 'mimir';
 
-/** The grant's tools: project-scoped reads, and writes on the run's own task. */
-export const GRANT_TOOLS = [
+/** The project-scoped reads every run grant has. */
+export const READ_TOOLS = [
   'get',
   'list',
   'tree',
@@ -23,10 +23,10 @@ export const GRANT_TOOLS = [
   'artifacts',
   'artifact',
   'seeds',
-  'annotate',
-  'groom',
-  'attach',
 ] as const;
+
+/** A groom run's grant: the project's reads, and writes on the run's own task. */
+export const GRANT_TOOLS = [...READ_TOOLS, 'annotate', 'groom', 'attach'] as const;
 
 /**
  * The Engine treats a query shaped like an id or a bare key (`OTH-3`, `oth`)
@@ -61,10 +61,14 @@ function scopedSet<T, S extends { items: T[]; returned: number; total: number }>
   };
 }
 
-/** The full names the gate allows from the main agent. */
-export const grantToolNames: readonly string[] = GRANT_TOOLS.map(
-  (name) => `mcp__${GRANT_SERVER}__${name}`,
-);
+/** A grant tool's full name, as it reaches the gate. */
+const fullName = (name: string) => `mcp__${GRANT_SERVER}__${name}`;
+
+/** The full names of a groom run's grant tools, which the gate allows from the main agent. */
+export const grantToolNames: readonly string[] = GRANT_TOOLS.map(fullName);
+
+/** The full names of a brief run's grant tools: the project's reads, and nothing else. */
+export const briefGrantToolNames: readonly string[] = READ_TOOLS.map(fullName);
 
 /** The bounds on a run's planning artifacts (ADR 0041's 2026-11-08 refinement). */
 export const ATTACH_LIMITS = {
@@ -85,11 +89,11 @@ export const NOTES_PER_RUN = 20;
  */
 export const OUTSIDE_PROJECT = 'outside this project';
 
-/** What one run's grant is built from. */
-export type RunGrantOptions = {
-  engine: Engine;
-  /** The run's project key; every read is forced to it. */
-  project: string;
+/** What a grant's reads are built from: the run's project, which every read is forced to. */
+export type ProjectReadOptions = { engine: Engine; project: string };
+
+/** What one groom run's grant is built from. */
+export type RunGrantOptions = ProjectReadOptions & {
   /** The run's task id; every write names it and no other record. */
   task: string;
   /** Whether the runner still holds the run's row; checked before every write. */
@@ -207,31 +211,13 @@ function refusalText(error: unknown): string {
 }
 
 /**
- * The run grant (ADR 0041): an in-process MCP server for one run. Reads are
- * forced to the run's project; `annotate`, `groom`, and `attach` write only
- * the run's own task or a new artifact linked only to it. No other Engine
- * verb is exposed.
+ * The project's reads, each forced to the run's project, with every reference
+ * to a record in another project redacted. Every run grant has them.
  */
-export function createRunGrant(options: RunGrantOptions): McpSdkServerConfigWithInstance {
-  const { engine, project, task } = options;
+function projectReads(options: ProjectReadOptions): SdkMcpToolDefinition[] {
+  const { engine, project } = options;
   const inProject = (record: string) => record === project || record.startsWith(`${project}-`);
   const withinProject = (query: string) => textOnlyOutside(project, query);
-  let attached = 0;
-  let attaching = 0;
-  let noted = 0;
-
-  /**
-   * Count one note or grooming write against the run's limit, before the first
-   * await, so concurrent calls cannot pass the limit together.
-   */
-  const countNote = () => {
-    if (noted >= NOTES_PER_RUN) {
-      refuse(
-        `a run writes at most ${NOTES_PER_RUN} notes and grooming states; nothing was written`,
-      );
-    }
-    noted += 1;
-  };
 
   /** Refuse unless `record` is a well-formed id in the run's project. */
   const projectId = (record: string) => {
@@ -300,39 +286,7 @@ export function createRunGrant(options: RunGrantOptions): McpSdkServerConfigWith
     spawned: found.spawned.map(scopeId),
   });
 
-  /** Check the run's row; a lost row refuses the write and tells the runner. */
-  const holdRow = async (): Promise<void> => {
-    // A check that fails refuses the write, as a lost row does, but is not a loss.
-    const row = await options.checkRow().catch(() => 'unknown' as const);
-    if (row === 'unknown') {
-      refuse('the run could not confirm it still holds its row; nothing was written');
-    }
-    if (row !== 'held') {
-      options.onLost();
-      refuse('the run no longer holds its row; nothing was written');
-    }
-  };
-
-  /**
-   * Refuse once the run is cancelled. Called immediately before each write
-   * verb, with no await between, so a write that passes it was not cancelled
-   * when it was sent.
-   */
-  const notCancelled = () => {
-    if (options.cancelled()) {
-      refuse(`${CANCELLED_REASON}; nothing was written`);
-    }
-  };
-
-  /** Refuse unless every id names the run's task. */
-  const ownTask = (ids: readonly string[]) => {
-    const stray = ids.find((record) => record !== task);
-    if (stray !== undefined) {
-      refuse(`this run may write only ${task}, not ${stray || 'an empty id'}; nothing was written`);
-    }
-  };
-
-  const tools = [
+  return [
     grantTool(
       'get',
       `Read one record in ${project}: a task, phase, initiative, the project, an artifact, or a seed. ${REDACTION_NOTE}`,
@@ -418,6 +372,68 @@ export function createRunGrant(options: RunGrantOptions): McpSdkServerConfigWith
         return list.filter((found) => found.project === project).map(scopeSeed);
       },
     ),
+  ];
+}
+
+/**
+ * The run grant (ADR 0041): an in-process MCP server for one groom run. Reads
+ * are forced to the run's project; `annotate`, `groom`, and `attach` write
+ * only the run's own task or a new artifact linked only to it. No other Engine
+ * verb is exposed.
+ */
+export function createRunGrant(options: RunGrantOptions): McpSdkServerConfigWithInstance {
+  const { engine, project, task } = options;
+  let attached = 0;
+  let attaching = 0;
+  let noted = 0;
+
+  /**
+   * Count one note or grooming write against the run's limit, before the first
+   * await, so concurrent calls cannot pass the limit together.
+   */
+  const countNote = () => {
+    if (noted >= NOTES_PER_RUN) {
+      refuse(
+        `a run writes at most ${NOTES_PER_RUN} notes and grooming states; nothing was written`,
+      );
+    }
+    noted += 1;
+  };
+
+  /** Check the run's row; a lost row refuses the write and tells the runner. */
+  const holdRow = async (): Promise<void> => {
+    // A check that fails refuses the write, as a lost row does, but is not a loss.
+    const row = await options.checkRow().catch(() => 'unknown' as const);
+    if (row === 'unknown') {
+      refuse('the run could not confirm it still holds its row; nothing was written');
+    }
+    if (row !== 'held') {
+      options.onLost();
+      refuse('the run no longer holds its row; nothing was written');
+    }
+  };
+
+  /**
+   * Refuse once the run is cancelled. Called immediately before each write
+   * verb, with no await between, so a write that passes it was not cancelled
+   * when it was sent.
+   */
+  const notCancelled = () => {
+    if (options.cancelled()) {
+      refuse(`${CANCELLED_REASON}; nothing was written`);
+    }
+  };
+
+  /** Refuse unless every id names the run's task. */
+  const ownTask = (ids: readonly string[]) => {
+    const stray = ids.find((record) => record !== task);
+    if (stray !== undefined) {
+      refuse(`this run may write only ${task}, not ${stray || 'an empty id'}; nothing was written`);
+    }
+  };
+
+  const tools = [
+    ...projectReads(options),
     grantTool(
       'annotate',
       `Add a note to ${task}, the task this run works on. The note is at most ${NOTE_CHARACTERS} characters; a run writes at most ${NOTES_PER_RUN} notes and grooming states.`,
@@ -494,4 +510,12 @@ export function createRunGrant(options: RunGrantOptions): McpSdkServerConfigWith
     ),
   ];
   return createSdkMcpServer({ name: GRANT_SERVER, tools, version: '1.0.0' });
+}
+
+/**
+ * A brief run's grant (ADR 0048): the project's reads and nothing else, so the
+ * brief's writer can open records to check a claim and cannot change the board.
+ */
+export function createBriefGrant(options: ProjectReadOptions): McpSdkServerConfigWithInstance {
+  return createSdkMcpServer({ name: GRANT_SERVER, tools: projectReads(options), version: '1.0.0' });
 }

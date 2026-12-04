@@ -1,11 +1,11 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { PreToolUseHookInput, SyncHookJSONOutput } from '@anthropic-ai/claude-agent-sdk';
 
-import { createAgentGate } from './agent-gate';
+import { createAgentGate, createBriefGate, STRUCTURED_OUTPUT_TOOL } from './agent-gate';
 import type { AgentGateOptions } from './agent-gate';
 
 /*
@@ -457,4 +457,50 @@ test('the error path stops the run once a cancel is recorded', async () => {
       subagent_type: 'reader',
     }),
   ).not.toHaveProperty('continue');
+});
+
+describe("a brief run's gate", () => {
+  const BRIEF_GRANT = ['mcp__mimir__get', 'mcp__mimir__search'];
+  const briefGate = (cancelled = () => false) =>
+    createBriefGate({ cancelled, grantToolNames: BRIEF_GRANT });
+
+  test("allows the grant's reads and the answer from the main agent", async () => {
+    const hook = briefGate();
+    expect(await decide(hook, 'mcp__mimir__get', { id: 'ENG-1' })).toBe('allow');
+    expect(await decide(hook, 'mcp__mimir__search', { query: 'export' })).toBe('allow');
+    expect(await decide(hook, STRUCTURED_OUTPUT_TOOL, { pieces: [], project: 'ENG' })).toBe(
+      'allow',
+    );
+  });
+
+  test.each([
+    ['a file read inside the clone', 'Read', { file_path: 'README.md' }],
+    ['a file read outside it', 'Read', { file_path: '/etc/passwd' }],
+    ['a search of the files', 'Grep', { pattern: 'secret' }],
+    ['a file listing', 'Glob', { pattern: '**/*' }],
+    ['a subagent', 'Agent', { description: 'd', prompt: 'p', subagent_type: 'reader' }],
+    ['a shell', 'Bash', { command: 'cat /etc/passwd' }],
+    ['a board write', 'mcp__mimir__annotate', { content: 'note', id: 'ENG-1' }],
+    ['a tool from another server', 'mcp__other__get', { id: 'ENG-1' }],
+    ['a web fetch', 'WebFetch', { url: 'https://example.com' }],
+    ['an unnamed tool', '', {}],
+  ])('denies %s', async (_name, tool, input) => {
+    expect(await decide(briefGate(), tool, input)).toBe('deny');
+  });
+
+  test('denies even its own reads and answer to a subagent', async () => {
+    const hook = briefGate();
+    expect(await decide(hook, 'mcp__mimir__get', { id: 'ENG-1' }, 'agent-1')).toBe('deny');
+    expect(await decide(hook, STRUCTURED_OUTPUT_TOOL, {}, 'agent-1')).toBe('deny');
+  });
+
+  test('stops the run on every call once it is cancelled', async () => {
+    const output = await answer(
+      briefGate(() => true),
+      'mcp__mimir__get',
+      { id: 'ENG-1' },
+    );
+    expect(output.continue).toBe(false);
+    expect(output.hookSpecificOutput).toMatchObject({ permissionDecision: 'deny' });
+  });
 });

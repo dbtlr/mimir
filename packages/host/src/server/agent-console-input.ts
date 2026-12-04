@@ -2,7 +2,7 @@
 import { parseEngineInput } from '@mimir/contract';
 import { z } from 'zod';
 
-import type { GroomCancelTarget, GroomTarget } from './agent-console-states';
+import type { BriefTarget, GroomCancelTarget, GroomTarget } from './agent-console-states';
 
 const targetSchema = z.strictObject({
   project: z.string().min(1),
@@ -31,3 +31,13 @@ const cancelSchema = z.strictObject({
  */
 export const parseGroomCancelTarget = (input: unknown): GroomCancelTarget =>
   parseEngineInput(cancelSchema, input);
+
+const briefSchema = z.strictObject({ project: z.string().min(1) });
+
+/**
+ * A brief start's input: one project key. A malformed input is a thrown
+ * validation error; whether the project exists, is active, and has its brief
+ * switch on is the runner's to answer as a refusal.
+ */
+export const parseBriefTarget = (input: unknown): BriefTarget =>
+  parseEngineInput(briefSchema, input);

@@ -5,19 +5,32 @@ import { existsSync, readFileSync } from 'node:fs';
 import { assertAssembles } from '@loomcli/testing';
 import { createProject } from '@mimir/core';
 
-import { createAdminApp } from './app';
+import { createAdminApp, shutdownTimeoutFor } from './app';
 import { adminFixture } from './testing';
 import type { AdminFixture } from './testing';
 
 test('the host admin CLI assembles without opening its store', () => {
   assertAssembles(
     createAdminApp({
+      agentRunner: () => {
+        throw new Error('assembly must not build an agent runner');
+      },
       open: () => {
         throw new Error('assembly must not open the store');
       },
       readStdin: () => Promise.resolve(''),
     }),
   );
+});
+
+test('only a brief run waits out its cancel on a signal; every other command keeps the prompt default', () => {
+  expect(shutdownTimeoutFor(['brief', 'run', 'MMR'])).toBeGreaterThan(5 * 60_000);
+  expect(shutdownTimeoutFor(['-f', 'json', 'brief', 'run', 'MMR'])).toBeGreaterThan(5 * 60_000);
+  expect(shutdownTimeoutFor(['brief', '-f', 'json', 'run', 'MMR'])).toBeGreaterThan(5 * 60_000);
+  expect(shutdownTimeoutFor(['brief', '--format=json', 'run', 'MMR'])).toBeGreaterThan(5 * 60_000);
+  expect(shutdownTimeoutFor(['store', 'import', '-'])).toBeUndefined();
+  expect(shutdownTimeoutFor(['doctor'])).toBeUndefined();
+  expect(shutdownTimeoutFor(['brief', '--help'])).toBeUndefined();
 });
 
 const fixtures: AdminFixture[] = [];
