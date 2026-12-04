@@ -112,7 +112,7 @@ third option.
 
 CI enforces exactly this: `changelog-guard` fails any PR touching build-affecting
 paths (`packages/**`, `skills/**`, `package.json`, `bun.lock`, `Dockerfile`,
-`.dockerignore`, `install.sh`, the release workflows) that touches no
+`.dockerignore`, `install.sh`, the release workflows and their shared host-image action) that touches no
 `packages/cli/.changes/` fragment and has no label, and runs `loom changelog
 check` on the fragments it finds, the validator the cut itself runs. The label is the **only** legitimate
 way past a missing fragment.

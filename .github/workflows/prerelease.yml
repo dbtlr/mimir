@@ -17,6 +17,7 @@ on:
       - 'bun.lock'
       - 'Dockerfile'
       - '.dockerignore'
+      - '.github/actions/host-image/**'
       - '.github/workflows/release.yml'
       - '.github/workflows/prerelease.yml'
       - 'install.sh'

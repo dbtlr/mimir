@@ -786,7 +786,7 @@ not complete` and hints `run 'mimir-host doctor' inside the host container`, and
 
 ## Upgrade the host and its paired CLIs
 
-Each image version matches a CLI release. `next` follows the newest
+Each version tag matches a CLI release. `next` follows the newest
 prerelease, and `latest` follows the newest official release. For a
 deployment, pin a version in `deploy/.env`, which Compose reads and Git
 ignores:
@@ -817,6 +817,34 @@ A CLI outside the host's version window is refused until you update it
 ([ADR 0038](../decisions/0038-device-pairing-and-the-version-window.md)).
 The host migrates its own store at startup. The host never downgrades. An image older than the schema refuses startup and asks you
 to update the image.
+
+## Build a staging image for one main commit
+
+A staging deployment can follow main more closely than the release channels.
+The `staging-image.yml` workflow builds the host image for one main commit,
+including a commit that no prerelease built. Start it with the full SHA:
+
+```sh
+gh workflow run staging-image.yml --repo dbtlr/mimir --ref main -f sha=<full sha>
+```
+
+The run is named `staging image <full sha>`. It publishes
+`ghcr.io/dbtlr/mimir-host:sha-<full sha>` for linux/amd64 and writes the
+image's digest to the run summary. Deploy by that digest. The image reports the
+commit's development version, such as `0.32.0-next`, and its
+`org.opencontainers.image.revision` label is the SHA.
+
+- A SHA that is not 40 lowercase hexadecimal characters, or that main does not
+  reach, fails before anything builds.
+- A second run for the same SHA reuses the published image when its revision
+  label matches and it has linux/amd64. An existing `sha-` tag that fails either
+  check fails the run and stays as it is. Runs for one SHA wait for each other.
+- A `sha-` tag is a build address, not a release: its version matches no CLI
+  release.
+- The workflow never moves `latest`, `next`, or a version tag, and publishes no
+  GitHub Release or CLI binary.
+- The workflow does not check the commit's CI. Choose a commit whose checks
+  passed.
 
 ## Back up the store
 
