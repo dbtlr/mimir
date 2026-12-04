@@ -203,6 +203,7 @@ test('a bad budget or model value warns by setting name and falls back to its de
   const { dataDirectory, tokenFile } = await fixture();
   const settings = await readAgentSettings(
     {
+      MIMIR_AGENT_BRIEF_MODEL: 'fable; curl evil',
       MIMIR_AGENT_BUDGET_TIMEZONE: 'Mars/Olympus_Mons',
       MIMIR_AGENT_DAILY_TOKENS: '-5',
       MIMIR_AGENT_MAX_TURNS: '0',
@@ -214,6 +215,7 @@ test('a bad budget or model value warns by setting name and falls back to its de
     dataDirectory,
   );
   expect(settings).toMatchObject({
+    briefModel: AGENT_DEFAULTS.briefModel,
     budget: {
       dailyTokens: AGENT_DEFAULTS.dailyTokens,
       maxTurns: AGENT_DEFAULTS.maxTurns,
@@ -230,8 +232,10 @@ test('a bad budget or model value warns by setting name and falls back to its de
     '⚠ host: MIMIR_AGENT_MAX_TURNS is invalid; agent runs use 50',
     '⚠ host: MIMIR_AGENT_BUDGET_TIMEZONE is invalid; agent runs use UTC',
     '⚠ host: MIMIR_AGENT_MODEL is invalid; agent runs use claude-opus-5-5',
+    '⚠ host: MIMIR_AGENT_BRIEF_MODEL is invalid; agent runs use claude-fable-5-2',
   ]);
   expect(warnings.join('\n')).not.toContain('rm -rf');
+  expect(warnings.join('\n')).not.toContain('curl');
 });
 
 test('a budget time zone is stored under the name Intl resolves it to', async () => {
@@ -269,6 +273,7 @@ test('valid tuning values are used as given', async () => {
   expect(
     await readAgentSettings(
       {
+        MIMIR_AGENT_BRIEF_MODEL: 'claude-opus-5-5',
         MIMIR_AGENT_BUDGET_TIMEZONE: 'America/New_York',
         MIMIR_AGENT_DAILY_TOKENS: '2000000',
         MIMIR_AGENT_MAX_TURNS: '12',
@@ -280,6 +285,7 @@ test('valid tuning values are used as given', async () => {
       dataDirectory,
     ),
   ).toMatchObject({
+    briefModel: 'claude-opus-5-5',
     budget: {
       dailyTokens: 2_000_000,
       maxTurns: 12,

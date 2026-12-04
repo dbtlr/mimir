@@ -178,7 +178,7 @@ outside harness, and from a **delivery**.
 
 **Run grant**: The board access an agent run is given: the reads its kind
 needs within its project, and any writes limited to its own task or to new
-records linked only to it, such as a planning artifact. An agent run reaches the board only through its run grant, never through the Engine directly. Not
+records linked only to it, such as a planning artifact. A brief run's grant has reads only. An agent run reaches the board only through its run grant, never through the Engine directly. Not
 to be confused with a capability in ADR 0012's sense, a feature of the core.
 
 **Brief**: A project's dated set of up to four pieces, written once by the

@@ -86,13 +86,33 @@ export type GroomCard =
       /** When the token file last changed: the card shows its age, since a setup-token token lasts one year. */
       tokenModifiedAt: Date;
       budget: AgentBudgetView;
-      /** The run holding the one running slot, on this task or another; null when the slot is free. */
+      /** The groom run holding the one running slot, on this task or another; null when none does. */
       running: AgentRunView | null;
+      /**
+       * A run of another kind holding the one running slot, such as a brief
+       * run; null when none does. The groom views name it but do not show it.
+       */
+      otherRun: OtherRunView | null;
       /** This task's most recent run that has ended; null when it has none. */
       lastRun: AgentRunView | null;
       /** The task's project has a remote for the host to clone. */
       hasRemote: boolean;
     };
+
+/** A run of another kind than groom, as the groom views name it: a brief run of one project. */
+export type OtherRunView = {
+  id: string;
+  kind: 'brief';
+  project: string;
+  startedAt: Date;
+  /** Its heartbeat is older than the stale window, so the next start clears it. */
+  stale: boolean;
+};
+
+/** The run holding the slot, as a busy refusal names it. */
+export type SlotHolderView =
+  | { kind: 'groom'; id: string; task: string; startedAt: Date }
+  | { kind: 'brief'; id: string; project: string; startedAt: Date };
 
 /** The running run for a work page's Now, with its task's title. */
 export type AgentActivity = {
@@ -119,7 +139,26 @@ export type GroomRefusal =
       timezone: string;
     }
   /** Another run holds the slot; `running` is null when it ended before it could be read. */
-  | { reason: 'busy'; running: { id: string; task: string; startedAt: Date } | null };
+  | { reason: 'busy'; running: SlotHolderView | null };
+
+/** Why a brief run did not start: the refusals every run shares, and the brief's own. */
+export type BriefRefusal =
+  | Exclude<GroomRefusal, { reason: 'task-not-found' | 'task-not-todo' | 'no-remote' }>
+  /** A brief run belongs to its project alone. */
+  | { reason: 'brief-names-task' }
+  | { reason: 'project-not-found' }
+  /** An archived project never gets a brief. */
+  | { reason: 'project-archived' }
+  /** The project's brief switch is off. */
+  | { reason: 'brief-off' };
+
+/** One project: what a brief run is started for. */
+export type BriefTarget = { project: string };
+
+/** What starting a brief run answers. A started run settles in the background. */
+export type BriefStartResult =
+  | { state: 'started'; runId: string }
+  | { state: 'refused'; refusal: BriefRefusal };
 
 /** What Groom with agent answers. A started run settles in the background. */
 export type GroomStartResult =
@@ -161,4 +200,6 @@ export type AgentConsole = {
   activity: () => Promise<AgentActivity>;
   startGroom: (target: GroomTarget) => Promise<GroomStartResult>;
   cancelGroom: (target: GroomCancelTarget) => Promise<GroomCancelResult>;
+  /** Start one project's brief run (ADR 0048): started, or why not. */
+  startBrief: (target: BriefTarget) => Promise<BriefStartResult>;
 };

@@ -239,6 +239,9 @@ notifier.
   - `mimir-host store import --apply` writes the store with no Engine call.
     Imported members are found by the next check, and reported or withheld by
     that check's causes.
+  - `mimir-host brief run` runs an agent run through an Engine in its own
+    process, not the serving host's, so no write that run makes opens a
+    window there.
   - During an overlapping deploy two host processes serve one store, each with
     its own remembered set. An entry made through one can be reported again by
     the other, or taken into its set unreported.
@@ -253,7 +256,8 @@ notifier.
   decisions.
 - **One host process sees the writes made through it.** The CLI, MCP, the
   console, and agent runs reach a host's store through its one Engine
-  (ADR 0034, decision 8).
+  (ADR 0034, decision 8); a run `mimir-host brief run` starts is the exception
+  listed above.
 
 ## Considered and rejected
 

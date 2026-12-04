@@ -7,19 +7,26 @@ import type {
   AgentActivity,
   AgentConsole,
   AgentRunView,
+  BriefRefusal,
+  BriefStartResult,
   GroomCancelResult,
   GroomCard,
   GroomRefusal,
   GroomStartResult,
+  OtherRunView,
+  SlotHolderView,
 } from './agent-console-states';
 import { CONSOLE_CANCEL_OUTCOME } from './agent-runner';
 import type {
   AgentRunner,
   AgentStatus,
+  BriefRunRefusal,
   CancelRunResult,
   RunningRun,
   RunOutcome,
   RunRefusal,
+  RuntimeRefusal,
+  SlotHolder,
 } from './agent-runner';
 import { usageTotal } from './agent-usage';
 import { usableRemote } from './clones';
@@ -46,6 +53,13 @@ const coversEveryRefusal: Exclude<RunRefusal['reason'], GroomRefusal['reason']> 
   ? true
   : false = true;
 void coversEveryRefusal;
+const coversEveryBriefRefusal: Exclude<
+  BriefRunRefusal['reason'],
+  BriefRefusal['reason']
+> extends never
+  ? true
+  : false = true;
+void coversEveryBriefRefusal;
 
 /**
  * What the outcome line of a run stopped from the console says after the
@@ -117,6 +131,38 @@ const runningView = (running: RunningRun | null) =>
         stopping: running.stopping,
       });
 
+/**
+ * The running run when it is of another kind than groom, as the groom views
+ * name it; null when nothing runs or a groom run does.
+ */
+function otherRunView(running: RunningRun | null): OtherRunView | null {
+  if (running === null || running.run.kind !== 'brief') {
+    return null;
+  }
+  const { run, stale } = running;
+  return {
+    id: run.id,
+    kind: 'brief',
+    project: run.project,
+    stale,
+    startedAt: new Date(run.started_at),
+  };
+}
+
+/** The run a busy refusal names, or null when it ended or is a groom run with no task. */
+function slotHolderView(running: SlotHolder | null): SlotHolderView | null {
+  if (running === null) {
+    return null;
+  }
+  const startedAt = new Date(running.startedAt);
+  if (running.kind === 'brief') {
+    return { id: running.id, kind: 'brief', project: running.project, startedAt };
+  }
+  return running.task === null
+    ? null
+    : { id: running.id, kind: 'groom', startedAt, task: running.task };
+}
+
 /** The runner's cancel answer as the console reads it. */
 function groomCancel(answer: CancelRunResult): GroomCancelResult {
   switch (answer.answer) {
@@ -138,13 +184,16 @@ function groomCancel(answer: CancelRunResult): GroomCancelResult {
   }
 }
 
-/** The runner's refusal with its instants as `Date`s, and without the `started` flag. */
-function groomRefusal(refusal: RunRefusal): GroomRefusal {
+/** A refusal every run kind shares, with its instants as `Date`s. */
+function runtimeRefusal(
+  refusal: RuntimeRefusal,
+): Exclude<
+  BriefRefusal,
+  { reason: 'brief-names-task' | 'project-not-found' | 'project-archived' | 'brief-off' }
+> {
   switch (refusal.reason) {
     case 'unconfigured':
-    case 'disconnected':
-    case 'task-not-found':
-    case 'no-remote': {
+    case 'disconnected': {
       return { reason: refusal.reason };
     }
     case 'misconfigured': {
@@ -152,9 +201,6 @@ function groomRefusal(refusal: RunRefusal): GroomRefusal {
     }
     case 'managed-policy': {
       return { paths: refusal.paths, reason: 'managed-policy' };
-    }
-    case 'task-not-todo': {
-      return { lifecycle: refusal.lifecycle, reason: 'task-not-todo' };
     }
     case 'budget': {
       return {
@@ -167,19 +213,42 @@ function groomRefusal(refusal: RunRefusal): GroomRefusal {
       };
     }
     case 'busy': {
-      // A holder with no task is not a groom run, so the console names no holder.
-      const { running } = refusal;
-      if (running === null || running.task === null) {
-        return { reason: 'busy', running: null };
-      }
-      return {
-        reason: 'busy',
-        running: { id: running.id, startedAt: new Date(running.startedAt), task: running.task },
-      };
+      return { reason: 'busy', running: slotHolderView(refusal.running) };
     }
     default: {
       const _exhaustive: never = refusal;
       return _exhaustive;
+    }
+  }
+}
+
+/** The runner's refusal of a groom run with its instants as `Date`s, and without the `started` flag. */
+function groomRefusal(refusal: RunRefusal): GroomRefusal {
+  switch (refusal.reason) {
+    case 'task-not-found':
+    case 'no-remote': {
+      return { reason: refusal.reason };
+    }
+    case 'task-not-todo': {
+      return { lifecycle: refusal.lifecycle, reason: 'task-not-todo' };
+    }
+    default: {
+      return runtimeRefusal(refusal);
+    }
+  }
+}
+
+/** The runner's refusal of a brief run with its instants as `Date`s, and without the `started` flag. */
+function briefRefusal(refusal: BriefRunRefusal): BriefRefusal {
+  switch (refusal.reason) {
+    case 'brief-names-task':
+    case 'project-not-found':
+    case 'project-archived':
+    case 'brief-off': {
+      return { reason: refusal.reason };
+    }
+    default: {
+      return runtimeRefusal(refusal);
     }
   }
 }
@@ -215,9 +284,9 @@ export function createAgentConsole(options: AgentConsoleOptions): AgentConsole {
     (await lookup(project, (node) => usableRemote(node.remote))) ?? false;
 
   /** Log the run's outcome line once it settles; `finished` never rejects. */
-  const logOutcome = async (task: string, finished: Promise<RunOutcome>) => {
+  const logOutcome = async (record: string, finished: Promise<RunOutcome>) => {
     const { outcome, runId, state } = await finished;
-    log(`host: agent run ${runId} on ${task} (${state}): ${outcome}`);
+    log(`host: agent run ${runId} on ${record} (${state}): ${outcome}`);
   };
 
   const lastRun = async (target: { project: string; task: string }) => {
@@ -253,6 +322,7 @@ export function createAgentConsole(options: AgentConsoleOptions): AgentConsole {
       hasRemote: await hasRemote(target.project),
       lastRun: await lastRun(target),
       model: ready.model,
+      otherRun: otherRunView(ready.running),
       running: runningView(ready.running),
       state: 'ready',
       tokenModifiedAt: ready.tokenModifiedAt,
@@ -291,5 +361,19 @@ export function createAgentConsole(options: AgentConsoleOptions): AgentConsole {
   const cancelGroom: AgentConsole['cancelGroom'] = async (target) =>
     groomCancel(await agent.cancelRun(target.runId));
 
-  return { activity, cancelGroom, card, startGroom };
+  const startBrief: AgentConsole['startBrief'] = async (target): Promise<BriefStartResult> => {
+    const start = await agent.startBriefRun({
+      kind: 'brief',
+      project: target.project,
+      trigger: 'console',
+    });
+    if (!start.started) {
+      return { refusal: briefRefusal(start), state: 'refused' };
+    }
+    // Not awaited: the start answers now, and the run settles in the background.
+    void logOutcome(target.project, start.finished);
+    return { runId: start.runId, state: 'started' };
+  };
+
+  return { activity, cancelGroom, card, startBrief, startGroom };
 }

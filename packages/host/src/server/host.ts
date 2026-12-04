@@ -1,17 +1,16 @@
-import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { access, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { query } from '@anthropic-ai/claude-agent-sdk';
 import { buildStore, findingsProviderOf, LocalEngine, MimirError, SQLITE_FILE } from '@mimir/core';
 import { assertHostVersion, createEngineHandler } from '@mimir/wire/server';
 
 import { createAgentConsole } from './agent-console';
-import { createAgentRunner, RUNNER_TIMING } from './agent-runner';
+import { RUNNER_TIMING } from './agent-runner';
 import type { RunQuery } from './agent-runner';
-import { agentStartupWarnings, createAgentConnection } from './agent-settings';
-import { syncClone } from './clones';
+import { hostAgentRunner } from './agent-runtime';
+import { agentStartupWarnings } from './agent-settings';
+import type { syncClone } from './clones';
 import type { HostConfig } from './config';
 import { createEngineViews } from './engine-view';
 import { gitCredentialsWarnings } from './git-credentials';
@@ -146,17 +145,12 @@ export async function openHost(
       );
     }
     // The agent runtime (ADR 0041): host-internal, started only by host server code.
-    const agent = createAgentRunner({
-      connection: createAgentConnection(),
+    const agent = hostAgentRunner({
+      config,
       engine: views.agentRuns,
-      gitCredentials: config.gitCredentials,
       log,
-      query: agentRuntime.query ?? query,
-      // One id per host process: the rows it admits are its own.
-      runnerId: randomUUID(),
       runs: built.runs,
-      settings: config.agent,
-      syncClone: agentRuntime.syncClone ?? syncClone,
+      ...agentRuntime,
     });
     const t3 = createT3Adapter({
       engine: views.t3,

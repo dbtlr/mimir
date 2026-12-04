@@ -165,6 +165,27 @@ describe('a run', () => {
     expect(button('Groom with agent')).toBeDisabled();
   });
 
+  it('says a brief run holds the slot, naming its project, with a disabled button', async () => {
+    await show(
+      readyCard({
+        otherRun: {
+          id: 'run-b',
+          kind: 'brief',
+          project: 'MMR',
+          stale: false,
+          startedAt: minutesAgo(3),
+        },
+      }),
+    );
+    const region = await card();
+    expect(region).toHaveTextContent('Another run is going');
+    expect(region).toHaveTextContent(
+      'Agents run one at a time. An agent started writing the daily brief for MMR 3m ago.',
+    );
+    expect(region).not.toHaveTextContent(/just ended/);
+    expect(button('Groom with agent')).toBeDisabled();
+  });
+
   it('is not busy when the run on another task went stale: a start recovers the slot', async () => {
     await show(readyCard({ running: agentRun({ stale: true, task: 'MMR-612' }) }));
     const region = await card();

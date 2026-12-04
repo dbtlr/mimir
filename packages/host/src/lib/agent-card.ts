@@ -6,6 +6,7 @@ import type {
   GroomCancelResult,
   GroomCard,
   GroomRefusal,
+  OtherRunView,
 } from '../api/fns/agent';
 import { ancestorsOf } from './ancestry';
 import { ago, clockTime } from './time';
@@ -41,6 +42,8 @@ export type AgentCardView =
   /** This task's run stopped reporting; a start marks it interrupted and takes the slot. */
   | { kind: 'stale'; run: AgentRunView }
   | { kind: 'busy'; run: AgentRunView }
+  /** A run of another kind, such as a brief run, holds the one running slot. */
+  | { kind: 'busy-other'; run: OtherRunView }
   | { kind: 'no-remote' }
   | { kind: 'budget' }
   | { kind: 'failed'; run: AgentRunView }
@@ -74,12 +77,15 @@ export function deriveAgentCard(card: ShownCard, task: string, grooming: Groomin
   if (card.state === 'managed-policy') {
     return { kind: 'managed-policy', paths: card.paths };
   }
-  const { running, lastRun } = card;
+  const { running, lastRun, otherRun } = card;
   if (running !== null && running.task === task) {
     return { kind: running.stale ? 'stale' : 'running', run: running };
   }
   if (running !== null && !running.stale) {
     return { kind: 'busy', run: running };
+  }
+  if (otherRun !== null && !otherRun.stale) {
+    return { kind: 'busy-other', run: otherRun };
   }
   if (!card.hasRemote) {
     return { kind: 'no-remote' };
@@ -136,9 +142,13 @@ export function refusalText(refusal: GroomRefusal): string {
       return `A run reserves ${formatTokens(refusal.runTokens)} tokens and only ${formatTokens(Math.max(0, refusal.dailyTokens - refusal.usedTokens))} are left today. The budget resets at ${resetText(refusal.resetsAt, refusal.timezone)}.`;
     }
     default: {
-      return refusal.running === null
-        ? 'Another run was holding the slot and has just ended. Try again.'
-        : `Agents run one at a time, and one started grooming ${refusal.running.task} ${ago(refusal.running.startedAt)}.`;
+      const { running } = refusal;
+      if (running === null) {
+        return 'Another run was holding the slot and has just ended. Try again.';
+      }
+      return running.kind === 'brief'
+        ? `Agents run one at a time, and one started writing the daily brief for ${running.project} ${ago(running.startedAt)}.`
+        : `Agents run one at a time, and one started grooming ${running.task} ${ago(running.startedAt)}.`;
     }
   }
 }

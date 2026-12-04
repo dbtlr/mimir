@@ -4,13 +4,20 @@ import { dirname, join } from 'node:path';
 
 import type { Options, SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { Engine } from '@mimir/contract';
+import { briefOutputSchema, projectOneLine, renderBriefPrompt } from '@mimir/core';
 import type { Run, RunClosingState, RunStore, RunUsage } from '@mimir/core';
 
 import { isEngineRefusal } from '../api/errors';
 import { budgetDay, remainingTokens } from './agent-budget';
-import { createAgentGate } from './agent-gate';
-import { createRunGrant, grantToolNames } from './agent-grant';
+import { createAgentGate, createBriefGate } from './agent-gate';
 import {
+  briefGrantToolNames,
+  createBriefGrant,
+  createRunGrant,
+  grantToolNames,
+} from './agent-grant';
+import {
+  buildBriefRunOptions,
   buildRunOptions,
   presentManagedPolicy,
   READER_AGENT,
@@ -37,7 +44,9 @@ import type { GitCredentialsSetting } from './git-credentials';
  * The agent runner (ADR 0041): admits one run at a time against the daily
  * budget, syncs the project's clone, runs the Agent SDK behind the gate and
  * the run grant, keeps the run's row current while it streams, and settles
- * it. Host-internal: no wire, CLI, or MCP surface reaches it.
+ * it. Host-internal: the console's server functions and the operator's
+ * `mimir-host brief run` reach it, and no Mimir wire, `mimir` CLI, or MCP
+ * surface does.
  */
 
 /** How often the runner's timers fire. */
@@ -53,6 +62,8 @@ export type RunnerTiming = {
   recordEveryMs: number;
   /** How long a cancelled run's query may run on before the runner aborts it. */
   cancelGraceMs: number;
+  /** How long a brief run's query may run before the runner stops it; the run then fails. */
+  briefTimeLimitMs: number;
 };
 
 /**
@@ -63,6 +74,25 @@ export type RunnerTiming = {
  */
 export const CANCEL_GRACE_MS = 300_000;
 
+/*
+ * A brief run's limits beside the budget's per-run token ceiling, which every
+ * run shares. In the trials the writer made 19 to 37 board lookups per brief
+ * (ADR 0048). Each lookup is at most one turn, and the answer and its schema
+ * retries take a few more, so 60 turns leave room for the most lookups made
+ * one at a time. Every turn re-reads the context, which starts at the packed
+ * page (up to 150 kB, about 40k tokens) and grows by a few thousand tokens a
+ * lookup: about 40 turns process roughly 3M tokens, mostly cache reads,
+ * within the default 4M ceiling. A turn takes seconds to tens of seconds, so
+ * 37 lookups one at a time take several minutes; 20 minutes leaves room for
+ * a slow day, and a run past it fails and saves nothing.
+ */
+
+/** The most turns one brief run may take. */
+export const BRIEF_MAX_TURNS = 60;
+
+/** How long a brief run may take before the runner stops it. */
+export const BRIEF_TIME_LIMIT_MS = 20 * 60_000;
+
 /**
  * The runner's timing. A heartbeat every 15 seconds against a 2-minute stale
  * window tolerates seven missed beats (a slow database, a long pause), so a
@@ -72,6 +102,7 @@ export const CANCEL_GRACE_MS = 300_000;
  * streaming many messages a second does not write on each.
  */
 export const RUNNER_TIMING: RunnerTiming = {
+  briefTimeLimitMs: BRIEF_TIME_LIMIT_MS,
   cancelGraceMs: CANCEL_GRACE_MS,
   heartbeatMs: 15_000,
   recordEveryMs: 5_000,
@@ -87,29 +118,44 @@ export type RunQuery = (params: {
 /** What a run is told: its system prompt and its first message. MMR-633 writes the grooming brief. */
 export type RunBrief = { systemPrompt: string; prompt: string };
 
+/** A groom run: an agent grooms one `todo` task from the project's code. */
 export type StartRunInput = {
   /** The run's project key. */
   project: string;
   /** The `todo` task the run acts on, in that project. */
   task: string;
-  /** Only a groom run starts here: it is the one kind this runner has a grant and a prompt for. */
   kind: 'groom';
   brief: RunBrief;
   trigger: 'console';
 };
 
-/** Why a run did not start. */
-export type RunRefusal =
+/**
+ * A brief run (ADR 0048): the writer reads the project's packed page and its
+ * board and returns the project's daily brief, which the host saves.
+ */
+export type StartBriefRunInput = {
+  /** The run's project key. */
+  project: string;
+  /** A brief run belongs to its project alone; a task named here is refused, never dropped. */
+  task?: string | null;
+  kind: 'brief';
+  trigger: 'console';
+};
+
+/**
+ * A brief run's system prompt. The task itself, the packed page, and the
+ * brief's form are in the prompt the run is given.
+ */
+export const BRIEF_SYSTEM_PROMPT =
+  "You write one project's daily brief. You can read the project's board with your tools; nothing you do changes it. When the brief is ready, return it once with the StructuredOutput tool.";
+
+/** Why a run of any kind did not start: the runtime, the budget, or the one running slot. */
+export type RuntimeRefusal =
   | { reason: 'unconfigured' }
   | ({ reason: 'misconfigured' } & AgentMisconfiguration)
   | { reason: 'disconnected' }
   /** Claude Code managed policy would apply to the run whatever its options say. */
   | { reason: 'managed-policy'; paths: string[] }
-  /** No task by that id in the project. */
-  | { reason: 'task-not-found' }
-  | { reason: 'task-not-todo'; lifecycle: string }
-  /** The project has no remote, so the host has no repository to clone. */
-  | { reason: 'no-remote' }
   /** The day's usage plus the run's ceiling does not fit the daily budget. */
   | {
       reason: 'budget';
@@ -125,7 +171,38 @@ export type RunRefusal =
    * Another run holds the one running slot. `running` is null when that run
    * ended before it could be read, so starting again may be admitted.
    */
-  | { reason: 'busy'; running: { id: string; task: string | null; startedAt: string } | null };
+  | { reason: 'busy'; running: SlotHolder | null };
+
+/** The run holding the one running slot, as a refusal names it. */
+export type SlotHolder = {
+  id: string;
+  kind: Run['kind'];
+  project: string;
+  /** Null for a run that belongs to its project alone, such as a brief run. */
+  task: string | null;
+  startedAt: string;
+};
+
+/** Why a groom run did not start. */
+export type RunRefusal =
+  | RuntimeRefusal
+  /** No task by that id in the project. */
+  | { reason: 'task-not-found' }
+  | { reason: 'task-not-todo'; lifecycle: string }
+  /** The project has no remote, so the host has no repository to clone. */
+  | { reason: 'no-remote' };
+
+/** Why a brief run did not start. */
+export type BriefRunRefusal =
+  | RuntimeRefusal
+  /** A brief run belongs to a project alone, and the start named a task. */
+  | { reason: 'brief-names-task' }
+  /** No project has that key. */
+  | { reason: 'project-not-found' }
+  /** An archived project never gets a brief (ADR 0015, ADR 0048). */
+  | { reason: 'project-archived' }
+  /** The project's brief switch is off. */
+  | { reason: 'brief-off' };
 
 /** How a run ended. `lost` means another host took its row over, so the runner could not close it. */
 export type RunOutcome = {
@@ -145,6 +222,11 @@ export type RunOutcome = {
 export type StartRunResult =
   | { started: true; runId: string; finished: Promise<RunOutcome> }
   | ({ started: false } & RunRefusal);
+
+/** A started brief run, which settles in `finished`, or a refusal. */
+export type StartBriefRunResult =
+  | { started: true; runId: string; finished: Promise<RunOutcome> }
+  | ({ started: false } & BriefRunRefusal);
 
 /** The day's budget as the console shows it. */
 export type AgentBudgetStatus = {
@@ -211,6 +293,8 @@ export type AgentStatus = {
 
 export type AgentRunner = {
   startRun: (input: StartRunInput) => Promise<StartRunResult>;
+  /** Start one project's brief run: admitted, or why not. */
+  startBriefRun: (input: StartBriefRunInput) => Promise<StartBriefRunResult>;
   status: () => Promise<AgentStatus>;
   /** Cancel a run by its id: recorded only when this process holds it and its stream runs. */
   cancelRun: (runId: string) => Promise<CancelRunResult>;
@@ -234,8 +318,11 @@ export type AgentRunnerOptions = {
   timing?: RunnerTiming;
 };
 
-/** Why the runner aborted a run. `cancel-grace`: a cancelled run's grace period ran out. */
-type AbortReason = 'ceiling' | 'lost' | 'cancel-grace';
+/**
+ * Why the runner aborted a run. `cancel-grace`: a cancelled run's grace period
+ * ran out; `time-limit`: a brief run passed its time limit.
+ */
+type AbortReason = 'ceiling' | 'lost' | 'cancel-grace' | 'time-limit';
 
 /**
  * One run this process holds, from its admission until its last close attempt
@@ -265,6 +352,9 @@ export const CONSOLE_CANCEL_OUTCOME = 'cancelled: the operator stopped the run f
 /** The SDK's assistant errors that mean the API refused the token. */
 const TOKEN_REJECTIONS = new Set(['authentication_failed', 'oauth_org_not_allowed']);
 
+/** The longest outcome line of a brief run that failed, which lists the checks' failures. */
+const BRIEF_FAILURE_LINE = 1_000;
+
 /** One line: no line breaks, and short enough to read in a list. */
 function oneLine(text: string, limit = 300): string {
   const flat = text.replace(/\s+/g, ' ').trim();
@@ -290,44 +380,65 @@ function endedBadly(input: { cancelled: boolean; detail: string }): string {
   );
 }
 
+/** A duration for an outcome line: whole minutes from a minute up, whole seconds below. */
+function durationText(ms: number): string {
+  const [amount, unit] =
+    ms >= 60_000 ? [Math.round(ms / 60_000), 'minute'] : [Math.round(ms / 1000), 'second'];
+  return `${amount} ${unit}${amount === 1 ? '' : 's'}`;
+}
+
 /** A start that did not happen, and why. */
 function refused(refusal: RunRefusal): StartRunResult {
   return { started: false, ...refusal };
 }
 
 /** The refusal for an agent state that is not ready. */
-function stateRefusal(state: Exclude<AgentState, { state: 'ready' }>): RunRefusal {
+function stateRefusal(state: Exclude<AgentState, { state: 'ready' }>): RuntimeRefusal {
   if (state.state === 'misconfigured') {
     return { problem: state.problem, reason: 'misconfigured', setting: state.setting };
   }
   return { reason: state.state };
 }
 
-/** The outcome line for a run that ended with a result and a valid total. */
-function describeResult(input: {
-  result: SDKResultMessage;
+/**
+ * What a run that ended with a result used: its turns, its readers, and its
+ * settled tokens. Turns are the main loop's model requests the meter counted,
+ * the unit `maxTurns` limits; the result's `num_turns` counts otherwise.
+ * `spawns` is undefined for a run that cannot start readers.
+ */
+function resultSummary(input: {
   settled: RunUsage;
   estimate: number;
   ceiling: number;
-  spawns: number;
-  tokenRejected: boolean;
-  /** A cancel was recorded before the stream ended. */
-  cancelled: boolean;
+  turns: number;
+  spawns: number | undefined;
 }): string {
-  const { result } = input;
   const total = usageTotal(input.settled);
-  const facts = [
-    `${result.num_turns} turns`,
-    `${input.spawns} reader${input.spawns === 1 ? '' : 's'}`,
-    `settled ${total} tokens`,
-  ];
+  const facts = [`${input.turns} turn${input.turns === 1 ? '' : 's'}`];
+  if (input.spawns !== undefined) {
+    facts.push(`${input.spawns} reader${input.spawns === 1 ? '' : 's'}`);
+  }
+  facts.push(`settled ${total} tokens`);
   if (total > input.estimate) {
     facts.push(`${total - input.estimate} past its in-flight estimate`);
   }
   if (total > input.ceiling) {
     facts.push(`past its ${input.ceiling}-token ceiling`);
   }
-  const summary = facts.join('; ');
+  return facts.join('; ');
+}
+
+/** The outcome line for a run that ended with a result and a valid total. */
+function describeResult(
+  input: Parameters<typeof resultSummary>[0] & {
+    result: SDKResultMessage;
+    tokenRejected: boolean;
+    /** A cancel was recorded before the stream ended. */
+    cancelled: boolean;
+  },
+): string {
+  const { result } = input;
+  const summary = resultSummary(input);
   if (input.tokenRejected) {
     return endedBadly({
       cancelled: input.cancelled,
@@ -366,9 +477,14 @@ function unsettledDetail(input: {
   ceiling: number;
   estimate: number;
   graceMs: number;
+  /** The run's time limit; a groom run has none, so it never stops on one. */
+  timeLimitMs: number;
 }): string {
   if (input.aborted === 'cancel-grace') {
     return `it did not end within its ${Math.round(input.graceMs / 1000)}-second grace period and was aborted`;
+  }
+  if (input.aborted === 'time-limit') {
+    return `the run did not finish within its time limit (${durationText(input.timeLimitMs)}) and was stopped`;
   }
   if (input.aborted === 'ceiling') {
     return `the run reached its ${input.ceiling}-token ceiling (estimated ${input.estimate} tokens) and was stopped`;
@@ -420,6 +536,53 @@ function cancelledBeforeQuery(detail?: string) {
     usageSettled: true,
   };
 }
+
+/** How the runner closes a run's row. */
+type Closing = {
+  state: RunClosingState;
+  outcome: string;
+  usage: RunUsage;
+  usageSettled: boolean;
+  costEstimateUsd: number | null;
+};
+
+/** What an admitted run does: groom a task from its clone, or write its project's brief. */
+type RunPlan =
+  | { kind: 'groom'; input: StartRunInput; remote: string }
+  | { kind: 'brief'; project: { title: string; description: string | null } };
+
+/** One admitted run and what it runs with. */
+type AdmittedRun = {
+  held: HeldRun;
+  plan: RunPlan;
+  /** The run's project key. */
+  project: string;
+  runId: string;
+  settings: EnabledAgentSettings;
+  token: string;
+  tokenIdentity: string;
+};
+
+/** What a run's query and its settlement share. */
+type StreamContext = {
+  abort: (reason: AbortReason) => void;
+  aborted: () => AbortReason | undefined;
+  abortController: AbortController;
+  close: (closing: Closing) => Promise<RunOutcome>;
+  meter: UsageMeter;
+  owned: (write: Promise<'held' | 'lost'>, what: string) => Promise<void>;
+  run: AdmittedRun;
+};
+
+/** One kind's query: its SDK options and prompt, its time limit, and how a result settles. */
+type RunQuerySetup = {
+  options: Options;
+  prompt: string;
+  /** The run is stopped and fails once it has run this long; none for a groom run. */
+  timeLimitMs: number | undefined;
+  /** The close of a run that ended with a result and a valid total, given that result. */
+  settle: (closing: Closing, result: SDKResultMessage) => Promise<Closing>;
+};
 
 /** Create the runner. `openHost` builds one per host process. */
 export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
@@ -483,32 +646,85 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
     }
   };
 
-  const startRun: AgentRunner['startRun'] = async (input) => {
+  /**
+   * A brief run's project, or why it gets no brief. An archived project reads
+   * as absent to `getNode`, so the archived list tells it from an unknown key.
+   */
+  const checkBriefProject = async (
+    input: StartBriefRunInput,
+  ): Promise<{ title: string; description: string | null } | BriefRunRefusal> => {
+    if (input.task !== undefined && input.task !== null) {
+      return { reason: 'brief-names-task' };
+    }
+    let node: Awaited<ReturnType<Engine['getNode']>>;
+    try {
+      node = await engine.getNode({ facets: ['description'], id: input.project });
+    } catch (error) {
+      if (!isEngineRefusal(error)) {
+        throw error;
+      }
+      const archived = await engine.projects({ facets: [], status: 'archived' });
+      return archived.some((project) => project.id === input.project)
+        ? { reason: 'project-archived' }
+        : { reason: 'project-not-found' };
+    }
+    if (node.type !== 'project') {
+      return { reason: 'project-not-found' };
+    }
+    if (node.briefed !== true) {
+      return { reason: 'brief-off' };
+    }
+    return { description: node.description ?? null, title: node.title };
+  };
+
+  /**
+   * The checks every start makes before its own: the runtime is ready and no
+   * managed policy would override the run's options.
+   */
+  const runtimeReady = async (): Promise<
+    | { ready: true; settings: EnabledAgentSettings; token: string; tokenIdentity: string }
+    | { ready: false; refusal: RuntimeRefusal }
+  > => {
     const current = await currentAgent(settings, connection);
     if (current.state !== 'ready' || !settings.enabled) {
-      return refused(
-        current.state === 'ready' ? { reason: 'unconfigured' } : stateRefusal(current),
-      );
+      return {
+        ready: false,
+        refusal: current.state === 'ready' ? { reason: 'unconfigured' } : stateRefusal(current),
+      };
     }
     const paths = await managedPolicy();
     if (paths.length > 0) {
-      return refused({ paths, reason: 'managed-policy' });
+      return { ready: false, refusal: { paths, reason: 'managed-policy' } };
     }
-    const target = await checkTask(input);
-    if ('reason' in target) {
-      return refused(target);
-    }
-    // Admission recovers a stale holder, checks the slot and the day's
-    // budget, and inserts the row in one serialized write, so two starts can
-    // never both fit a budget only one fits.
-    const { budget } = settings;
+    return {
+      ready: true,
+      settings,
+      token: current.token,
+      tokenIdentity: current.tokenIdentity,
+    };
+  };
+
+  /**
+   * Admit a run and hold it, or say why not. Admission recovers a stale
+   * holder, checks the slot and the day's budget, and inserts the row in one
+   * serialized write, so two starts can never both fit a budget only one fits.
+   */
+  const admit = async (input: {
+    settings: EnabledAgentSettings;
+    project: string;
+    task: string | null;
+    kind: Run['kind'];
+    trigger: Run['trigger'];
+    model: string;
+  }): Promise<{ admitted: true; runId: string; held: HeldRun } | RuntimeRefusal> => {
+    const { budget } = input.settings;
     const day = budgetDay(clock(), budget.timezone);
     const runId = newRunId();
     const admitted = await runs.admit({
       budget: { dailyTokens: budget.dailyTokens, since: day.startedAt.toISOString() },
       id: runId,
       kind: input.kind,
-      model: settings.model,
+      model: input.model,
       project: input.project,
       reservedTokens: budget.runTokens,
       runner: options.runnerId,
@@ -518,23 +734,29 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
     });
     if (!admitted.admitted) {
       if (admitted.reason === 'budget') {
-        return refused({
+        return {
           dailyTokens: budget.dailyTokens,
           reason: 'budget',
           resetsAt: day.resetsAt,
           runTokens: budget.runTokens,
           timezone: budget.timezone,
           usedTokens: admitted.used,
-        });
+        };
       }
       const { running } = admitted;
-      return refused({
+      return {
         reason: 'busy',
         running:
           running === null
             ? null
-            : { id: running.id, startedAt: running.started_at, task: running.task },
-      });
+            : {
+                id: running.id,
+                kind: running.kind,
+                project: running.project,
+                startedAt: running.started_at,
+                task: running.task,
+              },
+      };
     }
     // Held before any other await, so a cancel can reach the run from here on;
     // `execute` removes the entry once its last close attempt has settled.
@@ -545,29 +767,78 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
       queryStarted: false,
     };
     registry.set(runId, held);
+    return { admitted: true, held, runId };
+  };
+
+  const startRun: AgentRunner['startRun'] = async (input) => {
+    const ready = await runtimeReady();
+    if (!ready.ready) {
+      return refused(ready.refusal);
+    }
+    const target = await checkTask(input);
+    if ('reason' in target) {
+      return refused(target);
+    }
+    const admission = await admit({
+      kind: input.kind,
+      model: ready.settings.model,
+      project: input.project,
+      settings: ready.settings,
+      task: input.task,
+      trigger: input.trigger,
+    });
+    if ('reason' in admission) {
+      return refused(admission);
+    }
+    const { held, runId } = admission;
     const finished = execute({
       held,
-      input,
-      remote: target.remote,
+      plan: { input, kind: 'groom', remote: target.remote },
+      project: input.project,
       runId,
-      settings,
-      token: current.token,
-      tokenIdentity: current.tokenIdentity,
+      settings: ready.settings,
+      token: ready.token,
+      tokenIdentity: ready.tokenIdentity,
     });
     return { finished, runId, started: true };
   };
 
-  /** One admitted run, from the clone sync to its closed row. Never rejects. */
-  const execute = async (run: {
-    held: HeldRun;
-    input: StartRunInput;
-    remote: string;
-    runId: string;
-    settings: EnabledAgentSettings;
-    token: string;
-    tokenIdentity: string;
-  }): Promise<RunOutcome> => {
-    const { held, input, runId } = run;
+  const startBriefRun: AgentRunner['startBriefRun'] = async (input) => {
+    const ready = await runtimeReady();
+    if (!ready.ready) {
+      return { started: false, ...ready.refusal };
+    }
+    const project = await checkBriefProject(input);
+    if ('reason' in project) {
+      return { started: false, ...project };
+    }
+    const admission = await admit({
+      kind: 'brief',
+      model: ready.settings.briefModel,
+      project: input.project,
+      settings: ready.settings,
+      task: null,
+      trigger: input.trigger,
+    });
+    if ('reason' in admission) {
+      return { started: false, ...admission };
+    }
+    const { held, runId } = admission;
+    const finished = execute({
+      held,
+      plan: { kind: 'brief', project },
+      project: input.project,
+      runId,
+      settings: ready.settings,
+      token: ready.token,
+      tokenIdentity: ready.tokenIdentity,
+    });
+    return { finished, runId, started: true };
+  };
+
+  /** One admitted run, from its preparation to its closed row. Never rejects. */
+  const execute = async (run: AdmittedRun): Promise<RunOutcome> => {
+    const { held, runId } = run;
     const { budget, dataDirectory } = run.settings;
     const runDirectory = runDirectoryFor(dataDirectory, runId);
     const abortController = new AbortController();
@@ -586,13 +857,7 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
         log(`⚠ host: agent run ${runId}: the ${what} write failed`);
       }
     };
-    const close = async (closing: {
-      state: RunClosingState;
-      outcome: string;
-      usage: RunUsage;
-      usageSettled: boolean;
-      costEstimateUsd: number | null;
-    }): Promise<RunOutcome> => {
+    const close = async (closing: Closing): Promise<RunOutcome> => {
       // The runner has settled on how the run closes: a cancel from here on answers ending.
       held.ended = true;
       const write = await runs.close(runId, options.runnerId, closing);
@@ -604,6 +869,19 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
         usageSettled: closing.usageSettled,
       };
     };
+    /** Close a run that never reached the SDK, so it used nothing: failed, or cancelled. */
+    const closeBeforeQuery = (detail: string) =>
+      close(
+        held.cancelled
+          ? cancelledBeforeQuery(detail)
+          : {
+              costEstimateUsd: null,
+              outcome: endedBadly({ cancelled: false, detail }),
+              state: 'failed',
+              usage: NO_USAGE,
+              usageSettled: true,
+            },
+      );
     // Heartbeats start at admission: a slow clone must not let the row go stale.
     const heartbeat = setInterval(() => {
       void owned(runs.heartbeat(runId, options.runnerId), 'heartbeat');
@@ -613,47 +891,50 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
       perTurnOutputAllowance: PER_TURN_OUTPUT_ALLOWANCE,
       spawnAllowance: SPAWN_ALLOWANCE,
     });
+    const context: StreamContext = {
+      abort,
+      abortController,
+      aborted: () => aborted,
+      close,
+      meter,
+      owned,
+      run,
+    };
     try {
       // The slot is this run's now, so no other run directory belongs to a live run.
       await sweepRunDirectories(dataDirectory, runId);
       if (held.cancelled) {
         return await close(cancelledBeforeQuery());
       }
-      const sync = await options.syncClone({
-        credentials: options.gitCredentials,
-        dataDirectory,
-        log,
-        project: { key: input.project, remote: run.remote },
-      });
-      if (!sync.ok) {
-        // The run never reached the SDK, so it used nothing.
-        const reason = `the clone did not sync (${sync.reason}): ${sync.message}`;
-        return await close(
-          held.cancelled
-            ? cancelledBeforeQuery(reason)
-            : {
-                costEstimateUsd: null,
-                outcome: endedBadly({ cancelled: false, detail: reason }),
-                state: 'failed',
-                usage: NO_USAGE,
-                usageSettled: true,
-              },
-        );
-      }
       const paths = runPaths(runDirectory);
-      for (const directory of [paths.configDirectory, paths.home, paths.tmpDirectory]) {
+      if (run.plan.kind === 'groom') {
+        const sync = await options.syncClone({
+          credentials: options.gitCredentials,
+          dataDirectory,
+          log,
+          project: { key: run.project, remote: run.plan.remote },
+        });
+        if (!sync.ok) {
+          return await closeBeforeQuery(`the clone did not sync (${sync.reason}): ${sync.message}`);
+        }
+        for (const directory of [paths.configDirectory, paths.home, paths.tmpDirectory]) {
+          await mkdir(directory, { mode: 0o700, recursive: true });
+        }
+        return await stream(context, groomQuery(context, run.plan.input, sync.directory));
+      }
+      for (const directory of [
+        paths.configDirectory,
+        paths.home,
+        paths.tmpDirectory,
+        paths.workDirectory,
+      ]) {
         await mkdir(directory, { mode: 0o700, recursive: true });
       }
-      return await stream({
-        abort,
-        abortController,
-        aborted: () => aborted,
-        close,
-        meter,
-        owned,
-        run,
-        sync,
-      });
+      const brief = await briefPrompt(run.project, run.plan.project, run.settings);
+      if ('failure' in brief) {
+        return await closeBeforeQuery(brief.failure);
+      }
+      return await stream(context, briefQuery(context, brief, paths.workDirectory));
     } catch (error) {
       const message = error instanceof Error ? error.message : 'unknown error';
       log(`⚠ host: agent run ${runId} faulted: ${message}`);
@@ -685,40 +966,21 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
     }
   };
 
-  /** Run the SDK over the synced clone and settle the run. */
-  const stream = async (context: {
-    abort: (reason: AbortReason) => void;
-    aborted: () => AbortReason | undefined;
-    abortController: AbortController;
-    close: (closing: {
-      state: RunClosingState;
-      outcome: string;
-      usage: RunUsage;
-      usageSettled: boolean;
-      costEstimateUsd: number | null;
-    }) => Promise<RunOutcome>;
-    meter: UsageMeter;
-    owned: (write: Promise<'held' | 'lost'>, what: string) => Promise<void>;
-    run: {
-      held: HeldRun;
-      input: StartRunInput;
-      runId: string;
-      settings: EnabledAgentSettings;
-      token: string;
-      tokenIdentity: string;
-    };
-    sync: Extract<CloneSyncResult, { ok: true }>;
-  }): Promise<RunOutcome> => {
-    const { abort, meter, owned, run } = context;
-    const { held } = run;
+  /** A groom run's query: the clone's reads, the reader, and the grant's writes on its task. */
+  const groomQuery = (
+    context: StreamContext,
+    input: StartRunInput,
+    cloneRoot: string,
+  ): RunQuerySetup => {
+    const { abort, meter, run } = context;
+    const cancelled = () => run.held.cancelled;
     const { budget, dataDirectory } = run.settings;
-    const cancelled = () => held.cancelled;
     const gate = createAgentGate({
       cancelled,
       // Not refunded when the CLI then rejects the spawn (past its concurrency
       // limit, say): the allowance stays charged, which only errs toward stopping early.
       chargeSpawn: () => meter.chargeSpawn(),
-      cloneRoot: context.sync.directory,
+      cloneRoot,
       dataDirectory,
       grantToolNames,
       readerAgentName: READER_AGENT,
@@ -729,32 +991,159 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
       checkRow: () => runs.heartbeat(run.runId, options.runnerId),
       engine,
       onLost: () => abort('lost'),
-      project: run.input.project,
-      task: run.input.task,
+      project: input.project,
+      task: input.task,
     });
-    const sdkOptions = buildRunOptions({
-      abortController: context.abortController,
-      claudePath: run.settings.claudePath,
-      cloneRoot: context.sync.directory,
-      gate,
-      grant,
-      maxTurns: budget.maxTurns,
-      model: run.settings.model,
-      runDirectory: runDirectoryFor(dataDirectory, run.runId),
-      systemPrompt: run.input.brief.systemPrompt,
-      token: run.token,
+    return {
+      options: buildRunOptions({
+        abortController: context.abortController,
+        claudePath: run.settings.claudePath,
+        cloneRoot,
+        gate,
+        grant,
+        maxTurns: budget.maxTurns,
+        model: run.settings.model,
+        runDirectory: runDirectoryFor(dataDirectory, run.runId),
+        systemPrompt: input.brief.systemPrompt,
+        token: run.token,
+      }),
+      prompt: input.brief.prompt,
+      settle: async (closing) => closing,
+      timeLimitMs: undefined,
+    };
+  };
+
+  /**
+   * A brief run's prompt: the project's packed page, read now, inside the
+   * brief's prompt. The page time is taken before the read, so any change
+   * made while the page is read counts as newer than the brief.
+   */
+  const briefPrompt = async (
+    project: string,
+    node: { title: string; description: string | null },
+    runSettings: EnabledAgentSettings,
+  ): Promise<{ prompt: string; pageReadAt: Date } | { failure: string }> => {
+    const { timezone } = runSettings.budget;
+    const pageReadAt = clock();
+    let markdown: string;
+    try {
+      ({ markdown } = await engine.packedPage({ project, timeZone: timezone }));
+    } catch (error) {
+      if (!isEngineRefusal(error)) {
+        throw error;
+      }
+      return { failure: `the board could not be read: ${error.message}` };
+    }
+    return {
+      pageReadAt,
+      prompt: renderBriefPrompt({
+        date: pageReadAt.toLocaleDateString('en-CA', { timeZone: timezone }),
+        oneLine: projectOneLine({ description: node.description, name: node.title }),
+        packedPage: markdown,
+        project,
+      }),
+    };
+  };
+
+  /**
+   * A brief run's query: the brief grant's reads, the answer as structured
+   * output in the brief's schema, and a time limit. A run that ends well
+   * saves its answer through the Engine, whose checks are the authority; a
+   * brief they refuse is not saved, and the run fails with their reasons.
+   */
+  const briefQuery = (
+    context: StreamContext,
+    brief: { prompt: string; pageReadAt: Date },
+    workDirectory: string,
+  ): RunQuerySetup => {
+    const { run } = context;
+    const { project } = run;
+    const model = run.settings.briefModel;
+    const gate = createBriefGate({
+      cancelled: () => run.held.cancelled,
+      grantToolNames: briefGrantToolNames,
     });
+    const settle: RunQuerySetup['settle'] = async (closing, result) => {
+      if (closing.state !== 'succeeded') {
+        return { ...closing, outcome: `${closing.outcome}; no brief was saved` };
+      }
+      const summary = closing.outcome.replace(/^succeeded: /, '');
+      const failed = (detail: string): Closing => ({
+        ...closing,
+        // Longer than other lines: the checks report every failure, and each one says what to fix.
+        outcome: oneLine(`failed: ${detail}; no brief was saved (${summary})`, BRIEF_FAILURE_LINE),
+        state: 'failed',
+      });
+      // A run that succeeded ended on a success result, which carries the answer.
+      const answer = result.subtype === 'success' ? result.structured_output : undefined;
+      if (answer === undefined) {
+        return failed('the writer returned no brief');
+      }
+      // Saved only while the run still holds its row, as every write through a grant is.
+      const row = await runs.heartbeat(run.runId, options.runnerId).catch(() => 'unknown' as const);
+      if (row !== 'held') {
+        if (row === 'lost') {
+          context.abort('lost');
+        }
+        return failed('the run could not confirm it still holds its row');
+      }
+      try {
+        const saved = await engine.saveBrief({
+          brief: answer,
+          model,
+          page_read_at: brief.pageReadAt,
+          project,
+        });
+        const pieces = `${saved.pieces.length} piece${saved.pieces.length === 1 ? '' : 's'}`;
+        return {
+          ...closing,
+          outcome: oneLine(`succeeded: saved ${saved.id} with ${pieces} (${summary})`),
+        };
+      } catch (error) {
+        if (!isEngineRefusal(error)) {
+          throw error;
+        }
+        return failed(`the brief was refused: ${error.message}`);
+      }
+    };
+    return {
+      options: buildBriefRunOptions({
+        abortController: context.abortController,
+        claudePath: run.settings.claudePath,
+        gate,
+        grant: createBriefGrant({ engine, project }),
+        maxTurns: BRIEF_MAX_TURNS,
+        model,
+        outputSchema: briefOutputSchema(project),
+        runDirectory: runDirectoryFor(run.settings.dataDirectory, run.runId),
+        systemPrompt: BRIEF_SYSTEM_PROMPT,
+        token: run.token,
+        workDirectory,
+      }),
+      prompt: brief.prompt,
+      settle,
+      timeLimitMs: timing.briefTimeLimitMs,
+    };
+  };
+
+  /** Run the SDK query and settle the run. */
+  const stream = async (context: StreamContext, setup: RunQuerySetup): Promise<RunOutcome> => {
+    const { abort, meter, owned, run } = context;
+    const { held } = run;
+    const { budget } = run.settings;
 
     let result: SDKResultMessage | undefined;
     let tokenRejected = false;
     let failure: unknown;
     let recordedAt = Number.NEGATIVE_INFINITY;
     let grace: ReturnType<typeof setTimeout> | undefined;
+    let limit: ReturnType<typeof setTimeout> | undefined;
     // The stream has ended: a cancel from here on changes nothing, and no grace abort fires.
     const streamEnded = () => {
       held.ended = true;
       held.onCancel = undefined;
       clearTimeout(grace);
+      clearTimeout(limit);
     };
     // The last check before the query: no await stands between it and the query's creation.
     if (held.cancelled) {
@@ -764,7 +1153,14 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
       let query: ReturnType<RunQuery> | undefined;
       try {
         held.queryStarted = true;
-        query = options.query({ options: sdkOptions, prompt: run.input.brief.prompt });
+        query = options.query({ options: setup.options, prompt: setup.prompt });
+        if (setup.timeLimitMs !== undefined) {
+          limit = setTimeout(() => {
+            if (result === undefined) {
+              abort('time-limit');
+            }
+          }, setup.timeLimitMs);
+        }
         // Once the query exists, a cancel gives the run its grace period to end with a result.
         held.onCancel = () => {
           grace = setTimeout(() => {
@@ -819,21 +1215,28 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
     const settled =
       result === undefined ? undefined : settledUsage(result.modelUsage, meter.streamed());
     if (result !== undefined && settled !== undefined) {
-      return context.close({
-        costEstimateUsd: Number.isFinite(result.total_cost_usd) ? result.total_cost_usd : null,
-        outcome: describeResult({
-          cancelled: held.cancelled,
-          ceiling: budget.runTokens,
-          estimate: meter.total(),
+      return context.close(
+        await setup.settle(
+          {
+            costEstimateUsd: Number.isFinite(result.total_cost_usd) ? result.total_cost_usd : null,
+            outcome: describeResult({
+              cancelled: held.cancelled,
+              ceiling: budget.runTokens,
+              estimate: meter.total(),
+              result,
+              settled,
+              // A brief run cannot start readers, so its line counts none.
+              spawns: run.plan.kind === 'brief' ? undefined : meter.spawns(),
+              tokenRejected,
+              turns: meter.turns(),
+            }),
+            state: resultState({ cancelled: held.cancelled, result, tokenRejected }),
+            usage: settled,
+            usageSettled: true,
+          },
           result,
-          settled,
-          spawns: meter.spawns(),
-          tokenRejected,
-        }),
-        state: resultState({ cancelled: held.cancelled, result, tokenRejected }),
-        usage: settled,
-        usageSettled: true,
-      });
+        ),
+      );
     }
     // No valid total: the row records the streamed usage and is charged the
     // larger of that and its reservation, which is the run's ceiling.
@@ -845,15 +1248,21 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
       failure,
       graceMs: timing.cancelGraceMs,
       hadResult: result !== undefined,
+      timeLimitMs: setup.timeLimitMs ?? 0,
       tokenRejected,
     });
-    return context.close({
+    const closing: Closing = {
       costEstimateUsd: null,
       outcome: unsettled.outcome,
       state: unsettled.state,
       usage: meter.streamed(),
       usageSettled: false,
-    });
+    };
+    return context.close(
+      run.plan.kind === 'brief' && closing.state !== 'succeeded'
+        ? { ...closing, outcome: `${closing.outcome}; no brief was saved` }
+        : closing,
+    );
   };
 
   const status: AgentRunner['status'] = async () => {
@@ -930,5 +1339,5 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
     return { answer: 'another-host' };
   };
 
-  return { cancelRun, startRun, status };
+  return { cancelRun, startBriefRun, startRun, status };
 }

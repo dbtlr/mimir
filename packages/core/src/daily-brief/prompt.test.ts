@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { renderBriefPrompt } from './prompt';
+import { projectOneLine, renderBriefPrompt } from './prompt';
 import { validateDailyBrief } from './validate';
 
 const input = {
@@ -79,4 +79,17 @@ test("the prompt's example piece passes the checks once its made-up ids are real
     },
   );
   expect(result.ok ? [] : result.failures).toEqual([]);
+});
+
+describe('projectOneLine', () => {
+  test("is the description's first non-blank line, trimmed", () => {
+    expect(
+      projectOneLine({ description: '\n  A ledger for small shops  \nMore.', name: 'Aur' }),
+    ).toBe('A ledger for small shops');
+  });
+
+  test('is the name when the description is missing or blank', () => {
+    expect(projectOneLine({ description: null, name: 'Aurora' })).toBe('Aurora');
+    expect(projectOneLine({ description: ' \n ', name: 'Aurora' })).toBe('Aurora');
+  });
 });

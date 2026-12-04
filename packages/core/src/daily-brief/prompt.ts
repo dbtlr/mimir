@@ -127,3 +127,9 @@ export function renderBriefPrompt(input: BriefPromptInput): string {
     (placeholder) => values[placeholder] ?? placeholder,
   );
 }
+
+/** The prompt's one line on a project: its description's first non-blank line, or its name. */
+export function projectOneLine(project: { name: string; description: string | null }): string {
+  const first = project.description?.split('\n').find((line) => line.trim() !== '');
+  return first?.trim() ?? project.name;
+}

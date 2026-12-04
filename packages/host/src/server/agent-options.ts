@@ -8,6 +8,7 @@ import type {
   McpSdkServerConfigWithInstance,
   Options,
 } from '@anthropic-ai/claude-agent-sdk';
+import type { JsonSchema } from '@mimir/core';
 
 import { errorCode } from './error-code';
 
@@ -40,6 +41,8 @@ export function runPaths(runDirectory: string) {
     configDirectory: join(runDirectory, 'config'),
     home: join(runDirectory, 'home'),
     tmpDirectory: join(runDirectory, 'tmp'),
+    /** A brief run's `cwd`: empty, since a brief run reads no files. */
+    workDirectory: join(runDirectory, 'work'),
   };
 }
 
@@ -147,6 +150,40 @@ export function buildRunOptions(input: RunOptionsInput): Options {
     strictMcpConfig: true,
     systemPrompt: input.systemPrompt,
     tools: [...RUN_TOOLS],
+    ...(input.claudePath === undefined ? {} : { pathToClaudeCodeExecutable: input.claudePath }),
+  };
+}
+
+/** What one brief run's options are built from. */
+export type BriefRunOptionsInput = Omit<RunOptionsInput, 'cloneRoot'> & {
+  /** The run's empty work directory, from {@link runPaths}; the run's `cwd`. */
+  workDirectory: string;
+  /** The brief's JSON Schema, which the run answers in as structured output. */
+  outputSchema: JsonSchema;
+};
+
+/**
+ * The SDK `query` options for one brief run (ADR 0041's MMR-865 refinement):
+ * the same configuration-as-code as a groom run, with no built-in tool and no
+ * subagent, so the run's only tools are the brief grant's reads and the
+ * structured output answer Claude Code adds for `outputFormat`.
+ */
+export function buildBriefRunOptions(input: BriefRunOptionsInput): Options {
+  return {
+    abortController: input.abortController,
+    canUseTool: denyEveryTool,
+    cwd: input.workDirectory,
+    env: runEnvironment(input.token, input.runDirectory),
+    hooks: { PreToolUse: [{ hooks: [input.gate], onFailure: 'block' }] },
+    maxTurns: input.maxTurns,
+    mcpServers: { [input.grant.name]: input.grant },
+    model: input.model,
+    outputFormat: { schema: input.outputSchema, type: 'json_schema' },
+    permissionMode: 'dontAsk',
+    settingSources: [],
+    strictMcpConfig: true,
+    systemPrompt: input.systemPrompt,
+    tools: [],
     ...(input.claudePath === undefined ? {} : { pathToClaudeCodeExecutable: input.claudePath }),
   };
 }

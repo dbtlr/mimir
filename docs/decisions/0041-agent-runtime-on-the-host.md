@@ -595,3 +595,96 @@ other column, the one-running index, and the absence of foreign keys on
 `project` and `task` are unchanged, so a brief run takes the same one running
 slot, heartbeat, and budget as a groom run. Migration `0025_brief_foundation`
 carries the change on both backends.
+
+## Refinement (2026-12-04, MMR-865): the brief run
+
+The daily brief ([ADR 0048](0048-the-daily-brief.md)) is a run of its own
+kind, `brief`. It writes one project's brief and belongs to that project
+alone. It shares the runtime's settings, its token budget and per-run ceiling,
+the one running slot, its heartbeat and stale window against the database
+clock, cancel, and settlement with the grooming run. A writer that takes
+several minutes keeps heartbeating like any other run. Only what follows
+differs.
+
+**Admission.** A brief start names a project and no task. Before the
+database sees it, the runner refuses, in this order, a start that names a
+task, an unknown project, an archived project, and a project whose brief
+switch is off. The kind needs no remote and syncs no clone. One brief run per
+project at a time follows from the one running slot, which a brief run holds
+like any other.
+
+**Its run grant reads the board and nothing else.** The brief grant has the
+grooming grant's project-scoped reads (`get`, `list`, `tree`, `search`,
+`artifacts`, `artifact`, `seeds`), forced to the run's project with the same
+redaction of other projects, and no write. The run is given no built-in tool
+(`tools: []`) and no agent definition, and its `cwd` is an empty directory
+inside its run directory. Its gate allows the grant's reads and the
+structured-output answer from the main agent, and denies everything else: any
+file read, any subagent, any write, and any call that carries an `agent_id`.
+Once a cancel is recorded it stops the run, as the grooming gate does.
+
+**The answer is structured output.** The runner sets `outputFormat` to the
+brief's JSON Schema (core's `briefOutputSchema`): the shape, the run's
+project, the seven themes, at most four pieces, one to twenty distinct
+citable ids, each field's length in code points, and text that is not blank.
+Claude Code 2.1.318 gives the run a `StructuredOutput` tool for it. The call
+reaches the gate like any tool. The CLI validates its input against the full
+schema and returns a failure to the model, which tries again, and only an
+answer that passes reaches the result's `structured_output`. A run that never
+gives a valid answer ends `error_max_structured_output_retries`. These
+behaviours were probed against that CLI and a mock Messages API; the run's
+live check against Claude Fable 5.2 is pending, because this record's probe had
+no subscription token. Because the CLI already retries inside the run, the
+host adds no retry of its own.
+
+**Saving.** A run that ends with a success result passes its answer to the
+Engine's `saveBrief`, with the model the run used and the page time. The
+page time is the host's instant just before the packed page read, so a change
+made during the read counts as newer than the brief. The save first checks
+that the run still holds its row, as a grant write does. `saveBrief`'s checks
+are the authority: they also judge what a schema cannot, such as citations
+that resolve, record ids in prose, and action pairing, and they refuse a
+project that was archived or switched off while the run wrote. A run that
+fails, is cancelled, runs out of time, ends without an answer, or returns a
+brief the checks refuse closes as `failed` (or `cancelled`) and saves
+nothing. The project's latest brief and its read mark stay as they were, and
+the run's outcome line lists the reasons, every failed check included.
+
+**Limits.** The writer made 19 to 37 board lookups per brief in the trials
+(ADR 0048). A brief run takes at most 60 turns, which leaves room for the most
+lookups made one at a time plus the answer and its retries. Its token ceiling
+is the per-run reservation every run takes (`MIMIR_AGENT_RUN_TOKENS`, 4M by
+default). Every turn re-reads a context that starts at the packed page (up to
+150 kB) and grows with each lookup, so about 40 turns process roughly 3M
+tokens, mostly cache reads. The run also has a time limit of 20 minutes, which
+a grooming run does not: past it the runner aborts the run, which fails and
+saves nothing.
+
+**The writer's model** is the host setting `MIMIR_AGENT_BRIEF_MODEL`,
+`claude-fable-5-2` by default, recorded on the run's row and on the brief.
+
+**Who may start one.** A console server function (`startBrief`, a POST under
+Start's CSRF check, as "Who may start a run" requires) and the operator's
+`mimir-host brief run <KEY>` inside the host container. The command builds
+the host's runtime in its own process with its own runner id and waits for
+the run, so the one running slot and the budget hold across it and the
+serving host. The console cannot stop a run held by another process, but the
+command can: Ctrl-C or SIGTERM to it records a cancel, as **Stop** does, and
+the command keeps waiting through the grace period, so the run stops at its
+gate and settles `cancelled` on its real usage. A second signal ends the
+process at once, and the run is then interrupted as a stale run. The command
+runs the brief run through an Engine of its own, which the serving host's
+notifier does not observe (ADR 0045).
+Both are manual requests and record the trigger `console`; `schedule` stays
+reserved for the schedule (MMR-871).
+
+**The groom views.** While a brief run holds the slot, the Groom with agent
+card reads busy with another run, naming the project whose brief is being
+written, and a refused groom start names the brief run. A stale brief run
+blocks nothing, as a stale groom run on another task does not.
+
+**The pin re-tests it.** "The SDK is pinned" gains three guarantees,
+re-tested against the real CLI before the pin moves: a `StructuredOutput` call
+reaches the `PreToolUse` gate; the CLI refuses an answer that fails the
+schema and the model may answer again; and only a valid answer reaches
+`structured_output`.

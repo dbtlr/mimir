@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test';
 
 import type { Engine } from '@mimir/contract';
 import {
@@ -18,6 +18,8 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 
 import {
   ATTACH_LIMITS,
+  briefGrantToolNames,
+  createBriefGrant,
   createRunGrant,
   GRANT_SERVER,
   grantToolNames,
@@ -683,4 +685,63 @@ test("search answers the same whether another project's id or key exists or not"
   expect(await answer(other.task.toLowerCase())).toEqual(await answer('oth-999'));
   // The probe title is still found, so the answer is the project's own text search.
   expect((await answer('ZZZ')).length).toBe(1);
+});
+
+/** A brief run's grant for ENG, connected to an MCP client. */
+async function briefGrant() {
+  const server = createBriefGrant({ engine, project: 'ENG' });
+  const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
+  await server.instance.connect(serverSide);
+  const client = new Client({ name: 'brief-grant-test', version: '1.0.0' });
+  await client.connect(clientSide);
+  const call = async (name: string, args: Record<string, unknown> = {}) => {
+    try {
+      const result = await client.callTool({ arguments: args, name });
+      const content = result.content as { type: string; text: string }[];
+      return {
+        refused: result.isError === true,
+        text: content.map((part) => part.text).join('\n'),
+      };
+    } catch (error) {
+      return { refused: true, text: error instanceof Error ? error.message : String(error) };
+    }
+  };
+  return { call, client, server };
+}
+
+describe("a brief run's grant", () => {
+  test("exposes the project's reads and no write", async () => {
+    const { client, server } = await briefGrant();
+    expect(server.name).toBe(GRANT_SERVER);
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name).toSorted()).toEqual(
+      ['artifact', 'artifacts', 'get', 'list', 'search', 'seeds', 'tree'].toSorted(),
+    );
+    expect(briefGrantToolNames.toSorted()).toEqual(
+      tools.map((tool) => `mcp__${GRANT_SERVER}__${tool.name}`).toSorted(),
+    );
+  });
+
+  test.each(['annotate', 'groom', 'attach'])('refuses %s and writes nothing', async (name) => {
+    const task = await newTask('Not for a brief');
+    const { call } = await briefGrant();
+    const before = await engine.getNode({ facets: ['annotations'], id: task });
+    const args: Record<string, Record<string, unknown>> = {
+      annotate: { content: 'a note', id: task },
+      attach: { content: 'a plan', title: 'A plan' },
+      groom: { ids: [task], state: 'groomed' },
+    };
+    expect((await call(name, args[name])).refused).toBe(true);
+    const after = await engine.getNode({ facets: ['annotations'], id: task });
+    expect(after.annotations).toEqual(before.annotations);
+    expect(after.grooming).toBe(before.grooming);
+  });
+
+  test('reads the project and refuses a record in another project', async () => {
+    const { call } = await briefGrant();
+    expect(json(await call('get', { id: seed })).id).toBe(seed);
+    const foreign = await call('get', { id: other.task });
+    expect(foreign.refused).toBe(true);
+    expect(foreign.text).not.toContain('Other secret task');
+  });
 });

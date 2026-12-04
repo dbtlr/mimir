@@ -13,6 +13,7 @@ import type { ArgvRun } from '@mimir/cli/src/testing/run';
 import { buildStore, SQLITE_FILE } from '@mimir/core';
 import type { BuiltStore } from '@mimir/core';
 
+import type { AgentRunner } from '../server/agent-runner';
 import { createAdminApp, hostStoreOpener } from './app';
 
 export type AdminFixture = {
@@ -28,7 +29,16 @@ export type AdminFixture = {
    */
   run: (
     argv: string[],
-    opts?: { stdin?: string; tty?: boolean; columns?: number; now?: Date },
+    opts?: {
+      stdin?: string;
+      tty?: boolean;
+      columns?: number;
+      now?: Date;
+      /** The agent runner `brief run` uses; none by default. */
+      agentRunner?: (built: BuiltStore) => Promise<AgentRunner>;
+      /** Aborting it stands for Ctrl-C or SIGTERM reaching the process. */
+      signal?: AbortSignal;
+    },
   ) => Promise<ArgvRun>;
   close: () => Promise<void>;
 };
@@ -58,6 +68,11 @@ export async function adminFixture({ create = true } = {}): Promise<AdminFixture
       const opened: BuiltStore[] = [];
       const open = hostStoreOpener(env);
       const app = createAdminApp({
+        agentRunner:
+          opts.agentRunner ??
+          (async () => {
+            throw new Error('this run has no agent runner');
+          }),
         now: () => opts.now ?? new Date(),
         open: async () => {
           const built = await open();
@@ -73,6 +88,7 @@ export async function adminFixture({ create = true } = {}): Promise<AdminFixture
             TERM: 'dumb',
             ...(opts.columns === undefined ? {} : { COLUMNS: String(opts.columns) }),
           },
+          signal: opts.signal,
           stdin: opts.stdin,
           tty: opts.tty,
         });
