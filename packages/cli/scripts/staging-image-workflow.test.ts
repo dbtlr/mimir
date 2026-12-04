@@ -173,6 +173,58 @@ test.each([
   expect(result.exit).toBe(exit);
 });
 
+/** Run the reachability step in a scratch repository whose main has one commit and a tag. */
+async function reaches(pick: (ids: { commit: string; tag: string; other: string }) => string) {
+  const directory = await mkdtemp(join(tmpdir(), 'mimir-staging-reach-'));
+  const git = (...args: string[]) => {
+    const result = Bun.spawnSync(['git', '-C', directory, ...args], {
+      env: {
+        ...process.env,
+        GIT_AUTHOR_EMAIL: 'test@example.com',
+        GIT_AUTHOR_NAME: 'test',
+        GIT_COMMITTER_EMAIL: 'test@example.com',
+        GIT_COMMITTER_NAME: 'test',
+      },
+    });
+    if (result.exitCode !== 0) {
+      throw new Error(result.stderr.toString());
+    }
+    return result.stdout.toString().trim();
+  };
+  try {
+    git('init', '-q');
+    git('commit', '-q', '--allow-empty', '-m', 'on main');
+    const commit = git('rev-parse', 'HEAD');
+    git('update-ref', 'refs/remotes/origin/main', commit);
+    git('tag', '-a', '-m', 'annotated', 'v0.0.0', commit);
+    const tag = git('rev-parse', 'v0.0.0');
+    git('checkout', '-q', '--orphan', 'elsewhere');
+    git('commit', '-q', '--allow-empty', '-m', 'off main');
+    const other = git('rev-parse', 'HEAD');
+    const child = Bun.spawn(
+      ['bash', '-eo', 'pipefail', '-c', await stepScript('Check that main reaches the commit')],
+      {
+        cwd: directory,
+        env: { ...process.env, SHA: pick({ commit, other, tag }) },
+        stderr: 'pipe',
+        stdout: 'pipe',
+      },
+    );
+    return await child.exited;
+  } finally {
+    await rm(directory, { force: true, recursive: true });
+  }
+}
+
+test.each([
+  ['a commit main reaches', ({ commit }: { commit: string }) => commit, 0],
+  ['a commit main does not reach', ({ other }: { other: string }) => other, 1],
+  ['an annotated tag object on main', ({ tag }: { tag: string }) => tag, 1],
+  ['an unknown SHA', () => 'f'.repeat(40), 1],
+])('the reachability check accepts only %s', async (_, pick, exit) => {
+  expect(await reaches(pick)).toBe(exit);
+});
+
 test('the workflow only runs on dispatch and pushes only the sha- tag for linux/amd64', async () => {
   const parsed = await workflow();
   expect(Object.keys(parsed.on)).toEqual(['workflow_dispatch']);

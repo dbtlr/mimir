@@ -55,8 +55,10 @@ jobs:
 
       - name: Check that main reaches the commit
         run: |
-          if ! git cat-file -e "$SHA^{commit}" 2> /dev/null || ! git merge-base --is-ancestor "$SHA" origin/main; then
-            echo "::error::Main does not reach $SHA."
+          # The object itself must be a commit: an annotated tag's SHA would
+          # resolve to its commit and label the image with a non-commit SHA.
+          if [ "$(git cat-file -t "$SHA" 2> /dev/null)" != commit ] || ! git merge-base --is-ancestor "$SHA" origin/main; then
+            echo "::error::$SHA is not a commit main reaches."
             exit 1
           fi
 
