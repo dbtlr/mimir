@@ -10,6 +10,7 @@ import { homeShortlist, overlayPins } from '../lib/project-switcher';
 import { FEED_LINK_TEXT } from './patterns/feed/link';
 import { NeedsYouCount } from './project-options';
 import { CHILD_INDENT, ContainerRowLink } from './sidebar-containers';
+import { INBOX_PATH } from './sidebar-inbox';
 import { ROW_CURRENT, SIDEBAR_ROW } from './sidebar-selection';
 import { Skeleton } from './ui/skeleton';
 
@@ -70,9 +71,17 @@ function SeeAllProjects({
   );
 }
 
+/** Home's row is the page on `/`; it holds every page outside a project but the inbox, which its own row marks. */
+function homeMark(pathname: string): 'page' | 'holds' | undefined {
+  if (pathname === '/') {
+    return 'page';
+  }
+  return pathname === INBOX_PATH ? undefined : 'holds';
+}
+
 /**
  * Home's container list: the Home row, washed on `/` and ringed on every other
- * page outside a project, then the projects. `onNavigate` fires when a pick
+ * page outside a project but the inbox, whose own row is the page, then the projects. `onNavigate` fires when a pick
  * moves the page, so the drawer can close behind it.
  */
 export function HomeContainers({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
@@ -110,7 +119,7 @@ export function HomeContainers({ onNavigate }: { onNavigate?: (() => void) | und
     <>
       <ContainerRowLink
         target={{ to: '/' }}
-        mark={pathname === '/' ? 'page' : 'holds'}
+        mark={homeMark(pathname)}
         title="Home"
         tally={listed === undefined ? undefined : listed.length.toLocaleString('en-US')}
         tallyName={

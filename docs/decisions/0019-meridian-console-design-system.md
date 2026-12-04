@@ -3646,3 +3646,36 @@ happen:
 - **A second scrim colour for the light theme:** each theme keeps one scrim
   colour; the drawer's scrim is the overlay scrim's colour at a lower
   strength.
+
+## Refinement (2026-12-04, MMR-869): the inbox is a framed Row group with a detail line
+
+The inbox (ADR 0048; ADR 0013, MMR-869 refinement) is built from the design
+picked in MMR-866, variant B, and reviewed there. `packages/host/DESIGN.md`
+holds its numbers, under Pages and Feed blocks.
+
+- **The page head is Home's:** the title "Inbox" and one sentence, "3
+  unread briefs, newest first." ("1 unread brief." at one, which has no
+  order to name), over a hairline.
+- **The list is one framed Row group,** one door per brief, newest first:
+  the project's key in the key column, its name in ink, and under the name
+  a **detail line**, 13 / 20 `ink-dim`: "4 pieces, written 07:02". A brief
+  written before today names its day: "written yesterday, 07:05",
+  "written 28 November, 07:03". The row shows no count; the chevron closes
+  it. The group frames because the page has no other block, and a frame
+  gives the doors one surface on a phone and a desktop alike.
+- **The detail line is a named option of the Row group,** not a new row:
+  a row with one is 12 above and 12 below its two lines, and its key and
+  chevron sit on the name's first line. A long name wraps to two lines, as
+  the Row group's name does, and the detail line follows under it. This
+  extends the group the way `lead` (MMR-727) and the columns (MMR-790) did.
+- **The empty inbox is one quiet line,** "No unread briefs.", under the
+  title alone, with no summary sentence or hairline, as the Needs you
+  page's empty state is.
+- **The sidebar's Inbox row** is a door 36 tall beside the page and 44 in
+  the drawer, 8 radius, 12 sides, set apart from the container list's rows:
+  a 16 inbox glyph in `ink-dim`, "Inbox" in `text-label` 600 `ink-bright`,
+  and the unread count at its right in 13 / 20 400 `ink-dim`, never the
+  attention hue, since an unread brief does not wait on the operator. It
+  sits 12 under Jump to and 12 over the switcher. On the inbox it takes the
+  container list's selection treatment: the `accent/10` wash and the 1px
+  `accent` inset ring.

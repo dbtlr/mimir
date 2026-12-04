@@ -14,6 +14,8 @@ import type { ReviewReport } from '../api/view-queries';
 import { toast as notice } from '../components/patterns/notice';
 import { subtreeOf } from '../lib/ancestry';
 import { rememberProject } from '../lib/current-project';
+import { inboxBrief } from './brief-fixtures';
+import { serveBriefs } from './briefs-fns';
 import { engineArtifactRecord } from './browse-fixtures';
 import { serveBrowse } from './browse-fns';
 import { deliveryPageFixture } from './delivery-fixtures';
@@ -140,6 +142,8 @@ const rowsOf = (nav: HTMLElement) =>
   within(nav)
     .getAllByRole('link')
     .filter((link) => link.closest('details:not([open])') === null)
+    // The Inbox row sits above the switcher.
+    .filter((link) => link.getAttribute('href') !== '/inbox')
     .map((link) => link.textContent.replaceAll(/\s+/g, ' ').trim());
 
 /** The sidebar's rows once `expected` has landed. */
@@ -384,6 +388,91 @@ describe('sidebar on Home (MMR-730)', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
+  });
+});
+
+/** The sidebar's links in order; the first is the row right after Jump to. */
+const sidebarLinks = async () => within(await sidebar()).findAllByRole('link');
+
+describe('sidebar’s Inbox (MMR-869)', () => {
+  const UNREAD = [inboxBrief('FLT-b4'), inboxBrief('LOM-b2'), inboxBrief('HND-b9')];
+
+  afterEach(() => {
+    serveBriefs();
+  });
+
+  it.each(['/', '/p/MMR'])(
+    'leads the sidebar after Jump to on %s, counting the unread briefs',
+    async (path) => {
+      serveWorld();
+      serveBriefs({ inbox: UNREAD });
+      await renderAt(path);
+      await waitFor(async () => {
+        const [inbox] = await sidebarLinks();
+        expect(inbox).toHaveAccessibleName('Inbox, 3 unread');
+      });
+      const [inbox] = await sidebarLinks();
+      expect(inbox).toHaveAttribute('href', '/inbox');
+      expect(inbox).not.toHaveAttribute('aria-current');
+    },
+  );
+
+  it('shows no count while nothing is unread', async () => {
+    serveWorld();
+    serveBriefs({ inbox: [] });
+    await renderAt('/');
+    const inbox = await within(await sidebar()).findByRole('link', { name: /^Inbox/ });
+    expect(inbox).toHaveAccessibleName('Inbox');
+    expect(inbox).toHaveTextContent(/^Inbox$/);
+  });
+
+  it('is the page on the inbox, where Home neither is nor holds it', async () => {
+    serveWorld();
+    serveBriefs({ inbox: UNREAD });
+    await renderAt('/inbox');
+    const inbox = await within(await sidebar()).findByRole('link', { name: 'Inbox, 3 unread' });
+    expect(inbox).toHaveAttribute('aria-current', 'page');
+    await expect(pageMarks()).resolves.toHaveLength(1);
+    const home = within(await sidebar()).getByRole('link', { name: /^Home/ });
+    expect(home).not.toHaveAttribute('data-holds');
+    expect(home).not.toHaveAttribute('aria-current');
+  });
+
+  it('counts its briefs apart from what needs you', async () => {
+    serveWorld([stripRow({ key: 'FLT', name: 'FLT title' }, { needsYou: 2 })]);
+    serveBriefs({ inbox: UNREAD });
+    await renderAt('/');
+    const nav = await sidebar();
+    await expect(
+      within(nav).findByRole('link', { name: 'Inbox, 3 unread' }),
+    ).resolves.toBeVisible();
+    // The project's needs-you count stays the review's 2; the briefs add nothing to it.
+    await expect(
+      within(nav).findByRole('link', { name: /^FLT.*2 need you/ }),
+    ).resolves.toBeVisible();
+  });
+
+  it('opens the inbox from the phone drawer and closes the drawer behind it', async () => {
+    stubViewport('phone');
+    serveWorld();
+    serveBriefs({ inbox: UNREAD });
+    const testRouter = await renderAt('/');
+    await userEvent.click(await screen.findByRole('button', { name: 'Open project menu' }));
+    const drawer = await screen.findByRole('dialog', { name: 'All projects' });
+    await userEvent.click(await within(drawer).findByRole('link', { name: 'Inbox, 3 unread' }));
+    await waitFor(() => {
+      expect(testRouter.state.location.pathname).toBe('/inbox');
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  it('is not in Settings’ sidebar, which lists Settings’ pages', async () => {
+    serveBriefs({ inbox: UNREAD });
+    await renderAt('/settings');
+    const nav = await screen.findByRole('navigation', { name: 'Settings' });
+    expect(within(nav).queryByRole('link', { name: /^Inbox/ })).toBeNull();
   });
 });
 

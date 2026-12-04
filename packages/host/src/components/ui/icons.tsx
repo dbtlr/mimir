@@ -54,6 +54,16 @@ export function SearchIcon({ className }: IconProps) {
   );
 }
 
+/** The inbox's tray: a tray with its open lip, where unread briefs collect (MMR-869). */
+export function InboxIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M3 14.25 5.7 6.45A2.25 2.25 0 0 1 7.8 4.95h8.4a2.25 2.25 0 0 1 2.1 1.5l2.7 7.8V18a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 18z" />
+      <path d="M3 14.25h4.8l1.5 2.25h5.4l1.5-2.25H21" />
+    </Icon>
+  );
+}
+
 export function RefreshIcon({ className }: IconProps) {
   return (
     <Icon className={className}>

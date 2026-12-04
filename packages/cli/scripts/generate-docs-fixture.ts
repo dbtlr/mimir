@@ -31,7 +31,7 @@ import { lstatSync, mkdirSync, rmSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 
-import type { SeedLane, StatusWord, TaskStatusWord } from '@mimir/contract';
+import type { BriefPiece, SeedLane, StatusWord, TaskStatusWord } from '@mimir/contract';
 import {
   abandonTask,
   annotate,
@@ -51,11 +51,13 @@ import {
   findProjectInSet,
   isStale,
   listSeeds,
+  LocalEngine,
   nodeStatusWord,
   parkSeed,
   parkTask,
   promoteSeed,
   queueTask,
+  renderArtifactRef,
   renderId,
   seedLane,
   startTask,
@@ -656,6 +658,183 @@ async function buildEmberArchived(store: Store): Promise<void> {
   await archiveProject(store, 'EMB', 'pilot completed and folded into Aurora');
 }
 
+/** One fixture brief: its project, how many minutes before the real clock it was written, its pieces, and whether it was read. */
+type FixtureBrief = {
+  project: string;
+  minutesAgo: number;
+  read: boolean;
+  pieces: readonly (Omit<BriefPiece, 'related_records'> & { cites: readonly string[] })[];
+};
+
+/** A piece that only asks for attention: no action. */
+const NO_ACTION = { action_prompt: null, action_statement: null } as const;
+
+/**
+ * The daily briefs (ADR 0048), oldest first: Delta's is read, and Cirrus,
+ * Beacon, and Aurora each wait unread, so the inbox lists Aurora, Beacon, then
+ * Cirrus. A piece cites its records by title, resolved to ids once the boards exist.
+ */
+const BRIEFS: readonly FixtureBrief[] = [
+  {
+    minutesAgo: 75,
+    pieces: [
+      {
+        ...NO_ACTION,
+        brief:
+          'The parked adapter is the only open work in the backlog, and nothing has moved it since the tape imports finished.',
+        cites: ['Vendor CSV adapter', 'Archive the tape imports'],
+        theme: 'forgotten',
+        title: 'The CSV adapter has waited since the tape imports landed',
+      },
+    ],
+    project: 'DLT',
+    read: true,
+  },
+  {
+    minutesAgo: 62,
+    pieces: [
+      {
+        action_prompt:
+          'Read the blocked skew task and its conflict model, then propose the smallest change that lets merge work continue while the clock question stays open.',
+        action_statement: 'Plan a way around the skew block',
+        brief:
+          'Handling wall-clock skew is the one live task in the merge engine, and it is blocked. Its siblings are finished or abandoned, so the phase cannot close until it moves.',
+        cites: ['Handle wall-clock skew', 'Conflict-resolution model'],
+        theme: 'urgent',
+        title: 'The merge engine waits on one blocked task',
+      },
+      {
+        ...NO_ACTION,
+        brief:
+          'The three-way merge shipped while the tombstone work was abandoned, so deletes still rely on the older path.',
+        cites: ['Three-way merge of diffs', 'Resolve tombstone races'],
+        theme: 'outdated',
+        title: 'Deletes still take the path the merge replaced',
+      },
+      {
+        ...NO_ACTION,
+        brief:
+          'The direction asks for skew handling before more merge work, and the board agrees: nothing else is queued.',
+        cites: ['Handle wall-clock skew'],
+        theme: 'next_direction',
+        title: 'The direction and the board point the same way',
+      },
+    ],
+    project: 'CIR',
+    read: false,
+  },
+  {
+    minutesAgo: 48,
+    pieces: [
+      {
+        action_prompt:
+          'Read the backfill task and its migration plan, then write down what is left and whether the plan still holds.',
+        action_statement: 'Restart the schema backfill',
+        brief:
+          'The backfill has been in progress for three weeks with no note since it started. The migration plan beside it lays out the batches that remain.',
+        cites: ['Backfill the event schema to v2', 'Event schema v2 migration plan'],
+        theme: 'momentum',
+        title: 'The schema backfill stalled three weeks ago',
+      },
+      {
+        ...NO_ACTION,
+        brief:
+          'Partitioning the cold store waits behind the backfill, as the direction asks, and has not been touched since it was filed.',
+        cites: ['Partition the cold store by tenant'],
+        theme: 'forgotten',
+        title: 'Partitioning waits behind the backfill',
+      },
+    ],
+    project: 'BCN',
+    read: false,
+  },
+  {
+    minutesAgo: 34,
+    pieces: [
+      {
+        action_prompt:
+          'Review the welcome carousel task and the onboarding spec, then list what stands between it and done.',
+        action_statement: 'Finish the welcome carousel',
+        brief:
+          'The welcome carousel is in progress, and deep linking waits on it. Finishing it first frees the next onboarding task.',
+        cites: ['Wire up the welcome carousel', 'Route universal links to screens'],
+        theme: 'momentum',
+        title: 'Onboarding hinges on the welcome carousel',
+      },
+      {
+        ...NO_ACTION,
+        brief:
+          'Delivery receipts are under review, which the direction names before the release widens.',
+        cites: ['Silent push delivery receipts'],
+        theme: 'urgent',
+        title: 'Delivery receipts are ready for review',
+      },
+      {
+        ...NO_ACTION,
+        brief:
+          'Two requests ask for the same haptics on the primary button, from different sides of the app.',
+        cites: ['Add haptics to the primary button component'],
+        theme: 'seed_pattern',
+        title: 'Two requests ask for the same haptics',
+      },
+      {
+        ...NO_ACTION,
+        brief:
+          'Caching the home feed is the first offline step, and it can start once the welcome flow is stable.',
+        cites: ['Cache the home feed locally'],
+        theme: 'opportunity',
+        title: 'Offline work can start with the home feed',
+      },
+    ],
+    project: 'AUR',
+    read: false,
+  },
+];
+
+/**
+ * Write the fixture briefs through the Engine's own save, each under a clock
+ * frozen at its writing time, with each project's brief switch turned on first.
+ * A piece's cited titles resolve to node ids or artifact ids on its board.
+ */
+async function buildBriefs(store: Store): Promise<void> {
+  const engine = new LocalEngine(store);
+  const ws = await store.loadWorkingSet();
+  const realNow = Date.now();
+  for (const brief of BRIEFS) {
+    await updateProject(store, brief.project, { briefed: true });
+    const artifacts = await store.artifacts.listForProject(brief.project);
+    const cite = (title: string): string => {
+      const node = ws.nodes.find((candidate) => candidate.title === title);
+      if (node !== undefined) {
+        return renderId({ key: brief.project, seq: node.seq });
+      }
+      const artifact = artifacts.find((candidate) => candidate.title === title);
+      if (artifact === undefined) {
+        throw new Error(`no record titled "${title}" on ${brief.project}`);
+      }
+      return renderArtifactRef({ key: brief.project, seq: artifact.seq });
+    };
+    const writtenAt = realNow - brief.minutesAgo * 60_000;
+    setSystemTime(new Date(writtenAt));
+    const saved = await engine.saveBrief({
+      brief: {
+        pieces: brief.pieces.map(({ cites, ...piece }) => ({
+          ...piece,
+          related_records: cites.map(cite),
+        })),
+        project: brief.project,
+      },
+      model: 'docs-fixture',
+      page_read_at: new Date(writtenAt - 3 * 60_000),
+      project: brief.project,
+    });
+    if (brief.read) {
+      await engine.markBriefRead({ id: saved.id });
+    }
+  }
+  setSystemTime();
+}
+
 export type FixtureSummary = {
   storePath: string;
   projects: string[];
@@ -771,6 +950,7 @@ export async function generateDocsFixture(target: string): Promise<FixtureSummar
     await buildCirrus(store);
     await buildDelta(store);
     await buildEmberArchived(store);
+    await buildBriefs(store);
 
     return await summarize(store, absTarget);
   } finally {

@@ -8,6 +8,7 @@ import {
   buildSqliteStore,
   deriveSet,
   isStale,
+  LocalEngine,
   listSeeds,
   nodeStatusWord,
   seedLane,
@@ -83,6 +84,18 @@ test('seeds are present in every lane', async () => {
   for (const lane of SEED_LANE_VALUES) {
     expect(lanes.has(lane)).toBe(true);
   }
+});
+
+test('three projects wait in the brief inbox, newest first, and a fourth brief is read', async () => {
+  const engine = new LocalEngine(store);
+  const inbox = await engine.console.briefInbox({});
+  expect(inbox.map((brief) => [brief.id, brief.pieces.length])).toEqual([
+    ['AUR-b1', 4],
+    ['BCN-b1', 2],
+    ['CIR-b1', 3],
+  ]);
+  const delta = await engine.latestBrief({ project: 'DLT' });
+  expect(delta?.read_at).toBeInstanceOf(Date);
 });
 
 test('the idle and active open-ended homes read correctly', async () => {
