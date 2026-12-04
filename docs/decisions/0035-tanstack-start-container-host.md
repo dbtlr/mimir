@@ -263,13 +263,17 @@ built, because the prerelease tagger skips a merge with no pending changelog
 fragments. The dispatch-only `staging-image.yml` workflow builds one on
 request. It takes a full commit SHA that main reaches and publishes
 `ghcr.io/dbtlr/mimir-host:sha-<full sha>` for linux/amd64. The image reports
-the development version of that commit, as an untagged build does, and carries
+the development version of that commit from `packages/cli/src/version.ts`, as
+an untagged build does, and carries
 the same OCI labels as a release image, with
 `org.opencontainers.image.revision` set to the SHA. A `sha-` tag is a build
 address, not a version or a channel: the workflow never moves `latest`,
 `next`, or a version tag, and publishes no GitHub Release or CLI binary. A
 second request for a SHA reuses the image when its revision label matches and
-it has linux/amd64. The caller chooses the SHA and checks its CI; the
-workflow refuses only a malformed SHA or one main does not reach. The release
+it has linux/amd64; an existing `sha-` tag that fails either check fails the
+run and is left for an operator, never overwritten. The caller chooses the SHA
+and checks its CI; before building, the workflow refuses a malformed SHA or one
+main does not reach. The CLI's version lives in `packages/cli/package.json`,
+not the `packages/bin/package.json` named above. The release
 and staging workflows build the image through one shared action, so its labels
 have one definition.

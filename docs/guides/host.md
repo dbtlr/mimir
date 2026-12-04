@@ -786,7 +786,7 @@ not complete` and hints `run 'mimir-host doctor' inside the host container`, and
 
 ## Upgrade the host and its paired CLIs
 
-Each image version matches a CLI release. `next` follows the newest
+Each version tag matches a CLI release. `next` follows the newest
 prerelease, and `latest` follows the newest official release. For a
 deployment, pin a version in `deploy/.env`, which Compose reads and Git
 ignores:
@@ -837,7 +837,10 @@ commit's development version, such as `0.32.0-next`, and its
 - A SHA that is not 40 lowercase hexadecimal characters, or that main does not
   reach, fails before anything builds.
 - A second run for the same SHA reuses the published image when its revision
-  label matches and it has linux/amd64. Runs for one SHA wait for each other.
+  label matches and it has linux/amd64. An existing `sha-` tag that fails either
+  check fails the run and stays as it is. Runs for one SHA wait for each other.
+- A `sha-` tag is a build address, not a release: its version matches no CLI
+  release.
 - The workflow never moves `latest`, `next`, or a version tag, and publishes no
   GitHub Release or CLI binary.
 - The workflow does not check the commit's CI. Choose a commit whose checks
