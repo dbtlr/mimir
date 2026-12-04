@@ -1,0 +1,633 @@
+import type { BriefPiece, EngineBrief, EngineNode } from '@mimir/contract';
+import { useQueries, useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+
+import { useBriefSwitch, useMarkBriefRead } from '../api/brief-mutations';
+import {
+  briefChangesQuery,
+  briefQuery,
+  briefRecordsQuery,
+  latestBriefQuery,
+} from '../api/brief-queries';
+import type { BriefChanges } from '../api/brief-queries';
+import { seedQuery } from '../api/browse-queries';
+import type { EngineSeedDetail } from '../api/browse-queries';
+import { nodeQuery } from '../api/node-queries';
+import { browserTimeZone } from '../api/queries';
+import {
+  briefDayWritten,
+  briefMorning,
+  briefName,
+  briefWritten,
+  LENS_NAMES,
+  stripCount,
+  stripLead,
+} from '../lib/brief';
+import { citedKindName } from '../lib/cited-records';
+import type { CitedKind, CitedRecord } from '../lib/cited-records';
+import { cn } from '../lib/cn';
+import { artifactLink, briefLink, deliveryLink, nodeLink, seedLink } from '../lib/record-url';
+import { useMediaQuery } from '../lib/use-media-query';
+import { CitationList } from './patterns/citation-list';
+import type { Citation } from './patterns/citation-list';
+import { FeedPreview } from './patterns/feed/feed-preview';
+import type { FeedLink } from './patterns/feed/link';
+import type { Preview } from './patterns/feed/preview-panel';
+import { PagedReader } from './patterns/paged-reader';
+import { BannerText, StateBanner } from './patterns/state-banner';
+import { seedPreview } from './seed-preview';
+import { taskRecord } from './task-preview-record';
+import { LensIcon } from './ui/icons';
+import { Skeleton } from './ui/skeleton';
+import { StatusBadge, StatusWord } from './ui/status-badge';
+import { StatusDot } from './ui/status-dot';
+import { Switch } from './ui/switch';
+
+/*
+ * A project's Brief tab (ADR 0013 and ADR 0019, MMR-868 refinements): the
+ * latest daily brief (ADR 0048) under a header that holds the brief switch.
+ * From 768 up the pieces read as one column with their cited records in the
+ * margin and the strip at the end; on a phone the paged reader shows one piece
+ * to a screen. Showing the pieces marks the brief read. A cited ID opens its
+ * record in the preview drawer. The tab keeps the brief it first showed: a
+ * brief saved after that is a cue that links to its own page.
+ */
+
+/** The width from which the brief reads as one column: the preview's and the deck's 768. */
+const DESKTOP = '(min-width: 768px)';
+
+/**
+ * A brief run that failed, which leaves the last good brief in place (ADR
+ * 0048). The run's own record says why; the page that reads it hands it here.
+ */
+export type BriefRunFailure = {
+  /** "This morning's brief did not finish". */
+  title: string;
+  /** Why, in a sentence. */
+  reason: string;
+  /** When it failed ("07:12"). */
+  age?: string;
+};
+
+/** Where a cited record's preview Open leads. A decision has no page: Open leads to its project's decisions. */
+function citedLink(record: Extract<CitedRecord, { state: 'found' }>): FeedLink {
+  switch (record.kind) {
+    case 'seed': {
+      return seedLink(record.id);
+    }
+    case 'artifact': {
+      return artifactLink(record.id);
+    }
+    case 'delivery': {
+      return deliveryLink(record.id);
+    }
+    case 'decision': {
+      return {
+        params: { key: record.id.slice(0, record.id.indexOf('-')) },
+        search: { mode: 'decisions' },
+        to: '/p/$key',
+      };
+    }
+    default: {
+      return nodeLink(record.id);
+    }
+  }
+}
+
+/**
+ * A cited task's, phase's, or initiative's lead: its status, from the record
+ * page's own read as the preview opens, and its kind until that read answers.
+ */
+function NodeLead({ id, kind }: { id: string; kind: CitedKind }) {
+  const node = useQuery(nodeQuery(id));
+  return node.data === undefined ? (
+    <StatusWord>{citedKindName(kind)}</StatusWord>
+  ) : (
+    <StatusBadge status={node.data.status} />
+  );
+}
+
+/**
+ * A cited record's preview: a seed's own preview once its seed is read;
+ * otherwise its status or its kind, its title, a task's record, and Open. A
+ * kind with no blocks of its own leaves the body out.
+ */
+function citedPreview(
+  record: Extract<CitedRecord, { state: 'found' }>,
+  seed: EngineSeedDetail | undefined,
+): Preview {
+  if (record.kind === 'seed' && seed !== undefined) {
+    return seedPreview(seed);
+  }
+  const node = record.kind === 'task' || record.kind === 'phase' || record.kind === 'initiative';
+  return {
+    id: record.id,
+    lead: node ? (
+      <NodeLead id={record.id} kind={record.kind} />
+    ) : (
+      <StatusWord>{citedKindName(record.kind)}</StatusWord>
+    ),
+    open: citedLink(record),
+    record: record.kind === 'task' ? taskRecord(record.id) : undefined,
+    title: record.title,
+  };
+}
+
+/** A piece's citations, in its own order, from what the records read has answered. */
+function citationsOf(
+  piece: BriefPiece,
+  records: ReadonlyMap<string, CitedRecord> | undefined,
+): Citation[] {
+  return piece.related_records.map((id): Citation => {
+    const record = records?.get(id);
+    if (record === undefined) {
+      return { id, state: records === undefined ? 'loading' : 'missing' };
+    }
+    return record.state === 'found'
+      ? { id, state: 'found', title: record.title }
+      : { id, state: 'missing' };
+  });
+}
+
+/** A piece's lens: its glyph in `ink-dim`, 8 before its name. */
+function Lens({ piece }: { piece: BriefPiece }) {
+  return (
+    <p className="m-0 flex items-center gap-2 text-meta leading-5 font-semibold text-ink-bright">
+      <LensIcon lens={piece.theme} className="text-ink-dim" />
+      {LENS_NAMES[piece.theme]}
+    </p>
+  );
+}
+
+/** A piece's claim and its support, in reading type. */
+function PieceText({ piece }: { piece: BriefPiece }) {
+  return (
+    <>
+      <Lens piece={piece} />
+      <h3 className="mt-2 text-header leading-7 font-bold tracking-[-0.01em] text-pretty text-ink-bright">
+        {piece.title}
+      </h3>
+      <p className="mt-3 text-base leading-[1.5625rem] text-pretty text-ink">{piece.brief}</p>
+    </>
+  );
+}
+
+/**
+ * The brief switch: a label row that flips it from its text, as every Switch
+ * row does (ADR 0019, MMR-712). It holds while the page is offline (ADR 0013
+ * §5); a refused write returns it to the saved position and says why in a
+ * polite line under it.
+ */
+function BriefSwitch({
+  project,
+  wide,
+  offline,
+}: {
+  project: EngineNode;
+  wide: boolean;
+  offline: boolean;
+}) {
+  const labelId = useId();
+  const write = useBriefSwitch(project.id);
+  const on = write.isPending ? write.variables : project.briefed === true;
+  return (
+    <div className={cn('flex flex-col', wide ? 'w-full' : 'shrink-0 items-end')}>
+      <label
+        className={cn(
+          'flex min-h-11 cursor-pointer items-center gap-3 text-label font-medium text-ink md:min-h-9',
+          wide && 'w-full justify-between',
+        )}
+      >
+        <span id={labelId}>Daily brief</span>
+        <Switch
+          aria-labelledby={labelId}
+          checked={on}
+          disabled={offline || write.isPending}
+          onCheckedChange={(next) => {
+            write.mutate(next);
+          }}
+        />
+      </label>
+      <div
+        aria-live="polite"
+        className={cn('text-xs font-medium text-ink-bright', !wide && 'max-w-60 text-right')}
+      >
+        {write.isError && <p className="m-0">{write.error.message}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** A link's hit area around its 20 line: 44 tall on a phone, 36 from 768. */
+const LINK_HIT =
+  "relative inline-block after:absolute after:-inset-x-1 after:-inset-y-3 after:content-[''] md:after:-inset-y-2";
+
+/** The strip's counts, each a link to its list, a zero count too; from 768 a sentence, its counts comma separated. */
+function StripCounts({ changes, phone }: { changes: BriefChanges; phone: boolean }) {
+  const counts = [
+    { count: changes.tasks.count, key: 'tasks', target: changes.tasks.target },
+    { count: changes.sessions.count, key: 'sessions', target: changes.sessions.target },
+    { count: changes.seeds.count, key: 'seeds', target: changes.seeds.target },
+  ] as const;
+  return (
+    <>
+      {counts.map(({ count, key, target }, index) => (
+        <span key={key} className="whitespace-nowrap">
+          <Link
+            {...(target as FeedLink)}
+            data-slot="strip-count"
+            className={cn(
+              'rounded-sm leading-5 font-medium text-accent-foreground underline underline-offset-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent',
+              LINK_HIT,
+            )}
+          >
+            {stripCount(key, count)}
+          </Link>
+          {/* Clear of the count's ring, which reaches 4 past its words. */}
+          {/* The space after a comma ends the flex item, so it leaves the layout and stays in the text. */}
+          {!phone && <span className="ml-1">{index < counts.length - 1 ? ', ' : '.'}</span>}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/**
+ * The strip: what changed on the project since the previous brief, each count
+ * opening its list. A project's first brief has none.
+ */
+function Strip({ changes, phone, zone }: { changes: BriefChanges; phone: boolean; zone: string }) {
+  const lead = stripLead(changes.previousSavedAt, zone);
+  if (phone) {
+    return (
+      <div data-slot="brief-strip" className="text-meta leading-5 text-pretty text-ink-dim">
+        <p className="m-0">{lead}:</p>
+        <p className="m-0 mt-1 flex flex-wrap gap-x-3 gap-y-3">
+          <StripCounts changes={changes} phone />
+        </p>
+      </div>
+    );
+  }
+  return (
+    <p data-slot="brief-strip" className="m-0 text-meta leading-5 text-pretty text-ink-dim">
+      {lead}:{' '}
+      <span className="inline-flex flex-wrap gap-x-1.5">
+        <StripCounts changes={changes} phone={false} />
+      </span>
+    </p>
+  );
+}
+
+/** The tab's quiet line: what the tab holds in place of pieces. */
+function Quiet({ children, className }: { children: ReactNode; className?: string }) {
+  return <p className={cn('m-0 text-body text-pretty text-ink', className)}>{children}</p>;
+}
+
+/** The note or banner over a kept brief: the switch is off, or the morning's run failed. */
+function KeptBriefNote({ failure, off }: { failure?: BriefRunFailure; off: boolean }) {
+  if (failure !== undefined) {
+    return (
+      <StateBanner title={failure.title} age={failure.age} dot={<StatusDot status="blocked" />}>
+        <BannerText>{failure.reason}</BannerText>
+      </StateBanner>
+    );
+  }
+  return off ? <Quiet>Daily briefs are off. The last brief stays below.</Quiet> : null;
+}
+
+/** The brief's pieces as one column, each with its margin, then the strip (from 768). */
+function DesktopPieces({
+  brief,
+  records,
+  strip,
+  zone,
+}: {
+  brief: EngineBrief;
+  records: ReadonlyMap<string, CitedRecord> | undefined;
+  strip: BriefChanges | undefined;
+  zone: string;
+}) {
+  return (
+    <>
+      {brief.pieces.map((piece, index) => (
+        <article
+          // The pieces never change after the save; their order is their identity.
+          // oxlint-disable-next-line react/no-array-index-key
+          key={index}
+          data-slot="brief-piece"
+          className="grid grid-cols-[minmax(0,600px)_240px] justify-between gap-12 border-t border-line py-7"
+        >
+          <div className="min-w-0">
+            <PieceText piece={piece} />
+          </div>
+          <CitationList layout="margin" citations={citationsOf(piece, records)} />
+        </article>
+      ))}
+      {strip !== undefined && (
+        <div className="border-t border-line pt-4">
+          <Strip changes={strip} phone={false} zone={zone} />
+        </div>
+      )}
+    </>
+  );
+}
+
+/** One piece to a screen in the paged reader, the strip after the last (a phone). */
+function PhonePieces({
+  brief,
+  records,
+  strip,
+  zone,
+}: {
+  brief: EngineBrief;
+  records: ReadonlyMap<string, CitedRecord> | undefined;
+  strip: BriefChanges | undefined;
+  zone: string;
+}) {
+  const [index, setIndex] = useState(0);
+  const count = brief.pieces.length;
+  const at = Math.min(index, count - 1);
+  const piece = brief.pieces[at];
+  if (piece === undefined) {
+    return null;
+  }
+  const last = at === count - 1;
+  return (
+    <PagedReader
+      meta={briefDayWritten(brief, zone)}
+      index={at}
+      count={count}
+      previousLabel="Previous piece"
+      nextLabel="Next piece"
+      onTurn={(turn) => {
+        setIndex(Math.max(0, Math.min(count - 1, at + turn)));
+      }}
+    >
+      <article key={at} data-slot="brief-piece">
+        <PieceText piece={piece} />
+        <CitationList layout="rows" citations={citationsOf(piece, records)} className="mt-5" />
+      </article>
+      {last && strip !== undefined && (
+        <div className="mt-6">
+          <Strip changes={strip} phone zone={zone} />
+        </div>
+      )}
+    </PagedReader>
+  );
+}
+
+/**
+ * Marks the brief read once its pieces are on screen, by its own id (ADR
+ * 0048). While the page is offline nothing is sent; a later render with the
+ * pieces still on screen and the page back online marks it then.
+ */
+function useMarkRead(brief: EngineBrief | null | undefined, offline: boolean) {
+  const mark = useMarkBriefRead(offline);
+  const unread = brief != null && brief.pieces.length > 0 && brief.read_at === null;
+  const id = brief?.id;
+  // The id last sent, so a re-render never marks the same brief twice.
+  const sent = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (unread && id !== undefined && sent.current !== id && mark(id)) {
+      sent.current = id;
+    }
+  });
+}
+
+/** A cue's link: `accent-foreground`, 500, underlined, with the strip count's hit area. */
+const CUE_LINK = cn(
+  LINK_HIT,
+  'rounded-sm font-medium text-accent-foreground underline underline-offset-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent',
+);
+
+/** The cue on an earlier brief's page: it is not the latest, and where the latest is. */
+function EarlierNote({ projectKey }: { projectKey: string }) {
+  return (
+    <p data-slot="brief-earlier" className="m-0 text-meta leading-5 text-ink-dim">
+      An earlier brief.{' '}
+      <Link
+        to="/p/$key"
+        params={{ key: projectKey }}
+        search={{ tab: 'brief' }}
+        className={CUE_LINK}
+      >
+        Read the latest brief
+      </Link>
+    </p>
+  );
+}
+
+/** The cue on the tab when a brief was saved after it first showed one: its page, not a swap. */
+function NewerNote({ id, first }: { id: string; first: boolean }) {
+  return (
+    <p data-slot="brief-newer" className="m-0 text-meta leading-5 text-ink-dim">
+      {first ? 'A brief was written.' : 'A newer brief was written.'}{' '}
+      <Link {...briefLink(id)} className={CUE_LINK}>
+        Read the new brief
+      </Link>
+    </p>
+  );
+}
+
+/**
+ * The brief the tab shows: the one its page names, or else the latest brief
+ * as the tab first read it (null when the project had none), kept while newer
+ * ones are saved, so a brief nobody opened is never shown or marked read. A
+ * phone keeps its piece position for the same reason. Undefined until the
+ * latest brief has been read.
+ */
+function useShownBrief(
+  latestId: string | null | undefined,
+  briefId: string | undefined,
+): string | null | undefined {
+  const [first, setFirst] = useState<string | null | undefined>(undefined);
+  // Kept from the render that first read it (React's "storing information from previous renders").
+  if (first === undefined && latestId !== undefined) {
+    setFirst(latestId);
+  }
+  return briefId ?? (first === undefined ? latestId : first);
+}
+
+/**
+ * The Brief tab: the project's latest brief as the tab first read it, with a
+ * cue when a newer one is saved, or, on a brief's own page (`/p/KEY/bN`), the
+ * brief `briefId` names, with a cue when it is not the latest. `failure` is a
+ * brief run that failed this morning, which the tab shows over the last good
+ * brief; the run's own read supplies it. `offline` is the page's host read
+ * (`connectivity`), which holds the read mark and the switch.
+ */
+export function BriefTab({
+  project,
+  briefId,
+  failure,
+  offline,
+}: {
+  project: EngineNode;
+  briefId?: string;
+  failure?: BriefRunFailure;
+  offline: boolean;
+}) {
+  const desktop = useMediaQuery(DESKTOP);
+  const zone = browserTimeZone();
+  const latest = useQuery(latestBriefQuery(project.id));
+  const latestId = latest.data === undefined ? undefined : (latest.data?.id ?? null);
+  const shownId = useShownBrief(latestId, briefId);
+  const own = useQuery({
+    ...briefQuery(shownId ?? ''),
+    enabled: typeof shownId === 'string',
+    // The tab's first read is the latest brief's: the same record, so no second request.
+    initialData: () =>
+      latest.data !== undefined && latest.data !== null && latest.data.id === shownId
+        ? latest.data
+        : undefined,
+    initialDataUpdatedAt: latest.dataUpdatedAt,
+  });
+  const read = typeof shownId === 'string' ? own : latest;
+  const brief: EngineBrief | null | undefined = shownId === null ? null : read.data;
+  const earlier =
+    briefId !== undefined && brief != null && latest.data != null && latest.data.id !== brief.id;
+  const newer =
+    briefId === undefined && typeof latestId === 'string' && latestId !== shownId
+      ? latestId
+      : undefined;
+  const hasPieces = brief != null && brief.pieces.length > 0;
+  const records = useQuery({
+    ...briefRecordsQuery(brief?.id ?? ''),
+    enabled: hasPieces,
+  });
+  const changes = useQuery({
+    ...briefChangesQuery(brief ?? EMPTY_BRIEF),
+    enabled: brief != null,
+  });
+  useMarkRead(brief, offline);
+  const on = project.briefed === true;
+  const recordMap =
+    records.data === undefined ? undefined : new Map(records.data.map((r) => [r.id, r]));
+  // A cited seed's preview is the seed's own, so each cited seed is read with the brief.
+  const citedSeeds = (records.data ?? []).flatMap((r) =>
+    r.state === 'found' && r.kind === 'seed' ? [r.id] : [],
+  );
+  const seedReads = useQueries({ queries: citedSeeds.map((id) => seedQuery(id)) });
+  // A project's first brief reads null: it has no strip.
+  const strip = brief == null ? undefined : (changes.data ?? undefined);
+  const preview = (key: string) => {
+    const record = recordMap?.get(key);
+    const seed = seedReads[citedSeeds.indexOf(key)]?.data;
+    return record?.state === 'found' ? citedPreview(record, seed) : undefined;
+  };
+
+  let body: ReactNode;
+  if (brief === undefined) {
+    body = read.isError ? (
+      <Quiet className="mt-5">The brief could not be read. It reads again on its own.</Quiet>
+    ) : (
+      <div className="mt-6 flex flex-col gap-3" aria-busy>
+        <Skeleton className="h-7 w-3/4" />
+        <Skeleton className="h-5 w-full" />
+        <Skeleton className="h-5 w-2/3" />
+      </div>
+    );
+  } else if (brief === null) {
+    body = undefined;
+  } else if (!hasPieces) {
+    body = (
+      <div className="mt-5 flex flex-col gap-3 md:mt-6">
+        {(failure !== undefined || !on) && <KeptBriefNote failure={failure} off={!on} />}
+        {!desktop && (
+          <p className="m-0 text-meta leading-5 text-ink-dim">{briefDayWritten(brief, zone)}</p>
+        )}
+        <Quiet>Nothing on the board stood out {briefMorning(brief.saved_at, zone)}.</Quiet>
+        {strip !== undefined && (
+          // From 768 the strip closes the brief under a hairline, as after the pieces.
+          <div className={desktop ? 'border-t border-line pt-4' : undefined}>
+            <Strip changes={strip} phone={!desktop} zone={zone} />
+          </div>
+        )}
+      </div>
+    );
+  } else {
+    body = (
+      <>
+        {(failure !== undefined || !on) && (
+          <div className="mt-5 md:mt-6">
+            <KeptBriefNote failure={failure} off={!on} />
+          </div>
+        )}
+        {desktop ? (
+          <div className="mt-6">
+            <DesktopPieces brief={brief} records={recordMap} strip={strip} zone={zone} />
+          </div>
+        ) : (
+          <div className="mt-5">
+            <PhonePieces
+              key={brief.id}
+              brief={brief}
+              records={recordMap}
+              strip={strip}
+              zone={zone}
+            />
+          </div>
+        )}
+      </>
+    );
+  }
+
+  const noBrief = brief === null;
+  const noBriefText = on
+    ? 'The first brief is written tomorrow morning.'
+    : 'Daily briefs are off. Turn the switch on to get a brief each morning.';
+
+  return (
+    <FeedPreview preview={preview}>
+      <div data-slot="brief-tab">
+        {desktop ? (
+          <div className="flex items-start gap-6">
+            <div className="min-w-0 flex-1">
+              {brief != null ? (
+                <>
+                  <h2 className="m-0 text-header leading-7 font-bold tracking-[-0.01em] text-ink-bright">
+                    {briefName(brief.saved_at, zone)}
+                  </h2>
+                  <p className="m-0 mt-1 text-meta leading-5 text-ink-dim">
+                    {briefWritten(brief, zone)}
+                  </p>
+                  {earlier && <EarlierNote projectKey={project.id} />}
+                </>
+              ) : (
+                noBrief && <Quiet className="pt-1.5">{noBriefText}</Quiet>
+              )}
+              {newer !== undefined && <NewerNote id={newer} first={brief === null} />}
+            </div>
+            <BriefSwitch project={project} wide={false} offline={offline} />
+          </div>
+        ) : (
+          <>
+            <BriefSwitch project={project} wide offline={offline} />
+            {(earlier || newer !== undefined) && (
+              <div className="mt-4">
+                {earlier && <EarlierNote projectKey={project.id} />}
+                {newer !== undefined && <NewerNote id={newer} first={brief === null} />}
+              </div>
+            )}
+            {noBrief && <Quiet className="mt-5">{noBriefText}</Quiet>}
+          </>
+        )}
+        {body}
+      </div>
+    </FeedPreview>
+  );
+}
+
+/** What the brief reads stand on while there is no brief; they are disabled then. */
+const EMPTY_BRIEF: EngineBrief = {
+  id: '',
+  model: '',
+  page_read_at: new Date(0),
+  pieces: [],
+  project_key: '',
+  read_at: null,
+  saved_at: new Date(0),
+  seq: 1,
+};

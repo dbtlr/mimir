@@ -7,9 +7,10 @@ import type { Harness } from './form-sheet/serve';
 /*
  * The inbox and its door in Chromium (ADR 0048; ADR 0013 and ADR 0019, MMR-869
  * refinements; DESIGN.md, Inbox): on a phone the drawer's Inbox row opens the
- * inbox and a row opens its project's Brief tab, each a 44 tap; a long project name wraps to
- * two lines with its detail line under it; and from `lg` up the rows and the
- * sidebar's Inbox row keep their desktop sizes.
+ * inbox and a row opens its brief's own page, `/p/KEY/bN`, which shows the
+ * brief's pieces, each a 44 tap; a long project name wraps to two lines with
+ * its detail line under it; and from `lg` up the rows and the sidebar's Inbox
+ * row keep their desktop sizes.
  */
 
 let harness: Harness;
@@ -64,6 +65,8 @@ test('opens a brief from the inbox on a phone, through the drawer’s Inbox row'
 
   await rows(page).first().click();
   await expect(page.getByTestId('brief-path')).toHaveText('/p/NORN/b7');
+  await expect(page.getByRole('heading', { level: 3, name: 'Piece 1' })).toBeVisible();
+  await expect(page.getByText('1 of 3')).toBeVisible();
 });
 
 test('wraps a long project name to two lines on a phone, its detail line under it', async ({

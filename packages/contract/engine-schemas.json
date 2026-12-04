@@ -43,6 +43,27 @@
             "required": ["kind", "schema"],
             "additionalProperties": false
           },
+          "briefRecords": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "query"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "schema"],
+            "additionalProperties": false
+          },
           "deliveryJournal": {
             "type": "object",
             "properties": {
@@ -282,6 +303,7 @@
         "required": [
           "briefChanges",
           "briefInbox",
+          "briefRecords",
           "deliveryJournal",
           "deliveryPage",
           "nodeWork",
@@ -3465,6 +3487,11 @@
                       "previousBriefId": {
                         "type": "string"
                       },
+                      "previousSavedAt": {
+                        "format": "date-time",
+                        "type": "string",
+                        "x-mimir-type": "Date"
+                      },
                       "seeds": {
                         "type": "object",
                         "properties": {
@@ -3612,7 +3639,13 @@
                         "additionalProperties": false
                       }
                     },
-                    "required": ["previousBriefId", "seeds", "sessions", "tasks"],
+                    "required": [
+                      "previousBriefId",
+                      "previousSavedAt",
+                      "seeds",
+                      "sessions",
+                      "tasks"
+                    ],
                     "additionalProperties": false
                   },
                   {
@@ -3635,6 +3668,68 @@
                 "type": "array",
                 "items": {
                   "$ref": "#/$defs/__schema0"
+                }
+              }
+            },
+            "required": ["kind", "schema"],
+            "additionalProperties": false
+          },
+          "briefRecords": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "query"
+              },
+              "schema": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "initiative",
+                            "phase",
+                            "task",
+                            "seed",
+                            "artifact",
+                            "delivery",
+                            "decision"
+                          ]
+                        },
+                        "state": {
+                          "type": "string",
+                          "const": "found"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "kind", "state", "title"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string",
+                          "const": "missing"
+                        }
+                      },
+                      "required": ["id", "state"],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "x-mimir-discriminator": "state"
                 }
               }
             },
@@ -4208,6 +4303,7 @@
         "required": [
           "briefChanges",
           "briefInbox",
+          "briefRecords",
           "deliveryJournal",
           "deliveryPage",
           "nodeWork",

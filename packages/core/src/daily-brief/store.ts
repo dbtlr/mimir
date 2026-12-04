@@ -27,6 +27,22 @@ export type ChangeWindow = { atOrAfter: string; atOrBefore: string };
 /** What changed on a project within a window: the strip's three counts. */
 export type BriefChangeCounts = { seeds: number; sessions: number; tasks: number };
 
+/** The ids a brief cites, grouped by the table each names, as stored (`KEY-12`, `KEY-s3`). */
+export type CitedIds = {
+  node: string[];
+  seed: string[];
+  artifact: string[];
+  delivery: string[];
+  decision: string[];
+};
+
+/** A cited record an active project holds: its id, its kind, and its title (a decision's question). */
+export type CitedRecordRow = {
+  id: string;
+  kind: 'initiative' | 'phase' | 'task' | 'seed' | 'artifact' | 'delivery' | 'decision';
+  title: string;
+};
+
 /**
  * The brief slice (MMR-864, ADR 0048): a project-anchored record with its own
  * `KEY-bN` id, returned in the contract's serialized {@link BriefView}. Storage
@@ -50,6 +66,12 @@ export type BriefStore = {
    * after its end counts nothing.
    */
   changes: (project: string, window: ChangeWindow) => Promise<BriefChangeCounts>;
+  /**
+   * The cited ids that an active project holds now, with their kinds and
+   * titles, in no order: one statement per kind, by id. An id whose project is
+   * archived, or that names no record, is absent.
+   */
+  cited: (ids: CitedIds) => Promise<CitedRecordRow[]>;
   /**
    * For each active project, its newest brief that has pieces, while unread;
    * newest saved first, ties by id.

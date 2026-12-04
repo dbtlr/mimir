@@ -217,7 +217,9 @@ export function Walkthrough({
                 </p>
               )}
             </header>
-            {steps !== null && steps !== undefined && <StepBar {...steps} />}
+            {steps !== null && steps !== undefined && (
+              <StepBar {...steps} className="px-5 pb-3 md:hidden" />
+            )}
           </div>
           <div className="flex min-h-0 flex-1">
             {aside}
@@ -300,21 +302,48 @@ function useLayerTopBar(top: RefObject<HTMLElement | null>) {
   }, [top]);
 }
 
+/** Where a segment stands against the current step. */
+function stepState(index: number, current: number): 'done' | 'current' | 'ahead' {
+  if (index === current) {
+    return 'current';
+  }
+  return index < current ? 'done' : 'ahead';
+}
+
 /**
- * The phone's progress: one segment for each step, done ones dimmer violet,
- * the current one full. It is part of the fixed top, 12 under the header's
- * title row and 12 above the hairline, so scrolling text never meets it.
+ * The segmented bar: one segment for each step, the done ones dimmer, the
+ * current one full, the ones ahead in `line-bright`. The Walkthrough's is in
+ * the attention tone, violet, as part of a phone's fixed top, 12 under the
+ * header's title row and 12 above the hairline, so scrolling text never meets
+ * it. The paged reader's (a project's brief on a phone, ADR 0019 MMR-868) is
+ * in the neutral tone, `ink-bright`. Each caller places it with `className`.
  */
-function StepBar({ count, current }: { count: number; current: number }) {
+export function StepBar({
+  count,
+  current,
+  tone = 'attention',
+  className,
+}: {
+  count: number;
+  current: number;
+  tone?: 'attention' | 'neutral';
+  className?: string;
+}) {
+  const neutral = tone === 'neutral';
   return (
-    <div aria-hidden data-slot="walkthrough-steps" className="flex gap-1 px-5 pb-3 md:hidden">
+    <div
+      aria-hidden
+      data-slot={neutral ? 'step-bar' : 'walkthrough-steps'}
+      className={cn('flex gap-1', className)}
+    >
       {Array.from({ length: count }, (_, index) => (
         <span
           key={index}
+          data-state={stepState(index, current)}
           className={cn(
             'h-1 flex-1 rounded-sm transition-colors',
-            index < current && 'bg-attention/55',
-            index === current && 'bg-attention',
+            index < current && (neutral ? 'bg-ink-bright/55' : 'bg-attention/55'),
+            index === current && (neutral ? 'bg-ink-bright' : 'bg-attention'),
             // `line-bright` shows on the header's fill in both themes; `well-800` does not in light.
             index > current && 'bg-line-bright',
           )}

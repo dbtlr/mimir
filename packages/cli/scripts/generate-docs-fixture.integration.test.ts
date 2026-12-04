@@ -86,16 +86,19 @@ test('seeds are present in every lane', async () => {
   }
 });
 
-test('three projects wait in the brief inbox, newest first, and a fourth brief is read', async () => {
+test('three projects wait in the brief inbox, newest first, each by its latest brief with pieces', async () => {
   const engine = new LocalEngine(store);
   const inbox = await engine.console.briefInbox({});
   expect(inbox.map((brief) => [brief.id, brief.pieces.length])).toEqual([
-    ['AUR-b1', 4],
+    ['AUR-b2', 4],
     ['BCN-b1', 2],
     ['CIR-b1', 3],
   ]);
-  const delta = await engine.latestBrief({ project: 'DLT' });
-  expect(delta?.read_at).toBeInstanceOf(Date);
+  // Aurora's earlier brief is read, and Cirrus's latest has no pieces, so it displaces none.
+  expect((await engine.getBrief({ id: 'AUR-b1' })).read_at).toBeInstanceOf(Date);
+  const cirrus = await engine.latestBrief({ project: 'CIR' });
+  expect([cirrus?.id, cirrus?.pieces.length]).toEqual(['CIR-b2', 0]);
+  expect(await engine.latestBrief({ project: 'DLT' })).toBeNull();
 });
 
 test('the idle and active open-ended homes read correctly', async () => {

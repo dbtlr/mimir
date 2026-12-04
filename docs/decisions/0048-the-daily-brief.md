@@ -215,8 +215,16 @@ inclusive at millisecond precision, so a record on the shared edge counts
 under one brief only. Equal or out-of-order page times give an empty window,
 and every count is zero. Each count's list link carries the same two bounds
 (`atOrAfter`, `atOrBefore`) beside its own filter, so the list shows the
-records the count counted. A first brief has no predecessor, and the read
-returns null. An unknown brief id is refused as reading that brief is.
+records the count counted. The read also returns the predecessor's id and
+save time, by which the strip names it. A first brief has no predecessor, and
+the read returns null. An unknown brief id is refused as reading that brief
+is.
+
+The console Engine read `console.briefRecords` (MMR-868) takes a brief id
+and returns each record its pieces cite, once each in reading order, with its
+kind and title, read with one statement per record kind. A cited record whose
+project has been archived since, or an id that names no record, reads as
+missing; an unknown brief is refused as reading it is.
 
 ### The action prompt reaches a thread only through the operator
 

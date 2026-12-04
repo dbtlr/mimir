@@ -6,16 +6,25 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  useParams,
   useRouterState,
 } from '@tanstack/react-router';
 
-import { briefInboxQuery } from '../../src/api/brief-queries';
+import {
+  briefChangesQuery,
+  briefInboxQuery,
+  briefQuery,
+  briefRecordsQuery,
+  latestBriefQuery,
+} from '../../src/api/brief-queries';
 import { projectsQuery } from '../../src/api/shell-queries';
 import { reviewQuery } from '../../src/api/view-queries';
 import { JumpPaletteProvider } from '../../src/components/jump-palette';
 import { PreviewOpenProvider } from '../../src/components/patterns/feed/preview-open';
+import { BriefTab } from '../../src/components/project-brief';
 import { ProjectDrawer, ProjectSidebar } from '../../src/components/project-sidebar';
 import { SeedCaptureProvider } from '../../src/components/seed-capture';
+import { RecordColumn } from '../../src/components/work-page';
 import { useMediaQuery } from '../../src/lib/use-media-query';
 import { InboxPage } from '../../src/routes/inbox';
 import { DESKTOP, ShellColumns } from '../../src/routes/shell';
@@ -45,7 +54,11 @@ const PROJECTS = [
 /** `&empty`: an inbox with nothing unread. */
 const empty = new URLSearchParams(globalThis.location.search).has('empty');
 
-/** A cache that holds the inbox, the project names, and the review, and never asks the host for them again. */
+/**
+ * A cache that holds the inbox, the project names, the review, and each
+ * listed brief's own reads (each its project's latest and first, so it has no
+ * strip), and never asks the host for them again.
+ */
 function seededClient(): QueryClient {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
@@ -53,6 +66,12 @@ function seededClient(): QueryClient {
   client.setQueryData(briefInboxQuery.queryKey, empty ? [] : UNREAD);
   client.setQueryData(projectsQuery.queryKey, PROJECTS);
   client.setQueryData(reviewQuery().queryKey, engineReview());
+  for (const brief of UNREAD) {
+    client.setQueryData(briefQuery(brief.id).queryKey, brief);
+    client.setQueryData(latestBriefQuery(brief.project_key).queryKey, brief);
+    client.setQueryData(briefRecordsQuery(brief.id).queryKey, []);
+    client.setQueryData(briefChangesQuery(brief).queryKey, null);
+  }
   return client;
 }
 
@@ -80,14 +99,22 @@ function Frame() {
   );
 }
 
-/** Where a brief's row leads, the brief's page: the page names its address, for the check to read. */
+/**
+ * Where a brief's row leads, the brief's own page: the Brief tab's reader for
+ * the brief the path names, under a line that names the address for the
+ * check to read.
+ */
 function BriefStandIn() {
   const href = useRouterState({ select: (s) => s.location.href });
+  const { key = '', seq = '' } = useParams({ strict: false });
+  const project = PROJECTS.find((candidate) => candidate.id === key);
   return (
-    <main>
-      <h1>Brief</h1>
+    <RecordColumn offline={false}>
       <p data-testid="brief-path">{href}</p>
-    </main>
+      {project !== undefined && (
+        <BriefTab project={project} briefId={`${key}-b${seq}`} offline={false} />
+      )}
+    </RecordColumn>
   );
 }
 
@@ -101,7 +128,7 @@ const router = createRouter({
     createRoute({
       component: BriefStandIn,
       getParentRoute: () => root,
-      path: '/p/$key/$seq',
+      path: '/p/$key/b{$seq}',
     }),
   ]),
 });

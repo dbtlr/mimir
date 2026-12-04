@@ -636,7 +636,10 @@ async function buildDelta(store: Store): Promise<void> {
 }
 
 /** Ember (`EMB`) — a completed pilot retained as an archived portfolio card. */
-async function buildEmberArchived(store: Store): Promise<void> {
+async function buildEmberArchived(
+  store: Store,
+  beforeArchive: () => Promise<void> = async () => {},
+): Promise<void> {
   await createProject(store, {
     description: 'Completed prototype for the retired notification gateway.',
     key: 'EMB',
@@ -655,45 +658,199 @@ async function buildEmberArchived(store: Store): Promise<void> {
     tags: ['session_summary'],
     title: 'Ember pilot closeout',
   });
+  await beforeArchive();
   await archiveProject(store, 'EMB', 'pilot completed and folded into Aurora');
 }
 
-/** One fixture brief: its project, how many minutes before the real clock it was written, its pieces, and whether it was read. */
-type FixtureBrief = {
-  project: string;
-  minutesAgo: number;
-  read: boolean;
-  pieces: readonly (Omit<BriefPiece, 'related_records'> & { cites: readonly string[] })[];
-};
+// ── Project briefs (MMR-868, MMR-869) ────────────────────────────────────
+//
+// The daily brief's states on a project page and in the inbox: Aurora's unread
+// four-piece brief after an earlier one it read (so it has a strip), one piece
+// citing an Ember record that no longer resolves once Ember is archived;
+// Cirrus's brief with no pieces, after an unread one with pieces that stays in
+// the inbox, since a brief with no pieces displaces none; Delta's switch on
+// with no brief yet; and Beacon's last brief kept, unread, after its switch
+// went off. The inbox lists Aurora, Beacon, and Cirrus's earlier brief. Briefs
+// are saved through the Engine, so the host's checks run on each one.
 
-/** A piece that only asks for attention: no action. */
-const NO_ACTION = { action_prompt: null, action_statement: null } as const;
+/** The model a fixture brief names as its writer. */
+const BRIEF_MODEL = 'Claude Fable 5.2';
 
-/**
- * The daily briefs (ADR 0048), oldest first: Delta's is read, and Cirrus,
- * Beacon, and Aurora each wait unread, so the inbox lists Aurora, Beacon, then
- * Cirrus. A piece cites its records by title, resolved to ids once the boards exist.
- */
-const BRIEFS: readonly FixtureBrief[] = [
-  {
-    minutesAgo: 75,
-    pieces: [
-      {
-        ...NO_ACTION,
+/** A record's id by its title in `project`: a node, a seed, or an artifact. */
+async function recordId(store: Store, project: string, title: string): Promise<string> {
+  const ws = await store.loadWorkingSet();
+  const node = ws.nodes.find((n) => n.project_id === project && n.title === title);
+  if (node !== undefined) {
+    return renderId({ key: project, seq: node.seq });
+  }
+  const seed = (await listSeeds(store, { status: 'all' })).find(
+    (view) => view.project === project && view.title === title,
+  );
+  if (seed !== undefined) {
+    return seed.id;
+  }
+  const artifact = (await store.artifacts.listForProject(project)).find((a) => a.title === title);
+  if (artifact !== undefined) {
+    return renderArtifactRef({ key: project, seq: artifact.seq });
+  }
+  throw new Error(`no record titled "${title}" in ${project}`);
+}
+
+/** A piece citing the records titled `cites` in `project` (or `[key, title]` elsewhere). */
+async function briefPiece(
+  store: Store,
+  project: string,
+  piece: Omit<BriefPiece, 'related_records'> & { cites: (string | [string, string])[] },
+): Promise<BriefPiece> {
+  const { cites, ...fields } = piece;
+  const related_records = await Promise.all(
+    cites.map((cite) =>
+      typeof cite === 'string' ? recordId(store, project, cite) : recordId(store, cite[0], cite[1]),
+    ),
+  );
+  return { ...fields, related_records };
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+async function buildProjectBriefs(store: Store): Promise<void> {
+  const engine = new LocalEngine(store);
+  const save = (project: string, pieces: BriefPiece[], pageReadAt: Date) =>
+    engine.saveBrief({
+      brief: { pieces, project },
+      model: BRIEF_MODEL,
+      page_read_at: pageReadAt,
+      project,
+    });
+  for (const key of ['AUR', 'BCN', 'CIR', 'DLT']) {
+    await updateProject(store, key, { briefed: true });
+  }
+  const now = Date.now();
+
+  // Aurora: yesterday's brief, saved under yesterday's clock and read, then
+  // this morning's, unread.
+  setSystemTime(new Date(now - 24 * HOUR_MS));
+  const earlier = await save(
+    'AUR',
+    [
+      await briefPiece(store, 'AUR', {
+        action_prompt: null,
+        action_statement: null,
         brief:
-          'The parked adapter is the only open work in the backlog, and nothing has moved it since the tape imports finished.',
-        cites: ['Vendor CSV adapter', 'Archive the tape imports'],
-        theme: 'forgotten',
-        title: 'The CSV adapter has waited since the tape imports landed',
-      },
+          'The receipts integration is parked behind the release, and the release waits on the cold-start crash. Clearing the crash moves both.',
+        cites: ['Fix crash on cold start', 'Integrate App Store receipts'],
+        theme: 'momentum',
+        title: 'The cold-start crash is what the release waits on.',
+      }),
     ],
-    project: 'DLT',
-    read: true,
-  },
-  {
-    minutesAgo: 62,
-    pieces: [
-      {
+    new Date(now - 24 * HOUR_MS - 5 * 60 * 1000),
+  );
+  setSystemTime();
+  await engine.markBriefRead({ id: earlier.id });
+  await save(
+    'AUR',
+    [
+      await briefPiece(store, 'AUR', {
+        action_prompt:
+          'Fix the crash on cold start in Aurora. Read the release readiness plan first: it names this crash as the one blocker. Reproduce it on a mid-tier Android device, fix it, and say what the receipts work needs next.',
+        action_statement: 'Fix the cold-start crash',
+        brief:
+          'The crash on cold start is still in progress, and the release readiness plan names it as the one blocker. The receipts integration waits behind the same release, so every day the crash stays open holds both.',
+        cites: [
+          'Fix crash on cold start',
+          'Release readiness plan',
+          'Integrate App Store receipts',
+          'Session summary — onboarding and offline review',
+          'Bug Bash',
+          'Land the reviewed export change',
+        ],
+        theme: 'urgent',
+        title: 'The cold-start crash blocks the release, and the receipts work waits behind it.',
+      }),
+      await briefPiece(store, 'AUR', {
+        action_prompt: null,
+        action_statement: null,
+        brief:
+          'The welcome carousel has its motion settled, and only the third panel’s illustration is missing. The onboarding spec is signed off, and the gateway pilot that proved the delivery path is closed, so the final pass can start when the illustration arrives.',
+        cites: [
+          'Wire up the welcome carousel',
+          'Onboarding UX spec',
+          'Core Experience',
+          ['EMB', 'Validate delivery at pilot scale'],
+        ],
+        theme: 'momentum',
+        title: 'Onboarding is one illustration away from its final pass.',
+      }),
+      await briefPiece(store, 'AUR', {
+        action_prompt:
+          'Plan the offline groundwork for Aurora: the offline mode seed and the local feed cache both need a store on the device. Propose one store that serves both, and say which of the two to build first.',
+        action_statement: 'Plan the offline groundwork',
+        brief:
+          'Offline mode and the local feed cache both need a store on the device, and the cache is already planned. Handling the parked offline request as part of that work avoids building the store twice.',
+        cites: [
+          'Offline mode for the whole app',
+          'Cache the home feed locally',
+          'Prepare the next offline batch',
+        ],
+        theme: 'seed_pattern',
+        title: 'Two pieces of waiting work ask for the same offline groundwork.',
+      }),
+      await briefPiece(store, 'AUR', {
+        action_prompt:
+          'Update the Q3 architecture overview in Aurora so it describes the settings port as it stands, not the old sheet.',
+        action_statement: 'Update the architecture overview',
+        brief:
+          'The architecture overview was written before the settings port began, and it still shows the old sheet as the way in. Anyone reading it for the port gets the wrong picture.',
+        cites: ['Q3 architecture overview', 'Port the old settings sheet'],
+        theme: 'outdated',
+        title: 'The architecture overview still describes the old settings sheet.',
+      }),
+    ],
+    new Date(now),
+  );
+
+  // Beacon: a brief kept after its switch went off, saved three minutes after
+  // its board read, so the inbox lists it after Aurora's.
+  setSystemTime(new Date(now - HOUR_MS + 3 * 60 * 1000));
+  await save(
+    'BCN',
+    [
+      await briefPiece(store, 'BCN', {
+        action_prompt: null,
+        action_statement: null,
+        brief:
+          'The schema backfill started three weeks ago and nothing has moved since. The tenant partitioning waits on it, and the migration plan assumes both land together.',
+        cites: [
+          'Backfill the event schema to v2',
+          'Partition the cold store by tenant',
+          'Event schema v2 migration plan',
+        ],
+        theme: 'forgotten',
+        title: 'The schema backfill has sat untouched for three weeks.',
+      }),
+      await briefPiece(store, 'BCN', {
+        action_prompt:
+          'Decide whether the tenant partitioning in Beacon still needs the v2 backfill first, or can start on its own.',
+        action_statement: 'Decide the partitioning order',
+        brief:
+          'The migration plan orders the partitioning after the backfill. With the backfill stalled, partitioning on its own may be the faster way to unblock the cold store.',
+        cites: ['Partition the cold store by tenant', 'Event schema v2 migration plan'],
+        theme: 'next_direction',
+        title: 'The partitioning may not need to wait for the backfill.',
+      }),
+    ],
+    new Date(now - HOUR_MS),
+  );
+  setSystemTime();
+  await updateProject(store, 'BCN', { briefed: false });
+
+  // Cirrus: yesterday's brief, saved under yesterday's clock and left unread,
+  // then this morning's, where nothing stood out.
+  setSystemTime(new Date(now - 24 * HOUR_MS));
+  await save(
+    'CIR',
+    [
+      await briefPiece(store, 'CIR', {
         action_prompt:
           'Read the blocked skew task and its conflict model, then propose the smallest change that lets merge work continue while the clock question stays open.',
         action_statement: 'Plan a way around the skew block',
@@ -702,137 +859,30 @@ const BRIEFS: readonly FixtureBrief[] = [
         cites: ['Handle wall-clock skew', 'Conflict-resolution model'],
         theme: 'urgent',
         title: 'The merge engine waits on one blocked task',
-      },
-      {
-        ...NO_ACTION,
+      }),
+      await briefPiece(store, 'CIR', {
+        action_prompt: null,
+        action_statement: null,
         brief:
           'The three-way merge shipped while the tombstone work was abandoned, so deletes still rely on the older path.',
         cites: ['Three-way merge of diffs', 'Resolve tombstone races'],
         theme: 'outdated',
         title: 'Deletes still take the path the merge replaced',
-      },
-      {
-        ...NO_ACTION,
+      }),
+      await briefPiece(store, 'CIR', {
+        action_prompt: null,
+        action_statement: null,
         brief:
           'The direction asks for skew handling before more merge work, and the board agrees: nothing else is queued.',
         cites: ['Handle wall-clock skew'],
         theme: 'next_direction',
         title: 'The direction and the board point the same way',
-      },
+      }),
     ],
-    project: 'CIR',
-    read: false,
-  },
-  {
-    minutesAgo: 48,
-    pieces: [
-      {
-        action_prompt:
-          'Read the backfill task and its migration plan, then write down what is left and whether the plan still holds.',
-        action_statement: 'Restart the schema backfill',
-        brief:
-          'The backfill has been in progress for three weeks with no note since it started. The migration plan beside it lays out the batches that remain.',
-        cites: ['Backfill the event schema to v2', 'Event schema v2 migration plan'],
-        theme: 'momentum',
-        title: 'The schema backfill stalled three weeks ago',
-      },
-      {
-        ...NO_ACTION,
-        brief:
-          'Partitioning the cold store waits behind the backfill, as the direction asks, and has not been touched since it was filed.',
-        cites: ['Partition the cold store by tenant'],
-        theme: 'forgotten',
-        title: 'Partitioning waits behind the backfill',
-      },
-    ],
-    project: 'BCN',
-    read: false,
-  },
-  {
-    minutesAgo: 34,
-    pieces: [
-      {
-        action_prompt:
-          'Review the welcome carousel task and the onboarding spec, then list what stands between it and done.',
-        action_statement: 'Finish the welcome carousel',
-        brief:
-          'The welcome carousel is in progress, and deep linking waits on it. Finishing it first frees the next onboarding task.',
-        cites: ['Wire up the welcome carousel', 'Route universal links to screens'],
-        theme: 'momentum',
-        title: 'Onboarding hinges on the welcome carousel',
-      },
-      {
-        ...NO_ACTION,
-        brief:
-          'Delivery receipts are under review, which the direction names before the release widens.',
-        cites: ['Silent push delivery receipts'],
-        theme: 'urgent',
-        title: 'Delivery receipts are ready for review',
-      },
-      {
-        ...NO_ACTION,
-        brief:
-          'Two requests ask for the same haptics on the primary button, from different sides of the app.',
-        cites: ['Add haptics to the primary button component'],
-        theme: 'seed_pattern',
-        title: 'Two requests ask for the same haptics',
-      },
-      {
-        ...NO_ACTION,
-        brief:
-          'Caching the home feed is the first offline step, and it can start once the welcome flow is stable.',
-        cites: ['Cache the home feed locally'],
-        theme: 'opportunity',
-        title: 'Offline work can start with the home feed',
-      },
-    ],
-    project: 'AUR',
-    read: false,
-  },
-];
-
-/**
- * Write the fixture briefs through the Engine's own save, each under a clock
- * frozen at its writing time, with each project's brief switch turned on first.
- * A piece's cited titles resolve to node ids or artifact ids on its board.
- */
-async function buildBriefs(store: Store): Promise<void> {
-  const engine = new LocalEngine(store);
-  const ws = await store.loadWorkingSet();
-  const realNow = Date.now();
-  for (const brief of BRIEFS) {
-    await updateProject(store, brief.project, { briefed: true });
-    const artifacts = await store.artifacts.listForProject(brief.project);
-    const cite = (title: string): string => {
-      const node = ws.nodes.find((candidate) => candidate.title === title);
-      if (node !== undefined) {
-        return renderId({ key: brief.project, seq: node.seq });
-      }
-      const artifact = artifacts.find((candidate) => candidate.title === title);
-      if (artifact === undefined) {
-        throw new Error(`no record titled "${title}" on ${brief.project}`);
-      }
-      return renderArtifactRef({ key: brief.project, seq: artifact.seq });
-    };
-    const writtenAt = realNow - brief.minutesAgo * 60_000;
-    setSystemTime(new Date(writtenAt));
-    const saved = await engine.saveBrief({
-      brief: {
-        pieces: brief.pieces.map(({ cites, ...piece }) => ({
-          ...piece,
-          related_records: cites.map(cite),
-        })),
-        project: brief.project,
-      },
-      model: 'docs-fixture',
-      page_read_at: new Date(writtenAt - 3 * 60_000),
-      project: brief.project,
-    });
-    if (brief.read) {
-      await engine.markBriefRead({ id: saved.id });
-    }
-  }
+    new Date(now - 24 * HOUR_MS - 5 * 60 * 1000),
+  );
   setSystemTime();
+  await save('CIR', [], new Date(now - HOUR_MS));
 }
 
 export type FixtureSummary = {
@@ -949,8 +999,9 @@ export async function generateDocsFixture(target: string): Promise<FixtureSummar
     await buildAurora(store);
     await buildCirrus(store);
     await buildDelta(store);
-    await buildEmberArchived(store);
-    await buildBriefs(store);
+    // The project briefs cite an Ember record while Ember is active, so one
+    // cited record no longer resolves once Ember is archived (MMR-868).
+    await buildEmberArchived(store, () => buildProjectBriefs(store));
 
     return await summarize(store, absTarget);
   } finally {

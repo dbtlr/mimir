@@ -88,12 +88,16 @@ vi.mock('../api/fns/agent', () => ({
   groomCard: vi.fn(async () => ({ state: 'unconfigured' })),
   startGroom: vi.fn(),
 }));
-// The sidebar's Inbox row reads the brief inbox on every page, so every file
-// gets an empty inbox by default; an inbox test mocks the module itself
+// Every page's sidebar reads the brief inbox, and every project page reads its
+// latest brief for the Brief tab's dot, so every file gets an empty inbox and
+// a project with no brief by default; a brief test mocks the module itself
 // (`vi.mock('../api/fns/briefs')`) and serves its own briefs (briefs-fns.ts).
 // oxlint-disable-next-line vitest/require-hook
 vi.mock('../api/fns/briefs', () => ({
   briefInbox: vi.fn(async () => []),
+  briefRecords: vi.fn(async () => []),
+  getBrief: vi.fn(),
+  latestBrief: vi.fn(async () => null),
   markBriefRead: vi.fn(),
 }));
 // oxlint-disable-next-line vitest/require-hook

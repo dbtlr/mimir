@@ -1,4 +1,5 @@
-import type { ComponentProps } from 'react';
+import type { BriefTheme } from '@mimir/contract';
+import type { ComponentProps, ReactNode } from 'react';
 
 import { cn } from '../../lib/cn';
 
@@ -203,4 +204,62 @@ export function CommandKeyIcon({ className }: IconProps) {
       <path d="M9 9V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V9Z" />
     </Icon>
   );
+}
+
+/**
+ * A brief piece's lens glyph. A function, not a module-level table: JSX built
+ * at import runs before the bundled JSX runtime is initialized in the host's
+ * server build, which then fails to start.
+ */
+function lensPath(lens: BriefTheme): ReactNode {
+  switch (lens) {
+    case 'forgotten': {
+      return <path d="M3.75 12a8.25 8.25 0 1 0 2.4-5.85M3 3.75v3.9h3.9M12 7.5v4.8l3 1.95" />;
+    }
+    case 'momentum': {
+      return <path d="M3 18l6-6 3.75 3.75L21 7.5M15 7.5h6v6" />;
+    }
+    case 'next_direction': {
+      return <path d="M4.5 21v-8.25a5.25 5.25 0 0 1 5.25-5.25H19.5M15 3l4.5 4.5-4.5 4.5" />;
+    }
+    case 'opportunity': {
+      return (
+        <path d="M12 2.7l2.25 7.05 7.05 2.25-7.05 2.25L12 21.3 9.75 14.25 2.7 12l7.05-2.25z" />
+      );
+    }
+    case 'outdated': {
+      return (
+        <>
+          <rect x="3.75" y="5.25" width="16.5" height="15" rx="2.25" />
+          <path d="M3.75 9.75h16.5M8.25 3v4.5M15.75 3v4.5M9 13.5l6 4.5M15 13.5l-6 4.5" />
+        </>
+      );
+    }
+    case 'seed_pattern': {
+      return (
+        <>
+          <circle cx="6" cy="17.25" r="3" />
+          <circle cx="18" cy="17.25" r="3" />
+          <circle cx="12" cy="6.75" r="3" />
+        </>
+      );
+    }
+    case 'urgent': {
+      return (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7.2v5.7M12 16.65v.15" />
+        </>
+      );
+    }
+    default: {
+      const unexpected: never = lens;
+      return unexpected;
+    }
+  }
+}
+
+/** A brief piece's lens glyph (ADR 0048), 16 square: its piece names the lens beside it. */
+export function LensIcon({ lens, className }: IconProps & { lens: BriefTheme }) {
+  return <Icon className={cn('size-4 md:size-4', className)}>{lensPath(lens)}</Icon>;
 }

@@ -49,6 +49,9 @@ test('brief writes cross the wire with Date instants, and the inbox and refusals
     expect(await local.getBrief({ id: saved.id })).toEqual(saved);
     expect(await remote.console.briefInbox({})).toEqual([saved]);
     expect(await remote.console.briefChanges({ id: saved.id })).toBeNull();
+    expect(await remote.console.briefRecords({ id: saved.id })).toEqual([
+      { id: task.id, kind: 'initiative', state: 'found', title: 'Plan' },
+    ]);
     const read = await remote.markBriefRead({ id: saved.id });
     expect(read.read_at).toBeInstanceOf(Date);
     expect(await remote.latestBrief({ project: 'BRF' })).toEqual(read);

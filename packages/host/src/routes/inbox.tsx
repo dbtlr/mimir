@@ -13,6 +13,7 @@ import { briefDetail, briefSummary } from '../lib/brief-inbox';
 import { cn } from '../lib/cn';
 import { connectivity } from '../lib/connectivity';
 import { PAGE_COLUMN } from '../lib/page-column';
+import { briefLink } from '../lib/record-url';
 
 /*
  * `/inbox` — the unread briefs (ADR 0048; ADR 0013 and ADR 0019, MMR-869
@@ -40,19 +41,6 @@ function inboxRows(
     shows: { kind: 'none' },
     to: briefLink(brief.id),
   }));
-}
-
-/**
- * The brief's page, its id split at the hyphen: `MMR-b31` → `/p/MMR/b31`
- * (ADR 0048). Its route is MMR-868's; the record path's target carries the
- * same href until then.
- */
-function briefLink(id: string) {
-  const dash = id.indexOf('-');
-  return {
-    params: { key: id.slice(0, dash), seq: id.slice(dash + 1) },
-    to: '/p/$key/$seq' as const,
-  };
 }
 
 export function InboxPage() {

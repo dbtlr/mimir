@@ -225,6 +225,10 @@ export function createEngineRouter(engine: Engine) {
         .input((value: unknown) => parseEngineInput(consoleSchemas.briefInbox.input, value))
         .output(consoleSchemas.briefInbox.output)
         .query(({ input }) => engine.console.briefInbox(input)),
+      briefRecords: procedure
+        .input((value: unknown) => parseEngineInput(consoleSchemas.briefRecords.input, value))
+        .output(consoleSchemas.briefRecords.output)
+        .query(({ input }) => engine.console.briefRecords(input)),
       deliveryJournal: procedure
         .input((value: unknown) => parseEngineInput(consoleSchemas.deliveryJournal.input, value))
         .output(consoleSchemas.deliveryJournal.output)

@@ -131,12 +131,12 @@ describe('project page (MMR-450, MMR-470, MMR-726)', () => {
     expect(screen.queryByRole('link', { name: /board/i })).toBeNull();
   });
 
-  it('tabs Work, Tasks, and Details, hiding Seeds and Artifacts while it has none', async () => {
+  it('tabs Work, Brief, Tasks, and Details, hiding Seeds and Artifacts while it has none', async () => {
     serveProject();
     await renderRoute(consoleRoutes, '/p/MMR', quietClient());
 
     await screen.findByRole('tablist', { name: 'Record views' });
-    expect(tabNames()).toStrictEqual(['Work ', 'Tasks ', 'Details ']);
+    expect(tabNames()).toStrictEqual(['Work ', 'Brief ', 'Tasks ', 'Details ']);
   });
 
   // The rollup tallies the project's roots, not its tasks: an empty initiative counts there,
@@ -160,7 +160,14 @@ describe('project page (MMR-450, MMR-470, MMR-726)', () => {
     await renderRoute(consoleRoutes, '/p/MMR', quietClient());
 
     await screen.findByRole('tab', { name: /Seeds/ });
-    expect(tabNames()).toStrictEqual(['Work ', 'Tasks ', 'Seeds 1', 'Artifacts 1', 'Details ']);
+    expect(tabNames()).toStrictEqual([
+      'Work ',
+      'Brief ',
+      'Tasks ',
+      'Seeds 1',
+      'Artifacts 1',
+      'Details ',
+    ]);
   });
 
   it('shows Seeds with no count while every seed is settled', async () => {
@@ -168,7 +175,7 @@ describe('project page (MMR-450, MMR-470, MMR-726)', () => {
     await renderRoute(consoleRoutes, '/p/MMR', quietClient());
 
     await screen.findByRole('tab', { name: /Seeds/ });
-    expect(tabNames()).toStrictEqual(['Work ', 'Tasks ', 'Seeds ', 'Details ']);
+    expect(tabNames()).toStrictEqual(['Work ', 'Brief ', 'Tasks ', 'Seeds ', 'Details ']);
   });
 
   // The tab row reads the project's seed tally; the seed list loads only on the Seeds tab (MMR-787).
@@ -196,7 +203,7 @@ describe('project page (MMR-450, MMR-470, MMR-726)', () => {
 
     const work = await screen.findByRole('tab', { name: 'Work' });
     work.focus();
-    await userEvent.keyboard('{ArrowRight}');
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}');
 
     expect(screen.getByRole('tab', { name: 'Tasks' })).toHaveFocus();
     expect(testRouter.state.location.pathname).toBe('/p/MMR');

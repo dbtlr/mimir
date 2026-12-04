@@ -641,7 +641,9 @@ names `get`. A brief cannot be cited in another brief.
 
 The Engine reads and writes briefs through `getBrief`, `latestBrief`,
 `markBriefRead`, and `saveBrief`, which the host's brief run calls; the CLI and
-MCP have no verb for them. The console's inbox is `console.briefInbox`. Engine
+MCP have no verb for them. The console's inbox is `console.briefInbox`, a
+brief's strip is `console.briefChanges`, and the records it cites are
+`console.briefRecords`. Engine
 dates are `Date` values; CLI and MCP dates are ISO instants.
 
 ## Checklist items

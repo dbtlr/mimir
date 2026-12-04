@@ -11,6 +11,7 @@ const NODE_SUFFIX = /^\d+$/;
 const BARE_NODE = /^([A-Z]{2,4})-(\d+)$/;
 const BARE_SEED = /^([A-Z]{2,4})-S(\d+)$/;
 const BARE_ARTIFACT = /^([A-Z]{2,4})-A(\d+)$/;
+const BARE_BRIEF = /^([A-Z]{2,4})-B(\d+)$/;
 
 /** Router target for a work node's page: `nodeLink('MMR-417')` → `/p/MMR/417`. */
 export function nodeLink(id: string) {
@@ -96,7 +97,8 @@ export function artifactIdOf(key: string, seq: string): string | undefined {
 /**
  * Where an unmatched path that is a bare ID or project key goes, judged by
  * grammar alone and in any case: `/mmr-417` → `/p/MMR/417`, `/mmr-s41` →
- * `/p/MMR/s41`, `/mmr-a219` → `/p/MMR/a219`, `/MMR` → `/p/MMR`.
+ * `/p/MMR/s41`, `/mmr-a219` → `/p/MMR/a219`, `/mmr-b4` → `/p/MMR/b4`
+ * (ADR 0048), `/MMR` → `/p/MMR`.
  * The record page owns the not-found state when no such record exists.
  */
 export function bareIdRedirect(segment: string) {
@@ -111,8 +113,33 @@ export function bareIdRedirect(segment: string) {
   if (seed !== null) {
     return seedLink(`${seed[1] ?? ''}-s${seed[2] ?? ''}`);
   }
+  const brief = BARE_BRIEF.exec(upper);
+  if (brief !== null) {
+    return briefLink(`${brief[1] ?? ''}-b${brief[2] ?? ''}`);
+  }
   const artifact = BARE_ARTIFACT.exec(upper);
   return artifact === null ? undefined : artifactLink(`${artifact[1] ?? ''}-a${artifact[2] ?? ''}`);
+}
+
+/** Router target for a daily brief's page (ADR 0048): `briefLink('MMR-b4')` → `/p/MMR/b4`. */
+export function briefLink(id: string) {
+  const dash = id.indexOf('-');
+  return {
+    params: { key: id.slice(0, dash), seq: id.slice(dash + 2) },
+    to: '/p/$key/b{$seq}' as const,
+  };
+}
+
+/** A brief page's path as text: `/p/MMR/b4`. */
+export function briefPath(id: string): string {
+  const { params } = briefLink(id);
+  return `/p/${params.key}/b${params.seq}`;
+}
+
+/** The brief id a brief path names (`b4` arrives as `4`), or undefined off the grammar. */
+export function briefIdOf(key: string, seq: string): string | undefined {
+  const upper = key.toUpperCase();
+  return KEY.test(upper) && NODE_SUFFIX.test(seq) ? `${upper}-b${seq}` : undefined;
 }
 
 /** Router target and canonical address for a delivery record. */
