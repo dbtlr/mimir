@@ -21,7 +21,9 @@ ref="$image:sha-$sha"
 errors=$(mktemp)
 trap 'rm -f "$errors"' EXIT
 
-if ! config=$(docker buildx imagetools inspect "$ref" --format '{{json .Image}}' 2> "$errors"); then
+# Resolve the tag once, then check the image at that digest, so the digest
+# printed is the one checked even if the tag moves meanwhile.
+if ! digest=$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}' 2> "$errors"); then
   # Only the tag itself missing is "not found" for the reference; content an
   # existing tag points at being gone is an error, never a missing tag.
   if grep -Fq "$ref: not found" "$errors"; then
@@ -31,20 +33,20 @@ if ! config=$(docker buildx imagetools inspect "$ref" --format '{{json .Image}}'
   cat "$errors" >&2
   exit 1
 fi
+config=$(docker buildx imagetools inspect "$image@$digest" --format '{{json .Image}}')
 
 # A single-platform manifest prints one image config; an index prints a map
-# from platform to config.
+# from platform to config. Either way the chosen config must itself say
+# linux/amd64.
 revision=$(jq -r '
-  (if has("architecture") then
-     (if .os == "linux" and .architecture == "amd64" then . else null end)
-   else .["linux/amd64"] end)
-  | if . == null then "<no linux/amd64 image>"
+  (if has("architecture") then . else .["linux/amd64"] end)
+  | if . == null or .os != "linux" or .architecture != "amd64" then "<no linux/amd64 image>"
     else (.config.Labels["org.opencontainers.image.revision"] // "<no revision label>") end
 ' <<< "$config")
 
 if [ "$revision" != "$sha" ]; then
-  echo "$ref has revision $revision, not $sha." >&2
+  echo "$ref ($digest) has revision $revision, not $sha." >&2
   exit 1
 fi
 
-docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}'
+printf '%s\n' "$digest"

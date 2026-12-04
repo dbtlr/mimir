@@ -57,6 +57,8 @@ const index = (...images: ReturnType<typeof image>[]) =>
 type Registry = {
   /** The `.Image` JSON the tag inspects as, when it reads. */
   readonly imageJson?: string;
+  /** The `.Image` JSON its digest inspects as, when the tag has since moved. */
+  readonly digestImageJson?: string;
   /** The error inspecting the tag prints, when it fails. */
   readonly inspectError?: string;
 };
@@ -70,13 +72,18 @@ async function runStep(name: string, registry: Registry, env: Record<string, str
     await writeFile(
       join(directory, 'docker'),
       `#!/bin/sh
-[ "$1 $2 $3 $4" = "buildx imagetools inspect $EXPECTED_REF" ] || exit 99
+[ "$1 $2 $3" = "buildx imagetools inspect" ] || exit 99
+case "$4" in
+  "$EXPECTED_REF") json=$IMAGE_JSON ;;
+  "$IMAGE@$IMAGE_DIGEST") json=\${DIGEST_IMAGE_JSON:-$IMAGE_JSON} ;;
+  *) exit 97 ;;
+esac
 if [ -n "$INSPECT_ERROR" ]; then
   printf '%s\\n' "$INSPECT_ERROR" >&2
   exit 1
 fi
 case "$6" in
-  '{{json .Image}}') printf '%s\\n' "$IMAGE_JSON" ;;
+  '{{json .Image}}') printf '%s\\n' "$json" ;;
   '{{.Manifest.Digest}}') printf '%s' "$IMAGE_DIGEST" ;;
   *) exit 98 ;;
 esac
@@ -87,6 +94,7 @@ esac
       cwd: repoRoot,
       env: {
         ...process.env,
+        DIGEST_IMAGE_JSON: registry.digestImageJson ?? '',
         EXPECTED_REF: REF,
         GITHUB_OUTPUT: output,
         IMAGE,
@@ -133,6 +141,17 @@ test.each([
   ['carries another revision', { imageJson: index(image('amd64', 'b'.repeat(40))) }],
   ['has no linux/amd64 image', { imageJson: index(image('arm64', SHA)) }],
   ['has no revision label', { imageJson: JSON.stringify({ ...image('amd64', SHA), config: {} }) }],
+  [
+    'lists a linux/amd64 entry whose image is another platform',
+    { imageJson: JSON.stringify({ 'linux/amd64': image('arm64', SHA) }) },
+  ],
+  [
+    'moved to another image after it was read',
+    {
+      digestImageJson: index(image('amd64', 'b'.repeat(40))),
+      imageJson: index(image('amd64', SHA)),
+    },
+  ],
   [
     'points at content that is gone',
     {
