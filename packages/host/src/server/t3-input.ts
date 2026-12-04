@@ -47,3 +47,23 @@ const launchSchema = z.strictObject({
 export type T3LaunchRequest = z.output<typeof launchSchema>;
 export const parseT3LaunchInput = (input: unknown): T3LaunchRequest =>
   parseEngineInput(launchSchema, input);
+
+/** The choice part of a launch, which step 2 checks against the system. */
+export type T3LaunchChoiceRequest = Omit<T3LaunchRequest, 'attempt' | 'task'>;
+
+/*
+ * A piece's start (ADR 0040, MMR-870 refinement): the launch's choice and
+ * attempt, the brief and the piece's position, and the text. The text is
+ * structurally any string; a blank one or one past the limit reads `invalid`,
+ * naming `message`, from the adapter.
+ */
+const pieceLaunchSchema = launchSchema.omit({ task: true }).extend({
+  brief: z.string().min(1),
+  message: z.string(),
+  piece: z.number().int().min(1).max(4),
+});
+
+/** A piece's start as the adapter receives it, widened as {@link T3LaunchRequest} is. */
+export type T3PieceLaunchRequest = z.output<typeof pieceLaunchSchema>;
+export const parseT3PieceLaunchInput = (input: unknown): T3PieceLaunchRequest =>
+  parseEngineInput(pieceLaunchSchema, input);

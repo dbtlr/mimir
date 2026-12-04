@@ -61,9 +61,12 @@ const FOCUSABLE =
   'input:not([type=hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), button:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 /**
- * UI SDK's opening focus selects a text field's value (focus, then `select()`);
+ * UI SDK's opening focus selects a text input's value (focus, then `select()`);
  * the sheet puts the caret after it instead, so a first keystroke never
- * replaces a saved title. The watch ends at the field's first key, press, or blur.
+ * replaces a saved title. A textarea is focused without a select, which
+ * leaves its caret before the first character; the sheet moves it after the
+ * last, so an action prompt opens ready to add to (MMR-870). The watch ends
+ * at the field's first key, press, or blur.
  */
 function caretAfterOpeningSelect(field: HTMLElement) {
   if (
@@ -75,7 +78,7 @@ function caretAfterOpeningSelect(field: HTMLElement) {
   const watch = new AbortController();
   const { signal } = watch;
   field.addEventListener(
-    'select',
+    field instanceof HTMLTextAreaElement ? 'focus' : 'select',
     () => {
       field.setSelectionRange(field.value.length, field.value.length);
       watch.abort();
@@ -239,7 +242,7 @@ export function FormSheet({
             className="relative z-10 flex shrink-0 items-start gap-3 border-b border-line bg-well-850 pt-[calc(1.25rem+env(safe-area-inset-top))] pr-2 pb-5 pl-5 transition-shadow data-[scrolled]:elevation-edge md:pt-7 md:pr-6 md:pl-8"
           >
             <div className="min-w-0 flex-1">
-              <DrawerTitle className="text-header leading-7 font-semibold tracking-[-0.01em] text-ink-bright">
+              <DrawerTitle className="text-header leading-7 font-semibold tracking-[-0.01em] wrap-anywhere text-ink-bright">
                 {title}
               </DrawerTitle>
               {context !== undefined && (

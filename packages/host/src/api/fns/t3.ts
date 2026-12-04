@@ -1,8 +1,12 @@
 import { createServerFn } from '@tanstack/react-start';
 
-import { parseT3CatalogInput, parseT3LaunchInput } from '../../server/t3-input';
+import {
+  parseT3CatalogInput,
+  parseT3LaunchInput,
+  parseT3PieceLaunchInput,
+} from '../../server/t3-input';
 import type { T3CatalogInput } from '../../server/t3-input';
-import type { T3LaunchInput } from '../../server/t3-states';
+import type { T3LaunchInput, T3PieceLaunchInput } from '../../server/t3-states';
 import { requestOrigin, t3Integration } from './engine';
 
 export type {
@@ -12,6 +16,8 @@ export type {
   T3LaunchInput,
   T3LaunchResult,
   T3Origin,
+  T3PieceLaunchInput,
+  T3PieceLaunchResult,
   T3Status,
   T3System,
 } from '../../server/t3-states';
@@ -47,6 +53,16 @@ export const connectT3 = createServerFn({ method: 'POST' }).handler(async () =>
 export const launchT3 = createServerFn({ method: 'POST' })
   .validator((input: T3LaunchInput) => parseT3LaunchInput(input))
   .handler(async ({ data }) => (await t3Integration()).launch(data));
+
+/**
+ * Start a daily brief piece's action in a new T3 thread, with the text the
+ * operator started as its first message: a choice and the text, never a T3
+ * operation, and nothing filed. Only `unreachable` is worth a retry with the
+ * same attempt.
+ */
+export const launchPieceT3 = createServerFn({ method: 'POST' })
+  .validator((input: T3PieceLaunchInput) => parseT3PieceLaunchInput(input))
+  .handler(async ({ data }) => (await t3Integration()).launchPiece(data));
 
 /** The Open in T3 origin: `MIMIR_T3_URL` when the feature is configured, else null. */
 export const t3Origin = createServerFn({ method: 'GET' }).handler(async () =>

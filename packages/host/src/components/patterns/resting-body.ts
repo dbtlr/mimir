@@ -106,6 +106,8 @@ export type BodyScroll = {
   rests: readonly number[];
   /** Every block's extent, so a rest leaves no block cut by the footer; none when omitted. */
   blocks?: readonly BlockExtent[];
+  /** Whether the sheet has opened and taken no key, press, or wheel since: the opening focus. */
+  opening?: boolean;
 };
 
 /**
@@ -119,7 +121,10 @@ export type BodyScroll = {
  * leave every block in view clear of the footer by the end padding too, then
  * of any. When no rest holds the field, it scrolls the least that shows it
  * whole, with the end padding when both fit. When even the control is taller
- * than the body, it shows its top.
+ * than the body, it shows its top. The opening focus on a field taller than
+ * the body, before any key, press, or wheel, rests on the field's own rest
+ * instead, its label a field gap below the header (a long action prompt opens
+ * under its label, MMR-870); the operator's first input ends that.
  */
 export function focusScroll(place: FocusedPlace, scroll: BodyScroll): number | null {
   const {
@@ -130,15 +135,20 @@ export function focusScroll(place: FocusedPlace, scroll: BodyScroll): number | n
     holdClearance,
     rests,
     blocks = [],
+    opening = false,
   } = scroll;
   const { rest: own, fieldTop, controlTop, controlBottom } = place;
+  const clamp = (value: number) => Math.min(Math.max(value, 0), maxScroll);
+  if (opening && controlBottom - fieldTop > clientHeight) {
+    const rest = clamp(own);
+    return Math.abs(rest - scrollTop) < 0.5 ? null : rest;
+  }
   const top =
     controlBottom - fieldTop <= clientHeight ? Math.min(fieldTop, controlTop) : controlTop;
   const clearance = controlBottom - controlTop + holdClearance <= clientHeight ? holdClearance : 0;
   if (top >= scrollTop - 0.5 && controlBottom + clearance <= scrollTop + clientHeight + 0.5) {
     return null;
   }
-  const clamp = (value: number) => Math.min(Math.max(value, 0), maxScroll);
   const low = controlBottom + endClearance - clientHeight;
   const fits = [0, maxScroll, ...rests]
     .map(clamp)
@@ -333,6 +343,7 @@ function keepFocusInView({
   topClip,
   scrollTop = element.scrollTop,
   head,
+  opening = false,
 }: {
   element: HTMLElement;
   room: number;
@@ -341,6 +352,7 @@ function keepFocusInView({
   topClip: number;
   scrollTop?: number;
   head: HTMLElement | null;
+  opening?: boolean;
 }) {
   const focused = element.ownerDocument.activeElement;
   if (
@@ -380,6 +392,7 @@ function keepFocusInView({
         endClearance: keep === 'whole' ? 0 : endClearance,
         holdClearance: keep === 'clear' ? endClearance : 0,
         maxScroll: element.scrollHeight - element.clientHeight,
+        opening,
         rests,
         scrollTop,
       },
@@ -469,6 +482,8 @@ export function useRestingBody({
     const owner = element.ownerDocument;
     // The input before each focus move, read on capture so a popup that stops a key still counts it.
     let lastInput: LastInput = null;
+    // Whether the body has taken no key, press, or wheel since it mounted: its opening focus.
+    let opening = true;
     // Whether the focused body control took focus from the keyboard, for a later resize.
     let keyboardFocus = false;
     // Whether a focus move is being dispatched, while the drawer's own reveal is dropped (below).
@@ -514,6 +529,7 @@ export function useRestingBody({
     };
     const onKey = (event: KeyboardEvent) => {
       lastInput = 'key';
+      opening = false;
       focusMoving = false;
       if (keyScrollsBody(event, element)) {
         restOnSettle = false;
@@ -524,11 +540,13 @@ export function useRestingBody({
     };
     const onPointer = () => {
       lastInput = 'pointer';
+      opening = false;
       focusMoving = false;
       stopKeyScroll();
       pinnedToEnd = false;
     };
     const onWheel = () => {
+      opening = false;
       stopKeyScroll();
       pinnedToEnd = false;
     };
@@ -572,6 +590,7 @@ export function useRestingBody({
           head: head?.current ?? null,
           keep: 'moved',
           measure,
+          opening,
           room: roomRef.current,
           scrollTop: settledScroll,
           topClip,
@@ -666,6 +685,7 @@ export function useRestingBody({
         head: head?.current ?? null,
         keep: keyboardFocus ? 'clear' : 'whole',
         measure,
+        opening,
         room: next,
         topClip,
       });

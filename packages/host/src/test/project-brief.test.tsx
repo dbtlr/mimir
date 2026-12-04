@@ -9,6 +9,7 @@ import type { BriefChanges } from '../api/brief-queries';
 import { briefRecords, getBrief, latestBrief, markBriefRead } from '../api/fns/briefs';
 import { getNode } from '../api/fns/nodes';
 import { updateProject } from '../api/fns/shell';
+import { launchPieceT3 } from '../api/fns/t3';
 import { briefChanges } from '../api/fns/views';
 import { toast } from '../components/patterns/notice';
 import { BriefTab } from '../components/project-brief';
@@ -20,6 +21,8 @@ import { engineNode, engineProject, engineTree } from './engine-fixtures';
 import { serveNodes } from './node-fns';
 import { renderInRouter, renderRoute } from './router';
 import { serveShell } from './shell-fns';
+import { connectedCatalog, reachableSystem } from './t3-fixtures';
+import { serveT3Launch } from './t3-fns';
 import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
 
@@ -27,6 +30,7 @@ vi.mock('../api/fns/briefs');
 vi.mock('../api/fns/browse');
 vi.mock('../api/fns/nodes');
 vi.mock('../api/fns/shell');
+vi.mock('../api/fns/t3');
 vi.mock('../api/fns/views');
 
 /*
@@ -493,6 +497,22 @@ describe('the Brief tab on a desktop (MMR-868)', () => {
   });
 });
 
+/** Start a piece's thread, which T3 does not answer, then close the drawer. */
+async function startUnanswered() {
+  const opener = await screen.findByRole('button', { name: 'Fix the board export' });
+  await waitFor(() => {
+    expect(opener).toBeEnabled();
+  });
+  await userEvent.click(opener);
+  const dialog = await screen.findByRole('dialog', { name: 'Fix the board export' });
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Start thread' }));
+  await within(dialog).findByText('T3 didn’t answer. Start thread again to retry.');
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => {
+    expect(dialog).not.toBeInTheDocument();
+  });
+}
+
 describe('the Brief tab on a phone (MMR-868)', () => {
   beforeEach(() => {
     stubViewport('phone');
@@ -549,6 +569,26 @@ describe('the Brief tab on a phone (MMR-868)', () => {
     await screen.findByRole('link', { name: 'Read the new brief' });
     expect(screen.getByText(/of 4$/).textContent).toBe('2 of 4');
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe(FOUR_PIECES[1]?.title);
+  });
+
+  it('a piece’s retry after T3 did not answer keeps its attempt when the reader pages away and back', async () => {
+    const withAction = piece('The export runs out of memory', ['MMR-1'], {
+      action_prompt: 'Plan an export that writes records as it reads them.',
+      action_statement: 'Fix the board export',
+    });
+    serveBrief(brief({ pieces: [withAction, ...FOUR_PIECES.slice(1)] }));
+    serveT3Launch(connectedCatalog([reachableSystem()]));
+    vi.mocked(launchPieceT3).mockResolvedValue({ state: 'unreachable' });
+    await renderTab();
+
+    await startUnanswered();
+    await userEvent.click(screen.getByRole('button', { name: 'Next piece' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Previous piece' }));
+    await startUnanswered();
+
+    const attempts = vi.mocked(launchPieceT3).mock.calls.map(([call]) => call.data.attempt);
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]).toBe(attempts[0]);
   });
 
   it('shows no bar, arrows, or position for a one-piece brief', async () => {

@@ -17,6 +17,7 @@ import {
 import { seedQuery } from '../../src/api/browse-queries';
 import { pendingPairingsQuery } from '../../src/api/device-queries';
 import { archivedProjectsQuery, projectsQuery, treeQuery } from '../../src/api/shell-queries';
+import { t3CatalogQuery, t3OriginQuery } from '../../src/api/t3-queries';
 import { reviewQuery } from '../../src/api/view-queries';
 import { CitationList } from '../../src/components/patterns/citation-list';
 import { FeedPreview } from '../../src/components/patterns/feed/feed-preview';
@@ -29,6 +30,7 @@ import type { CitedRecord } from '../../src/lib/cited-records';
 import { Shell } from '../../src/routes/shell';
 import { engineSeed } from '../../src/test/browse-fixtures';
 import { engineProject, engineTree } from '../../src/test/engine-fixtures';
+import { connectedCatalog, reachableSystem } from '../../src/test/t3-fixtures';
 import { engineReview } from '../../src/test/views-fixtures';
 
 /*
@@ -39,7 +41,12 @@ import { engineReview } from '../../src/test/views-fixtures';
  * brief: `four` (the default), `one`, `failed` (four under the failed run's
  * banner), or `newer` (four, then a newer brief saved after the tab showed
  * them, which the tab cues). `action` is the paged reader alone with a page
- * action whose label wraps, which the brief's pieces do not carry yet.
+ * action whose label wraps. `?t3=` gives the first and third pieces actions,
+ * the first with a 1,200-character prompt, for the action drawer
+ * (e2e/piece-action.test.ts), and seeds T3's reads: `connected` (one
+ * system), or `none` (T3 not set up on the host). `?statement=` replaces
+ * the first piece's action statement (a long one, or one holding a long
+ * identifier).
  */
 
 const LONG = 'The record’s title runs long enough that it needs two lines in the margin, and more';
@@ -63,10 +70,43 @@ function piece(index: number, extra: Partial<BriefPiece> = {}): BriefPiece {
   };
 }
 
+const params = new URLSearchParams(globalThis.location.search);
+const which = params.get('brief') ?? 'four';
+const t3 = params.get('t3');
+
+/** An action prompt near the writer's 1,200-character limit (1,189). */
+const LONG_PROMPT = [
+  'Triage MMR-s2: the store export ran out of memory on the live board, so the documented backup cannot be taken.',
+  'First confirm what backup of the live store exists today and say so plainly, with the date of the newest one and where it is kept.',
+  'Then plan an export that writes records as it reads them instead of holding the whole document in memory, and say how long it takes on a board of this size.',
+  'Check the import side as well: a streamed export is only useful if the import reads it the same way, so name any change it needs.',
+  'Do not change the production host or its memory limit, and do not run the export against the live store until the plan is agreed.',
+  'Record what you find on MMR-1 as a note, file anything that needs its own task as a seed, and stop for my answer before any code.',
+  'If the cause turns out to be something other than the size of the document, such as one record that cannot be serialised, say that first and stop, because the plan above would not help.',
+  'When the plan is agreed, build it behind the existing export command so the backup keeps its name, and add a test that exports a board larger than the memory limit allows.',
+  'Keep the plan to one page, with its risks.',
+].join(' ');
+
+/** The first and third pieces' actions, with `?t3=`. */
+const ACTIONS: Partial<BriefPiece>[] =
+  t3 === null
+    ? []
+    : [
+        {
+          action_prompt: LONG_PROMPT,
+          action_statement: params.get('statement') ?? 'Fix the board export',
+        },
+        {},
+        {
+          action_prompt: 'Plan the iPhone test pass the device check needs.',
+          action_statement: 'Prepare an iPhone test pass',
+        },
+      ];
+
 const FOUR: BriefPiece[] = [
-  piece(1, { theme: 'urgent' }),
+  piece(1, { theme: 'urgent', ...ACTIONS[0] }),
   piece(2, { related_records: ['MMR-4', 'EMB-1'] }),
-  piece(3, { theme: 'opportunity' }),
+  piece(3, { theme: 'opportunity', ...ACTIONS[2] }),
   piece(4, { theme: 'forgotten' }),
 ];
 
@@ -80,14 +120,11 @@ const RECORDS: CitedRecord[] = [
   { id: 'EMB-1', state: 'missing' },
 ];
 
-const params = new URLSearchParams(globalThis.location.search);
-const which = params.get('brief') ?? 'four';
-
 const BRIEF: EngineBrief = {
   id: 'MMR-b2',
   model: 'Claude Fable 5.2',
   page_read_at: new Date(Date.now() - 2 * 60 * 60_000),
-  pieces: which === 'one' ? [piece(1)] : FOUR,
+  pieces: which === 'one' ? [piece(1, ACTIONS[0])] : FOUR,
   project_key: 'MMR',
   read_at: new Date(),
   saved_at: new Date(Date.now() - 115 * 60_000),
@@ -155,6 +192,15 @@ function seededClient(): QueryClient {
       title: 'Export runs out of memory',
     }),
   );
+  if (t3 !== null) {
+    client.setQueryData(t3OriginQuery.queryKey, {
+      origin: t3 === 'none' ? null : 'https://t3.example',
+    });
+    client.setQueryData(
+      t3CatalogQuery('MMR').queryKey,
+      connectedCatalog([reachableSystem({ label: 'asgard' })]),
+    );
+  }
   return client;
 }
 
@@ -173,7 +219,7 @@ function ActionReader() {
         nextLabel="Next piece"
         onTurn={() => undefined}
         action={
-          <ActionButton size="form" variant="action" className="h-auto min-h-11 py-2.5">
+          <ActionButton size="form" variant="action" className="h-auto min-h-11 py-2.5 text-center">
             {LONG_ACTION}
           </ActionButton>
         }

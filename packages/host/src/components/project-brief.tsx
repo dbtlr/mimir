@@ -29,7 +29,9 @@ import { citedKindName } from '../lib/cited-records';
 import type { CitedKind, CitedRecord } from '../lib/cited-records';
 import { cn } from '../lib/cn';
 import { artifactLink, briefLink, deliveryLink, nodeLink, seedLink } from '../lib/record-url';
+import type { HeldAttempts } from '../lib/t3-attempt';
 import { useMediaQuery } from '../lib/use-media-query';
+import { PieceAction } from './brief-piece-action';
 import { CitationList } from './patterns/citation-list';
 import type { Citation } from './patterns/citation-list';
 import { FeedPreview } from './patterns/feed/feed-preview';
@@ -303,11 +305,13 @@ function DesktopPieces({
   records,
   strip,
   zone,
+  attempts,
 }: {
   brief: EngineBrief;
   records: ReadonlyMap<string, CitedRecord> | undefined;
   strip: BriefChanges | undefined;
   zone: string;
+  attempts: HeldAttempts;
 }) {
   return (
     <>
@@ -321,6 +325,7 @@ function DesktopPieces({
         >
           <div className="min-w-0">
             <PieceText piece={piece} />
+            <PieceAction brief={brief} index={index} look="page" attempts={attempts} />
           </div>
           <CitationList layout="margin" citations={citationsOf(piece, records)} />
         </article>
@@ -340,11 +345,13 @@ function PhonePieces({
   records,
   strip,
   zone,
+  attempts,
 }: {
   brief: EngineBrief;
   records: ReadonlyMap<string, CitedRecord> | undefined;
   strip: BriefChanges | undefined;
   zone: string;
+  attempts: HeldAttempts;
 }) {
   const [index, setIndex] = useState(0);
   const count = brief.pieces.length;
@@ -364,9 +371,11 @@ function PhonePieces({
       onTurn={(turn) => {
         setIndex(Math.max(0, Math.min(count - 1, at + turn)));
       }}
+      action={<PieceAction key={at} brief={brief} index={at} look="bar" attempts={attempts} />}
     >
       <article key={at} data-slot="brief-piece">
         <PieceText piece={piece} />
+        {count === 1 && <PieceAction brief={brief} index={at} look="page" attempts={attempts} />}
         <CitationList layout="rows" citations={citationsOf(piece, records)} className="mt-5" />
       </article>
       {last && strip !== undefined && (
@@ -470,6 +479,9 @@ export function BriefTab({
   offline: boolean;
 }) {
   const desktop = useMediaQuery(DESKTOP);
+  // A piece's held start attempts, kept above both layouts: a pager's turn or a
+  // resize across 768 remounts the action, and a retry must reuse its attempt.
+  const [attempts] = useState<HeldAttempts>(() => new Map());
   const zone = browserTimeZone();
   const latest = useQuery(latestBriefQuery(project.id));
   const latestId = latest.data === undefined ? undefined : (latest.data?.id ?? null);
@@ -557,7 +569,13 @@ export function BriefTab({
         )}
         {desktop ? (
           <div className="mt-6">
-            <DesktopPieces brief={brief} records={recordMap} strip={strip} zone={zone} />
+            <DesktopPieces
+              brief={brief}
+              records={recordMap}
+              strip={strip}
+              zone={zone}
+              attempts={attempts}
+            />
           </div>
         ) : (
           <div className="mt-5">
@@ -567,6 +585,7 @@ export function BriefTab({
               records={recordMap}
               strip={strip}
               zone={zone}
+              attempts={attempts}
             />
           </div>
         )}

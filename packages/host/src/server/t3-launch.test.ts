@@ -1,15 +1,23 @@
 import { describe, expect, test } from 'bun:test';
 
 import { MimirError } from '@mimir/contract';
-import type { Engine } from '@mimir/contract';
+import type { BriefPiece, Engine } from '@mimir/contract';
 import { parseSecretKey, sealSecret } from '@mimir/core';
 
 import { createT3Adapter, T3_SECRET_NAME } from './t3';
 import type { T3AdapterOptions } from './t3';
-import { parseT3LaunchInput } from './t3-input';
+import { parseT3LaunchInput, parseT3PieceLaunchInput } from './t3-input';
 import { ATTEMPT_CAP, choiceKey, invalidField, isLaunchBranch } from './t3-launch';
 import type { T3Settings } from './t3-settings';
-import type { T3LaunchField, T3LaunchResult, T3System, T3Unavailable } from './t3-states';
+import { T3_PIECE_MESSAGE_LIMIT } from './t3-states';
+import type {
+  T3ChoiceField,
+  T3LaunchField,
+  T3LaunchResult,
+  T3PieceLaunchResult,
+  T3System,
+  T3Unavailable,
+} from './t3-states';
 import { memorySecrets, STUB_ACCESS_TOKEN, STUB_LAUNCH_REFUSAL, stubT3 } from './t3-stub';
 import type { StubOptions } from './t3-stub';
 
@@ -113,10 +121,38 @@ const todo = (id: string, project = 'MMR'): FakeTask => ({
   title: `Task ${id}`,
 });
 
+/** The prompt of the fake brief's first piece, as the brief writer wrote it. */
+const PIECE_PROMPT =
+  'Triage MMR-s178: the store export ran out of memory. Plan an export that writes records as it reads them.';
+
+/** Briefs the fake Engine holds: MMR-b2's first piece has an action, its second none; BRF-b1's project has no remote. */
+const BRIEFS: Record<string, { project_key: string; pieces: BriefPiece[] }> = {
+  'BRF-b1': {
+    pieces: [briefPiece('Plan the CLI phase', 'Write the CLI phase contract.')],
+    project_key: 'BRF',
+  },
+  'MMR-b2': {
+    pieces: [briefPiece('Fix the board export', PIECE_PROMPT), briefPiece(null, null)],
+    project_key: 'MMR',
+  },
+};
+
+function briefPiece(statement: string | null, prompt: string | null): BriefPiece {
+  return {
+    action_prompt: prompt,
+    action_statement: statement,
+    brief: 'Why it matters.',
+    related_records: [],
+    theme: 'urgent',
+    title: 'A claim.',
+  };
+}
+
 /**
- * An Engine with the two methods the launch uses. `queue` refuses as core
+ * An Engine with the methods the launch uses. `queue` refuses as core
  * does; `refuseNext` makes the next queue throw, and `beforeQueue` lets a
- * test move the task first (the agent starting it).
+ * test move the task first (the agent starting it). `getBrief` reads
+ * {@link BRIEFS} and refuses an unknown id as core does.
  */
 function fakeEngine(tasks: FakeTask[], deliveries: Record<string, string> = {}) {
   const remotes: Record<string, string | null> = { BRF: null, MMR: 'github.com/dbtlr/mimir' };
@@ -126,6 +162,13 @@ function fakeEngine(tasks: FakeTask[], deliveries: Record<string, string> = {}) 
     reads: 0,
   };
   const engine = {
+    getBrief: async ({ id }: { id: string }) => {
+      const brief = BRIEFS[id];
+      if (brief === undefined) {
+        throw new MimirError('not_found', `${id} doesn't exist`);
+      }
+      return { id, ...brief };
+    },
     getDelivery: async ({ id }: { id: string }) => ({ id, lifecycle: deliveries[id] ?? 'agreed' }),
     getNode: async ({ id }: { id: string }) => {
       control.reads += 1;
@@ -168,7 +211,10 @@ function fakeEngine(tasks: FakeTask[], deliveries: Record<string, string> = {}) 
   };
   return {
     control,
-    engine: engine as unknown as Pick<Engine, 'getNode' | 'getDelivery' | 'getDecision' | 'queue'>,
+    engine: engine as unknown as Pick<
+      Engine,
+      'getBrief' | 'getNode' | 'getDelivery' | 'getDecision' | 'queue'
+    >,
     nodes,
     queued,
   };
@@ -221,7 +267,9 @@ function harness(
   });
   const launch = (change: Record<string, unknown> = {}) =>
     adapter.launch(parseT3LaunchInput(choice(change)));
-  return { adapter, clock, fake, launch, logs, secrets, stub };
+  const launchPiece = (change: Record<string, unknown> = {}) =>
+    adapter.launchPiece(parseT3PieceLaunchInput(pieceChoice(change)));
+  return { adapter, clock, fake, launch, launchPiece, logs, secrets, stub };
 }
 
 /** A well-formed choice that Valhalla offers. */
@@ -241,6 +289,12 @@ function choice(change: Record<string, unknown> = {}) {
     workspace: { branch: 'mmr-1/launch', type: 'worktree' },
     ...change,
   };
+}
+
+/** A well-formed start of MMR-b2's first piece, with its prompt as written, that Valhalla offers. */
+function pieceChoice(change: Record<string, unknown> = {}) {
+  const { task: _task, ...rest } = choice({ workspace: { type: 'worktree' } });
+  return { ...rest, brief: 'MMR-b2', message: PIECE_PROMPT, piece: 1, ...change };
 }
 
 const invalid = (field: T3LaunchField): T3LaunchResult => ({ field, state: 'invalid' });
@@ -595,7 +649,7 @@ describe('one launch per task at a time', () => {
 describe('step 2: the choice against the system', () => {
   test('each choice the system does not offer reads invalid, naming the field', () => {
     const model = choice().model;
-    const cases: [Record<string, unknown>, T3LaunchField | undefined][] = [
+    const cases: [Record<string, unknown>, T3ChoiceField | undefined][] = [
       [{}, undefined],
       [{ workspace: { type: 'root' } }, undefined],
       [{ projectId: 'p-asgard' }, 'projectId'],
@@ -989,4 +1043,202 @@ test('no token or T3 reply body appears in any launch log line', async () => {
       line,
     ).toBe(true);
   }
+});
+
+describe("a piece's start (ADR 0040, MMR-870 refinement)", () => {
+  const started: T3PieceLaunchResult = {
+    environmentId: 'env-valhalla',
+    label: 'Valhalla',
+    state: 'launched',
+    threadId: 'thread-1',
+  };
+
+  test('a malformed structure is a thrown validation error', () => {
+    for (const bad of [
+      pieceChoice({ piece: 0 }),
+      pieceChoice({ piece: 5 }),
+      pieceChoice({ piece: 1.5 }),
+      pieceChoice({ brief: '' }),
+      pieceChoice({ message: 7 }),
+      pieceChoice({ task: 'MMR-1' }),
+      pieceChoice({ attempt: 'short' }),
+    ]) {
+      expect(() => parseT3PieceLaunchInput(bad)).toThrow(MimirError);
+    }
+  });
+
+  test('starts a thread titled with the action statement, its first message the text exactly, and files nothing', async () => {
+    const h = harness();
+
+    expect(await h.launchPiece()).toEqual(started);
+
+    expect(h.stub.launches).toEqual([
+      {
+        clientRequestId: 'mimir:MMR-b2:1:attempt-0000000001',
+        environmentId: 'env-valhalla',
+        interactionMode: 'default',
+        message: PIECE_PROMPT,
+        modelSelection: {
+          instanceId: 'codex',
+          model: 'gpt-6.1-sol',
+          options: [{ id: 'reasoningEffort', value: 'high' }],
+        },
+        projectId: 'p-mimir',
+        runtimeMode: 'auto',
+        title: 'Fix the board export',
+        workspaceStrategy: { type: 'worktree' },
+      },
+    ]);
+    expect(h.fake.queued).toEqual([]);
+  });
+
+  test('an edited prompt is sent as the operator left it, whitespace included', async () => {
+    const h = harness();
+    const edited = `${PIECE_PROMPT}\n\nLeave the production host alone.  `;
+
+    expect(await h.launchPiece({ message: edited })).toEqual(started);
+
+    expect(h.stub.launches.map((args) => args.message)).toEqual([edited]);
+  });
+
+  test('a retry of the same attempt after a lost reply makes one thread', async () => {
+    const h = harness({ launchTimeoutMs: 30, stub: { launchReply: 'drop' } });
+    expect(await h.launchPiece()).toEqual({ state: 'unreachable' });
+    h.stub.setLaunchReply('answer');
+
+    expect(await h.launchPiece()).toEqual(started);
+
+    expect(h.stub.threads.size).toBe(1);
+    expect(h.stub.launches.map((args) => args.clientRequestId)).toEqual([
+      'mimir:MMR-b2:1:attempt-0000000001',
+      'mimir:MMR-b2:1:attempt-0000000001',
+    ]);
+  });
+
+  test('a retry of an attempt that already started reads launched without reaching T3 again', async () => {
+    const h = harness();
+    await h.launchPiece();
+
+    expect(await h.launchPiece()).toEqual(started);
+
+    expect(h.stub.launches).toHaveLength(1);
+  });
+
+  test('an edited prompt after a failure is a new attempt; the old attempt with new text reads invalid', async () => {
+    const h = harness({ launchTimeoutMs: 30, stub: { launchReply: 'drop' } });
+    await h.launchPiece();
+    h.stub.setLaunchReply('answer');
+    const edited = `${PIECE_PROMPT} Say what a fix would take.`;
+
+    expect(await h.launchPiece({ message: edited })).toEqual({
+      field: 'attempt',
+      state: 'invalid',
+    });
+    expect(await h.launchPiece({ attempt: 'attempt-0000000002', message: edited })).toEqual({
+      ...started,
+      threadId: 'thread-2',
+    });
+
+    expect(h.stub.launches.map((args) => [args.clientRequestId, args.message])).toEqual([
+      ['mimir:MMR-b2:1:attempt-0000000001', PIECE_PROMPT],
+      ['mimir:MMR-b2:1:attempt-0000000002', edited],
+    ]);
+  });
+
+  test('an attempt is bound to its piece: another piece or a task launch with it reads invalid', async () => {
+    const h = harness();
+    await h.launchPiece();
+
+    expect(await h.launchPiece({ brief: 'BRF-b1' })).toEqual({
+      field: 'attempt',
+      state: 'invalid',
+    });
+    expect(await h.launch({ workspace: { type: 'worktree' } })).toEqual(invalid('attempt'));
+  });
+
+  test('a refused start reads refused without T3 text, and a new attempt may start again', async () => {
+    const h = harness({ stub: { launchReply: 'is_error' } });
+
+    const result = await h.launchPiece();
+
+    expect(result).toEqual({ state: 'refused' });
+    expect(JSON.stringify(result)).not.toContain('already exists');
+    h.stub.setLaunchReply('answer');
+    expect(await h.launchPiece({ attempt: 'attempt-0000000002' })).toMatchObject({
+      state: 'launched',
+    });
+  });
+
+  test('a piece with no action, or a position past the brief, reads invalid naming piece, before T3', async () => {
+    const h = harness();
+
+    expect(await h.launchPiece({ piece: 2 })).toEqual({ field: 'piece', state: 'invalid' });
+    expect(await h.launchPiece({ attempt: 'attempt-0000000002', piece: 3 })).toEqual({
+      field: 'piece',
+      state: 'invalid',
+    });
+
+    expect(calledTools(h)).toEqual([]);
+  });
+
+  test('a blank prompt, or one past the limit, reads invalid naming message, before the Engine or T3', async () => {
+    const h = harness();
+    const reads = h.fake.control.reads;
+
+    for (const message of ['', ' \n\t ', '\u200B\uFEFF', 'x'.repeat(T3_PIECE_MESSAGE_LIMIT + 1)]) {
+      expect(await h.launchPiece({ message })).toEqual({ field: 'message', state: 'invalid' });
+    }
+    expect(h.fake.control.reads).toBe(reads);
+    expect(calledTools(h)).toEqual([]);
+
+    // The limit counts code points, so an emoji is one.
+    expect(await h.launchPiece({ message: '😀'.repeat(T3_PIECE_MESSAGE_LIMIT) })).toMatchObject({
+      state: 'launched',
+    });
+  });
+
+  test('a brief the Engine does not know is its refusal, not a T3 state', async () => {
+    const h = harness();
+
+    expect(await thrown(h.launchPiece({ brief: 'MMR-b9' }))).toBeInstanceOf(MimirError);
+    expect(calledTools(h)).toEqual([]);
+  });
+
+  test("the choice is checked against the system, which must hold the brief's project", async () => {
+    const h = harness();
+
+    expect(await h.launchPiece({ model: { ...choice().model, model: 'gpt-0' } })).toEqual({
+      field: 'model',
+      state: 'invalid',
+    });
+    expect(await h.launchPiece({ attempt: 'attempt-0000000002', brief: 'BRF-b1' })).toEqual({
+      field: 'projectId',
+      state: 'invalid',
+    });
+    expect(h.stub.launches).toEqual([]);
+  });
+
+  test('settings and the connection gate a start as they gate a launch', async () => {
+    expect(await harness({ settings: { enabled: false } }).launchPiece()).toEqual({
+      state: 'unconfigured',
+    });
+    expect(await harness({ connected: false }).launchPiece()).toEqual({
+      reason: 'none',
+      state: 'disconnected',
+    });
+  });
+
+  test('no log line carries the prompt', async () => {
+    const runs = [
+      harness({ stub: { launchReply: 'is_error' } }),
+      harness({ launchTimeoutMs: 20, stub: { launchReply: 'hang' } }),
+      harness(),
+    ];
+    for (const run of runs) {
+      await run.launchPiece();
+    }
+    const logs = runs.flatMap((run) => run.logs).join('\n');
+    expect(logs).not.toContain('Triage MMR-s178');
+    expect(logs).not.toContain('Fix the board export');
+  });
 });

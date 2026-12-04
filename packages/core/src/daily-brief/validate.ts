@@ -6,6 +6,7 @@
  */
 import { dailyBriefSchema } from '@mimir/contract';
 import type { BriefPiece, DailyBrief } from '@mimir/contract';
+import { codePointLength, isBlankText } from '@mimir/helpers';
 
 import { ID_KEY_SOURCE, parseIdentity, RECORD_ID_LETTERS } from '../ids';
 
@@ -67,13 +68,6 @@ const ID_IN_TEXT = new RegExp(
   `(?<![\\p{L}\\p{N}])(${ID_KEY_SOURCE})-[${ID_LETTERS}]?\\d+(?![\\p{L}\\p{N}])`,
   'gu',
 );
-
-/** Characters a reader cannot see that `trim` keeps: zero-width spaces and joiners, and control characters. */
-const INVISIBLE = /\u200B|\u200C|\u200D|\u2060|\uFEFF|\p{Cc}/gu;
-
-/** Length in Unicode code points: a surrogate pair counts once. */
-const lengthOf = (text: string) => text.replaceAll(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '_').length;
-const isBlank = (text: string) => text.replaceAll(INVISIBLE, '').trim() === '';
 
 /** Record ids in prose, in order of appearance, whose key names a project in the store. */
 export function recordIdsIn(text: string, projectKeys: ReadonlySet<string>): string[] {
@@ -199,7 +193,7 @@ const citationsLookedUp = (piece: CheckedPiece) =>
 
 /** The action prompt, when it is set and within its limit, so its ids are looked up. */
 const promptLookedUp = (piece: CheckedPiece) =>
-  piece.action_prompt !== null && lengthOf(piece.action_prompt) <= MAX_ACTION_PROMPT
+  piece.action_prompt !== null && codePointLength(piece.action_prompt) <= MAX_ACTION_PROMPT
     ? piece.action_prompt
     : undefined;
 
@@ -242,9 +236,9 @@ function checkText(
   max: number,
   idsInProse: readonly string[],
 ) {
-  if (isBlank(text)) {
+  if (isBlankText(text)) {
     report(`${field}_blank`, `The ${field} is blank.`, field);
-  } else if (lengthOf(text) > max) {
+  } else if (codePointLength(text) > max) {
     report(`${field}_too_long`, `The ${field} is over ${String(max)} characters.`, field);
   }
   if (idsInProse.length > 0) {
@@ -266,9 +260,9 @@ function checkAction(report: Report, piece: CheckedPiece, projectKeys: ReadonlyS
     );
   }
   if (statement !== null) {
-    if (isBlank(statement)) {
+    if (isBlankText(statement)) {
       report('action_statement_blank', 'The action_statement is blank.', 'action_statement');
-    } else if (lengthOf(statement) > MAX_ACTION_STATEMENT) {
+    } else if (codePointLength(statement) > MAX_ACTION_STATEMENT) {
       report(
         'action_statement_too_long',
         `The action_statement is over ${String(MAX_ACTION_STATEMENT)} characters.`,
@@ -285,9 +279,9 @@ function checkAction(report: Report, piece: CheckedPiece, projectKeys: ReadonlyS
     }
   }
   if (prompt !== null) {
-    if (isBlank(prompt)) {
+    if (isBlankText(prompt)) {
       report('action_prompt_blank', 'The action_prompt is blank.', 'action_prompt');
-    } else if (lengthOf(prompt) > MAX_ACTION_PROMPT) {
+    } else if (codePointLength(prompt) > MAX_ACTION_PROMPT) {
       report(
         'action_prompt_too_long',
         `The action_prompt is over ${String(MAX_ACTION_PROMPT)} characters.`,
