@@ -59,6 +59,8 @@ type Registry = {
   readonly imageJson?: string;
   /** The `.Image` JSON its digest inspects as, when the tag has since moved. */
   readonly digestImageJson?: string;
+  /** The digest every tag lookup after the first resolves to, when the tag moves. */
+  readonly movedDigest?: string;
   /** The error inspecting the tag prints, when it fails. */
   readonly inspectError?: string;
 };
@@ -84,7 +86,14 @@ if [ -n "$INSPECT_ERROR" ]; then
 fi
 case "$6" in
   '{{json .Image}}') printf '%s\\n' "$json" ;;
-  '{{.Manifest.Digest}}') printf '%s' "$IMAGE_DIGEST" ;;
+  '{{.Manifest.Digest}}')
+    if [ -n "$MOVED_DIGEST" ] && [ -e "$LOOKED_UP" ]; then
+      printf '%s' "$MOVED_DIGEST"
+    else
+      : > "$LOOKED_UP"
+      printf '%s' "$IMAGE_DIGEST"
+    fi
+    ;;
   *) exit 98 ;;
 esac
 `,
@@ -101,6 +110,8 @@ esac
         IMAGE_DIGEST: DIGEST,
         IMAGE_JSON: registry.imageJson ?? '',
         INSPECT_ERROR: registry.inspectError ?? '',
+        LOOKED_UP: join(directory, 'looked-up'),
+        MOVED_DIGEST: registry.movedDigest ?? '',
         PATH: `${directory}:${process.env.PATH ?? ''}`,
         RUNNER_TEMP: directory,
         SHA,
@@ -127,6 +138,15 @@ test.each([
   ['a single manifest', JSON.stringify(image('amd64', SHA))],
 ])('the lookup reuses %s whose linux/amd64 image carries the revision', async (_, imageJson) => {
   const result = await lookup({ imageJson });
+  expect(result.exit, result.stderr).toBe(0);
+  expect(result.output).toBe(`digest=${DIGEST}\n`);
+});
+
+test('the lookup reports the digest it checked even if the tag moves afterwards', async () => {
+  const result = await lookup({
+    imageJson: index(image('amd64', SHA)),
+    movedDigest: 'sha256:moved',
+  });
   expect(result.exit, result.stderr).toBe(0);
   expect(result.output).toBe(`digest=${DIGEST}\n`);
 });
