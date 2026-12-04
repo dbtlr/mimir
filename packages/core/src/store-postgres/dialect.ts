@@ -39,6 +39,7 @@ import { statements as pushSubscriptions } from './migrations/0023-push-subscrip
 import { statements as pushSubscriptionMutedKinds } from './migrations/0024-push-subscription-muted-kinds';
 import { statements as briefFoundation } from './migrations/0025-brief-foundation';
 import { statements as briefStore } from './migrations/0026-brief-store';
+import { statements as briefSchedule } from './migrations/0027-brief-schedule';
 import { serializable, snapshotRead } from './tx';
 
 /**
@@ -185,6 +186,7 @@ export const postgresDialect: StoreDialect = {
     '0024_push_subscription_muted_kinds': pushSubscriptionMutedKinds,
     '0025_brief_foundation': briefFoundation,
     '0026_brief_store': briefStore,
+    '0027_brief_schedule': briefSchedule,
   },
   // A shared store is migrated by the host that owns it when it starts, never as
   // a side effect of another binary opening it (ADR 0030, ADR 0035).

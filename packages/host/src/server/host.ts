@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { access, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -10,6 +11,8 @@ import { RUNNER_TIMING } from './agent-runner';
 import type { RunQuery } from './agent-runner';
 import { hostAgentRunner } from './agent-runtime';
 import { agentStartupWarnings } from './agent-settings';
+import { createBriefScheduler } from './brief-schedule';
+import type { BriefScheduler } from './brief-schedule';
 import type { syncClone } from './clones';
 import type { HostConfig } from './config';
 import { createEngineViews } from './engine-view';
@@ -48,6 +51,8 @@ const REAL_NOTIFIER_TIMING: NotifierTiming = {
 export type HostDependencies = {
   /** The agent runtime's SDK `query` and clone sync; a test scripts a run with them. */
   agentRuntime?: { query?: RunQuery; syncClone?: typeof syncClone };
+  /** False keeps the daily brief's schedule off, for a test that drives runs itself. */
+  briefSchedule?: boolean;
   notifierTiming?: NotifierTiming;
   pushFetch?: PushFetch;
   /** The `fetch` the T3 adapter calls T3 with. */
@@ -61,6 +66,7 @@ export async function openHost(
   log: (line: string) => void = (line) => console.error(line),
   {
     agentRuntime = {},
+    briefSchedule = true,
     notifierTiming = REAL_NOTIFIER_TIMING,
     pushFetch,
     t3Fetch,
@@ -152,6 +158,18 @@ export async function openHost(
       runs: built.runs,
       ...agentRuntime,
     });
+    // The daily brief's schedule (ADR 0048, MMR-871): only where agent runs are set up.
+    let scheduler: BriefScheduler | undefined;
+    if (briefSchedule && config.agent.enabled) {
+      scheduler = createBriefScheduler({
+        agent,
+        due: () => built.store.briefs.due(),
+        log,
+        runnerId: randomUUID(),
+        runs: built.runs,
+        schedule: config.agent.briefSchedule,
+      });
+    }
     const t3 = createT3Adapter({
       engine: views.t3,
       ...(t3Fetch === undefined ? {} : { fetch: t3Fetch }),
@@ -162,11 +180,14 @@ export async function openHost(
     });
     // The first read of the set, before any request: it emits nothing and never refuses startup.
     await notifier.boot();
+    // Started after boot and not awaited: a pass the host missed at the hour runs now, beside serving.
+    void scheduler?.start();
     return {
       agent,
       // The agent runtime's console surface (MMR-633): the task card, Now, and Groom with agent.
       agentConsole: createAgentConsole({ agent, engine: views.console, log, runs: built.runs }),
       close: async () => {
+        scheduler?.stop();
         notifier.close();
         await built.close();
       },

@@ -120,6 +120,7 @@ function console_(
   fields: {
     status?: AgentStatus;
     lastEnded?: Run;
+    latestBrief?: Run;
     start?: Awaited<ReturnType<AgentRunner['startRun']>>;
     briefStart?: Awaited<ReturnType<AgentRunner['startBriefRun']>>;
     cancel?: CancelRunResult;
@@ -137,6 +138,7 @@ function console_(
         cancels.push(runId);
         return fields.cancel ?? { answer: 'unknown' };
       },
+      runtimeReady: async () => true,
       startBriefRun: async (input) => {
         briefStarts.push(input);
         return fields.briefStart ?? { reason: 'unconfigured', started: false };
@@ -154,6 +156,8 @@ function console_(
         lastEndedFor.push(task);
         return fields.lastEnded;
       },
+      latestBrief: async (project) =>
+        fields.latestBrief?.project === project ? fields.latestBrief : undefined,
     },
   };
   return {
@@ -802,5 +806,98 @@ describe('startBrief', () => {
     expect(() => parseBriefTarget({ project: '' })).toThrow();
     expect(() => parseBriefTarget({ project: 'ENG', task: 'ENG-1' })).toThrow();
     expect(parseBriefTarget({ project: 'ENG' })).toEqual({ project: 'ENG' });
+  });
+});
+
+/** A brief run row of ENG: failed this morning unless `fields` says otherwise. */
+const briefRow = (fields: Partial<Run> = {}): Run =>
+  runRow({
+    ended_at: '2026-11-08T07:12:00.000Z',
+    id: 'run-b',
+    kind: 'brief',
+    outcome: 'failed: the run did not finish within its time limit (20 min) and was stopped',
+    started_at: '2026-11-08T06:52:00.000Z',
+    state: 'failed',
+    task: null,
+    trigger: 'schedule',
+    ...fields,
+  });
+
+describe('briefRun', () => {
+  test('reads unconfigured, or unavailable naming why no run can start', async () => {
+    const unconfigured = console_({ status: { ...READY, agent: { state: 'unconfigured' } } });
+    expect(await unconfigured.agentConsole.briefRun({ project: 'ENG' })).toEqual({
+      state: 'unconfigured',
+    });
+    const refused = console_({
+      status: {
+        ...READY,
+        agent: { reason: 'rejected', state: 'disconnected', tokenModifiedAt: new Date(0) },
+      },
+    });
+    expect(await refused.agentConsole.briefRun({ project: 'ENG' })).toEqual({
+      reason: 'disconnected',
+      state: 'unavailable',
+    });
+    const managed = console_({ status: { ...READY, managedPolicy: ['/etc/claude-code'] } });
+    expect(await managed.agentConsole.briefRun({ project: 'ENG' })).toEqual({
+      reason: 'managed-policy',
+      state: 'unavailable',
+    });
+  });
+
+  test("reads the project's latest brief run, how it started and how it ended", async () => {
+    const { agentConsole } = console_({ latestBrief: briefRow() });
+    expect(await agentConsole.briefRun({ project: 'ENG' })).toEqual({
+      latest: {
+        endedAt: new Date('2026-11-08T07:12:00.000Z'),
+        id: 'run-b',
+        outcome: 'failed: the run did not finish within its time limit (20 min) and was stopped',
+        stale: false,
+        startedAt: new Date('2026-11-08T06:52:00.000Z'),
+        state: 'failed',
+        trigger: 'schedule',
+      },
+      otherRun: null,
+      state: 'ready',
+    });
+    expect(await agentConsole.briefRun({ project: 'LOC' })).toEqual({
+      latest: null,
+      otherRun: null,
+      state: 'ready',
+    });
+  });
+
+  test('a brief run of this project holding the slot is its latest, stale when its host stopped', async () => {
+    const running = briefRow({ ended_at: null, outcome: null, state: 'running' });
+    for (const stale of [false, true]) {
+      const { agentConsole } = console_({
+        latestBrief: running,
+        status: { ...READY, running: { ...NOT_HELD, run: running, stale } },
+      });
+      expect(await agentConsole.briefRun({ project: 'ENG' })).toMatchObject({
+        latest: { id: 'run-b', stale, state: 'running' },
+        otherRun: null,
+      });
+    }
+  });
+
+  test('another live run holding the slot is named; a stale one is not, since a start clears it', async () => {
+    const groom = runRow({ ended_at: null, id: 'run-g', state: 'running', task: 'ENG-9' });
+    const live = console_({
+      status: { ...READY, running: { ...NOT_HELD, run: groom, stale: false } },
+    });
+    expect(await live.agentConsole.briefRun({ project: 'ENG' })).toMatchObject({
+      otherRun: {
+        id: 'run-g',
+        kind: 'groom',
+        startedAt: new Date('2026-11-08T10:00:00.000Z'),
+        task: 'ENG-9',
+      },
+    });
+    const stale = console_({
+      status: { ...READY, running: { ...NOT_HELD, run: groom, stale: true } },
+    });
+    expect(await stale.agentConsole.briefRun({ project: 'ENG' })).toMatchObject({ otherRun: null });
   });
 });

@@ -139,7 +139,8 @@ export type StartBriefRunInput = {
   /** A brief run belongs to its project alone; a task named here is refused, never dropped. */
   task?: string | null;
   kind: 'brief';
-  trigger: 'console';
+  /** `console` for a request (Refresh, `mimir-host brief run`); `schedule` for the morning's pass. */
+  trigger: 'console' | 'schedule';
 };
 
 /**
@@ -296,6 +297,11 @@ export type AgentRunner = {
   /** Start one project's brief run: admitted, or why not. */
   startBriefRun: (input: StartBriefRunInput) => Promise<StartBriefRunResult>;
   status: () => Promise<AgentStatus>;
+  /**
+   * Whether a start would pass the runtime's own checks now: the runtime is
+   * ready and no managed policy would override a run's options.
+   */
+  runtimeReady: () => Promise<boolean>;
   /** Cancel a run by its id: recorded only when this process holds it and its stream runs. */
   cancelRun: (runId: string) => Promise<CancelRunResult>;
 };
@@ -1339,5 +1345,11 @@ export function createAgentRunner(options: AgentRunnerOptions): AgentRunner {
     return { answer: 'another-host' };
   };
 
-  return { cancelRun, startBriefRun, startRun, status };
+  return {
+    cancelRun,
+    runtimeReady: async () => (await runtimeReady()).ready,
+    startBriefRun,
+    startRun,
+    status,
+  };
 }

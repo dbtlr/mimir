@@ -9,6 +9,7 @@ import {
   useParams,
 } from '@tanstack/react-router';
 
+import { briefRunQuery } from '../../src/api/agent-queries';
 import {
   briefChangesQuery,
   briefRecordsQuery,
@@ -16,6 +17,7 @@ import {
 } from '../../src/api/brief-queries';
 import { seedQuery } from '../../src/api/browse-queries';
 import { pendingPairingsQuery } from '../../src/api/device-queries';
+import type { BriefRunCard } from '../../src/api/fns/agent';
 import { archivedProjectsQuery, projectsQuery, treeQuery } from '../../src/api/shell-queries';
 import { t3CatalogQuery, t3OriginQuery } from '../../src/api/t3-queries';
 import { reviewQuery } from '../../src/api/view-queries';
@@ -23,7 +25,6 @@ import { CitationList } from '../../src/components/patterns/citation-list';
 import { FeedPreview } from '../../src/components/patterns/feed/feed-preview';
 import { PagedReader } from '../../src/components/patterns/paged-reader';
 import { BriefTab } from '../../src/components/project-brief';
-import type { BriefRunFailure } from '../../src/components/project-brief';
 import { ActionButton } from '../../src/components/ui/action-button';
 import { RecordColumn } from '../../src/components/work-page';
 import type { CitedRecord } from '../../src/lib/cited-records';
@@ -36,13 +37,15 @@ import { engineReview } from '../../src/test/views-fixtures';
 /*
  * A project's Brief tab over the console's real shell and seeded reads, for
  * the paged reader on a phone and the cited records' preview drawer
- * (e2e/brief-reader.test.ts), and for the failed-run state's screenshots,
- * which no store can serve until the brief run exists. `?brief=` picks the
- * brief: `four` (the default), `one`, `failed` (four under the failed run's
- * banner), or `newer` (four, then a newer brief saved after the tab showed
- * them, which the tab cues). `action` is the paged reader alone with a page
- * action whose label wraps. `?t3=` gives the first and third pieces actions,
- * the first with a 1,200-character prompt, for the action drawer
+ * (e2e/brief-reader.test.ts), and for the run states' screenshots, which no
+ * store serves without a real run. `?brief=` picks the brief: `four` (the
+ * default, with Refresh idle), `one`, `failed` (four under the banner of a
+ * run that did not finish), `running` (four while a new one is written),
+ * `empty` (no brief yet while the first one is written), or
+ * `newer` (four, then a newer brief saved after the tab showed them, which
+ * the tab cues). `action` is the paged reader alone with a page action whose
+ * label wraps. `?t3=` gives the first and third pieces actions, the first
+ * with a 1,200-character prompt, for the action drawer
  * (e2e/piece-action.test.ts), and seeds T3's reads: `connected` (one
  * system), or `none` (T3 not set up on the host). `?statement=` replaces
  * the first piece's action statement (a long one, or one holding a long
@@ -131,14 +134,37 @@ const BRIEF: EngineBrief = {
   seq: 2,
 };
 
-const FAILURE: BriefRunFailure | undefined =
-  which === 'failed'
-    ? {
-        age: '07:12',
-        reason: 'The writer stopped after 10 minutes. The last good brief stays below.',
-        title: "This morning's brief did not finish",
-      }
-    : undefined;
+/** The project's latest brief run: a good one, one that stopped at its time limit, or one writing. */
+function briefRun(): BriefRunCard {
+  const startedAt = new Date(Date.now() - 50 * 60_000);
+  const ended = { endedAt: new Date(Date.now() - 30 * 60_000), stale: false, startedAt } as const;
+  const latest = {
+    failed: {
+      ...ended,
+      id: 'run-b',
+      outcome:
+        'failed: the run did not finish within its time limit (20 minutes) and was stopped; no brief was saved',
+      state: 'failed',
+      trigger: 'schedule',
+    },
+    running: {
+      endedAt: null,
+      id: 'run-c',
+      outcome: null,
+      stale: false,
+      startedAt: new Date(Date.now() - 2 * 60_000),
+      state: 'running',
+      trigger: 'console',
+    },
+  } as const;
+  // `empty` has no brief yet while its first one is written.
+  const shown = which === 'empty' ? 'running' : which;
+  return {
+    latest: shown === 'failed' || shown === 'running' ? latest[shown] : null,
+    otherRun: null,
+    state: 'ready',
+  };
+}
 
 function changes(): ConsoleOutput<'briefChanges'> {
   const search = {
@@ -180,7 +206,7 @@ function seededClient(): QueryClient {
     engineTree({ id: 'MMR', status: 'in_progress', type: 'project' }, []),
   );
   client.setQueryData(pendingPairingsQuery.queryKey, []);
-  client.setQueryData(latestBriefQuery('MMR').queryKey, BRIEF);
+  client.setQueryData(latestBriefQuery('MMR').queryKey, which === 'empty' ? null : BRIEF);
   client.setQueryData(briefRecordsQuery(BRIEF.id).queryKey, RECORDS);
   client.setQueryData(briefChangesQuery(BRIEF).queryKey, changes());
   client.setQueryData(
@@ -201,6 +227,7 @@ function seededClient(): QueryClient {
       connectedCatalog([reachableSystem({ label: 'asgard' })]),
     );
   }
+  client.setQueryData(briefRunQuery('MMR').queryKey, briefRun());
   return client;
 }
 
@@ -248,7 +275,7 @@ function BriefPage() {
   }
   return (
     <RecordColumn offline={false}>
-      <BriefTab project={PROJECT} failure={FAILURE} offline={false} />
+      <BriefTab project={PROJECT} offline={false} />
     </RecordColumn>
   );
 }

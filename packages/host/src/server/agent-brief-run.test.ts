@@ -51,6 +51,7 @@ let syncs: number;
 
 const settings = (): EnabledAgentSettings => ({
   briefModel: BRIEF_MODEL,
+  briefSchedule: { at: '07:00', minuteOfDay: 420, timezone: 'UTC' },
   budget: { dailyTokens: 10_000_000, maxTurns: 50, runTokens: 4_000_000, timezone: 'UTC' },
   claudePath: undefined,
   dataDirectory,

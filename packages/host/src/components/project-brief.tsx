@@ -25,6 +25,7 @@ import {
   stripCount,
   stripLead,
 } from '../lib/brief';
+import type { BriefRunFailure } from '../lib/brief-run';
 import { citedKindName } from '../lib/cited-records';
 import type { CitedKind, CitedRecord } from '../lib/cited-records';
 import { cn } from '../lib/cn';
@@ -32,13 +33,14 @@ import { artifactLink, briefLink, deliveryLink, nodeLink, seedLink } from '../li
 import type { HeldAttempts } from '../lib/t3-attempt';
 import { useMediaQuery } from '../lib/use-media-query';
 import { PieceAction } from './brief-piece-action';
+import { RefreshButton, RefreshStatus, TryAgainButton, useBriefRefresh } from './brief-refresh';
 import { CitationList } from './patterns/citation-list';
 import type { Citation } from './patterns/citation-list';
 import { FeedPreview } from './patterns/feed/feed-preview';
 import type { FeedLink } from './patterns/feed/link';
 import type { Preview } from './patterns/feed/preview-panel';
 import { PagedReader } from './patterns/paged-reader';
-import { BannerText, StateBanner } from './patterns/state-banner';
+import { BannerActions, BannerText, StateBanner } from './patterns/state-banner';
 import { seedPreview } from './seed-preview';
 import { taskRecord } from './task-preview-record';
 import { LensIcon } from './ui/icons';
@@ -59,19 +61,6 @@ import { Switch } from './ui/switch';
 
 /** The width from which the brief reads as one column: the preview's and the deck's 768. */
 const DESKTOP = '(min-width: 768px)';
-
-/**
- * A brief run that failed, which leaves the last good brief in place (ADR
- * 0048). The run's own record says why; the page that reads it hands it here.
- */
-export type BriefRunFailure = {
-  /** "This morning's brief did not finish". */
-  title: string;
-  /** Why, in a sentence. */
-  reason: string;
-  /** When it failed ("07:12"). */
-  age?: string;
-};
 
 /** Where a cited record's preview Open leads. A decision has no page: Open leads to its project's decisions. */
 function citedLink(record: Extract<CitedRecord, { state: 'found' }>): FeedLink {
@@ -287,12 +276,21 @@ function Quiet({ children, className }: { children: ReactNode; className?: strin
   return <p className={cn('m-0 text-body text-pretty text-ink', className)}>{children}</p>;
 }
 
-/** The note or banner over a kept brief: the switch is off, or the morning's run failed. */
-function KeptBriefNote({ failure, off }: { failure?: BriefRunFailure; off: boolean }) {
+/** The note or banner over a kept brief: the switch is off, or the latest run failed, with Try again. */
+function KeptBriefNote({
+  failure,
+  off,
+  retry,
+}: {
+  failure?: BriefRunFailure;
+  off: boolean;
+  retry?: ReactNode;
+}) {
   if (failure !== undefined) {
     return (
       <StateBanner title={failure.title} age={failure.age} dot={<StatusDot status="blocked" />}>
         <BannerText>{failure.reason}</BannerText>
+        {retry !== undefined && <BannerActions>{retry}</BannerActions>}
       </StateBanner>
     );
   }
@@ -462,20 +460,19 @@ function useShownBrief(
 /**
  * The Brief tab: the project's latest brief as the tab first read it, with a
  * cue when a newer one is saved, or, on a brief's own page (`/p/KEY/bN`), the
- * brief `briefId` names, with a cue when it is not the latest. `failure` is a
- * brief run that failed this morning, which the tab shows over the last good
- * brief; the run's own read supplies it. `offline` is the page's host read
- * (`connectivity`), which holds the read mark and the switch.
+ * brief `briefId` names, with a cue when it is not the latest. The project's
+ * latest brief run supplies Refresh's state and the banner of a run that did
+ * not finish (MMR-871); a brief Refresh writes is the newer brief's cue, not a
+ * swap. `offline` is the page's host read (`connectivity`), which holds the
+ * read mark, the switch, Refresh, and Try again.
  */
 export function BriefTab({
   project,
   briefId,
-  failure,
   offline,
 }: {
   project: EngineNode;
   briefId?: string;
-  failure?: BriefRunFailure;
   offline: boolean;
 }) {
   const desktop = useMediaQuery(DESKTOP);
@@ -514,6 +511,9 @@ export function BriefTab({
     enabled: brief != null,
   });
   useMarkRead(brief, offline);
+  const refresh = useBriefRefresh({ latest: latest.data, offline, project, zone });
+  const { failure } = refresh;
+  const retry = <TryAgainButton refresh={refresh} />;
   const on = project.briefed === true;
   const recordMap =
     records.data === undefined ? undefined : new Map(records.data.map((r) => [r.id, r]));
@@ -542,11 +542,17 @@ export function BriefTab({
       </div>
     );
   } else if (brief === null) {
-    body = undefined;
+    body = failure !== undefined && (
+      <div className="mt-5 md:mt-6">
+        <KeptBriefNote failure={failure} off={false} retry={retry} />
+      </div>
+    );
   } else if (!hasPieces) {
     body = (
       <div className="mt-5 flex flex-col gap-3 md:mt-6">
-        {(failure !== undefined || !on) && <KeptBriefNote failure={failure} off={!on} />}
+        {(failure !== undefined || !on) && (
+          <KeptBriefNote failure={failure} off={!on} retry={retry} />
+        )}
         {!desktop && (
           <p className="m-0 text-meta leading-5 text-ink-dim">{briefDayWritten(brief, zone)}</p>
         )}
@@ -564,7 +570,7 @@ export function BriefTab({
       <>
         {(failure !== undefined || !on) && (
           <div className="mt-5 md:mt-6">
-            <KeptBriefNote failure={failure} off={!on} />
+            <KeptBriefNote failure={failure} off={!on} retry={retry} />
           </div>
         )}
         {desktop ? (
@@ -593,10 +599,17 @@ export function BriefTab({
     );
   }
 
-  const noBrief = brief === null;
-  const noBriefText = on
+  // While the first brief is being written, or once one was saved after the tab
+  // opened, the status line or the newer-brief cue speaks; promising tomorrow would contradict it.
+  const firstUnderWay = on && (refresh.state.line?.tone === 'writing' || newer !== undefined);
+  const noBrief = brief === null && !firstUnderWay;
+  let noBriefText = on
     ? 'The first brief is written tomorrow morning.'
     : 'Daily briefs are off. Turn the switch on to get a brief each morning.';
+  // Only while Refresh can act; otherwise the status line under the header says why not.
+  if (on && refresh.state.can) {
+    noBriefText += ' Refresh writes one now.';
+  }
 
   return (
     <FeedPreview preview={preview}>
@@ -619,11 +632,19 @@ export function BriefTab({
               )}
               {newer !== undefined && <NewerNote id={newer} first={brief === null} />}
             </div>
-            <BriefSwitch project={project} wide={false} offline={offline} />
+            <div className="flex shrink-0 items-center gap-3">
+              <BriefSwitch project={project} wide={false} offline={offline} />
+              <RefreshButton refresh={refresh} />
+            </div>
           </div>
         ) : (
           <>
-            <BriefSwitch project={project} wide offline={offline} />
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <BriefSwitch project={project} wide offline={offline} />
+              </div>
+              <RefreshButton refresh={refresh} />
+            </div>
             {(earlier || newer !== undefined) && (
               <div className="mt-4">
                 {earlier && <EarlierNote projectKey={project.id} />}
@@ -633,6 +654,7 @@ export function BriefTab({
             {noBrief && <Quiet className="mt-5">{noBriefText}</Quiet>}
           </>
         )}
+        <RefreshStatus refresh={refresh} className="mt-3" />
         {body}
       </div>
     </FeedPreview>

@@ -17,6 +17,8 @@ export type {
   AgentBudgetView,
   AgentRunView,
   BriefRefusal,
+  BriefRunCard,
+  BriefRunView,
   BriefStartResult,
   BriefTarget,
   GroomCancelResult,
@@ -60,8 +62,13 @@ export const cancelGroom = createServerFn({ method: 'POST' })
 /**
  * Start one project's brief run (ADR 0048): started, or why not. The run
  * settles in the background, and its outcome goes to the host's log and the
- * run's row. Nothing in the console calls it yet.
+ * run's row. The Brief tab's Refresh and Try again call it.
  */
 export const startBrief = createServerFn({ method: 'POST' })
   .validator((input: BriefTarget) => parseBriefTarget(input))
   .handler(async ({ data }) => (await agentConsole()).startBrief(data));
+
+/** A project's Brief tab: whether runs can start, its latest brief run, and another run holding the slot. */
+export const briefRun = createServerFn({ method: 'GET' })
+  .validator((input: BriefTarget) => parseBriefTarget(input))
+  .handler(async ({ data }) => (await agentConsole()).briefRun(data));

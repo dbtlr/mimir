@@ -21,6 +21,7 @@ function fakeRunner(start: StartBriefRunResult) {
   const asked: StartBriefRunInput[] = [];
   const runner: AgentRunner = {
     cancelRun: () => Promise.reject(new Error('brief run never cancels')),
+    runtimeReady: async () => true,
     startBriefRun: async (input) => {
       asked.push(input);
       return start;
@@ -105,6 +106,7 @@ test('Ctrl-C cancels the brief run, which settles cancelled on what it used', as
       );
       return { answer: 'cancelling' };
     },
+    runtimeReady: async () => true,
     startBriefRun: async () => {
       setTimeout(() => controller.abort(), 10);
       return { finished, runId: 'run-1', started: true };

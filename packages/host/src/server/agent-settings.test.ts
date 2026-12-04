@@ -297,6 +297,58 @@ test('valid tuning values are used as given', async () => {
   });
 });
 
+test('the daily brief runs at 07:00 in the budget time zone unless set', async () => {
+  const { dataDirectory, tokenFile } = await fixture();
+  expect(
+    await readAgentSettings({ MIMIR_AGENT_TOKEN_FILE: tokenFile }, hosts, dataDirectory),
+  ).toMatchObject({ briefSchedule: { at: '07:00', minuteOfDay: 420, timezone: 'UTC' } });
+  expect(
+    await readAgentSettings(
+      { MIMIR_AGENT_BUDGET_TIMEZONE: 'Europe/Berlin', MIMIR_AGENT_TOKEN_FILE: tokenFile },
+      hosts,
+      dataDirectory,
+    ),
+  ).toMatchObject({ briefSchedule: { timezone: 'Europe/Berlin' } });
+  expect(
+    await readAgentSettings(
+      {
+        MIMIR_AGENT_BRIEF_HOUR: '5:30',
+        MIMIR_AGENT_BRIEF_TIMEZONE: 'america/new_york',
+        MIMIR_AGENT_BUDGET_TIMEZONE: 'Europe/Berlin',
+        MIMIR_AGENT_TOKEN_FILE: tokenFile,
+      },
+      hosts,
+      dataDirectory,
+    ),
+  ).toMatchObject({
+    briefSchedule: { at: '05:30', minuteOfDay: 330, timezone: 'America/New_York' },
+    fallbacks: [],
+  });
+});
+
+test('a bad brief hour or time zone warns and falls back', async () => {
+  const { dataDirectory, tokenFile } = await fixture();
+  for (const hour of ['24:00', '7', '07:60', 'seven', '07:00:00']) {
+    const settings = await readAgentSettings(
+      {
+        MIMIR_AGENT_BRIEF_HOUR: hour,
+        MIMIR_AGENT_BRIEF_TIMEZONE: 'Mars/Olympus_Mons',
+        MIMIR_AGENT_BUDGET_TIMEZONE: 'Europe/Berlin',
+        MIMIR_AGENT_TOKEN_FILE: tokenFile,
+      },
+      hosts,
+      dataDirectory,
+    );
+    expect(settings).toMatchObject({
+      briefSchedule: { at: '07:00', minuteOfDay: 420, timezone: 'Europe/Berlin' },
+    });
+    expect(agentStartupWarnings(settings)).toEqual([
+      '⚠ host: MIMIR_AGENT_BRIEF_HOUR is invalid; agent runs use 07:00',
+      '⚠ host: MIMIR_AGENT_BRIEF_TIMEZONE is invalid; agent runs use Europe/Berlin',
+    ]);
+  }
+});
+
 test('a run ceiling above the daily budget warns and is clamped to it', async () => {
   const { dataDirectory, tokenFile } = await fixture();
   const settings = await readAgentSettings(

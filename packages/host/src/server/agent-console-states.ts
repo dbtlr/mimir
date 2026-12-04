@@ -114,6 +114,35 @@ export type SlotHolderView =
   | { kind: 'groom'; id: string; task: string; startedAt: Date }
   | { kind: 'brief'; id: string; project: string; startedAt: Date };
 
+/** A project's brief run as the Brief tab shows it: its state, how it started, and how it ended. */
+export type BriefRunView = {
+  id: string;
+  state: AgentRunState;
+  /** `console` for Refresh or `mimir-host brief run`; `schedule` for the morning's pass. */
+  trigger: 'console' | 'schedule';
+  startedAt: Date;
+  endedAt: Date | null;
+  /** The one line the runner recorded when the run ended; null while it runs. */
+  outcome: string | null;
+  /** A running run whose heartbeat is older than the stale window: its host most likely stopped. */
+  stale: boolean;
+};
+
+/**
+ * What a project's Brief tab reads of the agent runtime (MMR-871).
+ * `unconfigured` shows no Refresh; `unavailable` names why no run can start.
+ */
+export type BriefRunCard =
+  | { state: 'unconfigured' }
+  | { state: 'unavailable'; reason: 'misconfigured' | 'disconnected' | 'managed-policy' }
+  | {
+      state: 'ready';
+      /** The project's most recent brief run, running or ended; null when it has none. */
+      latest: BriefRunView | null;
+      /** Another run holding the one running slot; null when none does or this project's brief run does. */
+      otherRun: SlotHolderView | null;
+    };
+
 /** The running run for a work page's Now, with its task's title. */
 export type AgentActivity = {
   running: (AgentRunView & { taskTitle: string | null }) | null;
@@ -202,4 +231,6 @@ export type AgentConsole = {
   cancelGroom: (target: GroomCancelTarget) => Promise<GroomCancelResult>;
   /** Start one project's brief run (ADR 0048): started, or why not. */
   startBrief: (target: BriefTarget) => Promise<BriefStartResult>;
+  /** A project's Brief tab: whether runs can start, its latest brief run, and another run holding the slot. */
+  briefRun: (target: BriefTarget) => Promise<BriefRunCard>;
 };

@@ -633,6 +633,8 @@ valid logs a warning that names the setting, and the host uses the default.
 | `MIMIR_AGENT_BUDGET_TIMEZONE` | The IANA time zone whose midnight starts a new budget day, such as `America/New_York`. Case does not matter: `utc` is stored as `UTC`. A UTC offset such as `+05:00` is not valid. | `UTC` |
 | `MIMIR_AGENT_MODEL` | The model a grooming run asks for. | `claude-opus-5-5` |
 | `MIMIR_AGENT_BRIEF_MODEL` | The model a brief run asks for: the writer of a project's daily brief. | `claude-fable-5-2` |
+| `MIMIR_AGENT_BRIEF_HOUR` | The time of day, `HH:MM` in 24-hour time, from which the morning's brief pass runs. | `07:00` |
+| `MIMIR_AGENT_BRIEF_TIMEZONE` | The IANA time zone of `MIMIR_AGENT_BRIEF_HOUR`, read as `MIMIR_AGENT_BUDGET_TIMEZONE` is. An invalid value falls back to the budget's time zone. | The value of `MIMIR_AGENT_BUDGET_TIMEZONE` |
 | `MIMIR_AGENT_CLAUDE_PATH` | The Claude Code executable a run starts. The image sets it to `/usr/local/bin/claude`, the Claude Code release the host's Agent SDK is pinned to. A path that is not an executable file turns agent runs off with a warning. | The SDK's own executable |
 
 A grooming run reads only the project's clone and reaches the board only
@@ -737,8 +739,12 @@ packed page and may open records on that project's board to check a claim.
 It cannot change the board. The host checks the brief it returns and saves it
 as the project's latest brief.
 
+The host writes briefs on its own each morning (see
+[The morning's briefs](#the-mornings-briefs)). To write one now:
+
 1. Turn the project's brief switch on: `mimir update <KEY> --briefed`.
-2. Inside the host container, run `mimir-host brief run <KEY>`. The command
+2. On the project's **Brief** tab, select **Refresh**. Or, inside the host
+   container, run `mimir-host brief run <KEY>`. The command
    waits for the run and prints its outcome:
 
    ```text
@@ -760,6 +766,36 @@ checks refuse saves nothing. The project's latest brief stays as it was, the
 command exits 1, and the run's outcome lists each failed check. While a brief
 run holds the slot, the **Groom with agent** card says that an agent is
 writing that project's brief.
+
+The **Brief** tab shows a run while it writes, and holds **Refresh** while the
+switch is off, the page is offline, or another run holds the slot. When the
+project's latest brief run did not finish, a banner over the brief says why
+and offers **Try again**, which starts a run as **Refresh** does.
+
+#### The morning's briefs
+
+Once a day, from `MIMIR_AGENT_BRIEF_HOUR` in `MIMIR_AGENT_BRIEF_TIMEZONE`,
+the host starts a brief run for each project that is due, one at a time. A
+project is due when its switch is on, it is not archived, and it has no brief
+yet or has changed since its latest brief's page was read. A change is
+anything the brief reads: tasks and the rest of the work tree, their
+transitions and notes, seeds, artifacts, scratchpads, decisions, and
+deliveries with their events. A change to the project's own settings, its
+brief switch included, does not count, and neither does the brief itself.
+
+- **One pass a day.** The host records each day's pass in the store before it
+  starts a run, so a restart later that day, or a second host on the same
+  store, runs no second pass.
+- **A missed hour.** A host that was down at the hour runs the day's pass
+  when it starts.
+- **The database clock.** The host reads the hour from the database's clock,
+  as it judges run liveness, so a host with a skewed clock runs the pass at
+  the same time as any other.
+- **When runs cannot start.** While agent runs are not set up, or Claude Code
+  managed settings are present on the host, the day's pass waits and runs
+  once runs can start. While another run holds the slot, the pass
+  waits for it. A refused project is skipped; a refusal of the runtime, such
+  as a spent daily budget, ends the pass, and each is logged.
 
 ## Administer the host with mimir-host
 

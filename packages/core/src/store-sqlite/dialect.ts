@@ -39,6 +39,7 @@ import { statements as pushSubscriptions } from './migrations/0023-push-subscrip
 import { statements as pushSubscriptionMutedKinds } from './migrations/0024-push-subscription-muted-kinds';
 import { statements as briefFoundation } from './migrations/0025-brief-foundation';
 import { statements as briefStore } from './migrations/0026-brief-store';
+import { statements as briefSchedule } from './migrations/0027-brief-schedule';
 
 /**
  * The SQLite dialect of the shared SQL store (ADR 0032) — the local tier's
@@ -173,6 +174,7 @@ export const sqliteDialect: StoreDialect = {
     '0024_push_subscription_muted_kinds': pushSubscriptionMutedKinds,
     '0025_brief_foundation': briefFoundation,
     '0026_brief_store': briefStore,
+    '0027_brief_schedule': briefSchedule,
   },
   // A local store migrates forward whenever it is opened (ADR 0032 Decision
   // 3), so a gap only shows to a reader that skipped the opener.

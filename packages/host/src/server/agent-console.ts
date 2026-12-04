@@ -8,6 +8,8 @@ import type {
   AgentConsole,
   AgentRunView,
   BriefRefusal,
+  BriefRunCard,
+  BriefRunView,
   BriefStartResult,
   GroomCancelResult,
   GroomCard,
@@ -41,8 +43,8 @@ import { groomableTarget, groomBrief } from './groom-brief';
 
 export type AgentConsoleOptions = {
   agent: AgentRunner;
-  /** The task's last ended run, for its card. */
-  runs: Pick<RunStore, 'lastEnded'>;
+  /** The task's last ended run, for its card, and the project's latest brief run, for its Brief tab. */
+  runs: Pick<RunStore, 'lastEnded' | 'latestBrief'>;
   /** Reads the project's remote and the running run's task title. */
   engine: Pick<Engine, 'getNode'>;
   log: (line: string) => void;
@@ -161,6 +163,31 @@ function slotHolderView(running: SlotHolder | null): SlotHolderView | null {
   return running.task === null
     ? null
     : { id: running.id, kind: 'groom', startedAt, task: running.task };
+}
+
+/** A brief run row as the Brief tab shows it; `stale` comes from the runner's status. */
+function briefRunView(run: Run, stale: boolean): BriefRunView {
+  return {
+    endedAt: run.ended_at === null ? null : new Date(run.ended_at),
+    id: run.id,
+    outcome: run.outcome,
+    stale,
+    startedAt: new Date(run.started_at),
+    state: run.state,
+    trigger: run.trigger,
+  };
+}
+
+/** The run holding the slot as a busy refusal names it, from the runner's status. */
+function holderOf(running: RunningRun): SlotHolder {
+  const { run } = running;
+  return {
+    id: run.id,
+    kind: run.kind,
+    project: run.project,
+    startedAt: run.started_at,
+    task: run.task,
+  };
 }
 
 /** The runner's cancel answer as the console reads it. */
@@ -375,5 +402,28 @@ export function createAgentConsole(options: AgentConsoleOptions): AgentConsole {
     return { runId: start.runId, state: 'started' };
   };
 
-  return { activity, cancelGroom, card, startBrief, startGroom };
+  const briefRun: AgentConsole['briefRun'] = async (target): Promise<BriefRunCard> => {
+    const status = await agent.status();
+    const { agent: state } = status;
+    if (state.state === 'unconfigured') {
+      return { state: 'unconfigured' };
+    }
+    if (state.state === 'misconfigured' || state.state === 'disconnected') {
+      return { reason: state.state, state: 'unavailable' };
+    }
+    if (status.managedPolicy.length > 0) {
+      return { reason: 'managed-policy', state: 'unavailable' };
+    }
+    const latest = await runs.latestBrief(target.project);
+    const holder = status.running;
+    const holdsSlot = holder !== null && latest !== undefined && holder.run.id === latest.id;
+    return {
+      latest: latest === undefined ? null : briefRunView(latest, holdsSlot && holder.stale),
+      otherRun:
+        holder === null || holdsSlot || holder.stale ? null : slotHolderView(holderOf(holder)),
+      state: 'ready',
+    };
+  };
+
+  return { activity, briefRun, cancelGroom, card, startBrief, startGroom };
 }
