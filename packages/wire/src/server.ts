@@ -217,6 +217,10 @@ export function createEngineRouter(engine: Engine) {
       .output(engineSchemas.confirm.output)
       .mutation(({ input }) => engine.confirm(input)),
     console: t.router({
+      briefChanges: procedure
+        .input((value: unknown) => parseEngineInput(consoleSchemas.briefChanges.input, value))
+        .output(consoleSchemas.briefChanges.output)
+        .query(({ input }) => engine.console.briefChanges(input)),
       briefInbox: procedure
         .input((value: unknown) => parseEngineInput(consoleSchemas.briefInbox.input, value))
         .output(consoleSchemas.briefInbox.output)

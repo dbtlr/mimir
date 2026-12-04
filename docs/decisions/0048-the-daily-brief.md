@@ -197,8 +197,26 @@ it until it gains one.
 
 The **strip** is one line under a brief that counts what changed on the
 project between the previous brief's page time and this brief's. Each count
-opens its list. A project's first brief has no strip. The exact counts come
-with MMR-867.
+opens its list. A project's first brief has no strip.
+
+MMR-867 settled three counts:
+
+| Count | Counts | Opens |
+| --- | --- | --- |
+| Tasks finished | the project's done tasks, by `completed_at` | the Tasks list, status `done` |
+| Sessions | the project's artifacts tagged `session_summary`, by `created_at` | the Artifacts list, tag `session_summary` |
+| New seeds | the project's seeds in any lane, by `created_at` | the Seeds list |
+
+The console Engine read `console.briefChanges` takes a brief id, so every
+brief has its strip, not only the latest. The **predecessor** is the project's
+brief with the next lower sequence. The window starts one millisecond after
+the predecessor's page time and ends at this brief's page time, both bounds
+inclusive at millisecond precision, so a record on the shared edge counts
+under one brief only. Equal or out-of-order page times give an empty window,
+and every count is zero. Each count's list link carries the same two bounds
+(`atOrAfter`, `atOrBefore`) beside its own filter, so the list shows the
+records the count counted. A first brief has no predecessor, and the read
+returns null. An unknown brief id is refused as reading that brief is.
 
 ### The action prompt reaches a thread only through the operator
 

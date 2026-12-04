@@ -29,6 +29,7 @@ import { TaskFilterSheet } from '../components/task-filter-sheet';
 import { taskRecord } from '../components/task-preview-record';
 import { Skeleton } from '../components/ui/skeleton';
 import { StatusBadge } from '../components/ui/status-badge';
+import { dateBoundChips } from '../lib/date-bound-chips';
 import { foldByDay } from '../lib/day-folds';
 import { visibleGrooming } from '../lib/grooming';
 import { projectKeyOf } from '../lib/project-key';
@@ -310,12 +311,17 @@ export function TasksPage() {
   const cards = useRef<HTMLDivElement>(null);
 
   // The chip for the view: the preset, or a status a link carries that no Show option holds.
+  // Removing it returns to live tasks, which have no finish time, so the finish-time bounds go too.
   const carried = carriedSelector(search);
+  const unbounded = { atOrAfter: undefined, atOrBefore: undefined };
   let chip: { label: string; remove: Partial<TasksSearch> } | undefined;
   if (search.show !== undefined) {
-    chip = { label: PRESET_LABEL[search.show], remove: { show: undefined, status: undefined } };
+    chip = {
+      label: PRESET_LABEL[search.show],
+      remove: { ...unbounded, show: undefined, status: undefined },
+    };
   } else if (carried !== undefined) {
-    chip = { label: statusFilterLabel(carried), remove: { status: undefined } };
+    chip = { label: statusFilterLabel(carried), remove: { ...unbounded, status: undefined } };
   }
 
   const folds = days.length > 0 && <DayFolds days={days} cap={FINISHED_DAY_CAP} />;
@@ -367,6 +373,16 @@ export function TasksPage() {
                 }}
               />
             )}
+            {dateBoundChips(search, { zone }).map((bound) => (
+              <PresetChip
+                key={bound.key}
+                label={`${bound.lead} ${bound.value}`}
+                onRemove={() => {
+                  searchRef.current?.querySelector('input')?.focus();
+                  setFilter({ [bound.key]: undefined });
+                }}
+              />
+            ))}
           </>
         }
       >

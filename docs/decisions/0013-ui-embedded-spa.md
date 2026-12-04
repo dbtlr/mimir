@@ -1167,6 +1167,15 @@ filter the `list` read already takes.
   `oldest`) orders the live groups, newest activity first by default.
   Finished work, a preset's or a link's, folds by day newest first, so it
   takes no sort, and the sheet leaves one out of the URL.
+- **A link's finish-time bounds** (2026-12-04, MMR-867): `atOrAfter` and
+  `atOrBefore` bound `completed_at`, inclusive, as a bare date in the
+  browser's zone or a zoned instant (ADR 0029). A brief's strip carries them
+  beside `status=done`. Each shows as its own removable chip after Filter,
+  named by its calendar day in the browser's zone ("Since 1 March"), and the
+  Filter sheet keeps them while it applies finished work. Removing the view's
+  chip, the preset or a carried status, drops both bounds too, as does a
+  Filter sheet that applies live work (Clear, or a live Show option): live
+  tasks have no finish time.
 - **Home's doors are per project,** because the list is a project's.
   Shipped's row for each project opens that project's `shipped-week`, and
   the row's count equals the rows the list shows. Now opens `in-flight`, the
@@ -1191,7 +1200,7 @@ front-end only: the Seeds list filters the seeds read it already made, and
 the Artifacts list sends filters the `artifacts` read already takes.
 
 - **The Seeds list reads a project's every seed once** (`status: all`, as
-  before) and filters in the browser. Its URL carries:
+  before, within any date bounds) and filters in the browser. Its URL carries:
   - `show`, the view: `to-triage` (untriaged) and `ready-to-resolve`, the
     two presets, and `parked` and `settled`, the lanes set aside. Each shows
     as a removable chip and lists its lane alone. No `show` lists every
@@ -1200,6 +1209,11 @@ the Artifacts list sends filters the `artifacts` read already takes.
     links wrote it before, still works, and a word that names no kind drops
     out.
   - `q`, the search over IDs, titles, and ledes, as before.
+  - `atOrAfter` and `atOrBefore` (2026-12-04, MMR-867), inclusive bounds on
+    `created_at`, which the seeds read takes as date filters, so the read
+    returns only the seeds inside them. A brief's strip carries them. Each
+    shows as its own removable chip after Filter, as on the Artifacts list,
+    and the Filter sheet keeps them.
 - **The Seeds count line leads with the open seeds,** every lifecycle but
   resolved and rejected, the number the Seeds tab shows (MMR-787), and
   breaks down each open lane so the parts sum. A view counts its lane.

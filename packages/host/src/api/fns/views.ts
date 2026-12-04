@@ -42,6 +42,13 @@ export const overview = createServerFn({ method: 'GET' })
   )
   .handler(async ({ data }) => (await engine()).console.overview(data));
 
+/** What changed on a project between a brief's predecessor and that brief, by brief id. */
+export const briefChanges = createServerFn({ method: 'GET' })
+  .validator((input: ConsoleInput<'briefChanges'>) =>
+    parseEngineInput(consoleSchemas.briefChanges.input, input),
+  )
+  .handler(async ({ data }) => (await engine()).console.briefChanges(data));
+
 /** A delivery page's Journal tab: the whole journal, every decision, and the named tasks' titles. */
 export const deliveryJournal = createServerFn({ method: 'GET' })
   .validator((input: ConsoleInput<'deliveryJournal'>) =>

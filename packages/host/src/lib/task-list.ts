@@ -1,8 +1,8 @@
 import { PRIORITY_VALUES, SIZE_VALUES } from '@mimir/contract';
 import type { EngineNode, EngineTree, Priority, Size, TaskStatusWord } from '@mimir/contract';
 
-import { isFinishedSelection } from '../api/browse-queries';
-import type { TaskFilters } from '../api/browse-queries';
+import { isFinishedSelection, listDateFilters } from '../api/browse-queries';
+import type { ListDateBounds, TaskFilters } from '../api/browse-queries';
 import { subtreeOf } from './ancestry';
 import { csv } from './comma-list';
 import { lastSevenDays } from './home';
@@ -77,7 +77,7 @@ export function presetStatuses(show: TaskPreset | undefined): readonly TaskStatu
 }
 
 /** What a Tasks URL carries, as the route validates it. */
-export type TaskListSearch = {
+export type TaskListSearch = ListDateBounds & {
   show?: TaskPreset;
   status?: string;
   q?: string;
@@ -233,7 +233,10 @@ export function taskListFilters(
   if (search.q !== undefined) {
     filters.q = search.q;
   }
-  const fieldFilters: NonNullable<TaskFilters['filters']> = [];
+  const fieldFilters: NonNullable<TaskFilters['filters']> = listDateFilters(search, 'completed_at');
+  if (fieldFilters.length > 0) {
+    filters.timeZone = zone;
+  }
   if (container !== undefined) {
     fieldFilters.push({ field: 'parent', op: 'in', value: container.parents.join(',') });
   }
@@ -411,13 +414,18 @@ const listOf = (values: readonly string[]) => (values.length > 0 ? values.join('
 
 /**
  * The URL a draft applies as, keeping what the sheet holds no field for: the
- * search text and the container (`in`, MMR-801). Defaults leave the URL, and
- * so does a sort for finished work, which takes none.
+ * search text, date bounds, and container (`in`, MMR-801). Date bounds stay only
+ * while the draft selects finished work, since they bound `completed_at`, which
+ * live work lacks. Defaults leave the URL, and so does a sort for finished work,
+ * which takes none.
  */
 export function searchOf(
   draft: TaskFilterDraft,
-  kept: Pick<TaskListSearch, 'q' | 'in'>,
+  kept: Pick<TaskListSearch, 'atOrAfter' | 'atOrBefore' | 'q' | 'in'>,
 ): TaskListSearch {
+  const finished = draftIsFinished(draft);
+  const atOrAfter = finished ? kept.atOrAfter : undefined;
+  const atOrBefore = finished ? kept.atOrBefore : undefined;
   const { q } = kept;
   const preset = draft.show === 'all' ? undefined : draft.show;
   const universe = presetStatuses(preset);
@@ -429,13 +437,15 @@ export function searchOf(
   const size = listOf(draft.sizes);
   const tag = listOf(draft.tags);
   return {
+    ...(atOrAfter === undefined ? {} : { atOrAfter }),
+    ...(atOrBefore === undefined ? {} : { atOrBefore }),
     ...(preset === undefined ? {} : { show: preset }),
     ...(status === undefined ? {} : { status }),
     ...(q === undefined ? {} : { q }),
     ...(priority === undefined ? {} : { priority }),
     ...(size === undefined ? {} : { size }),
     ...(tag === undefined ? {} : { tag }),
-    ...(draft.sort === 'recent' || draftIsFinished(draft) ? {} : { sort: draft.sort }),
+    ...(draft.sort === 'recent' || finished ? {} : { sort: draft.sort }),
     ...(kept.in === undefined ? {} : { in: kept.in }),
   };
 }

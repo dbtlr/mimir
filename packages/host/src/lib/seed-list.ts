@@ -1,7 +1,7 @@
 import { SEED_KIND_VALUES } from '@mimir/contract';
 import type { SeedKind, SeedLane } from '@mimir/contract';
 
-import type { EngineSeed } from '../api/browse-queries';
+import type { EngineSeed, ListDateBounds } from '../api/browse-queries';
 import { csv } from './comma-list';
 import { laneOf, seedMatchesQuery } from './seed-lanes';
 
@@ -40,7 +40,7 @@ export const isSeedShow = (value: string | undefined): value is SeedShow =>
   (SEED_SHOWS as readonly (string | undefined)[]).includes(value);
 
 /** What a Seeds URL carries, as the route validates it. */
-export type SeedListSearch = {
+export type SeedListSearch = ListDateBounds & {
   show?: SeedShow;
   /** The kinds, a comma list (`bug,feature`); any kind when absent. */
   kind?: string;
@@ -141,9 +141,14 @@ export const seedDraftOf = (search: SeedListSearch): SeedFilterDraft => ({
 /** The draft Clear leaves: every lane, any kind. */
 export const CLEARED_SEED_DRAFT: SeedFilterDraft = { kinds: [], show: 'all' };
 
-/** The URL a draft applies as, keeping the search text. */
-export function seedSearchOf(draft: SeedFilterDraft, q: string | undefined): SeedListSearch {
+/** The URL a draft applies as, keeping the search text and the date bounds. */
+export function seedSearchOf(
+  draft: SeedFilterDraft,
+  { atOrAfter, atOrBefore, q }: Pick<SeedListSearch, 'atOrAfter' | 'atOrBefore' | 'q'>,
+): SeedListSearch {
   return {
+    ...(atOrAfter === undefined ? {} : { atOrAfter }),
+    ...(atOrBefore === undefined ? {} : { atOrBefore }),
     ...(draft.show === 'all' ? {} : { show: draft.show }),
     ...(draft.kinds.length === 0 ? {} : { kind: draft.kinds.join(',') }),
     ...(q === undefined ? {} : { q }),

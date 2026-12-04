@@ -219,22 +219,27 @@ export const tasksCountQuery = (f: TaskFilters) =>
     refetchInterval: false,
   });
 
-/** The artifact-browser filter set; every field but the project is optional and composes AND.
- * The two date filters are bare `YYYY-MM-DD` calendar days, inclusive at both
- * edges — the days the person at the browser means (ADR 0029). */
-export type ArtifactFilters = {
-  project: string;
-  tag?: string;
-  q?: string;
+/** Inclusive bounds, as zoned instants or calendar days in the browser's zone. */
+export type ListDateBounds = {
   atOrAfter?: string;
   atOrBefore?: string;
 };
+
+/** The artifact-browser filter set. Every filter composes with AND. */
+export type ArtifactFilters = ListDateBounds & { project: string; tag?: string; q?: string };
 
 /** The date filters' operators — the shared field-qualified date ops. */
 const DATE_OPS = [
   ['atOrAfter', 'at-or-after'],
   ['atOrBefore', 'at-or-before'],
 ] as const;
+
+export function listDateFilters(bounds: ListDateBounds, field: 'created_at' | 'completed_at') {
+  return DATE_OPS.flatMap(([key, op]) => {
+    const value = bounds[key];
+    return value !== undefined && value !== '' ? [{ field, op, value }] : [];
+  });
+}
 
 /** The `artifacts` input for a filter set: only the set filters, and the zone when a date is set. */
 export function artifactInput(f: ArtifactFilters): EngineInput<'artifacts'> {
@@ -245,10 +250,7 @@ export function artifactInput(f: ArtifactFilters): EngineInput<'artifacts'> {
   if (f.q !== undefined && f.q !== '') {
     input.q = f.q;
   }
-  const dates = DATE_OPS.flatMap(([key, op]) => {
-    const value = f[key];
-    return value !== undefined && value !== '' ? [{ field: 'created_at', op, value }] : [];
-  });
+  const dates = listDateFilters(f, 'created_at');
   if (dates.length > 0) {
     input.dates = dates;
     input.timeZone = browserTimeZone();
@@ -296,7 +298,7 @@ export const artifactQuery = (id: string) =>
   });
 
 /** The seeds-queue filter set (MMR-247): the board the queue lists. */
-export type SeedFilters = {
+export type SeedFilters = ListDateBounds & {
   project: string;
 };
 
@@ -308,7 +310,15 @@ export type SeedFilters = {
  */
 export const seedsQuery = (f: SeedFilters) =>
   queryOptions({
-    queryFn: () => seeds({ data: { project: f.project, status: 'all' } }),
+    queryFn: () => {
+      const dates = listDateFilters(f, 'created_at');
+      const data: EngineInput<'seeds'> = { project: f.project, status: 'all' };
+      if (dates.length > 0) {
+        data.dates = dates;
+        data.timeZone = browserTimeZone();
+      }
+      return seeds({ data });
+    },
     queryKey: ['seeds', 'list', f],
   });
 
