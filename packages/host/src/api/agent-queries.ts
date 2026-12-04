@@ -2,8 +2,21 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 import { useEffect, useRef } from 'react';
 
 import { toast } from '../components/patterns/notice';
-import { agentActivity, cancelGroom, groomCard, startGroom } from './fns/agent';
-import type { GroomCancelResult, GroomCancelTarget, GroomRefusal, GroomTarget } from './fns/agent';
+import {
+  agentActivity,
+  briefRun,
+  cancelGroom,
+  groomCard,
+  startBrief,
+  startGroom,
+} from './fns/agent';
+import type {
+  BriefRefusal,
+  GroomCancelResult,
+  GroomCancelTarget,
+  GroomRefusal,
+  GroomTarget,
+} from './fns/agent';
 import { annotationsQuery, nodeQuery } from './node-queries';
 import { POLL_MS } from './queries';
 
@@ -36,6 +49,63 @@ export const groomCardQuery = (project: string, task: string) =>
         : POLL_MS;
     },
   });
+
+/**
+ * A project's Brief tab read of the runtime (MMR-871): its latest brief run
+ * and another run holding the slot. It refetches every 5s while a run holds
+ * the slot, so the tab sees its own run end and another run free the slot.
+ */
+export const briefRunQuery = (project: string) =>
+  queryOptions({
+    queryFn: () => briefRun({ data: { project } }),
+    queryKey: ['agent', 'brief', project],
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      const live =
+        data?.state === 'ready' &&
+        ((data.latest?.state === 'running' && !data.latest.stale) || data.otherRun !== null);
+      return live ? RUNNING_CARD_POLL_MS : POLL_MS;
+    },
+  });
+
+/**
+ * The Brief tab's run read. When this project's brief run leaves `running`,
+ * the brief reads refetch, so a brief the run saved appears.
+ */
+export function useBriefRun(project: string) {
+  const qc = useQueryClient();
+  const read = useQuery(briefRunQuery(project));
+  const latest = read.data?.state === 'ready' ? read.data.latest : null;
+  const runningId = latest?.state === 'running' ? latest.id : undefined;
+  const was = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (was.current !== undefined && was.current !== runningId) {
+      void qc.invalidateQueries({ queryKey: ['briefs'] });
+    }
+    was.current = runningId;
+  }, [runningId, qc]);
+  return read;
+}
+
+/**
+ * Start a project's brief run: Refresh, and the failed run's Try again. A
+ * refusal is a state handed to `onRefused`; any answer refreshes the agent reads.
+ */
+export function useStartBrief(
+  project: string,
+  onRefused: (refusal: BriefRefusal | undefined) => void,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => startBrief({ data: { project } }),
+    onError: (err: Error) => toast.error(err.message),
+    onSuccess: async (answer) => {
+      onRefused(answer.state === 'refused' ? answer.refusal : undefined);
+      // Awaited, so the start stays pending until the read shows the run.
+      await qc.invalidateQueries({ queryKey: ['agent'] });
+    },
+  });
+}
 
 /** The running run, for a work page's Now; polled fast only while a live run holds the slot. */
 export const agentActivityQuery = queryOptions({

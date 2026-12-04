@@ -698,6 +698,51 @@ describe.each([
     await runs.admit(admission('live'));
     expect(await runs.lastEnded('MMR-1')).toMatchObject({ id: 'stale', state: 'interrupted' });
   });
+
+  test("a project's latest brief run is its newest by start, running or ended, and never a groom run", async () => {
+    const { advance, runs } = await fixture();
+    const brief = (id: string, project = 'MMR'): AdmitRun => ({
+      ...admission(id),
+      kind: 'brief',
+      project,
+      task: null,
+    });
+    expect(await runs.latestBrief('MMR')).toBeUndefined();
+    await runs.admit(brief('b-1'));
+    await runs.close('b-1', 'host-a', {
+      costEstimateUsd: null,
+      outcome: 'failed: no answer',
+      state: 'failed',
+      usage: USAGE,
+      usageSettled: true,
+    });
+    advance(1_000);
+    await runs.admit(admission('g-1'));
+    await runs.close('g-1', 'host-a', {
+      costEstimateUsd: null,
+      outcome: 'done',
+      state: 'succeeded',
+      usage: USAGE,
+      usageSettled: true,
+    });
+    expect(await runs.latestBrief('MMR')).toMatchObject({ id: 'b-1', state: 'failed' });
+    advance(1_000);
+    await runs.admit(brief('b-2'));
+    expect(await runs.latestBrief('MMR')).toMatchObject({ id: 'b-2', state: 'running' });
+    expect(await runs.latestBrief('OPS')).toBeUndefined();
+  });
+
+  test("a day's brief pass is claimed once, whichever runner asks, on the database clock", async () => {
+    const { db, runs } = await fixture();
+    expect(await runs.claimBriefPass('2026-11-01', 'host-a')).toBe(true);
+    expect(await runs.claimBriefPass('2026-11-01', 'host-b')).toBe(false);
+    expect(await runs.claimBriefPass('2026-11-02', 'host-b')).toBe(true);
+    const rows = await db.selectFrom('brief_schedule_pass').selectAll().orderBy('day').execute();
+    expect(rows).toEqual([
+      { claimed_at: '2026-11-01T12:00:00.000Z', day: '2026-11-01', runner: 'host-a' },
+      { claimed_at: '2026-11-01T12:00:00.000Z', day: '2026-11-02', runner: 'host-b' },
+    ]);
+  });
 });
 
 // Each of these refusals is an assert in runs.ts that throws before any SQL,

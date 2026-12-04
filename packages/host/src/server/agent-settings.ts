@@ -12,6 +12,8 @@ export const AGENT_TOKEN_SETTING = 'MIMIR_AGENT_TOKEN_FILE';
 
 /** The run limits and model a run uses when its setting is unset or unusable (MMR-632). */
 export const AGENT_DEFAULTS = {
+  /** When the daily brief's schedule runs, in its time zone (MMR-871). */
+  briefHour: '07:00',
   /** The daily brief's writer (ADR 0048). */
   briefModel: 'claude-fable-5-2',
   dailyTokens: 10_000_000,
@@ -23,7 +25,9 @@ export const AGENT_DEFAULTS = {
 
 /** A tuning setting: a bad value warns and falls back to its default. */
 export type AgentTuningSetting =
+  | 'MIMIR_AGENT_BRIEF_HOUR'
   | 'MIMIR_AGENT_BRIEF_MODEL'
+  | 'MIMIR_AGENT_BRIEF_TIMEZONE'
   | 'MIMIR_AGENT_BUDGET_TIMEZONE'
   | 'MIMIR_AGENT_DAILY_TOKENS'
   | 'MIMIR_AGENT_MAX_TURNS'
@@ -42,6 +46,13 @@ export type AgentBudget = {
   maxTurns: number;
   timezone: string;
 };
+
+/**
+ * When the daily brief's schedule runs its pass (MMR-871): a time of day in a
+ * time zone. `at` is the canonical `HH:MM`, and `minuteOfDay` the same time
+ * as minutes after midnight.
+ */
+export type BriefSchedule = { at: string; minuteOfDay: number; timezone: string };
 
 /**
  * The agent runtime's settings (ADR 0041). Disabled without
@@ -65,6 +76,8 @@ export type AgentSettings =
       model: string;
       /** The model a brief run uses: the daily brief's writer. */
       briefModel: string;
+      /** When the morning's brief pass runs. */
+      briefSchedule: BriefSchedule;
       fallbacks: AgentFallback[];
       problems: AgentMisconfiguration[];
     };
@@ -100,6 +113,16 @@ function canonicalTimeZone(zone: string): string | undefined {
     return undefined;
   }
 }
+
+/** A 24-hour time of day, `H:MM` or `HH:MM`, as minutes after midnight, or undefined. */
+function minuteOfDay(text: string): number | undefined {
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(text);
+  return match === null ? undefined : Number(match[1]) * 60 + Number(match[2]);
+}
+
+/** Minutes after midnight as `HH:MM`. */
+const clockText = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
 /** A model id: letters, digits, dots, dashes, underscores, and a bracketed variant. */
 const MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*(?:\[[A-Za-z0-9]+\])?$/;
@@ -154,7 +177,55 @@ function readTuning(env: NodeJS.ProcessEnv) {
   };
   const model = modelId('MIMIR_AGENT_MODEL', AGENT_DEFAULTS.model);
   const briefModel = modelId('MIMIR_AGENT_BRIEF_MODEL', AGENT_DEFAULTS.briefModel);
-  return { briefModel, budget: { dailyTokens, maxTurns, runTokens, timezone }, fallbacks, model };
+  const briefSchedule = readBriefSchedule(env, timezone, fallbacks);
+  return {
+    briefModel,
+    briefSchedule,
+    budget: { dailyTokens, maxTurns, runTokens, timezone },
+    fallbacks,
+    model,
+  };
+}
+
+/**
+ * The brief's hour and time zone. The zone defaults to the budget's, so one
+ * setting puts both in the operator's day; a bad value falls back and records it.
+ */
+function readBriefSchedule(
+  env: NodeJS.ProcessEnv,
+  budgetZone: string,
+  fallbacks: AgentFallback[],
+): BriefSchedule {
+  const fallbackMinute = minuteOfDay(AGENT_DEFAULTS.briefHour) ?? 0;
+  let minute = fallbackMinute;
+  const hour = env.MIMIR_AGENT_BRIEF_HOUR;
+  if (hour !== undefined) {
+    const read = minuteOfDay(hour);
+    if (read === undefined) {
+      fallbacks.push({
+        fallback: AGENT_DEFAULTS.briefHour,
+        problem: 'invalid',
+        setting: 'MIMIR_AGENT_BRIEF_HOUR',
+      });
+    } else {
+      minute = read;
+    }
+  }
+  let timezone = budgetZone;
+  const zone = env.MIMIR_AGENT_BRIEF_TIMEZONE;
+  if (zone !== undefined) {
+    const canonical = canonicalTimeZone(zone);
+    if (canonical === undefined) {
+      fallbacks.push({
+        fallback: budgetZone,
+        problem: 'invalid',
+        setting: 'MIMIR_AGENT_BRIEF_TIMEZONE',
+      });
+    } else {
+      timezone = canonical;
+    }
+  }
+  return { at: clockText(minute), minuteOfDay: minute, timezone };
 }
 
 /**

@@ -53,6 +53,7 @@ const settings = (
   overrides: Partial<EnabledAgentSettings['budget']> = {},
 ): EnabledAgentSettings => ({
   briefModel: BRIEF_MODEL,
+  briefSchedule: { at: '07:00', minuteOfDay: 420, timezone: 'UTC' },
   budget: {
     dailyTokens: 10_000_000,
     maxTurns: 50,
@@ -361,6 +362,14 @@ describe('refusals', () => {
       started: false,
     });
     expect(calls).toEqual([]);
+  });
+
+  test("the runtime's readiness is the start's own: a managed policy makes it not ready", async () => {
+    expect(await runner(never).runner.runtimeReady()).toBe(true);
+    const { runner: blocked } = runner(never, {
+      managedPolicy: async () => ['/etc/claude-code/managed-settings.json'],
+    });
+    expect(await blocked.runtimeReady()).toBe(false);
   });
 
   test('a task that does not exist, is in another project, or is not todo is refused', async () => {

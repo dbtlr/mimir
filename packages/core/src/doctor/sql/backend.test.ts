@@ -375,6 +375,8 @@ describe.each(arms)('$name', (arm) => {
         // 0025 adds this constraint by name; SQLite's rebuild of `runs` can run again as is.
         await sql.raw('ALTER TABLE runs DROP CONSTRAINT runs_groom_task_check').execute(f.db);
       }
+      // 0027 adds the schedule's pass table; the step cannot add it twice.
+      await sql.raw('DROP TABLE brief_schedule_pass').execute(f.db);
       // 0026 adds the brief table and its counter; the step cannot add them twice.
       await sql.raw('DROP TABLE brief').execute(f.db);
       await sql.raw('ALTER TABLE project DROP COLUMN last_brief_seq').execute(f.db);
@@ -389,6 +391,7 @@ describe.each(arms)('$name', (arm) => {
           '0024_push_subscription_muted_kinds',
           '0025_brief_foundation',
           '0026_brief_store',
+          '0027_brief_schedule',
         ],
         from: 21,
         to: SCHEMA_VERSION,

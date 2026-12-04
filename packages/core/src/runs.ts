@@ -94,6 +94,18 @@ export type RunStore = {
    */
   lastEnded: (task: string) => Promise<Run | undefined>;
   /**
+   * The project's most recent brief run, running or ended: the latest
+   * `started_at`, the larger id breaking a tie.
+   */
+  latestBrief: (project: string) => Promise<Run | undefined>;
+  /**
+   * Claim the daily brief's pass for `day`, the operator's local date
+   * (`YYYY-MM-DD`), stamped with the database clock. True when this call
+   * claimed it; false when the day was already claimed, by any runner. The
+   * insert is the claim, so two hosts cannot both run a day's pass.
+   */
+  claimBriefPass: (day: string, runner: string) => Promise<boolean>;
+  /**
    * The tokens charged to runs that started at or after `since`, an ISO
    * instant: each run counts {@link chargedTokens}. The host's console reads
    * this with the instant its budget day began; admission makes the same sum
@@ -226,6 +238,31 @@ export function createRunStore({
     return row === undefined ? undefined : toRun(row);
   };
 
+  const latestBrief: RunStore['latestBrief'] = async (project) => {
+    const row = await db
+      .selectFrom('runs')
+      .selectAll()
+      .where('project', '=', project)
+      .where('kind', '=', 'brief')
+      .orderBy('started_at', 'desc')
+      .orderBy('id', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    return row === undefined ? undefined : toRun(row);
+  };
+
+  const claimBriefPass: RunStore['claimBriefPass'] = async (day, runner) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      throw validation(`a brief pass's day is a YYYY-MM-DD date, got ${day}`);
+    }
+    const inserted = await db
+      .insertInto('brief_schedule_pass')
+      .values({ claimed_at: liveness(), day, runner })
+      .onConflict((clash) => clash.column('day').doNothing())
+      .executeTakeFirst();
+    return Number(inserted.numInsertedOrUpdatedRows ?? 0) > 0;
+  };
+
   // Stored instants are canonical ISO strings, so text order is time order.
   const chargedSince = async (ex: Kysely<DB>, since: string) => {
     const rows = await ex.selectFrom('runs').selectAll().where('started_at', '>=', since).execute();
@@ -339,6 +376,7 @@ export function createRunStore({
         return { admitted: false, reason: 'busy', running: (await running()) ?? null };
       }
     },
+    claimBriefPass,
     close: async (id, runner, close) => {
       if (!CLOSING_STATES.has(close.state)) {
         throw validation(`a run closes as succeeded, failed, or cancelled, not ${close.state}`);
@@ -367,6 +405,7 @@ export function createRunStore({
     get,
     heartbeat: (id, runner) => ownedWrite(id, runner, { heartbeat_at: liveness() }),
     lastEnded,
+    latestBrief,
     recordUsage: async (id, runner, usage) => {
       assertUsage(usage);
       return ownedWrite(id, runner, usageColumns(usage));

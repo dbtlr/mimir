@@ -379,3 +379,72 @@ test.describe('a brief saved after the tab showed one', () => {
     }
   });
 });
+
+test.describe('Refresh in the tab’s header (MMR-871)', () => {
+  test('sits 12 after the switch from 768, 36 tall, on the switch row', async ({ page }) => {
+    await openBrief(page, DESKTOP);
+    const refresh = await box(page.getByRole('button', { name: 'Refresh' }));
+    const toggle = await box(page.getByRole('switch', { name: 'Daily brief' }));
+    expect(refresh.height).toBe(36);
+    expect(refresh.left - (toggle.left + toggle.width)).toBe(12);
+    expect(
+      Math.abs(refresh.top + refresh.height / 2 - (toggle.top + toggle.height / 2)),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  test('takes a 44 tall tap on a phone at the switch row’s right edge', async ({ page }) => {
+    await openBrief(page, PHONE);
+    const refresh = await box(page.getByRole('button', { name: 'Refresh' }));
+    const piece = await box(page.locator('[data-slot="brief-piece"]'));
+    expect(refresh.height).toBe(44);
+    expect(refresh.width).toBeGreaterThanOrEqual(44);
+    expect(refresh.left + refresh.width).toBe(piece.left + piece.width);
+  });
+
+  test('a run writing holds Refresh, which keeps focus, and says so under the header', async ({
+    page,
+  }) => {
+    await openBrief(page, DESKTOP, 'running');
+    const refresh = page.getByRole('button', { name: 'Refresh' });
+    await expect(refresh).toHaveAttribute('aria-disabled', 'true');
+    await refresh.focus();
+    await expect(refresh).toBeFocused();
+    await expect(page.getByText('Writing a new brief, started 2m ago.')).toBeVisible();
+  });
+
+  for (const viewport of [DESKTOP, PHONE]) {
+    test(`held at ${String(viewport.width)}, Refresh is the quiet disabled button: full strength, its ring 2px accent, no hover fill`, async ({
+      page,
+    }) => {
+      await openBrief(page, viewport, 'running');
+      const refresh = page.getByRole('button', { name: 'Refresh' });
+      await page.keyboard.press('Tab');
+      await refresh.focus();
+      await expect(refresh).toBeFocused();
+      const look = () =>
+        refresh.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return {
+            background: style.backgroundColor,
+            cursor: style.cursor,
+            opacity: style.opacity,
+            outline: `${style.outlineWidth} ${style.outlineStyle}`,
+          };
+        });
+      // Read once the button's colour transition has settled.
+      await page.waitForTimeout(250);
+      const held = await look();
+      expect(held.opacity).toBe('1');
+      expect(held.outline).toBe('2px solid');
+      expect(held.cursor).toBe('default');
+      await refresh.hover();
+      await page.waitForTimeout(250);
+      expect((await look()).background).toBe(held.background);
+      // The glyph is 16 at every width, and the status line under the header is 13 / 20.
+      const glyph = await box(refresh.locator('svg'));
+      expect([glyph.width, glyph.height]).toStrictEqual([16, 16]);
+      const line = page.getByText('Writing a new brief, started 2m ago.');
+      expect(await line.evaluate((element) => getComputedStyle(element).lineHeight)).toBe('20px');
+    });
+  }
+});

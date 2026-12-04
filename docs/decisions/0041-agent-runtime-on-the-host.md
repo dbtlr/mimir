@@ -688,3 +688,63 @@ re-tested against the real CLI before the pin moves: a `StructuredOutput` call
 reaches the `PreToolUse` gate; the CLI refuses an answer that fails the
 schema and the model may answer again; and only a valid answer reaches
 `structured_output`.
+
+## Refinement (2026-12-04, MMR-871): the schedule trigger
+
+The `schedule` trigger this record reserved is the daily brief's morning pass
+([ADR 0048](0048-the-daily-brief.md)). A run it starts records `schedule`;
+Refresh on a project's Brief tab is the console's `startBrief` and records
+`console`, as `mimir-host brief run` does. Both start the same brief run,
+under the same admission, slot, budget, and limits.
+
+**Where it runs.** The serving host runs the schedule only while agent runs
+are enabled; with `MIMIR_AGENT_TOKEN_FILE` unset there is none. It checks at
+boot, then sleeps until the hour or for an hour at most, whichever is sooner,
+so a clock change or a daylight-saving shift is caught within the hour. The
+hour is `MIMIR_AGENT_BRIEF_HOUR` (`HH:MM`, `07:00` by default) in
+`MIMIR_AGENT_BRIEF_TIMEZONE` (the budget's time zone by default). A bad value
+of either warns and falls back, as the other tuning settings do.
+
+**It reads the database clock.** Each check reads `RunStore.databaseNow` and
+takes the operator's local date and time from it, so the hour, like run
+liveness, never rests on a host's own clock. From the hour on, the day's pass
+is due.
+
+**A day's pass is claimed in the store.** Migration `0027_brief_schedule`
+adds the host-owned `brief_schedule_pass` table, one row per local date,
+with the claiming runner and the database instant. The pass inserts its
+day's row before it starts a run, and an insert that finds the row claims
+nothing, so the insert is the claim: a host that restarts later that day,
+or a second host on the same store, runs no second pass. A host that was
+down at the hour finds the day unclaimed at boot and runs it then, so a
+missed hour runs at most once that day. The pass claims its day only while
+a start would pass the runner's own runtime checks (`AgentRunner.runtimeReady`:
+the runtime ready and no managed-settings path present), so a runtime fixed,
+or managed settings removed, later that day still runs it. Like
+`runs`, the table is host transport data outside the transfer document.
+
+**Which projects are due.** The store answers in one SQL read
+(`BriefStore.due`, under ADR 0032's rule): the brief switch on, not
+archived, and either no brief yet or activity the brief would see at or
+after the latest brief's page time. The sources of that activity and what
+it leaves out are ADR 0048's MMR-871 refinement; a write in the same
+millisecond as the page time counts, so the worst case is one redundant run.
+The project read's last activity is unchanged.
+
+**One run at a time.** The pass starts each due project's run in key order
+and waits for it to settle before the next. A busy slot is waited out, a
+minute at a time for up to 30 tries, and then the project is skipped. A
+refusal of the project (its switch turned off, archived, gone) skips it; a
+refusal of the runtime (not set up, the token refused, or the day's budget
+spent) ends the pass. The pass does not claim its day while managed
+settings are present; settings that appear mid-pass end it like the other
+runtime refusals. Each is logged, with each run's
+outcome line. A pass that ends early, or a host that stops mid-pass, leaves
+the rest of the day's projects to the next morning.
+
+**The console reads the run.** A project's Brief tab reads the project's
+latest brief run and the run holding the slot through a host server function
+(`briefRun`), polled every 5 seconds while a run holds the slot. It shows a
+run writing, holds Refresh while another run holds the slot, and shows the
+state banner when the latest brief run failed, was interrupted, or stopped
+reporting. A cancelled run shows no banner.

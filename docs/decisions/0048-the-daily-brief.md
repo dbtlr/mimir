@@ -544,3 +544,24 @@ must still meet the rule that the writer reads the board and nothing else:
     account of what happened: the strip counts what changed since the
     previous brief, the packed page gives the writer recent session
     summaries, and nothing in the brief lists releases.
+
+## Refinement (2026-12-04, MMR-871): what the change check reads
+
+The schedule's "only on change" rule compares the project's board activity,
+not the project read's `last_activity_at`, with the latest brief's page
+time. A project is due when that activity is at or after the page time: a
+write stamped in the same millisecond may have missed the page, so it counts,
+and the worst case is one redundant run.
+
+- **Sources.** The work tree's nodes, the transition log, annotations,
+  seeds, artifacts, and scratchpads; decisions; and delivery events, with a
+  delivery's history and its follow-up links.
+- **Not sources.** A write to the project row (a settings write, the brief
+  switch, a repeated setting) and the brief's own write: its save, which
+  moves only the project's brief counter, and its read mark.
+
+`last_activity_at` counts the project row and leaves decisions and
+deliveries out, so it would make a project due after a settings write and
+miss a decision. The project read's last activity is unchanged. The read is
+`BriefStore.due` ([ADR 0041](0041-agent-runtime-on-the-host.md), MMR-871
+refinement).

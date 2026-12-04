@@ -77,6 +77,16 @@ export type BriefStore = {
    * newest saved first, ties by id.
    */
   inbox: () => Promise<BriefView[]>;
+  /**
+   * The projects the morning's schedule writes a brief for (MMR-871), in key
+   * order: the brief switch on, not archived, and either no brief yet or
+   * activity the brief would see newer than the latest brief's page time.
+   * That activity is the work tree (nodes, transitions, annotations, seeds,
+   * artifacts, scratchpads), decisions, and deliveries with their history
+   * and follow-ups. A write to the project row itself (its settings, its
+   * switch) is not, and neither is a brief's save or its read mark.
+   */
+  due: () => Promise<string[]>;
   /** Set the read mark once (a second call changes nothing); refuses while the project is archived. */
   markRead: (id: string, at?: string) => Promise<BriefView>;
 };

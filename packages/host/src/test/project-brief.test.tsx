@@ -6,6 +6,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 
 import type { BriefChanges } from '../api/brief-queries';
+import { briefRun, startBrief } from '../api/fns/agent';
+import type { BriefRunCard, BriefRunView } from '../api/fns/agent';
 import { briefRecords, getBrief, latestBrief, markBriefRead } from '../api/fns/briefs';
 import { getNode } from '../api/fns/nodes';
 import { updateProject } from '../api/fns/shell';
@@ -144,28 +146,46 @@ function serveBrief(latest: EngineBrief | null, strip: BriefChanges | null = cha
 const projectNode = (briefed = true) => engineProject({ briefed, id: 'MMR', title: 'Mimir' });
 
 async function renderTab(
-  options: { briefed?: boolean; failure?: boolean; offline?: boolean } = {},
+  options: { briefed?: boolean; offline?: boolean; client?: QueryClient } = {},
 ) {
   return renderInRouter(
-    <BriefTab
-      project={projectNode(options.briefed ?? true)}
-      failure={
-        options.failure === true
-          ? {
-              age: '07:12',
-              reason: 'The writer stopped after 10 minutes. The last good brief stays below.',
-              title: "This morning's brief did not finish",
-            }
-          : undefined
-      }
-      offline={options.offline ?? false}
-    />,
-    quietClient(),
+    <BriefTab project={projectNode(options.briefed ?? true)} offline={options.offline ?? false} />,
+    options.client ?? quietClient(),
   );
 }
 
+/** A brief run of MMR: this morning's, which stopped at its time limit, unless `fields` says otherwise. */
+function briefRunView(fields: Partial<BriefRunView> = {}): BriefRunView {
+  return {
+    endedAt: new Date('2026-12-04T12:12:00.000Z'),
+    id: 'run-b',
+    outcome:
+      'failed: the run did not finish within its time limit (20 minutes) and was stopped; no brief was saved (40 turns; settled 3100000 tokens)',
+    stale: false,
+    startedAt: new Date('2026-12-04T11:52:00.000Z'),
+    state: 'failed',
+    trigger: 'schedule',
+    ...fields,
+  };
+}
+
+/** Serve the tab's run read: agent runs set up, with no run yet and nothing holding the slot unless `fields` says otherwise. */
+function serveRun(fields: Partial<Omit<Extract<BriefRunCard, { state: 'ready' }>, 'state'>> = {}) {
+  vi.mocked(briefRun).mockResolvedValue({
+    latest: null,
+    otherRun: null,
+    state: 'ready',
+    ...fields,
+  });
+}
+
+/** The tab's Refresh, once the run read has answered. */
+const refreshButton = () => screen.findByRole('button', { name: 'Refresh' });
+
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2026-12-04T14:00:00.000Z'), toFake: ['Date'] });
+  // Agent runs are not set up unless a case serves its own run read.
+  vi.mocked(briefRun).mockResolvedValue({ state: 'unconfigured' });
   serveViews();
   serveBrowse();
 });
@@ -447,17 +467,24 @@ describe('the Brief tab on a desktop (MMR-868)', () => {
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(4);
   });
 
-  it('shows a failed run in the state banner over the last good brief', async () => {
+  it('shows a failed run in the state banner over the last good brief, with Try again', async () => {
     serveBrief(brief());
-    await renderTab({ failure: true });
+    serveRun({ latest: briefRunView() });
+    vi.mocked(startBrief).mockResolvedValue({ runId: 'run-c', state: 'started' });
+    await renderTab();
 
     const banner = await screen.findByRole('region', {
       name: "This morning's brief did not finish",
     });
     expect(within(banner).getByText('07:12')).toBeDefined();
-    expect(within(banner).getByText(/The writer stopped after 10 minutes/)).toBeDefined();
-    expect(within(banner).queryByRole('button')).toBeNull();
+    expect(
+      within(banner).getByText(
+        'The run did not finish within its time limit (20 minutes) and was stopped. The last good brief stays below.',
+      ),
+    ).toBeDefined();
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(4);
+    await userEvent.click(within(banner).getByRole('button', { name: 'Try again' }));
+    expect(startBrief).toHaveBeenCalledWith({ data: { project: 'MMR' } });
   });
 
   it('writes the switch on the project as soon as it flips', async () => {
@@ -736,5 +763,190 @@ describe('a brief’s own page (MMR-868)', () => {
       screen.findByText(/not found|doesn’t exist|doesn't exist/i),
     ).resolves.toBeDefined();
     expect(screen.queryByRole('region', { name: 'Rests on' })).toBeNull();
+  });
+});
+
+describe('Refresh on the Brief tab (MMR-871)', () => {
+  beforeEach(() => {
+    stubViewport('desktop');
+    serveBrief(brief({ read_at: new Date('2026-12-04T12:30:00.000Z') }));
+  });
+
+  it('shows no Refresh while agent runs are not set up on the host', async () => {
+    await renderTab();
+    await screen.findByRole('switch', { name: 'Daily brief' });
+    await waitFor(() => {
+      expect(briefRun).toHaveBeenCalled();
+    });
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
+
+  it('starts a brief run for the project now, and shows that a brief is being written', async () => {
+    serveRun();
+    vi.mocked(startBrief).mockImplementation(async () => {
+      serveRun({
+        latest: briefRunView({
+          endedAt: null,
+          outcome: null,
+          startedAt: new Date(),
+          state: 'running',
+        }),
+      });
+      return { runId: 'run-b', state: 'started' };
+    });
+    await renderTab();
+
+    const refresh = await refreshButton();
+    expect(refresh.getAttribute('aria-disabled')).toBe('false');
+    await userEvent.click(refresh);
+
+    expect(startBrief).toHaveBeenCalledWith({ data: { project: 'MMR' } });
+    await screen.findByText('Writing a new brief, started just now.');
+    expect(refresh.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('holds Refresh while the project’s brief run is writing, and a press does nothing', async () => {
+    serveRun({
+      latest: briefRunView({
+        endedAt: null,
+        outcome: null,
+        startedAt: new Date('2026-12-04T13:52:00.000Z'),
+        state: 'running',
+        trigger: 'console',
+      }),
+    });
+    await renderTab();
+
+    await screen.findByText('Writing a new brief, started 8m ago.');
+    const refresh = await refreshButton();
+    expect(refresh.getAttribute('aria-disabled')).toBe('true');
+    await userEvent.click(refresh);
+    expect(startBrief).not.toHaveBeenCalled();
+  });
+
+  it('cues the brief a run it watched has written, once, and keeps the brief it shows', async () => {
+    const running = briefRunView({ endedAt: null, outcome: null, state: 'running' });
+    serveRun({ latest: running });
+    const client = quietClient();
+    await renderTab({ client });
+    await screen.findByText(/^Writing a new brief/);
+
+    serveBrief(brief({ id: 'MMR-b3', saved_at: new Date('2026-12-04T13:59:00.000Z'), seq: 3 }));
+    serveRun({
+      latest: {
+        ...running,
+        endedAt: new Date(),
+        outcome: 'succeeded: saved MMR-b3',
+        state: 'succeeded',
+      },
+    });
+    // The read's next poll, without waiting out its interval.
+    await client.invalidateQueries({ queryKey: ['agent'] });
+
+    const link = await screen.findByRole('link', { name: 'Read the new brief' });
+    expect(link.getAttribute('href')).toBe('/p/MMR/b3');
+    expect(screen.getAllByRole('link', { name: 'Read the new brief' })).toHaveLength(1);
+    expect(screen.getByText(/^A newer brief was written\./)).toBeDefined();
+    expect(screen.getByRole('heading', { level: 2, name: "Friday's brief" })).toBeDefined();
+  });
+
+  it('holds Refresh while the switch is off', async () => {
+    serveRun();
+    await renderTab({ briefed: false });
+
+    const refresh = await refreshButton();
+    expect(refresh.getAttribute('aria-disabled')).toBe('true');
+    await userEvent.click(refresh);
+    expect(startBrief).not.toHaveBeenCalled();
+  });
+
+  it('names another run holding the slot, and holds Refresh until it ends', async () => {
+    serveRun({
+      otherRun: {
+        id: 'run-g',
+        kind: 'groom',
+        startedAt: new Date('2026-12-04T13:50:00.000Z'),
+        task: 'MMR-12',
+      },
+    });
+    await renderTab();
+
+    await screen.findByText(
+      'Agents run one at a time. Refresh can start once the agent grooming MMR-12 finishes.',
+    );
+    expect((await refreshButton()).getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('holds Refresh and Try again while the page is offline', async () => {
+    serveRun({ latest: briefRunView() });
+    await renderTab({ offline: true });
+
+    const tryAgain = await screen.findByRole('button', { name: 'Try again' });
+    expect(tryAgain.getAttribute('aria-disabled')).toBe('true');
+    expect((await refreshButton()).getAttribute('aria-disabled')).toBe('true');
+    await userEvent.click(tryAgain);
+    expect(startBrief).not.toHaveBeenCalled();
+  });
+
+  it('says why the host refused a start', async () => {
+    serveRun();
+    vi.mocked(startBrief).mockResolvedValue({
+      refusal: { reason: 'project-archived' },
+      state: 'refused',
+    });
+    await renderTab();
+
+    await userEvent.click(await refreshButton());
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'An archived project gets no brief.',
+    );
+  });
+
+  it('offers Refresh where there is no brief yet', async () => {
+    serveBrief(null);
+    serveRun();
+    await renderTab();
+
+    await expect(
+      screen.findByText('The first brief is written tomorrow morning. Refresh writes one now.'),
+    ).resolves.toBeDefined();
+  });
+
+  it('keeps the first-brief line but drops the Refresh promise while the writer is unavailable', async () => {
+    serveBrief(null);
+    vi.mocked(briefRun).mockResolvedValue({ reason: 'disconnected', state: 'unavailable' });
+    await renderTab();
+
+    await screen.findByText('The first brief is written tomorrow morning.');
+    expect(screen.queryByText(/Refresh writes one now/)).toBeNull();
+  });
+
+  it('names why a held Refresh waits', async () => {
+    serveBrief(null);
+    vi.mocked(briefRun).mockResolvedValue({ reason: 'disconnected', state: 'unavailable' });
+    await renderTab();
+
+    const refresh = await refreshButton();
+    expect(refresh).toHaveAccessibleDescription(
+      'The host’s agent token was refused, so no brief can be written now.',
+    );
+  });
+
+  it('lets the status line speak while the first brief is being written', async () => {
+    serveBrief(null);
+    serveRun({
+      latest: briefRunView({
+        endedAt: null,
+        outcome: null,
+        startedAt: new Date(),
+        state: 'running',
+      }),
+    });
+    await renderTab();
+
+    await screen.findByText('Writing a new brief, started just now.');
+    expect(screen.queryByText(/tomorrow morning/)).toBeNull();
+    expect(screen.queryByText(/Refresh writes one now/)).toBeNull();
   });
 });

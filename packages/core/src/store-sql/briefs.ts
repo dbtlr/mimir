@@ -11,6 +11,7 @@ import { insertBatched } from './batch';
 import { countBriefChanges } from './brief-changes';
 import { loadCitedRecords } from './brief-records';
 import type { StoreDialect } from './dialect';
+import { loadBriefDueProjects } from './project-activity';
 import type { BriefTable, DB, Executor } from './schema';
 
 /**
@@ -55,6 +56,7 @@ export function createSqlBriefStore(db: Kysely<DB>, dialect: StoreDialect): Brie
   return {
     changes: (project, window) => countBriefChanges(db, dialect, project, window),
     cited: (ids) => loadCitedRecords(db, dialect, ids),
+    due: () => loadBriefDueProjects(db, dialect),
     inbox: () =>
       dialect.snapshot(db, async (tx) => {
         // The newest brief with pieces is the project's inbox candidate: an

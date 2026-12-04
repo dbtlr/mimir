@@ -316,6 +316,13 @@ export type RunTable = {
   outcome: string | null;
 };
 
+/** One day the daily brief's schedule ran its pass (MMR-871), keyed by the operator's local date. */
+export type BriefSchedulePassTable = {
+  day: string;
+  runner: string;
+  claimed_at: string;
+};
+
 /** A delivery (MMR-676): one attempt at a phase, keyed by its `KEY-dN` stem. */
 export type DeliveryTable = {
   id: string;
@@ -373,6 +380,7 @@ export type ChecklistItemTable = {
 
 export type DB = {
   brief: BriefTable;
+  brief_schedule_pass: BriefSchedulePassTable;
   checklist_item: ChecklistItemTable;
   decision: DecisionTable;
   decision_task: { decision_id: string; task: string };

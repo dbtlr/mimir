@@ -658,6 +658,7 @@ test('an agent run that grooms a task to needs answers is another actor, so the 
           return { branch: 'main', commit: 'abc123', directory, fresh: true, ok: true };
         },
       },
+      briefSchedule: false,
     },
     env: {
       MIMIR_AGENT_TOKEN_FILE: tokenFile,
@@ -686,6 +687,50 @@ test('an agent run that grooms a task to needs answers is another actor, so the 
         kind: 'task_needs_answers',
       }),
     ]);
+  } finally {
+    await host.close();
+  }
+});
+
+/** A writer that ends without an answer: its run fails and saves nothing. */
+async function* silentRun(): AsyncGenerator<SDKMessage> {}
+const silentQuery: RunQuery = () => silentRun();
+
+test('a host with agent runs set up runs the morning brief pass it missed when it starts', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mimir-host-brief-schedule-'));
+  roots.push(root);
+  const tokenFile = join(root, 'token');
+  await writeFile(tokenFile, 'sk-ant-oat01-test\n');
+  const setup = await openHost(await readHostConfig({ MIMIR_DATA_DIR: root }), WINDOW_VERSION);
+  await setup.engine.create({ key: 'BRF', name: 'Briefed', type: 'project' });
+  await setup.engine.updateProject({ briefed: true, id: 'BRF' });
+  await setup.close();
+  // The hour is midnight, so whatever the time, today's pass is due at boot.
+  const host = await openHost(
+    await readHostConfig({
+      MIMIR_AGENT_BRIEF_HOUR: '00:00',
+      MIMIR_AGENT_TOKEN_FILE: tokenFile,
+      MIMIR_DATA_DIR: root,
+      MIMIR_HOSTS: 'github.com',
+    }),
+    WINDOW_VERSION,
+    () => {},
+    { agentRuntime: { query: silentQuery } },
+  );
+  try {
+    let run = await host.runs.latestBrief('BRF');
+    for (const deadline = Date.now() + 2000; Date.now() < deadline; await Bun.sleep(10)) {
+      run = await host.runs.latestBrief('BRF');
+      if (run !== undefined && run.state !== 'running') {
+        break;
+      }
+    }
+    expect(run).toMatchObject({
+      kind: 'brief',
+      project: 'BRF',
+      state: 'failed',
+      trigger: 'schedule',
+    });
   } finally {
     await host.close();
   }
