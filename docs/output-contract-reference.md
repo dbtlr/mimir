@@ -625,6 +625,25 @@ MCP dates are ISO instants. Overview adds `provisionalDecisions` in Engine and
 decision in the project, without cap filters. Records render the count with a
 `mimir decisions` follow-up command.
 
+## Briefs
+
+`get KEY-bN` ([ADR 0048](decisions/0048-the-daily-brief.md)) returns one saved
+daily brief: id, project_key, seq, model, page_read_at, saved_at, read_at, and
+pieces. `read_at` is null while the brief is unread. Each piece carries title,
+theme, brief, action_statement, action_prompt, and related_records; both action
+fields are null when a piece only asks for attention. Pieces read in the order
+the writer returned them. Records output prints the facts one per line, with
+instants in the caller's zone and a null `read_at` left out, then the numbered
+pieces; `json` and `jsonl` print the record with ISO-8601 UTC instants; `ids`
+prints the id. An unknown id, or a brief of an archived project, refuses as
+`not_found`. Every other verb refuses a `KEY-bN` id as a validation error that
+names `get`. A brief cannot be cited in another brief.
+
+The Engine reads and writes briefs through `getBrief`, `latestBrief`,
+`markBriefRead`, and `saveBrief`, which the host's brief run calls; the CLI and
+MCP have no verb for them. The console's inbox is `console.briefInbox`. Engine
+dates are `Date` values; CLI and MCP dates are ISO instants.
+
 ## Checklist items
 
 `item add`, `item check`, and `item drop` ([ADR 0044](decisions/0044-checklist-items.md))

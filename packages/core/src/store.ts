@@ -15,6 +15,7 @@ import type {
 import type { ArtifactStore } from './artifacts/store';
 import type { BodySectionStore, NextFacet } from './body-sections/store';
 import type { ChecklistSettle, ChecklistStore, NewChecklistItem } from './checklist/store';
+import type { BriefStore } from './daily-brief/store';
 import type { DecisionStore } from './decisions/store';
 import type { StoredDelivery, DeliveryStore } from './deliveries/store';
 import type { ImportOptions, ImportReport, StoreExport } from './export';
@@ -401,6 +402,8 @@ export type Store = {
    */
   readonly deliveries: DeliveryStore;
   readonly decisions: DecisionStore;
+  /** The daily brief slice (MMR-864, ADR 0048) — project-anchored, keyed by `KEY-bN`. */
+  readonly briefs: BriefStore;
   /** The read side of a task's checklist items (ADR 0044). */
   readonly checklist: ChecklistStore;
 

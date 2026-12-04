@@ -2,8 +2,9 @@
  * The record `get` reads, and the text of its views, which the writes that
  * echo an artifact, a seed, or a delivery print as well.
  */
-import type { ArtifactDetail, DecisionView, NodeView, SeedView } from '@mimir/contract';
+import type { ArtifactDetail, BriefView, DecisionView, NodeView, SeedView } from '@mimir/contract';
 
+import { renderBrief } from './briefs';
 import { renderDecision } from './decisions';
 import { renderDelivery, renderDeliverySince } from './deliveries';
 import type { DeliveryFeed, DeliveryShown } from './deliveries';
@@ -17,6 +18,7 @@ export type GetValue = { presentation: Presentation; wire: Record<string, unknow
   | { kind: 'artifact'; artifact: ArtifactDetail }
   | { kind: 'seed'; seed: SeedView }
   | { kind: 'decision'; decision: DecisionView }
+  | { kind: 'brief'; brief: BriefView }
   | { kind: 'delivery'; delivery: DeliveryShown; feed?: DeliveryFeed }
 );
 
@@ -29,6 +31,9 @@ function deliveryText(value: Extract<GetValue, { kind: 'delivery' }>): string {
 
 /** The styled `records` text of a record `get` read. */
 export function recordsOf(value: Readonly<GetValue>): string {
+  if (value.kind === 'brief') {
+    return renderBrief(value.brief, value.presentation);
+  }
   if (value.kind === 'decision') {
     return renderDecision(value.decision, value.presentation);
   }
@@ -51,6 +56,9 @@ export function recordsOf(value: Readonly<GetValue>): string {
 
 /** A seed has no table of its own: its `table` is its record. */
 export function tableOf(value: Readonly<GetValue>): string {
+  if (value.kind === 'brief') {
+    return renderBrief(value.brief, value.presentation);
+  }
   if (value.kind === 'decision') {
     return renderDecision(value.decision, value.presentation);
   }
@@ -69,6 +77,9 @@ export function tableOf(value: Readonly<GetValue>): string {
 
 /** The id the `ids` view prints for a record. */
 export function idOf(value: Readonly<GetValue>): string {
+  if (value.kind === 'brief') {
+    return value.brief.id;
+  }
   if (value.kind === 'decision') {
     return value.decision.id;
   }

@@ -12,6 +12,7 @@ import type { SuppliedInputs } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import {
+  BRIEF_HINT,
   encodeDecision,
   encodeDelivery,
   intentEncoders,
@@ -513,6 +514,9 @@ export function updateCommand(ports: Ports) {
       .action(async ({ args, host, options, out, supplied }) => {
         const presentation = presentationOf(host, options.ascii);
         const kind = ports.grammar.idKind(args.id);
+        if (kind === 'brief') {
+          throw new MimirError('validation', `${args.id} is a brief`, BRIEF_HINT);
+        }
         if (kind === 'decision') {
           const allowed = new Set([
             'task',

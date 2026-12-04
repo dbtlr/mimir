@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect } from 'bun:test';
 
-import type { Scratchpad } from '@mimir/contract';
+import type { BriefPiece, Scratchpad } from '@mimir/contract';
 
 import { createInitiative, createPhase, createProject, createTask } from '../create';
 import { MimirError } from '../errors';
@@ -290,6 +290,52 @@ export async function seedWorkingSet(store: Store): Promise<void> {
   // transition is the project-keyed `## History` row the export must carry.
   // An archived project keeps its brief switch (MMR-863).
   await updateProject(store, 'OPS', { briefed: true });
+
+  // Briefs (ADR 0048, MMR-864): MMR holds an unread brief with pieces (one with
+  // an action pair, one without), a read empty one, and a read one; OPS holds one
+  // unread brief. Saved before OPS is archived, which refuses further writes.
+  const briefPiece: BriefPiece = {
+    action_prompt: null,
+    action_statement: null,
+    brief: 'The export landed.',
+    related_records: ['MMR-1'],
+    theme: 'momentum',
+    title: 'Export moved',
+  };
+  const briefAt = { model: 'writer-1', pageReadAt: '2026-09-03T08:00:00.000Z' };
+  await store.briefs.save({
+    ...briefAt,
+    pieces: [briefPiece],
+    project: 'MMR',
+    savedAt: '2026-09-03T08:05:00.000Z',
+  });
+  await store.briefs.markRead('MMR-b1', '2026-09-03T09:00:00.000Z');
+  await store.briefs.save({
+    ...briefAt,
+    pieces: [
+      briefPiece,
+      {
+        ...briefPiece,
+        action_prompt: 'Start it.',
+        action_statement: 'Start the import',
+        theme: 'next_direction',
+      },
+    ],
+    project: 'MMR',
+    savedAt: '2026-09-04T08:05:00.000Z',
+  });
+  await store.briefs.save({
+    ...briefAt,
+    pieces: [],
+    project: 'MMR',
+    savedAt: '2026-09-05T08:05:00.000Z',
+  });
+  await store.briefs.save({
+    ...briefAt,
+    pieces: [briefPiece],
+    project: 'OPS',
+    savedAt: '2026-09-04T08:00:00.000Z',
+  });
   await archiveProject(store, 'OPS');
 }
 

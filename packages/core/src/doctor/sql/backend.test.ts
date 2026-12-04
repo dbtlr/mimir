@@ -321,6 +321,43 @@ describe.each(arms)('$name', (arm) => {
     }
   });
 
+  test(`${arm.name}: a brief counter below its highest brief reports counter-behind`, async () => {
+    const f = await arm.make();
+    try {
+      await seedWorkingSet(f.store);
+      await sql.raw("UPDATE project SET last_brief_seq = 0 WHERE key = 'MMR'").execute(f.db);
+
+      const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'counter-behind');
+      expect(findings.map((item) => [item.evidence.kind, item.where])).toEqual([
+        ['brief', 'project · last_brief_seq'],
+      ]);
+    } finally {
+      await f.close();
+    }
+  });
+
+  test(`${arm.name}: a decision counter below its highest decision reports counter-behind`, async () => {
+    const f = await arm.make();
+    try {
+      await seedWorkingSet(f.store);
+      await new LocalEngine(f.store).decide({
+        class: 'other',
+        options: ['A', 'B'],
+        project: 'MMR',
+        question: 'Which?',
+        recommended: 1,
+      });
+      await sql.raw("UPDATE project SET last_decision_seq = 0 WHERE key = 'MMR'").execute(f.db);
+
+      const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'counter-behind');
+      expect(findings.map((item) => [item.evidence.kind, item.where])).toEqual([
+        ['decision', 'project · last_decision_seq'],
+      ]);
+    } finally {
+      await f.close();
+    }
+  });
+
   test(`${arm.name}: migration 0022 preserves existing decisions without details`, async () => {
     const f = await arm.make();
     try {
@@ -338,6 +375,9 @@ describe.each(arms)('$name', (arm) => {
         // 0025 adds this constraint by name; SQLite's rebuild of `runs` can run again as is.
         await sql.raw('ALTER TABLE runs DROP CONSTRAINT runs_groom_task_check').execute(f.db);
       }
+      // 0026 adds the brief table and its counter; the step cannot add them twice.
+      await sql.raw('DROP TABLE brief').execute(f.db);
+      await sql.raw('ALTER TABLE project DROP COLUMN last_brief_seq').execute(f.db);
       // 0025 adds this column; the step cannot add it twice.
       await sql.raw('ALTER TABLE project DROP COLUMN briefed').execute(f.db);
       await sql.raw('ALTER TABLE decision DROP COLUMN option_details').execute(f.db);
@@ -348,6 +388,7 @@ describe.each(arms)('$name', (arm) => {
           '0023_push_subscriptions',
           '0024_push_subscription_muted_kinds',
           '0025_brief_foundation',
+          '0026_brief_store',
         ],
         from: 21,
         to: SCHEMA_VERSION,
@@ -858,6 +899,33 @@ describe.each(arms)('$name', (arm) => {
           severity: 'warn',
           stem: 'MMR-a1',
         });
+      } finally {
+        await f.close();
+      }
+    },
+  );
+
+  testOnSqlite(
+    `${arm.name}: a malformed brief instant reports malformed-timestamp against the brief`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        await sql
+          .raw(
+            "UPDATE brief SET page_read_at = '', saved_at = '2026-09-03 08:05:00', read_at = 'x' WHERE id = 'MMR-b1'",
+          )
+          .execute(f.db);
+
+        const findings = byCode(
+          (await f.doctor.diagnose(undefined)).findings,
+          'malformed-timestamp',
+        );
+        expect(findings.map((item) => [item.stem, item.scopeKey, item.where])).toEqual([
+          ['MMR-b1', 'MMR', 'brief · page_read_at'],
+          ['MMR-b1', 'MMR', 'brief · saved_at'],
+          ['MMR-b1', 'MMR', 'brief · read_at'],
+        ]);
       } finally {
         await f.close();
       }

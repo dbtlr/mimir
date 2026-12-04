@@ -1,0 +1,48 @@
+import type { BriefPiece, BriefView } from '@mimir/contract';
+
+import { conflict } from '../errors';
+
+/** The refusal for a save to a project whose brief switch is off. */
+export function briefSwitchOff(key: string) {
+  return conflict(
+    `project ${key} has its brief switch off — no brief is saved`,
+    `turn it on first: mimir update ${key} --briefed`,
+  );
+}
+
+/** What a brief save takes: the run's project and model, the page time, and the writer's pieces. */
+export type SaveBriefInput = {
+  project: string;
+  model: string;
+  /** When the brief's packed page was read: an ISO-8601 UTC instant, not after the save. */
+  pageReadAt: string;
+  /** The save instant; the store's clock when absent. */
+  savedAt?: string;
+  pieces: readonly BriefPiece[];
+};
+
+/**
+ * The brief slice (MMR-864, ADR 0048): a project-anchored record with its own
+ * `KEY-bN` id, returned in the contract's serialized {@link BriefView}. Storage
+ * only: the content checks run before a save reaches it.
+ */
+export type BriefStore = {
+  /**
+   * Allocate the next brief and write it in one transaction. Refuses, in order:
+   * an unknown project (not found), an archived project and a project whose
+   * brief switch is off (conflicts), a page time after the save instant and an
+   * exhausted counter (validation). A brief with no pieces is saved read. Only
+   * the project's `last_brief_seq` is written, never its `updated_at`.
+   */
+  save: (input: SaveBriefInput) => Promise<BriefView>;
+  load: (id: string) => Promise<BriefView | null>;
+  /** The project's highest-sequence brief. */
+  latest: (project: string) => Promise<BriefView | null>;
+  /**
+   * For each active project, its newest brief that has pieces, while unread;
+   * newest saved first, ties by id.
+   */
+  inbox: () => Promise<BriefView[]>;
+  /** Set the read mark once (a second call changes nothing); refuses while the project is archived. */
+  markRead: (id: string, at?: string) => Promise<BriefView>;
+};

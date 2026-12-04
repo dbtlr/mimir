@@ -11,6 +11,7 @@ import { isMember } from '@mimir/helpers';
 import { hasRedundantWorker } from './assignment';
 import { checklistFaults } from './checklist/validate';
 import { cycleEdges } from './cycles';
+import { briefFaults } from './daily-brief/transfer';
 import { decisionFaults } from './decisions/validate';
 import { followUpFaults } from './deliveries/follow-up-validate';
 import { deliveryReferenceFault } from './deliveries/membership';
@@ -189,6 +190,7 @@ function assertReferences(document: StoreExport): void {
   const nodes = new Map(document.nodes.map((node) => [node.id, node]));
   const deliveryProjects = new Map(document.deliveries.map((d) => [d.id, d.project_key]));
   const faults: string[] = [
+    ...briefFaults(document),
     ...decisionFaults(document),
     ...followUpFaults(
       document.delivery_follow_ups,

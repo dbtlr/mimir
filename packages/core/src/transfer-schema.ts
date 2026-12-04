@@ -1,4 +1,5 @@
 import {
+  briefRecordSchema,
   checklistRecordSchema,
   deliveryFindingRecordSchema,
   decisionViewSchema,
@@ -92,6 +93,8 @@ export const transferSchema = z.object({
       stem: text,
     }),
   ),
+  // Absent before version 17 (MMR-864).
+  briefs: z.array(briefRecordSchema).default([]),
   checklist_items: z.array(checklistRecordSchema).default([]),
   decisions: z
     .array(
@@ -183,6 +186,7 @@ export const transferSchema = z.object({
         briefed: z.boolean().optional(),
         counters: z.object({
           artifact: integer,
+          brief: integer.nonnegative().default(0),
           decision: integer.nonnegative().default(0),
           delivery: integer.nonnegative().default(0),
           node: integer,
@@ -226,6 +230,7 @@ export const transferSchema = z.object({
       z.literal(13),
       z.literal(14),
       z.literal(15),
+      z.literal(16),
       z.literal(STORE_EXPORT_SCHEMA_VERSION),
     ])
     .transform((): typeof STORE_EXPORT_SCHEMA_VERSION => STORE_EXPORT_SCHEMA_VERSION),

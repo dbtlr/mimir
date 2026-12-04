@@ -38,6 +38,7 @@ import { statements as decisionOptionDetails } from './migrations/0022-decision-
 import { statements as pushSubscriptions } from './migrations/0023-push-subscriptions';
 import { statements as pushSubscriptionMutedKinds } from './migrations/0024-push-subscription-muted-kinds';
 import { statements as briefFoundation } from './migrations/0025-brief-foundation';
+import { statements as briefStore } from './migrations/0026-brief-store';
 import { serializable, snapshotRead } from './tx';
 
 /**
@@ -146,6 +147,7 @@ export const postgresDialect: StoreDialect = {
   hasSchemaVersionTable,
   instant: instantKey,
   isUniqueViolation,
+  jsonArrayLength: (value) => sql<number>`jsonb_array_length(${value})`,
   label: 'Postgres',
   // A transaction-scoped advisory lock: a second admission waits here until
   // the first commits or rolls back. Its SERIALIZABLE snapshot was taken at
@@ -182,6 +184,7 @@ export const postgresDialect: StoreDialect = {
     '0023_push_subscriptions': pushSubscriptions,
     '0024_push_subscription_muted_kinds': pushSubscriptionMutedKinds,
     '0025_brief_foundation': briefFoundation,
+    '0026_brief_store': briefStore,
   },
   // A shared store is migrated by the host that owns it when it starts, never as
   // a side effect of another binary opening it (ADR 0030, ADR 0035).

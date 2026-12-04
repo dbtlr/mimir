@@ -6,7 +6,7 @@
 import { Command } from '@loomcli/core';
 import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
-import { MimirError, intentEncoders, SEED_KIND_VALUES } from '@mimir/contract';
+import { BRIEF_HINT, MimirError, intentEncoders, SEED_KIND_VALUES } from '@mimir/contract';
 import type { SeedKind } from '@mimir/contract';
 
 import { MimirUsageError } from '../failures';
@@ -26,6 +26,9 @@ const boundOption = {
 /** The seed id `verb` takes, refused as usage when the token is not shaped like one. */
 function requireSeedId(ports: Ports, verb: string, token: string): string {
   const kind = ports.grammar.idKind(token);
+  if (kind === 'brief') {
+    throw new MimirError('validation', `${verb} does not apply to a brief: ${token}`, BRIEF_HINT);
+  }
   if (kind === 'decision' || kind === 'delivery') {
     throw new MimirError(
       'validation',

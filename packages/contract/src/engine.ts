@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { checklistSchemas } from './checklist';
+import { briefSchemas } from './daily-brief';
 import { decisionSchemas } from './decision';
 import { deliverySchemas } from './delivery';
 import { FACET_NAMES, LIST_FACET_NAMES } from './dto';
@@ -172,6 +173,7 @@ export const engineSchemas = {
   },
   ...deliverySchemas(project),
   ...decisionSchemas(project),
+  ...briefSchemas(project),
   ...checklistSchemas(),
   ...nodeWriteSchemas(project),
   ...seedScratchSchemas(project),

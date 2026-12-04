@@ -43,6 +43,7 @@ exit 0
 |       "stem": "MMR-3"
 |     }
 |   ],
+|   "briefs": [],
 |   "checklist_items": [],
 |   "decisions": [],
 |   "deliveries": [],
@@ -415,6 +416,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 1,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 8,
@@ -433,6 +435,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 0,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 3,
@@ -447,7 +450,7 @@ exit 0
 |       "updated_at": "2026-10-01T12:00:00.000Z"
 |     }
 |   ],
-|   "schema_version": 16,
+|   "schema_version": 17,
 |   "scratchpads": [],
 |   "seeds": [
 |     {
@@ -571,6 +574,7 @@ exit 0
 |       "stem": "MMR-3"
 |     }
 |   ],
+|   "briefs": [],
 |   "checklist_items": [],
 |   "decisions": [],
 |   "deliveries": [],
@@ -943,6 +947,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 1,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 8,
@@ -961,6 +966,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 0,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 3,
@@ -975,7 +981,7 @@ exit 0
 |       "updated_at": "2026-10-01T12:00:00.000Z"
 |     }
 |   ],
-|   "schema_version": 16,
+|   "schema_version": 17,
 |   "scratchpads": [],
 |   "seeds": [
 |     {
@@ -1099,6 +1105,7 @@ exit 0
 |       "stem": "MMR-3"
 |     }
 |   ],
+|   "briefs": [],
 |   "checklist_items": [],
 |   "decisions": [],
 |   "deliveries": [],
@@ -1471,6 +1478,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 1,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 8,
@@ -1489,6 +1497,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 0,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 3,
@@ -1503,7 +1512,7 @@ exit 0
 |       "updated_at": "2026-10-01T12:00:00.000Z"
 |     }
 |   ],
-|   "schema_version": 16,
+|   "schema_version": 17,
 |   "scratchpads": [],
 |   "seeds": [
 |     {
@@ -1627,6 +1636,7 @@ exit 0
 |       "stem": "MMR-3"
 |     }
 |   ],
+|   "briefs": [],
 |   "checklist_items": [],
 |   "decisions": [],
 |   "deliveries": [],
@@ -1999,6 +2009,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 1,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 8,
@@ -2017,6 +2028,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 0,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 3,
@@ -2031,7 +2043,7 @@ exit 0
 |       "updated_at": "2026-10-01T12:00:00.000Z"
 |     }
 |   ],
-|   "schema_version": 16,
+|   "schema_version": 17,
 |   "scratchpads": [],
 |   "seeds": [
 |     {
@@ -2155,6 +2167,7 @@ exit 0
 |       "stem": "MMR-3"
 |     }
 |   ],
+|   "briefs": [],
 |   "checklist_items": [],
 |   "decisions": [],
 |   "deliveries": [],
@@ -2527,6 +2540,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 1,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 8,
@@ -2545,6 +2559,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 0,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 3,
@@ -2559,7 +2574,7 @@ exit 0
 |       "updated_at": "2026-10-01T12:00:00.000Z"
 |     }
 |   ],
-|   "schema_version": 16,
+|   "schema_version": 17,
 |   "scratchpads": [],
 |   "seeds": [
 |     {
@@ -2641,7 +2656,7 @@ exit 0
 ### store export <file>
 exit 0
 --- stdout
-| {"artifacts":1,"nodes":11,"projects":2,"scratchpads":0,"seeds":1,"exported_at":"2026-01-01T00:00:00.000Z","path":"<dir>/a.json","schema_version":16}
+| {"artifacts":1,"nodes":11,"projects":2,"scratchpads":0,"seeds":1,"exported_at":"2026-01-01T00:00:00.000Z","path":"<dir>/a.json","schema_version":17}
 --- file
 | {
 |   "annotations": [
@@ -2685,6 +2700,7 @@ exit 0
 |       "stem": "MMR-3"
 |     }
 |   ],
+|   "briefs": [],
 |   "checklist_items": [],
 |   "decisions": [],
 |   "deliveries": [],
@@ -3057,6 +3073,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 1,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 8,
@@ -3075,6 +3092,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 0,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 3,
@@ -3089,7 +3107,7 @@ exit 0
 |       "updated_at": "2026-10-01T12:00:00.000Z"
 |     }
 |   ],
-|   "schema_version": 16,
+|   "schema_version": 17,
 |   "scratchpads": [],
 |   "seeds": [
 |     {
@@ -3215,6 +3233,7 @@ exit 0
 |       "stem": "MMR-3"
 |     }
 |   ],
+|   "briefs": [],
 |   "checklist_items": [],
 |   "decisions": [],
 |   "deliveries": [],
@@ -3587,6 +3606,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 1,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 8,
@@ -3605,6 +3625,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 0,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 3,
@@ -3619,7 +3640,7 @@ exit 0
 |       "updated_at": "2026-10-01T12:00:00.000Z"
 |     }
 |   ],
-|   "schema_version": 16,
+|   "schema_version": 17,
 |   "scratchpads": [],
 |   "seeds": [
 |     {
@@ -3745,6 +3766,7 @@ exit 0
 |       "stem": "MMR-3"
 |     }
 |   ],
+|   "briefs": [],
 |   "checklist_items": [],
 |   "decisions": [],
 |   "deliveries": [],
@@ -4117,6 +4139,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 1,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 8,
@@ -4135,6 +4158,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 0,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 3,
@@ -4149,7 +4173,7 @@ exit 0
 |       "updated_at": "2026-10-01T12:00:00.000Z"
 |     }
 |   ],
-|   "schema_version": 16,
+|   "schema_version": 17,
 |   "scratchpads": [],
 |   "seeds": [
 |     {
@@ -4275,6 +4299,7 @@ exit 0
 |       "stem": "MMR-3"
 |     }
 |   ],
+|   "briefs": [],
 |   "checklist_items": [],
 |   "decisions": [],
 |   "deliveries": [],
@@ -4647,6 +4672,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 1,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 8,
@@ -4665,6 +4691,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 0,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 3,
@@ -4679,7 +4706,7 @@ exit 0
 |       "updated_at": "2026-10-01T12:00:00.000Z"
 |     }
 |   ],
-|   "schema_version": 16,
+|   "schema_version": 17,
 |   "scratchpads": [],
 |   "seeds": [
 |     {
@@ -4761,7 +4788,7 @@ exit 0
 ### store export <file> -f json
 exit 0
 --- stdout
-| {"artifacts":1,"nodes":11,"projects":2,"scratchpads":0,"seeds":1,"exported_at":"2026-01-01T00:00:00.000Z","path":"<dir>/e.json","schema_version":16}
+| {"artifacts":1,"nodes":11,"projects":2,"scratchpads":0,"seeds":1,"exported_at":"2026-01-01T00:00:00.000Z","path":"<dir>/e.json","schema_version":17}
 --- file
 | {
 |   "annotations": [
@@ -4805,6 +4832,7 @@ exit 0
 |       "stem": "MMR-3"
 |     }
 |   ],
+|   "briefs": [],
 |   "checklist_items": [],
 |   "decisions": [],
 |   "deliveries": [],
@@ -5177,6 +5205,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 1,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 8,
@@ -5195,6 +5224,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 0,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 3,
@@ -5209,7 +5239,7 @@ exit 0
 |       "updated_at": "2026-10-01T12:00:00.000Z"
 |     }
 |   ],
-|   "schema_version": 16,
+|   "schema_version": 17,
 |   "scratchpads": [],
 |   "seeds": [
 |     {
@@ -5291,7 +5321,7 @@ exit 0
 ### store export <file> -f jsonl
 exit 0
 --- stdout
-| {"artifacts":1,"nodes":11,"projects":2,"scratchpads":0,"seeds":1,"exported_at":"2026-01-01T00:00:00.000Z","path":"<dir>/f.json","schema_version":16}
+| {"artifacts":1,"nodes":11,"projects":2,"scratchpads":0,"seeds":1,"exported_at":"2026-01-01T00:00:00.000Z","path":"<dir>/f.json","schema_version":17}
 --- file
 | {
 |   "annotations": [
@@ -5335,6 +5365,7 @@ exit 0
 |       "stem": "MMR-3"
 |     }
 |   ],
+|   "briefs": [],
 |   "checklist_items": [],
 |   "decisions": [],
 |   "deliveries": [],
@@ -5707,6 +5738,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 1,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 8,
@@ -5725,6 +5757,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 0,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 3,
@@ -5739,7 +5772,7 @@ exit 0
 |       "updated_at": "2026-10-01T12:00:00.000Z"
 |     }
 |   ],
-|   "schema_version": 16,
+|   "schema_version": 17,
 |   "scratchpads": [],
 |   "seeds": [
 |     {
@@ -6036,7 +6069,7 @@ exit 1
 | {
 |   "code": "validation",
 |   "hints": [
-|     "this binary reads schema versions 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16"
+|     "this binary reads schema versions 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17"
 |   ],
 |   "message": "unsupported transfer document schema version 99"
 | }
@@ -6048,7 +6081,7 @@ exit 1
 | {
 |   "code": "validation",
 |   "hints": [
-|     "this binary reads schema versions 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16"
+|     "this binary reads schema versions 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17"
 |   ],
 |   "message": "unsupported transfer document schema version 99"
 | }
@@ -6128,6 +6161,7 @@ exit 0
 |       "stem": "MMR-3"
 |     }
 |   ],
+|   "briefs": [],
 |   "checklist_items": [],
 |   "decisions": [],
 |   "deliveries": [],
@@ -6500,6 +6534,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 1,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 8,
@@ -6518,6 +6553,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 0,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 3,
@@ -6532,7 +6568,7 @@ exit 0
 |       "updated_at": "2026-10-01T12:00:00.000Z"
 |     }
 |   ],
-|   "schema_version": 16,
+|   "schema_version": 17,
 |   "scratchpads": [],
 |   "seeds": [
 |     {
@@ -6673,6 +6709,7 @@ exit 0
 |       "stem": "MMR-3"
 |     }
 |   ],
+|   "briefs": [],
 |   "checklist_items": [],
 |   "decisions": [],
 |   "deliveries": [],
@@ -7045,6 +7082,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 1,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 8,
@@ -7063,6 +7101,7 @@ exit 0
 |       "briefed": false,
 |       "counters": {
 |         "artifact": 0,
+|         "brief": 0,
 |         "decision": 0,
 |         "delivery": 0,
 |         "node": 3,
@@ -7077,7 +7116,7 @@ exit 0
 |       "updated_at": "2026-10-01T12:00:00.000Z"
 |     }
 |   ],
-|   "schema_version": 16,
+|   "schema_version": 17,
 |   "scratchpads": [],
 |   "seeds": [
 |     {

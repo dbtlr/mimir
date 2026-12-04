@@ -6,7 +6,7 @@
  * old CLI's words.
  */
 import type { Content } from '@loomcli/core';
-import { blankProse, MimirError, projectNotFound } from '@mimir/contract';
+import { BRIEF_HINT, blankProse, MimirError, projectNotFound } from '@mimir/contract';
 import type { ClearOnlyProse } from '@mimir/contract';
 
 import { MimirUsageError } from './failures';
@@ -46,6 +46,9 @@ export function nodeToken(
       `${token} is a decision, not a ${expected}`,
       'use get, update, confirm, or overturn; decide records a new decision',
     );
+  }
+  if (kind === 'brief') {
+    throw new MimirError('validation', `${token} is a brief, not a ${expected}`, BRIEF_HINT);
   }
   if (kind === 'project') {
     throw new MimirError('validation', `${token} is a project, not a ${expected}`);

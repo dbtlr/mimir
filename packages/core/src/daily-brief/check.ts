@@ -10,7 +10,7 @@ import type { Store } from '../store';
 import { checkBrief, idsToResolve, readBrief } from './validate';
 import type { BriefValidation } from './validate';
 
-type RecordIdentity = Exclude<Identity, { kind: 'project' }>;
+type RecordIdentity = Exclude<Identity, { kind: 'project' | 'brief' }>;
 type OfKind<K extends RecordIdentity['kind']> = Extract<RecordIdentity, { kind: K }>;
 
 /**

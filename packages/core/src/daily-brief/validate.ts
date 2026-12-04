@@ -62,13 +62,11 @@ export type BriefContext = {
   resolvable: ReadonlySet<string>;
 };
 
-// `b` is the brief id form `KEY-bN`, which the id grammar in ../ids does not hold yet.
-const ID_LETTERS = [...Object.values(RECORD_ID_LETTERS), 'b'].join('');
+const ID_LETTERS = Object.values(RECORD_ID_LETTERS).join('');
 const ID_IN_TEXT = new RegExp(
   `(?<![\\p{L}\\p{N}])(${ID_KEY_SOURCE})-[${ID_LETTERS}]?\\d+(?![\\p{L}\\p{N}])`,
   'gu',
 );
-const BRIEF_ID = new RegExp(`^${ID_KEY_SOURCE}-b\\d+$`);
 
 /** Characters a reader cannot see that `trim` keeps: zero-width spaces and joiners, and control characters. */
 const INVISIBLE = /\u200B|\u200C|\u200D|\u2060|\uFEFF|\p{Cc}/gu;
@@ -91,11 +89,8 @@ export function recordIdsIn(text: string, projectKeys: ReadonlySet<string>): str
 
 /** Can the id be cited? Any rendered record id, but not a bare project key or a brief id. */
 export function isCitableId(id: string): boolean {
-  if (BRIEF_ID.test(id)) {
-    return false;
-  }
   const identity = parseIdentity(id);
-  return identity !== null && identity.kind !== 'project';
+  return identity !== null && identity.kind !== 'project' && identity.kind !== 'brief';
 }
 
 /** What the checks read of a piece: every field but its theme, which the parse judges. */

@@ -50,7 +50,16 @@ const SEED_VARIANT: Readonly<Record<string, readonly string[]>> = {
 const SURFACES: readonly Surface[] = [
   // Reads.
   same('artifacts'),
-  same('get', 'getNode', 'getArtifact', 'getSeed', 'getDelivery', 'deliverySince', 'getDecision'),
+  same(
+    'get',
+    'getNode',
+    'getArtifact',
+    'getSeed',
+    'getDelivery',
+    'deliverySince',
+    'getDecision',
+    'getBrief',
+  ),
   same('decide'),
   same('confirm'),
   same('overturn'),
@@ -158,8 +167,13 @@ test('every claimed CLI command and MCP tool is registered and runs through exis
   }
 });
 
-// The host serves this read for its brief run, and a development command prints it. It has no CLI command or MCP tool.
-const ENGINE_ONLY_METHODS = ['packedPage'] satisfies (keyof typeof engineSchemas)[];
+// The host serves the packed page and runs the daily brief's save, latest, and read mark (ADR 0048). None has a CLI command or MCP tool; `get KEY-bN` reads a brief.
+const ENGINE_ONLY_METHODS = [
+  'packedPage',
+  'latestBrief',
+  'markBriefRead',
+  'saveBrief',
+] satisfies (keyof typeof engineSchemas)[];
 
 /** Spelling-blind form, so `node_work`, `nodeWork`, and `node-work` compare equal. */
 const flatName = (name: string): string => name.replaceAll(/[^a-z]/gi, '').toLowerCase();

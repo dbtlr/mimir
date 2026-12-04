@@ -9,6 +9,7 @@ import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import {
+  BRIEF_HINT,
   DELIVERY_OP_FACTS,
   encodeDelivery,
   HANDLE_FIELD_ARGS,
@@ -373,6 +374,9 @@ async function runVerb(ports: Ports, call: Invocation): Promise<LifecycleEcho> {
       `${call.id} is a decision`,
       'use get, update, confirm, or overturn; decide records a new decision',
     );
+  }
+  if (ports.grammar.idKind(call.id) === 'brief') {
+    throw new MimirError('validation', `${call.id} is a brief`, BRIEF_HINT);
   }
   if (ports.grammar.idKind(call.id) === 'delivery') {
     refuseDeliverySubject(call.verb, call.id);

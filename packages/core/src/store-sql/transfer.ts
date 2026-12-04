@@ -27,6 +27,7 @@ import { parseTransferDocument } from '../transfer-validate';
 import { exportArtifacts, insertExportedArtifacts } from './artifacts';
 import { inLists, insertBatched, pairKey } from './batch';
 import { createSqlBodySectionStore } from './body-sections';
+import { exportBriefs, insertExportedBriefs } from './briefs';
 import { exportChecklist, insertExportedChecklist } from './checklist';
 import { exportDecisions, insertExportedDecisions } from './decisions';
 import {
@@ -104,6 +105,7 @@ export async function exportSqlStore(ex: Executor, dialect: StoreDialect): Promi
       'last_seed_seq',
       'last_delivery_seq',
       'last_decision_seq',
+      'last_brief_seq',
     ])
     .execute();
   const countersByKey = new Map(counters.map((row) => [row.key, row]));
@@ -161,6 +163,7 @@ export async function exportSqlStore(ex: Executor, dialect: StoreDialect): Promi
       briefed: project.briefed,
       counters: {
         artifact: row?.last_artifact_seq ?? 0,
+        brief: row?.last_brief_seq ?? 0,
         decision: row?.last_decision_seq ?? 0,
         delivery: row?.last_delivery_seq ?? 0,
         node: row?.last_seq ?? 0,
@@ -180,6 +183,7 @@ export async function exportSqlStore(ex: Executor, dialect: StoreDialect): Promi
     annotations,
     artifacts: await exportArtifacts(ex, dialect),
     bodySections,
+    briefs: await exportBriefs(ex, dialect),
     checklist_items: await exportChecklist(ex),
     decisions: await exportDecisions(ex, dialect),
     deliveries: await exportDeliveries(ex, dialect),
@@ -274,6 +278,7 @@ type Bundles = {
   seeds: Map<string, unknown>;
   deliveries: Map<string, unknown>;
   decisions: Map<string, unknown>;
+  briefs: Map<string, unknown>;
   scratchpads: Map<string, unknown>;
 };
 
@@ -351,6 +356,7 @@ function bundlesOf(
   const history = groupBy(document.transitions, (row) => row.node_id ?? row.project_id ?? '');
   const bundles: Bundles = {
     artifacts: new Map(),
+    briefs: new Map(document.briefs.map((row) => [row.id, row])),
     // A document may list a decision's links in any order; the store reads them in
     // task-sequence order, so compare them that way.
     decisions: new Map(
@@ -622,6 +628,7 @@ async function applyImport(
         description: project.description,
         key: project.key,
         last_artifact_seq: counters.artifact,
+        last_brief_seq: counters.brief,
         last_decision_seq: counters.decision,
         last_delivery_seq: counters.delivery,
         last_seed_seq: counters.seed,
@@ -753,6 +760,12 @@ async function applyImport(
     dialect,
     document.decisions.filter((decision) => settle('decisions', decision.id)),
   );
+  // After projects, which a brief references.
+  await insertExportedBriefs(
+    tx,
+    dialect,
+    document.briefs.filter((brief) => settle('briefs', brief.id)),
+  );
 
   // The references wait for their deliveries; restore them one statement per
   // delivery and id chunk, not one round trip per task (MMR-380's batching rule).
@@ -797,6 +810,7 @@ type CarriedSequences = {
   seed: ReadonlyMap<string, number>;
   delivery: ReadonlyMap<string, number>;
   decision: ReadonlyMap<string, number>;
+  brief: ReadonlyMap<string, number>;
 };
 
 function raise(highest: Map<string, number>, key: string, seq: number): void {
@@ -824,7 +838,11 @@ function carriedSequences(document: StoreExport): CarriedSequences {
   for (const row of document.decisions) {
     raise(decision, row.project_key, row.seq);
   }
-  return { artifact, decision, delivery, node, seed };
+  const brief = new Map<string, number>();
+  for (const row of document.briefs) {
+    raise(brief, row.project_key, row.seq);
+  }
+  return { artifact, brief, decision, delivery, node, seed };
 }
 
 /**
@@ -841,9 +859,17 @@ function carriedSequences(document: StoreExport): CarriedSequences {
 function importedCounters(
   carried: CarriedSequences,
   project: ExportedProject,
-): { artifact: number; node: number; seed: number; delivery: number; decision: number } {
+): {
+  artifact: number;
+  node: number;
+  seed: number;
+  delivery: number;
+  decision: number;
+  brief: number;
+} {
   return {
     artifact: Math.max(project.counters.artifact, carried.artifact.get(project.key) ?? 0),
+    brief: Math.max(project.counters.brief, carried.brief.get(project.key) ?? 0),
     decision: Math.max(project.counters.decision, carried.decision.get(project.key) ?? 0),
     delivery: Math.max(project.counters.delivery, carried.delivery.get(project.key) ?? 0),
     node: Math.max(project.counters.node, carried.node.get(project.key) ?? 0),
@@ -856,6 +882,7 @@ const EMPTY_COLLECTIONS = {
   annotations: [],
   artifacts: [],
   bodySections: [],
+  briefs: [],
   checklist_items: [],
   decisions: [],
   deliveries: [],
@@ -878,7 +905,14 @@ const EMPTY_COLLECTIONS = {
 async function raiseCounters(
   tx: Transaction<DB>,
   key: string,
-  counters: { artifact: number; node: number; seed: number; delivery: number; decision: number },
+  counters: {
+    artifact: number;
+    node: number;
+    seed: number;
+    delivery: number;
+    decision: number;
+    brief: number;
+  },
 ): Promise<void> {
   await tx
     .updateTable('project')
@@ -889,12 +923,14 @@ async function raiseCounters(
           | 'last_seed_seq'
           | 'last_seq'
           | 'last_delivery_seq'
-          | 'last_decision_seq',
+          | 'last_decision_seq'
+          | 'last_brief_seq',
         floor: number,
       ): Expression<number> =>
         eb.case().when(column, '<', floor).then(floor).else(eb.ref(column)).end();
       return {
         last_artifact_seq: atLeast('last_artifact_seq', counters.artifact),
+        last_brief_seq: atLeast('last_brief_seq', counters.brief),
         last_decision_seq: atLeast('last_decision_seq', counters.decision),
         last_delivery_seq: atLeast('last_delivery_seq', counters.delivery),
         last_seed_seq: atLeast('last_seed_seq', counters.seed),

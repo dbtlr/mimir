@@ -208,7 +208,8 @@ boundary that produced none skips it rather than inventing one.
 
 - Ids share one grammar: a project is `KEY` (`MMR`); a task, phase, or
   initiative is `KEY-seq` (`MMR-16`); an artifact is `KEY-a3`; a seed is
-  `KEY-s3`; a delivery is `KEY-d1`. A Scratchpad is a UUID that only the
+  `KEY-s3`; a delivery is `KEY-d1`; a decision is `KEY-q1`; a daily brief is
+  `KEY-b1`, read with `mimir get KEY-b1` and refused by every other verb. A Scratchpad is a UUID that only the
   `scratch` subcommands take.
 - Work-state verbs are flat (`mimir done MMR-16`, `mimir resolve MMR-s3 <reason>`).
   Scratchpad operations group under `mimir scratch`, a task's checklist under

@@ -193,12 +193,14 @@ async function checkDanglingEdge(db: Kysely<DB>): Promise<DoctorFinding[]> {
   });
 }
 
-/** The four per-project sequence counters, and the column each allocates for. */
+/** The per-project sequence counters, and the column each allocates for. */
 const COUNTERS = [
   { column: 'last_seq', highest: 'node_max', kind: 'node' },
   { column: 'last_artifact_seq', highest: 'artifact_max', kind: 'artifact' },
   { column: 'last_seed_seq', highest: 'seed_max', kind: 'seed' },
   { column: 'last_delivery_seq', highest: 'delivery_max', kind: 'delivery' },
+  { column: 'last_brief_seq', highest: 'brief_max', kind: 'brief' },
+  { column: 'last_decision_seq', highest: 'decision_max', kind: 'decision' },
 ] as const;
 
 /**
@@ -214,17 +216,23 @@ async function checkCounterBehind(db: Kysely<DB>): Promise<DoctorFinding[]> {
     last_artifact_seq: number;
     last_seed_seq: number;
     last_delivery_seq: number;
+    last_brief_seq: number;
+    last_decision_seq: number;
     node_max: number;
     artifact_max: number;
     seed_max: number;
     delivery_max: number;
+    brief_max: number;
+    decision_max: number;
   }>`
     select p.key,
-           p.last_seq, p.last_artifact_seq, p.last_seed_seq, p.last_delivery_seq,
+           p.last_seq, p.last_artifact_seq, p.last_seed_seq, p.last_delivery_seq, p.last_brief_seq, p.last_decision_seq,
            (select coalesce(max(seq), 0) from node     where project_key = p.key) as node_max,
            (select coalesce(max(seq), 0) from artifact where project_key = p.key) as artifact_max,
            (select coalesce(max(seq), 0) from seed     where project_key = p.key) as seed_max,
-           (select coalesce(max(seq), 0) from delivery where project_key = p.key) as delivery_max
+           (select coalesce(max(seq), 0) from delivery where project_key = p.key) as delivery_max,
+           (select coalesce(max(seq), 0) from brief    where project_key = p.key) as brief_max,
+           (select coalesce(max(seq), 0) from decision where project_key = p.key) as decision_max
       from project p
      order by p.key
   `.execute(db);
@@ -358,6 +366,7 @@ const TIMESTAMP_COLUMNS = [
   { columns: ['at'], key: 'id', stem: 'seed_id', table: 'seed_history' },
   { columns: ['created_at', 'updated_at'], key: 'id', stem: 'id', table: 'delivery' },
   { columns: ['at'], key: 'id', stem: 'delivery_id', table: 'delivery_history' },
+  { columns: ['page_read_at', 'saved_at', 'read_at'], key: 'id', stem: 'id', table: 'brief' },
   {
     columns: ['created_at', 'updated_at', 'freezing_at'],
     key: 'id',

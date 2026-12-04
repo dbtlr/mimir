@@ -94,6 +94,7 @@ test('opening a new file creates it, migrates it, and puts it in WAL mode', asyn
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
         '0025_brief_foundation',
+        '0026_brief_store',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -158,6 +159,7 @@ test('0002_grooming upgrades a version-1 store: tasks not_groomed, containers NU
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
         '0025_brief_foundation',
+        '0026_brief_store',
       ],
       from: 1,
       to: SCHEMA_VERSION,
@@ -229,6 +231,7 @@ test('0003_block_owner upgrades a version-2 store: blocked tasks get an owner by
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
         '0025_brief_foundation',
+        '0026_brief_store',
       ],
       from: 2,
       to: SCHEMA_VERSION,
@@ -307,6 +310,7 @@ test('0004_seed_parked upgrades a version-3 store: seeds and their history survi
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
         '0025_brief_foundation',
+        '0026_brief_store',
       ],
       from: 3,
       to: SCHEMA_VERSION,
@@ -406,6 +410,7 @@ test('0005_project_pinned upgrades a version-4 store: projects keep their data a
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
         '0025_brief_foundation',
+        '0026_brief_store',
       ],
       from: 4,
       to: SCHEMA_VERSION,
@@ -478,6 +483,7 @@ test('0006_project_remote upgrades a version-5 store: projects keep their data a
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
         '0025_brief_foundation',
+        '0026_brief_store',
       ],
       from: 5,
       to: SCHEMA_VERSION,
@@ -976,6 +982,7 @@ test.each([6, 7])(
               '0023_push_subscriptions',
               '0024_push_subscription_muted_kinds',
               '0025_brief_foundation',
+              '0026_brief_store',
             ]
           : [
               '0007_task_queued',
@@ -997,6 +1004,7 @@ test.each([6, 7])(
               '0023_push_subscriptions',
               '0024_push_subscription_muted_kinds',
               '0025_brief_foundation',
+              '0026_brief_store',
             ],
       );
       const store = createSqliteStore(handle.db);
@@ -1136,6 +1144,7 @@ test('0010_pairing_requests upgrades a version-9 store: pending codes go and dev
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
         '0025_brief_foundation',
+        '0026_brief_store',
       ],
       from: 9,
       to: SCHEMA_VERSION,
@@ -1231,6 +1240,7 @@ test('0011_terminal_hold upgrades a version-10 store: terminal tasks lose their 
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
         '0025_brief_foundation',
+        '0026_brief_store',
       ],
       from: 10,
       to: SCHEMA_VERSION,
@@ -1303,6 +1313,7 @@ test('0012_host_secrets upgrades a version-11 store: an empty host_secrets table
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
         '0025_brief_foundation',
+        '0026_brief_store',
       ],
       from: 11,
       to: SCHEMA_VERSION,
@@ -1371,6 +1382,7 @@ test('0013_runs upgrades a version-12 store: an empty runs table that admits one
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
         '0025_brief_foundation',
+        '0026_brief_store',
       ],
       from: 12,
       to: SCHEMA_VERSION,
@@ -1514,6 +1526,71 @@ test('0025_brief_foundation rebuilds runs: every row survives, a brief run needs
   }
 });
 
+test('0026_brief_store upgrades an older store: projects read with a zero brief counter, the brief table admits a brief and refuses a blank model', async () => {
+  const old = new Database(path, { create: true });
+  for (const statement of [
+    ...initStatements,
+    ...groomingStatements,
+    ...blockOwnerStatements,
+    ...seedParkedStatements,
+    ...projectPinnedStatements,
+    ...projectRemoteStatements,
+    ...taskQueuedStatements,
+    ...mainWorkerStatements,
+    ...deviceTokensStatements,
+    ...pairingRequestsStatements,
+    ...terminalHoldStatements,
+    ...hostSecretsStatements,
+    ...runsStatements,
+  ]) {
+    old.run(statement);
+  }
+  old.run(
+    `INSERT INTO schema_version (version, applied_at) VALUES (1, 't'), (2, 't'), (3, 't'), (4, 't'), (5, 't'), (6, 't'), (7, 't'), (8, 't'), (9, 't'), (10, 't'), (11, 't'), (12, 't'), (13, 't')`,
+  );
+  old.run(
+    `INSERT INTO project (key, name, description, last_seq, created_at, updated_at)
+     VALUES ('MMR', 'Mimir', NULL, 2, 'c', 'u')`,
+  );
+  old.close();
+
+  const handle = await openSqlite(path);
+  try {
+    expect(
+      (await sql`SELECT last_brief_seq FROM project WHERE key = 'MMR'`.execute(handle.db)).rows,
+    ).toEqual([{ last_brief_seq: 0 }]);
+    const row = {
+      id: 'MMR-b1',
+      model: 'writer-1',
+      page_read_at: 'p',
+      pieces: '[]' as never,
+      project_key: 'MMR',
+      read_at: null,
+      saved_at: 's',
+      seq: 1,
+    };
+    await handle.db.insertInto('brief').values(row).execute();
+    expect(
+      await refusal(
+        handle.db
+          .insertInto('brief')
+          .values({ ...row, id: 'MMR-b2', model: '  ', seq: 2 })
+          .execute(),
+      ),
+    ).toContain('CHECK');
+    expect(
+      await refusal(
+        handle.db
+          .insertInto('brief')
+          .values({ ...row, id: 'MMR-b3' })
+          .execute(),
+      ),
+    ).toContain('UNIQUE');
+  } finally {
+    await handle.close();
+  }
+});
+
 test('0014_task_staged upgrades a version-13 store: node rows, ids, links, and sequences survive, staged is admitted, junk is refused', async () => {
   const old = new Database(path, { create: true });
   for (const statement of [
@@ -1575,6 +1652,7 @@ test('0014_task_staged upgrades a version-13 store: node rows, ids, links, and s
         '0023_push_subscriptions',
         '0024_push_subscription_muted_kinds',
         '0025_brief_foundation',
+        '0026_brief_store',
       ],
       from: 13,
       to: SCHEMA_VERSION,
