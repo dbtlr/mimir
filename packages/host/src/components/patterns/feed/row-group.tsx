@@ -27,6 +27,12 @@ export type RowGroupRow = {
   count: number;
   /** How the count shows; absent, the number. */
   shows?: RowGroupCount;
+  /**
+   * A line under the name, 13 / 20 ink-dim: what waits behind the door ("4
+   * pieces, written 07:02", MMR-869). A row with one sets its key, name, and
+   * chevron on the name's first line.
+   */
+  detail?: string;
   /** The name set back to ink-dim: a project with nothing live, or an archived one. */
   setBack?: boolean;
   /** The row's figures under the group's columns, in their order; shown from `md` up. */
@@ -74,6 +80,8 @@ export type RowGroupColumns = {
  * A scoped page's options (MMR-727): a row may `lead` with a mark (a part's
  * status dot), and `after` closes the group, inside its frame, with what is
  * set apart from its rows (a Lane fold of the finished parts).
+ *
+ * The inbox's option (MMR-869): a row's `detail` is a line under its name.
  */
 export function RowGroup({
   label,
@@ -230,13 +238,19 @@ function rowKey(row: RowGroupRow): string {
 /** The row's height and spacing, shared by a door and a plain row. */
 const ROW_HEIGHT = 'min-h-11 items-center py-2.5 md:min-h-9 md:py-1.5';
 
+/** A row with a detail line: 12 above and below its two lines, its parts on the name's first line. */
+const DETAIL_ROW_HEIGHT = 'items-start py-3';
+
 /**
  * A row's box: a flex row, or in a group laid out in columns, a row of the
  * group's grid. A columns row scrolls into view 36 clear of the pinned
  * caption band, so the band never covers a row that takes focus.
  */
-function rowBox(layout: Layout): string {
-  return cn(ROW_HEIGHT, layout.columns === undefined ? 'flex gap-3' : [SUBGRID, 'md:scroll-mt-9']);
+function rowBox(layout: Layout, row: RowGroupRow): string {
+  return cn(
+    row.detail === undefined ? ROW_HEIGHT : DETAIL_ROW_HEIGHT,
+    layout.columns === undefined ? 'flex gap-3' : [SUBGRID, 'md:scroll-mt-9'],
+  );
 }
 
 /** The violet dot of the attention hue, before a count that needs you. */
@@ -343,25 +357,58 @@ function RowText({
       )}
       {(row.key !== undefined || columns !== undefined) && (
         <>
-          <span className="min-w-12 shrink-0 font-mono text-mono-id text-ink-dim">
+          <span
+            className={cn(
+              'min-w-12 shrink-0 font-mono text-mono-id text-ink-dim',
+              // On the name's first line, whose 22 line box sits 2 lower than the key's 20.
+              row.detail !== undefined && 'pt-0.5',
+            )}
+          >
             {row.key}
           </span>{' '}
         </>
       )}
-      <span
-        className={cn(
-          // The clamp sits on an unpadded box, so no part of a third line shows.
-          'line-clamp-2 min-w-0 flex-1 text-title font-medium wrap-anywhere',
-          columns !== undefined && 'md:text-balance',
-          ink,
-        )}
-      >
-        {row.name}
-      </span>
+      {row.detail === undefined ? (
+        <Name name={row.name} ink={ink} balance={columns !== undefined} grow />
+      ) : (
+        <span className="flex min-w-0 flex-1 flex-col">
+          <Name name={row.name} ink={ink} balance={false} grow={false} />{' '}
+          <span data-slot="row-detail" className="text-meta leading-5 text-pretty text-ink-dim">
+            {row.detail}
+          </span>
+        </span>
+      )}
       {row.shows?.kind !== 'none' && ' '}
       <Count row={row} columns={columns !== undefined} />
       {columns !== undefined && <Figures row={row} columns={columns} />}
     </>
+  );
+}
+
+/** A row's name, two lines at most; it takes the row's spare width unless a detail line's column holds it. */
+function Name({
+  name,
+  ink,
+  balance,
+  grow,
+}: {
+  name: string;
+  ink: string;
+  balance: boolean;
+  grow: boolean;
+}) {
+  return (
+    <span
+      className={cn(
+        // The clamp sits on an unpadded box, so no part of a third line shows.
+        'line-clamp-2 min-w-0 text-title font-medium wrap-anywhere',
+        grow && 'flex-1',
+        balance && 'md:text-balance',
+        ink,
+      )}
+    >
+      {name}
+    </span>
   );
 }
 
@@ -378,7 +425,7 @@ function PlainRow({
   besideDoors: boolean;
 }) {
   return (
-    <div className={rowBox(layout)}>
+    <div className={rowBox(layout, row)}>
       <RowText row={row} layout={layout} />
       {besideDoors && <span aria-hidden="true" data-slot="row-chevron-slot" className={CHEVRON} />}
     </div>
@@ -402,7 +449,7 @@ function Door({
       className={cn(
         // -mx-1 with px-1: the text sits on the column's edge while the hover
         // fill and focus ring reach 4 past it; the hairlines stay in the column.
-        rowBox(layout),
+        rowBox(layout, row),
         'group -mx-1 rounded-md px-1 text-ink-bright no-underline',
         'transition-colors hover:bg-well-800',
         FEED_FOCUS_RING,
@@ -411,7 +458,8 @@ function Door({
       <RowText row={row} layout={layout} more={more} />
       <svg
         aria-hidden="true"
-        className={CHEVRON}
+        // Centred on the name's first 22 line when a detail line follows it.
+        className={cn(CHEVRON, row.detail !== undefined && 'mt-1')}
         fill="none"
         stroke="currentColor"
         strokeLinecap="round"

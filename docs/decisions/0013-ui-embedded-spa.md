@@ -1738,3 +1738,34 @@ Considered and rejected: keeping every ready task under _Ready_ and giving
 Home's row a new preset. Two presets would list the groomed ready tasks, one
 of them also listing what To groom lists, and Up next would still have no
 door that matched its count.
+
+## Refinement (2026-12-04, MMR-869): the inbox at `/inbox`, and its door in the sidebar
+
+ADR 0048 places the inbox at `/inbox`, a top-level page beside `/needs-you`.
+ADR 0019's MMR-869 refinement sets the inbox's layout; this refinement sets
+where it sits in the console and where its rows lead.
+
+- **`/inbox` lists each active project's latest brief with pieces, while
+  it is unread, newest first,** one row per project, as
+  `console.briefInbox` returns them. It takes no search parameters. A row
+  names the project and how many pieces wait, never a piece.
+- **The inbox marks nothing read.** ADR 0048 marks a brief read only once
+  the console has shown its pieces, and a row shows only the project and a
+  count, so neither listing a brief nor following its row marks it. The
+  page that shows the pieces sends the mark.
+- **A row opens its brief's page, `/p/KEY/bN`,** the brief's id split at
+  its hyphen under its project, as every record path is, so the link names
+  the brief the row listed even when a newer one was saved after the inbox
+  loaded (ADR 0048: every link to one brief names its id).
+- **The sidebar's Inbox row is its first row after Jump to,** in the
+  sidebar beside the page and in the navigation drawer, in the All projects
+  and project contexts. Settings' sidebar lists Settings' pages and has no
+  Inbox row. The row counts the unread briefs; with none it shows no count,
+  and stays, since it is the way to the inbox.
+- **On `/inbox` the Inbox row is the page,** with the selection treatment
+  and `aria-current="page"`. The sidebar shows the All projects context, and
+  Home's row neither is the page nor holds it: the inbox's own row marks
+  where the page is, so the list keeps one selection.
+- **An unread brief is not a needs-you entry** (ADR 0048). The Inbox row's
+  count is never the attention hue, and nothing in the inbox feeds the
+  needs-you count, the top-bar alert, or the app badge.

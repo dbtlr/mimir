@@ -153,8 +153,8 @@ test.describe('the needs-you alert', () => {
 
 /** Each sidebar context: its page, the drawer's trigger and name, and how many controls it holds. */
 const DRAWERS = [
-  { context: 'project', controls: 8, name: 'Project', trigger: 'Open project menu' },
-  { context: 'all', controls: 5, name: 'All projects', trigger: 'Open project menu' },
+  { context: 'project', controls: 9, name: 'Project', trigger: 'Open project menu' },
+  { context: 'all', controls: 6, name: 'All projects', trigger: 'Open project menu' },
   { context: 'settings', controls: 7, name: 'Settings', trigger: 'Open settings menu' },
 ];
 
@@ -198,6 +198,7 @@ test.describe('the project sidebar', () => {
     await openFolds(sidebar);
     expect((await controlSizes(sidebar)).map(({ label }) => label)).toEqual([
       'Jump to…: 231 × 36',
+      'Inbox, 1 unread: 231 × 36',
       'MMR Mimir , In progress: 231 × 36',
       'Blocked task MMR-52: 231 × 32',
       '← Home: 231 × 32',

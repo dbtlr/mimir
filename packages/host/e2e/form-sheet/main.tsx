@@ -5,7 +5,7 @@
 // list-page.test.ts, fit-segments.test.ts, record-picker-edge.test.ts,
 // control-invalid-edge.test.ts, selected-card-edge.test.ts, now-stop-focus.test.ts,
 // preview-panel.test.ts, preview-drawer.test.ts, finished-row-wrap.test.ts,
-// offline-demotion.test.ts), the
+// offline-demotion.test.ts, inbox-page.test.ts), the
 // shell's phone touch targets (touch-targets.test.ts), the drawer's Jump to
 // (drawer-jump.test.ts), and the body and label line heights (type-rhythm.test.ts).
 import { useEffect, useState } from 'react';
@@ -33,6 +33,7 @@ import { DeckPage } from './deck-page';
 import { EditSheetsPage } from './edit-sheets-page';
 import { FeedSpacingPage } from './feed-spacing-page';
 import { FinishedRowPage } from './finished-row-page';
+import { InboxPageHarness } from './inbox-page';
 import { InvalidEdgesPage } from './invalid-edges-page';
 import { NeedsYouDeckPage } from './needs-you-deck-page';
 import { NeedsYouPageHarness } from './needs-you-page';
@@ -82,6 +83,9 @@ function Harness() {
   }
   if (form === 'needs-you-page') {
     return <NeedsYouPageHarness />;
+  }
+  if (form === 'inbox-page') {
+    return <InboxPageHarness />;
   }
   if (form === 'now-stop') {
     return <NowStopPage />;

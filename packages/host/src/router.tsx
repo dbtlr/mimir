@@ -36,7 +36,7 @@ import type { T3CallbackReason } from './server/t3-states';
  * project, `/p/KEY` the project's page, `/p/KEY/tasks` (and `/seeds`,
  * `/artifacts`) its browsers,
  * `/p/KEY/417` a work node's page, `/p/KEY/s41` a seed's page, `/p/KEY/a219`
- * an artifact's page. The board view is retired (MMR-487). Typed search params
+ * an artifact's page, and `/inbox` the unread briefs. The board view is retired (MMR-487). Typed search params
  * carry that contract in the type system.
  */
 
@@ -71,6 +71,19 @@ export const needsYouRoute = createRoute({
   ),
   getParentRoute: () => rootRoute,
   path: '/needs-you',
+});
+
+/**
+ * `/inbox` — each project's latest unread brief, newest first (ADR 0048; ADR
+ * 0013, MMR-869 refinement). It takes no search parameters.
+ */
+export const inboxRoute = createRoute({
+  component: lazyRouteComponent(
+    warmable(async () => import('./routes/inbox')),
+    'InboxPage',
+  ),
+  getParentRoute: () => rootRoute,
+  path: '/inbox',
 });
 
 /**
@@ -627,6 +640,7 @@ const devRoutes = import.meta.env.DEV
 export const consoleRoutes = [
   reviewRoute,
   needsYouRoute,
+  inboxRoute,
   projectsRoute,
   projectRoute,
   nodeRoute,

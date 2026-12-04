@@ -8,6 +8,7 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 
+import { briefInboxQuery } from '../../src/api/brief-queries';
 import { pendingPairingsQuery } from '../../src/api/device-queries';
 import { archivedProjectsQuery, projectsQuery, treeQuery } from '../../src/api/shell-queries';
 import { reviewQuery } from '../../src/api/view-queries';
@@ -18,6 +19,7 @@ import { SeedCaptureProvider } from '../../src/components/seed-capture';
 import { IconButton } from '../../src/components/ui/icon-button';
 import { MoreIcon, SearchIcon } from '../../src/components/ui/icons';
 import type { SidebarContext } from '../../src/lib/project-sidebar';
+import { inboxBrief } from '../../src/test/brief-fixtures';
 import { engineProject, engineTree } from '../../src/test/engine-fixtures';
 import { engineReview, needsYouRow, stripRow } from '../../src/test/views-fixtures';
 
@@ -83,6 +85,7 @@ function seededClient(): QueryClient {
   client.setQueryData(archivedProjectsQuery.queryKey, ARCHIVED);
   client.setQueryData(treeQuery('MMR').queryKey, TREE);
   client.setQueryData(pendingPairingsQuery.queryKey, []);
+  client.setQueryData(briefInboxQuery.queryKey, [inboxBrief('MMR-b3')]);
   return client;
 }
 

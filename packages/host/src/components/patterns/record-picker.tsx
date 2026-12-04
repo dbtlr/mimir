@@ -402,6 +402,24 @@ export type RecordSwitcherProps = {
   children: ReactNode;
 };
 
+/** The popup's full height, as its `max-h` class sets it. */
+const SWITCHER_POPUP_HEIGHT = 480;
+
+/**
+ * Before the popup opens: when the button sits too low for the popup to open
+ * whole below it (a short screen, where the sidebar's or drawer's rows above
+ * push it down), scroll the button to its scroller's top, so the list opens
+ * under it with the screen's height, not over it in what is left above.
+ */
+function makeRoomBelow(anchor: HTMLElement | null) {
+  if (
+    anchor !== null &&
+    window.innerHeight - anchor.getBoundingClientRect().bottom < SWITCHER_POPUP_HEIGHT
+  ) {
+    anchor.scrollIntoView({ block: 'start' });
+  }
+}
+
 /**
  * A Record picker anchored to a header button (the project switcher): a
  * Combobox whose search box sits in the popup, over rows the caller draws and
@@ -486,6 +504,7 @@ export function RecordSwitcher({
         if (next) {
           changed.current = false;
           onQueryChange('');
+          makeRoomBelow(anchor);
         } else if (details.reason === 'item-press' && !changed.current) {
           onPick(value);
         }
