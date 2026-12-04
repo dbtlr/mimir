@@ -122,6 +122,18 @@ describe.each(backends)('brief engine ($name)', (backend) => {
       expect(error.message).toContain('page time');
       expect(error.message).toContain('(title_blank)');
       expect(await engine.latestBrief({ project: 'AAA' })).toBeNull();
+      // A page time the store would also refuse is still listed beside the content failures.
+      const outOfRange = await errorOf(
+        engine.saveBrief({
+          brief: { pieces: [piece(task, { title: '' })], project: 'AAA' },
+          model: 'writer',
+          page_read_at: new Date('+010000-01-01T00:00:00.000Z'),
+          project: 'AAA',
+        }),
+      );
+      expect(outOfRange.code).toBe('validation');
+      expect(outOfRange.message).toContain('page time');
+      expect(outOfRange.message).toContain('(title_blank)');
     } finally {
       await f.close();
     }
