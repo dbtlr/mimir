@@ -48,7 +48,7 @@ jobs:
           # (GitHub Actions can't share a filter across workflows). A change outside
           # these can't affect a shipped binary or image, so no entry is needed.
           changed=$(git diff --name-only "${base}...HEAD")
-          if ! echo "$changed" | grep -qE '^(packages/|skills/|package\.json$|bun\.lock$|Dockerfile$|\.dockerignore$|install\.sh$|\.github/workflows/(release|prerelease)\.yml$)'; then
+          if ! grep -qE '^(packages/|skills/|package\.json$|bun\.lock$|Dockerfile$|\.dockerignore$|install\.sh$|\.github/actions/host-image/|\.github/workflows/(release|prerelease)\.yml$)' <<< "$changed"; then
             echo "No build-affecting paths changed — changelog fragment not required."
             exit 0
           fi
@@ -58,7 +58,7 @@ jobs:
           # tells operators to update the host before its clients (ADR 0047).
           # The schema snapshot and MIN_CLIENT mark the contract; the label does
           # not waive this.
-          if echo "$changed" | grep -qE '^packages/contract/(engine-schemas\.json|src/version\.ts)$' \
+          if grep -qE '^packages/contract/(engine-schemas\.json|src/version\.ts)$' <<< "$changed" \
             && ! ls packages/cli/.changes/breaking.*.md > /dev/null 2>&1; then
             echo "::error::This PR changes the Engine contract, which ships only in a minor release, but no breaking fragment is pending. Add packages/cli/.changes/breaking.<slug>.md; for an additive change, its migration is to update the host before its clients."
             exit 1
