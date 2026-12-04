@@ -1,11 +1,11 @@
 import { MimirError } from '@mimir/contract';
 import type { BriefPiece, EngineBrief } from '@mimir/contract';
-import { QueryClient } from '@tanstack/react-query';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { connectT3, launchPieceT3 } from '../api/fns/t3';
+import { connectT3, launchPieceT3, t3Catalog, t3Origin } from '../api/fns/t3';
 import type { T3PieceLaunchInput, T3PieceLaunchResult } from '../api/fns/t3';
 import { PieceAction } from '../components/brief-piece-action';
 import { toast } from '../components/patterns/notice';
@@ -100,6 +100,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  onlineManager.setOnline(true);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -279,6 +280,33 @@ describe('without a T3 connection, the button says what is missing', () => {
     await waitFor(() => {
       expect(connectT3).toHaveBeenCalledOnce();
     });
+  });
+
+  it('an origin read that failed says T3 did not answer, and Try again reads it again', async () => {
+    vi.mocked(t3Origin).mockRejectedValueOnce(new Error('the host did not answer'));
+    await renderAction();
+
+    await expect(screen.findByText(/T3 didn’t answer\./)).resolves.toBeDefined();
+    expect(screen.getByRole('button', { name: 'Fix the board export' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Fix the board export' })).toBeEnabled();
+    });
+    expect(t3Catalog).toHaveBeenCalled();
+  });
+
+  it('holds the button offline though the catalog is cached; an open drawer keeps its draft', async () => {
+    await renderAction();
+    const dialog = await openDrawer();
+    await userEvent.type(prompt(dialog), ' Today.');
+    onlineManager.setOnline(false);
+    // The open drawer is modal, so the page behind it is out of the accessibility tree.
+    const opener = screen.getByRole('button', { hidden: true, name: 'Fix the board export' });
+    await waitFor(() => {
+      expect(opener).toBeDisabled();
+    });
+    expect(opener).toHaveAccessibleDescription(/You’re offline\./);
+    expect(prompt(dialog)).toHaveValue(`${PROMPT} Today.`);
   });
 
   it('a project with no git remote, or no T3 system that has it', async () => {

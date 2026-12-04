@@ -120,9 +120,15 @@ export function TaskFilterSheet({
     enabled: open && !waiting && !selectsNothing,
     placeholderData: keepPreviousData,
   });
-  // The tags offered are those of the tasks the Show option holds, before the draft's own narrowing.
+  // The tags offered are those of the tasks the Show option holds, before the draft's own narrowing,
+  // inside a link's finish-time window when one is carried.
   const tagBase = taskListFilters(
-    { show: draft.show === 'all' ? undefined : draft.show, status: draft.carried },
+    {
+      atOrAfter: next.atOrAfter,
+      atOrBefore: next.atOrBefore,
+      show: draft.show === 'all' ? undefined : draft.show,
+      status: draft.carried,
+    },
     { container, project, zone },
   );
   // The last tags stay while a new Show option's read lands, so the Tag field doesn't blink out,

@@ -44,7 +44,7 @@ import { withKind } from '../server/push-states';
  * subscribed browser (ADR 0045, MMR-711). The row for this browser holds Turn
  * on or Turn off; its sentence, and the answer to each action, sit under the
  * group. While this browser is on, "Notify this device about" holds a switch
- * per event kind (ADR 0045, MMR-712). Another browser's row opens its Action
+ * per push kind (ADR 0045, MMR-712, MMR-872). Another browser's row opens its Action
  * menu: below `md` the row is a full-width button and the menu a sheet; from
  * `md` up the row has a ••• button and the menu is anchored to it, switching
  * where the pattern does. On a current-key row, "Choose what notifies…" opens
@@ -309,7 +309,7 @@ function RemoveConfirm({
 // Hairline-separated rows on the sheet itself, never a card inside it (ADR 0019, MMR-743),
 // their text on the sheet's own edge. The list scrolls on a short screen, so every switch
 // stays reachable above Done.
-const KINDS_BLOCK = 'min-h-0 overflow-y-auto [&_label]:px-0';
+const KINDS_BLOCK = 'min-h-0 overflow-y-auto pr-1 [&_label]:px-0';
 
 /** The row that opened another browser's switches, for Done to return focus to. */
 const rowOpener = (endpoint: string) =>
@@ -689,7 +689,7 @@ export function NotificationsPage() {
             own
             disabled={busy}
             className={SETTINGS_CARD}
-            footnote="The badge still counts everything that needs you."
+            footnote="The badge still counts everything that needs you. New briefs never change it."
             everyOffText={EVERY_KIND_OFF_TEXT}
             onSaved={onKindSaved}
             onGone={() => {

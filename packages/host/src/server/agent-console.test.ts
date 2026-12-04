@@ -849,6 +849,7 @@ describe('briefRun', () => {
   test("reads the project's latest brief run, how it started and how it ended", async () => {
     const { agentConsole } = console_({ latestBrief: briefRow() });
     expect(await agentConsole.briefRun({ project: 'ENG' })).toEqual({
+      budget: BUDGET,
       latest: {
         endedAt: new Date('2026-11-08T07:12:00.000Z'),
         id: 'run-b',
@@ -862,6 +863,7 @@ describe('briefRun', () => {
       state: 'ready',
     });
     expect(await agentConsole.briefRun({ project: 'LOC' })).toEqual({
+      budget: BUDGET,
       latest: null,
       otherRun: null,
       state: 'ready',

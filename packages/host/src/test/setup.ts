@@ -97,6 +97,7 @@ vi.mock('../api/fns/agent', () => ({
 // (`vi.mock('../api/fns/briefs')`) and serves its own briefs (briefs-fns.ts).
 // oxlint-disable-next-line vitest/require-hook
 vi.mock('../api/fns/briefs', () => ({
+  briefChanges: vi.fn(async () => null),
   briefInbox: vi.fn(async () => []),
   briefRecords: vi.fn(async () => []),
   getBrief: vi.fn(),

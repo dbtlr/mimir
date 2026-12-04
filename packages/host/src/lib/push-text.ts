@@ -25,8 +25,9 @@ export type Caption = { text: string; steps: string[] };
 export const KEY_UNUSABLE_TEXT =
   "Notifications are paused on every device. This host can't open its push key, usually because MIMIR_SECRET_KEY changed. Restore the previous value and restart the host. If the previous value is lost, reset the push key; each device subscribes again the next time its console opens.";
 
-/** Each kind's name on a switch, in the event order (ADR 0045, MMR-712). */
+/** Each kind's name on a switch, in the event order (ADR 0045, MMR-712 and MMR-872). */
 export const KIND_NAMES: Record<PushEventKind, string> = {
+  briefs: 'New briefs each morning',
   decisions: 'Decisions to confirm',
   delivery_stopped: 'Stopped deliveries',
   task_blocked: 'Tasks blocked on you',
@@ -35,6 +36,7 @@ export const KIND_NAMES: Record<PushEventKind, string> = {
 
 /** Each kind's short name in a row's meta line. */
 const KIND_SHORT_NAMES: Record<PushEventKind, string> = {
+  briefs: 'Briefs',
   decisions: 'Decisions',
   delivery_stopped: 'Deliveries',
   task_blocked: 'Blocked tasks',
@@ -167,7 +169,8 @@ export function stateCaption(
       );
     }
     case 'off': {
-      const turnOn = 'Turn on to get a notification on this device when something needs you.';
+      const turnOn =
+        'Turn on to get a notification on this device when something needs you, and one each morning that has new briefs.';
       return plain(
         isDesktop(identity)
           ? `${turnOn} Notifications arrive while ${identity.browser} is running.`

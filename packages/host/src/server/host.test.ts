@@ -18,6 +18,7 @@ import { RemoteEngine } from '@mimir/wire/client';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 
+import { assistant, result, scriptedQuery } from './agent-run-fixtures';
 import type { RunQuery } from './agent-runner';
 import { readHostConfig } from './config';
 import { guardEveryRoute, hostGuard } from './guard';
@@ -928,6 +929,98 @@ test('a host with Web Push set up sends a block by another actor to a subscribed
     });
   } finally {
     await server.stop(true);
+    await host.close();
+  }
+});
+
+/** A writer that answers BRF's brief with one piece, citing BRF-2. */
+const briefQuery: RunQuery = scriptedQuery(async function* writer() {
+  yield assistant('m1', { input: 1_000 });
+  yield result({
+    structured_output: {
+      pieces: [
+        {
+          action_prompt: 'Start work on BRF-2.',
+          action_statement: 'Start the task',
+          brief: 'The first task is ready and nothing blocks it.',
+          related_records: ['BRF-2'],
+          theme: 'momentum',
+          title: 'The first task is ready.',
+        },
+      ],
+      project: 'BRF',
+    },
+  });
+}).query;
+
+test("the morning pass sends one push that opens the inbox to every browser that doesn't mute briefs, and a Refresh sends none", async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mimir-host-briefs-push-'));
+  roots.push(root);
+  const tokenFile = join(root, 'token');
+  await writeFile(tokenFile, 'sk-ant-oat01-test\n');
+  const env = { ...PUSH_ENV, MIMIR_DATA_DIR: root };
+  const setup = await openHost(await readHostConfig(env), WINDOW_VERSION, () => {});
+  const browser = await makeBrowserKeys();
+  const kept = 'https://web.push.apple.com/kept';
+  const muted = 'https://fcm.googleapis.com/fcm/send/muted';
+  try {
+    await setup.engine.create({ key: 'BRF', name: 'Briefed', type: 'project' });
+    await setup.engine.create({ parent: 'BRF', title: 'Plan', type: 'initiative' });
+    await setup.engine.create({ parent: 'BRF-1', title: 'First', type: 'task' });
+    await setup.engine.updateProject({ briefed: true, id: 'BRF' });
+    const status = await setup.push.status();
+    if (status.state !== 'ready') {
+      throw new Error(status.state);
+    }
+    for (const endpoint of [kept, muted]) {
+      await setup.push.subscribe(
+        { ...browser, endpoint, label: 'Device', serverKey: status.publicKey },
+        'https://mimir.example',
+      );
+    }
+    expect(await setup.push.setKind(muted, 'briefs', true)).toEqual({ state: 'saved' });
+  } finally {
+    await setup.close();
+  }
+  const service = stubPushService();
+  const lines: string[] = [];
+  // The hour is midnight, so whatever the time, today's pass runs at boot.
+  const host = await openHost(
+    await readHostConfig({
+      ...env,
+      MIMIR_AGENT_BRIEF_HOUR: '00:00',
+      MIMIR_AGENT_TOKEN_FILE: tokenFile,
+    }),
+    WINDOW_VERSION,
+    (line) => lines.push(line),
+    { agentRuntime: { query: briefQuery }, pushFetch: service.fetch },
+  );
+  try {
+    // Encryption and signing run on WebCrypto's threads, so wait by time, not by turns.
+    await untilWithin(2_000, () => service.requests.length > 0);
+    expect(service.requests.map((request) => request.endpoint)).toEqual([kept]);
+    expect(JSON.parse(await decryptPushBody(service.requests[0]!.body, browser))).toEqual({
+      notification: {
+        body: 'BRF',
+        dir: 'ltr',
+        lang: 'en',
+        navigate: 'https://mimir.example/inbox',
+        tag: 'briefs:/inbox',
+        title: '1 project has a new brief',
+      },
+      web_push: 8030,
+    });
+    expect(lines.filter((line) => line.includes('"briefs_event"'))).toEqual([
+      expect.stringContaining('"projects":"BRF"'),
+    ]);
+    // A Refresh writes a brief with a piece too, and sends nothing.
+    const refresh = await host.agentConsole.startBrief({ project: 'BRF' });
+    expect(refresh).toMatchObject({ state: 'started' });
+    await untilWithin(2_000, () => lines.some((line) => line.includes('saved BRF-b2')));
+    await Bun.sleep(50);
+    expect(service.requests).toHaveLength(1);
+    expect(lines.filter((line) => line.includes('"briefs_event"'))).toHaveLength(1);
+  } finally {
     await host.close();
   }
 });

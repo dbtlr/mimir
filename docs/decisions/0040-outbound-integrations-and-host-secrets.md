@@ -832,16 +832,24 @@ the same grammar and checks, plus:
 | --------- | --------------------------------------------------------------------------- |
 | `brief`   | The brief's id, `KEY-bN`                                                    |
 | `piece`   | The piece's position in the brief, 1 to 4                                   |
-| `message` | The text the operator started: not blank, at most 8,000 code points        |
+| `message` | The text the operator started: not blank, no hidden characters, at most 8,000 code points |
 
 It names no task: nothing is queued or filed. The steps, each refusal before
 anything after it:
 
 1. A known attempt with another target or text reads `invalid`, naming
-   `attempt`. A blank `message`, or one past 8,000 code points, reads
-   `invalid`, naming `message`. Neither reads the Engine or T3. The limit is
-   well past the writer's 1,200 so the operator can add to a prompt; a longer
-   text is refused, never cut.
+   `attempt`. A blank `message`, one holding a hidden character, or one past
+   8,000 code points, reads `invalid`, naming `message`. Neither reads the
+   Engine or T3. A hidden character is a format character (`\p{Cf}`: zero-width
+   characters and joiners, bidi overrides, tag characters), a control
+   character other than a line break or a tab, or variation selectors that
+   can encode text (any of U+E0100 to U+E01EF, or two in a row), as ADR
+   0048's checks define it. The drawer's field cannot show
+   one, so text a prompt injection planted, or the operator pasted, could
+   reach the agent unseen; it is refused, never stripped, and an emoji joined
+   by a zero-width joiner is refused with it. The limit is well past the
+   writer's 1,200 so the operator can add to a prompt; a longer text is
+   refused, never cut.
 2. Read the brief through the Engine (an unknown id, or an archived
    project's brief, is the Engine's refusal). A position past the brief's
    pieces, or a piece with no action, reads `invalid`, naming `piece`. When

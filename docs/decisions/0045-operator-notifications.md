@@ -960,6 +960,7 @@ refinement, are unchanged.
 
 Every subscribed browser receives every kind of event until someone turns a
 kind off for it. A **muted kind** is an event `kind` (the event table above)
+(2026-12-04, MMR-872: or `briefs`, the morning's push, which is not an event)
 that the host never pushes to that browser. The choice belongs to the
 subscription, so each browser has its own, and any browser listed on the
 Notifications page can change any row's choice.
@@ -993,7 +994,8 @@ transfer, as above.
   `saved`. An endpoint with no row answers `not_found`. It answers
   `unconfigured` and `misconfigured` like the others. It also works in the
   `key unusable` state, as Unsubscribe does, although the console never
-  offers it there (below). A kind outside the four is a validation error.
+  offers it there (below). A kind outside the four is a validation error
+   (2026-12-04, MMR-872: the five, with `briefs`).
 - **List** answers each row's `muted`, in the event table's order.
 
 Changing one kind per call, rather than replacing the set, means a page that
@@ -1071,13 +1073,14 @@ variant A, picked on 2026-11-20.
 - **This browser.** In the On state, when this browser's row is on the current
   key, a group titled "Notify this device about" sits under This device, with
   one switch for each kind in the event table's order: Stopped deliveries,
-  Decisions to confirm, Tasks blocked on you, and Tasks that need answers. A
+  Decisions to confirm, Tasks blocked on you, and Tasks that need answers
+  (2026-12-04, MMR-872: then New briefs each morning, a fifth). A
   line under the group says that the badge still counts everything that needs
   you. In every other state the group is absent, so the console never offers
   a kind in the `key unusable` state, where every row is on another key.
 - **Another row.** Its Action menu (the MMR-736 refinement: a sheet on a
   phone, a menu on a desktop) gains "Choose what notifies…" above Send test
-  notification. It opens the same four switches in a Sheet titled with the
+  notification. It opens the same four switches (2026-12-04, MMR-872: five) in a Sheet titled with the
   row's label (ADR 0019's MMR-736 refinement: content goes in a Sheet, from the
   bottom on a phone and as a panel from the right on a desktop), with a Done
   that closes it. On a phone it first closes the row's sheet, so sheets never
@@ -1124,7 +1127,7 @@ variant A, picked on 2026-11-20.
 - **The row's meta line** adds the choice after its other parts: the kind's
   short name and "off" when one kind is muted (Deliveries off, Decisions off,
   Blocked tasks off, Answers off), "2 kinds off" or "3 kinds off", and "Every
-  kind off" when all four are. A row that mutes nothing adds nothing.
+  kind off" when all four are (2026-12-04, MMR-872: all five). A row that mutes nothing adds nothing.
 
 Each switch is the console's switch (ADR 0019, the MMR-712 refinement).
 
@@ -1207,3 +1210,91 @@ that host's key and with its kinds.
   and its resubscribe sends that record's kinds to this host. A heal cannot
   tell that record from this host's own after a key reset, since both name a
   key other than the served one and an endpoint the host does not list.
+
+## Refinement (2026-12-04, MMR-872): a push for the morning's briefs
+
+The daily brief's morning pass ([ADR 0048](0048-the-daily-brief.md), the
+schedule of ADR 0041's MMR-871 refinement) sends one push that says how many
+projects have a new brief, and a tap opens the inbox. A new brief is not a
+needs-you entry (ADR 0048), so this push is not a notification event: the
+notifier does not see it, and its rules above (the window, the causes, the
+recipient) do not apply to it. It reaches each browser through the Web Push
+channel, under the same settings, key, table, and send rules as an event.
+
+### The pass announces once, when it ends
+
+- A brief run reports the brief it saved, with its id and its number of
+  pieces. A run that saved nothing reports none.
+- The pass collects each project whose run saved a brief with at least one
+  piece, in the order it ran them. A brief with no pieces is saved read and
+  enters no inbox (ADR 0048), so it is not counted.
+- When the pass ends, by finishing its projects or by stopping early on a
+  refusal or a fault, it announces the projects it collected, once. A pass
+  that collected none announces nothing. A pass ended because the host is
+  closing announces nothing.
+- A request (Refresh, `mimir-host brief run`) starts its run outside the
+  schedule, so it never announces, whatever it saves.
+
+The announcement is synchronous, does no I/O itself, and never throws. It
+logs `briefs_event` with the count and the project keys, and hands the
+projects to each channel without waiting. A channel that rejects or throws is
+logged as `briefs_channel_fault` with the count. The channel is the Web Push
+channel when it is set up with no problem, as for the notifier, and none
+otherwise.
+
+### The kind
+
+`briefs` joins the four event kinds as a fifth push kind, after them in every
+list. The MMR-712 refinement's muted kinds apply to it unchanged: storing what
+is muted means every existing browser receives it until someone turns it off,
+so it is on by default with no schema step, and the local record keeps and
+sends it like any other kind. Set kind accepts it, and a kind outside the five
+is a validation error. A browser that mutes `briefs` receives no briefs push;
+one that mutes every needs-you kind still receives it.
+
+### The payload
+
+The payload follows the MMR-709 refinement's form:
+
+| Field          | Value                                                                       |
+| -------------- | --------------------------------------------------------------------------- |
+| `title`        | "1 project has a new brief", or "N projects have a new brief"               |
+| `body`         | The project keys as an English list ("MMR, OPS, and WEB"), cut at 240       |
+| `navigate`     | `MIMIR_URL` joined with `/inbox`                                            |
+| `tag`          | `briefs:/inbox`                                                             |
+| `app_badge`    | Absent                                                                      |
+
+`app_badge` is absent, as on a test push, so the badge stays on the needs-you
+count: the push neither raises it nor clears it. The service worker's push and
+tap handlers (the MMR-710 refinement) need no change: a tap opens `navigate`,
+which is on the worker's own origin.
+
+### The control
+
+The switches of the MMR-712 refinement gain a fifth, "New briefs each
+morning", after the four, in this browser's group and in another row's sheet.
+The row's meta line names it "Briefs off" when it is the one kind muted,
+counts it among "N kinds off", and says "Every kind off" only when all five
+are. The line under this browser's group says that the badge still counts
+everything that needs you and that new briefs never change it.
+
+### Known limits
+
+- The push names projects by key, not by name or by what their briefs say,
+  so its text stays short and carries no board content beyond the keys.
+- A brief written by the pass that is read before the push arrives is still
+  announced; the inbox the tap opens shows only what is still unread.
+- A pass whose host closes mid-pass announces nothing, though the briefs it
+  wrote are saved and in the inbox.
+- A project archived after its run but before the pass ends is still named
+  and counted; the inbox the tap opens leaves archived projects out.
+
+### Considered and rejected
+
+- **One push per brief.** A morning with several projects would raise several
+  notifications at once for what the inbox shows as one list.
+- **A notification event from the notifier.** The notifier diffs the
+  needs-you set, and a brief is not in it; an event would also carry a
+  needs-you count and set the badge.
+- **A push for a Refresh.** The operator asked for that brief and is looking
+  at the page that shows it.

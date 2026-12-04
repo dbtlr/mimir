@@ -1010,23 +1010,24 @@ describe('cancel', () => {
   });
 
   test('a cancel after the result arrived answers ending, and the run closes as its result says', async () => {
-    const afterResult = signal();
-    const release = signal();
-    const { runner: created } = runner(async function* script() {
-      yield assistant('msg_1', { input: 10 });
-      yield result();
-      afterResult.resolve();
-      await release.promise;
-    });
+    // The run settles on its result at once; its close write holds it open for the cancel.
+    const slow = slowClose();
+    const { runner: created } = runner(
+      async function* script() {
+        yield assistant('msg_1', { input: 10 });
+        yield result();
+      },
+      { runs: slow.store },
+    );
     const start = await started(created);
-    await afterResult.promise;
+    await slow.writing.promise;
     expect(await created.cancelRun(start.runId)).toEqual({ answer: 'ending' });
     expect((await created.status()).running).toMatchObject({
       ending: true,
       held: true,
       stopping: false,
     });
-    release.resolve();
+    slow.release.resolve();
     const outcome = await start.finished;
     expect(outcome).toMatchObject({ state: 'succeeded', usageSettled: true });
     expect(outcome.outcome).toStartWith('succeeded');
@@ -1325,7 +1326,8 @@ describe('cancel', () => {
     expect(await created.cancelRun(start.runId)).toEqual({ answer: 'ending' });
     slow.release.resolve();
     const outcome = await start.finished;
-    expect(outcome).toMatchObject({ state: 'failed', usageSettled: false });
+    // The fault came before the query, so the run used nothing and is charged nothing.
+    expect(outcome).toMatchObject({ state: 'failed', usage: NO_USAGE, usageSettled: true });
     expect(outcome.outcome).toStartWith('failed: the runner faulted: the disk is full');
   });
 

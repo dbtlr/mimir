@@ -124,7 +124,9 @@ set, unless the check that found the entry has causes and every one of them is
 the recipient. It names the record,
 carries one line of its text, and gives the console path that opens it. A channel
 delivers it to a device
-([ADR 0045](decisions/0045-operator-notifications.md)).
+([ADR 0045](decisions/0045-operator-notifications.md)). A new brief is not a
+needs-you entry, so the push the morning brief pass sends is not a
+notification event (ADR 0045's MMR-872 refinement).
 
 **Notifier**: The host module that compares the needs-you set across checks
 and emits a notification event for each new entry, unless the check that found
@@ -133,7 +135,9 @@ it has causes and every one of them is the recipient
 
 **Channel**: A way a notification event reaches a device, through
 `deliver(event)`. The Web Push channel encrypts each event to every subscribed
-browser ([ADR 0045](decisions/0045-operator-notifications.md)).
+browser, and also sends the morning brief pass's one push, which is not a
+notification event
+([ADR 0045](decisions/0045-operator-notifications.md), MMR-872 refinement).
 
 **Checklist item**: A small, numbered item on a task that is added, then
 checked or dropped with a reason. Checked and dropped are final, and items

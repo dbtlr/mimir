@@ -169,6 +169,12 @@ describe('suggestsTurningOn (MMR-734)', () => {
 describe('stateCaption', () => {
   const now = Date.parse('2026-11-19T11:00:00.000Z');
 
+  it('says Turn on starts the morning push as well as what needs you', () => {
+    expect(stateCaption({ kind: 'off' }, chrome, now).text).toMatch(
+      /^Turn on to get a notification on this device when something needs you, and one each morning that has new briefs\./,
+    );
+  });
+
   it('names the setting and the problem, never a value', () => {
     expect(
       stateCaption({ kind: 'misconfigured', problem: 'unset', setting: 'MIMIR_URL' }, chrome, now)
@@ -234,9 +240,14 @@ describe('mutedText', () => {
     [['decisions'], 'Decisions off'],
     [['task_blocked'], 'Blocked tasks off'],
     [['task_needs_answers'], 'Answers off'],
+    [['briefs'], 'Briefs off'],
     [['decisions', 'task_blocked'], '2 kinds off'],
     [['delivery_stopped', 'decisions', 'task_needs_answers'], '3 kinds off'],
-    [['delivery_stopped', 'decisions', 'task_blocked', 'task_needs_answers'], 'Every kind off'],
+    [['delivery_stopped', 'decisions', 'task_blocked', 'task_needs_answers'], '4 kinds off'],
+    [
+      ['delivery_stopped', 'decisions', 'task_blocked', 'task_needs_answers', 'briefs'],
+      'Every kind off',
+    ],
   ] as const)('%j reads %j', (muted, text) => {
     expect(mutedText(muted)).toBe(text);
   });

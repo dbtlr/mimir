@@ -8,11 +8,17 @@ import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 import type { BriefChanges } from '../api/brief-queries';
 import { briefRun, startBrief } from '../api/fns/agent';
 import type { BriefRunCard, BriefRunView } from '../api/fns/agent';
-import { briefRecords, getBrief, latestBrief, markBriefRead } from '../api/fns/briefs';
+import {
+  briefChanges,
+  briefRecords,
+  getBrief,
+  latestBrief,
+  markBriefRead,
+} from '../api/fns/briefs';
+import { getSeed } from '../api/fns/browse';
 import { getNode } from '../api/fns/nodes';
 import { updateProject } from '../api/fns/shell';
 import { launchPieceT3 } from '../api/fns/t3';
-import { briefChanges } from '../api/fns/views';
 import { toast } from '../components/patterns/notice';
 import { BriefTab } from '../components/project-brief';
 import type { CitedRecord } from '../lib/cited-records';
@@ -172,6 +178,14 @@ function briefRunView(fields: Partial<BriefRunView> = {}): BriefRunView {
 /** Serve the tab's run read: agent runs set up, with no run yet and nothing holding the slot unless `fields` says otherwise. */
 function serveRun(fields: Partial<Omit<Extract<BriefRunCard, { state: 'ready' }>, 'state'>> = {}) {
   vi.mocked(briefRun).mockResolvedValue({
+    budget: {
+      dailyTokens: 20_000_000,
+      remainingTokens: 16_000_000,
+      resetsAt: new Date('2026-12-05T23:00:00.000Z'),
+      runTokens: 4_000_000,
+      timezone: 'UTC',
+      usedTokens: 4_000_000,
+    },
     latest: null,
     otherRun: null,
     state: 'ready',
@@ -250,6 +264,17 @@ describe('the Brief tab on a desktop (MMR-868)', () => {
     expect(within(second).getByText('EMB-1')).toBeDefined();
   });
 
+  it('says the cited records did not load when their read fails, rather than loading for ever', async () => {
+    serveBrief(brief());
+    vi.mocked(briefRecords).mockRejectedValue(new Error('the host did not answer'));
+    await renderTab();
+
+    const margins = await screen.findAllByRole('region', { name: 'Rests on' });
+    const first = margins[0] as HTMLElement;
+    expect((await within(first).findAllByText('Didn’t load')).length).toBeGreaterThan(0);
+    expect(first.querySelector('[data-state="loading"]')).toBeNull();
+  });
+
   it('opens a cited record in the preview drawer, whose Open leads to its page', async () => {
     serveBrief(brief());
     await renderTab();
@@ -288,7 +313,7 @@ describe('the Brief tab on a desktop (MMR-868)', () => {
     expect(within(artifact).getByText('Artifact')).toBeDefined();
   });
 
-  it('shows a cited seed’s own preview: its standing, when it was filed, and its lede', async () => {
+  it('reads a cited seed only when its preview opens, then shows its standing, when it was filed, and its lede', async () => {
     serveBrief(brief());
     serveBrowse({
       seeds: [
@@ -301,9 +326,9 @@ describe('the Brief tab on a desktop (MMR-868)', () => {
     });
     await renderTab();
 
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'MMR-s2 Export runs out of memory' }),
-    );
+    const cited = await screen.findByRole('button', { name: 'MMR-s2 Export runs out of memory' });
+    expect(getSeed).not.toHaveBeenCalled();
+    await userEvent.click(cited);
 
     const drawer = await screen.findByRole('dialog', { name: 'Export runs out of memory' });
     await expect(within(drawer).findByText(/^To triage\./)).resolves.toBeDefined();
@@ -407,6 +432,34 @@ describe('the Brief tab on a desktop (MMR-868)', () => {
 
     await screen.findByRole('heading', { level: 2, name: "Friday's brief" });
     expect(markBriefRead).not.toHaveBeenCalled();
+  });
+
+  it('sends a failed mark again on a later render, and stops once it lands', async () => {
+    serveBrief(brief());
+    vi.mocked(markBriefRead).mockRejectedValueOnce(new Error('the host did not answer'));
+    await renderTab();
+
+    // The failed mark's refetch renders the tab again, with its pieces still on screen.
+    await waitFor(() => {
+      expect(markBriefRead).toHaveBeenCalledTimes(2);
+    });
+    await screen.findByRole('heading', { level: 2, name: "Friday's brief" });
+    // oxlint-disable-next-line promise/avoid-new -- a few macrotasks for any further mark to send
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(markBriefRead).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends a mark that keeps failing once more, never in a loop', async () => {
+    serveBrief(brief());
+    vi.mocked(markBriefRead).mockRejectedValue(new Error('MMR is archived'));
+    await renderTab();
+
+    await waitFor(() => {
+      expect(markBriefRead).toHaveBeenCalledTimes(2);
+    });
+    // oxlint-disable-next-line promise/avoid-new -- a few macrotasks for any further mark to send
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(markBriefRead).toHaveBeenCalledTimes(2);
   });
 
   it('says when the first brief comes while the switch is on and there is none', async () => {
@@ -729,6 +782,20 @@ describe('a brief’s own page (MMR-868)', () => {
     expect(latest.getAttribute('href')).toBe('/p/MMR?tab=brief');
   });
 
+  it('says the latest run failed without promising the last good brief below', async () => {
+    serveRun({ latest: briefRunView() });
+    await renderRoute(consoleRoutes, '/p/MMR/b1', quietClient());
+
+    const banner = await screen.findByRole('region', {
+      name: "This morning's brief did not finish",
+    });
+    expect(
+      within(banner).getByText(
+        'The run did not finish within its time limit (20 minutes) and was stopped.',
+      ),
+    ).toBeDefined();
+  });
+
   it('marks the brief it shows, by its own id, never the latest', async () => {
     await renderRoute(consoleRoutes, '/p/MMR/b1', quietClient());
 
@@ -850,6 +917,29 @@ describe('Refresh on the Brief tab (MMR-871)', () => {
     expect(screen.getByRole('heading', { level: 2, name: "Friday's brief" })).toBeDefined();
   });
 
+  it('cues the brief of a run that ended before any read saw it running', async () => {
+    serveRun();
+    const client = quietClient();
+    await renderTab({ client });
+    await refreshButton();
+
+    serveBrief(brief({ id: 'MMR-b3', saved_at: new Date('2026-12-04T13:59:00.000Z'), seq: 3 }));
+    serveRun({
+      latest: briefRunView({
+        endedAt: new Date(),
+        id: 'run-c',
+        outcome: 'succeeded: saved MMR-b3',
+        startedAt: new Date(),
+        state: 'succeeded',
+      }),
+    });
+    // The read's next poll, without waiting out its interval.
+    await client.invalidateQueries({ queryKey: ['agent'] });
+
+    const link = await screen.findByRole('link', { name: 'Read the new brief' });
+    expect(link.getAttribute('href')).toBe('/p/MMR/b3');
+  });
+
   it('holds Refresh while the switch is off', async () => {
     serveRun();
     await renderTab({ briefed: false });
@@ -931,6 +1021,30 @@ describe('Refresh on the Brief tab (MMR-871)', () => {
     expect(refresh).toHaveAccessibleDescription(
       'The host’s agent token was refused, so no brief can be written now.',
     );
+  });
+
+  it('promises no brief below a failed run when the tab opened before the first brief was saved', async () => {
+    const served = serveBrief(null);
+    serveRun();
+    const client = quietClient();
+    await renderTab({ client });
+    await screen.findByText(/^The first brief is written tomorrow morning\./);
+
+    // A run saves the first brief, and a later run fails, while the tab stays open.
+    served.save(brief());
+    serveRun({ latest: briefRunView() });
+    await client.invalidateQueries({ queryKey: ['briefs'] });
+    await client.invalidateQueries({ queryKey: ['agent'] });
+
+    await screen.findByRole('link', { name: 'Read the new brief' });
+    const banner = await screen.findByRole('region', {
+      name: "This morning's brief did not finish",
+    });
+    expect(
+      within(banner).getByText(
+        'The run did not finish within its time limit (20 minutes) and was stopped.',
+      ),
+    ).toBeDefined();
   });
 
   it('lets the status line speak while the first brief is being written', async () => {

@@ -1,23 +1,27 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import type { Query } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 
 import {
   agentActivityQuery,
+  BRIEF_START_OFFLINE,
   groomCardQuery,
   IDLE_ACTIVITY_POLL_MS,
   useCancelGroom,
+  useStartBrief,
   RUNNING_ACTIVITY_POLL_MS,
   RUNNING_CARD_POLL_MS,
 } from '../api/agent-queries';
-import { cancelGroom } from '../api/fns/agent';
+import { cancelGroom, startBrief } from '../api/fns/agent';
 import type { AgentActivity, GroomCard } from '../api/fns/agent';
 import { POLL_MS } from '../api/queries';
 import { agentRun, readyCard, runningActivity } from './agent-fixtures';
 import { serveAgent } from './agent-fns';
 
+const { toast } = vi.hoisted(() => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('../components/patterns/notice', () => ({ toast }));
 vi.mock('../api/fns/agent');
 
 /** The activity query's polling interval for one answer. */
@@ -81,5 +85,40 @@ describe('useCancelGroom', () => {
     });
     expect(cancelGroom).toHaveBeenCalledWith({ data: { runId: 'run-1' } });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['agent'] });
+  });
+});
+
+describe('useStartBrief', () => {
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
+  // ADR 0013 §5, no offline write queue: a Refresh pressed as the browser
+  // drops is refused before it is sent, never paused to send on reconnect.
+  it('refuses a start made offline, and nothing sends on reconnect', async () => {
+    const client = new QueryClient();
+    const { result } = renderHook(() => useStartBrief('MMR', () => {}), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client }, children),
+    });
+    onlineManager.setOnline(false);
+    act(() => {
+      result.current.mutate();
+    });
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(BRIEF_START_OFFLINE);
+    });
+    expect(
+      client
+        .getMutationCache()
+        .getAll()
+        .filter((m) => m.state.isPaused),
+    ).toHaveLength(0);
+    onlineManager.setOnline(true);
+    await act(async () => {
+      // oxlint-disable-next-line promise/avoid-new -- a few macrotasks for a paused start to resume
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(startBrief).not.toHaveBeenCalled();
   });
 });

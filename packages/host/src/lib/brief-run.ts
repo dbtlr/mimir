@@ -1,5 +1,5 @@
 import type { BriefRefusal, BriefRunCard, BriefRunView, SlotHolderView } from '../api/fns/agent';
-import { refusalText } from './agent-card';
+import { budgetCoversRun, budgetLeftText, refusalText } from './agent-card';
 import { ago } from './time';
 import { dayOf, shippedTime } from './work-page';
 
@@ -106,12 +106,22 @@ export function refreshState(input: {
       shown: true,
     };
   }
-  const can = input.briefed && !input.offline && card.otherRun === null;
-  if (input.refusal !== undefined) {
-    return { can, line: { text: briefRefusalText(input.refusal), tone: 'alert' }, shown: true };
+  const covered = budgetCoversRun(card.budget);
+  const can = input.briefed && !input.offline && card.otherRun === null && covered;
+  // A busy or budget refusal says nothing once its cause has passed: the slot is free,
+  // or the day's budget covers a run again.
+  const { refusal } = input;
+  const passed =
+    (refusal?.reason === 'busy' && card.otherRun === null) ||
+    (refusal?.reason === 'budget' && covered);
+  if (refusal !== undefined && !passed) {
+    return { can, line: { text: briefRefusalText(refusal), tone: 'alert' }, shown: true };
   }
   if (card.otherRun !== null) {
     return { can: false, line: { text: busyText(card.otherRun), tone: 'note' }, shown: true };
+  }
+  if (!covered) {
+    return { can: false, line: { text: budgetLeftText(card.budget), tone: 'note' }, shown: true };
   }
   return { can, shown: true };
 }
@@ -136,7 +146,8 @@ export function failureReason(outcome: string | null): string {
     .replaceAll(/\s*\([^()]*\bsettled \d+ tokens[^()]*\)/g, '')
     .replaceAll(/;\s*no brief was saved/g, '')
     .trim();
-  detail = RESULT_CODES[detail] ?? detail;
+  // Own keys only: a detail such as 'constructor' is words, not an inherited property.
+  detail = Object.hasOwn(RESULT_CODES, detail) ? (RESULT_CODES[detail] ?? detail) : detail;
   if (detail === '') {
     return 'The run ended without saying why.';
   }
@@ -151,12 +162,12 @@ const STOPPED_REPORTING =
 /**
  * The banner for the project's latest brief run when it did not finish: it
  * failed, was interrupted, or still reads running after its host stopped. A
- * cancelled run was stopped on purpose and shows none. `hasBrief` adds that
- * the last good brief stays.
+ * cancelled run was stopped on purpose and shows none. `keepsLatest`, when
+ * the page shows the project's latest brief, adds that it stays below.
  */
 export function briefRunFailure(
   card: BriefRunCard | undefined,
-  hasBrief: boolean,
+  keepsLatest: boolean,
   zone: string,
   now = Date.now(),
 ): BriefRunFailure | undefined {
@@ -179,7 +190,7 @@ export function briefRunFailure(
     age: today
       ? shippedTime(at, zone)
       : new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'long' }).format(at),
-    reason: hasBrief ? `${why} The last good brief stays below.` : why,
+    reason: keepsLatest ? `${why} The last good brief stays below.` : why,
     title,
   };
 }

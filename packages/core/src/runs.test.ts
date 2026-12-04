@@ -743,6 +743,15 @@ describe.each([
       { claimed_at: '2026-11-01T12:00:00.000Z', day: '2026-11-02', runner: 'host-b' },
     ]);
   });
+
+  test("a runner hands back only its own day's claim, and the day can be claimed again", async () => {
+    const { runs } = await fixture();
+    expect(await runs.claimBriefPass('2026-11-01', 'host-a')).toBe(true);
+    await runs.releaseBriefPass('2026-11-01', 'host-b');
+    expect(await runs.claimBriefPass('2026-11-01', 'host-b')).toBe(false);
+    await runs.releaseBriefPass('2026-11-01', 'host-a');
+    expect(await runs.claimBriefPass('2026-11-01', 'host-b')).toBe(true);
+  });
 });
 
 // Each of these refusals is an assert in runs.ts that throws before any SQL,

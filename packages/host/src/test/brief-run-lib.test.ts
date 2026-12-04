@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { BriefRunCard, BriefRunView, SlotHolderView } from '../api/fns/agent';
+import type { AgentBudgetView, BriefRunCard, BriefRunView, SlotHolderView } from '../api/fns/agent';
+import { resetText } from '../lib/agent-card';
 import { briefRefusalText, briefRunFailure, failureReason, refreshState } from '../lib/brief-run';
 
 /*
@@ -26,10 +27,24 @@ function run(fields: Partial<BriefRunView> = {}): BriefRunView {
   };
 }
 
+/** A day's budget with room for a run unless `remainingTokens` says otherwise. */
+function budget(remainingTokens = 16_000_000): AgentBudgetView {
+  return {
+    dailyTokens: 20_000_000,
+    remainingTokens,
+    resetsAt: new Date('2026-12-04T23:00:00.000Z'),
+    runTokens: 4_000_000,
+    timezone: ZONE,
+    usedTokens: 20_000_000 - remainingTokens,
+  };
+}
+
 const ready = (
   latest: BriefRunView | null,
   otherRun: SlotHolderView | null = null,
+  day: AgentBudgetView = budget(),
 ): BriefRunCard => ({
+  budget: day,
   latest,
   otherRun,
   state: 'ready',
@@ -47,6 +62,18 @@ describe('Refresh', () => {
     expect(refreshState({ ...base, card: ready(null) })).toEqual({ can: true, shown: true });
     expect(refreshState({ ...base, card: ready(run({ state: 'succeeded' })) })).toEqual({
       can: true,
+      shown: true,
+    });
+  });
+
+  it('is held when the day’s budget cannot cover a run, and says when the budget resets', () => {
+    const low = budget(1_000_000);
+    expect(refreshState({ ...base, card: ready(null, null, low) })).toEqual({
+      can: false,
+      line: {
+        text: `A run reserves 4M tokens and only 1M are left today. The budget resets at ${resetText(low.resetsAt, ZONE)}.`,
+        tone: 'note',
+      },
       shown: true,
     });
   });
@@ -133,6 +160,27 @@ describe('Refresh', () => {
       shown: true,
     });
   });
+
+  it('drops a busy or budget refusal once the slot is free or the budget covers a run again', () => {
+    expect(
+      refreshState({ ...base, card: ready(null), refusal: { reason: 'busy', running: null } }),
+    ).toEqual({ can: true, shown: true });
+    const low = budget(1_000_000);
+    expect(
+      refreshState({
+        ...base,
+        card: ready(null),
+        refusal: {
+          dailyTokens: low.dailyTokens,
+          reason: 'budget',
+          resetsAt: low.resetsAt,
+          runTokens: low.runTokens,
+          timezone: ZONE,
+          usedTokens: low.usedTokens,
+        },
+      }),
+    ).toEqual({ can: true, shown: true });
+  });
 });
 
 describe('the refusal text', () => {
@@ -212,5 +260,10 @@ describe('the failed run’s banner', () => {
       ),
     ).toBe('The brief failed its checks: MMR-99 does not resolve.');
     expect(failureReason(null)).toBe('The run ended without saying why.');
+  });
+
+  it('reads a detail that names an object property as the words it is, not a lookup', () => {
+    expect(failureReason('failed: constructor')).toBe('Constructor.');
+    expect(failureReason('failed: toString; no brief was saved')).toBe('ToString.');
   });
 });

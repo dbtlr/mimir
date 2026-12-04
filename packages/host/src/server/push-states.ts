@@ -60,14 +60,21 @@ export type PushSendTestResult =
   | { state: 'stale_key' }
   | { state: 'key_unusable' };
 
-/** The event kinds, in the order ADR 0045's event table lists them; a device may mute any of them. */
+/**
+ * The kinds a push has, in the order ADR 0045 lists them: the four needs-you
+ * event kinds of its event table, then `briefs`, the one push a morning brief
+ * pass sends (the MMR-872 refinement). A device may mute any of them.
+ */
 export const PUSH_EVENT_KINDS = [
   'delivery_stopped',
   'decisions',
   'task_blocked',
   'task_needs_answers',
+  'briefs',
 ] as const;
 export type PushEventKind = (typeof PUSH_EVENT_KINDS)[number];
+/** The kinds a needs-you entry makes: every push kind but `briefs`. */
+export type NeedsYouEventKind = Exclude<PushEventKind, 'briefs'>;
 
 /** The known kinds among `names`, each once, in {@link PUSH_EVENT_KINDS} order. */
 export function orderedKinds(names: readonly string[]): PushEventKind[] {
@@ -94,7 +101,7 @@ export type PushDevice = {
   lastFailure?: PushFailure;
   /** Whether the row was made for the key the channel signs with now. */
   currentKey: boolean;
-  /** The kinds no event push reaches this device for, in {@link PUSH_EVENT_KINDS} order. */
+  /** The push kinds this device is not sent, in {@link PUSH_EVENT_KINDS} order. */
   muted: PushEventKind[];
 };
 

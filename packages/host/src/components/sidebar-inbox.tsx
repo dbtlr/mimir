@@ -3,12 +3,12 @@ import { Link, useRouterState } from '@tanstack/react-router';
 
 import { briefInboxQuery } from '../api/brief-queries';
 import { cn } from '../lib/cn';
+import { INBOX_PATH } from '../lib/record-url';
 import { DRAWER_TAP_ROW } from '../lib/touch-target';
 import { ROW_CURRENT } from './sidebar-selection';
 import { InboxIcon } from './ui/icons';
 
 /** The inbox's path (ADR 0048). */
-export const INBOX_PATH = '/inbox';
 
 /**
  * The sidebar's Inbox row (ADR 0013, MMR-869 refinement): the first row after

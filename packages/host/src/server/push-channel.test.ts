@@ -453,6 +453,73 @@ describe('delivering an event', () => {
   });
 });
 
+describe('announcing the morning briefs', () => {
+  test('one push says how many projects have a new brief, opens the inbox, and carries no badge', async () => {
+    const r = await rig();
+    const browser = await subscribed(r, APPLE);
+    await r.channel.announceBriefs(['MMR', 'OPS', 'WEB']);
+    expect(r.service.requests).toHaveLength(1);
+    expect(JSON.parse(await decryptPushBody(r.service.requests[0]!.body, browser))).toEqual({
+      notification: {
+        body: 'MMR, OPS, and WEB',
+        dir: 'ltr',
+        lang: 'en',
+        navigate: 'https://mimir.example/inbox',
+        tag: 'briefs:/inbox',
+        title: '3 projects have a new brief',
+      },
+      web_push: 8030,
+    });
+    expect((await r.subscriptions.get(APPLE))?.lastSuccessAt).toEqual(expect.any(String));
+  });
+
+  test('one project is named in the singular', async () => {
+    const r = await rig();
+    const browser = await subscribed(r, APPLE);
+    await r.channel.announceBriefs(['MMR']);
+    const payload = JSON.parse(await decryptPushBody(r.service.requests[0]!.body, browser)) as {
+      notification: { body: string; title: string };
+    };
+    expect(payload.notification).toMatchObject({ body: 'MMR', title: '1 project has a new brief' });
+  });
+
+  test('a browser that mutes briefs gets nothing, every other browser still does, and a needs-you kind still reaches it', async () => {
+    const r = await rig();
+    await subscribed(r, APPLE);
+    await subscribed(r, GOOGLE);
+    expect(await r.channel.setKind(APPLE, 'briefs', true)).toEqual({ state: 'saved' });
+    await r.channel.announceBriefs(['MMR']);
+    expect(r.service.requests.map((request) => request.endpoint)).toEqual([GOOGLE]);
+    expect((await r.subscriptions.get(APPLE))?.lastSuccessAt).toBeUndefined();
+    await r.channel.deliver(EVENT);
+    expect(r.service.requests.map((request) => request.endpoint).toSorted()).toEqual([
+      GOOGLE,
+      GOOGLE,
+      APPLE,
+    ]);
+  });
+
+  test('a browser that mutes every needs-you kind still gets the briefs push', async () => {
+    const r = await rig();
+    await subscribed(r, APPLE);
+    for (const kind of PUSH_EVENT_KINDS.filter((name) => name !== 'briefs')) {
+      await r.channel.setKind(APPLE, kind, true);
+    }
+    await r.channel.announceBriefs(['MMR']);
+    expect(r.service.requests.map((request) => request.endpoint)).toEqual([APPLE]);
+  });
+
+  test('no projects send nothing, and an unconfigured channel sends nothing', async () => {
+    const r = await rig();
+    await subscribed(r, APPLE);
+    await r.channel.announceBriefs([]);
+    expect(r.service.requests).toEqual([]);
+    const off = await rig({ settings: { enabled: false } });
+    await off.channel.announceBriefs(['MMR']);
+    expect(off.service.requests).toEqual([]);
+  });
+});
+
 /** A store write that fails as a locked database does. */
 async function locked(): Promise<never> {
   throw new Error('database is locked');

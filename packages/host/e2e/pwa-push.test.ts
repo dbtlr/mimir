@@ -2,7 +2,11 @@ import { expect } from '@playwright/test';
 
 import { test } from './pwa-worker';
 
-test.use({ actionTimeout: 15_000 });
+// The headless shell reports notifications as denied to a page and its worker
+// whatever the context grants, so no notification shows there; full Chromium in
+// headless mode honours the grant (seed MMR-s175). A PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+// override must name a full Chromium build, or the denial returns.
+test.use({ actionTimeout: 15_000, channel: 'chromium' });
 
 /**
  * MMR-710: the installed console shows a Web Push and a tap on it opens the
@@ -69,5 +73,57 @@ test('a delivered push shows a notification and a tap opens its record', async (
     self.dispatchEvent(new NotificationEvent('notificationclick', { notification }))
   )`);
   await page.waitForURL(target);
+  await expect.poll(() => worker.evaluate(shownNotifications)).toEqual([]);
+});
+
+/**
+ * MMR-872: a tap on the morning pass's push opens the inbox. The push is a
+ * `push` event dispatched inside the worker, which runs the same handlers a
+ * delivered push does.
+ */
+test('a briefs push shows its notification and a tap opens the inbox', async ({
+  context,
+  pwaFixture: fixture,
+}) => {
+  await context.grantPermissions(['notifications'], { origin: fixture.origin });
+  const page = await context.newPage();
+  await page.goto(fixture.origin);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  // Only a controlled window accepts the worker's navigate(), so reload under it.
+  await page.reload();
+  await expect
+    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+    .toBe(true);
+  const worker = context.serviceWorkers().find((entry) => entry.url().startsWith(fixture.origin));
+  if (worker === undefined) {
+    throw new Error('the console service worker is not running');
+  }
+
+  const inbox = `${fixture.origin}/inbox`;
+  const payload = JSON.stringify({
+    notification: {
+      body: 'PWA',
+      dir: 'ltr',
+      lang: 'en',
+      navigate: inbox,
+      tag: 'briefs:/inbox',
+      title: '1 project has a new brief',
+    },
+    web_push: 8030,
+  });
+  // The worker's own scope has no DOM typings here, so its code goes in as source.
+  await worker.evaluate(
+    `self.dispatchEvent(new PushEvent('push', { data: ${JSON.stringify(payload)} }))`,
+  );
+  const shownNotifications = `self.registration.getNotifications().then(
+    (shown) => shown.map((entry) => [entry.title, entry.tag]))`;
+  await expect
+    .poll(() => worker.evaluate(shownNotifications))
+    .toEqual([['1 project has a new brief', 'briefs:/inbox']]);
+
+  await worker.evaluate(`self.registration.getNotifications().then(([notification]) =>
+    self.dispatchEvent(new NotificationEvent('notificationclick', { notification }))
+  )`);
+  await page.waitForURL(inbox);
   await expect.poll(() => worker.evaluate(shownNotifications)).toEqual([]);
 });

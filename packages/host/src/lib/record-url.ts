@@ -6,6 +6,9 @@
 
 import type { SearchKind } from '@mimir/contract';
 
+/** The inbox of unread project briefs (ADR 0048), a top-level page. */
+export const INBOX_PATH = '/inbox';
+
 const KEY = /^[A-Z]{2,4}$/;
 const NODE_SUFFIX = /^\d+$/;
 const BARE_NODE = /^([A-Z]{2,4})-(\d+)$/;

@@ -226,7 +226,9 @@ were about 1.5k Haiku tokens a run.
   overrun past the allowances still counts against the day and is recorded in
   the run's outcome. An interrupted run, or a failed run with no valid total
   (an aborted run ends with no result message), counts its reservation or its
-  streamed usage, whichever is larger.
+  streamed usage, whichever is larger. A run that fails before its query is
+  created, such as a clone that does not sync or a store fault while the
+  runner reads its input, used nothing and settles at zero.
 
 A `setup-token` cannot read the plan's own limits, so the budget is Mimir's
 own count.
@@ -720,7 +722,16 @@ down at the hour finds the day unclaimed at boot and runs it then, so a
 missed hour runs at most once that day. The pass claims its day only while
 a start would pass the runner's own runtime checks (`AgentRunner.runtimeReady`:
 the runtime ready and no managed-settings path present), so a runtime fixed,
-or managed settings removed, later that day still runs it. Like
+or managed settings removed, later that day still runs it. It reads the
+due projects before it claims, so a failed read leaves the day to the next
+check. A host that stops while its claim is in flight waits for the claim
+to land and hands the day back (`RunStore.releaseBriefPass`), so its next
+start that day runs the pass. A host that stops partway through its pass
+hands the day back too, so the next check, on this host or its
+replacement, runs a pass over the projects due then. A project the cut
+pass already briefed is due again only if its board changed since, and one
+whose run failed gets a second attempt. A project whose read or start fails is skipped and logged, and
+the pass goes on to the next. Like
 `runs`, the table is host transport data outside the transfer document.
 
 **Which projects are due.** The store answers in one SQL read
@@ -732,7 +743,9 @@ millisecond as the page time counts, so the worst case is one redundant run.
 The project read's last activity is unchanged.
 
 **One run at a time.** The pass starts each due project's run in key order
-and waits for it to settle before the next. A busy slot is waited out, a
+and waits for it to settle before the next. Before each start it reads
+which projects are due again, and skips a project no longer due, such as
+one a request briefed while an earlier run held the slot. A busy slot is waited out, a
 minute at a time for up to 30 tries, and then the project is skipped. A
 refusal of the project (its switch turned off, archived, gone) skips it; a
 refusal of the runtime (not set up, the token refused, or the day's budget

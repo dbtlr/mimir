@@ -6,7 +6,7 @@ import { normalizePushEndpoint, serializePushEndpoint } from './push-endpoint';
 import type { PushSubscribeInput } from './push-input';
 import { createVapidKeyring } from './push-key';
 import type { VapidKeyring } from './push-key';
-import { eventPayload, testPayload } from './push-payload';
+import { briefsPayload, eventPayload, testPayload } from './push-payload';
 import { isUsableSubscriptionKeys } from './push-protocol';
 import type { VapidKeys } from './push-protocol';
 import { recordOutcome, sendPush } from './push-send';
@@ -146,26 +146,47 @@ export function createPushChannel(options: PushChannelOptions) {
     return { outcome, write };
   };
 
+  /**
+   * Send one kind's push to every row made for the current key that does not
+   * mute that kind, all at once. Sends nothing when the channel or its key is
+   * not ready; rejects only when the table or the key cannot be read.
+   */
+  const sendKind = async (
+    kind: PushEventKind,
+    payload: (consoleUrl: string) => unknown,
+  ): Promise<void> => {
+    if ('state' in setup) {
+      return;
+    }
+    const key = await setup.keyring.current();
+    if (key.state !== 'ready') {
+      return;
+    }
+    const rows = await subscriptions.list();
+    const body = payload(setup.consoleUrl);
+    await Promise.all(
+      rows
+        .filter((row) => row.serverKey === key.keys.publicKey && !row.mutedKinds.includes(kind))
+        .map((row) => pushTo(setup.sender, row, key.keys, body)),
+    );
+  };
+
   return {
-    /** The notifier's channel: every row made for the current key that does not mute the event's kind, all at once. */
-    deliver: async (event: NotificationEvent): Promise<void> => {
-      if ('state' in setup) {
+    /**
+     * The morning pass's one push (ADR 0045, the MMR-872 refinement): the
+     * projects that got a new brief, to every row that does not mute `briefs`.
+     * No projects send nothing.
+     */
+    announceBriefs: async (projects: readonly string[]): Promise<void> => {
+      if (projects.length === 0) {
         return;
       }
-      const key = await setup.keyring.current();
-      if (key.state !== 'ready') {
-        return;
-      }
-      const rows = await subscriptions.list();
-      const payload = eventPayload(event, setup.consoleUrl);
-      await Promise.all(
-        rows
-          .filter(
-            (row) => row.serverKey === key.keys.publicKey && !row.mutedKinds.includes(event.kind),
-          )
-          .map((row) => pushTo(setup.sender, row, key.keys, payload)),
-      );
+      await sendKind('briefs', (consoleUrl) => briefsPayload(projects, consoleUrl));
     },
+
+    /** The notifier's channel: every row made for the current key that does not mute the event's kind, all at once. */
+    deliver: (event: NotificationEvent): Promise<void> =>
+      sendKind(event.kind, (consoleUrl) => eventPayload(event, consoleUrl)),
 
     /** The device list, newest first; in the key unusable state no row is made for the current key. */
     list: async (): Promise<PushDeviceList> => {

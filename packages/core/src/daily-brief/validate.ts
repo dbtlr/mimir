@@ -6,7 +6,7 @@
  */
 import { dailyBriefSchema } from '@mimir/contract';
 import type { BriefPiece, DailyBrief } from '@mimir/contract';
-import { codePointLength, isBlankText } from '@mimir/helpers';
+import { codePointLength, hasHiddenCharacters, isBlankText } from '@mimir/helpers';
 
 import { ID_KEY_SOURCE, parseIdentity, RECORD_ID_LETTERS } from '../ids';
 
@@ -24,12 +24,16 @@ export type BriefFailureCode =
   | 'too_many_pieces'
   | 'title_blank'
   | 'title_too_long'
+  | 'title_invisible'
   | 'brief_blank'
   | 'brief_too_long'
+  | 'brief_invisible'
   | 'action_statement_blank'
   | 'action_statement_too_long'
+  | 'action_statement_invisible'
   | 'action_prompt_blank'
   | 'action_prompt_too_long'
+  | 'action_prompt_invisible'
   | 'action_unpaired'
   | 'related_records_empty'
   | 'related_records_too_many'
@@ -229,6 +233,31 @@ type Report = (code: BriefFailureCode, message: string, field?: string) => void;
 /** Whether the store was asked which ids resolve; it is not for a brief with too many pieces. */
 type Resolution = { lookedUp: boolean; resolvable: ReadonlySet<string> };
 
+/** A writer's text field: the fields the checks read as prose. */
+type TextField = 'title' | 'brief' | 'action_statement' | 'action_prompt';
+
+/**
+ * A text field is not blank, holds no hidden character (a format character,
+ * or a control character other than a line break or a tab, which a reader
+ * cannot see but a model reads), and is within its limit.
+ */
+function checkWriting(report: Report, field: TextField, text: string, max: number) {
+  if (isBlankText(text)) {
+    report(`${field}_blank`, `The ${field} is blank.`, field);
+    return;
+  }
+  if (hasHiddenCharacters(text)) {
+    report(
+      `${field}_invisible`,
+      `The ${field} holds hidden characters (format or control characters, such as zero-width characters or an emoji joined by one).`,
+      field,
+    );
+  }
+  if (codePointLength(text) > max) {
+    report(`${field}_too_long`, `The ${field} is over ${String(max)} characters.`, field);
+  }
+}
+
 function checkText(
   report: Report,
   field: 'title' | 'brief',
@@ -236,11 +265,7 @@ function checkText(
   max: number,
   idsInProse: readonly string[],
 ) {
-  if (isBlankText(text)) {
-    report(`${field}_blank`, `The ${field} is blank.`, field);
-  } else if (codePointLength(text) > max) {
-    report(`${field}_too_long`, `The ${field} is over ${String(max)} characters.`, field);
-  }
+  checkWriting(report, field, text, max);
   if (idsInProse.length > 0) {
     report(
       `id_in_${field}`,
@@ -260,15 +285,7 @@ function checkAction(report: Report, piece: CheckedPiece, projectKeys: ReadonlyS
     );
   }
   if (statement !== null) {
-    if (isBlankText(statement)) {
-      report('action_statement_blank', 'The action_statement is blank.', 'action_statement');
-    } else if (codePointLength(statement) > MAX_ACTION_STATEMENT) {
-      report(
-        'action_statement_too_long',
-        `The action_statement is over ${String(MAX_ACTION_STATEMENT)} characters.`,
-        'action_statement',
-      );
-    }
+    checkWriting(report, 'action_statement', statement, MAX_ACTION_STATEMENT);
     const ids = recordIdsIn(statement, projectKeys);
     if (ids.length > 0) {
       report(
@@ -279,15 +296,7 @@ function checkAction(report: Report, piece: CheckedPiece, projectKeys: ReadonlyS
     }
   }
   if (prompt !== null) {
-    if (isBlankText(prompt)) {
-      report('action_prompt_blank', 'The action_prompt is blank.', 'action_prompt');
-    } else if (codePointLength(prompt) > MAX_ACTION_PROMPT) {
-      report(
-        'action_prompt_too_long',
-        `The action_prompt is over ${String(MAX_ACTION_PROMPT)} characters.`,
-        'action_prompt',
-      );
-    }
+    checkWriting(report, 'action_prompt', prompt, MAX_ACTION_PROMPT);
   }
 }
 

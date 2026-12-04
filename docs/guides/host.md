@@ -634,7 +634,7 @@ valid logs a warning that names the setting, and the host uses the default.
 | `MIMIR_AGENT_MODEL` | The model a grooming run asks for. | `claude-opus-5-5` |
 | `MIMIR_AGENT_BRIEF_MODEL` | The model a brief run asks for: the writer of a project's daily brief. | `claude-fable-5-2` |
 | `MIMIR_AGENT_BRIEF_HOUR` | The time of day, `HH:MM` in 24-hour time, from which the morning's brief pass runs. | `07:00` |
-| `MIMIR_AGENT_BRIEF_TIMEZONE` | The IANA time zone of `MIMIR_AGENT_BRIEF_HOUR`, read as `MIMIR_AGENT_BUDGET_TIMEZONE` is. An invalid value falls back to the budget's time zone. | The value of `MIMIR_AGENT_BUDGET_TIMEZONE` |
+| `MIMIR_AGENT_BRIEF_TIMEZONE` | The IANA time zone of `MIMIR_AGENT_BRIEF_HOUR`, read as `MIMIR_AGENT_BUDGET_TIMEZONE` is. The brief writer's day follows it too: the date its prompt gives and the packed page it reads. An invalid value falls back to the budget's time zone. | The value of `MIMIR_AGENT_BUDGET_TIMEZONE` |
 | `MIMIR_AGENT_CLAUDE_PATH` | The Claude Code executable a run starts. The image sets it to `/usr/local/bin/claude`, the Claude Code release the host's Agent SDK is pinned to. A path that is not an executable file turns agent runs off with a warning. | The SDK's own executable |
 
 A grooming run reads only the project's clone and reaches the board only
