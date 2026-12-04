@@ -801,3 +801,86 @@ refusal reason listed above. The page still shows the outcome once and then
 drops it from the URL. With T3 unconfigured the page says that no connections
 are set up on this host. The misconfigured launch control and the wake toast
 link to Connections instead of Devices.
+
+## Refinement (2026-12-04, MMR-870): a brief piece's action starts a thread with the operator's text
+
+A daily brief piece's action ([ADR 0048](0048-the-daily-brief.md)) starts a
+new T3 thread whose first message is the action prompt as the operator left
+it. This is the first launch that is not a task's, and the first that carries
+free text, so it refines two rules of _Launch_ above.
+
+### Free text reaches a thread only through an editable field and a start
+
+_Launch_ step 3 sends `Work <id>.` and nothing a task writer typed, and the
+wake's message carries nothing the operator typed. Both stand. A launch may
+now carry free text on one condition: the operator saw that exact text, whole,
+in an editable field and started the launch from it. The brief writer's
+prompt can quote board text written by others, and the started agent can have
+full access, so the operator's reading of the field is the safeguard (ADR 0048,
+_The action prompt reaches a thread only through the operator_). The host
+sends the text exactly, whitespace included; it never trims, rewrites, or
+appends to it, and it never logs it.
+
+### The piece start function
+
+A second launch function, a POST under the same CSRF check, starts a piece's
+action. Its input is the launch's choice (`environmentId`, `projectId`,
+`model`, `runtimeMode`, `interactionMode`, `workspace`) and `attempt`, with
+the same grammar and checks, plus:
+
+| Field     | Meaning                                                                     |
+| --------- | --------------------------------------------------------------------------- |
+| `brief`   | The brief's id, `KEY-bN`                                                    |
+| `piece`   | The piece's position in the brief, 1 to 4                                   |
+| `message` | The text the operator started: not blank, at most 8,000 code points        |
+
+It names no task: nothing is queued or filed. The steps, each refusal before
+anything after it:
+
+1. A known attempt with another target or text reads `invalid`, naming
+   `attempt`. A blank `message`, or one past 8,000 code points, reads
+   `invalid`, naming `message`. Neither reads the Engine or T3. The limit is
+   well past the writer's 1,200 so the operator can add to a prompt; a longer
+   text is refused, never cut.
+2. Read the brief through the Engine (an unknown id, or an archived
+   project's brief, is the Engine's refusal). A position past the brief's
+   pieces, or a piece with no action, reads `invalid`, naming `piece`. When
+   this attempt already reached a thread, the start reads `launched` with it,
+   without reaching T3.
+3. Check the choice against the system as _Launch_ step 2 does, against the
+   remote of the brief's project.
+4. Call `t3_thread_launch` with the checked choice, the piece's action
+   statement as the title, the text as the first message, and the
+   `clientRequestId` `mimir:<brief>:<piece>:<attempt>`.
+
+The answer is the unavailable states, `invalid` with the field, `refused`, or
+`launched` with `threadId`, `environmentId`, and the system's `label`. Only
+`unreachable` is worth a retry of the same attempt. A start whose answer
+never arrived is retried the same way.
+
+### The attempt of a piece start
+
+An attempt is one start of one piece with one choice and one text. The host
+binds it to `<brief>:<piece>`, the choice, and the text, in the registry
+_Launch_ describes, so an attempt can name a task or a piece but never both,
+and a task launch reusing a piece's attempt reads `invalid`. The browser
+keeps an attempt only after a start T3 did not answer: _Start thread_ pressed
+again with the same text and choice is the same attempt, and T3 answers the
+same thread for the same request id. A changed text or choice, a `refused`
+or `invalid` answer, or a launched one makes the next start a new attempt, so
+an edited prompt after a failure starts its own thread. The task form and the
+piece form never collide: a task id has no `b`-sequence, and the piece form
+has one more segment.
+
+### Considered and rejected
+
+- **Filing a task and launching it.** One action can cover one task,
+  several, or none (ADR 0048), and a filed task would need a title, a parent,
+  and a lane the action does not have.
+- **The browser naming the thread's title.** The host reads the action
+  statement from the saved brief, so the title is always the piece's own and
+  a piece with no action cannot be started.
+- **A random id per press, as a task's settings form makes.** A task launch
+  is retried from its toast with the same input. The piece's drawer stays
+  open after a failure so the operator keeps the edited text, so its retry is
+  the next press of _Start thread_, and the attempt has to follow the text.

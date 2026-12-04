@@ -811,6 +811,15 @@ describe('focus scroll', () => {
     ).toBe(120);
   });
 
+  it('rests the opening focus on a field taller than the body at its label, until the first input', () => {
+    // A 1,200-character prompt opening a 200-tall body: its label at 24, its control at 52–240.
+    const prompt = { controlBottom: 240, controlTop: 52, fieldTop: 24, rest: 0 };
+    expect(focusScroll(prompt, { ...scroll, opening: true })).toBeNull();
+    expect(focusScroll(prompt, { ...scroll, opening: true, scrollTop: 50 })).toBe(0);
+    // After a key, press, or wheel, the control shows whole as before.
+    expect(focusScroll(prompt, scroll)).toBe(40);
+  });
+
   it('lands on the end when that is the only rest that shows a control past the last block', () => {
     // Archive, after Lifecycle's explanation: no block holds it, and only the end shows it whole.
     expect(

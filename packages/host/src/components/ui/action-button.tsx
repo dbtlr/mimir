@@ -30,6 +30,14 @@ export const DESTRUCTIVE_OUTLINE =
 export const QUIET_DISABLED =
   'disabled:bg-well-800 disabled:text-ink-dim disabled:inset-ring disabled:inset-ring-ink-ghost aria-disabled:bg-well-800 aria-disabled:text-ink-dim aria-disabled:inset-ring aria-disabled:inset-ring-ink-ghost aria-disabled:hover:bg-well-800';
 
+/**
+ * An outline write that cannot run now, held in the quiet disabled look at full
+ * strength rather than faded, so its label meets 4.5:1 and a focus ring keeps its
+ * full contrast; no hover change and no pointer while held (DESIGN.md, Color roles).
+ * For an outline whose label is the content (a brief's Refresh, a piece's action).
+ */
+export const HELD_OUTLINE = `${QUIET_DISABLED} disabled:opacity-100 aria-disabled:opacity-100 aria-disabled:cursor-default aria-disabled:hover:inset-ring-ink-ghost`;
+
 export const actionButtonVariants = cva(
   'inline-flex items-center justify-center gap-1.5 font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none',
   {

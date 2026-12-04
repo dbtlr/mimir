@@ -1,5 +1,5 @@
-import type { T3LaunchRequest } from './t3-input';
-import type { T3LaunchedThread, T3LaunchField, T3System } from './t3-states';
+import type { T3LaunchChoiceRequest } from './t3-input';
+import type { T3ChoiceField, T3LaunchedThread, T3System } from './t3-states';
 
 /*
  * The launch's host-memory parts and pure checks (ADR 0040, Launch): the
@@ -11,8 +11,8 @@ import type { T3LaunchedThread, T3LaunchField, T3System } from './t3-states';
 export const ATTEMPT_TTL_MS = 24 * 60 * 60 * 1000;
 export const ATTEMPT_CAP = 256;
 
-/** The launch choice an attempt is bound to: every input field but the task and the attempt. */
-export function choiceKey(input: T3LaunchRequest): string {
+/** The launch choice an attempt is bound to: every choice field, never the task, the piece, or the attempt. */
+export function choiceKey(input: T3LaunchChoiceRequest): string {
   const { model, workspace } = input;
   return JSON.stringify({
     environmentId: input.environmentId,
@@ -150,9 +150,9 @@ export function isLaunchBranch(branch: string): boolean {
  * system's catalog entry, undefined when it has no matching project.
  */
 export function invalidField(
-  input: T3LaunchRequest,
+  input: T3LaunchChoiceRequest,
   system: Extract<T3System, { status: 'reachable' }> | undefined,
-): T3LaunchField | undefined {
+): T3ChoiceField | undefined {
   if (system?.projects.some((project) => project.id === input.projectId) !== true) {
     return 'projectId';
   }

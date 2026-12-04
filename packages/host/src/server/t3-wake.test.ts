@@ -80,7 +80,10 @@ function fakeEngine(deliveries: FakeDelivery[], decisions: Record<string, string
   };
   return {
     control,
-    engine: engine as unknown as Pick<Engine, 'getDecision' | 'getDelivery' | 'getNode' | 'queue'>,
+    engine: engine as unknown as Pick<
+      Engine,
+      'getBrief' | 'getDecision' | 'getDelivery' | 'getNode' | 'queue'
+    >,
   };
 }
 

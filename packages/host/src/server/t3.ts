@@ -1,6 +1,7 @@
 import type { Engine } from '@mimir/contract';
 import { isDeliveryMember, openSecret, sealSecret, tryNormalizeRemote } from '@mimir/core';
 import type { HostSecretStore, SecretKey } from '@mimir/core';
+import { codePointLength, isBlankText } from '@mimir/helpers';
 import { z } from 'zod';
 
 import { isEngineRefusal } from '../api/errors';
@@ -8,7 +9,7 @@ import { logEvent } from './log-event';
 import { isLoopbackHostname } from './origin-settings';
 import { openMcpSession, T3RequestError } from './t3-http';
 import type { McpSession, T3Fetch, T3Http } from './t3-http';
-import type { T3LaunchRequest } from './t3-input';
+import type { T3LaunchChoiceRequest, T3LaunchRequest, T3PieceLaunchRequest } from './t3-input';
 import { choiceKey, createAttemptRegistry, createTaskLocks, invalidField } from './t3-launch';
 import {
   authorizationUrl,
@@ -21,14 +22,16 @@ import {
   T3_OPERATE_SCOPE,
 } from './t3-oauth';
 import type { T3Settings } from './t3-settings';
-import { T3_RUNTIME_MODES } from './t3-states';
+import { T3_PIECE_MESSAGE_LIMIT, T3_RUNTIME_MODES } from './t3-states';
 import type {
   T3CallbackReason,
   T3Catalog,
+  T3ChoiceField,
   T3ConnectResult,
   T3LaunchedThread,
   T3LaunchResult,
   T3Origin,
+  T3PieceLaunchResult,
   T3Provider,
   T3RuntimeMode,
   T3Status,
@@ -66,8 +69,11 @@ const MAX_PROJECT_PAGES = 100;
 export type T3AdapterOptions = {
   settings: T3Settings;
   secrets: HostSecretStore;
-  /** The Engine reads the catalog, launch, and wake use, and the queue write a launch ends with. */
-  engine: Pick<Engine, 'getNode' | 'getDelivery' | 'getDecision' | 'queue'>;
+  /**
+   * The Engine reads the catalog, launch, piece start, and wake use, and the
+   * queue write a launch ends with.
+   */
+  engine: Pick<Engine, 'getBrief' | 'getNode' | 'getDelivery' | 'getDecision' | 'queue'>;
   /** The host build, sent as the MCP client version. */
   version: string;
   fetch?: T3Fetch;
@@ -357,14 +363,23 @@ const readPeer = async (
 
 const launchSchema = z.looseObject({ threadId: z.string().min(1) });
 
-/** The `t3_thread_launch` arguments for a checked choice (ADR 0040, Launch step 3). */
-function launchArguments(input: T3LaunchRequest, title: string) {
+/** What starting a thread answers short of a thread, for a task's launch and a piece's start alike. */
+type ThreadRefusal =
+  | T3Unavailable
+  | { state: 'invalid'; field: T3ChoiceField }
+  | { state: 'refused' };
+
+/** A new thread's request id, first message, and title (ADR 0040, Launch step 3). */
+type ThreadOpening = { clientRequestId: string; message: string; title: string };
+
+/** The `t3_thread_launch` arguments for a checked choice and the thread's opening (ADR 0040, Launch step 3). */
+function launchArguments(input: T3LaunchChoiceRequest, opening: ThreadOpening) {
   const { branch, type } = input.workspace;
   return {
-    clientRequestId: `mimir:${input.task}:${input.attempt}`,
+    clientRequestId: opening.clientRequestId,
     environmentId: input.environmentId,
     interactionMode: input.interactionMode,
-    message: `Work ${input.task}.`,
+    message: opening.message,
     modelSelection: {
       instanceId: input.model.instanceId,
       model: input.model.model,
@@ -372,7 +387,7 @@ function launchArguments(input: T3LaunchRequest, title: string) {
     },
     projectId: input.projectId,
     runtimeMode: input.runtimeMode,
-    title: `${input.task} ${title}`,
+    title: opening.title,
     workspaceStrategy:
       type === 'root' ? { type } : { type, ...(branch === undefined ? {} : { branch }) },
   };
@@ -384,9 +399,9 @@ function launchArguments(input: T3LaunchRequest, title: string) {
  */
 async function checkChoice(
   mcp: McpSession,
-  input: T3LaunchRequest,
+  input: T3LaunchChoiceRequest,
   remote: string | null | undefined,
-): Promise<{ label: string } | T3LaunchResult> {
+): Promise<{ label: string } | ThreadRefusal> {
   const configured = await readEnvironment(mcp);
   let system: T3System | undefined;
   let label: string;
@@ -622,13 +637,13 @@ export function createT3Adapter(options: T3AdapterOptions) {
    */
   const launchThread = async (
     mcp: McpSession,
-    input: T3LaunchRequest,
-    title: string,
+    input: T3LaunchChoiceRequest,
+    opening: ThreadOpening,
   ): Promise<string> => {
     try {
       return parseReply(
         launchSchema,
-        await mcp.call('t3_thread_launch', launchArguments(input, title), launchTimeoutMs),
+        await mcp.call('t3_thread_launch', launchArguments(input, opening), launchTimeoutMs),
         't3_thread_launch',
       ).threadId;
     } catch (error) {
@@ -697,22 +712,54 @@ export function createT3Adapter(options: T3AdapterOptions) {
       throw new Error(`the Engine read ${input.task} without its project`);
     }
     const { remote } = await engine.getNode({ id: project });
+    const thread = await startThread(setup, connection, {
+      choice,
+      input,
+      opening: {
+        clientRequestId: `mimir:${input.task}:${input.attempt}`,
+        message: `Work ${input.task}.`,
+        title: `${input.task} ${task.title}`,
+      },
+      remote,
+      target: input.task,
+    });
+    return 'state' in thread ? thread : queueTask(input, thread);
+  };
+
+  /**
+   * Steps 2 and 3 of a launch, shared with a piece's start: check the choice
+   * against the system read fresh, remember the attempt as sent to its
+   * target (a task, or a brief's piece), and create the thread, or find the
+   * one this attempt already made.
+   */
+  const startThread = async (
+    setup: Ready,
+    connection: Connection,
+    sent: {
+      input: T3LaunchChoiceRequest & { attempt: string };
+      target: string;
+      choice: string;
+      remote: string | null | undefined;
+      opening: ThreadOpening;
+    },
+  ): Promise<T3LaunchedThread | ThreadRefusal> => {
+    const { input, target, choice } = sent;
     let thread: T3LaunchedThread;
     try {
       const mcp = await session(setup, connection);
-      const step2 = await checkChoice(mcp, input, remote);
+      const step2 = await checkChoice(mcp, input, sent.remote);
       if ('state' in step2) {
         return step2;
       }
       // Remembered as sent before the call: a lost reply is retried under the same request id.
-      if (attempts.conflicts(input.attempt, input.task, choice)) {
+      if (attempts.conflicts(input.attempt, target, choice)) {
         return { field: 'attempt', state: 'invalid' };
       }
-      attempts.remember(input.attempt, input.task, choice);
+      attempts.remember(input.attempt, target, choice);
       thread = {
         environmentId: input.environmentId,
         label: step2.label,
-        threadId: await launchThread(mcp, input, task.title),
+        threadId: await launchThread(mcp, input, sent.opening),
       };
     } catch (error) {
       if (error instanceof T3RequestError && error.kind === 'refused') {
@@ -721,7 +768,51 @@ export function createT3Adapter(options: T3AdapterOptions) {
       return failureState(error);
     }
     attempts.settle(input.attempt, thread);
-    return queueTask(input, thread);
+    return thread;
+  };
+
+  /**
+   * A piece's start (ADR 0040, MMR-870 refinement): check the text, read the
+   * piece, answer a known attempt's thread, then steps 2 and 3 with the
+   * operator's text as the first message and the action statement as the
+   * title. The attempt is bound to the brief, the piece, the choice, and the
+   * text, so a changed text is a new attempt. Nothing is written to the board.
+   */
+  const startPiece = async (
+    setup: Ready,
+    connection: Connection,
+    input: T3PieceLaunchRequest,
+  ): Promise<T3PieceLaunchResult> => {
+    const target = `${input.brief}:${String(input.piece)}`;
+    const choice = JSON.stringify([choiceKey(input), input.message]);
+    if (attempts.conflicts(input.attempt, target, choice)) {
+      return { field: 'attempt', state: 'invalid' };
+    }
+    if (isBlankText(input.message) || codePointLength(input.message) > T3_PIECE_MESSAGE_LIMIT) {
+      return { field: 'message', state: 'invalid' };
+    }
+    const brief = await engine.getBrief({ id: input.brief });
+    const title = brief.pieces[input.piece - 1]?.action_statement ?? null;
+    if (title === null) {
+      return { field: 'piece', state: 'invalid' };
+    }
+    const known = attempts.thread(input.attempt);
+    if (known !== undefined) {
+      return { state: 'launched', ...known };
+    }
+    const { remote } = await engine.getNode({ id: brief.project_key });
+    const thread = await startThread(setup, connection, {
+      choice,
+      input,
+      opening: {
+        clientRequestId: `mimir:${target}:${input.attempt}`,
+        message: input.message,
+        title,
+      },
+      remote,
+      target,
+    });
+    return 'state' in thread ? thread : { state: 'launched', ...thread };
   };
 
   type Wake = {
@@ -916,6 +1007,23 @@ export function createT3Adapter(options: T3AdapterOptions) {
         return connection;
       }
       return oneLaunchPerTask(input.task, async () => launchTask(setup, connection, input));
+    },
+
+    /**
+     * Start a daily brief piece's action in a new T3 thread (ADR 0040,
+     * MMR-870 refinement): the operator's text as the first message, under
+     * `mimir:<brief>:<piece>:<attempt>`. Nothing is queued or filed.
+     */
+    launchPiece: async (input: T3PieceLaunchRequest): Promise<T3PieceLaunchResult> => {
+      const setup = ready();
+      if ('state' in setup) {
+        return setup;
+      }
+      const connection = await readConnection(setup);
+      if ('state' in connection) {
+        return connection;
+      }
+      return startPiece(setup, connection, input);
     },
 
     /** The Open in T3 origin: `MIMIR_T3_URL` when configured; it reads no secret and calls nothing. */

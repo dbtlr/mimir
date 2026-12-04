@@ -1,10 +1,10 @@
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { onlineManager, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
 import { toast } from '../components/patterns/notice';
 import { leaveFor } from '../lib/leave-for';
-import { connectT3, launchT3, t3Catalog, t3Origin, t3Status } from './fns/t3';
-import type { T3ConnectResult, T3LaunchInput, T3LaunchResult } from './fns/t3';
+import { connectT3, launchPieceT3, launchT3, t3Catalog, t3Origin, t3Status } from './fns/t3';
+import type { T3ConnectResult, T3LaunchInput, T3LaunchResult, T3PieceLaunchInput } from './fns/t3';
 import { useInvalidateOnWrite } from './mutations';
 
 /*
@@ -12,6 +12,21 @@ import { useInvalidateOnWrite } from './mutations';
  * come from another service, so they stay out of the offline snapshot
  * (UNPERSISTED_QUERY_KEY_ROOTS in queries.ts holds `t3`).
  */
+
+/** Why a T3 start refused offline did not send (ADR 0013 §5: no queued writes). */
+export const T3_START_OFFLINE = "You're offline, so the thread didn't start.";
+
+/**
+ * Sends a start unless the browser is offline. With `networkMode: 'always'`
+ * TanStack never pauses the write offline, where reconnect would send it with
+ * no click; the refusal sits right before the POST (MMR-845's pattern).
+ */
+function sendOnline<T>(send: () => Promise<T>): Promise<T> {
+  if (!onlineManager.isOnline()) {
+    throw new Error(T3_START_OFFLINE);
+  }
+  return send();
+}
 
 /** The Connections page's T3 state; a failure of T3 is a state, not an error. */
 export const t3StatusQuery = queryOptions({
@@ -51,7 +66,8 @@ export function useLaunchT3(
   // A Retry sends the same input, attempt included, through the same mutation.
   const send = useRef<(input: T3LaunchInput) => void>(() => {});
   const mutation = useMutation({
-    mutationFn: (input: T3LaunchInput) => launchT3({ data: input }),
+    mutationFn: (input: T3LaunchInput) => sendOnline(() => launchT3({ data: input })),
+    networkMode: 'always',
     onError: (err: Error) => toast.error(err.message),
     onSettled: async () => {
       await Promise.all([
@@ -71,6 +87,23 @@ export function useLaunchT3(
     send.current = mutation.mutate;
   }, [mutation.mutate]);
   return mutation;
+}
+
+/**
+ * Start a daily brief piece's action in a new T3 thread (ADR 0040, MMR-870
+ * refinement). The caller reads every answer from `mutateAsync`; the catalog
+ * refreshes after any answer, since a refusal may mean T3's offer changed.
+ * Nothing on the board changes, so no board read refreshes.
+ */
+export function useLaunchPieceT3() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: T3PieceLaunchInput) => sendOnline(() => launchPieceT3({ data: input })),
+    networkMode: 'always',
+    onSettled: async () => {
+      await qc.invalidateQueries({ queryKey: ['t3', 'catalog'] });
+    },
+  });
 }
 
 /**

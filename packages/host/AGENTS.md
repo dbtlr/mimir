@@ -22,6 +22,8 @@ color roles, spacing, control sizes, radii, and layout widths.
 - The patterns rely on behaviors of the pinned version (`0.1.0-beta.13`), each
   handled where its code comment says. Recheck them on an upgrade:
   - Opening focus selects a text field's value (`form-sheet.tsx`).
+  - Opening focus gives a textarea a plain focus without selecting its text,
+    so the Form sheet moves its caret after the value (`form-sheet.tsx`).
   - `onOpenChangeComplete` runs at once when nothing animates
     (`navigation-drawer.tsx`).
   - The left Drawer is still moving after it opens, so tests and screenshots

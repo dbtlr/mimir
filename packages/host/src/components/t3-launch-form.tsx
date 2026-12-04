@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 
 import type { T3System } from '../api/fns/t3';
 import { broadestMode, defaultOptions, startingChoice } from '../lib/t3-defaults';
@@ -153,31 +154,64 @@ function OptionField({
   );
 }
 
+/**
+ * A launch that is not a task's (a brief piece's start, MMR-870): the sheet's
+ * own words, and the fields that lead the form before System.
+ */
+export type LaunchSheet = {
+  /** Names the sheet: a piece's action statement. */
+  title: string;
+  /** What the launch comes from: "From the brief `MMR-b12`, Thursday". */
+  context: ReactNode;
+  /** Names the commit: "Start thread". */
+  commitLabel: string;
+  /** The footer note: what the commit leads to, or why the last one failed. */
+  note: ReactNode;
+  noteTone?: 'default' | 'error';
+  /** The fields before System: a piece's Prompt. */
+  lead: ReactNode;
+  /** Whether the lead fields hold what the launch needs. */
+  leadReady: boolean;
+};
+
 export type T3LaunchFormProps = {
   open: boolean;
-  taskId: string;
-  /** The task's title, after its id in the context line. */
-  taskTitle: string;
   systems: readonly ReachableSystem[];
   remembered: RememberedChoice | null;
   initialEnvironmentId?: string;
-  onLaunch: (choice: LaunchChoice) => void;
+  /**
+   * Hands the complete choice to the caller. A launch that waits for its
+   * answer returns its promise: the sheet stays open, values intact, when it
+   * rejects.
+   */
+  onLaunch: (choice: LaunchChoice) => void | Promise<void>;
   onClose: () => void;
   /** Where focus returns on close: the control that asked for the settings. */
   finalFocus?: FinalFocus;
-};
+} & (
+  | {
+      taskId: string;
+      /** The task's title, after its id in the context line. */
+      taskTitle: string;
+      sheet?: undefined;
+    }
+  | { sheet: LaunchSheet; taskId?: undefined; taskTitle?: undefined }
+);
 
 /**
  * The T3 launch form (ADR 0040, Defaults; MMR-743): every choice a launch
  * takes, started from the chosen system's defaults, in the Form sheet. The
  * common fields fit above the commit; Workspace, Branch (for a new worktree
  * only), and plan mode sit under Advanced, folded at first. It hands back a
- * complete choice; the caller adds the task and the attempt.
+ * complete choice; the caller adds the task or the piece, and the attempt.
+ * A task's launch is "Launch in T3"; a launch that is not a task's names
+ * itself and leads with its own fields (`sheet`, a piece's start, MMR-870).
  */
 export function T3LaunchForm({
   open,
   taskId,
   taskTitle,
+  sheet,
   systems,
   remembered,
   initialEnvironmentId,
@@ -233,11 +267,11 @@ export function T3LaunchForm({
   }
 
   function launch() {
-    if (choice === null || !complete) {
-      return;
+    if (choice === null || !complete || sheet?.leadReady === false) {
+      return undefined;
     }
     const trimmed = branch.trim();
-    onLaunch({
+    return onLaunch({
       ...choice,
       workspace:
         choice.workspace.type === 'worktree' && trimmed !== ''
@@ -250,18 +284,25 @@ export function T3LaunchForm({
     <FormSheet
       open={open}
       onClose={onClose}
-      title="Launch in T3"
+      title={sheet?.title ?? 'Launch in T3'}
       context={
-        <span className="flex items-start gap-2">
-          <span className="shrink-0 font-mono whitespace-nowrap">{taskId}</span>{' '}
-          <span className="line-clamp-2 min-w-0 wrap-anywhere">{taskTitle}</span>
-        </span>
+        sheet === undefined ? (
+          <span className="flex items-start gap-2">
+            <span className="shrink-0 font-mono whitespace-nowrap">{taskId}</span>{' '}
+            <span className="line-clamp-2 min-w-0 wrap-anywhere">{taskTitle}</span>
+          </span>
+        ) : (
+          sheet.context
+        )
       }
-      commitLabel="Launch"
-      commitDisabled={!complete}
+      commitLabel={sheet?.commitLabel ?? 'Launch'}
+      commitDisabled={!complete || sheet?.leadReady === false}
+      note={sheet?.note}
+      noteTone={sheet?.noteTone}
       finalFocus={finalFocus}
       onCommit={launch}
     >
+      {sheet?.lead}
       <FormField label="System" choice>
         <Select
           value={environmentId}

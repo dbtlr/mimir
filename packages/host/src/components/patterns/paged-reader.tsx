@@ -191,8 +191,11 @@ export function PagedReader({
           className="sticky bottom-0 z-10 -mx-3.5 mt-8 -mb-10 flex items-center gap-3 border-t border-line bg-well-850 px-3.5 py-3"
         >
           <PagerArrow turn={-1} label={previousLabel} atEnd={index === 0} onTurn={onTurn} />
-          {/* The action wraps its label in the slot rather than pushing the arrows out. */}
-          <div className="flex min-w-0 flex-1 justify-center *:min-w-0 *:text-center *:whitespace-normal">
+          {/*
+           * The action wraps its label in the slot rather than pushing the arrows
+           * out. It sets its own alignment: a drawer it opens renders inside it.
+           */}
+          <div className="flex min-w-0 flex-1 justify-center *:min-w-0 *:whitespace-normal">
             {action}
           </div>
           <PagerArrow turn={1} label={nextLabel} atEnd={index === count - 1} onTurn={onTurn} />

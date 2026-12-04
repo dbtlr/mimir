@@ -59,6 +59,11 @@ export function briefWritten(brief: EngineBrief, zone: string): string {
   return `Written at ${saved} by ${brief.model}, from the board as it stood at ${page}.`;
 }
 
+/** The day a brief was written: "Thursday" within the week, else "28 November". */
+export function briefDay(brief: EngineBrief, zone: string, now = Date.now()): string {
+  return dayName(brief.saved_at, zone, now).name;
+}
+
 /** A phone's meta row: "Thursday, written 07:02". */
 export function briefDayWritten(brief: EngineBrief, zone: string, now = Date.now()): string {
   return `${dayName(brief.saved_at, zone, now).name}, written ${shippedTime(brief.saved_at, zone)}`;

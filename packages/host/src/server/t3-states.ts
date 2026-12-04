@@ -151,6 +151,36 @@ export type T3LaunchResult =
   | ({ state: 'launched' } & T3LaunchedThread)
   | ({ state: 'not_queued'; message: string } & T3LaunchedThread);
 
+/** The most code points a piece's start may send as its first message (ADR 0040, MMR-870 refinement). */
+export const T3_PIECE_MESSAGE_LIMIT = 8000;
+
+/**
+ * A daily brief piece's start (ADR 0040, MMR-870 refinement): the brief, the
+ * piece's position in it (1 to 4), the text the operator started, and a
+ * launch choice. Nothing names a task: nothing is filed.
+ */
+export type T3PieceLaunchInput = Omit<T3LaunchInput, 'task'> & {
+  brief: string;
+  piece: number;
+  message: string;
+};
+
+/** A choice field step 2 may name: every launch field but the task. */
+export type T3ChoiceField = Exclude<T3LaunchField, 'task'>;
+
+/** The input field an `invalid` piece start names. */
+export type T3PieceLaunchField = T3ChoiceField | 'brief' | 'message' | 'piece';
+
+/**
+ * What a piece's start answers. Only `unreachable` is retried with the same
+ * attempt; a `refused` start goes again as a new one.
+ */
+export type T3PieceLaunchResult =
+  | T3Unavailable
+  | { state: 'invalid'; field: T3PieceLaunchField }
+  | { state: 'refused' }
+  | ({ state: 'launched' } & T3LaunchedThread);
+
 /** The Open in T3 origin: `MIMIR_T3_URL` when the feature is configured, else null. */
 export type T3Origin = { origin: string | null };
 

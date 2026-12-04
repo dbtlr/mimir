@@ -73,6 +73,7 @@ vi.mock('../api/fns/engine', () => ({
 // oxlint-disable-next-line vitest/require-hook
 vi.mock('../api/fns/t3', () => ({
   connectT3: vi.fn(),
+  launchPieceT3: vi.fn(),
   launchT3: vi.fn(),
   t3Catalog: vi.fn(),
   t3Origin: vi.fn(async () => ({ origin: null })),

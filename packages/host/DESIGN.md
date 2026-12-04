@@ -15,8 +15,8 @@ Every value is marked:
   page, MMR-726 the record header, MMR-724 the list page, MMR-725 the Seeds
   and Artifacts lists, MMR-790 the Projects list, MMR-728 the task page,
   MMR-731 the task edit sheet, MMR-869 the inbox, MMR-868 the brief on a
-  project page). The reason given beside one says what the code did
-  before.
+  project page, MMR-870 a brief piece's action and its drawer). The reason
+  given beside one says what the code did before.
 - **proposed**: missing from or different in the code. Each carries a one-line
   reason and needs the operator's ruling before a primitive adopts it.
 
@@ -434,6 +434,7 @@ A Notice that needs to stay longer than a banner would be a banner itself.
 | Paged reader (a phone's brief) | the meta and position row (13 / 20 `ink-dim`, "1 of 4" with its index 600 `ink-bright`, tabular, a polite live region), the Walkthrough's segmented bar in its neutral tone 4 under it and 16 above the piece; the bottom bar, `well-850` with a `line` hairline over it, 12 inside, bleeds to the 14 gutter and rests on the scroller's bottom edge on every piece, short or long: Previous and Next 44 square around the piece's action, which wraps its label in the slot. A control the page scrolls to (a focused citation) stops 7 above the bar's measured height (69 with a one-line action, taller when the action wraps), so it and its ring clear the bar | **adopted (MMR-868)** |
 | Brief tab's cues | "An earlier brief. Read the latest brief" on a brief's own page when it is not the latest, and "A newer brief was written. Read the new brief" on the tab when a brief was saved after the tab first showed one (the tab keeps the brief it showed): 13 / 20 `ink-dim` under the meta line, 16 under the switch row on a phone; the link `accent-foreground`, 500, underlined, a 44 target on a phone and 36 from 768, as a strip count is | **adopted (MMR-868)** |
 | Brief tab's unread dot | a 7 `accent` dot 6 after the tab's label, while the project's latest brief has pieces and is unread; it carries the word "unread" for assistive technology | **adopted (MMR-868)** |
+| A piece's action | the piece's outline action (`pageOutline`), labelled with the action statement and wrapping it; from 768 it sits 20 under the support at the start of the column; on a phone it fills the paged reader's bar between Previous and Next, and a one-piece brief, which shows no bar, sets it 20 under the support. A piece with no action shows none. When T3 cannot start a thread the button is disabled and names a line under it (13 / 20 `ink-dim`, 8 under it from 768, 4 under it in the bar) that says what is missing, ending with _Reconnect T3_ or _Try again_ where the console can mend it: text buttons in `accent-foreground`, 500, underlined | **adopted (MMR-870)** |
 | Scale under touch | fixed at 1, as an installed app's: neither a pinch, a double tap, nor a focused field zooms the page, and a pull past the page's top or bottom edge neither reloads it nor drags the frame. An element that takes a gesture for itself narrows what it pans (`touch-pan-y` on a swipe) and never adds `pinch-zoom`. Sizes stay rem (see Type), so text still follows the browser's text size, and a browser's keyboard, mouse, and trackpad zoom are untouched. The lock is on touch input, so a finger pinch on a touchscreen laptop holds too | **adopted (MMR-874)**: a 15px field zoomed the page on focus in iOS and left it zoomed, and a stray second finger zoomed it (the viewport tag in `document.tsx`; `touch-action` on every element and `overscroll-behavior-y` on the root in `styles.css`) |
 | Between page sections | 24–40 | existing range (`/kit` uses 40) |
 | Between feed sections | 32 | **adopted (MMR-719)** |
@@ -872,6 +873,8 @@ Details. The host record's Artifacts tab lists its other artifacts.
 | A brief's strip count | a 20 line link; its hit area 44 tall | 36 tall | **adopted (MMR-868)** |
 | A brief's citation row | 44 min, a row under the piece | 52 with a one-line title, in the margin | **adopted (MMR-868)** |
 | Paged reader's Previous and Next | 44 square | (a phone's reader only) | **adopted (MMR-868)** |
+| A brief piece's action button | 44 tall, as wide as the bar between Previous and Next | 36 tall | **adopted (MMR-870)** |
+| A piece action's Reconnect T3 and Try again | a 20 line text button; its hit area 44 tall | 36 tall | **adopted (MMR-870)** |
 | Sidebar drawer row (the switcher, a Needs you row, a container row, the finished fold, a project, See all, a Settings page) | 44 min. The drawer holds it to 1023, below `lg`, past the phone's 768 | from `lg` (1024), beside the page: the switcher 36; a Needs you row, a container row, the finished fold, a project, and See all 32; a Settings page 32 | **adopted (MMR-716)**; the Needs you rows **adopted (MMR-804)**; the container rows and the fold **adopted (MMR-730)** at 32, departing from the 25 outline row and 24 fold pending seed MMR-s136. The finished initiative's 44 disclosure and its 12 chevron (seed MMR-s112) retired with MMR-730 |
 
 Every tap target on a phone is at least 44 × 44, including a link inside help
@@ -1024,6 +1027,21 @@ The forms built on these numbers (MMR-743), for checking a build against them:
   Plan first. The context line is "`MMR-743` Form sheet pattern". It opens on
   System. With Advanced open on a phone, the end of the scroll rests with
   Reasoning effort 24 below the header, adding about 50 of bottom room.
+- **Action drawer** (**adopted (MMR-870)**). Opened by a brief piece's
+  action; Launch in T3's form with a field before its settings. Titled with
+  the action statement; the context line is "From the brief `MMR-b12`,
+  Thursday", the brief's id in mono and the day it was written. Prompt leads
+  (a `FormGrowTextArea` with no line cap, so the whole prompt shows; help
+  "Sent as the thread's first message, as it reads here."), then Launch in
+  T3's fields. It opens on Prompt with the caret after the last character
+  and the body resting with the Prompt label in view: a prompt taller than
+  the body opens on its label, the field gap below the header, until the
+  first key, press, or wheel.
+  Start thread waits for a prompt that is not blank and at most 8,000
+  characters; past that the field's error says how long it is. The footer
+  note reads "Starts a new T3 thread. Nothing is filed on the board.", and a
+  start that does not start a thread says what happened there in the danger
+  ink, the sheet left open with the text as it was.
 - **New task** (**adopted (MMR-819)**). Opened by New task and the jump
   palette; titled for its type ("New task", "New phase", "New initiative").
   Its context line names the project it was opened in (the key in mono, then

@@ -3799,3 +3799,63 @@ holds its numbers, under Pages and Feed blocks.
   sits 12 under Jump to and 12 over the switcher. On the inbox it takes the
   container list's selection treatment: the `accent/10` wash and the 1px
   `accent` inset ring.
+
+## Refinement (2026-12-04, MMR-870): a piece's action and the action drawer
+
+A daily brief piece with an action ([ADR 0048](0048-the-daily-brief.md))
+shows a button that opens its action prompt in the **action drawer**, from
+the design picked in MMR-866 (its shared view) and reviewed there. The
+drawer is Launch in T3's Form sheet (the MMR-743 refinement) with a field
+before the launch settings, so it is the second use of one form, not a new
+pattern. ADR 0040's MMR-870 refinement holds what Start sends;
+`packages/host/DESIGN.md` holds the numbers.
+
+### The button
+
+- **It is the piece's outline action, labelled with the action statement.**
+  From 768 it sits under the piece's support, at the start of the column. On
+  a phone it sits in the paged reader's bar between Previous and Next, as
+  wide as the space between them, its label wrapping there; a one-piece
+  brief, which shows no bar, sets it under the piece's support, as from 768.
+- **A piece with no action shows no button,** and Previous and Next keep
+  their places.
+- **When T3 cannot start a thread, the button is disabled and a line under
+  it says what is missing,** as Start in T3's disabled row says it: T3 not set up
+  on this host, a setting that is wrong, the connection ended (with
+  _Reconnect T3_), T3 not answering (with _Try again_), no git remote, or no
+  T3 system with the project; offline with nothing read, that the browser is
+  offline. _Reconnect T3_ and _Try again_ are text buttons, as a strip count
+  is. The disabled button names the line with `aria-describedby`.
+- **The mock drew no mark on a piece that was started,** so a piece does not
+  show one. A started thread is reached from the notice's _Open in T3_.
+
+### The action drawer
+
+- **Title: the action statement. Context line: "From the brief `MMR-b12`,
+  Thursday",** the brief's id in mono and the day it was written.
+- **Prompt leads the form,** before System, Project, Model, its options,
+  Runtime, and Advanced, which read as Launch in T3's do. It is the
+  `FormGrowTextArea` with no line cap, so the whole prompt shows and the
+  field never scrolls inside itself; its help reads "Sent as the thread's
+  first message, as it reads here." It holds the commit while it is blank,
+  and past 8,000 characters its error says how long it is.
+- **The footer note reads "Starts a new T3 thread. Nothing is filed on the
+  board."** The commit is _Start thread_. On a phone the sheet is full
+  screen, as every Form sheet is.
+- **The sheet opens on the prompt with the caret after its last
+  character.** UI SDK's opening focus selects an input's value and gives a
+  textarea a plain focus, which leaves its caret before the first
+  character; the Form sheet puts the caret after the value in both, so a
+  first keystroke adds to the text. This applies to every Form sheet that
+  opens on a textarea. A field taller than the body does not scroll to its
+  caret on opening: until the first key, press, or wheel, the body rests on
+  the field's own rest, its label a field gap below the header, so a long
+  prompt never opens with its label hidden.
+- **A start that does not start a thread keeps the sheet open,** the text
+  as the operator left it, and the footer note says what happened in the
+  danger ink ("T3 didn't answer. Start thread again to retry."). A thread
+  that starts closes the sheet with a notice, "Thread started on asgard.",
+  and _Open in T3_.
+- **At 390 × 844 the 1,200-character prompt and every setting can be
+  reviewed above the pinned commit** by scrolling the body; System's value
+  is mono at both widths.
