@@ -1,9 +1,12 @@
 import type { BriefView, EngineInput } from '@mimir/contract';
 
+import { assertBoardActive } from '../archive-lock';
 import { notFound, projectNotFound, validation } from '../errors';
 import { parseIdentity, renderBriefRef } from '../ids';
 import type { Store } from '../store';
+import { isCanonicalInstant, now } from '../time';
 import { checkDailyBrief } from './check';
+import { briefSwitchOff } from './store';
 import type { BriefFailure } from './validate';
 
 /** A brief id as stored, or a validation refusal for anything that is not a `KEY-bN` id. */
@@ -46,33 +49,52 @@ export async function latestBrief(store: Store, project: string): Promise<BriefV
   return store.briefs.latest(project);
 }
 
-export function markBriefRead(store: Store, id: string): Promise<BriefView> {
-  return store.briefs.markRead(briefRef(id));
+/** Mark a brief read; an absent one is not found by the id as given. */
+export async function markBriefRead(store: Store, id: string): Promise<BriefView> {
+  const ref = briefRef(id);
+  if ((await store.briefs.load(ref)) === null) {
+    throw notFound(`${id} doesn't exist`);
+  }
+  return store.briefs.markRead(ref);
 }
 
 /**
  * Save what a brief run returned. The refusals hold in the contract's order: an
- * unknown project, an archived one, a switch that is off, then the content. The
- * store re-checks the first three inside its write, which stays the authority.
+ * unknown project, an archived one, a switch that is off, then one validation
+ * refusal listing every failure (the model, the page time, the content). The
+ * store re-checks the first three and the page time inside its write, which
+ * stays the authority.
  */
 export async function saveBrief(store: Store, input: EngineInput<'saveBrief'>): Promise<BriefView> {
   const project = (await store.loadProjects()).find(({ key }) => key === input.project);
-  if (project === undefined) {
-    throw projectNotFound(input.project);
+  assertBoardActive(project, input.project);
+  if (!project.briefed) {
+    throw briefSwitchOff(input.project);
   }
-  if (project.archived_at === null && project.briefed) {
-    const checked = await checkDailyBrief(store, input.brief, input.project);
-    if (!checked.ok) {
-      throw validation(
-        `the brief fails ${String(checked.failures.length)} check${checked.failures.length === 1 ? '' : 's'}:\n${checked.failures.map(failureLine).join('\n')}`,
-        'fix every failure and save again',
-      );
-    }
+  const failures: string[] = [];
+  const pageReadAt = input.page_read_at.toISOString();
+  if (input.model.trim() === '') {
+    failures.push('the model is blank (model_blank)');
+  }
+  if (!isCanonicalInstant(pageReadAt) || pageReadAt > now()) {
+    failures.push(
+      `the page time ${pageReadAt} is not an instant at or before the save (page_time_invalid)`,
+    );
+  }
+  const checked = await checkDailyBrief(store, input.brief, input.project);
+  if (!checked.ok) {
+    failures.push(...checked.failures.map(failureLine));
+  }
+  if (failures.length > 0 || !checked.ok) {
+    throw validation(
+      `the brief fails ${String(failures.length)} check${failures.length === 1 ? '' : 's'}:\n${failures.join('\n')}`,
+      'fix every failure and save again',
+    );
   }
   return store.briefs.save({
     model: input.model,
-    pageReadAt: input.page_read_at.toISOString(),
-    pieces: input.brief.pieces,
+    pageReadAt,
+    pieces: checked.brief.pieces,
     project: input.project,
   });
 }

@@ -11,6 +11,9 @@ export const BRIEF_THEMES = [
   'urgent',
 ] as const;
 
+/** What a refused brief id points to: a brief is read with `get` and written by the daily brief run. */
+export const BRIEF_HINT = 'a brief takes get only; the daily brief run writes it';
+
 export type BriefTheme = (typeof BRIEF_THEMES)[number];
 
 /**
@@ -91,8 +94,9 @@ export function encodeBrief(brief: EngineBrief): BriefView {
  * - `saveBrief` saves what the host's brief run returned. `project` is the run's project and
  *   `brief` the writer's return, whose own `project` must match it. Refusals, in order: an
  *   unknown project is not found; an archived project, then a switch that is off, is a
- *   conflict, both checked inside the write; a `page_read_at` after the save instant, or a
- *   brief that fails the checks, is a validation refusal that lists every failure. A brief
+ *   conflict, both checked inside the write; then one validation refusal lists every failure:
+ *   a blank `model`, a `page_read_at` that is not a canonical instant or is after the save, and
+ *   each check the `brief` fails (its shape and theme included). A brief
  *   with no pieces is saved already read. Neither a save nor a read mark moves the
  *   project's last activity.
  */
@@ -115,7 +119,8 @@ export function briefSchemas<P extends z.ZodType<string>>(project: P) {
     },
     saveBrief: {
       input: z.strictObject({
-        brief: dailyBriefSchema,
+        // Unchecked here: the host's checks report a bad shape or theme in the one failure list.
+        brief: z.unknown(),
         model: z.string(),
         page_read_at: z.date(),
         project,

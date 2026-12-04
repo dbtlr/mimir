@@ -79,8 +79,7 @@ export async function checkDailyBrief(
   const wanted = [...idsToResolve(reading, projectKeys)]
     .map((id) => parseIdentity(id))
     .filter(
-      (identity): identity is RecordIdentity =>
-        identity !== null && identity.kind !== 'project' && identity.kind !== 'brief',
+      (identity): identity is RecordIdentity => identity !== null && identity.kind !== 'project',
     )
     .filter(({ key }) => activeProjects.has(key));
   const resolvable = await existingIds(store, wanted, activeProjects);

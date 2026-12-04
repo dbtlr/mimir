@@ -1,5 +1,15 @@
 import type { BriefPiece, BriefView } from '@mimir/contract';
 
+import { conflict } from '../errors';
+
+/** The refusal for a save to a project whose brief switch is off. */
+export function briefSwitchOff(key: string) {
+  return conflict(
+    `project ${key} has its brief switch off — no brief is saved`,
+    `turn it on first: mimir update ${key} --briefed`,
+  );
+}
+
 /** What a brief save takes: the run's project and model, the page time, and the writer's pieces. */
 export type SaveBriefInput = {
   project: string;

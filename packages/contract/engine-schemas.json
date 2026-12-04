@@ -1491,63 +1491,7 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "brief": {
-                    "type": "object",
-                    "properties": {
-                      "pieces": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "action_prompt": {
-                              "type": ["string", "null"]
-                            },
-                            "action_statement": {
-                              "type": ["string", "null"]
-                            },
-                            "brief": {
-                              "type": "string"
-                            },
-                            "related_records": {
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
-                            },
-                            "theme": {
-                              "type": "string",
-                              "enum": [
-                                "momentum",
-                                "next_direction",
-                                "opportunity",
-                                "seed_pattern",
-                                "forgotten",
-                                "outdated",
-                                "urgent"
-                              ]
-                            },
-                            "title": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "action_prompt",
-                            "action_statement",
-                            "brief",
-                            "related_records",
-                            "theme",
-                            "title"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "project": {
-                        "type": "string"
-                      }
-                    },
-                    "required": ["pieces", "project"],
-                    "additionalProperties": false
-                  },
+                  "brief": {},
                   "model": {
                     "type": "string"
                   },

@@ -1526,6 +1526,71 @@ test('0025_brief_foundation rebuilds runs: every row survives, a brief run needs
   }
 });
 
+test('0026_brief_store upgrades an older store: projects read with a zero brief counter, the brief table admits a brief and refuses a blank model', async () => {
+  const old = new Database(path, { create: true });
+  for (const statement of [
+    ...initStatements,
+    ...groomingStatements,
+    ...blockOwnerStatements,
+    ...seedParkedStatements,
+    ...projectPinnedStatements,
+    ...projectRemoteStatements,
+    ...taskQueuedStatements,
+    ...mainWorkerStatements,
+    ...deviceTokensStatements,
+    ...pairingRequestsStatements,
+    ...terminalHoldStatements,
+    ...hostSecretsStatements,
+    ...runsStatements,
+  ]) {
+    old.run(statement);
+  }
+  old.run(
+    `INSERT INTO schema_version (version, applied_at) VALUES (1, 't'), (2, 't'), (3, 't'), (4, 't'), (5, 't'), (6, 't'), (7, 't'), (8, 't'), (9, 't'), (10, 't'), (11, 't'), (12, 't'), (13, 't')`,
+  );
+  old.run(
+    `INSERT INTO project (key, name, description, last_seq, created_at, updated_at)
+     VALUES ('MMR', 'Mimir', NULL, 2, 'c', 'u')`,
+  );
+  old.close();
+
+  const handle = await openSqlite(path);
+  try {
+    expect(
+      (await sql`SELECT last_brief_seq FROM project WHERE key = 'MMR'`.execute(handle.db)).rows,
+    ).toEqual([{ last_brief_seq: 0 }]);
+    const row = {
+      id: 'MMR-b1',
+      model: 'writer-1',
+      page_read_at: 'p',
+      pieces: '[]' as never,
+      project_key: 'MMR',
+      read_at: null,
+      saved_at: 's',
+      seq: 1,
+    };
+    await handle.db.insertInto('brief').values(row).execute();
+    expect(
+      await refusal(
+        handle.db
+          .insertInto('brief')
+          .values({ ...row, id: 'MMR-b2', model: '  ', seq: 2 })
+          .execute(),
+      ),
+    ).toContain('CHECK');
+    expect(
+      await refusal(
+        handle.db
+          .insertInto('brief')
+          .values({ ...row, id: 'MMR-b3' })
+          .execute(),
+      ),
+    ).toContain('UNIQUE');
+  } finally {
+    await handle.close();
+  }
+});
+
 test('0014_task_staged upgrades a version-13 store: node rows, ids, links, and sequences survive, staged is admitted, junk is refused', async () => {
   const old = new Database(path, { create: true });
   for (const statement of [

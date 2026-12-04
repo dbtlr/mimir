@@ -327,6 +327,17 @@ describe.each(backends)('brief store ($name)', (backend) => {
     ['a read mark on no pieces', (b) => ({ ...b, pieces: [], read_at: null })],
     ['a missing project', (b) => ({ ...b, id: 'ZZZ-b1', project_key: 'ZZZ' })],
     ['a wrong field type', (b) => ({ ...b, seq: '1' })],
+    ['an identity that disagrees with its seq', (b) => ({ ...b, id: 'BBB-b2' })],
+    ['an identity that disagrees with its project', (b) => ({ ...b, id: 'AAA-b1' })],
+    ['a blank model', (b) => ({ ...b, model: ' ' })],
+    ['a page time of yesterday', (b) => ({ ...b, page_read_at: 'yesterday' })],
+    [
+      'a page time with an offset',
+      (b) => ({ ...b, page_read_at: '2026-03-01T08:00:00.000+02:00' }),
+    ],
+    ['a saved time that is not canonical', (b) => ({ ...b, saved_at: '2026-03-01 08:05:00' })],
+    ['an empty read mark', (b) => ({ ...b, read_at: '' })],
+    ['a page time after its save', (b) => ({ ...b, page_read_at: '2999-01-01T00:00:00.000Z' })],
   ];
   test.each(faulty)('import refuses %s', async (_name, break_) => {
     const document = await seeded();
@@ -342,5 +353,73 @@ describe.each(backends)('brief store ($name)', (backend) => {
     } finally {
       await target.close();
     }
+  });
+
+  test('import refuses a duplicate brief id', async () => {
+    const document = await seeded();
+    const target = await backend.make();
+    try {
+      const error = await errorOf(
+        target.store.import(
+          { ...document, briefs: [...document.briefs, ...document.briefs.slice(0, 1)] },
+          { dryRun: false, mode: 'fresh' },
+        ),
+      );
+      expect(error.code).toBe('validation');
+    } finally {
+      await target.close();
+    }
+  });
+
+  test('a counter below the highest carried brief still allocates after that brief', async () => {
+    const document = await seeded();
+    const behind = {
+      ...document,
+      projects: document.projects.map((p) => ({ ...p, counters: { ...p.counters, brief: 0 } })),
+    };
+    const target = await backend.make();
+    try {
+      await target.store.import(behind, { dryRun: false, mode: 'fresh' });
+      const next = await target.store.briefs.save({
+        model: 'writer-1',
+        pageReadAt: PAGE_READ_AT,
+        pieces: [piece()],
+        project: 'AAA',
+        savedAt: SAVED_AT,
+      });
+      expect(next.id).toBe('AAA-b3');
+    } finally {
+      await target.close();
+    }
+  });
+
+  test('the inbox breaks a saved-time tie by id, whatever order the briefs were saved in', async () => {
+    await briefed('CCC');
+    await briefed('BBB');
+    await save('CCC', [piece()], SAVED_AT);
+    await save('BBB', [piece()], SAVED_AT);
+    expect((await instance.store.briefs.inbox()).map((b) => b.id)).toEqual(['BBB-b1', 'CCC-b1']);
+  });
+
+  test('a page time equal to the save instant is accepted, and one that is not canonical is refused', async () => {
+    await briefed('AAA');
+    const equal = await instance.store.briefs.save({
+      model: 'writer-1',
+      pageReadAt: SAVED_AT,
+      pieces: [piece()],
+      project: 'AAA',
+      savedAt: SAVED_AT,
+    });
+    expect(equal.page_read_at).toBe(SAVED_AT);
+    const extended = await errorOf(
+      instance.store.briefs.save({
+        model: 'writer-1',
+        pageReadAt: '+010000-01-01T00:00:00.000Z',
+        pieces: [piece()],
+        project: 'AAA',
+        savedAt: '+020000-01-01T00:00:00.000Z',
+      }),
+    );
+    expect(extended.code).toBe('validation');
   });
 });

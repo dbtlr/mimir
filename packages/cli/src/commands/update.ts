@@ -12,6 +12,7 @@ import type { SuppliedInputs } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import {
+  BRIEF_HINT,
   encodeDecision,
   encodeDelivery,
   intentEncoders,
@@ -21,7 +22,6 @@ import {
 
 import { MimirUsageError } from '../failures';
 import {
-  BRIEF_HINT,
   flagPair,
   nodeToken,
   parseUpstream,

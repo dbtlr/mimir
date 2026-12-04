@@ -303,7 +303,7 @@ One daily brief about one project ([ADR 0048](decisions/0048-the-daily-brief.md)
 | `read_at`      | text    | optional | ISO-8601 UTC; the read mark, set once and never cleared; set at save for a brief with no pieces     |
 | `pieces`       | text    | required | JSON array (`jsonb` on Postgres) of 0 to 4 pieces in the writer's order, written once with the row |
 
-A piece is the contract's `briefPieceSchema`: `theme`, `title`, `brief`, `related_records`, `action_statement`, and `action_prompt`. `read_at` is the only column that changes after the row is written. Saving refuses an archived project first, then a project whose `briefed` switch is off, both inside the write, and then a brief that fails the checks or whose `page_read_at` is after the save.
+A piece is the contract's `briefPieceSchema`: `theme`, `title`, `brief`, `related_records`, `action_statement`, and `action_prompt`. `read_at` is the only column that changes after the row is written. Saving refuses an archived project first, then a project whose `briefed` switch is off, both inside the write, and then one validation refusal that lists every failure: a blank `model`, a `page_read_at` that is not a canonical instant or is after the save, and each check the brief fails.
 
 ## `scratchpad`
 
@@ -419,7 +419,7 @@ The document carries every **stored fact** and nothing derived. Its top level ho
 | `deliveries`   | deliveries with their own ordered `history`; import writes them after the nodes they name |
 | `delivery_findings` | delivery limitations and declined findings, each with its `delivery`, in project-key, delivery-sequence, then number order; import writes them after the deliveries |
 | `delivery_follow_ups` | delivery follow-up links, each with its `delivery`, in project-key, delivery-sequence, then row order; import writes them after the deliveries and seeds, in that order |
-| `briefs`       | briefs with their pieces and read marks, in project-key then brief-sequence order. Import checks each brief's fields and types, the seven themes, at most four pieces, both action fields set or both null, a read mark on a brief with no pieces, and that its project exists; it does not rerun the length, ids-in-prose, or citation checks |
+| `briefs`       | briefs with their pieces and read marks, in project-key then brief-sequence order. Import checks each brief's fields and types, the seven themes, at most four pieces, both action fields set or both null, a read mark on a brief with no pieces, a blank model, canonical UTC instants for `page_read_at`, `saved_at`, and a set `read_at`, a `page_read_at` that is not after `saved_at`, and that its id agrees with its project and sequence, is not repeated, and names a project that exists; it does not rerun the length, ids-in-prose, or citation checks |
 | `scratchpads`  | scratchpads, whole, including the `delivery` of a run journal                             |
 | `bodySections` | the owned prose of projects and nodes: `description` and the `next` narrative with its presence |
 | `transitions`  | the `transition_log` rows, with their resume handles                                      |

@@ -89,6 +89,55 @@ describe.each(backends)('brief engine ($name)', (backend) => {
     }
   });
 
+  test('a bad theme is refused by the refusal order, not before it', async () => {
+    const { engine, f, save, task } = await fixture();
+    try {
+      const badTheme = { pieces: [piece(task, { theme: 'mood' as never })], project: 'AAA' };
+      expect((await errorOf(save('NOPE', badTheme))).code).toBe('not_found');
+      expect((await errorOf(save('OFF', badTheme))).code).toBe('conflict');
+      const error = await errorOf(save('AAA', badTheme));
+      expect(error.code).toBe('validation');
+      expect(error.message).toContain('(theme_unknown)');
+      await archiveProject(f.store, 'AAA');
+      expect((await errorOf(save('AAA', badTheme))).code).toBe('conflict');
+      expect(await engine.console.briefInbox({})).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  });
+
+  test('one validation refusal lists a future page time, a blank model, and the content failures', async () => {
+    const { engine, f, task } = await fixture();
+    try {
+      const error = await errorOf(
+        engine.saveBrief({
+          brief: { pieces: [piece(task, { title: '' })], project: 'AAA' },
+          model: '  ',
+          page_read_at: new Date('2999-01-01T00:00:00.000Z'),
+          project: 'AAA',
+        }),
+      );
+      expect(error.code).toBe('validation');
+      expect(error.message).toContain('model');
+      expect(error.message).toContain('page time');
+      expect(error.message).toContain('(title_blank)');
+      expect(await engine.latestBrief({ project: 'AAA' })).toBeNull();
+    } finally {
+      await f.close();
+    }
+  });
+
+  test('a brief refusal echoes the id as given', async () => {
+    const { engine, f } = await fixture();
+    try {
+      const id = 'AAA-b99999999999999999999999';
+      expect((await errorOf(engine.markBriefRead({ id }))).message).toBe(`${id} doesn't exist`);
+      expect((await errorOf(engine.getBrief({ id }))).message).toBe(`${id} doesn't exist`);
+    } finally {
+      await f.close();
+    }
+  });
+
   test('a save lists every failure in one validation refusal, project_mismatch included', async () => {
     const { f, save, task } = await fixture();
     try {

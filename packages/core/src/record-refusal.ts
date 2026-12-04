@@ -1,3 +1,5 @@
+import { BRIEF_HINT } from '@mimir/contract';
+
 import { validation } from './errors';
 import { parseIdentity } from './ids';
 
@@ -28,7 +30,7 @@ export function refuseDecisionOrBriefInput(input: unknown): void {
       );
     }
     if (kind === 'brief') {
-      throw validation(`${id} is a brief`, 'a brief takes get only; the daily brief run writes it');
+      throw validation(`${id} is a brief`, BRIEF_HINT);
     }
   }
 }

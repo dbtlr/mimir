@@ -336,6 +336,28 @@ describe.each(arms)('$name', (arm) => {
     }
   });
 
+  test(`${arm.name}: a decision counter below its highest decision reports counter-behind`, async () => {
+    const f = await arm.make();
+    try {
+      await seedWorkingSet(f.store);
+      await new LocalEngine(f.store).decide({
+        class: 'other',
+        options: ['A', 'B'],
+        project: 'MMR',
+        question: 'Which?',
+        recommended: 1,
+      });
+      await sql.raw("UPDATE project SET last_decision_seq = 0 WHERE key = 'MMR'").execute(f.db);
+
+      const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'counter-behind');
+      expect(findings.map((item) => [item.evidence.kind, item.where])).toEqual([
+        ['decision', 'project · last_decision_seq'],
+      ]);
+    } finally {
+      await f.close();
+    }
+  });
+
   test(`${arm.name}: migration 0022 preserves existing decisions without details`, async () => {
     const f = await arm.make();
     try {
@@ -877,6 +899,33 @@ describe.each(arms)('$name', (arm) => {
           severity: 'warn',
           stem: 'MMR-a1',
         });
+      } finally {
+        await f.close();
+      }
+    },
+  );
+
+  testOnSqlite(
+    `${arm.name}: a malformed brief instant reports malformed-timestamp against the brief`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        await sql
+          .raw(
+            "UPDATE brief SET page_read_at = '', saved_at = '2026-09-03 08:05:00', read_at = 'x' WHERE id = 'MMR-b1'",
+          )
+          .execute(f.db);
+
+        const findings = byCode(
+          (await f.doctor.diagnose(undefined)).findings,
+          'malformed-timestamp',
+        );
+        expect(findings.map((item) => [item.stem, item.scopeKey, item.where])).toEqual([
+          ['MMR-b1', 'MMR', 'brief · page_read_at'],
+          ['MMR-b1', 'MMR', 'brief · saved_at'],
+          ['MMR-b1', 'MMR', 'brief · read_at'],
+        ]);
       } finally {
         await f.close();
       }

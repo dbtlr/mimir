@@ -401,6 +401,69 @@ test('0025_brief_foundation widens runs in place: every row survives, a brief ru
   }
 });
 
+test('0026_brief_store upgrades an older store: projects read with a zero brief counter, the brief table admits a brief and refuses a blank model', async () => {
+  const db = await freshDb();
+  try {
+    for (const statement of [
+      ...initStatements,
+      ...groomingStatements,
+      ...blockOwnerStatements,
+      ...seedParkedStatements,
+      ...projectPinnedStatements,
+      ...projectRemoteStatements,
+      ...taskQueuedStatements,
+      ...mainWorkerStatements,
+      ...deviceTokensStatements,
+      ...pairingRequestsStatements,
+      ...terminalHoldStatements,
+      ...hostSecretsStatements,
+      ...runsStatements,
+    ]) {
+      await sql.raw(statement).execute(db);
+    }
+    await sql`insert into schema_version (version, applied_at) values (1, 't'), (2, 't'), (3, 't'), (4, 't'), (5, 't'), (6, 't'), (7, 't'), (8, 't'), (9, 't'), (10, 't'), (11, 't'), (12, 't'), (13, 't')`.execute(
+      db,
+    );
+    await sql`insert into project (key, name, description, last_seq, created_at, updated_at)
+      values ('MMR', 'Mimir', null, 2, 'c', 'u')`.execute(db);
+
+    await upgradeSchema(db);
+
+    expect(
+      (await sql`select last_brief_seq from project where key = 'MMR'`.execute(db)).rows,
+    ).toEqual([{ last_brief_seq: 0 }]);
+    const row = {
+      id: 'MMR-b1',
+      model: 'writer-1',
+      page_read_at: 'p',
+      pieces: '[]' as never,
+      project_key: 'MMR',
+      read_at: null,
+      saved_at: 's',
+      seq: 1,
+    };
+    await db.insertInto('brief').values(row).execute();
+    expect(
+      await rejectionOf(
+        db
+          .insertInto('brief')
+          .values({ ...row, id: 'MMR-b2', model: '  ', seq: 2 })
+          .execute(),
+      ),
+    ).toContain('check constraint');
+    expect(
+      await rejectionOf(
+        db
+          .insertInto('brief')
+          .values({ ...row, id: 'MMR-b3' })
+          .execute(),
+      ),
+    ).toContain('duplicate key');
+  } finally {
+    await db.destroy();
+  }
+});
+
 test('0014_task_staged upgrades a version-13 store: nodes survive, staged is admitted, junk is refused', async () => {
   const db = await freshDb();
   try {

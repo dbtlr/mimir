@@ -22,6 +22,7 @@ const schemaOptions = new Map<string, readonly string[]>([
   ['record', ['keyType', 'valueType', 'partial']],
   ['string', []],
   ['union', ['options', 'inclusive', 'discriminator']],
+  ['unknown', []],
 ]);
 const schemaTraits = new Set([
   '$ZodArray',
@@ -47,6 +48,7 @@ const schemaTraits = new Set([
   '$ZodString',
   '$ZodType',
   '$ZodUnion',
+  '$ZodUnknown',
 ]);
 const checkOptions = new Map<string, readonly string[]>([
   ['greater_than', ['inclusive', 'value']],

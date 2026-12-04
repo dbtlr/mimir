@@ -2,8 +2,10 @@ import type { BriefView } from '@mimir/contract';
 import type { Kysely } from 'kysely';
 
 import { assertBoardActive } from '../archive-lock';
+import { briefSwitchOff } from '../daily-brief/store';
 import type { BriefStore } from '../daily-brief/store';
-import { conflict, notFound, validation } from '../errors';
+import { notFound, validation } from '../errors';
+import { canonicalStringOrder } from '../export';
 import { isCanonicalInstant, now } from '../time';
 import { insertBatched } from './batch';
 import type { StoreDialect } from './dialect';
@@ -74,10 +76,14 @@ export function createSqlBriefStore(db: Kysely<DB>, dialect: StoreDialect): Brie
               ),
             ),
           )
-          .orderBy('brief.saved_at', 'desc')
-          .orderBy('brief.id')
           .execute();
-        return rows.map((row) => toView(row, dialect));
+        // Ordered in JS: SQL text order follows the server's collation (see canonicalSetOrder).
+        return rows
+          .toSorted(
+            (a, b) =>
+              canonicalStringOrder(b.saved_at, a.saved_at) || canonicalStringOrder(a.id, b.id),
+          )
+          .map((row) => toView(row, dialect));
       }),
     latest: async (project) => {
       const row = await db
@@ -127,11 +133,8 @@ export function createSqlBriefStore(db: Kysely<DB>, dialect: StoreDialect): Brie
           .where('key', '=', input.project)
           .executeTakeFirst();
         assertBoardActive(project, input.project);
-        if (project === undefined || !dialect.codecs.bool.decode(project.briefed)) {
-          throw conflict(
-            `project ${input.project} has its brief switch off — no brief is saved`,
-            `turn it on first: mimir update ${input.project} --briefed`,
-          );
+        if (!dialect.codecs.bool.decode(project.briefed)) {
+          throw briefSwitchOff(input.project);
         }
         const savedAt = input.savedAt ?? now();
         if (!isCanonicalInstant(input.pageReadAt) || input.pageReadAt > savedAt) {

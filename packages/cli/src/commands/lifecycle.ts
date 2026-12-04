@@ -9,6 +9,7 @@ import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import {
+  BRIEF_HINT,
   DELIVERY_OP_FACTS,
   encodeDelivery,
   HANDLE_FIELD_ARGS,
@@ -32,7 +33,7 @@ import type {
 import { fillFromShell, t3HostFromShell } from '@mimir/helpers';
 
 import { MimirUsageError } from '../failures';
-import { BRIEF_HINT, nodeToken, withListHint, withProjectHint } from '../node-input';
+import { nodeToken, withListHint, withProjectHint } from '../node-input';
 import { asciiOption, text, writeHints } from '../options';
 import { reasonWords } from '../parse';
 import type { Ports } from '../ports';

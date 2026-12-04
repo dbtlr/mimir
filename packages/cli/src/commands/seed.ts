@@ -6,11 +6,10 @@
 import { Command } from '@loomcli/core';
 import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
-import { MimirError, intentEncoders, SEED_KIND_VALUES } from '@mimir/contract';
+import { BRIEF_HINT, MimirError, intentEncoders, SEED_KIND_VALUES } from '@mimir/contract';
 import type { SeedKind } from '@mimir/contract';
 
 import { MimirUsageError } from '../failures';
-import { BRIEF_HINT } from '../node-input';
 import { asciiOption, scopeOption, tagOption, text, writeHints } from '../options';
 import { parsePriority, parseSeedKind, parseSize, reasonWords } from '../parse';
 import type { Ports } from '../ports';

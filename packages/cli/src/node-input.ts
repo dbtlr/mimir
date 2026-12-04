@@ -6,7 +6,7 @@
  * old CLI's words.
  */
 import type { Content } from '@loomcli/core';
-import { blankProse, MimirError, projectNotFound } from '@mimir/contract';
+import { BRIEF_HINT, blankProse, MimirError, projectNotFound } from '@mimir/contract';
 import type { ClearOnlyProse } from '@mimir/contract';
 
 import { MimirUsageError } from './failures';
@@ -16,8 +16,6 @@ import type { Grammar } from './ports';
 export const LIST_HINT = 'see what exists: mimir list -f ids';
 
 /** What a refusal says when a seed id stands where a node id belongs. */
-/** What a refused brief id points to: a brief is read with `get` and written by the daily brief run. */
-export const BRIEF_HINT = 'a brief takes get only; the daily brief run writes it';
 export const SEED_HINT = 'act on a seed with promote / reject / resolve';
 
 /** Comma-separated ids or tags as a list, blanks dropped. */
