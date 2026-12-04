@@ -8,6 +8,7 @@ import { notFound, validation } from '../errors';
 import { canonicalStringOrder } from '../export';
 import { isCanonicalInstant, now } from '../time';
 import { insertBatched } from './batch';
+import { countBriefChanges } from './brief-changes';
 import type { StoreDialect } from './dialect';
 import type { BriefTable, DB, Executor } from './schema';
 
@@ -51,6 +52,7 @@ async function loadRow(ex: Executor, id: string): Promise<BriefTable | undefined
 
 export function createSqlBriefStore(db: Kysely<DB>, dialect: StoreDialect): BriefStore {
   return {
+    changes: (project, window) => countBriefChanges(db, dialect, project, window),
     inbox: () =>
       dialect.snapshot(db, async (tx) => {
         // The newest brief with pieces is the project's inbox candidate: an
@@ -85,14 +87,12 @@ export function createSqlBriefStore(db: Kysely<DB>, dialect: StoreDialect): Brie
           )
           .map((row) => toView(row, dialect));
       }),
-    latest: async (project) => {
-      const row = await db
-        .selectFrom('brief')
-        .selectAll()
-        .where('project_key', '=', project)
-        .orderBy('seq', 'desc')
-        .limit(1)
-        .executeTakeFirst();
+    latest: async (project, belowSeq) => {
+      let query = db.selectFrom('brief').selectAll().where('project_key', '=', project);
+      if (belowSeq !== undefined) {
+        query = query.where('seq', '<', belowSeq);
+      }
+      const row = await query.orderBy('seq', 'desc').limit(1).executeTakeFirst();
       return row === undefined ? null : toView(row, dialect);
     },
     load: async (id) => {

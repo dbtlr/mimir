@@ -12,6 +12,7 @@ import {
 import type { ConsoleEngine, Engine, EngineInput, Scratchpad } from '@mimir/contract';
 
 import { addItem, checkItem, dropItem } from './checklist/intent';
+import { briefChangesOf } from './daily-brief/changes';
 import { briefInbox, getBrief, latestBrief, markBriefRead, saveBrief } from './daily-brief/intent';
 import { decide, decisions, getDecision, updateDecision, answerDecision } from './decisions/intent';
 import {
@@ -635,6 +636,10 @@ const isoOf = (instant: Date | undefined) => instant?.toISOString();
 /** The console's views: core assembles them, the schemas decode their instants into `Date`s. */
 function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngine {
   return {
+    briefChanges(input) {
+      const { id } = parseEngineInput(consoleSchemas.briefChanges.input, input);
+      return briefChangesOf(store, id);
+    },
     async briefInbox(input) {
       parseEngineInput(consoleSchemas.briefInbox.input, input);
       return (await briefInbox(store)).map(decodeBrief);

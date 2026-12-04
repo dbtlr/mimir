@@ -362,6 +362,8 @@ const validateTasksSearch = (search: Record<string, unknown>): TasksSearch => {
   const show = textParam(search.show);
   const sort = textParam(search.sort);
   return {
+    atOrAfter: textParam(search.atOrAfter),
+    atOrBefore: textParam(search.atOrBefore),
     in: textParam(search.in),
     priority: textParam(search.priority),
     q: textParam(search.q),
@@ -517,6 +519,8 @@ const validateSeedsSearch = (search: Record<string, unknown>): SeedsSearch => {
   const show = textParam(search.show);
   const kinds = seedKinds(textParam(search.kind));
   return {
+    atOrAfter: textParam(search.atOrAfter),
+    atOrBefore: textParam(search.atOrBefore),
     kind: kinds.length > 0 ? kinds.join(',') : undefined,
     q: textParam(search.q),
     show: isSeedShow(show) ? show : undefined,

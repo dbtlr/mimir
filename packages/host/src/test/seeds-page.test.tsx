@@ -81,6 +81,10 @@ async function countText() {
 const groupHeadings = () =>
   screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent ?? '');
 const filterChip = () => screen.getByRole('button', { name: /^Filter/ });
+const chipNames = () =>
+  within(document.querySelector('[data-slot="list-chips"]') as HTMLElement)
+    .getAllByRole('button')
+    .map((b) => b.getAttribute('aria-label'));
 const search = (r: Awaited<ReturnType<typeof renderSeeds>>['router']) => r.state.location.search;
 
 afterEach(() => {
@@ -292,6 +296,46 @@ describe('seedsPage (the Seeds list, MMR-725)', () => {
     await expect(countText()).resolves.toBe('No seeds');
     await user.click(screen.getByRole('button', { name: 'File a seed' }));
     await expect(screen.findByLabelText('Seed')).resolves.toBeDefined();
+  });
+
+  it('shows the date bounds a link carries as removable chips, and the Filter sheet keeps them', async () => {
+    mockApi();
+    const user = userEvent.setup();
+    const from = '2025-03-01T03:00:00.001Z';
+    const to = '2025-03-03T08:00:00.000Z';
+    const { router } = await renderSeeds(`/p/MMR/seeds?atOrAfter=${from}&atOrBefore=${to}`);
+    await screen.findByText('Scroll snaps to top');
+    expect(chipNames()).toStrictEqual([
+      'Filter',
+      'Remove Since 28 February 2025',
+      'Remove Until 3 March 2025',
+    ]);
+    expect(seeds).toHaveBeenLastCalledWith({
+      data: {
+        dates: [
+          { field: 'created_at', op: 'at-or-after', value: from },
+          { field: 'created_at', op: 'at-or-before', value: to },
+        ],
+        project: 'MMR',
+        status: 'all',
+        timeZone: 'America/New_York',
+      },
+    });
+
+    await user.click(filterChip());
+    const sheet = await screen.findByRole('dialog', { name: 'Filter seeds' });
+    await user.click(within(sheet).getByRole('checkbox', { name: 'Bug' }));
+    await user.click(within(sheet).getByRole('button', { name: /^Show \d+ seeds?$/ }));
+    await waitFor(() => {
+      expect(search(router)).toEqual({ atOrAfter: from, atOrBefore: to, kind: 'bug' });
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Remove Since 28 February 2025' }));
+    await waitFor(() => {
+      expect(search(router)).toEqual({ atOrBefore: to, kind: 'bug' });
+    });
+    expect(chipNames()).toStrictEqual(['Filter, 1 applied', 'Remove Until 3 March 2025']);
+    expect(screen.getByRole('searchbox', { name: 'Search seeds' })).toHaveFocus();
   });
 
   it('scopes the read to the project in the path', async () => {

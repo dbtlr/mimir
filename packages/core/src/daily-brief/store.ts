@@ -21,6 +21,12 @@ export type SaveBriefInput = {
   pieces: readonly BriefPiece[];
 };
 
+/** A strip's window: inclusive ISO-8601 UTC instants at millisecond precision. */
+export type ChangeWindow = { atOrAfter: string; atOrBefore: string };
+
+/** What changed on a project within a window: the strip's three counts. */
+export type BriefChangeCounts = { seeds: number; sessions: number; tasks: number };
+
 /**
  * The brief slice (MMR-864, ADR 0048): a project-anchored record with its own
  * `KEY-bN` id, returned in the contract's serialized {@link BriefView}. Storage
@@ -36,8 +42,14 @@ export type BriefStore = {
    */
   save: (input: SaveBriefInput) => Promise<BriefView>;
   load: (id: string) => Promise<BriefView | null>;
-  /** The project's highest-sequence brief. */
-  latest: (project: string) => Promise<BriefView | null>;
+  /** The project's highest-sequence brief, or its highest below `belowSeq` when given. */
+  latest: (project: string, belowSeq?: number) => Promise<BriefView | null>;
+  /**
+   * The project's tasks finished (`completed_at`), session summaries written,
+   * and seeds filed (`created_at`) within the window. A window whose start is
+   * after its end counts nothing.
+   */
+  changes: (project: string, window: ChangeWindow) => Promise<BriefChangeCounts>;
   /**
    * For each active project, its newest brief that has pieces, while unread;
    * newest saved first, ties by id.

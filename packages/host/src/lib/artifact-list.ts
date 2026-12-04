@@ -1,6 +1,6 @@
 import type { ArtifactFilters } from '../api/browse-queries';
 import { kindTagLabel } from './artifacts';
-import { dayOf } from './work-page';
+import { dateBoundChips } from './date-bound-chips';
 
 /*
  * The Artifacts list's filters (ADR 0013, MMR-725 refinement): what an
@@ -36,19 +36,6 @@ export function chosenKind(search: ArtifactListSearch): string | undefined {
     : undefined;
 }
 
-/** "20 November", or "20 November 2025" outside `year`: a bare date named in UTC, so no zone moves it. */
-function dateLabel(day: string, year: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day))) {
-    return day;
-  }
-  return new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-    ...(day.startsWith(year) ? {} : { year: 'numeric' }),
-  }).format(Date.parse(`${day}T00:00:00.000Z`));
-}
-
 /** A filter a link carries that the Filter sheet does not hold, as its chip. */
 export type CarriedChip = {
   key: 'tag' | 'atOrAfter' | 'atOrBefore';
@@ -69,18 +56,12 @@ export function carriedChips(
   search: ArtifactListSearch,
   { zone, now = Date.now() }: { zone: string; now?: number },
 ): CarriedChip[] {
-  const thisYear = dayOf(now, zone).slice(0, 4);
   const chips: CarriedChip[] = [];
   if (search.tag !== undefined && chosenKind(search) === undefined) {
     chips.push({ key: 'tag', lead: 'Tagged', mono: true, value: search.tag });
   }
-  if (search.atOrAfter !== undefined) {
-    const value = dateLabel(search.atOrAfter, thisYear);
-    chips.push({ key: 'atOrAfter', lead: 'Since', mono: false, value });
-  }
-  if (search.atOrBefore !== undefined) {
-    const value = dateLabel(search.atOrBefore, thisYear);
-    chips.push({ key: 'atOrBefore', lead: 'Until', mono: false, value });
+  for (const chip of dateBoundChips(search, { now, zone })) {
+    chips.push({ ...chip, mono: false });
   }
   return chips;
 }

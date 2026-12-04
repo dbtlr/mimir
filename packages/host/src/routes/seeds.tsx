@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 
 import { seedsQuery } from '../api/browse-queries';
 import type { EngineSeed } from '../api/browse-queries';
+import { browserTimeZone } from '../api/queries';
 import { BrowserSearch } from '../components/browser-list';
 import { FeedCard } from '../components/patterns/feed/card';
 import { CardGrid } from '../components/patterns/feed/card-grid';
@@ -27,6 +28,7 @@ import { SeedFilterSheet } from '../components/seed-filter-sheet';
 import { SeedKindChip } from '../components/seed-kind-chip';
 import { PlusIcon } from '../components/ui/icons';
 import { Skeleton } from '../components/ui/skeleton';
+import { dateBoundChips } from '../lib/date-bound-chips';
 import { seedLink } from '../lib/record-url';
 import { SEED_LANE_LABEL, groupSeedsByLane, laneOf } from '../lib/seed-lanes';
 import {
@@ -161,14 +163,16 @@ function SeedCards({ seeds }: { seeds: readonly EngineSeed[] }) {
  * preview. With no view the live lanes (To triage, Ready to resolve, Promoted)
  * head groups that pin while they scroll, and Parked and Settled fold after
  * them; a view lists its lane alone. The list reads the project's every seed
- * once and filters here; every filter is in the URL (`show`, `kind`, `q`).
+ * once within any date bounds in the URL, each shown as a removable chip after
+ * Filter, and applies `show`, `kind`, and `q` here.
  */
 export function SeedsPage() {
   const navigate = useNavigate();
   const { key: project } = seedsRoute.useParams();
   const search = seedsRoute.useSearch();
   const openCapture = useSeedCapture();
-  const seeds = useQuery(seedsQuery({ project }));
+  const { atOrAfter, atOrBefore } = search;
+  const seeds = useQuery(seedsQuery({ atOrAfter, atOrBefore, project }));
   const searchRef = useRef<HTMLDivElement>(null);
   const filterChip = useRef<HTMLButtonElement>(null);
   const cards = useRef<HTMLDivElement>(null);
@@ -198,7 +202,8 @@ export function SeedsPage() {
   let empty: string | undefined;
   if (all !== undefined) {
     if (all.length === 0) {
-      empty = 'No seeds yet.';
+      empty =
+        atOrAfter === undefined && atOrBefore === undefined ? 'No seeds yet.' : 'No seeds match.';
     } else if (matching.length === 0 || (show !== undefined && inView.length === 0 && narrowed)) {
       empty = 'No seeds match.';
     } else if (show !== undefined && inView.length === 0) {
@@ -246,6 +251,17 @@ export function SeedsPage() {
                 setFiltering(true);
               }}
             />
+            {dateBoundChips(search, { zone: browserTimeZone() }).map((bound) => (
+              <PresetChip
+                key={bound.key}
+                label={`${bound.lead} ${bound.value}`}
+                onRemove={() => {
+                  searchRef.current?.querySelector('input')?.focus();
+                  const { [bound.key]: _removed, ...rest } = search;
+                  apply(rest);
+                }}
+              />
+            ))}
           </>
         }
       >

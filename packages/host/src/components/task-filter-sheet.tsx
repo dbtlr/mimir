@@ -112,7 +112,7 @@ export function TaskFilterSheet({
     }
   }
 
-  const next = searchOf(draft, { in: search.in, q: search.q });
+  const next = searchOf(draft, search);
   const selectsNothing = draft.statuses.length === 0;
   const zone = browserTimeZone();
   const count = useQuery({

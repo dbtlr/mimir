@@ -48,6 +48,7 @@ test('brief writes cross the wire with Date instants, and the inbox and refusals
     expect(saved.saved_at).toBeInstanceOf(Date);
     expect(await local.getBrief({ id: saved.id })).toEqual(saved);
     expect(await remote.console.briefInbox({})).toEqual([saved]);
+    expect(await remote.console.briefChanges({ id: saved.id })).toBeNull();
     const read = await remote.markBriefRead({ id: saved.id });
     expect(read.read_at).toBeInstanceOf(Date);
     expect(await remote.latestBrief({ project: 'BRF' })).toEqual(read);
@@ -62,6 +63,16 @@ test('brief writes cross the wire with Date instants, and the inbox and refusals
     );
     expect(refused.code).toBe('validation');
     expect(refused.message).toContain('project_mismatch');
+    const next = await local.saveBrief({
+      brief: { pieces: [], project: 'BRF' },
+      model: 'writer-1',
+      page_read_at: new Date('2020-01-02T00:00:00.000Z'),
+      project: 'BRF',
+    });
+    const changes = await remote.console.briefChanges({ id: next.id });
+    expect(changes?.previousBriefId).toBe(saved.id);
+    expect(changes).toEqual(await local.console.briefChanges({ id: next.id }));
+    expect((await errorOf(remote.console.briefChanges({ id: 'BRF-b9' }))).code).toBe('not_found');
   } finally {
     await f.close();
   }

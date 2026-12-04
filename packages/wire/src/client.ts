@@ -385,6 +385,8 @@ function isMutation(value: unknown): value is { mutate: (input: unknown) => Prom
 /** The console namespace's bindings, one query procedure per method. */
 function consoleBindings(client: TRPCClient<EngineRouter>): ConsoleEngine {
   return {
+    briefChanges: (input: ConsoleInput<'briefChanges'>) =>
+      domainResult(client.console.briefChanges.query(input)),
     briefInbox: (input: ConsoleInput<'briefInbox'>) =>
       domainResult(client.console.briefInbox.query(input)),
     deliveryJournal: (input: ConsoleInput<'deliveryJournal'>) =>

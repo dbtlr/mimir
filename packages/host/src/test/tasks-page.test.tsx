@@ -85,6 +85,11 @@ function mockApi() {
   serveBrowse({ tasks: rows });
 }
 
+/** The window a brief's strip link carries: just after one page time, through the next. */
+const STRIP_FROM = '2025-03-01T03:00:00.001Z';
+const STRIP_TO = '2025-03-03T08:00:00.000Z';
+const STRIP_BOUNDS = `atOrAfter=${STRIP_FROM}&atOrBefore=${STRIP_TO}`;
+
 async function renderTasks(initial = '/p/MMR/tasks') {
   const { router } = await renderRoute(
     [tasksRoute],
@@ -235,6 +240,44 @@ describe('tasksPage (the Tasks list, MMR-454, MMR-724)', () => {
     await screen.findByText('Land the schema');
     await user.click(screen.getByRole('button', { name: 'Remove Finished' }));
     expect(screen.getByRole('searchbox', { name: 'Search tasks' })).toHaveFocus();
+  });
+
+  it('shows the finish-time bounds a link carries as removable chips after Filter', async () => {
+    mockApi();
+    const user = userEvent.setup();
+    const testRouter = await renderTasks(`/p/MMR/tasks?status=done&${STRIP_BOUNDS}`);
+    await screen.findByRole('button', { name: 'Remove Done' });
+    expect(chipNames()).toStrictEqual([
+      'Remove Done',
+      'Filter',
+      'Remove Since 28 February 2025',
+      'Remove Until 3 March 2025',
+    ]);
+    expect(nodeReads().at(-1)).toMatchObject({
+      filters: [
+        { field: 'completed_at', op: 'at-or-after', value: STRIP_FROM },
+        { field: 'completed_at', op: 'at-or-before', value: STRIP_TO },
+      ],
+      status: 'done',
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Remove Since 28 February 2025' }));
+    await waitFor(() => {
+      expect(search(testRouter)).toEqual({ atOrBefore: STRIP_TO, status: 'done' });
+    });
+    expect(screen.getByRole('searchbox', { name: 'Search tasks' })).toHaveFocus();
+  });
+
+  it('removing the status chip drops the finish-time bounds, which only finished tasks meet', async () => {
+    mockApi();
+    const user = userEvent.setup();
+    const testRouter = await renderTasks(`/p/MMR/tasks?status=done&${STRIP_BOUNDS}`);
+    await user.click(await screen.findByRole('button', { name: 'Remove Done' }));
+    await waitFor(() => {
+      expect(search(testRouter)).toEqual({});
+    });
+    expect(chipNames()).toStrictEqual(['Filter']);
+    await screen.findByText('Doctor the wire');
   });
 
   it('labels a deep-linked union and the all selector', async () => {
@@ -938,6 +981,27 @@ describe('tasksPage Filter sheet (MMR-724)', () => {
     await user.click(await within(sheet).findByRole('button', { name: 'Show 1 task' }));
     await waitFor(() => {
       expect(search(testRouter)).toEqual({ show: 'ready' });
+    });
+  });
+
+  it('keeps a link’s finish-time bounds while the sheet applies finished work', async () => {
+    const { sheet, testRouter, user } = await openSheet(`/p/MMR/tasks?status=done&${STRIP_BOUNDS}`);
+    await user.click(await within(sheet).findByRole('button', { name: /^Show \d+ tasks?$/ }));
+    await waitFor(() => {
+      expect(search(testRouter)).toEqual({
+        atOrAfter: STRIP_FROM,
+        atOrBefore: STRIP_TO,
+        status: 'done',
+      });
+    });
+  });
+
+  it('drops a link’s finish-time bounds when the sheet applies live work, which has no finish time', async () => {
+    const { sheet, testRouter, user } = await openSheet(`/p/MMR/tasks?status=done&${STRIP_BOUNDS}`);
+    await user.click(within(sheet).getByRole('button', { name: 'Clear' }));
+    await user.click(await within(sheet).findByRole('button', { name: /^Show \d+ tasks?$/ }));
+    await waitFor(() => {
+      expect(search(testRouter)).toEqual({});
     });
   });
 

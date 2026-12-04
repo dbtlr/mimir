@@ -6,6 +6,27 @@
       "console": {
         "type": "object",
         "properties": {
+          "briefChanges": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "query"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "schema"],
+            "additionalProperties": false
+          },
           "briefInbox": {
             "type": "object",
             "properties": {
@@ -259,6 +280,7 @@
           }
         },
         "required": [
+          "briefChanges",
           "briefInbox",
           "deliveryJournal",
           "deliveryPage",
@@ -3428,6 +3450,180 @@
       "console": {
         "type": "object",
         "properties": {
+          "briefChanges": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "query"
+              },
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "previousBriefId": {
+                        "type": "string"
+                      },
+                      "seeds": {
+                        "type": "object",
+                        "properties": {
+                          "count": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "target": {
+                            "type": "object",
+                            "properties": {
+                              "params": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["key"],
+                                "additionalProperties": false
+                              },
+                              "search": {
+                                "type": "object",
+                                "properties": {
+                                  "atOrAfter": {
+                                    "type": "string"
+                                  },
+                                  "atOrBefore": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["atOrAfter", "atOrBefore"],
+                                "additionalProperties": false
+                              },
+                              "to": {
+                                "type": "string",
+                                "const": "/p/$key/seeds"
+                              }
+                            },
+                            "required": ["params", "search", "to"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["count", "target"],
+                        "additionalProperties": false
+                      },
+                      "sessions": {
+                        "type": "object",
+                        "properties": {
+                          "count": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "target": {
+                            "type": "object",
+                            "properties": {
+                              "params": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["key"],
+                                "additionalProperties": false
+                              },
+                              "search": {
+                                "type": "object",
+                                "properties": {
+                                  "atOrAfter": {
+                                    "type": "string"
+                                  },
+                                  "atOrBefore": {
+                                    "type": "string"
+                                  },
+                                  "tag": {
+                                    "type": "string",
+                                    "const": "session_summary"
+                                  }
+                                },
+                                "required": ["atOrAfter", "atOrBefore", "tag"],
+                                "additionalProperties": false
+                              },
+                              "to": {
+                                "type": "string",
+                                "const": "/p/$key/artifacts"
+                              }
+                            },
+                            "required": ["params", "search", "to"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["count", "target"],
+                        "additionalProperties": false
+                      },
+                      "tasks": {
+                        "type": "object",
+                        "properties": {
+                          "count": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "target": {
+                            "type": "object",
+                            "properties": {
+                              "params": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["key"],
+                                "additionalProperties": false
+                              },
+                              "search": {
+                                "type": "object",
+                                "properties": {
+                                  "atOrAfter": {
+                                    "type": "string"
+                                  },
+                                  "atOrBefore": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "const": "done"
+                                  }
+                                },
+                                "required": ["atOrAfter", "atOrBefore", "status"],
+                                "additionalProperties": false
+                              },
+                              "to": {
+                                "type": "string",
+                                "const": "/p/$key/tasks"
+                              }
+                            },
+                            "required": ["params", "search", "to"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["count", "target"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["previousBriefId", "seeds", "sessions", "tasks"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["kind", "schema"],
+            "additionalProperties": false
+          },
           "briefInbox": {
             "type": "object",
             "properties": {
@@ -4010,6 +4206,7 @@
           }
         },
         "required": [
+          "briefChanges",
           "briefInbox",
           "deliveryJournal",
           "deliveryPage",

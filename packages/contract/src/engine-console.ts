@@ -138,6 +138,17 @@ export const consoleIntentViews = consoleViewSchemas(
 
 const timeZone = z.string().optional();
 const asOf = z.date().optional();
+/** One strip count and the list it opens, bounded to the count's window. */
+function briefChangeCount<P extends string, S extends z.ZodRawShape>(to: P, search: S) {
+  return z.strictObject({
+    count: z.number().int().nonnegative(),
+    target: z.strictObject({
+      params: z.strictObject({ key: z.string() }),
+      search: z.strictObject({ atOrAfter: z.string(), atOrBefore: z.string() }).extend(search),
+      to: z.literal(to),
+    }),
+  });
+}
 
 /**
  * The console's methods (ADR 0034 decision 6). Their scope is what the page
@@ -152,6 +163,20 @@ const asOf = z.date().optional();
  * for the pages that place a shipped window.
  */
 export const consoleSchemas = {
+  // The strip (ADR 0048): what changed on a brief's project after its predecessor's page
+  // time, through its own. A first brief has no strip (null); an unknown brief is not found.
+  briefChanges: {
+    input: z.strictObject({ id: z.string() }),
+    kind: 'query',
+    output: z
+      .strictObject({
+        previousBriefId: z.string(),
+        seeds: briefChangeCount('/p/$key/seeds', {}),
+        sessions: briefChangeCount('/p/$key/artifacts', { tag: z.literal('session_summary') }),
+        tasks: briefChangeCount('/p/$key/tasks', { status: z.literal('done') }),
+      })
+      .nullable(),
+  },
   // The inbox (ADR 0048): each active project's latest brief while it has pieces and is
   // unread, newest saved first, at most one per project.
   briefInbox: {
