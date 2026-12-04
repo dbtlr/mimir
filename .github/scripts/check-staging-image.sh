@@ -22,7 +22,9 @@ errors=$(mktemp)
 trap 'rm -f "$errors"' EXIT
 
 if ! config=$(docker buildx imagetools inspect "$ref" --format '{{json .Image}}' 2> "$errors"); then
-  if grep -Fq "not found" "$errors"; then
+  # Only the tag itself missing is "not found" for the reference; content an
+  # existing tag points at being gone is an error, never a missing tag.
+  if grep -Fq "$ref: not found" "$errors"; then
     echo "$ref does not exist." >&2
     exit 3
   fi

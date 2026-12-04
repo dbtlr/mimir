@@ -60,8 +60,9 @@ jobs:
             exit 1
           fi
 
-      # Anonymous, as the deployment pulls. Exit 3 means no tag yet; any other
-      # failure is an existing tag that fails a check, left for an operator.
+      # Anonymous, as the deployment pulls. Exit 3 means no tag yet. Any other
+      # failure, an existing tag that fails a check or a registry that cannot
+      # be read, stops the run and leaves the tag for an operator.
       - name: Look for an existing image
         id: existing
         run: |
@@ -77,7 +78,7 @@ jobs:
               ;;
             3) echo "digest=" >> "$GITHUB_OUTPUT" ;;
             *)
-              echo "::error::$IMAGE:sha-$SHA exists but fails its checks; it is left unchanged."
+              echo "::error::Could not reuse $IMAGE:sha-$SHA: it fails its checks or the registry could not be read (see above). Nothing was built or pushed."
               exit 1
               ;;
           esac
