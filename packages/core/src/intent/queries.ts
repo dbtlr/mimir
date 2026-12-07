@@ -918,11 +918,15 @@ export async function overviewOf(
     .filter((n) => isInFlightWord(nodeStatusWord(set, n)))
     .toSorted(byRankOrder(set));
 
-  // next — the ready-queue head (matches `next`: todo, un-held, ranked, every
-  // prerequisite settled), rank order.
+  // ready — every ranked ready task, rank order. A task a live delivery
+  // reserves is still ready work, so it counts here and keeps its container's
+  // prose in direction.
   const readyNodes = tasks
     .filter((n) => n.rank !== null && isReady(set, n))
     .toSorted(byRankOrder(set));
+  // next — the ready-queue head (matches `next`: todo, un-held, ranked, every
+  // prerequisite settled, and reserved by no live delivery), rank order.
+  const nextNodes = readyNodes.filter((n) => isNextCandidate(set, n));
 
   // awaiting — dependency-gated tasks (the `awaiting` status word), rank order.
   const awaitingNodes = tasks.filter((n) => isAwaiting(set, n)).toSorted(byRankOrder(set));
@@ -931,7 +935,7 @@ export async function overviewOf(
     Promise.all(nodes.map((node) => buildNodeView(store.bodySections, store.artifacts, set, node)));
 
   const inFlightTasks = await lean(inFlightNodes);
-  const nextTop = await lean(readyNodes.slice(0, OVERVIEW_CAP));
+  const nextTop = await lean(nextNodes.slice(0, OVERVIEW_CAP));
   const awaitingTasks: OverviewAwaitingTask[] = await Promise.all(
     awaitingNodes.slice(0, OVERVIEW_CAP).map(async (node) => ({
       // The upstream ids this row awaits — the deps facet's awaiting-on data (own
@@ -976,7 +980,7 @@ export async function overviewOf(
       untriaged: untriagedSeeds.length,
     },
     inFlight: { count: inFlightNodes.length, tasks: inFlightTasks },
-    next: { count: readyNodes.length, tasks: nextTop },
+    next: { count: nextNodes.length, tasks: nextTop },
     project: { distribution, id: scopeId, status },
     provisionalDecisions: await store.decisions.countProvisional(scopeId),
     scratchpads: { count: scratchpads.length, scratchpads: scratchpads.slice(0, OVERVIEW_CAP) },

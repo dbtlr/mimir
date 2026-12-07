@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { createInitiative, createPhase, createProject, createTask } from '../create';
+import { createDelivery } from '../deliveries/intent';
 import {
   archiveProject,
   attachArtifact,
@@ -385,6 +386,26 @@ test('a container parenting only in-flight work still shows its prose', async ()
   await startTask(store, idOf(task));
   const report = await overviewOf(store, 'MMR');
   expect(report.direction.containers.map((c) => c.id)).toEqual([phaseStem]);
+});
+
+test('a live delivery member leaves the next list and keeps its container in direction', async () => {
+  await updateNode(store, phaseId, { next: 'deliver the phase' });
+  const member = await createTask(store, { parentId: phaseId, title: 'member' });
+  const free = await createTask(store, { parentId: phaseId, title: 'free' });
+  await createDelivery(store, { phase: phaseStem, tasks: [idOf(member)], title: 'live' });
+  // A second phase whose only live task is a delivery member.
+  const lone = await createPhase(store, { parentId: initId, title: 'lone' });
+  const loneId = await nodeIdOf(store, idOf(lone));
+  await updateNode(store, loneId, { next: 'only a member here' });
+  const only = await createTask(store, { parentId: loneId, title: 'only' });
+  await createDelivery(store, { phase: idOf(lone), tasks: [idOf(only)], title: 'second' });
+
+  const report = await overviewOf(store, 'MMR');
+  // A member is reserved by its delivery: `next` leaves it out of the list and the count.
+  expect(report.next.count).toBe(1);
+  expect(report.next.tasks.map((t) => t.id)).toEqual([idOf(free)]);
+  // It is still ready work, so its phase's prose stays in direction.
+  expect(report.direction.containers.map((c) => c.id)).toEqual([phaseStem, idOf(lone)]);
 });
 
 test('a container is listed once however many live tasks it parents', async () => {
