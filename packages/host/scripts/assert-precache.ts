@@ -57,7 +57,7 @@ export async function assertPrecache(dist: string): Promise<string[]> {
     throw new Error(`could not find the precache manifest in ${workerPath}`);
   }
   const manifest = worker.slice(manifestStart, manifestEnd);
-  const urls = [...manifest.matchAll(/\{url:"([^"]+)"/g)].map((match) => match[1]);
+  const urls = [...manifest.matchAll(/\{url:"([^"]+)"/g)].flatMap((match) => match[1] ?? []);
   if (urls.length === 0) {
     throw new Error('precache manifest contains no URLs');
   }
