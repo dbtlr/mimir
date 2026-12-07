@@ -118,6 +118,7 @@ One **flat, closed** vocabulary on every selection front-end — _the dot-facet 
 - `tags` — tags on this node.
 - `children` — child nodes (`id` + `status`) for tree navigation.
 - `distribution` — a non-leaf's rollup breakdown (`{done:3, ready:1}`); pairs with the `status` label (ADR 0008).
+- `leafCounts`, `artifactCount`, `seedCounts`, `home` _(`MMR-920`)_ — the project tallies and a row's location. `json`/`jsonl` carry `leaf_counts`, `artifact_count`, `seed_counts`, and `home`. The three tallies are a project's (`get KEY`), and `home` is every other node's; a column asked of a node it does not apply to adds nothing in any format. `records` shows a row for each (`leaf counts  done:4, ready:2` or `(none)`, `artifact count  3`, `seed counts  1 open of 5`, `home  MMR > MMR-5 title`, with `›` for `>` and `∞` for an open-ended parent in colour), and `table` joins the ones asked for onto one dim line under the row, as `lede` does, with any run of whitespace in a parent's title collapsed to one space.
 - `verdicts` — the non-status derived predicates in one read: `{stale, blocking, orphaned}` booleans (the `--is` vocabulary; the status word carries everything else). Added at Phase 4 (`MMR-14`) for the API record's always-on derivation; opt-in via `--col verdicts` on the CLI/MCP.
 
 ## Selection-appropriate defaults
