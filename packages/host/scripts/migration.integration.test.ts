@@ -9,7 +9,7 @@ import { VERSION } from '@mimir/cli/src/version';
 import { RemoteEngine } from '@mimir/wire/client';
 import { z } from 'zod';
 
-import { docker, hostCli, ready } from './docker';
+import { docker, FIRST_RUN_AFTER_BUILD, hostCli, ready } from './docker';
 import { createInstallation } from './loom-cli';
 import type { Completed } from './loom-cli';
 
@@ -70,18 +70,21 @@ test('a CLI-only install moves its board into a host and keeps working through i
     // 3. A fresh host with an empty SQLite volume.
     await docker(['build', '--quiet', '--tag', image, '.'], 120_000);
     await docker(['volume', 'create', volume]);
-    await docker([
-      'run',
-      '--detach',
-      '--read-only',
-      '--name',
-      name,
-      '--publish',
-      '127.0.0.1::64647',
-      '--volume',
-      `${volume}:/data`,
-      image,
-    ]);
+    await docker(
+      [
+        'run',
+        '--detach',
+        '--read-only',
+        '--name',
+        name,
+        '--publish',
+        '127.0.0.1::64647',
+        '--volume',
+        `${volume}:/data`,
+        image,
+      ],
+      FIRST_RUN_AFTER_BUILD,
+    );
     const base = await ready(name);
 
     // 4. The preview reports what would arrive and changes nothing; --apply imports it.
@@ -170,8 +173,12 @@ test('a CLI-only install moves its board into a host and keeps working through i
     expect(await remote.getNode({ id: task ?? '' })).toMatchObject({ lifecycle: 'done' });
   } finally {
     installation.dispose();
-    await docker(['rm', '--force', name]).catch(() => undefined);
+    await docker(['rm', '--force', '--volumes', name]).catch(() => undefined);
     await docker(['volume', 'rm', volume]).catch(() => undefined);
     await docker(['image', 'rm', '--force', image]).catch(() => undefined);
   }
-}, 240_000);
+  // Longer than the docker bounds that can pass before the first assertion
+  // (the build's 120 s, a volume step's 20 s, the first run's 90 s, the port
+  // lookup's 20 s: 250 s) with room for the CLI steps, so a docker command
+  // that passes its own bound fails naming itself.
+}, 300_000);
