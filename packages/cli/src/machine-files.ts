@@ -175,6 +175,8 @@ async function copyExclusive(
 /**
  * Remove `path` only while it is still the file open at `descriptor`: the copy
  * yields between chunks, so another process may have put its own file there.
+ * Best effort: the check and the removal are two steps, so a file put there
+ * between them would still be removed.
  */
 function removeIfOwn(path: string, descriptor: number): void {
   const own = fstatSync(descriptor);
