@@ -75,6 +75,7 @@ docker network create mimir-check
 docker run --detach --name mimir-check-pg --network mimir-check \
   --env POSTGRES_PASSWORD=check --env POSTGRES_USER=mimir --env POSTGRES_DB=mimir \
   postgres:18.6-alpine
+mkdir -p .dev/fixtures/large
 printf 'postgres://mimir:check@mimir-check-pg:5432/mimir\n' > .dev/fixtures/large/database-url
 ```
 
