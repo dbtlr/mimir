@@ -253,3 +253,117 @@ test('an interrupt during the fallback copy leaves no target and no temporary fi
     unsupported.mockRestore();
   }
 });
+
+/** Makes the next hard link fail as on a volume without hard links. */
+function noHardLinks(then?: () => void) {
+  return spyOn(fs, 'linkSync').mockImplementation(() => {
+    then?.();
+    throw Object.assign(new Error('operation not permitted'), { code: 'EPERM' });
+  });
+}
+
+// kody-12: an interrupt during the copy's final sync must still publish nothing.
+test('an interrupt during the fallback copy’s sync leaves no target', async () => {
+  const file = join(DIR, 'no-links-sync.json');
+  const controller = new AbortController();
+  const unsupported = noHardLinks();
+  const realSync = fs.fsyncSync;
+  let syncs = 0;
+  const sync = spyOn(fs, 'fsyncSync').mockImplementation((descriptor) => {
+    realSync(descriptor);
+    syncs += 1;
+    // The first sync is the `.partial`'s, the second the copied target's.
+    if (syncs === 2) {
+      controller.abort();
+    }
+  });
+  try {
+    let failure: unknown;
+    try {
+      await writeDocumentFile(
+        file,
+        async (write) => {
+          await write('{}\n');
+          return SUMMARY;
+        },
+        controller.signal,
+      );
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toMatchObject({ name: 'AbortError' });
+    expect(existsSync(file)).toBe(false);
+    expect(partials()).toEqual([]);
+  } finally {
+    sync.mockRestore();
+    unsupported.mockRestore();
+  }
+});
+
+// kody-11: the copy yields between chunks, so another process may put its own
+// file at the target meanwhile; an abort then removes only the copy's own.
+test('an aborted fallback copy never removes a file another process put at the target', async () => {
+  const file = join(DIR, 'no-links-replaced.json');
+  const controller = new AbortController();
+  const unsupported = noHardLinks(() => {
+    // Lands at the copy's first yield, after it has created the target.
+    setImmediate(() => {
+      const theirs = join(DIR, 'theirs.tmp');
+      writeFileSync(theirs, 'another process’s backup');
+      fs.renameSync(theirs, file);
+      controller.abort();
+    });
+  });
+  try {
+    let failure: unknown;
+    try {
+      await writeDocumentFile(
+        file,
+        async (write) => {
+          await write('{}\n');
+          return SUMMARY;
+        },
+        controller.signal,
+      );
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toMatchObject({ name: 'AbortError' });
+    expect(readFileSync(file, 'utf8')).toBe('another process’s backup');
+    expect(partials()).toEqual([]);
+  } finally {
+    unsupported.mockRestore();
+  }
+});
+
+// kody-10: a source that cannot be opened must not leave an empty target.
+test('a fallback copy whose source cannot be opened creates no target', async () => {
+  const file = join(DIR, 'no-links-unreadable.json');
+  const unsupported = noHardLinks();
+  const realOpen = fs.openSync;
+  const open = spyOn(fs, 'openSync').mockImplementation(
+    (path: fs.PathLike, flags: fs.OpenMode, mode?: fs.Mode | null) => {
+      if (flags === 'r' && String(path).endsWith('.partial')) {
+        throw Object.assign(new Error('input/output error'), { code: 'EIO' });
+      }
+      return realOpen(path, flags, mode);
+    },
+  );
+  try {
+    let failure: unknown;
+    try {
+      await writeDocumentFile(file, async (write) => {
+        await write('{}\n');
+        return SUMMARY;
+      });
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toMatchObject({ code: 'EIO' });
+    expect(existsSync(file)).toBe(false);
+    expect(partials()).toEqual([]);
+  } finally {
+    open.mockRestore();
+    unsupported.mockRestore();
+  }
+});

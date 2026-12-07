@@ -7,8 +7,10 @@ import { randomUUID } from 'node:crypto';
 import {
   closeSync,
   existsSync,
+  fstatSync,
   fsyncSync,
   linkSync,
+  lstatSync,
   openSync,
   readSync,
   rmSync,
@@ -131,17 +133,19 @@ async function copyExclusive(
   to: string,
   signal?: AbortSignal,
 ): Promise<'copied' | 'exists'> {
+  // The source first, so a failure to open it creates nothing at `to`.
+  const source = openSync(from, 'r');
   let target: number;
   try {
     target = openSync(to, 'wx');
   } catch (error) {
+    closeSync(source);
     if (errnoCode(error) === 'EEXIST') {
       return 'exists';
     }
     throw error;
   }
   let copied = false;
-  const source = openSync(from, 'r');
   try {
     const buffer = Buffer.allocUnsafe(COPY_CHUNK);
     for (;;) {
@@ -154,15 +158,29 @@ async function copyExclusive(
       writeAll(target, buffer.subarray(0, read));
     }
     fsyncSync(target);
+    // The sync blocks the event loop; let an interrupt that arrived meanwhile land.
+    await setImmediate();
+    signal?.throwIfAborted();
     copied = true;
     return 'copied';
   } finally {
+    if (!copied) {
+      removeIfOwn(to, target);
+    }
     closeSync(source);
     closeSync(target);
-    if (!copied) {
-      // Created exclusively above, so it is this export's own.
-      rmSync(to, { force: true });
-    }
+  }
+}
+
+/**
+ * Remove `path` only while it is still the file open at `descriptor`: the copy
+ * yields between chunks, so another process may have put its own file there.
+ */
+function removeIfOwn(path: string, descriptor: number): void {
+  const own = fstatSync(descriptor);
+  const current = lstatSync(path, { throwIfNoEntry: false });
+  if (current !== undefined && current.ino === own.ino && current.dev === own.dev) {
+    rmSync(path, { force: true });
   }
 }
 
