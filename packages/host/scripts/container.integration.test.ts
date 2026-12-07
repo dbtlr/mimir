@@ -14,7 +14,7 @@ import { z } from 'zod';
 
 import { MIGRATIONS } from '../../core/src/store-sql/migrations';
 import { POSTGRES_IMAGE } from '../../sandbox/src/workflow';
-import { docker, hostCli, ready } from './docker';
+import { docker, FIRST_RUN_AFTER_BUILD, hostCli, ready } from './docker';
 import { pairFixtureDevice } from './pairing-client';
 
 // The images build without MIMIR_BUILD_VERSION, so the host reports the CLI's
@@ -73,26 +73,33 @@ test('the host image reports its stamped version rather than runtime overrides',
       ['build', '--quiet', '--build-arg', `MIMIR_BUILD_VERSION=${version}`, '--tag', image, '.'],
       120_000,
     );
-    await docker([
-      'run',
-      '--detach',
-      '--name',
-      name,
-      '--publish',
-      '127.0.0.1::64647',
-      '--env',
-      'MIMIR_BUILD_VERSION=runtime-override',
-      image,
-    ]);
+    await docker(
+      [
+        'run',
+        '--detach',
+        '--name',
+        name,
+        '--publish',
+        '127.0.0.1::64647',
+        '--env',
+        'MIMIR_BUILD_VERSION=runtime-override',
+        image,
+      ],
+      FIRST_RUN_AFTER_BUILD,
+    );
     const base = await ready(name);
     expect(await getJson(base, '/health')).toMatchObject({ status: 'ok', version });
     // The host syncs project clones with the image's own git (ADR 0041).
     expect(await docker(['exec', name, 'git', '--version'])).toMatch(/^git version \d/);
   } finally {
-    await docker(['rm', '--force', name]).catch(() => undefined);
+    await docker(['rm', '--force', '--volumes', name]).catch(() => undefined);
     await docker(['image', 'rm', '--force', image]).catch(() => undefined);
   }
-}, 150_000);
+  // Longer than every bound in the test added up (the build's 120 s, the
+  // first run's 90 s, the port lookup's 20 s, the health wait's 48 s, the
+  // health request's 5 s, the exec's 20 s, the cleanup's two 20 s: 343 s), so
+  // a docker command that passes its own bound fails naming itself.
+}, 360_000);
 
 test('the host image persists SQLite and migrates Postgres before serving', async () => {
   const name = `mimir-host-test-${randomUUID()}`;
@@ -108,29 +115,32 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
   try {
     await docker(['build', '--quiet', '--tag', image, '.'], 120_000);
     await docker(['volume', 'create', volume]);
-    const run = async (container: string, user: string[] = []) => {
-      await docker([
-        'run',
-        '--detach',
-        '--read-only',
-        '--name',
-        container,
-        '--publish',
-        '127.0.0.1::64647',
-        '--volume',
-        `${volume}:/data`,
-        '--env',
-        'MIMIR_HOSTS=allowed.example',
-        '--env',
-        'MIMIR_URL=https://public.example',
-        '--env',
-        'TSS_PRERENDERING=true',
-        ...user,
-        image,
-      ]);
+    const run = async (container: string, user: string[] = [], bound?: number) => {
+      await docker(
+        [
+          'run',
+          '--detach',
+          '--read-only',
+          '--name',
+          container,
+          '--publish',
+          '127.0.0.1::64647',
+          '--volume',
+          `${volume}:/data`,
+          '--env',
+          'MIMIR_HOSTS=allowed.example',
+          '--env',
+          'MIMIR_URL=https://public.example',
+          '--env',
+          'TSS_PRERENDERING=true',
+          ...user,
+          image,
+        ],
+        bound,
+      );
       return ready(container);
     };
-    let base = await run(name);
+    let base = await run(name, [], FIRST_RUN_AFTER_BUILD);
     expect(await docker(['logs', name])).toContain(appliedLatestMigration);
     for (const path of [
       '/',
@@ -346,7 +356,7 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
       lifecycle: 'done',
     });
 
-    await docker(['rm', '--force', name]);
+    await docker(['rm', '--force', '--volumes', name]);
     base = await run(rootContainer, ['--user', '0:0']);
     const rooted = new RemoteEngine({
       headers: { authorization: `Bearer ${token}` },
@@ -360,7 +370,7 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
         reason: 'Verify the rootless fleet user override can write',
       }),
     ).toMatchObject({ lifecycle: 'in_progress' });
-    await docker(['rm', '--force', rootContainer]);
+    await docker(['rm', '--force', '--volumes', rootContainer]);
 
     // This lane owns its database and network; no external URL is accepted.
     await docker(['network', 'create', network]);
@@ -458,7 +468,7 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
       }).projects({}),
     ).toEqual([]);
     expect(await docker(['logs', postgresHost])).toContain(appliedLatestMigration);
-    await docker(['rm', '--force', postgresHost]);
+    await docker(['rm', '--force', '--volumes', postgresHost]);
     const sql = async (statement: string) =>
       docker([
         'exec',
@@ -487,7 +497,7 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
       }).projects({}),
     ).toEqual([]);
     expect(await docker(['logs', postgresHost])).toContain('applied migration 0005_project_pinned');
-    await docker(['rm', '--force', postgresHost]);
+    await docker(['rm', '--force', '--volumes', postgresHost]);
     // A schema one past this image's, as a newer host would leave it.
     await sql(
       `INSERT INTO schema_version (version, applied_at) VALUES (${String(SCHEMA_VERSION + 1)}, now());`,
@@ -516,7 +526,7 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
   } finally {
     await Promise.all(
       [name, rootContainer, postgresHost, postgres, ...refusedContainers].map(async (container) => {
-        await docker(['rm', '--force', container]).catch(() => undefined);
+        await docker(['rm', '--force', '--volumes', container]).catch(() => undefined);
       }),
     );
     await docker(['network', 'rm', network]).catch(() => undefined);
@@ -524,4 +534,8 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
     await docker(['volume', 'rm', volume]).catch(() => undefined);
     await docker(['image', 'rm', '--force', image]).catch(() => undefined);
   }
-}, 240_000);
+  // Longer than the docker bounds that can pass before the first assertion
+  // (the build's 120 s, a volume step's 20 s, the first run's 90 s, the port
+  // lookup's 20 s: 250 s) with room for the steps after it, so a docker
+  // command that passes its own bound fails naming itself.
+}, 300_000);
