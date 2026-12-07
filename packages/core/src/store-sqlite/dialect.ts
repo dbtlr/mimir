@@ -187,6 +187,9 @@ export const sqliteDialect: StoreDialect = {
       .transaction()
       .setAccessMode('read only')
       .execute((tx) => holdingConnection(() => fn(tx))),
+  // Not `octet_length`, which SQLite gained only in 3.43; `length` of text
+  // counts characters and stops at the first NUL.
+  textBytes: (value) => sql<number>`length(cast(${value} as blob))`,
   // `BEGIN IMMEDIATE` (see ./driver) takes the database's one write lock up
   // front, so a migration step excludes every other writer and upgrader.
   upgrade: (db, fn) => db.transaction().execute((tx) => holdingConnection(() => fn(tx))),

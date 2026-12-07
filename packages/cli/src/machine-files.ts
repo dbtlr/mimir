@@ -10,6 +10,7 @@ import {
   fsyncSync,
   linkSync,
   openSync,
+  renameSync,
   rmSync,
   statSync,
   writeSync,
@@ -27,6 +28,9 @@ function errnoCode(error: unknown): string | undefined {
   }
   return undefined;
 }
+
+/** The errors a hard link fails with on a volume that has none. */
+const LINK_UNSUPPORTED = new Set(['ENOSYS', 'ENOTSUP', 'EOPNOTSUPP', 'EPERM']);
 
 /** The text of the document at `file`, or the reason it cannot be read. */
 export async function readDocumentFile(file: string): Promise<DocumentRead> {
@@ -48,7 +52,8 @@ export async function readDocumentFile(file: string): Promise<DocumentRead> {
  * to 160 bytes of whole characters, so the temporary name stays within the
  * filesystem's 255-byte limit), which is synced and then linked into place: the link is atomic and
  * fails on a taken path, so a file that appears while the export runs is
- * refused, never overwritten. The run's `signal` is checked once more after the
+ * refused, never overwritten. On a volume without hard links it is renamed
+ * into place after a check that the path is free. The run's `signal` is checked once more after the
  * sync, so an interrupt that lands after the last chunk publishes nothing. A
  * fill that throws, an interrupt, or a refused link removes only the
  * `.partial` file, an interrupt at once, so only a killed process can leave
@@ -85,10 +90,20 @@ export async function writeDocumentFile(
     try {
       linkSync(partial, file);
     } catch (error) {
-      if (errnoCode(error) === 'EEXIST') {
+      const code = errnoCode(error);
+      if (code === 'EEXIST') {
         return 'exists';
       }
-      throw error;
+      if (code === undefined || !LINK_UNSUPPORTED.has(code)) {
+        throw error;
+      }
+      // No hard links on this volume (exFAT, some network filesystems). The
+      // check and the rename are synchronous with nothing between them, so only
+      // another process creating the target in that gap could be overwritten.
+      if (existsSync(file)) {
+        return 'exists';
+      }
+      renameSync(partial, file);
     }
     return exported;
   } finally {

@@ -1,4 +1,8 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, expect, spyOn, test } from 'bun:test';
+// The namespace, not the default export, is what the module under test's named
+// `linkSync` import is bound to, so only a spy on it reaches that call.
+// oxlint-disable-next-line import/no-namespace
+import * as fs from 'node:fs';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -161,4 +165,36 @@ test('a dot-led target still gets a visible temporary file', async () => {
   });
   expect(seen).toHaveLength(1);
   expect(seen[0]).toMatch(/^hidden-backup\.json\.[0-9a-f]{8}\.partial$/);
+});
+
+// exFAT and some network filesystems have no hard links, so the link fails
+// with an errno that is not EEXIST; the whole file is renamed into place.
+test('a volume without hard links still gets the whole document, and a taken path is refused', async () => {
+  const unsupported = spyOn(fs, 'linkSync').mockImplementation(() => {
+    throw Object.assign(new Error('operation not permitted'), { code: 'EPERM' });
+  });
+  try {
+    const file = join(DIR, 'no-links.json');
+    const written = await writeDocumentFile(file, async (write) => {
+      await write('{\n  "a": "é",\n');
+      await write('  "b": 1\n}\n');
+      return SUMMARY;
+    });
+    expect(written).toEqual(SUMMARY);
+    expect(readFileSync(file, 'utf8')).toBe('{\n  "a": "é",\n  "b": 1\n}\n');
+    expect(partials()).toEqual([]);
+
+    const taken = join(DIR, 'no-links-raced.json');
+    const refused = await writeDocumentFile(taken, async (write) => {
+      await write('{}\n');
+      writeFileSync(taken, 'a backup that appeared meanwhile');
+      return SUMMARY;
+    });
+    expect(refused).toBe('exists');
+    expect(readFileSync(taken, 'utf8')).toBe('a backup that appeared meanwhile');
+    expect(partials()).toEqual([]);
+    expect(unsupported).toHaveBeenCalledTimes(2);
+  } finally {
+    unsupported.mockRestore();
+  }
 });

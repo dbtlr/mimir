@@ -1,4 +1,4 @@
-import type { ExpressionBuilder, Kysely, Transaction } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 
 import type { ArtifactListQuery, ArtifactRecord, ArtifactStore } from '../artifacts/store';
 import { stripTrailingNewline } from '../content';
@@ -120,16 +120,33 @@ const EXPORT_PAGE_ROWS = 100;
 /**
  * The most content bytes one export page reads, so a page of large bodies stays
  * small; a page always takes at least one artifact (MMR-927). Bytes, not
- * characters: `octet_length` reads the stored size without decoding the body,
- * and SQLite's `length` of text stops at the first NUL.
+ * characters, measured by the dialect's `textBytes`, which reads the stored
+ * size on both engines and counts past a NUL.
  */
 const EXPORT_PAGE_BYTES = 8 * 1024 * 1024;
+
+/** A place in the export's `(project_key, seq)` order. */
+type ExportCursor = { key: string; seq: number };
+
+/** The artifacts after `from` in key-then-sequence order, or all of them. */
+const artifactsAfter = (ex: Executor, from: ExportCursor | undefined) =>
+  ex
+    .selectFrom('artifact')
+    // A row-value comparison, so both engines seek the UNIQUE (project_key, seq) index.
+    .$if(from !== undefined, (query) =>
+      query.where((eb) =>
+        eb(eb.refTuple('project_key', 'seq'), '>', eb.tuple(from?.key ?? '', from?.seq ?? 0)),
+      ),
+    )
+    .orderBy('project_key')
+    .orderBy('seq');
 
 /**
  * Every artifact with its frozen content and `source_scratch` — the store
  * export's artifact collection, `(key, seq)` ordered and read a page at a
- * time. Each page first reads the next rows' content sizes in bytes, then the
- * whole rows it can take within `pageBytes`.
+ * time. Content sizes in bytes are read `pageRows` at a time ahead of the
+ * rows, so each body is measured once; each page takes, from the first
+ * `pageRows` sizes not yet read, the whole rows that fit within `pageBytes`.
  */
 export async function* exportArtifacts(
   ex: Executor,
@@ -137,39 +154,30 @@ export async function* exportArtifacts(
   pageRows = EXPORT_PAGE_ROWS,
   pageBytes = EXPORT_PAGE_BYTES,
 ): AsyncGenerator<ExportedArtifact> {
-  let after: { key: string; seq: number } | undefined;
+  const unread: { project_key: string; seq: number; bytes: number }[] = [];
+  let measured: ExportCursor | undefined;
+  let measuredAll = false;
+  let yielded: ExportCursor | undefined;
   for (;;) {
-    const from = after;
-    // A row-value comparison, so both engines seek the UNIQUE (project_key, seq) index.
-    const pastFrom = (eb: ExpressionBuilder<DB, 'artifact'>) =>
-      eb(eb.refTuple('project_key', 'seq'), '>', eb.tuple(from?.key ?? '', from?.seq ?? 0));
-    const sizes = await ex
-      .selectFrom('artifact')
-      .select((eb) => [
-        'project_key',
-        'seq',
-        eb.fn<number>('octet_length', ['content']).as('bytes'),
-      ])
-      .$if(from !== undefined, (query) => query.where(pastFrom))
-      .orderBy('project_key')
-      .orderBy('seq')
-      .limit(pageRows)
-      .execute();
+    if (unread.length < pageRows && !measuredAll) {
+      const sizes = await artifactsAfter(ex, measured)
+        .select((eb) => ['project_key', 'seq', dialect.textBytes(eb.ref('content')).as('bytes')])
+        .limit(pageRows)
+        .execute();
+      unread.push(...sizes);
+      measuredAll = sizes.length < pageRows;
+      const last = sizes.at(-1);
+      measured = last === undefined ? measured : { key: last.project_key, seq: last.seq };
+    }
     const taken = pageLength(
-      sizes.map((row) => row.bytes),
+      unread.slice(0, pageRows).map((row) => row.bytes),
       pageBytes,
     );
     if (taken === 0) {
       return;
     }
-    const rows = await ex
-      .selectFrom('artifact')
-      .selectAll()
-      .$if(from !== undefined, (query) => query.where(pastFrom))
-      .orderBy('project_key')
-      .orderBy('seq')
-      .limit(taken)
-      .execute();
+    unread.splice(0, taken);
+    const rows = await artifactsAfter(ex, yielded).selectAll().limit(taken).execute();
     const records = await decorate(ex, dialect, rows);
     for (const [index, record] of records.entries()) {
       const row = rows[index];
@@ -179,10 +187,10 @@ export async function* exportArtifacts(
       });
     }
     const last = rows.at(-1);
-    if (last === undefined || (sizes.length < pageRows && taken === sizes.length)) {
+    if (last === undefined) {
       return;
     }
-    after = { key: last.project_key, seq: last.seq };
+    yielded = { key: last.project_key, seq: last.seq };
   }
 }
 

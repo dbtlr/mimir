@@ -385,9 +385,14 @@ function wideDocument(count: number): StoreExport {
 test('the artifact export reads in pages, in key-then-sequence order, on both backends', async () => {
   // The row count of each full-row read, one per page: its LIMIT, the last parameter.
   let pages: unknown[] = [];
+  // How many times the content sizes are read.
+  let measures = 0;
   const log = (event: LogEvent): void => {
     if (event.query.sql.startsWith('select * from "artifact"')) {
       pages.push(event.query.parameters.at(-1));
+    }
+    if (event.query.sql.includes(' as "bytes" from "artifact"')) {
+      measures += 1;
     }
   };
   const sqlite = new Kysely<DB>({ dialect: createBunSqliteDialect(new Database(':memory:')), log });
@@ -441,8 +446,16 @@ test('the artifact export reads in pages, in key-then-sequence order, on both ba
       expect(pages).toEqual([2, 1, 1, 1]);
       // A budget below one body still takes one artifact a page.
       pages = [];
+      measures = 0;
       expect(await Array.fromAsync(exportArtifacts(db, dialect, 1000, 1))).toEqual(whole);
       expect(pages).toEqual([1, 1, 1, 1, 1]);
+      expect(measures).toBe(1);
+      // Each body is measured once, so 5 artifacts 2 a read take 3 size reads, not one a page.
+      pages = [];
+      measures = 0;
+      expect(await Array.fromAsync(exportArtifacts(db, dialect, 2, 1))).toEqual(whole);
+      expect(pages).toEqual([1, 1, 1, 1, 1]);
+      expect(measures).toBe(3);
     }
     // Both engines walk the (project_key, seq) index here, which hides a missing
     // ORDER BY term; without it, Postgres sorts the reversed rows itself.
@@ -461,5 +474,41 @@ test('the artifact export reads in pages, in key-then-sequence order, on both ba
   } finally {
     await sqlite.destroy();
     await pglite.destroy();
+  }
+});
+
+// SQLite's `length` of text counts characters and stops at the first NUL, so a
+// NUL-led body would measure 0 and let the budget take too much (MMR-927).
+test('the SQLite artifact export measures a NUL-led body by its bytes', async () => {
+  const pages: unknown[] = [];
+  const log = (event: LogEvent): void => {
+    if (event.query.sql.startsWith('select * from "artifact"')) {
+      pages.push(event.query.parameters.at(-1));
+    }
+  };
+  const db = new Kysely<DB>({ dialect: createBunSqliteDialect(new Database(':memory:')), log });
+  try {
+    await upgradeSchema(db);
+    const store = createSqlStore(db, sqliteDialect);
+    await createProject(store, { description: null, key: 'AAA', name: 'AAA' });
+    const artifacts = [`\0${'x'.repeat(39)}`, 'AAA body 2'].map((content, index) => ({
+      content,
+      created_at: '2026-01-01T00:00:00.000Z',
+      delivery: null,
+      key: 'AAA',
+      links: [],
+      seq: index + 1,
+      source_scratch: null,
+      summary: null,
+      tags: [],
+      title: `AAA ${String(index + 1)}`,
+      updated_at: '2026-01-01T00:00:00.000Z',
+    }));
+    await db.transaction().execute((tx) => insertExportedArtifacts(tx, sqliteDialect, artifacts));
+    // 40 bytes and 10 more do not fit 45; measured to the NUL, 0 + 10 would.
+    expect(await Array.fromAsync(exportArtifacts(db, sqliteDialect, 1000, 45))).toEqual(artifacts);
+    expect(pages).toEqual([1, 1]);
+  } finally {
+    await db.destroy();
   }
 });
