@@ -111,6 +111,18 @@ describe('bare dates resolve through the caller zone', () => {
     );
   });
 
+  // An unknown zone is the caller's mistake, so it is a validation error and never a raw
+  // RangeError from Intl (MMR-923). A numeric offset is not an IANA name (ADR 0029), and an
+  // empty zone reads as no zone at all.
+  test('a bare date with an unknown, offset, or empty caller zone is a validation error', async () => {
+    expect(() => dateFilterWindow('on', '2026-06-10', 'Invalid/Zone')).toThrow(
+      'unknown timezone: Invalid/Zone',
+    );
+    for (const zone of ['Invalid/Zone', '+05:00', '']) {
+      await expectMimirError('validation', async () => dateFilterWindow('on', '2026-06-10', zone));
+    }
+  });
+
   // `Date.UTC` maps years 0-99 into the 1900s, so `0050-01-01` would resolve to
   // a 1950 window — a substituted answer, which this module never gives.
   test.each(['0099-12-31'])('%s is refused, not remapped', async (day) => {
