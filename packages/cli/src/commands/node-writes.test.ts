@@ -10,6 +10,7 @@ import { createApp } from '../app';
 import { DASH_TITLE_HINT } from '../failures';
 import { boundClone, parityBoard } from '../testing/fixture';
 import type { ParityBoard } from '../testing/fixture';
+import { loomMcpSession } from '../testing/mcp';
 import { runArgv } from '../testing/run';
 
 /**
@@ -62,6 +63,47 @@ test('annotate takes its text from stdin when none is typed', async () => {
     id: 'MMR-3',
   });
   expect(got.annotations?.at(-1)?.content).toBe('a piped note');
+});
+
+test('annotate with the text "-" stores the piped text, as attach reads "-" as stdin', async () => {
+  const run = await runArgv(board.app(), ['annotate', 'MMR-3', '-', '-f', 'ids'], {
+    stdin: '  a piped note \n',
+  });
+  expect(run.exitCode).toBe(0);
+  const got = await board.engine.getNode({ facets: ['annotations'], id: 'MMR-3' });
+  expect(got.annotations?.at(-1)?.content).toBe('a piped note');
+});
+
+test('annotate with the text "-" and an empty pipe is refused and writes nothing', async () => {
+  const before = await board.engine.getNode({ facets: ['annotations'], id: 'MMR-3' });
+  const run = await runArgv(board.app(), ['annotate', 'MMR-3', '--', '-'], { stdin: ' \n' });
+  expect(run.exitCode).toBe(2);
+  expect(run.stderr).toContain('annotate requires content (positional or stdin)');
+  const after = await board.engine.getNode({ facets: ['annotations'], id: 'MMR-3' });
+  expect(after.annotations?.length).toBe(before.annotations?.length);
+});
+
+test('annotate keeps "-" as literal text beside other words', async () => {
+  const run = await runArgv(board.app(), ['annotate', 'MMR-3', '-f', 'ids', '--', 'a', '-', 'b']);
+  expect(run.exitCode).toBe(0);
+  const got = await board.engine.getNode({ facets: ['annotations'], id: 'MMR-3' });
+  expect(got.annotations?.at(-1)?.content).toBe('a - b');
+});
+
+test('the annotate tool has no stdin: it refuses the text "-" and writes nothing', async () => {
+  const before = await board.engine.getNode({ facets: ['annotations'], id: 'MMR-3' });
+  const mcp = loomMcpSession(board.app());
+  try {
+    // The tool's own description of `text`: an agent has no stdin to be told about.
+    expect((await mcp.schema('annotate')).properties.text?.description).toBe('The note.');
+    const response = await mcp.call('annotate', { id: 'MMR-3', text: '-' });
+    expect(response.isError).toBe(true);
+    expect(response.text).toContain('annotate requires content');
+  } finally {
+    await mcp.close();
+  }
+  const after = await board.engine.getNode({ facets: ['annotations'], id: 'MMR-3' });
+  expect(after.annotations?.length).toBe(before.annotations?.length);
 });
 
 test('annotate with no text and no stdin is a usage error that opens no store', async () => {
