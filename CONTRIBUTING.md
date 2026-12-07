@@ -34,6 +34,10 @@ It leaves findings it cannot fix, and the end of its output can hide them, so
 run `bun run check` after it, before every push.
 Do not run `bun fmt`: it is not this repository's formatter, and it reformats
 the whole repository.
+To format only the files you changed, run `bunx vp fmt <paths>`. It formats
+code with this repository's settings and leaves Markdown alone, so edit
+Markdown by hand. Do not run `bunx prettier`: it fetches a stock Prettier
+without this repository's settings, and it rewrites quotes and line wrapping.
 
 The CLI, host admin CLI, and sandbox use Loom 0.20. Keep every `@loomcli`
 dependency, the `@loomcli/loom` toolchain in `packages/cli` included, pinned to the
@@ -164,6 +168,15 @@ three-core macOS release runner and leaves capacity on the four-vCPU Linux gate.
 Tests must use unique temporary directories and ephemeral ports (`port: 0`); a
 child process must receive its fixture's paths instead of opening the checkout's
 shared `.dev` store.
+
+A Bun-lane test can import host client code from `packages/host/src/lib` and
+`packages/host/src/api`. Such a module can reach `src/lib/build-version.ts`,
+which reads the Vite-defined `MIMIR_BUILD_VERSION` when it loads, and Bun
+defines no such constant. Set `globalThis.MIMIR_BUILD_VERSION` first, then load
+the module with a dynamic `import()`, because a static import runs before the
+test file's own code. `tasksListCode` in
+`packages/host/src/server/console-views.test.ts` is the example. Test the real
+module this way instead of copying its logic into the test.
 
 The host Vitest lane, `bun run test:ui`, runs in Vitest's `vmThreads` pool
 (`packages/host/vite.config.ts`). A worker loads jsdom and external modules
@@ -560,6 +573,13 @@ its proxy route, and Fleet's own sessions make those changes.
   release nobody installed, and its migration section need not describe what
   installs of such a release lose. Keep the live install's own upgrade path
   working, and revisit this when Mimir gains outside users.
+- **Check main on staging.** Fleet runs a private staging host for checking
+  main against production data without touching production. Each night it
+  restores production data and deploys main's head. During the day it deploys
+  on request. To ask for a deploy of main to staging, or for a read-only SQL
+  query against the staging store, send Fleet a request whose first line
+  starts with `Fleet request from dbtlr/mimir`, followed by what you need.
+  Staging data is disposable, and every night's restore resets it.
 
 ## Code of conduct
 

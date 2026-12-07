@@ -33,9 +33,14 @@ Groom-next rewrites a container's direction when a transition or discovery
 changes it, whether or not a task finished:
 
 1. Read `mimir overview -s KEY -f records`, then inspect each project, initiative, or phase
-   whose direction may have changed with `mimir get <id>`.
+   whose direction may have changed with `mimir get <id>`. The current
+   direction is the record's `next` field (`mimir get <id> -f json | jq -r
+   '.next // empty'`). A container with no direction has no `next` field, and
+   a plain `jq .next` prints `null` for it.
 2. Decide what non-derivable sequencing rationale is still true. Do not restate
-   the ready queue, statuses, or dependency rollups.
+   the ready queue, statuses, or dependency rollups. A direction states work
+   state only: a rule for how work is done belongs in the repository's
+   instructions, and a direction never overrides them.
 3. Rewrite the direction rather than adding to it: lead with one short
    paragraph on where the container is headed now, and leave what shipped to
    the session summary (`references/authoring.md`, "The direction narrative").
@@ -43,7 +48,9 @@ changes it, whether or not a task finished:
    `mimir update <KEY|container> --direction "…"`; run
    `mimir update <KEY|container> --clear-direction` when no editorial direction
    remains. An empty `--direction` value is refused, so a script that reads a
-   missing file cannot clear the section.
+   missing file cannot clear the section. Pass only text you wrote from the
+   current direction; the literal `null` is accepted and replaces the whole
+   direction.
 5. Read it back. If the CAS guard refuses because another write landed, discard
    the stale draft, re-read the board and current prose, merge the new facts,
    and re-author. Never replay the old command unchanged.

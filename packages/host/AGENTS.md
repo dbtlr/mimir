@@ -63,3 +63,10 @@ so wrapping, size, hit-area, and focus-after-unmount claims are proved in
 (`e2e/form-sheet/serve.ts`) stubs `src/api/fns`, so real shell components
 render over a seeded QueryClient (`e2e/form-sheet/touch-targets-page.tsx` is
 the example). CI does not run `test:pwa`.
+
+Screenshots and manual checks run the development host against a scratch store
+(`MIMIR_DATA_DIR`). The installed `mimir` ignores that variable and always
+reaches its own installation's board, which is the live board. Change a scratch
+store through the repository's commands or `@mimir/core`'s verbs, as
+[the sandbox guide](../../docs/guides/development-sandboxes.md#smoke-test-a-cli-build)
+describes.

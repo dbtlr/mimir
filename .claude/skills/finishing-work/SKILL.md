@@ -15,6 +15,13 @@ that holds a task in `under_review` until merge.
 
 1. **Verify green** — `bun run verify` (format · lint · type · test) exits 0 with
    zero warnings. Warnings are errors here; a yellow gate is a red gate.
+   `verify` runs `check`, `test`, and `test:ui` in that order and stops at the
+   first script that fails, so the scripts after it never run. When `verify`
+   fails, run each remaining script on its own before you report what failed.
+   A nested ternary cannot pass: lint warns on it (`no-nested-ternary`),
+   `vp check --fix` wraps the inner ternary in parentheses, and the format
+   check in `vp check` then fails on those parentheses. Rewrite the expression
+   without a nested ternary.
 2. **Smoke** — run the real artifact against representative data, matched to the
    surface you touched: CLI through a pseudo-TTY, HTTP via `curl` against the
    development host (`bun run dev:ui`), UI via Playwright. Smoke against a
@@ -85,10 +92,13 @@ file name is the kind, with the task id as the slug:
 
 - `breaking.mmr-267.md` — a change a user or script must adapt to: a removed or
   renamed command, flag, or output field, or any Engine contract change,
-  additive included (its migration: update the host before its clients). It
-  ends with the `### Migration` section and its five labels. `changelog-guard`
-  refuses an Engine schema snapshot or `MIN_CLIENT` change while no breaking
-  fragment is pending.
+  additive included (its migration: update the host before its clients). When
+  the change removes or renames a field the console reads, the migration's
+  Steps also say to refresh every open console tab after the host update: an
+  open tab keeps its old bundle until its operator refreshes it (ADR 0013).
+  The fragment ends with the `### Migration` section and its five labels.
+  `changelog-guard` refuses an Engine schema snapshot or `MIN_CLIENT` change
+  while no breaking fragment is pending.
 - `feature.mmr-267.md` — something new, or a compatible change.
 - `mmr-267.md` — a fix.
 

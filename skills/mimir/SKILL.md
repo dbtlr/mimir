@@ -31,6 +31,10 @@ carries the id the CLI would echo. A board read takes its project from
 `scope` or from the clone the server started in (`seeds` also takes
 `project`, which wins); there is no `all`.
 
+Use the CLI when a later command needs the id an earlier one echoes, as in
+`ID=$(mimir create task "…" --parent KEY-2 -f ids)`, or when one step writes
+many records; otherwise prefer the tools.
+
 The machine-local commands have no tool and always run through the CLI:
 `bind`, `pair`, `doctor`, `store`, `version`, `skills`, `self-update`, and
 `mcp`.
@@ -108,7 +112,13 @@ reporting it complete), so the board is never behind the report.
   that was wrong: a premature `done` or a wrongly abandoned approach. New work
   found after a genuine `done` is a new task.
 - `annotate <id> "note"` appends a ruling, a surprise, or a scope change to
-  a task's notes.
+  a task's notes. A seed takes no `annotate`. To add a note to a seed, read
+  its `description` (`mimir get KEY-sN -f json`), then pass the old text plus
+  the note to `update KEY-sN --desc`, which replaces the whole description.
+  The read and the replace are two steps with no guard between them, so a
+  description edit another writer makes in between is lost. A resolved or
+  rejected seed refuses `update`: annotate the task the note concerns, or
+  plant a new seed that names the old one.
 - `item add <task> "text"`, `item check <task> N`, and `item drop <task> N
   "reason"` keep a task's checklist: small numbered items that are open, then
   checked or dropped for good (`references/authoring.md`).
@@ -185,9 +195,11 @@ owners committed to. Mimir does not enforce this. Another board's work reaches
 it as a seed, however fully shaped the fix, and that board's triage decides
 what it commits. A seed is how one board asks another for work: `mimir seed
 "title" -k <kind> -p KEY` files it on the other board and records the bound
-board as the requester. Over MCP the requester comes from `scope`, which
-defaults to the clone the server started in; pass the current board as `scope`
-when that may differ, and the target board as `project`. When a task waits on
+board as the requester. Read the target board's key from `mimir projects`
+first: a key is not always the project name's initials. Over MCP the requester
+comes from `scope`, which defaults to the clone the server started in; pass
+the current board as `scope` when that may differ, and the target board as
+`project`. When a task waits on
 that seed,
 `mimir update <id> --upstream KEY-sN` records the edge, and a later `block`
 defaults to `others`; triage annotates the task when the seed settles.
