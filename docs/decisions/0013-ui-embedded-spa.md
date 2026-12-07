@@ -1526,8 +1526,10 @@ are unchanged.
   the project's row with its key and name but no dot or tally, and
   "Couldn't load the structure."
 - **Rows are 32 tall beside the page and 44 in the drawer.** DESIGN.md's 25
-  outline row and 24 fold are the conflict seed MMR-s136 records; this
-  design's 32 stands until it is settled.
+  outline row and 24 fold were the conflict seed MMR-s136 recorded.
+  (2026-12-08, MMR-931: settled; DESIGN.md adopts the 32 rows and fold with
+  their `text-meta` text, and the Needs you rows at 32 beside the page and
+  44 in the drawer.)
 
 Considered and rejected:
 

@@ -8,7 +8,8 @@ import { Card } from '../../ui/card';
  * thread a `thread` day fold draws: each row keeps a 16 column whose dot sits
  * on the thread, as the Finished row's does, and its content 8 after it, so
  * an event's words and a note's card line up with the day label. An event is
- * one line of words, not a link; a note is a card on the thread.
+ * its words, wrapping when they run long, and not a link; a note is a card on
+ * the thread.
  */
 
 /**
