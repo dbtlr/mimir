@@ -253,10 +253,11 @@ export function dateFilterWindow(
 ): InstantWindow {
   const date = parseCalendarDate(value);
   if (date !== null) {
-    if (zone === undefined) {
+    const callerZone = requireTimeZone(zone);
+    if (callerZone === undefined) {
       throw validation(`${value} is a calendar date with no caller timezone`, timeZoneHint);
     }
-    return calendarWindows(date, zone)[op];
+    return calendarWindows(date, callerZone)[op];
   }
   // Date-shaped but not a real day (`2026-02-30`): the same refusal every
   // operator gives, so the fault reads as the calendar's, not the operator's.

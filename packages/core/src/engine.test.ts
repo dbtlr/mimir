@@ -81,6 +81,18 @@ test('overview judges staleness at the Date the caller passes', async () => {
   expect(later.hygiene.stale).toBe(1);
 });
 
+test('artifacts refuses a bare date with an unknown time zone as a validation error', async () => {
+  const error = await errorOf(
+    engine.artifacts({
+      dates: [{ field: 'created_at', op: 'after', value: '2026-01-01' }],
+      project: 'ENG',
+      timeZone: 'Invalid/Zone',
+    }),
+  );
+  expect(error.code).toBe('validation');
+  expect(error.message).toBe('unknown timezone: Invalid/Zone');
+});
+
 test('malformed input reads as a sentence naming the field, not an issue dump', async () => {
   const refusal = await errorOf(engine.next({} as Parameters<LocalEngine['next']>[0]));
   expect(refusal.code).toBe('validation');
