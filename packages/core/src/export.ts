@@ -275,10 +275,21 @@ export function canonicalSetOrder(values: readonly string[]): string[] {
   return [...values].toSorted(canonicalStringOrder);
 }
 
-/** A store's transfer document as a backup file's bytes, with the counts a transfer command reports. */
-export type ExportedDocument = {
-  /** {@link canonicalJson} with a trailing newline. */
-  text: string;
+/**
+ * A store's transfer document read for streaming (MMR-927): every collection
+ * yields its records in document order, read when a consumer reaches it, so an
+ * export holds a page of records at a time rather than the whole board. It is
+ * valid only inside the {@link Store.readExport} call that produced it, which
+ * holds the store's one snapshot.
+ */
+export type StoreExportStream = {
+  readonly [Key in keyof StoreExport]: StoreExport[Key] extends readonly (infer Row)[]
+    ? AsyncIterable<Row>
+    : StoreExport[Key];
+};
+
+/** What a transfer command reports about a document it wrote. */
+export type ExportSummary = {
   counts: {
     artifacts: number;
     nodes: number;
@@ -290,23 +301,114 @@ export type ExportedDocument = {
   schemaVersion: number;
 };
 
-/** Export `store` as the file every transfer command writes. */
-export async function exportedDocument(store: Pick<Store, 'export'>): Promise<ExportedDocument> {
-  const document = await store.export();
+/** Receives a written document's text, chunk by chunk, in order. */
+export type ExportWrite = (chunk: string) => Promise<void> | void;
+
+/**
+ * Write `store`'s transfer document through `write`, as the file every transfer
+ * command writes: {@link canonicalJson} with a trailing newline, so two
+ * backends' documents of the same facts are equal as files and a diff shows the
+ * facts that changed. The document is never held whole (MMR-927).
+ */
+export function writeExportedDocument(
+  store: Pick<Store, 'readExport'>,
+  write: ExportWrite,
+): Promise<ExportSummary> {
+  return store.readExport((stream) => writeCanonicalDocument(stream, write));
+}
+
+/**
+ * Read a streamed document whole: the materialized {@link Store.export}. Named
+ * key by key, so a collection added to the document cannot be left out here.
+ */
+export async function collectStoreExport(stream: StoreExportStream): Promise<StoreExport> {
+  return {
+    annotations: await Array.fromAsync(stream.annotations),
+    artifacts: await Array.fromAsync(stream.artifacts),
+    bodySections: await Array.fromAsync(stream.bodySections),
+    briefs: await Array.fromAsync(stream.briefs),
+    checklist_items: await Array.fromAsync(stream.checklist_items),
+    decisions: await Array.fromAsync(stream.decisions),
+    deliveries: await Array.fromAsync(stream.deliveries),
+    delivery_findings: await Array.fromAsync(stream.delivery_findings),
+    delivery_follow_ups: await Array.fromAsync(stream.delivery_follow_ups),
+    edges: await Array.fromAsync(stream.edges),
+    exported_at: stream.exported_at,
+    nodes: await Array.fromAsync(stream.nodes),
+    projects: await Array.fromAsync(stream.projects),
+    schema_version: stream.schema_version,
+    scratchpads: await Array.fromAsync(stream.scratchpads),
+    seeds: await Array.fromAsync(stream.seeds),
+    tags: await Array.fromAsync(stream.tags),
+    transitions: await Array.fromAsync(stream.transitions),
+  };
+}
+
+/** A write is gathered to about this many characters, so a board of small records is not one write each. */
+const WRITE_CHUNK = 64 * 1024;
+
+/**
+ * Write `stream` as exactly the text `${canonicalJson(document)}\n` would be for
+ * the collected document, one record at a time: the top-level keys in
+ * {@link canonicalStringOrder}, each value at the indent `JSON.stringify` gives
+ * it at that depth. A record's own text is {@link canonicalJson} of it, so the
+ * two cannot disagree on a key order or an escape.
+ */
+export async function writeCanonicalDocument(
+  stream: StoreExportStream,
+  write: ExportWrite,
+): Promise<ExportSummary> {
+  let pending = '';
+  const emit = async (text: string): Promise<void> => {
+    pending += text;
+    if (pending.length >= WRITE_CHUNK) {
+      const chunk = pending;
+      pending = '';
+      await write(chunk);
+    }
+  };
+  const counts = new Map<string, number>();
+  const members: Readonly<Record<string, unknown>> = stream;
+  const keys = canonicalSetOrder(Object.keys(members));
+  await emit('{\n');
+  for (const [index, key] of keys.entries()) {
+    const member = members[key];
+    await emit(`  ${JSON.stringify(key)}: `);
+    if (isAsyncIterable(member)) {
+      let count = 0;
+      for await (const record of member) {
+        await emit(`${count === 0 ? '[\n' : ',\n'}    ${indented(canonicalJson(record), '    ')}`);
+        count += 1;
+      }
+      await emit(count === 0 ? '[]' : '\n  ]');
+      counts.set(key, count);
+    } else {
+      await emit(indented(canonicalJson(member), '  '));
+    }
+    await emit(index < keys.length - 1 ? ',\n' : '\n');
+  }
+  await write(`${pending}}\n`);
+  const counted = (key: keyof StoreExport): number => counts.get(key) ?? 0;
   return {
     counts: {
-      artifacts: document.artifacts.length,
-      nodes: document.nodes.length,
-      projects: document.projects.length,
-      scratchpads: document.scratchpads.length,
-      seeds: document.seeds.length,
+      artifacts: counted('artifacts'),
+      nodes: counted('nodes'),
+      projects: counted('projects'),
+      scratchpads: counted('scratchpads'),
+      seeds: counted('seeds'),
     },
-    exportedAt: document.exported_at,
-    schemaVersion: document.schema_version,
-    // Sorted keys, so two backends' documents of the same facts are equal
-    // as files and a diff shows the facts that changed.
-    text: `${canonicalJson(document)}\n`,
+    exportedAt: stream.exported_at,
+    schemaVersion: stream.schema_version,
   };
+}
+
+/** `text` with every line after its first moved right by `pad`; JSON text keeps its newlines out of strings. */
+function indented(text: string, pad: string): string {
+  return text.replaceAll('\n', `\n${pad}`);
+}
+
+function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
+  return typeof value === 'object' && value !== null && Symbol.asyncIterator in value;
 }
 
 /**

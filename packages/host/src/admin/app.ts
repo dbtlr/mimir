@@ -18,7 +18,7 @@ import { STREAM } from '@mimir/cli/src/machine';
 import { documentExists, readDocumentFile, writeDocumentFile } from '@mimir/cli/src/machine-files';
 import { VERSION } from '@mimir/cli/src/version';
 import { MimirError } from '@mimir/contract';
-import { buildStore, exportedDocument, LocalEngine, SQLITE_FILE } from '@mimir/core';
+import { buildStore, writeExportedDocument, LocalEngine, SQLITE_FILE } from '@mimir/core';
 import type { BuiltStore } from '@mimir/core';
 
 import { CANCEL_GRACE_MS } from '../server/agent-runner';
@@ -107,7 +107,7 @@ export function adminPorts(source: AdminSource): AdminPorts {
     tokens: async () => (await store()).tokens,
     transfer: {
       documentExists,
-      export: async () => exportedDocument((await store()).store),
+      export: async (write) => writeExportedDocument((await store()).store, write),
       import: async (document, flags) =>
         (await store()).store.import(document, {
           dryRun: !flags.apply,

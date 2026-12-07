@@ -25,10 +25,11 @@ export type Diagnosis = {
   scope: { key: string; matched_records: number } | null;
 };
 
-/** The store as a transfer document, ready to write, with its summary. */
+/** Receives a transfer document's text chunk by chunk, in order (MMR-927). */
+export type ExportWrite = (chunk: string) => Promise<void> | void;
+
+/** What a written transfer document holds, as `store export` reports it. */
 export type ExportedStore = {
-  /** Canonical JSON with a trailing newline. */
-  text: string;
   counts: {
     artifacts: number;
     nodes: number;
@@ -55,9 +56,6 @@ export const STREAM = '-';
 export type DocumentRead =
   | { kind: 'text'; text: string }
   | { kind: 'refused'; reason: 'missing' | 'not-a-file' };
-
-/** Whether a document write created its file, or found the path taken. */
-export type DocumentWrite = 'written' | 'exists';
 
 /** What `/health` told a pairing about the host. */
 export type PairingHost = { version: string; minClient: string };
@@ -155,7 +153,11 @@ export type Machine = {
   };
   pair: Pairing;
   store: {
-    export: () => Promise<ExportedStore>;
+    /**
+     * Write the store's transfer document through `write`, canonical JSON with
+     * a trailing newline, without holding it whole; resolves to its summary.
+     */
+    export: (write: ExportWrite) => Promise<ExportedStore>;
     /** Hand a transfer document to the store; a preview unless `apply`. */
     import: (
       document: unknown,
@@ -165,8 +167,14 @@ export type Machine = {
     readDocument: (file: string) => Promise<DocumentRead>;
     /** Whether a file or directory already stands at `file`. */
     documentExists: (file: string) => boolean;
-    /** Create `file` with `text`; the path is never overwritten. */
-    writeDocument: (file: string, text: string) => DocumentWrite;
+    /**
+     * Create `file` and fill it through `fill`; `exists` when the path is
+     * taken, which is never overwritten. A fill that throws leaves no file.
+     */
+    writeDocument: (
+      file: string,
+      fill: (write: ExportWrite) => Promise<ExportedStore>,
+    ) => Promise<ExportedStore | 'exists'>;
   };
 };
 

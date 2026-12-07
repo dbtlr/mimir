@@ -35,7 +35,10 @@ reads. The transfer document carries work state only. The database schema
 enforces its identities and references when records are written.
 
 Export refuses to overwrite an existing file. Name a new path, or remove the
-old backup first. Write `-` instead of a path to send the document to stdout,
+old backup first. An export that fails partway removes the file it started, so
+a half-written backup never stands where a whole one is expected. The export
+writes the document as it reads the store, so a large board needs no more memory
+than a small one. Write `-` instead of a path to send the document to stdout,
 and `-` in place of the import's path to read it from stdin.
 
 To restore, import the file into an empty store. A local SQLite store creates

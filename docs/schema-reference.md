@@ -426,7 +426,7 @@ The document carries every **stored fact** and nothing derived. Its top level ho
 
 Identity is preserved: every `KEY`, `KEY-seq`, `KEY-aN`, `KEY-sN`, `KEY-dN`, `KEY-qN`, and `KEY-bN`, every timestamp, and the counters. Set-valued fields (tags, links) are written in one canonical order, and transitions in one canonical order, so two stores holding the same facts export byte-identical documents (apart from `exported_at`).
 
-Export is **fail-closed**: it refuses, and names the records, when the store holds something the document cannot carry, so a backup is never quietly narrower than the store. Import validates the whole document before it touches the target. The preview and the apply run the same transaction, and the preview rolls it back. See the [store transfer guide](guides/store-transfer.md#back-up) for the operator workflow.
+Export **never refuses**: the keys make orphans, colliders, and dangling edges unrepresentable, so the document carries every stored fact and a backup is never quietly narrower than the store. A record that breaks a cross-field rule the columns do not encode exports as stored, and import refuses it with a message that names it, so a damaged backup can be repaired and imported. Export writes the document as it reads the store, a page of records at a time, so its memory does not grow with the board. Import validates the whole document before it touches the target. The preview and the apply run the same transaction, and the preview rolls it back. See the [store transfer guide](guides/store-transfer.md#back-up) for the operator workflow.
 
 ## Constraints and diagnostics
 

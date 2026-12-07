@@ -7,11 +7,13 @@ import { createProject } from '../create';
 import type { StoreExport } from '../export';
 import { STORE_EXPORT_SCHEMA_VERSION } from '../export';
 import type { Node } from '../model';
+import { attachArtifact } from '../mutations/data';
 import { postgresDialect, upgradeSchema as upgradePostgresSchema } from '../store-postgres/dialect';
 import { createPgliteDialect } from '../store-postgres/pglite';
 import { bootPglite, createEmptyPglite, createPgliteTestStore } from '../store-postgres/testing';
 import { sqliteDialect, upgradeSchema } from '../store-sqlite/dialect';
 import { createBunSqliteDialect } from '../store-sqlite/driver';
+import { exportArtifacts } from './artifacts';
 import { inLists, insertBatched, rowsPerStatement } from './batch';
 import type { DB } from './schema';
 import { createSqlStore } from './store';
@@ -372,3 +374,54 @@ function wideDocument(count: number): StoreExport {
     transitions: [],
   };
 }
+
+// Artifacts are most of a board's bytes, so the export reads them a page at a
+// time (MMR-927). A page boundary must neither skip nor repeat an artifact, and
+// the keyset must cross from one project to the next: three pages of two over
+// five artifacts in two projects, on both backends' comparison rules.
+test('the artifact export reads in pages, in key-then-sequence order, on both backends', async () => {
+  const sqlite = new Kysely<DB>({ dialect: createBunSqliteDialect(new Database(':memory:')) });
+  const pglite = new Kysely<DB>({ dialect: createPgliteDialect(await createEmptyPglite()) });
+  try {
+    await upgradeSchema(sqlite);
+    await upgradePostgresSchema(pglite);
+    for (const [db, dialect] of [
+      [sqlite, sqliteDialect],
+      [pglite, postgresDialect],
+    ] as const) {
+      const store = createSqlStore(db, dialect);
+      for (const key of ['BBB', 'AAA']) {
+        await createProject(store, { description: null, key, name: key });
+      }
+      for (const [key, count] of [
+        ['BBB', 2],
+        ['AAA', 3],
+      ] as const) {
+        for (let index = 1; index <= count; index += 1) {
+          await attachArtifact(store, {
+            content: `${key} body ${String(index)}`,
+            linkNodeIds: [],
+            projectId: key,
+            summary: null,
+            tags: [`tag-${String(index)}`],
+            title: `${key} ${String(index)}`,
+          });
+        }
+      }
+      const paged = await Array.fromAsync(exportArtifacts(db, dialect, 2));
+      const whole = await Array.fromAsync(exportArtifacts(db, dialect, 1000));
+      expect(paged.map((artifact) => artifact.title)).toEqual([
+        'AAA 1',
+        'AAA 2',
+        'AAA 3',
+        'BBB 1',
+        'BBB 2',
+      ]);
+      expect(paged).toEqual(whole);
+      expect(paged.at(-1)?.tags).toEqual(['tag-2']);
+    }
+  } finally {
+    await sqlite.destroy();
+    await pglite.destroy();
+  }
+});

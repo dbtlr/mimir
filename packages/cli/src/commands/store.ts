@@ -6,7 +6,7 @@
  * never the Engine.
  */
 import { Command } from '@loomcli/core';
-import type { View } from '@loomcli/core';
+import type { RowView } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
 
 import { defaultFormat } from '../default-format';
@@ -14,10 +14,11 @@ import { MimirUsageError } from '../failures';
 import { STREAM } from '../machine';
 import type { ExportedStore, ImportReport, StoreTransfer } from '../machine';
 import type { Ports } from '../ports';
+import { pulled } from '../pulled';
 import { proseViews } from '../render/machine';
 import { countLine, okLine, presentationOf } from '../render/presentation';
 import type { Presentation } from '../render/presentation';
-import { documentView } from '../render/views';
+import { documentText } from '../render/views';
 
 /** The value every `store` verb reports: its prose is built from the invocation's styling. */
 type Reported<Report> = { presentation: Presentation; report: Report };
@@ -34,9 +35,9 @@ function alreadyExists(file: string): MimirUsageError {
   );
 }
 
-/** The document on stdout, or the summary of the file it was written to. */
-type ExportValue = ExportStream | ExportFile;
-type ExportStream = { kind: 'stream'; text: string };
+/** A run of the document's text on stdout, or the summary of the file it was written to. */
+type ExportRow = ExportChunk | ExportFile;
+type ExportChunk = { kind: 'chunk'; text: string };
 type ExportFile = {
   kind: 'file';
   presentation: Presentation;
@@ -63,17 +64,18 @@ function exportSummary(value: Readonly<ExportFile>): unknown {
 
 const fileViews = proseViews<ExportFile>(exportProse, { compact: true, json: exportSummary });
 
-// The document on stdout is the output under every format: the file's bytes, with
-// its terminal controls escaped to the same JSON characters.
-const streamView = documentView<ExportStream>((value) => value.text.trimEnd());
-
-/** One format's view: the document itself, or that format's summary of the file. */
-function exportView(format: keyof typeof fileViews): View<ExportValue> {
+/**
+ * One format's view, fed a row at a time (MMR-927). On stdout the document is
+ * the output under every format: each chunk is written as it is read, with its
+ * terminal controls escaped to the same JSON characters, so the whole is the
+ * file's bytes. A file export is one row, that format's summary of the file.
+ */
+function exportView(format: keyof typeof fileViews): RowView<ExportRow> {
   const file = fileViews[format];
   return {
     ...(file.mediaType === undefined ? {} : { mediaType: file.mediaType }),
-    render: (value, context) =>
-      value.kind === 'stream' ? streamView.render(value, context) : file.render(value, context),
+    row: (row, _index, context) =>
+      row.kind === 'chunk' ? documentText(row.text, context) : file.render(row, context),
   };
 }
 
@@ -86,11 +88,13 @@ const exportViews = {
 };
 
 /**
- * Write the whole store as a transfer document. The file is refused when it
+ * Write the whole store as a transfer document, streamed as the store reads it
+ * so no copy of the whole board is held (MMR-927). The file is refused when it
  * already exists rather than overwritten: the one thing a backup command must
- * never do is destroy the backup taken before it. On `-` the document is the
- * output, with no summary in any format, or the pipe would carry two documents.
- * `mimir-host` mounts it over the host's store.
+ * never do is destroy the backup taken before it, and an export that fails
+ * partway leaves no file. On `-` the document is the output, with no summary in
+ * any format, or the pipe would carry two documents. `mimir-host` mounts it
+ * over the host's store.
  */
 export function exportCommand(transfer: StoreTransfer) {
   return new Command('export', {
@@ -107,29 +111,28 @@ export function exportCommand(transfer: StoreTransfer) {
     ],
   })
     .argument('file', { description: 'The file to write, or - for stdout.', required: true })
-    .result<ExportValue>({ views: exportViews })
+    .rows<ExportRow>({ views: exportViews })
     .views({ records: exportViews.records }, { default: 'records' })
     .action(async ({ args, host, out }) => {
       const file = args.file;
-      if (file !== STREAM && transfer.documentExists(file)) {
-        throw alreadyExists(file);
-      }
-      const exported = await transfer.export();
       if (file === STREAM) {
-        await out.results({ kind: 'stream', text: exported.text });
+        await out.results(
+          pulled<ExportRow>((push) => transfer.export((text) => push({ kind: 'chunk', text }))),
+        );
         return;
       }
-      // The write is exclusive, not the check above alone: a file created
-      // between the check and the write must still be refused.
-      if (transfer.writeDocument(file, exported.text) === 'exists') {
+      if (transfer.documentExists(file)) {
         throw alreadyExists(file);
       }
-      await out.results({
-        exported,
-        kind: 'file',
-        path: file,
-        presentation: presentationOf(host, false),
-      });
+      // The create is exclusive, not the check above alone: a file created
+      // between the check and the write must still be refused.
+      const exported = await transfer.writeDocument(file, (write) => transfer.export(write));
+      if (exported === 'exists') {
+        throw alreadyExists(file);
+      }
+      await out.results([
+        { exported, kind: 'file', path: file, presentation: presentationOf(host, false) },
+      ]);
     });
 }
 

@@ -12,9 +12,11 @@ import type {
   ImportOptions,
   ImportReport,
   StoreExport,
+  StoreExportStream,
 } from '../export';
 import {
   canonicalSetOrder,
+  collectStoreExport,
   canonicalTransitionOrder,
   STORE_EXPORT_SCHEMA_VERSION,
 } from '../export';
@@ -94,7 +96,17 @@ import { loadWorkingSet } from './working-set';
 /** Every body-section facet the export reads, in one batched pass. */
 const EXPORT_FACETS = { annotations: true, description: true, next: true } as const;
 
-export async function exportSqlStore(ex: Executor, dialect: StoreDialect): Promise<StoreExport> {
+/**
+ * The whole store's stored facts as a stream over `ex` (MMR-927). The projects
+ * and nodes, their tags and prose, and the transition log are read first, since
+ * those collections are derived from one working set; every other collection is
+ * read only when its consumer reaches it, and artifacts a page at a time.
+ */
+export async function streamSqlStore(
+  ex: Executor,
+  dialect: StoreDialect,
+): Promise<StoreExportStream> {
+  const exportedAt = now();
   const workingSet = await loadWorkingSet(ex, dialect);
   const counters = await ex
     .selectFrom('project')
@@ -180,32 +192,49 @@ export async function exportSqlStore(ex: Executor, dialect: StoreDialect): Promi
   }
 
   return {
-    annotations,
-    artifacts: await exportArtifacts(ex, dialect),
-    bodySections,
-    briefs: await exportBriefs(ex, dialect),
-    checklist_items: await exportChecklist(ex),
-    decisions: await exportDecisions(ex, dialect),
-    deliveries: await exportDeliveries(ex, dialect),
-    delivery_findings: await exportDeliveryFindings(ex),
-    delivery_follow_ups: await ex
-      .selectFrom('delivery_follow_up')
-      .innerJoin('delivery', 'delivery.id', 'delivery_follow_up.delivery_id')
-      .select(['delivery_id as delivery', 'task', 'seed', 'linked_at', 'unlinked_at'])
-      .orderBy('delivery.project_key')
-      .orderBy('delivery.seq')
-      .orderBy('delivery_follow_up.id')
-      .execute(),
-    edges: [...workingSet.edges],
-    exported_at: now(),
-    nodes,
-    projects: exportedProjects,
+    annotations: rowsOf(annotations),
+    artifacts: exportArtifacts(ex, dialect),
+    bodySections: rowsOf(bodySections),
+    briefs: readWhenReached(() => exportBriefs(ex, dialect)),
+    checklist_items: readWhenReached(() => exportChecklist(ex)),
+    decisions: readWhenReached(() => exportDecisions(ex, dialect)),
+    deliveries: readWhenReached(() => exportDeliveries(ex, dialect)),
+    delivery_findings: readWhenReached(() => exportDeliveryFindings(ex)),
+    delivery_follow_ups: readWhenReached(() =>
+      ex
+        .selectFrom('delivery_follow_up')
+        .innerJoin('delivery', 'delivery.id', 'delivery_follow_up.delivery_id')
+        .select(['delivery_id as delivery', 'task', 'seed', 'linked_at', 'unlinked_at'])
+        .orderBy('delivery.project_key')
+        .orderBy('delivery.seq')
+        .orderBy('delivery_follow_up.id')
+        .execute(),
+    ),
+    edges: rowsOf(workingSet.edges),
+    exported_at: exportedAt,
+    nodes: rowsOf(nodes),
+    projects: rowsOf(exportedProjects),
     schema_version: STORE_EXPORT_SCHEMA_VERSION,
-    scratchpads: await exportScratchpads(ex, dialect),
-    seeds: await exportSeeds(ex, dialect),
-    tags,
-    transitions,
+    scratchpads: readWhenReached(() => exportScratchpads(ex, dialect)),
+    seeds: readWhenReached(() => exportSeeds(ex, dialect)),
+    tags: rowsOf(tags),
+    transitions: rowsOf(transitions),
   };
+}
+
+/** The whole store's stored facts, collected into one document. */
+export async function exportSqlStore(ex: Executor, dialect: StoreDialect): Promise<StoreExport> {
+  return collectStoreExport(await streamSqlStore(ex, dialect));
+}
+
+/** Rows already in hand, as a stream collection. */
+async function* rowsOf<Row>(rows: readonly Row[]): AsyncGenerator<Row> {
+  yield* rows;
+}
+
+/** A collection read when its consumer reaches it, and released once passed. */
+async function* readWhenReached<Row>(read: () => Promise<readonly Row[]>): AsyncGenerator<Row> {
+  yield* await read();
 }
 
 /**
@@ -977,7 +1006,11 @@ function nodeValues(node: Node, dialect: StoreDialect): Insertable<NodeTable> {
   };
 }
 
-/** The whole store's stored facts, read over one consistent snapshot. */
-export function exportSqlStoreFrom(db: Kysely<DB>, dialect: StoreDialect): Promise<StoreExport> {
-  return dialect.snapshot(db, (tx) => exportSqlStore(tx, dialect));
+/** Run `read` over the whole store's stored facts, streamed within one consistent snapshot. */
+export function readSqlExport<T>(
+  db: Kysely<DB>,
+  dialect: StoreDialect,
+  read: (stream: StoreExportStream) => Promise<T>,
+): Promise<T> {
+  return dialect.snapshot(db, async (tx) => read(await streamSqlStore(tx, dialect)));
 }

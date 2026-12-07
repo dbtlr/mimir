@@ -18,7 +18,7 @@ import type { ChecklistSettle, ChecklistStore, NewChecklistItem } from './checkl
 import type { BriefStore } from './daily-brief/store';
 import type { DecisionStore } from './decisions/store';
 import type { StoredDelivery, DeliveryStore } from './deliveries/store';
-import type { ImportOptions, ImportReport, StoreExport } from './export';
+import type { ImportOptions, ImportReport, StoreExport, StoreExportStream } from './export';
 import type { Artifact, Dependency, Node, Project } from './model';
 import type { PackedPageStore } from './packed-page/store';
 import type { ScratchpadStore } from './scratchpads/store';
@@ -354,6 +354,14 @@ export type Store = {
    * `exported_at`.
    */
   export: () => Promise<StoreExport>;
+
+  /**
+   * Run `read` over the same document {@link export} reads, as a stream whose
+   * collections are read as `read` iterates them, all inside one snapshot
+   * (MMR-927). The stream is valid only until `read` settles. This is the
+   * backup's path: a writer holds a page of records rather than the board.
+   */
+  readExport: <T>(read: (stream: StoreExportStream) => Promise<T>) => Promise<T>;
 
   /**
    * Write a {@link StoreExport} into this store verbatim (ADR 0030 Decision 4) —

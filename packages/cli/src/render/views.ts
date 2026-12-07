@@ -35,16 +35,21 @@ export function textView<Data>(
  * they occur only inside strings, where the escape is the same character.
  */
 export function documentView<Data>(text: (data: Readonly<Data>) => string): View<Data> {
-  const view = textView(text);
-  return {
-    render: (data, context) =>
-      view
-        .render(data, context)
-        .replaceAll(
-          /[\u007F-\u009F]/gu,
-          (control) => `\\u${control.charCodeAt(0).toString(16).padStart(4, '0')}`,
-        ),
-  };
+  return { render: (data, context) => documentText(withNewline(text(data)), context) };
+}
+
+/**
+ * JSON text escaped as {@link documentView} escapes it, with no newline added:
+ * a streamed document's chunks (MMR-927). Every rule here is per character, so
+ * a document escaped chunk by chunk is the document escaped whole.
+ */
+export function documentText(text: string, context: ViewContext): string {
+  return context.style
+    .escape(text)
+    .replaceAll(
+      /[\u007F-\u009F]/gu,
+      (control) => `\\u${control.charCodeAt(0).toString(16).padStart(4, '0')}`,
+    );
 }
 
 type JsonMediaType = 'application/json' | 'application/jsonl';

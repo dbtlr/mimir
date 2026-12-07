@@ -111,31 +111,53 @@ async function decorate(
 }
 
 /**
- * Every artifact with its frozen content and `source_scratch` — the store
- * export's artifact collection, `(key, seq)` ordered.
+ * How many artifacts one export page reads (MMR-927). Bodies are most of a
+ * board, so the export holds one page of them at a time, ordered and resumed
+ * on `(project_key, seq)`.
  */
-export async function exportArtifacts(
+const EXPORT_PAGE_SIZE = 100;
+
+/**
+ * Every artifact with its frozen content and `source_scratch` — the store
+ * export's artifact collection, `(key, seq)` ordered and read a page at a time.
+ */
+export async function* exportArtifacts(
   ex: Executor,
   dialect: StoreDialect,
-): Promise<ExportedArtifact[]> {
-  const rows = await ex
-    .selectFrom('artifact')
-    .selectAll()
-    .orderBy('project_key')
-    .orderBy('seq')
-    .execute();
-  const records = await decorate(ex, dialect, rows);
-  const exported: ExportedArtifact[] = [];
-  for (const [index, record] of records.entries()) {
-    const row = rows[index];
-    exported.push(
-      Object.assign(record, {
+  pageSize = EXPORT_PAGE_SIZE,
+): AsyncGenerator<ExportedArtifact> {
+  let after: { key: string; seq: number } | undefined;
+  for (;;) {
+    const from = after;
+    const rows = await ex
+      .selectFrom('artifact')
+      .selectAll()
+      .$if(from !== undefined, (query) =>
+        query.where((eb) =>
+          eb.or([
+            eb('project_key', '>', from?.key ?? ''),
+            eb.and([eb('project_key', '=', from?.key ?? ''), eb('seq', '>', from?.seq ?? 0)]),
+          ]),
+        ),
+      )
+      .orderBy('project_key')
+      .orderBy('seq')
+      .limit(pageSize)
+      .execute();
+    const records = await decorate(ex, dialect, rows);
+    for (const [index, record] of records.entries()) {
+      const row = rows[index];
+      yield Object.assign(record, {
         content: row?.content ?? '',
         source_scratch: row?.source_scratch ?? null,
-      }),
-    );
+      });
+    }
+    const last = rows.at(-1);
+    if (last === undefined || rows.length < pageSize) {
+      return;
+    }
+    after = { key: last.project_key, seq: last.seq };
   }
-  return exported;
 }
 
 /**

@@ -3,9 +3,9 @@
  * reads and writes transfer documents through these, so a command never
  * touches a file itself.
  */
-import { existsSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, rmSync, statSync, writeSync } from 'node:fs';
 
-import type { DocumentRead, DocumentWrite } from './machine';
+import type { DocumentRead, ExportedStore, ExportWrite } from './machine';
 
 /** The `code` of a Node filesystem error, or undefined for anything else. */
 function errnoCode(error: unknown): string | undefined {
@@ -30,19 +30,47 @@ export async function readDocumentFile(file: string): Promise<DocumentRead> {
 }
 
 /**
- * Write `text` to a new file. The create is exclusive (`wx`), so a file that
- * appears between a caller's check and this write is refused, never overwritten.
+ * Create `file` and fill it chunk by chunk through `fill` (MMR-927). The create
+ * is exclusive (`wx`), so a file that appears between a caller's check and this
+ * write is refused, never overwritten. A fill that throws removes the file it
+ * started: a half-written backup must not stand where a whole one is expected.
  */
-export function writeDocumentFile(file: string, text: string): DocumentWrite {
+export async function writeDocumentFile(
+  file: string,
+  fill: (write: ExportWrite) => Promise<ExportedStore>,
+): Promise<ExportedStore | 'exists'> {
+  let descriptor: number;
   try {
-    writeFileSync(file, text, { flag: 'wx' });
+    descriptor = openSync(file, 'wx');
   } catch (error) {
     if (errnoCode(error) === 'EEXIST') {
       return 'exists';
     }
     throw error;
   }
-  return 'written';
+  let open = true;
+  try {
+    const exported = await fill((chunk) => {
+      writeAll(descriptor, Buffer.from(chunk));
+    });
+    open = false;
+    closeSync(descriptor);
+    return exported;
+  } catch (error) {
+    if (open) {
+      closeSync(descriptor);
+    }
+    rmSync(file, { force: true });
+    throw error;
+  }
+}
+
+/** Write every byte of `bytes`: one write call may take only part of them. */
+function writeAll(descriptor: number, bytes: Uint8Array): void {
+  let offset = 0;
+  while (offset < bytes.length) {
+    offset += writeSync(descriptor, bytes, offset);
+  }
 }
 
 /** Whether a file or directory already stands at `file`. */
