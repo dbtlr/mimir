@@ -168,7 +168,7 @@ test('a dot-led target still gets a visible temporary file', async () => {
 });
 
 // exFAT and some network filesystems have no hard links, so the link fails
-// with an errno that is not EEXIST; the whole file is renamed into place.
+// with an errno that is not EEXIST; the whole file is copied into place.
 test('a volume without hard links still gets the whole document, and a taken path is refused', async () => {
   const unsupported = spyOn(fs, 'linkSync').mockImplementation(() => {
     throw Object.assign(new Error('operation not permitted'), { code: 'EPERM' });
@@ -194,6 +194,27 @@ test('a volume without hard links still gets the whole document, and a taken pat
     expect(readFileSync(taken, 'utf8')).toBe('a backup that appeared meanwhile');
     expect(partials()).toEqual([]);
     expect(unsupported).toHaveBeenCalledTimes(2);
+  } finally {
+    unsupported.mockRestore();
+  }
+});
+
+// The fallback has no check-then-write gap: a target another process creates
+// after the link fails, just before the copy, is refused and left whole.
+test('on a volume without hard links, a target created just before the copy is never overwritten', async () => {
+  const file = join(DIR, 'no-links-gap.json');
+  const unsupported = spyOn(fs, 'linkSync').mockImplementation(() => {
+    writeFileSync(file, 'a backup another process wrote');
+    throw Object.assign(new Error('operation not permitted'), { code: 'EPERM' });
+  });
+  try {
+    const written = await writeDocumentFile(file, async (write) => {
+      await write('{}\n');
+      return SUMMARY;
+    });
+    expect(written).toBe('exists');
+    expect(readFileSync(file, 'utf8')).toBe('a backup another process wrote');
+    expect(partials()).toEqual([]);
   } finally {
     unsupported.mockRestore();
   }

@@ -512,3 +512,48 @@ test('the SQLite artifact export measures a NUL-led body by its bytes', async ()
     await db.destroy();
   }
 });
+
+// A budget cut can leave one size unread, and the next measure then holds more
+// than `pageRows` sizes; a page still takes at most `pageRows` of them (MMR-927).
+test('an artifact page never takes more than its row cap, even with sizes left over', async () => {
+  const pages: unknown[] = [];
+  const db = new Kysely<DB>({
+    dialect: createBunSqliteDialect(new Database(':memory:')),
+    log: (event) => {
+      if (event.query.sql.startsWith('select * from "artifact"')) {
+        pages.push(event.query.parameters.at(-1));
+      }
+    },
+  });
+  try {
+    await upgradeSchema(db);
+    await createProject(createSqlStore(db, sqliteDialect), {
+      description: null,
+      key: 'CAP',
+      name: 'CAP',
+    });
+    // 40 bytes, then three of 10.
+    const artifacts = ['x'.repeat(40), 'y'.repeat(10), 'z'.repeat(10), 'w'.repeat(10)].map(
+      (content, index) => ({
+        content,
+        created_at: '2026-01-01T00:00:00.000Z',
+        delivery: null,
+        key: 'CAP',
+        links: [],
+        seq: index + 1,
+        source_scratch: null,
+        summary: null,
+        tags: [],
+        title: `CAP ${String(index + 1)}`,
+        updated_at: '2026-01-01T00:00:00.000Z',
+      }),
+    );
+    await db.transaction().execute((tx) => insertExportedArtifacts(tx, sqliteDialect, artifacts));
+    // 40 alone (50 > 45) leaves one 10 unread; the refill makes three 10s,
+    // and the page takes only two of them though all three fit the budget.
+    expect(await Array.fromAsync(exportArtifacts(db, sqliteDialect, 2, 45))).toEqual(artifacts);
+    expect(pages).toEqual([1, 2, 1]);
+  } finally {
+    await db.destroy();
+  }
+});

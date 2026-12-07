@@ -6,11 +6,12 @@
 import { randomUUID } from 'node:crypto';
 import {
   closeSync,
+  constants,
+  copyFileSync,
   existsSync,
   fsyncSync,
   linkSync,
   openSync,
-  renameSync,
   rmSync,
   statSync,
   writeSync,
@@ -52,8 +53,9 @@ export async function readDocumentFile(file: string): Promise<DocumentRead> {
  * to 160 bytes of whole characters, so the temporary name stays within the
  * filesystem's 255-byte limit), which is synced and then linked into place: the link is atomic and
  * fails on a taken path, so a file that appears while the export runs is
- * refused, never overwritten. On a volume without hard links it is renamed
- * into place after a check that the path is free. The run's `signal` is checked once more after the
+ * refused, never overwritten. On a volume without hard links it is copied
+ * into a target created exclusively, which is never overwritten either but is
+ * not atomic: there a kill during the copy can leave a truncated target. The run's `signal` is checked once more after the
  * sync, so an interrupt that lands after the last chunk publishes nothing. A
  * fill that throws, an interrupt, or a refused link removes only the
  * `.partial` file, an interrupt at once, so only a killed process can leave
@@ -97,13 +99,18 @@ export async function writeDocumentFile(
       if (code === undefined || !LINK_UNSUPPORTED.has(code)) {
         throw error;
       }
-      // No hard links on this volume (exFAT, some network filesystems). The
-      // check and the rename are synchronous with nothing between them, so only
-      // another process creating the target in that gap could be overwritten.
-      if (existsSync(file)) {
-        return 'exists';
+      // No hard links on this volume (exFAT, some network filesystems): copy
+      // into a target created exclusively, so a taken path is still refused and
+      // never overwritten. The copy is not atomic, so on such a volume a kill
+      // during it can leave a truncated target, as a direct write would.
+      try {
+        copyFileSync(partial, file, constants.COPYFILE_EXCL);
+      } catch (copyError) {
+        if (errnoCode(copyError) === 'EEXIST') {
+          return 'exists';
+        }
+        throw copyError;
       }
-      renameSync(partial, file);
     }
     return exported;
   } finally {

@@ -39,7 +39,10 @@ backup first. The export writes to a temporary file beside the target, named
 after it, such as `board.json.1a2b3c4d.partial`, and moves it into place only
 when the document is whole. So an export that fails or is interrupted before
 the document is whole, or is killed, never leaves a file at the backup's name.
-Only a killed export can leave the `.partial` file; remove it.
+Only a killed export can leave the `.partial` file; remove it. On a volume
+without hard links, such as exFAT, the finished file is copied into place
+instead, and a kill during that copy can leave a truncated file at the backup's
+name; check a backup there by importing it with a preview.
 
 The export writes the document as it reads the store. Artifacts are read a page
 at a time: up to 100 artifacts and 8 MiB of content per page, and always at
