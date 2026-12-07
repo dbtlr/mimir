@@ -3,7 +3,17 @@
  * reads and writes transfer documents through these, so a command never
  * touches a file itself.
  */
-import { closeSync, existsSync, openSync, rmSync, statSync, writeSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import {
+  closeSync,
+  existsSync,
+  fsyncSync,
+  linkSync,
+  openSync,
+  rmSync,
+  statSync,
+  writeSync,
+} from 'node:fs';
 
 import type { DocumentRead, ExportedStore, ExportWrite } from './machine';
 
@@ -30,38 +40,42 @@ export async function readDocumentFile(file: string): Promise<DocumentRead> {
 }
 
 /**
- * Create `file` and fill it chunk by chunk through `fill` (MMR-927). The create
- * is exclusive (`wx`), so a file that appears between a caller's check and this
- * write is refused, never overwritten. A fill that throws removes the file it
- * started: a half-written backup must not stand where a whole one is expected.
+ * Fill `file` chunk by chunk through `fill` (MMR-927), so that the path either
+ * does not exist or holds a whole document. The chunks go to an exclusively
+ * created `.partial` file beside it, which is synced and then linked into
+ * place: the link is atomic and fails on a taken path, so a file that appears
+ * while the export runs is refused, never overwritten. A fill that throws, or
+ * a refused link, removes only the `.partial` file; a killed process can leave
+ * that file, never a half-written one at the backup's name.
  */
 export async function writeDocumentFile(
   file: string,
   fill: (write: ExportWrite) => Promise<ExportedStore>,
 ): Promise<ExportedStore | 'exists'> {
-  let descriptor: number;
-  try {
-    descriptor = openSync(file, 'wx');
-  } catch (error) {
-    if (errnoCode(error) === 'EEXIST') {
-      return 'exists';
-    }
-    throw error;
-  }
+  const partial = `${file}.${randomUUID()}.partial`;
+  const descriptor = openSync(partial, 'wx');
   let open = true;
   try {
     const exported = await fill((chunk) => {
       writeAll(descriptor, Buffer.from(chunk));
     });
+    fsyncSync(descriptor);
     open = false;
     closeSync(descriptor);
+    try {
+      linkSync(partial, file);
+    } catch (error) {
+      if (errnoCode(error) === 'EEXIST') {
+        return 'exists';
+      }
+      throw error;
+    }
     return exported;
-  } catch (error) {
+  } finally {
     if (open) {
       closeSync(descriptor);
     }
-    rmSync(file, { force: true });
-    throw error;
+    rmSync(partial, { force: true });
   }
 }
 

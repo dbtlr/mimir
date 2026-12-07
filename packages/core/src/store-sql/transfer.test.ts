@@ -1,19 +1,19 @@
 import { Database } from 'bun:sqlite';
 import { beforeAll, expect, test } from 'bun:test';
 
-import { Kysely } from 'kysely';
+import { Kysely, sql } from 'kysely';
+import type { LogEvent } from 'kysely';
 
 import { createProject } from '../create';
 import type { StoreExport } from '../export';
 import { STORE_EXPORT_SCHEMA_VERSION } from '../export';
 import type { Node } from '../model';
-import { attachArtifact } from '../mutations/data';
 import { postgresDialect, upgradeSchema as upgradePostgresSchema } from '../store-postgres/dialect';
 import { createPgliteDialect } from '../store-postgres/pglite';
 import { bootPglite, createEmptyPglite, createPgliteTestStore } from '../store-postgres/testing';
 import { sqliteDialect, upgradeSchema } from '../store-sqlite/dialect';
 import { createBunSqliteDialect } from '../store-sqlite/driver';
-import { exportArtifacts } from './artifacts';
+import { exportArtifacts, insertExportedArtifacts } from './artifacts';
 import { inLists, insertBatched, rowsPerStatement } from './batch';
 import type { DB } from './schema';
 import { createSqlStore } from './store';
@@ -376,12 +376,23 @@ function wideDocument(count: number): StoreExport {
 }
 
 // Artifacts are most of a board's bytes, so the export reads them a page at a
-// time (MMR-927). A page boundary must neither skip nor repeat an artifact, and
-// the keyset must cross from one project to the next: three pages of two over
-// five artifacts in two projects, on both backends' comparison rules.
+// time, each page bounded by rows and by content length (MMR-927). A page
+// boundary must neither skip nor repeat an artifact, and the keyset must cross
+// from one project to the next, on both backends' comparison rules. The rows
+// are stored in the reverse of key order, so only the query's order sorts them.
 test('the artifact export reads in pages, in key-then-sequence order, on both backends', async () => {
-  const sqlite = new Kysely<DB>({ dialect: createBunSqliteDialect(new Database(':memory:')) });
-  const pglite = new Kysely<DB>({ dialect: createPgliteDialect(await createEmptyPglite()) });
+  // The full-row reads, one per page.
+  let pageReads = 0;
+  const log = (event: LogEvent): void => {
+    if (event.query.sql.startsWith('select * from "artifact"')) {
+      pageReads += 1;
+    }
+  };
+  const sqlite = new Kysely<DB>({ dialect: createBunSqliteDialect(new Database(':memory:')), log });
+  const pglite = new Kysely<DB>({
+    dialect: createPgliteDialect(await createEmptyPglite()),
+    log,
+  });
   try {
     await upgradeSchema(sqlite);
     await upgradePostgresSchema(pglite);
@@ -390,36 +401,52 @@ test('the artifact export reads in pages, in key-then-sequence order, on both ba
       [pglite, postgresDialect],
     ] as const) {
       const store = createSqlStore(db, dialect);
-      for (const key of ['BBB', 'AAA']) {
+      for (const key of ['AAA', 'BBB']) {
         await createProject(store, { description: null, key, name: key });
       }
-      for (const [key, count] of [
-        ['BBB', 2],
-        ['AAA', 3],
-      ] as const) {
-        for (let index = 1; index <= count; index += 1) {
-          await attachArtifact(store, {
-            content: `${key} body ${String(index)}`,
-            linkNodeIds: [],
-            projectId: key,
-            summary: null,
-            tags: [`tag-${String(index)}`],
-            title: `${key} ${String(index)}`,
-          });
-        }
-      }
-      const paged = await Array.fromAsync(exportArtifacts(db, dialect, 2));
+      const artifacts = (
+        [
+          ['AAA', 1],
+          ['AAA', 2],
+          ['AAA', 3],
+          ['BBB', 1],
+          ['BBB', 2],
+        ] as const
+      ).map(([key, seq]) => ({
+        content: `${key} body ${String(seq)}`,
+        created_at: '2026-01-01T00:00:00.000Z',
+        delivery: null,
+        key,
+        links: [],
+        seq,
+        source_scratch: null,
+        summary: null,
+        tags: [`tag-${String(seq)}`],
+        title: `${key} ${String(seq)}`,
+        updated_at: '2026-01-01T00:00:00.000Z',
+      }));
+      await db
+        .transaction()
+        .execute((tx) => insertExportedArtifacts(tx, dialect, artifacts.toReversed()));
+
       const whole = await Array.fromAsync(exportArtifacts(db, dialect, 1000));
-      expect(paged.map((artifact) => artifact.title)).toEqual([
-        'AAA 1',
-        'AAA 2',
-        'AAA 3',
-        'BBB 1',
-        'BBB 2',
-      ]);
-      expect(paged).toEqual(whole);
-      expect(paged.at(-1)?.tags).toEqual(['tag-2']);
+      expect(whole).toEqual(artifacts);
+      expect(await Array.fromAsync(exportArtifacts(db, dialect, 2))).toEqual(whole);
+      // A budget below one body still takes one artifact a page.
+      pageReads = 0;
+      expect(await Array.fromAsync(exportArtifacts(db, dialect, 1000, 1))).toEqual(whole);
+      expect(pageReads).toBe(5);
     }
+    // Both engines walk the (project_key, seq) index here, which hides a missing
+    // ORDER BY term; without it, Postgres sorts the reversed rows itself.
+    for (const setting of ['enable_indexscan', 'enable_indexonlyscan', 'enable_bitmapscan']) {
+      await sql`set ${sql.raw(setting)} = off`.execute(pglite);
+    }
+    expect(
+      (await Array.fromAsync(exportArtifacts(pglite, postgresDialect, 2))).map(
+        (artifact) => artifact.title,
+      ),
+    ).toEqual(['AAA 1', 'AAA 2', 'AAA 3', 'BBB 1', 'BBB 2']);
   } finally {
     await sqlite.destroy();
     await pglite.destroy();

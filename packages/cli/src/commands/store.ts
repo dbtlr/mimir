@@ -92,7 +92,7 @@ const exportViews = {
  * so no copy of the whole board is held (MMR-927). The file is refused when it
  * already exists rather than overwritten: the one thing a backup command must
  * never do is destroy the backup taken before it, and an export that fails
- * partway leaves no file. On `-` the document is the output, with no summary in
+ * or is interrupted partway leaves no file. On `-` the document is the output, with no summary in
  * any format, or the pipe would carry two documents. `mimir-host` mounts it
  * over the host's store.
  */
@@ -113,20 +113,36 @@ export function exportCommand(transfer: StoreTransfer) {
     .argument('file', { description: 'The file to write, or - for stdout.', required: true })
     .rows<ExportRow>({ views: exportViews })
     .views({ records: exportViews.records }, { default: 'records' })
-    .action(async ({ args, host, out }) => {
+    .action(async ({ args, host, out, signal }) => {
       const file = args.file;
       if (file === STREAM) {
-        await out.results(
-          pulled<ExportRow>((push) => transfer.export((text) => push({ kind: 'chunk', text }))),
+        const rows = pulled<ExportRow>((push) =>
+          transfer.export((text) => {
+            signal.throwIfAborted();
+            return push({ kind: 'chunk', text });
+          }),
         );
+        try {
+          await out.results(rows);
+        } finally {
+          // Loom ends a stopped sequence without waiting for it; the store's
+          // snapshot must unwind before the command settles.
+          await rows.return(undefined);
+        }
         return;
       }
+      // Refuses a taken path before a long export rather than after it.
       if (transfer.documentExists(file)) {
         throw alreadyExists(file);
       }
-      // The create is exclusive, not the check above alone: a file created
-      // between the check and the write must still be refused.
-      const exported = await transfer.writeDocument(file, (write) => transfer.export(write));
+      // The link into place is exclusive, not the check above alone: a file
+      // created while the export runs must still be refused.
+      const exported = await transfer.writeDocument(file, (write) =>
+        transfer.export((chunk) => {
+          signal.throwIfAborted();
+          return write(chunk);
+        }),
+      );
       if (exported === 'exists') {
         throw alreadyExists(file);
       }

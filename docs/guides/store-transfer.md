@@ -34,12 +34,16 @@ separate from the database schema version, so a later binary knows what it
 reads. The transfer document carries work state only. The database schema
 enforces its identities and references when records are written.
 
-Export refuses to overwrite an existing file. Name a new path, or remove the
-old backup first. An export that fails partway removes the file it started, so
-a half-written backup never stands where a whole one is expected. The export
-writes the document as it reads the store, so a large board needs no more memory
-than a small one. Write `-` instead of a path to send the document to stdout,
-and `-` in place of the import's path to read it from stdin.
+Export refuses to overwrite an existing file. Name a new path, or remove the old
+backup first. The export writes to a temporary `.partial` file beside the target
+and moves it into place only when the document is whole, so an export that
+fails, is interrupted, or is killed never leaves a file at the backup's name. A
+killed export can leave the `.partial` file; remove it. The export writes the
+document as it reads the store. Artifacts are read a page at a time, bounded by
+size, so artifact bodies do not add to its memory; the other collections are
+still read whole, so memory grows with the number of tasks and their prose
+(follow-up MMR-s206). Write `-` instead of a path to send the document to
+stdout, and `-` in place of the import's path to read it from stdin.
 
 To restore, import the file into an empty store. A local SQLite store creates
 and migrates its schema when it opens:

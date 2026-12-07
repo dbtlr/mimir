@@ -359,7 +359,10 @@ export type Store = {
    * Run `read` over the same document {@link export} reads, as a stream whose
    * collections are read as `read` iterates them, all inside one snapshot
    * (MMR-927). The stream is valid only until `read` settles. This is the
-   * backup's path: a writer holds a page of records rather than the board.
+   * backup's path: a writer holds a page of artifacts rather than all of them.
+   * The snapshot stays open until `read` finishes, so a slow reader holds a
+   * Postgres repeatable-read transaction (holding back vacuum) or a SQLite WAL
+   * read mark (blocking checkpoints) for as long as it runs.
    */
   readExport: <T>(read: (stream: StoreExportStream) => Promise<T>) => Promise<T>;
 

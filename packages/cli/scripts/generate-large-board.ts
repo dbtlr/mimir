@@ -14,9 +14,9 @@
  *
  * Run: `bun run fixtures:large [target-file] [--projects N] [--artifact-kb N]`
  * (defaults `.dev/fixtures/large/board.json`, 40 projects, 200 KiB artifact
- * bodies). The defaults write about 400 MB. The target must not exist.
+ * bodies). The defaults write about 360 MiB. The target must not exist.
  */
-import { closeSync, mkdirSync, openSync, writeSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -35,6 +35,8 @@ import {
 import type { Store, StoreExport, StoreExportStream } from '@mimir/core';
 import { createTestStore } from '@mimir/core/testing';
 import { parseJson } from '@mimir/helpers';
+
+import { documentExists, writeDocumentFile } from '../src/machine-files';
 
 const TEMPLATE_KEY = 'TPL';
 const TASKS_PER_PROJECT = 150;
@@ -140,6 +142,12 @@ function clonedStream(template: StoreExport, keys: readonly string[]): StoreExpo
   };
 }
 
+/** Refuse a target that already exists: the generator never overwrites a file. */
+function refuseTaken(target: string): number {
+  process.stderr.write(`fixtures:large: ${target} already exists\n`);
+  return 1;
+}
+
 async function main(): Promise<number> {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
@@ -154,6 +162,10 @@ async function main(): Promise<number> {
   if (!(projects > 0 && projects <= 26 ** 3 - 1 && artifactBytes > 0)) {
     process.stderr.write('fixtures:large: --projects and --artifact-kb take positive numbers\n');
     return 2;
+  }
+  // Refuses a taken path before the long build rather than after it.
+  if (documentExists(target)) {
+    return refuseTaken(target);
   }
   // Skip the clone key that would collide with the template's own.
   const keys = Array.from({ length: projects + 1 }, (_, index) => cloneKey(index))
@@ -170,27 +182,22 @@ async function main(): Promise<number> {
   }
 
   mkdirSync(dirname(target), { recursive: true });
-  // `wx`: never overwrite a file, a backup least of all.
-  const descriptor = openSync(target, 'wx');
   let bytes = 0;
-  try {
-    const summary = await writeCanonicalDocument(clonedStream(template, keys), (chunk) => {
-      const encoded = Buffer.from(chunk);
-      let offset = 0;
-      while (offset < encoded.length) {
-        offset += writeSync(descriptor, encoded, offset);
-      }
-      bytes += encoded.length;
-    });
-    const { counts } = summary;
-    process.stdout.write(
-      `fixtures:large: wrote ${target}: ${String(Math.round(bytes / 2 ** 20))} MiB, ` +
-        `${String(counts.projects)} projects, ${String(counts.nodes)} nodes, ` +
-        `${String(counts.artifacts)} artifacts, ${String(counts.seeds)} seeds\n`,
-    );
-  } finally {
-    closeSync(descriptor);
+  const summary = await writeDocumentFile(target, (write) =>
+    writeCanonicalDocument(clonedStream(template, keys), (chunk) => {
+      bytes += Buffer.byteLength(chunk);
+      return write(chunk);
+    }),
+  );
+  if (summary === 'exists') {
+    return refuseTaken(target);
   }
+  const { counts } = summary;
+  process.stdout.write(
+    `fixtures:large: wrote ${target}: ${String(Math.round(bytes / 2 ** 20))} MiB, ` +
+      `${String(counts.projects)} projects, ${String(counts.nodes)} nodes, ` +
+      `${String(counts.artifacts)} artifacts, ${String(counts.seeds)} seeds\n`,
+  );
   return 0;
 }
 

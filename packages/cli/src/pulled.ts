@@ -6,9 +6,10 @@
  * Each `push` settles only when the reader asks for the item after it, so the
  * producer runs at the reader's pace and at most one item is in flight. A
  * producer's failure ends the sequence with that error after the items it
- * pushed. A reader that stops early (a closed pipe) makes the pending and every
- * later `push` reject, and the sequence settles only once the producer has
- * unwound, so a snapshot is never left open behind it.
+ * pushed. A reader that stops the sequence early (for example after a failed
+ * stdout write) makes the pending and every later `push` reject, and the
+ * sequence settles only once the producer has unwound, so a snapshot is never
+ * left open behind it.
  */
 export async function* pulled<Item>(
   produce: (push: (item: Item) => Promise<void>) => Promise<unknown>,

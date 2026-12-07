@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -18,7 +18,10 @@ const SUMMARY: ExportedStore = {
 };
 
 // `store export <file>` writes the document as the store streams it (MMR-927),
-// so the file exists before the export has finished.
+// into a temporary `.partial` file that is moved into place only when whole.
+
+/** The temporary files left in the scratch directory. */
+const partials = (): string[] => readdirSync(DIR).filter((name) => name.endsWith('.partial'));
 
 test('a document file holds every chunk written, in order, and the fill’s summary', async () => {
   const file = join(DIR, 'whole.json');
@@ -29,28 +32,33 @@ test('a document file holds every chunk written, in order, and the fill’s summ
   });
   expect(written).toEqual(SUMMARY);
   expect(readFileSync(file, 'utf8')).toBe('{\n  "a": "é",\n  "b": 1\n}\n');
+  expect(partials()).toEqual([]);
 });
 
 test('an export that fails partway leaves no file where the backup would stand', async () => {
   const file = join(DIR, 'partial.json');
-  const failing = writeDocumentFile(file, async (write) => {
-    await write('{\n  "annotations": [\n');
-    throw new Error('the snapshot was lost');
-  });
-  expect(failing).rejects.toThrow('the snapshot was lost');
-  await failing.catch(() => undefined);
+  let failure: unknown;
+  try {
+    await writeDocumentFile(file, async (write) => {
+      await write('{\n  "annotations": [\n');
+      throw new Error('the snapshot was lost');
+    });
+  } catch (error) {
+    failure = error;
+  }
+  expect(failure).toMatchObject({ message: 'the snapshot was lost' });
   expect(existsSync(file)).toBe(false);
+  expect(partials()).toEqual([]);
 });
 
-test('a taken path is refused before the export runs, and the file is untouched', async () => {
-  const file = join(DIR, 'taken.json');
-  writeFileSync(file, 'a backup that must survive');
-  let ran = false;
-  const written = await writeDocumentFile(file, () => {
-    ran = true;
-    return Promise.resolve(SUMMARY);
+test('a path taken while the export runs is refused, untouched, and the temporary file removed', async () => {
+  const file = join(DIR, 'raced.json');
+  const written = await writeDocumentFile(file, async (write) => {
+    await write('{\n  "a": 1\n}\n');
+    writeFileSync(file, 'a backup that appeared meanwhile');
+    return SUMMARY;
   });
   expect(written).toBe('exists');
-  expect(ran).toBe(false);
-  expect(readFileSync(file, 'utf8')).toBe('a backup that must survive');
+  expect(readFileSync(file, 'utf8')).toBe('a backup that appeared meanwhile');
+  expect(partials()).toEqual([]);
 });

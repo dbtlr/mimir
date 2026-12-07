@@ -1,4 +1,4 @@
-import type { Kysely, Transaction } from 'kysely';
+import type { ExpressionBuilder, Kysely, Transaction } from 'kysely';
 
 import type { ArtifactListQuery, ArtifactRecord, ArtifactStore } from '../artifacts/store';
 import { stripTrailingNewline } from '../content';
@@ -111,38 +111,58 @@ async function decorate(
 }
 
 /**
- * How many artifacts one export page reads (MMR-927). Bodies are most of a
+ * The most artifacts one export page reads (MMR-927). Bodies are most of a
  * board, so the export holds one page of them at a time, ordered and resumed
  * on `(project_key, seq)`.
  */
-const EXPORT_PAGE_SIZE = 100;
+const EXPORT_PAGE_ROWS = 100;
+
+/**
+ * The most content characters one export page reads, so a page of large
+ * bodies stays small; a page always takes at least one artifact (MMR-927).
+ */
+const EXPORT_PAGE_CHARACTERS = 8 * 1024 * 1024;
 
 /**
  * Every artifact with its frozen content and `source_scratch` — the store
- * export's artifact collection, `(key, seq)` ordered and read a page at a time.
+ * export's artifact collection, `(key, seq)` ordered and read a page at a
+ * time. Each page first reads the next rows' content lengths, then the whole
+ * rows it can take within `pageCharacters`.
  */
 export async function* exportArtifacts(
   ex: Executor,
   dialect: StoreDialect,
-  pageSize = EXPORT_PAGE_SIZE,
+  pageRows = EXPORT_PAGE_ROWS,
+  pageCharacters = EXPORT_PAGE_CHARACTERS,
 ): AsyncGenerator<ExportedArtifact> {
   let after: { key: string; seq: number } | undefined;
   for (;;) {
     const from = after;
+    // A row-value comparison, so both engines seek the UNIQUE (project_key, seq) index.
+    const pastFrom = (eb: ExpressionBuilder<DB, 'artifact'>) =>
+      eb(eb.refTuple('project_key', 'seq'), '>', eb.tuple(from?.key ?? '', from?.seq ?? 0));
+    const lengths = await ex
+      .selectFrom('artifact')
+      .select((eb) => ['project_key', 'seq', eb.fn<number>('length', ['content']).as('length')])
+      .$if(from !== undefined, (query) => query.where(pastFrom))
+      .orderBy('project_key')
+      .orderBy('seq')
+      .limit(pageRows)
+      .execute();
+    const taken = pageLength(
+      lengths.map((row) => row.length),
+      pageCharacters,
+    );
+    if (taken === 0) {
+      return;
+    }
     const rows = await ex
       .selectFrom('artifact')
       .selectAll()
-      .$if(from !== undefined, (query) =>
-        query.where((eb) =>
-          eb.or([
-            eb('project_key', '>', from?.key ?? ''),
-            eb.and([eb('project_key', '=', from?.key ?? ''), eb('seq', '>', from?.seq ?? 0)]),
-          ]),
-        ),
-      )
+      .$if(from !== undefined, (query) => query.where(pastFrom))
       .orderBy('project_key')
       .orderBy('seq')
-      .limit(pageSize)
+      .limit(taken)
       .execute();
     const records = await decorate(ex, dialect, rows);
     for (const [index, record] of records.entries()) {
@@ -153,11 +173,23 @@ export async function* exportArtifacts(
       });
     }
     const last = rows.at(-1);
-    if (last === undefined || rows.length < pageSize) {
+    if (last === undefined || (lengths.length < pageRows && taken === lengths.length)) {
       return;
     }
     after = { key: last.project_key, seq: last.seq };
   }
+}
+
+/** How many of `lengths` one page takes: at least one, then while the total stays within `budget`. */
+function pageLength(lengths: readonly number[], budget: number): number {
+  let total = 0;
+  for (const [index, length] of lengths.entries()) {
+    total += length;
+    if (index > 0 && total > budget) {
+      return index;
+    }
+  }
+  return lengths.length;
 }
 
 /**

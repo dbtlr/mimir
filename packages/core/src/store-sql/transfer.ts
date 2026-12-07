@@ -1006,7 +1006,12 @@ function nodeValues(node: Node, dialect: StoreDialect): Insertable<NodeTable> {
   };
 }
 
-/** Run `read` over the whole store's stored facts, streamed within one consistent snapshot. */
+/**
+ * Run `read` over the whole store's stored facts, streamed within one
+ * consistent snapshot. The snapshot stays open until `read` finishes, so a slow
+ * reader holds a Postgres repeatable-read transaction (holding back vacuum) or
+ * a SQLite WAL read mark (blocking checkpoints).
+ */
 export function readSqlExport<T>(
   db: Kysely<DB>,
   dialect: StoreDialect,

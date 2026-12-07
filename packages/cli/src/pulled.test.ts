@@ -36,17 +36,20 @@ test('a push waits until the reader asks for the next item', async () => {
 
 test("a producer's failure reaches the reader after the items it pushed", async () => {
   const seen: number[] = [];
-  const read = async (): Promise<void> => {
+  let failure: unknown;
+  try {
     for await (const item of pulled<number>(async (push) => {
       await push(1);
+      await push(2);
       throw new Error('snapshot lost');
     })) {
       seen.push(item);
     }
-  };
-  expect(read()).rejects.toThrow('snapshot lost');
-  await read().catch(() => undefined);
-  expect(seen).toContain(1);
+  } catch (error) {
+    failure = error;
+  }
+  expect(failure).toMatchObject({ message: 'snapshot lost' });
+  expect(seen).toEqual([1, 2]);
 });
 
 test('a reader that stops early stops the producer, and waits for it to unwind', async () => {
@@ -58,6 +61,8 @@ test('a reader that stops early stops the producer, and waits for it to unwind',
       await push(2);
       pushedAfterStop = true;
     } finally {
+      // An asynchronous unwind, as a snapshot's rollback is.
+      await Bun.sleep(5);
       unwound = true;
     }
   })) {
