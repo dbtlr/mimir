@@ -376,16 +376,18 @@ function wideDocument(count: number): StoreExport {
 }
 
 // Artifacts are most of a board's bytes, so the export reads them a page at a
-// time, each page bounded by rows and by content length (MMR-927). A page
+// time, each page bounded by rows and by content bytes (MMR-927). A page
 // boundary must neither skip nor repeat an artifact, and the keyset must cross
 // from one project to the next, on both backends' comparison rules. The rows
 // are stored in the reverse of key order, so only the query's order sorts them.
+// The bodies differ in size, and the large ones are two bytes a character, so
+// the budget cuts pages only where the right rows' byte sizes put the cuts.
 test('the artifact export reads in pages, in key-then-sequence order, on both backends', async () => {
-  // The full-row reads, one per page.
-  let pageReads = 0;
+  // The row count of each full-row read, one per page: its LIMIT, the last parameter.
+  let pages: unknown[] = [];
   const log = (event: LogEvent): void => {
     if (event.query.sql.startsWith('select * from "artifact"')) {
-      pageReads += 1;
+      pages.push(event.query.parameters.at(-1));
     }
   };
   const sqlite = new Kysely<DB>({ dialect: createBunSqliteDialect(new Database(':memory:')), log });
@@ -406,14 +408,15 @@ test('the artifact export reads in pages, in key-then-sequence order, on both ba
       }
       const artifacts = (
         [
-          ['AAA', 1],
-          ['AAA', 2],
-          ['AAA', 3],
-          ['BBB', 1],
-          ['BBB', 2],
+          ['AAA', 1, 0],
+          ['AAA', 2, 0],
+          ['AAA', 3, 15],
+          ['BBB', 1, 0],
+          ['BBB', 2, 15],
         ] as const
-      ).map(([key, seq]) => ({
-        content: `${key} body ${String(seq)}`,
+      ).map(([key, seq, wide]) => ({
+        // 10 bytes, or 40 bytes in 25 characters.
+        content: `${key} body ${String(seq)}${'é'.repeat(wide)}`,
         created_at: '2026-01-01T00:00:00.000Z',
         delivery: null,
         key,
@@ -432,10 +435,14 @@ test('the artifact export reads in pages, in key-then-sequence order, on both ba
       const whole = await Array.fromAsync(exportArtifacts(db, dialect, 1000));
       expect(whole).toEqual(artifacts);
       expect(await Array.fromAsync(exportArtifacts(db, dialect, 2))).toEqual(whole);
+      // 10 + 10 bytes fit 45 and 40 more do not; counted in characters, 10 + 10 + 25 would.
+      pages = [];
+      expect(await Array.fromAsync(exportArtifacts(db, dialect, 1000, 45))).toEqual(whole);
+      expect(pages).toEqual([2, 1, 1, 1]);
       // A budget below one body still takes one artifact a page.
-      pageReads = 0;
+      pages = [];
       expect(await Array.fromAsync(exportArtifacts(db, dialect, 1000, 1))).toEqual(whole);
-      expect(pageReads).toBe(5);
+      expect(pages).toEqual([1, 1, 1, 1, 1]);
     }
     // Both engines walk the (project_key, seq) index here, which hides a missing
     // ORDER BY term; without it, Postgres sorts the reversed rows itself.
@@ -447,6 +454,10 @@ test('the artifact export reads in pages, in key-then-sequence order, on both ba
         (artifact) => artifact.title,
       ),
     ).toEqual(['AAA 1', 'AAA 2', 'AAA 3', 'BBB 1', 'BBB 2']);
+    // The size read must be ordered too, or the budget measures the wrong rows.
+    pages = [];
+    await Array.fromAsync(exportArtifacts(pglite, postgresDialect, 1000, 45));
+    expect(pages).toEqual([2, 1, 1, 1]);
   } finally {
     await sqlite.destroy();
     await pglite.destroy();

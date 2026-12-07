@@ -277,10 +277,12 @@ export function canonicalSetOrder(values: readonly string[]): string[] {
 
 /**
  * A store's transfer document read for streaming (MMR-927): every collection
- * yields its records in document order, read when a consumer reaches it, so an
- * export holds a page of records at a time rather than the whole board. It is
- * valid only inside the {@link Store.readExport} call that produced it, which
- * holds the store's one snapshot.
+ * yields its records in document order. Artifacts are read a page at a time
+ * and most other collections when a consumer reaches them, but the collections
+ * derived from the nodes (projects, nodes, edges, tags, annotations, prose
+ * sections, transitions) are read before the consumer starts and held until
+ * it ends. It is valid only inside the {@link Store.readExport} call that
+ * produced it, which holds the store's one snapshot.
  */
 export type StoreExportStream = {
   readonly [Key in keyof StoreExport]: StoreExport[Key] extends readonly (infer Row)[]

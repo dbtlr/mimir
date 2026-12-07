@@ -28,20 +28,14 @@ export function textView<Data>(
 }
 
 /**
- * A view over text that is already a JSON document, such as the transfer
- * document, under any format. Loom's style resolution drops DEL and the C1
- * controls, and the characters a CSI or control-string start introduces, so
- * they print as `\uXXXX` escapes, as Loom's own JSON views write them. In JSON
- * they occur only inside strings, where the escape is the same character.
- */
-export function documentView<Data>(text: (data: Readonly<Data>) => string): View<Data> {
-  return { render: (data, context) => documentText(withNewline(text(data)), context) };
-}
-
-/**
- * JSON text escaped as {@link documentView} escapes it, with no newline added:
- * a streamed document's chunks (MMR-927). Every rule here is per character, so
- * a document escaped chunk by chunk is the document escaped whole.
+ * Text that is already a JSON document, such as a chunk of the streamed
+ * transfer document (MMR-927), escaped for output under any format, with no
+ * newline added. Loom's style resolution drops DEL and the C1 controls, and
+ * the characters a CSI or control-string start introduces, so they print as
+ * `\uXXXX` escapes, as Loom's own JSON views write them. In JSON they occur
+ * only inside strings, where the escape is the same character. Every rule here
+ * is per character, so a document escaped chunk by chunk is the document
+ * escaped whole.
  */
 export function documentText(text: string, context: ViewContext): string {
   return context.style

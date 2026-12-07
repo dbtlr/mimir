@@ -18,7 +18,8 @@ const SUMMARY: ExportedStore = {
 };
 
 // `store export <file>` writes the document as the store streams it (MMR-927),
-// into a temporary `.partial` file that is moved into place only when whole.
+// into a temporary `.mimir-export-<id>.partial` file beside it that is moved
+// into place only when whole.
 
 /** The temporary files left in the scratch directory. */
 const partials = (): string[] => readdirSync(DIR).filter((name) => name.endsWith('.partial'));
@@ -32,6 +33,19 @@ test('a document file holds every chunk written, in order, and the fill’s summ
   });
   expect(written).toEqual(SUMMARY);
   expect(readFileSync(file, 'utf8')).toBe('{\n  "a": "é",\n  "b": 1\n}\n');
+  expect(partials()).toEqual([]);
+});
+
+// The temporary name does not grow with the target's, so any name the
+// filesystem admits (255 bytes on most) can be exported to.
+test('a target with a long name is written', async () => {
+  const file = join(DIR, `${'b'.repeat(235)}.json`);
+  const written = await writeDocumentFile(file, async (write) => {
+    await write('{}\n');
+    return SUMMARY;
+  });
+  expect(written).toEqual(SUMMARY);
+  expect(readFileSync(file, 'utf8')).toBe('{}\n');
   expect(partials()).toEqual([]);
 });
 

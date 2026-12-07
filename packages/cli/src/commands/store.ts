@@ -5,6 +5,8 @@
  * export imported into a host on Postgres. Both act through the machine port,
  * never the Engine.
  */
+import { setImmediate } from 'node:timers/promises';
+
 import { Command } from '@loomcli/core';
 import type { RowView } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
@@ -12,7 +14,7 @@ import { helpCommand } from '@loomcli/plugins/help/extension';
 import { defaultFormat } from '../default-format';
 import { MimirUsageError } from '../failures';
 import { STREAM } from '../machine';
-import type { ExportedStore, ImportReport, StoreTransfer } from '../machine';
+import type { ExportedStore, ExportWrite, ImportReport, StoreTransfer } from '../machine';
 import type { Ports } from '../ports';
 import { pulled } from '../pulled';
 import { proseViews } from '../render/machine';
@@ -88,6 +90,21 @@ const exportViews = {
 };
 
 /**
+ * `write`, stopped by the run's interrupt before each chunk (MMR-927). The
+ * chunk first yields to the event loop: on SQLite the export is synchronous
+ * reads, synchronous file writes, and promises that settle at once, so without
+ * the yield the signal handler that raises the abort cannot run until the
+ * whole export is written.
+ */
+function interruptible(signal: AbortSignal, write: ExportWrite): ExportWrite {
+  return async (chunk) => {
+    await setImmediate();
+    signal.throwIfAborted();
+    await write(chunk);
+  };
+}
+
+/**
  * Write the whole store as a transfer document, streamed as the store reads it
  * so no copy of the whole board is held (MMR-927). The file is refused when it
  * already exists rather than overwritten: the one thing a backup command must
@@ -117,10 +134,7 @@ export function exportCommand(transfer: StoreTransfer) {
       const file = args.file;
       if (file === STREAM) {
         const rows = pulled<ExportRow>((push) =>
-          transfer.export((text) => {
-            signal.throwIfAborted();
-            return push({ kind: 'chunk', text });
-          }),
+          transfer.export(interruptible(signal, (text) => push({ kind: 'chunk', text }))),
         );
         try {
           await out.results(rows);
@@ -138,10 +152,7 @@ export function exportCommand(transfer: StoreTransfer) {
       // The link into place is exclusive, not the check above alone: a file
       // created while the export runs must still be refused.
       const exported = await transfer.writeDocument(file, (write) =>
-        transfer.export((chunk) => {
-          signal.throwIfAborted();
-          return write(chunk);
-        }),
+        transfer.export(interruptible(signal, write)),
       );
       if (exported === 'exists') {
         throw alreadyExists(file);

@@ -14,6 +14,7 @@ import {
   statSync,
   writeSync,
 } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 import type { DocumentRead, ExportedStore, ExportWrite } from './machine';
 
@@ -42,17 +43,18 @@ export async function readDocumentFile(file: string): Promise<DocumentRead> {
 /**
  * Fill `file` chunk by chunk through `fill` (MMR-927), so that the path either
  * does not exist or holds a whole document. The chunks go to an exclusively
- * created `.partial` file beside it, which is synced and then linked into
- * place: the link is atomic and fails on a taken path, so a file that appears
- * while the export runs is refused, never overwritten. A fill that throws, or
- * a refused link, removes only the `.partial` file; a killed process can leave
- * that file, never a half-written one at the backup's name.
+ * created `.mimir-export-<id>.partial` file beside it, whose short name does
+ * not grow with the target's, which is synced and then linked into place: the
+ * link is atomic and fails on a taken path, so a file that appears while the
+ * export runs is refused, never overwritten. A fill that throws, or a refused
+ * link, removes only the `.partial` file; a killed process can leave that
+ * file, never a half-written one at the backup's name.
  */
 export async function writeDocumentFile(
   file: string,
   fill: (write: ExportWrite) => Promise<ExportedStore>,
 ): Promise<ExportedStore | 'exists'> {
-  const partial = `${file}.${randomUUID()}.partial`;
+  const partial = join(dirname(file), `.mimir-export-${randomUUID().slice(0, 8)}.partial`);
   const descriptor = openSync(partial, 'wx');
   let open = true;
   try {

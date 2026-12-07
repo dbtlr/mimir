@@ -88,7 +88,8 @@ production limit and read the container's peak memory from its cgroup:
 ```sh
 docker run --rm --memory=1g --memory-swap=1g <network and URL options> \
   --entrypoint sh mimir-host-check -c \
-  'mimir-host store export -; echo "peak $(cat /sys/fs/cgroup/memory.peak)" >&2' > export.json
+  'mimir-host store export -; code=$?; echo "peak $(cat /sys/fs/cgroup/memory.peak)" >&2; exit $code' \
+  > export.json
 ```
 
 An exit status of 137 means the container ran out of memory. A file export's

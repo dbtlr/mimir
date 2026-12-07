@@ -118,22 +118,24 @@ async function decorate(
 const EXPORT_PAGE_ROWS = 100;
 
 /**
- * The most content characters one export page reads, so a page of large
- * bodies stays small; a page always takes at least one artifact (MMR-927).
+ * The most content bytes one export page reads, so a page of large bodies stays
+ * small; a page always takes at least one artifact (MMR-927). Bytes, not
+ * characters: `octet_length` reads the stored size without decoding the body,
+ * and SQLite's `length` of text stops at the first NUL.
  */
-const EXPORT_PAGE_CHARACTERS = 8 * 1024 * 1024;
+const EXPORT_PAGE_BYTES = 8 * 1024 * 1024;
 
 /**
  * Every artifact with its frozen content and `source_scratch` — the store
  * export's artifact collection, `(key, seq)` ordered and read a page at a
- * time. Each page first reads the next rows' content lengths, then the whole
- * rows it can take within `pageCharacters`.
+ * time. Each page first reads the next rows' content sizes in bytes, then the
+ * whole rows it can take within `pageBytes`.
  */
 export async function* exportArtifacts(
   ex: Executor,
   dialect: StoreDialect,
   pageRows = EXPORT_PAGE_ROWS,
-  pageCharacters = EXPORT_PAGE_CHARACTERS,
+  pageBytes = EXPORT_PAGE_BYTES,
 ): AsyncGenerator<ExportedArtifact> {
   let after: { key: string; seq: number } | undefined;
   for (;;) {
@@ -141,17 +143,21 @@ export async function* exportArtifacts(
     // A row-value comparison, so both engines seek the UNIQUE (project_key, seq) index.
     const pastFrom = (eb: ExpressionBuilder<DB, 'artifact'>) =>
       eb(eb.refTuple('project_key', 'seq'), '>', eb.tuple(from?.key ?? '', from?.seq ?? 0));
-    const lengths = await ex
+    const sizes = await ex
       .selectFrom('artifact')
-      .select((eb) => ['project_key', 'seq', eb.fn<number>('length', ['content']).as('length')])
+      .select((eb) => [
+        'project_key',
+        'seq',
+        eb.fn<number>('octet_length', ['content']).as('bytes'),
+      ])
       .$if(from !== undefined, (query) => query.where(pastFrom))
       .orderBy('project_key')
       .orderBy('seq')
       .limit(pageRows)
       .execute();
     const taken = pageLength(
-      lengths.map((row) => row.length),
-      pageCharacters,
+      sizes.map((row) => row.bytes),
+      pageBytes,
     );
     if (taken === 0) {
       return;
@@ -173,23 +179,23 @@ export async function* exportArtifacts(
       });
     }
     const last = rows.at(-1);
-    if (last === undefined || (lengths.length < pageRows && taken === lengths.length)) {
+    if (last === undefined || (sizes.length < pageRows && taken === sizes.length)) {
       return;
     }
     after = { key: last.project_key, seq: last.seq };
   }
 }
 
-/** How many of `lengths` one page takes: at least one, then while the total stays within `budget`. */
-function pageLength(lengths: readonly number[], budget: number): number {
+/** How many of `sizes` one page takes: at least one, then while the total stays within `budget`. */
+function pageLength(sizes: readonly number[], budget: number): number {
   let total = 0;
-  for (const [index, length] of lengths.entries()) {
-    total += length;
+  for (const [index, size] of sizes.entries()) {
+    total += size;
     if (index > 0 && total > budget) {
       return index;
     }
   }
-  return lengths.length;
+  return sizes.length;
 }
 
 /**

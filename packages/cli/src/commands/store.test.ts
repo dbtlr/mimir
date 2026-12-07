@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { PassThrough, Writable } from 'node:stream';
+import { Writable } from 'node:stream';
 
-import { processHandle } from '@loomcli/core';
+import { mockProcess } from '@loomcli/testing';
 import type { StoreExportStream } from '@mimir/core';
 import { parseJson } from '@mimir/helpers';
 
@@ -77,18 +77,28 @@ function observedApp(observe: (read: () => Promise<unknown>) => Promise<unknown>
 }
 
 // An interrupt aborts the action's signal (MMR-927): the export stops at its
-// next chunk, and the file export removes what it had written.
+// next chunk, and the file export removes what it had written. The abort comes
+// from the event loop once the export has started, as a signal handler's does;
+// on SQLite the export reaches the loop only where it yields for one. It is
+// queued before the export's first yield, so it lands on the first chunk.
 test('store export <file> interrupted partway leaves no file', async () => {
   const file = join(board.dir, 'interrupted.json');
   const controller = new AbortController();
   const { app, reads } = observedApp((read) => {
-    controller.abort();
+    setImmediate(() => {
+      controller.abort();
+    });
     return read();
   });
   const run = await runArgv(app, ['store', 'export', file], { signal: controller.signal });
   await Promise.allSettled([reads.last]);
   expect(run.exitCode).not.toBe(0);
-  expect(readdirSync(board.dir).filter((name) => name.startsWith('interrupted.json'))).toEqual([]);
+  expect(run.stdout).toBe('');
+  expect(
+    readdirSync(board.dir).filter(
+      (name) => name.startsWith('interrupted.json') || name.endsWith('.partial'),
+    ),
+  ).toEqual([]);
 });
 
 // Loom stops reading rows after a failed stdout write and ends the sequence
@@ -112,17 +122,10 @@ test('store export - settles only after the snapshot, when stdout fails', async 
       settle(Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }));
     },
   });
-  const piped = { columns: undefined, isTTY: false, rows: undefined };
-  await app.run({
-    process: processHandle({
-      argv: ['store', 'export', '-'],
-      env: { TERM: 'xterm-256color' },
-      home: '',
-      stderr: new PassThrough().resume(),
-      stdin: new PassThrough(),
-      stdout,
-      terminal: { stderr: piped, stdin: { isTTY: false }, stdout: piped },
-    }),
-  });
+  // The mock keeps the run's exit code to itself, where Loom's processHandle
+  // would set the test runner's own; it takes no stdout, so the failing one
+  // replaces its recorder.
+  const mock = mockProcess({ argv: ['store', 'export', '-'], env: { TERM: 'xterm-256color' } });
+  await app.run({ process: { ...mock, stdout } });
   expect(open).toBe(false);
 });
