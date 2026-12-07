@@ -219,3 +219,37 @@ test('on a volume without hard links, a target created just before the copy is n
     unsupported.mockRestore();
   }
 });
+
+// The fallback copy checks the run's signal between chunks, so an interrupt
+// during it lands promptly and removes the target it had started (MMR-927).
+test('an interrupt during the fallback copy leaves no target and no temporary file', async () => {
+  const file = join(DIR, 'no-links-interrupted.json');
+  const controller = new AbortController();
+  const unsupported = spyOn(fs, 'linkSync').mockImplementation(() => {
+    // Queued now, it lands at the copy's first yield.
+    setImmediate(() => {
+      controller.abort();
+    });
+    throw Object.assign(new Error('operation not permitted'), { code: 'EPERM' });
+  });
+  try {
+    let failure: unknown;
+    try {
+      await writeDocumentFile(
+        file,
+        async (write) => {
+          await write('{}\n');
+          return SUMMARY;
+        },
+        controller.signal,
+      );
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toMatchObject({ name: 'AbortError' });
+    expect(existsSync(file)).toBe(false);
+    expect(partials()).toEqual([]);
+  } finally {
+    unsupported.mockRestore();
+  }
+});

@@ -6,12 +6,11 @@
 import { randomUUID } from 'node:crypto';
 import {
   closeSync,
-  constants,
-  copyFileSync,
   existsSync,
   fsyncSync,
   linkSync,
   openSync,
+  readSync,
   rmSync,
   statSync,
   writeSync,
@@ -48,18 +47,20 @@ export async function readDocumentFile(file: string): Promise<DocumentRead> {
 
 /**
  * Fill `file` chunk by chunk through `fill` (MMR-927), so that the path either
- * does not exist or holds a whole document. The chunks go to an exclusively
+ * does not exist or holds a whole document, short of a kill during the
+ * fallback copy below. The chunks go to an exclusively
  * created `<target name>.<id>.partial` file beside it (the target's name cut
  * to 160 bytes of whole characters, so the temporary name stays within the
  * filesystem's 255-byte limit), which is synced and then linked into place: the link is atomic and
  * fails on a taken path, so a file that appears while the export runs is
  * refused, never overwritten. On a volume without hard links it is copied
- * into a target created exclusively, which is never overwritten either but is
- * not atomic: there a kill during the copy can leave a truncated target. The run's `signal` is checked once more after the
- * sync, so an interrupt that lands after the last chunk publishes nothing. A
- * fill that throws, an interrupt, or a refused link removes only the
- * `.partial` file, an interrupt at once, so only a killed process can leave
- * that file, never a half-written one at the backup's name.
+ * instead into a target created exclusively ({@link copyExclusive}), which is
+ * never overwritten either but is not atomic. The run's `signal` is checked once
+ * more after the sync, so an interrupt that lands after the last chunk
+ * publishes nothing. A fill that throws, an interrupt, or a refused link
+ * removes only the `.partial` file, an interrupt at once. So only a killed
+ * process can leave that file, and only a kill during the fallback copy can
+ * leave a truncated file at the backup's name.
  */
 export async function writeDocumentFile(
   file: string,
@@ -99,17 +100,9 @@ export async function writeDocumentFile(
       if (code === undefined || !LINK_UNSUPPORTED.has(code)) {
         throw error;
       }
-      // No hard links on this volume (exFAT, some network filesystems): copy
-      // into a target created exclusively, so a taken path is still refused and
-      // never overwritten. The copy is not atomic, so on such a volume a kill
-      // during it can leave a truncated target, as a direct write would.
-      try {
-        copyFileSync(partial, file, constants.COPYFILE_EXCL);
-      } catch (copyError) {
-        if (errnoCode(copyError) === 'EEXIST') {
-          return 'exists';
-        }
-        throw copyError;
+      // No hard links on this volume (exFAT, some network filesystems).
+      if ((await copyExclusive(partial, file, signal)) === 'exists') {
+        return 'exists';
       }
     }
     return exported;
@@ -119,6 +112,57 @@ export async function writeDocumentFile(
       closeSync(descriptor);
     }
     discard();
+  }
+}
+
+/** How much of the document the fallback copy moves between interrupt checks. */
+const COPY_CHUNK = 1024 * 1024;
+
+/**
+ * Copy `from` into `to`, created exclusively (MMR-927): the publication of a
+ * volume without hard links. A taken path is refused and never overwritten,
+ * the copy yields and checks `signal` between chunks so an interrupt lands
+ * promptly, and the target is synced before it counts as written. A copy that
+ * does not finish removes the target it created. It is not atomic: a reader can
+ * see the target while it fills, and a kill during it leaves a truncated one.
+ */
+async function copyExclusive(
+  from: string,
+  to: string,
+  signal?: AbortSignal,
+): Promise<'copied' | 'exists'> {
+  let target: number;
+  try {
+    target = openSync(to, 'wx');
+  } catch (error) {
+    if (errnoCode(error) === 'EEXIST') {
+      return 'exists';
+    }
+    throw error;
+  }
+  let copied = false;
+  const source = openSync(from, 'r');
+  try {
+    const buffer = Buffer.allocUnsafe(COPY_CHUNK);
+    for (;;) {
+      await setImmediate();
+      signal?.throwIfAborted();
+      const read = readSync(source, buffer, 0, COPY_CHUNK, null);
+      if (read === 0) {
+        break;
+      }
+      writeAll(target, buffer.subarray(0, read));
+    }
+    fsyncSync(target);
+    copied = true;
+    return 'copied';
+  } finally {
+    closeSync(source);
+    closeSync(target);
+    if (!copied) {
+      // Created exclusively above, so it is this export's own.
+      rmSync(to, { force: true });
+    }
   }
 }
 
