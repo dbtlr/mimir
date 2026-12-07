@@ -117,3 +117,48 @@ test('the temporary file is visible and carries the start of the target name', a
   expect(seen).toHaveLength(1);
   expect(seen[0]).toMatch(/^named-backup\.json\.[0-9a-f]{8}\.partial$/);
 });
+
+// A read blocked on the store (a locked Postgres table) cannot reach the next
+// chunk's check before Loom's shutdown grace ends the process, so an abort
+// removes the temporary file at once rather than in the writer's `finally`.
+test('an abort while the export is blocked removes the temporary file at once', async () => {
+  const file = join(DIR, 'blocked.json');
+  const controller = new AbortController();
+  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  const { promise: aborted, resolve: abortSeen } = Promise.withResolvers<string[]>();
+  const writing = writeDocumentFile(
+    file,
+    async (write) => {
+      await write('{\n');
+      controller.abort();
+      abortSeen(partials());
+      await released;
+      return SUMMARY;
+    },
+    controller.signal,
+  );
+  // Checked while the export is still blocked, before the writer's `finally`.
+  expect(await aborted).toEqual([]);
+  release();
+  let failure: unknown;
+  try {
+    await writing;
+  } catch (error) {
+    failure = error;
+  }
+  expect(failure).toMatchObject({ name: 'AbortError' });
+  expect(existsSync(file)).toBe(false);
+  expect(partials()).toEqual([]);
+});
+
+test('a dot-led target still gets a visible temporary file', async () => {
+  const file = join(DIR, '.hidden-backup.json');
+  let seen: string[] = [];
+  await writeDocumentFile(file, async (write) => {
+    await write('{}\n');
+    seen = partials();
+    return SUMMARY;
+  });
+  expect(seen).toHaveLength(1);
+  expect(seen[0]).toMatch(/^hidden-backup\.json\.[0-9a-f]{8}\.partial$/);
+});

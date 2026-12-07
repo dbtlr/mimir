@@ -51,19 +51,27 @@ export async function readDocumentFile(file: string): Promise<DocumentRead> {
  * refused, never overwritten. The run's `signal` is checked once more after the
  * sync, so an interrupt that lands after the last chunk publishes nothing. A
  * fill that throws, an interrupt, or a refused link removes only the
- * `.partial` file; a killed process can leave that file, never a half-written
- * one at the backup's name.
+ * `.partial` file, an interrupt at once, so only a killed process can leave
+ * that file, never a half-written one at the backup's name.
  */
 export async function writeDocumentFile(
   file: string,
   fill: (write: ExportWrite) => Promise<ExportedStore>,
   signal?: AbortSignal,
 ): Promise<ExportedStore | 'exists'> {
+  // Without leading dots, so the file is never hidden; `export` when no whole
+  // character of the name fits.
+  const name = prefixWithin(basename(file).replace(/^\.+/u, ''), 160) || 'export';
   // Not `join`: it would collapse a `link/..` the OS resolves through the link.
-  const name = prefixWithin(basename(file), 160);
   const partial = `${dirname(file)}/${name}.${randomUUID().slice(0, 8)}.partial`;
   const descriptor = openSync(partial, 'wx');
   let open = true;
+  // An abort publishes nothing, so the file can go at once: a run that cannot
+  // stop within Loom's shutdown grace is killed before the `finally` runs.
+  const discard = (): void => {
+    rmSync(partial, { force: true });
+  };
+  signal?.addEventListener('abort', discard, { once: true });
   try {
     const exported = await fill((chunk) => {
       writeAll(descriptor, Buffer.from(chunk));
@@ -84,10 +92,11 @@ export async function writeDocumentFile(
     }
     return exported;
   } finally {
+    signal?.removeEventListener('abort', discard);
     if (open) {
       closeSync(descriptor);
     }
-    rmSync(partial, { force: true });
+    discard();
   }
 }
 

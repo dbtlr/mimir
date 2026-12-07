@@ -91,7 +91,10 @@ test('store export <file> interrupted partway leaves no file', async () => {
     return read();
   });
   const run = await runArgv(app, ['store', 'export', file], { signal: controller.signal });
-  await Promise.allSettled([reads.last]);
+  // The read itself stopped at a chunk: the check before the link would also
+  // keep the file away, but only after the whole export had run.
+  const [read] = await Promise.allSettled([reads.last]);
+  expect(read?.status).toBe('rejected');
   expect(run.exitCode).not.toBe(0);
   expect(run.stdout).toBe('');
   expect(
@@ -102,7 +105,7 @@ test('store export <file> interrupted partway leaves no file', async () => {
 });
 
 // The same interrupt on `-`: on SQLite the stream reaches the event loop only
-// where the export yields for it, so without the per-chunk check the whole
+// where the export yields for it, so without the per-chunk yield the whole
 // document would be written before the abort landed (MMR-927).
 test('store export - interrupted stops before the document is written', async () => {
   const controller = new AbortController();

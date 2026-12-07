@@ -37,9 +37,9 @@ enforces its identities and references when records are written.
 Export refuses to overwrite an existing file. Name a new path, or remove the old
 backup first. The export writes to a temporary file beside the target, named
 after it, such as `board.json.1a2b3c4d.partial`, and moves it into place only
-when the document is whole. So an export that fails, is interrupted, or is
-killed never leaves a file at the backup's name. A killed export can leave the
-`.partial` file; remove it.
+when the document is whole. So an export that fails or is interrupted before
+the document is whole, or is killed, never leaves a file at the backup's name.
+Only a killed export can leave the `.partial` file; remove it.
 
 The export writes the document as it reads the store. Artifacts are read a page
 at a time: up to 100 artifacts and 8 MiB of content per page, and always at
