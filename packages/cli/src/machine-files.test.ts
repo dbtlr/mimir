@@ -18,7 +18,7 @@ const SUMMARY: ExportedStore = {
 };
 
 // `store export <file>` writes the document as the store streams it (MMR-927),
-// into a temporary `.mimir-export-<id>.partial` file beside it that is moved
+// into a temporary `<target>.<id>.partial` file beside it that is moved
 // into place only when whole.
 
 /** The temporary files left in the scratch directory. */
@@ -75,4 +75,45 @@ test('a path taken while the export runs is refused, untouched, and the temporar
   expect(written).toBe('exists');
   expect(readFileSync(file, 'utf8')).toBe('a backup that appeared meanwhile');
   expect(partials()).toEqual([]);
+});
+
+// The sync before the link blocks the event loop, so an interrupt can land
+// after the last chunk; it must still publish nothing (MMR-927).
+test('an interrupt that lands after the last chunk leaves no file and no temporary file', async () => {
+  const file = join(DIR, 'late.json');
+  const controller = new AbortController();
+  let failure: unknown;
+  try {
+    await writeDocumentFile(
+      file,
+      async (write) => {
+        await write('{\n  "a": 1\n}\n');
+        // Queued now, it lands at the writer's own yield after the sync.
+        setImmediate(() => {
+          controller.abort();
+        });
+        return SUMMARY;
+      },
+      controller.signal,
+    );
+  } catch (error) {
+    failure = error;
+  }
+  expect(failure).toMatchObject({ name: 'AbortError' });
+  expect(existsSync(file)).toBe(false);
+  expect(partials()).toEqual([]);
+});
+
+// A killed export leaves its temporary file: it is visible to a plain `ls`,
+// and its name says which backup it belonged to.
+test('the temporary file is visible and carries the start of the target name', async () => {
+  const file = join(DIR, 'named-backup.json');
+  let seen: string[] = [];
+  await writeDocumentFile(file, async (write) => {
+    await write('{}\n');
+    seen = partials();
+    return SUMMARY;
+  });
+  expect(seen).toHaveLength(1);
+  expect(seen[0]).toMatch(/^named-backup\.json\.[0-9a-f]{8}\.partial$/);
 });

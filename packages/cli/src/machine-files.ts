@@ -14,7 +14,8 @@ import {
   statSync,
   writeSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 
 import type { DocumentRead, ExportedStore, ExportWrite } from './machine';
 
@@ -43,18 +44,24 @@ export async function readDocumentFile(file: string): Promise<DocumentRead> {
 /**
  * Fill `file` chunk by chunk through `fill` (MMR-927), so that the path either
  * does not exist or holds a whole document. The chunks go to an exclusively
- * created `.mimir-export-<id>.partial` file beside it, whose short name does
- * not grow with the target's, which is synced and then linked into place: the
- * link is atomic and fails on a taken path, so a file that appears while the
- * export runs is refused, never overwritten. A fill that throws, or a refused
- * link, removes only the `.partial` file; a killed process can leave that
- * file, never a half-written one at the backup's name.
+ * created `<target name>.<id>.partial` file beside it (the target's name cut
+ * to 160 bytes of whole characters, so the temporary name stays within the
+ * filesystem's 255-byte limit), which is synced and then linked into place: the link is atomic and
+ * fails on a taken path, so a file that appears while the export runs is
+ * refused, never overwritten. The run's `signal` is checked once more after the
+ * sync, so an interrupt that lands after the last chunk publishes nothing. A
+ * fill that throws, an interrupt, or a refused link removes only the
+ * `.partial` file; a killed process can leave that file, never a half-written
+ * one at the backup's name.
  */
 export async function writeDocumentFile(
   file: string,
   fill: (write: ExportWrite) => Promise<ExportedStore>,
+  signal?: AbortSignal,
 ): Promise<ExportedStore | 'exists'> {
-  const partial = join(dirname(file), `.mimir-export-${randomUUID().slice(0, 8)}.partial`);
+  // Not `join`: it would collapse a `link/..` the OS resolves through the link.
+  const name = prefixWithin(basename(file), 160);
+  const partial = `${dirname(file)}/${name}.${randomUUID().slice(0, 8)}.partial`;
   const descriptor = openSync(partial, 'wx');
   let open = true;
   try {
@@ -64,6 +71,9 @@ export async function writeDocumentFile(
     fsyncSync(descriptor);
     open = false;
     closeSync(descriptor);
+    // The sync blocks the event loop; let an interrupt that arrived meanwhile land.
+    await setImmediate();
+    signal?.throwIfAborted();
     try {
       linkSync(partial, file);
     } catch (error) {
@@ -79,6 +89,18 @@ export async function writeDocumentFile(
     }
     rmSync(partial, { force: true });
   }
+}
+
+/** The start of `name` in whole characters, within `bytes` of UTF-8. */
+function prefixWithin(name: string, bytes: number): string {
+  let kept = '';
+  for (const { segment } of new Intl.Segmenter().segment(name)) {
+    if (Buffer.byteLength(kept + segment) > bytes) {
+      break;
+    }
+    kept += segment;
+  }
+  return kept;
 }
 
 /** Write every byte of `bytes`: one write call may take only part of them. */

@@ -169,11 +169,13 @@ export type Machine = {
     documentExists: (file: string) => boolean;
     /**
      * Create `file` and fill it through `fill`; `exists` when the path is
-     * taken, which is never overwritten. A fill that throws leaves no file.
+     * taken, which is never overwritten. A fill that throws, or an abort of
+     * `signal` before the file is in place, leaves no file.
      */
     writeDocument: (
       file: string,
       fill: (write: ExportWrite) => Promise<ExportedStore>,
+      signal: AbortSignal,
     ) => Promise<ExportedStore | 'exists'>;
   };
 };

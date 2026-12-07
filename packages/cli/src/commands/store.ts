@@ -109,8 +109,8 @@ function interruptible(signal: AbortSignal, write: ExportWrite): ExportWrite {
  * so no copy of the whole board is held (MMR-927). The file is refused when it
  * already exists rather than overwritten: the one thing a backup command must
  * never do is destroy the backup taken before it, and an export that fails
- * or is interrupted partway leaves no file. On `-` the document is the output, with no summary in
- * any format, or the pipe would carry two documents. `mimir-host` mounts it
+ * or is interrupted leaves no file. On `-` the document is the output, with no
+ * summary in any format, or the pipe would carry two documents. `mimir-host` mounts it
  * over the host's store.
  */
 export function exportCommand(transfer: StoreTransfer) {
@@ -151,8 +151,10 @@ export function exportCommand(transfer: StoreTransfer) {
       }
       // The link into place is exclusive, not the check above alone: a file
       // created while the export runs must still be refused.
-      const exported = await transfer.writeDocument(file, (write) =>
-        transfer.export(interruptible(signal, write)),
+      const exported = await transfer.writeDocument(
+        file,
+        (write) => transfer.export(interruptible(signal, write)),
+        signal,
       );
       if (exported === 'exists') {
         throw alreadyExists(file);

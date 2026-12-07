@@ -35,14 +35,17 @@ reads. The transfer document carries work state only. The database schema
 enforces its identities and references when records are written.
 
 Export refuses to overwrite an existing file. Name a new path, or remove the old
-backup first. The export writes to a temporary `.mimir-export-<id>.partial` file
-beside the target and moves it into place only when the document is whole, so an
-export that fails, is interrupted, or is killed never leaves a file at the
-backup's name. A killed export can leave the `.partial` file; remove it. The export writes the
-document as it reads the store. Artifacts are read a page at a time, bounded by
-size, so artifact bodies do not add to its memory; the other collections are
-still read whole, so memory grows with the number of tasks and their prose
-(follow-up MMR-s206). Write `-` instead of a path to send the document to
+backup first. The export writes to a temporary file beside the target, named
+after it, such as `board.json.1a2b3c4d.partial`, and moves it into place only
+when the document is whole. So an export that fails, is interrupted, or is
+killed never leaves a file at the backup's name. A killed export can leave the
+`.partial` file; remove it.
+
+The export writes the document as it reads the store. Artifacts are read a page
+at a time: up to 100 artifacts and 8 MiB of content per page, and always at
+least one, so a single larger artifact is read alone. Artifact bodies therefore
+add little to its memory. The other collections are still read whole, so memory
+grows with the number of tasks and their prose (follow-up MMR-s206). Write `-` instead of a path to send the document to
 stdout, and `-` in place of the import's path to read it from stdin.
 
 To restore, import the file into an empty store. A local SQLite store creates

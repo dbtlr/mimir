@@ -101,6 +101,23 @@ test('store export <file> interrupted partway leaves no file', async () => {
   ).toEqual([]);
 });
 
+// The same interrupt on `-`: on SQLite the stream reaches the event loop only
+// where the export yields for it, so without the per-chunk check the whole
+// document would be written before the abort landed (MMR-927).
+test('store export - interrupted stops before the document is written', async () => {
+  const controller = new AbortController();
+  const { app, reads } = observedApp((read) => {
+    setImmediate(() => {
+      controller.abort();
+    });
+    return read();
+  });
+  const run = await runArgv(app, ['store', 'export', '-'], { signal: controller.signal });
+  await Promise.allSettled([reads.last]);
+  expect(run.exitCode).not.toBe(0);
+  expect(run.stdout).toBe('');
+});
+
 // Loom stops reading rows after a failed stdout write and ends the sequence
 // without waiting for it (MMR-927); the command must not settle before the
 // store's snapshot has, or the caller's close races the rollback.
