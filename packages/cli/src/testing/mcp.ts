@@ -21,9 +21,9 @@ export type ToolAnswer = {
   text: string;
 };
 
-/** A tool's input schema: each property's JSON Schema type, and the required names. */
+/** A tool's input schema: each property's JSON Schema type and description, and the required names. */
 export type ToolSchema = {
-  properties: Record<string, { type?: string }>;
+  properties: Record<string, { description?: string; type?: string }>;
   required: string[];
 };
 

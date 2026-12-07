@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -125,16 +125,21 @@ test('no seed or scratch write opens the store for a wrong invocation', async ()
     'MMR-3',
   ]);
   await runArgv(app, ['scratch', 'agenda', 'frob', 'x']);
-  const empty = join(mkdtempSync(join(tmpdir(), 'mimir-checkpoint-')), 'empty.md');
-  writeFileSync(empty, '');
-  const refusals = [
-    ['scratch', 'checkpoint', 'x', '--file', empty, '--expected-updated-at', 'x'],
-    ['scratch', 'agenda', 'add', 'x', '--expected-updated-at', 'x'],
-    ['scratch', 'agenda', 'complete', 'x', '--expected-updated-at', 'x'],
-    ['scratch', 'agenda', 'supersede', 'x', '3', '--expected-updated-at', 'x'],
-  ];
-  for (const argv of refusals) {
-    expect((await runArgv(app, argv)).exitCode).toBe(2);
+  const directory = mkdtempSync(join(tmpdir(), 'mimir-checkpoint-'));
+  try {
+    const empty = join(directory, 'empty.md');
+    writeFileSync(empty, '');
+    const refusals = [
+      ['scratch', 'checkpoint', 'x', '--file', empty, '--expected-updated-at', 'x'],
+      ['scratch', 'agenda', 'add', 'x', '--expected-updated-at', 'x'],
+      ['scratch', 'agenda', 'complete', 'x', '--expected-updated-at', 'x'],
+      ['scratch', 'agenda', 'supersede', 'x', '3', '--expected-updated-at', 'x'],
+    ];
+    for (const argv of refusals) {
+      expect((await runArgv(app, argv)).exitCode).toBe(2);
+    }
+    expect(opened).toBe(false);
+  } finally {
+    rmSync(directory, { force: true, recursive: true });
   }
-  expect(opened).toBe(false);
 });

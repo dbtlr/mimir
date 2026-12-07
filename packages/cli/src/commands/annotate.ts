@@ -1,10 +1,11 @@
 /**
  * `annotate <id> [text…]`: append a note to a task, phase, or initiative. The
- * text is the trailing words, else piped stdin.
+ * text is the trailing words, else piped stdin; a text of exactly `-` selects
+ * stdin explicitly, as it does for `attach --file -`.
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
+import { mcpArgument, mcpCommand } from '@loomcli/plugins/mcp/extension';
 
 import { MimirUsageError } from '../failures';
 import { contentText, nodeToken, withListHint } from '../node-input';
@@ -38,17 +39,21 @@ export function annotateCommand(ports: Ports) {
       required: true,
     })
     .argument('text', {
-      description: 'The note. Read from stdin when omitted.',
+      description: 'The note. Read from stdin when omitted; - selects stdin.',
+      // A tool call has no stdin: its text is the note, and a text of `-` is refused as empty.
+      extensions: [mcpArgument({ description: 'The note.' })],
       variadic: true,
     })
-    .stdin({ description: 'The note, when no text is given.' })
+    .stdin({ description: 'The note, when no text or - is given.' })
     .option('ascii', asciiOption)
     .result<NodeEcho>({ views: nodeEchoViews })
     .views({ records: nodeEchoViews.records }, { default: 'records' })
     .action(async ({ args, host, options, out, stdin }) => {
       const typed = args.text.join(' ');
       const content =
-        typed === '' ? (await contentText(stdin, host.terminal.stdin.isTTY)).trim() : typed;
+        typed === '' || typed === '-'
+          ? (await contentText(stdin, host.terminal.stdin.isTTY)).trim()
+          : typed;
       if (content === '') {
         throw new MimirUsageError('annotate requires content (positional or stdin)');
       }
