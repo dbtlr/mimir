@@ -37,6 +37,13 @@ MCP binding against it. Tests do not use the live installation or its database.
 State lives under `.dev/sandboxes/<sandbox-id>`. Each Postgres sandbox has its own
 authority file, directories, and run records. Treat these files as generated state.
 
+`test:postgres` prints only the sandbox it provisions, and its exit code is the
+result. On a pass it writes the run record and its events to
+`.dev/sandbox-results/<sandbox-id>.json`, then destroys the sandbox and its
+directory. On a failure it exits non-zero with the end of the test output,
+keeps the sandbox with a `failure.json` in its directory, and prints the
+`bun run sandbox destroy <sandbox-id>` command that removes it.
+
 ## Print a project's packed page
 
 Run `bun run fixtures:docs` and then `bun run packed-page AUR` to print the Aurora
@@ -114,6 +121,15 @@ A build takes its runtime paths from the first of these that applies:
 XDG variables choose a live installation's directories only when it is first
 adopted, and the receipt keeps them after that. Setting them does not isolate a
 run of the installed binary from its registered paths.
+
+The CLI does not read `MIMIR_DATA_DIR`: only the host and its admin CLI do.
+The installed `mimir` always reaches its own installation's board, so a run
+that sets the variable to a scratch directory still reads and writes the live
+board.
+Change a scratch store through this repository's commands instead: a source run
+or a copied build for a CLI store, as below; the host admin CLI for a host's
+store; or a script that calls `@mimir/core`'s verbs, as
+`packages/cli/scripts/generate-docs-fixture.ts` does.
 
 A source run (`bun run mimir`) with no sandbox authority uses the checkout's
 `.dev/store.sqlite`, and each worktree has its own. Setting `HOME` or `XDG_*`
@@ -260,6 +276,65 @@ Successful automatic runs remove their containers. Interactive sandboxes remain
 until `destroy`. On failure, the CLI reports the retained identity and cleanup
 command. Never substitute a raw `docker rm` or directory deletion for that command:
 the script checks ownership and handles partial cleanup.
+
+## Run a device-check host from main
+
+A check on a real device, such as a Web Push check on a phone, needs a host
+built from main, reached over HTTPS, and served on an origin that no earlier
+test host used. A browser keeps each origin's service worker, push
+subscription, and console state, so a reused origin carries the earlier host's
+state into the check. Use a new hostname for each check host, or clear the
+site's data on every device before the check.
+
+Build the image from a checkout of main, and leave the `MIMIR_BUILD_VERSION`
+build argument unset:
+
+```sh
+docker build --tag mimir-host-check .
+```
+
+Without the argument, the host reports the development version that a CLI built
+from the same commit reports. A lower override, such as `0.0.0-check`, makes
+the host older than that CLI, and `mimir pair` refuses a CLI that is newer than
+the host by a minor version.
+
+Run the host on a volume of its own, published on a free loopback port. Web
+Push needs `MIMIR_PUSH_CONTACT`, an HTTPS `MIMIR_URL`, `MIMIR_HOSTS`, and a
+secret key ([Turn on Web Push notifications](host.md#turn-on-web-push-notifications)):
+
+```sh
+docker run --detach --name mimir-check --volume mimir-check-data:/data \
+  --publish 127.0.0.1:64648:64647 \
+  --env MIMIR_URL=https://<check-hostname> --env MIMIR_HOSTS=<check-hostname> \
+  --env MIMIR_PUSH_CONTACT=mailto:<address> \
+  --env MIMIR_SECRET_KEY="$(openssl rand -base64 32)" \
+  mimir-host-check
+```
+
+The devices reach the host through an HTTPS front on that port, under the
+hostname `MIMIR_URL` names. This repository does not provide the front or the
+hostname. A tailnet name with `tailscale serve`, or a reverse proxy, works as
+the host guide describes in
+[Reach it from another device](host.md#reach-it-from-another-device).
+
+To put work on the board, pair a copied build of the same commit (see
+[Smoke-test a CLI build](#smoke-test-a-cli-build)) and approve it in the
+container. Pair a fresh copy before it creates anything: `pair` refuses while
+the copy's local board holds work, such as the smoke project. `pair` prints a
+code and waits for the approval, so run the second command in another shell
+while it waits:
+
+```sh
+"$smoke/mimir" pair https://<check-hostname>
+docker exec mimir-check mimir-host approve <code>
+```
+
+A copy that already holds a project pairs with `--leave-local-board`, which
+leaves that local work behind in the copy's `.dev`.
+
+After the check, remove the container with `docker rm --force mimir-check`,
+the volume with `docker volume rm mimir-check-data`, and the copied build's
+directory.
 
 ## Live installation transition
 
