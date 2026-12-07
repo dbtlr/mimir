@@ -55,9 +55,17 @@ export function taskRows(items: readonly NodeView[], p: Presentation): string[] 
   return items.map((n) => {
     const grooming = groomW === 0 ? '' : `${groomingCell(n).padEnd(groomW)}   `;
     const head = `${n.id.padEnd(idW)}   ${statusCell(n.status, stW, p.plain)}   ${(n.priority ?? '').padEnd(2)}   ${grooming}${(n.parent ?? '').padEnd(parentW)}   ${n.title}`;
-    return n.lede == null || n.lede === ''
+    // One line, whatever a parent's title holds: a newline or tab in it would
+    // start a stray row, so runs of whitespace collapse as a lede's do.
+    const tally = tallyPairs(n, p.plain)
+      .map(([label, value]) => `${label} ${value}`)
+      .join(' · ')
+      .replaceAll(/\s+/gu, ' ')
+      .trim();
+    const under = [n.lede == null || n.lede === '' ? '' : n.lede, tally].filter((u) => u !== '');
+    return under.length === 0
       ? head
-      : `${head}\n${dimmed(`      ${n.lede}`, p.plain)}`;
+      : `${head}\n${under.map((u) => dimmed(`      ${u}`, p.plain)).join('\n')}`;
   });
 }
 
@@ -111,6 +119,48 @@ export function formatDistribution(distribution: Readonly<Record<string, number>
   return Object.entries(distribution)
     .map(([word, count]) => `${word}:${String(count)}`)
     .join(', ');
+}
+
+/** One spelling for a seed tally: `N open of M`. */
+function formatSeedCounts(counts: { open: number; total: number }): string {
+  return `${String(counts.open)} open of ${String(counts.total)}`;
+}
+
+/**
+ * The `home` and tally facets (`leafCounts`, `artifactCount`, `seedCounts`) a node carries,
+ * as label/value pairs; one list feeds the records rows and the table's dim line.
+ * A requested leafCounts with no leaves reads `(none)`, never a missing row.
+ */
+function tallyPairs(node: NodeView, plain: boolean): [string, string][] {
+  const pairs: [string, string][] = [];
+  if (node.home !== undefined) {
+    pairs.push(['home', formatHome(node.home, plain)]);
+  }
+  if (node.leafCounts !== undefined) {
+    const leaves = formatDistribution(node.leafCounts);
+    pairs.push(['leaf counts', leaves === '' ? '(none)' : leaves]);
+  }
+  if (node.artifactCount !== undefined) {
+    pairs.push(['artifact count', String(node.artifactCount)]);
+  }
+  if (node.seedCounts !== undefined) {
+    pairs.push(['seed counts', formatSeedCounts(node.seedCounts)]);
+  }
+  return pairs;
+}
+
+/** The `home` facet as `PROJECT › PARENT-ID title ∞` (`>` and no `∞` mark when plain). */
+function formatHome(home: NonNullable<NodeView['home']>, plain: boolean): string {
+  const sep = plain ? '>' : '›';
+  if (home.parentId === null) {
+    return home.projectKey;
+  }
+  const parent = home.parentTitle ? `${home.parentId} ${home.parentTitle}` : home.parentId;
+  let open = '';
+  if (home.parentOpenEnded === true) {
+    open = plain ? ' (open-ended)' : ' ∞';
+  }
+  return `${home.projectKey} ${sep} ${parent}${open}`;
 }
 
 /** The rollup signpost over `n` direct children, ` (rollup over N direct children)`. */
@@ -241,6 +291,7 @@ function facetPairs(
   if (node.distribution !== undefined && Object.keys(node.distribution).length > 0) {
     pairs.push(['distribution', formatDistribution(node.distribution)]);
   }
+  pairs.push(...tallyPairs(node, p.plain));
   if (node.tags !== undefined && node.tags.length > 0) {
     pairs.push(['tags', node.tags.map((t) => t.tag).join(', ')]);
   }
