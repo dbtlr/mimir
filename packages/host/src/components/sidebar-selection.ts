@@ -2,7 +2,7 @@ import { DRAWER_TAP_ROW } from '../lib/touch-target';
 
 /**
  * A sidebar row: 32 tall beside the page and 44 in the drawer (ADR 0013,
- * MMR-730 refinement; DESIGN.md's 25 outline row is seed MMR-s136).
+ * MMR-730 refinement; DESIGN.md's Sidebar drawer row).
  */
 export const SIDEBAR_ROW = `flex min-h-8 min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-meta text-ink transition-colors hover:bg-well-800 focus-visible:outline-2 focus-visible:outline-accent ${DRAWER_TAP_ROW}`;
 

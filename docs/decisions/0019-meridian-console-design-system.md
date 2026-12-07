@@ -2645,12 +2645,16 @@ nothing applied, and focus returns to the Filter chip.
   in a 44 tap area on a phone, checked in the accent wash with its label at
   600, so the state reads without hue. A long set (tags) shows its first
   pills and those checked, then _N more_.
-- **Pills depart from the Choice pattern.** The MMR-736 refinement's Choice
-  gives a form's choices to a Segmented Control, a Radio, or a Select. The
-  operator approved pills for the filter sheet, which a filter's many short
-  values fill better than a stacked Radio or a Select; the build keeps them,
-  and a seed settles whether the Choice pattern gains them. Sort, a few
-  one-word options on one row, stays a Segmented Control.
+- **Pills departed from the Choice pattern.** The MMR-736 refinement's
+  Choice gave a form's choices to a Segmented Control, a Radio, or a Select.
+  The operator approved pills for the filter sheet, which a filter's many
+  short values fill better than a stacked Radio or a Select; the build kept
+  them, and seed MMR-s118 recorded them for the design system to settle.
+  Sort, a few one-word options on one row, stays a Segmented Control.
+  (2026-12-08, MMR-931: settled; DESIGN.md's A form adds the pill choice for
+  a filter sheet's fields as built, with no check glyph on either choice,
+  and every other form keeps the Segmented Control, the Radio, and the
+  Select.)
 
 Considered and rejected:
 
@@ -2777,11 +2781,14 @@ holds the numbers, under List page.
   words aligned with the rows' keys, 44 tall in the drawer. On `/projects`
   it takes the sidebar's selection treatment.
 
-Four parts depart from `packages/host/DESIGN.md` as approved: the phone's
+Four parts departed from `packages/host/DESIGN.md` as approved: the phone's
 need-you pill on a row group, the desktop count columns, uppercase captions
 on a list rather than a dense feed, and an action beside a list page's
-title rather than on its count line. Seed MMR-s126 settles them in the
-design system.
+title rather than on its count line. Seed MMR-s126 recorded them for the
+design system to settle. (2026-12-08, MMR-931: settled; DESIGN.md adopts all
+four as built: the Row group's Attention pill and Columns options, the
+microlabel in the Columns option's caption row, and the count-line action
+beside a list page's own title.)
 
 Considered and rejected:
 
@@ -2833,11 +2840,15 @@ round 9. `packages/host/DESIGN.md` holds the numbers, under Task page.
   second solid beside the header's main action. A long note is cut at 12
   whole lines, the last one faded, above _Show all N lines_.
 
-Three parts depart from `packages/host/DESIGN.md` as approved: the stacked
+Three parts departed from `packages/host/DESIGN.md` as approved: the stacked
 relation rows on _Work_ (the status dot and title first, the ID and status
 word under them), event rows shorter than the Day fold's finished rows since
 they are not links, and the long note's clamp with its one-line fade. Seed
-MMR-s129 settles them in the design system.
+MMR-s129 recorded them for the design system to settle. (2026-12-08,
+MMR-931: settled; DESIGN.md adopts all three as built: the Relation row's
+stacked form, the Day fold's Thread option, whose events take their text's
+height, and the Long note. It also gives the State banner and the Thread
+their rows under Task page.)
 
 Considered and not picked: plain statements for the state with no card,
 and notes as cards among row groups of events (variant B); and full-width
