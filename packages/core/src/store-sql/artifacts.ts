@@ -111,31 +111,99 @@ async function decorate(
 }
 
 /**
- * Every artifact with its frozen content and `source_scratch` — the store
- * export's artifact collection, `(key, seq)` ordered.
+ * The most artifacts one export page reads (MMR-927). Bodies are most of a
+ * board, so the export holds one page of them at a time, ordered and resumed
+ * on `(project_key, seq)`.
  */
-export async function exportArtifacts(
+const EXPORT_PAGE_ROWS = 100;
+
+/**
+ * The most content bytes one export page reads, so a page of large bodies stays
+ * small; a page always takes at least one artifact (MMR-927). Bytes, not
+ * characters, measured by the dialect's `textBytes`, which reads the stored
+ * size on both engines and counts past a NUL.
+ */
+const EXPORT_PAGE_BYTES = 8 * 1024 * 1024;
+
+/** A place in the export's `(project_key, seq)` order. */
+type ExportCursor = { key: string; seq: number };
+
+/** The artifacts after `from` in key-then-sequence order, or all of them. */
+const artifactsAfter = (ex: Executor, from: ExportCursor | undefined) =>
+  ex
+    .selectFrom('artifact')
+    // A row-value comparison, so both engines seek the UNIQUE (project_key, seq) index.
+    .$if(from !== undefined, (query) =>
+      query.where((eb) =>
+        eb(eb.refTuple('project_key', 'seq'), '>', eb.tuple(from?.key ?? '', from?.seq ?? 0)),
+      ),
+    )
+    .orderBy('project_key')
+    .orderBy('seq');
+
+/**
+ * Every artifact with its frozen content and `source_scratch` — the store
+ * export's artifact collection, `(key, seq)` ordered and read a page at a
+ * time. Content sizes in bytes are read `pageRows` at a time ahead of the
+ * rows, so each body is measured once; each page takes, from the first
+ * `pageRows` sizes not yet read, the whole rows that fit within `pageBytes`.
+ */
+export async function* exportArtifacts(
   ex: Executor,
   dialect: StoreDialect,
-): Promise<ExportedArtifact[]> {
-  const rows = await ex
-    .selectFrom('artifact')
-    .selectAll()
-    .orderBy('project_key')
-    .orderBy('seq')
-    .execute();
-  const records = await decorate(ex, dialect, rows);
-  const exported: ExportedArtifact[] = [];
-  for (const [index, record] of records.entries()) {
-    const row = rows[index];
-    exported.push(
-      Object.assign(record, {
+  pageRows = EXPORT_PAGE_ROWS,
+  pageBytes = EXPORT_PAGE_BYTES,
+): AsyncGenerator<ExportedArtifact> {
+  const unread: { project_key: string; seq: number; bytes: number }[] = [];
+  let measured: ExportCursor | undefined;
+  let measuredAll = false;
+  let yielded: ExportCursor | undefined;
+  for (;;) {
+    if (unread.length < pageRows && !measuredAll) {
+      const sizes = await artifactsAfter(ex, measured)
+        .select((eb) => ['project_key', 'seq', dialect.textBytes(eb.ref('content')).as('bytes')])
+        .limit(pageRows)
+        .execute();
+      unread.push(...sizes);
+      measuredAll = sizes.length < pageRows;
+      const last = sizes.at(-1);
+      measured = last === undefined ? measured : { key: last.project_key, seq: last.seq };
+    }
+    const taken = pageLength(
+      unread.slice(0, pageRows).map((row) => row.bytes),
+      pageBytes,
+    );
+    if (taken === 0) {
+      return;
+    }
+    unread.splice(0, taken);
+    const rows = await artifactsAfter(ex, yielded).selectAll().limit(taken).execute();
+    const records = await decorate(ex, dialect, rows);
+    for (const [index, record] of records.entries()) {
+      const row = rows[index];
+      yield Object.assign(record, {
         content: row?.content ?? '',
         source_scratch: row?.source_scratch ?? null,
-      }),
-    );
+      });
+    }
+    const last = rows.at(-1);
+    if (last === undefined) {
+      return;
+    }
+    yielded = { key: last.project_key, seq: last.seq };
   }
-  return exported;
+}
+
+/** How many of `sizes` one page takes: at least one, then while the total stays within `budget`. */
+function pageLength(sizes: readonly number[], budget: number): number {
+  let total = 0;
+  for (const [index, size] of sizes.entries()) {
+    total += size;
+    if (index > 0 && total > budget) {
+      return index;
+    }
+  }
+  return sizes.length;
 }
 
 /**

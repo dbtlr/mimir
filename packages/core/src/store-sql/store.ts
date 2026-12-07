@@ -1,5 +1,6 @@
 import type { Kysely } from 'kysely';
 
+import { collectStoreExport } from '../export';
 import type { Store } from '../store';
 import { createSqlArtifactStore } from './artifacts';
 import { createSqlBodySectionStore } from './body-sections';
@@ -14,7 +15,7 @@ import type { DB } from './schema';
 import { createSqlScratchpadStore } from './scratchpads';
 import { createSqlSearchStore } from './search';
 import { createSqlSeedStore } from './seeds';
-import { exportSqlStoreFrom, importSqlStore } from './transfer';
+import { importSqlStore, readSqlExport } from './transfer';
 import { createSqlTransitionsFeed } from './transitions';
 import { loadNodesForProjects, loadProjects, loadWorkingSet } from './working-set';
 import { createSqlWriter } from './writer';
@@ -52,13 +53,14 @@ export function createSqlStore(db: Kysely<DB>, dialect: StoreDialect): Store {
     checklist: createSqlChecklistStore(db, dialect),
     decisions: createSqlDecisionStore(db, dialect),
     deliveries: createSqlDeliveryStore(db, dialect),
-    export: () => exportSqlStoreFrom(db, dialect),
+    export: () => readSqlExport(db, dialect, collectStoreExport),
     import: (document, opts) => importSqlStore(db, dialect, document, opts),
     loadNodesForProjects: (keys, valid) => loadNodesForProjects(db, dialect, keys, valid),
     loadProjectActivity: (keys) => loadProjectActivity(db, keys),
     loadProjects: () => loadProjects(db, dialect),
     loadWorkingSet: () => dialect.snapshot(db, (tx) => loadWorkingSet(tx, dialect)),
     packedPage: createSqlPackedPageStore(db, dialect),
+    readExport: (read) => readSqlExport(db, dialect, read),
     scratchpads: createSqlScratchpadStore(db, dialect),
     search: createSqlSearchStore(db, dialect),
     seeds: createSqlSeedStore(db, dialect),

@@ -1,7 +1,8 @@
 import { Database } from 'bun:sqlite';
 import { beforeAll, expect, test } from 'bun:test';
 
-import { Kysely } from 'kysely';
+import { Kysely, sql } from 'kysely';
+import type { LogEvent } from 'kysely';
 
 import { createProject } from '../create';
 import type { StoreExport } from '../export';
@@ -12,6 +13,7 @@ import { createPgliteDialect } from '../store-postgres/pglite';
 import { bootPglite, createEmptyPglite, createPgliteTestStore } from '../store-postgres/testing';
 import { sqliteDialect, upgradeSchema } from '../store-sqlite/dialect';
 import { createBunSqliteDialect } from '../store-sqlite/driver';
+import { exportArtifacts, insertExportedArtifacts } from './artifacts';
 import { inLists, insertBatched, rowsPerStatement } from './batch';
 import type { DB } from './schema';
 import { createSqlStore } from './store';
@@ -372,3 +374,186 @@ function wideDocument(count: number): StoreExport {
     transitions: [],
   };
 }
+
+// Artifacts are most of a board's bytes, so the export reads them a page at a
+// time, each page bounded by rows and by content bytes (MMR-927). A page
+// boundary must neither skip nor repeat an artifact, and the keyset must cross
+// from one project to the next, on both backends' comparison rules. The rows
+// are stored in the reverse of key order, so only the query's order sorts them.
+// The bodies differ in size, and the large ones are two bytes a character, so
+// the budget cuts pages only where the right rows' byte sizes put the cuts.
+test('the artifact export reads in pages, in key-then-sequence order, on both backends', async () => {
+  // The row count of each full-row read, one per page: its LIMIT, the last parameter.
+  let pages: unknown[] = [];
+  // How many times the content sizes are read.
+  let measures = 0;
+  const log = (event: LogEvent): void => {
+    if (event.query.sql.startsWith('select * from "artifact"')) {
+      pages.push(event.query.parameters.at(-1));
+    }
+    if (event.query.sql.includes(' as "bytes" from "artifact"')) {
+      measures += 1;
+    }
+  };
+  const sqlite = new Kysely<DB>({ dialect: createBunSqliteDialect(new Database(':memory:')), log });
+  const pglite = new Kysely<DB>({
+    dialect: createPgliteDialect(await createEmptyPglite()),
+    log,
+  });
+  try {
+    await upgradeSchema(sqlite);
+    await upgradePostgresSchema(pglite);
+    for (const [db, dialect] of [
+      [sqlite, sqliteDialect],
+      [pglite, postgresDialect],
+    ] as const) {
+      const store = createSqlStore(db, dialect);
+      for (const key of ['AAA', 'BBB']) {
+        await createProject(store, { description: null, key, name: key });
+      }
+      const artifacts = (
+        [
+          ['AAA', 1, 0],
+          ['AAA', 2, 0],
+          ['AAA', 3, 15],
+          ['BBB', 1, 0],
+          ['BBB', 2, 15],
+        ] as const
+      ).map(([key, seq, wide]) => ({
+        // 10 bytes, or 40 bytes in 25 characters.
+        content: `${key} body ${String(seq)}${'é'.repeat(wide)}`,
+        created_at: '2026-01-01T00:00:00.000Z',
+        delivery: null,
+        key,
+        links: [],
+        seq,
+        source_scratch: null,
+        summary: null,
+        tags: [`tag-${String(seq)}`],
+        title: `${key} ${String(seq)}`,
+        updated_at: '2026-01-01T00:00:00.000Z',
+      }));
+      await db
+        .transaction()
+        .execute((tx) => insertExportedArtifacts(tx, dialect, artifacts.toReversed()));
+
+      const whole = await Array.fromAsync(exportArtifacts(db, dialect, 1000));
+      expect(whole).toEqual(artifacts);
+      expect(await Array.fromAsync(exportArtifacts(db, dialect, 2))).toEqual(whole);
+      // 10 + 10 bytes fit 45 and 40 more do not; counted in characters, 10 + 10 + 25 would.
+      pages = [];
+      expect(await Array.fromAsync(exportArtifacts(db, dialect, 1000, 45))).toEqual(whole);
+      expect(pages).toEqual([2, 1, 1, 1]);
+      // A budget below one body still takes one artifact a page.
+      pages = [];
+      measures = 0;
+      expect(await Array.fromAsync(exportArtifacts(db, dialect, 1000, 1))).toEqual(whole);
+      expect(pages).toEqual([1, 1, 1, 1, 1]);
+      expect(measures).toBe(1);
+      // Each body is measured once, so 5 artifacts 2 a read take 3 size reads, not one a page.
+      pages = [];
+      measures = 0;
+      expect(await Array.fromAsync(exportArtifacts(db, dialect, 2, 1))).toEqual(whole);
+      expect(pages).toEqual([1, 1, 1, 1, 1]);
+      expect(measures).toBe(3);
+    }
+    // Both engines walk the (project_key, seq) index here, which hides a missing
+    // ORDER BY term; without it, Postgres sorts the reversed rows itself.
+    for (const setting of ['enable_indexscan', 'enable_indexonlyscan', 'enable_bitmapscan']) {
+      await sql`set ${sql.raw(setting)} = off`.execute(pglite);
+    }
+    expect(
+      (await Array.fromAsync(exportArtifacts(pglite, postgresDialect, 2))).map(
+        (artifact) => artifact.title,
+      ),
+    ).toEqual(['AAA 1', 'AAA 2', 'AAA 3', 'BBB 1', 'BBB 2']);
+    // The size read must be ordered too, or the budget measures the wrong rows.
+    pages = [];
+    await Array.fromAsync(exportArtifacts(pglite, postgresDialect, 1000, 45));
+    expect(pages).toEqual([2, 1, 1, 1]);
+  } finally {
+    await sqlite.destroy();
+    await pglite.destroy();
+  }
+});
+
+// SQLite's `length` of text counts characters and stops at the first NUL, so a
+// NUL-led body would measure 0 and let the budget take too much (MMR-927).
+test('the SQLite artifact export measures a NUL-led body by its bytes', async () => {
+  const pages: unknown[] = [];
+  const log = (event: LogEvent): void => {
+    if (event.query.sql.startsWith('select * from "artifact"')) {
+      pages.push(event.query.parameters.at(-1));
+    }
+  };
+  const db = new Kysely<DB>({ dialect: createBunSqliteDialect(new Database(':memory:')), log });
+  try {
+    await upgradeSchema(db);
+    const store = createSqlStore(db, sqliteDialect);
+    await createProject(store, { description: null, key: 'AAA', name: 'AAA' });
+    const artifacts = [`\0${'x'.repeat(39)}`, 'AAA body 2'].map((content, index) => ({
+      content,
+      created_at: '2026-01-01T00:00:00.000Z',
+      delivery: null,
+      key: 'AAA',
+      links: [],
+      seq: index + 1,
+      source_scratch: null,
+      summary: null,
+      tags: [],
+      title: `AAA ${String(index + 1)}`,
+      updated_at: '2026-01-01T00:00:00.000Z',
+    }));
+    await db.transaction().execute((tx) => insertExportedArtifacts(tx, sqliteDialect, artifacts));
+    // 40 bytes and 10 more do not fit 45; measured to the NUL, 0 + 10 would.
+    expect(await Array.fromAsync(exportArtifacts(db, sqliteDialect, 1000, 45))).toEqual(artifacts);
+    expect(pages).toEqual([1, 1]);
+  } finally {
+    await db.destroy();
+  }
+});
+
+// A budget cut can leave one size unread, and the next measure then holds more
+// than `pageRows` sizes; a page still takes at most `pageRows` of them (MMR-927).
+test('an artifact page never takes more than its row cap, even with sizes left over', async () => {
+  const pages: unknown[] = [];
+  const db = new Kysely<DB>({
+    dialect: createBunSqliteDialect(new Database(':memory:')),
+    log: (event) => {
+      if (event.query.sql.startsWith('select * from "artifact"')) {
+        pages.push(event.query.parameters.at(-1));
+      }
+    },
+  });
+  try {
+    await upgradeSchema(db);
+    await createProject(createSqlStore(db, sqliteDialect), {
+      description: null,
+      key: 'CAP',
+      name: 'CAP',
+    });
+    // 40 bytes, then three of 10.
+    const artifacts = ['x'.repeat(40), 'y'.repeat(10), 'z'.repeat(10), 'w'.repeat(10)].map(
+      (content, index) => ({
+        content,
+        created_at: '2026-01-01T00:00:00.000Z',
+        delivery: null,
+        key: 'CAP',
+        links: [],
+        seq: index + 1,
+        source_scratch: null,
+        summary: null,
+        tags: [],
+        title: `CAP ${String(index + 1)}`,
+        updated_at: '2026-01-01T00:00:00.000Z',
+      }),
+    );
+    await db.transaction().execute((tx) => insertExportedArtifacts(tx, sqliteDialect, artifacts));
+    // 40 alone (50 > 45) leaves one 10 unread; the refill makes three 10s,
+    // and the page takes only two of them though all three fit the budget.
+    expect(await Array.fromAsync(exportArtifacts(db, sqliteDialect, 2, 45))).toEqual(artifacts);
+    expect(pages).toEqual([1, 2, 1]);
+  } finally {
+    await db.destroy();
+  }
+});

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { LocalEngine } from '@mimir/core';
-import type { DoctorBackend, DoctorFinding, GitPort, Store } from '@mimir/core';
+import type { DoctorBackend, DoctorFinding, GitPort, Store, StoreExportStream } from '@mimir/core';
 import { createTestStore } from '@mimir/core/testing';
 
 import { createApp } from '../app';
@@ -49,12 +49,16 @@ export function writableClone(bound: string | undefined, origin?: string): GitPo
   };
 }
 
-/** The store with its `export` pinned to one instant. */
+/** The store with its `export` and `readExport` pinned to one instant. */
 function pinnedExport(store: Store): Store {
   return new Proxy(store, {
     get(target, property) {
       if (property === 'export') {
         return async () => ({ ...(await target.export()), exported_at: EXPORTED_AT });
+      }
+      if (property === 'readExport') {
+        return <T>(read: (stream: StoreExportStream) => Promise<T>) =>
+          target.readExport((stream) => read({ ...stream, exported_at: EXPORTED_AT }));
       }
       const value: unknown = Reflect.get(target, property);
       return typeof value === 'function' ? value.bind(target) : value;

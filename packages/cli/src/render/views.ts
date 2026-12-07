@@ -28,23 +28,22 @@ export function textView<Data>(
 }
 
 /**
- * A view over text that is already a JSON document, such as the transfer
- * document, under any format. Loom's style resolution drops DEL and the C1
- * controls, and the characters a CSI or control-string start introduces, so
- * they print as `\uXXXX` escapes, as Loom's own JSON views write them. In JSON
- * they occur only inside strings, where the escape is the same character.
+ * Text that is already a JSON document, such as a chunk of the streamed
+ * transfer document (MMR-927), escaped for output under any format, with no
+ * newline added. Loom's style resolution drops DEL and the C1 controls, and
+ * the characters a CSI or control-string start introduces, so they print as
+ * `\uXXXX` escapes, as Loom's own JSON views write them. In JSON they occur
+ * only inside strings, where the escape is the same character. Every rule here
+ * is per character, so a document escaped chunk by chunk is the document
+ * escaped whole.
  */
-export function documentView<Data>(text: (data: Readonly<Data>) => string): View<Data> {
-  const view = textView(text);
-  return {
-    render: (data, context) =>
-      view
-        .render(data, context)
-        .replaceAll(
-          /[\u007F-\u009F]/gu,
-          (control) => `\\u${control.charCodeAt(0).toString(16).padStart(4, '0')}`,
-        ),
-  };
+export function documentText(text: string, context: ViewContext): string {
+  return context.style
+    .escape(text)
+    .replaceAll(
+      /[\u007F-\u009F]/gu,
+      (control) => `\\u${control.charCodeAt(0).toString(16).padStart(4, '0')}`,
+    );
 }
 
 type JsonMediaType = 'application/json' | 'application/jsonl';

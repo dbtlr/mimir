@@ -32,7 +32,7 @@ import {
   configPath,
   credentialsPath,
   CredentialsOriginError,
-  exportedDocument,
+  writeExportedDocument,
   dateFilterWindows,
   findingLine,
   gitPortAt,
@@ -686,7 +686,7 @@ function localMachineWork(
     store: {
       // The data verbs run on whichever backend this install is configured for.
       documentExists,
-      export: async () => exportedDocument(await getStore()),
+      export: async (write) => writeExportedDocument(await getStore(), write),
       import: async (document, flags) =>
         (await getStore()).import(document, {
           dryRun: !flags.apply,

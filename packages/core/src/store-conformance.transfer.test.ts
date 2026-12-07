@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from 'bun:test';
 
 import { createProject } from './create';
 import type { ExportedBodySections, StoreExport } from './export';
+import { canonicalJson, writeExportedDocument } from './export';
 import { reorder } from './mutations/data';
 import { bootPglite } from './store-postgres/testing';
 import {
@@ -30,6 +31,26 @@ describe.each(backends)('$name', (backend) => {
       test(name, body);
     }
   };
+  // The backup is streamed from the store (MMR-927), so the streamed file must be
+  // the canonical file of the very document `export` reads: on each backend, and
+  // so across both, since the shared document is what the agreement compares.
+  test('the streamed export is the canonical file of the exported document', async () => {
+    const chunks: string[] = [];
+    const summary = await writeExportedDocument(source.store, (chunk) => {
+      chunks.push(chunk);
+    });
+    const text = chunks.join('');
+    const streamed = JSON.parse(text) as StoreExport;
+    expect(text).toBe(`${canonicalJson(streamed)}\n`);
+    expect(withoutStamp(streamed)).toEqual(withoutStamp(source.document));
+    expect(summary.counts).toEqual({
+      artifacts: source.document.artifacts.length,
+      nodes: source.document.nodes.length,
+      projects: source.document.projects.length,
+      scratchpads: source.document.scratchpads.length,
+      seeds: source.document.seeds.length,
+    });
+  });
   // One malformed document stands for every fault the parse refuses: the store
   // parses before it opens a write, in preview and apply, fresh and resume.
   test('a malformed transfer document refuses in every mode without changing the target', async () => {

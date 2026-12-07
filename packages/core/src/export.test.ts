@@ -5,8 +5,10 @@ import {
   canonicalJson,
   canonicalSetOrder,
   canonicalTransitionOrder,
-  exportedDocument,
+  writeCanonicalDocument,
+  writeExportedDocument,
 } from './export';
+import type { StoreExport, StoreExportStream } from './export';
 import type { NewTransitionRecord } from './store';
 import { createTestStore } from './testing/store';
 
@@ -120,15 +122,19 @@ test('canonicalJson makes two objects equal as values equal as bytes', () => {
   expect(canonicalJson(grown)).toBe(canonicalJson(literal));
 });
 
-// The one shaping both transfer commands report from: `mimir store export` and
+// The one writer both transfer commands report from: `mimir store export` and
 // `mimir-host store export` write the same bytes and count the same facts.
 test('an exported document is the canonical file text with its counts', async () => {
   const fixture = await createTestStore();
   try {
     await createProject(fixture.store, { description: null, key: 'MMR', name: 'Mimir' });
-    const exported = await exportedDocument(fixture.store);
-    const document = JSON.parse(exported.text) as { exported_at: string; schema_version: number };
-    expect(exported.text).toBe(`${canonicalJson(document)}\n`);
+    const chunks: string[] = [];
+    const exported = await writeExportedDocument(fixture.store, (chunk) => {
+      chunks.push(chunk);
+    });
+    const text = chunks.join('');
+    const document = JSON.parse(text) as { exported_at: string; schema_version: number };
+    expect(text).toBe(`${canonicalJson(document)}\n`);
     expect(exported.counts).toEqual({
       artifacts: 0,
       nodes: 0,
@@ -138,6 +144,93 @@ test('an exported document is the canonical file text with its counts', async ()
     });
     expect(exported.exportedAt).toBe(document.exported_at);
     expect(exported.schemaVersion).toBe(document.schema_version);
+  } finally {
+    await fixture.close();
+  }
+});
+
+/** `document` as a stream, each collection yielding its rows one at a time. */
+function streamOf(document: Readonly<Record<string, unknown>>): StoreExportStream {
+  const stream: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(document)) {
+    stream[key] = Array.isArray(value)
+      ? (async function* rows() {
+          yield* value;
+        })()
+      : value;
+  }
+  return stream as StoreExportStream;
+}
+
+// The streamed writer is the file format only if it agrees with canonicalJson
+// at every shape the document holds: an empty collection, nested objects and
+// arrays inside a record, escapes, and a top-level key order the stream does
+// not follow.
+test('the streamed document is canonicalJson of the same document, byte for byte', async () => {
+  // Built key by key, against the order the file sorts them into, because the
+  // repo's own lint sorts an authored literal.
+  const document: Record<string, unknown> = {};
+  document.transitions = [{ at: 'T', node_id: 'MMR-1', reason: 'line one\nline "two"' }];
+  document.seeds = [];
+  document.schema_version = 17;
+  const unsorted: Record<string, unknown> = {};
+  unsorted.tags = ['b', 'a'];
+  unsorted.key = 'MMR';
+  unsorted.nested = [[1, { x: 1, y: 2 }], []];
+  unsorted.description = null;
+  document.projects = [unsorted, { counters: {}, key: 'ZED', tags: [] }];
+  document.exported_at = '2026-01-01T00:00:00.000Z';
+  document.annotations = [{ content: '\u0007 bell, \u2028 separator, emoji 🜂', created_at: 'T' }];
+  const chunks: string[] = [];
+  const summary = await writeCanonicalDocument(streamOf(document), (chunk) => {
+    chunks.push(chunk);
+  });
+  expect(chunks.join('')).toBe(`${canonicalJson(document)}\n`);
+  expect(summary.counts).toEqual({ artifacts: 0, nodes: 0, projects: 2, scratchpads: 0, seeds: 0 });
+  expect(summary.exportedAt).toBe('2026-01-01T00:00:00.000Z');
+  expect(summary.schemaVersion).toBe(17);
+});
+
+// The point of streaming (MMR-927): a board's text reaches the output in
+// bounded writes as its records are read, never as one string at the end.
+test('the streamed document reaches its writer in bounded chunks as records arrive', async () => {
+  const body = 'x'.repeat(10_000);
+  const count = 50;
+  let read = 0;
+  const chunkSizes: number[] = [];
+  const readWhenWritten: number[] = [];
+  const stream = {
+    ...streamOf({ exported_at: 'T', projects: [], schema_version: 17 }),
+    artifacts: (async function* artifacts() {
+      for (let index = 0; index < count; index += 1) {
+        read += 1;
+        yield { content: body, seq: index };
+      }
+    })(),
+  } as unknown as StoreExportStream;
+  await writeCanonicalDocument(stream, (chunk) => {
+    chunkSizes.push(chunk.length);
+    readWhenWritten.push(read);
+  });
+  expect(chunkSizes.length).toBeGreaterThan(1);
+  expect(Math.max(...chunkSizes)).toBeLessThan(64 * 1024 + body.length + 100);
+  // The first write happened long before the last record was read.
+  expect(readWhenWritten.at(0)).toBeLessThan(count);
+});
+
+// The materialized and streamed reads are one read: a document collected from
+// the stream is the document `export` returns.
+test('export collects the same document the stream writes', async () => {
+  const fixture = await createTestStore();
+  try {
+    await createProject(fixture.store, { description: 'about', key: 'MMR', name: 'Mimir' });
+    const exported: StoreExport = await fixture.store.export();
+    const chunks: string[] = [];
+    await writeExportedDocument(fixture.store, (chunk) => {
+      chunks.push(chunk);
+    });
+    const streamed = JSON.parse(chunks.join('')) as StoreExport;
+    expect({ ...streamed, exported_at: '' }).toEqual({ ...exported, exported_at: '' });
   } finally {
     await fixture.close();
   }

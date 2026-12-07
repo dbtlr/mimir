@@ -18,7 +18,7 @@ import type { ChecklistSettle, ChecklistStore, NewChecklistItem } from './checkl
 import type { BriefStore } from './daily-brief/store';
 import type { DecisionStore } from './decisions/store';
 import type { StoredDelivery, DeliveryStore } from './deliveries/store';
-import type { ImportOptions, ImportReport, StoreExport } from './export';
+import type { ImportOptions, ImportReport, StoreExport, StoreExportStream } from './export';
 import type { Artifact, Dependency, Node, Project } from './model';
 import type { PackedPageStore } from './packed-page/store';
 import type { ScratchpadStore } from './scratchpads/store';
@@ -354,6 +354,20 @@ export type Store = {
    * `exported_at`.
    */
   export: () => Promise<StoreExport>;
+
+  /**
+   * Run `read` over the same document {@link export} reads, as a stream, all
+   * inside one snapshot (MMR-927). Artifacts are read a page at a time and
+   * most collections as `read` reaches them; the node-derived ones (projects,
+   * nodes, edges, tags, annotations, prose sections, transitions) are read
+   * before `read` starts. The stream is valid only until `read` settles. This
+   * is the backup's path: a writer holds a page of artifacts rather than all
+   * of them.
+   * The snapshot stays open until `read` finishes, so a slow reader holds a
+   * Postgres repeatable-read transaction (holding back vacuum) or a SQLite WAL
+   * read mark (blocking checkpoints) for as long as it runs.
+   */
+  readExport: <T>(read: (stream: StoreExportStream) => Promise<T>) => Promise<T>;
 
   /**
    * Write a {@link StoreExport} into this store verbatim (ADR 0030 Decision 4) —

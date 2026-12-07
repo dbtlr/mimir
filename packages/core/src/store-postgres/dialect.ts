@@ -192,6 +192,7 @@ export const postgresDialect: StoreDialect = {
   // a side effect of another binary opening it (ADR 0030, ADR 0035).
   schemaRemedy: { behind: OWNER_SCHEMA_REMEDY.behind, missing: OWNER_SCHEMA_REMEDY.missing },
   snapshot: snapshotRead,
+  textBytes: (value) => sql<number>`octet_length(${value})`,
   upgrade: (db, fn) =>
     db.transaction().execute(async (tx) => {
       await sql`select pg_advisory_xact_lock(${UPGRADE_LOCK}::bigint)`.execute(tx);

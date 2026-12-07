@@ -78,6 +78,9 @@ export type StoreDialect = {
   /** The element count of a JSON array column (`brief.pieces`). */
   jsonArrayLength: (value: Expression<unknown>) => Expression<number>;
 
+  /** The size in bytes of a text value, counted without decoding it and past any NUL. */
+  textBytes: (value: Expression<string>) => RawBuilder<number>;
+
   /** Is this driver error a unique-key violation? */
   isUniqueViolation: (error: unknown) => boolean;
 
