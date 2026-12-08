@@ -17,6 +17,7 @@ import { kindName, splitKindTags } from '../lib/artifacts';
 import { cn } from '../lib/cn';
 import { foldByDay } from '../lib/day-folds';
 import { PAGE_COLUMN } from '../lib/page-column';
+import { trimBlankLines } from '../lib/preview-text';
 import { projectKeyOf } from '../lib/project-key';
 import { artifactLink, nodeLink } from '../lib/record-url';
 import { containerHasWork } from '../lib/scoped-work';
@@ -463,7 +464,7 @@ export function RelationRow({
  * it depends on and blocks; its signals; and its dates.
  */
 export function ContainerDetails({ record }: { record: EngineNode }) {
-  const description = record.description?.trim() ?? '';
+  const description = trimBlankLines(record.description ?? '');
   const prerequisites = record.deps === undefined ? [] : prerequisiteRows(record.deps);
   const blocking = record.deps?.blocking ?? [];
   return (

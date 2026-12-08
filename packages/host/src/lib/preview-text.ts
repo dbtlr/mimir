@@ -58,22 +58,56 @@ function parseGfm(markdown: string, { blocksOnly }: { blocksOnly: boolean }): Ro
 }
 
 /** A link-reference or footnote definition, which renders nothing of its own. */
-function isDefinition(node: Root['children'][number]): boolean {
+function isDefinition(node: MarkdownNode): boolean {
   return node.type === 'definition' || node.type === 'footnoteDefinition';
+}
+
+/** The containers that render only a bar or a bullet around their blocks. */
+const BLOCK_CONTAINERS = new Set(['root', 'blockquote', 'list', 'listItem']);
+
+/**
+ * Whether a node renders nothing but its containers' marks: a definition, or a
+ * quote, list, or list item that holds definitions and such containers alone,
+ * which would show an empty bar or bullet.
+ */
+function definitionsAlone(node: MarkdownNode): boolean {
+  return (
+    isDefinition(node) ||
+    (BLOCK_CONTAINERS.has(node.type) &&
+      'children' in node &&
+      node.children.length > 0 &&
+      node.children.every(definitionsAlone))
+  );
+}
+
+/** Whether a node is or holds a definition at any depth; code is a leaf, so text in it is not one. */
+function holdsDefinition(node: MarkdownNode): boolean {
+  return isDefinition(node) || ('children' in node && node.children.some(holdsDefinition));
 }
 
 /** A whole blank line at the start of a text, with any line ending. */
 const LEADING_BLANK_LINES = /^(?:[ \t]*(?:\r\n|\r|\n))+/u;
 
 /**
+ * A Markdown text without its leading blank lines and trailing whitespace. The
+ * first line keeps its indent, so an indented code block that leads the text
+ * stays code, as a full `trim()` would not leave it.
+ */
+export function trimBlankLines(markdown: string): string {
+  return markdown.replace(LEADING_BLANK_LINES, '').trimEnd();
+}
+
+/**
  * A description as a preview's About block shows it: its opening, the source
- * of the first top-level block that is not a heading, a thematic break, or a
- * definition, whole; then the rest in its order, the headings, breaks, and
- * definitions before the opening included, which "Show the full description"
- * opens in place. The opening carries every top-level definition's source
- * after it, and the rest holds them all already, so a reference resolves in
- * either part. A description of headings alone is all opening; a rest of
- * definitions alone is none. Empty when there is no description.
+ * of the first top-level block that is not a heading or a thematic break,
+ * whole; then the rest in its order, the headings and breaks before the
+ * opening included, which "Show the full description" opens in place. A
+ * description that holds a link-reference or footnote definition anywhere is
+ * all opening, since the renderer resolves, numbers, and anchors those across
+ * the whole text (MMR-914); one of definitions alone, top-level or in quotes
+ * and lists that hold nothing else, renders nothing but empty marks, so it has
+ * no opening. A description of headings alone is all opening. Empty when
+ * there is no description.
  */
 export function splitDescription(description: string | null | undefined): {
   opening?: string;
@@ -82,32 +116,26 @@ export function splitDescription(description: string | null | undefined): {
   if (description == null || description.trim() === '') {
     return {};
   }
-  const blocks = parseGfm(description, { blocksOnly: true }).children;
-  const first = blocks.find(
-    (node) => node.type !== 'heading' && node.type !== 'thematicBreak' && !isDefinition(node),
-  );
+  const root = parseGfm(description, { blocksOnly: true });
+  if (definitionsAlone(root)) {
+    return {};
+  }
+  const whole = trimBlankLines(description);
+  if (holdsDefinition(root)) {
+    return { opening: whole };
+  }
+  const blocks = root.children;
+  const first = blocks.find((node) => node.type !== 'heading' && node.type !== 'thematicBreak');
   const start = first?.position?.start.offset;
   const end = first?.position?.end.offset;
   if (start === undefined || end === undefined) {
-    return { opening: description.trim() };
+    return { opening: whole };
   }
-  // Definitions keep their source order around the opening, so the first definition of a label
-  // still wins, an opening that ends in an unclosed fence swallows none, and a later footnote
-  // definition never takes an indented opening as its continuation.
-  const definitions = blocks.filter(isDefinition);
-  const sourceOf = (node: Root['children'][number]) =>
-    description.slice(node.position?.start.offset, node.position?.end.offset);
-  const before = (node: Root['children'][number]) => (node.position?.start.offset ?? 0) < start;
-  const opening = [
-    ...definitions.filter(before).map(sourceOf),
-    description.slice(start, end),
-    ...definitions.filter((node) => !before(node)).map(sourceOf),
-  ].join('\n\n');
-  if (!blocks.some((node) => node !== first && !isDefinition(node))) {
+  const opening = description.slice(start, end);
+  if (blocks.length === 1) {
     return { opening };
   }
-  // Only blank lines go from the front of what follows: an indented code block keeps its indent.
-  const after = description.slice(end).replace(LEADING_BLANK_LINES, '').trimEnd();
+  const after = trimBlankLines(description.slice(end));
   const rest = [description.slice(0, start).trim(), after]
     .filter((part) => part !== '')
     .join('\n\n');

@@ -95,27 +95,45 @@ describe('splitDescription', () => {
     });
   });
 
-  it('opens past leading definitions and carries every definition in its source order', () => {
+  it('shows a description that holds a definition whole, with no rest', () => {
+    for (const description of [
+      'Ship [it][d].\n\nThen measure.\n\n[d]: https://x.test',
+      'Ship it.[^1]\n\nThen measure.\n\n[^1]: A note.',
+      '[g]: /guide\n\n~~~txt\nhello',
+      '> Ship [it].\n>\n> [it]: /nested\n\nThen measure.',
+      '# Plan\n\nShip it.\n\n- Step.[^s]\n\n  [^s]: In a list.',
+      '    code\n\nText.[^1]\n\n[^1]: A note.',
+    ]) {
+      expect(splitDescription(`\n${description}\n`)).toStrictEqual({ opening: description });
+    }
+  });
+
+  it('has nothing for a description of definitions alone, which renders nothing', () => {
+    expect(splitDescription('[guide]: https://example.test')).toStrictEqual({});
+    expect(splitDescription('[guide]: /g\n\n[^1]: A note.\n')).toStrictEqual({});
+  });
+
+  it('has nothing for definitions alone inside a quote or a list, which render an empty bar or bullet', () => {
+    for (const description of [
+      '> [g]: /x',
+      '> [^1]: note',
+      '- [g]: /x',
+      '> - [g]: /x\n\n[^1]: A.',
+    ]) {
+      expect(splitDescription(description)).toStrictEqual({});
+    }
+  });
+
+  it('splits a description whose definition-like text sits in code', () => {
     expect(
-      splitDescription(
-        '[d]: https://x.test\n\nShip [it][d].[^1]\n\nThen measure.\n\n[^1]: A note.',
-      ),
+      splitDescription('Ship it.\n\n```md\n[d]: https://x.test\n[^1]: A note.\n```'),
     ).toStrictEqual({
-      opening: '[d]: https://x.test\n\nShip [it][d].[^1]\n\n[^1]: A note.',
-      rest: '[d]: https://x.test\n\nThen measure.\n\n[^1]: A note.',
+      opening: 'Ship it.',
+      rest: '```md\n[d]: https://x.test\n[^1]: A note.\n```',
     });
-  });
-
-  it('keeps a later footnote definition after an indented opening, which it would otherwise swallow', () => {
-    expect(splitDescription('    code\n\nText.[^1]\n\n[^1]: A note.')).toStrictEqual({
-      opening: '    code\n\n[^1]: A note.',
-      rest: 'Text.[^1]\n\n[^1]: A note.',
-    });
-  });
-
-  it('keeps a carried definition out of an opening that ends in an unclosed fence', () => {
-    expect(splitDescription('[g]: /guide\n\n~~~txt\nhello')).toStrictEqual({
-      opening: '[g]: /guide\n\n~~~txt\nhello',
+    expect(splitDescription('Ship it.\n\n    [d]: https://x.test')).toStrictEqual({
+      opening: 'Ship it.',
+      rest: '    [d]: https://x.test',
     });
   });
 

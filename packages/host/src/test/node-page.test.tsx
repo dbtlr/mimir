@@ -1256,6 +1256,17 @@ describe('task page state banner (MMR-728)', () => {
     }
   });
 
+  it('keeps an indented code block that leads the description as code, as the preview does', async () => {
+    const { panel } = await openTask({
+      ...running,
+      description: '\n    code\n\nText.[^1]\n\n[^1]: A note.\n',
+    });
+
+    const code = within(panel).getByText('code');
+    expect(code.tagName).toBe('CODE');
+    expect(code.parentElement?.tagName).toBe('PRE');
+  });
+
   it('labels a review ref that is not a pull request External ref, and leaves a non-URL as text', async () => {
     const { panel } = await openTask(inReview('https://example.com/issues/12'), reviewNotes);
 

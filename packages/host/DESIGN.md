@@ -121,6 +121,17 @@ Rules:
   record ID that an author types into free text is part of that text and
   draws as the author wrote it; the console does not look for IDs in free
   text. Backticks around the ID set it in mono in rendered Markdown.
+- **Rendered prose closes with its footnotes as their own section.** A
+  `line` hairline 24 below the last block, the label "Footnotes" 16 under it
+  in the Preview block heading's voice (13 / 20, 600, `ink-dim`), and the
+  notes 8 below the label, so the notes never read as part of the list or
+  paragraph above. A note's back-reference is "↑", which Instrument Sans
+  draws; the default "↩" has an emoji form, and a system draws it in colour
+  (**adopted (MMR-914)**, `FOOTNOTE_PROSE` in `markdown-body.tsx`).
+  A link within the document (a footnote reference, its "↑", any `#` link)
+  scrolls its target into view in the nearest scroller and moves focus to
+  it, with no history move, so following one inside the preview panel or a
+  drawer leaves it open (**adopted (MMR-914)**, `followInPage`).
 - **Help that quotes the value being typed follows it.** The Key help shows
   `KEY-1, KEY-2, …` while the key is empty and the real key (`CRD-1`) once
   one exists.
@@ -553,7 +564,7 @@ own.
 | Text after the reason | `text-body` (14 / 23) `ink`, 12 below the reason, `text-wrap: pretty`; the Engine's lede, shown as given: cut at the end of a sentence with no ellipsis when that keeps at least 120 of its 240 characters, and otherwise at a word with "…" | same | **adopted (MMR-720; the cut MMR-935)** |
 | Leading note | when the card has no reason and the task has a note: a label line, "Note" as a Preview block heading (Type) and the note's age ("9m ago", 13 / 20 `ink-dim`), 8 apart; 8 below it the note's text, 16 / 25 `ink-bright`, rendered as the record timeline renders a note, in full and never cut | same | **adopted (MMR-873)** |
 | Earlier updates | newest first, four at most, rows 8 apart, each one line: the time in 13 mono `ink-dim` in a 44 column, 12 from the text; the record timeline's own label for the entry ("Started", "Queued", "Submitted for review", "Blocked", "Reparented", "Dependency added" from `describeTransition` in `lib/timeline.ts`; "Created" and "Note" from `components/node-timeline.tsx` and `ThreadNote` in `patterns/feed/thread.tsx`) 14 / 23, 500, `ink-bright`; then the detail the timeline gives after that label, if any, in `ink` (a note's text, a transition's detail), its session handles and reason in `ink-dim`; nothing the timeline does not show; cut with an ellipsis at the line's end. When a reason leads, every note is a row, the newest too; a note that leads is not repeated here. When a reason leads, a row whose detail repeats the reason's text shows its label alone | same | **adopted (MMR-873)** |
-| About this task | the heading "About this task", a Preview block heading (Type), 12 above its text; the summary, when the task has one, 14 / 23 `ink-bright`; then the description's first paragraph, 14 / 23 `ink`, 12 below the summary, whole at any length; a long one scrolls with the body (Rules). Leading (no reason, no note): no heading, and its opening text, the summary or else the first paragraph, at 16 / 25 `ink-bright` | same | **adopted (MMR-873)** |
+| About this task | the heading "About this task", a Preview block heading (Type), 12 above its text; the summary, when the task has one, 14 / 23 `ink-bright`; then the description's opening, 14 / 23 `ink`, 12 below the summary: its first paragraph, or the whole description when it holds a link-reference or footnote definition, whole at any length; a long one scrolls with the body (Rules). Leading (no reason, no note): no heading, and its opening text, the summary or else the description's opening, at 16 / 25 `ink-bright` | same | **adopted (MMR-873)** |
 | Show the full description | when the description has more: the Show more button's underlined option, 14 / 20, 500, `accent-foreground`, always underlined (3 offset), a 14 chevron 6 after its words; a 44 target. It opens the rest of the description in place, at once, rendered as the Work tab renders it (`TaskDescription`), and turns into "Show less", its chevron pointing up | a 36 target | **adopted (MMR-873)** |
 | Loading | the header, the footer, and the reason when the card has one show at once; `Skeleton` lines stand in for the rest of the body: a 10-tall label line, then three 14-tall text lines, filled `ink-ghost`, which measures 2.46:1 on the drawer's `well-850` in dark and 2.27:1 in light (Chromium): it reads as loading and stays quieter than text | same | **adopted (MMR-873)** |
 | The read failed | after the reason when the card has one: "This task's details did not load." in 14 / 23 `status-blocked-foreground`; 8 below it, "Open still leads to its page." in 14 / 23 `ink`; 20 below that, an outline _Try again_ (1px `ink-faint` inset edge, `ink-bright` label), 44 tall, that reads again. The footer stays | _Try again_ 36 tall | **adopted (MMR-873)** |
@@ -609,15 +620,19 @@ Rules:
   cache; a record with nothing cached shows the failed state, and reads again
   on reconnect. _Try again_ is a read, so it stays live offline. A seed's, a
   bundle's, and a stopped delivery's previews read nothing.
-- **The description's first paragraph shows whole.** The first paragraph
-  is the description's first top-level block that is not a heading or a
-  thematic break, as the Markdown parser reads it (`lib/preview-text.ts`),
-  whatever its length; a long one scrolls with the body. The headings and
-  breaks before it stay in the rest that "Show the full description"
-  opens. A description of headings alone shows whole, with no disclosure.
-  A link-reference or footnote definition is never the first paragraph, and
-  each part renders with the description's definitions, so its references
-  resolve.
+- **The description's opening shows whole.** The opening is the first
+  paragraph: the description's first top-level block that is not a heading
+  or a thematic break, as the Markdown parser reads it
+  (`lib/preview-text.ts`), whatever its length; a long one scrolls with the
+  body. The headings and breaks before it stay in the rest that "Show the
+  full description" opens. A description of headings alone shows whole,
+  with no disclosure. A description that holds a link-reference or footnote
+  definition, at any depth and outside code, is not split: it shows whole,
+  with no "Show the full description", so its references resolve and its
+  footnotes number and anchor once, as the Work tab renders them. One of
+  definitions alone, or of quotes and lists that hold only definitions,
+  renders nothing, so About shows only the summary, or is left out
+  (MMR-914).
 - **A capped sheet scrolls freely, ends at its padding, and rests clean on focus.**
   When the body runs past the 88% cap, it scrolls under the pinned bars by
   the rules of Sheets, panels, dialogs (`patterns/resting-body.ts`, which the

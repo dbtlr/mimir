@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MarkdownBody } from '../components/markdown-body';
@@ -212,5 +212,47 @@ describe('markdownBody', () => {
 
     render(<MarkdownBody>{SPECIMEN}</MarkdownBody>);
     expect(screen.getByRole('article').className).not.toMatch(/max-md:\[&_/);
+  });
+
+  it('sets footnotes apart under a visible label and draws the back-reference as text, never as an emoji', () => {
+    render(<MarkdownBody>{'- One\n- Two[^1]\n\n[^1]: A footnote.'}</MarkdownBody>);
+    const article = screen.getByRole('article');
+    const section = article.querySelector('section[data-footnotes]');
+    expect(section).not.toBeNull();
+    const label = within(section as HTMLElement).getByRole('heading', { name: 'Footnotes' });
+    // The label shows, as the section's small heading, rather than reading only to a screen reader.
+    expect(label).not.toHaveClass('sr-only');
+    expect(label).toHaveAttribute('data-footnote-label');
+    const back = within(section as HTMLElement).getByRole('link', { name: 'Back to reference 1' });
+    // "↩" (U+21A9) has an emoji form, and the console's fonts lack it, so a
+    // system draws it in colour; "↑" is in Instrument Sans and has none.
+    expect(back.textContent).toBe('\u2191');
+  });
+
+  it('numbers a footnote’s second back-reference, so each leads somewhere it names', () => {
+    render(<MarkdownBody>{'One[^1] and two[^1].\n\n[^1]: A footnote.'}</MarkdownBody>);
+    const section = screen.getByRole('article').querySelector('section[data-footnotes]');
+    const backs = within(section as HTMLElement).getAllByRole('link', {
+      name: /^Back to reference/,
+    });
+    expect(backs.map((back) => back.textContent)).toStrictEqual(['\u2191', '\u21912']);
+    expect(backs[1]?.querySelector('sup')?.textContent).toBe('2');
+  });
+
+  it('leaves a modified click on an in-document link to the browser, so it can open a new tab', () => {
+    render(<MarkdownBody>{'One[^1].\n\n[^1]: A footnote.'}</MarkdownBody>);
+    const reference = screen.getByRole('link', { name: '1' });
+    for (const modifier of [
+      { ctrlKey: true },
+      { metaKey: true },
+      { shiftKey: true },
+      { altKey: true },
+      { button: 1 },
+    ]) {
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true, ...modifier });
+      reference.dispatchEvent(click);
+      expect(click.defaultPrevented).toBe(false);
+    }
+    expect(fireEvent.click(reference)).toBe(false);
   });
 });

@@ -335,3 +335,33 @@ test.describe('the question sheet at 390', () => {
     expect(open.x + open.width).toBeLessThan(answer.x);
   });
 });
+
+test.describe('a footnote in the description', () => {
+  test('its reference scrolls the note into view in place, and its ↑ returns, with the drawer open', async ({
+    page,
+  }) => {
+    await openFeed(page);
+    const drawer = await openPreview(page, QUESTION);
+    const footer = drawer.locator('[data-slot="preview-footer"]');
+    const reference = drawer.locator('a[data-footnote-ref]');
+    const note = drawer.locator('[data-footnotes] li').first();
+    await expect(note).not.toBeInViewport();
+    const entries = await page.evaluate(() => history.length);
+
+    await reference.focus();
+    await page.keyboard.press('Enter');
+    await expect(note).toBeInViewport();
+    await expect(note).toBeFocused();
+    // In view above the pinned footer, not under it.
+    expect((await boxOf(note)).y).toBeLessThan((await boxOf(footer)).y);
+    // A history move closes the drawer, so following the note moves none.
+    expect(await page.evaluate(() => [location.hash, history.length])).toEqual(['', entries]);
+    await expect(drawer).toBeVisible();
+
+    await note.locator('a[data-footnote-backref]').press('Enter');
+    await expect(reference).toBeInViewport();
+    await expect(reference).toBeFocused();
+    expect(await page.evaluate(() => [location.hash, history.length])).toEqual(['', entries]);
+    await expect(drawer).toBeVisible();
+  });
+});
