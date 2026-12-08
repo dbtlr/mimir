@@ -131,6 +131,15 @@ Use roles, never raw hex. Dark is the default theme; light overrides the same
 tokens under `[data-theme='light']` (existing, `styles.css`). Contrast figures
 are measured against `well-850` / `well-900` / `well-950`.
 
+The root's `color-scheme` follows the theme: `dark` by default and `light`
+under `[data-theme='light']` (**adopted (MMR-948)**, `styles.css`). The parts
+the browser draws itself read it, not the tokens: a native control at rest (a
+date field and its picker button), autofill and spell-check surfaces, and a
+scrollbar where `scrollbar-color` is not honored. A native popup may still
+follow the system: Chromium's date calendar takes the OS scheme when it
+disagrees with the page's. The canvas behind an overscroll takes the body's `well-900` ground,
+not the scheme. No element sets its own `color-scheme`.
+
 | Role | Token | Dark | Light | Use |
 | --- | --- | --- | --- | --- |
 | Primary text | `ink-bright` | 15.1 / 15.9 / 16.3 | 15.8 / 13.6 / 14.9 | titles, control values, headings |

@@ -172,6 +172,17 @@ html {
 }
 
 /*
+ * What the browser draws itself follows `color-scheme`, not the tokens: native
+ * pickers, autofill and spell-check surfaces, and a scrollbar where
+ * `scrollbar-color` is not honored. The root states the theme's scheme and every element inherits it, so those parts
+ * draw dark in the dark theme and light in the light theme's block below
+ * (MMR-948).
+ */
+:root {
+  color-scheme: dark;
+}
+
+/*
  * The console holds its size under a finger, as an installed app does: a touch
  * pans and taps, and neither a pinch nor a double tap zooms the page. iOS
  * ignores the viewport tag's `user-scalable=no` for a pinch (`document.tsx`),
@@ -308,6 +319,9 @@ body {
  * marked DERIVED fill a Meridian spec gap and are flagged for the fidelity pass.
  */
 :root[data-theme='light'] {
+  /* browser-drawn parts (pickers, scrollbars) draw light (MMR-948) */
+  color-scheme: light;
+
   /* the well — page/panel depths (deepest → most raised) */
   --color-well-950: #f6f9fb;
   --color-well-900: #e9eff3; /* page */

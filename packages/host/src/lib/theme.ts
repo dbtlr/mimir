@@ -11,7 +11,9 @@
  * UI SDK's color-scheme preference is not used (MMR-739). It follows the OS and
  * stores a choice, but it does not set `<meta name=theme-color>`, which the top
  * bar's ground needs, and the first-paint script in `document.tsx` mirrors this
- * module's rules rather than the SDK's.
+ * module's rules rather than the SDK's. That preference decides who picks the
+ * theme; the CSS `color-scheme` property is separate and follows `data-theme`
+ * in `styles.css` (MMR-948), so the parts the browser draws match the theme.
  */
 import { WELL_950 } from './theme-colors';
 
