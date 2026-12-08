@@ -10,6 +10,7 @@ import { searchForWorkspaceRoot } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 import { buildPushWorker } from './scripts/push-worker.ts';
+import { APPLE_TOUCH_ICON, MANIFEST_ICONS } from './src/lib/app-icons.ts';
 import { WELL_900, WELL_950 } from './src/lib/theme-colors.ts';
 
 const HOST_ROOT = fileURLToPath(new URL('.', import.meta.url));
@@ -29,6 +30,9 @@ let pushWorkerFile: string | undefined;
 // VitePWA is a plugin factory, despite its third-party name.
 // oxlint-disable-next-line new-cap
 const pwaPlugins = VitePWA({
+  // The manifest's icons are precached with it; the iPhone icon is linked from
+  // the document instead, so it is listed here.
+  includeAssets: [APPLE_TOUCH_ICON.href.slice(1)],
   injectRegister: null,
   integration: {
     beforeBuildServiceWorker(options) {
@@ -44,15 +48,7 @@ const pwaPlugins = VitePWA({
     background_color: WELL_900.dark,
     description: 'Operator console — work state across every project',
     display: 'standalone',
-    icons: [
-      { purpose: 'any', sizes: 'any', src: '/icons/mimir.svg', type: 'image/svg+xml' },
-      {
-        purpose: 'maskable',
-        sizes: 'any',
-        src: '/icons/mimir-maskable.svg',
-        type: 'image/svg+xml',
-      },
-    ],
+    icons: MANIFEST_ICONS,
     name: 'Mimir',
     short_name: 'Mimir',
     theme_color: WELL_950.dark,

@@ -52,6 +52,10 @@ async function completeShell(): Promise<string> {
     'manifest.webmanifest',
     'icons/mimir.svg',
     'icons/mimir-maskable.svg',
+    'icons/mimir-apple-touch.png',
+    'icons/mimir-192.png',
+    'icons/mimir-512.png',
+    'icons/mimir-maskable-512.png',
     IMPORTED,
   ];
   await Promise.all(urls.map((url) => writeFile(resolve(root, url), 'asset')));
@@ -136,7 +140,18 @@ test('accepts the complete final public shell and its emitted files', async () =
   const urls = await assertPrecache(root);
   expect(urls).toContain('_shell.html');
   expect(urls).toContain(IMPORTED);
-  expect(urls).toHaveLength(8);
+  expect(urls).toHaveLength(12);
+});
+
+test.each([
+  ['iPhone Home Screen icon', 'icons/mimir-apple-touch.png'],
+  ['192 PNG icon', 'icons/mimir-192.png'],
+  ['512 PNG icon', 'icons/mimir-512.png'],
+  ['maskable 512 PNG icon', 'icons/mimir-maskable-512.png'],
+])('rejects a manifest that omits the %s (MMR-917)', async (label, url) => {
+  const root = await completeShell();
+  await editWorker(root, (worker) => worker.replace(`{url:"${url}",revision:"1"},`, ''));
+  await expect(assertPrecache(root)).rejects.toThrow(`precache manifest is missing ${label}`);
 });
 
 test('rejects a precached file absent from the final public output', async () => {
