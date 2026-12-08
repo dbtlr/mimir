@@ -1822,3 +1822,17 @@ where it sits in the console and where its rows lead.
 - **An unread brief is not a needs-you entry** (ADR 0048). The Inbox row's
   count is never the attention hue, and nothing in the inbox feeds the
   needs-you count, the top-bar alert, or the app badge.
+
+## Refinement (2026-12-08, MMR-915): a trailing slash drops once
+
+The router counts `/p/MMR/d3/` and `/p/MMR/d3` as one location, so a route's
+redirect between them only reloads the slashed address.
+
+- **The shell drops a trailing slash from any console address** by one
+  history replace, keeping the search and hash. Back skips the slashed entry,
+  and the Navigation drawer, which closes on a push, stays as it was.
+- **Canonical checks compare without the trailing slash.** A route that moves
+  another spelling to its canonical address (`/p/mmr/D003` to `/p/MMR/d3`)
+  ignores the slash, so a slashed canonical address renders without a
+  redirect, and a slashed misspelling opened by address moves in one
+  replace.
