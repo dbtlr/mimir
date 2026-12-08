@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 
 import { tasksQuery } from '../api/browse-queries';
 import { DEPEND_OFFLINE, useCreateNode, useDepend } from '../api/node-mutations';
-import type { CreateNodeInput, CreatedNode } from '../api/node-mutations';
+import type { CreateNodeInput } from '../api/node-mutations';
 import { usePromoteSeed } from '../api/seed-mutations';
 import type { PromoteSeedInput } from '../api/seed-mutations';
 import { projectsQuery, treeQuery } from '../api/shell-queries';
@@ -110,6 +110,8 @@ export type AuthoringSheetProps = {
  * Deps apply post-create (`/depend`) — accepted non-atomicity: on a depend
  * failure the node survives, the error toasts, and the sheet holds a
  * retry-deps posture pinned to the created node (never a duplicate create).
+ * Promote seed holds the same posture, pinned to the spawned task (never a
+ * second promote, MMR-946).
  * Each opening starts a fresh form (`useOpeningKey`).
  */
 export function AuthoringSheet(props: AuthoringSheetProps) {
@@ -141,11 +143,15 @@ function AuthoringForm({
   const [size, setSize] = useState<Size | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [createAnother, setCreateAnother] = useState(false);
-  // Partial-failure marker: the node a prior submit created whose depend
-  // failed — the next submit retries the attach instead of re-creating.
-  const [created, setCreated] = useState<CreatedNode | null>(null);
+  // Partial-failure marker: the id of the node a prior submit created (or the
+  // task a promote spawned) whose depend failed — the next submit retries the
+  // attach instead of creating or promoting again.
+  const [created, setCreated] = useState<string | null>(null);
   // The depend write refused because the browser was offline (not a server refusal).
   const [createdOffline, setCreatedOffline] = useState(false);
+  // Promote's folded Depends on group; the retry posture opens it, so Retry deps
+  // never writes dependencies the form is hiding.
+  const [depsOpen, setDepsOpen] = useState(false);
   // The offline wording follows the connection, so it never says offline once Retry deps can run.
   const online = useBrowserOnline();
   // Bumped by Create another's reset; the effect below focuses Title once the
@@ -282,10 +288,26 @@ function AuthoringForm({
   }
 
   // MMR-248 promote submit: one POST to the promote endpoint (never the create
-  // route). Success toasts the spawned task id, invalidates seeds + node keys via
-  // the hook, and the Form sheet closes; "& open" lands on the created task's page.
+  // route). A first attempt that succeeds toasts the spawned task id, invalidates
+  // seeds + node keys via the hook, and the Form sheet closes; a successful Retry
+  // deps closes it silently, as New task's does. "& open" lands on the spawned
+  // task's page only once its dependencies are attached.
   async function handlePromote(openAfter: boolean) {
     if (promote === undefined) {
+      return;
+    }
+    // A prior promote already spawned this task and only the depend failed —
+    // retry the attach against it; never promote again (a second spawned task).
+    if (created !== null) {
+      try {
+        await attachDeps(created);
+      } catch (error) {
+        // The hook is silenced in promote mode (MMR-273), so the retry toasts its
+        // cause here, as New task's Retry deps does through the hook.
+        toast.error(error instanceof Error ? error.message : String(error));
+        throw error;
+      }
+      finish(created, openAfter);
       return;
     }
     // A refusal is toasted by the hook and rejects, so the sheet stays, fields intact.
@@ -293,45 +315,71 @@ function AuthoringForm({
     const spawnedId = result.created;
     // The promote endpoint takes no deps, so declared blockers are chained onto
     // the spawned task (create's create-then-depend seam). A partial failure —
-    // task created, deps didn't attach — is surfaced honestly, the id still named.
-    let depsFailed = false;
-    if (spawnedId !== undefined && type === 'task' && deps.length > 0) {
+    // task created, deps didn't attach — keeps the sheet in the retry posture.
+    if (spawnedId !== undefined) {
       try {
-        await depend.mutateAsync({ id: spawnedId, on: deps.map((d) => d.id) });
-      } catch {
+        await attachDeps(spawnedId);
+      } catch (error) {
         // The hook is silenced in promote mode (MMR-273) — this recap is the
-        // only toast for the outcome.
-        depsFailed = true;
+        // only toast for the outcome, so it carries the cause, as New task's
+        // first failure does. Offline, the status line already says why.
+        const cause = error instanceof Error ? error.message : String(error);
+        const why = cause === DEPEND_OFFLINE ? '' : `: ${cause.replace(/\.$/, '')}`;
+        toast.error(
+          `Promoted ${promote.seedId} → ${spawnedId}, but its dependencies didn't attach${why}.`,
+        );
+        throw error;
       }
     }
-    if (depsFailed) {
-      toast.error(
-        `Promoted ${promote.seedId} → ${spawnedId}, but its dependencies didn't attach — add them on the task.`,
-      );
-    } else {
-      toast.success(
-        spawnedId !== undefined
-          ? `Promoted ${promote.seedId} → ${spawnedId}`
-          : `Promoted ${promote.seedId}`,
-      );
-    }
+    toast.success(
+      spawnedId !== undefined
+        ? `Promoted ${promote.seedId} → ${spawnedId}`
+        : `Promoted ${promote.seedId}`,
+    );
     if (openAfter && spawnedId !== undefined) {
       void navigate(nodeLink(spawnedId));
     }
   }
 
+  // The follow-on depend write for a node the commit has just saved. A failure
+  // leaves the sheet in the retry-deps posture pinned to that node (accepted
+  // non-atomicity) and rethrows, so the Form sheet stays open. An offline
+  // refusal (the write itself refuses, MMR-845) takes its reason into the status line.
+  async function attachDeps(nodeId: string) {
+    if (type !== 'task' || deps.length === 0) {
+      return;
+    }
+    try {
+      await depend.mutateAsync({ id: nodeId, on: deps.map((d) => d.id) });
+    } catch (error) {
+      setCreated(nodeId);
+      setCreatedOffline(error instanceof Error && error.message === DEPEND_OFFLINE);
+      setDepsOpen(true);
+      throw error;
+    }
+  }
+
+  // After a retry lands: leave the posture, then open the node when asked.
+  function finish(nodeId: string, openAfter: boolean) {
+    setCreated(null);
+    setCreatedOffline(false);
+    if (openAfter) {
+      void navigate(nodeLink(nodeId));
+    }
+  }
+
   // Footer labels — a helper each to keep the JSX free of nested ternaries.
   function openActionLabel(): string {
-    if (promote !== undefined) {
-      return 'Promote & open';
+    if (created !== null) {
+      return 'Retry deps & open';
     }
-    return created !== null ? 'Retry deps & open' : 'Create & open';
+    return promote !== undefined ? 'Promote & open' : 'Create & open';
   }
   function submitActionLabel(): string {
-    if (promote !== undefined) {
-      return 'Promote';
+    if (created !== null) {
+      return 'Retry deps';
     }
-    return created !== null ? 'Retry deps' : 'Create';
+    return promote !== undefined ? 'Promote' : 'Create';
   }
 
   function resetForNext() {
@@ -358,26 +406,12 @@ function AuthoringForm({
     // A prior submit already created this node and only the depend failed —
     // retry the attach against it; never re-create (a duplicate node). A
     // refused create is toasted by the hook and rejects: nothing was written.
-    const node = created ?? (await create.mutateAsync(buildInput()));
-    if (type === 'task' && deps.length > 0) {
-      try {
-        await depend.mutateAsync({ id: node.id, on: deps.map((d) => d.id) });
-      } catch (error) {
-        // Create landed, depend failed — accepted non-atomicity. The hook
-        // toasts the error (promote mode recaps it itself, above), and the
-        // sheet stays open in a retry-deps posture pinned to the created node
-        // (visible + linked below the fields). An offline refusal (the write
-        // itself refuses, MMR-845) takes its reason into the status line.
-        setCreated(node);
-        setCreatedOffline(error instanceof Error && error.message === DEPEND_OFFLINE);
-        throw error;
-      }
-    }
-    setCreated(null);
-    setCreatedOffline(false);
-    if (openAfter) {
-      void navigate(nodeLink(node.id));
-    } else if (createAnother) {
+    // A depend failure is toasted by the hook (promote mode recaps it itself,
+    // above), and the created node stays visible + linked below the fields.
+    const nodeId = created ?? (await create.mutateAsync(buildInput())).id;
+    await attachDeps(nodeId);
+    finish(nodeId, openAfter);
+    if (!openAfter && createAnother) {
       resetForNext();
     }
   }
@@ -518,7 +552,13 @@ function AuthoringForm({
         )}
         {type === 'task' && promote !== undefined && (
           // Promote seed folds Depends on, as the form folds Signals (DESIGN.md, New task).
-          <FormGroup title="Depends on" optional collapsible>
+          <FormGroup
+            title="Depends on"
+            optional
+            collapsible
+            open={depsOpen}
+            onOpenChange={setDepsOpen}
+          >
             <FormMultiRecordPicker
               label="Tasks"
               help={DEP_HELP}
@@ -557,9 +597,9 @@ function AuthoringForm({
             role="status"
             className={cn(BLOCK_PROPS.className, FIELD_SHELL, 'px-3 py-2 text-xs text-ink')}
           >
-            <RetryStatus id={created.id} refusedOffline={createdOffline} online={online} />{' '}
+            <RetryStatus id={created} refusedOffline={createdOffline} online={online} />{' '}
             <Link
-              {...nodeLink(created.id)}
+              {...nodeLink(created)}
               onClick={(e) => {
                 // A modified click opens a new tab; keep the retry posture here.
                 if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)) {
