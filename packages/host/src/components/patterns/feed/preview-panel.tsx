@@ -98,8 +98,8 @@ export type PreviewRecordRead = (blocks: (record: PreviewRecord) => ReactNode) =
 /**
  * What a preview shows (ADR 0019, MMR-720 and MMR-873 refinements), from the
  * feature: the card's status line and title, the reason the item is here in
- * complete sentences, optional text after it (a seed's, cut at a sentence's
- * end), a task's record, the facts that matter, the card's action, and where
+ * complete sentences, optional text after it (a seed's lede as the Engine
+ * gives it), a task's record, the facts that matter, the card's action, and where
  * Open leads.
  */
 export type Preview = {

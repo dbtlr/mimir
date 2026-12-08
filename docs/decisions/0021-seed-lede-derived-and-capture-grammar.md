@@ -111,3 +111,34 @@ the same derive-don't-store rule now serves node list rows.
   are read in one batch. A rejected read leaves those rows at `lede: null` and
   notes the fault on stderr; the list still returns
   ([ADR 0017](0017-runtime-data-tolerance.md)).
+
+## Refinement (2026-12-08, MMR-935): a long lede is cut at a sentence's end
+
+The lede's cut changes; its budget, its derivation at read time, and its
+readers do not. Text within the 240-character budget is returned whole, as
+before. Longer text is cut by two rules, in order:
+
+- **At a sentence's end.** The lede ends at its last whole sentence within
+  the budget, with no ellipsis, when that keeps at least 120 characters, half
+  the budget.
+- **At a word.** Otherwise the lede is cut at the last word boundary that
+  keeps the result within the budget, trailing ellipsis included, as before.
+
+The floor exists because seed text often opens with a short sentence of
+provenance ("Found by the MMR-675 review."). Cut there, a lede says where a
+seed came from and nothing of what it is. Below the floor the word cut fills
+the budget, and its ellipsis shows that more follows.
+
+A sentence ends at `.`, `?`, or `!`, with any closing quote or bracket, before
+whitespace. The rule errs towards refusing an end, because a refused end only
+moves the cut to an earlier sentence or to the word cut. `lastSentenceEnd` in
+`packages/core/src/seeds/lede.ts` lists what it refuses: a URL, a path, a
+decimal or a version number; an ellipsis; an abbreviation, an initial, or a
+numbered step; a `?` or `!`, or a closed quote or bracket, that the text
+continues after in lowercase; and any end inside a quotation or bracket that
+is still open.
+
+The rule serves every reader of the lede alike: the seed queue and the triage
+report, the Engine's seed reads, the opt-in `lede` on task list rows (the
+MMR-454 refinement above), and the console's seed preview. The console shows
+the lede the Engine gives and does not cut it again.
