@@ -101,7 +101,9 @@ const SIZE_CLASS = {
   // holds its layer, Chromium keeps the pixels it rastered mid-slide, so the
   // right drawer leaves stale marks in the viewport's last column and the
   // bottom sheet's hairlines spread over 2 to 3 rows. The slide composites
-  // without the hint.
+  // without the hint. The Content and Form sheets keep it: at rest after their
+  // slide they show no such marks in 24 captures (e2e/right-sheet-columns.test.ts,
+  // MMR-913).
   preview:
     'will-change-auto! ' +
     'data-[side=bottom]:max-h-[calc(var(--visual-viewport-height,100dvh)*0.88)] data-[side=bottom]:border-sheet-seam light:data-[side=bottom]:elevation-sheet-up ' +

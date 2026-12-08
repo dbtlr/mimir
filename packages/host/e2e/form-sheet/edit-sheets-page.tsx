@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import { ContainerEditSheet } from '../../src/components/container-edit-sheet';
 import { ProjectEditSheet } from '../../src/components/project-edit-sheet';
@@ -46,12 +47,44 @@ const TREE = engineTree({ id: 'MMR', status: 'in_progress', title: 'Mimir', type
 
 const close = () => undefined;
 
+/**
+ * `&closed`: the task edit sheet mounts closed and opens from Open the sheet,
+ * as a task's page opens it (e2e/right-sheet-columns.test.ts).
+ */
+const CLOSED = new URLSearchParams(globalThis.location.search).has('closed');
+
+/** The task edit sheet, mounted closed beside the button that opens it. */
+function ClosedTaskEditSheet() {
+  const [open, setOpen] = useState(false);
+  return (
+    <main className="p-4">
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        Open the sheet
+      </button>
+      <TaskEditSheet
+        open={open}
+        onClose={() => {
+          setOpen(false);
+        }}
+        node={TODO}
+        tree={TREE}
+      />
+    </main>
+  );
+}
+
 export type EditSheet = 'seed-filter' | 'task-edit' | 'container-edit' | 'project';
 
 /**
  * An edit sheet, open: the Seeds Filter, or a task's, phase's, or project's
- * edit sheet. The first three hold a `fit` Segmented track; the project's is
- * the short body the focus and style checks measure.
+ * edit sheet (the task's mounts closed under `&closed`). The first three hold
+ * a `fit` Segmented track; the project's is the short body the focus and style
+ * checks measure.
  */
 export function EditSheetsPage({ sheet }: { sheet: EditSheet }) {
   if (sheet === 'seed-filter') {
@@ -59,7 +92,12 @@ export function EditSheetsPage({ sheet }: { sheet: EditSheet }) {
   }
   return (
     <QueryClientProvider client={client}>
-      {sheet === 'task-edit' && <TaskEditSheet open onClose={close} node={TODO} tree={TREE} />}
+      {sheet === 'task-edit' &&
+        (CLOSED ? (
+          <ClosedTaskEditSheet />
+        ) : (
+          <TaskEditSheet open onClose={close} node={TODO} tree={TREE} />
+        ))}
       {sheet === 'container-edit' && (
         <ContainerEditSheet open onClose={close} node={PHASE} tree={TREE} />
       )}
