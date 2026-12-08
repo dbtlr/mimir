@@ -96,10 +96,27 @@ function TrailSeparator() {
 }
 
 /**
+ * How the project step gives way. While middle steps show, it holds: they give
+ * way and fold first. Beside the parent alone it truncates first: its basis is
+ * 120px, capped at its own width, so it starts at whichever is less, grows
+ * back toward its whole name while the line has room, and never shrinks below
+ * that start, leaving only the parent to shrink once it alone overflows. An
+ * expanded trail wraps, so the project truncates only when it alone overflows
+ * its line.
+ */
+function projectStep(middlesShown: boolean, expanded: boolean) {
+  if (expanded) {
+    return 'shrink';
+  }
+  return middlesShown ? 'shrink-0' : 'max-w-max shrink-0 grow basis-[120px]';
+}
+
+/**
  * The trail of ancestors, outermost first, in one dim line with no type labels.
  * On a phone the ones between the project and the parent fold into "…"; on
- * desktop they give way first, each to 120px, then fold. The parent keeps its
- * whole name until it alone overflows. "…" shows the folded ones.
+ * desktop they give way first, each to 120px, then fold. Beside the parent
+ * alone, the project truncates first, to 120px. The parent keeps its whole
+ * name until it alone overflows. "…" shows the folded ones.
  */
 function RecordTrail({ steps }: { steps: readonly TrailStep[] }) {
   const desktop = useMediaQuery(DRAWER_DESKTOP_QUERY);
@@ -117,7 +134,10 @@ function RecordTrail({ steps }: { steps: readonly TrailStep[] }) {
       aria-label="Ancestors"
       className={cn(
         'col-span-full mb-2 flex min-w-0 items-center gap-2 text-meta whitespace-nowrap text-ink-dim',
-        expanded && 'flex-wrap gap-y-1',
+        // A wrapped line sits a tap target's height below the last (20 of
+        // text and 24 of gap make 44; 36 from md), so each step's target is
+        // its own rather than overlapping the next line's.
+        expanded && 'flex-wrap gap-y-6 md:gap-y-4',
       )}
     >
       {shown.map((step, index) => {
@@ -146,7 +166,7 @@ function RecordTrail({ steps }: { steps: readonly TrailStep[] }) {
               data-middle={middle ? '' : undefined}
               className={cn(
                 TRAIL_LINK,
-                index === 0 && 'shrink-0',
+                index === 0 && projectStep(middles > 0 && !folded, expanded),
                 middle && 'shrink',
                 // A sliver of shrink would already ellipsize the parent, so it
                 // holds while a middle step can still give way.
