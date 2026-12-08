@@ -39,7 +39,7 @@ for (const theme of ['dark', 'light']) {
     test("the sheet's heading and rows share the 20 inset at 390", async ({ page }) => {
       await page.setViewportSize(PHONE);
       await page.goto(`${harness.origin}?form=action-menu-sheet&theme=${theme}`);
-      await page.getByRole('button', { name: 'More actions for SMK' }).click();
+      await page.getByRole('button', { exact: true, name: 'More actions for SMK' }).click();
       const sheet = page.getByRole('dialog', { name: 'Smoke' });
       await expect(sheet).toHaveAccessibleDescription('Project key SMK');
 
