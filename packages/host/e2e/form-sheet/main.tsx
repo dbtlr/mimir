@@ -7,7 +7,8 @@
 // preview-panel.test.ts, preview-drawer.test.ts, finished-row-wrap.test.ts, brief-reader.test.ts,
 // offline-demotion.test.ts, inbox-page.test.ts, record-trail.test.ts,
 // section-see-all.test.ts), loading lines on a card, a drawer, and Settings ›
-// Devices (skeleton-line.test.ts), the
+// Devices (skeleton-line.test.ts), the right sheets' last pixel column
+// (right-sheet-columns.test.ts), the
 // shell's phone touch targets (touch-targets.test.ts), the shell's frame under a
 // notched phone's safe-area insets (safe-area-insets.test.ts), the drawer's Jump to
 // (drawer-jump.test.ts), the body and label line heights (type-rhythm.test.ts), the
@@ -51,6 +52,7 @@ import { NowStopPage } from './now-stop-page';
 import { PreviewDrawerPage } from './preview-drawer-page';
 import { PreviewPanelPage } from './preview-panel-page';
 import { RecordTrailPage } from './record-trail-page';
+import { RightSheetsPage } from './right-sheets-page';
 import { SectionDoorsPage } from './section-doors-page';
 import { SelectedCardPage } from './selected-card-page';
 import { ShellFramePage } from './shell-frame-page';
@@ -139,6 +141,9 @@ function Harness() {
   }
   if (form === 'invalid-edges') {
     return <InvalidEdgesPage />;
+  }
+  if (form === 'content-prose' || form === 'content-rows' || form === 'form-long') {
+    return <RightSheetsPage sheet={form} />;
   }
   if (form === 'skeleton-line') {
     return <SkeletonLinePage />;
