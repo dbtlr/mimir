@@ -1,11 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 
-import { deriveLede, SEED_LEDE_BUDGET } from './lede';
+import { deriveLede, SEED_LEDE_BUDGET, SEED_LEDE_SENTENCE_FLOOR } from './lede';
 
 /**
  * The seed lede derivation (MMR-263) — a pure, bounded read-time projection of a
  * seed's `## Seed Description` prose. Nothing here touches the vault.
  */
+/** `n` capitalized words, so a sentence end before them is not read as an abbreviation. */
+const filler = (n: number) => Array.from({ length: n }, () => 'Word').join(' ');
+
 describe('deriveLede', () => {
   test('null / empty / whitespace-only description → no lede', () => {
     expect(deriveLede(null)).toBeNull();
@@ -112,5 +115,173 @@ describe('deriveLede', () => {
     expect(plain[text.length]).toBe(' ');
     // The markup is projected away before the cut, so the prose fills the budget to within a word.
     expect(text.length).toBeGreaterThan(SEED_LEDE_BUDGET - 1 - 'lorem '.length);
+  });
+
+  // MMR-935: a lede the Engine cuts ends at a sentence's end (ADR 0019's MMR-935
+  // refinement), with no ellipsis, when that keeps at least the floor; otherwise
+  // the word cut, with its ellipsis, fills the budget.
+  describe('cut at a sentence end', () => {
+    // One whole sentence a little past the floor, so each case below turns on
+    // what follows it.
+    const opening = `${Array.from({ length: 31 }, () => 'Word').join(' ')}.`;
+
+    test('the opening sentence clears the floor and leaves room in the budget', () => {
+      expect(opening.length).toBeGreaterThanOrEqual(SEED_LEDE_SENTENCE_FLOOR);
+      expect(opening.length).toBeLessThan(SEED_LEDE_BUDGET - 60);
+    });
+
+    test.each([
+      ['a second whole sentence within the budget', 'Second one here.'],
+      ['a question mark and an exclamation mark', 'Why now? Because it is ready!'],
+      ['a closing quote or bracket with its sentence end', 'He said "stop." Then (we agreed.)'],
+      ['a period after an ordinary word, whatever follows', 'deriveLede returns text.'],
+      ['a dotted initialism before a capital', 'Released in the U.S.'],
+      ['a unit before a capital', 'The lock wait takes about 40 ms.'],
+      ['a question mark after a counting abbreviation', 'Is it no?'],
+    ])('%s ends the lede', (_name, sentences) => {
+      expect(deriveLede(`${opening} ${sentences} ${filler(80)}`)).toBe(`${opening} ${sentences}`);
+    });
+
+    // Each of these reads as mid-sentence, so the end is refused and the lede
+    // falls back to the sentence before it.
+    test.each([
+      [
+        'a URL, a path, a decimal and a version number',
+        'See https://example.com/a.b and src/a.ts at v1.2.3 or 3.5',
+      ],
+      ['an ellipsis inside the text', 'And then... maybe more'],
+      [
+        'an abbreviation before a lowercase word or a digit',
+        'Use a cache, e.g. redis, etc. and 2 more, approx. 5 of them',
+      ],
+      ['a title abbreviation before a capital', 'Ask Dr. Smith and Mr. Jones about it'],
+      ['an abbreviation after an opening bracket', 'Use a cache (e.g. Redis) for the hot path'],
+      ['an abbreviation after an opening quote', 'Ask "Dr. Smith" about the plan'],
+      ['a dotted initialism before a lowercase word', 'Meet at 3.30 p.m. tomorrow in the room'],
+      ['a numbered step', 'Steps: 1. Build it 2. Ship it'],
+      ['a question mark the text continues after', 'It might work (maybe?) but needs proof'],
+      ['an exclamation mark the text continues after', 'Yahoo! and friends agree on this'],
+      ['initials', 'The book by J. R. R. Tolkien is long'],
+      [
+        'a quoted sentence inside a longer one',
+        "The bar reads 'Confirming changes nothing.' with the ids in sans",
+      ],
+    ])('%s is not a sentence end', (_name, middle) => {
+      expect(deriveLede(`${opening} ${middle} ${filler(80)}`)).toBe(opening);
+    });
+
+    // An end inside a quotation or bracket that is still open closes a sentence
+    // of the quoted text, not the sentence that holds it.
+    test.each([
+      [
+        'a quotation of two sentences inside a longer one',
+        "The bar reads 'Confirming changes nothing. MMR-3 stays as built.' with the ids in sans",
+      ],
+      [
+        'a quotation that holds an apostrophe',
+        "The note says 'The PR's panel seats two. They rate it.' and more follows",
+      ],
+      [
+        'a second quotation after a closed one',
+        "It says 'Cases run.' and 'State lives under .dev/sandboxes/<id>. Each has one.' there",
+      ],
+      ['a curly quotation', 'The label reads “Nothing changes. It stays.” in the bar'],
+      ['a curly single quotation', 'The label reads ‘Nothing changes. It stays.’ in the bar'],
+      ['a guillemet quotation', 'The label reads «Nothing changes. It stays.» in the bar'],
+      ['an open bracket', 'The seat found it (the cue is faint. The head has none) in dark'],
+      ['an open square bracket', 'The seat found it [the cue is faint. The head has none] in dark'],
+    ])('%s holds no sentence end', (_name, middle) => {
+      expect(deriveLede(`${opening} ${middle} ${filler(80)}`)).toBe(opening);
+    });
+
+    test.each([
+      ['a sentence after a closed bracket', '(We agreed. Then left.) More came.'],
+      ['an apostrophe and a plural possessive', "The PR's head moved. The seats' rule held."],
+      ['an apostrophe with no quote mark after it', "The PR's head moved. It held."],
+      ['an inch mark', 'A 5" screen fits. It works.'],
+    ])('%s still ends the lede', (_name, sentences) => {
+      expect(deriveLede(`${opening} ${sentences} ${filler(80)}`)).toBe(`${opening} ${sentences}`);
+    });
+
+    test.each(['mr', 'mrs', 'dr', 'prof', 'st', 'vs', 'e.g', 'i.e', 'cf'])(
+      'the abbreviation %s. never ends a sentence',
+      (abbreviation) => {
+        expect(deriveLede(`${opening} See ${abbreviation}. Smith on it ${filler(80)}`)).toBe(
+          opening,
+        );
+      },
+    );
+
+    test.each(['etc', 'approx', 'fig', 'no', 'inc', 'ltd'])(
+      'the abbreviation %s. does not end a sentence before a digit or a lowercase word',
+      (abbreviation) => {
+        expect(deriveLede(`${opening} Count ${abbreviation}. 5 of them ${filler(80)}`)).toBe(
+          opening,
+        );
+        expect(deriveLede(`${opening} Count ${abbreviation}. and more ${filler(80)}`)).toBe(
+          opening,
+        );
+        expect(deriveLede(`${opening} Count ${abbreviation}. Then stop. ${filler(80)}`)).toBe(
+          `${opening} Count ${abbreviation}. Then stop.`,
+        );
+      },
+    );
+
+    test.each([')', ']', '"', "'", '”', '’', '»'])(
+      'the closer %s stays with the sentence end before it',
+      (closer) => {
+        expect(deriveLede(`${opening} He left.${closer} ${filler(80)}`)).toBe(
+          `${opening} He left.${closer}`,
+        );
+      },
+    );
+
+    test('a sentence end below the floor gives way to the word cut, which fills the budget', () => {
+      const lede = deriveLede(`Found by the review. ${filler(80)}`) ?? '';
+      expect(lede.endsWith('…')).toBe(true);
+      expect(lede.startsWith('Found by the review. Word')).toBe(true);
+      expect(lede.length).toBeGreaterThan(SEED_LEDE_BUDGET - 'Word '.length - 1);
+      expect(lede.length).toBeLessThanOrEqual(SEED_LEDE_BUDGET);
+    });
+
+    test('a sentence end exactly at the floor is kept, and one character short of it is not', () => {
+      const atFloor = `${'a'.repeat(SEED_LEDE_SENTENCE_FLOOR - 1)}.`;
+      expect(deriveLede(`${atFloor} ${filler(80)}`)).toBe(atFloor);
+      const short = `${'a'.repeat(SEED_LEDE_SENTENCE_FLOOR - 2)}.`;
+      expect((deriveLede(`${short} ${filler(80)}`) ?? '').endsWith('…')).toBe(true);
+    });
+
+    test('an authored ellipsis within the budget is unchanged', () => {
+      const authored = 'Maybe revisit the retry budget once the queue settles…';
+      expect(deriveLede(authored)).toBe(authored);
+    });
+
+    test('text within the budget is unchanged, even with several sentences', () => {
+      const text = 'One. Two? Three! And a trailing fragment';
+      expect(deriveLede(text)).toBe(text);
+    });
+
+    test('a sentence ending exactly at the budget is kept whole', () => {
+      const first = `${'a'.repeat(SEED_LEDE_BUDGET - 1)}.`;
+      expect(deriveLede(`${first} next`)).toBe(first);
+    });
+
+    test('a sentence ending one character past the budget does not fit', () => {
+      const first = `${'a'.repeat(SEED_LEDE_BUDGET)}.`;
+      const lede = deriveLede(`${first} next`) ?? '';
+      expect(lede.endsWith('…')).toBe(true);
+      expect(lede.length).toBeLessThanOrEqual(SEED_LEDE_BUDGET);
+    });
+
+    test('a period at the budget edge with no whitespace after it is not a sentence end', () => {
+      const text = `${'a'.repeat(SEED_LEDE_BUDGET - 1)}.b more`;
+      expect((deriveLede(text) ?? '').endsWith('…')).toBe(true);
+    });
+
+    test('with no whole sentence in the budget it falls back to the word cut with an ellipsis', () => {
+      const lede = deriveLede(`${filler(80)}. Tail sentence.`) ?? '';
+      expect(lede.endsWith('…')).toBe(true);
+      expect(lede.length).toBeLessThanOrEqual(SEED_LEDE_BUDGET);
+    });
   });
 });

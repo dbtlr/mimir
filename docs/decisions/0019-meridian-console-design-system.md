@@ -1793,7 +1793,9 @@ Open navigates to the record's page.
   sentences, then the facts as a definition list. A task's reason says what
   it waits on ("Needs an answer before it can start.", then the question). A
   seed's reason is its card's detail sentence, followed by its text in 14px
-  `ink`, cut at the end of a sentence. A decision bundle's reason is "This
+  `ink`, cut at the end of a sentence. (2026-12-08, MMR-935: the Engine makes
+  the cut, and it falls back to a word with an ellipsis; see the MMR-935
+  refinement below.) A decision bundle's reason is "This
   delivery has N provisional decisions." (for a project's decisions without
   a delivery, "This project has N provisional decisions without a
   delivery."); its facts name the affected tasks, and the delivery or
@@ -3870,3 +3872,21 @@ pattern. ADR 0040's MMR-870 refinement holds what Start sends;
 - **At 390 × 844 the 1,200-character prompt and every setting can be
   reviewed above the pinned commit** by scrolling the body; System's value
   is mono at both widths.
+
+## Refinement (2026-12-08, MMR-935): a preview's text is the Engine's lede
+
+The MMR-720 refinement says a seed's preview text is cut at the end of a
+sentence, never mid-sentence. The console could not keep that rule alone: it
+receives the lede already cut, and cannot tell a lede the Engine cut from one
+its author ended with an ellipsis.
+
+- **The Engine makes the cut.** The preview shows the stored lede as the
+  Engine derives it ([ADR 0021](0021-seed-lede-derived-and-capture-grammar.md),
+  MMR-935 refinement), and the console does not cut it again.
+- **At a sentence's end, without an ellipsis,** when the last whole sentence
+  within the 240-character budget keeps at least 120 characters.
+- **At a word, with an ellipsis,** otherwise: when no whole sentence fits, or
+  when the sentence cut would leave only a short opening line. The ellipsis
+  is the sign that the text runs on, so this case is mid-sentence by design.
+
+`packages/host/DESIGN.md`'s "Text after the reason" row says the same.
