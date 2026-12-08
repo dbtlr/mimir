@@ -6,6 +6,7 @@ import { browserTimeZone } from '../api/queries';
 import { dayAndTime } from '../lib/day-folds';
 import { visibleGrooming } from '../lib/grooming';
 import { externalRefText } from '../lib/links';
+import { trimBlankLines } from '../lib/preview-text';
 import { projectKeyOf } from '../lib/project-key';
 import { absoluteTime, ago } from '../lib/time';
 import type { HistoryEntry, NodeAnnotation } from '../lib/timeline';
@@ -237,9 +238,13 @@ function Relations({
   );
 }
 
-/** A task's description at reading width, or "No description." (the Work tab and the edit sheet's Preview). */
+/**
+ * A task's description at reading width, or "No description." (the Work tab
+ * and the edit sheet's Preview). Only blank lines go from its front, so an
+ * indented code block that leads it stays code, as in a preview's About.
+ */
 export function TaskDescription({ text }: { text: string }) {
-  const description = text.trim();
+  const description = trimBlankLines(text);
   return description === '' ? (
     <p className="text-body leading-[23px] text-ink">No description.</p>
   ) : (

@@ -169,8 +169,9 @@ function transitionDetail({
 }
 
 /**
- * About this task: the summary, the description's first paragraph, and the
- * rest it opens. The kit builds its samples' About blocks with it too.
+ * About this task: the summary, the description's opening (its first
+ * paragraph), and the rest it opens; a description that holds a definition
+ * shows whole, with no rest (`splitDescription`). The kit builds its samples' About blocks with it too.
  */
 export function aboutOf({
   summary: given,

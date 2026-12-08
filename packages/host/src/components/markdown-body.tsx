@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { CSSProperties, ComponentProps } from 'react';
+import type { CSSProperties, ComponentProps, MouseEvent } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
@@ -8,6 +8,7 @@ import { cn } from '../lib/cn';
 import { isExternalHref } from '../lib/links';
 import { clampFit } from '../lib/markdown-clamp';
 import type { ClampBox } from '../lib/markdown-clamp';
+import { isPlainClick } from '../lib/plain-click';
 
 /**
  * Two code treatments, one rule (ADR 0019 §7 rule 4 and its MMR-445
@@ -66,9 +67,12 @@ const INK_PROSE = cn(
 /**
  * Body headings sit in a modest ladder below the host's own title, sized in
  * `em` so they follow the text scale: h3 1.2em bold → h4 1.1em → h5 body size
- * → h6 a small dim label. Even the largest (~16px at the default scale) stays
- * under the 17px record title. Margins are em too, so a heading's spacing
- * tracks its size.
+ * → h6 a small dim label. At the default and body sizes the largest (~16px
+ * and ~17px) stays under the record title. In a preview's lead (16px) an h3
+ * sets ~19px and an h4 ~18px at every width, above the preview panel's 17px
+ * title, since only a caller that passes `phoneHeadingSteps` holds them at
+ * 16px below 768. Margins are em too, so a
+ * heading's spacing tracks its size.
  */
 const HEADING_PROSE = cn(
   '[&_:is(h3,h4,h5,h6)]:leading-snug [&_:is(h3,h4,h5,h6)]:mt-[1.5em] [&_:is(h3,h4,h5,h6)]:mb-[0.5em]',
@@ -138,6 +142,48 @@ const BLOCK_PROSE = cn(
 );
 
 /**
+ * GFM footnotes close the body as their own section, so the list never reads
+ * as part of the last block above it: a `line` hairline 24 below that block,
+ * then the "Footnotes" label 16 under it in the small heading's voice (13 / 20,
+ * 600, `ink-dim`), and the notes 8 below the label (the list's 4 and its
+ * first item's 4). A note followed to by its reference rests clear of a footer
+ * below it (its scroll margin) and, taking focus, draws the console's ring.
+ */
+const FOOTNOTE_PROSE = cn(
+  '[&_[data-footnotes]]:mt-6 [&_[data-footnotes]]:border-t [&_[data-footnotes]]:border-line [&_[data-footnotes]]:pt-4',
+  '[&_[data-footnote-label]]:my-0 [&_[data-footnote-label]]:text-meta [&_[data-footnote-label]]:leading-5 [&_[data-footnote-label]]:font-semibold',
+  '[&_[data-footnote-label]]:tracking-normal [&_[data-footnote-label]]:text-ink-dim',
+  '[&_[data-footnotes]>ol]:mt-1',
+  '[&_[data-footnotes]_li]:scroll-mb-10 [&_[data-footnotes]_li]:rounded [&_[data-footnotes]_li:focus-visible]:outline-2 [&_[data-footnotes]_li:focus-visible]:outline-offset-2 [&_[data-footnotes]_li:focus-visible]:outline-accent',
+);
+
+/**
+ * Footnotes as remark-rehype builds them: the label shows (its default is
+ * screen-reader only) and carries `data-footnote-label` for FOOTNOTE_PROSE,
+ * and the back-reference is "↑" (U+2191), which Instrument Sans draws, rather
+ * than the default "↩" (U+21A9): the console's fonts lack that one, so a
+ * system draws it from a colour emoji font, even with VS15 asking for text.
+ */
+const REHYPE_OPTIONS = {
+  // A footnote cited more than once keeps the default's superscript count on
+  // its later back-references, so each names where it leads.
+  footnoteBackContent: (_referenceIndex: number, rereferenceIndex: number) => [
+    { type: 'text' as const, value: '\u2191' },
+    ...(rereferenceIndex > 1
+      ? [
+          {
+            children: [{ type: 'text' as const, value: String(rereferenceIndex) }],
+            properties: {},
+            tagName: 'sup',
+            type: 'element' as const,
+          },
+        ]
+      : []),
+  ],
+  footnoteLabelProperties: { dataFootnoteLabel: '' },
+};
+
+/**
  * Bodies are user markdown: an unmapped `#`/`##` would render a literal h1/h2
  * that outranks the host surface's own h2 title in the heading outline. Body
  * headings are demoted to start below it (h1→h3, capped at h6), and
@@ -183,21 +229,69 @@ function ImageLink({ src, alt, tabIndex }: ComponentProps<'img'>) {
 }
 
 /**
+ * Follows an in-document link (`#…`: a footnote reference, its ↑, a link to a
+ * heading) in place: its target scrolls into view within the nearest scroller
+ * and takes focus, and the browser's own jump, which moves through history
+ * and so closes an open preview or drawer, never runs. The target is looked
+ * up in the link's own body first, since a preview can show a description
+ * the page under it shows too. A modified or middle click stays the
+ * browser's, so it can open the link in a new tab.
+ */
+function followInPage(event: MouseEvent<HTMLAnchorElement>): void {
+  const link = event.currentTarget;
+  const href = link.getAttribute('href') ?? '';
+  if (!href.startsWith('#') || event.defaultPrevented || !isPlainClick(event)) {
+    return;
+  }
+  event.preventDefault();
+  let id = href.slice(1);
+  try {
+    id = decodeURIComponent(id);
+  } catch {
+    // A malformed escape names the target as written.
+  }
+  if (id === '') {
+    return;
+  }
+  const selector = `#${CSS.escape(id)}`;
+  const target =
+    link.closest('article')?.querySelector<HTMLElement>(selector) ??
+    link.ownerDocument.querySelector<HTMLElement>(selector);
+  if (target === null) {
+    return;
+  }
+  target.scrollIntoView({ block: 'nearest' });
+  if (!target.matches('a[href], button, input, select, textarea, [tabindex]')) {
+    // A footnote's item takes focus from script only, so the next Tab starts there.
+    target.tabIndex = -1;
+  }
+  target.focus({ preventScroll: true });
+}
+
+/**
  * A link: an external http(s) one opens in a new tab so reading a record never
- * navigates away from the console; relative, anchor, and other-scheme links keep
- * the browser's default.
+ * navigates away from the console; an in-document one scrolls to its target
+ * in place (`followInPage`); relative and other-scheme links keep the
+ * browser's default.
  */
 function MarkdownLink({
   node: _node,
   children,
+  href,
+  onClick,
   ...props
 }: ComponentProps<'a'> & { node?: unknown }) {
-  const external = isExternalHref(props.href);
+  const external = isExternalHref(href);
   return (
     <a
       {...props}
+      href={href}
       target={external ? '_blank' : props.target}
       rel={external ? 'noopener noreferrer' : props.rel}
+      onClick={(event) => {
+        onClick?.(event);
+        followInPage(event);
+      }}
     >
       {children}
     </a>
@@ -454,6 +548,7 @@ export function MarkdownBody({
         HEADING_PROSE,
         phoneHeadingSteps && PHONE_HEADING_STEPS,
         BLOCK_PROSE,
+        FOOTNOTE_PROSE,
         SIZE_PROSE[size],
         INK_PROSE,
         size === 'lead' && LEAD_INK,
@@ -467,6 +562,7 @@ export function MarkdownBody({
     >
       <ReactMarkdown
         remarkPlugins={breaks ? [remarkGfm, remarkBreaks] : [remarkGfm]}
+        remarkRehypeOptions={REHYPE_OPTIONS}
         components={images ? DOCUMENT_COMPONENTS : bodyComponents}
       >
         {children}

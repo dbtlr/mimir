@@ -52,6 +52,21 @@ const LONG_DESCRIPTION = [
 ].join('\n\n');
 
 /**
+ * A description whose footnote sits below the drawer's fold: a reference in
+ * its first paragraph, then paragraphs enough to push the note past the
+ * drawer's height at 1280 x 900 (e2e/preview-record.test.ts).
+ */
+const FOOTNOTED_DESCRIPTION = [
+  'The access profile warnings are logged when a config is loaded for use.[^1]',
+  ...Array.from(
+    { length: 12 },
+    (_, index) =>
+      `Paragraph ${String(index + 2)} says which read logs the warning again, and which write leaves it quiet.`,
+  ),
+  '[^1]: Each read and write of the management config loads it again.',
+].join('\n\n');
+
+/**
  * The task records the page's cache holds, so their previews read them at
  * once: MMR-10 with a long note leading, more than four updates (one a note
  * too long for its line), a summary, and a long description; MMR-12 a
@@ -96,7 +111,7 @@ const RECORDS = [
   {
     node: engineTask({
       createdAt: minutesAgo(11 * 60),
-      description: 'The access profile warnings are logged when a config is loaded for use.',
+      description: FOOTNOTED_DESCRIPTION,
       id: 'MMR-12',
       status: 'ready',
       title: 'Access profile log lines repeat on management config reads and writes',

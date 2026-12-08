@@ -8,6 +8,7 @@ import { treeQuery } from '../api/shell-queries';
 import { reviewQuery, needsYouId, needsYouTitle, needsYouLabel } from '../api/view-queries';
 import type { NeedsYouMember, NeedsYouTask, ReviewReport } from '../api/view-queries';
 import { cn } from '../lib/cn';
+import { trimBlankLines } from '../lib/preview-text';
 import { projectKeyOf } from '../lib/project-key';
 import { nodeLink } from '../lib/record-url';
 import type { RowFocusHandoff } from '../lib/use-row-focus-handoff';
@@ -245,7 +246,7 @@ function FocusCard({
     }
   }, []);
 
-  const description = node.data?.description?.trim();
+  const description = trimBlankLines(node.data?.description ?? '');
   const holdReason = row.reason === 'blocked' ? row.task.holdReason?.trim() : undefined;
   return (
     <section
