@@ -1,4 +1,4 @@
-import type { AnnotationView, HistoryEntry } from '@mimir/contract';
+import type { AnnotationView, ExecutionHandles, HistoryEntry } from '@mimir/contract';
 
 import type { BodySections, BodySectionStore, NextFacet } from '../body-sections/store';
 import { inLists } from './batch';
@@ -101,6 +101,66 @@ async function annotationsInto(
   }
 }
 
+/**
+ * The transitions that clear a task's run handles and record what they cleared
+ * (ADR 0026 Decision 3): `done` (a delivery `land` completes through the same
+ * path), `abandon`, and a release to `todo` (`unqueue`, a delivery's release
+ * of a worked member) on the lifecycle; `park` and `block` on the hold. Every
+ * other row that carries handles records ones it set: a claim (`start`,
+ * `queue`) and an `update`'s assignment row.
+ */
+const CLEARING_LIFECYCLES = ['done', 'abandoned', 'todo'];
+const CLEARING_HOLDS = ['parked', 'blocked'];
+
+/**
+ * Each node's last run (MMR-945): the handles on its latest transition that
+ * cleared any ({@link CLEARING_LIFECYCLES}, {@link CLEARING_HOLDS}), one query
+ * per `IN`-list chunk. The inner select takes each node's highest such id off
+ * `idx_transition_node`, so the cost grows with the named nodes' own
+ * histories, and only those rows come back. A row that set handles never
+ * counts: a claim echoes what the task carried once claimed, which a later
+ * `update` may have cleared, and an `update` after `done` is not the run. A
+ * node no row cleared handles for is absent.
+ */
+async function lastRunByStem(
+  ex: Executor,
+  dialect: StoreDialect,
+  stems: readonly string[],
+): Promise<Map<string, ExecutionHandles>> {
+  const out = new Map<string, ExecutionHandles>();
+  // Each stem binds twice: in the outer filter and in the inner select.
+  for (const chunk of inLists(stems, dialect.maxParameters, 2)) {
+    const rows = await ex
+      .selectFrom('transition_log')
+      .select(['node_id', 'handles'])
+      .where('node_id', 'in', chunk)
+      .where('id', 'in', (eb) =>
+        eb
+          .selectFrom('transition_log')
+          .select((inner) => inner.fn.max('id').as('id'))
+          .where('node_id', 'in', chunk)
+          .where('handles', 'is not', null)
+          .where((inner) =>
+            inner.or([
+              inner.and([
+                inner('kind', '=', 'lifecycle'),
+                inner('to_value', 'in', CLEARING_LIFECYCLES),
+              ]),
+              inner.and([inner('kind', '=', 'hold'), inner('to_value', 'in', CLEARING_HOLDS)]),
+            ]),
+          )
+          .groupBy('node_id'),
+      )
+      .execute();
+    for (const row of rows) {
+      if (row.node_id !== null && row.handles !== null) {
+        out.set(row.node_id, dialect.codecs.json.decode(row.handles));
+      }
+    }
+  }
+  return out;
+}
+
 /** The `## History` rows of many nodes and projects, keyed by stem, in log order. */
 async function historyByStem(
   ex: Executor,
@@ -169,6 +229,14 @@ export function createSqlBodySectionStore(ex: Executor, dialect: StoreDialect): 
       want.history === true
         ? await historyByStem(ex, dialect, present)
         : new Map<string, HistoryEntry[]>();
+    const lastRuns =
+      want.lastRun === true
+        ? await lastRunByStem(
+            ex,
+            dialect,
+            present.filter((stem) => owners.nodes.has(stem)),
+          )
+        : new Map<string, ExecutionHandles>();
     for (const stem of present) {
       const row = owners.nodes.get(stem) ?? owners.projects.get(stem);
       if (row === undefined) {
@@ -186,6 +254,9 @@ export function createSqlBodySectionStore(ex: Executor, dialect: StoreDialect): 
       }
       if (want.history === true) {
         sections.history = history.get(stem) ?? [];
+      }
+      if (want.lastRun === true) {
+        sections.lastRun = lastRuns.get(stem) ?? null;
       }
       out.set(stem, sections);
     }

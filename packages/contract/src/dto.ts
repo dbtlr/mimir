@@ -479,6 +479,15 @@ export type NodeView = {
   annotations?: AnnotationView[];
   artifacts?: ArtifactView[];
   history?: HistoryEntry[];
+  /**
+   * The last run of a done or abandoned task (MMR-945): the run handles the
+   * transition that cleared them recorded, since `done`, `abandon`, `park`,
+   * `block`, and a release to `todo` clear the live handles (ADR 0026
+   * Decision 3). The latest such row counts; a row that set handles (`start`,
+   * `queue`, an `update`) never does. `null` when no row cleared any. Set on done and abandoned tasks only, by the `lastRun`
+   * facet; every other node carries no key.
+   */
+  lastRun?: ExecutionHandles | null;
   tags?: TagView[];
   children?: NodeRef[];
   distribution?: Distribution;
@@ -973,6 +982,7 @@ export const FACET_NAMES = [
   'annotations',
   'artifacts',
   'history',
+  'lastRun',
   'tags',
   'children',
   'distribution',

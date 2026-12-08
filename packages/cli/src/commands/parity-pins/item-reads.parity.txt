@@ -551,7 +551,7 @@ exit 2
 | {
 |   "code": "usage",
 |   "hints": [
-|     "columns: deps, description, next, annotations, artifacts, history, tags, children, distribution, leafCounts, artifactCount, seedCounts, verdicts, home, lede, abandonReason, content"
+|     "columns: deps, description, next, annotations, artifacts, history, lastRun, tags, children, distribution, leafCounts, artifactCount, seedCounts, verdicts, home, lede, abandonReason, content"
 |   ],
 |   "message": "unknown column: items"
 | }

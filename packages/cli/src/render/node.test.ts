@@ -84,3 +84,23 @@ describe('tally facets (MMR-920)', () => {
     expect(lines.filter((line) => line.includes('tabbed'))).toHaveLength(1);
   });
 });
+
+describe('last run facet (MMR-945)', () => {
+  const done = {
+    id: 'MMR-9',
+    lastRun: { branch: 'fix/the-bug', session: 'main-session', worker_session: 'worker' },
+    status: 'done',
+    title: 'Fix the bug',
+    type: 'task',
+  } as unknown as NodeView;
+
+  test('records prints the last run as the handles its clearing transition recorded', () => {
+    expect(renderRecords(done, plain)).toContain(
+      'last run  branch=fix/the-bug · session=main-session · worker_session=worker',
+    );
+  });
+
+  test('records prints no row for a finished task that never ran', () => {
+    expect(renderRecords({ ...done, lastRun: null }, plain)).not.toContain('last run');
+  });
+});

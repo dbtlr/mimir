@@ -159,7 +159,10 @@ describe('task page (MMR-449)', () => {
     expect(screen.getByText('bun:sqlite')).toBeDefined();
     // The server function mocks ignore facets, so the request is checked here.
     expect(getNode).toHaveBeenCalledWith({
-      data: expect.objectContaining({ facets: expect.arrayContaining(['deps']), id: 'MMR-417' }),
+      data: expect.objectContaining({
+        facets: expect.arrayContaining(['deps', 'lastRun']),
+        id: 'MMR-417',
+      }),
     });
     await waitFor(() => {
       expect(scratchList).toHaveBeenCalledWith({ data: { project: 'MMR' } });
@@ -1341,6 +1344,66 @@ describe('task page Details (MMR-728)', () => {
     expect(within(run).getByText('Worker')).toBeDefined();
     await within(run).findByText('Push click handler');
     expect(within(run).queryByText('Unrelated episode')).toBeNull();
+  });
+
+  it.each([
+    ['done', 'done'],
+    ['abandoned', 'abandoned'],
+  ] as const)(
+    'shows the last run of a task that is %s, whose live handles were cleared',
+    async (lifecycle, status) => {
+      const { panel } = await openTask(
+        engineTask({
+          id: 'MMR-60',
+          lastRun: {
+            branch: 'feat/mmr-60-sqlite',
+            harness: 'claude-code',
+            host: 'asgard',
+            session: '5c2e9f10',
+            worker_harness: 'codex',
+            worker_session: 'c41e02b9',
+          },
+          lifecycle,
+          status,
+        }),
+        {},
+        'details',
+      );
+
+      const run = within(panel).getByRole('region', { name: 'Run' });
+      for (const fact of ['claude-code', '5c2e9f10', 'codex', 'c41e02b9', 'asgard']) {
+        expect(within(run).getByText(fact)).toBeDefined();
+      }
+      expect(within(run).getByText('feat/mmr-60-sqlite')).toBeDefined();
+      expect(within(run).getByText('Main session')).toBeDefined();
+      expect(within(run).getByText('Worker')).toBeDefined();
+    },
+  );
+
+  it('hides Run for a finished task that never ran', async () => {
+    const { panel } = await openTask(
+      engineTask({ id: 'MMR-60', lastRun: null, lifecycle: 'done', status: 'done' }),
+      {},
+      'details',
+    );
+
+    expect(within(panel).queryByRole('region', { name: 'Run' })).toBeNull();
+  });
+
+  it('shows no Run for a finished task that never ran, though a later update set a session', async () => {
+    const { panel } = await openTask(
+      engineTask({
+        id: 'MMR-60',
+        lastRun: null,
+        lifecycle: 'done',
+        session: 'later-note',
+        status: 'done',
+      }),
+      {},
+      'details',
+    );
+
+    expect(within(panel).queryByRole('region', { name: 'Run' })).toBeNull();
   });
 
   it('hides Run for a task that never ran', async () => {

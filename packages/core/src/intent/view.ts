@@ -36,8 +36,8 @@ import type { LatestLifecycle } from '../transitions';
  * task-only / phase-only fields appear only for that type. Derivation-backed
  * facets (status, distribution, deps, verdicts, children, node and project tags)
  * serve from the working-set snapshot (ADR 0016 Phase 0/2b); artifacts route
- * through the artifact seam; the body-section facets (annotations, history)
- * read through the {@link BodySectionStore} seam (MMR-154).
+ * through the artifact seam; the body-section facets (annotations, history,
+ * last run) read through the {@link BodySectionStore} seam (MMR-154).
  */
 
 function toRef(set: DerivationSet, nodeId: string): NodeRef {
@@ -136,11 +136,17 @@ export async function buildNodeView(
   const wantNext = facets.has('next') && node.type !== 'task';
   const wantAnnotations = facets.has('annotations');
   const wantHistory = facets.has('history');
-  if (wantDescription || wantNext || wantAnnotations || wantHistory) {
+  // A finished task's last run (MMR-945): done and abandon clear the live
+  // handles (ADR 0026 Decision 3), so the run is read from the transition that
+  // cleared them.
+  const wantLastRun =
+    facets.has('lastRun') && (node.lifecycle === 'done' || node.lifecycle === 'abandoned');
+  if (wantDescription || wantNext || wantAnnotations || wantHistory || wantLastRun) {
     const sections = await bodySections.readSections(view.id, {
       annotations: wantAnnotations,
       description: wantDescription,
       history: wantHistory,
+      lastRun: wantLastRun,
       next: wantNext,
     });
     if (wantDescription) {
@@ -156,6 +162,9 @@ export async function buildNodeView(
     }
     if (wantHistory) {
       view.history = sections.history ?? [];
+    }
+    if (wantLastRun) {
+      view.lastRun = sections.lastRun ?? null;
     }
   }
   if (facets.has('artifacts')) {
