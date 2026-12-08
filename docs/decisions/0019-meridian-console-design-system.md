@@ -2384,7 +2384,8 @@ with MMR-814.
   between two groups, and an empty group takes none. More is the Action
   menu as it ships (the MMR-736 refinement): an anchored menu from `md`, a
   bottom sheet with 44px rows and a Cancel row below it, headed by the
-  record's title and ID, its top edge the `sheet-seam` with the light
+  record's title and ID (2026-12-08, MMR-911: a separator before Cancel, and
+  a project's key line; see the MMR-911 refinement below), its top edge the `sheet-seam` with the light
   theme's upward shadow, as the preview sheet's. Offline, every row is disabled where it stands. A
   project's More holds Edit, which opens the project's settings, and _Edit
   direction…_; an initiative's or phase's holds _Edit direction…_. The
@@ -3266,7 +3267,8 @@ numbers, under Examples (Edit initiative and Edit phase, Edit project).
   Lifecycle group. Archive project is the last row of the project's More,
   after a separator below Edit and _Edit direction…_. It runs at once, with
   no confirm (ADR 0015), raises the Undo Notice for 10 s, and returns to
-  Home, as the Lifecycle button did. As a More row it can no longer sit one
+  Home, as the Lifecycle button did (2026-12-08, MMR-916: Home only from the
+  project's own pages; see the MMR-916 refinement below). As a More row it can no longer sit one
   Tab from Save on a phone. This supersedes the MMR-726 refinement's "a
   project's More holds Edit, which opens the project's settings".
 - Edit and Archive project are disabled offline, as every More row is.
@@ -3908,3 +3910,44 @@ phone sheet. It applies to every Action menu sheet, not only a record's More.
 
 `packages/host/DESIGN.md`'s More row and its Form sheet side padding row say
 the same.
+
+## Refinement (2026-12-08, MMR-914): a description with a definition shows whole
+
+The MMR-873 refinement splits a description into its first paragraph and a
+rest that "Show the full description" opens, and renders each part with the
+description's definitions so its references resolve. Rendered apart, each
+part numbers its footnotes from 1, and a footnote both parts cite renders
+twice with the same element ids, so a split cannot render what the whole
+description renders when it holds a definition.
+
+- **A description that holds a definition is not split.** When it holds a
+  link-reference or footnote definition, at any depth and outside code, the
+  preview's About shows it whole, as the Work tab renders it, with no "Show
+  the full description".
+- **Definitions alone show nothing.** A description of definitions alone,
+  or of quotes and lists that hold only definitions, renders nothing, so
+  About shows only the summary, or is left out.
+- **Every other description splits as before.** Its first paragraph shows
+  whole, and the rest opens in place.
+
+`packages/host/DESIGN.md`'s Preview panel rule "The description's opening
+shows whole" says the same.
+
+## Refinement (2026-12-08, MMR-916): Archive project returns to Home only from the project's pages
+
+The MMR-794 refinement says Archive project raises the Undo Notice for 10 s
+and returns to Home. An archive is a round trip, and the operator can move
+before it lands.
+
+- **The Undo Notice always shows.** It appears when the archive lands,
+  wherever the operator is then, and its Undo still unarchives the project.
+- **Home only from the project's own pages.** The console returns to Home
+  when the operator is still on one of that project's pages (`/p/KEY` or
+  `/p/KEY/…`) as the archive lands. An operator who has moved to another
+  project or a page outside any project stays there.
+- **A refused archive shows its refusal only.** No Undo Notice, no move, and
+  Archive project is offered again.
+- **Archive project stays held while an archive is in flight,** on every page
+  of that project, including one opened again before the archive lands.
+
+`packages/host/DESIGN.md`'s Project edit sheet row says the same.

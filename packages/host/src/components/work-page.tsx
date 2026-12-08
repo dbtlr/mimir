@@ -1,6 +1,6 @@
 import type { EngineNode, EngineTree, NodeRef } from '@mimir/contract';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
@@ -9,7 +9,7 @@ import { HostFaultError, isEngineRefusal } from '../api/errors';
 import type { DirectionTarget } from '../api/node-mutations';
 import { nodeQuery, projectQuery } from '../api/node-queries';
 import { browserTimeZone } from '../api/queries';
-import { useArchiveProject, useUnarchiveProject } from '../api/shell-mutations';
+import { useArchivePending, useArchiveProject, useUnarchiveProject } from '../api/shell-mutations';
 import { treeQuery } from '../api/shell-queries';
 import { phaseDeliveriesQuery, reviewQuery, workQuery } from '../api/view-queries';
 import { scopedRun } from '../lib/agent-card';
@@ -19,6 +19,7 @@ import { foldByDay } from '../lib/day-folds';
 import { PAGE_COLUMN } from '../lib/page-column';
 import { trimBlankLines } from '../lib/preview-text';
 import { projectKeyOf } from '../lib/project-key';
+import { sidebarContextOf } from '../lib/project-sidebar';
 import { artifactLink, nodeLink } from '../lib/record-url';
 import { containerHasWork } from '../lib/scoped-work';
 import { STATUS_META } from '../lib/status';
@@ -82,36 +83,51 @@ export function RecordColumn({ offline, children }: { offline: boolean; children
 
 /**
  * Archive a project from its More (ADR 0015, MMR-794): no confirm, since the
- * Notice's Undo is the safety; and since the archived project 404s, the page
- * returns to Home.
+ * Notice's Undo is the safety; and since the archived project 404s, the
+ * console returns to Home if the operator is still on that project's pages
+ * when the archive lands. The Notice shows wherever they are, and an operator
+ * who has left the project stays where they went (MMR-916).
  */
 function useArchiveFromMore(project: EngineNode) {
   const navigate = useNavigate();
+  const router = useRouter();
   const archive = useArchiveProject(project.id);
   const unarchive = useUnarchiveProject(project.id);
+  // Read across pages: one opened again mid-archive holds Archive as well.
+  const pending = useArchivePending(project.id);
   // Pending shows only after a render; this holds a second activation in the same task.
   const sent = useRef(false);
+  const run = async () => {
+    try {
+      // Awaited, not a per-call onSuccess: TanStack Query skips those once the
+      // caller unmounts, and the Notice must outlive the page.
+      await archive.mutateAsync();
+    } catch {
+      // The mutation's own onError raises the refusal.
+      return;
+    } finally {
+      sent.current = false;
+    }
+    // The Notice holds for 10s, past the 5s default: with no confirm, its Undo
+    // may be the nearest unarchive at the moment of archive. The archived
+    // project's page is the durable path.
+    archivedUndoToast(project.title, () => unarchive.mutate(), { duration: 10_000 });
+    // Where the operator is now, not whether this header is still mounted: each
+    // of the project's routes has its own header, and its frame swaps the
+    // header for the archived notice once a read sees the archive.
+    const here = sidebarContextOf(router.state.location.pathname);
+    if (here.kind === 'project' && here.key === project.id) {
+      void navigate({ to: '/' });
+    }
+  };
   return {
-    pending: archive.isPending,
+    pending,
     run: () => {
       if (sent.current) {
         return;
       }
       sent.current = true;
-      archive.mutate(undefined, {
-        onSettled: () => {
-          sent.current = false;
-        },
-        onSuccess: () => {
-          // The Notice holds for 10s, past the 5s default: with no confirm, its Undo
-          // may be the nearest unarchive at the moment of archive. The archived
-          // project's page is the durable path.
-          archivedUndoToast(project.title, () => unarchive.mutate(undefined), {
-            duration: 10_000,
-          });
-          void navigate({ to: '/' });
-        },
-      });
+      void run();
     },
   };
 }
