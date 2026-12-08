@@ -267,7 +267,9 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
   raises it to `ink-dim` (**adopted (MMR-743)**, `CONTROL_EDGE_CLASS`; the
   `line-bright` edge it replaced measured 1.4:1 dark and 1.5:1 light).
   An outline button on the page surface (`well-900`), such as a record
-  header's More and _Send back…_ and every record page's phone chips, takes an
+  header's More and _Send back…_, every record page's phone chips, and
+  Settings › Devices' _Enter a code_ (MMR-912; its `line-bright` edge
+  measured 1.4:1 dark and 1.5:1 light), takes an
   `ink-dim` edge instead: `ink-faint` measures 2.6:1 there in light
   (**adopted (MMR-726)**, `pageOutline` in `action-button.tsx`; the deck's
   arrows set the precedent).
@@ -287,6 +289,18 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
     while `accent` stays teal. A second solid on a surface is never accent.
   - **State marks under 20px**: a checked Checkbox box and a radio dot fill
     with `accent` (existing, `checkbox.tsx`).
+- **A loading placeholder takes the Skeleton for its ground.** On the page
+  (`well-900`), a loading card is the `card` Skeleton: `well-850` with a 1px
+  `line` inset ring, the placeholder-card idiom. On a `well-850` card, panel,
+  or drawer that fill vanishes and only the ring shows, so a line of text
+  loading there is the `line` Skeleton: fully rounded and filled `ink-ghost`,
+  2.46:1 on `well-850` in dark and 2.27:1 in light (Chromium). A placeholder on
+  a `well-850` card, panel, or drawer is built from line Skeletons shaped like
+  the text it stands in for, at that text's line height and padding (Settings ›
+  Devices' loading row: a 7px dot, then 12px bars in the row's 20px lines, and
+  for Unpair a 12px bar its label's width, set in the button's 28 slot). No
+  caller sets a Skeleton's fill (**adopted (MMR-912)**, `skeleton.tsx`;
+  `e2e/skeleton-line.test.ts`).
 - **Danger is a hairline, never a fill**: `DESTRUCTIVE_OUTLINE` (existing,
   `action-button.tsx`, ADR 0019 MMR-635). An action that removes nothing, such
   as Archive, is a neutral outline.
@@ -589,7 +603,7 @@ own.
 | Earlier updates | newest first, four at most, rows 8 apart, each one line: the time in 13 mono `ink-dim` in a 44 column, 12 from the text; the record timeline's own label for the entry ("Started", "Queued", "Submitted for review", "Blocked", "Reparented", "Dependency added" from `describeTransition` in `lib/timeline.ts`; "Created" and "Note" from `components/node-timeline.tsx` and `ThreadNote` in `patterns/feed/thread.tsx`) 14 / 23, 500, `ink-bright`; then the detail the timeline gives after that label, if any, in `ink` (a note's text, a transition's detail), its session handles and reason in `ink-dim`; nothing the timeline does not show; cut with an ellipsis at the line's end. When a reason leads, every note is a row, the newest too; a note that leads is not repeated here. When a reason leads, a row whose detail repeats the reason's text shows its label alone | same | **adopted (MMR-873)** |
 | About this task | the heading "About this task", a Preview block heading (Type), 12 above its text; the summary, when the task has one, 14 / 23 `ink-bright`; then the description's opening, 14 / 23 `ink`, 12 below the summary: its first paragraph, or the whole description when it holds a link-reference or footnote definition, whole at any length; a long one scrolls with the body (Rules). Leading (no reason, no note): no heading, and its opening text, the summary or else the description's opening, at 16 / 25 `ink-bright` | same | **adopted (MMR-873)** |
 | Show the full description | when the description has more: the Show more button's underlined option, 14 / 20, 500, `accent-foreground`, always underlined (3 offset), a 14 chevron 6 after its words; a 44 target. It opens the rest of the description in place, at once, rendered as the Work tab renders it (`TaskDescription`), and turns into "Show less", its chevron pointing up | a 36 target | **adopted (MMR-873)** |
-| Loading | the header, the footer, and the reason when the card has one show at once; `Skeleton` lines stand in for the rest of the body: a 10-tall label line, then three 14-tall text lines, filled `ink-ghost`, which measures 2.46:1 on the drawer's `well-850` in dark and 2.27:1 in light (Chromium): it reads as loading and stays quieter than text | same | **adopted (MMR-873)** |
+| Loading | the header, the footer, and the reason when the card has one show at once; `Skeleton` lines (its `line` variant, Color roles) stand in for the rest of the body: a 10-tall label line, then three 14-tall text lines, filled `ink-ghost`, which measures 2.46:1 on the drawer's `well-850` in dark and 2.27:1 in light (Chromium): it reads as loading and stays quieter than text | same | **adopted (MMR-873)** |
 | The read failed | after the reason when the card has one: "This task's details did not load." in 14 / 23 `status-blocked-foreground`; 8 below it, "Open still leads to its page." in 14 / 23 `ink`; 20 below that, an outline _Try again_ (1px `ink-faint` inset edge, `ink-bright` label), 44 tall, that reads again. The footer stays | _Try again_ 36 tall | **adopted (MMR-873)** |
 | Fact list | a definition list 20 below the text above it, then a `line` hairline and 20 to the first fact; a 104 label column and the value column, 16 apart; 14 between facts. Label 13 / 20 `ink-dim`, set 1 down so its baseline meets the value's first line; value 14 / 22 `ink-bright`, a long word breaks | same | **adopted (MMR-720)** |
 | Relation (a parent, a dependency, a bundle's task) | plain text, not a link: the ID in mono `ink-dim` at the line's size with `--mono-adjust`, 6 before its title; one relation a line, 4 apart. A title that wraps hangs under its own first character, not under the ID | same | **adopted (MMR-720)**; the hanging indent **adopted (MMR-873)**: a wrapped title ran back under the ID |
@@ -955,6 +969,8 @@ Details. The host record's Artifacts tab lists its other artifacts.
 | Sidebar's Jump to | 44 tall in the drawer, which holds it to 1023 as it does the drawer rows | from `lg` (1024), beside the page: 36 tall | **adopted (MMR-729)** |
 | Sidebar's Inbox row | 44 tall in the drawer, which holds it to 1023 | from `lg` (1024), beside the page: 36 tall | **adopted (MMR-869)** |
 | A brief's strip count | a 20 line link; its hit area 44 tall | 36 tall | **adopted (MMR-868)** |
+| A Settings sub-page's "← Settings" | a 16 line link; its hit area 44 tall, running 14 into the column's padding above and the gap below | 16, no hit area past it (to 1023; from `lg` the sidebar holds Settings and the link is gone) | **adopted (MMR-912)**: it took a 56 × 16 tap |
+| Settings › Devices' _Enter a code_ | 44 tall | 32 | **adopted (MMR-912)**: it was 32 on a phone |
 | A brief's citation row | 44 min, a row under the piece | 52 with a one-line title, in the margin | **adopted (MMR-868)** |
 | Paged reader's Previous and Next | 44 square | (a phone's reader only) | **adopted (MMR-868)** |
 | A brief piece's action button | 44 tall, as wide as the bar between Previous and Next | 36 tall | **adopted (MMR-870)** |

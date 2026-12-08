@@ -3,6 +3,7 @@ import { createLazyRoute } from '@tanstack/react-router';
 import { ActionButton } from '../components/ui/action-button';
 import { Badge } from '../components/ui/badge';
 import { Card, CardContent, CardHeader } from '../components/ui/card';
+import { Skeleton } from '../components/ui/skeleton';
 import { StatusBadge } from '../components/ui/status-badge';
 import { ChoiceKit } from '../kit/choice';
 import { DeckKit } from '../kit/deck';
@@ -161,6 +162,22 @@ export function KitPage() {
             </CardHeader>
             <CardContent>
               <p className="text-body">Folded content sits back.</p>
+            </CardContent>
+          </Card>
+        </div>
+      </Section>
+
+      <Section title="Skeletons">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-20 w-full" />
+            <p className="text-meta text-ink-dim">card: a loading card on the page</p>
+          </div>
+          <Card>
+            <CardContent className="flex flex-col gap-3 pt-3">
+              <Skeleton variant="line" className="h-3.5 w-full" />
+              <Skeleton variant="line" className="h-3.5 w-3/5" />
+              <p className="text-meta text-ink-dim">line: loading text on a card or sheet</p>
             </CardContent>
           </Card>
         </div>

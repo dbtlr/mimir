@@ -19,6 +19,10 @@ vi.mock('../components/patterns/notice', () => ({ NoticeHost: () => null, toast 
 
 const MINUTE = 60_000;
 
+/** A read that never answers, so a list stays loading. */
+// oxlint-disable-next-line promise/avoid-new -- a read that never answers
+const never = () => new Promise<never>(() => undefined);
+
 beforeEach(() => {
   serveViews();
   serveT3();
@@ -51,7 +55,10 @@ describe('devices page (MMR-585)', () => {
     });
     await renderRoute(consoleRoutes, '/settings/devices');
 
-    await expect(screen.findByText('clients paired with this host')).resolves.toBeDefined();
+    // The subtitle is prose, so it takes the sans voice; mono is for machine vocabulary.
+    const subtitle = await screen.findByText('Clients paired with this host');
+    expect(subtitle).not.toHaveClass('font-mono');
+    expect(subtitle).toHaveClass('text-meta', 'text-ink-dim');
     const waiting = await screen.findByRole('region', { name: 'Waiting' });
     expect(within(waiting).getByText('drews-macbook')).toBeDefined();
     expect(within(waiting).getByText('filed 1m ago')).toBeDefined();
@@ -62,6 +69,28 @@ describe('devices page (MMR-585)', () => {
     expect(within(paired).getByText('old-ipad')).toBeDefined();
     expect(within(paired).getByText(/never used/)).toBeDefined();
     expect(screen.getByRole('link', { name: 'Enter a code' })).toHaveAttribute('href', '/pair');
+  });
+
+  it('stands line Skeletons shaped like a device row in each list while it loads (MMR-912)', async () => {
+    serveDevices();
+    vi.mocked(pendingPairings).mockImplementation(never);
+    vi.mocked(pairedDevices).mockImplementation(never);
+    await renderRoute(consoleRoutes, '/settings/devices');
+
+    // A status dot's stand-in, then the device's name and its line of detail;
+    // a paired row also stands in for its Unpair action.
+    for (const [name, count] of [
+      ['Waiting', 3],
+      ['Paired', 4],
+    ] as const) {
+      const list = await screen.findByRole('region', { name });
+      const loading = within(list).getByRole('status');
+      expect(loading).toHaveTextContent(`Loading the ${name.toLowerCase()} devices.`);
+      const lines = loading.querySelectorAll('[data-slot="skeleton"]');
+      expect([...lines].map((line) => line.getAttribute('data-variant'))).toStrictEqual(
+        Array.from({ length: count }, () => 'line'),
+      );
+    }
   });
 
   it('says so when nothing waits and nothing is paired', async () => {

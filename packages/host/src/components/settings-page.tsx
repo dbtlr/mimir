@@ -7,7 +7,8 @@ import { WayLink } from './patterns/way-link';
 /**
  * A Settings sub-page's frame (ADR 0013, MMR-733): a "← Settings" link back to
  * the index where the sidebar is not beside the page, the title, and one column
- * no wider than 900px. `actions` sit at the title's right edge.
+ * no wider than 900px. `subtitle` is a line of prose beside the title, in the
+ * sans meta voice; `actions` sit at the title's right edge.
  */
 export function SettingsPage({
   title,
@@ -28,16 +29,19 @@ export function SettingsPage({
       {back && (
         <WayLink
           link={{ to: '/settings' }}
-          className="w-fit rounded text-xs text-ink-dim hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-accent lg:hidden"
+          // On a phone its hit area runs 14 past its 16 line above and below,
+          // into the column's padding and the gap under it: a 44 tap.
+          className={cn(
+            'relative w-fit rounded text-xs text-ink-dim hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-accent lg:hidden',
+            "max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-3.5 max-md:after:content-['']",
+          )}
         >
           ← Settings
         </WayLink>
       )}
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-header font-bold tracking-[-0.01em] text-ink-bright">{title}</h1>
-        {subtitle !== undefined && (
-          <span className="font-mono text-mono-id text-ink-dim">{subtitle}</span>
-        )}
+        {subtitle !== undefined && <span className="text-meta text-ink-dim">{subtitle}</span>}
         {actions !== undefined && <div className="ml-auto">{actions}</div>}
       </div>
       {children}

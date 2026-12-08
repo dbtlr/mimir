@@ -1024,6 +1024,13 @@ describe('preview drawer: a task’s record', () => {
       'h-3.5',
       'h-3.5',
     ]);
+    // The Skeleton's line variant draws them; the panel sets no fill of its own (MMR-912).
+    expect(bars.map((bar) => bar.getAttribute('data-variant'))).toStrictEqual([
+      'line',
+      'line',
+      'line',
+      'line',
+    ]);
     expect(within(panel()).queryByRole('term')).toBeNull();
     expect(within(panel()).getByRole('link', { name: 'Open LM-708' })).toBeVisible();
     expect(within(panel()).getByRole('button', { name: 'Answer LM-708' })).toBeVisible();
