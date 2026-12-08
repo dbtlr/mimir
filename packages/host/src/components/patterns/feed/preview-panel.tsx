@@ -678,10 +678,10 @@ function PreviewLoading() {
     <div data-slot="preview-loading" data-preview-block="" className={BLOCK}>
       <div data-rest="" role="status" className="flex flex-col">
         <span className="sr-only">Loading this task’s details.</span>
-        <Skeleton aria-hidden className="h-2.5 w-24 rounded-full bg-ink-ghost" />
-        <Skeleton aria-hidden className="mt-6 h-3.5 w-full rounded-full bg-ink-ghost" />
-        <Skeleton aria-hidden className="mt-3 h-3.5 w-[94%] rounded-full bg-ink-ghost" />
-        <Skeleton aria-hidden className="mt-3 h-3.5 w-3/5 rounded-full bg-ink-ghost" />
+        <Skeleton aria-hidden variant="line" className="h-2.5 w-24" />
+        <Skeleton aria-hidden variant="line" className="mt-6 h-3.5 w-full" />
+        <Skeleton aria-hidden variant="line" className="mt-3 h-3.5 w-[94%]" />
+        <Skeleton aria-hidden variant="line" className="mt-3 h-3.5 w-3/5" />
       </div>
     </div>
   );

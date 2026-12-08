@@ -6,7 +6,8 @@
 // control-invalid-edge.test.ts, selected-card-edge.test.ts, now-stop-focus.test.ts,
 // preview-panel.test.ts, preview-drawer.test.ts, finished-row-wrap.test.ts, brief-reader.test.ts,
 // offline-demotion.test.ts, inbox-page.test.ts, record-trail.test.ts,
-// section-see-all.test.ts), the
+// section-see-all.test.ts), loading lines on a card, a drawer, and Settings ›
+// Devices (skeleton-line.test.ts), the
 // shell's phone touch targets (touch-targets.test.ts), the shell's frame under a
 // notched phone's safe-area insets (safe-area-insets.test.ts), the drawer's Jump to
 // (drawer-jump.test.ts), the body and label line heights (type-rhythm.test.ts), the
@@ -38,6 +39,7 @@ import { AuthoringSheetPage } from './authoring-sheet-page';
 import { BriefHarness } from './brief-page';
 import { ColorSchemePage } from './color-scheme-page';
 import { DeckPage } from './deck-page';
+import { DevicesLoadingPage } from './devices-loading-page';
 import { EditSheetsPage } from './edit-sheets-page';
 import { FeedSpacingPage } from './feed-spacing-page';
 import { FinishedRowPage } from './finished-row-page';
@@ -52,6 +54,7 @@ import { RecordTrailPage } from './record-trail-page';
 import { SectionDoorsPage } from './section-doors-page';
 import { SelectedCardPage } from './selected-card-page';
 import { ShellFramePage } from './shell-frame-page';
+import { SkeletonLinePage } from './skeleton-line-page';
 import { TasksPageHarness } from './tasks-page';
 import { TouchTargetsPage } from './touch-targets-page';
 import { TypeRhythmPage } from './type-rhythm-page';
@@ -136,6 +139,12 @@ function Harness() {
   }
   if (form === 'invalid-edges') {
     return <InvalidEdgesPage />;
+  }
+  if (form === 'skeleton-line') {
+    return <SkeletonLinePage />;
+  }
+  if (form === 'devices-loading') {
+    return <DevicesLoadingPage />;
   }
   if (form === 'color-scheme') {
     return <ColorSchemePage />;

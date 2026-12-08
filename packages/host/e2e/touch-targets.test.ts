@@ -230,3 +230,49 @@ test.describe('a Notice banner’s action', () => {
     expect(await hitsAt(action(page), 0, 14 + 2)).toBe(false);
   });
 });
+
+/** Two Settings sub-pages, each with its "← Settings" back link where no sidebar is beside it. */
+const SETTINGS_PAGES = [
+  ['Devices', 'devices-loading'],
+  ['Appearance', 'color-scheme'],
+] as const;
+
+test.describe('a Settings sub-page on a phone', () => {
+  for (const [title, form] of SETTINGS_PAGES) {
+    test(`${title}’s “← Settings” takes a 44 × 44 tap, drawn on its 16 line`, async ({ page }) => {
+      await page.setViewportSize(PHONE);
+      await page.goto(`${harness.origin}?form=${form}`);
+      const back = page.getByRole('link', { exact: true, name: '← Settings' });
+      await expect(back).toBeVisible();
+      expect((await boxSize(back)).height).toBe(16);
+      expect(await takesSquare(back, TARGET)).toBe(true);
+    });
+
+    test(`${title}’s “← Settings” keeps its line and no hit area past it from md up`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(TABLET);
+      await page.goto(`${harness.origin}?form=${form}`);
+      const back = page.getByRole('link', { exact: true, name: '← Settings' });
+      await expect(back).toBeVisible();
+      expect((await boxSize(back)).height).toBe(16);
+      expect(await hitsAt(back, 0, 8 + 2)).toBe(false);
+    });
+  }
+
+  test('Devices’ “Enter a code” is 44 tall, and 32 from md up', async ({ page }) => {
+    for (const [viewport, height] of [
+      [PHONE, TARGET],
+      [TABLET, 32],
+      [DESKTOP, 32],
+    ] as const) {
+      await page.setViewportSize(viewport);
+      await page.goto(`${harness.origin}?form=devices-loading`);
+      const enter = page.getByRole('link', { exact: true, name: 'Enter a code' });
+      await expect(enter).toBeVisible();
+      const box = await boxSize(enter);
+      expect(box.height).toBe(height);
+      expect(box.width).toBeGreaterThanOrEqual(TARGET);
+    }
+  });
+});

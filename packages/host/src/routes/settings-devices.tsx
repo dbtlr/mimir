@@ -23,17 +23,54 @@ import { absoluteTime, ago, calendarDate, until } from '../lib/time';
  * because the device loses access the moment it is confirmed.
  */
 
+const ROW = 'flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5 text-meta';
+
+/**
+ * A device row's shape while its list loads, in line Skeletons: the status
+ * dot, then the device's name and its detail as 12px bars centred in the row's
+ * 20px lines, on one line whose bars give way at a narrow width; and, for a
+ * list whose rows end in an action, a 12px bar the width of its label in a
+ * slot the action's height (28) at the row's end, inset as the label is.
+ * Below `sm` that stand-in takes its own line under the bars, as a paired
+ * device's Unpair does on a phone, so the row stands as tall as the one
+ * that replaces it: 40, or 48 with the action (74 on a phone). A waiting
+ * device with a long name, or the list's empty line, can still differ in
+ * height when the data arrives.
+ */
+function LoadingRow({ title, action }: { title: string; action: boolean }) {
+  return (
+    <div role="status" className={ROW}>
+      <span className="sr-only">Loading the {title.toLowerCase()} devices.</span>
+      <span aria-hidden className="flex min-w-0 flex-1 items-center gap-x-4">
+        <Skeleton variant="line" className="size-[7px] shrink-0" />
+        <Skeleton variant="line" className="my-1 h-3 w-28 min-w-0 shrink" />
+        <Skeleton variant="line" className="my-1 h-3 w-44 min-w-0 shrink" />
+      </span>
+      {action && (
+        <span aria-hidden className="flex basis-full justify-end sm:ml-auto sm:basis-auto">
+          <span className="flex h-7 items-center px-3">
+            <Skeleton variant="line" className="h-3 w-10" />
+          </span>
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** A titled card holding a list or its empty line. */
 function ListCard({
   title,
   empty,
   rows,
   pending,
+  action = false,
 }: {
   title: string;
   empty: string;
   rows: ReactNode[];
   pending: boolean;
+  /** Whether each row ends in an action, which its loading row stands in for. */
+  action?: boolean;
 }) {
   return (
     <section
@@ -43,14 +80,12 @@ function ListCard({
       <h2 className="microlabel border-b border-line bg-well-950 px-4 py-2.5 text-ink-dim">
         {title}
       </h2>
-      {pending && <Skeleton className="m-3 h-10" />}
+      {pending && <LoadingRow title={title} action={action} />}
       {!pending && rows.length === 0 && <p className="px-4 py-4 text-xs text-ink-dim">{empty}</p>}
       {rows.length > 0 && <ul className="divide-y divide-line">{rows}</ul>}
     </section>
   );
 }
-
-const ROW = 'flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5 text-meta';
 
 function Dot({ className }: { className: string }) {
   return <span aria-hidden className={cn('size-[7px] shrink-0 rounded-full', className)} />;
@@ -111,9 +146,12 @@ export function DevicesPage() {
       <OfflineBanner {...conn} />
       <SettingsPage
         title="Devices"
-        subtitle="clients paired with this host"
+        subtitle="Clients paired with this host"
         actions={
-          <Link to="/pair" className={actionButtonVariants({ variant: 'outline' })}>
+          <Link
+            to="/pair"
+            className={cn(actionButtonVariants({ variant: 'pageOutline' }), 'max-md:min-h-11')}
+          >
             Enter a code
           </Link>
         }
@@ -136,6 +174,7 @@ export function DevicesPage() {
           title="Paired"
           empty="No devices are paired."
           pending={paired.isPending}
+          action
           rows={(paired.data ?? []).map((device) => (
             <PairedRow key={device.device} device={device} />
           ))}
