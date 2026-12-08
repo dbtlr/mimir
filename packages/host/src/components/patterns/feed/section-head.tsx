@@ -65,7 +65,8 @@ export function SectionHead({
           data-slot="section-see-all"
           aria-label={`See all in ${title}`}
           className={cn(
-            'inline-flex min-h-11 shrink-0 items-center rounded-md px-1 text-meta leading-5 font-medium md:min-h-9',
+            // -mr-1 pulls the right padding past the head, so the words end on the cards' edge.
+            '-mr-1 inline-flex min-h-11 shrink-0 items-center rounded-md px-1 text-meta leading-5 font-medium md:min-h-9',
             // After the pager, the head's 8 gap and the link's 4 padding make DESIGN.md's 12.
             (pager === undefined || wrapped) && 'ml-auto',
             FEED_LINK_TEXT,
@@ -100,7 +101,14 @@ function usePagerWrap(hasPager: boolean) {
     const width = (selector: string) =>
       element.querySelector(selector)?.getBoundingClientRect().width ?? 0;
     const measure = () => {
-      const seeAll = width('[data-slot="section-see-all"]');
+      const link = element.querySelector('[data-slot="section-see-all"]');
+      // See all's negative right margin hangs its padding past the head's edge,
+      // so the line holds its box less that overhang (MMR-932).
+      const seeAll =
+        link === null
+          ? 0
+          : link.getBoundingClientRect().width +
+            Number.parseFloat(getComputedStyle(link).marginRight || '0');
       // The pager's own content, since its box spans the head's width once wrapped.
       const needed =
         width('[data-slot="section-name"]') +

@@ -5,7 +5,8 @@
 // list-page.test.ts, fit-segments.test.ts, record-picker-edge.test.ts,
 // control-invalid-edge.test.ts, selected-card-edge.test.ts, now-stop-focus.test.ts,
 // preview-panel.test.ts, preview-drawer.test.ts, finished-row-wrap.test.ts, brief-reader.test.ts,
-// offline-demotion.test.ts, inbox-page.test.ts, record-trail.test.ts), the
+// offline-demotion.test.ts, inbox-page.test.ts, record-trail.test.ts,
+// section-see-all.test.ts), the
 // shell's phone touch targets (touch-targets.test.ts), the drawer's Jump to
 // (drawer-jump.test.ts), the body and label line heights (type-rhythm.test.ts), the
 // theme's color-scheme under the Appearance switch (color-scheme.test.ts), and
@@ -46,6 +47,7 @@ import { NowStopPage } from './now-stop-page';
 import { PreviewDrawerPage } from './preview-drawer-page';
 import { PreviewPanelPage } from './preview-panel-page';
 import { RecordTrailPage } from './record-trail-page';
+import { SectionDoorsPage } from './section-doors-page';
 import { SelectedCardPage } from './selected-card-page';
 import { TasksPageHarness } from './tasks-page';
 import { TouchTargetsPage } from './touch-targets-page';
@@ -116,6 +118,9 @@ function Harness() {
   }
   if (form === 'touch-targets') {
     return <TouchTargetsPage />;
+  }
+  if (form === 'section-doors') {
+    return <SectionDoorsPage />;
   }
   if (form === 'selected-card') {
     return <SelectedCardPage />;
