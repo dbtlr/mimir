@@ -7,7 +7,8 @@
 // preview-panel.test.ts, preview-drawer.test.ts, finished-row-wrap.test.ts, brief-reader.test.ts,
 // offline-demotion.test.ts, inbox-page.test.ts), the
 // shell's phone touch targets (touch-targets.test.ts), the drawer's Jump to
-// (drawer-jump.test.ts), and the body and label line heights (type-rhythm.test.ts).
+// (drawer-jump.test.ts), the body and label line heights (type-rhythm.test.ts), and the
+// theme's color-scheme under the Appearance switch (color-scheme.test.ts).
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -30,6 +31,7 @@ import { T3LaunchForm } from '../../src/components/t3-launch-form';
 import { reachableSystem } from '../../src/test/t3-fixtures';
 import { AuthoringSheetPage } from './authoring-sheet-page';
 import { BriefHarness } from './brief-page';
+import { ColorSchemePage } from './color-scheme-page';
 import { DeckPage } from './deck-page';
 import { EditSheetsPage } from './edit-sheets-page';
 import { FeedSpacingPage } from './feed-spacing-page';
@@ -111,6 +113,9 @@ function Harness() {
   }
   if (form === 'invalid-edges') {
     return <InvalidEdgesPage />;
+  }
+  if (form === 'color-scheme') {
+    return <ColorSchemePage />;
   }
   if (form === 'type-rhythm') {
     return <TypeRhythmPage />;
