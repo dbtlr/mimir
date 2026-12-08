@@ -13,11 +13,11 @@ import { pendingPairingsQuery } from '../../src/api/device-queries';
 import { archivedProjectsQuery, projectsQuery, treeQuery } from '../../src/api/shell-queries';
 import { reviewQuery } from '../../src/api/view-queries';
 import { AttentionAlert } from '../../src/components/attention-alert';
-import { JumpPaletteProvider } from '../../src/components/jump-palette';
+import { JumpPaletteProvider, TopBarJumpTo } from '../../src/components/jump-palette';
 import { ProjectDrawer, ProjectSidebar } from '../../src/components/project-sidebar';
 import { SeedCaptureProvider } from '../../src/components/seed-capture';
 import { IconButton } from '../../src/components/ui/icon-button';
-import { MoreIcon, SearchIcon } from '../../src/components/ui/icons';
+import { MoreIcon } from '../../src/components/ui/icons';
 import type { SidebarContext } from '../../src/lib/project-sidebar';
 import { inboxBrief } from '../../src/test/brief-fixtures';
 import { engineProject, engineTree } from '../../src/test/engine-fixtures';
@@ -105,17 +105,16 @@ const FRAME =
 
 /**
  * The shell's top bar around the controls the checks measure: the project
- * menu, then the alert between stand-ins for Jump to… and More, as the shell
- * places them, so a check can see whether the alert reaches into them.
+ * menu, then the alert between the bar's Jump to and a stand-in for More, as
+ * the shell places them, so a check can see whether the alert reaches into
+ * them, and measure Jump to's edge on the bar (e2e/top-bar-jump-edge.test.ts).
  */
 function TopBar() {
   return (
     <header className="flex items-center gap-2 border-b border-line bg-well-950 px-4 pt-2 pb-2 max-lg:px-2 max-md:gap-1">
       <ProjectDrawer context={FRAME.context} />
       <div className="ml-auto flex items-center gap-1">
-        <IconButton aria-label="Jump to…">
-          <SearchIcon />
-        </IconButton>
+        <TopBarJumpTo />
         <AttentionAlert />
         <IconButton aria-label="More">
           <MoreIcon />
