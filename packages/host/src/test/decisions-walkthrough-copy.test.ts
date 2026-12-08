@@ -9,22 +9,34 @@ import {
   stepButtonLabel,
 } from '../components/decisions-walkthrough/copy';
 
-test('the effect line follows the selection and the linked tasks', () => {
-  expect(effectLine('confirm', [])).toBe('Confirming changes nothing.');
-  expect(effectLine('confirm', ['MMR-3'])).toBe(
-    'Confirming changes nothing. MMR-3 stays as built.',
-  );
-  expect(effectLine('confirm', ['MMR-3', 'MMR-4'])).toBe(
-    'Confirming changes nothing. MMR-3, MMR-4 stay as built.',
-  );
-  expect(effectLine('overturn', ['MMR-3', 'MMR-4'])).toBe(
-    'Overturning sends MMR-3, MMR-4 back for rework.',
-  );
-  expect(effectLine('overturn', [])).toBe('Overturning records this answer.');
-  expect(effectLine('custom', ['MMR-3'])).toBe(
-    'Your answer overturns this decision and sends MMR-3 back for rework.',
-  );
-  expect(effectLine('custom', [])).toBe('Your answer overturns this decision.');
+test('the effect line follows the selection and the linked tasks, each ID its own part', () => {
+  expect(effectLine('confirm', [])).toStrictEqual(['Confirming changes nothing.']);
+  expect(effectLine('confirm', ['MMR-3'])).toStrictEqual([
+    'Confirming changes nothing. ',
+    { id: 'MMR-3' },
+    ' stays as built.',
+  ]);
+  expect(effectLine('confirm', ['MMR-3', 'MMR-4'])).toStrictEqual([
+    'Confirming changes nothing. ',
+    { id: 'MMR-3' },
+    ', ',
+    { id: 'MMR-4' },
+    ' stay as built.',
+  ]);
+  expect(effectLine('overturn', ['MMR-3', 'MMR-4'])).toStrictEqual([
+    'Overturning sends ',
+    { id: 'MMR-3' },
+    ', ',
+    { id: 'MMR-4' },
+    ' back for rework.',
+  ]);
+  expect(effectLine('overturn', [])).toStrictEqual(['Overturning records this answer.']);
+  expect(effectLine('custom', ['MMR-3'])).toStrictEqual([
+    'Your answer overturns this decision and sends ',
+    { id: 'MMR-3' },
+    ' back for rework.',
+  ]);
+  expect(effectLine('custom', [])).toStrictEqual(['Your answer overturns this decision.']);
 });
 
 test('the step button reads continue, review on the last decision, or send for a single one', () => {
@@ -39,9 +51,14 @@ test('the step button reads continue, review on the last decision, or send for a
 });
 
 test('the check step words its effect, its Send line, and its count', () => {
-  expect(checkEffect('confirm', ['MMR-3'])).toBe('Nothing to redo');
-  expect(checkEffect('overturn', ['MMR-3', 'MMR-4'])).toBe('Redoes MMR-3, MMR-4');
-  expect(checkEffect('custom', [])).toBe('Nothing to redo');
+  expect(checkEffect('confirm', ['MMR-3'])).toStrictEqual(['Nothing to redo']);
+  expect(checkEffect('overturn', ['MMR-3', 'MMR-4'])).toStrictEqual([
+    'Redoes ',
+    { id: 'MMR-3' },
+    ', ',
+    { id: 'MMR-4' },
+  ]);
+  expect(checkEffect('custom', [])).toStrictEqual(['Nothing to redo']);
   expect(sendLine('MMR-d3')).toBe(
     'Sending records every answer and wakes the agent on MMR-d3 once if any answer overturns.',
   );

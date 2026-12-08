@@ -467,6 +467,16 @@ describe('task page (MMR-449)', () => {
       ),
     ).resolves.toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'https://example.com/pull/9' });
+    // A handle's role word is sans ink-dim and its handle mono (MMR-926).
+    const line = link.closest('p') ?? document.body;
+    for (const [role, handle] of [
+      ['Main', 'codex/conversation'],
+      ['Worker', 'claude/build-session'],
+    ] as const) {
+      expect(within(line).getByText(role)).toHaveClass('text-ink-dim');
+      expect(within(line).getByText(role)).not.toHaveClass('font-mono');
+      expect(within(line).getByText(handle)).toHaveClass('font-mono');
+    }
     expect(link.getAttribute('href')).toBe('https://example.com/pull/9');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');

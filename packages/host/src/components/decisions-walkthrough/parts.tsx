@@ -1,10 +1,12 @@
 import type { ComponentProps, ReactNode } from 'react';
 
 import { cn } from '../../lib/cn';
+import type { CopyPart } from './copy';
 
 /*
  * Small pieces the walkthrough's screens share: the outcome word, the quiet
- * text button, and the meta line over a screen. The layer, its headings,
+ * text button, a line of copy with its IDs in mono, and the meta line over a
+ * screen. The layer, its headings,
  * bars, answers, and commits are the Walkthrough pattern's.
  */
 
@@ -19,6 +21,20 @@ export function Outcome({ confirmed }: { confirmed: boolean }) {
     >
       {confirmed ? 'Confirmed' : 'Overturned'}
     </span>
+  );
+}
+
+/** A line of copy as text: its words in the line's sans, each record ID in mono at the line's size. */
+export function CopyText({ parts }: { parts: readonly CopyPart[] }) {
+  return parts.map((part, index) =>
+    typeof part === 'string' ? (
+      part
+    ) : (
+      // eslint-disable-next-line react/no-array-index-key -- the same ID may appear twice in one line
+      <span key={index} className="font-mono">
+        {part.id}
+      </span>
+    ),
   );
 }
 

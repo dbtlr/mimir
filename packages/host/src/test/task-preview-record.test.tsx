@@ -160,6 +160,16 @@ describe('a task’s preview reads its record', () => {
     ]);
   });
 
+  it('sets a start’s role word in sans ink-dim and its handle in mono', async () => {
+    serve();
+    await openPreview();
+    const list = await within(panel()).findByRole('list', { name: 'Earlier updates' });
+    const role = within(list).getByText('Main');
+    expect(role).toHaveClass('text-ink-dim');
+    expect(role).not.toHaveClass('font-mono');
+    expect(within(list).getByText('claude-code/abc')).toHaveClass('font-mono');
+  });
+
   it('makes every note an update when a reason leads, the newest too', async () => {
     serve();
     await openPreview({ reason: {} });

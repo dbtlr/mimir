@@ -11,28 +11,38 @@ export type Verdict = 'confirm' | 'overturn' | 'custom';
 /** Where the step's button leads: the next step, the check step, or straight to the write. */
 export type StepTarget = 'continue' | 'review' | 'send';
 
-/** Task ids as a comma list. */
-function idList(tasks: readonly string[]): string {
-  return tasks.join(', ');
+/**
+ * A piece of a line: its words, or a record ID, which the renderer sets in
+ * mono while the words keep the line's sans (DESIGN.md, Type).
+ */
+export type CopyPart = string | { id: string };
+
+/** Task ids as a comma list, each ID its own part. */
+function idList(tasks: readonly string[]): CopyPart[] {
+  return tasks.flatMap((id, index) => (index === 0 ? [{ id }] : [', ', { id }]));
 }
 
 /** The reply bar's effect line for the selected answer. */
-export function effectLine(verdict: Verdict, tasks: readonly string[]): string {
+export function effectLine(verdict: Verdict, tasks: readonly string[]): CopyPart[] {
   const ids = idList(tasks);
   if (verdict === 'confirm') {
     if (tasks.length === 0) {
-      return 'Confirming changes nothing.';
+      return ['Confirming changes nothing.'];
     }
-    return `Confirming changes nothing. ${ids} ${tasks.length === 1 ? 'stays' : 'stay'} as built.`;
+    return [
+      'Confirming changes nothing. ',
+      ...ids,
+      ` ${tasks.length === 1 ? 'stays' : 'stay'} as built.`,
+    ];
   }
   if (verdict === 'overturn') {
     return tasks.length === 0
-      ? 'Overturning records this answer.'
-      : `Overturning sends ${ids} back for rework.`;
+      ? ['Overturning records this answer.']
+      : ['Overturning sends ', ...ids, ' back for rework.'];
   }
   return tasks.length === 0
-    ? 'Your answer overturns this decision.'
-    : `Your answer overturns this decision and sends ${ids} back for rework.`;
+    ? ['Your answer overturns this decision.']
+    : ['Your answer overturns this decision and sends ', ...ids, ' back for rework.'];
 }
 
 /** The step button's label: "Confirm and continue", "Send my answer", and the rest. */
@@ -44,10 +54,10 @@ export function stepButtonLabel(verdict: Verdict, target: StepTarget): string {
 }
 
 /** The check step's effect for one decision. */
-export function checkEffect(verdict: Verdict, tasks: readonly string[]): string {
+export function checkEffect(verdict: Verdict, tasks: readonly string[]): CopyPart[] {
   return verdict === 'confirm' || tasks.length === 0
-    ? 'Nothing to redo'
-    : `Redoes ${idList(tasks)}`;
+    ? ['Nothing to redo']
+    : ['Redoes ', ...idList(tasks)];
 }
 
 /** The line under the check step's list: what Send does. `delivery` is null for a project's set. */

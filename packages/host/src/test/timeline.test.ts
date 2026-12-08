@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildFeed, describeTransition } from '../lib/timeline';
+import { buildFeed, describeTransition, transitionParts } from '../lib/timeline';
 import type { HistoryEntry } from '../lib/timeline';
 
 const started: HistoryEntry = {
@@ -73,7 +73,7 @@ test('names explicit session ownership reassignment', () => {
   );
 });
 
-test('shows both sides of a worker reassignment without losing the main conversation', () => {
+test('shows both sides of a worker reassignment, each session its role and its handle', () => {
   const before = {
     harness: 'codex',
     session: 'conversation',
@@ -81,14 +81,40 @@ test('shows both sides of a worker reassignment without losing the main conversa
     worker_session: 'first',
   };
   const after = { ...before, worker_session: 'second' };
+  const parts = transitionParts({
+    ...started,
+    from: JSON.stringify(before),
+    kind: 'assignment',
+    to: JSON.stringify(after),
+  });
+  expect(parts.detail).toBeUndefined();
+  expect(parts.handles).toStrictEqual([]);
+  expect(parts.reassigned).toStrictEqual({
+    from: [
+      { handle: 'codex/conversation', role: 'Main' },
+      { handle: 'claude/first', role: 'Worker' },
+    ],
+    to: [
+      { handle: 'codex/conversation', role: 'Main' },
+      { handle: 'claude/second', role: 'Worker' },
+    ],
+  });
+});
+
+test('an assignment side with no session is empty, and one that does not parse keeps its text', () => {
   expect(
-    describeTransition({
+    transitionParts({ ...started, from: '{}', kind: 'assignment', to: 'not json' }).reassigned,
+  ).toStrictEqual({ from: [], to: 'not json' });
+});
+
+test('a start carries its sessions as a role and a handle, a handle with no harness alone', () => {
+  expect(
+    transitionParts({
       ...started,
-      from: JSON.stringify(before),
-      kind: 'assignment',
-      to: JSON.stringify(after),
-    }).detail,
-  ).toBe(
-    'Main codex/conversation · Worker claude/first → Main codex/conversation · Worker claude/second',
-  );
+      handles: { session: 'conversation', worker_harness: 'claude', worker_session: 'build' },
+    }).handles,
+  ).toStrictEqual([
+    { handle: 'conversation', role: 'Main' },
+    { handle: 'claude/build', role: 'Worker' },
+  ]);
 });

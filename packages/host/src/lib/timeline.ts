@@ -42,50 +42,69 @@ const identitySchema = z.object({
   worker_session: z.string().nullish(),
 });
 
-/** Identify the main conversation and whole-task worker in historical snapshots. */
-export function sessionIdentity(handles: z.infer<typeof identitySchema>): string {
-  return sessionRoles(handles).join(' · ');
-}
+/**
+ * One session of a snapshot: its role, a name the console sets in sans, and
+ * its handle, `harness/session`, an identifier it sets in mono (DESIGN.md, Type).
+ */
+export type SessionHandle = {
+  role: 'Main' | 'Worker';
+  handle: string;
+};
 
-/** Each handle of a snapshot, `Main harness/session` then `Worker harness/session`. */
-export function sessionRoles(handles: z.infer<typeof identitySchema>): string[] {
-  const roles: string[] = [];
+/**
+ * One side of a session reassignment: its sessions, none when it was
+ * unassigned, or the snapshot's own text when it is too old or malformed to read.
+ */
+export type AssignmentSide = SessionHandle[] | string;
+
+/** Each session of a snapshot, the main conversation then the whole-task worker. */
+export function sessionRoles(handles: z.infer<typeof identitySchema>): SessionHandle[] {
+  const roles: SessionHandle[] = [];
   if (handles.session != null) {
-    roles.push(`Main ${handles.harness == null ? '' : `${handles.harness}/`}${handles.session}`);
+    roles.push({
+      handle: `${handles.harness == null ? '' : `${handles.harness}/`}${handles.session}`,
+      role: 'Main',
+    });
   }
   if (handles.worker_session != null) {
-    roles.push(
-      `Worker ${handles.worker_harness == null ? '' : `${handles.worker_harness}/`}${handles.worker_session}`,
-    );
+    roles.push({
+      handle: `${handles.worker_harness == null ? '' : `${handles.worker_harness}/`}${handles.worker_session}`,
+      role: 'Worker',
+    });
   }
   return roles;
 }
 
 /** Keep malformed or older historical snapshots readable instead of failing the timeline. */
-function assignmentDetail(snapshot: string | null): string {
+function assignmentSide(snapshot: string | null): AssignmentSide {
   try {
-    return sessionIdentity(parseJson(snapshot ?? '{}', identitySchema)) || 'Unassigned';
+    return sessionRoles(parseJson(snapshot ?? '{}', identitySchema));
   } catch {
-    return snapshot ?? 'Unassigned';
+    return snapshot ?? [];
   }
 }
 
 /**
  * What the record timeline shows for a transition, in its order: the label,
- * the detail, the session handles (an assignment's are its detail), and the
- * reason. The timeline and a task's preview each set them in their own ink.
+ * the detail, the session handles (an assignment's are both its sides,
+ * `reassigned`), and the reason. The timeline and a task's preview each set
+ * them in their own ink.
  */
 export function transitionParts(entry: HistoryEntry): {
   label: string;
   detail?: string;
-  handles: string[];
+  handles: SessionHandle[];
+  reassigned?: { from: AssignmentSide; to: AssignmentSide };
   reason?: string;
 } {
-  const handles =
-    entry.kind === 'assignment' || entry.handles === undefined ? [] : sessionRoles(entry.handles);
+  const assignment = entry.kind === 'assignment';
+  const handles = assignment || entry.handles === undefined ? [] : sessionRoles(entry.handles);
   return {
     ...describeTransition(entry),
     handles,
+    ...(assignment
+      ? { reassigned: { from: assignmentSide(entry.from), to: assignmentSide(entry.to) } }
+      : {}),
     ...(entry.reason == null ? {} : { reason: entry.reason }),
   };
 }
@@ -94,10 +113,8 @@ export function transitionParts(entry: HistoryEntry): {
 export function describeTransition(e: HistoryEntry): { label: string; detail?: string } {
   switch (e.kind) {
     case 'assignment': {
-      return {
-        detail: `${assignmentDetail(e.from)} → ${assignmentDetail(e.to)}`,
-        label: 'Session assignment changed',
-      };
+      // Its two sides are `transitionParts`' `reassigned`, sessions the timeline sets as parts.
+      return { label: 'Session assignment changed' };
     }
     case 'lifecycle': {
       if (e.to === 'queued') {

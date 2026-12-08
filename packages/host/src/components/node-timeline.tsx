@@ -13,6 +13,7 @@ import { MetaPart } from './meta-part';
 import { DayFolds } from './patterns/feed/day-fold';
 import { ShowMoreButton } from './patterns/feed/show-more';
 import { ThreadDot, ThreadEvent, ThreadNote } from './patterns/feed/thread';
+import { SessionHandle, SessionReassignment } from './session-handle';
 import { Skeleton } from './ui/skeleton';
 
 /*
@@ -39,7 +40,7 @@ const TRANSITION_DOT: Record<string, string> = {
 const NOTE_CLAMP = 12;
 
 function TransitionLine({ entry }: { entry: HistoryEntry }) {
-  const { label, detail, handles: roles, reason } = transitionParts(entry);
+  const { label, detail, handles, reassigned, reason } = transitionParts(entry);
   return (
     <p>
       <span className="font-medium text-ink-bright">{label}</span>
@@ -49,13 +50,19 @@ function TransitionLine({ entry }: { entry: HistoryEntry }) {
           <span className="font-mono text-meta text-ink-dim">{detail}</span>
         </>
       )}
-      {roles.length > 0 && (
+      {reassigned !== undefined && (
+        <span className="text-ink-dim">
+          {' '}
+          <SessionReassignment from={reassigned.from} to={reassigned.to} />
+        </span>
+      )}
+      {handles.length > 0 && (
         // A real space, not a margin, so the label and the handles read apart (MMR-718).
         <span className="text-ink-dim">
           {' '}
-          {roles.map((role, index) => (
-            <MetaPart key={role} mono first={index === 0}>
-              {role}
+          {handles.map((session, index) => (
+            <MetaPart key={session.role} first={index === 0}>
+              <SessionHandle session={session} />
             </MetaPart>
           ))}
         </span>
