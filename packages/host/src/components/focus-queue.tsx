@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { MouseEvent } from 'react';
 
 import { nodeQuery } from '../api/node-queries';
 import { treeQuery } from '../api/shell-queries';
 import { reviewQuery, needsYouId, needsYouTitle, needsYouLabel } from '../api/view-queries';
 import type { NeedsYouMember, NeedsYouTask, ReviewReport } from '../api/view-queries';
 import { cn } from '../lib/cn';
+import { isPlainClick } from '../lib/plain-click';
 import { trimBlankLines } from '../lib/preview-text';
 import { projectKeyOf } from '../lib/project-key';
 import { nodeLink } from '../lib/record-url';
@@ -36,11 +36,6 @@ import { NeedsYouRow, needsYouActions } from './work-rows';
 
 /** The page the queue returns to. */
 const LIST_PATH = '/needs-you';
-
-/** A click the browser would open in the same tab: the primary button with no modifier. */
-function isPlainClick(event: MouseEvent): boolean {
-  return event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
-}
 
 /**
  * The queue's return to the Needs you page. Opened from the page's Work
@@ -100,6 +95,16 @@ export function FocusQueue({ offline }: { offline: boolean }) {
     setCursor(index);
   }
   const exhausted = fixed !== null && index === -1;
+  // Each decision starts at the page's top: the page scrolls inside its main,
+  // and a skip or an answer must not leave the next card where the last one
+  // was scrolled to. A refresh of the same decision keeps its place.
+  const mainRef = useRef<HTMLElement>(null);
+  const currentId = index === -1 ? undefined : fixed?.[index]?.id;
+  useLayoutEffect(() => {
+    if (currentId !== undefined && mainRef.current !== null) {
+      mainRef.current.scrollTop = 0;
+    }
+  }, [currentId]);
 
   useEffect(() => {
     if (exhausted && !returnNow.current()) {
@@ -115,59 +120,65 @@ export function FocusQueue({ offline }: { offline: boolean }) {
   const next = nextId === undefined ? undefined : live.get(nextId.id);
   const position = index + 1;
   return (
-    <main className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-4 p-5 max-md:px-3.5">
-      <h1 className="sr-only">Work through these</h1>
-      <div className="flex items-center gap-3">
-        <Link
-          to={LIST_PATH}
-          replace
-          onClick={(event) => {
-            if (isPlainClick(event) && returnToList()) {
-              event.preventDefault();
-            }
-          }}
-          className="rounded-sm text-meta text-accent-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          ← Back to the list
-        </Link>
-        <span className="ml-auto font-mono text-mono-id font-semibold text-ink-dim">
-          {position} of {fixed.length}
-        </span>
-        <span aria-hidden className="h-1 w-24 rounded-sm bg-well-800 md:w-36">
-          <span
-            className="block h-full rounded-sm bg-attention"
-            style={{ width: `${String((position / fixed.length) * 100)}%` }}
+    // The page scrolls inside its main, as every page column does, so a long
+    // card's actions come into view above the version footer.
+    // tabIndex -1: a focus fallback for a control that unmounts itself (focusMain).
+    <main ref={mainRef} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 p-5 max-md:px-3.5">
+        <h1 className="sr-only">Work through these</h1>
+        <div className="flex items-center gap-3">
+          <Link
+            to={LIST_PATH}
+            replace
+            onClick={(event) => {
+              if (isPlainClick(event) && returnToList()) {
+                event.preventDefault();
+              }
+            }}
+            // On a phone its hit area runs 12 past its 20 line above and below: a 44 tap.
+            className="relative rounded-sm text-meta text-accent-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-3 max-md:after:content-['']"
+          >
+            ← Back to the list
+          </Link>
+          <span className="ml-auto font-mono text-mono-id font-semibold text-ink-dim">
+            {position} of {fixed.length}
+          </span>
+          <span aria-hidden className="h-1 w-24 rounded-sm bg-well-800 md:w-36">
+            <span
+              className="block h-full rounded-sm bg-attention"
+              style={{ width: `${String((position / fixed.length) * 100)}%` }}
+            />
+          </span>
+        </div>
+        {current.kind === 'task' ? (
+          <FocusCard
+            key={needsYouId(current)}
+            row={current}
+            offline={offline}
+            onSkip={() => setCursor(index + 1)}
           />
-        </span>
+        ) : (
+          <RecordCard
+            key={needsYouId(current)}
+            row={current}
+            offline={offline}
+            onSkip={() => setCursor(index + 1)}
+          />
+        )}
+        {next !== undefined && (
+          <section aria-label="Up next" className="flex flex-col gap-1">
+            <h2 className="microlabel text-ink-dim">Up next</h2>
+            <p className="flex flex-wrap items-baseline gap-x-2 text-meta text-ink-dim">
+              <span className="font-mono text-accent-foreground">
+                {projectKeyOf(needsYouId(next))}
+              </span>
+              <span className="microlabel text-attention-foreground">{needsYouLabel(next)}</span>
+              <span className="font-mono">{needsYouId(next)}</span>
+              <span className="min-w-0 truncate">{needsYouTitle(next)}</span>
+            </p>
+          </section>
+        )}
       </div>
-      {current.kind === 'task' ? (
-        <FocusCard
-          key={needsYouId(current)}
-          row={current}
-          offline={offline}
-          onSkip={() => setCursor(index + 1)}
-        />
-      ) : (
-        <RecordCard
-          key={needsYouId(current)}
-          row={current}
-          offline={offline}
-          onSkip={() => setCursor(index + 1)}
-        />
-      )}
-      {next !== undefined && (
-        <section aria-label="Up next" className="flex flex-col gap-1">
-          <h2 className="microlabel text-ink-dim">Up next</h2>
-          <p className="flex flex-wrap items-baseline gap-x-2 text-meta text-ink-dim">
-            <span className="font-mono text-accent-foreground">
-              {projectKeyOf(needsYouId(next))}
-            </span>
-            <span className="microlabel text-attention-foreground">{needsYouLabel(next)}</span>
-            <span className="font-mono">{needsYouId(next)}</span>
-            <span className="min-w-0 truncate">{needsYouTitle(next)}</span>
-          </p>
-        </section>
-      )}
     </main>
   );
 }

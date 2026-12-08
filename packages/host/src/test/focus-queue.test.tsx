@@ -307,6 +307,19 @@ describe('the focus queue at /?mode=focus (ADR 0013, MMR-476 refinement)', () =>
     expect(within(next).getByRole('button', { name: 'Answer…' })).toHaveFocus();
   });
 
+  it('starts the next decision at the top of the page after Skip', async () => {
+    serve(needsYou(question, loomQuestion));
+    await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
+
+    const first = await cardFor(question);
+    const main = screen.getByRole('main');
+    main.scrollTop = 300;
+    fireEvent.click(within(first).getByRole('button', { name: 'Skip' }));
+
+    await cardFor(loomQuestion);
+    expect(main.scrollTop).toBe(0);
+  });
+
   it('keeps a passed decision behind it when the decision returns', async () => {
     const serving = serve(needsYou(loomQuestion, block, question));
     const client = reviewClient();
