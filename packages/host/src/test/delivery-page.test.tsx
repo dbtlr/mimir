@@ -145,13 +145,17 @@ function lead(header: HTMLElement, word: string) {
   return { dot, text };
 }
 
-/** Open the header's More (a bottom sheet on a phone) and list its rows, separators as `—`. */
+/**
+ * Open the header's More (a bottom sheet on a phone) and list its rows,
+ * separators as `—`; the sheet's Cancel and the separator before it left off.
+ */
 async function moreRows() {
   fireEvent.click(await screen.findByRole('button', { name: /^More/ }));
   const sheet = await screen.findByRole('dialog');
   return [...sheet.querySelectorAll('button, [data-slot="separator"], [role="separator"]')]
     .map((el) => (el.tagName === 'BUTTON' ? (el.textContent ?? '') : '—'))
-    .filter((row) => row !== 'Cancel');
+    .filter((row) => row !== 'Cancel')
+    .slice(0, -1);
 }
 
 const landedHistory = (to: 'landed' | 'abandoned') => [

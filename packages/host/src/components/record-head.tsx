@@ -1,5 +1,5 @@
 import type { EngineTree } from '@mimir/contract';
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { ancestorsOf } from '../lib/ancestry';
 import { nodeLink } from '../lib/record-url';
@@ -67,11 +67,14 @@ export function RecordMore({
   title,
   recordId,
   entries,
+  idLine,
   triggerRef,
 }: {
   title: string;
   recordId: string;
   entries: ActionMenuEntry[];
+  /** The line under the sheet's title. The default is the record's ID. */
+  idLine?: ReactNode;
   /** The More button, for a dialog that one of its rows opens to hand focus back to. */
   triggerRef?: Ref<HTMLButtonElement>;
 }) {
@@ -81,7 +84,7 @@ export function RecordMore({
   return (
     <ActionMenu
       title={title}
-      description={<span className="font-mono">{recordId}</span>}
+      description={idLine ?? <span className="font-mono">{recordId}</span>}
       entries={entries}
       trigger={
         <IconButton
@@ -93,5 +96,14 @@ export function RecordMore({
         </IconButton>
       }
     />
+  );
+}
+
+/** A project's ID line, as its edit sheet and its More sheet read it: "Project key MMR". */
+export function ProjectKeyLine({ projectKey }: { projectKey: string }) {
+  return (
+    <>
+      Project key <span className="ml-1 font-mono">{projectKey}</span>
+    </>
   );
 }

@@ -969,6 +969,24 @@ describe('work page head (MMR-726)', () => {
     expect(screen.queryByRole('button', { name: 'Project settings' })).toBeNull();
   });
 
+  it('heads a project’s phone More sheet with its title and “Project key MMR” (MMR-911)', async () => {
+    stubViewport('phone');
+    await open(PROJECT_SCOPE);
+
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for MMR' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Mimir' });
+    expect(sheet).toHaveAccessibleDescription('Project key MMR');
+  });
+
+  it('heads a phase’s phone More sheet with its bare ID', async () => {
+    stubViewport('phone');
+    await open(PHASE_SCOPE);
+
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for MMR-105' }));
+    const sheet = await screen.findByRole('dialog', { name: PHASE_SCOPE.record.title });
+    expect(sheet).toHaveAccessibleDescription('MMR-105');
+  });
+
   it('a phase trails its ancestors, and files new work into itself', async () => {
     await open(PHASE_SCOPE);
 

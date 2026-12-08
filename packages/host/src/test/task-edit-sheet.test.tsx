@@ -80,13 +80,14 @@ async function openTask(
   return world;
 }
 
-/** More's rows, in order, separators as `—`, Cancel left off. */
+/** More's rows, in order, separators as `—`; Cancel and the separator before it left off. */
 async function moreRows() {
   await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
   const menu = await screen.findByRole('dialog');
   return [...menu.querySelectorAll('button, [data-slot="separator"], [role="separator"]')]
     .map((el) => (el.tagName === 'BUTTON' ? (el.textContent ?? '') : '—'))
-    .filter((row) => row !== 'Cancel');
+    .filter((row) => row !== 'Cancel')
+    .slice(0, -1);
 }
 
 /** Open the task page for `node`, then its edit sheet, and return the sheet. */

@@ -41,7 +41,13 @@ import { RecordHeader } from './patterns/record-header';
 import { RecordTabs } from './patterns/record-tabs';
 import type { RecordTab } from './patterns/record-tabs';
 import { ProjectEditSheet } from './project-edit-sheet';
-import { RECORD_TYPE_LABEL, RecordMore, moreEntries, recordTrail } from './record-head';
+import {
+  ProjectKeyLine,
+  RECORD_TYPE_LABEL,
+  RecordMore,
+  moreEntries,
+  recordTrail,
+} from './record-head';
 import { ScopedWork } from './scoped-work';
 import { Skeleton } from './ui/skeleton';
 import { StatusBadge, StatusWord } from './ui/status-badge';
@@ -207,6 +213,7 @@ export function ContainerHead({
             <RecordMore
               title={record.title}
               recordId={record.id}
+              idLine={isProject ? <ProjectKeyLine projectKey={record.id} /> : undefined}
               entries={moreEntries([edit, lifecycle ?? []])}
               triggerRef={more}
             />

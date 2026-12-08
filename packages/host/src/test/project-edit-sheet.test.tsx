@@ -459,13 +459,13 @@ describe('Archive project in More (ADR 0015, MMR-794)', () => {
     });
   });
 
-  it('sits below Edit and Edit direction…, after a separator', async () => {
+  it('sits below Edit and Edit direction…, after a separator, and a separator sets it apart from Cancel', async () => {
     await openProject();
     await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
     const more = await screen.findByRole('dialog');
-    const rows = [...more.querySelectorAll('button, [data-slot="separator"], [role="separator"]')]
-      .map((el) => (el.tagName === 'BUTTON' ? (el.textContent ?? '') : '—'))
-      .filter((row) => row !== 'Cancel');
-    expect(rows).toStrictEqual(['Edit', 'Edit direction…', '—', 'Archive project']);
+    const rows = [
+      ...more.querySelectorAll('button, [data-slot="separator"], [role="separator"]'),
+    ].map((el) => (el.tagName === 'BUTTON' ? (el.textContent ?? '') : '—'));
+    expect(rows).toStrictEqual(['Edit', 'Edit direction…', '—', 'Archive project', '—', 'Cancel']);
   });
 });
