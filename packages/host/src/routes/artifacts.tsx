@@ -20,6 +20,7 @@ import {
 } from '../lib/artifact-list';
 import type { ArtifactListSearch } from '../lib/artifact-list';
 import { kindName, splitKindTags } from '../lib/artifacts';
+import { cn } from '../lib/cn';
 import { foldByDay } from '../lib/day-folds';
 import { artifactLink } from '../lib/record-url';
 import { useListWindow } from '../lib/use-list-window';
@@ -37,7 +38,9 @@ const MAX_LINKS = 3;
  * An artifact row's one meta line: the kind as a word, then the records it is
  * attached to ("On MMR-717, MMR-724"), three at most and the rest as "+2", so
  * the line keeps to one; the records' list gives way first when it runs out of
- * room, and the count stays.
+ * room, and the count stays. The records start from no width and grow into
+ * what the kind leaves, so a kind wider than the line (MMR-910) truncates only
+ * once they have collapsed.
  */
 function artifactMeta(artifact: ArtifactSummary): ReactElement | undefined {
   const { kind } = splitKindTags(artifact.tags);
@@ -48,16 +51,23 @@ function artifactMeta(artifact: ArtifactSummary): ReactElement | undefined {
   }
   return (
     <>
-      {kind !== undefined && <span className="shrink-0 text-ink">{kindName(kind)}</span>}{' '}
+      {kind !== undefined && <span className="min-w-0 truncate text-ink">{kindName(kind)}</span>}{' '}
       {shown.length > 0 && (
-        <span className="min-w-0 truncate">
-          On{' '}
-          {shown.map((id, i) => (
-            <span key={id}>
-              {i > 0 && ', '}
-              <span className="font-mono">{id}</span>
-            </span>
-          ))}
+        // After a kind, the gap before the records is the records' own (a
+        // margin taken back, a padding inside), so once they collapse the +N
+        // stands one gap after the kind, not two.
+        <span
+          className={cn('max-w-max min-w-0 grow basis-0 truncate', kind !== undefined && '-ml-2')}
+        >
+          <span className={cn(kind !== undefined && 'pl-2')}>
+            On{' '}
+            {shown.map((id, i) => (
+              <span key={id}>
+                {i > 0 && ', '}
+                <span className="font-mono">{id}</span>
+              </span>
+            ))}
+          </span>
         </span>
       )}
       {more > 0 && (
