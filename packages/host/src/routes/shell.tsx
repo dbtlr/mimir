@@ -65,7 +65,7 @@ function SkipLink() {
         event.preventDefault();
         focusMain();
       }}
-      className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-50 focus-visible:rounded focus-visible:bg-well-850 focus-visible:px-3 focus-visible:py-1.5 focus-visible:text-meta focus-visible:text-ink-bright focus-visible:inset-ring focus-visible:inset-ring-accent"
+      className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:frame-left-2 focus-visible:z-50 focus-visible:rounded focus-visible:bg-well-850 focus-visible:px-3 focus-visible:py-1.5 focus-visible:text-meta focus-visible:text-ink-bright focus-visible:inset-ring focus-visible:inset-ring-accent"
     >
       Skip to content
     </a>
@@ -119,7 +119,7 @@ function ShellContent() {
     <SeedCaptureProvider>
       <JumpPaletteProvider>
         <PushHealer />
-        <div className="flex h-dvh flex-col overflow-hidden" style={shellStyle}>
+        <div data-slot="shell" className="flex h-dvh flex-col overflow-hidden" style={shellStyle}>
           <SkipLink />
           {/* Solid well-950, the top bar's own ground, which the browser chrome
           also takes (theme-color): a translucent bar here let the status bar
@@ -127,7 +127,7 @@ function ShellContent() {
           bar that overlays the page. */}
           <header
             ref={topBar}
-            className="z-20 flex items-center gap-2 border-b border-line bg-well-950 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 max-lg:px-2 max-md:gap-1"
+            className="z-20 flex items-center gap-2 border-b border-line bg-well-950 frame-px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 max-lg:frame-px-2 max-md:gap-1"
           >
             {context !== undefined && !desktop && <ProjectDrawer context={context} />}
             <WayLink
@@ -145,7 +145,13 @@ function ShellContent() {
           </header>
           <ShellColumns sidebar={sidebarShown ? <ProjectSidebar context={context} /> : undefined}>
             <PwaUpdateBanner />
-            <Outlet />
+            {/* The routed page takes a notched phone's side insets (DESIGN.md, The
+            frame's side insets), so every page's gutter starts past them; the
+            banner and the footer take them inside their own grounds, and an
+            in-page band that runs edge to edge cancels them (`frame-bleed-*`). */}
+            <div data-slot="shell-page" className="flex min-h-0 flex-1 flex-col frame-page-x">
+              <Outlet />
+            </div>
             <VersionFooter ref={footer} />
           </ShellColumns>
         </div>
@@ -173,7 +179,9 @@ export function ShellColumns({
     <>
       <div className="flex min-h-0 flex-1">
         {sidebarShown && <div className="flex shrink-0">{sidebar}</div>}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col not-first:away-from-left-edge">
+          {children}
+        </div>
       </div>
       {/* The Notice host shows every toast the console raises: bottom-left on a desktop, clear
         of a sheet's footer on the right, of the sidebar, and of an open preview drawer, and on a

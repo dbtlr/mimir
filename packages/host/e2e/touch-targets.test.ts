@@ -209,3 +209,24 @@ test.describe('the project sidebar', () => {
     ]);
   });
 });
+
+/** The Notice banner's action on the shell frame's project page. */
+const action = (page: Page) => page.getByRole('button', { exact: true, name: 'Refresh now' });
+
+test.describe('a Notice banner’s action', () => {
+  test('takes a 44 × 44 tap on a phone, drawn at its small size', async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto(`${harness.origin}?form=shell-frame&notice`);
+    await expect(action(page)).toBeVisible();
+    expect(await boxSize(action(page))).toEqual({ height: 28, width: 94 });
+    expect(await takesSquare(action(page), TARGET)).toBe(true);
+  });
+
+  test('keeps its size and no hit area past it from md up', async ({ page }) => {
+    await page.setViewportSize(TABLET);
+    await page.goto(`${harness.origin}?form=shell-frame&notice`);
+    await expect(action(page)).toBeVisible();
+    expect((await boxSize(action(page))).height).toBe(28);
+    expect(await hitsAt(action(page), 0, 14 + 2)).toBe(false);
+  });
+});

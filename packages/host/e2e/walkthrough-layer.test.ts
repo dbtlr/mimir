@@ -463,3 +463,59 @@ for (const viewport of VIEWPORTS) {
     });
   });
 }
+
+/*
+ * The reply bar keeps the note one line tall (DESIGN.md, The Walkthrough,
+ * Reply bar): where the note's column beside Back and the button would be too
+ * narrow to hold its placeholder on one line, as beside the rail on a narrow
+ * desktop or a notched phone held sideways, the note takes its own row above
+ * them, as on a phone, rather than wrapping its placeholder and growing the bar.
+ */
+const BAR_WIDTHS = [
+  {
+    bar: 178,
+    insets: { bottom: 21, left: 59, right: 47, top: 0 },
+    name: 'a notched phone held sideways',
+    stacked: true,
+    viewport: { height: 390, width: 844 },
+  },
+  { bar: 157, name: 'a narrow desktop', stacked: true, viewport: { height: 1024, width: 768 } },
+  { bar: 105, name: 'a wide desktop', stacked: false, viewport: { height: 800, width: 1280 } },
+];
+
+test.describe('the reply bar keeps the note one line tall', () => {
+  for (const { bar, insets, name, stacked, viewport } of BAR_WIDTHS) {
+    test(`on ${name}, ${String(viewport.width)}x${String(viewport.height)}`, async ({ page }) => {
+      if (insets !== undefined) {
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+      }
+      await page.setViewportSize(viewport);
+      await page.goto(`${harness.origin}?form=walkthrough`);
+      await settled(page, viewport);
+      const layer = page.getByRole('dialog', { name: 'Deliver the console' });
+      const note = layer.getByRole('textbox', { name: 'Add a note for the agent (optional)' });
+      const back = layer.getByRole('button', { name: 'Back' });
+      const commit = layer.getByRole('button', { name: 'Confirm and continue' });
+      const [noteBox, backBox, commitBox, barBox] = await Promise.all(
+        [note, back, commit, layer.locator('[data-slot="walkthrough-bar"]')].map(
+          async (part) => (await part.boundingBox()) ?? { height: 0, width: 0, x: 0, y: 0 },
+        ),
+      );
+      expect(noteBox.height).toBe(44);
+      expect(Math.round(barBox.height)).toBe(bar);
+      if (stacked) {
+        // The note's row comes first, so it reads, and tabs, before Back and the button.
+        expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(backBox.y);
+        expect(commitBox.y).toBe(backBox.y);
+        // The button keeps its desktop width at the bar's end, as in the single row.
+        expect(Math.round(commitBox.x + commitBox.width)).toBe(
+          Math.round(noteBox.x + noteBox.width),
+        );
+      } else {
+        expect(noteBox.y).toBe(backBox.y);
+        expect(commitBox.y).toBe(backBox.y);
+      }
+    });
+  }
+});

@@ -66,7 +66,7 @@ const ARCHIVED = MANY
   : [];
 
 /** A cache that holds the shell's reads and never asks the host for them again. */
-function seededClient(): QueryClient {
+export function seededClient(): QueryClient {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });

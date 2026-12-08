@@ -7,6 +7,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import type { ComponentProps, MouseEvent, ReactNode, RefObject } from 'react';
 
@@ -198,7 +199,7 @@ export function Walkthrough({
             className="relative z-10 border-b border-line bg-well-950 transition-shadow data-scrolled:elevation-edge"
           >
             {banner}
-            <header className="flex items-center gap-3 px-5 py-3 md:px-6">
+            <header className="flex items-center gap-3 frame-px-5 py-3 md:frame-px-6">
               <DialogClose aria-label={closeLabel} disabled={busy} className={iconButtonClass}>
                 <CloseIcon />
               </DialogClose>
@@ -218,12 +219,14 @@ export function Walkthrough({
               )}
             </header>
             {steps !== null && steps !== undefined && (
-              <StepBar {...steps} className="px-5 pb-3 md:hidden" />
+              <StepBar {...steps} className="frame-px-5 pb-3 md:hidden" />
             )}
           </div>
           <div className="flex min-h-0 flex-1">
             {aside}
-            <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+            <div className="flex min-w-0 flex-1 flex-col md:not-first:away-from-left-edge">
+              {children}
+            </div>
           </div>
         </DialogContent>
       </Dialog>
@@ -383,7 +386,7 @@ export function WalkthroughBody({ children }: { children: ReactNode }) {
     <div
       ref={scroller}
       data-slot="walkthrough-body"
-      className="flex-1 overflow-y-auto px-5 pt-6 pb-8 md:px-12 md:pt-8 md:pb-10"
+      className="flex-1 overflow-y-auto frame-px-5 pt-6 pb-8 md:frame-px-12 md:pt-8 md:pb-10"
     >
       <div className="flex flex-col text-body md:max-w-[600px]">{children}</div>
     </div>
@@ -401,7 +404,7 @@ export function WalkthroughBar({ children }: { children: ReactNode }) {
     <footer
       data-slot="walkthrough-bar"
       data-continues={continues ? '' : undefined}
-      className="relative z-10 border-t border-line bg-well-950 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-[box-shadow,border-color] data-continues:border-ink-ghost data-continues:elevation-edge-up light:data-continues:border-line-bright md:px-12 md:py-4"
+      className="relative z-10 border-t border-line bg-well-950 frame-px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-[box-shadow,border-color] data-continues:border-ink-ghost data-continues:elevation-edge-up light:data-continues:border-line-bright md:frame-px-12 md:pt-4 md:pb-[calc(1rem+env(safe-area-inset-bottom))]"
     >
       <div className="flex flex-col gap-2 md:max-w-[600px]">{children}</div>
     </footer>
@@ -420,11 +423,14 @@ export function WalkthroughBarLine({ children }: { children: ReactNode }) {
  * A row of the bar: `back`, then the `note` when there is one, then the
  * commit (`children`), in that order in the DOM and on screen, so Tab
  * follows what the eye reads. From `md` up they share one row of three
- * columns. Below `md` the note is a row of its own, first, and the commit
- * fills the row under it beside Back. The two are different trees, chosen by
- * the breakpoint query, never reordered by CSS. Crossing the breakpoint
- * remounts the note, so a note that had focus takes it back, its draft kept
- * by the caller.
+ * columns while the note's column there holds its placeholder on one line.
+ * Below `md`, and from `md` up when that column would be narrower (beside the
+ * rail on a narrow desktop, or a phone held sideways), the note is a row of
+ * its own, first, and Back and the commit share the row under it: the commit
+ * fills it below `md` and keeps its third column from `md` up. The
+ * arrangements are different trees, never reordered by CSS. Changing
+ * arrangement remounts the note, so a note that had focus takes it back, its
+ * draft kept by the caller.
  */
 export function WalkthroughRow({
   back,
@@ -437,13 +443,15 @@ export function WalkthroughRow({
 }) {
   const desktop = useMediaQuery(DRAWER_DESKTOP_QUERY);
   const { note: noteFocus } = useWalkthrough();
+  const [actions, setActions] = useState<HTMLDivElement | null>(null);
+  const noteFits = useNoteFitsBeside(desktop ? actions : null);
   // After every render: a switch that remounted the note leaves it held but unfocused.
   useLayoutEffect(() => {
     noteFocus.restore();
   });
-  if (desktop) {
+  if (desktop && noteFits) {
     return (
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2">
+      <div ref={setActions} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2">
         {back}
         {note}
         {children}
@@ -453,11 +461,79 @@ export function WalkthroughRow({
   return (
     <>
       {note}
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-2">
+      <div
+        ref={setActions}
+        className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-2 md:grid-cols-[auto_minmax(0,1fr)_auto]"
+      >
         {back}
         {children}
       </div>
     </>
+  );
+}
+
+/**
+ * Whether the bar's note, between Back and the commit in `actions` (the row
+ * that holds them), would show its placeholder on one line there: the row's
+ * width less Back's, the commit's, and the two gaps. Back and the commit keep
+ * their widths whether the note sits between them or above them, so the
+ * answer holds once the note moves. True until it is measured.
+ */
+function useNoteFitsBeside(actions: HTMLElement | null): boolean {
+  const [fits, setFits] = useState(true);
+  useLayoutEffect(() => {
+    const back = actions?.firstElementChild;
+    const commit = actions?.lastElementChild;
+    if (actions === null || !(back instanceof HTMLElement) || !(commit instanceof HTMLElement)) {
+      return undefined;
+    }
+    // Layout widths, which the layer's entry transform does not scale. With no note
+    // shown, both arrangements draw Back and the commit alike, so the last answer stands.
+    const measure = () => {
+      const field = actions.closest('[data-slot="walkthrough-bar"]')?.querySelector('textarea');
+      if (field == null) {
+        return;
+      }
+      const gap = Number.parseFloat(getComputedStyle(actions).columnGap) || 0;
+      const column = actions.clientWidth - back.offsetWidth - commit.offsetWidth - 2 * gap;
+      setFits(column >= oneLineWidth(field));
+    };
+    measure();
+    // The console's face loads after the first measure, and a fallback's placeholder is wider.
+    const { fonts } = actions.ownerDocument;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- jsdom has no FontFaceSet
+    fonts?.addEventListener('loadingdone', measure);
+    // The row's width, and the commit's label, which follows the selected answer.
+    const observer =
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+    observer?.observe(actions);
+    observer?.observe(commit);
+    return () => {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- jsdom has no FontFaceSet
+      fonts?.removeEventListener('loadingdone', measure);
+      observer?.disconnect();
+    };
+  }, [actions]);
+  return fits;
+}
+
+/** The width `field` needs to show its placeholder on one line: the text, its padding, and its borders. */
+function oneLineWidth(field: HTMLTextAreaElement): number {
+  const style = getComputedStyle(field);
+  const probe = field.ownerDocument.createElement('span');
+  probe.textContent = field.placeholder;
+  probe.style.cssText = 'position: absolute; visibility: hidden; white-space: pre';
+  probe.style.font = style.font;
+  probe.style.letterSpacing = style.letterSpacing;
+  field.ownerDocument.body.append(probe);
+  const text = probe.getBoundingClientRect().width;
+  probe.remove();
+  return (
+    Math.ceil(text) +
+    [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth].reduce(
+      (sum, part) => sum + (Number.parseFloat(part) || 0),
+      0,
+    )
   );
 }
 

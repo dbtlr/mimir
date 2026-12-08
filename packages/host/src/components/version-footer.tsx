@@ -14,6 +14,8 @@ import { usePwaUpdate } from './pwa-update-provider';
  * only the tell. Deliberately achromatic (ADR 0019 §1): a version mismatch is
  * neither a status nor an attention-set member, so it earns no hue of its own.
  * The shell measures it through `ref`, so a desktop Notice clears its strip.
+ * It meets the screen's bottom edge, so its text sits above a notched
+ * phone's home indicator, upright or sideways (MMR-947).
  */
 export function VersionFooter({ ref }: { ref?: Ref<HTMLElement> }) {
   const health = useQuery(healthQuery);
@@ -24,7 +26,7 @@ export function VersionFooter({ ref }: { ref?: Ref<HTMLElement> }) {
   return (
     <footer
       ref={ref}
-      className="flex items-center justify-center gap-1.5 border-t border-line px-3 py-1"
+      className="flex items-center justify-center gap-1.5 border-t border-line frame-px-3 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]"
     >
       <span
         data-testid="console-version"

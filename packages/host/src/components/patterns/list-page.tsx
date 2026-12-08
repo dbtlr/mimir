@@ -230,7 +230,8 @@ function usePinned(): RefObject<HTMLDivElement | null> {
  * One group of the list under its heading (the status, "In progress 3"). The
  * heading row is a band in the page's own ground that pins to the top of the
  * page's scroller while its group scrolls under it, and gains a `line`
- * hairline only while pinned; the band reaches the column's gutters, so a row
+ * hairline only while pinned; the band reaches the column's gutters, and under
+ * a notched phone's side insets the screen's edges (`frame-bleed-*`), so a row
  * passing under it never shows at its sides. Groups sit 32 apart.
  */
 export function ListGroup({
@@ -249,7 +250,7 @@ export function ListGroup({
       <div
         ref={band}
         data-slot="list-group-head"
-        className="sticky top-0 z-10 -mx-3.5 mb-3 bg-well-900 px-3.5 transition-shadow data-pinned:shadow-[0_1px_0_var(--color-line)] md:-mx-5 md:px-5"
+        className="sticky top-0 z-10 mb-3 bg-well-900 frame-bleed-mx-3.5 frame-bleed-px-3.5 transition-shadow data-pinned:shadow-[0_1px_0_var(--color-line)] md:frame-bleed-mx-5 md:frame-bleed-px-5"
       >
         <h2
           id={id}

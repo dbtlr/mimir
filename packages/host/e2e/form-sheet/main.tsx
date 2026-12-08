@@ -7,7 +7,8 @@
 // preview-panel.test.ts, preview-drawer.test.ts, finished-row-wrap.test.ts, brief-reader.test.ts,
 // offline-demotion.test.ts, inbox-page.test.ts, record-trail.test.ts,
 // section-see-all.test.ts), the
-// shell's phone touch targets (touch-targets.test.ts), the drawer's Jump to
+// shell's phone touch targets (touch-targets.test.ts), the shell's frame under a
+// notched phone's safe-area insets (safe-area-insets.test.ts), the drawer's Jump to
 // (drawer-jump.test.ts), the body and label line heights (type-rhythm.test.ts), the
 // theme's color-scheme under the Appearance switch (color-scheme.test.ts), and
 // the Action menu's phone sheet edges (action-menu-sheet.test.ts).
@@ -50,6 +51,7 @@ import { PreviewPanelPage } from './preview-panel-page';
 import { RecordTrailPage } from './record-trail-page';
 import { SectionDoorsPage } from './section-doors-page';
 import { SelectedCardPage } from './selected-card-page';
+import { ShellFramePage } from './shell-frame-page';
 import { TasksPageHarness } from './tasks-page';
 import { TouchTargetsPage } from './touch-targets-page';
 import { TypeRhythmPage } from './type-rhythm-page';
@@ -125,6 +127,9 @@ function Harness() {
   }
   if (form === 'section-doors') {
     return <SectionDoorsPage />;
+  }
+  if (form === 'shell-frame') {
+    return <ShellFramePage />;
   }
   if (form === 'selected-card') {
     return <SelectedCardPage />;

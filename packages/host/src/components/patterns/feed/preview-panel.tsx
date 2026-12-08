@@ -399,7 +399,7 @@ function PreviewContent({
             // Unpinned, the header scrolls away itself: it casts no shadow on the body.
             data-scrolled={pinned && scrolled ? '' : undefined}
             className={cn(
-              'relative z-10 shrink-0 bg-well-850 pt-3 pr-14 pb-4 pl-5 transition-shadow data-scrolled:elevation-edge md:pt-7 md:pr-16 md:pb-5 md:pl-8',
+              'relative z-10 shrink-0 bg-well-850 pt-3 frame-pr-14 pb-4 frame-pl-5 transition-shadow data-scrolled:elevation-edge md:pt-7 md:frame-pr-16 md:pb-5 md:frame-pl-8',
               // With no body, the footer's hairline is the only one under the header.
               blocks && 'border-b border-line',
             )}
@@ -424,7 +424,7 @@ function PreviewContent({
               aria-label="Close preview"
               data-slot="preview-close"
               onClick={onClose}
-              className="absolute top-0 right-2 inline-flex size-11 items-center justify-center rounded-lg text-ink-dim transition-colors hover:bg-line hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:top-5 md:right-5.5 md:size-9"
+              className="absolute top-0 frame-right-2 inline-flex size-11 items-center justify-center rounded-lg text-ink-dim transition-colors hover:bg-line hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:top-5 md:frame-right-5.5 md:size-9"
             >
               <CloseIcon className="size-5 md:size-4.5" />
             </button>
@@ -444,7 +444,7 @@ function PreviewContent({
         data-slot="preview-footer"
         data-continues={continues ? '' : undefined}
         className={cn(
-          'relative z-10 grid shrink-0 gap-3 border-t border-line bg-well-850 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-[box-shadow,border-color] data-continues:border-ink-ghost data-continues:elevation-edge-up light:data-continues:border-line-bright md:flex md:justify-end md:px-8 md:py-4',
+          'relative z-10 grid shrink-0 gap-3 border-t border-line bg-well-850 frame-px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-[box-shadow,border-color] data-continues:border-ink-ghost data-continues:elevation-edge-up light:data-continues:border-line-bright md:flex md:justify-end md:frame-px-8 md:pt-4 md:pb-[calc(1rem+env(safe-area-inset-bottom))]',
           action === undefined ? 'grid-cols-1' : 'grid-cols-2',
         )}
       >
@@ -800,7 +800,7 @@ function PreviewBody({
       data-slot="preview-body"
       {...(overflows ? { 'aria-label': 'Details', role: 'region', tabIndex: 0 } : {})}
       className={cn(
-        'px-5 pt-6 pb-8 outline-none [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent md:px-8 md:pt-8 md:pb-10',
+        'frame-px-5 pt-6 pb-8 outline-none [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent md:frame-px-8 md:pt-8 md:pb-10',
         pinned ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : 'shrink-0',
       )}
     >

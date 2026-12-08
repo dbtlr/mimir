@@ -29,7 +29,7 @@ import { mergeClassName } from './class-name';
 export { createToaster, toast } from '@ui-sdk/react/toast';
 
 const REGION_CLASS =
-  'fixed z-50 h-(--toast-front-height) w-[356px] max-w-[calc(100vw-2rem)] bottom-4 left-4 data-[expanded]:h-[calc(var(--toast-stack-height)+(var(--toast-count)-1)*12px)] max-md:top-4 max-md:right-3.5 max-md:bottom-auto max-md:left-3.5 max-md:w-auto max-md:max-w-none';
+  'fixed z-50 h-(--toast-front-height) w-[356px] max-w-[calc(100vw-2rem)] bottom-4 left-4 data-[expanded]:h-[calc(var(--toast-stack-height)+(var(--toast-count)-1)*12px)] max-md:top-4 max-md:frame-right-3.5 max-md:bottom-auto max-md:frame-left-3.5 max-md:w-auto max-md:max-w-none';
 
 const TOAST_CLASS =
   'absolute inset-x-0 bottom-0 flex items-center gap-x-4 gap-y-1 overflow-hidden rounded-lg border border-ink-ghost bg-well-850 py-1 pr-1 pl-4 text-ink elevation-toast light:border-line-bright select-none outline-none [--stack:-1] max-md:[--stack:1] [--y:calc(var(--stack)*var(--toast-index)*12px)] z-[calc(100-var(--toast-index))] h-(--toast-height) translate-y-[calc(var(--y)+var(--toast-swipe-y,0px))] translate-x-(--toast-swipe-x,0px) scale-[calc(1-var(--toast-index)*0.05)] transition-[translate,scale,opacity,height] duration-300 [&:not([data-front],[data-expanded])]:h-(--toast-front-height) data-[expanded]:[--y:calc(var(--stack)*(var(--toast-offset)+var(--toast-index)*12px))] data-[expanded]:scale-100 data-[starting-style]:transition-none data-[starting-style]:data-[front]:[--y:calc(-1*var(--stack)*100%)] data-[starting-style]:not-data-[front]:opacity-0 data-[ending-style]:opacity-0 data-[swiping]:transition-none max-md:top-0 max-md:bottom-auto motion-reduce:transition-[opacity]';

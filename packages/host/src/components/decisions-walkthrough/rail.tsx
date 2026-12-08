@@ -56,7 +56,7 @@ export function Rail({
   return (
     <nav
       aria-label="Decisions"
-      className="w-[300px] flex-none overflow-y-auto border-r border-line bg-well-recessed px-3 py-2 max-md:hidden"
+      className="w-[300px] flex-none overflow-y-auto border-r border-line bg-well-recessed frame-pl-3 pr-3 py-2 max-md:hidden"
     >
       <ol>
         {entries.map(({ decision, selection, answered, gone }, index) => {

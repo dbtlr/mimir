@@ -87,15 +87,15 @@ export function DrawerBackdrop({
 const PANEL_CLASS =
   'group/drawer flex flex-col gap-3 overflow-y-auto border-line bg-well-850 p-4 text-ink shadow-2xl outline-none ' +
   'data-[side=bottom]:max-h-[min(88dvh,var(--visual-viewport-height,100dvh))] data-[side=bottom]:w-full data-[side=bottom]:rounded-t-xl data-[side=bottom]:border-t data-[side=bottom]:pb-[max(1rem,env(safe-area-inset-bottom))] ' +
-  'data-[side=left]:h-dvh data-[side=left]:w-[300px] data-[side=left]:max-w-[88vw] data-[side=left]:border-r ' +
-  'data-[side=right]:h-dvh data-[side=right]:border-l';
+  'data-[side=left]:h-dvh data-[side=left]:w-[300px] data-[side=left]:max-w-[88vw] data-[side=left]:border-r data-[side=left]:away-from-right-edge ' +
+  'data-[side=right]:h-dvh data-[side=right]:border-l data-[side=right]:away-from-left-edge';
 
 const SIZE_CLASS = {
   content: 'data-[side=right]:w-[min(100vw,440px)]',
   form: 'data-[side=bottom]:h-[var(--visual-viewport-height,100dvh)] data-[side=bottom]:max-h-none data-[side=bottom]:rounded-none data-[side=bottom]:border-t-0 data-[side=right]:w-[min(100vw,640px)]',
   // The sidebar below `lg` (MMR-799): its own well-950 surface and 12 padding, clear of the phone's insets.
   navigation:
-    'gap-0 bg-well-950 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]',
+    'gap-0 bg-well-950 p-3 frame-px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]',
   // The drawer starts at the top bar's measured bottom, where its scrim starts.
   // It drops UI SDK's inline `will-change: translate` at rest: while that hint
   // holds its layer, Chromium keeps the pixels it rastered mid-slide, so the

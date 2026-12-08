@@ -37,7 +37,7 @@ export function NoticeBanner({
       role="status"
       aria-live="polite"
       className={cn(
-        'flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b px-3 py-2 text-xs font-semibold',
+        'flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b frame-px-3 py-2 text-xs font-semibold',
         TONES[tone],
         className,
       )}
@@ -49,8 +49,15 @@ export function NoticeBanner({
           variant="outline"
           // On the banner's tint, the outline's disabled ink-dim label falls under
           // 4.5:1 in light (4.06:1 on action/10 over well-900), so a held action keeps
-          // the outline's ink label; its faded edge marks it disabled.
-          className="disabled:text-ink"
+          // the outline's ink label; its faded edge marks it disabled. On a phone
+          // its hit area runs 8 past it above and below, into the banner's
+          // padding, so the 28-tall button takes a 44 tap and the strip keeps its height.
+          // Its live edge is ink-dim, 3:1 or better on the banner's tint, where the
+          // outline's line-bright edge reads 1.45:1.
+          className={cn(
+            'relative inset-ring-ink-dim disabled:text-ink',
+            "max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2 max-md:after:content-['']",
+          )}
           disabled={action.disabled}
           onClick={() => {
             action.onClick();

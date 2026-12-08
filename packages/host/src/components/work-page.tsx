@@ -70,11 +70,16 @@ import { StatusDot } from './ui/status-dot';
 export function RecordColumn({ offline, children }: { offline: boolean; children: ReactNode }) {
   return (
     // tabIndex -1: a focus fallback for a control that unmounts itself, such
-    // as a row's button once its action moves the row out of the list.
+    // as a row's button once its action moves the row out of the list. The
+    // scroller runs under a notched phone's side insets (frame-bleed), so a
+    // list group's band and its hairline reach the screen's edges.
     <main
       tabIndex={-1}
       data-testid="record-scroll"
-      className={cn('min-h-0 w-full flex-1 overflow-y-auto', offline && 'offline-demoted')}
+      className={cn(
+        'min-h-0 flex-1 overflow-y-auto frame-bleed-mx-0 frame-bleed-px-0',
+        offline && 'offline-demoted',
+      )}
     >
       <div className={cn(PAGE_COLUMN, 'px-3.5 pt-4 pb-10 md:px-5 md:pt-6')}>{children}</div>
     </main>

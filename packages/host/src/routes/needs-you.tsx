@@ -72,6 +72,8 @@ function useContinues(element: HTMLElement | null): boolean {
  * The bar under the scroller: on desktop the note, then the page's one solid,
  * which stacks under the note full width when they cannot share a line; on a
  * phone the solid alone, full width. It is navigation, so it stays live offline.
+ * Its ground and hairline run past the page's side insets to the screen's
+ * edges, its content inset once (`frame-bleed-*`, DESIGN.md, The frame's side insets).
  */
 function WorkThroughBar({
   records,
@@ -86,7 +88,7 @@ function WorkThroughBar({
     <div
       data-slot="work-through-bar"
       data-continues={continues ? '' : undefined}
-      className="shrink-0 border-t border-line bg-well-850 transition-[box-shadow,border-color] data-continues:border-ink-ghost data-continues:elevation-edge-up light:data-continues:border-line-bright"
+      className="shrink-0 border-t border-line bg-well-850 frame-bleed-mx-0 frame-bleed-px-0 transition-[box-shadow,border-color] data-continues:border-ink-ghost data-continues:elevation-edge-up light:data-continues:border-line-bright"
     >
       <div
         className={cn(
