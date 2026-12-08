@@ -7,8 +7,9 @@
 // preview-panel.test.ts, preview-drawer.test.ts, finished-row-wrap.test.ts, brief-reader.test.ts,
 // offline-demotion.test.ts, inbox-page.test.ts), the
 // shell's phone touch targets (touch-targets.test.ts), the drawer's Jump to
-// (drawer-jump.test.ts), the body and label line heights (type-rhythm.test.ts), and the
-// theme's color-scheme under the Appearance switch (color-scheme.test.ts).
+// (drawer-jump.test.ts), the body and label line heights (type-rhythm.test.ts), the
+// theme's color-scheme under the Appearance switch (color-scheme.test.ts), and
+// the Action menu's phone sheet edges (action-menu-sheet.test.ts).
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -29,6 +30,7 @@ import {
 } from '../../src/components/patterns/walkthrough';
 import { T3LaunchForm } from '../../src/components/t3-launch-form';
 import { reachableSystem } from '../../src/test/t3-fixtures';
+import { ActionMenuSheetPage } from './action-menu-sheet-page';
 import { AuthoringSheetPage } from './authoring-sheet-page';
 import { BriefHarness } from './brief-page';
 import { ColorSchemePage } from './color-scheme-page';
@@ -65,6 +67,9 @@ function Harness() {
     form === 'project'
   ) {
     return <EditSheetsPage sheet={form} />;
+  }
+  if (form === 'action-menu-sheet') {
+    return <ActionMenuSheetPage />;
   }
   if (form === 'authoring') {
     return <AuthoringSheetPage />;

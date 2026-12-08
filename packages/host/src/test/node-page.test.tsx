@@ -107,12 +107,13 @@ async function chooseMore(name: string) {
   await userEvent.click(within(sheet).getByRole('button', { name }));
 }
 
-/** More's rows, in order, with its separators as `—` and the sheet's Cancel left off. */
+/** More's rows, in order, with its separators as `—`; the sheet's Cancel and the separator before it left off. */
 async function moreRows() {
   const sheet = await openMore();
   return [...sheet.querySelectorAll('button, [data-slot="separator"], [role="separator"]')]
     .map((el) => (el.tagName === 'BUTTON' ? (el.textContent ?? '') : '—'))
-    .filter((row) => row !== 'Cancel');
+    .filter((row) => row !== 'Cancel')
+    .slice(0, -1);
 }
 
 /** The names of a header's actions, leaving out its trail's "…". */

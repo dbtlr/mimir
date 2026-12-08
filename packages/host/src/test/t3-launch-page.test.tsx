@@ -155,6 +155,7 @@ describe('Start in T3 from the task page’s More (ADR 0040, MMR-726)', () => {
       'Mark blocked…',
       '—',
       'Abandon…',
+      '—',
       'Cancel',
     ]);
   });

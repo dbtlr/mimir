@@ -9,6 +9,7 @@ import { FormField, FormGroup, FormSheet, FormTextInput } from './patterns/form-
 import type { FinalFocus } from './patterns/opener';
 import { useOpeningKey } from './patterns/opening';
 import { DescriptionField, TagsField, TitleField } from './record-edit-fields';
+import { ProjectKeyLine } from './record-head';
 
 /*
  * A project's edit sheet (ADR 0019, MMR-794 refinement): Edit in its More
@@ -50,11 +51,7 @@ function ProjectEditForm({ project, open, onClose, finalFocus, offline }: Projec
       open={open}
       onClose={onClose}
       title="Edit project"
-      context={
-        <>
-          Project key <span className="ml-1 font-mono">{project.id}</span>
-        </>
-      }
+      context={<ProjectKeyLine projectKey={project.id} />}
       commitLabel="Save"
       commitDisabled={offline === true || projectSaveWaits(draft)}
       finalFocus={finalFocus}

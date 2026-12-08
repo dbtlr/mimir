@@ -71,6 +71,18 @@ describe('Action menu surface', () => {
     expect(screen.getByRole('button', { name: 'Do it' })).toHaveClass('min-h-11');
   });
 
+  it('sets the sheet’s last group apart from Cancel with the group separator (MMR-911)', async () => {
+    viewport(false);
+    render(<Harness entries={entries} />);
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    await screen.findByRole('dialog', { name: 'Actions' });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancel.previousElementSibling).toHaveAttribute('role', 'separator');
+    expect(cancel.previousElementSibling?.previousElementSibling).toBe(
+      screen.getByRole('button', { name: 'Check' }),
+    );
+  });
+
   it('gives sheet actions, links, and Cancel a visible keyboard outline', async () => {
     viewport(false);
     render(

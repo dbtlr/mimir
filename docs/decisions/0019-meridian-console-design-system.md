@@ -3890,3 +3890,19 @@ its author ended with an ellipsis.
   is the sign that the text runs on, so this case is mid-sentence by design.
 
 `packages/host/DESIGN.md`'s "Text after the reason" row says the same.
+
+## Refinement (2026-12-08, MMR-911): an Action menu sheet's heading and Cancel
+
+This refines the Action menu paragraph and the MMR-726 More rules for the
+phone sheet. It applies to every Action menu sheet, not only a record's More.
+
+- **One left edge.** The sheet's heading sits on its rows' inset, 20 from the
+  sheet's edge, so the heading and the row labels start together.
+- **Cancel is set apart.** A separator falls between the last group and the
+  Cancel row, as between any two groups. A sheet with no entries draws none.
+- **A project's heading names its key.** A project's More sheet reads
+  "Project key KEY" under its title, as the project's edit sheet's context
+  line does; every other record's sheet keeps its bare ID.
+
+`packages/host/DESIGN.md`'s More row and its Form sheet side padding row say
+the same.

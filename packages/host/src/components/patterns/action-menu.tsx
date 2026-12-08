@@ -43,7 +43,8 @@ import { reachable, tabSequence } from './tab-sequence';
  * Action menu (ADR 0019, MMR-736): use it for a list of actions, including a
  * record's More, and for the one Choice a list may hold (the theme, as menu
  * radio items). From `md` up it is a menu anchored to its trigger; below `md`
- * it is a bottom Sheet with 44px rows and a Cancel row, its top edge the sheet seam. The pattern makes that switch, so no
+ * it is a bottom Sheet with 44px rows and a Cancel row set apart by a separator,
+ * its top edge the sheet seam. The pattern makes that switch, so no
  * feature builds both. A plain action closes it; a radio item keeps it open.
  * Focus returns to the trigger on close. When the row holding the menu leaves,
  * at once or after a refetch, and the caller passed no `finalFocus`, focus
@@ -184,13 +185,15 @@ export function ActionMenu({
         finalFocus={finalFocus}
         className="gap-1 border-sheet-seam p-3 light:elevation-sheet-up"
       >
-        <div className="px-3 pb-2">
+        {/* The heading takes the rows' inset (px-2), so the sheet has one left edge (MMR-911). */}
+        <div className="px-2 pb-2">
           <DrawerTitle>{title}</DrawerTitle>
           {description !== undefined && <DrawerDescription>{description}</DrawerDescription>}
         </div>
         {entries.map((entry) => (
           <SheetEntry key={entry.key} entry={entry} onChoose={choose} />
         ))}
+        {entries.length > 0 && <Separator className="my-1" />}
         <DrawerClose render={<CancelRow />} className={cn(SHEET_ROW_CLASS, 'text-ink-dim')}>
           Cancel
         </DrawerClose>
