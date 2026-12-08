@@ -234,9 +234,15 @@ function NoticeSample() {
           Failed (Retry)
         </ActionButton>
       </Sample>
-      <Sample label="notice · banner, a standing state">
+      <Sample label="notice · banner, a standing state; its action live, then held">
         <div className="flex w-full flex-col gap-2">
           <NoticeBanner action={{ label: 'Refresh now', onClick: () => undefined }}>
+            A new version is ready.
+          </NoticeBanner>
+          <NoticeBanner
+            action={{ disabled: true, label: 'Refresh now', onClick: () => undefined }}
+            detail="Held while the host is unreachable."
+          >
             A new version is ready.
           </NoticeBanner>
           <NoticeBanner tone="blocked">Offline — last synced 3m ago</NoticeBanner>
