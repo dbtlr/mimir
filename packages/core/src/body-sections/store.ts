@@ -1,4 +1,4 @@
-import type { AnnotationView, HistoryEntry } from '@mimir/contract';
+import type { AnnotationView, ExecutionHandles, HistoryEntry } from '@mimir/contract';
 
 /**
  * The body-section read slice (MMR-154). A node's prose and log facets —
@@ -18,6 +18,12 @@ export type BodySectionFacets = {
   next?: boolean;
   annotations?: boolean;
   history?: boolean;
+  /**
+   * The run handles the latest handle-clearing transition recorded (MMR-945).
+   * The database picks that one row per node, so the rest of the log never
+   * enters the process.
+   */
+  lastRun?: boolean;
 };
 
 /**
@@ -42,6 +48,8 @@ export type BodySections = {
   next?: NextFacet;
   annotations?: AnnotationView[];
   history?: HistoryEntry[];
+  /** `null` when no transition cleared any handle. */
+  lastRun?: ExecutionHandles | null;
 };
 
 export type BodySectionStore = {

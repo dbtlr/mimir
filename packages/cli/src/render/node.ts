@@ -4,6 +4,7 @@
  * 0009); the parity harness holds it to the old CLI's bytes, and any change is
  * an entry in the checked-in difference list.
  */
+import { HANDLE_FIELD_KEYS } from '@mimir/contract';
 import type { AnnotationView, NodeView, SetResult, StatusWord } from '@mimir/contract';
 import { formatInstant } from '@mimir/helpers';
 
@@ -315,6 +316,16 @@ function facetPairs(
       node.history
         .map((h) => `${h.kind} ${h.from ?? '-'} ${arrow(p.plain)} ${h.to ?? '-'}`)
         .join('; '),
+    ]);
+  }
+  // A finished task's last run (MMR-945), as its `## History` row spells the handles.
+  if (node.lastRun != null) {
+    const run = node.lastRun;
+    pairs.push([
+      'last run',
+      HANDLE_FIELD_KEYS.flatMap((key) =>
+        run[key] === undefined ? [] : [`${key}=${run[key]}`],
+      ).join(' · '),
     ]);
   }
   if (node.verdicts !== undefined) {

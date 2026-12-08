@@ -250,6 +250,11 @@ export function nodeToWire(node: NodeView): Record<string, unknown> {
       to: h.to,
     }));
   }
+  // A finished task's last run (MMR-945) — present on done and abandoned
+  // tasks exactly when the `lastRun` facet was asked for.
+  if (node.lastRun !== undefined) {
+    wire.last_run = node.lastRun;
+  }
   if (node.verdicts !== undefined) {
     wire.verdicts = node.verdicts;
   }

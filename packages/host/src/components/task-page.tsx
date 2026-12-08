@@ -63,7 +63,7 @@ function runIsLive(node: EngineNode): boolean {
 }
 
 /** The run's worker as a fact, in the banner and in Details › Run alike: its harness, then its session. */
-function WorkerFact({ node }: { node: EngineNode }) {
+function WorkerFact({ node }: { node: Pick<EngineNode, 'workerHarness' | 'workerSession'> }) {
   if (node.workerSession == null) {
     return null;
   }
@@ -279,14 +279,54 @@ export function TaskWork({
   );
 }
 
+/** The run facts Details › Run shows, named as a task's own run handles. */
+type RunFacts = Pick<
+  EngineNode,
+  'branch' | 'harness' | 'host' | 'session' | 'workerHarness' | 'workerSession'
+>;
+
+/** No run facts: a finished task whose history holds no run. */
+const NO_RUN: RunFacts = {
+  branch: null,
+  harness: null,
+  host: null,
+  session: null,
+  workerHarness: null,
+  workerSession: null,
+};
+
+/**
+ * A task's run facts: its live run handles, or the last run the read carries
+ * for a done or abandoned task, whose done or abandon cleared those handles.
+ * A finished task whose history holds no run (`lastRun: null`) shows none,
+ * even when a later `update` set a handle on it.
+ */
+function runFactsOf(node: EngineNode): RunFacts {
+  const last = node.lastRun;
+  if (last === undefined) {
+    return node;
+  }
+  if (last === null) {
+    return NO_RUN;
+  }
+  return {
+    branch: last.branch ?? null,
+    harness: last.harness ?? null,
+    host: last.host ?? null,
+    session: last.session ?? null,
+    workerHarness: last.worker_harness ?? null,
+    workerSession: last.worker_session ?? null,
+  };
+}
+
 /** Whether any of a task's run facts is set: then Details shows its Run. */
-function hasRunFacts(node: EngineNode, scratchpads: readonly ScratchpadRow[]): boolean {
+function hasRunFacts(run: RunFacts, scratchpads: readonly ScratchpadRow[]): boolean {
   return (
-    node.harness != null ||
-    node.session != null ||
-    node.workerSession != null ||
-    node.branch != null ||
-    node.host != null ||
+    run.harness != null ||
+    run.session != null ||
+    run.workerSession != null ||
+    run.branch != null ||
+    run.host != null ||
     scratchpads.length > 0
   );
 }
@@ -308,34 +348,34 @@ function ParentFact({ node, tree }: { node: EngineNode; tree: EngineTree | undef
 
 /** Details › Run: every run fact that is set, whatever the status, then Open in T3. */
 function RunSection({
-  node,
+  run,
   scratchpads,
 }: {
-  node: EngineNode;
+  run: RunFacts;
   scratchpads: readonly ScratchpadRow[];
 }) {
   return (
     <DetailsSection title="Run">
       <Facts>
-        {node.harness != null && (
+        {run.harness != null && (
           <Fact label="Harness">
-            <FactMono>{node.harness}</FactMono>
+            <FactMono>{run.harness}</FactMono>
           </Fact>
         )}
-        {node.session != null && (
+        {run.session != null && (
           <Fact label="Main session">
-            <FactMono>{node.session}</FactMono>
+            <FactMono>{run.session}</FactMono>
           </Fact>
         )}
-        <WorkerFact node={node} />
-        {node.branch != null && (
+        <WorkerFact node={run} />
+        {run.branch != null && (
           <Fact label="Branch">
-            <FactMono>{node.branch}</FactMono>
+            <FactMono>{run.branch}</FactMono>
           </Fact>
         )}
-        {node.host != null && (
+        {run.host != null && (
           <Fact label="Host">
-            <FactMono>{node.host}</FactMono>
+            <FactMono>{run.host}</FactMono>
           </Fact>
         )}
         {scratchpads.map((s) => (
@@ -346,9 +386,9 @@ function RunSection({
       </Facts>
       <OpenInT3
         look="page"
-        harness={node.harness}
-        host={node.host}
-        session={node.session}
+        harness={run.harness}
+        host={run.host}
+        session={run.session}
         className="mt-5"
       />
     </DetailsSection>
@@ -381,6 +421,7 @@ export function TaskDetails({
   const grooming = visibleGrooming(node);
   const tags = node.tags ?? [];
   const signals = node.open_ended === true || node.verdicts?.stale === true;
+  const run = runFactsOf(node);
   return (
     <div className="flex flex-col">
       <DetailsSection title="Status">
@@ -440,7 +481,7 @@ export function TaskDetails({
           )}
         </Facts>
       </DetailsSection>
-      {hasRunFacts(node, scratchpads) && <RunSection node={node} scratchpads={scratchpads} />}
+      {hasRunFacts(run, scratchpads) && <RunSection run={run} scratchpads={scratchpads} />}
     </div>
   );
 }

@@ -50,6 +50,21 @@ function historyEntryFields<T extends z.ZodType>(instant: T) {
   };
 }
 
+/**
+ * A set of run handles, a key only for a handle that is set (`ExecutionHandles`).
+ * A fresh schema per use, so the schema snapshot inlines each one as before.
+ */
+function handlesSchema() {
+  return z.object({
+    branch: z.string().optional(),
+    harness: z.string().optional(),
+    host: z.string().optional(),
+    session: z.string().optional(),
+    worker_harness: z.string().optional(),
+    worker_session: z.string().optional(),
+  });
+}
+
 /** One projection shape, with timestamps decoded only at the Engine boundary. */
 export function nodeSchema<T extends z.ZodType>(instant: T) {
   const { at, from, reason, to } = historyEntryFields(instant);
@@ -98,16 +113,7 @@ export function nodeSchema<T extends z.ZodType>(instant: T) {
         z.object({
           at,
           from,
-          handles: z
-            .object({
-              branch: z.string().optional(),
-              harness: z.string().optional(),
-              host: z.string().optional(),
-              session: z.string().optional(),
-              worker_harness: z.string().optional(),
-              worker_session: z.string().optional(),
-            })
-            .optional(),
+          handles: handlesSchema().optional(),
           kind: z.enum(TRANSITION_KIND_VALUES),
           reason,
           to,
@@ -130,6 +136,7 @@ export function nodeSchema<T extends z.ZodType>(instant: T) {
       .array(checklistItemSchema.extend({ created_at: instant, settled_at: instant.nullable() }))
       .optional(),
     lastActivityAt: instant.optional(),
+    lastRun: handlesSchema().nullable().optional(),
     leafCounts: distributionSchema.optional(),
     lede: z.string().nullable().optional(),
     lifecycle: z.enum(LIFECYCLE_VALUES).optional(),
