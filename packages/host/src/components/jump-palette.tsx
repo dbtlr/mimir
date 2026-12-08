@@ -152,7 +152,8 @@ export function JumpPaletteProvider({ children }: { children: ReactNode }) {
 
 /**
  * The top bar's Jump to, where no sidebar is beside the page: an icon button
- * on a phone, and from `md` a small field with its shortcut.
+ * on a phone, and from `md` a small field with its shortcut, edged in the
+ * sidebar Jump to's `ink-dim` so the edge meets 3:1 on the bar (MMR-908).
  */
 export function TopBarJumpTo() {
   const control = useRef<HTMLButtonElement>(null);
@@ -169,7 +170,7 @@ export function TopBarJumpTo() {
       }}
       className={cn(
         iconButtonClass,
-        'md:h-8 md:w-auto md:justify-start md:gap-2 md:border md:border-line md:bg-well-850 md:px-2.5 md:text-meta md:hover:bg-well-850',
+        'md:h-8 md:w-auto md:justify-start md:gap-2 md:border md:border-ink-dim md:bg-well-850 md:px-2.5 md:text-meta md:hover:bg-well-850',
       )}
     >
       <SearchIcon className="md:size-3.5 md:[stroke-width:2.25]" />
