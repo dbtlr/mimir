@@ -1,14 +1,10 @@
 import { Link } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 
+import { isPlainClick } from '../../lib/plain-click';
 import { deliveryLink, deliveryPath } from '../../lib/record-url';
 import { linkBackAction, useBackToOpener, useOpenerMark } from '../../lib/walkthrough-mark';
 import type { WalkScope } from './model';
-
-/** A click the browser would open in the same tab: the primary button with no modifier. */
-function isPlainClick(event: MouseEvent): boolean {
-  return event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
-}
 
 /**
  * The link back to the page the walkthrough opened on: the same address
