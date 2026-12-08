@@ -32,6 +32,9 @@ export function useCreateProject() {
   });
 }
 
+/** The key under which project `key`'s archive runs, so any page can see it in flight. */
+const archiveMutation = (key: string) => ['archive-project', key] as const;
+
 /**
  * Archive a project (ADR 0015): frozen and hidden, never deleted. There is no
  * confirm — the caller raises an undo toast whose Unarchive is the recovery.
@@ -40,9 +43,21 @@ export function useArchiveProject(key: string) {
   const invalidate = useInvalidateOnWrite();
   return useMutation({
     mutationFn: () => archive({ data: { id: key } }),
+    mutationKey: archiveMutation(key),
     onError: (err: Error) => toast.error(err.message),
     onSettled: () => void invalidate(),
   });
+}
+
+/**
+ * Whether an archive of project `key` is in flight, from whichever page sent
+ * it (MMR-916): a page opened again mid-archive holds its own Archive too.
+ */
+export function useArchivePending(key: string): boolean {
+  const pending = useMutationState({
+    filters: { mutationKey: archiveMutation(key), status: 'pending' },
+  });
+  return pending.length > 0;
 }
 
 export type UpdateProjectInput = {

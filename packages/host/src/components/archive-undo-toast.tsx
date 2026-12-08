@@ -1,8 +1,8 @@
 import { toast } from './patterns/notice';
 
 /**
- * The undo Notice shown after archiving a project (MMR-125, shared with
- * MMR-230's Archive action): `Archived <title>` with an inline Undo (ADR 0019,
+ * The undo Notice (MMR-125) that Archive project, in a project's More, raises
+ * once the archive lands: `Archived <title>` with an inline Undo (ADR 0019,
  * the MMR-736 refinement's rule 4). Deliberately the ONLY safety on archive:
  * there is no confirm dialog on either side; Undo unarchives.
  *

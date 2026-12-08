@@ -1164,7 +1164,9 @@ The forms built on these numbers (MMR-743), for checking a build against them:
   Save; it opens on Title and Save waits for a title. It has no Lifecycle
   group: Archive project is the last row of the project's More, after a
   separator below Edit and Edit direction…, and runs at once with no
-  confirm; its Notice holds 10 s with Undo, and the page returns to Home.
+  confirm; its Notice holds 10 s with Undo, and the console returns to Home
+  only while the operator is still on that project's pages when the archive
+  lands (MMR-916).
 - **Edit direction** (**adopted (MMR-818)**). Opened by _Edit direction…_ in
   a project's, initiative's, or phase's More; the context line is
   "`MMR-717` Record patterns", the saved title. One field, Direction (the
