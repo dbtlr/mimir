@@ -2,7 +2,7 @@
 // Needs you deck, Needs you page, and Tasks list in Chromium, for the layout checks a DOM
 // without layout cannot make (form-sheet-focus.test.ts, walkthrough-layer.test.ts,
 // feed-deck.test.ts, feed-spacing.test.ts, needs-you-deck.test.ts, needs-you-page.test.ts,
-// list-page.test.ts, fit-segments.test.ts, record-picker-edge.test.ts,
+// list-page.test.ts, artifact-kind-overflow.test.ts, fit-segments.test.ts, record-picker-edge.test.ts,
 // control-invalid-edge.test.ts, selected-card-edge.test.ts, now-stop-focus.test.ts,
 // preview-panel.test.ts, preview-drawer.test.ts, finished-row-wrap.test.ts, brief-reader.test.ts,
 // offline-demotion.test.ts, inbox-page.test.ts, record-trail.test.ts,
@@ -32,6 +32,7 @@ import {
 import { T3LaunchForm } from '../../src/components/t3-launch-form';
 import { reachableSystem } from '../../src/test/t3-fixtures';
 import { ActionMenuSheetPage } from './action-menu-sheet-page';
+import { ArtifactsPageHarness } from './artifacts-page';
 import { AuthoringSheetPage } from './authoring-sheet-page';
 import { BriefHarness } from './brief-page';
 import { ColorSchemePage } from './color-scheme-page';
@@ -112,6 +113,9 @@ function Harness() {
   }
   if (form === 'brief') {
     return <BriefHarness />;
+  }
+  if (form === 'artifacts-page') {
+    return <ArtifactsPageHarness />;
   }
   if (form === 'tasks-page') {
     return <TasksPageHarness />;
