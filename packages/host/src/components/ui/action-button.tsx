@@ -24,11 +24,21 @@ export const DESTRUCTIVE_OUTLINE =
  * A disabled solid is a quiet button, not a faded one (DESIGN.md, Color roles):
  * well-800 with an ink-dim label (4.5:1 or better in both themes) and an inset
  * edge that keeps its shape on a well-850 footer, where the fill alone differs
- * by under 1.1:1. The other variants are hairlines already, so they fade.
+ * by under 1.1:1. The outline variants are hairlines already: theirs keep their
+ * own edge faded to 40% (`DISABLED_OUTLINE_LABEL` with the variant's edge).
  * `aria-disabled` looks the same: a write that keeps focus while it cannot run.
  */
 export const QUIET_DISABLED =
   'disabled:bg-well-800 disabled:text-ink-dim disabled:inset-ring disabled:inset-ring-ink-ghost aria-disabled:bg-well-800 aria-disabled:text-ink-dim aria-disabled:inset-ring aria-disabled:inset-ring-ink-ghost aria-disabled:hover:bg-well-800';
+
+/**
+ * A disabled outline's label: `ink-dim` at full opacity, so it still meets 4.5:1
+ * on a card (MMR-936), and a hover changes neither the label nor the ground.
+ * Each outline variant adds its own edge at 40% beside it, the fade that marks
+ * it disabled (DESIGN.md, Color roles).
+ */
+const DISABLED_OUTLINE_LABEL =
+  'disabled:text-ink-dim aria-disabled:text-ink-dim aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-dim';
 
 /**
  * An outline write that cannot run now, held in the quiet disabled look at full
@@ -36,7 +46,7 @@ export const QUIET_DISABLED =
  * full contrast; no hover change and no pointer while held (DESIGN.md, Color roles).
  * For an outline whose label is the content (a brief's Refresh, a piece's action).
  */
-export const HELD_OUTLINE = `${QUIET_DISABLED} disabled:opacity-100 aria-disabled:opacity-100 aria-disabled:cursor-default aria-disabled:hover:inset-ring-ink-ghost`;
+export const HELD_OUTLINE = `${QUIET_DISABLED} aria-disabled:cursor-default aria-disabled:hover:inset-ring-ink-ghost`;
 
 export const actionButtonVariants = cva(
   'inline-flex items-center justify-center gap-1.5 font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none',
@@ -44,8 +54,37 @@ export const actionButtonVariants = cva(
     compoundVariants: [
       { className: QUIET_DISABLED, variant: ['action', 'attention'] },
       {
-        className: 'disabled:opacity-40 aria-disabled:opacity-40',
-        variant: ['attentionOutline', 'destructiveOutline', 'outline'],
+        className: DISABLED_OUTLINE_LABEL,
+        variant: [
+          'attentionOutline',
+          'destructiveOutline',
+          'formOutline',
+          'outline',
+          'pageOutline',
+        ],
+      },
+      // Each outline's own edge at 40% of its strength.
+      {
+        className: 'disabled:inset-ring-attention/18 aria-disabled:inset-ring-attention/18',
+        variant: 'attentionOutline',
+      },
+      {
+        className:
+          'disabled:inset-ring-status-blocked/14 aria-disabled:inset-ring-status-blocked/14',
+        variant: 'destructiveOutline',
+      },
+      {
+        className:
+          'disabled:inset-ring-ink-faint/40 aria-disabled:inset-ring-ink-faint/40 aria-disabled:hover:inset-ring-ink-faint/40',
+        variant: 'formOutline',
+      },
+      {
+        className: 'disabled:inset-ring-line-bright/40 aria-disabled:inset-ring-line-bright/40',
+        variant: 'outline',
+      },
+      {
+        className: 'disabled:inset-ring-ink-dim/40 aria-disabled:inset-ring-ink-dim/40',
+        variant: 'pageOutline',
       },
     ],
     defaultVariants: { size: 'default', variant: 'action' },
@@ -67,16 +106,14 @@ export const actionButtonVariants = cva(
           'inset-ring inset-ring-attention/45 text-attention-foreground hover:bg-attention/10',
         destructiveOutline: DESTRUCTIVE_OUTLINE,
         /** A Form sheet's Cancel and Archive: an outline whose edge meets 3:1 (DESIGN.md). */
-        formOutline:
-          'inset-ring inset-ring-ink-faint text-ink-bright hover:inset-ring-ink-dim disabled:opacity-40 aria-disabled:opacity-40 aria-disabled:hover:inset-ring-ink-faint',
+        formOutline: 'inset-ring inset-ring-ink-faint text-ink-bright hover:inset-ring-ink-dim',
         outline:
           'inset-ring inset-ring-line-bright text-ink hover:bg-line/50 hover:text-ink-bright',
         /**
          * An outline on the page surface (well-900), as a record header's Send back…:
          * ink-faint measures 2.6:1 there in light, so the edge is ink-dim (DESIGN.md).
          */
-        pageOutline:
-          'inset-ring inset-ring-ink-dim text-ink-bright hover:bg-line/50 disabled:opacity-40 aria-disabled:opacity-40',
+        pageOutline: 'inset-ring inset-ring-ink-dim text-ink-bright hover:bg-line/50',
       },
     },
   },

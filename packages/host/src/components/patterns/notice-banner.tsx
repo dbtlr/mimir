@@ -47,6 +47,10 @@ export function NoticeBanner({
         <ActionButton
           size="sm"
           variant="outline"
+          // On the banner's tint, the outline's disabled ink-dim label falls under
+          // 4.5:1 in light (4.06:1 on action/10 over well-900), so a held action keeps
+          // the outline's ink label; its faded edge marks it disabled.
+          className="disabled:text-ink"
           disabled={action.disabled}
           onClick={() => {
             action.onClick();

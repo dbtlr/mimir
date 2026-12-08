@@ -194,8 +194,22 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
   faded out on a phone's bottom bar, so the edge steps up to `ink-ghost`,
   about 2.5:1 dark and 2.2:1 light). Disabled controls are
   exempt from the 3:1 edge rule, but their label still meets 4.5:1
-  (**adopted (MMR-743)**, `QUIET_DISABLED` in `action-button.tsx`; an
-  outline button, a hairline already, still fades to 40%).
+  (**adopted (MMR-743)**, `QUIET_DISABLED` in `action-button.tsx`).
+- **A disabled outline button fades its edge, not its label.** An outline
+  (`outline`, `formOutline`, `pageOutline`, `attentionOutline`,
+  `destructiveOutline`), a hairline already, takes no fill: its own edge
+  drops to 40% of its strength and its label draws in `ink-dim` at full
+  opacity (6.6:1 dark, 5.5:1 light on a `well-850` card), hover included. The
+  faint edge and the dimmer label mark it disabled beside an enabled
+  outline's own label colour; on the selected card its edge stays faded
+  rather than stepping to `ink-dim`. On a Notice banner's tint, where
+  `ink-dim` falls under 4.5:1 in light, a disabled action keeps the
+  outline's `ink` label and only its edge fades. The 40% fade of the whole button it
+  replaced took a card's offline _Clear stop_ to 2.4:1 in light and 3.4:1 in
+  dark (**adopted (MMR-936)**, `DISABLED_OUTLINE_LABEL` in
+  `action-button.tsx`). An outline held for a write that cannot run now,
+  whose label is the content, takes the quiet disabled look instead
+  (`HELD_OUTLINE`; Refresh on the Brief tab).
 - **A disabled field is quiet too, so its value still reads.** A disabled
   Input, Textarea, Token Input, Select trigger, or Combobox keeps its
   `well-950` ground and draws its value in `ink-dim` at full opacity (7.2:1
@@ -574,7 +588,7 @@ own.
 | Footer | a `line` hairline above, the overflow cue while the body runs on under it (Rules); 12 top, 12 + `env(safe-area-inset-bottom)` bottom, 20 sides. Two equal tracks 12 apart, Open then the action; each button at least 44 tall with 10 / 12 padding, its label centred and wrapping inside the button, both buttons the row's height. Open alone fills the row | 16 top and bottom, 32 sides; right-aligned, content width, 12 apart, Open then the action; 44 tall, 20 side padding; the same overflow cue | **adopted (MMR-720)**; the cue on desktop **adopted (MMR-873)** |
 | Open | an outline button (1px `ink-faint` inset edge, `ink-bright` label), always; its accessible name adds the ID it leads to: the record's ("Open HUGI-15"), or for a delivery's bundle, the delivery's ("Open FLT-d2"); for a project's bundle, the project's key its header shows ("Open MMR") | same | **adopted (MMR-720)** |
 | The card's action | the preview's one solid `action` button, whatever variant the card draws it in | same | **adopted (MMR-720)** |
-| The selected card | the card whose preview is open, under the scrim while the drawer is open: its fill `accent` mixed 7% into `well-850` (a mixed color, not opacity), lighter than a selected segment's `accent/12` wash because it lies under a whole card's body text, which must keep 4.5:1 (the built-UI rating checks it); its 1px edge `accent` in place of `line`, the full-strength ring a selected segment takes; its outline button's edge steps from `ink-faint` to `ink-dim`, keeping 3:1 on the wash; a destructive button (a scoped Now card's Stop, Feed blocks › Now's agent row) keeps its MMR-635 red hairline | same | **adopted (MMR-720, MMR-805)**; kept under the scrim **adopted (MMR-873)** |
+| The selected card | the card whose preview is open, under the scrim while the drawer is open: its fill `accent` mixed 7% into `well-850` (a mixed color, not opacity), lighter than a selected segment's `accent/12` wash because it lies under a whole card's body text, which must keep 4.5:1 (the built-UI rating checks it); its 1px edge `accent` in place of `line`, the full-strength ring a selected segment takes; its outline button's edge steps from `ink-faint` to `ink-dim`, keeping 3:1 on the wash; a destructive button (a scoped Now card's Stop, Feed blocks › Now's agent row) keeps its MMR-635 red hairline, and a disabled one its faded edge (Color roles, MMR-936) | same | **adopted (MMR-720, MMR-805)**; kept under the scrim **adopted (MMR-873)** |
 
 Rules:
 
@@ -716,7 +730,7 @@ preview panel uses.
 | Arrow, live | 8 radius, a 20 chevron in `ink-dim`, a 1px `ink-dim` inset edge: the arrows sit on the page's `well-900`, where an `ink-faint` edge measured 2.63:1 in light (Control edges meet 3:1) | same | **adopted (MMR-721)** |
 | Arrow, at an end | the chevron in `ink-faint` (the disabled-glyph ink), the edge `line`; `aria-disabled`, still focusable, does nothing | same | **adopted (MMR-721)** |
 | Position | "1 of 10", 13 / 20 `ink-dim`, the index in `ink-bright` 600; tabular numerals; at least 64 wide and wide enough for the total's digits in the index, so the arrows never shift | "1–4 of 10" (an en dash), the same type, the range in `ink-bright` 600; it reserves the width of both numbers at the total's digit count before the head decides whether the pager wraps, so a page turn never makes it wrap | **adopted (MMR-721)** |
-| Card button | an outline, the Card block's (1px `ink-faint` edge, `ink-bright` label), for every kind; on the selected card its edge steps to `ink-dim` (Preview panel, The selected card); never solid, never the attention outline; the preview carries the solid (Preview panel, The card's action). A write button (_Clear stop_, _Answer…_), offline or with its write in flight, and its preview's footer action are `aria-disabled`, still focusable and doing nothing, never natively disabled | same | **adopted (MMR-721)** |
+| Card button | an outline, the Card block's (1px `ink-faint` edge, `ink-bright` label), for every kind; on the selected card its edge steps to `ink-dim` (Preview panel, The selected card); never solid, never the attention outline; the preview carries the solid (Preview panel, The card's action). A write button (_Clear stop_, _Answer…_), offline or with its write in flight, and its preview's footer action are `aria-disabled`, still focusable and doing nothing, never natively disabled; the card's is drawn as a disabled outline (Color roles: its edge at 40%, its label `ink-dim` at full opacity) | same | **adopted (MMR-721)**; the disabled outline **adopted (MMR-936)** |
 | One card | fills the width between the gutters; no peek, no pager | one page: no range or arrows (likewise for four or fewer) | **adopted (MMR-721)** |
 | No cards | the quiet line "Nothing needs you." in the section's place, with no head (Quiet line) | same | **adopted (MMR-721)** |
 | Turn | slides to rest with no overshoot, and after a card leaves the successor slides into its place as a turn does; at once under `prefers-reduced-motion`, where a swipe may track the finger but its settle and the reflow after a card leaves happen at once. The deck moves by `SwipeTrack`, a transform over UI SDK's `bindDrag` with its transitions off under reduced motion, since a scroll-snap settle slides even then (ADR 0019 §8) | at once, no slide: a page turn, and a page refilling after a card leaves | **adopted (MMR-721)** |
