@@ -263,6 +263,25 @@ test.describe('a toast raised while the drawer is open', () => {
     const box = await boxOf(notice);
     expect(box.x + box.width).toBeLessThanOrEqual(DESKTOP.width - 520 - 20 + 0.5);
   });
+
+  test('ends 20 short of the drawer on a notched phone held sideways', async ({ page }) => {
+    // The toast starts 20 past the left inset (DESIGN.md, The frame's side insets), so its cap
+    // gives that inset back as well as the drawer's 520 and its own 20s.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', {
+      insets: { bottom: 21, left: 59, right: 47, top: 0 },
+    });
+    const landscape = { height: 390, width: 844 };
+    await openFeed(page, landscape);
+    const sheet = await openPreview(page, 'A preview whose action is refused');
+    await page.getByRole('button', { name: 'Refuse MMR-3' }).click();
+    const notice = page.locator('[data-slot="toast"]');
+    await expect(notice).toBeVisible();
+    await expectAtRest(page);
+    const box = await boxOf(notice);
+    expect(Math.round(box.x)).toBe(59 + 20);
+    expect(box.x + box.width).toBeLessThanOrEqual((await boxOf(sheet)).x - 20 + 0.5);
+  });
 });
 
 test.describe('focus is the modal Drawer’s', () => {

@@ -56,7 +56,7 @@ describe('the shell while a preview drawer is open', () => {
   it('narrows a toast by the drawer alone where no sidebar is beside the page', async () => {
     await renderShellWithFeed('tablet', false);
     await userEvent.click(screen.getByRole('button', { name: 'A task' }));
-    expect(toastRegionClasses()).toContain('md:max-w-[calc(100vw-560px)]');
+    expect(toastRegionClasses()).toContain('md:max-w-[calc(100vw-560px-var(--frame-inset-left))]');
   });
 
   it('keeps a toast’s place on a phone, where the preview is a bottom sheet', async () => {

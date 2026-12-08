@@ -385,7 +385,8 @@ five segments, though two labels run past a word.
 | Side padding of a Form sheet or a Content sheet: header, body, footer | 20 | 32 | **adopted (MMR-743)** in `FormSheet` and `ContentSheet`: Drawer is `p-4` (16) at every width. An Action menu's sheet keeps its own rule: 44 rows across its width, its heading on the rows' 20 inset, ending in a Cancel row that a separator sets apart from the last group (MMR-911) |
 | Header | 20 top and bottom after `env(safe-area-inset-top)`: 68 tall with a title alone, 92 with a context line. The close's 44 hit area centers on the title line | 28 top, 20 bottom; the close's 36 hit area centers on the title line | **adopted (MMR-743)** |
 | Body | 24 top, 32 bottom | 32 top, 40 bottom | **adopted (MMR-743)** |
-| Footer | 12 top, 12 + `env(safe-area-inset-bottom)` bottom | 16 top and bottom | **adopted (MMR-743)** |
+| Footer | 12 top, 12 + `env(safe-area-inset-bottom)` bottom | 16 top, 16 + `env(safe-area-inset-bottom)` bottom, which is 16 but on a phone held sideways | **adopted (MMR-743)**; the desktop inset **adopted (MMR-947)** |
+| Sides under a notch | the side padding above plus `env(safe-area-inset-left)` and `env(safe-area-inset-right)`, in the header, body, and footer; the ground and hairlines still run to both edges | the right inset only, since the panel's left edge stands away from the screen's (The frame's side insets) | **adopted (MMR-947)** |
 | Footer note | one line, 13/20 `ink-dim`, directly above the full-width commit inside the bottom bar, 8 above it | left of the footer, vertically centred on Cancel and the commit, at least 16 clear of Cancel | **adopted (MMR-743)**: today in the body; the source keeps it in the footer row |
 | Title and context line | 4 | 4 | **adopted (MMR-743)** |
 | Buttons in a row | 12 | 12 | **adopted (MMR-743)**: `DialogFooter` is `gap-2` (8) |
@@ -454,6 +455,8 @@ refinements).
 | --- | --- | --- | --- |
 | Fixed top | the header on `well-950`: 12 top and bottom, 20 sides, the close's 44 target. On a screen with steps the segmented bar follows on the same fill: 4 tall, 12 below the title row, 12 above the `line` hairline that closes the fixed top; the current segment `attention`, those done `attention` at 55%, those ahead `line-bright` | the header, 24 sides, the close's 36 target, the `line` hairline under it; no segmented bar, and the progress reads as text, "2 of 5" | **adopted (MMR-875)**: the segmented bar sat under the header's hairline, on the body's surface |
 | Body | 24 top, 32 bottom, 20 sides | 32 top, 40 bottom, 48 sides, one 600 column | existing |
+| Sides under a notch | the fixed top, the body, and the reply bar add each side's safe-area inset to their side padding | the same, except that beside a rail the body and reply bar take the right inset only, and the rail takes the left | **adopted (MMR-947)** |
+| Reply bar | 12 top, 12 + `env(safe-area-inset-bottom)` bottom; the effect line, 8 to the note on its own row, 8 to Back with the button filling the row beside it | 16 top, 16 + `env(safe-area-inset-bottom)` bottom; the effect line, 8 to one row: Back, the note, and the button, at least 220 wide, 8 apart. The note keeps its one 44 line: where its column there would be narrower than its placeholder on one line (beside the rail on a narrow desktop, about 127 at 844 and 171 at 768, or a phone held sideways), it takes the phone's own row above Back and the button, which stays content width at the right. The bar is then 52 taller, and its placeholder never wraps | **adopted (MMR-947)**: the note squeezed to 121 beside a rail held sideways, its placeholder wrapped to three lines, and the bar grew to 149, 38% of the screen |
 | An option's detail | 4 under its option's text: 13 / 20 `ink-dim`, whole, never clamped, with no control to open it; measure 440, `text-wrap: pretty`; its line breaks show | same; the measure takes effect once the column is wider than 440, from a viewport of about 880 beside the rail | **adopted (MMR-875)**: it clamped to 2 lines (3 on desktop) until its option was selected |
 | Scroll cue | once the body has scrolled, the fixed top takes the pinned header's shadow. While the body runs on below the reply bar, the reply bar's hairline steps from `line` to `ink-ghost` in dark and `line-bright` in light, and its top edge takes the upward shadow. A body that fits shows neither, and a screen with no reply bar (done, empty, loading) shows the fixed top's shadow alone | same | **adopted (MMR-875)**: `useScrollCue`, as the preview panel |
 
@@ -491,6 +494,7 @@ A Notice that needs to stay longer than a banner would be a banner itself.
 | Where | Value | Mark |
 | --- | --- | --- |
 | Page gutter | 20 (`p-5`); 14 on a phone where cards run edge to edge (`max-md:px-3.5`) | existing (`RecordColumn` in `work-page.tsx`, `focus-queue.tsx`) |
+| The shell under a notch | the top bar adds each side's safe-area inset to its side padding, its ground running to both edges; the routed page under it takes the two insets as its own padding, so every page's gutter starts past them; the version footer and a Notice banner add them inside their own grounds, and the Offline banner and a list group's band reach past the page's insets to the edges (The frame's side insets) | **adopted (MMR-947)** |
 | Home's page head | the page title (`text-page`, the day: "Monday, 23 November"), 4 to the one summary sentence (`text-body` ink, at most 62ch), then 20 to a `line` hairline and 32 from it to the first section; the column 900 at most, 16 top on a phone and 24 on desktop | **adopted (MMR-722)** |
 | Home with no active project | once the archive read has landed: one line in 12 `ink-dim`, "No projects yet." when the store holds no project or "Every project is archived." when it holds only archived ones, 12 above _+ New project_ (44 tall on a phone, 36 from `md` up); with every project archived, "See N archived projects" ("See 1 archived project") beside the button, 16 after it, in the See all treatment (13 / 20, 500, `accent-foreground`, underlined on hover), a 44 target on a phone and 36 from `md` up, to `/projects`, where the Archived fold holds them; the shell frames no sidebar in either state. While no archive data is available (the first read in flight, or failed with nothing cached), Home draws its feed; a failed refresh over cached archive data keeps the prompt | **adopted (MMR-791)** |
 | Inbox | `/inbox`: Home's page head ("Inbox", "3 unread briefs, newest first." or "1 unread brief.", the hairline), then one framed Row group, a door per brief, newest first, each with a detail line (Feed blocks, Row group); empty, the title alone over the quiet line "No unread briefs." | **adopted (MMR-869)** |
@@ -947,6 +951,7 @@ Details. The host record's Artifacts tab lists its other artifacts.
 | Menu row in a Sheet | 44 | 36 | 44 existing (ADR 0019 MMR-736); 36 **adopted (MMR-743)** for 15px rows (Select item is `min-h-8`, 32, in 13px) |
 | Menu row in the anchored Action menu (a record's More, the top bar's More, a browser's menu in Settings › Notifications) | (a phone gets the Action menu's Sheet, 44 rows) | 36 min, its label 15 / 22; the menu at least 240 wide, 4 inset. As a Select's menu, it opens below its trigger, flips above when only above has the room, and otherwise caps its height at the room below and scrolls, that room ending above the home indicator (a phone held sideways) | **adopted (MMR-933)**: rows were 28 in 12px and the menu 144 wide (`min-w-36`), and six rows opened at 141 on a phone held sideways ran into the home indicator's band, neither flipping nor capping |
 | Toast action (Undo) | 44 tall, 64 wide at least | 36 | **adopted (MMR-743)** |
+| A Notice banner's action (_Refresh now_) | drawn 28 tall (`sm`); its hit area 44 tall, running 8 into the banner's padding above and below, so the strip keeps its height | 28, no hit area past it | **adopted (MMR-947)**: it took a 94 × 28 tap on a phone |
 | Sidebar's Jump to | 44 tall in the drawer, which holds it to 1023 as it does the drawer rows | from `lg` (1024), beside the page: 36 tall | **adopted (MMR-729)** |
 | Sidebar's Inbox row | 44 tall in the drawer, which holds it to 1023 | from `lg` (1024), beside the page: 36 tall | **adopted (MMR-869)** |
 | A brief's strip count | a 20 line link; its hit area 44 tall | 36 tall | **adopted (MMR-868)** |
@@ -1001,6 +1006,50 @@ card inside a sheet.
 | Navigation drawer | 300, at most 88vw, full height, from the left, below 1024 (`lg`); the sidebar's `well-950` with 12 padding, not the Sheet's `well-850` panel | **adopted (MMR-799)** (`NavigationDrawer`) |
 | Content column | 900 max, centred (see Page column under Pages). Single-purpose pages use 560–720 | **adopted (MMR-729)** (`PAGE_COLUMN` in `lib/page-column.ts`) |
 | Prose measure | about 70ch, a target rather than a hard limit; 440px for all prose in a form | existing practice (walkthrough uses 62ch); the form measure **adopted (MMR-743)** |
+
+### The frame's side insets
+
+The console is laid out under a notched phone's notch and home indicator
+(`viewport-fit=cover`), so the frame takes the safe-area insets once, where
+its surfaces meet the screen's edges (**adopted (MMR-947)**). Landscape on a
+phone is supported: held sideways, a notched phone reports both side insets,
+the notch side's and the same figure mirrored on the other side. About 47 to
+59 is the range expected from Apple's published safe areas; it has not yet
+been checked on a device.
+
+- **Grounds and hairlines run to the edge; content starts past the inset.** A
+  bar or panel that meets a screen edge keeps its fill and its hairline there
+  and adds that side's inset to its side padding, so no control or line of
+  text sits under the notch: the shell's top bar, version footer, and Notice
+  banners, a sheet's header, body, and footer, the preview panel, the
+  Walkthrough, the Navigation drawer, and the Notice. The routed page sits on
+  the page ground, which already fills the inset, so it takes the insets as
+  padding around it, through `frame-page-x`, which also records them for the
+  `frame-bleed-*` utilities. The `frame-px-*`, `frame-pl-*`, `frame-pr-*`,
+  `frame-left-*`, and `frame-right-*` utilities in `styles.css` are the
+  spacing scale plus the inset.
+- **An in-page band that runs edge to edge cancels the page's insets.** The
+  Offline banner, a list group's heading band, whose hairline shows while it
+  pins, and the Needs you page's Work through bar keep their grounds and
+  hairlines at the screen's edges and their
+  text past the inset once: `frame-bleed-mx-*` pulls a band out by the spacing
+  scale plus the page's inset, and `frame-bleed-px-*` puts the same back as
+  padding. The scroller that holds such a band bleeds too (the record column),
+  since a scroller clips what passes its edges. A popup opened from a page
+  takes none of the page's insets.
+- **A surface away from an edge takes no inset on that side.** A drawer from
+  the right takes the right inset only; the Navigation drawer from the left
+  takes the left only; a Walkthrough body beside its rail takes the right
+  only (`away-from-left-edge`, `away-from-right-edge`).
+- **A bar on the screen's bottom edge clears the home indicator.** The
+  version footer, a sheet's footer, the preview panel's footer, and the
+  Walkthrough's reply bar add the bottom inset under their content at every
+  width, so a phone held sideways, whose 21 or so the desktop layout meets,
+  keeps their text and buttons above it as an upright phone does. The
+  version footer takes the inset or its own 4, whichever is more. An
+  anchored menu opening downward caps its height above it (Sizes).
+- **Upright, nothing moves.** A phone held upright reports no side inset, so
+  every side reads as its number in these tables.
 
 ## The Form sheet, assembled
 

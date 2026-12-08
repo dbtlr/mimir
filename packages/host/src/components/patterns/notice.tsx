@@ -77,7 +77,8 @@ export const toast = Object.assign(
  * layer sets on the root while it is open. A Notice floats over what is under it, the first
  * card or a route's banner, and the page does not move for it (DESIGN.md, Toast).
  * While a desktop preview drawer is open (`clearOfPanel`), a toast narrows to
- * end 20 short of the drawer's 520, so neither covers the other.
+ * end 20 short of the drawer's 520, so neither covers the other, a notched
+ * phone's left inset included.
  */
 export function NoticeHost({
   offsetPastSidebar = false,
@@ -89,12 +90,14 @@ export function NoticeHost({
   return (
     <ToastStack
       className={cn(
-        'max-md:top-[calc(var(--layer-top-bar-height,var(--top-bar-height,0px))+0.5rem)] md:bottom-[calc(var(--version-footer-height,0px)+1.25rem)] md:left-5',
+        'max-md:top-[calc(var(--layer-top-bar-height,var(--top-bar-height,0px))+0.5rem)] md:bottom-[calc(var(--version-footer-height,0px)+1.25rem)] md:frame-left-5',
         offsetPastSidebar && 'lg:left-[calc(16rem+20px)]',
+        // The cap is the room from the toast's left to 20 short of the drawer: past the sidebar,
+        // which meets the screen's edge and takes no inset, or past 20 and the left inset.
         clearOfPanel &&
           (offsetPastSidebar
             ? 'md:max-w-[calc(100vw-16rem-560px)]'
-            : 'md:max-w-[calc(100vw-560px)]'),
+            : 'md:max-w-[calc(100vw-560px-var(--frame-inset-left))]'),
       )}
     />
   );

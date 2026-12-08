@@ -203,6 +203,90 @@ html {
 }
 
 /*
+ * The frame's side insets (MMR-947). The console is laid out under a notched
+ * phone's notch (`viewport-fit=cover`), and held sideways the phone reports a
+ * left and a right inset. A surface whose ground meets a screen edge keeps its
+ * ground there and moves its content in: `frame-px-*`, `frame-pl-*`, and
+ * `frame-pr-*` are the spacing scale's padding plus that side's inset, and
+ * `frame-left-*` and `frame-right-*` place a positioned part the same way.
+ * A surface that stands away from an edge (a drawer from the right, a body
+ * beside a rail) zeroes that side for everything in it with
+ * `away-from-left-edge` or `away-from-right-edge`. Upright, both insets are
+ * zero and these read as the plain utilities.
+ */
+:root {
+  --frame-inset-left: env(safe-area-inset-left, 0px);
+  --frame-inset-right: env(safe-area-inset-right, 0px);
+}
+
+@utility frame-px-* {
+  padding-left: calc(--spacing(--value(number)) + var(--frame-inset-left));
+  padding-right: calc(--spacing(--value(number)) + var(--frame-inset-right));
+}
+
+@utility frame-pl-* {
+  padding-left: calc(--spacing(--value(number)) + var(--frame-inset-left));
+}
+
+@utility frame-pr-* {
+  padding-right: calc(--spacing(--value(number)) + var(--frame-inset-right));
+}
+
+@utility frame-left-* {
+  left: calc(--spacing(--value(number)) + var(--frame-inset-left));
+}
+
+@utility frame-right-* {
+  right: calc(--spacing(--value(number)) + var(--frame-inset-right));
+}
+
+/*
+ * The routed page takes the side insets as padding around every page
+ * (`frame-page-x`, on the shell's page column), and records what it took in
+ * `--frame-page-left` and `--frame-page-right`. An in-page surface whose ground
+ * or hairline runs edge to edge cancels that padding: `frame-bleed-mx-*` is a
+ * negative margin of the spacing scale plus the page's inset, and
+ * `frame-bleed-px-*` puts the same back as padding, so its content stays on
+ * the page's gutter. The surface's scroller bleeds too (`frame-bleed-mx-0
+ * frame-bleed-px-0`), since a scroller clips what passes its edges. Outside
+ * the routed page (a sheet, a portal) the page's insets read as zero.
+ */
+@utility frame-page-x {
+  --frame-page-left: var(--frame-inset-left);
+  --frame-page-right: var(--frame-inset-right);
+  padding-left: var(--frame-page-left);
+  padding-right: var(--frame-page-right);
+}
+
+@utility frame-bleed-mx-* {
+  margin-left: calc(-1 * (--spacing(--value(number)) + var(--frame-page-left, 0px)));
+  margin-right: calc(-1 * (--spacing(--value(number)) + var(--frame-page-right, 0px)));
+}
+
+@utility frame-bleed-px-* {
+  padding-left: calc(--spacing(--value(number)) + var(--frame-page-left, 0px));
+  padding-right: calc(--spacing(--value(number)) + var(--frame-page-right, 0px));
+}
+
+/*
+ * A popup (a Dialog, a Drawer, the Walkthrough) renders in place in the top
+ * layer, often inside the routed page, so it would inherit the page's insets:
+ * it frames its own edges, and what it holds bleeds past none of them.
+ */
+[popover] {
+  --frame-page-left: 0px;
+  --frame-page-right: 0px;
+}
+
+@utility away-from-left-edge {
+  --frame-inset-left: 0px;
+}
+
+@utility away-from-right-edge {
+  --frame-inset-right: 0px;
+}
+
+/*
  * Elevation that switches with the theme (MMR-743). The `--shadow-*` ramp in
  * @theme is light-only (`light:shadow-menu`); these carry a dark value too and
  * the light theme overrides them, so a utility reads one name in both. `edge`

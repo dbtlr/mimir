@@ -100,7 +100,7 @@ export function SheetBody({
         clipPath: `inset(${String(BODY_TOP_CLIP)}px 0 0 0)`,
         ...(room > 0 ? { paddingBottom: `calc(var(--sheet-body-end) + ${String(room)}px)` } : {}),
       }}
-      className="relative min-h-0 flex-1 overflow-y-auto px-5 pt-6 pb-(--sheet-body-end) [--sheet-body-end:2rem] md:px-8 md:pt-8 md:[--sheet-body-end:2.5rem]"
+      className="relative min-h-0 flex-1 overflow-y-auto frame-px-5 pt-6 pb-(--sheet-body-end) [--sheet-body-end:2rem] md:frame-px-8 md:pt-8 md:[--sheet-body-end:2.5rem]"
     >
       <div className="flex flex-col gap-6">{children}</div>
     </div>
@@ -135,8 +135,9 @@ export function SheetClose({
 
 /**
  * A sheet's footer bar: a `line` hairline above, 12 top and 12 plus the
- * home-indicator inset below on a phone, its buttons 12 apart; 16 top and
- * bottom from `md` up, the buttons at the right.
+ * home-indicator inset below on a phone, its buttons 12 apart; from `md` up 16 top
+ * and 16 plus that inset below (a phone held sideways has one), the buttons
+ * at the right.
  */
 export const SHEET_FOOTER_CLASS =
-  'flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-well-850 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:flex-nowrap md:justify-end md:px-8 md:py-4';
+  'flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-well-850 frame-px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:flex-nowrap md:justify-end md:frame-px-8 md:pt-4 md:pb-[calc(1rem+env(safe-area-inset-bottom))]';
