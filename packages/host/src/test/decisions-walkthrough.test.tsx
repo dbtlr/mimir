@@ -235,10 +235,17 @@ test('the taken option is selected and flagged, with the recommendation named wh
   expect(layer).toHaveTextContent('MMR-3Build the page');
 });
 
+/** The `line`'s words are sans and its record `id` is mono (MMR-926). */
+function expectIdMono(line: HTMLElement, id: string) {
+  expect(line).not.toHaveClass('font-mono');
+  expect(within(line).getByText(id)).toHaveClass('font-mono');
+}
+
 test('the effect line and the step button follow the selection', async () => {
   const { layer } = await openDelivery();
   await heading(layer, 'Question 1?');
   expect(layer).toHaveTextContent('Confirming changes nothing. MMR-3 stays as built.');
+  expectIdMono(within(layer).getByText(/^Confirming changes nothing\./), 'MMR-3');
   expect(button(layer, 'Confirm and continue (MMR-q1)')).toBeEnabled();
   pick(layer, /^Remove/);
   expect(layer).toHaveTextContent('Overturning sends MMR-3 back for rework.');
@@ -302,6 +309,7 @@ test('an overturn to another option carries its note, and a confirm its note', a
   fireEvent.click(next(layer));
   await heading(layer, 'Check your answers');
   expect(layer).toHaveTextContent('Redoes MMR-3');
+  expectIdMono(within(layer).getByText(/^Redoes/), 'MMR-3');
   expect(layer).toHaveTextContent('Nothing to redo');
   fireEvent.click(button(layer, 'Send 3 answers'));
   await heading(layer, 'Answers sent');

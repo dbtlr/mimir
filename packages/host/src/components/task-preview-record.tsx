@@ -7,7 +7,7 @@ import { annotationsQuery, nodeQuery } from '../api/node-queries';
 import { plainText, previewEntries, splitDescription } from '../lib/preview-text';
 import { ago, relativeTime } from '../lib/time';
 import { buildFeed, transitionParts } from '../lib/timeline';
-import type { FeedItem, NodeAnnotation } from '../lib/timeline';
+import type { AssignmentSide, FeedItem, NodeAnnotation, SessionHandle } from '../lib/timeline';
 import { MarkdownBody } from './markdown-body';
 import { keyEntries } from './node-timeline';
 import type {
@@ -16,6 +16,7 @@ import type {
   PreviewRecordRead,
   PreviewUpdate,
 } from './patterns/feed/preview-panel';
+import { SessionHandles, SessionReassignment } from './session-handle';
 
 /*
  * A task card's preview reads its record (ADR 0019, MMR-873 refinement) with
@@ -141,27 +142,40 @@ function updateOf(item: FeedItem, key: string, repeated: string | undefined): Pr
   }
 }
 
+/** A transition's sessions: a reassignment's two sides, or the sessions it ran under, if any. */
+function sessionsOf(
+  handles: readonly SessionHandle[],
+  reassigned: { from: AssignmentSide; to: AssignmentSide } | undefined,
+): ReactNode {
+  if (reassigned !== undefined) {
+    return <SessionReassignment from={reassigned.from} to={reassigned.to} />;
+  }
+  return handles.length === 0 ? undefined : <SessionHandles sessions={handles} />;
+}
+
 /**
  * What the record timeline shows after a transition's label, on one line: its
- * detail in `ink`, then its session handles and its reason in `ink-dim`.
+ * detail in `ink`, then its session handles (or a reassignment's two sides)
+ * and its reason in `ink-dim`.
  */
 function transitionDetail({
   detail,
-  handles: roles,
+  handles,
+  reassigned,
   reason,
 }: ReturnType<typeof transitionParts>): ReactNode {
-  const handles = roles.join(' · ');
-  if (detail === undefined && handles === '' && reason === undefined) {
+  const sessions = sessionsOf(handles, reassigned);
+  if (detail === undefined && sessions === undefined && reason === undefined) {
     return undefined;
   }
   return (
     <>
       {detail !== undefined && <span className="font-mono text-meta text-ink">{detail}</span>}
-      {detail !== undefined && handles !== '' && ' '}
-      {handles !== '' && <span className="font-mono text-meta text-ink-dim">{handles}</span>}
+      {detail !== undefined && sessions !== undefined && ' '}
+      {sessions !== undefined && <span className="text-ink-dim">{sessions}</span>}
       {reason !== undefined && (
         <span className="text-ink-dim">
-          {detail === undefined && handles === '' ? '' : ' '}— {reason}
+          {detail === undefined && sessions === undefined ? '' : ' '}— {reason}
         </span>
       )}
     </>

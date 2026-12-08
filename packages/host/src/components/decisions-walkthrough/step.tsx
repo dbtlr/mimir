@@ -17,7 +17,7 @@ import type { StepTarget } from './copy';
 import { AgentGlyph } from './icons';
 import { isBlankCustom, optionDetail, verdictOf } from './model';
 import type { Selection, WalkDecision } from './model';
-import { MetaLine } from './parts';
+import { CopyText, MetaLine } from './parts';
 
 /**
  * The flags beside an option: "Agent's answer" in attention violet, "Agent
@@ -227,7 +227,11 @@ export function Step({
         <BuiltOn tasks={decision.tasks} titles={titles} />
       </WalkthroughBody>
       <WalkthroughBar>
-        {!gone && <WalkthroughBarLine>{effectLine(verdict, decision.tasks)}</WalkthroughBarLine>}
+        {!gone && (
+          <WalkthroughBarLine>
+            <CopyText parts={effectLine(verdict, decision.tasks)} />
+          </WalkthroughBarLine>
+        )}
         <WalkthroughRow
           back={<WalkthroughBack disabled={first} onClick={onBack} />}
           note={

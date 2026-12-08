@@ -13,7 +13,7 @@ import { SENDING, checkEffect, sendLabel, sendLine } from './copy';
 import { CheckGlyph } from './icons';
 import { answerText, isBlankCustom, noteOf, verdictOf } from './model';
 import type { Selection, WalkDecision } from './model';
-import { Outcome, TextButton } from './parts';
+import { CopyText, Outcome, TextButton } from './parts';
 
 /** One decision to check: its place in the set, and what the operator chose for it. */
 export type CheckEntry = { index: number; decision: WalkDecision; selection: Selection };
@@ -67,7 +67,7 @@ export function CheckStep({
                     </p>
                   )}
                   <p className="text-meta leading-5 text-pretty text-ink-dim">
-                    {checkEffect(verdict, decision.tasks)}
+                    <CopyText parts={checkEffect(verdict, decision.tasks)} />
                   </p>
                 </div>
                 <TextButton

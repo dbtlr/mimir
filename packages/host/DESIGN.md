@@ -117,7 +117,10 @@ Rules:
   slug. A value that pairs a key with a title keeps the source's format, the
   key in mono and the title in sans: "`MMR` — Mimir".
   The rule covers the identifiers the console sets: a status line, a
-  relation, a context line, and a transition's detail and session handles.
+  relation, a context line, a transition's detail and session handles, and
+  the IDs in the walkthrough's copy ("Redoes `MMR-3`"). A session's role is a
+  name: "Main" or "Worker" in sans `ink-dim`, then its handle in mono
+  ("Main `claude-code/7f3a`", MMR-926).
   A transition's reason is free text, as a note and a description are. A
   record ID that an author types into free text is part of that text and
   draws as the author wrote it; the console does not look for IDs in free
