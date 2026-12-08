@@ -519,6 +519,12 @@ export type FormGroupProps = {
   explanationId?: string;
   /** Folds the group behind its heading, closed at first: rarely used settings (Advanced). */
   collapsible?: boolean;
+  /**
+   * A collapsible group's open state, when the form must open it itself (a
+   * retry that writes what the group holds); left out, the heading alone folds it.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   /** Marks the whole group optional, beside its heading, as a field's marker sits beside its label. */
   optional?: boolean;
   children?: ReactNode;
@@ -534,6 +540,8 @@ export function FormGroup({
   explanation,
   explanationId,
   collapsible = false,
+  open,
+  onOpenChange,
   optional = false,
   children,
 }: FormGroupProps) {
@@ -556,7 +564,11 @@ export function FormGroup({
     );
   if (collapsible) {
     return (
-      <Collapsible className="mt-2 border-t border-line pt-6">
+      <Collapsible
+        className="mt-2 border-t border-line pt-6"
+        open={open}
+        onOpenChange={(next) => onOpenChange?.(next)}
+      >
         <div {...BLOCK_PROPS}>
           <CollapsibleTrigger
             chevron="end"

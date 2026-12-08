@@ -114,6 +114,10 @@ async function titleFocused() {
 const retryStatus = () =>
   screen.getAllByRole('status').find((line) => line.textContent.includes('MMR-99'));
 
+/** The retry posture's status line after a promote, naming the spawned task. */
+const promoteRetryStatus = () =>
+  screen.getAllByRole('status').find((line) => line.textContent.includes('MMR-42'));
+
 /** The Depends on search box: "Depends on" in New task, "Tasks" under Promote's Depends on fold. */
 const depsBox = () => screen.getByRole('combobox', { name: /^(Depends on|Tasks)/ });
 
@@ -1010,7 +1014,32 @@ describe('authoringSheet', () => {
       expect(screen.queryByRole('combobox', { name: /^Tasks/ })).toBeNull();
     });
 
-    it('a connection that drops mid-promote sends no dependency write on reconnect (MMR-845)', async () => {
+    it('the retry posture opens a folded Depends on, so Retry deps writes nothing out of sight (MMR-946)', async () => {
+      const user = userEvent.setup();
+      vi.mocked(seedPromote).mockResolvedValue(promotion);
+      await renderSheet({
+        context: <span>Promote seed</span>,
+        prefill: { title: 'Tree lens scroll' },
+        promote: { kind: 'bug', seedId: 'MMR-s1' },
+      });
+      vi.mocked(depend).mockRejectedValueOnce(new Error('would create a cycle'));
+      await promoteReady();
+
+      // Choose a dependency, then fold the group again before promoting.
+      const fold = screen.getByRole('button', { name: /^depends on/i });
+      await user.click(fold);
+      await user.type(depsBox(), 'auth');
+      await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
+      await user.click(fold);
+      expect(fold).toHaveAttribute('aria-expanded', 'false');
+      await user.click(screen.getByRole('button', { name: 'Promote' }));
+
+      await screen.findByRole('button', { name: 'Retry deps' });
+      expect(fold).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('button', { name: 'Remove MMR-40' })).toBeVisible();
+    });
+
+    it('a connection that drops mid-promote holds the sheet, and Retry deps attaches on reconnect without promoting again (MMR-845, MMR-946)', async () => {
       const user = userEvent.setup();
       const { promise: pending, resolve: finishPromote } =
         Promise.withResolvers<typeof promotion>();
@@ -1036,13 +1065,16 @@ describe('authoringSheet', () => {
       });
       finishPromote(promotion);
 
-      // Promote keeps its documented close-and-recap contract (MMR-248, MMR-273).
-      await waitFor(() =>
-        expect(toast.error).toHaveBeenCalledWith(
-          "Promoted MMR-s1 → MMR-42, but its dependencies didn't attach — add them on the task.",
-        ),
+      // The sheet reports the partial promote and holds the dependencies for a retry.
+      await screen.findByRole('button', { name: 'Retry deps' });
+      expect(promoteRetryStatus()).toHaveTextContent(
+        "Created MMR-42, but you're offline, so its dependencies weren't added. Retry deps once you're back online.",
       );
-      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+      // Offline, the recap leaves the cause off: the status line carries it.
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        "Promoted MMR-s1 → MMR-42, but its dependencies didn't attach.",
+      );
+      expect(onOpenChange).not.toHaveBeenCalled();
 
       act(() => {
         onlineManager.setOnline(true);
@@ -1050,10 +1082,15 @@ describe('authoringSheet', () => {
       await act(async () => {
         await Promise.resolve();
       });
+      // Reconnecting sends nothing on its own; Retry deps does.
       expect(depend).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Retry deps' }));
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+      expect(depend).toHaveBeenCalledExactlyOnceWith({ data: { id: 'MMR-42', on: ['MMR-40'] } });
+      expect(seedPromote).toHaveBeenCalledOnce();
     });
 
-    it('surfaces a partial failure honestly when the deps chain fails after promote', async () => {
+    it('a depend failure after promote keeps the sheet open on Retry deps, which attaches them to the spawned task without promoting again (MMR-946)', async () => {
       const user = userEvent.setup();
       vi.mocked(seedPromote).mockResolvedValue(promotion);
       const { onOpenChange } = await renderSheet({
@@ -1061,7 +1098,7 @@ describe('authoringSheet', () => {
         prefill: { title: 'Tree lens scroll' },
         promote: { kind: 'bug', seedId: 'MMR-s1' },
       });
-      vi.mocked(depend).mockRejectedValue(new Error('would create a cycle'));
+      vi.mocked(depend).mockRejectedValueOnce(new Error('would create a cycle'));
       await promoteReady();
 
       await user.click(screen.getByRole('button', { name: /^depends on/i }));
@@ -1069,15 +1106,123 @@ describe('authoringSheet', () => {
       await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
       await user.click(screen.getByRole('button', { name: 'Promote' }));
 
-      // the task exists — the honest recap names the spawned id, not a success
+      // The task exists: the recap names the spawned id and the cause, and it is
+      // the only toast (MMR-273: the hook's raw-cause toast is silenced in promote mode).
       await waitFor(() =>
-        expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('MMR-42')),
+        expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+          "Promoted MMR-s1 → MMR-42, but its dependencies didn't attach: would create a cycle.",
+        ),
       );
-      // MMR-273: the hook's raw-cause toast is silenced in promote mode — the
-      // recap above is the only toast for this outcome, never both.
-      expect(toast.error).toHaveBeenCalledOnce();
       expect(toast.success).not.toHaveBeenCalled();
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      // The retry posture: the spawned task named and linked, the chosen
+      // dependencies still there and editable, the rest frozen.
+      const retry = await screen.findByRole('button', { name: 'Retry deps' });
+      expect(screen.getByRole('button', { name: 'Retry deps & open' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Promote' })).toBeNull();
+      expect(promoteRetryStatus()).toHaveTextContent(
+        'MMR-42 created — dependencies not yet attached.',
+      );
+      expect(screen.getByRole('link', { name: 'open it' })).toHaveAttribute('href', '/p/MMR/42');
+      expect(screen.getByRole('button', { name: 'Remove MMR-40' })).toBeEnabled();
+      expect(depsBox()).toBeEnabled();
+      expect(screen.getByLabelText('Title')).toBeDisabled();
+      expect(homeButton()).toBeDisabled();
+
+      await user.click(retry);
       await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+      expect(depend).toHaveBeenLastCalledWith({ data: { id: 'MMR-42', on: ['MMR-40'] } });
+      expect(depend).toHaveBeenCalledTimes(2);
+      // The seed spawned one task: the retry never promotes again.
+      expect(seedPromote).toHaveBeenCalledOnce();
+    });
+
+    it('a failed Retry deps after promote says why and keeps the posture; Retry deps & open lands on the spawned task (MMR-946)', async () => {
+      const user = userEvent.setup();
+      vi.mocked(seedPromote).mockResolvedValue(promotion);
+      const { onOpenChange, router } = await renderSheet({
+        context: <span>Promote seed</span>,
+        prefill: { title: 'Tree lens scroll' },
+        promote: { kind: 'bug', seedId: 'MMR-s1' },
+      });
+      vi.mocked(depend)
+        .mockRejectedValueOnce(new Error('would create a cycle'))
+        .mockRejectedValueOnce(new Error('MMR-40 is gone'));
+      await promoteReady();
+
+      await user.click(screen.getByRole('button', { name: /^depends on/i }));
+      await user.type(depsBox(), 'auth');
+      await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
+      await user.click(screen.getByRole('button', { name: 'Promote' }));
+      await user.click(await screen.findByRole('button', { name: 'Retry deps' }));
+
+      // A failed retry toasts its cause, as New task's Retry deps does, and holds the posture.
+      await waitFor(() => expect(toast.error).toHaveBeenLastCalledWith('MMR-40 is gone'));
+      expect(toast.error).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('button', { name: 'Retry deps' })).toBeEnabled();
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: 'Retry deps & open' }));
+      await waitFor(() => expect(router.state.location.pathname).toBe('/p/MMR/42'));
+      expect(depend).toHaveBeenCalledTimes(3);
+      expect(depend).toHaveBeenLastCalledWith({ data: { id: 'MMR-42', on: ['MMR-40'] } });
+      expect(seedPromote).toHaveBeenCalledOnce();
+    });
+
+    it('a failed Retry deps & open after promote stays on the sheet, not the spawned task (MMR-946)', async () => {
+      const user = userEvent.setup();
+      vi.mocked(seedPromote).mockResolvedValue(promotion);
+      const { onOpenChange, router } = await renderSheet({
+        context: <span>Promote seed</span>,
+        prefill: { title: 'Tree lens scroll' },
+        promote: { kind: 'bug', seedId: 'MMR-s1' },
+      });
+      vi.mocked(depend)
+        .mockRejectedValueOnce(new Error('would create a cycle'))
+        .mockRejectedValueOnce(new Error('MMR-40 is gone'));
+      await promoteReady();
+
+      await user.click(screen.getByRole('button', { name: /^depends on/i }));
+      await user.type(depsBox(), 'auth');
+      await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
+      await user.click(screen.getByRole('button', { name: 'Promote' }));
+      await user.click(await screen.findByRole('button', { name: 'Retry deps & open' }));
+
+      // The retry's own failure toasts, and the sheet holds: no page opens on a
+      // task whose dependencies are still missing.
+      await waitFor(() => expect(toast.error).toHaveBeenLastCalledWith('MMR-40 is gone'));
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(router.state.location.pathname).not.toBe('/p/MMR/42');
+      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Retry deps & open' })).toBeEnabled();
+      expect(seedPromote).toHaveBeenCalledOnce();
+    });
+
+    it('Promote & open with a failing dependency stays on the sheet in the retry posture, not the spawned task (MMR-946)', async () => {
+      const user = userEvent.setup();
+      vi.mocked(seedPromote).mockResolvedValue(promotion);
+      const { onOpenChange, router } = await renderSheet({
+        context: <span>Promote seed</span>,
+        prefill: { title: 'Tree lens scroll' },
+        promote: { kind: 'bug', seedId: 'MMR-s1' },
+      });
+      vi.mocked(depend).mockRejectedValueOnce(new Error('would create a cycle'));
+      await promoteReady();
+
+      await user.click(screen.getByRole('button', { name: /^depends on/i }));
+      await user.type(depsBox(), 'auth');
+      await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
+      await user.click(screen.getByRole('button', { name: 'Promote & open' }));
+
+      await screen.findByRole('button', { name: 'Retry deps & open' });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(router.state.location.pathname).not.toBe('/p/MMR/42');
+      expect(onOpenChange).not.toHaveBeenCalled();
     });
   });
 });

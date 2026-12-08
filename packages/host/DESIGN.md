@@ -1071,8 +1071,9 @@ phone, full screen                      desktop, 640 panel
   Save to the record has not read back; another write's refresh leaves it
   on, and the sheet opens on the newest record the console has read.
   New task and Promote seed do the same for their follow-on dependency write:
-  it refuses offline and reports the partial create. New task offers Retry
-  deps; Promote seed's recap names the task to add them on.
+  it refuses offline and reports the partial create. Both stay open with the
+  dependencies and offer Retry deps, which writes them against the task
+  already saved; Promote seed never promotes the seed again (MMR-946).
 
 ### Examples
 
@@ -1129,7 +1130,10 @@ The forms built on these numbers (MMR-743), for checking a build against them:
   the type fixed to task: its context line names the seed ("`MMR-s1` Scroll
   snaps to top" and its kind), Depends on folds, and the footer note reads
   "The seed stays in the queue as _promoted_." The note sits above Promote &
-  open and Promote below 768 px and to their left from 768 px. Signals is a
+  open and Promote below 768 px and to their left from 768 px. After a
+  dependency fails to attach to the spawned task, they read Retry deps and
+  Retry deps & open, as New task's do, and Depends on opens, so the retry
+  writes nothing out of sight. Signals is a
   collapsible group marked optional, its heading spaced as A form sets out;
   it holds a task's Size and Priority as Edit task draws them, then the tags
   (**adopted (MMR-795)**). In the retry posture its frozen fields still fade
