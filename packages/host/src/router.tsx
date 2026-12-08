@@ -28,6 +28,7 @@ import { isSeedShow, seedKinds } from './lib/seed-list';
 import type { SeedListSearch } from './lib/seed-list';
 import { isTaskPreset, isTaskSort } from './lib/task-list';
 import type { TaskListSearch } from './lib/task-list';
+import { withoutTrailingSlash } from './lib/trailing-slash';
 import { BrowserRedirect } from './routes/browser-redirect';
 import { Shell } from './routes/shell';
 import { T3_CALLBACK_REASONS } from './server/t3-states';
@@ -121,6 +122,26 @@ function canonicalKey(
       search: true,
       to,
     });
+  }
+}
+
+/** A lettered record page's router target, with `search: true` when its move keeps the search. */
+type RecordTarget = ReturnType<
+  typeof deliveryLink | typeof briefLink | typeof seedLink | typeof artifactLink
+> & { search?: true };
+
+/**
+ * One record, one URL: a lettered record's address in any spelling but its
+ * canonical `path` (`/p/mmr/D003` for `/p/MMR/d3`) moves to `target` by a
+ * replace. The comparison ignores a trailing slash, which the router counts
+ * as the same location, so a redirect for it would only reload the slashed
+ * address; the shell drops the slash instead (MMR-915). A lettered route
+ * calls this from its `beforeLoad`, so it gets the slash rule too.
+ */
+function canonicalRecord(location: { pathname: string }, path: string, target: RecordTarget) {
+  if (withoutTrailingSlash(location.pathname) !== path) {
+    // oxlint-disable-next-line typescript/only-throw-error -- the router's redirect contract
+    throw redirect({ ...target, replace: true });
   }
 }
 
@@ -227,9 +248,8 @@ type DeliverySearch = DecisionsSearch & {
 export const deliveryRoute = createRoute({
   beforeLoad: ({ params, location }) => {
     const id = lettered(params.key, 'd', params.seq);
-    if (id !== undefined && location.pathname !== deliveryPath(id)) {
-      // oxlint-disable-next-line typescript/only-throw-error -- the router's redirect contract
-      throw redirect({ ...deliveryLink(id), replace: true, search: true });
+    if (id !== undefined) {
+      canonicalRecord(location, deliveryPath(id), { ...deliveryLink(id), search: true });
     }
   },
   component: lazyRouteComponent(
@@ -252,9 +272,8 @@ export const deliveryRoute = createRoute({
 export const briefRoute = createRoute({
   beforeLoad: ({ params, location }) => {
     const id = lettered(params.key, 'b', params.seq);
-    if (id !== undefined && location.pathname !== briefPath(id)) {
-      // oxlint-disable-next-line typescript/only-throw-error -- the router's redirect contract
-      throw redirect({ ...briefLink(id), replace: true });
+    if (id !== undefined) {
+      canonicalRecord(location, briefPath(id), briefLink(id));
     }
   },
   component: lazyRouteComponent(
@@ -282,9 +301,8 @@ export type SeedSearch = {
 export const seedRoute = createRoute({
   beforeLoad: ({ params, location }) => {
     const id = lettered(params.key, 's', params.seq);
-    if (id !== undefined && location.pathname !== seedPath(id)) {
-      // oxlint-disable-next-line typescript/only-throw-error -- the router's redirect contract
-      throw redirect({ ...seedLink(id), replace: true, search: true });
+    if (id !== undefined) {
+      canonicalRecord(location, seedPath(id), { ...seedLink(id), search: true });
     }
   },
   component: lazyRouteComponent(
@@ -314,9 +332,8 @@ export type ArtifactSearch = {
 export const artifactRoute = createRoute({
   beforeLoad: ({ params, location }) => {
     const id = lettered(params.key, 'a', params.seq);
-    if (id !== undefined && location.pathname !== artifactPath(id)) {
-      // oxlint-disable-next-line typescript/only-throw-error -- the router's redirect contract
-      throw redirect({ ...artifactLink(id), replace: true, search: true });
+    if (id !== undefined) {
+      canonicalRecord(location, artifactPath(id), { ...artifactLink(id), search: true });
     }
   },
   component: lazyRouteComponent(

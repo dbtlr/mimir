@@ -6,7 +6,7 @@ import {
   createRootRoute,
   createRouter,
 } from '@tanstack/react-router';
-import type { AnyRoute } from '@tanstack/react-router';
+import type { AnyRoute, RouterHistory } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
 import { createContext, useContext } from 'react';
 import type { ComponentType, ReactElement, ReactNode } from 'react';
@@ -98,15 +98,17 @@ export async function renderRoute(
  *
  * The router loads before the first render, as in the helpers above: page
  * components are lazy route chunks, and a first render that waits on them can
- * outlast a `findBy` on a loaded machine.
+ * outlast a `findBy` on a loaded machine. Pass `history`, starting at
+ * `initial`, to watch the moves the router makes while it loads.
  */
-export async function renderShell(initial: string, client = new QueryClient()) {
+export async function renderShell(
+  initial: string,
+  client = new QueryClient(),
+  history: RouterHistory = createMemoryHistory({ initialEntries: [initial] }),
+) {
   // Imported lazily, so renderInRouter's tests never load the route tree.
   const { routeTree } = await import('../router');
-  const router = createRouter({
-    history: createMemoryHistory({ initialEntries: [initial] }),
-    routeTree,
-  });
+  const router = createRouter({ history, routeTree });
   await router.load();
   const view = render(
     <QueryClientProvider client={client}>

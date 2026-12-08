@@ -21,6 +21,7 @@ import { VersionFooter } from '../components/version-footer';
 import { useCurrentProjectKey, useRememberCurrentProject } from '../lib/current-project';
 import { focusMain } from '../lib/focus-main';
 import { isSettingsPath, sidebarContextOf } from '../lib/project-sidebar';
+import { useDropTrailingSlash } from '../lib/trailing-slash';
 import { useMediaQuery } from '../lib/use-media-query';
 import { useTheme } from '../lib/use-theme';
 import { useOpenerFocus } from '../lib/walkthrough-mark';
@@ -94,6 +95,7 @@ function ShellContent() {
   useOpenerFocus();
   const desktop = useMediaQuery(DESKTOP);
   useRememberCurrentProject();
+  useDropTrailingSlash();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // With no project there is nothing to frame: Home at / handles
   // creating the first one. The remembered project only decides that a project
