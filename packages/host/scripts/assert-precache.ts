@@ -75,6 +75,10 @@ export async function assertPrecache(dist: string): Promise<string[]> {
     ['web manifest', (url: string) => url === 'manifest.webmanifest'],
     ['standard icon', (url: string) => url === 'icons/mimir.svg'],
     ['maskable icon', (url: string) => url === 'icons/mimir-maskable.svg'],
+    ['iPhone Home Screen icon', (url: string) => url === 'icons/mimir-apple-touch.png'],
+    ['192 PNG icon', (url: string) => url === 'icons/mimir-192.png'],
+    ['512 PNG icon', (url: string) => url === 'icons/mimir-512.png'],
+    ['maskable 512 PNG icon', (url: string) => url === 'icons/mimir-maskable-512.png'],
   ] as const;
   for (const [label, predicate] of required) {
     if (!urls.some(predicate)) {

@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun scripts/dev.ts",
+    "icons": "bun scripts/render-icons.ts",
     "build": "bun node_modules/vite/bin/vite.js build && bun scripts/assert-precache.ts .output/public",
     "test": "vitest run",
     "test:pwa": "playwright test --config playwright.config.ts",
