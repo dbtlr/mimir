@@ -69,7 +69,6 @@ export function TopBarMore({ theme, onToggleTheme }: { theme: Theme; onToggleThe
   return (
     <ActionMenu
       title="More"
-      menuClassName="min-w-52"
       trigger={
         <button
           type="button"

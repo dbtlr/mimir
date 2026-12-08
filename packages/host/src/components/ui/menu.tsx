@@ -19,17 +19,29 @@ import { LIST_DIVIDER_CLASS } from './separator';
  * off a trigger. A destructive item reads in the blocked colour (ADR 0019,
  * MMR-635); the highlighted item is a filled row, so state reads without
  * colour alone. Use Popover for content that holds controls of its own.
+ * Anchored, from md up, it is at least 240 wide with 36 rows in 15 / 22 type
+ * (DESIGN.md, Sizes, MMR-933); below md its rows are the sheet's 44.
  */
 
 /* Root, Trigger, Group, and Sub carry behavior only. */
 export { Menu, MenuGroup, MenuRadioGroup, MenuSub, MenuTrigger } from '@ui-sdk/react/menu';
 
 const PANEL_CLASS =
-  'z-50 min-w-36 origin-(--transform-origin) rounded-md border border-line-bright bg-well-800 p-1 text-ink shadow-xl outline-none transition-[opacity,scale] duration-100 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0';
+  'z-50 min-w-60 origin-(--transform-origin) rounded-md border border-line-bright bg-well-800 p-1 text-ink shadow-xl outline-none transition-[opacity,scale] duration-100 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0';
 
 /** One row: highlight fill, destructive colour, and a disabled state that still reads. */
 export const MENU_ITEM_CLASS =
-  'flex w-full cursor-default items-center gap-2 rounded-sm px-2 py-2.5 text-left text-sm text-ink outline-none select-none max-md:min-h-11 md:py-1.5 md:text-xs data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-dim data-[highlighted]:bg-line-bright data-[highlighted]:text-ink-bright data-[destructive]:text-status-blocked-foreground data-[destructive]:data-[highlighted]:text-status-blocked-foreground';
+  'flex w-full cursor-default items-center gap-2 rounded-sm px-2 py-2.5 text-left text-sm text-ink outline-none select-none max-md:min-h-11 md:min-h-9 md:py-1.5 md:text-[0.9375rem] md:leading-[1.375rem] data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-dim data-[highlighted]:bg-line-bright data-[highlighted]:text-ink-bright data-[destructive]:text-status-blocked-foreground data-[destructive]:data-[highlighted]:text-status-blocked-foreground';
+
+/**
+ * A menu flips above its trigger when it fits there and not below; when it
+ * fits neither way it caps its height at the room it has and scrolls, as a
+ * Select's menu does (DESIGN.md, Radii, "A Select's menu, desktop"). Opening
+ * downward, that room stops above a notched phone's home indicator, which the
+ * positioner's collision padding, one figure for every edge, cannot leave out.
+ */
+const FIT_CLASS =
+  'max-h-(--available-height) overflow-y-auto data-[side=bottom]:max-h-[calc(var(--available-height)-env(safe-area-inset-bottom,0px))]';
 
 export function MenuContent({
   className,
@@ -41,7 +53,7 @@ export function MenuContent({
     <SdkMenuContent
       align={align}
       sideOffset={sideOffset}
-      className={mergeClassName(PANEL_CLASS, className)}
+      className={mergeClassName(PANEL_CLASS, FIT_CLASS, className)}
       {...props}
     />
   );
@@ -142,12 +154,17 @@ export function MenuSeparator({ className, ...props }: ComponentProps<typeof Sdk
   return <SdkMenuSeparator className={mergeClassName(LIST_DIVIDER_CLASS, className)} {...props} />;
 }
 
+/**
+ * A menu's group heading (a Choice's name, such as Theme): 13 / 20, 500,
+ * `ink-dim`, in sentence case, at the rows' inset (DESIGN.md, Type). The
+ * uppercase microlabel is for column and lane captions, never a menu's
+ * heading. The phone sheet's heading takes it too.
+ */
+export const MENU_GROUP_LABEL_CLASS = 'px-2 py-1 text-meta font-medium text-ink-dim';
+
 export function MenuGroupLabel({ className, ...props }: ComponentProps<typeof SdkMenuGroupLabel>) {
   return (
-    <SdkMenuGroupLabel
-      className={mergeClassName('microlabel px-2 py-1 text-ink-dim', className)}
-      {...props}
-    />
+    <SdkMenuGroupLabel className={mergeClassName(MENU_GROUP_LABEL_CLASS, className)} {...props} />
   );
 }
 
