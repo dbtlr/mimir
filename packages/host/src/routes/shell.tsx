@@ -119,7 +119,17 @@ function ShellContent() {
     <SeedCaptureProvider>
       <JumpPaletteProvider>
         <PushHealer />
-        <div data-slot="shell" className="flex h-dvh flex-col overflow-hidden" style={shellStyle}>
+        {/* The frame is the viewport, and a page scrolls inside its own main.
+        Positioned and clipped, it holds what a page draws past it, such as
+        screen-reader-only text (absolute, 1px) deep in a scroller, which
+        would otherwise lay out against the document and stretch it, so a
+        wheel over the top bar scrolled the frame. `clip`, not `hidden`, so
+        no script or focus can scroll the frame itself either. */}
+        <div
+          data-slot="shell"
+          className="relative flex h-dvh flex-col overflow-clip"
+          style={shellStyle}
+        >
           <SkipLink />
           {/* Solid well-950, the top bar's own ground, which the browser chrome
           also takes (theme-color): a translucent bar here let the status bar
