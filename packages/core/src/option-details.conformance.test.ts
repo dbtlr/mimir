@@ -4,6 +4,7 @@ import { createProject } from './create';
 import { LocalEngine } from './engine';
 import { bootPglite } from './store-postgres/testing';
 import { backends, refusalOf, withoutStamp } from './testing/conformance';
+import { documentSource } from './transfer-source';
 
 beforeAll(bootPglite);
 describe.each(backends)('option details ($name)', (backend) => {
@@ -36,7 +37,7 @@ describe.each(backends)('option details ($name)', (backend) => {
         null,
         null,
       ]);
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       expect(withoutStamp(await target.store.export())).toEqual(withoutStamp(document));
       for (const option_details of [[], ['Context'], [null, ' ']]) {
         expect(await refusalOf(engine.decide({ ...input, option_details }))).toContain(
@@ -70,7 +71,7 @@ describe.each(backends)('option details ($name)', (backend) => {
         const target = await backend.make();
         try {
           await target.store.import(
-            { ...document, decisions: [legacy], schema_version },
+            documentSource({ ...document, decisions: [legacy], schema_version }),
             { dryRun: false, mode: 'fresh' },
           );
           expect(
@@ -86,10 +87,10 @@ describe.each(backends)('option details ($name)', (backend) => {
           expect(
             await refusalOf(
               target.store.import(
-                {
+                documentSource({
                   ...document,
                   decisions: [{ ...original, option_details }],
-                },
+                }),
                 { dryRun: false, mode: 'fresh' },
               ),
             ),

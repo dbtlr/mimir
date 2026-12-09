@@ -63,6 +63,18 @@ export async function openSqlite(
 }
 
 /**
+ * The settings that are per connection and must be set on every open; none
+ * writes to the file. Temporary tables, such as an import's staged artifact
+ * bodies (MMR-953), are kept in a file whatever the SQLite build's default, so
+ * a large import does not hold its bodies in memory.
+ */
+function setConnectionPragmas(database: Database): void {
+  database.run('pragma foreign_keys = on');
+  database.run('pragma temp_store = file');
+  database.run(`pragma busy_timeout = ${String(OPEN_BUSY_TIMEOUT_MS)}`);
+}
+
+/**
  * Ready `database`, opened from `path`, as the store: set its connection,
  * refuse a foreign file, and migrate it, as {@link openSqlite} does. Closing
  * the handle closes `database`; a failure closes it before it rethrows.
@@ -72,10 +84,7 @@ export async function readySqlite(
   path: string,
   options: BunSqliteOptions & { onMigration?: (name: string) => void } = {},
 ): Promise<SqliteHandle> {
-  // Foreign keys and the busy timeout are per connection and must be set on
-  // every open; neither writes to the file.
-  database.run('pragma foreign_keys = on');
-  database.run(`pragma busy_timeout = ${String(OPEN_BUSY_TIMEOUT_MS)}`);
+  setConnectionPragmas(database);
   const db = new Kysely<DB>({ dialect: createBunSqliteDialect(database, options) });
   try {
     // Before the journal mode, which does write: a refused file is left
@@ -111,8 +120,7 @@ export async function openExistingSqlite(
     throw invariant(`no store at ${path}`, OWNER_SCHEMA_REMEDY.missing);
   }
   const database = new Database(path, { create: false, readwrite: true, strict: true });
-  database.run('pragma foreign_keys = on');
-  database.run(`pragma busy_timeout = ${String(OPEN_BUSY_TIMEOUT_MS)}`);
+  setConnectionPragmas(database);
   const db = new Kysely<DB>({ dialect: createBunSqliteDialect(database, options) });
   try {
     await assertSchemaCurrent(db, sqliteDialect, OWNER_SCHEMA_REMEDY);

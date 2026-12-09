@@ -5,6 +5,7 @@ import type { StoreExport } from './export';
 import fixture from './fixtures/v0.20-norn-export.json';
 import { createSqliteTestStore } from './store-sqlite/testing';
 import { withoutStamp } from './testing/conformance';
+import { documentSource } from './transfer-source';
 
 /**
  * The migration path off Norn (ADR 0032 Decision 5): an operator exports a
@@ -35,7 +36,10 @@ function impliedOwner(node: {
 test('a v0.20 Norn export imports into the SQLite store and re-exports unchanged', async () => {
   const target = await createSqliteTestStore();
   try {
-    const report = await target.store.import(document, { dryRun: false, mode: 'fresh' });
+    const report = await target.store.import(documentSource(document), {
+      dryRun: false,
+      mode: 'fresh',
+    });
     expect(report.applied).toBe(true);
 
     // The fixture predates the grooming state (ADR 0033), the block owner
@@ -74,7 +78,10 @@ test('a v0.20 Norn export imports into the SQLite store and re-exports unchanged
     expect(canonicalJson(withoutStamp(reexported))).toBe(canonicalJson(withoutStamp(withDefaults)));
 
     // The store now holds exactly the document, so a resume finds nothing to do.
-    const resumed = await target.store.import(document, { dryRun: false, mode: 'resume' });
+    const resumed = await target.store.import(documentSource(document), {
+      dryRun: false,
+      mode: 'resume',
+    });
     expect(resumed).toMatchObject({ applied: true, created: 0 });
   } finally {
     await target.close();

@@ -14,7 +14,13 @@ import { helpCommand } from '@loomcli/plugins/help/extension';
 import { defaultFormat } from '../default-format';
 import { MimirUsageError } from '../failures';
 import { STREAM } from '../machine';
-import type { ExportedStore, ExportWrite, ImportReport, StoreTransfer } from '../machine';
+import type {
+  DocumentStream,
+  ExportedStore,
+  ExportWrite,
+  ImportReport,
+  StoreTransfer,
+} from '../machine';
 import type { Ports } from '../ports';
 import { pulled } from '../pulled';
 import { proseViews } from '../render/machine';
@@ -169,28 +175,9 @@ export function exportCommand(transfer: StoreTransfer) {
 // import
 // ---------------------------------------------------------------------------
 
-/**
- * The thin shape check: an object carrying a numeric `schema_version`. It lets
- * a file that is plainly not a transfer document be refused by name; the
- * store's own validation checks the contents.
- */
-function looksLikeDocument(parsed: unknown): boolean {
-  return (
-    typeof parsed === 'object' &&
-    parsed !== null &&
-    'schema_version' in parsed &&
-    typeof parsed.schema_version === 'number'
-  );
-}
-
-/** Read and shape-check the document at `file` (`-` is stdin); `program` names the exporter. */
-async function readDocument(
-  transfer: StoreTransfer,
-  file: string,
-  program: string,
-): Promise<unknown> {
+/** Open the document at `file` (`-` is stdin) as a stream, refusing a path that holds none. */
+async function openDocument(transfer: StoreTransfer, file: string): Promise<DocumentStream> {
   const read = await transfer.readDocument(file);
-  const source = file === STREAM ? 'stdin' : file;
   if (read.kind === 'refused') {
     throw read.reason === 'missing'
       ? new MimirUsageError(`store import: ${file} doesn't exist`)
@@ -199,20 +186,31 @@ async function readDocument(
           'pass the transfer document itself, or - to read it from stdin',
         );
   }
-  const { text } = read;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    throw new MimirUsageError(`store import: ${source} isn't valid JSON`);
+  return read.stream;
+}
+
+/**
+ * Stream the document at `file` into the store (MMR-953). The store reads it
+ * and decides whether it is JSON and a transfer document at all; this names
+ * the file in those two refusals, and `program` the command that writes one.
+ */
+async function importDocument(
+  transfer: StoreTransfer,
+  file: string,
+  flags: { apply: boolean; resume: boolean },
+  program: string,
+): Promise<ImportReport> {
+  const outcome = await transfer.import(await openDocument(transfer, file), flags);
+  if (outcome.kind === 'imported') {
+    return outcome.report;
   }
-  if (!looksLikeDocument(parsed)) {
-    throw new MimirUsageError(
-      `store import: ${source} isn't a store export document (no numeric schema_version)`,
-      `write one with '${program} store export <file>'`,
-    );
-  }
-  return parsed;
+  const source = file === STREAM ? 'stdin' : file;
+  throw outcome.reason === 'invalid-json'
+    ? new MimirUsageError(`store import: ${source} isn't valid JSON`)
+    : new MimirUsageError(
+        `store import: ${source} isn't a store export document (no numeric schema_version)`,
+        `write one with '${program} store export <file>'`,
+      );
 }
 
 /** A one-line human summary of an import run, or of the apply a preview declined. */
@@ -258,11 +256,12 @@ export function importCommand(transfer: StoreTransfer, program = 'mimir') {
     .result<Reported<ImportReport>>({ views: importViews })
     .views({ records: importViews.records }, { default: 'records' })
     .action(async ({ args, host, options, out }) => {
-      const document = await readDocument(transfer, args.file, program);
-      const report = await transfer.import(document, {
-        apply: options.apply,
-        resume: options.resume,
-      });
+      const report = await importDocument(
+        transfer,
+        args.file,
+        { apply: options.apply, resume: options.resume },
+        program,
+      );
       await out.results({ presentation: presentationOf(host, false), report });
     });
 }

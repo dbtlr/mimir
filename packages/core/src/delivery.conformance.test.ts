@@ -5,6 +5,7 @@ import { LocalEngine } from './engine';
 import type { StoreExport } from './export';
 import { bootPglite } from './store-postgres/testing';
 import { backends, errorOf, refusalOf, withoutStamp } from './testing/conformance';
+import { documentSource } from './transfer-source';
 
 beforeAll(bootPglite);
 
@@ -75,7 +76,9 @@ describe.each(backends)('delivery record ($name)', (backend) => {
   async function importRefusal(document: StoreExport): Promise<string> {
     const target = await backend.make();
     try {
-      const error = await errorOf(target.store.import(document, { dryRun: false, mode: 'fresh' }));
+      const error = await errorOf(
+        target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' }),
+      );
       expect(error.code).toBe('validation');
       return error.message;
     } finally {
@@ -111,7 +114,7 @@ describe.each(backends)('delivery record ($name)', (backend) => {
       delivery.lifecycle = 'landed';
       delivery.history.push(lifecycleRow('agreed', 'running', '2026-01-01T00:00:00.000Z'));
       project.counters.delivery = 10;
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       expect(withoutStamp(await target.store.export())).toEqual(withoutStamp(document));
       const restored = new LocalEngine(target.store);
       expect((await restored.getDelivery({ id: created.id })).elapsed_minutes).toBeGreaterThan(0);
@@ -228,7 +231,7 @@ describe.each(backends)('delivery record ($name)', (backend) => {
     });
     const target = await backend.make();
     try {
-      await target.store.import(valid, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(valid), { dryRun: false, mode: 'fresh' });
     } finally {
       await target.close();
     }
@@ -275,7 +278,7 @@ describe.each(backends)('delivery record ($name)', (backend) => {
     });
     const target = await backend.make();
     try {
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const phase = document.deliveries[0]?.phase ?? '';
       const next = await new LocalEngine(target.store).deliveryCreate({ phase, title: 'Next' });
       expect(next.id).toBe('DEL-d4');
@@ -294,14 +297,14 @@ describe.each(backends)('delivery record ($name)', (backend) => {
     });
     const target = await backend.make();
     try {
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const raised = structuredClone(document);
       const project = raised.projects[0];
       if (project === undefined) {
         throw new Error('missing fixture');
       }
       project.counters.delivery = 7;
-      await target.store.import(raised, { dryRun: false, mode: 'resume' });
+      await target.store.import(documentSource(raised), { dryRun: false, mode: 'resume' });
       const phase = document.nodes.find((node) => node.type === 'phase')?.id ?? '';
       const next = await new LocalEngine(target.store).deliveryCreate({ phase, title: 'Next' });
       expect(next.id).toBe('DEL-d8');
@@ -339,7 +342,7 @@ describe.each(backends)('delivery record ($name)', (backend) => {
     });
     const target = await backend.make();
     try {
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const engine = new LocalEngine(target.store);
       const started = await engine.getDelivery({ id: 'DEL-d1' });
       expect(started.elapsed_minutes).toBeGreaterThan(59);
@@ -360,7 +363,7 @@ describe.each(backends)('delivery record ($name)', (backend) => {
     });
     const target = await backend.make();
     try {
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const phase = document.nodes.find((node) => node.type === 'phase')?.id ?? '';
       const engine = new LocalEngine(target.store);
       expect((await errorOf(engine.deliveryCreate({ phase, title: 'Overflow' }))).code).toBe(

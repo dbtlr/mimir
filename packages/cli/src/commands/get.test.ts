@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 
+import { documentSource } from '@mimir/core';
 import { createTestStore } from '@mimir/core/testing';
 
 import { createApp } from '../app';
@@ -76,7 +77,10 @@ test('CLI and MCP get a seed without loading its imported history', async () => 
       ...seed,
       history: seed.history.map((entry) => ({ ...entry, at: '' })),
     }));
-    await target.store.import({ ...exported, seeds }, { dryRun: false, mode: 'fresh' });
+    await target.store.import(documentSource({ ...exported, seeds }), {
+      dryRun: false,
+      mode: 'fresh',
+    });
     const app = createApp({ git: boundClone('MMR'), store: () => Promise.resolve(target.store) });
     const loadDetail = spyOn(target.store.seeds, 'loadDetail');
     const mcp = loomMcpSession(app);

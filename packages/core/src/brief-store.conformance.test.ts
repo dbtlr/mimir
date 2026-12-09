@@ -9,6 +9,7 @@ import { archiveProject, unarchiveProject, updateProject } from './mutations';
 import { bootPglite } from './store-postgres/testing';
 import { backends, errorOf, withoutStamp } from './testing/conformance';
 import type { Instance } from './testing/conformance';
+import { documentSource } from './transfer-source';
 
 beforeAll(bootPglite);
 
@@ -133,13 +134,13 @@ describe.each(backends)('brief store ($name)', (backend) => {
   test('an exhausted counter is a validation refusal and the page-time check comes first', async () => {
     await briefed('AAA');
     await instance.store.import(
-      {
+      documentSource({
         ...(await instance.store.export()),
         projects: (await instance.store.export()).projects.map((p) => ({
           ...p,
           counters: { ...p.counters, brief: 2147483647 },
         })),
-      },
+      }),
       { dryRun: false, mode: 'resume' },
     );
     const exhausted = await errorOf(save('AAA', [piece()]));
@@ -277,7 +278,7 @@ describe.each(backends)('brief store ($name)', (backend) => {
     const document = await seeded();
     const target = await backend.make();
     try {
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       expect(withoutStamp(await target.store.export())).toEqual(withoutStamp(document));
       const next = await target.store.briefs.save({
         model: 'writer-1',
@@ -288,7 +289,10 @@ describe.each(backends)('brief store ($name)', (backend) => {
       });
       expect(next.id).toBe('AAA-b3');
       // Importing again changes nothing.
-      const again = await target.store.import(document, { dryRun: false, mode: 'resume' });
+      const again = await target.store.import(documentSource(document), {
+        dryRun: false,
+        mode: 'resume',
+      });
       expect(again.created).toBe(0);
     } finally {
       await target.close();
@@ -308,7 +312,7 @@ describe.each(backends)('brief store ($name)', (backend) => {
     };
     const target = await backend.make();
     try {
-      await target.store.import(old, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(old), { dryRun: false, mode: 'fresh' });
       const after = await target.store.export();
       expect(after.briefs).toEqual([]);
       expect(after.projects.every((p) => p.counters.brief === 0)).toBe(true);
@@ -348,7 +352,9 @@ describe.each(backends)('brief store ($name)', (backend) => {
     const target = await backend.make();
     try {
       const bad = { ...document, briefs: [break_(first)] };
-      const error = await errorOf(target.store.import(bad, { dryRun: false, mode: 'fresh' }));
+      const error = await errorOf(
+        target.store.import(documentSource(bad), { dryRun: false, mode: 'fresh' }),
+      );
       expect(error.code).toBe('validation');
     } finally {
       await target.close();
@@ -361,7 +367,10 @@ describe.each(backends)('brief store ($name)', (backend) => {
     try {
       const error = await errorOf(
         target.store.import(
-          { ...document, briefs: [...document.briefs, ...document.briefs.slice(0, 1)] },
+          documentSource({
+            ...document,
+            briefs: [...document.briefs, ...document.briefs.slice(0, 1)],
+          }),
           { dryRun: false, mode: 'fresh' },
         ),
       );
@@ -379,7 +388,7 @@ describe.each(backends)('brief store ($name)', (backend) => {
     };
     const target = await backend.make();
     try {
-      await target.store.import(behind, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(behind), { dryRun: false, mode: 'fresh' });
       const next = await target.store.briefs.save({
         model: 'writer-1',
         pageReadAt: PAGE_READ_AT,

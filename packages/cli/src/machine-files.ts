@@ -34,17 +34,20 @@ function errnoCode(error: unknown): string | undefined {
 /** The errors a hard link fails with on a volume that has none. */
 const LINK_UNSUPPORTED = new Set(['ENOSYS', 'ENOTSUP', 'EOPNOTSUPP', 'EPERM']);
 
-/** The text of the document at `file`, or the reason it cannot be read. */
-export async function readDocumentFile(file: string): Promise<DocumentRead> {
+/**
+ * The document at `file`, opened as a stream of its bytes (MMR-953) so a large
+ * board is never read whole, or the reason it cannot be read.
+ */
+export function readDocumentFile(file: string): Promise<DocumentRead> {
   if (!existsSync(file)) {
-    return { kind: 'refused', reason: 'missing' };
+    return Promise.resolve({ kind: 'refused', reason: 'missing' });
   }
   // A directory passes the existence check and then fails as a raw runtime
   // error on the read, which names neither the verb nor the reason.
   if (statSync(file).isDirectory()) {
-    return { kind: 'refused', reason: 'not-a-file' };
+    return Promise.resolve({ kind: 'refused', reason: 'not-a-file' });
   }
-  return { kind: 'text', text: await Bun.file(file).text() };
+  return Promise.resolve({ kind: 'stream', stream: Bun.file(file).stream() });
 }
 
 /**

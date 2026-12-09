@@ -7,6 +7,7 @@ import { LocalEngine } from './engine';
 import type { ExportedDecision } from './export';
 import { bootPglite } from './store-postgres/testing';
 import { backends, refusalOf, withoutStamp } from './testing/conformance';
+import { documentSource } from './transfer-source';
 
 beforeAll(bootPglite);
 describe.each(backends)('decision transfer ($name)', (backend) => {
@@ -62,7 +63,7 @@ describe.each(backends)('decision transfer ($name)', (backend) => {
   test('round trip preserves decisions, ordered history and allocation', async () => {
     const target = await backend.make();
     try {
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       expect(withoutStamp(await target.store.export())).toEqual(withoutStamp(document));
       expect(
         (
@@ -283,7 +284,7 @@ describe.each(backends)('decision transfer ($name)', (backend) => {
         const invalid = { ...document, decisions: [decision] };
         expect(decisionFaults(invalid), name).toEqual([{ id: decision.id, message }]);
         const refusal = await refusalOf(
-          fresh.store.import(invalid, { dryRun: false, mode: 'fresh' }),
+          fresh.store.import(documentSource(invalid), { dryRun: false, mode: 'fresh' }),
         );
         expect(refusal, name).toContain(`${decision.id} ${message}`);
         expect(refusal).toContain('repair the document before importing it');
@@ -315,8 +316,8 @@ describe.each(backends)('decision transfer ($name)', (backend) => {
       for (const decision of reversed.decisions) {
         decision.tasks.reverse();
       }
-      await target.store.import(reversed, { dryRun: false, mode: 'fresh' });
-      await target.store.import(reversed, { dryRun: false, mode: 'resume' });
+      await target.store.import(documentSource(reversed), { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(reversed), { dryRun: false, mode: 'resume' });
       expect((await target.store.export()).decisions[0]?.tasks).toEqual([first.id, second.id]);
     } finally {
       await own.close();
@@ -329,7 +330,7 @@ describe.each(backends)('decision transfer ($name)', (backend) => {
     try {
       const { decisions: _decisions, ...old } = document;
       await legacy.store.import(
-        {
+        documentSource({
           ...old,
           projects: old.projects.map((p) => {
             const copy = structuredClone(p);
@@ -343,7 +344,7 @@ describe.each(backends)('decision transfer ($name)', (backend) => {
             });
           }),
           schema_version: 10,
-        },
+        }),
         { dryRun: false, mode: 'fresh' },
       );
       expect((await legacy.store.export()).decisions).toEqual([]);

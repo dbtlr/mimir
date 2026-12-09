@@ -7,6 +7,7 @@ import { bootPglite, createPgliteTestStore } from './store-postgres/testing';
 import { withoutStamp } from './testing/conformance';
 import { expectMimirError } from './testing/errors';
 import { createTestStore, rawPatchNode } from './testing/store';
+import { documentSource } from './transfer-source';
 
 beforeAll(bootPglite);
 
@@ -113,7 +114,7 @@ describe.each([
       });
       const target = await createStore();
       try {
-        await target.store.import(document, { dryRun: false, mode: 'fresh' });
+        await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
         expect(withoutStamp(await target.store.export())).toEqual(withoutStamp(document));
       } finally {
         await target.close();
@@ -126,7 +127,7 @@ describe.each([
           schema_version: 6,
           transitions: document.transitions.filter((t) => t.kind !== 'assignment'),
         };
-        await legacyTarget.store.import(legacy, { dryRun: false, mode: 'fresh' });
+        await legacyTarget.store.import(documentSource(legacy), { dryRun: false, mode: 'fresh' });
         const imported = (await legacyTarget.store.export()).nodes.find((n) => n.id === task.id);
         expect(imported).toMatchObject({
           harness: 'codex',

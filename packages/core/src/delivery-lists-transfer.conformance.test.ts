@@ -6,6 +6,7 @@ import { createInitiative, createPhase, createProject, createTask } from './crea
 import { LocalEngine } from './engine';
 import { bootPglite } from './store-postgres/testing';
 import { backends, refusalOf, withoutStamp } from './testing/conformance';
+import { documentSource } from './transfer-source';
 
 beforeAll(bootPglite);
 describe.each(backends)('delivery lists and run journals transfer ($name)', (backend) => {
@@ -55,7 +56,7 @@ describe.each(backends)('delivery lists and run journals transfer ($name)', (bac
     expect(document.scratchpads[0]?.delivery).toBe(second);
     const target = await backend.make();
     try {
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       expect(withoutStamp(await target.store.export())).toEqual(withoutStamp(document));
       const engine = new LocalEngine(target.store);
       expect(
@@ -74,7 +75,7 @@ describe.each(backends)('delivery lists and run journals transfer ($name)', (bac
       const artifacts = older.artifacts.map(({ delivery: _d, ...rest }) => rest);
       const scratchpads = older.scratchpads.map(({ delivery: _d, ...rest }) => rest);
       await target.store.import(
-        { ...older, artifacts, schema_version: 12, scratchpads },
+        documentSource({ ...older, artifacts, schema_version: 12, scratchpads }),
         {
           dryRun: false,
           mode: 'fresh',
@@ -92,14 +93,16 @@ describe.each(backends)('delivery lists and run journals transfer ($name)', (bac
   test('a resume refuses a differing entry', async () => {
     const target = await backend.make();
     try {
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
-      await target.store.import(document, { dryRun: false, mode: 'resume' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'resume' });
       const changed = structuredClone(document);
       changed.delivery_findings = changed.delivery_findings.map((row) =>
         row.number === 1 && row.delivery === first ? { ...row, text: 'rewritten' } : row,
       );
       expect(
-        await refusalOf(target.store.import(changed, { dryRun: false, mode: 'resume' })),
+        await refusalOf(
+          target.store.import(documentSource(changed), { dryRun: false, mode: 'resume' }),
+        ),
       ).toContain('differs from the transfer document');
     } finally {
       await target.close();
@@ -109,7 +112,7 @@ describe.each(backends)('delivery lists and run journals transfer ($name)', (bac
   test('a resume refuses a second live pad on a delivery the store already holds (finding 2)', async () => {
     const target = await backend.make();
     try {
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const pad = document.scratchpads[0];
       if (pad === undefined) {
         throw new Error('missing fixture');
@@ -118,7 +121,7 @@ describe.each(backends)('delivery lists and run journals transfer ($name)', (bac
       const before = withoutStamp(await target.store.export());
       const refusal = await refusalOf(
         target.store.import(
-          { ...structuredClone(document), scratchpads: [rival] },
+          documentSource({ ...structuredClone(document), scratchpads: [rival] }),
           { dryRun: false, mode: 'resume' },
         ),
       );
@@ -165,7 +168,7 @@ describe.each(backends)('delivery lists and run journals transfer ($name)', (bac
       for (const [name, entries, message] of entryCases) {
         const refusal = await refusalOf(
           target.store.import(
-            { ...structuredClone(document), delivery_findings: entries },
+            documentSource({ ...structuredClone(document), delivery_findings: entries }),
             { dryRun: false, mode: 'fresh' },
           ),
         );
@@ -208,10 +211,10 @@ describe.each(backends)('delivery lists and run journals transfer ($name)', (bac
       ];
       for (const [name, overrides, message] of journalCases) {
         const refusal = await refusalOf(
-          target.store.import(
-            { ...structuredClone(document), ...overrides },
-            { dryRun: false, mode: 'fresh' },
-          ),
+          target.store.import(documentSource({ ...structuredClone(document), ...overrides }), {
+            dryRun: false,
+            mode: 'fresh',
+          }),
         );
         expect(refusal, name).toContain(message);
       }

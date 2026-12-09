@@ -15,6 +15,7 @@ import {
   createProject,
   createTask,
   LocalEngine,
+  textSource,
   writeCredentials,
 } from '@mimir/core';
 import type { GlobalConfig } from '@mimir/core';
@@ -99,7 +100,7 @@ function remoteApp(
     machine: {
       cwd: dir,
       doctor: opensStore,
-      readStdin: () => Promise.resolve(''),
+      readStdin: () => textSource(''),
     },
     remote: remoteSource({ config, configFile: join(dir, 'config.toml'), credentialsFile, fetch }),
   });

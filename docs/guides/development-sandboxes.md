@@ -89,9 +89,30 @@ printf 'postgres://mimir:check@mimir-check-pg:5432/mimir\n' > .dev/fixtures/larg
 Pass the URL file to each `docker run` as
 `--env MIMIR_DATABASE_URL_FILE=/run/secrets/database-url` with a read-only bind
 mount of it at that path, and `--network mimir-check`. Start the host detached
-until its log shows the last migration, remove it, then import the board with
-`mimir-host store import - --apply` on standard input. Run the export under the
-production limit and read the container's peak memory from its cgroup:
+until its log shows the last migration, then remove it.
+
+Run each import under the production limit, with the board on standard input,
+and read the container's peak memory from its cgroup. Run them in this order,
+because each one starts from the state the one before it leaves:
+
+1. A preview, which writes nothing: `mimir-host store import -`.
+2. The apply, into the empty store: `mimir-host store import - --apply`.
+3. A resume over the applied board, which skips every record:
+   `mimir-host store import - --apply --resume`.
+
+```sh
+docker run --rm --interactive --memory=1g --memory-swap=1g <network and URL options> \
+  --entrypoint sh mimir-host-check -c \
+  'mimir-host store import - --apply; code=$?; echo "peak $(cat /sys/fs/cgroup/memory.peak)" >&2; exit $code' \
+  < .dev/fixtures/large/board.json
+```
+
+The import keeps the board in memory without its artifact bodies, which it
+stages in a temporary table. So its peak follows the board's records, not its
+artifact bytes: a board written with `--artifact-kb 800` peaks near the default
+board's.
+
+Run the export under the same limit:
 
 ```sh
 docker run --rm --memory=1g --memory-swap=1g <network and URL options> \

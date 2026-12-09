@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { LocalEngine } from '@mimir/core';
+import { LocalEngine, textSource } from '@mimir/core';
 import type { DoctorBackend, DoctorFinding, GitPort, Store, StoreExportStream } from '@mimir/core';
 import { createTestStore } from '@mimir/core/testing';
 
@@ -170,8 +170,10 @@ export async function parityBoard(image?: Uint8Array): Promise<ParityBoard> {
   const dir = mkdtempSync(join(tmpdir(), 'mimir-parity-'));
   const stdin = { text: '' };
   const edges = {
+    // In small chunks, as a pipe delivers it, so `store import -` reads a
+    // document whose records and characters straddle chunk boundaries.
     cwd: dir,
-    readStdin: () => Promise.resolve(stdin.text),
+    readStdin: () => textSource(stdin.text, 1024),
   };
   const machine: MachineSource = {
     ...edges,

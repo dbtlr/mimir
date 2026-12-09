@@ -3,7 +3,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 
 import { assertAssembles } from '@loomcli/testing';
-import { createProject } from '@mimir/core';
+import { createProject, textSource } from '@mimir/core';
 
 import { createAdminApp, shutdownTimeoutFor } from './app';
 import { adminFixture } from './testing';
@@ -18,7 +18,7 @@ test('the host admin CLI assembles without opening its store', () => {
       open: () => {
         throw new Error('assembly must not open the store');
       },
-      readStdin: () => Promise.resolve(''),
+      readStdin: () => textSource(''),
     }),
   );
 });

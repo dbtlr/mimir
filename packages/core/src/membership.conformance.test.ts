@@ -19,6 +19,7 @@ import type { Store } from './store';
 import { bootPglite, createPgliteTestStore } from './store-postgres/testing';
 import { createSqliteTestStore } from './store-sqlite/testing';
 import { backends, refusalOf } from './testing/conformance';
+import { documentSource } from './transfer-source';
 
 beforeAll(bootPglite);
 describe.each(backends)('membership ($name)', (backend) => {
@@ -98,7 +99,7 @@ describe.each(backends)('membership eligibility ($name)', (backend) => {
         'only to tasks',
       );
       const document = await store.export();
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       expect(
         (await new LocalEngine(target.store).getDelivery({ id: delivery.id })).members,
       ).toEqual([task.id]);
@@ -136,7 +137,7 @@ describe.each(backends)('ended delivery references ($name)', (backend) => {
       record.lifecycle = 'landed';
       node.lifecycle = 'done';
       node.rank = null;
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       expect(await refusalOf(updateNode(target.store, task.id, { delivery: null }))).toContain(
         'not a member',
       );
@@ -401,14 +402,17 @@ describe.each(backends)('delivery references on import ($name)', (backend) => {
         finished('done')(node);
         node.delivery = fixture.landed;
       });
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const engine = new LocalEngine(target.store);
       expect((await engine.getDelivery({ id: fixture.landed })).members).toEqual([]);
       expect(await refusalOf(updateNode(target.store, fixture.task, { delivery: null }))).toContain(
         'not a member',
       );
       await moveNode(target.store, fixture.task, fixture.later);
-      await again.store.import(await target.store.export(), { dryRun: false, mode: 'fresh' });
+      await again.store.import(documentSource(await target.store.export()), {
+        dryRun: false,
+        mode: 'fresh',
+      });
       expect(await nodeOf(again.store, fixture.task)).toMatchObject({
         delivery: fixture.landed,
         lifecycle: 'done',
@@ -462,7 +466,7 @@ describe.each(backends)('delivery references on import ($name)', (backend) => {
       ];
       for (const [name, document, fault] of cases) {
         const refusal = await refusalOf(
-          target.store.import(document, { dryRun: false, mode: 'fresh' }),
+          target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' }),
         );
         expect(refusal, name).toContain(
           `${document === cases[0]?.[1] ? f.phase : f.task}.delivery`,
@@ -470,7 +474,7 @@ describe.each(backends)('delivery references on import ($name)', (backend) => {
         expect(refusal, name).toContain(fault);
       }
       // Every refusal left the target empty, so the valid member still imports.
-      await target.store.import(at(f.live), { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(at(f.live)), { dryRun: false, mode: 'fresh' });
       expect((await new LocalEngine(target.store).getDelivery({ id: f.live })).members).toEqual([
         f.task,
       ]);

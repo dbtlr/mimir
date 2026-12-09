@@ -6,6 +6,7 @@ import { packedPageOf } from './packed-page';
 import type { Store } from './store';
 import { bootPglite } from './store-postgres/testing';
 import { backends, errorOf, sharedSeededStore, sqliteInstance } from './testing/conformance';
+import { documentSource } from './transfer-source';
 
 const longDescription = `${'A useful detail. '.repeat(150)}End of description.`;
 const old = '2026-01-01T12:00:00.000Z';
@@ -279,7 +280,7 @@ describe.each(backends)('packed page ($name)', (backend) => {
       for (const artifact of document.artifacts) {
         artifact.created_at = stamps[artifact.seq - 1] ?? artifact.created_at;
       }
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       await target.store.packedPage.read('BRD', async (_workingSet, queries) => {
         const sessions = await queries.sessions({
           from: '2026-11-14T05:00:00.000Z',

@@ -11,6 +11,7 @@ import { createSqliteTestStore } from './store-sqlite/testing';
 import type { SqliteTestStore } from './store-sqlite/testing';
 import { pairTestDevice } from './testing/store';
 import { createTokenStore } from './tokens';
+import { documentSource } from './transfer-source';
 
 /**
  * Host state never travels. Device tokens, pairing requests, host secrets, and
@@ -118,9 +119,9 @@ test('tokens, host secrets, and runs stay out of the transfer document, and an i
     push_subscriptions: await source.db.selectFrom('push_subscriptions').selectAll().execute(),
     runs: await source.db.selectFrom('runs').selectAll().execute(),
   };
-  await target.store.import(enriched, { dryRun: true, mode: 'fresh' });
-  await target.store.import(enriched, { dryRun: false, mode: 'fresh' });
-  await target.store.import(enriched, { dryRun: false, mode: 'resume' });
+  await target.store.import(documentSource(enriched), { dryRun: true, mode: 'fresh' });
+  await target.store.import(documentSource(enriched), { dryRun: false, mode: 'fresh' });
+  await target.store.import(documentSource(enriched), { dryRun: false, mode: 'resume' });
 
   expect(await target.tokens.list({ all: true })).toEqual(before);
   expect(await target.tokens.verify(source.token)).toBeNull();

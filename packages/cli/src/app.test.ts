@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { assertAssembles } from '@loomcli/testing';
+import { textSource } from '@mimir/core';
 
 import { createApp } from './app';
 import { boundClone } from './testing/fixture';
@@ -39,7 +40,7 @@ test.each([['store export -'], ['doctor']])(
       machine: {
         cwd: '/nowhere',
         doctor: () => Promise.reject(new Error(unregistered)),
-        readStdin: () => Promise.resolve(''),
+        readStdin: () => textSource(''),
       },
       store: () => Promise.reject(new Error(unregistered)),
     });

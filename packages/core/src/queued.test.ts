@@ -10,6 +10,7 @@ import { interpret, taskStatus } from './status';
 import { bootPglite, createPgliteTestStore } from './store-postgres/testing';
 import { expectMimirError } from './testing/errors';
 import { createTestStore } from './testing/store';
+import { documentSource } from './transfer-source';
 
 beforeAll(bootPglite);
 
@@ -193,7 +194,7 @@ describe('SQLite queue lifecycle', () => {
         queued.session = session;
         for (const dryRun of [true, false]) {
           await expectMimirError('validation', () =>
-            target.store.import(malformed, { dryRun, mode: 'fresh' }),
+            target.store.import(documentSource(malformed), { dryRun, mode: 'fresh' }),
           );
           const after = await target.store.export();
           expect({ ...after, exported_at: before.exported_at }).toEqual(before);
@@ -216,7 +217,7 @@ describe('SQLite queue lifecycle', () => {
       await engine.queue({ harness: 'loom', id: task.id, session: 'run' });
       const document = await source.store.export();
       expect(document.schema_version).toBe(17);
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const imported = await new LocalEngine(target.store).getNode({ id: task.id });
       expect(imported.status).toBe('queued');
       expect(imported.session).toBe('run');

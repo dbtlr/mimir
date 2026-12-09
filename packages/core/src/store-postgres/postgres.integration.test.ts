@@ -11,6 +11,7 @@ import type { StoreDialect } from '../store-sql/dialect';
 import { errorOf, observe, seedWorkingSet, withoutStamp } from '../testing/conformance';
 import { pairTestDevice } from '../testing/store';
 import { createTokenStore } from '../tokens';
+import { documentSource } from '../transfer-source';
 import { openPostgres } from './client';
 import { postgresDialect } from './dialect';
 import {
@@ -117,7 +118,10 @@ lane(
 
           await seedWorkingSet(from);
           const document = await from.export();
-          const report = await into.import(document, { dryRun: false, mode: 'fresh' });
+          const report = await into.import(documentSource(document), {
+            dryRun: false,
+            mode: 'fresh',
+          });
           expect(report.mode).toBe('fresh');
           expect(report.created).toBeGreaterThan(0);
 
@@ -580,7 +584,10 @@ lane('delivery records round-trip through the socket-backed store', async () => 
         try {
           await upgradeSchema(target.db);
           const refused = await errorOf(
-            createPostgresStore(target.db).import(seq, { dryRun: false, mode: 'fresh' }),
+            createPostgresStore(target.db).import(documentSource(seq), {
+              dryRun: false,
+              mode: 'fresh',
+            }),
           );
           expect(refused.code).toBe('validation');
         } finally {
@@ -873,7 +880,7 @@ lane(
           await engine.deliveryUpdate({ id: delivery.id, unfollow_ups: [task.id] });
           const document = await store.export();
           const imported = createPostgresStore(target.db);
-          await imported.import(document, { dryRun: false, mode: 'fresh' });
+          await imported.import(documentSource(document), { dryRun: false, mode: 'fresh' });
           expect(withoutStamp(await imported.export())).toEqual(withoutStamp(document));
           expect(
             (await new LocalEngine(imported).getDelivery({ id: delivery.id })).follow_ups.map(

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { runArgv } from '@mimir/cli/src/testing/run';
 import type { ArgvRun } from '@mimir/cli/src/testing/run';
-import { buildStore, SQLITE_FILE } from '@mimir/core';
+import { buildStore, SQLITE_FILE, textSource } from '@mimir/core';
 import type { BuiltStore } from '@mimir/core';
 
 import type { AgentRunner } from '../server/agent-runner';
@@ -79,7 +79,7 @@ export async function adminFixture({ create = true } = {}): Promise<AdminFixture
           opened.push(built);
           return built;
         },
-        readStdin: () => Promise.resolve(opts.stdin ?? ''),
+        readStdin: () => textSource(opts.stdin ?? ''),
       });
       try {
         return await runArgv(app, argv, {

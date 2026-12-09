@@ -13,6 +13,7 @@ import {
   sharedSeededStore,
   withoutStamp,
 } from './testing/conformance';
+import { documentSource } from './transfer-source';
 
 /**
  * The `Store`-seam conformance oracle (MMR-378, ADR 0030) — the contract suite
@@ -53,7 +54,10 @@ for (const backend of backends) {
     const { document } = source;
 
     const target = await fresh();
-    const report = await target.store.import(document, { dryRun: false, mode: 'fresh' });
+    const report = await target.store.import(documentSource(document), {
+      dryRun: false,
+      mode: 'fresh',
+    });
     expect(report.applied).toBe(true);
     expect(report.mode).toBe('fresh');
     expect(report.skipped).toBe(0);
@@ -81,7 +85,7 @@ for (const backend of backends) {
   test(`${backend.name}: a create after an import never collides with an imported identity`, async () => {
     const { document } = source;
     const target = await fresh();
-    await target.store.import(document, { dryRun: false, mode: 'fresh' });
+    await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
 
     const importedNodes = new Set(document.nodes.map((node) => node.id));
     const importedArtifacts = new Set(
@@ -132,7 +136,7 @@ for (const backend of backends) {
     };
 
     const target = await fresh();
-    await target.store.import(lowered, { dryRun: false, mode: 'fresh' });
+    await target.store.import(documentSource(lowered), { dryRun: false, mode: 'fresh' });
 
     const phase = document.nodes.find((node) => node.type === 'phase');
     const task = await createTask(target.store, {
@@ -175,7 +179,9 @@ for (const backend of backends) {
     const before = await observe(target.store);
 
     expect(
-      await refusalOf(target.store.import(document, { dryRun: false, mode: 'fresh' })),
+      await refusalOf(
+        target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' }),
+      ),
     ).toContain('MMR');
     // Refused BEFORE writing anything.
     expect(await observe(target.store)).toEqual(before);
@@ -198,7 +204,9 @@ for (const backend of backends) {
     const target = await fresh();
     const before = await observe(target.store);
     expect(
-      await refusalOf(target.store.import(doubled, { dryRun: false, mode: 'fresh' })),
+      await refusalOf(
+        target.store.import(documentSource(doubled), { dryRun: false, mode: 'fresh' }),
+      ),
     ).toContain('MMR-a1');
     // Refused BEFORE writing anything — the alternative is a half-written
     // target for a fault that was visible in the document all along.
@@ -209,9 +217,15 @@ for (const backend of backends) {
     const { document } = source;
 
     const target = await fresh();
-    const first = await target.store.import(document, { dryRun: false, mode: 'fresh' });
+    const first = await target.store.import(documentSource(document), {
+      dryRun: false,
+      mode: 'fresh',
+    });
 
-    const resumed = await target.store.import(document, { dryRun: false, mode: 'resume' });
+    const resumed = await target.store.import(documentSource(document), {
+      dryRun: false,
+      mode: 'resume',
+    });
     expect(resumed).toEqual({
       applied: true,
       created: 0,
@@ -228,8 +242,39 @@ for (const backend of backends) {
       ),
     };
     expect(
-      await refusalOf(target.store.import(differing, { dryRun: false, mode: 'resume' })),
+      await refusalOf(
+        target.store.import(documentSource(differing), { dryRun: false, mode: 'resume' }),
+      ),
     ).toContain('MMR-4');
+  });
+
+  // A resume compares artifact bodies in SQL, staged against stored (MMR-953),
+  // so the comparison rests on each engine's text equality.
+  test(`${backend.name}: resume skips an identical artifact and refuses one whose body differs`, async () => {
+    const { document } = source;
+    const target = await fresh();
+    const rewritten: StoreExport = {
+      ...document,
+      artifacts: document.artifacts.map((artifact) =>
+        artifact.seq === 2 ? { ...artifact, content: `${artifact.content} rewritten` } : artifact,
+      ),
+    };
+    await target.store.import(documentSource(rewritten), { dryRun: false, mode: 'fresh' });
+    const before = await observe(target.store);
+
+    expect(
+      await refusalOf(
+        target.store.import(documentSource(document), { dryRun: false, mode: 'resume' }),
+      ),
+    ).toContain('MMR-a2 already exists and differs from the transfer document');
+    expect(await observe(target.store)).toEqual(before);
+    // MMR-a1's body is the stored one, so the resume skips it and everything else.
+    const resumed = await target.store.import(documentSource(rewritten), {
+      dryRun: false,
+      mode: 'resume',
+    });
+    expect(resumed.created).toBe(0);
+    expect(withoutStamp(await target.store.export())).toEqual(withoutStamp(rewritten));
   });
 
   test(`${backend.name}: a dry-run fresh import previews the apply and writes nothing`, async () => {
@@ -237,7 +282,10 @@ for (const backend of backends) {
 
     const target = await fresh();
     const empty = await observe(target.store);
-    const preview = await target.store.import(document, { dryRun: true, mode: 'fresh' });
+    const preview = await target.store.import(documentSource(document), {
+      dryRun: true,
+      mode: 'fresh',
+    });
     expect(preview.applied).toBe(false);
     expect(preview.created).toBeGreaterThan(0);
     expect(preview.skipped).toBe(0);
@@ -245,7 +293,10 @@ for (const backend of backends) {
     // import owns — the very same call runs next, and cannot collide.
     expect(await observe(target.store)).toEqual(empty);
 
-    const applied = await target.store.import(document, { dryRun: false, mode: 'fresh' });
+    const applied = await target.store.import(documentSource(document), {
+      dryRun: false,
+      mode: 'fresh',
+    });
     expect(applied).toEqual({ ...preview, applied: true });
     // The stored facts, compared as the transfer document rather than through
     // `observe`: a rolled-back preview still consumes a backend's internal row
@@ -262,18 +313,24 @@ for (const backend of backends) {
     // projects and nodes landed and the artifacts, seeds, and pads did not.
     const target = await fresh();
     await target.store.import(
-      { ...document, artifacts: [], scratchpads: [], seeds: [] },
+      documentSource({ ...document, artifacts: [], scratchpads: [], seeds: [] }),
       { dryRun: false, mode: 'fresh' },
     );
     const half = await observe(target.store);
 
-    const preview = await target.store.import(document, { dryRun: true, mode: 'resume' });
+    const preview = await target.store.import(documentSource(document), {
+      dryRun: true,
+      mode: 'resume',
+    });
     expect(preview.applied).toBe(false);
     expect(preview.created).toBeGreaterThan(0);
     expect(preview.skipped).toBeGreaterThan(0);
     expect(await observe(target.store)).toEqual(half);
 
-    const applied = await target.store.import(document, { dryRun: false, mode: 'resume' });
+    const applied = await target.store.import(documentSource(document), {
+      dryRun: false,
+      mode: 'resume',
+    });
     expect(applied).toEqual({ ...preview, applied: true });
     expect(await observe(target.store)).toEqual(await observe(source.store));
   });
@@ -286,11 +343,13 @@ for (const backend of backends) {
     await createProject(occupied.store, { description: null, key: 'MMR', name: 'Occupied' });
     const before = await observe(occupied.store);
     const fenced = await refusalOf(
-      occupied.store.import(document, { dryRun: true, mode: 'fresh' }),
+      occupied.store.import(documentSource(document), { dryRun: true, mode: 'fresh' }),
     );
     expect(fenced).toContain('MMR');
     expect(fenced).toBe(
-      await refusalOf(occupied.store.import(document, { dryRun: false, mode: 'fresh' })),
+      await refusalOf(
+        occupied.store.import(documentSource(document), { dryRun: false, mode: 'fresh' }),
+      ),
     );
     expect(await observe(occupied.store)).toEqual(before);
 
@@ -298,21 +357,23 @@ for (const backend of backends) {
     // content is not the one the document brings.
     const drifted = await fresh();
     await drifted.store.import(
-      {
+      documentSource({
         ...document,
         artifacts: document.artifacts.map((artifact) =>
           artifact.seq === 1 ? { ...artifact, title: 'Impostor' } : artifact,
         ),
-      },
+      }),
       { dryRun: false, mode: 'fresh' },
     );
     const staged = await observe(drifted.store);
     const differing = await refusalOf(
-      drifted.store.import(document, { dryRun: true, mode: 'resume' }),
+      drifted.store.import(documentSource(document), { dryRun: true, mode: 'resume' }),
     );
     expect(differing).toContain('MMR-a1');
     expect(differing).toBe(
-      await refusalOf(drifted.store.import(document, { dryRun: false, mode: 'resume' })),
+      await refusalOf(
+        drifted.store.import(documentSource(document), { dryRun: false, mode: 'resume' }),
+      ),
     );
     expect(await observe(drifted.store)).toEqual(staged);
   });
@@ -345,7 +406,7 @@ function crossBackendCase(source: Backend, target: Backend): void {
     const { document } = from;
     const to = await target.make();
     try {
-      await to.store.import(document, { dryRun: false, mode: 'fresh' });
+      await to.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const reexported = await to.store.export();
       expect(withoutStamp(reexported)).toEqual(withoutStamp(document));
       // Equal as values AND as bytes: each backend builds its records its own
@@ -356,7 +417,10 @@ function crossBackendCase(source: Backend, target: Backend): void {
 
       // The document the target now holds IS the one imported, so a resume
       // finds every record present and identical — nothing to refuse.
-      const resumed = await to.store.import(document, { dryRun: false, mode: 'resume' });
+      const resumed = await to.store.import(documentSource(document), {
+        dryRun: false,
+        mode: 'resume',
+      });
       expect(resumed).toEqual({
         applied: true,
         created: 0,
