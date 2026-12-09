@@ -1,4 +1,4 @@
-import type { Expression, Kysely, Transaction } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 
 import type { ArtifactListQuery, ArtifactRecord, ArtifactStore } from '../artifacts/store';
 import { stripTrailingNewline } from '../content';
@@ -241,15 +241,6 @@ function pageLength(sizes: readonly number[], budget: number): number {
 }
 
 /**
- * An exported artifact as the import writes it: its body is a value, or an
- * expression that reads the body the import staged (MMR-953), so a board's
- * bodies are copied inside the database rather than held in memory.
- */
-export type ArtifactToInsert = Omit<ExportedArtifact, 'content'> & {
-  content: string | Expression<string>;
-};
-
-/**
  * Write whole artifacts at their EXISTING identities — the import's writer.
  *
  * Plural because the import brings the whole collection at once: three batched
@@ -258,7 +249,7 @@ export type ArtifactToInsert = Omit<ExportedArtifact, 'content'> & {
 export async function insertExportedArtifacts(
   tx: Transaction<DB>,
   dialect: StoreDialect,
-  artifacts: readonly ArtifactToInsert[],
+  artifacts: readonly ExportedArtifact[],
 ): Promise<void> {
   const rows = artifacts.map((artifact) => ({
     content: artifact.content,

@@ -794,10 +794,11 @@ async function applyImport(
     });
   }
 
-  const artifacts = document.artifacts.flatMap((artifact) => {
-    const id = renderArtifactRef(artifact);
-    return settle('artifacts', id) ? [{ ...artifact, content: staging.bodyOf(id) }] : [];
-  });
+  // The records hold no bodies: each row is written empty, and `staging.fill`
+  // copies the staged bodies in once the rows exist.
+  const artifacts = document.artifacts.filter((artifact) =>
+    settle('artifacts', renderArtifactRef(artifact)),
+  );
   const seeds = document.seeds.filter((seed) => settle('seeds', renderSeedRef(seed)));
   const pads = document.scratchpads.filter((pad) => settle('scratchpads', pad.id));
   await assertNoRivalPads(tx, pads);
@@ -838,7 +839,12 @@ async function applyImport(
   await insertBatched(transitionRows, dialect.maxParameters, (chunk) =>
     tx.insertInto('transition_log').values(chunk).execute(),
   );
-  await insertExportedArtifacts(tx, dialect, artifacts);
+  await insertExportedArtifacts(
+    tx,
+    dialect,
+    artifacts.map((artifact) => ({ ...artifact, content: '' })),
+  );
+  await staging.fill(artifacts.map((artifact) => renderArtifactRef(artifact)));
   const newDeliveries = document.deliveries.filter((delivery) => settle('deliveries', delivery.id));
   await insertExportedDeliveries(tx, newDeliveries);
   const importedDeliveries = new Set(newDeliveries.map((delivery) => delivery.id));

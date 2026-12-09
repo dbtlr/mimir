@@ -1,7 +1,7 @@
-import type { Expression, Transaction } from 'kysely';
+import type { Transaction } from 'kysely';
 
 import type { StreamedBody } from '../transfer-source';
-import { insertBatched } from './batch';
+import { inLists, insertBatched } from './batch';
 import type { StoreDialect } from './dialect';
 import type { DB } from './schema';
 
@@ -28,8 +28,13 @@ const TABLE = 'import_artifact_body';
 export type BodyStaging = {
   /** Stage `bodies`, the last one standing when one identity comes twice. */
   stage: (bodies: readonly StreamedBody[]) => Promise<void>;
-  /** The staged body of artifact `id`, as an expression a write reads it through. */
-  bodyOf: (id: string) => Expression<string>;
+  /**
+   * Copy the staged bodies into the artifacts `ids`, written with empty
+   * bodies. One UPDATE per id chunk reads a body per row, so the database
+   * holds one body at a time whatever the chunk: a multi-row INSERT reading
+   * the bodies through subqueries made SQLite hold every body of its batch.
+   */
+  fill: (ids: readonly string[]) => Promise<void>;
   /** The artifacts the target stores with a body other than the staged one. */
   differing: () => Promise<ReadonlySet<string>>;
   /** Drop the table, before the transaction commits. */
@@ -49,7 +54,6 @@ export async function openBodyStaging(
     .addColumn('content', 'text', (column) => column.notNull())
     .execute();
   return {
-    bodyOf: (id) => staged.selectFrom(TABLE).select('content').where('id', '=', id).$asScalar(),
     close: async () => {
       await staged.schema.dropTable(TABLE).execute();
     },
@@ -61,6 +65,20 @@ export async function openBodyStaging(
         .whereRef('artifact.content', '<>', `${TABLE}.content`)
         .execute();
       return new Set(rows.map((row) => row.id));
+    },
+    fill: async (ids) => {
+      for (const chunk of inLists(ids, dialect.maxParameters)) {
+        await staged
+          .updateTable('artifact')
+          .set((eb) => ({
+            content: eb
+              .selectFrom(TABLE)
+              .select(`${TABLE}.content`)
+              .whereRef(`${TABLE}.id`, '=', 'artifact.id'),
+          }))
+          .where('artifact.id', 'in', chunk)
+          .execute();
+      }
     },
     stage: async (bodies) => {
       // A repeated identity is refused by validation once the document has
