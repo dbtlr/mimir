@@ -179,6 +179,18 @@ describe('opening', () => {
       '/p/MMR/7',
     );
   });
+
+  it('drops the task’s draft when it has no question waiting', async () => {
+    writeQuestionDraft('MMR-7', {
+      call: { filled: null, open: '', state: 'groomed' },
+      choices: [{ answer: 'Old.', choice: 'answer' }],
+      question: NOTE,
+    });
+    world.review = served([blocked('MMR-8')]);
+    const { layer } = await open();
+    await heading(layer, 'Nothing waits on you here');
+    expect(openQuestionDraft('MMR-7', NOTE)).toBeNull();
+  });
 });
 
 describe('a question step', () => {
@@ -338,6 +350,16 @@ describe('one question', () => {
     const box = within(layer).getByRole('textbox', { name: 'Questions still open' });
     expect(box).toHaveValue('');
     expect(layer).not.toHaveTextContent('Filled from');
+  });
+
+  it('fills an empty Still needs answers box when the question is then left open', async () => {
+    const { layer } = await open();
+    await heading(layer, 'Should cost show for each run?');
+    pick(layer, 'Still needs answers');
+    pick(layer, 'Leave it open');
+    const box = within(layer).getByRole('textbox', { name: 'Questions still open' });
+    expect(box).toHaveValue('1. Should cost show for each run?');
+    expect(layer).toHaveTextContent('Filled from the 1 question you left open.');
   });
 
   it('holds the commit offline, with the offline line, and keeps every choice', async () => {

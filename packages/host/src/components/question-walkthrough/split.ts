@@ -18,6 +18,11 @@ const HEADING = /^ {0,3}#{1,6}(\s|$)/u;
 /** A fence that opens or closes a code block. */
 export const FENCE = /^ {0,3}(`{3,}|~{3,})/u;
 
+/** Whether a fence run closes the block another opened: the same character, at least as long. */
+function closes(run: string, opener: string): boolean {
+  return run.startsWith(opener.charAt(0)) && run.length >= opener.length;
+}
+
 /** Leading tabs as four columns each, so a line's indent is a count of spaces. */
 function expandIndent(line: string): string {
   const indent = /^[ \t]*/u.exec(line)?.[0] ?? '';
@@ -77,7 +82,8 @@ export function splitQuestion(note: string): SplitQuestion {
   const steps: string[] = [];
   const context: string[] = [];
   let item: OpenItem | null = null;
-  let fenced = false;
+  // The run of the fence that opened the code block the line is in; null outside one.
+  let fence: string | null = null;
 
   const close = () => {
     if (item !== null) {
@@ -125,10 +131,13 @@ export function splitQuestion(note: string): SplitQuestion {
       }
       close();
     }
-    if (FENCE.test(line)) {
-      fenced = !fenced;
+    const run = FENCE.exec(line)?.[1];
+    if (fence === null) {
+      fence = run ?? null;
+    } else if (run !== undefined && closes(run, fence) && line.trim() === run) {
+      fence = null;
     }
-    const opened = fenced ? undefined : openedItem(line);
+    const opened = fence === null ? openedItem(line) : undefined;
     if (opened === undefined) {
       context.push(raw);
     } else {
@@ -151,7 +160,8 @@ export function splitQuestion(note: string): SplitQuestion {
 export function stepHeading(step: string): { heading: string; detail: string | null } {
   const lines = step.split('\n');
   const end = lines.findIndex(
-    (line, index) => index > 0 && (isBlank(line) || openedItem(line) !== undefined),
+    (line, index) =>
+      index > 0 && (isBlank(line) || openedItem(line) !== undefined || FENCE.test(line)),
   );
   if (end === -1) {
     return { detail: null, heading: step };

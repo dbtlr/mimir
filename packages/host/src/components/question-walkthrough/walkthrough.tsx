@@ -105,6 +105,8 @@ export function QuestionWalkthrough({
   // The question is fixed once, from a settled read, and split when it is.
   if (fixed === null && read.question !== undefined && read.settled) {
     if (read.question === null) {
+      // No question waits, so any draft is for a question that is gone.
+      removeQuestionDraft(task);
       setFixed('none');
     } else {
       const { steps, context } = splitQuestion(read.question);
@@ -137,23 +139,28 @@ export function QuestionWalkthrough({
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [choices, call]);
 
+  /**
+   * The Still needs answers box fills once, with the questions left open, as
+   * soon as it is open and empty and a question is left open, whichever came
+   * first; text in it is never replaced.
+   */
+  const fillOpen = (current: GroomingCall, next: readonly QuestionChoice[]): GroomingCall => {
+    if (current.state !== 'needs_answers' || current.filled !== null || current.open !== '') {
+      return current;
+    }
+    const open = openQuestions(steps, next);
+    if (open === '') {
+      return current;
+    }
+    return { ...current, filled: next.filter((choice) => choice.choice === 'open').length, open };
+  };
   const change = (index: number, patch: Partial<QuestionChoice>) => {
-    setChoices((current) =>
-      current.map((choice, at) => (at === index ? { ...choice, ...patch } : choice)),
-    );
+    const next = choices.map((choice, at) => (at === index ? { ...choice, ...patch } : choice));
+    setChoices(next);
+    setCall((current) => fillOpen(current, next));
   };
   const changeCall = (state: Grooming) => {
-    setCall((current) => {
-      // The box fills once, the first time it opens, with the questions left open.
-      if (state !== 'needs_answers' || current.filled !== null || current.open !== '') {
-        return { ...current, state };
-      }
-      const open = openQuestions(steps, choices);
-      if (open === '') {
-        return { ...current, state };
-      }
-      return { filled: choices.filter((choice) => choice.choice === 'open').length, open, state };
-    });
+    setCall((current) => fillOpen({ ...current, state }, choices));
   };
   const write = ready ? groomWrite(steps, choices, call) : null;
 

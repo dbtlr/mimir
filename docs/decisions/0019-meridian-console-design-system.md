@@ -4082,9 +4082,10 @@ With two or more questions, the reply bar of a question step:
   - **Not groomed**: "Return the task to grooming. The questions left open
     are dropped."
   - **Still needs answers**: "The questions still open become the task's
-    next question." It opens a "Questions still open" box, filled when it
-    first opens with the questions left open as a numbered list, which the
-    operator may edit. Its help reads "Filled from the N questions you left
+    next question." It opens a "Questions still open" box. While it is
+    empty, it fills with the questions left open as a numbered list as soon
+    as it is open and a question is left open, whichever comes first; the
+    operator may edit it, and text in it is never replaced. Its help reads "Filled from the N questions you left
     open." when it was filled.
 - The call is **complete** when Groomed or Not groomed is selected, or Still
   needs answers with a box that is not blank.

@@ -99,6 +99,14 @@ describe('a question note splits into steps and context', () => {
       steps: ['Before\n\n---\n\n```\n- not a step\n```'],
     });
   });
+
+  it('only a fence of the same kind and at least the same length closes a code block', () => {
+    const note = 'Before:\n\n````md\n~~~\n- not a step\n```\n- still code\n````\n\n1. Real?';
+    expect(splitQuestion(note)).toStrictEqual({
+      context: 'Before:\n\n````md\n~~~\n- not a step\n```\n- still code\n````',
+      steps: ['Real?'],
+    });
+  });
 });
 
 test('a step’s heading is its first paragraph; what follows it is its detail', () => {
@@ -110,4 +118,9 @@ test('a step’s heading is its first paragraph; what follows it is its detail',
     { detail: 'It did in the mock.', heading: 'Does the rail stay\nbeside the steps?' },
   );
   expect(stepHeading('One line?')).toStrictEqual({ detail: null, heading: 'One line?' });
+  // A code block straight after the question goes whole to the detail, which renders it as Markdown.
+  expect(stepHeading('Which shape?\n```ts\ntype A = 1\n```')).toStrictEqual({
+    detail: '```ts\ntype A = 1\n```',
+    heading: 'Which shape?',
+  });
 });
