@@ -1,6 +1,6 @@
 import type { Grooming } from '@mimir/contract';
 
-import { FENCE, closesFence } from './split';
+import { FENCE, closesFence, splitQuestion } from './split';
 
 /*
  * The question walkthrough's data (ADR 0019, MMR-958 refinement): the
@@ -23,6 +23,8 @@ export type GroomingCall = { state: Grooming | null; open: string; filled: numbe
 export type Outcome = 'answered' | 'left-open' | 'dropped';
 
 export const NO_CHOICE: QuestionChoice = { answer: '', choice: null };
+/** A question left open, as `openQuestions` lists it. */
+const OPEN: QuestionChoice = { answer: '', choice: 'open' };
 export const NO_CALL: GroomingCall = { filled: null, open: '', state: null };
 
 /** Answered with words: a blank answer counts as no answer. */
@@ -183,7 +185,12 @@ export function groomWrite(
   const record = answersRecord(steps, choices);
   if (state === 'needs_answers') {
     const asked = call.open.trim();
-    return { note: record === null ? asked : `${asked}\n\n${record}`, state };
+    if (record === null) {
+      return { note: asked, state };
+    }
+    // Ahead of the answers record the open questions must be a list, or the record would join them as one question.
+    const listed = splitQuestion(asked).steps[0] === asked ? openQuestions([asked], [OPEN]) : asked;
+    return { note: `${listed}\n\n${record}`, state };
   }
   return record === null ? { state } : { note: record, state };
 }

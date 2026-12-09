@@ -112,6 +112,14 @@ describe('a question that holds a fenced code block', () => {
     );
   });
 
+  it('a box edited to one plain question still splits back into that question alone', () => {
+    const left = [open, answer('Ana.'), open];
+    const write = groomWrite(steps, left, call('needs_answers', 'Is the shape settled?'));
+    const next = splitQuestion(write!.note!);
+    expect(next.steps).toStrictEqual(['Is the shape settled?']);
+    expect(next.context).toBe(answersRecord(steps, left));
+  });
+
   it('a Still needs answers note splits back into exactly the open questions', () => {
     const left = [open, answer('Ana.'), open];
     const write = groomWrite(steps, left, call('needs_answers', openQuestions(steps, left)));

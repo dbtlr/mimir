@@ -4131,7 +4131,8 @@ the call land together or not at all.
   no note when no question is answered.
 - **Still needs answers** carries the "Questions still open" box's text,
   then a blank line and the answers record when any question is answered.
-  The task's next question is that note: its list items are the open
+  With the record after it, a box that holds no list item goes as one list
+  item. The task's next question is that note: its list items are the open
   questions, and the answers record is their context.
 - A refused or failed write changes nothing: its toast shows, the screen
   stays with every answer and the call, and focus returns to _Send_ or the
