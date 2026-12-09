@@ -2,6 +2,7 @@ import { SEED_LIFECYCLE_VALUES } from '@mimir/contract';
 import type { HistoryEntry, SeedCounts, SeedKind, SeedLifecycle } from '@mimir/contract';
 
 import { validation } from '../errors';
+import type { StoreWriter } from '../store';
 
 /**
  * The seed storage seam (MMR-244) — a grooming-queue record filed against a
@@ -105,12 +106,26 @@ export type SeedStore = {
    * plan that appends the work-node stem (`KEY-seq`) to `spawned`, crosses
    * `new|parked → promoted` on the first promote (with its `## History` record), and
    * stamps `updated_at` — so the seed can never reflect a spawned task without the
-   * lifecycle move, nor vice versa. Idempotent: a re-run whose stem is already
-   * linked AND whose seed is already promoted is a no-op (a retried promote cannot
-   * double-record). Refuses a terminal (frozen) or absent seed. On a compare-and-set
-   * refusal (a concurrent write moved the doc) it re-reads once and retries. */
-  germinate: (key: string, seq: number, nodeStem: string) => Promise<void>;
+   * lifecycle move, nor vice versa. Idempotent for an existing stem: a re-run
+   * whose stem is already linked AND whose seed is already promoted is a no-op, so
+   * a retried `promote --link` cannot double-record; a {@link SeedSpawn} creates a
+   * new node on every committed run. Refuses a terminal (frozen) or absent seed, and a seed on an
+   * archived board: the write holds that board's archive lock (MMR-685).
+   *
+   * `node` is the stem of an existing node (`promote --link`), or a
+   * {@link SeedSpawn} that creates the node inside this same write
+   * (`promote --parent`, MMR-952), so the task and the link land together or
+   * not at all. */
+  germinate: (key: string, seq: number, node: string | SeedSpawn) => Promise<void>;
 };
+
+/**
+ * Create the node a seed germinates into, inside the germinate's own write, and
+ * return its stem (`KEY-seq`). It runs after the seed's board lock and live
+ * check, so a refusal there creates nothing. A backend that replays a write on
+ * contention may call it more than once; only the committed run counts.
+ */
+export type SeedSpawn = (w: StoreWriter) => Promise<string>;
 
 /**
  * The seed lifecycle machine (MMR-244): the legal `from → to` edges. Both

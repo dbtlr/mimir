@@ -18,6 +18,7 @@ import {
   updateNode,
   updateProject,
 } from './mutations';
+import { promoteSeed } from './seeds/intent';
 import type { Store } from './store';
 import { bootPglite } from './store-postgres/testing';
 import type { Instance } from './testing/conformance';
@@ -1127,6 +1128,33 @@ for (const backend of backends) {
     expect(await store.seeds.load(seed.key, seed.seq, { content: true })).toEqual(seed);
     expect(await store.seeds.loadHistory(seed.key, seed.seq)).toEqual([]);
     expect(await store.seeds.load('MMR', seed.seq + 1)).toBeUndefined();
+  });
+
+  it('promote --parent creates no task when the seed board is archived before the seed write (MMR-952)', async () => {
+    const store = await fresh();
+    const { phase } = await base(store);
+    await createProject(store, { key: 'OPS', name: 'Ops' });
+    const seed = await store.seeds.create({
+      description: null,
+      key: 'OPS',
+      kind: 'idea',
+      requester: null,
+      title: 'Cutover',
+    });
+    const before = (await store.loadWorkingSet()).nodes.map((n) => n.id);
+    // Interleave the archive at the seed write: the verb has already passed its
+    // early board check, so only the write's own lock can refuse. The task's
+    // phase is on another board, so the task create's own guard cannot.
+    const germinate = store.seeds.germinate;
+    store.seeds.germinate = async (...args) => {
+      await archiveProject(store, 'OPS');
+      return germinate(...args);
+    };
+    const error = await errorOf(promoteSeed(store, 'OPS-s1', { parent: phase.id }));
+    expect(error.code).toBe('conflict');
+    expect((await store.loadWorkingSet()).nodes.map((n) => n.id)).toEqual(before);
+    expect(await store.seeds.load(seed.key, seed.seq, { content: true })).toEqual(seed);
+    expect(await store.seeds.loadHistory(seed.key, seed.seq)).toEqual([]);
   });
 
   itOnSqlite('a terminal seed refuses both germinate and patch', async () => {
