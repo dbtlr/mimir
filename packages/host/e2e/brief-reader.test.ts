@@ -448,3 +448,72 @@ test.describe('Refresh in the tab’s header (MMR-871)', () => {
     });
   }
 });
+
+/** The ids of the read marks the tab sent (the harness's `briefMarks`). */
+const marks = (page: Page) =>
+  page.evaluate(() => (globalThis as { briefMarks?: string[] }).briefMarks ?? []);
+const claim = (page: Page) => page.getByRole('heading', { level: 3 }).first();
+
+/** Opens the four-piece brief unread, so the tab marks it once a claim is in view. */
+async function openUnread(page: Page, viewport: { width: number; height: number }) {
+  await page.setViewportSize(viewport);
+  await page.goto(`${harness.origin}?form=brief&brief=four&unread`);
+  await expect(claim(page)).toBeAttached();
+}
+
+test.describe('the read mark waits for a claim to be in view (MMR-906)', () => {
+  // The harness has no host, so each mark fails and the tab sends it once more.
+  const MARKED = [['MMR-b2'], ['MMR-b2', 'MMR-b2']];
+
+  test('a phone too short to show the first claim leaves the brief unread until a scroll shows it', async ({
+    page,
+  }) => {
+    await openUnread(page, { height: 300, width: 390 });
+    await expect(claim(page)).not.toBeInViewport({ ratio: 1 });
+    // A beat for an effect that would mark on render.
+    await page.waitForTimeout(400);
+    expect(await marks(page)).toStrictEqual([]);
+
+    await scroller(page).hover();
+    await expect
+      .poll(async () => {
+        await page.mouse.wheel(0, 60);
+        return (await marks(page)).length > 0;
+      })
+      .toBe(true);
+    expect(MARKED).toContainEqual(await marks(page));
+  });
+
+  test('a first claim in view on load marks the brief once, on a phone and from 768', async ({
+    page,
+  }) => {
+    for (const viewport of [PHONE, DESKTOP]) {
+      await openUnread(page, viewport);
+      await expect(claim(page)).toBeInViewport({ ratio: 1 });
+      await expect.poll(async () => (await marks(page)).length).toBeGreaterThan(0);
+      expect(MARKED).toContainEqual(await marks(page));
+    }
+  });
+});
+
+test.describe('the paged reader’s bar at every viewport height (MMR-906)', () => {
+  for (const viewport of [
+    { height: 375, width: 667 },
+    { height: 844, width: 390 },
+    { height: 320, width: 568 },
+  ]) {
+    test(`rests on the scroller’s bottom at ${String(viewport.width)}x${String(viewport.height)}`, async ({
+      page,
+    }) => {
+      // Under the project page's header, as on the real page.
+      await openBrief(page, viewport, 'four&header');
+      const main = scroller(page);
+
+      expect((await box(bar(page))).bottom).toBe((await box(main)).bottom);
+      await expect(page.getByRole('button', { name: 'Next piece' })).toBeInViewport({ ratio: 1 });
+
+      await scrollToEnd(page);
+      expect((await box(bar(page))).bottom).toBe((await box(main)).bottom);
+    });
+  }
+});

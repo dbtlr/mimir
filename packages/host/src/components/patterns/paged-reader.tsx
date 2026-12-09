@@ -1,9 +1,11 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import { createPortal } from 'react-dom';
 
 import { cn } from '../../lib/cn';
 import { PagerArrow } from './feed/deck-pager';
 import type { DeckTurn } from './feed/deck-pager';
+import { usePinnedFoot } from './pinned-foot';
 import { StepBar } from './walkthrough';
 
 /*
@@ -11,24 +13,35 @@ import { StepBar } from './walkthrough';
  * sequence (a brief's pieces) one page to a screen. A meta row names what is
  * read and where ("1 of 4"), the Walkthrough's segmented bar in its neutral
  * tone follows, then the page, then a bar pinned to the bottom of the record
- * column's scroller with Previous and Next around the page's action. It reads
- * no data and holds no position: the feature owns the index.
+ * column's scroller with Previous and Next around the page's action. Inside a
+ * record column the bar renders into the column's pinned foot, so it pins even
+ * while the reader's top is below the fold (MMR-906). It reads no data and
+ * holds no position: the feature owns the index.
  */
 
-/** The bottom bar's bleed below the reader, over the record column's 40 bottom padding. */
+/** The inline bar's bleed below the reader, over the record column's 40 bottom padding. */
 const BAR_BLEED = 40;
 
+/** The pinned foot's gap above the bar, under the reader (`PinnedFootColumn`'s 32). */
+const FOOT_GAP = 32;
+
 /**
- * Hold the reader at least as tall as the scroller's view below its top, so
- * its bar rests on the scroller's bottom edge on a short page too: sticky
- * pins it only while the page overflows.
+ * Hold the reader at least as tall as the scroller's view below its top, less
+ * what follows it to the bar's bottom, so the bar rests on the scroller's
+ * bottom edge on a short page too: sticky pins it only while the page overflows.
  */
-function useFillScroller(reader: RefObject<HTMLDivElement | null>, paged: boolean) {
+function useFillScroller(
+  reader: RefObject<HTMLDivElement | null>,
+  bar: RefObject<HTMLDivElement | null>,
+  paged: boolean,
+  foot: HTMLElement | null | undefined,
+) {
   useLayoutEffect(() => {
     const node = reader.current;
     const scroller = node?.closest('main');
     if (
       !paged ||
+      foot === null ||
       node === null ||
       node === undefined ||
       scroller === null ||
@@ -41,9 +54,11 @@ function useFillScroller(reader: RefObject<HTMLDivElement | null>, paged: boolea
         node.getBoundingClientRect().top -
         scroller.getBoundingClientRect().top +
         scroller.scrollTop;
+      // In the foot the bar follows the reader; inline it ends the reader and bleeds below it.
+      const after = foot === undefined ? BAR_BLEED : FOOT_GAP + (bar.current?.offsetHeight ?? 0);
       node.style.setProperty(
         'min-height',
-        `${String(Math.max(0, scroller.clientHeight - top - BAR_BLEED))}px`,
+        `${String(Math.max(0, scroller.clientHeight - top - after))}px`,
       );
     };
     fill();
@@ -62,12 +77,15 @@ function useFillScroller(reader: RefObject<HTMLDivElement | null>, paged: boolea
     if (scroller.firstElementChild !== null) {
       observer.observe(scroller.firstElementChild);
     }
+    if (bar.current !== null) {
+      observer.observe(bar.current);
+    }
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
       node.style.removeProperty('min-height');
     };
-  }, [reader, paged]);
+  }, [reader, bar, paged, foot]);
 }
 
 /**
@@ -78,11 +96,13 @@ function useBarHeight(
   reader: RefObject<HTMLDivElement | null>,
   bar: RefObject<HTMLDivElement | null>,
   paged: boolean,
+  foot: HTMLElement | null | undefined,
 ) {
   useLayoutEffect(() => {
     const node = reader.current;
     const edge = bar.current;
-    if (!paged || node === null || edge === null) {
+    // While the foot mounts the bar is not drawn; once it is, the bar is a new node there.
+    if (!paged || foot === null || node === null || edge === null) {
       return undefined;
     }
     const write = () => {
@@ -98,7 +118,7 @@ function useBarHeight(
       observer.disconnect();
       node.style.removeProperty('--paged-reader-bar');
     };
-  }, [reader, bar, paged]);
+  }, [reader, bar, paged, foot]);
 }
 
 /**
@@ -106,10 +126,11 @@ function useBarHeight(
  * since there is nothing to turn. Turning to a page whose top has scrolled
  * out of view brings the meta row back to the top of the scroller.
  *
- * It sits at the end of a record column (`RecordColumn`): the bar bleeds to
- * the column's 14 phone gutter and over its 40 bottom padding, so it rests
- * flush with the scroller's bottom edge at the end of the page as well as
- * while it pins.
+ * It sits at the end of a record column (`RecordColumn`), whose pinned foot
+ * holds the bar: the foot bleeds to the column's gutter and over its 40
+ * bottom padding, so the bar rests flush with the scroller's bottom edge at
+ * the end of the page as well as while it pins. Outside a column the bar
+ * ends the reader inline, with the same bleed.
  */
 export function PagedReader({
   meta,
@@ -138,8 +159,9 @@ export function PagedReader({
   const reader = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const paged = count > 1;
-  useFillScroller(reader, paged);
-  useBarHeight(reader, bar, paged);
+  const foot = usePinnedFoot();
+  useFillScroller(reader, bar, paged, foot);
+  useBarHeight(reader, bar, paged, foot);
   const shownIndex = useRef(index);
   useLayoutEffect(() => {
     if (shownIndex.current === index) {
@@ -155,6 +177,26 @@ export function PagedReader({
       node.scrollIntoView({ block: 'start' });
     }
   }, [index]);
+  const bottomBar = (
+    <div
+      ref={bar}
+      data-slot="paged-reader-bar"
+      className={cn(
+        'flex items-center gap-3 border-t border-line bg-well-850 px-3.5 py-3',
+        foot === undefined && 'sticky bottom-0 z-10 -mx-3.5 mt-8 -mb-10',
+      )}
+    >
+      <PagerArrow turn={-1} label={previousLabel} atEnd={index === 0} onTurn={onTurn} />
+      {/*
+       * The action wraps its label in the slot rather than pushing the arrows
+       * out. It sets its own alignment: a drawer it opens renders inside it.
+       */}
+      <div className="flex min-w-0 flex-1 justify-center *:min-w-0 *:whitespace-normal">
+        {action}
+      </div>
+      <PagerArrow turn={1} label={nextLabel} atEnd={index === count - 1} onTurn={onTurn} />
+    </div>
+  );
   return (
     <div ref={reader} data-slot="paged-reader" className="flex flex-col">
       <div ref={top} className="flex scroll-mt-4 items-center justify-between gap-2">
@@ -184,23 +226,8 @@ export function PagedReader({
       >
         {children}
       </div>
-      {paged && (
-        <div
-          ref={bar}
-          data-slot="paged-reader-bar"
-          className="sticky bottom-0 z-10 -mx-3.5 mt-8 -mb-10 flex items-center gap-3 border-t border-line bg-well-850 px-3.5 py-3"
-        >
-          <PagerArrow turn={-1} label={previousLabel} atEnd={index === 0} onTurn={onTurn} />
-          {/*
-           * The action wraps its label in the slot rather than pushing the arrows
-           * out. It sets its own alignment: a drawer it opens renders inside it.
-           */}
-          <div className="flex min-w-0 flex-1 justify-center *:min-w-0 *:whitespace-normal">
-            {action}
-          </div>
-          <PagerArrow turn={1} label={nextLabel} atEnd={index === count - 1} onTurn={onTurn} />
-        </div>
-      )}
+      {paged && foot === undefined && bottomBar}
+      {paged && foot != null && createPortal(bottomBar, foot)}
     </div>
   );
 }

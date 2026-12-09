@@ -76,6 +76,14 @@ function piece(index: number, extra: Partial<BriefPiece> = {}): BriefPiece {
 const params = new URLSearchParams(globalThis.location.search);
 const which = params.get('brief') ?? 'four';
 const t3 = params.get('t3');
+/** `?unread` seeds the brief unread, so the tab marks it once a piece is in view. */
+const unread = params.has('unread');
+/**
+ * `?header` puts a stand-in for the project page's header and tabs (about 270
+ * tall, as on a phone) above the tab, so on a short view the reader starts below
+ * the fold, as it does on the real page in landscape.
+ */
+const header = params.has('header');
 
 /** An action prompt near the writer's 1,200-character limit (1,189). */
 const LONG_PROMPT = [
@@ -129,7 +137,7 @@ const BRIEF: EngineBrief = {
   page_read_at: new Date(Date.now() - 2 * 60 * 60_000),
   pieces: which === 'one' ? [piece(1, ACTIONS[0])] : FOUR,
   project_key: 'MMR',
-  read_at: new Date(),
+  read_at: unread ? null : new Date(),
   saved_at: new Date(Date.now() - 115 * 60_000),
   seq: 2,
 };
@@ -283,6 +291,11 @@ function BriefPage() {
   }
   return (
     <RecordColumn offline={false}>
+      {header && (
+        <div data-testid="header-stand-in" className="h-[270px]">
+          <h2>Mimir</h2>
+        </div>
+      )}
       <BriefTab project={PROJECT} offline={false} />
     </RecordColumn>
   );
@@ -295,6 +308,21 @@ function RecordPage() {
 }
 
 const client = seededClient();
+/** The ids of the read marks the tab sent, in order, for e2e/brief-reader.test.ts. */
+const marks: string[] = [];
+Object.assign(globalThis, { briefMarks: marks });
+// The harness has no host, so each mark fails; the test reads the ids the tab sent.
+const sent = new Set<number>();
+client.getMutationCache().subscribe((event) => {
+  if (event.type !== 'updated' || event.action.type !== 'pending') {
+    return;
+  }
+  const { variables } = event.action;
+  if (typeof variables === 'string' && !sent.has(event.mutation.mutationId)) {
+    sent.add(event.mutation.mutationId);
+    marks.push(variables);
+  }
+});
 if (which === 'newer') {
   // Saved after the tab first showed MMR-b2: the tab keeps MMR-b2 and cues this one.
   setTimeout(() => {
