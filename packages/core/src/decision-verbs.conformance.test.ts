@@ -107,7 +107,7 @@ describe.each(backends)('decision rules ($name)', (backend) => {
       expect((await f.store.export()).decisions).toEqual([]);
       const d = await f.e.decide({
         ...f.input,
-        delivery: 'DEC-d01',
+        delivery: 'DEC-d1',
         project: undefined,
         tasks: [f.b.id, f.a.id],
         why: ' ',
@@ -168,7 +168,7 @@ describe.each(backends)('decision rules ($name)', (backend) => {
         expect(await f.e.getDecision({ id: d.id })).toEqual(d);
       }
       const updated = await f.e.decisionUpdate({
-        delivery: 'DEC-d01',
+        delivery: 'DEC-d1',
         id: d.id,
         tasks: [f.b.id],
         untasks: [f.a.id],
@@ -182,7 +182,7 @@ describe.each(backends)('decision rules ($name)', (backend) => {
         'linked',
         f.delivery.id,
       ]);
-      const refusal = await refusalOf(f.e.decisionUpdate({ delivery: 'DEC-d01', id: d.id }));
+      const refusal = await refusalOf(f.e.decisionUpdate({ delivery: 'DEC-d1', id: d.id }));
       expect(refusal).toBe('delivery is already set to that value — pass a different --delivery');
       expect(refusal).not.toContain('unexpected error');
       expect((await f.e.decisionUpdate({ delivery: null, id: d.id })).delivery).toBeNull();
@@ -264,11 +264,14 @@ describe.each(backends)('decision rules ($name)', (backend) => {
       await f.close();
     }
   });
-  test('archived boards hide reads and refuse decision writes; numeric ids normalize', async () => {
+  test('archived boards hide reads and refuse decision writes; a padded id is refused', async () => {
     const f = await fixture();
     try {
       const d = await f.e.decide(f.input);
-      expect((await f.e.getDecision({ id: 'DEC-q01' })).id).toBe(d.id);
+      expect(await refusalOf(f.e.getDecision({ id: 'DEC-q01' }))).toContain(
+        'DEC-q01 is not a canonical id; use DEC-q1',
+      );
+      expect((await f.e.getDecision({ id: d.id })).id).toBe(d.id);
       expect(await refusalOf(f.e.start({ id: d.id }))).toContain('decision');
       expect(await refusalOf(f.e.annotate({ content: 'note', id: d.id }))).toContain('decision');
       await f.e.archive({ id: 'DEC' });

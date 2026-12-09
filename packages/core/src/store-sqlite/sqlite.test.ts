@@ -97,6 +97,7 @@ test('opening a new file creates it, migrates it, and puts it in WAL mode', asyn
         '0026_brief_store',
         '0027_brief_schedule',
         '0028_split_comma_tags',
+        '0029_canonical_upstream',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -164,6 +165,7 @@ test('0002_grooming upgrades a version-1 store: tasks not_groomed, containers NU
         '0026_brief_store',
         '0027_brief_schedule',
         '0028_split_comma_tags',
+        '0029_canonical_upstream',
       ],
       from: 1,
       to: SCHEMA_VERSION,
@@ -238,6 +240,7 @@ test('0003_block_owner upgrades a version-2 store: blocked tasks get an owner by
         '0026_brief_store',
         '0027_brief_schedule',
         '0028_split_comma_tags',
+        '0029_canonical_upstream',
       ],
       from: 2,
       to: SCHEMA_VERSION,
@@ -319,6 +322,7 @@ test('0004_seed_parked upgrades a version-3 store: seeds and their history survi
         '0026_brief_store',
         '0027_brief_schedule',
         '0028_split_comma_tags',
+        '0029_canonical_upstream',
       ],
       from: 3,
       to: SCHEMA_VERSION,
@@ -421,6 +425,7 @@ test('0005_project_pinned upgrades a version-4 store: projects keep their data a
         '0026_brief_store',
         '0027_brief_schedule',
         '0028_split_comma_tags',
+        '0029_canonical_upstream',
       ],
       from: 4,
       to: SCHEMA_VERSION,
@@ -496,6 +501,7 @@ test('0006_project_remote upgrades a version-5 store: projects keep their data a
         '0026_brief_store',
         '0027_brief_schedule',
         '0028_split_comma_tags',
+        '0029_canonical_upstream',
       ],
       from: 5,
       to: SCHEMA_VERSION,
@@ -997,6 +1003,7 @@ test.each([6, 7])(
               '0026_brief_store',
               '0027_brief_schedule',
               '0028_split_comma_tags',
+              '0029_canonical_upstream',
             ]
           : [
               '0007_task_queued',
@@ -1021,6 +1028,7 @@ test.each([6, 7])(
               '0026_brief_store',
               '0027_brief_schedule',
               '0028_split_comma_tags',
+              '0029_canonical_upstream',
             ],
       );
       const store = createSqliteStore(handle.db);
@@ -1163,6 +1171,7 @@ test('0010_pairing_requests upgrades a version-9 store: pending codes go and dev
         '0026_brief_store',
         '0027_brief_schedule',
         '0028_split_comma_tags',
+        '0029_canonical_upstream',
       ],
       from: 9,
       to: SCHEMA_VERSION,
@@ -1261,6 +1270,7 @@ test('0011_terminal_hold upgrades a version-10 store: terminal tasks lose their 
         '0026_brief_store',
         '0027_brief_schedule',
         '0028_split_comma_tags',
+        '0029_canonical_upstream',
       ],
       from: 10,
       to: SCHEMA_VERSION,
@@ -1336,6 +1346,7 @@ test('0012_host_secrets upgrades a version-11 store: an empty host_secrets table
         '0026_brief_store',
         '0027_brief_schedule',
         '0028_split_comma_tags',
+        '0029_canonical_upstream',
       ],
       from: 11,
       to: SCHEMA_VERSION,
@@ -1407,6 +1418,7 @@ test('0013_runs upgrades a version-12 store: an empty runs table that admits one
         '0026_brief_store',
         '0027_brief_schedule',
         '0028_split_comma_tags',
+        '0029_canonical_upstream',
       ],
       from: 12,
       to: SCHEMA_VERSION,
@@ -1679,6 +1691,7 @@ test('0014_task_staged upgrades a version-13 store: node rows, ids, links, and s
         '0026_brief_store',
         '0027_brief_schedule',
         '0028_split_comma_tags',
+        '0029_canonical_upstream',
       ],
       from: 13,
       to: SCHEMA_VERSION,
@@ -1863,6 +1876,78 @@ test('0028_split_comma_tags splits a comma tag into trimmed, non-empty, de-dupli
       ['project', 'MMR', 'p'],
       ['project', 'MMR', 'q'],
     ]);
+  } finally {
+    await handle.close();
+  }
+});
+
+test('0029_canonical_upstream rewrites a padded seed upstream to its canonical id and leaves every other value', async () => {
+  const old = new Database(path, { create: true });
+  for (const statement of [
+    ...initStatements,
+    ...groomingStatements,
+    ...blockOwnerStatements,
+    ...seedParkedStatements,
+    ...projectPinnedStatements,
+    ...projectRemoteStatements,
+    ...taskQueuedStatements,
+    ...mainWorkerStatements,
+    ...deviceTokensStatements,
+    ...pairingRequestsStatements,
+    ...terminalHoldStatements,
+    ...hostSecretsStatements,
+    ...runsStatements,
+  ]) {
+    old.run(statement);
+  }
+  old.run(
+    `INSERT INTO schema_version (version, applied_at) VALUES (1, 't'), (2, 't'), (3, 't'), (4, 't'), (5, 't'), (6, 't'), (7, 't'), (8, 't'), (9, 't'), (10, 't'), (11, 't'), (12, 't'), (13, 't')`,
+  );
+  old.run(
+    `INSERT INTO project (key, name, created_at, updated_at) VALUES ('MMR', 'Mimir', 't', 't')`,
+  );
+  const upstreams = [
+    'XYZ-s01',
+    'XYZ-s00',
+    'ABCD-s007',
+    'XYZ-s0',
+    'XYZ-s10',
+    'XYZ-01',
+    'Xyz-s01',
+    'ABCDE-s01',
+    'XYZ-s01x',
+    null,
+  ];
+  for (const [index, upstream] of upstreams.entries()) {
+    const seq = index + 1;
+    old.run(
+      `INSERT INTO node (id, project_key, type, seq, title, lifecycle, hold, upstream, created_at, updated_at)
+       VALUES ('MMR-${String(seq)}', 'MMR', 'task', ${String(seq)}, 't', 'todo', 'none', ${sqlLiteral(upstream)}, 't', 'u')`,
+    );
+  }
+  old.close();
+
+  const handle = await openSqlite(path);
+  try {
+    const rows = (
+      await sql<{
+        upstream: string | null;
+        updated_at: string;
+      }>`SELECT upstream, updated_at FROM node ORDER BY seq`.execute(handle.db)
+    ).rows;
+    expect(rows.map((r) => r.upstream)).toEqual([
+      'XYZ-s1',
+      'XYZ-s0',
+      'ABCD-s7',
+      'XYZ-s0',
+      'XYZ-s10',
+      'XYZ-01',
+      'Xyz-s01',
+      'ABCDE-s01',
+      'XYZ-s01x',
+      null,
+    ]);
+    expect(rows.every((r) => r.updated_at === 'u')).toBe(true);
   } finally {
     await handle.close();
   }

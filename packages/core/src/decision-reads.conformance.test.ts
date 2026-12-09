@@ -81,7 +81,7 @@ describe.each(backends)('decision reads ($name)', (backend) => {
     expect(await ids({ linked: true })).toEqual(['DEC-q3', 'DEC-q4', 'DEC-q5']);
   });
   test('delivery and cap filters combine with AND', async () => {
-    expect(await ids({ delivery: 'DEC-d01' })).toEqual(['DEC-q2', 'DEC-q3']);
+    expect(await ids({ delivery: 'DEC-d1' })).toEqual(['DEC-q2', 'DEC-q3']);
     expect(await ids({ classes: ['product', 'architecture'], linked: true })).toEqual([
       'DEC-q3',
       'DEC-q4',

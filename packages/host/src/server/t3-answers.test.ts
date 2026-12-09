@@ -368,18 +368,27 @@ const refuses = (input: unknown) => {
 };
 
 describe('parseAnswerDecisions: the input checks', () => {
-  test('canonicalizes ids', () => {
+  test('keeps canonical ids as they are', () => {
     expect(
       parseAnswerDecisions({
-        answers: [{ id: 'MMR-q07', verdict: 'confirm' }],
+        answers: [{ id: 'MMR-q7', verdict: 'confirm' }],
         attempt: ATTEMPT,
-        delivery: 'MMR-d03',
+        delivery: 'MMR-d3',
       }),
     ).toEqual({
       answers: [{ id: 'MMR-q7', verdict: 'confirm' }],
       attempt: ATTEMPT,
       delivery: 'MMR-d3',
     });
+  });
+
+  test('refuses an id with a leading zero, naming the canonical id', () => {
+    expect(() => parseAnswerDecisions(send([confirm('MMR-q07')]))).toThrow(
+      'MMR-q07 is not a canonical id; use MMR-q7',
+    );
+    expect(() => parseAnswerDecisions(send([confirm('MMR-q7')], 'MMR-d03'))).toThrow(
+      'MMR-d03 is not a canonical id; use MMR-d3',
+    );
   });
 
   test('refuses a bad attempt', () => {
@@ -392,8 +401,8 @@ describe('parseAnswerDecisions: the input checks', () => {
     refuses(send([confirm('mmr-q1')]));
   });
 
-  test('refuses duplicates after canonicalization, and nothing is written', async () => {
-    const input = send([confirm('MMR-q07'), confirm('MMR-q7')]);
+  test('refuses a decision answered twice, and nothing is written', async () => {
+    const input = send([confirm('MMR-q7'), confirm('MMR-q7')]);
     refuses(input);
     const h = harness();
     const error = await h.answer(input).catch((caught: unknown) => caught);

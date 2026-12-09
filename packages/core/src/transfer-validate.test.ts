@@ -630,6 +630,14 @@ test('a worker on the main session parses when two known providers differ', () =
   });
 });
 
+test('a padded upstream an earlier release stored reads as its canonical seed id', () => {
+  const input = structuredClone(exported);
+  const nodes = patchFirstTask(input.nodes, { upstream: 'XYZ-s01' });
+  const parsed = parseTransferDocument({ ...input, nodes });
+  const first = nodes.find((node) => node.upstream === 'XYZ-s01');
+  expect(parsed.nodes.find((node) => node.id === first?.id)?.upstream).toBe('XYZ-s1');
+});
+
 /** Corrupt a real exported record without claiming the result is a typed record. */
 function patchFirst(rows: readonly object[], patch: Record<string, unknown>): unknown[] {
   if (rows.length === 0) {

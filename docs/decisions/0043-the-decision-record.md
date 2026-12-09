@@ -323,8 +323,10 @@ decision refuses while its project is archived. `get KEY-qN` resolves
 ## Consequences
 
 - The id grammar gains `KEY-qN` beside `KEY-aN`, `KEY-sN`, and `KEY-dN`
-  ([ADR 0006](0006-human-readable-node-ids.md)), with the same numeric
-  sequence parsing, so `MMR-q04` names `MMR-q4`. Project keys are uppercase,
+  ([ADR 0006](0006-human-readable-node-ids.md)), with the same
+  sequence grammar: a sequence is `0` or digits with no leading zero, and
+  `MMR-q04` is refused with a validation error naming `MMR-q4` (MMR-949
+  retired the earlier reading of `MMR-q04` as `MMR-q4`). Project keys are uppercase,
   so a `q` id never collides with `KEY-seq`.
 - Both stores gain the `decision`, `decision_task`, and `decision_history`
   tables, and `project` gains `last_decision_seq`.

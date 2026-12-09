@@ -394,6 +394,7 @@ describe.each(arms)('$name', (arm) => {
           '0026_brief_store',
           '0027_brief_schedule',
           '0028_split_comma_tags',
+          '0029_canonical_upstream',
         ],
         from: 21,
         to: SCHEMA_VERSION,

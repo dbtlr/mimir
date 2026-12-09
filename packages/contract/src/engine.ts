@@ -191,8 +191,112 @@ export type EngineMethods = {
 /** The flat operations plus the console's own namespace, which the CLI and MCP never register. */
 export type Engine = EngineMethods & { console: ConsoleEngine };
 
+/** The key every id starts with, as pattern source: two to four uppercase letters. */
+export const ID_KEY_SOURCE = '[A-Z]{2,4}';
+
+/**
+ * The letter between the key and the sequence in each record kind's id; a
+ * node's id has none. The grammar's one list of record kinds.
+ */
+export const RECORD_ID_LETTERS = {
+  artifact: 'a',
+  brief: 'b',
+  decision: 'q',
+  delivery: 'd',
+  seed: 's',
+} as const;
+
+/** An id spelled with a leading zero in its sequence: `KEY-01`, `KEY-s01`. */
+const LEADING_ZERO_ID = new RegExp(
+  `^(${ID_KEY_SOURCE})-([${Object.values(RECORD_ID_LETTERS).join('')}]?)0+(\\d+)$`,
+);
+
+/** The input fields that name a record, which the canonical-id refusal reads. */
+const ID_FIELDS = new Set([
+  'id',
+  'ids',
+  'on',
+  'to',
+  'ref',
+  'parent',
+  'upstream',
+  'delivery',
+  'task',
+  'tasks',
+  'untasks',
+  'phase',
+  'seed',
+  'anchors',
+  'link',
+  'links',
+  'follow_ups',
+  'unfollow_ups',
+]);
+
+/** The canonical spelling of `token` when it is an id with a leading-zero sequence, else `null`. */
+export function canonicalIdOf(token: string): string | null {
+  const match = LEADING_ZERO_ID.exec(token);
+  if (match === null) {
+    return null;
+  }
+  const [, key, letter, digits] = match;
+  return `${key}-${letter}${digits}`;
+}
+
+/**
+ * Refuse `token` when it is an id spelled with a leading zero (`MMR-b01` would
+ * read as `MMR-b1`), naming the canonical form. `MMR-00` canonicalizes to
+ * `MMR-0`; a lone `0` is already canonical. The one refusal every surface
+ * gives, so a check that runs before the Engine reads the same.
+ */
+export function refuseNonCanonicalId(token: string): void {
+  const canonical = canonicalIdOf(token);
+  if (canonical !== null) {
+    throw new MimirError('validation', `${token} is not a canonical id; use ${canonical}`);
+  }
+}
+
+/** The query filter fields whose values are node or seed ids. */
+const ID_FILTER_FIELDS = new Set(['id', 'parent', 'upstream']);
+
+/** Refuse a padded id in any field that names a record, or in an id-valued query filter. */
+function refuseNonCanonicalIds(value: unknown): void {
+  if (typeof value !== 'object' || value === null) {
+    return;
+  }
+  for (const [field, entry] of Object.entries(value)) {
+    if (ID_FIELDS.has(field)) {
+      const tokens: readonly unknown[] = Array.isArray(entry) ? entry : [entry];
+      for (const token of tokens) {
+        if (typeof token === 'string') {
+          refuseNonCanonicalId(token);
+        }
+      }
+    }
+  }
+  const filters: readonly unknown[] =
+    'filters' in value && Array.isArray(value.filters) ? value.filters : [];
+  for (const filter of filters) {
+    if (
+      typeof filter === 'object' &&
+      filter !== null &&
+      'field' in filter &&
+      'value' in filter &&
+      typeof filter.field === 'string' &&
+      ID_FILTER_FIELDS.has(filter.field) &&
+      typeof filter.value === 'string'
+    ) {
+      // An `in` value is comma-separated; no id holds a comma, so split every value.
+      for (const token of filter.value.split(',')) {
+        refuseNonCanonicalId(token.trim());
+      }
+    }
+  }
+}
+
 /** Both implementations report malformed method input as the same domain error. */
 export function parseEngineInput<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
+  refuseNonCanonicalIds(value);
   const result = schema.safeParse(value);
   if (!result.success) {
     throw new MimirError('validation', z.prettifyError(result.error));

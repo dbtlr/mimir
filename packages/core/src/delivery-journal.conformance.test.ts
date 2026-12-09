@@ -99,37 +99,22 @@ describe.each(backends)('delivery run journal ($name)', (backend) => {
     }
   });
 
-  test('a delivery id with leading zeros names the same delivery (finding 1)', async () => {
+  test('a delivery id with leading zeros is refused, naming the canonical id', async () => {
     const f = await fixture();
     try {
-      const first = await pad(f, [f.delivery]);
       const refusal = await errorOf(pad(f, ['JRN-d01']));
-      expect(refusal.code).toBe('conflict');
-      expect(refusal.message).toContain(first.id);
-      await f.engine.scratchDiscard({ expectedUpdatedAt: first.updatedAt, id: first.id });
-      const padded = await pad(f, ['JRN-d01']);
-      expect(padded.delivery).toBe(f.delivery);
-      const frozen = await f.engine.scratchFreeze({
-        expectedUpdatedAt: padded.updatedAt,
-        id: padded.id,
-        summary: 'run journal',
-      });
-      expect(frozen.delivery).toBe(f.delivery);
-      expect(frozen.links).toEqual([f.tasks[0] as string, f.tasks[1] as string].toSorted());
-      const read = await f.engine.getDelivery({ id: f.delivery });
-      expect(read.journal.artifacts).toEqual([frozen.id]);
+      expect(refusal.code).toBe('validation');
+      expect(refusal.message).toBe('JRN-d01 is not a canonical id; use JRN-d1');
     } finally {
       await f.close();
     }
   });
 
-  test('repeating one delivery id, in any spelling, is one delivery (finding 1)', async () => {
+  test('repeating one delivery id is one delivery (finding 1)', async () => {
     const f = await fixture();
     try {
       const same = await pad(f, [f.delivery, f.delivery]);
       expect(same.delivery).toBe(f.delivery);
-      await f.engine.scratchDiscard({ expectedUpdatedAt: same.updatedAt, id: same.id });
-      expect((await pad(f, [f.delivery, 'JRN-d01'])).delivery).toBe(f.delivery);
     } finally {
       await f.close();
     }

@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
+import { MimirError, parseEngineInput, engineSchemas } from '@mimir/contract';
+
 import {
   parseId,
   parseIdentity,
@@ -109,6 +111,96 @@ describe('parseIdentity', () => {
   });
 });
 
-test('decision ids normalize numeric padding', () => {
-  expect(parseIdentity('MMR-q04')).toEqual({ key: 'MMR', kind: 'decision', seq: 4 });
+describe('a leading-zero sequence is not an id', () => {
+  const spellings = [
+    ['MMR-01', 'MMR-1', 'node'],
+    ['MMR-s01', 'MMR-s1', 'seed'],
+    ['MMR-a01', 'MMR-a1', 'artifact'],
+    ['MMR-d01', 'MMR-d1', 'delivery'],
+    ['MMR-q01', 'MMR-q1', 'decision'],
+    ['MMR-b01', 'MMR-b1', 'brief'],
+  ] as const;
+
+  test.each(spellings)('%s does not parse as any identity', (token) => {
+    expect(parseIdentity(token)).toBeNull();
+  });
+
+  test.each(spellings)(
+    '%s parses nowhere, but %s still parses as a %s',
+    (_bad, canonical, kind) => {
+      expect(parseIdentity(canonical)?.kind).toBe(kind);
+    },
+  );
+
+  test('a lone zero keeps parsing, as it did', () => {
+    expect(parseId('MMR-0')).toEqual({ key: 'MMR', seq: 0 });
+    expect(parseIdentity('MMR-b0')?.kind).toBe('brief');
+  });
+
+  test.each(spellings)('an Engine input naming %s is refused naming %s', (bad, canonical) => {
+    const refusals: (() => unknown)[] = [
+      () => parseEngineInput(engineSchemas.getNode.input, { id: bad }),
+      () => parseEngineInput(engineSchemas.tag.input, { ids: [bad], tags: ['x'] }),
+      () => parseEngineInput(engineSchemas.depend.input, { id: 'MMR-1', on: [bad] }),
+      () => parseEngineInput(engineSchemas.seedPromote.input, { id: 'MMR-s1', link: bad }),
+      () =>
+        parseEngineInput(engineSchemas.list.input, {
+          filters: [{ field: 'parent', op: 'eq', value: bad }],
+          project: 'MMR',
+        }),
+      () =>
+        parseEngineInput(engineSchemas.next.input, {
+          filters: [{ field: 'id', op: 'in', value: `MMR-2, ${bad}` }],
+          project: 'MMR',
+        }),
+      () =>
+        parseEngineInput(engineSchemas.list.input, {
+          filters: [{ field: 'upstream', op: 'not-eq', value: bad }],
+          project: 'MMR',
+        }),
+    ];
+    for (const refuse of refusals) {
+      let error: unknown;
+      try {
+        refuse();
+      } catch (caught) {
+        error = caught;
+      }
+      expect(error).toBeInstanceOf(MimirError);
+      expect((error as MimirError).code).toBe('validation');
+      expect((error as MimirError).message).toBe(`${bad} is not a canonical id; use ${canonical}`);
+    }
+  });
+
+  test('canonical ids and free text pass the Engine input check', () => {
+    expect(parseEngineInput(engineSchemas.getNode.input, { id: 'MMR-10' })).toEqual({
+      id: 'MMR-10',
+    });
+    expect(parseEngineInput(engineSchemas.getBrief.input, { id: 'MMR-b0' })).toEqual({
+      id: 'MMR-b0',
+    });
+    expect(
+      parseEngineInput(engineSchemas.search.input, { project: 'MMR', query: 'MMR-01' }),
+    ).toMatchObject({ query: 'MMR-01' });
+    expect(
+      parseEngineInput(engineSchemas.list.input, {
+        filters: [{ field: 'title', op: 'eq', value: 'MMR-01' }],
+        project: 'MMR',
+      }),
+    ).toMatchObject({ filters: [{ value: 'MMR-01' }] });
+  });
+
+  test("a phase's target is free text, so one that reads as a padded id passes", () => {
+    expect(
+      parseEngineInput(engineSchemas.create.input, {
+        parent: 'MMR-1',
+        target: 'SEP-01',
+        title: 'Ship',
+        type: 'phase',
+      }),
+    ).toMatchObject({ target: 'SEP-01' });
+    expect(
+      parseEngineInput(engineSchemas.update.input, { id: 'MMR-2', target: 'DEC-05' }),
+    ).toMatchObject({ target: 'DEC-05' });
+  });
 });
