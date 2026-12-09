@@ -86,7 +86,7 @@ later sections group entries as Breaking Changes, Features, and Fixes.
 1. Update the host first. It migrates its store when it starts.
 2. Update the paired CLIs after the host. A CLI with a local SQLite store migrates it when it opens.
 
-**Validation.** Check that the host's `/health` reports schema 29, the last migration in this release, that `mimir doctor` passes, and that `mimir store export backup.json -f json` reports `schema_version` 17, the transfer document's version.
+**Validation.** Check that the host's `/health` reports schema 29, the last migration in this release, that `mimir doctor` passes, and that a store export reports `schema_version` 17, the transfer document's version: `mimir-host store export backup.json -f json` inside the host container, or `mimir store export backup.json -f json` for a CLI with its own local store.
 
 - **Count what changed since a brief's predecessor (MMR-867).** The console Engine read `console.briefChanges` takes a brief id and counts the tasks finished, the session summary artifacts written, and the seeds filed on its project after the previous brief's page time, through its own. It returns the matching Tasks, Artifacts, and Seeds links with those date bounds. A project's first brief has no previous brief and reads as null. The console's Tasks and Seeds lists take those date bounds from a link and show each as a removable chip, as the Artifacts list does.
 
