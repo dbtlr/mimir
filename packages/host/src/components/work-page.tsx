@@ -39,7 +39,6 @@ import { Fact, Facts } from './patterns/facts';
 import { DayFolds, FinishedRow } from './patterns/feed/day-fold';
 import { FEED_FOCUS_RING } from './patterns/feed/link';
 import type { FeedLink } from './patterns/feed/link';
-import { PinnedFootColumn } from './patterns/pinned-foot';
 import { RecordHeader } from './patterns/record-header';
 import { RecordTabs } from './patterns/record-tabs';
 import type { RecordTab } from './patterns/record-tabs';
@@ -82,9 +81,7 @@ export function RecordColumn({ offline, children }: { offline: boolean; children
         offline && 'offline-demoted',
       )}
     >
-      <PinnedFootColumn className={cn(PAGE_COLUMN, 'px-3.5 pt-4 pb-10 md:px-5 md:pt-6')}>
-        {children}
-      </PinnedFootColumn>
+      <div className={cn(PAGE_COLUMN, 'px-3.5 pt-4 pb-10 md:px-5 md:pt-6')}>{children}</div>
     </main>
   );
 }

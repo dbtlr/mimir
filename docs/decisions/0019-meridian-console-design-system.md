@@ -3756,11 +3756,17 @@ A phone reads a brief one piece to a screen.
   end, and a control the page scrolls to, such as a citation focused from
   the keyboard, stops above it with its ring. An arrow at an end is `aria-disabled` with the deck's end look, so
   focus never drops.
-- **The bar's bottom is the scroller's bottom at every viewport height**
-  (2026-12-09, MMR-906), a phone in landscape included: Previous and Next
-  are never off screen.
+- **The bar belongs to the reader** (2026-12-09, MMR-906): it pins to the
+  scroller's bottom once the reader's top is in view, at every viewport
+  height, a phone in landscape included. While the project's header keeps
+  the reader below the fold, as on a short landscape load, the bar is below
+  the fold with it, so it never covers the header's actions or the tabs,
+  and never offers to turn a piece that is not on screen.
 - **Turning a piece** shows the next one at the top of the reader, scrolling
-  the page up to the meta row when it had passed it.
+  the page so the meta row sits at the top of the scroller (2026-12-09,
+  MMR-906: on every turn, not only when it had passed above, since in a
+  short view the meta row can be in view while the piece under it is under
+  the bar).
 - **On a phone the strip follows the last piece.**
 
 ### The brief's states
