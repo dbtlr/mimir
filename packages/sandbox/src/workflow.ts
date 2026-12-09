@@ -313,7 +313,9 @@ export class Sandbox {
       .object({
         dockerId: z.string().min(1),
         id: z.literal(id),
-        image: z.literal(POSTGRES_IMAGE),
+        // Any image: a sandbox from an earlier pin is still removed. Ownership rests on the
+        // directory, the daemon, and the container label, never on the image.
+        image: z.string(),
         version: z.literal(1),
       })
       .passthrough()
