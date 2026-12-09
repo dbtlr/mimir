@@ -236,7 +236,7 @@ describe('focus after a dialog opened from a card', () => {
   });
 
   it('goes to the successor in the old order of a card that left while its dialog held focus', async () => {
-    // The dialog the action opens: it takes focus, as the answer dialog does.
+    // The dialog the action opens: it takes focus, as any dialog does.
     const dialog = document.createElement('div');
     dialog.setAttribute('role', 'dialog');
     const done = document.createElement('button');

@@ -189,7 +189,7 @@ export function QuestionBlock({
             ]}
           />
           {choice.choice === 'answer' && (
-            <div className="border-b border-line pt-4 pb-5">
+            <div className="pt-4 pb-5">
               <WalkthroughNote
                 shown
                 box
@@ -221,9 +221,7 @@ export function GroomingCallBlock({
 }) {
   return (
     <div className="mt-8">
-      <h3 className="text-[15px] leading-[22px] font-semibold text-ink-bright">
-        Your grooming call
-      </h3>
+      <h3 className="text-base leading-6 font-semibold text-ink-bright">Your grooming call</h3>
       <WalkthroughChoices
         label="Your grooming call"
         value={call.state}
@@ -236,7 +234,7 @@ export function GroomingCallBlock({
         choices={CALL_CHOICES.map(({ value, label, detail }) => ({ detail, label, value }))}
       />
       {call.state === 'needs_answers' && (
-        <div className="border-b border-line pt-4 pb-5">
+        <div className="pt-4 pb-5">
           <WalkthroughNote
             shown
             box

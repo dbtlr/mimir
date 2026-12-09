@@ -242,10 +242,6 @@ const FIXED_LEADING_KNOWN: Record<string, { count: number; why: string }> = {
     count: 1,
     why: 'beside a fixed text-[15px]: does not grow',
   },
-  'components/question-walkthrough/parts.tsx': {
-    count: 1,
-    why: 'beside a fixed text-[15px]: does not grow',
-  },
   'components/task-page.tsx': {
     count: 1,
     why: '"No description." in text-body (rem), one line',

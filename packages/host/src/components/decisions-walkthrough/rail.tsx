@@ -102,7 +102,10 @@ export function StepRail({
                 </span>
                 <span className="flex min-w-0 flex-col gap-1">
                   <span
-                    className={cn('text-meta leading-5 wrap-anywhere', tone(current, reachable))}
+                    className={cn(
+                      'text-meta leading-5 text-pretty wrap-anywhere',
+                      tone(current, reachable),
+                    )}
                   >
                     {text}
                   </span>

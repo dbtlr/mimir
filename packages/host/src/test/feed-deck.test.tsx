@@ -605,7 +605,7 @@ describe('focus lost to a removal', () => {
   });
 });
 
-/** A dialog outside the deck that takes focus, as the answer dialog does; returns its close. */
+/** A dialog outside the deck that takes focus, as any dialog does; returns its close. */
 function openOutsideDialog(): () => void {
   const dialog = document.createElement('div');
   dialog.setAttribute('role', 'dialog');

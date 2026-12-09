@@ -13,8 +13,10 @@ export type SplitQuestion = { steps: [string, ...string[]]; context: string | nu
 const MARKER = /^( {0,3})([-*+]|\d{1,9}[.)])( +|$)/u;
 /** A thematic break, which a bullet's characters can also spell. */
 const BREAK = /^ {0,3}([-*_])(?: *\1){2,} *$/u;
+/** An ATX heading. */
+const HEADING = /^ {0,3}#{1,6}(\s|$)/u;
 /** A fence that opens or closes a code block. */
-const FENCE = /^ {0,3}(`{3,}|~{3,})/u;
+export const FENCE = /^ {0,3}(`{3,}|~{3,})/u;
 
 /** Leading tabs as four columns each, so a line's indent is a count of spaces. */
 function expandIndent(line: string): string {
@@ -110,8 +112,14 @@ export function splitQuestion(note: string): SplitQuestion {
         item = { blanks: 0, column: next.column, lines: [next.text] };
         continue;
       }
-      // A lazy line, straight after the item's text, continues it too.
-      if (open.blanks === 0 && !line.trimStart().startsWith('>') && !FENCE.test(line)) {
+      // A lazy line, straight after the item's text, continues it too, unless it opens another block.
+      if (
+        open.blanks === 0 &&
+        !line.trimStart().startsWith('>') &&
+        !FENCE.test(line) &&
+        !BREAK.test(line) &&
+        !HEADING.test(line)
+      ) {
         open.lines.push(line.trimStart());
         continue;
       }

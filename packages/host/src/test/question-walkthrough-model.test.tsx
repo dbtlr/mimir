@@ -1,5 +1,7 @@
+import { render } from '@testing-library/react';
 import { describe, expect, it, test } from 'vitest';
 
+import { MarkdownBody } from '../components/markdown-body';
 import {
   answersRecord,
   groomWrite,
@@ -67,6 +69,38 @@ describe('the answers record', () => {
     );
     expect(record).not.toBeNull();
     expect(splitQuestion(record!).steps).toStrictEqual([record]);
+  });
+});
+
+describe('a question that holds a fenced code block', () => {
+  const { steps } = splitQuestion(
+    '1. Which shape?\n   ```ts\n   - a\n   type A = { b: string }\n   ```\n2. Who signs?\n3. When?',
+  );
+  const choices = [answer('The first.'), answer('Ana.'), open];
+
+  it('keeps the code as code in the answers record, and every later question and answer outside it', () => {
+    const { container } = render(
+      <MarkdownBody breaks size="body">
+        {answersRecord(steps, choices) ?? ''}
+      </MarkdownBody>,
+    );
+    expect([...container.querySelectorAll('pre')].map((pre) => pre.textContent)).toStrictEqual([
+      '- a\ntype A = { b: string }\n',
+    ]);
+    expect([...container.querySelectorAll('strong')].map((bold) => bold.textContent)).toStrictEqual(
+      ['Which shape?', 'Who signs?', 'When?'],
+    );
+    expect(
+      [...container.querySelectorAll('blockquote')].map((quote) => quote.textContent?.trim()),
+    ).toStrictEqual(['The first.', 'Ana.']);
+  });
+
+  it('a Still needs answers note splits back into exactly the open questions', () => {
+    const left = [open, answer('Ana.'), open];
+    const write = groomWrite(steps, left, call('needs_answers', openQuestions(steps, left)));
+    const next = splitQuestion(write!.note!);
+    expect(next.steps).toStrictEqual([steps[0], steps[2]]);
+    expect(next.context).toBe(answersRecord(steps, left));
   });
 });
 

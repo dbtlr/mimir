@@ -330,6 +330,16 @@ describe('one question', () => {
     });
   });
 
+  it('leaves the Still needs answers box empty when the question is answered, not left open', async () => {
+    const { layer } = await open();
+    await heading(layer, 'Should cost show for each run?');
+    pick(layer, 'Still needs answers');
+    answerWith(layer, 'Summed.');
+    const box = within(layer).getByRole('textbox', { name: 'Questions still open' });
+    expect(box).toHaveValue('');
+    expect(layer).not.toHaveTextContent('Filled from');
+  });
+
   it('holds the commit offline, with the offline line, and keeps every choice', async () => {
     const { layer, qc } = await open();
     await heading(layer, 'Should cost show for each run?');

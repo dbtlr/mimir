@@ -807,7 +807,7 @@ export function WalkthroughNote({
   }
   return (
     <Field>
-      <FieldLabel className="text-ink-bright">{label}</FieldLabel>
+      <FieldLabel>{label}</FieldLabel>
       {field}
       {help !== undefined && <FieldDescription>{help}</FieldDescription>}
     </Field>

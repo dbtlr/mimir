@@ -64,6 +64,19 @@ describe('a question note splits into steps and context', () => {
     });
   });
 
+  it('a heading or thematic break straight after the list ends it, and what follows is context', () => {
+    expect(
+      splitQuestion('Open:\n1. First?\n2. Second?\n## Background\nSome context.'),
+    ).toStrictEqual({
+      context: 'Open:\n## Background\nSome context.',
+      steps: ['First?', 'Second?'],
+    });
+    expect(splitQuestion('Two things:\n- A?\n- B?\n---\nWhy it matters.')).toStrictEqual({
+      context: 'Two things:\n---\nWhy it matters.',
+      steps: ['A?', 'B?'],
+    });
+  });
+
   it('a list inside a block quote is context, not steps', () => {
     expect(
       splitQuestion('> The agent asked:\n> 1. Quoted?\n> 2. Also quoted?\n\n- The real one?'),

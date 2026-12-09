@@ -14,14 +14,7 @@ import { Walkthrough, WalkthroughBody, WalkthroughHeading } from '../patterns/wa
 import { ClosingStep } from './closing-step';
 import { BackToTask, QuestionDone } from './done-screen';
 import type { NextQuestion } from './done-screen';
-import {
-  NO_CALL,
-  NO_CHOICE,
-  groomWrite,
-  isAnswered,
-  isChoiceComplete,
-  openQuestions,
-} from './model';
+import { NO_CALL, NO_CHOICE, groomWrite, isChoiceComplete, openQuestions } from './model';
 import type { GroomWrite, GroomingCall, QuestionChoice } from './model';
 import { QuestionRail } from './rail';
 import { splitQuestion } from './split';
@@ -159,7 +152,7 @@ export function QuestionWalkthrough({
       if (open === '') {
         return { ...current, state };
       }
-      return { filled: choices.filter((choice) => !isAnswered(choice)).length, open, state };
+      return { filled: choices.filter((choice) => choice.choice === 'open').length, open, state };
     });
   };
   const write = ready ? groomWrite(steps, choices, call) : null;

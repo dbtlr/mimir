@@ -1,5 +1,7 @@
 import type { Grooming } from '@mimir/contract';
 
+import { FENCE } from './split';
+
 /*
  * The question walkthrough's data (ADR 0019, MMR-958 refinement): the
  * operator's choice on each question, the grooming call, and the one `groom`
@@ -64,14 +66,42 @@ function escapeMarker(line: string): string {
     .replace(/^(\s*)(\d{1,9})([.)])(?=\s|$)/u, String.raw`$1$2\$3`);
 }
 
-/** A question as bold paragraphs, one for each paragraph it holds. */
+/**
+ * A question as bold paragraphs, one for each paragraph it holds. A fenced
+ * code block stays as written, unbolded, so its fence closes it.
+ */
 function boldQuestion(question: string): string {
-  return question
-    .split(/\n\s*\n/u)
-    .map((paragraph) => paragraph.trim())
-    .filter((paragraph) => paragraph !== '')
-    .map((paragraph) => `**${paragraph.split('\n').map(escapeMarker).join('\n')}**`)
-    .join('\n\n');
+  const blocks: string[] = [];
+  let paragraph: string[] = [];
+  let code: string[] | null = null;
+  const endParagraph = () => {
+    const text = paragraph.join('\n').trim();
+    if (text !== '') {
+      blocks.push(`**${text}**`);
+    }
+    paragraph = [];
+  };
+  for (const line of question.split('\n')) {
+    if (code !== null) {
+      code.push(line);
+      if (FENCE.test(line)) {
+        blocks.push(code.join('\n'));
+        code = null;
+      }
+    } else if (FENCE.test(line)) {
+      endParagraph();
+      code = [line];
+    } else if (line.trim() === '') {
+      endParagraph();
+    } else {
+      paragraph.push(escapeMarker(line));
+    }
+  }
+  endParagraph();
+  if (code !== null) {
+    blocks.push(code.join('\n'));
+  }
+  return blocks.join('\n\n');
 }
 
 /** An answer as a block quote. */
@@ -102,16 +132,17 @@ export function answersRecord(
 }
 
 /**
- * The questions left open as a numbered list, which fills the "Questions
- * still open" box: each question's later lines sit under its number, so the
- * list splits back into the same questions.
+ * The questions left open, not those answered or not yet chosen, as a
+ * numbered list, which fills the "Questions still open" box: each question's
+ * later lines sit under its number, so the list splits back into the same
+ * questions.
  */
 export function openQuestions(
   steps: readonly string[],
   choices: readonly QuestionChoice[],
 ): string {
   return steps
-    .filter((_, index) => !isAnswered(choices[index] ?? NO_CHOICE))
+    .filter((_, index) => choices[index]?.choice === 'open')
     .map((question, index) => {
       const marker = `${String(index + 1)}. `;
       const under = ' '.repeat(marker.length);
