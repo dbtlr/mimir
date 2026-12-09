@@ -30,6 +30,7 @@ function activityInterval(data: AgentActivity | undefined) {
   if (typeof interval !== 'function') {
     throw new TypeError('the activity query polls by its answer');
   }
+  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- the interval reads only state.data.
   return interval({ state: { data } } as Query<AgentActivity, Error, AgentActivity, string[]>);
 }
 
@@ -51,6 +52,7 @@ function cardInterval(data: GroomCard | undefined) {
   if (typeof interval !== 'function') {
     throw new TypeError('the card query polls by its answer');
   }
+  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- the interval reads only state.data.
   return interval({ state: { data } } as Query<GroomCard, Error, GroomCard, string[]>);
 }
 

@@ -122,10 +122,9 @@ test('stage is refused outside under_review; only unsubmitted work is pointed at
   await abandonTask(store, abandoned);
   const already = await stagedTask('f');
   const refusal = async (id: string): Promise<MimirError> => {
-    const error = await stageTask(store, id).then(
-      () => undefined,
-      (caught: unknown) => caught,
-    );
+    const error = await stageTask(store, id)
+      .then(() => undefined)
+      .catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(MimirError);
     expect((error as MimirError).code).toBe('validation');
     expect((error as MimirError).message).toContain('only an under_review task can be staged');

@@ -92,10 +92,10 @@ test('two builds defer updates per tab and preserve offline operation', async ({
     try {
       for (const prefix of ['api', 'trpc', '_serverFn', 'health']) {
         for (const path of [`/${prefix}`, `/${prefix}?probe=1`, `/${prefix}/probe`]) {
-          const outcome = await probe.goto(`${fixture.origin}${path}`).then(
-            (response) => response?.status(),
-            () => null,
-          );
+          const outcome = await probe
+            .goto(`${fixture.origin}${path}`)
+            .then((response) => response?.status())
+            .catch(() => null);
           expect(outcome, `offline server navigation ${path}`).not.toBe(200);
         }
       }

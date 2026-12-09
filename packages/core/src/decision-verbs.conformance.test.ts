@@ -305,10 +305,10 @@ describe.each(backends)('decision rules ($name)', (backend) => {
           };
           return apply(snapshot, w);
         });
-      const failure = await f.e.overturn({ id: d.id, option: 2 }).then(
-        () => undefined,
-        (error: unknown) => error,
-      );
+      const failure = await f.e
+        .overturn({ id: d.id, option: 2 })
+        .then(() => undefined)
+        .catch((error: unknown) => error);
       expect(String(failure)).toContain('injected annotation failure');
       expect(await f.e.getDecision({ id: d.id })).toEqual(d);
       expect((await f.store.export()).annotations).toEqual([]);

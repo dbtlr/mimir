@@ -51,17 +51,11 @@ export type AgentConsoleOptions = {
 };
 
 // Fails to compile when the runner gains a refusal reason the console does not read.
-const coversEveryRefusal: Exclude<RunRefusal['reason'], GroomRefusal['reason']> extends never
-  ? true
-  : false = true;
-void coversEveryRefusal;
-const coversEveryBriefRefusal: Exclude<
-  BriefRunRefusal['reason'],
-  BriefRefusal['reason']
-> extends never
-  ? true
-  : false = true;
-void coversEveryBriefRefusal;
+type AssertNever<T extends never> = T;
+type _CoversEveryRefusal = AssertNever<Exclude<RunRefusal['reason'], GroomRefusal['reason']>>;
+type _CoversEveryBriefRefusal = AssertNever<
+  Exclude<BriefRunRefusal['reason'], BriefRefusal['reason']>
+>;
 
 /**
  * What the outcome line of a run stopped from the console says after the

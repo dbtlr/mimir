@@ -363,10 +363,8 @@ describe('the read-only grant', () => {
       for (const write of ['annotate', 'groom', 'attach']) {
         grantCalls[write] = await context
           .grant(write, { content: 'x', id: task, ids: [task], state: 'groomed', title: 't' })
-          .then(
-            (answer) => answer.refused,
-            () => true,
-          );
+          .then((answer) => answer.refused)
+          .catch(() => true);
       }
       yield answered({ pieces: [], project: 'ENG' });
     });

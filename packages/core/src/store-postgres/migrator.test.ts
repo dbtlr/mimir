@@ -38,10 +38,9 @@ async function rejectionOf(action: Promise<unknown>): Promise<string> {
 }
 
 async function refusalOf(action: Promise<unknown>): Promise<MimirError> {
-  const error = await action.then(
-    () => new Error('expected a refusal'),
-    (reason: unknown) => reason,
-  );
+  const error = await action
+    .then(() => new Error('expected a refusal'))
+    .catch((reason: unknown) => reason);
   if (!(error instanceof MimirError)) {
     throw error instanceof Error ? error : new Error(String(error));
   }

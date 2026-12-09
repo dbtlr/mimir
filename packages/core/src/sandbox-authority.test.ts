@@ -19,7 +19,7 @@ function fixture() {
   const value = {
     containerId: 'a'.repeat(64),
     id: '12345678-1234-4234-8234-123456789012',
-    image: `postgres:18.6-alpine@sha256:${'b'.repeat(64)}`,
+    image: `postgres:18.7-alpine@sha256:${'b'.repeat(64)}`,
     paths,
     postgresUrl: `postgres://mimir_sandbox:${'c'.repeat(64)}@127.0.0.1:15432/mimir_sandbox`,
     root,

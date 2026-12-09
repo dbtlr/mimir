@@ -157,7 +157,7 @@ export function Walkthrough({
   useEffect(() => {
     heading.current?.focus();
     // When the screen changes, its new heading takes focus.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [screen]);
   const holdsFocus = useHoldFocus(heading, busy);
   const top = useRef<HTMLDivElement | null>(null);

@@ -12,7 +12,7 @@ import { hostPort, launchHost } from './host';
 import { InterruptedError, command, isolatedEnvironment, privateJson } from './process';
 
 export const POSTGRES_IMAGE =
-  'postgres:18.6-alpine@sha256:d3e1620b530c944afa6e887d22eb899824da68e19c52024bf98f5220c88a65b2';
+  'postgres:18.7-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411';
 const label = 'dev.mimir.sandbox';
 type Authority = DatabaseSandboxAuthority;
 
@@ -313,7 +313,9 @@ export class Sandbox {
       .object({
         dockerId: z.string().min(1),
         id: z.literal(id),
-        image: z.literal(POSTGRES_IMAGE),
+        // Any image: a sandbox from an earlier pin is still removed. Ownership rests on the
+        // directory, the daemon, and the container label, never on the image.
+        image: z.string(),
         version: z.literal(1),
       })
       .passthrough()

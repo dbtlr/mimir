@@ -12,7 +12,7 @@ authority. See [ADR 0031](../decisions/0031-installation-authority-and-disposabl
 
 ## Prerequisites
 
-Use Bun 1.4.4 from `.tool-versions` and a running Docker-compatible engine.
+Use Bun 1.4.5 from `.tool-versions` and a running Docker-compatible engine.
 Run `bun install --frozen-lockfile`. The sandbox CLI uses the pinned published Loom
 packages. It invokes Postgres tools inside the pinned Postgres container; a host `psql`
 installation is unnecessary.
@@ -81,7 +81,7 @@ docker build --tag mimir-host-check .
 docker network create mimir-check
 docker run --detach --name mimir-check-pg --network mimir-check \
   --env POSTGRES_PASSWORD=check --env POSTGRES_USER=mimir --env POSTGRES_DB=mimir \
-  postgres:18.6-alpine
+  postgres:18.7-alpine
 mkdir -p .dev/fixtures/large
 printf 'postgres://mimir:check@mimir-check-pg:5432/mimir\n' > .dev/fixtures/large/database-url
 ```

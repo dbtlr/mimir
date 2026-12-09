@@ -126,7 +126,7 @@ export function DecisionsWalkthrough({
       pruneDrafts(set, openIds);
     }
     // Once, when the set is fixed.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [fixed]);
 
   const live =
