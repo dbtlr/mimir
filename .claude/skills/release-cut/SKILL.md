@@ -51,9 +51,12 @@ On a branch:
 - Check every Migration section's **Validation** as the operator will run it.
   When the cycle holds several schema or transfer-version steps, each
   fragment names the version its own step reached, but an upgraded host
-  reports the release's last one: rewrite each to the final store schema
-  (the last entry in `packages/core/src/store-sql/migrations.ts`) and
-  transfer version (`STORE_EXPORT_SCHEMA_VERSION`). Run or read each named
+  reports the release's last one: rewrite each version an upgraded store or a
+  new export is checked for to the final store schema (the last entry in
+  `packages/core/src/store-sql/migrations.ts`) and transfer version
+  (`STORE_EXPORT_SCHEMA_VERSION`). Keep a version that names an older input
+  or a compatibility boundary, such as "an import of version 16 still
+  works". Run or read each named
   command and confirm that its default output shows what the step says to
   check, for example that it needs `-f json`, and that it runs where the
   reader runs it: a paired CLI has no local store, so a store check on the
