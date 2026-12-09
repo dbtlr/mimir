@@ -15,8 +15,8 @@ const MARKER = /^( {0,3})([-*+]|\d{1,9}[.)])( +|$)/u;
 const BREAK = /^ {0,3}([-*_])(?: *\1){2,} *$/u;
 /** An ATX heading. */
 const HEADING = /^ {0,3}#{1,6}(\s|$)/u;
-/** A fence that opens or closes a code block. */
-export const FENCE = /^ {0,3}(`{3,}|~{3,})/u;
+/** A fence that opens or closes a code block; a backtick fence's info string holds no backtick. */
+export const FENCE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/u;
 
 /**
  * Whether a line closes the code block a fence run opened: a fence of the same

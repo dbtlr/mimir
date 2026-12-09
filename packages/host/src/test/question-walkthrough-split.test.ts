@@ -118,6 +118,11 @@ test('a step’s heading is its first paragraph; what follows it is its detail',
     { detail: 'It did in the mock.', heading: 'Does the rail stay\nbeside the steps?' },
   );
   expect(stepHeading('One line?')).toStrictEqual({ detail: null, heading: 'One line?' });
+  // Inline code that starts a line is not a fence: a backtick fence's info string holds no backtick.
+  expect(stepHeading('Should we rename\n```foo``` to bar?')).toStrictEqual({
+    detail: null,
+    heading: 'Should we rename\n```foo``` to bar?',
+  });
   // A code block straight after the question goes whole to the detail, which renders it as Markdown.
   expect(stepHeading('Which shape?\n```ts\ntype A = 1\n```')).toStrictEqual({
     detail: '```ts\ntype A = 1\n```',
