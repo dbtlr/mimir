@@ -35,6 +35,8 @@ export type QuestionRead = {
   at: Instant | undefined;
   /** The read is fresh, or cannot be refreshed (failed, or paused offline), so the question may be fixed on it. */
   settled: boolean;
+  /** The read succeeded and is not stale, so what it lacks can be trusted to be gone. */
+  fresh: boolean;
   /** No read has landed and the last one failed. */
   failed: boolean;
   conn: Connectivity;
@@ -105,8 +107,10 @@ export function QuestionWalkthrough({
   // The question is fixed once, from a settled read, and split when it is.
   if (fixed === null && read.question !== undefined && read.settled) {
     if (read.question === null) {
-      // No question waits, so any draft is for a question that is gone.
-      removeQuestionDraft(task);
+      // No question waits, so any draft is for a question that is gone; only a fresh read says so.
+      if (read.fresh) {
+        removeQuestionDraft(task);
+      }
       setFixed('none');
     } else {
       const { steps, context } = splitQuestion(read.question);

@@ -82,6 +82,7 @@ export function QuestionWalkthroughDemo({
     at: ASKED,
     conn: { lastSync: SYNCED, offline: scenario === 'offline' },
     failed: false,
+    fresh: true,
     next: scenario === 'last' ? null : { count: 1, task: 'MMR-959' },
     question: live,
     settled: true,

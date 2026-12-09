@@ -60,6 +60,7 @@ export function TaskQuestions({ id }: { id: string }) {
     at: row?.task.updatedAt,
     conn: connectivity([review]),
     failed: report === undefined && review.isError,
+    fresh: review.isSuccess && !review.isStale,
     next: report === undefined ? null : nextQuestionOf(report, id),
     question,
     settled: !review.isStale || review.isError || review.isPaused,

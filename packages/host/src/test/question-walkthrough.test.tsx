@@ -191,6 +191,20 @@ describe('opening', () => {
     await heading(layer, 'Nothing waits on you here');
     expect(openQuestionDraft('MMR-7', NOTE)).toBeNull();
   });
+
+  it('keeps the draft when only a cached read, refetched and refused, says no question waits', async () => {
+    writeQuestionDraft('MMR-7', {
+      call: { filled: null, open: '', state: 'groomed' },
+      choices: [{ answer: 'Old.', choice: 'answer' }],
+      question: NOTE,
+    });
+    const qc = client();
+    qc.setQueryData(['review', browserTimeZone()], served([blocked('MMR-8')]), { updatedAt: 0 });
+    vi.mocked(review).mockRejectedValue(new Error('unreachable'));
+    const { layer } = await open(undefined, qc);
+    await heading(layer, 'Nothing waits on you here');
+    expect(openQuestionDraft('MMR-7', NOTE)).not.toBeNull();
+  });
 });
 
 describe('a question step', () => {
