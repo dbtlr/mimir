@@ -8,12 +8,17 @@ export const PushBrowserContext = createContext<PushBrowser | null>(null);
 
 let own: PushBrowser | undefined;
 
-/** This browser's adapter, created on first use so nothing reads the browser at import. */
+/** This browser's own adapter, created on first use so nothing reads the browser at import. */
+function ownPushBrowser(): PushBrowser {
+  own ??= createBrowserPushBrowser();
+  return own;
+}
+
+/** The supplied adapter, or this browser's own. */
 export function usePushBrowser(): PushBrowser {
   const supplied = useContext(PushBrowserContext);
   if (supplied !== null) {
     return supplied;
   }
-  own ??= createBrowserPushBrowser();
-  return own;
+  return ownPushBrowser();
 }

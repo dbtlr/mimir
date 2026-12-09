@@ -12,13 +12,13 @@
     "@mimir/contract": "workspace:*",
     "@mimir/helpers": "workspace:*",
     "@streamparser/json": "0.0.26",
-    "kysely": "0.29.7",
+    "kysely": "0.29.9",
     "mdast-util-from-markdown": "2.1.0",
     "pg": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.5.11",
+    "@electric-sql/pglite": "0.6.3",
     "@types/pg": "8.23.1"
   }
 }

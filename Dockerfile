@@ -1,5 +1,5 @@
 # The build output is platform-independent JavaScript, so build natively rather than under QEMU emulation.
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.4 AS build
+FROM --platform=$BUILDPLATFORM oven/bun:1.4.5 AS build
 WORKDIR /app
 COPY . .
 RUN bun install --frozen-lockfile
@@ -18,7 +18,7 @@ RUN bun build packages/host/src/admin/main.ts --target bun --outfile /app/script
 # SDK's own pin in packages/host/package.json, and each checksum is the binary's SHA-256 from that
 # SDK version's manifest.json ("claudeCodeVersion": "2.1.318"); agent-executable.test.ts keeps
 # these pins equal to the installed SDK. Fetching runs natively, so only the checksum names the arch.
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.4 AS claude-code
+FROM --platform=$BUILDPLATFORM oven/bun:1.4.5 AS claude-code
 ARG TARGETARCH
 ARG AGENT_SDK_VERSION=0.3.318
 WORKDIR /claude-code
@@ -35,7 +35,7 @@ RUN set -eu; \
     install -m 755 package/claude /claude-code/claude; \
     rm -rf package package.tgz
 
-FROM oven/bun:1.4.4 AS runtime
+FROM oven/bun:1.4.5 AS runtime
 WORKDIR /app
 # The host syncs project clones with git before agent runs (ADR 0041).
 RUN apt-get update \

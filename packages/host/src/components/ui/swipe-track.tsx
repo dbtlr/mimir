@@ -243,6 +243,6 @@ function jump(row: HTMLElement, place: () => void) {
   row.dataset.jump = '';
   place();
   // Reading layout commits the jump before the transition comes back.
-  void row.offsetWidth;
+  row.getBoundingClientRect();
   delete row.dataset.jump;
 }

@@ -143,6 +143,29 @@ const styleOptOuts: Record<string, 'off'> = {
 };
 
 /**
+ * The same kind of opt-out for tests. oxlint 1.97 added vitest's
+ * `padding-around-*` rules to `style`; they demand a blank line around every
+ * expect group and hook, which no test here follows (18,983 hits). The shared
+ * config enables the vitest plugin in its own test-file override, and oxlint
+ * applies an override's vitest rules only when that override declares the
+ * plugin, so this one names it too.
+ */
+const testStyleOptOuts: Override = {
+  files: ['**/*.test.ts', '**/*.test.tsx', '**/*.spec.ts', '**/*.spec.tsx'],
+  plugins: ['vitest'],
+  rules: {
+    'vitest/padding-around-after-all-blocks': 'off',
+    'vitest/padding-around-after-each-blocks': 'off',
+    'vitest/padding-around-all': 'off',
+    'vitest/padding-around-before-all-blocks': 'off',
+    'vitest/padding-around-before-each-blocks': 'off',
+    'vitest/padding-around-describe-blocks': 'off',
+    'vitest/padding-around-expect-groups': 'off',
+    'vitest/padding-around-test-blocks': 'off',
+  },
+};
+
+/**
  * Hand-rolled replacement for toolingConfig's `react` target (see header). Same
  * plugin bundle, but we own the severities: replicate the target's own opt-outs,
  * keep react correctness (rules-of-hooks etc.) live, and quarantine the noisy
@@ -251,6 +274,7 @@ const layerOverrides: Override[] = [
     },
   },
   uiLintOverride,
+  testStyleOptOuts,
 ];
 
 export default defineConfig({

@@ -8,6 +8,24 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: 'chore(deps)'
+    # Packages that only pass together arrive as one PR. oxlint and vitest stay on the exact
+    # versions vite-plus bundles; a lone oxlint bump fails the lint config load.
+    groups:
+      tanstack-query:
+        patterns:
+          - '@tanstack/query-*'
+          - '@tanstack/react-query*'
+      vite-plus-toolchain:
+        patterns:
+          - 'vite-plus'
+          - 'oxlint'
+          - 'vitest'
+      trpc:
+        patterns:
+          - '@trpc/*'
+      ui-sdk:
+        patterns:
+          - '@ui-sdk/*'
 
   # The GitHub Actions used by the workflows above.
   - package-ecosystem: 'github-actions'

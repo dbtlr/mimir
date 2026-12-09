@@ -26,12 +26,9 @@ const clientFor = (handler: (request: Request) => Promise<Response>) =>
 const live = () => clientFor(pairingHost(fixture.tokens, '0.26.0'));
 
 async function refusal(promise: Promise<unknown>): Promise<HostRequestError> {
-  const error: unknown = await promise.then(
-    () => {
-      throw new Error('expected a refusal');
-    },
-    (failure: unknown) => failure,
-  );
+  const error: unknown = await promise
+    .then(() => new Error('expected a refusal'))
+    .catch((failure: unknown) => failure);
   expect(error).toBeInstanceOf(HostRequestError);
   expect(error).toBeInstanceOf(MimirError);
   if (!(error instanceof HostRequestError)) {

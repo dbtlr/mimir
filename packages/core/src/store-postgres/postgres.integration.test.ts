@@ -649,10 +649,9 @@ for (const verb of ['land', 'abandon'] as const) {
               ? engine.deliveryLand({ id: delivery.id })
               : engine.deliveryAbandon({ id: delivery.id, reason: 'reset' });
           // Attach a rejection handler before the overlapping write can finish.
-          const outcome = operation.then(
-            (value) => ({ value }),
-            (error) => ({ error }),
-          );
+          const outcome = operation
+            .then((value) => ({ value }))
+            .catch((error: unknown) => ({ error }));
           await inside;
           const task = tasks[1];
           if (task === undefined) {

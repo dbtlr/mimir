@@ -393,18 +393,9 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
     ]);
     for (let attempt = 0; attempt < 100; attempt++) {
       if (
-        await docker([
-          'exec',
-          postgres,
-          'pg_isready',
-          '-h',
-          '127.0.0.1',
-          '-U',
-          'mimir_sandbox',
-        ]).then(
-          () => true,
-          () => false,
-        )
+        await docker(['exec', postgres, 'pg_isready', '-h', '127.0.0.1', '-U', 'mimir_sandbox'])
+          .then(() => true)
+          .catch(() => false)
       ) {
         break;
       }

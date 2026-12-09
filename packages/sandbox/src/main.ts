@@ -8,9 +8,9 @@ import { hostPort } from './host';
 import { HARNESSES, SkillEval } from './skill-eval';
 import { Sandbox } from './workflow';
 
-if (Bun.version !== '1.4.4') {
+if (Bun.version !== '1.4.5') {
   process.stderr.write(
-    'Sandbox tooling requires Bun 1.4.4. Run mise install and use the workspace runtime.\n',
+    'Sandbox tooling requires Bun 1.4.5. Run mise install and use the workspace runtime.\n',
   );
   process.exit(1);
 }

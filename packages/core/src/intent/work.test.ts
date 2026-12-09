@@ -98,8 +98,7 @@ test('now lists in_progress tasks with started time, latest note, and agent cont
   await startTask(store, t, { branch: 'feat/x', harness: 'claude', host: 'box' });
   await annotate(store, t, 'first note');
   await annotate(store, t, 'second note');
-  const idle = await task(phaseA, 'idle');
-  void idle;
+  await task(phaseA, 'idle');
 
   const report = await page('MMR');
   expect(report.now).toHaveLength(1);
