@@ -3788,13 +3788,17 @@ A phone reads a brief one piece to a screen.
   while the project's latest brief has pieces and is unread. It carries
   the word "unread" for assistive technology.
 - **The read mark** (2026-12-09, MMR-906): the console has shown the
-  operator a brief's pieces (ADR 0048) once the first piece's claim is
-  wholly in view: inside the scroller's visible area and, on a phone,
-  clear of the paged reader's pinned bar. This holds on the tab and on the
-  brief's own page, at every width. Rendering the pieces below the fold
-  does not mark the brief. Once shown, a brief stays shown for that page,
-  so a brief shown offline is marked when the page is back online, and the
-  mark is sent once for the brief's id.
+  operator a brief's pieces (ADR 0048) once a piece's claim is wholly in
+  view: inside the scroller's visible area and, on a phone, clear of the
+  paged reader's pinned bar. A claim taller than that area counts once it
+  fills it. Any piece counts: on a phone the piece on screen, from 768 any
+  piece in the column. This holds on the tab and on the brief's own page.
+  Rendering the pieces below the fold does not mark the brief. The mark is
+  sent while a claim is in view and the page is online. While the page is
+  offline nothing is sent and nothing waits (ADR 0013 §5); a claim still in
+  view when the page is back online is shown online, so the mark is sent
+  then. The mark is sent once for the brief's id, and a failed mark is sent
+  once more on a later render, never in a loop.
 
 ### Considered and rejected
 
