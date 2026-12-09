@@ -5,6 +5,7 @@ import {
   DELIVERY_LIFECYCLE_VALUES,
   DELIVERY_MEMBER_EVENT_VALUES,
   FIELD_FACTS,
+  commaInTagRefusal,
 } from '@mimir/contract';
 import { isMember } from '@mimir/helpers';
 
@@ -384,6 +385,9 @@ function assertReferences(document: StoreExport): void {
     }
   }
   for (const row of document.tags) {
+    if (row.tag.includes(',')) {
+      faults.push(`tag on ${row.entity_id}: ${commaInTagRefusal(row.tag)}`);
+    }
     if (row.entity_type === 'node') {
       nodeRef(row.entity_id, 'tag.entity_id');
     } else if (row.entity_type === 'project') {
@@ -392,6 +396,11 @@ function assertReferences(document: StoreExport): void {
       faults.push(
         `tag ${row.entity_id}.entity_type must be node or project; artifact tags belong on the artifact`,
       );
+    }
+  }
+  for (const artifact of document.artifacts) {
+    for (const tag of artifact.tags.filter((t) => t.includes(','))) {
+      faults.push(`artifact ${renderArtifactRef(artifact)} tag: ${commaInTagRefusal(tag)}`);
     }
   }
   const sections = new Set<string>();

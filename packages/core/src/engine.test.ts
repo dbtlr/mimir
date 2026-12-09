@@ -363,3 +363,22 @@ test('clearing a present-but-empty direction removes the section and stamps upda
     expect((await w.readNextSection('node', phase.id)).present).toBe(false);
   });
 });
+
+test('every write that sets tags refuses a comma in a tag as one validation error (MMR-951)', async () => {
+  const refusals = [
+    engine.tag({ ids: [id], tags: ['ok', 'a,b'] }),
+    engine.create({ parent: id, tags: ['a,b'], title: 'Child', type: 'task' }),
+    engine.create({ key: 'TGS', name: 'Tags', tags: ['a,b'], type: 'project' }),
+    engine.create({ parent: 'ENG', tags: ['a,b'], title: 'Init', type: 'initiative' }),
+    engine.attach({ content: 'body', tags: ['a,b'], title: 'Note' }),
+    engine.seedPromote({ id: 'ENG-s1', tags: ['a,b'] }),
+    engine.scratchFreeze({ id: 'ENG-p1', summary: 's', tags: ['a,b'] } as never),
+  ];
+  for (const refusal of refusals) {
+    const error = await errorOf(refusal);
+    expect(error.code).toBe('validation');
+    expect(error.message).toContain('a,b');
+    expect(error.message).toContain('comma');
+  }
+  expect((await getNode(fixture.store, id)).tags ?? []).not.toContain('a,b');
+});

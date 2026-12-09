@@ -8,6 +8,7 @@ export * from './fields';
 export * from './ops';
 export * from './query';
 export * from './seed-lane';
+export * from './tag';
 export type * from './wire';
 export * from './engine';
 export * from './errors';

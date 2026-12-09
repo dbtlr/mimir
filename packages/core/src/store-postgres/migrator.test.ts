@@ -92,6 +92,7 @@ test('an upgrade names the migrations it applied and lands the current version',
         '0025_brief_foundation',
         '0026_brief_store',
         '0027_brief_schedule',
+        '0028_split_comma_tags',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -275,6 +276,7 @@ test('0013_runs upgrades a version-12 store: an empty runs table that admits one
         '0025_brief_foundation',
         '0026_brief_store',
         '0027_brief_schedule',
+        '0028_split_comma_tags',
       ],
       from: 12,
       to: SCHEMA_VERSION,
@@ -512,6 +514,7 @@ test('0014_task_staged upgrades a version-13 store: nodes survive, staged is adm
         '0025_brief_foundation',
         '0026_brief_store',
         '0027_brief_schedule',
+        '0028_split_comma_tags',
       ],
       from: 13,
       to: SCHEMA_VERSION,
@@ -523,6 +526,64 @@ test('0014_task_staged upgrades a version-13 store: nodes survive, staged is adm
     expect(await rejectionOf(sql`update node set lifecycle = 'merged'`.execute(db))).toContain(
       'check constraint',
     );
+  } finally {
+    await db.destroy();
+  }
+});
+
+test('0028_split_comma_tags splits a comma tag into trimmed, non-empty, de-duplicated tags on every entity kind', async () => {
+  const db = await freshDb();
+  try {
+    for (const statement of [
+      ...initStatements,
+      ...groomingStatements,
+      ...blockOwnerStatements,
+      ...seedParkedStatements,
+      ...projectPinnedStatements,
+      ...projectRemoteStatements,
+      ...taskQueuedStatements,
+      ...mainWorkerStatements,
+      ...deviceTokensStatements,
+      ...pairingRequestsStatements,
+      ...terminalHoldStatements,
+      ...hostSecretsStatements,
+      ...runsStatements,
+    ]) {
+      await sql.raw(statement).execute(db);
+    }
+    await sql`insert into schema_version (version, applied_at) values (1, 't'), (2, 't'), (3, 't'), (4, 't'), (5, 't'), (6, 't'), (7, 't'), (8, 't'), (9, 't'), (10, 't'), (11, 't'), (12, 't'), (13, 't')`.execute(
+      db,
+    );
+    await sql
+      .raw(
+        `INSERT INTO tag (entity_type, entity_id, tag) VALUES
+       ('node', 'MMR-1', 'a,b'), ('node', 'MMR-1', ' a '), ('node', 'MMR-2', 'x, ,y,,'), ('node', 'MMR-2', 'plain'),
+       ('project', 'MMR', 'p,q'), ('artifact', 'MMR-a1', 'u,v,u'), ('node', 'MMR-3', 'keep')`,
+      )
+      .execute(db);
+
+    await upgradeSchema(db);
+
+    const rows = (
+      await sql<{
+        entity_type: string;
+        entity_id: string;
+        tag: string;
+      }>`select * from tag order by entity_type, entity_id, tag collate "C"`.execute(db)
+    ).rows;
+    expect(rows.map((r) => [r.entity_type, r.entity_id, r.tag])).toEqual([
+      ['artifact', 'MMR-a1', 'u'],
+      ['artifact', 'MMR-a1', 'v'],
+      ['node', 'MMR-1', ' a '],
+      ['node', 'MMR-1', 'a'],
+      ['node', 'MMR-1', 'b'],
+      ['node', 'MMR-2', 'plain'],
+      ['node', 'MMR-2', 'x'],
+      ['node', 'MMR-2', 'y'],
+      ['node', 'MMR-3', 'keep'],
+      ['project', 'MMR', 'p'],
+      ['project', 'MMR', 'q'],
+    ]);
   } finally {
     await db.destroy();
   }
