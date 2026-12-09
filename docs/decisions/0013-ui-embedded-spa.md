@@ -1772,7 +1772,11 @@ holds its look and the shapes it adds.
   page, by the id of the brief shown (ADR 0048), so a brief saved after the
   page loaded stays unread until the operator opens it. A brief with no pieces, or one that did not
   load, is never marked. While the page is offline (§5) the mark is not
-  sent, and nothing waits to send it. While the latest brief has pieces and
+  sent, and nothing waits to send it. (2026-12-09, MMR-906: the pieces are
+  shown once a piece's claim is wholly in view, by ADR 0019's MMR-868
+  refinement. A claim still in view when the page comes back online is
+  shown online and marks the brief then; that is no queued write, and a
+  brief left while offline stays unread.) While the latest brief has pieces and
   is unread, the _Brief_ tab carries a dot on every tab of the project's
   page.
 - **The switch writes `briefed` on the project** as soon as it flips.

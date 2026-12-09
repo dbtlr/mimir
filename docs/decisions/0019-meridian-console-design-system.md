@@ -3756,8 +3756,18 @@ A phone reads a brief one piece to a screen.
   end, and a control the page scrolls to, such as a citation focused from
   the keyboard, stops above it with its ring. An arrow at an end is `aria-disabled` with the deck's end look, so
   focus never drops.
+- **The bar belongs to the reader** (2026-12-09, MMR-906): it pins to the
+  scroller's bottom once the reader's top is in view, at every viewport
+  height, a phone in landscape included. While the project's header keeps
+  the reader below the fold, as on a short landscape load, the bar is below
+  the fold with it, so it never covers the header's actions or the tabs,
+  and never offers to turn a piece that is not on screen.
 - **Turning a piece** shows the next one at the top of the reader, scrolling
-  the page up to the meta row when it had passed it.
+  the page toward the meta row: to the top of the scroller, or as near as
+  the page's end allows, which still shows the piece from its start
+  (2026-12-09, MMR-906: on every turn, not only when it had passed above,
+  since in a short view the meta row can be in view while the piece under
+  it is under the bar).
 - **On a phone the strip follows the last piece.**
 
 ### The brief's states
@@ -3784,6 +3794,18 @@ A phone reads a brief one piece to a screen.
 - **The tab's unread dot** is a 7 `accent` dot 6 after the tab's label,
   while the project's latest brief has pieces and is unread. It carries
   the word "unread" for assistive technology.
+- **The read mark** (2026-12-09, MMR-906): the console has shown the
+  operator a brief's pieces (ADR 0048) once a piece's claim is wholly in
+  view: inside the scroller's visible area and, on a phone, clear of the
+  paged reader's pinned bar. A claim taller than that area counts once it
+  fills it. Any piece counts: on a phone the piece on screen, from 768 any
+  piece in the column. This holds on the tab and on the brief's own page.
+  Rendering the pieces below the fold does not mark the brief. The mark is
+  sent while a claim is in view and the page is online. While the page is
+  offline nothing is sent and nothing waits (ADR 0013 §5); a claim still in
+  view when the page is back online is shown online, so the mark is sent
+  then. The mark is sent once for the brief's id, and a failed mark is sent
+  once more on a later render, never in a loop.
 
 ### Considered and rejected
 

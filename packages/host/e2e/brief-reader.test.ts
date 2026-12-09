@@ -448,3 +448,117 @@ test.describe('Refresh in the tab’s header (MMR-871)', () => {
     });
   }
 });
+
+/** The ids of the read marks the tab sent (the harness's `briefMarks`). */
+const marks = (page: Page) =>
+  page.evaluate(() => (globalThis as { briefMarks?: string[] }).briefMarks ?? []);
+const claim = (page: Page) => page.getByRole('heading', { level: 3 }).first();
+
+/** Opens the four-piece brief unread, so the tab marks it once a claim is in view. */
+async function openUnread(page: Page, viewport: { width: number; height: number }) {
+  await page.setViewportSize(viewport);
+  await page.goto(`${harness.origin}?form=brief&brief=four&unread`);
+  await expect(claim(page)).toBeAttached();
+}
+
+test.describe('the read mark waits for a claim to be in view (MMR-906)', () => {
+  // The harness has no host, so each mark fails and the tab sends it once more.
+  const MARKED = [['MMR-b2'], ['MMR-b2', 'MMR-b2']];
+
+  test('a phone too short to show the first claim leaves the brief unread until a scroll shows it', async ({
+    page,
+  }) => {
+    await openUnread(page, { height: 300, width: 390 });
+    await expect(claim(page)).not.toBeInViewport({ ratio: 1 });
+    // A beat for an effect that would mark on render.
+    await page.waitForTimeout(400);
+    expect(await marks(page)).toStrictEqual([]);
+
+    await scroller(page).hover();
+    await expect
+      .poll(async () => {
+        await page.mouse.wheel(0, 60);
+        return (await marks(page)).length > 0;
+      })
+      .toBe(true);
+    expect(MARKED).toContainEqual(await marks(page));
+  });
+
+  test('a first claim in view on load marks the brief once, on a phone and from 768', async ({
+    page,
+  }) => {
+    for (const viewport of [PHONE, DESKTOP]) {
+      await openUnread(page, viewport);
+      await expect(claim(page)).toBeInViewport({ ratio: 1 });
+      await expect.poll(async () => (await marks(page)).length).toBeGreaterThan(0);
+      expect(MARKED).toContainEqual(await marks(page));
+    }
+  });
+});
+
+/** A wheel step on every poll, without the poll's backoff. */
+const STEPPED = { intervals: [50], timeout: 10_000 };
+
+/** Opens the brief under a stand-in for the project page's header, as on the real page. */
+const openUnderHeader = (page: Page, viewport: { width: number; height: number }) =>
+  openBrief(page, viewport, 'four&header');
+
+test.describe('the paged reader’s bar under the project header (MMR-906)', () => {
+  for (const viewport of [
+    { height: 375, width: 667 },
+    { height: 320, width: 568 },
+  ]) {
+    test(`at ${String(viewport.width)}x${String(viewport.height)} stays below the fold with the reader, then pins once the reader is in view`, async ({
+      page,
+    }) => {
+      await openUnderHeader(page, viewport);
+      const main = scroller(page);
+      // On load the header fills the view: the reader and its bar are both below it.
+      expect((await box(bar(page))).top).toBeGreaterThanOrEqual((await box(main)).bottom);
+      await expect(page.getByText(/^1 of 4$/)).not.toBeInViewport();
+
+      // Scrolled until the reader's meta row reaches the top, the bar rests on the bottom.
+      await main.hover();
+      await expect
+        .poll(async () => {
+          await page.mouse.wheel(0, 40);
+          return (await box(page.getByText(/^1 of 4$/))).top <= (await box(main)).top + 16;
+        }, STEPPED)
+        .toBe(true);
+      expect((await box(bar(page))).bottom).toBe((await box(main)).bottom);
+      await expect(page.getByRole('button', { name: 'Next piece' })).toBeInViewport({ ratio: 1 });
+
+      await scrollToEnd(page);
+      expect((await box(bar(page))).bottom).toBe((await box(main)).bottom);
+    });
+  }
+
+  test('at 390x844 the reader is in view on load, and its bar rests on the bottom', async ({
+    page,
+  }) => {
+    await openUnderHeader(page, { height: 844, width: 390 });
+    expect((await box(bar(page))).bottom).toBe((await box(scroller(page))).bottom);
+  });
+
+  test('Next pressed as soon as it scrolls into view shows the turned piece', async ({ page }) => {
+    await openUnderHeader(page, { height: 375, width: 667 });
+    const next = page.getByRole('button', { name: 'Next piece' });
+    await scroller(page).hover();
+    // The first rest at which Next is whole: the bar is still held at the reader's top.
+    await expect
+      .poll(async () => {
+        await page.mouse.wheel(0, 20);
+        const shown = await next.boundingBox();
+        const main = await box(scroller(page));
+        return shown !== null && shown.y >= main.top && shown.y + shown.height <= main.bottom;
+      }, STEPPED)
+      .toBe(true);
+
+    await next.click();
+
+    await expect(page.getByText(/^2 of 4$/)).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('heading', { level: 3, name: /^Piece 2/ })).toBeInViewport({
+      ratio: 1,
+    });
+  });
+});

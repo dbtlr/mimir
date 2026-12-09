@@ -21,6 +21,7 @@ import { updateProject } from '../api/fns/shell';
 import { launchPieceT3 } from '../api/fns/t3';
 import { toast } from '../components/patterns/notice';
 import { BriefTab } from '../components/project-brief';
+import { claimShown } from '../lib/brief-shown';
 import type { CitedRecord } from '../lib/cited-records';
 import { consoleRoutes } from '../router';
 import { engineSeed } from './browse-fixtures';
@@ -40,6 +41,9 @@ vi.mock('../api/fns/nodes');
 vi.mock('../api/fns/shell');
 vi.mock('../api/fns/t3');
 vi.mock('../api/fns/views');
+// jsdom has no layout, so a claim is in view unless a case says it is not
+// (the geometry is proved in src/test/brief-shown.test.ts and e2e/brief-reader.test.ts).
+vi.mock('../lib/brief-shown', () => ({ claimShown: vi.fn(() => true) }));
 
 /*
  * A project's Brief tab (ADR 0019 and ADR 0013, MMR-868 refinements): each
@@ -155,7 +159,10 @@ async function renderTab(
   options: { briefed?: boolean; offline?: boolean; client?: QueryClient } = {},
 ) {
   return renderInRouter(
-    <BriefTab project={projectNode(options.briefed ?? true)} offline={options.offline ?? false} />,
+    // The record column's scroller, which the read mark watches.
+    <main>
+      <BriefTab project={projectNode(options.briefed ?? true)} offline={options.offline ?? false} />
+    </main>,
     options.client ?? quietClient(),
   );
 }
@@ -198,6 +205,7 @@ const refreshButton = () => screen.findByRole('button', { name: 'Refresh' });
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2026-12-04T14:00:00.000Z'), toFake: ['Date'] });
+  vi.mocked(claimShown).mockReturnValue(true);
   // Agent runs are not set up unless a case serves its own run read.
   vi.mocked(briefRun).mockResolvedValue({ state: 'unconfigured' });
   serveViews();
@@ -410,6 +418,24 @@ describe('the Brief tab on a desktop (MMR-868)', () => {
   it('marks the brief read by its own id once its pieces show', async () => {
     serveBrief(brief());
     await renderTab();
+
+    await waitFor(() => {
+      expect(markBriefRead).toHaveBeenCalledWith({ data: { id: 'MMR-b2' } });
+    });
+    expect(markBriefRead).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks nothing while no claim is in view, and marks the brief once a scroll shows one (MMR-906)', async () => {
+    vi.mocked(claimShown).mockReturnValue(false);
+    serveBrief(brief());
+    const { container } = await renderTab();
+
+    await screen.findByRole('heading', { level: 3, name: 'The export runs out of memory' });
+    await screen.findByText(/^Since Thursday's brief:/);
+    expect(markBriefRead).not.toHaveBeenCalled();
+
+    vi.mocked(claimShown).mockReturnValue(true);
+    container.querySelector('main')?.dispatchEvent(new Event('scroll'));
 
     await waitFor(() => {
       expect(markBriefRead).toHaveBeenCalledWith({ data: { id: 'MMR-b2' } });

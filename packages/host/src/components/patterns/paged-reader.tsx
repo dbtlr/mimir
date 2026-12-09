@@ -103,8 +103,11 @@ function useBarHeight(
 
 /**
  * The reader. A single page shows no position, segmented bar, or bottom bar,
- * since there is nothing to turn. Turning to a page whose top has scrolled
- * out of view brings the meta row back to the top of the scroller.
+ * since there is nothing to turn. Turning scrolls the meta row to the top of
+ * the scroller, or as near as the page's end allows, so the turned page reads
+ * from its start. The bar is sticky
+ * inside the reader, so it pins once the reader's top is in view and is below
+ * the fold with it before.
  *
  * It sits at the end of a record column (`RecordColumn`): the bar bleeds to
  * the column's 14 phone gutter and over its 40 bottom padding, so it rests
@@ -146,14 +149,9 @@ export function PagedReader({
       return;
     }
     shownIndex.current = index;
-    const node = top.current;
-    const scroller = node?.closest('main');
-    if (node === null || node === undefined || scroller === null || scroller === undefined) {
-      return;
-    }
-    if (node.getBoundingClientRect().top < scroller.getBoundingClientRect().top) {
-      node.scrollIntoView({ block: 'start' });
-    }
+    // Every turn, not only one whose top has passed above: in a short view the
+    // meta row can be in view while the piece under it is hidden by the bar (MMR-906).
+    top.current?.scrollIntoView({ block: 'start' });
   }, [index]);
   return (
     <div ref={reader} data-slot="paged-reader" className="flex flex-col">
