@@ -61,10 +61,9 @@ mimir store import board.json --apply
 
 The import reads the document as a stream, from the file or from stdin, and
 never holds its text whole. It keeps the board's records in memory without
-their artifact bodies, and copies each body into a temporary table in the
-target as it arrives. Its memory therefore grows with the number of records
-and their prose, not with artifact bytes, and holds one artifact body at a
-time.
+their artifact bodies, and copies the bodies into a temporary table in the
+target as each read of the input completes them. Its memory therefore grows
+with the number of records and their prose, not with artifact bytes.
 
 Both backends validate the complete transfer document before writing to the target.
 Malformed records, unsupported enum values, inconsistent identities, missing

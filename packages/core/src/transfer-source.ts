@@ -10,14 +10,16 @@ import type { Store } from './store';
 /**
  * The transfer document read as a stream (MMR-953). A store import reads its
  * document from a file or a pipe chunk by chunk, and never holds the whole
- * text, the whole parsed document, or more than one artifact body at once.
+ * text or the artifact bodies of the whole document.
  *
- * Artifact bodies are most of a board's bytes, so the reader hands each body
- * to a stager as it arrives and keeps the rest of the document in memory for
- * validation. The import's memory therefore grows with the board without its
- * artifact bodies. The document's keys are in canonical order, so `artifacts`
- * arrives first and `schema_version` near the end: nothing about the document
- * is decided until the whole of it has been read.
+ * Artifact bodies are most of a board's bytes, so the reader hands the bodies
+ * one chunk completes to a stager, in one batch, and keeps the rest of the
+ * document in memory for validation. The import's memory therefore grows with
+ * the board without its artifact bodies, plus the bodies of one chunk and the
+ * one still arriving. The document's keys are in canonical order, so
+ * `artifacts` arrives second, before `nodes` and `projects`, and
+ * `schema_version` near the end: nothing about the document is decided until
+ * the whole of it has been read.
  */
 
 /** A transfer document as the bytes a file or a pipe delivers, chunk by chunk. */

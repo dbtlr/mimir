@@ -82,7 +82,7 @@ import { loadWorkingSet } from './working-set';
  * in memory. Validation then runs on the document without its bodies, before
  * anything reaches the real tables, and the artifacts are written from the
  * staged bodies inside the database. So the import's memory follows the board
- * without its artifact bodies, and at most one body is held at a time. Because
+ * without its artifact bodies, plus the bodies one read chunk completes. Because
  * the transaction consumes the stream, it cannot be replayed: a Postgres
  * serialization failure refuses the import, to be run again, rather than
  * retrying it.
