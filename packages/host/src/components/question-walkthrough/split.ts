@@ -112,7 +112,11 @@ export function splitQuestion(note: string): SplitQuestion {
       const indent = indentOf(line);
       // An indented line continues the item, across blank lines: more text, or a nested list.
       if (indent >= open.column) {
-        open.lines.push(...Array.from({ length: open.blanks }, () => ''), line.slice(open.column));
+        // A loop, not a spread: a pasted run of blank lines can outgrow a call's argument limit.
+        for (let blank = 0; blank < open.blanks; blank += 1) {
+          open.lines.push('');
+        }
+        open.lines.push(line.slice(open.column));
         open.blanks = 0;
         continue;
       }

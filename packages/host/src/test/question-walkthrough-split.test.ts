@@ -100,6 +100,11 @@ describe('a question note splits into steps and context', () => {
     });
   });
 
+  it('a long run of blank lines inside an item does not throw', () => {
+    const note = `1. First?\n${'\n'.repeat(1_000_000)}   more of it\n2. Second?`;
+    expect(splitQuestion(note).steps).toHaveLength(2);
+  });
+
   it('only a fence of the same kind and at least the same length closes a code block', () => {
     const note = 'Before:\n\n````md\n~~~\n- not a step\n```\n- still code\n````\n\n1. Real?';
     expect(splitQuestion(note)).toStrictEqual({
