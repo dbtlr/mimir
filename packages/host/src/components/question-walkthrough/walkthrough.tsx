@@ -140,7 +140,7 @@ export function QuestionWalkthrough({
       writeQuestionDraft(task, { call, choices: [...choices], question: fixed.question });
     }
     // Only the operator's choices move the draft.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [choices, call]);
 
   /**
