@@ -10,7 +10,7 @@ import { MimirUsageError } from '../failures';
 import { splitCsv } from '../node-input';
 import { asciiOption, writeHints } from '../options';
 import type { Ports } from '../ports';
-import { okLine, presentationOf } from '../render/presentation';
+import { presentationOf } from '../render/presentation';
 import { noticeViews } from '../render/writes';
 import type { Notice } from '../render/writes';
 
@@ -67,10 +67,8 @@ function taggingCommand(ports: Ports, tagging: Tagging) {
       await out.results({
         ids: ids.join('\n'),
         json: { [tagging.done]: { ids, tags } },
-        line: okLine(
-          presentationOf(host, options.ascii),
-          `${tagging.done} ${ids.join(', ')}: ${tags.join(', ')}`,
-        ),
+        line: `${tagging.done} ${ids.join(', ')}: ${tags.join(', ')}`,
+        presentation: presentationOf(host, options.ascii),
       });
     });
 }

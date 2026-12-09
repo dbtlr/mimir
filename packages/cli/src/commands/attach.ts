@@ -11,7 +11,7 @@ import { MimirUsageError } from '../failures';
 import { contentText, splitCsv, withListHint } from '../node-input';
 import { asciiOption, tagOption, text, writeHints } from '../options';
 import type { Ports } from '../ports';
-import { okLine, presentationOf } from '../render/presentation';
+import { presentationOf } from '../render/presentation';
 import { noticeViews } from '../render/writes';
 import type { Notice } from '../render/writes';
 
@@ -107,7 +107,8 @@ export function attachCommand(ports: Ports) {
       await out.results({
         ids: id,
         json: { artifact: { id } },
-        line: okLine(presentationOf(host, options.ascii), `attached artifact ${id}`),
+        line: `attached artifact ${id}`,
+        presentation: presentationOf(host, options.ascii),
       });
     });
 }

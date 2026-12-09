@@ -9,7 +9,7 @@ import type { AnnotationView, NodeView, SetResult, StatusWord } from '@mimir/con
 import { formatInstant } from '@mimir/helpers';
 
 import { itemCounts, itemsExpanded } from './checklist';
-import { arrow, bold, color, countLine, dimmed } from './presentation';
+import { arrow, bold, color, countLine, dimmed, oneLine } from './presentation';
 import type { Presentation } from './presentation';
 
 type StatusStyle = { icon: string; ascii: string; color: number };
@@ -55,14 +55,14 @@ export function taskRows(items: readonly NodeView[], p: Presentation): string[] 
   const groomW = Math.max(...items.map((n) => groomingCell(n).length));
   return items.map((n) => {
     const grooming = groomW === 0 ? '' : `${groomingCell(n).padEnd(groomW)}   `;
-    const head = `${n.id.padEnd(idW)}   ${statusCell(n.status, stW, p.plain)}   ${(n.priority ?? '').padEnd(2)}   ${grooming}${(n.parent ?? '').padEnd(parentW)}   ${n.title}`;
+    const head = `${n.id.padEnd(idW)}   ${statusCell(n.status, stW, p.plain)}   ${(n.priority ?? '').padEnd(2)}   ${grooming}${(n.parent ?? '').padEnd(parentW)}   ${oneLine(n.title)}`;
     // One line, whatever a parent's title holds: a newline or tab in it would
-    // start a stray row, so runs of whitespace collapse as a lede's do.
-    const tally = tallyPairs(n, p.plain)
-      .map(([label, value]) => `${label} ${value}`)
-      .join(' · ')
-      .replaceAll(/\s+/gu, ' ')
-      .trim();
+    // start a stray row, as it would in the row's own title.
+    const tally = oneLine(
+      tallyPairs(n, p.plain)
+        .map(([label, value]) => `${label} ${value}`)
+        .join(' · '),
+    );
     const under = [n.lede == null || n.lede === '' ? '' : n.lede, tally].filter((u) => u !== '');
     return under.length === 0
       ? head

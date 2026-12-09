@@ -16,14 +16,14 @@ import { recordViews } from './views';
 /** A written record, its note, and how the views render it. */
 export type NodeEcho = {
   node: NodeView;
-  /** The note above the styled views, already glyphed; absent for none. */
+  /** The note above the styled views, glyphed when they render; absent for none. */
   note: string | undefined;
   presentation: Presentation;
   wire: Record<string, unknown>;
 };
 
 const withNote = (echo: Readonly<NodeEcho>, body: string): string =>
-  echo.note === undefined ? body : `${echo.note}\n${body}`;
+  echo.note === undefined ? body : `${okLine(echo.presentation, echo.note)}\n${body}`;
 
 /** A written record's `records` text, under its note. */
 export const nodeEchoRecords = (echo: Readonly<NodeEcho>): string =>
@@ -61,7 +61,7 @@ export function nodeEcho(
   const node = intentEncoders.node.parse(written);
   return {
     node,
-    note: note === undefined ? undefined : okLine(presentation, note(node.id)),
+    note: note?.(node.id),
     presentation,
     wire: ports.wire.node(node),
   };
@@ -73,8 +73,9 @@ export type Notice = {
   ids: string;
   /** The object `json` and `jsonl` print on one line. */
   json: Record<string, unknown>;
-  /** What the styled views print. */
+  /** What the styled views print, after the success glyph. */
   line: string;
+  presentation: Presentation;
 };
 
 /** The views of a notice; the default is `records`. */
@@ -82,5 +83,5 @@ export const noticeViews = recordViews<Notice>({
   compact: true,
   ids: (notice) => notice.ids,
   json: (notice) => notice.json,
-  records: (notice) => notice.line,
+  records: (notice) => okLine(notice.presentation, notice.line),
 });

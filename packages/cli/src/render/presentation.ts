@@ -99,3 +99,12 @@ export function pad(text: string, cells: number, width: Measure): string {
 export function countLine(n: number, unit: string): string {
   return `${String(n)} ${unit}${n === 1 ? '' : 's'}`;
 }
+
+/**
+ * `text` on one line, for a cell in a table row: runs of whitespace, newlines
+ * and tabs among them, collapse to one space, so a title can never start a
+ * stray row. `records` keeps a value's own lines.
+ */
+export function oneLine(text: string): string {
+  return text.replaceAll(/\s+/gu, ' ').trim();
+}

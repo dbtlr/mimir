@@ -1,7 +1,8 @@
 /**
- * Helpers that build Loom views. A text view escapes its text from Loom's
- * markup, because the text is data, and keeps the old CLI's newline rule: one
- * newline, unless the text already ends with one. The JSON views are Loom's
+ * Helpers that build Loom views. A text view renders its data with every
+ * stored control character in visible form (MMR-950, see `./controls`),
+ * escapes its text from Loom's markup, because the text is data, and keeps the
+ * old CLI's newline rule: one newline, unless the text already ends with one. The JSON views are Loom's
  * own `json` and `jsonl` over a data projection, so encoding and control
  * escaping are Loom's; only text that is already a JSON document escapes its
  * own controls.
@@ -9,21 +10,27 @@
 import type { View, ViewContext } from '@loomcli/core';
 import { json, jsonl } from '@loomcli/plugins/format';
 
+import { visibleData } from './controls';
+
 /** `text` with the one trailing newline the old CLI's writer added. */
 export function withNewline(text: string): string {
   return text.endsWith('\n') ? text : `${text}\n`;
 }
 
 /**
- * A view over text: styled text keeps raw SGR codes, which Loom's rendering
- * policy governs. `text` reads the view context for its destination's facts,
- * such as how many terminal cells a string takes.
+ * A view over text. `text` reads the data with every string in it through the
+ * visible escape, so a control character stored in a title or body prints as
+ * text and only the view's own styling reaches the terminal: styled text keeps
+ * raw SGR codes, which Loom's rendering policy governs. Styling therefore
+ * happens in `text`, never in the data. `text` reads the view context for its
+ * destination's facts, such as how many terminal cells a string takes.
  */
 export function textView<Data>(
   text: (data: Readonly<Data>, context: ViewContext) => string,
 ): View<Data> {
   return {
-    render: (data, context: ViewContext) => context.style.escape(withNewline(text(data, context))),
+    render: (data, context: ViewContext) =>
+      context.style.escape(withNewline(text(visibleData(data), context))),
   };
 }
 

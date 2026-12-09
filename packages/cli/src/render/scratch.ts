@@ -6,6 +6,7 @@
  */
 import { formatInstant, relativeTime } from '@mimir/helpers';
 
+import { oneLine } from './presentation';
 import type { Presentation } from './presentation';
 import { recordViews } from './views';
 
@@ -63,7 +64,7 @@ export function renderScratchRows(rows: readonly Record<string, unknown>[]): str
   return rows
     .map(
       (pad) =>
-        `${pad.state === 'freezing' ? 'freezing  ' : ''}${String(pad.id)}  ${String(pad.project)}  ${String(pad.title)}  ${relativeTime(String(pad.updated_at), now)}`,
+        `${pad.state === 'freezing' ? 'freezing  ' : ''}${String(pad.id)}  ${String(pad.project)}  ${oneLine(String(pad.title))}  ${relativeTime(String(pad.updated_at), now)}`,
     )
     .join('\n');
 }
