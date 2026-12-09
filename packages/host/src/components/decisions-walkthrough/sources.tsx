@@ -27,7 +27,7 @@ function treeTitles(root: EngineTree | undefined): Map<string, string> {
  * history entry and focuses that entry; any other replaces its entry with
  * the page without the mode, keeping the page's other params (its tab).
  */
-function useLeaveMode() {
+export function useLeaveMode() {
   const navigate = useNavigate();
   const back = useBackToOpener();
   const mark = useOpenerMark();

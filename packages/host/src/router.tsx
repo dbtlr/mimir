@@ -193,12 +193,15 @@ const NODE_TABS = ['deliveries', 'details', 'timeline', 'artifacts'] as const;
 export type NodeSearch = {
   /** A container's or task's selected tab; absent = Work (MMR-726, MMR-727, MMR-728). */
   tab?: (typeof NODE_TABS)[number];
+  /** A task's question walkthrough; absent = the page. Only `questions` is carried (MMR-958). */
+  mode?: 'questions';
 };
 
 /**
  * A work node's page: the node id split at its hyphen (`MMR-417` → `/p/MMR/417`).
  * A container's or task's `?tab=deliveries`, `details`, `timeline`, or
- * `artifacts` opens that tab; any other value drops.
+ * `artifacts` opens that tab; any other value drops. `?mode=questions` opens
+ * a task's question walkthrough over it; any other `mode` drops.
  */
 export const nodeRoute = createRoute({
   beforeLoad: ({ params }) => {
@@ -211,6 +214,7 @@ export const nodeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/p/$key/$seq',
   validateSearch: (search: Record<string, unknown>): NodeSearch => ({
+    mode: search.mode === 'questions' ? 'questions' : undefined,
     tab: NODE_TABS.find((tab) => tab === search.tab),
   }),
 });

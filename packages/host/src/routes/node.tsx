@@ -15,6 +15,7 @@ import type { ActionMenuAction } from '../components/patterns/action-menu';
 import { RecordHeader } from '../components/patterns/record-header';
 import { RecordPending } from '../components/patterns/record-pending';
 import { RecordTabs } from '../components/patterns/record-tabs';
+import { TaskQuestions } from '../components/question-walkthrough';
 import { RECORD_TYPE_LABEL, RecordMore, moreEntries, recordTrail } from '../components/record-head';
 import {
   T3LaunchSettingsHost,
@@ -53,6 +54,7 @@ import { NotFoundPage } from './not-found';
  * header (MMR-726) with its tabs in the one page column: an initiative or
  * phase as the work page, a task on Work, Details, Timeline, and Artifacts
  * (MMR-728). Each keeps its notes on the record timeline, behind Timeline.
+ * `?mode=questions` opens a task's question walkthrough over it (MMR-958).
  */
 export function NodePage() {
   const { key, seq } = nodeRoute.useParams();
@@ -78,7 +80,7 @@ function NodeRecord({ nodeId }: { nodeId: string }) {
   // refetches it.
   const tree = useQuery({ ...treeQuery(projectKey), refetchInterval: false });
   const scratchpadRows = useQuery(scratchpadsQuery(projectKey));
-  const { tab } = nodeRoute.useSearch();
+  const { mode, tab } = nodeRoute.useSearch();
   const navigate = useNavigate({ from: nodeRoute.fullPath });
   // The persister may restore an older read after mount, so freshness is by time, not isFetchedAfterMount.
   const [mountedAt] = useState(() => Date.now());
@@ -145,6 +147,7 @@ function NodeRecord({ nodeId }: { nodeId: string }) {
   return (
     <>
       <OfflineBanner {...conn} />
+      {mode === 'questions' && <TaskQuestions key={nodeId} id={nodeId} />}
       <TaskRecord
         node={data}
         tree={tree.data}
