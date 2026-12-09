@@ -3997,7 +3997,7 @@ desktop layouts.
   is, named by its task's ID: the deck resolves it (MMR-721 refinement, _A
   walkthrough's return_) and the Needs you page's button carries
   `data-walkthrough-return` (MMR-723 refinement). The done screen's _Back to
-  task_ is the walkthrough's link back to its own page, the task's page, and
+  KEY-SEQ_ is the walkthrough's link back to its own page, the task's page, and
   follows the MMR-704 refinement's link rule: it goes back one history entry
   only when the walkthrough opened from the task's own page, and otherwise
   replaces the walkthrough with the task's page.
@@ -4028,7 +4028,8 @@ desktop layouts.
   there is one screen, which carries the grooming call and commits directly
   (_One question_, below).
 - The header shows the task's title and ID, then the progress as "N of M",
-  counting questions only, or "Check and send" on the closing step. On a
+  counting questions only, or "Check and send" on the closing step; a
+  one-question screen shows no progress. On a
   phone the segmented bar has one segment for each step, the closing step
   included when there is one.
 
@@ -4160,7 +4161,7 @@ The done screen replaces the steps. Its heading is "Answers recorded", or
   `queue`, the needs-you order the focus queue uses, on another task. It
   reads `KEY-SEQ has N questions for you` ("1 question"), with _Answer it_,
   which opens that task's walkthrough. Without one, this part is absent.
-- _Back to task_, the link back to the task's page, by the rule in _The
+- _Back to KEY-SEQ_, the link back to the task's page, by the rule in _The
   return_.
 
 ### Drafts
@@ -4183,7 +4184,7 @@ The done screen replaces the steps. Its heading is "Answers recorded", or
   takes the attention wash.
 - Controls take the 44px phone touch target, including _Change_, _About
   this task_, _Show the full description_, _Answer it_ on the done screen,
-  and _Back to task_.
+  and _Back to KEY-SEQ_.
 
 ### What this revises
 
