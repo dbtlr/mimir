@@ -95,6 +95,27 @@ test('a body that is not a string stays on its record for validation, and nothin
   expect(root).toEqual({ artifacts: [artifact(1, 42)], schema_version: 18 });
 });
 
+test.each([
+  { at: 'the start of a body', content: '﻿# Notes saved with a byte order mark' },
+  // Past the reader's 64 KiB string buffer, where the parser decodes a new span.
+  { at: 'a string-buffer seam', content: `${'a'.repeat(64 * 1024)}﻿end` },
+])(
+  'a U+FEFF at $at stays in the body and the title, as JSON.parse keeps it',
+  async ({ content }) => {
+    const record = { ...artifact(1, content), title: '﻿title' };
+    const staged: StreamedBody[] = [];
+    const root = await readTransferSource(
+      textSource(JSON.stringify({ artifacts: [record], schema_version: 18 }), 7),
+      (batch) => {
+        staged.push(...batch);
+        return Promise.resolve();
+      },
+    );
+    expect(staged).toEqual([{ content, id: 'MMR-a1' }]);
+    expect(root).toEqual({ artifacts: [{ ...record, content: '' }], schema_version: 18 });
+  },
+);
+
 test('a leading byte order mark is read past, as a text read does', async () => {
   const root = await readTransferSource(textSource('﻿{"schema_version":18}'), discard);
   expect(root).toEqual({ schema_version: 18 });

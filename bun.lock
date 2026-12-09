@@ -150,6 +150,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "@streamparser/json@0.0.26": "patches/@streamparser%2Fjson@0.0.26.patch",
+  },
   "overrides": {
     "@hono/node-server": "2.1.5",
     "body-parser": "2.4.0",
