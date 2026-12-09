@@ -14,6 +14,7 @@ import { PatternsKit } from '../kit/patterns';
 import { PickersKit } from '../kit/pickers';
 import { PopupsKit } from '../kit/popups';
 import { PreviewKit } from '../kit/preview';
+import { QuestionWalkthroughKit } from '../kit/question-walkthrough';
 import { RecordHeaderKit } from '../kit/record-header';
 import { RecordPageKit } from '../kit/record-page';
 import { RunStripKit } from '../kit/run-strip';
@@ -236,6 +237,7 @@ export function KitPage() {
       <DeckKit />
       <NeedsYouDeckKit />
       <NeedsYouListKit />
+      <QuestionWalkthroughKit />
     </main>
   );
 }
