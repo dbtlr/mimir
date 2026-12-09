@@ -1946,7 +1946,8 @@ higher ones. The preview carries the card's one solid action (MMR-720).
   _Question_, set as a status word, then its ID, as the _Stopped_ and
   _Decisions_ cards lead; its preview's status line leads the same way. It
   shows its question as the detail and carries _Answer…_, which opens the
-  existing answer dialog unchanged (`GroomingAnswerDialog`). It carries no
+  existing answer dialog unchanged (`GroomingAnswerDialog`; 2026-12-09,
+  MMR-958: it opens the task's question walkthrough instead). It carries no
   _Needs answers_ chip, since the lead already says why it is here. Its
   preview is otherwise the MMR-720 task preview. (2026-11-23, MMR-752: this
   replaces the status badge and chip the card first led with. The lead is
@@ -2199,7 +2200,10 @@ that moves focus into the deck first brings its card into view.
   only when focus is still in that card or its preview. The pressed control
   is the one the press ran from, not the focused element: a click in Safari
   focuses no button (MMR-789).
-- **The answer dialog** (`GroomingAnswerDialog`) opens from the card's
+- (2026-12-09, MMR-958: this rule retires with the dialog; the card's
+  _Answer…_ and its preview's footer open the question walkthrough, and the
+  walkthrough mark's return applies.)
+  **The answer dialog** (`GroomingAnswerDialog`) opens from the card's
   _Answer…_ or its preview's footer. An answer can keep the task at
   `needs_answers`, which the dialog offers as a choice; its note then
   becomes the task's latest question. So the card leaves only when the
@@ -2240,6 +2244,9 @@ connection drops keeps its draft, and its _Answer_ commit is
 `aria-disabled` and guarded while offline, so nothing queues for
 reconnect. `GroomingAnswerDialog` has no such guard today; adding it is a
 change to `components/grooming-answer-dialog.tsx` in this task.
+(2026-12-09, MMR-958: _Answer…_ is now navigation to the question
+walkthrough and stays live offline, as _Review N decisions_ does; the
+dialog is gone.)
 
 ### Edges
 
@@ -2552,7 +2559,8 @@ that are about cards and focus, and has nothing to turn, page, or anchor.
   cards remain, that focus moves to the first card's target.
 - **The answer dialog's return** goes to the card's _Answer…_ button
   while the card survives, else its target, as on the deck; once the card
-  has left, the rule above applies.
+  has left, the rule above applies. (2026-12-09, MMR-958: the dialog is
+  gone; the question walkthrough's return follows the walkthrough mark.)
 - **A section leaves with its last card.** When a project's last card
   leaves, its section goes; the next section moves up.
 - **With no card left, the page falls to its empty state.** The quiet line
@@ -3951,3 +3959,196 @@ before it lands.
   of that project, including one opened again before the archive lands.
 
 `packages/host/DESIGN.md`'s Project edit sheet row says the same.
+
+## Refinement (2026-12-09, MMR-958): the question walkthrough
+
+A question, a task whose grooming state is _needs answers_, is in the
+needs-you set beside the decisions (MMR-615 refinement), but it was answered
+in a Reason dialog (`GroomingAnswerDialog`) while decisions have the
+walkthrough. The **question walkthrough** answers one task's question in the
+decisions walkthrough's form: one question per screen, then a closing step
+that makes the grooming call, then one _Send_. It is a separate walkthrough
+from the decisions walkthrough, on the same Walkthrough pattern and parts.
+Where this section says nothing, the MMR-703 refinement's rules hold with
+"question" for "decision": the surface, Close and the browser's Back, the
+offline notice, toasts, focus, the double-click guard, and the phone and
+desktop layouts.
+
+### Where it opens
+
+- `?mode=questions` on a task's page (`/p/KEY/SEQ?mode=questions`) opens the
+  walkthrough of that task's question. The task page's `mode` takes no other
+  value, and the page drops one it does not know.
+- **Every _Answer…_ opens it**: a question's card on Home's deck and on the
+  Needs you page, its preview's footer action, a work page's question row,
+  and the focus queue. The Reason dialog for answering a question retires.
+- _Answer…_ is now navigation, not a write. Like _Review N decisions_, it
+  stays live offline and while another write is in flight, and the
+  walkthrough's own writes follow ADR 0013 there.
+- Opening carries the walkthrough mark (MMR-714), so Close and the done
+  screen's link return focus to the _Answer…_ that opened it, by the rules
+  the MMR-721 and MMR-723 refinements give a bundle's button.
+- A tap on a question's card still opens its preview (MMR-720); only the
+  button opens the walkthrough. Decision cards are unchanged.
+
+### The steps
+
+- The task's question is its latest note while it needs answers, as the
+  needs-you reads give it. The walkthrough splits it into steps when it
+  opens:
+  - Each top-level item of a Markdown list in the note, numbered (`1.` or
+    `1)`) or bulleted (`-`, `*`, or `+`), is one step, in order. A line
+    that continues an item, and a list nested under it, belong to that item.
+  - The note's text outside the list items is its **context**. It shows on
+    each step under "From the question note", unless it is only one line
+    ending in a colon, which is a lead-in such as "Open:" and shows nothing.
+  - A note with no list item is one step: the whole note is the question,
+    with no context block.
+- The split is fixed when the walkthrough opens. The steps are the
+  questions, then the closing step. With one question there is no closing
+  step: its screen carries the grooming call and commits directly.
+- The header shows the task's title and ID, then the progress as "N of M",
+  counting questions only, or "Check and send" on the closing step. On a
+  phone the segmented bar has one segment for each step, the closing step
+  included.
+
+### A question step
+
+Top to bottom:
+
+- A meta line: an attention dot and "Question", the question's age, and the
+  task's ID.
+- The question, as the step's heading.
+- **About this task**, a disclosure, closed when the step shows. Open, it
+  shows the task's summary and its description's opening with _Show the
+  full description_, in the preview's About roles (MMR-873 refinement). It
+  is absent when the task has neither.
+- The context block, when the note has context.
+- The choices, a radio group named "Your answer to KEY-SEQ", nothing
+  selected on arrival unless a draft holds a choice. Two rows, and the row
+  that opens a box is last:
+  - **Leave it open**: "It waits on the last step, where it can stay on the
+    task as an open question." On a one-question screen: "Skip the answer.
+    Your grooming call decides whether the question stays open."
+  - **Answer it**, which opens a "Your answer" box below the row. It starts
+    three lines tall and grows with its text. A blank answer counts as no
+    answer.
+- The reply bar's effect line follows the choice: with none, "Leave it open
+  or answer it to continue."; with a blank answer, "Write your answer, or
+  leave it open, to continue."; with Leave it open, "Nothing is saved for
+  this question."; with an answer, "Kept as a draft until you send."
+- The step's button, the surface's one solid action, writes nothing and
+  moves on. It is disabled until the choice is complete. It reads "Leave
+  open and continue" or "Answer and continue", and on the last question
+  "… and review".
+
+### The closing step
+
+- **Check your answers** lists each question with its outcome word and a
+  _Change_ link that returns to its step. "Answered" (600, `done` green)
+  leads the answer; "Left open" (600, attention violet) stands alone. While
+  _Groomed_ or _Not groomed_ is chosen, a left-open question's word reads
+  "Dropped" in `ink-dim`, since Send drops it. The rail marks each question
+  the same way.
+- **Your grooming call**, a radio group, nothing selected on arrival unless
+  a draft holds a call. Three rows, the row that opens a box last:
+  - **Groomed**: "Understood well enough to run. The questions left open are
+    dropped."
+  - **Not groomed**: "Return the task to grooming. The questions left open
+    are dropped."
+  - **Still needs answers**: "The questions still open become the task's
+    next question." It opens a "Questions still open" box, filled when it
+    first opens with the questions left open as a numbered list, which the
+    operator may edit. Its help reads "Filled from the N questions you left
+    open." when it was filled. A blank box counts as no call.
+- Under the call, a `well-850` box says what _Send_ does, the same in every
+  state: "Sending saves your N answers as one note on KEY-SEQ, then sets
+  its grooming.", or "Sending sets its grooming." when no question is
+  answered.
+- The reply bar's line, 8 above _Send_, follows the call: "Saves N answers
+  and sets Groomed." or "… sets Not groomed.", then "Drops M open
+  questions." when any is left open; "Saves N answers and sets Needs
+  answers. The open questions become its next question."; with no call,
+  "Make the grooming call to send." With no answer, "Saves N answers and"
+  reads "Sets".
+- **Send N answers** ("Send 1 answer") commits. With no question answered it
+  reads **Set grooming**. A one-question screen's commit reads "Send answer"
+  or "Set grooming" the same way. It is disabled until the call is complete.
+
+### The writes
+
+_Send_ makes two writes, in order. Nothing is written before it.
+
+1. **The answers**, as one note on the task, when any question is answered.
+   The note is a numbered list of every question, each followed on its own
+   line by "Answer: " and the answer, or by "Left open.". It is written as
+   an annotation, which changes no status or grooming state.
+2. **The grooming call**, with the `groom` write. _Still needs answers_
+   carries the box's text as its note, so the open questions alone become
+   the task's next question and its answers are never split into steps
+   again. _Groomed_ and _Not groomed_ carry no note.
+
+- When the first write fails, nothing was written: its toast shows, the
+  closing step stays with every answer, and focus returns to _Send_ as the
+  MMR-703 refinement returns it.
+- When the second write fails after the first landed, the done screen shows
+  the answers as saved and "Grooming not set", with the reason, and its one
+  solid action, **Set grooming again**, repeats the second write alone. A
+  retry never writes the answers twice.
+- A write in flight disables _Send_, Back, _Change_, and Close, and _Send_
+  reads "Sending…" until it settles. Offline disables _Send_ and the
+  one-question commit, with the line "You're offline. Send works when the
+  connection is back."; moving between steps still works.
+
+### A question that changes while open
+
+The walkthrough keeps the question it opened with. When the live read shows
+the task no longer needs answers, or its latest question is different
+(answered or groomed elsewhere), every step shows "This question no longer
+waits on you" in place of its choices, and _Send_ (or the one-question
+commit) reads "Nothing to send" and is disabled. The steps stay readable.
+The draft is kept until the next opening drops it.
+
+### After Send
+
+The done screen replaces the steps. Its heading is "Answers recorded", or
+"Grooming set" when no question was answered. Under it:
+
+- Each question with its outcome, and the grooming call that was set.
+- The next question waiting: the first question in the review read's
+  `queue`, the needs-you order the focus queue uses, on another task. It
+  reads `KEY-SEQ has N questions for you` ("1 question"), with _Answer it_,
+  which opens that task's walkthrough. Without one, this part is absent.
+- _Back to task_, a link to the page the walkthrough opened on.
+
+### Drafts
+
+- The choices, the answers, the call, and the open-questions box are kept in
+  the browser's local storage under the task's ID with the question's text,
+  as they change, and restored when the walkthrough opens again on the same
+  question.
+- A draft whose question text differs from the task's latest question when
+  the walkthrough opens is removed. A recorded _Send_ removes its draft; a
+  failed grooming write keeps the call's part for _Set grooming again_.
+- Storage that is missing or refuses a write is ignored, as for decisions.
+
+### Phone and desktop
+
+- The rail lists the questions, then the closing step. An answered question
+  shows a check, "Answered", and its answer, clamped to two lines; a
+  left-open one shows a dash and "Left open". The current step takes the
+  attention wash.
+- Controls take the 44px phone touch target, including _Change_, _About
+  this task_, _Show the full description_, _Answer it_ on the done screen,
+  and _Back to task_.
+
+### What this revises
+
+- The MMR-721 refinement's "_Answer…_, which opens the existing answer
+  dialog unchanged", its _Previews, writes, and the answer dialog_ rule for
+  the answer dialog, and its _Offline_ rule for _Answer…_ on a card: a
+  question's card is now an entry to this walkthrough, live offline.
+- The MMR-723 refinement's "The answer dialog's return": the walkthrough
+  mark's return applies instead.
+- `packages/host/DESIGN.md`'s Card button row no longer lists _Answer…_ as a
+  write button.

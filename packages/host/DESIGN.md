@@ -475,7 +475,10 @@ refinements).
 | Scroll cue | once the body has scrolled, the fixed top takes the pinned header's shadow. While the body runs on below the reply bar, the reply bar's hairline steps from `line` to `ink-ghost` in dark and `line-bright` in light, and its top edge takes the upward shadow. A body that fits shows neither, and a screen with no reply bar (done, empty, loading) shows the fixed top's shadow alone | same | **adopted (MMR-875)**: `useScrollCue`, as the preview panel |
 
 Selecting an option changes no row's height: only its radio and its text's
-ink change in the answers, so no row moves under a thumb.
+ink change in the answers, so no row moves under a thumb. The question
+walkthrough's rows that open a box (_Answer it_, _Still needs answers_) are
+last in their group, so the box opens below every row and none moves (ADR
+0019, MMR-958 refinement).
 
 ### Toast (the Notice)
 
@@ -636,7 +639,7 @@ Rules:
   Close, and Shift+Tab from the title or Close reaches the last. Closing
   returns focus to the card's stretched
   target that opened it. When the card's action leaves the drawer for
-  another surface (a bundle's walkthrough, the answer dialog), that
+  another surface (a bundle's or a question's walkthrough), that
   surface's opener is the card's own button (ADR 0019, MMR-720 and MMR-721).
 - **The page's keys wait.** The `s` seed capture and ⌘K or Ctrl K do nothing
   while the drawer is open, as while any dialog is (`lib/use-hotkey.ts`).
@@ -752,7 +755,7 @@ preview panel uses.
 | Arrow, live | 8 radius, a 20 chevron in `ink-dim`, a 1px `ink-dim` inset edge: the arrows sit on the page's `well-900`, where an `ink-faint` edge measured 2.63:1 in light (Control edges meet 3:1) | same | **adopted (MMR-721)** |
 | Arrow, at an end | the chevron in `ink-faint` (the disabled-glyph ink), the edge `line`; `aria-disabled`, still focusable, does nothing | same | **adopted (MMR-721)** |
 | Position | "1 of 10", 13 / 20 `ink-dim`, the index in `ink-bright` 600; tabular numerals; at least 64 wide and wide enough for the total's digits in the index, so the arrows never shift | "1–4 of 10" (an en dash), the same type, the range in `ink-bright` 600; it reserves the width of both numbers at the total's digit count before the head decides whether the pager wraps, so a page turn never makes it wrap | **adopted (MMR-721)** |
-| Card button | an outline, the Card block's (1px `ink-faint` edge, `ink-bright` label), for every kind; on the selected card its edge steps to `ink-dim` (Preview panel, The selected card); never solid, never the attention outline; the preview carries the solid (Preview panel, The card's action). A write button (_Clear stop_, _Answer…_), offline or with its write in flight, and its preview's footer action are `aria-disabled`, still focusable and doing nothing, never natively disabled; the card's is drawn as a disabled outline (Color roles: its edge at 40%, its label `ink-dim` at full opacity) | same | **adopted (MMR-721)**; the disabled outline **adopted (MMR-936)** |
+| Card button | an outline, the Card block's (1px `ink-faint` edge, `ink-bright` label), for every kind; on the selected card its edge steps to `ink-dim` (Preview panel, The selected card); never solid, never the attention outline; the preview carries the solid (Preview panel, The card's action). A write button (_Clear stop_), offline or with its write in flight, and its preview's footer action are `aria-disabled`, still focusable and doing nothing, never natively disabled; the card's is drawn as a disabled outline (Color roles: its edge at 40%, its label `ink-dim` at full opacity) | same | **adopted (MMR-721)**; the disabled outline **adopted (MMR-936)**; _Answer…_ is navigation to the question walkthrough, live offline **adopted (MMR-958)** |
 | One card | fills the width between the gutters; no peek, no pager | one page: no range or arrows (likewise for four or fewer) | **adopted (MMR-721)** |
 | No cards | the quiet line "Nothing needs you." in the section's place, with no head (Quiet line) | same | **adopted (MMR-721)** |
 | Turn | slides to rest with no overshoot, and after a card leaves the successor slides into its place as a turn does; at once under `prefers-reduced-motion`, where a swipe may track the finger but its settle and the reflow after a card leaves happen at once. The deck moves by `SwipeTrack`, a transform over UI SDK's `bindDrag` with its transitions off under reduced motion, since a scroll-snap settle slides even then (ADR 0019 §8) | at once, no slide: a page turn, and a page refilling after a card leaves | **adopted (MMR-721)** |

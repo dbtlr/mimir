@@ -111,6 +111,12 @@ delivery, one decision per screen, and records the answers together with one
 Send ([ADR 0019](decisions/0019-meridian-console-design-system.md)).
 _Avoid_: decision wizard, answer flow
 
+**Question walkthrough**: The console flow that answers one task's question,
+its latest note while it needs answers, one listed question per screen, then
+makes the grooming call and records both with one Send
+([ADR 0019](decisions/0019-meridian-console-design-system.md)).
+_Avoid_: answer dialog, grooming wizard
+
 **Needs-you set**: The records that wait on the operator: stopped deliveries,
 provisional decisions, tasks blocked on the operator, and tasks that need
 answers. The console lists it under "Needs you", narrowed to the page's scope
