@@ -16,6 +16,293 @@ cuts them into a new release section at each release
 Sections before v0.26.0 follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 later sections group entries as Breaking Changes, Features, and Fixes.
 
+## v0.32.0 - 2026-12-09
+
+### Breaking Changes
+
+- **Add the packed page (MMR-859).** Engine clients can read one Markdown page with the project's direction, recent work, queues, seeds, decisions, and deliveries.
+
+### Migration
+
+**Affected surface.** Engine clients that call `packedPage`.
+
+**Why.** The host now serves a project's packed page through a new Engine query.
+
+**Before and after.** No Engine query returned a packed page before. Clients can now call `packedPage` with a project key and the caller's IANA time zone, which is required: a call without one, or with an unknown zone, is refused.
+
+**Steps.**
+
+1. Update the host before updating its clients.
+2. Call `packedPage` with the caller's time zone from clients that need the Markdown board.
+
+**Validation.** Call `packedPage` for an active project and check that it returns Markdown, its UTF-8 byte count, and a shortening flag.
+
+- Change the host's `runs` table so a run can have another kind and belong to no task (MMR-862). `kind` now admits `brief` beside `groom`, `task` may be null, and `project` stays required. The table requires a task only for a `groom` run, and admission refuses a `groom` run with no task and a `brief` run with one. Every existing run keeps its row, and migration `0025_brief_foundation` carries the change on SQLite and Postgres. No command or Engine method changes.
+
+### Migration
+
+**Affected surface.** Stores that hold the host's `runs` table, and any build older than this one that opens a store this build has migrated.
+
+**Why.** The daily brief's run belongs to a project, not a task, so the table must admit a run with no task and a second kind.
+
+**Before and after.** Before, `runs.task` was required and `runs.kind` allowed only `groom`. After, `runs.task` is nullable, `kind` allows `groom` and `brief`, and the table requires a task only for a `groom` run; admission refuses a `groom` run with no task and a `brief` run with one. The store's schema version is now 25.
+
+**Steps.**
+
+1. Update the host first. It migrates its store when it starts.
+2. Update the paired CLIs after the host. A CLI with a local SQLite store migrates it when it opens.
+
+**Validation.** Check that the host's `/health` reports schema 29, the last migration in this release, and that `mimir doctor` passes.
+
+- Add a brief switch to every project (MMR-863). A project carries `briefed`, on or off, which decides whether the host writes daily briefs for it. It is off for existing projects and for new ones. `mimir update KEY --briefed` and `--not-briefed` set it, and `--no-briefed` is a second spelling of `--not-briefed` (the MCP `update` tool takes `briefed`, and `briefed: false` turns it off), and project reads report it the way they report `pinned`. A store export carries it as transfer document version 16, and an import of an older document reads it as off. The host writes briefs only for a project whose switch is on (MMR-865, MMR-871), and the switch sits in the header of the project's Brief tab (MMR-868).
+
+### Migration
+
+**Affected surface.** The Engine's `updateProject` input and its project node view, which gain an optional `briefed` field; the `update` command's new flags; the store's `project` table; and the transfer document, now at version 16.
+
+**Why.** The brief is written per project and only for projects that opt in, so the switch is board data that every client can read and change through the Engine.
+
+**Before and after.** Before, a project had no brief switch. After, it has `briefed` (false until set), `mimir update KEY --briefed` and `--not-briefed` change it, and a project read reports `briefed`. Migration `0025_brief_foundation` adds the column on SQLite and Postgres, so the store's schema version stays 25. A build that reads transfer versions up to 15 refuses a version-16 document.
+
+**Steps.**
+
+1. Update the host first. It migrates its store when it starts and serves the new Engine field.
+2. Update the paired CLIs after the host. A CLI with a local SQLite store migrates it when it opens.
+
+**Validation.** Check that the host's `/health` reports schema 29, the last migration in this release, then run `mimir update KEY --briefed` and `mimir get KEY` and confirm the project reports `briefed`; turn it off again with `--not-briefed`.
+
+- **Add the brief store (MMR-864).** A project's daily brief now has its own record, `KEY-bN`, saved by the host's brief run. The store holds each brief's model, the page time, its pieces, and a read mark. Engine clients can call `saveBrief`, `getBrief`, `latestBrief`, and `markBriefRead`, and the console gains `console.briefInbox`. `get KEY-bN` prints one brief, and every other verb refuses a brief id. Migration `0026_brief_store` adds the `brief` table and a brief counter on each project, and the transfer document is now version 17.
+
+### Migration
+
+**Affected surface.** Stores that hold the Mimir schema, store export and import documents, and Engine clients.
+
+**Why.** The daily brief's saved result needs a record of its own, with an id and a read mark, so the console can show an unread brief once.
+
+**Before and after.** Before, no brief was stored, and the schema version was 25. After, the `brief` table exists, each project carries `last_brief_seq`, and the schema version is 26. `store export` writes transfer document version 17 with a `briefs` list and a brief counter on each project. An import of version 16 or older still works and imports no briefs. A build older than this one cannot import version 17.
+
+**Steps.**
+
+1. Update the host first. It migrates its store when it starts.
+2. Update the paired CLIs after the host. A CLI with a local SQLite store migrates it when it opens.
+
+**Validation.** Check that the host's `/health` reports schema 29, the last migration in this release, that `mimir doctor` passes, and that `mimir store export` reports transfer version 17.
+
+- **Count what changed since a brief's predecessor (MMR-867).** The console Engine read `console.briefChanges` takes a brief id and counts the tasks finished, the session summary artifacts written, and the seeds filed on its project after the previous brief's page time, through its own. It returns the matching Tasks, Artifacts, and Seeds links with those date bounds. A project's first brief has no previous brief and reads as null. The console's Tasks and Seeds lists take those date bounds from a link and show each as a removable chip, as the Artifacts list does.
+
+### Migration
+
+**Affected surface.** The console Engine contract.
+
+**Why.** The brief derives the counts and links from current board records.
+
+**Before and after.** The Engine now exposes `console.briefChanges` for the console. Existing clients continue to use their current methods.
+
+**Steps.**
+
+1. Update the host first.
+2. Update paired clients after the host.
+
+**Validation.** Compare the counts from `console.briefChanges` for a brief with the records in its three linked lists.
+
+- **Read the records a brief cites in one call (MMR-868).** The console Engine read `console.briefRecords` takes a brief id and returns each record its pieces cite, once each in reading order, with its kind and title. A record whose project is archived, or an id that names no record, reads as missing. An unknown brief, or one on an archived project, is not found. `console.briefChanges` also returns `previousSavedAt`, the save time of the brief it counts from, so the strip names that brief by the day it was written.
+
+### Migration
+
+**Affected surface.** The console Engine contract.
+
+**Why.** A brief's page showed each cited record's title through one record read per id, and named the previous brief by its page time rather than its save time.
+
+**Before and after.** The Engine now exposes `console.briefRecords` for the console, and `console.briefChanges` adds a field. Existing clients continue to use their current methods.
+
+**Steps.**
+
+1. Update the host first.
+2. Update paired clients after the host.
+
+**Validation.** Open a project's Brief tab: each record in the margin shows its title, and a record on an archived project reads "No longer on the board".
+
+- **Add the morning's daily briefs (MMR-871).** Once a day, from `MIMIR_AGENT_BRIEF_HOUR` (default `07:00`) in `MIMIR_AGENT_BRIEF_TIMEZONE` (default the budget's time zone), the host starts a brief run, one at a time, for each project whose switch is on, that is not archived, and that changed since its latest brief. Activity on the work tree, decisions, and deliveries counts as change; the project's own settings and the brief itself do not. A host that was down at the hour runs the day's pass when it starts, and a day's pass runs once, whatever restarts or second host follow. An invalid hour or time zone warns and falls back. Store migration `0027_brief_schedule` adds the table that records each day's pass.
+- **Add Refresh to a project's Brief tab**, which writes a brief now whether or not the project changed. The tab shows a run while it writes and says why Refresh waits: another run holds the slot, or agent runs are not working on the host. When the latest brief run did not finish, a banner over the brief says why and offers Try again. Refresh and Try again are held while the switch is off or the page is offline.
+
+### Migration
+
+**Affected surface.** Stores that hold the Mimir schema.
+
+**Why.** The morning's pass claims its day in the store, so a host that restarts later that day, or a second host, runs no second pass.
+
+**Before and after.** Before, the schema version was 26. After, the `brief_schedule_pass` table exists and the schema version is 27. The table never enters the transfer document, so the transfer version stays 17.
+
+**Steps.**
+
+1. Update the host first. It migrates its store when it starts.
+2. Update the paired CLIs after the host. A CLI with a local SQLite store migrates it when it opens.
+
+**Validation.** Check that the host's `/health` reports schema 29, the last migration in this release, and that `mimir doctor` passes.
+
+- **Add the `lastRun` facet (MMR-945).** A done or abandoned task's read can now carry its last run: the harness, sessions, worker, branch, and host that its done, abandon, or an earlier hold or release to `todo` cleared from the task. Ask for it with `--col lastRun` on `get` or `list` (for example `list --status done --col lastRun`; the MCP tools' `col`), or with `lastRun` in the Engine's `facets`. `json` and `jsonl` carry it as `last_run`, and `records` shows a `last run` row.
+- **Show a finished task's run on its page.** The Details tab of a done or abandoned task now shows the Run section with the branch and sessions that did the work, read from the task's last run. A task under review shows its live run as before.
+
+### Migration
+
+**Affected surface.** Engine clients that validate the task read against the schema snapshot, and open console tabs.
+
+**Why.** The task read gains the `lastRun` facet and the `lastRun` field, so the Engine contract changes additively.
+
+**Before and after.** Before, a done task's read held no run handles, so its Details tab showed no Run section. After, `get --col lastRun` returns the cleared handles under `last_run`, and the Details tab shows them.
+
+**Steps.**
+
+1. Update the host first.
+2. Update the paired CLIs after the host.
+3. Refresh open console tabs, so the task page reads the new field.
+
+**Validation.** Open a done task's Details tab and check that its Run section shows the branch and sessions that did the work. Run `mimir get <done task> --col lastRun -f json` and check that it prints `last_run`.
+
+- **Refuse a comma in a tag (MMR-951).** A tag never holds a comma now, because the `in` filter splits its value on commas, so a tag such as `a,b` could never be matched by `tag in a,b`, and the console's Tag field missed it. Every write that sets tags (`create`, `tag`, `attach`, `promote`, `scratch freeze`, and the same calls over MCP and the Engine) refuses a comma in a tag with a validation error that names the tag. Importing a transfer document that holds a comma tag is refused the same way, naming the tag.
+- **Split existing comma tags.** The store migration `0028_split_comma_tags` runs when the host or CLI first opens an existing store, on SQLite and on Postgres.
+
+### Migration
+
+**Affected surface.** Scripts, agents, and integrations that write a tag containing a comma, such as `mimir tag MMR-1 'a,b'` or `--tag 'a,b'`. Transfer documents exported before this change that hold a comma tag. Existing boards that hold such a tag.
+
+**Why.** The `in` filter reads a comma as a separator between values, so a tag with a comma matched `eq` but never `in`. Refusing the comma makes every comma-free tag matchable by `in`.
+
+**Before and after.** Before, `tag MMR-1 'a,b'` stored one tag `a,b`, which `list --in tag:a,b` did not find. After, the write fails with a validation error. An existing tag `a,b` is now two tags, `a` and `b`, and `list --in tag:a,b` finds the record.
+
+**Steps.**
+
+1. Update the host first, then the paired CLIs. The host migrates its store when it starts; a local CLI store migrates when it first opens.
+2. The migration splits each existing comma tag on its commas, trims each part, drops empty parts, and drops a part that the same record already has as a tag. The comma tag itself is removed. It does the same for tags on tasks, phases, initiatives, projects, and artifacts. It does not change `updated_at`.
+3. Change any script that writes a tag with a comma to pass one tag per argument: `mimir tag MMR-1 a b`.
+4. To import a transfer document that holds a comma tag, split that tag in the document first, then import it: a node or project tag becomes one `entity_id`/`tag` pair per part in the document's `tags` list, and an artifact tag becomes one entry per part in that artifact's `tags` array.
+
+**Validation.** Run `mimir tag <id> 'a,b'` and check that it fails with `a tag can't hold a comma`. On a board that held a comma tag, run `mimir list -s <KEY> --in tag:a,b` and check that the record is listed, and `mimir get <id> --col tags` shows `a` and `b`.
+
+- Refuse an id spelled with a leading zero in its sequence. `MMR-b01`, `MMR-s01`, `MMR-a01`, `MMR-d01`, `MMR-q01`, and `MMR-01` used to read as `MMR-b1`, `MMR-s1`, `MMR-a1`, `MMR-d1`, `MMR-q1`, and `MMR-1`. Every read and write on the CLI, the MCP tools, and the Engine now fails with a validation error that names the canonical id, such as `MMR-b01 is not a canonical id; use MMR-b1`. The console's decisions walkthrough refuses a padded decision or delivery id the same way.
+- **Canonicalize stored upstreams.** `--upstream` used to store a padded seed id as typed. The store migration `0029_canonical_upstream` rewrites each one to its canonical id when the host or CLI first opens an existing store, on SQLite and on Postgres, and import does the same for a transfer document.
+
+### Migration
+
+**Affected surface.** Scripts, agent prompts, and Engine clients that spell an id with a leading zero in its sequence, such as `get MMR-01`, `--delivery MMR-d03`, or a decision answer for `MMR-q07`. Existing boards with a task whose upstream was stored padded, such as `upstream XYZ-s01`, and transfer documents exported from them.
+
+**Why.** An id that reads as another id hides typos and gives one record two spellings, so the Engine accepts one spelling for each.
+
+**Before and after.** Before, `mimir get MMR-b01` exited 0 and printed `id: MMR-b1`. After, it exits 1 with a validation error that says `MMR-b01 is not a canonical id; use MMR-b1`. A task stored with `upstream XYZ-s01` was skipped by `triage`, and its board's export failed to import. After the migration it reads `upstream XYZ-s1`, `triage` annotates it when `XYZ-s1` resolves, and the export imports.
+
+**Steps.**
+
+1. Search your scripts and prompts for ids such as `KEY-01`, `KEY-s01`, `KEY-a01`, `KEY-d01`, `KEY-q01`, and `KEY-b01`.
+2. Rewrite each one without the leading zeros, as the error message names it.
+3. Update the host first, then the paired CLIs. The host migrates its store when it starts; a local CLI store migrates when it first opens. The migration rewrites only an upstream that is a seed id with a leading zero, keeps its key, and does not change `updated_at`.
+4. An older transfer document needs no change for a padded upstream: import reads one as its canonical id. A document that holds a comma tag is still refused until its tags are split (see the MMR-951 entry).
+
+**Validation.** Run `mimir get <KEY>-01` and check that it exits 1 and names `<KEY>-1`. Run `mimir get <KEY>-1` and check that it still prints the task. On a board that held a padded upstream, run `mimir get <id>` and check that it shows the upstream without leading zeros.
+
+### Features
+
+- **Change the console's card preview to open over the page and show more of the task** (MMR-873). On a desktop the preview was a panel that pushed the page aside, sliding the sidebar out and moving the feed, and it showed little the card did not. It is now a drawer over a lightly dimmed page: nothing behind it moves, and a click outside it, or Escape, closes it. A task's preview reads the task when it opens and shows its newest note in full, its earlier updates one line each, its summary and the opening of its description with the rest a click away, then its facts. A card that needs you still opens with the reason it waits on you. A preview that is open no longer switches when another card is clicked: the click closes it.
+- **Add a link from a feed card's ID to its record** (MMR-873). From 768 pixels wide, the ID on a card is a link to the record's page, shown as a link while the card is under the pointer or holds keyboard focus. A click anywhere else on the card still opens its preview.
+
+- **Build a staging host image for one main commit** (MMR-905). Dispatch the `staging-image.yml` workflow with a full commit SHA on main to publish `ghcr.io/dbtlr/mimir-host:sha-<sha>` for linux/amd64, including for a commit no prerelease built. The run reuses an image already published for that SHA, writes the digest to its summary, and moves no `latest`, `next`, or version tag. The host guide's "Build a staging image for one main commit" section has the details.
+
+- **Add the inbox of unread daily briefs to the console** (MMR-869). The inbox, at `/inbox`, lists each active project's latest brief with pieces, while it is unread, newest first, with how many pieces it holds and when it was written. A row opens its brief's page. The Inbox row, the first row after Jump to in the sidebar and the navigation drawer, counts the unread briefs. An unread brief does not count as needing you: the needs-you count, the top-bar alert, and the app badge stay as they are.
+
+- **Add the brief run to the host's agent runtime (MMR-865).** The host writes one project's daily brief as an agent run. The run reads the project's packed page, and its writer may open records on that project's board to check a claim. It cannot change the board, read files, or start subagents. The writer answers in the brief's schema as structured output, and the host saves the brief through `saveBrief`, whose checks still decide. A run is refused for an unknown or archived project, for a project whose brief switch is off, and for a start that names a task. Brief runs share the one running slot and the daily budget with grooming runs. A run that fails, runs past its 20-minute limit, or returns a brief the checks refuse saves nothing, keeps the last good brief, and records why on the run.
+- **Add `mimir-host brief run KEY`**, which writes one project's brief now and waits for the run to finish. The run uses the host's agent settings and exits 1 with the reason when it saves nothing. Ctrl-C or SIGTERM stops the run: the command waits while the run closes as cancelled on the tokens it really used, and a second Ctrl-C quits at once.
+- **Add the `MIMIR_AGENT_BRIEF_MODEL` setting**, the brief writer's model. It defaults to `claude-fable-5-2`. An invalid value warns and falls back to the default.
+- **Change the console's Groom with agent card while a brief run holds the slot.** The card says that an agent is writing that project's daily brief, and the Groom button stays off until the brief run ends. A refused start names the brief run, where it used to say that the holder had just ended.
+
+- **Add a Brief tab to a project's page** (MMR-868). The tab, at `/p/KEY?tab=brief`, shows the project's latest daily brief and carries a dot while that brief is unread. From 768 pixels wide the brief reads as one column: each piece's lens, claim, and support, with the records it rests on in a margin by ID and title, and a closing strip whose counts of tasks finished, sessions, and new seeds since the previous brief open their lists. On a phone the brief reads one piece to a screen, with its position, a progress bar, and Previous and Next pinned at the bottom once the brief is in view, landscape included (MMR-906). A cited ID opens its record in the preview drawer, and a record whose project was archived since stays listed without a link. The tab's header holds the project's brief switch. A brief is marked read once one of its pieces' claims is wholly on screen, clear of the pinned bar, not when its pieces are only drawn below the fold (MMR-906). See the MMR-868 refinements of [ADR 0013](../../docs/decisions/0013-ui-embedded-spa.md) and [ADR 0019](../../docs/decisions/0019-meridian-console-design-system.md).
+- **Add a page for each daily brief** (MMR-868). `/p/KEY/bN` reads that brief under its project, says when it is not the latest, and links to the latest. A bare `/KEY-bN` moves to it.
+
+- **Start a thread from a daily brief piece's action** (MMR-870). A piece with an action shows a button labelled with the action statement. It opens the action prompt, shown whole in an editable field, beside the launch settings Start in T3 has: system, project, model, runtime, and the advanced settings. _Start thread_ sends exactly the text in the field as the first message of a new T3 thread titled with the action statement. Nothing is filed on the board. A prompt holding hidden characters (zero-width or formatting characters, an emoji joined by a zero-width joiner included) is refused, so text the field cannot show never reaches the agent; the brief's checks refuse them in every piece's text too. A start T3 did not answer is retried with _Start thread_ and reaches the same thread; an edited prompt starts its own. Without a T3 connection the button is disabled and says what is missing. See the MMR-870 refinements of [ADR 0040](../../docs/decisions/0040-outbound-integrations-and-host-secrets.md) and [ADR 0019](../../docs/decisions/0019-meridian-console-design-system.md).
+- **A Form sheet that opens on a text box puts the caret after its text** (MMR-870). It already did for a one-line field; a multi-line one opened with the caret before its first character.
+
+- **Add a notification for the morning's briefs (MMR-872).** When the morning pass writes a brief with pieces for one or more projects, the host sends one Web Push that says how many projects have a new brief and names them; a tap opens the inbox. The pass sends at most one, however many briefs it wrote. A pass that wrote no brief with pieces, and a Refresh, send nothing. The push leaves the app badge on the count of what needs you. Settings › Notifications gains a "New briefs each morning" switch, on by default, so each browser can turn it off.
+
+- **Answer a task's question in its own walkthrough** (MMR-958). _Answer…_ on a question's card, in its preview, on the Needs you page, and in the focus queue now opens the question walkthrough at `/p/KEY/SEQ?mode=questions`, in place of the small answer dialog. Each top-level item of a list in the question note is one screen, where you leave the question open or write an answer, with the rest of the note shown as its context and the task's summary and description a click away. A last screen checks your answers and takes the grooming call: Groomed, Not groomed, or Still needs answers, which fills a box with the questions you left open to become the task's next question. One _Send_ records the answers and the call together as one note, or nothing at all when it is refused. A note with no list is one screen that holds the call too. Choices are kept as a draft in the browser until you send. _Answer…_ now opens a page instead of writing, so it stays live offline, and the walkthrough's _Send_ waits for the connection. Closing returns focus to the _Answer…_ that opened it, and the done screen offers the next question waiting. A tap on a question's card still opens its preview. See the MMR-958 refinement of [ADR 0019](../../docs/decisions/0019-meridian-console-design-system.md).
+
+### Fixes
+
+- **The console holds its size on a phone** (MMR-874). Fix the page zooming by accident: a pinch, a double tap, or a tap into a field no longer zooms the console, and a pull past the top or bottom of the page no longer reloads it or drags the whole frame. A pinch no longer enlarges the console on a phone, so use the browser's text size setting there. The lock covers every finger on a screen, a touchscreen laptop's included; a browser's keyboard, mouse, and trackpad zoom work as before.
+
+- **Show every option's detail whole in the decisions walkthrough** (MMR-875). An option's detail no longer clamps to two or three lines until you select it: every detail reads in full as the screen opens, at a comfortable line length on desktop, and selecting an option no longer moves the rows. The screen now says when it scrolls: the reply bar lifts while there is more below it, and the header takes a shadow once you have scrolled. On a phone the progress bar is part of the fixed header, so scrolling text no longer runs up against it. Under _Built on this answer_, a task ID no longer breaks across two lines on a phone.
+
+- **Fix the console's offline page so a card no longer clashes with the page behind it** (MMR-771). While the console could not reach its host, a page lost its color and darkened, but the ground behind its cards did not: in the light theme a card drew darker than the page, and in the dark theme it drew level with it. An offline page now loses its color without darkening, ground included, so a card stands off the page as it does online and text keeps its online contrast. The top bar, the sidebar, and the offline banner keep their color.
+
+- Fix `mimir update KEY` and the MCP `update` tool dropping a project's pin when another of the project's fields changes, such as its name, remote, direction, or description. The pin now changes only when `--pinned`, `--not-pinned`, or the tool's `pinned` names it, or `--no-pinned`, a new second spelling of `--not-pinned`. A task, a container, a seed, or an artifact refuses `--no-pinned` and an MCP caller's `pinned: false`, as it refuses `--not-pinned`.
+
+- **A seed write can no longer land on a board archived mid-write** (MMR-685). The seed verbs checked whether the board was archived before they wrote, in a separate step, so an archive that committed in between let a seed be filed, edited, moved along its lifecycle, or promoted on a frozen board. Each seed write now reads the board inside its own write and refuses an archived one, as delivery and decision writes already did; all three now share one lock.
+
+- **An agent run's outcome counts its real turns** (MMR-865). Fix the turn count on a run's outcome line, which counted the agent's tool calls plus one: it now counts the agent's model requests, the turns `MIMIR_AGENT_MAX_TURNS` limits.
+
+- **A Launch in T3 made offline is refused, never sent later** (MMR-870). It waited for the browser to come back online and then launched the task with no click; it now says the browser is offline and sends nothing, as every other console write does ([ADR 0013](../../docs/decisions/0013-ui-embedded-spa.md) §5).
+
+- **An agent run that faults before it starts is charged nothing** (MMR-871). Fix a run that hit a store or file error before its model query was created, which counted its full token reservation against the day's budget: it now closes as failed with no usage, as a clone that does not sync already did. A brief the store fails to save now keeps the run's settled usage and cost.
+
+- **Fix `store export` running out of memory on a large board** (MMR-927). The export built the whole transfer document in memory, several copies of it at once, before it wrote a byte, so on a large board `mimir-host store export` inside a container with a 1 GiB memory limit was killed and wrote nothing. The export now writes the document as it reads the store. Artifacts, most of a board's bytes, are read a page at a time, up to 8 MiB of content per page and always at least one artifact, so artifact bodies add little to its memory; the other collections are still read whole, so memory still grows with the number of tasks and their prose. The document is the same, byte for byte. An export to a file now writes a temporary `<target>.<id>.partial` file beside the target and moves it into place only when the document is whole, so an export that fails or is interrupted before the document is whole, or is killed, never leaves a file at the backup's name; only a killed export can leave the `.partial` file. On a volume without hard links, such as exFAT, the finished file is copied into place instead, never over an existing one; there a kill during that copy can leave a truncated file.
+
+- **Fix the overview's next list counting tasks that a live delivery reserves** (MMR-922). A ready task that belongs to a live delivery no longer appears in the overview's next list or adds to its count, so the count and the list head match what `next` returns.
+
+- **The bundled Mimir skill answers five questions it left open** (MMR-930). Change the skill: it says when to drive the board through the CLI although the MCP tools are available, to read a board's key from `mimir projects` before filing a seed on it, how to add a note to a seed, that a direction states work state and never a process rule, and how to read a direction from its `next` field before rewriting it.
+
+- **Fix a date filter with an unknown time zone failing as an internal error** (MMR-923). Through the Engine and the host, the artifacts, seeds, list, and next reads threw a raw `RangeError: invalid time zone` when a bare calendar date came with a zone such as `Invalid/Zone`, which the host reported as a request that did not complete. They now refuse it as the validation error `unknown timezone: Invalid/Zone`, as the packed page does. A numeric offset such as `+05:00` is not an IANA zone (ADR 0029) and is now refused on these reads the same way, where the Engine used to resolve it. The CLI's `--tz` and MCP's `tz` already refused both, and an IANA zone resolves as before.
+
+- **`mimir annotate KEY-N -` reads the note from stdin** (MMR-921). Fix `annotate` storing the note "-" and dropping piped text when the text was exactly "-": it now selects stdin, as `attach` does, and an empty pipe is refused with exit 2 and writes nothing. A "-" beside other words stays literal text. The MCP `annotate` tool has no stdin, so it now refuses the text "-" where it stored it, and its `text` description no longer mentions stdin.
+
+- **`--col leafCounts`, `artifactCount`, `seedCounts`, and `home` now print in the terminal views** (MMR-920). Fix tally columns that were accepted and sent in `json` but printed nothing: `records` shows a row for each, and `table` shows them on a dim line under the row. `json` and `jsonl` are unchanged.
+
+- **A long lede is cut at the end of a sentence** (MMR-935). Fix the `lede` preview, which cut text over 240 characters at a word, so it ended mid-sentence. A lede now ends at its last whole sentence within the budget, with no ellipsis, when that keeps at least 120 characters; otherwise it is cut at a word with "…" as before, so a preview never shrinks to a short opening line. Text within the budget is unchanged. This applies wherever a lede shows: `seeds` and `triage`, `list` and `next` with `--col lede`, the Engine's seed and list reads, and the console's seed preview.
+
+- **The /kit preview names the untriaged lane "To triage"** (MMR-909). The console's component kit showed a seed card's lane as "Untriaged", where the Seeds list and the seed preview say "To triage". The kit now reads the lane's name from the same label the Seeds list uses. A seed page's status line still reads "Untriaged", the lifecycle word its design sets.
+
+- **Fix the console drawing browser-made parts light in the dark theme** (MMR-948). The console now sets CSS `color-scheme` to match its theme, so the parts the browser draws itself (a native date or select picker, autofill and spell-check surfaces, and a scrollbar where the console's scrollbar color is not honored) are dark in the dark theme and light in the light theme, whatever the system is set to. Before, they drew for a light page in both themes.
+
+- **A phone action sheet has one left edge** (MMR-911). Fix the console's phone action sheets (a record's More, the top bar's More, and a browser's sheet in Settings › Notifications), whose heading sat 4 pixels right of their rows. The heading now starts where the rows' labels start, and a separator sets the last group of actions apart from Cancel. A project's More sheet reads "Project key SMK" under its title, as the project's edit sheet does.
+
+- **A task preview shows a description with footnotes or link definitions whole** (MMR-914). Fix the console's task preview, which rendered a description's opening and the rest that "Show the full description" opens as two separate texts, so two footnotes both numbered 1, a footnote shared by both parts rendered twice with duplicate ids, and a description of link definitions alone showed a blank About block. A description that holds a footnote or link-reference definition now shows whole, with no "Show the full description", and renders as the task's Work tab does; one of definitions alone shows no description. Every other description still opens on its first paragraph. Following a footnote reference, its back-reference, or any link within the text now scrolls to its target in place, so it no longer closes the preview.
+
+- **Archiving a project keeps its Undo notice when you leave the page** (MMR-916). Fix Archive project in a project's More, whose "Archived" notice with Undo never appeared when you left the project's page before the archive finished. The notice now always appears. The console returns you to Home only when you are still on one of that project's pages, including its Tasks, Seeds, and Artifacts, as the archive finishes; if you moved to another project or another page, you stay there. Archive project also stays unavailable while the archive is in flight, even on the project's page opened again.
+
+- **The desktop More menu reads at control size** (MMR-933). Fix the console's action menus from 768 up (a record's More, the top bar's More, and a browser's menu in Settings › Notifications), which drew 28-pixel rows in 12-pixel type, the size of a tag. Its rows are now 36 pixels tall in 15-pixel type, and the menu is at least 240 pixels wide. A group heading in an action menu, such as Theme, now reads in sentence case at 13 pixels, on a phone too, rather than as a small uppercase caption.
+
+- **Promote seed keeps your dependencies when they fail to attach** (MMR-946). Fix Promote seed, which closed and dropped the chosen dependencies when they failed to attach to the new task, offline included. The sheet now stays open with them and offers Retry deps, as New task does; a retry adds them to the task the promote already made and never promotes the seed again.
+
+- **A record address with a trailing slash opens its page** (MMR-915). Fix the console's delivery, brief, seed, and artifact pages, whose canonical-address check counted `/p/MMR/d4/` as a different address from `/p/MMR/d4` while the router counted them as one, so the redirect between them repeated without changing the address and the page could stay loading. Any console address with a trailing slash, a task's included, now opens its page and moves to the address without the slash once, replacing its history entry, so Back skips it.
+
+- **A long project name gives way in a record's trail** (MMR-934). Fix the record header's trail on a phone, where a long project name beside the parent pushed the parent and the line past the screen's edge. The project now truncates first, to 120 pixels, and the parent keeps its whole name until it alone overflows the line.
+
+- **The installed console has a PNG Home Screen icon** (MMR-917). Fix the iPhone Home Screen icon, which the console declared as an SVG that iOS does not read for `apple-touch-icon`, so an installed console could show a page screenshot or a letter tile in place of the Mimir mark. The console now links a 180 x 180 PNG of the mark, and its web manifest lists 192 and 512 PNG icons and a 512 maskable PNG beside the SVGs, all cached for offline launch.
+
+- **A disabled outline button's label stays readable** (MMR-936). Fix the console's disabled outline buttons, such as a Needs you card's _Clear stop_ while offline, which faded whole to 40% and left the label at 2.4:1 on a card in light. The edge still fades to 40%, and the label now draws in the secondary ink at full opacity, 5.5:1 in light and 6.6:1 in dark.
+
+- **Identifiers are mono beside sans words** (MMR-926). Fix two console lines that set an identifier and its words in one face. The decisions walkthrough's reply bar and its check step now set each record ID in mono and the words around it in sans ("Redoes `MMR-3`"). A start's sessions on a record's Timeline tab and in a preview's update row, and both sides of a session reassignment, now set the role ("Main", "Worker") in sans and the handle in mono. A preview's reassignment sides now read in `ink-dim`, as on the Timeline tab.
+
+- **The top bar's Jump to shows its edge** (MMR-908). Fix the console's Jump to in the top bar on a tablet, or on a page with no sidebar, whose edge measured about 1.2:1 against the bar. It now takes the sidebar Jump to's secondary-ink edge, 5.2:1 in light and 7.2:1 in dark.
+
+- **See all lines up with the cards** (MMR-932). Fix the See all link on a feed section's head (Now, Up next, Shipped this week), whose words sat 4 pixels inside the right edge its cards end on. The words now end on that edge at every width, and the link keeps its 44-pixel tap target on a phone.
+
+- **A long artifact kind stays inside its row** (MMR-910). Fix the project's Artifacts list on a phone, where a custom kind wider than the row ran past the row's edge and scrolled the page sideways. The records the artifact is on now give way first, then the kind truncates, and the "+N" count stays.
+
+- **Fix the console's edges sitting under a notch on a phone held sideways** (MMR-947). The console now keeps its content clear of a notched phone's left and right safe-area insets in landscape: the top bar, every page, the Form and content sheets, the preview panel, the Walkthrough, the project drawer, and toasts start past the notch, while their backgrounds and hairlines still run to the screen's edge. A drawer from the right or left takes only the inset on its screen edge. Held upright, nothing moves. On a phone, a banner's action, such as Refresh now, takes a 44-pixel tap without making the banner taller.
+
+- **Loading text shows on a card or drawer** (MMR-912). Fix the console's loading lines on a card, panel, or drawer, where the card-shaped placeholder showed only its faint edge. A line of text loading there now draws at 2.46:1 against its ground in dark and 2.27:1 in light, as the preview drawer's loading lines do. Settings › Devices shows a loading row shaped like a device's in each list, where its placeholder read as an empty panel. On Settings › Devices, Enter a code shows its edge at 3:1 or better in both themes and, on a phone, is 44 pixels tall, and every Settings page's "← Settings" link takes a 44-pixel tap.
+
+- **Fix the console's 13px meta text drifting from its 20px line** (MMR-956). Meta text (sidebar rows, the Projects list's figures, a related record's status line, help and context lines) now draws at 13 / 20 everywhere, as the type scale states. Before, a meta line that set no line height of its own took its surroundings' line: 19.5px in the sidebar and on the Projects list, about 18.6px under 14px text. Rows keep their stated minimum heights; a row sized by its content may grow by up to 1.4px.
+
+- **The focus queue scrolls** (MMR-907). Fix the console's focus queue, whose page did not scroll, so a long task card's actions sat below the screen on a phone and Up next ran under the version footer on a phone held sideways. The queue now scrolls inside the page, as every other page does.
+
+- **The console's frame stays put** (MMR-907). Fix the console's frame on a project's Work tab and other long pages, where screen-reader-only text deep in the page stretched the document past the screen, so a wheel or a swipe over the top bar scrolled the top bar away. Only the page scrolls now, under a fixed top bar and version footer.
+
+- **Fix `store import` running out of memory on a large board** (MMR-953). The import read the whole transfer document into memory, then parsed it, and on a resume read every artifact the target held, so on a large board `mimir-host store import` inside a container with a 1 GiB memory limit was killed. The import now reads the document from the file or stdin as it arrives and holds the board without its artifact bodies, which it copies into the target as they arrive; a resume compares those bodies inside the database. Its memory therefore grows with the number of records and their prose, not with the board's total artifact bytes, for a preview, an apply, and a resume alike; a single body is still held whole until it is copied, so one very large body raises the peak by its own size. If a concurrent write to a Postgres store conflicts with the import, the import is rolled back and refused rather than retried; run it again.
+
+- **Fix `promote --parent` so an archive can no longer leave an orphan task** (MMR-952). The promote created its task and then wrote the seed in a second step, so an archive of the seed's board that committed in between left a task with no spawned link and the seed unchanged, and a retry after `mimir unarchive` created a second task. The task and the seed's spawned link are now one write: an archive that lands meanwhile refuses the promote with neither a task nor a link, and a retry after unarchiving creates the task once.
+
+- **Fix stored control characters reaching the terminal in `records` and `table`** (MMR-950). A control character in stored text now prints as visible text. The terminal views passed a stored title's, description's, annotation's, seed's, artifact's, or brief's escape sequences to the terminal's renderer: a stored color code, written with ESC or the C1 CSI, recolored the output, an unterminated control string swallowed everything after it, and other controls were dropped without a trace. Every C0 control but newline and tab, DEL, and every C1 control now prints as an escape, `\x1b`, `\x07`, `\x7f`, or `\u009b`. A backslash prints doubled only where stored text spells such an escape, so stored text that spells `\x1b` never passes for a real one, while paths, regexes, and other backslashes print as written. A title in a `table` row prints on one line, with its newlines and tabs collapsed to spaces. `json` and `jsonl` are unchanged.
+
+- **Updated dependencies to their current releases** (MMR-960). The binary and the host image now build on Bun 1.4.5. The CLI, MCP server, and host move to tRPC 11.36.8, kysely 0.29.9, and superjson 2.2.7. The console moves to the current TanStack Query, Router, and Start releases and Vite 8.4.2. The build and test toolchains move to vite-plus 1.10, which runs oxlint 1.97 and Vitest 5.1.2, plus Playwright 1.65.2, jsdom 31, jest-dom 8, and PGlite 0.6.3. The Compose example and the development sandboxes run Postgres 18.7, so a sandbox created on 18.6 refuses with a request to create a new one. UI SDK and the Claude Agent SDK stay where they are until their own updates land.
+
 ## v0.31.0 - 2026-12-02
 
 ### Breaking Changes

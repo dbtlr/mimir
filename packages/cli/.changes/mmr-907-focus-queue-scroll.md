@@ -1,1 +1,0 @@
-- **The focus queue scrolls** (MMR-907). Fix the console's focus queue, whose page did not scroll, so a long task card's actions sat below the screen on a phone and Up next ran under the version footer on a phone held sideways. The queue now scrolls inside the page, as every other page does.
