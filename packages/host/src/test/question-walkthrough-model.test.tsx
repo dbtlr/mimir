@@ -95,6 +95,23 @@ describe('a question that holds a fenced code block', () => {
     ).toStrictEqual(['The first.', 'Ana.']);
   });
 
+  it('a fence closes only on its own kind, at least as long, so an inner fence stays code', () => {
+    const nested = splitQuestion(
+      '1. Which example?\n   ````md\n   ```\n   code\n   ```\n   ````\n2. Who signs?',
+    ).steps;
+    const { container } = render(
+      <MarkdownBody breaks size="body">
+        {answersRecord(nested, [answer('This one.'), answer('Ana.')]) ?? ''}
+      </MarkdownBody>,
+    );
+    expect([...container.querySelectorAll('pre')].map((pre) => pre.textContent)).toStrictEqual([
+      '```\ncode\n```\n',
+    ]);
+    expect([...container.querySelectorAll('strong')].map((bold) => bold.textContent)).toStrictEqual(
+      ['Which example?', 'Who signs?'],
+    );
+  });
+
   it('a Still needs answers note splits back into exactly the open questions', () => {
     const left = [open, answer('Ana.'), open];
     const write = groomWrite(steps, left, call('needs_answers', openQuestions(steps, left)));

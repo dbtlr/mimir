@@ -18,9 +18,13 @@ const HEADING = /^ {0,3}#{1,6}(\s|$)/u;
 /** A fence that opens or closes a code block. */
 export const FENCE = /^ {0,3}(`{3,}|~{3,})/u;
 
-/** Whether a fence run closes the block another opened: the same character, at least as long. */
-function closes(run: string, opener: string): boolean {
-  return run.startsWith(opener.charAt(0)) && run.length >= opener.length;
+/**
+ * Whether a line closes the code block a fence run opened: a fence of the same
+ * character, at least as long, with nothing after it but spaces.
+ */
+export function closesFence(line: string, opener: string): boolean {
+  const run = /^ {0,3}(`{3,}|~{3,})[ \t]*$/u.exec(line)?.[1];
+  return run !== undefined && run.startsWith(opener.charAt(0)) && run.length >= opener.length;
 }
 
 /** Leading tabs as four columns each, so a line's indent is a count of spaces. */
@@ -131,10 +135,9 @@ export function splitQuestion(note: string): SplitQuestion {
       }
       close();
     }
-    const run = FENCE.exec(line)?.[1];
     if (fence === null) {
-      fence = run ?? null;
-    } else if (run !== undefined && closes(run, fence) && line.trim() === run) {
+      fence = FENCE.exec(line)?.[1] ?? null;
+    } else if (closesFence(line, fence)) {
       fence = null;
     }
     const opened = fence === null ? openedItem(line) : undefined;

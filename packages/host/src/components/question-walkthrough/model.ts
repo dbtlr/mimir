@@ -1,6 +1,6 @@
 import type { Grooming } from '@mimir/contract';
 
-import { FENCE } from './split';
+import { FENCE, closesFence } from './split';
 
 /*
  * The question walkthrough's data (ADR 0019, MMR-958 refinement): the
@@ -74,6 +74,8 @@ function boldQuestion(question: string): string {
   const blocks: string[] = [];
   let paragraph: string[] = [];
   let code: string[] | null = null;
+  // The run of the fence that opened the code block; only its own kind closes it.
+  let opener = '';
   const endParagraph = () => {
     const text = paragraph.join('\n').trim();
     if (text !== '') {
@@ -84,12 +86,13 @@ function boldQuestion(question: string): string {
   for (const line of question.split('\n')) {
     if (code !== null) {
       code.push(line);
-      if (FENCE.test(line)) {
+      if (closesFence(line, opener)) {
         blocks.push(code.join('\n'));
         code = null;
       }
     } else if (FENCE.test(line)) {
       endParagraph();
+      opener = FENCE.exec(line)?.[1] ?? '';
       code = [line];
     } else if (line.trim() === '') {
       endParagraph();
