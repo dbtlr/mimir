@@ -3763,10 +3763,11 @@ A phone reads a brief one piece to a screen.
   the fold with it, so it never covers the header's actions or the tabs,
   and never offers to turn a piece that is not on screen.
 - **Turning a piece** shows the next one at the top of the reader, scrolling
-  the page so the meta row sits at the top of the scroller (2026-12-09,
-  MMR-906: on every turn, not only when it had passed above, since in a
-  short view the meta row can be in view while the piece under it is under
-  the bar).
+  the page toward the meta row: to the top of the scroller, or as near as
+  the page's end allows, which still shows the piece from its start
+  (2026-12-09, MMR-906: on every turn, not only when it had passed above,
+  since in a short view the meta row can be in view while the piece under
+  it is under the bar).
 - **On a phone the strip follows the last piece.**
 
 ### The brief's states

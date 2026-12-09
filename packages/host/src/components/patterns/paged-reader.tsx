@@ -103,8 +103,9 @@ function useBarHeight(
 
 /**
  * The reader. A single page shows no position, segmented bar, or bottom bar,
- * since there is nothing to turn. Turning brings the meta row to the top of
- * the scroller, so the turned page reads from its start. The bar is sticky
+ * since there is nothing to turn. Turning scrolls the meta row to the top of
+ * the scroller, or as near as the page's end allows, so the turned page reads
+ * from its start. The bar is sticky
  * inside the reader, so it pins once the reader's top is in view and is below
  * the fold with it before.
  *
