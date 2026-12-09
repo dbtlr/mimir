@@ -42,11 +42,27 @@ On a branch:
 - Read the new section whole, as a reader of this release. Each entry was
   written when its PR merged, so a later change in the same cycle can leave it
   **outdated**: a control promised "in a later release" that ships here, or a
-  page, action, or destination a later entry moves or replaces. Rewrite each
-  outdated entry in `CHANGELOG.md` to the shipped state, naming the later
-  change when that helps. Done when every entry holds for the release as cut.
-  v0.31.0's section shipped six outdated entries that review caught only
-  after the PR opened.
+  page, action, or destination a later entry moves or replaces; a "nothing
+  reads this yet" that a later entry reads. Rewrite each outdated entry in
+  `CHANGELOG.md` to the shipped state, naming the later change when that
+  helps. Done when every entry holds for the release as cut. v0.31.0's
+  section shipped six outdated entries that review caught only after the PR
+  opened.
+- Check every Migration section's **Validation** as the operator will run it.
+  When the cycle holds several schema or transfer-version steps, each
+  fragment names the version its own step reached, but an upgraded host
+  reports the release's last one: rewrite each version an upgraded store or a
+  new export is checked for to the final store schema (the last entry in
+  `packages/core/src/store-sql/migrations.ts`) and transfer version
+  (`STORE_EXPORT_SCHEMA_VERSION`). Keep a version that names an older input
+  or a compatibility boundary, such as "an import of version 16 still
+  works". Run or read each named
+  command and confirm that its default output shows what the step says to
+  check, for example that it needs `-f json`, and that it runs where the
+  reader runs it: a paired CLI has no local store, so a store check on the
+  host names `mimir-host`. v0.32.0's cut rewrote four intermediate schema
+  versions, and review caught three more unrunnable or outdated steps after
+  the PR opened.
 - Refresh the lockfile: `bun install`, which rewrites the `"version"` line under
   `bun.lock`'s `"packages/cli"` entry.
 - Stage and commit together: `packages/cli/package.json`, `bun.lock`,
