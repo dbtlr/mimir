@@ -109,8 +109,9 @@ docker run --rm --interactive --memory=1g --memory-swap=1g <network and URL opti
 
 The import keeps the board in memory without its artifact bodies, which it
 stages in a temporary table. So its peak follows the board's records, not its
-artifact bytes: a board written with `--artifact-kb 800` peaks near the default
-board's.
+total artifact bytes: a board written with `--artifact-kb 800` peaks near the
+default board's. Each body is held whole until it is staged, so a single body
+far larger than the fixture's adds its own size to the peak.
 
 Run the export under the same limit:
 

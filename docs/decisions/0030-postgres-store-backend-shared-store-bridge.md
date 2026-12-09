@@ -222,7 +222,10 @@ any client. The decisions above stand as the record of the bridge.
 ## Refinement (2026-12-09, MMR-953): import streams the document
 
 Import reads the transfer document as a stream, so its memory grows with the
-board's records and prose, not with artifact bytes. The import transaction opens
+board's records and prose, not with the board's total artifact bytes. It still
+holds each body until its record closes, and the bodies one read of the input
+completes until they are staged, so one very large body raises the peak by its
+own size. The import transaction opens
 before the stream is read. Each artifact body goes into a temporary staging
 table inside that transaction as it arrives, and the record stays in memory
 without its body.
