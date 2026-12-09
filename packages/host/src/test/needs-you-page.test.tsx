@@ -1,9 +1,8 @@
 import { QueryClient } from '@tanstack/react-query';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { groom } from '../api/fns/nodes';
 import type { ReviewReport } from '../api/view-queries';
 import { readMark } from '../lib/walkthrough-mark';
 import { consoleRoutes } from '../router';
@@ -203,25 +202,20 @@ describe('cards that leave', () => {
   });
 });
 
-describe('the answer dialog’s return', () => {
-  it('goes to the next card in the old order when the answer took the card out, though the press focused nothing', async () => {
-    // Old order: FLT-1 | MMR-10, MMR-7. MMR-10 leaves; its successor is MMR-7, not the first card FLT-1.
-    const { client, world } = await openPage(
-      report([blocked('FLT-1'), question('MMR-10'), blocked('MMR-7')], { names: NAMES }),
-    );
-    vi.mocked(groom).mockImplementation(async () => {
-      world.review = report([blocked('FLT-1'), blocked('MMR-7')], { names: NAMES });
-      await client.invalidateQueries();
-      return [] as never;
+describe('a question’s Answer…', () => {
+  it('carries its task’s ID as its return name and opens the walkthrough marked with this page', async () => {
+    const { router } = await openPage(SET);
+    const answer = screen.getByRole('button', { name: 'Answer MMR-731' });
+    expect(answer).toHaveAttribute('data-walkthrough-return', 'MMR-731');
+    await userEvent.click(answer);
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/p/MMR/731');
     });
-    // Safari's click does not focus the button it presses.
-    fireEvent.click(target('Answer MMR-10'));
-    const dialog = await screen.findByRole('dialog', { name: 'Answer' });
-    await userEvent.type(within(dialog).getByRole('textbox'), 'In the manifest.');
-    await userEvent.click(within(dialog).getAllByRole('radio')[0]!);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Answer' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await waitFor(() => expect(target('Task MMR-7')).toHaveFocus());
+    expect(router.state.location.search).toEqual({ mode: 'questions' });
+    expect(readMark(router.state.location.state)).toStrictEqual({
+      entry: 'MMR-731',
+      opener: '/needs-you',
+    });
   });
 });
 

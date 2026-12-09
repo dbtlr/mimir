@@ -273,7 +273,6 @@ describe('a task', () => {
         kind: 'answer',
         label: 'Answer…',
         name: 'Answer FLT-8',
-        question: 'Where does the pin live?',
         task: 'FLT-8',
       },
       at: hoursAgo(2),

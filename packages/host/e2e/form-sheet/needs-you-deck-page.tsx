@@ -31,7 +31,6 @@ const rowId = (row: (typeof ROWS)[number]) => (row.kind === 'task' ? row.task.id
 const REORDER_EVENT = 'needs-you-reorder';
 
 const NO_WRITES: NeedsYouWrites = {
-  AnswerDialog: () => null,
   clearStop: async () => undefined,
 };
 

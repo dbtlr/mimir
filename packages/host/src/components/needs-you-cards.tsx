@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { nodeQuery } from '../api/node-queries';
 import { deliveryLink, nodeLink } from '../lib/record-url';
@@ -26,25 +25,17 @@ import { StatusBadge, StatusWord } from './ui/status-badge';
  * The needs-you cards as the console draws and acts on them (ADR 0019,
  * MMR-721 and MMR-723 refinements): their leads, content, previews, and
  * actions, for both surfaces that show them, the Needs you deck and the Needs
- * you page. A walkthrough's navigation carries its mark, Clear stop reports
- * its write, and the answer dialog's state and mounting live here; where
- * focus goes once the dialog closes is the surface's own (`restoreFocus`).
+ * you page. A walkthrough's navigation, _Review N decisions_ and a question's
+ * _Answer…_, carries its mark, and Clear stop reports its write.
  */
 
-/** The cards' writes: Clear stop, and the answer dialog. */
+/** The cards' one write: Clear stop. */
 export type NeedsYouWrites = {
   /**
    * Clears a delivery's stop and wakes its thread. Resolves once the write
    * and its refetch have landed; rejects when it is refused, its toast shown.
    */
   clearStop: (delivery: string) => Promise<unknown>;
-  /** The answer dialog for a task, mounted only while open; it calls `onClose` once it is done. */
-  AnswerDialog: ComponentType<{
-    nodeId: string;
-    question: string | null;
-    offline: boolean;
-    onClose: () => void;
-  }>;
 };
 
 /** An attention dot and a word: the lead of a stopped delivery, a set of decisions, or a question. */
@@ -163,49 +154,21 @@ export async function settle(work: Promise<unknown>, write: CardWrite): Promise<
   write.landed();
 }
 
-/** The answer dialog that is open, for which card. */
-type Answering = { key: string; task: string; question: string | null };
-
 /**
- * The cards' actions and the answer dialog they open. `restoreFocus` is the
- * surface's return for a card once its dialog has closed. `namedReturns` puts
- * the MMR-714 return-target attribute on each bundle's button, for a surface
- * that registers no resolver with the opener-focus request (the page's list):
- * a walkthrough's return then finds the button in the document.
+ * The cards' actions. `namedReturns` puts the MMR-714 return-target attribute
+ * on each walkthrough entry's button (a bundle's, and a question's _Answer…_),
+ * for a surface that registers no resolver with the opener-focus request (the
+ * page's list): a walkthrough's return then finds the button in the document.
  */
 export function useNeedsYouActions({
-  cards,
   writes,
-  offline,
-  restoreFocus,
   namedReturns = false,
 }: {
-  cards: readonly NeedsYouCard[];
   writes: NeedsYouWrites;
-  offline: boolean;
-  restoreFocus: (key: string) => void;
   namedReturns?: boolean;
-}): { actionOf: (card: NeedsYouCard) => CardAction | undefined; answerDialog: ReactNode } {
+}): (card: NeedsYouCard) => CardAction | undefined {
   const navigate = useNavigate();
   const opener = useOpenerPath();
-  const [answering, setAnswering] = useState<Answering | null>(null);
-  // The card whose answer dialog just closed: focus is resolved once the dialog has gone.
-  const closed = useRef<string | null>(null);
-  const restore = useRef(restoreFocus);
-  useEffect(() => {
-    restore.current = restoreFocus;
-  });
-
-  // The effect can run inside React's commit, where the surface could not render at once.
-  useEffect(() => {
-    const key = closed.current;
-    if (key !== null && answering === null) {
-      closed.current = null;
-      queueMicrotask(() => {
-        restore.current(key);
-      });
-    }
-  }, [answering]);
 
   const actionOf = (card: NeedsYouCard): CardAction | undefined => {
     const { action } = card;
@@ -245,12 +208,16 @@ export function useNeedsYouActions({
         };
       }
       case 'answer': {
+        // A question's walkthrough returns to its Answer…, named by its task's ID (MMR-958).
+        const entry = action.task;
+        const state = markState({ entry, opener });
         return {
-          kind: 'dialog',
+          kind: 'navigate',
           label: action.label,
           name: action.name,
+          ...(namedReturns ? { returnTarget: entry } : {}),
           run: () => {
-            setAnswering({ key: card.key, question: action.question, task: action.task });
+            void navigate({ ...nodeLink(action.task), search: { mode: 'questions' }, state });
           },
         };
       }
@@ -261,21 +228,5 @@ export function useNeedsYouActions({
     }
   };
 
-  // The question updates in place while the dialog is open, as an answer that keeps the task at needs answers does.
-  const asked = cards.find((card) => card.key === answering?.key)?.action;
-  const question = asked?.kind === 'answer' ? asked.question : (answering?.question ?? null);
-  const answerDialog =
-    answering === null ? null : (
-      <writes.AnswerDialog
-        nodeId={answering.task}
-        question={question}
-        offline={offline}
-        onClose={() => {
-          closed.current = answering.key;
-          setAnswering(null);
-        }}
-      />
-    );
-
-  return { actionOf, answerDialog };
+  return actionOf;
 }
