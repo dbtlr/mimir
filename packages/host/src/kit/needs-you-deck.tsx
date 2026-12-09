@@ -1,5 +1,5 @@
 import type { EngineNode } from '@mimir/contract';
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import type { ReviewReport } from '../api/view-queries';
@@ -8,7 +8,6 @@ import { needsYouSections } from '../components/needs-you-deck-model';
 import { NeedsYouDeckView } from '../components/needs-you-deck-view';
 import { NeedsYouListView } from '../components/needs-you-list';
 import { toast } from '../components/patterns/notice';
-import { Reason } from '../components/patterns/reason';
 import { ActionButton } from '../components/ui/action-button';
 import { Section } from './section';
 
@@ -16,9 +15,9 @@ import { Section } from './section';
  * The Needs you deck's real module (ADR 0019, MMR-721 refinement) over a
  * fixture review report: every kind of card, a long title, a stop with no
  * reason, a bundle with no tasks, and a project missing from the report's
- * projects, with a control for a three-digit queue. Clear stop and the answer
- * take a moment and then drop their card from the fixture, as a refetch
- * would, or are refused. Review N decisions opens the walkthrough's real
+ * projects, with a control for a three-digit queue. Clear stop takes a
+ * moment and then drops its card from the fixture, as a refetch would, or is
+ * refused. Review N decisions and Answer… open their walkthrough's real
  * address. The grouped card list of the Needs you page (MMR-723) shows over the
  * same fixture. The Chromium harness serves these demos too (e2e/needs-you-deck.test.ts).
  */
@@ -274,39 +273,6 @@ function wait(ms: number): Promise<void> {
   return promise;
 }
 
-/** What the kit's answer dialog does: drop the task, or refuse. */
-const Answering = createContext<(task: string) => Promise<void>>(async () => undefined);
-
-/** The answer dialog's stand-in: the console's Reason pattern, as `GroomingAnswerDialog` builds on it. */
-function KitAnswerDialog({
-  nodeId,
-  question: asked,
-  offline,
-  onClose,
-}: {
-  nodeId: string;
-  question: string | null;
-  offline: boolean;
-  onClose: () => void;
-}) {
-  const answer = useContext(Answering);
-  return (
-    <Reason
-      open
-      required
-      onClose={onClose}
-      title="Answer"
-      label="Answer (required)"
-      placeholder="Answer (required) — saved as a note on the task"
-      lead={
-        asked === null ? undefined : <blockquote className="text-meta text-ink">{asked}</blockquote>
-      }
-      commitHeld={offline}
-      commits={[{ label: 'Answer', onCommit: () => answer(nodeId) }]}
-    />
-  );
-}
-
 function Control({ children, onClick }: { children: ReactNode; onClick: () => void }) {
   return (
     <ActionButton size="sm" variant="outline" onClick={onClick}>
@@ -340,10 +306,9 @@ function useNeedsYouFixture(only: readonly string[] | undefined) {
     setRows((current) => current.filter((row) => row.kind !== kind || idOf(row) !== id));
   }, []);
   const writes = useMemo<NeedsYouWrites>(
-    () => ({ AnswerDialog: KitAnswerDialog, clearStop: (id) => write('delivery', id) }),
+    () => ({ clearStop: (id) => write('delivery', id) }),
     [write],
   );
-  const answer = useCallback((id: string) => write('task', id), [write]);
 
   const controls = (
     <div className="flex flex-wrap gap-2">
@@ -363,7 +328,7 @@ function useNeedsYouFixture(only: readonly string[] | undefined) {
       </Control>
     </div>
   );
-  return { answer, controls, offline, report, writes };
+  return { controls, offline, report, writes };
 }
 
 /**
@@ -371,22 +336,15 @@ function useNeedsYouFixture(only: readonly string[] | undefined) {
  * page, which can start it with only the records `only` names.
  */
 export function NeedsYouDeckDemo({ only }: { only?: readonly string[] }) {
-  const { answer, controls, offline, report, writes } = useNeedsYouFixture(only);
+  const { controls, offline, report, writes } = useNeedsYouFixture(only);
   return (
-    <Answering.Provider value={answer}>
-      <div className="flex flex-col gap-3" data-kit="needs-you-deck">
-        {controls}
-        {/* The deck leads its own box, so it takes no feed-section gap over the controls' 12. */}
-        <div>
-          <NeedsYouDeckView
-            report={report}
-            writes={writes}
-            offline={offline}
-            seeAll={{ to: '/' }}
-          />
-        </div>
+    <div className="flex flex-col gap-3" data-kit="needs-you-deck">
+      {controls}
+      {/* The deck leads its own box, so it takes no feed-section gap over the controls' 12. */}
+      <div>
+        <NeedsYouDeckView report={report} writes={writes} offline={offline} seeAll={{ to: '/' }} />
       </div>
-    </Answering.Provider>
+    </div>
   );
 }
 
@@ -394,8 +352,9 @@ export function NeedsYouDeckKit() {
   return (
     <Section title="Needs you deck over a review report">
       <p className="m-0 text-meta text-ink-dim">
-        The deck’s real module over a fixture report. Clear stop and Answer take a moment, then drop
-        their card as a refetch would, unless writes are refused.
+        The deck’s real module over a fixture report. Clear stop takes a moment, then drops its card
+        as a refetch would, unless writes are refused. Answer… opens the task’s question
+        walkthrough.
       </p>
       <div className="max-w-[900px]">
         <NeedsYouDeckDemo />
@@ -406,18 +365,16 @@ export function NeedsYouDeckKit() {
 
 /** The grouped card list over the fixture, as the Needs you page lists it, and its controls. */
 export function NeedsYouListDemo({ only }: { only?: readonly string[] }) {
-  const { answer, controls, offline, report, writes } = useNeedsYouFixture(only);
+  const { controls, offline, report, writes } = useNeedsYouFixture(only);
   const sections = useMemo(() => needsYouSections(report), [report]);
   return (
-    <Answering.Provider value={answer}>
-      <div className="flex flex-col gap-3" data-kit="needs-you-list">
-        {controls}
-        {/* The list leads its own box, so it takes no feed-section gap over the controls' 12. */}
-        <div>
-          <NeedsYouListView sections={sections} writes={writes} offline={offline} />
-        </div>
+    <div className="flex flex-col gap-3" data-kit="needs-you-list">
+      {controls}
+      {/* The list leads its own box, so it takes no feed-section gap over the controls' 12. */}
+      <div>
+        <NeedsYouListView sections={sections} writes={writes} offline={offline} />
       </div>
-    </Answering.Provider>
+    </div>
   );
 }
 

@@ -11,6 +11,8 @@ import { useEffect } from 'react';
 
 import { reviewQuery } from '../../src/api/view-queries';
 import { PreviewOpenProvider } from '../../src/components/patterns/feed/preview-open';
+import { QuestionWalkthroughDemo } from '../../src/kit/question-walkthrough';
+import { useBackToOpener, useOpenerFocus, useOpenerMark } from '../../src/lib/walkthrough-mark';
 import { NeedsYouPage } from '../../src/routes/needs-you';
 import { ShellColumns } from '../../src/routes/shell';
 import { blocked, decision, question, report, stopped } from '../../src/test/needs-you-fixtures';
@@ -100,26 +102,55 @@ const client = seededClient();
  */
 const REORDER_EVENT = 'needs-you-reorder';
 
+/** A question's walkthrough, the /kit demo's real view, at the address Answer… opens; Close goes back to the opener. */
+function Questions() {
+  const mark = useOpenerMark();
+  const back = useBackToOpener();
+  const { key, seq } = questionsRoute.useParams();
+  return (
+    <QuestionWalkthroughDemo
+      scenario="questions"
+      task={`${key}-${seq}`}
+      onClose={() => {
+        if (mark !== undefined) {
+          back(mark);
+        }
+      }}
+    />
+  );
+}
+
 /** The shell's frame around the routed page: its columns, and a stand-in for the version footer strip. */
 const root = createRootRoute({
-  component: () => (
-    <PreviewOpenProvider>
-      <div className="flex h-dvh flex-col overflow-hidden">
-        <ShellColumns sidebar={undefined}>
-          <Outlet />
-          <footer className="border-t border-line px-3 py-1 text-center text-tag text-ink-dim">
-            v0.0.0
-          </footer>
-        </ShellColumns>
-      </div>
-    </PreviewOpenProvider>
-  ),
+  component: () => {
+    // The shell's focus request after a walkthrough's Close.
+    useOpenerFocus();
+    return (
+      <PreviewOpenProvider>
+        <div className="flex h-dvh flex-col overflow-hidden">
+          <ShellColumns sidebar={undefined}>
+            <Outlet />
+            <footer className="border-t border-line px-3 py-1 text-center text-tag text-ink-dim">
+              v0.0.0
+            </footer>
+          </ShellColumns>
+        </div>
+      </PreviewOpenProvider>
+    );
+  },
+});
+
+const questionsRoute = createRoute({
+  component: Questions,
+  getParentRoute: () => root,
+  path: '/p/$key/$seq',
 });
 
 const router = createRouter({
   history: createMemoryHistory({ initialEntries: ['/needs-you'] }),
   routeTree: root.addChildren([
     createRoute({ component: NeedsYouPage, getParentRoute: () => root, path: '/needs-you' }),
+    questionsRoute,
     createRoute({
       component: () => <main>Focus queue</main>,
       getParentRoute: () => root,

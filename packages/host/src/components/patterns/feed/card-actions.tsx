@@ -33,9 +33,10 @@ export type CardPress = {
 
 /**
  * A card's one action. A `write` runs in place (_Clear stop_), so its preview
- * stays open while it is in flight; a `dialog` opens a dialog (_Answer…_);
- * both are `aria-disabled` offline and in flight. `navigate` opens another
- * surface (_Review N decisions_) and stays live offline.
+ * stays open while it is in flight; a `dialog` opens a dialog, which no feed
+ * card does today; both are `aria-disabled` offline and in flight. `navigate`
+ * opens another surface (_Answer…_, _Review N decisions_) and stays live
+ * offline.
  */
 export type CardAction = {
   kind: 'write' | 'dialog' | 'navigate';

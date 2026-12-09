@@ -486,7 +486,9 @@ Overview stays until the review page lands) is settled:
   _Skip_ advances without acting and leaves the decision on the page. When
   the list is exhausted, the queue returns to `/`. Seeds and findings stay
   out of it. (2026-11-24, MMR-723: it returns to the Needs you page; see
-  that refinement.)
+  that refinement.) (2026-12-09, MMR-958: _Answer…_ on a question
+  leaves the queue for the question walkthrough, and Close returns to a new
+  pass; see ADR 0019's MMR-958 refinement.)
 - **The Overview retires.** The project cards, the Lane grouping, and the
   _At rest_ strip are removed.
 
@@ -763,7 +765,8 @@ in-flight count) are revised:
   started, and it is read-only like every _Now_ row. A held review reads
   `blocked` or `parked` and has the hold's home.
 - **_Needs you_ no longer includes reviews,** on a work page or on `/`. Its
-  rows act in place with _Answer…_ on a question; a block on you has no
+  rows act in place with _Answer…_ on a question (2026-12-09, MMR-958:
+  _Answer…_ opens the question walkthrough, ADR 0019); a block on you has no
   action, as before. The focus queue shows each decision's question, or what
   its block waits on, and the same actions as its row.
 - **_Approve_ and _Send back…_ are on the task page only,** in its verdict

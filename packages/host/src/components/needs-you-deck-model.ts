@@ -45,7 +45,7 @@ export type NeedsYouFact =
 export type NeedsYouAction =
   | { kind: 'review'; set: EntrySet; label: string; name: string }
   | { kind: 'clear-stop'; delivery: string; label: string; name: string }
-  | { kind: 'answer'; task: string; question: string | null; label: string; name: string };
+  | { kind: 'answer'; task: string; label: string; name: string };
 
 /** One card of the deck and its preview. */
 export type NeedsYouCard = {
@@ -253,7 +253,6 @@ function taskCard(
             kind: 'answer' as const,
             label: 'Answer…',
             name: `Answer ${task.id}`,
-            question: row.question,
             task: task.id,
           },
         }

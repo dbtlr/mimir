@@ -259,3 +259,21 @@ test.describe('a refetch that reorders the cards', () => {
     await expect(page.locator('body')).toBeFocused();
   });
 });
+
+test.describe('a question’s walkthrough', () => {
+  test('returns focus to the same Answer… when Close leaves it with the question still waiting', async ({
+    page,
+  }) => {
+    await openPage(page, DESKTOP);
+    const answer = buttonOf(page, 'MMR-731');
+    await expect(answer).toHaveAttribute('data-walkthrough-return', 'MMR-731');
+    await answer.click();
+
+    const layer = page.getByRole('dialog', { name: /MMR-731/u });
+    await expect(layer).toBeVisible();
+    await layer.getByRole('button', { name: 'Close the walkthrough' }).click();
+    await expect(layer).toBeHidden();
+    await expect(page.getByRole('heading', { level: 1, name: 'Needs you' })).toBeVisible();
+    await expect(buttonOf(page, 'MMR-731')).toBeFocused();
+  });
+});

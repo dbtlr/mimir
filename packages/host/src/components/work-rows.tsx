@@ -1,31 +1,32 @@
 import type { EngineDecision, EngineNode, Grooming } from '@mimir/contract';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 import type { NeedsYouMember, NeedsYouTask } from '../api/view-queries';
+import { cn } from '../lib/cn';
 import { visibleGrooming } from '../lib/grooming';
 import type { Groomable } from '../lib/grooming';
 import { deliveryLink, nodeLink } from '../lib/record-url';
+import { RETURN_TARGET_ATTRIBUTE } from '../lib/return-target';
 import { PHONE_TOUCH_TARGET } from '../lib/touch-target';
-import { useDisarmWhenSettled } from '../lib/use-row-focus-handoff';
 import type { RowFocusHandoff } from '../lib/use-row-focus-handoff';
+import { markState, useOpenerPath } from '../lib/walkthrough-mark';
 import { BrowserRow } from './browser-list';
 import { DecisionActions } from './decision-actions';
-import { GroomingAnswerDialog } from './grooming-answer-dialog';
 import { GroomingBadge } from './grooming-chip';
 import { SizeBadge, StaleBadge } from './signal-badges';
-import { ActionButton } from './ui/action-button';
+import { actionButtonVariants } from './ui/action-button';
 import { StatusDot } from './ui/status-dot';
 
 /*
  * Rows for what needs the operator and their in-place actions, shared by the
  * focus queue and the delivery page, so a record reads and acts the same on
- * both: Answer… on a task that needs answers, and the answer chips on a
- * provisional decision. The work sections end their rows with `RowTail`. Each
- * action's write refetches the page, so the row moves to where it now
- * belongs, and keyboard focus moves on to the next row in its list (MMR-474).
- * Offline disables them (ADR 0013 §5).
+ * both: Answer… on a task that needs answers, which opens its question
+ * walkthrough, and the answer chips on a provisional decision. The work
+ * sections end their rows with `RowTail`. Each chip's write refetches the
+ * page, so the row moves to where it now belongs, and keyboard focus moves on
+ * to the next row in its list (MMR-474). Offline disables the chips (ADR 0013
+ * §5); Answer… is navigation and stays live.
  */
 
 /** The attention violet belongs to the rows that need the operator (ADR 0019). */
@@ -214,48 +215,25 @@ export function DecisionRow({
 }
 
 /**
- * What every row action takes: its task, whether the console is offline, and
- * its section's focus handoff, armed as the operator commits to an action and
- * disarmed if the action ends with the row still in place.
+ * Answer… opens the task's question walkthrough (ADR 0019, MMR-958
+ * refinement). It is navigation, so it stays live offline; it carries the
+ * walkthrough mark, named by the task's ID, so Close returns focus to it.
  */
-type RowActionProps = { id: string; offline: boolean; handoff: RowFocusHandoff };
-
-/** Answer… writes the answer as a note and sets the grooming state the operator picks. */
-function AnswerAction({
-  id,
-  question,
-  offline,
-  handoff,
-}: RowActionProps & { question: string | null }) {
-  const [answering, setAnswering] = useState(false);
-  // Each opening counts, so every close reads as a newly settled action.
-  const [opened, setOpened] = useState(0);
-  useDisarmWhenSettled(handoff, id, answering ? null : opened);
+function AnswerAction({ id }: { id: string }) {
+  const state = markState({ entry: id, opener: useOpenerPath() });
   return (
-    <>
-      <ActionButton
-        size="sm"
-        variant="attentionOutline"
-        className={PHONE_TOUCH_TARGET}
-        disabled={offline}
-        onClick={() => {
-          // The answer is written from the dialog, which leaves with the row.
-          handoff.arm(id);
-          setOpened((n) => n + 1);
-          setAnswering(true);
-        }}
-      >
-        Answer…
-      </ActionButton>
-      {answering && (
-        <GroomingAnswerDialog
-          nodeId={id}
-          question={question}
-          offline={offline}
-          onClose={() => setAnswering(false)}
-        />
+    <Link
+      {...nodeLink(id)}
+      search={{ mode: 'questions' }}
+      state={state}
+      className={cn(
+        actionButtonVariants({ size: 'sm', variant: 'attentionOutline' }),
+        PHONE_TOUCH_TARGET,
       )}
-    </>
+      {...{ [RETURN_TARGET_ATTRIBUTE]: id }}
+    >
+      Answer…
+    </Link>
   );
 }
 
@@ -269,9 +247,7 @@ export function needsYouActions(
     return <DecisionActions decision={row.decision} offline={offline} handoff={handoff} />;
   }
   if (row.kind === 'task' && row.reason === 'needs_answers') {
-    return (
-      <AnswerAction id={row.task.id} question={row.question} offline={offline} handoff={handoff} />
-    );
+    return <AnswerAction id={row.task.id} />;
   }
   return undefined;
 }

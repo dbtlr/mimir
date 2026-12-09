@@ -1,16 +1,17 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { serveHarness } from './form-sheet/serve';
 import type { Harness } from './form-sheet/serve';
 
 /*
  * The Needs you deck over its fixture review report in Chromium (ADR 0019,
- * MMR-721 refinement: A walkthrough's return; Previews, writes, and the answer
- * dialog): the return to a bundle the deck must turn to, across a real page
- * change, and where focus lands after an answer and after the last Clear
- * stop. The /kit demo's writes take 600 ms and then drop their card, as the
- * refetch after a write would.
+ * MMR-721 refinement: A walkthrough's return; Previews and writes; MMR-958
+ * refinement): the return to a bundle or a question's Answer… the deck must
+ * turn to, across a real page change, focus on each question walkthrough
+ * screen's heading, and where focus lands after the last Clear stop. The /kit
+ * demo's writes take 600 ms and then drop their card, as the refetch after a
+ * write would.
  */
 
 let harness: Harness;
@@ -37,16 +38,6 @@ async function openDeck(
     `${harness.origin}?form=needs-you-deck${only === undefined ? '' : `&only=${only}`}${query}`,
   );
   await expect(page.getByRole('heading', { name: /Needs you/u })).toBeVisible();
-}
-
-/** The accessible name of the focused element, or its tag when it has none. */
-function focused(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const active = document.activeElement;
-    return (
-      active?.getAttribute('aria-label') ?? active?.textContent?.trim() ?? active?.tagName ?? 'none'
-    );
-  });
 }
 
 test.describe('a walkthrough’s return', () => {
@@ -86,8 +77,11 @@ test.describe('a walkthrough’s return', () => {
   });
 });
 
-test.describe('focus after a write', () => {
-  test('an answer that takes its card out of the set moves focus to the next card', async ({
+test.describe('a question’s walkthrough', () => {
+  const FIRST =
+    'Does a question join the decisions walkthrough (one set, one Send) or get its own walkthrough in the same style?';
+
+  test('opens from Answer… on its first heading, and Close returns focus to that Answer… on the phone deck', async ({
     page,
   }) => {
     await openDeck(page, PHONE);
@@ -95,16 +89,102 @@ test.describe('focus after a write', () => {
     for (let turn = 0; turn < 7; turn += 1) {
       await next.click();
     }
+    await expect(page.getByRole('group', { name: '8 of 11' })).toBeVisible();
     await page.getByRole('button', { name: 'Answer MMR-731' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Answer' });
-    await dialog.getByRole('textbox').fill('Summed for the whole delivery.');
-    await dialog.getByRole('button', { name: 'Answer' }).click();
 
-    await expect(dialog).toBeHidden();
-    await expect(page.getByRole('group', { name: '8 of 10' })).toBeVisible();
-    await expect.poll(() => focused(page)).toBe('Keep run logs and make them readable');
+    const layer = page.getByRole('dialog', { name: /MMR-731/u });
+    await expect(layer.getByRole('heading', { name: FIRST })).toBeFocused();
+    await layer.getByRole('radio', { name: 'Leave it open' }).click();
+    await layer.getByRole('button', { name: 'Leave open and continue (MMR-731)' }).click();
+    await expect(layer.getByRole('heading', { name: /^Does a card tap skip/u })).toBeFocused();
+
+    await layer.getByRole('button', { name: 'Close the walkthrough' }).click();
+    await expect(layer).toBeHidden();
+    const answer = page.getByRole('button', { name: 'Answer MMR-731' });
+    await expect(answer).toBeFocused();
+    await expect(page.getByRole('group', { name: '8 of 11' })).toBeVisible();
+    await expect(answer).toBeInViewport({ ratio: 1 });
   });
 
+  test('returns focus to Answer… on the desktop deck’s page, after a Send’s done screen took focus', async ({
+    page,
+  }) => {
+    await openDeck(page, DESKTOP);
+    await page.getByRole('button', { name: 'Next page' }).click();
+    await expect(page.getByText('5–8', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Answer MMR-731' }).click();
+
+    const layer = page.getByRole('dialog', { name: /MMR-731/u });
+    await expect(layer.getByRole('heading', { name: FIRST })).toBeFocused();
+    for (const button of [
+      'Leave open and continue (MMR-731)',
+      'Leave open and continue (MMR-731)',
+      'Leave open and continue (MMR-731)',
+      'Leave open and review (MMR-731)',
+    ]) {
+      await layer.getByRole('radio', { name: 'Leave it open' }).click();
+      await layer.getByRole('button', { name: button }).click();
+    }
+    await expect(layer.getByRole('heading', { name: 'Check your answers' })).toBeFocused();
+    await layer.getByRole('radio', { exact: true, name: 'Groomed' }).click();
+    await layer.getByRole('button', { name: 'Set grooming' }).click();
+    await expect(layer.getByRole('heading', { name: 'Grooming set' })).toBeFocused();
+
+    await layer.getByRole('button', { name: 'Close the walkthrough' }).click();
+    const answer = page.getByRole('button', { name: 'Answer MMR-731' });
+    await expect(answer).toBeFocused();
+    await expect(page.getByText('5–8', { exact: true })).toBeVisible();
+  });
+});
+
+/** Whether a tap 21.5 above or below the control's centre still lands on it: a 44 tall target. */
+function takes44(control: Locator): Promise<boolean> {
+  return control.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    return [-21.5, 0, 21.5].every((dy) => {
+      const hit = document.elementFromPoint(x, y + dy);
+      return hit !== null && element.contains(hit);
+    });
+  });
+}
+
+test('a question walkthrough’s controls take the 44 phone target', async ({ page }) => {
+  await openDeck(page, PHONE);
+  const next = page.getByRole('button', { name: 'Next card' });
+  for (let turn = 0; turn < 7; turn += 1) {
+    await next.click();
+  }
+  await page.getByRole('button', { name: 'Answer MMR-731' }).click();
+  const layer = page.getByRole('dialog', { name: /MMR-731/u });
+  const about = layer.getByRole('button', { name: 'About this task' });
+  await about.click();
+  const full = layer.getByRole('button', { name: 'Show the full description' });
+  const targets = [about, full, layer.getByRole('button', { name: 'Close the walkthrough' })];
+  for (const control of targets) {
+    expect(await takes44(control), (await control.textContent()) ?? undefined).toBe(true);
+  }
+  for (let step = 0; step < 4; step += 1) {
+    await layer.getByRole('radio', { name: 'Leave it open' }).click();
+    await layer.getByRole('button', { name: /^Leave open and (continue|review)/u }).click();
+  }
+  const change = layer.getByRole('button', { name: 'Change your answer to question 1' });
+  await change.scrollIntoViewIfNeeded();
+  expect(await takes44(change)).toBe(true);
+  expect(await takes44(layer.getByRole('button', { name: 'Back' }))).toBe(true);
+  await layer.getByRole('radio', { exact: true, name: 'Groomed' }).click();
+  await layer.getByRole('button', { name: 'Set grooming' }).click();
+  await expect(layer.getByRole('heading', { name: 'Grooming set' })).toBeFocused();
+  for (const control of [
+    layer.getByRole('link', { name: 'Answer it' }),
+    layer.getByRole('link', { name: 'Back to MMR-731' }),
+  ]) {
+    expect(await takes44(control), (await control.textContent()) ?? undefined).toBe(true);
+  }
+});
+
+test.describe('focus after a write', () => {
   test('Clear stop on the last card, from its preview, moves focus to the quiet line', async ({
     page,
   }) => {

@@ -596,9 +596,9 @@ describe.each([
 });
 
 /**
- * The grooming answer's shape: a commit that returns nothing and starts the
- * caller's own call, which the caller reports through `pending`. "Refuse",
- * outside the dialog, ends the call.
+ * A caller that runs its own call: a commit that returns nothing and starts
+ * the call, which the caller reports through `pending`. "Refuse", outside the
+ * dialog, ends the call.
  */
 function CallerPendingReason({ onCommit }: { onCommit: () => void }) {
   const [pending, setPending] = useState(false);

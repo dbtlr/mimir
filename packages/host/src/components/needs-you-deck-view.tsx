@@ -13,7 +13,7 @@ import type { FeedLink } from './patterns/feed/link';
 /*
  * The Needs you deck over the review report (ADR 0019, MMR-721 refinement):
  * the cards `needsYouCards` maps, drawn and acted on as `needs-you-cards.tsx`
- * maps them, and the walkthrough's return. Its two writes come in through
+ * maps them, and the walkthrough's return. Its write comes in through
  * `writes`, so /kit and the Chromium harness run it without the console's
  * server functions; `NeedsYouDeck` (needs-you-deck.tsx) passes the console's own.
  */
@@ -48,27 +48,26 @@ export function NeedsYouDeckView({
     [report, scope],
   );
   const deck = useRef<FeedDeckHandle>(null);
-  const { actionOf, answerDialog } = useNeedsYouActions({
-    cards,
-    offline,
-    restoreFocus: (key) => {
-      deck.current?.restoreFocus(key);
-    },
-    writes,
-  });
+  const actionOf = useNeedsYouActions({ writes });
 
-  // A walkthrough's return asks the deck for a bundle before it queries the page. The shell
-  // asks while React is still committing the page, so the turn, which renders at once, waits a
-  // microtask, and answers with whether the deck held the card.
-  const bundles = useMemo(
-    () => new Set(cards.filter((card) => card.action?.kind === 'review').map((card) => card.key)),
+  // A walkthrough's return asks the deck for its entry's card, a bundle or a question named by
+  // its task's ID, before it queries the page. The shell asks while React is still committing
+  // the page, so the turn, which renders at once, waits a microtask, and answers with whether
+  // the deck held the card.
+  const entries = useMemo(
+    () =>
+      new Set(
+        cards
+          .filter((card) => card.action?.kind === 'review' || card.action?.kind === 'answer')
+          .map((card) => card.key),
+      ),
     [cards],
   );
   const turnAfterCommit = async (entry: string): Promise<boolean> => {
     await Promise.resolve();
     return deck.current?.turnTo(entry) ?? false;
   };
-  useReturnTargetResolver((entry) => (bundles.has(entry) ? turnAfterCommit(entry) : false));
+  useReturnTargetResolver((entry) => (entries.has(entry) ? turnAfterCommit(entry) : false));
 
   const deckCards: DeckCard[] = cards.map((card) => ({
     action: actionOf(card),
@@ -79,22 +78,19 @@ export function NeedsYouDeckView({
   const previews = new Map(cards.map((card) => [card.key, card]));
 
   return (
-    <>
-      <FeedDeck
-        ref={deck}
-        title="Needs you"
-        seeAll={seeAll}
-        cards={deckCards}
-        items={countItems ? report.queue.length : undefined}
-        preview={(key) => {
-          const card = previews.get(key);
-          return card === undefined ? undefined : needsYouPreview(card);
-        }}
-        quiet={quiet}
-        offline={offline}
-        className={className}
-      />
-      {answerDialog}
-    </>
+    <FeedDeck
+      ref={deck}
+      title="Needs you"
+      seeAll={seeAll}
+      cards={deckCards}
+      items={countItems ? report.queue.length : undefined}
+      preview={(key) => {
+        const card = previews.get(key);
+        return card === undefined ? undefined : needsYouPreview(card);
+      }}
+      quiet={quiet}
+      offline={offline}
+      className={className}
+    />
   );
 }

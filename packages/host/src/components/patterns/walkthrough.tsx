@@ -16,6 +16,7 @@ import { useMediaQuery } from '../../lib/use-media-query';
 import { ActionButton } from '../ui/action-button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '../ui/dialog';
 import { DRAWER_DESKTOP_QUERY } from '../ui/drawer';
+import { Field, FieldDescription, FieldLabel } from '../ui/field';
 import { iconButtonClass } from '../ui/icon-button';
 import { CloseIcon } from '../ui/icons';
 import { Radio, RadioGroup } from '../ui/radio';
@@ -686,7 +687,8 @@ export function WalkthroughChoices({
   /** Names the group, such as "Your answer to MMR-q7". */
   label: string;
   choices: readonly WalkthroughChoice[];
-  value: string;
+  /** The chosen value; null chooses none, so the operator picks. */
+  value: string | null;
   onChange: (value: string) => void;
 }) {
   const { busy } = useWalkthrough();
@@ -758,24 +760,32 @@ export function WalkthroughChoices({
 /**
  * A text box for a note or an answer of the operator's own: one line tall,
  * growing to four lines, then scrolling (Textarea `grow`). Its label names it;
- * read-only while a commit runs.
+ * read-only while a commit runs. `box` starts it three lines tall and lets it
+ * grow to eight, for an answer that may run to paragraphs. `shown` makes it a
+ * Field: its label above it, and `help`, when given, under it.
  */
 export function WalkthroughNote({
   label,
   placeholder,
   value,
   onChange,
+  box = false,
+  shown = false,
+  help,
 }: {
   label: string;
   placeholder?: string;
   value: string;
   onChange: (value: string) => void;
+  box?: boolean;
+  shown?: boolean;
+  help?: ReactNode;
 }) {
   const { busy, note } = useWalkthrough();
-  return (
+  const field = (
     <Textarea
-      ref={(field) => {
-        note.attach(field);
+      ref={(element) => {
+        note.attach(element);
       }}
       onFocus={() => {
         note.focused();
@@ -784,11 +794,22 @@ export function WalkthroughNote({
         note.blurred();
       }}
       grow
-      aria-label={label}
+      aria-label={shown ? undefined : label}
       placeholder={placeholder}
       value={value}
       readOnly={busy}
       onChange={(event) => onChange(event.target.value)}
+      className={box ? 'max-h-[198px] min-h-22' : undefined}
     />
+  );
+  if (!shown) {
+    return field;
+  }
+  return (
+    <Field>
+      <FieldLabel>{label}</FieldLabel>
+      {field}
+      {help !== undefined && <FieldDescription>{help}</FieldDescription>}
+    </Field>
   );
 }

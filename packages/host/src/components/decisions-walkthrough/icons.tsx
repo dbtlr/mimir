@@ -49,3 +49,12 @@ export function SendGlyph({ size }: { size?: number }) {
     </Glyph>
   );
 }
+
+/** A short level dash: a question left open. */
+export function DashGlyph({ size }: { size?: number }) {
+  return (
+    <Glyph size={size}>
+      <path d="M5 8h6" />
+    </Glyph>
+  );
+}

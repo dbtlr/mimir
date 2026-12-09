@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import type { NeedsYouWrites } from '../../src/components/needs-you-cards';
 import { NeedsYouDeckView } from '../../src/components/needs-you-deck-view';
 import { NeedsYouDeckDemo } from '../../src/kit/needs-you-deck';
+import { QuestionWalkthroughDemo } from '../../src/kit/question-walkthrough';
 import { useBackToOpener, useOpenerFocus, useOpenerMark } from '../../src/lib/walkthrough-mark';
 import { question, report } from '../../src/test/needs-you-fixtures';
 
@@ -31,7 +32,6 @@ const rowId = (row: (typeof ROWS)[number]) => (row.kind === 'task' ? row.task.id
 const REORDER_EVENT = 'needs-you-reorder';
 
 const NO_WRITES: NeedsYouWrites = {
-  AnswerDialog: () => null,
   clearStop: async () => undefined,
 };
 
@@ -73,12 +73,41 @@ function Walkthrough() {
   );
 }
 
+/** A question's walkthrough, the /kit demo's real view over its fixture, at the address Answer… opens. */
+function Questions() {
+  const mark = useOpenerMark();
+  const back = useBackToOpener();
+  const { key, seq } = questionsRoute.useParams();
+  return (
+    <>
+      <main className="p-4">
+        <h1 className="text-page">Task {`${key}-${seq}`}</h1>
+      </main>
+      <QuestionWalkthroughDemo
+        scenario="questions"
+        task={`${key}-${seq}`}
+        onClose={() => {
+          if (mark !== undefined) {
+            back(mark);
+          }
+        }}
+      />
+    </>
+  );
+}
+
 const root = createRootRoute({
   component: () => {
     // The shell's focus request after a walkthrough's Close.
     useOpenerFocus();
     return <Outlet />;
   },
+});
+
+const questionsRoute = createRoute({
+  component: Questions,
+  getParentRoute: () => root,
+  path: '/p/$key/$seq',
 });
 
 const router = createRouter({
@@ -98,13 +127,15 @@ const router = createRouter({
     }),
     createRoute({ component: Walkthrough, getParentRoute: () => root, path: '/p/$key/d{$seq}' }),
     createRoute({ component: Walkthrough, getParentRoute: () => root, path: '/p/$key' }),
+    questionsRoute,
   ]),
 });
 
 /**
  * The Needs you deck's /kit demo over its fixture review report, under a
- * memory router with the walkthrough's addresses and the shell's focus
+ * memory router with the walkthroughs' addresses and the shell's focus
  * request, so a walkthrough's return crosses pages (e2e/needs-you-deck.test.ts).
+ * A question's address shows the real question walkthrough.
  */
 export function NeedsYouDeckPage() {
   return <RouterProvider router={router} />;

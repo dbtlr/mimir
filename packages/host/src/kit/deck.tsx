@@ -101,7 +101,7 @@ function question(id: string, title: string, ask: string, age: string): MakeSamp
   return (key = id) => ({
     card: {
       action: {
-        kind: 'dialog',
+        kind: 'navigate',
         label: 'Answer…',
         name: `Answer ${id}`,
         run: ({ button }) => {

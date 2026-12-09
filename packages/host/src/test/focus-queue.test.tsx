@@ -9,6 +9,7 @@ import { tree } from '../api/fns/shell';
 import { review } from '../api/fns/views';
 import { browserTimeZone } from '../api/queries';
 import type { NeedsYouTask, ReviewReport } from '../api/view-queries';
+import { readMark } from '../lib/walkthrough-mark';
 import { consoleRoutes } from '../router';
 import { engineTree } from './engine-fixtures';
 import { engineTask } from './node-fixtures';
@@ -175,26 +176,18 @@ describe('the focus queue at /?mode=focus (ADR 0013, MMR-476 refinement)', () =>
     );
   });
 
-  it('answers a question in place, and moves to the next decision', async () => {
-    serve(needsYou(loomQuestion, block), { after: needsYou(block) });
-    await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
+  it('leaves the queue for the question walkthrough from Answer…, marked with the queue and the task', async () => {
+    serve(needsYou(loomQuestion, block));
+    const { router } = await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
 
-    const shown = await cardFor(loomQuestion);
-    fireEvent.click(within(shown).getByRole('button', { name: 'Answer…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Answer' });
-    fireEvent.change(within(dialog).getByRole('textbox', { name: /answer/i }), {
-      target: { value: 'Call it loom-plugin.' },
-    });
-    fireEvent.click(within(dialog).getByRole('radio', { name: /^groomed/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Answer' }));
-
+    const answer = within(await cardFor(loomQuestion)).getByRole('link', { name: 'Answer…' });
+    expect(answer).toHaveAttribute('data-walkthrough-return', 'LM-196');
+    fireEvent.click(answer);
     await waitFor(() => {
-      expect(groom).toHaveBeenCalledWith({
-        data: { ids: ['LM-196'], note: 'Call it loom-plugin.', state: 'groomed' },
-      });
+      expect(router.state.location.pathname).toBe('/p/LM/196');
     });
-    await expect(cardFor(block)).resolves.toBeDefined();
-    expect(screen.getByText('2 of 2')).toBeDefined();
+    expect(router.state.location.search).toEqual({ mode: 'questions' });
+    expect(readMark(router.state.location.state)).toStrictEqual({ entry: 'LM-196', opener: '/' });
   });
 
   it('links a URL in the hold reason, opening in a new tab, with the text around it', async () => {
@@ -213,24 +206,34 @@ describe('the focus queue at /?mode=focus (ADR 0013, MMR-476 refinement)', () =>
     expect(shown).toHaveTextContent('Waiting on https://example.com/review today');
   });
 
-  it('lands focus on the next decision’s first action after acting', async () => {
+  it('opens a new pass on Close, without the question its walkthrough answered', async () => {
     serve(needsYou(loomQuestion, question), { after: needsYou(question) });
-    await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
+    const { router } = await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
 
-    const answer = within(await cardFor(loomQuestion)).getByRole('button', { name: 'Answer…' });
-    answer.focus();
-    fireEvent.click(answer);
-    const dialog = await screen.findByRole('dialog', { name: 'Answer' });
-    fireEvent.change(within(dialog).getByRole('textbox', { name: /answer/i }), {
+    fireEvent.click(within(await cardFor(loomQuestion)).getByRole('link', { name: 'Answer…' }));
+    const layer = await screen.findByRole('dialog', { name: /LM-196/u });
+    await within(layer).findByRole('heading', { name: 'Which name?' });
+    fireEvent.click(within(layer).getByRole('radio', { name: 'Answer it' }));
+    fireEvent.change(within(layer).getByRole('textbox', { name: 'Your answer' }), {
       target: { value: 'Call it loom-plugin.' },
     });
-    fireEvent.click(within(dialog).getByRole('radio', { name: /^groomed/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Answer' }));
-
-    const next = await cardFor(question);
-    await waitFor(() => {
-      expect(within(next).getByRole('button', { name: 'Answer…' })).toHaveFocus();
+    fireEvent.click(within(layer).getByRole('radio', { name: 'Groomed' }));
+    fireEvent.click(within(layer).getByRole('button', { name: 'Send answer (LM-196)' }));
+    await within(layer).findByRole('heading', { name: 'Answers recorded' });
+    expect(groom).toHaveBeenCalledWith({
+      data: {
+        ids: ['LM-196'],
+        note: 'Answers:\n\n**Which name?**\n\n> Call it loom-plugin.',
+        state: 'groomed',
+      },
     });
+
+    fireEvent.click(within(layer).getByRole('button', { name: 'Close the walkthrough' }));
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ mode: 'focus' });
+    });
+    await expect(cardFor(question)).resolves.toBeDefined();
+    expect(screen.getByText('1 of 1')).toBeDefined();
   });
 
   it('shows a block on you with what it waits on, a link to its task, and no action', async () => {
@@ -304,7 +307,7 @@ describe('the focus queue at /?mode=focus (ADR 0013, MMR-476 refinement)', () =>
     fireEvent.click(skip);
 
     const next = await cardFor(loomQuestion);
-    expect(within(next).getByRole('button', { name: 'Answer…' })).toHaveFocus();
+    expect(within(next).getByRole('link', { name: 'Answer…' })).toHaveFocus();
   });
 
   it('starts the next decision at the top of the page after Skip', async () => {

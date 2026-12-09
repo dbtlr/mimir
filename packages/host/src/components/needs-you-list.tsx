@@ -12,9 +12,10 @@ import type { FeedCardListHandle, ListSection } from './patterns/feed/card-list'
  * refinement): the deck's cards in one feed section per project, each headed
  * by the project's name and "N cards, M items"; a card and its preview
  * leave that name out of their status line. The cards act through the
- * same mapping as the deck's (`needs-you-cards.tsx`); a bundle's button
- * carries its return-target name, so a walkthrough's return finds it in the
- * document. Its writes come in through `writes`, as the deck's do.
+ * same mapping as the deck's (`needs-you-cards.tsx`); a bundle's button and
+ * a question's _Answer…_ carry their return-target name, so a walkthrough's
+ * return finds them in the document. Its write comes in through `writes`, as
+ * the deck's does.
  */
 
 /** `1 card` / `2 cards`: a count with its noun, singular at one. */
@@ -39,15 +40,7 @@ export function NeedsYouListView({
 }) {
   const cards = useMemo(() => sections.flatMap((section) => section.cards), [sections]);
   const list = useRef<FeedCardListHandle>(null);
-  const { actionOf, answerDialog } = useNeedsYouActions({
-    cards,
-    namedReturns: true,
-    offline,
-    restoreFocus: (key) => {
-      list.current?.restoreFocus(key);
-    },
-    writes,
-  });
+  const actionOf = useNeedsYouActions({ namedReturns: true, writes });
   useImperativeHandle(ref, () => ({
     focusQuiet: () => {
       list.current?.focusQuiet();
@@ -69,18 +62,15 @@ export function NeedsYouListView({
   const previews = new Map<string, NeedsYouCard>(cards.map((card) => [card.key, card]));
 
   return (
-    <>
-      <FeedCardList
-        ref={list}
-        sections={listSections}
-        preview={(key) => {
-          const card = previews.get(key);
-          return card === undefined ? undefined : { ...needsYouPreview(card), project: undefined };
-        }}
-        quiet="Nothing needs you."
-        offline={offline}
-      />
-      {answerDialog}
-    </>
+    <FeedCardList
+      ref={list}
+      sections={listSections}
+      preview={(key) => {
+        const card = previews.get(key);
+        return card === undefined ? undefined : { ...needsYouPreview(card), project: undefined };
+      }}
+      quiet="Nothing needs you."
+      offline={offline}
+    />
   );
 }

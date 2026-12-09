@@ -13,7 +13,6 @@ import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deliveryUnblock } from '../api/fns/deliveries';
-import { groom } from '../api/fns/nodes';
 import type { ReviewReport } from '../api/view-queries';
 import { NeedsYouDeck } from '../components/needs-you-deck';
 import { readMark, useBackToOpener, useOpenerFocus, useOpenerMark } from '../lib/walkthrough-mark';
@@ -24,9 +23,9 @@ import type { Viewport } from './viewport';
 /*
  * The Needs you deck over the review report, with the console's writes
  * (ADR 0019, MMR-721 refinement: The cards, The deck's state, A
- * walkthrough's return, Offline): each card's action, the deck's write
- * states, focus after the answer dialog, and the walkthrough's return to a
- * bundle the page has to turn to. The mapping is swept in
+ * walkthrough's return, Offline; MMR-958 refinement): each card's action,
+ * the deck's write states, and the walkthrough's return to a bundle or a
+ * question's Answer… the page has to turn to. The mapping is swept in
  * needs-you-deck-model.test.ts; the deck pattern's own rules in
  * feed-deck.test.tsx.
  */
@@ -110,6 +109,7 @@ async function mount(initial: ReviewReport, viewport: Viewport, { offline = fals
       }),
       createRoute({ component: Walkthrough, getParentRoute: () => root, path: '/p/$key/d{$seq}' }),
       createRoute({ component: Walkthrough, getParentRoute: () => root, path: '/p/$key' }),
+      createRoute({ component: Walkthrough, getParentRoute: () => root, path: '/p/$key/$seq' }),
     ]),
   });
   await router.load();
@@ -250,56 +250,55 @@ describe('Clear stop', () => {
     expect(toast.error).toHaveBeenCalledWith('The delivery is not stopped.');
   });
 
-  it('does nothing offline, and neither does Answer…', async () => {
+  it('does nothing offline', async () => {
     await mount(report([stopped('FLT-d2'), question('FLT-8')]), 'desktop', { offline: true });
     const clear = button('Clear stop on FLT-d2');
-    const answer = button('Answer FLT-8');
-    for (const control of [clear, answer]) {
-      expect(control).toHaveAttribute('aria-disabled', 'true');
-      await userEvent.click(control);
-    }
+    expect(clear).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(clear);
     expect(deliveryUnblock).not.toHaveBeenCalled();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
 
 describe('Answer…', () => {
-  it('returns focus to the card’s Answer… once the dialog closes', async () => {
-    await mount(report([blocked('MMR-7'), question('FLT-8')]), 'desktop');
-    await userEvent.click(button('Answer FLT-8'));
-    const dialog = await screen.findByRole('dialog', { name: 'Answer' });
-    expect(within(dialog).getByText('Where does the pin live?')).toBeVisible();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await waitFor(() => expect(button('Answer FLT-8')).toHaveFocus());
+  it('opens the task’s question walkthrough marked with this page and the task, and stays live offline', async () => {
+    const router = await mount(report([blocked('MMR-7'), question('FLT-8')]), 'desktop', {
+      offline: true,
+    });
+    const answer = button('Answer FLT-8');
+    expect(answer).not.toHaveAttribute('aria-disabled');
+    await userEvent.click(answer);
+    const { location } = router.state;
+    expect(location.pathname).toBe('/p/FLT/8');
+    expect(location.search).toEqual({ mode: 'questions' });
+    expect(readMark(location.state)).toEqual({ entry: 'FLT-8', opener: '/' });
   });
 
-  it('returns focus to the card’s own Answer… when the preview’s footer opened the dialog', async () => {
+  it('leaves a tap on the card to open its preview', async () => {
+    const router = await mount(report([question('FLT-8')]), 'desktop');
+    await userEvent.click(target('Task FLT-8'));
+    await expect(screen.findByRole('dialog', { name: 'Task FLT-8' })).resolves.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('returns focus to the card’s own Answer… when the preview’s footer opened the walkthrough', async () => {
     await mount(report([blocked('MMR-7'), question('FLT-8')]), 'desktop');
     await userEvent.click(target('Task FLT-8'));
     const panel = await screen.findByRole('dialog', { name: 'Task FLT-8' });
     await userEvent.click(within(panel).getByRole('button', { name: 'Answer FLT-8' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Answer' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    const own = screen.getAllByRole('button', { name: 'Answer FLT-8' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Close the walkthrough' }));
+    const own = await screen.findAllByRole('button', { name: 'Answer FLT-8' });
     expect(own).toHaveLength(1);
     await waitFor(() => expect(own[0]).toHaveFocus());
   });
 
-  it('moves focus to the next card’s target when the answer takes the card out of the set', async () => {
-    const after = report([question('MMR-10'), blocked('MMR-7')]);
-    vi.mocked(groom).mockImplementation(async () => {
-      refetch(after);
-      return [] as never;
-    });
-    await mount(report([question('FLT-8'), question('MMR-10'), blocked('MMR-7')]), 'desktop');
-    await userEvent.click(button('Answer FLT-8'));
-    const dialog = await screen.findByRole('dialog', { name: 'Answer' });
-    await userEvent.type(within(dialog).getByRole('textbox'), 'In the manifest.');
-    await userEvent.click(within(dialog).getAllByRole('radio')[0]!);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Answer' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await waitFor(() => expect(target('Task MMR-10')).toHaveFocus());
+  it('turns the deck to a question on another page and focuses its Answer…', async () => {
+    await mount(TEN, 'desktop');
+    await userEvent.click(button('Next page'));
+    await userEvent.click(button('Next page'));
+    await userEvent.click(button('Answer MMR-13'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Close the walkthrough' }));
+    const answer = await screen.findByRole('button', { name: 'Answer MMR-13' });
+    await waitFor(() => expect(answer).toHaveFocus());
+    expect(screen.getByRole('heading', { level: 2 }).parentElement).toHaveTextContent('9–10 of 10');
   });
 });

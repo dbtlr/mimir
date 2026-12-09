@@ -63,14 +63,14 @@ Tap a card in Needs you or Now to open its preview: a bottom sheet on a phone,
 or a panel from the right on a wider screen. The preview shows why the card is
 here, the facts that matter, the card's action when it has one, and
 **Open**, which goes to the record's page. A Now card has no action. The actions are **Clear stop** on a stopped delivery,
-**Answer…** on a task with a question, and **Review N decisions** on a set of
+**Answer…** on a task with a question, which opens its question walkthrough, and **Review N decisions** on a set of
 decisions, which opens their walkthrough. A task blocked on you has no action
 here. Clear the block outside Mimir, then unblock the task from its page. When
 an action settles what a card asks, the card leaves the deck and the next card
 takes its place. An answer that leaves the task with another question keeps
-its card, which then shows the new question. Offline, **Clear stop** and
-**Answer…** do nothing until the console reconnects; **Review N decisions**
-still opens its walkthrough.
+its card, which then shows the new question. Offline, **Clear stop** does
+nothing until the console reconnects; **Answer…** and **Review N decisions**
+still open their walkthroughs, which hold **Send** until you are back online.
 
 The top-bar **Needs you** alert shows how many decisions wait on you, the same
 number as Home's "M items" and the installed app's badge. It opens the Needs
@@ -96,7 +96,7 @@ number of items. It opens focus mode at `/?mode=focus`, which walks the
 items one at a time in queue order across projects. **Back to the list**, or
 finishing the last item, returns you to the Needs you page. **Work through
 all** stays available offline; the actions inside focus mode wait for the
-connection.
+connection, except **Answer…**, which opens the question walkthrough.
 
 When nothing needs you, the page shows "Nothing needs you." and no bar.
 
