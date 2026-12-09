@@ -6,6 +6,7 @@ import { createInitiative, createPhase, createProject, createTask } from './crea
 import { LocalEngine } from './engine';
 import { bootPglite } from './store-postgres/testing';
 import { backends, refusalOf, withoutStamp } from './testing/conformance';
+import { documentSource } from './transfer-source';
 
 beforeAll(bootPglite);
 describe.each(backends)('checklist transfer ($name)', (backend) => {
@@ -48,7 +49,7 @@ describe.each(backends)('checklist transfer ($name)', (backend) => {
     ]);
     const target = await backend.make();
     try {
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       expect(withoutStamp(await target.store.export())).toEqual(withoutStamp(document));
       const engine = new LocalEngine(target.store);
       expect((await engine.itemAdd({ content: 'next', task: first })).items.at(-1)?.number).toBe(4);
@@ -61,7 +62,10 @@ describe.each(backends)('checklist transfer ($name)', (backend) => {
     const { checklist_items: _items, ...older } = structuredClone(document);
     const target = await backend.make();
     try {
-      await target.store.import({ ...older, schema_version: 11 }, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource({ ...older, schema_version: 11 }), {
+        dryRun: false,
+        mode: 'fresh',
+      });
       expect((await target.store.export()).checklist_items).toEqual([]);
     } finally {
       await target.close();
@@ -71,8 +75,8 @@ describe.each(backends)('checklist transfer ($name)', (backend) => {
   test('a resume skips items it already holds and refuses a differing item', async () => {
     const target = await backend.make();
     try {
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
-      await target.store.import(document, { dryRun: false, mode: 'resume' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'resume' });
       const changed = structuredClone(document);
       const item = changed.checklist_items.find((row) => row.task === first && row.number === 3);
       if (item === undefined) {
@@ -83,10 +87,10 @@ describe.each(backends)('checklist transfer ($name)', (backend) => {
       );
       expect(
         await refusalOf(
-          target.store.import(
-            { ...changed, checklist_items: edited },
-            { dryRun: false, mode: 'resume' },
-          ),
+          target.store.import(documentSource({ ...changed, checklist_items: edited }), {
+            dryRun: false,
+            mode: 'resume',
+          }),
         ),
       ).toContain('differs from the transfer document');
     } finally {
@@ -158,7 +162,7 @@ describe.each(backends)('checklist transfer ($name)', (backend) => {
       for (const [name, items, message] of cases) {
         const refusal = await refusalOf(
           target.store.import(
-            { ...structuredClone(document), checklist_items: items },
+            documentSource({ ...structuredClone(document), checklist_items: items }),
             { dryRun: false, mode: 'fresh' },
           ),
         );

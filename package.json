@@ -53,5 +53,8 @@
   },
   "engines": {
     "bun": "1.4.4"
+  },
+  "patchedDependencies": {
+    "@streamparser/json@0.0.26": "patches/@streamparser%2Fjson@0.0.26.patch"
   }
 }

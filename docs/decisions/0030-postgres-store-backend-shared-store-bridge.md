@@ -219,6 +219,29 @@ reachable to operator tooling outside Mimir, such as a `pg_dump` backup job.
 Decision 5's explicit-upgrade gate and the per-install fence no longer apply to
 any client. The decisions above stand as the record of the bridge.
 
+## Refinement (2026-12-09, MMR-953): import streams the document
+
+Import reads the transfer document as a stream, so its memory grows with the
+board's records and prose, not with the board's total artifact bytes. It still
+holds each body until its record closes, and the bodies one read of the input
+completes until they are staged, so one very large body raises the peak by its
+own size. The import transaction opens
+before the stream is read. Each artifact body goes into a temporary staging
+table inside that transaction as it arrives, and the record stays in memory
+without its body.
+
+- **Validation still precedes every record write.** The 2026-09-17 refinement's
+  shared validator runs on the whole document without its artifact bodies. It
+  now runs inside the transaction, after bodies are staged but before any
+  target table is written. A refused document rolls back the staged bodies with
+  the transaction.
+- **Resume compares artifact bodies in the database.** It compares every other
+  record through the export, as before, and leaves stored bodies in the
+  database.
+- **A Postgres serialization conflict is refused, not replayed.** The stream is
+  consumed by the first attempt, so a replay has no document to read. The import
+  rolls back and asks the operator to run it again.
+
 ## Changelog
 
 - 2026-09-17: Clarified shared import validation and its compatibility boundaries.
@@ -226,3 +249,4 @@ any client. The decisions above stand as the record of the bridge.
 - 2026-10-03: Named Postgres the hosted tier beside SQLite (ADR 0032).
 - 2026-10-15: Granted the container host boot-time schema authority while retaining the direct Postgres CLI gate (ADR 0035).
 - 2026-10-29: Retired the bridge for clients: the CLI refuses a Postgres `[store]` and `store upgrade` is removed (MMR-582).
+- 2026-12-09: Import streams the document and stages artifact bodies; validation precedes record writes inside the transaction (MMR-953).

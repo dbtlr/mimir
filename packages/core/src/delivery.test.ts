@@ -6,6 +6,7 @@ import { parseIdentity, renderDeliveryRef } from './ids';
 import { errorOf, refusalOf } from './testing/conformance';
 import { createTestStore } from './testing/store';
 import type { TestStore } from './testing/store';
+import { documentSource } from './transfer-source';
 
 /** A project with one initiative, one phase, and one task under it. */
 async function board(fixture: TestStore) {
@@ -65,7 +66,7 @@ test('a delivery records an attempt beside its phase, and updates replace its te
     expect(exported.projects[0]?.counters.delivery).toBe(1);
     const target = await createTestStore();
     try {
-      await target.store.import(exported, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(exported), { dryRun: false, mode: 'fresh' });
       expect(await new LocalEngine(target.store).getDelivery({ id: delivery.id })).toEqual(detail);
     } finally {
       await target.close();

@@ -9,6 +9,7 @@ import { completeTask, startTask, updateProject } from './mutations';
 import type { Store } from './store';
 import { bootPglite } from './store-postgres/testing';
 import { backends, errorOf, sharedSeededStore, sqliteInstance } from './testing/conformance';
+import { documentSource } from './transfer-source';
 
 const earlyPage = '2026-02-28T08:00:00.000Z';
 const firstPage = '2026-03-01T08:00:00.000Z';
@@ -142,7 +143,7 @@ function changes(
 
 describe.each(backends)('brief changes ($name)', (backend) => {
   const fixture = sharedSeededStore(backend, async (store) => {
-    await store.import(document, { dryRun: false, mode: 'fresh' });
+    await store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
   });
   const read = (id: string) => new LocalEngine(fixture.store).console.briefChanges({ id });
 

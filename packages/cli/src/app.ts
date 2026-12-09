@@ -65,6 +65,7 @@ import {
   sqliteStorePath,
   treeToWire,
   triageToWire,
+  importSource,
   urlOrigin,
   warnConfigPermissions,
   withConfigDoctor,
@@ -135,7 +136,7 @@ import { versionCommand } from './commands/version';
 import { defaultFormats } from './default-format';
 import { failures, MimirUsageError } from './failures';
 import { STREAM } from './machine';
-import type { Diagnosis, Machine } from './machine';
+import type { Diagnosis, DocumentStream, Machine } from './machine';
 import { documentExists, readDocumentFile, writeDocumentFile } from './machine-files';
 import type { Ports } from './ports';
 import { abortableSleep } from './sleep';
@@ -178,8 +179,8 @@ type CliSourceEdges = {
 export type MachineSource = {
   /** The store backend's doctor, built on first ask. */
   doctor: () => Promise<Pick<DoctorBackend, 'diagnose'>>;
-  /** The whole standard input, for `store import -`. */
-  readStdin: () => Promise<string>;
+  /** The standard input as a stream, for `store import -`. */
+  readStdin: () => DocumentStream;
   /** The directory the retired binding file is looked for in. */
   cwd: string;
   /** The files and edges `pair` acts through; a context without it refuses `pair`. */
@@ -688,12 +689,14 @@ function localMachineWork(
       documentExists,
       export: async (write) => writeExportedDocument(await getStore(), write),
       import: async (document, flags) =>
-        (await getStore()).import(document, {
+        importSource(await getStore(), document, {
           dryRun: !flags.apply,
           mode: flags.resume ? 'resume' : 'fresh',
         }),
-      readDocument: async (file) =>
-        file === STREAM ? { kind: 'text', text: await source.readStdin() } : readDocumentFile(file),
+      readDocument: (file) =>
+        file === STREAM
+          ? Promise.resolve({ kind: 'stream', stream: source.readStdin() })
+          : readDocumentFile(file),
       writeDocument: writeDocumentFile,
     },
   };
@@ -907,7 +910,7 @@ export async function runMimir(): Promise<number> {
           },
         }),
       pair: { configFile: configPath(), credentialsFile: credentialsPath() },
-      readStdin: () => Bun.stdin.text(),
+      readStdin: () => Bun.stdin.stream(),
     },
     ...workStateSource(config, async () => (await getBuilt()).store, {
       configFile: configPath(),

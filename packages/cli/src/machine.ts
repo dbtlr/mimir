@@ -52,10 +52,21 @@ export type ImportReport = {
 /** The `file` argument of `store export` and `store import` that stands for the standard stream. */
 export const STREAM = '-';
 
-/** A transfer document read from a file or stdin, or why it could not be. */
+/** A transfer document as the bytes a file or stdin delivers, chunk by chunk (MMR-953). */
+export type DocumentStream = AsyncIterable<Uint8Array>;
+
+/** A transfer document opened from a file or stdin, or why it could not be. */
 export type DocumentRead =
-  | { kind: 'text'; text: string }
+  | { kind: 'stream'; stream: DocumentStream }
   | { kind: 'refused'; reason: 'missing' | 'not-a-file' };
+
+/**
+ * What an import made of a document: its report, or why the stream held no
+ * transfer document at all, which the command words for the file it read.
+ */
+export type ImportOutcome =
+  | { kind: 'imported'; report: ImportReport }
+  | { kind: 'unreadable'; reason: 'invalid-json' | 'not-a-document' };
 
 /** What `/health` told a pairing about the host. */
 export type PairingHost = { version: string; minClient: string };
@@ -158,12 +169,12 @@ export type Machine = {
      * a trailing newline, without holding it whole; resolves to its summary.
      */
     export: (write: ExportWrite) => Promise<ExportedStore>;
-    /** Hand a transfer document to the store; a preview unless `apply`. */
+    /** Stream a transfer document into the store; a preview unless `apply`. */
     import: (
-      document: unknown,
+      document: DocumentStream,
       flags: { apply: boolean; resume: boolean },
-    ) => Promise<ImportReport>;
-    /** The text of the transfer document in `file`; `-` is the whole standard input. */
+    ) => Promise<ImportOutcome>;
+    /** The transfer document in `file`, opened as a stream; `-` is the standard input. */
     readDocument: (file: string) => Promise<DocumentRead>;
     /** Whether a file or directory already stands at `file`. */
     documentExists: (file: string) => boolean;

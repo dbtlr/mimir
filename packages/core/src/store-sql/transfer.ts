@@ -3,8 +3,9 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Expression, Insertable, Kysely, Transaction } from 'kysely';
 
 import type { NextFacet } from '../body-sections/store';
-import { validation } from '../errors';
+import { conflict, validation } from '../errors';
 import type {
+  ExportedArtifact,
   ExportedBodySections,
   ExportedCounters,
   ExportedProject,
@@ -25,8 +26,10 @@ import type { Node } from '../model';
 import { normalizeStoredRemote } from '../remote';
 import type { NewAnnotationRecord, NewTransitionRecord } from '../store';
 import { now } from '../time';
+import { readTransferSource } from '../transfer-source';
+import type { TransferSource } from '../transfer-source';
 import { parseTransferDocument } from '../transfer-validate';
-import { exportArtifacts, insertExportedArtifacts } from './artifacts';
+import { exportArtifactFacts, exportArtifacts, insertExportedArtifacts } from './artifacts';
 import { inLists, insertBatched, pairKey } from './batch';
 import { createSqlBodySectionStore } from './body-sections';
 import { exportBriefs, insertExportedBriefs } from './briefs';
@@ -39,6 +42,8 @@ import {
   insertExportedDeliveryFindings,
 } from './deliveries';
 import type { StoreDialect } from './dialect';
+import { openBodyStaging } from './import-staging';
+import type { BodyStaging } from './import-staging';
 import { storedProse } from './prose';
 import type {
   AnnotationTable,
@@ -70,12 +75,26 @@ import { loadWorkingSet } from './working-set';
  * no hold and a `hold_reason` exports as stored, and the import refuses it with
  * a message that names the task (MMR-621).
  *
+ * **Import streams the document and stages the artifact bodies** (MMR-953).
+ * The document is read chunk by chunk (`readTransferSource`) inside the
+ * import's one write transaction. Each artifact body goes, as it arrives, into
+ * a temporary table (./import-staging), and the rest of the document is held
+ * in memory. Validation then runs on the document without its bodies, before
+ * anything reaches the real tables, and the artifacts are written from the
+ * staged bodies inside the database. So the import's memory follows the board
+ * without its artifact bodies, plus the bodies one read chunk completes. Because
+ * the transaction consumes the stream, it cannot be replayed: a Postgres
+ * serialization failure refuses the import, to be run again, rather than
+ * retrying it.
+ *
  * **Import compares through the export.** A `resume` must skip a record a prior
  * run already wrote and refuse one that differs, which means deciding whether
  * the target's version of a record is the same record. Rather than hand-writing
  * that comparison per collection, the import EXPORTS the target and compares the
  * two documents: the shapes are identical by construction, so "identical" means
  * what the transfer document says it means, and the two halves cannot drift.
+ * The one exception is the artifact bodies: the target's export is read
+ * without them, and each staged body is compared with the stored one in SQL.
  *
  * **Import writes whole collections, not rows.** Every table is filled by
  * multi-row INSERTs chunked under the bind-parameter ceiling (see ./batch): the
@@ -88,7 +107,8 @@ import { loadWorkingSet } from './working-set';
  * Every check an apply makes is a check this backend makes IN the transaction —
  * the fence, the per-record settle, and the constraints themselves — so the
  * preview cannot use a second implementation. Shared validation rejects faults
- * in the supplied document before this transaction. The preview still forces
+ * in the supplied document before anything reaches the real tables; only the
+ * staged bodies precede it, and they roll back too. The preview still forces
  * deferred database constraints before rollback, so target-state failures are
  * checked without relying on a COMMIT it never reaches.
  */
@@ -222,11 +242,6 @@ export async function streamSqlStore(
   };
 }
 
-/** The whole store's stored facts, collected into one document. */
-export async function exportSqlStore(ex: Executor, dialect: StoreDialect): Promise<StoreExport> {
-  return collectStoreExport(await streamSqlStore(ex, dialect));
-}
-
 /** Rows already in hand, as a stream collection. */
 async function* rowsOf<Row>(rows: readonly Row[]): AsyncGenerator<Row> {
   yield* rows;
@@ -295,10 +310,34 @@ function ownedSections(
 
 // ── Import ─────────────────────────────────────────────────────────────────
 
+/** An artifact as the import holds it: every fact but its body, which is staged. */
+type ArtifactFacts = Omit<ExportedArtifact, 'content'>;
+
+/** A transfer document as the import holds it: whole but for its artifact bodies. */
+type BodilessExport = Omit<StoreExport, 'artifacts'> & { artifacts: readonly ArtifactFacts[] };
+
+/** `document` without its artifact bodies. */
+function withoutBodies(document: StoreExport): BodilessExport {
+  return {
+    ...document,
+    artifacts: document.artifacts.map(({ content: _content, ...facts }) => facts),
+  };
+}
+
+/**
+ * The target's own export for a resume to compare against, read without its
+ * artifact bodies: those are compared in SQL against the staged ones.
+ */
+async function exportWithoutBodies(ex: Executor, dialect: StoreDialect): Promise<BodilessExport> {
+  const stream = await streamSqlStore(ex, dialect);
+  const document = await collectStoreExport({ ...stream, artifacts: rowsOf([]) });
+  return { ...document, artifacts: await exportArtifactFacts(ex, dialect) };
+}
+
 /**
  * One record plus every fact that rides with it — what "already present and
- * identical" compares. Derived from a whole {@link StoreExport} so the incoming
- * document and the target's own export are read by the same code.
+ * identical" compares. Derived from a whole {@link BodilessExport} so the
+ * incoming document and the target's own export are read by the same code.
  */
 type Bundles = {
   projects: Map<string, unknown>;
@@ -338,7 +377,7 @@ function tagIndexKey(entityType: 'node' | 'project', id: string): string {
   return `${entityType}|${id}`;
 }
 
-function indexTags(document: StoreExport): TagIndex {
+function indexTags(document: BodilessExport): TagIndex {
   const index = new Map<string, string[]>();
   for (const row of document.tags) {
     if (row.entity_type !== 'node' && row.entity_type !== 'project') {
@@ -372,7 +411,7 @@ const taskSeq = (id: string): number => Number(id.slice(id.lastIndexOf('-') + 1)
  * target's own export is already stored, so it is taken as is.
  */
 function bundlesOf(
-  document: StoreExport,
+  document: BodilessExport,
   storedRemote: (remote: string | null) => string | null,
 ): Bundles {
   const owned = new Map(document.bodySections.map((sections) => [sections.stem, sections]));
@@ -514,18 +553,34 @@ class PreviewRollbackError extends Error {
   }
 }
 
+/**
+ * Import the document `source` streams (MMR-953). The stream is read inside the
+ * write transaction, since the bodies are staged there as they arrive, so the
+ * transaction cannot be replayed once it has begun to read: a replay the
+ * dialect asks for after a serialization failure is refused as a conflict.
+ */
 export async function importSqlStore(
   db: Kysely<DB>,
   dialect: StoreDialect,
-  input: unknown,
+  source: TransferSource,
   opts: ImportOptions,
 ): Promise<ImportReport> {
-  const document = parseTransferDocument(input);
-  const incoming = bundlesOf(document, importedRemote);
-
+  let read = false;
   try {
     return await dialect.write(db, async (tx) => {
-      const report = await applyImport(tx, dialect, document, opts, incoming);
+      if (read) {
+        throw conflict(
+          'the import conflicted with a concurrent write to the store and was rolled back',
+          'nothing was written — run the import again',
+        );
+      }
+      read = true;
+      const staging = await openBodyStaging(tx, dialect);
+      const document = withoutBodies(
+        parseTransferDocument(await readTransferSource(source, staging.stage)),
+      );
+      const report = await applyImport(tx, dialect, document, opts, staging);
+      await staging.close();
       if (!report.applied) {
         // Force target-state constraints before the rollback that replaces COMMIT.
         await dialect.checkDeferredConstraints(tx);
@@ -579,10 +634,11 @@ async function assertNoRivalPads(
 async function applyImport(
   tx: Transaction<DB>,
   dialect: StoreDialect,
-  document: StoreExport,
+  document: BodilessExport,
   opts: ImportOptions,
-  incoming: Bundles,
+  staging: BodyStaging,
 ): Promise<ImportReport> {
+  const incoming = bundlesOf(document, importedRemote);
   if (opts.mode === 'fresh') {
     // Refuse BEFORE writing anything: a fresh import owns the identities it
     // brings, and an existing project means the target already holds some.
@@ -602,8 +658,11 @@ async function applyImport(
   }
   const present =
     opts.mode === 'resume'
-      ? bundlesOf(await exportSqlStore(tx, dialect), (remote) => remote)
+      ? bundlesOf(await exportWithoutBodies(tx, dialect), (remote) => remote)
       : bundlesOf({ ...document, ...EMPTY_COLLECTIONS }, (remote) => remote);
+  // The artifacts the target stores with another body; a fresh target has none.
+  const otherBodies: ReadonlySet<string> =
+    opts.mode === 'resume' ? await staging.differing() : new Set();
 
   let created = 0;
   let skipped = 0;
@@ -614,7 +673,10 @@ async function applyImport(
       created += 1;
       return true;
     }
-    if (!isDeepStrictEqual(existing, incoming[kind].get(identity))) {
+    if (
+      (kind === 'artifacts' && otherBodies.has(identity)) ||
+      !isDeepStrictEqual(existing, incoming[kind].get(identity))
+    ) {
       differs(identity);
     }
     skipped += 1;
@@ -732,6 +794,8 @@ async function applyImport(
     });
   }
 
+  // The records hold no bodies: each row is written empty, and `staging.fill`
+  // copies the staged bodies in once the rows exist.
   const artifacts = document.artifacts.filter((artifact) =>
     settle('artifacts', renderArtifactRef(artifact)),
   );
@@ -775,7 +839,12 @@ async function applyImport(
   await insertBatched(transitionRows, dialect.maxParameters, (chunk) =>
     tx.insertInto('transition_log').values(chunk).execute(),
   );
-  await insertExportedArtifacts(tx, dialect, artifacts);
+  await insertExportedArtifacts(
+    tx,
+    dialect,
+    artifacts.map((artifact) => ({ ...artifact, content: '' })),
+  );
+  await staging.fill(artifacts.map((artifact) => renderArtifactRef(artifact)));
   const newDeliveries = document.deliveries.filter((delivery) => settle('deliveries', delivery.id));
   await insertExportedDeliveries(tx, newDeliveries);
   const importedDeliveries = new Set(newDeliveries.map((delivery) => delivery.id));
@@ -846,7 +915,7 @@ function raise(highest: Map<string, number>, key: string, seq: number): void {
   highest.set(key, Math.max(highest.get(key) ?? 0, seq));
 }
 
-function carriedSequences(document: StoreExport): CarriedSequences {
+function carriedSequences(document: BodilessExport): CarriedSequences {
   const artifact = new Map<string, number>();
   const node = new Map<string, number>();
   const seed = new Map<string, number>();

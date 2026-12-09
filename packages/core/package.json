@@ -11,6 +11,7 @@
   "dependencies": {
     "@mimir/contract": "workspace:*",
     "@mimir/helpers": "workspace:*",
+    "@streamparser/json": "0.0.26",
     "kysely": "0.29.7",
     "mdast-util-from-markdown": "2.1.0",
     "pg": "8.23.1",

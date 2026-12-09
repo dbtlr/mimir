@@ -5,6 +5,7 @@ import { LocalEngine } from './engine';
 import { archiveProject, unarchiveProject } from './mutations';
 import { bootPglite } from './store-postgres/testing';
 import { backends, errorOf, withoutStamp } from './testing/conformance';
+import { documentSource } from './transfer-source';
 
 beforeAll(bootPglite);
 
@@ -335,13 +336,17 @@ describe.each(backends)('delivery follow-ups ($name)', (backend) => {
         f.task,
         f.seed,
       ]);
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       expect(withoutStamp(await target.store.export())).toEqual(withoutStamp(document));
-      await target.store.import(document, { dryRun: false, mode: 'resume' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'resume' });
       const changed = structuredClone(document);
       changed.delivery_follow_ups = [];
       expect(
-        (await errorOf(target.store.import(changed, { dryRun: false, mode: 'resume' }))).message,
+        (
+          await errorOf(
+            target.store.import(documentSource(changed), { dryRun: false, mode: 'resume' }),
+          )
+        ).message,
       ).toContain('differs');
     } finally {
       await target.close();
@@ -372,16 +377,20 @@ describe.each(backends)('delivery follow-ups ($name)', (backend) => {
       ]) {
         const broken = { ...document, delivery_follow_ups: [{ ...row, ...patch }] };
         expect(
-          (await errorOf(target.store.import(broken, { dryRun: false, mode: 'fresh' }))).code,
+          (
+            await errorOf(
+              target.store.import(documentSource(broken), { dryRun: false, mode: 'fresh' }),
+            )
+          ).code,
         ).toBe('validation');
       }
       expect(
         (
           await errorOf(
-            target.store.import(
-              { ...document, delivery_follow_ups: [row, row] },
-              { dryRun: false, mode: 'fresh' },
-            ),
+            target.store.import(documentSource({ ...document, delivery_follow_ups: [row, row] }), {
+              dryRun: false,
+              mode: 'fresh',
+            }),
           )
         ).message,
       ).toContain('duplicate standing');
@@ -419,7 +428,10 @@ describe.each(backends)('delivery follow-ups ($name)', (backend) => {
     const target = await backend.make();
     try {
       const { delivery_follow_ups: _links, ...older } = await f.store.export();
-      await target.store.import({ ...older, schema_version: 13 }, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource({ ...older, schema_version: 13 }), {
+        dryRun: false,
+        mode: 'fresh',
+      });
       expect((await target.store.export()).delivery_follow_ups).toEqual([]);
     } finally {
       await target.close();

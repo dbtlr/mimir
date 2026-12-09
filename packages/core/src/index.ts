@@ -22,6 +22,7 @@ export * from './query';
 export * from './dates';
 export type * from './store';
 export * from './export';
+export * from './transfer-source';
 export { projectOnlyRefusal } from './project-only';
 export * from './resource';
 export * from './errors';

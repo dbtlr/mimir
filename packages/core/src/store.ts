@@ -24,6 +24,7 @@ import type { PackedPageStore } from './packed-page/store';
 import type { ScratchpadStore } from './scratchpads/store';
 import type { SearchStore } from './search/store';
 import type { SeedStore } from './seeds/store';
+import type { TransferSource } from './transfer-source';
 import type { TransitionsFeed } from './transitions/store';
 
 /**
@@ -378,8 +379,14 @@ export type Store = {
    * identities for every per-project sequence kind (node, artifact, seed — ADR
    * 0006): the next create never yields an identity present in the import.
    *
+   * The document is read from `source` as a stream (MMR-953), so the import
+   * never holds the document's text or its artifact bodies whole: each body is
+   * staged in the target as it arrives, and the rest of the document is kept
+   * for validation. A source that is not JSON, or JSON that is no transfer
+   * document, is refused with `UnreadableTransferDocumentError`.
+   *
    * Input is untrusted. Shared validation checks shapes, vocabularies, identities,
-   * and document-local references before either backend accesses the target.
+   * and document-local references before anything reaches the target's tables.
    * Failure semantics after validation are the backend's own. See {@link ImportMode} for what
    * `fresh` refuses and how `resume` re-runs a partial import.
    *
@@ -396,7 +403,7 @@ export type Store = {
    * apply costs and leaves the internal numbering moved on. Nothing a `Store`
    * read can see is changed by it.
    */
-  import: (document: unknown, opts: ImportOptions) => Promise<ImportReport>;
+  import: (source: TransferSource, opts: ImportOptions) => Promise<ImportReport>;
 
   /**
    * The artifact slice (MMR-143, ADR 0016 Phase 2a) — everything artifact-shaped

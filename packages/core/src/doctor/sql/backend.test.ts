@@ -17,6 +17,7 @@ import { createBunSqliteDialect } from '../../store-sqlite/driver';
 import { sqliteDialect } from '../../store-sqlite/index';
 import { createSqliteTestStore } from '../../store-sqlite/testing';
 import { refusalOf, seedWorkingSet } from '../../testing/conformance';
+import { documentSource } from '../../transfer-source';
 import type { DoctorBackend, DoctorFinding } from '../contract';
 import { createSqlDoctorBackend, TIMESTAMP_BATCH } from './backend';
 
@@ -511,7 +512,7 @@ describe.each(arms)('$name', (arm) => {
       const document = await f.store.export();
       expect(JSON.stringify(document.decisions[0]?.options)).toBe('"not json"');
       const refusal = await refusalOf(
-        target.store.import(document, { dryRun: false, mode: 'fresh' }),
+        target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' }),
       );
       expect(refusal).toContain('decisions.0.options');
       expect(refusal).toContain('repair the document');

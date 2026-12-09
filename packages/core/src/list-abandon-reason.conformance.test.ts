@@ -10,6 +10,7 @@ import { bootPglite, createPgliteTestStore } from './store-postgres/testing';
 import type { DB } from './store-sql/schema';
 import { createSqliteStore } from './store-sqlite/dialect';
 import { createSqliteTestStore } from './store-sqlite/testing';
+import { documentSource } from './transfer-source';
 
 /**
  * The `abandonReason` list facet and the store read behind it (MMR-849): the
@@ -169,7 +170,7 @@ describe.each(backends)('list abandonReason facet ($name)', (backend) => {
         throw new Error('the export lost the task');
       }
       node.lifecycle = 'abandoned';
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const { items } = await new LocalEngine(target.store).list({
         facets: ['abandonReason'],
         project: 'IMP',

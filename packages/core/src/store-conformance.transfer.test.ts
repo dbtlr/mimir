@@ -13,6 +13,7 @@ import {
   sqliteInstance,
   withoutStamp,
 } from './testing/conformance';
+import { documentSource } from './transfer-source';
 
 beforeAll(bootPglite);
 
@@ -52,7 +53,7 @@ describe.each(backends)('$name', (backend) => {
     });
   });
   // One malformed document stands for every fault the parse refuses: the store
-  // parses before it opens a write, in preview and apply, fresh and resume.
+  // parses before it writes a record, in preview and apply, fresh and resume.
   test('a malformed transfer document refuses in every mode without changing the target', async () => {
     const malformed = structuredClone(source.document);
     const target = await backend.make();
@@ -65,19 +66,51 @@ describe.each(backends)('$name', (backend) => {
       await createProject(target.store, { description: null, key: 'KEEP', name: 'Untouched' });
       const before = withoutStamp(await target.store.export());
       const refusal = await refusalOf(
-        target.store.import(malformed, { dryRun: true, mode: 'fresh' }),
+        target.store.import(documentSource(malformed), { dryRun: true, mode: 'fresh' }),
       );
       expect(refusal).toContain('invalid transfer document');
       expect(refusal).toContain('parent_id references missing node MMR-999');
       for (const mode of ['fresh', 'resume'] as const) {
         for (const dryRun of [true, false]) {
           const label = `${mode}, dryRun ${String(dryRun)}`;
-          expect(await refusalOf(target.store.import(malformed, { dryRun, mode })), label).toBe(
-            refusal,
-          );
+          expect(
+            await refusalOf(target.store.import(documentSource(malformed), { dryRun, mode })),
+            label,
+          ).toBe(refusal);
           expect(withoutStamp(await target.store.export()), label).toEqual(before);
         }
       }
+    } finally {
+      await target.close();
+    }
+  });
+  // The bodies before a faulty artifact are already staged when it arrives
+  // (MMR-953): the refusal rolls the staging back with the rest, so the target
+  // is untouched and the next import stages afresh.
+  test('a faulty last artifact is refused after the bodies before it were staged', async () => {
+    const target = await backend.make();
+    try {
+      const before = withoutStamp(await target.store.export());
+      const last = source.document.artifacts.length - 1;
+      for (const [fault, field] of [
+        [{ content: 42 }, `artifacts.${String(last)}.content`],
+        [{ key: 'lower' }, `artifacts.${String(last)}.key`],
+      ] as const) {
+        const faulty = {
+          ...source.document,
+          artifacts: source.document.artifacts.map((artifact, index) =>
+            index === last ? { ...artifact, ...fault } : artifact,
+          ),
+        };
+        expect(
+          await refusalOf(
+            target.store.import(documentSource(faulty), { dryRun: false, mode: 'fresh' }),
+          ),
+        ).toContain(field);
+        expect(withoutStamp(await target.store.export())).toEqual(before);
+      }
+      await target.store.import(documentSource(source.document), { dryRun: false, mode: 'fresh' });
+      expect(withoutStamp(await target.store.export())).toEqual(withoutStamp(source.document));
     } finally {
       await target.close();
     }
@@ -93,7 +126,7 @@ describe.each(backends)('$name', (backend) => {
     blocked.block_owner = 'you';
     const target = await backend.make();
     try {
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const imported = (await target.store.export()).nodes.find((n) => n.id === blocked.id);
       expect(imported).toMatchObject({ block_owner: 'you', hold: 'blocked' });
     } finally {
@@ -111,7 +144,7 @@ describe.each(backends)('$name', (backend) => {
     reviewed.lifecycle = 'staged';
     const target = await backend.make();
     try {
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const imported = (await target.store.export()).nodes.find((n) => n.id === reviewed.id);
       expect(imported).toMatchObject({ lifecycle: 'staged', rank: null });
     } finally {
@@ -144,7 +177,7 @@ describe.each(backends)('$name', (backend) => {
       });
       const target = await backend.make();
       try {
-        await target.store.import(document, { dryRun: false, mode: 'fresh' });
+        await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
         const nodes = (await target.store.export()).nodes;
         expect(nodes.find((n) => n.id === task.id)).toMatchObject({ lifecycle, rank: null });
         expect(await refusalOf(reorder(target.store, task.id, 'top'))).toContain(
@@ -170,7 +203,7 @@ describe.each(backends)('$name', (backend) => {
     });
     const target = await backend.make();
     try {
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const imported = (await target.store.export()).nodes.find((n) => n.id === task.id);
       expect(imported).toMatchObject({ lifecycle: 'todo', rank: 4096 });
     } finally {
@@ -183,7 +216,7 @@ describe.each(backends)('$name', (backend) => {
     const document = { ...structuredClone(source.document), schema_version: 7 };
     const target = await backend.make();
     try {
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const exported = await target.store.export();
       expect(exported.schema_version).toBe(17);
       expect(exported.nodes.map((n) => n.id)).toEqual(source.document.nodes.map((n) => n.id));
@@ -209,8 +242,11 @@ describe.each(backends)('$name', (backend) => {
 
       const target = await backend.make();
       try {
-        await target.store.import(document, { dryRun: false, mode: 'fresh' });
-        const resumed = await target.store.import(document, { dryRun: false, mode: 'resume' });
+        await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
+        const resumed = await target.store.import(documentSource(document), {
+          dryRun: false,
+          mode: 'resume',
+        });
         expect(resumed.created).toBe(0);
         const projects = (await target.store.export()).projects;
         expect(projects.map((p) => p.description)).toEqual([null, 'The ops board.']);
@@ -226,7 +262,10 @@ describe.each(backends)('$name', (backend) => {
           name: 'Other',
           remote: 'https://github.com/org/my repo',
         });
-        const again = await target.store.import(document, { dryRun: false, mode: 'resume' });
+        const again = await target.store.import(documentSource(document), {
+          dryRun: false,
+          mode: 'resume',
+        });
         expect(again.created).toBe(0);
       } finally {
         await target.close();
@@ -274,8 +313,11 @@ describe.each(backends)('$name', (backend) => {
 
       const target = await backend.make();
       try {
-        await target.store.import(document, { dryRun: false, mode: 'fresh' });
-        const resumed = await target.store.import(document, { dryRun: false, mode: 'resume' });
+        await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
+        const resumed = await target.store.import(documentSource(document), {
+          dryRun: false,
+          mode: 'resume',
+        });
         expect(resumed.created).toBe(0);
         const read = new Map(
           (await target.store.export()).bodySections.map((sections) => [sections.stem, sections]),
@@ -347,10 +389,16 @@ describe.each(backends)('$name', (backend) => {
 
       const target = await backend.make();
       try {
-        await target.store.import(withProse(prose), { dryRun: false, mode: 'fresh' });
+        await target.store.import(documentSource(withProse(prose)), {
+          dryRun: false,
+          mode: 'fresh',
+        });
         for (const [name, sections] of Object.entries(variants)) {
           const refusal = await refusalOf(
-            target.store.import(withProse(sections), { dryRun: false, mode: 'resume' }),
+            target.store.import(documentSource(withProse(sections)), {
+              dryRun: false,
+              mode: 'resume',
+            }),
           );
           expect(`${name}: ${refusal}`).toContain('already exists and differs');
         }
@@ -384,7 +432,7 @@ describe.each(backends)('$name', (backend) => {
       const document: StoreExport = { ...exported, seeds };
       const target = await backend.make();
       try {
-        await target.store.import(document, { dryRun: false, mode: 'fresh' });
+        await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
         const described = await target.store.seeds.loadDescriptions(seeds);
         const reexported = (await target.store.export()).seeds;
         for (const [index, [written, read]] of cases.entries()) {
@@ -396,13 +444,16 @@ describe.each(backends)('$name', (backend) => {
           expect([label, reexported.at(index)?.description]).toEqual([label, read]);
         }
 
-        const resumed = await target.store.import(document, { dryRun: false, mode: 'resume' });
+        const resumed = await target.store.import(documentSource(document), {
+          dryRun: false,
+          mode: 'resume',
+        });
         expect(resumed.created).toBe(0);
         for (const [index, row] of seeds.entries()) {
           const changed = seeds.with(index, { ...row, description: 'Something else.' });
           const different = { ...document, seeds: changed };
           const refusal = await refusalOf(
-            target.store.import(different, { dryRun: false, mode: 'resume' }),
+            target.store.import(documentSource(different), { dryRun: false, mode: 'resume' }),
           );
           expect(`${JSON.stringify(row.description)}: ${refusal}`).toContain(
             'already exists and differs',
@@ -448,10 +499,11 @@ describe.each(backends)('$name', (backend) => {
         ),
         seeds: document.seeds.map((seed) => Object.assign(seed, { requester: 'OLD' })),
       };
-      await target.store.import(compatible, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(compatible), { dryRun: false, mode: 'fresh' });
       expect(withoutStamp(await target.store.export())).toEqual(withoutStamp(compatible));
       expect(
-        (await target.store.import(compatible, { dryRun: false, mode: 'resume' })).created,
+        (await target.store.import(documentSource(compatible), { dryRun: false, mode: 'resume' }))
+          .created,
       ).toBe(0);
     } finally {
       await target.close();
@@ -474,15 +526,15 @@ test('sqlite: an imported project remote is normalized, and one that is not a Gi
         ...document,
         projects: document.projects.map((project) => ({ ...project, remote: 'not a remote' })),
       };
-      expect(await refusalOf(target.store.import(bad, { dryRun: false, mode: 'fresh' }))).toContain(
-        'not a Git remote',
-      );
+      expect(
+        await refusalOf(target.store.import(documentSource(bad), { dryRun: false, mode: 'fresh' })),
+      ).toContain('not a Git remote');
       expect(withoutStamp(await target.store.export())).toEqual(before);
 
       for (const project of document.projects) {
         project.remote = project.key === 'MMR' ? 'https://github.com/dbtlr/mimir.git' : '';
       }
-      await target.store.import(document, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       expect((await target.store.export()).projects.map((project) => project.remote)).toEqual([
         'github.com/dbtlr/mimir',
         null,

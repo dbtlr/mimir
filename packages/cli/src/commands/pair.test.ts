@@ -29,6 +29,7 @@ import {
   readConfig,
   readCredentials,
   SCHEMA_VERSION,
+  textSource,
   writeCredentials,
 } from '@mimir/core';
 import { createTestStore, pairingHost } from '@mimir/core/testing';
@@ -182,7 +183,7 @@ const machineEdges = () => ({
   cwd: dir,
   doctor: opensStore,
   pair: pairEdges(),
-  readStdin: () => Promise.resolve(''),
+  readStdin: () => textSource(''),
 });
 
 /** The CLI with a store that must stay closed. */

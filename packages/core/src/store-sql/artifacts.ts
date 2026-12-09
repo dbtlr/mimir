@@ -27,8 +27,11 @@ import type { ArtifactRow, DB, Executor } from './schema';
 
 const stemOf = (key: string, seq: number): string => renderArtifactRef({ key, seq });
 
+/** An artifact row's columns but its content and `source_scratch`: what a record is built from. */
+type ArtifactFactsRow = Omit<ArtifactRow, 'content' | 'source_scratch'>;
+
 /** The record shape the seam speaks, assembled from the row and its relations. */
-function toRecord(row: ArtifactRow, tags: string[], links: string[]): ArtifactRecord {
+function toRecord(row: ArtifactFactsRow, tags: string[], links: string[]): ArtifactRecord {
   return {
     created_at: row.created_at,
     delivery: row.delivery,
@@ -102,7 +105,7 @@ function sortSets(sets: Map<string, string[]>): Map<string, string[]> {
 async function decorate(
   ex: Executor,
   dialect: StoreDialect,
-  rows: readonly ArtifactRow[],
+  rows: readonly ArtifactFactsRow[],
 ): Promise<ArtifactRecord[]> {
   const ids = rows.map((row) => row.id);
   const tags = await tagsFor(ex, dialect, ids);
@@ -192,6 +195,37 @@ export async function* exportArtifacts(
     }
     yielded = { key: last.project_key, seq: last.seq };
   }
+}
+
+/**
+ * Every artifact without its content: the facts a resume compares through the
+ * export, read without the bodies, which are most of a board's bytes. The
+ * import compares the bodies in SQL against the ones it staged (MMR-953).
+ */
+export async function exportArtifactFacts(
+  ex: Executor,
+  dialect: StoreDialect,
+): Promise<Omit<ExportedArtifact, 'content'>[]> {
+  const rows = await ex
+    .selectFrom('artifact')
+    .select([
+      'created_at',
+      'delivery',
+      'id',
+      'project_key',
+      'seq',
+      'source_scratch',
+      'summary',
+      'title',
+      'updated_at',
+    ])
+    .orderBy('project_key')
+    .orderBy('seq')
+    .execute();
+  const records = await decorate(ex, dialect, rows);
+  return records.map((record, index) =>
+    Object.assign(record, { source_scratch: rows[index]?.source_scratch ?? null }),
+  );
 }
 
 /** How many of `sizes` one page takes: at least one, then while the total stays within `budget`. */

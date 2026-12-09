@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { Writable } from 'node:stream';
 
 import { mockProcess } from '@loomcli/testing';
+import { textSource } from '@mimir/core';
 import type { StoreExportStream } from '@mimir/core';
 import { parseJson } from '@mimir/helpers';
 
@@ -69,7 +70,7 @@ function observedApp(observe: (read: () => Promise<unknown>) => Promise<unknown>
     machine: {
       cwd: board.dir,
       doctor: () => Promise.reject(new Error('not used')),
-      readStdin: () => Promise.resolve(''),
+      readStdin: () => textSource(''),
     },
     store: () => Promise.resolve(store),
   });

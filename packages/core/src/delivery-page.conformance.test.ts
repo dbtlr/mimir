@@ -6,6 +6,7 @@ import { createInitiative, createPhase, createProject, createTask } from './crea
 import { LocalEngine } from './engine';
 import { bootPglite } from './store-postgres/testing';
 import { backends } from './testing/conformance';
+import { documentSource } from './transfer-source';
 
 beforeAll(bootPglite);
 
@@ -402,7 +403,7 @@ describe.each(backends)('delivery console page ($name)', (backend) => {
       expect(history[0]).toMatchObject({ kind: 'member', task: task.id, to_value: 'joined' });
       // An imported document joins the member a second time while it is one.
       history.splice(1, 0, { ...history[0]!, at: at(11).toISOString() });
-      await g.store.import(document, { dryRun: false, mode: 'fresh' });
+      await g.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const imported = new LocalEngine(g.store);
       const expected = ['in_progress', 'under_review', 'staged', 'done'];
       const journal = await imported.console.deliveryJournal({ id: delivery.id });
@@ -438,7 +439,7 @@ describe.each(backends)('delivery console page ($name)', (backend) => {
       // at(20) spelled with an offset, and a value that is no instant at all.
       parked.at = '2026-11-16T04:00:20.000-05:00';
       unparked.at = 'unknown';
-      await g.store.import(document, { dryRun: false, mode: 'fresh' });
+      await g.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const imported = new LocalEngine(g.store);
       const journal = await imported.console.deliveryJournal({ id: delivery.id });
       expect(journal.transitions.map((row) => [row.to, row.at])).toEqual([['parked', at(20)]]);
@@ -479,7 +480,10 @@ describe.each(backends)('delivery console page ($name)', (backend) => {
         // Inside the span, read to the millisecond.
         park(task.id, '2026-11-16T09:00:30.0004Z'),
       ];
-      await g.store.import({ ...document, transitions }, { dryRun: false, mode: 'fresh' });
+      await g.store.import(documentSource({ ...document, transitions }), {
+        dryRun: false,
+        mode: 'fresh',
+      });
       const imported = new LocalEngine(g.store);
       const journal = await imported.console.deliveryJournal({ id: delivery.id });
       expect(journal.transitions.map((row) => [row.task, row.to, row.at])).toEqual([
@@ -506,7 +510,7 @@ describe.each(backends)('delivery console page ($name)', (backend) => {
       const history = document.deliveries[0]?.history ?? [];
       expect(history.map((row) => row.to_value)).toEqual(['joined', 'abandoned']);
       history.push({ ...history[1]! });
-      await g.store.import(document, { dryRun: false, mode: 'fresh' });
+      await g.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const page = await new LocalEngine(g.store).console.deliveryPage({ id: delivery.id });
       // The task's abandon stands in for both copies: the Journal shows the join alone.
       expect(page.journalSize).toMatchObject({ history: 1, transitions: 1 });

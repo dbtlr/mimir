@@ -10,11 +10,14 @@ import { STORE_EXPORT_SCHEMA_VERSION } from '../export';
 import type { Node } from '../model';
 import { postgresDialect, upgradeSchema as upgradePostgresSchema } from '../store-postgres/dialect';
 import { createPgliteDialect } from '../store-postgres/pglite';
+import { withSerializableRetry } from '../store-postgres/retry';
 import { bootPglite, createEmptyPglite, createPgliteTestStore } from '../store-postgres/testing';
 import { sqliteDialect, upgradeSchema } from '../store-sqlite/dialect';
 import { createBunSqliteDialect } from '../store-sqlite/driver';
+import { documentSource } from '../transfer-source';
 import { exportArtifacts, insertExportedArtifacts } from './artifacts';
 import { inLists, insertBatched, rowsPerStatement } from './batch';
+import type { StoreDialect } from './dialect';
 import type { DB } from './schema';
 import { createSqlStore } from './store';
 
@@ -53,7 +56,7 @@ test('every Postgres import and export statement binds under the dialect ceiling
     recording = true;
     const store = createSqlStore(db, { ...postgresDialect, maxParameters: ceiling });
     const count = 600;
-    await store.import(wideDocument(count), { dryRun: false, mode: 'fresh' });
+    await store.import(documentSource(wideDocument(count)), { dryRun: false, mode: 'fresh' });
     const exported = await store.export();
 
     expect(exported.nodes).toHaveLength(count);
@@ -87,7 +90,7 @@ test('every import and export statement binds under the dialect ceiling', async 
     await upgradeSchema(db);
     const store = createSqlStore(db, { ...sqliteDialect, maxParameters: ceiling });
     const count = 600;
-    await store.import(wideDocument(count), { dryRun: false, mode: 'fresh' });
+    await store.import(documentSource(wideDocument(count)), { dryRun: false, mode: 'fresh' });
     const exported = await store.export();
 
     expect(exported.nodes).toHaveLength(count);
@@ -239,11 +242,14 @@ test("an import keeps a node's annotation order, timestamps notwithstanding", as
   });
   const store_ = await createPgliteTestStore();
   try {
-    await store_.store.import(shuffled, { dryRun: false, mode: 'fresh' });
+    await store_.store.import(documentSource(shuffled), { dryRun: false, mode: 'fresh' });
     const exported = await store_.store.export();
     expect(exported.annotations).toEqual(shuffled.annotations);
 
-    const resumed = await store_.store.import(shuffled, { dryRun: false, mode: 'resume' });
+    const resumed = await store_.store.import(documentSource(shuffled), {
+      dryRun: false,
+      mode: 'resume',
+    });
     expect(resumed).toEqual({ applied: true, created: 0, mode: 'resume', skipped: 2 });
   } finally {
     await store_.close();
@@ -263,15 +269,61 @@ test('a transition that omits its reason resumes as a no-op', async () => {
   });
   const store_ = await createPgliteTestStore();
   try {
-    const first = await store_.store.import(reasonless, { dryRun: false, mode: 'fresh' });
+    const first = await store_.store.import(documentSource(reasonless), {
+      dryRun: false,
+      mode: 'fresh',
+    });
     expect(first.applied).toBe(true);
     // The project and the node are both present and identical; the transition
     // rides the node's bundle, which is the comparison that used to refuse.
-    const resumed = await store_.store.import(reasonless, { dryRun: false, mode: 'resume' });
+    const resumed = await store_.store.import(documentSource(reasonless), {
+      dryRun: false,
+      mode: 'resume',
+    });
     expect(resumed).toEqual({ applied: true, created: 0, mode: 'resume', skipped: 2 });
     expect((await store_.store.export()).transitions.at(0)?.reason).toBeNull();
   } finally {
     await store_.close();
+  }
+});
+
+test('an import refuses a replay of its transaction, which would read a spent stream', async () => {
+  // The import reads its stream inside the write (MMR-953), so the Postgres
+  // retry on a serialization failure has no document left to replay. Here the
+  // first commit fails as a serialization failure would, through the real
+  // retry loop, over SQLite so the case needs no Postgres.
+  const db = new Kysely<DB>({ dialect: createBunSqliteDialect(new Database(':memory:')) });
+  try {
+    await upgradeSchema(db);
+    let failed = false;
+    const replaying: StoreDialect = {
+      ...sqliteDialect,
+      write: (handle, fn) =>
+        withSerializableRetry(
+          () =>
+            handle.transaction().execute(async (tx) => {
+              const result = await fn(tx);
+              if (!failed) {
+                failed = true;
+                throw Object.assign(new Error('could not serialize access'), { code: '40001' });
+              }
+              return result;
+            }),
+          { baseMs: 0, capMs: 0 },
+        ),
+    };
+    const store = createSqlStore(db, replaying);
+    expect(
+      await errorText(
+        store.import(documentSource(document({ nodes: [task(1)] })), {
+          dryRun: false,
+          mode: 'fresh',
+        }),
+      ),
+    ).toBe('the import conflicted with a concurrent write to the store and was rolled back');
+    expect((await store.export()).projects).toEqual([]);
+  } finally {
+    await db.destroy();
   }
 });
 
@@ -295,7 +347,7 @@ test('a resume reads a store holding a legacy remote the stored form refuses (MM
     });
     await db.updateTable('project').set({ remote: 'b@c.com/x' }).where('key', '=', 'ODD').execute();
 
-    const resumed = await store.import(exported, { dryRun: false, mode: 'resume' });
+    const resumed = await store.import(documentSource(exported), { dryRun: false, mode: 'resume' });
     expect(resumed.created).toBe(0);
   } finally {
     await db.destroy();

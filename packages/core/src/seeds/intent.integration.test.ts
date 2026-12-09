@@ -19,6 +19,7 @@ import { resolveProjectKeyInSet } from '../resolve-set';
 import type { Store } from '../store';
 import type { DB } from '../store-sql/schema';
 import { createSqliteTestStore } from '../store-sqlite/testing';
+import { documentSource } from '../transfer-source';
 import {
   fileSeed,
   getSeed,
@@ -139,7 +140,10 @@ describe('seed verbs (intent)', () => {
     ];
     const target = await createSqliteTestStore();
     try {
-      await target.store.import({ ...exported, seeds }, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource({ ...exported, seeds }), {
+        dryRun: false,
+        mode: 'fresh',
+      });
       expect((await getSeed(target.store, seed.id)).history).toEqual([
         { at: expect.any(String), from: 'new', reason: 'Wait for planning', to: 'parked' },
         { at: expect.any(String), from: 'parked', reason: null, to: 'new' },
@@ -166,7 +170,10 @@ describe('seed verbs (intent)', () => {
     }));
     const target = await createSqliteTestStore();
     try {
-      await target.store.import({ ...exported, seeds }, { dryRun: false, mode: 'fresh' });
+      await target.store.import(documentSource({ ...exported, seeds }), {
+        dryRun: false,
+        mode: 'fresh',
+      });
       expect((await target.store.export()).seeds).toEqual(seeds);
 
       const engine = new LocalEngine(target.store);

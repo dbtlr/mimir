@@ -59,7 +59,15 @@ mimir store import board.json
 mimir store import board.json --apply
 ```
 
-Both backends validate the complete transfer document before accessing the target.
+The import reads the document as a stream, from the file or from stdin, and
+never holds its text whole. It keeps the board's records in memory without
+their artifact bodies, and copies the bodies into a temporary table in the
+target as each read of the input completes them. Its memory therefore grows
+with the number of records and their prose, not with the board's total
+artifact bytes. A single body is held whole until it is staged, so one very
+large body raises the peak by its own size.
+
+Both backends validate the complete transfer document before writing to the target.
 Malformed records, unsupported enum values, inconsistent identities, missing
 references, and cyclic parents or dependencies produce a validation error naming the offending fields or records.
 Repair the document before retrying. Preview, apply, and resume use the same rules.

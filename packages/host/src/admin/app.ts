@@ -15,10 +15,17 @@ import { exportCommand, importCommand } from '@mimir/cli/src/commands/store';
 import { defaultFormats } from '@mimir/cli/src/default-format';
 import { failures } from '@mimir/cli/src/failures';
 import { STREAM } from '@mimir/cli/src/machine';
+import type { DocumentStream } from '@mimir/cli/src/machine';
 import { documentExists, readDocumentFile, writeDocumentFile } from '@mimir/cli/src/machine-files';
 import { VERSION } from '@mimir/cli/src/version';
 import { MimirError } from '@mimir/contract';
-import { buildStore, writeExportedDocument, LocalEngine, SQLITE_FILE } from '@mimir/core';
+import {
+  buildStore,
+  importSource,
+  writeExportedDocument,
+  LocalEngine,
+  SQLITE_FILE,
+} from '@mimir/core';
 import type { BuiltStore } from '@mimir/core';
 
 import { CANCEL_GRACE_MS } from '../server/agent-runner';
@@ -36,8 +43,8 @@ import type { AdminPorts } from './ports';
 export type AdminSource = {
   /** Open the host's store; the caller owns closing it. */
   open: () => Promise<BuiltStore>;
-  /** The whole standard input, for `store import -`. */
-  readStdin: () => Promise<string>;
+  /** The standard input as a stream, for `store import -`. */
+  readStdin: () => DocumentStream;
   /** The current instant; defaults to the clock. */
   now?: () => Date;
   /** This process's agent runner over the opened store, for `brief run`. */
@@ -109,12 +116,14 @@ export function adminPorts(source: AdminSource): AdminPorts {
       documentExists,
       export: async (write) => writeExportedDocument((await store()).store, write),
       import: async (document, flags) =>
-        (await store()).store.import(document, {
+        importSource((await store()).store, document, {
           dryRun: !flags.apply,
           mode: flags.resume ? 'resume' : 'fresh',
         }),
-      readDocument: async (file) =>
-        file === STREAM ? { kind: 'text', text: await source.readStdin() } : readDocumentFile(file),
+      readDocument: (file) =>
+        file === STREAM
+          ? Promise.resolve({ kind: 'stream', stream: source.readStdin() })
+          : readDocumentFile(file),
       writeDocument: writeDocumentFile,
     },
   };
@@ -177,7 +186,7 @@ export async function runMimirHost(): Promise<number> {
         built = await open();
         return built;
       },
-      readStdin: () => Bun.stdin.text(),
+      readStdin: () => Bun.stdin.stream(),
     },
     shutdownTimeoutFor(handle.argv),
   );

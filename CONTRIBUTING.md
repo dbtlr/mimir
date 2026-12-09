@@ -274,7 +274,7 @@ Apply these rules when you add a test and when you review one.
    a constraint, a codec, collation, isolation, or SQLSTATE mapping. A rule that
    JavaScript decides runs on SQLite. A validator that runs before the store, such
    as the check that rejects a malformed transfer document before
-   `importSqlStore` opens a write, is a pure table: test it without a store.
+   `importSqlStore` writes a record, is a pure table: test it without a store.
 4. **Unit-test a step that neutralizes many inputs.** Keep two end-to-end
    representatives. `emptyWorkTree` in `packages/host/src/server/clones.ts` clears
    the work tree before git runs, so test it directly instead of driving real git
