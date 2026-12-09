@@ -187,7 +187,7 @@ for (const backend of backends) {
     expect(await observe(target.store)).toEqual(before);
   });
 
-  // The parse refuses this document before a write opens (transfer-validate.test.ts
+  // The parse refuses this document before a record is written (transfer-validate.test.ts
   // owns the rule). It stays here, on each backend, as the store-level case that a
   // refused import leaves the target untouched.
   test(`${backend.name}: an import refuses a document claiming one identity twice`, async () => {

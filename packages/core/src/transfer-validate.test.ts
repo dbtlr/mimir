@@ -7,9 +7,9 @@ import { seedWorkingSet } from './testing/conformance';
 import { parseTransferDocument } from './transfer-validate';
 
 /**
- * The import parse refuses a malformed transfer document before any store is
- * touched (`importSqlStore` parses before it opens a write), so each fault is
- * a row here, run against the parse alone. Every row corrupts one real
+ * The import parse refuses a malformed transfer document before any record is
+ * written (`importSqlStore` parses before it writes a table but its staged
+ * artifact bodies), so each fault is a row here, run against the parse alone. Every row corrupts one real
  * exported document and names the field its refusal must carry.
  * `store-conformance.transfer.test.ts` keeps one malformed document per
  * backend, to prove the store refuses it in each mode without a write.

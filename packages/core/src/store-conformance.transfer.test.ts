@@ -53,7 +53,7 @@ describe.each(backends)('$name', (backend) => {
     });
   });
   // One malformed document stands for every fault the parse refuses: the store
-  // parses before it opens a write, in preview and apply, fresh and resume.
+  // parses before it writes a record, in preview and apply, fresh and resume.
   test('a malformed transfer document refuses in every mode without changing the target', async () => {
     const malformed = structuredClone(source.document);
     const target = await backend.make();
