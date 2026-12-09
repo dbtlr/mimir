@@ -45,6 +45,7 @@ import { DevicesLoadingPage } from './devices-loading-page';
 import { EditSheetsPage } from './edit-sheets-page';
 import { FeedSpacingPage } from './feed-spacing-page';
 import { FinishedRowPage } from './finished-row-page';
+import { FocusQueueReturnPage } from './focus-queue-return-page';
 import { InboxPageHarness } from './inbox-page';
 import { InvalidEdgesPage } from './invalid-edges-page';
 import { NeedsYouDeckPage } from './needs-you-deck-page';
@@ -103,6 +104,9 @@ function Harness() {
   }
   if (form === 'needs-you-deck') {
     return <NeedsYouDeckPage />;
+  }
+  if (form === 'focus-queue-return') {
+    return <FocusQueueReturnPage />;
   }
   if (form === 'needs-you-page') {
     return <NeedsYouPageHarness />;
