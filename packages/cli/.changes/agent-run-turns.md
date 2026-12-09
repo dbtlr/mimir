@@ -1,1 +1,0 @@
-- **An agent run's outcome counts its real turns** (MMR-865). Fix the turn count on a run's outcome line, which counted the agent's tool calls plus one: it now counts the agent's model requests, the turns `MIMIR_AGENT_MAX_TURNS` limits.

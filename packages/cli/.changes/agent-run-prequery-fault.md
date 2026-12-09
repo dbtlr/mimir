@@ -1,1 +1,0 @@
-- **An agent run that faults before it starts is charged nothing** (MMR-871). Fix a run that hit a store or file error before its model query was created, which counted its full token reservation against the day's budget: it now closes as failed with no usage, as a clone that does not sync already did. A brief the store fails to save now keeps the run's settled usage and cost.

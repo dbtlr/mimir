@@ -1,1 +1,0 @@
-- **The console's frame stays put** (MMR-907). Fix the console's frame on a project's Work tab and other long pages, where screen-reader-only text deep in the page stretched the document past the screen, so a wheel or a swipe over the top bar scrolled the top bar away. Only the page scrolls now, under a fixed top bar and version footer.
