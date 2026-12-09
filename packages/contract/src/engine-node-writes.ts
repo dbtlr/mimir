@@ -6,6 +6,7 @@ import { HANDLE_FIELD_ARGS } from './fields';
 import type { HandleFieldArg, HandleFieldKey } from './fields';
 import { OP_FACTS, UNIFORM_VERBS } from './ops';
 import type { UniformVerb } from './ops';
+import { tagList } from './tag';
 
 /**
  * The node-write Engine schemas (MMR-517): create, update, updateArtifact, annotate, attach,
@@ -26,7 +27,7 @@ const handles = z.strictObject({
   host: nullableText,
   session: nullableText,
 });
-const tags = z.array(z.string()).optional();
+const tags = tagList.optional();
 /** The state a caller used to decide start ownership; checked inside the write transaction. */
 const startExpectation = z.strictObject({
   harness: z.string().nullable(),
@@ -242,7 +243,7 @@ export function nodeWriteSchemas(project: z.ZodString) {
     tag: {
       input: z.strictObject({
         ids: z.array(z.string()).min(1),
-        tags: z.array(z.string()).min(1),
+        tags: tagList.min(1),
       }),
       kind: 'mutation',
       output: z.object({ ids: z.array(z.string()), tags: z.array(z.string()) }),

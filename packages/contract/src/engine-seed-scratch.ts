@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { engineViews } from './engine-views';
 import { PRIORITY_VALUES, SEED_KIND_VALUES, SIZE_VALUES } from './enums';
+import { tagList } from './tag';
 
 /**
  * The Seed and Scratchpad write methods. Built over the caller's bare project-key
@@ -58,7 +59,7 @@ export function seedScratchSchemas<P extends z.ZodType<string>>(project: P) {
       input: z.strictObject({
         ...guard,
         summary: z.string(),
-        tags: z.array(z.string()).optional(),
+        tags: tagList.optional(),
       }),
       kind: 'mutation',
       output: engineViews.artifactDetail,
@@ -96,7 +97,7 @@ export function seedScratchSchemas<P extends z.ZodType<string>>(project: P) {
         parent: z.string().optional(),
         priority: z.enum(PRIORITY_VALUES).nullable().optional(),
         size: z.enum(SIZE_VALUES).nullable().optional(),
-        tags: z.array(z.string()).optional(),
+        tags: tagList.optional(),
         title: z.string().optional(),
       }),
       kind: 'mutation',

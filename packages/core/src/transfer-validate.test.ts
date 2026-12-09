@@ -375,6 +375,21 @@ const invalidCases: InvalidCase[] = [
     name: 'artifact tag in wrong collection',
   },
   {
+    change: (d) => ({ ...d, tags: [{ entity_id: 'MMR-3', entity_type: 'node', tag: 'a,b' }] }),
+    field: 'comma',
+    name: 'node tag holding a comma',
+  },
+  {
+    change: (d) => ({ ...d, tags: [{ entity_id: 'MMR', entity_type: 'project', tag: 'a,b' }] }),
+    field: 'comma',
+    name: 'project tag holding a comma',
+  },
+  {
+    change: (d) => ({ ...d, artifacts: patchFirst(d.artifacts, { tags: ['a,b'] }) }),
+    field: 'artifact MMR-a1 tag',
+    name: 'artifact tag holding a comma',
+  },
+  {
     change: (d) => ({ ...d, bodySections: patchFirst(d.bodySections, { stem: 'MMR-999' }) }),
     field: 'bodySections.stem',
     name: 'missing body owner',
