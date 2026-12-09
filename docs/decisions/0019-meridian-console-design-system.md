@@ -3756,6 +3756,9 @@ A phone reads a brief one piece to a screen.
   end, and a control the page scrolls to, such as a citation focused from
   the keyboard, stops above it with its ring. An arrow at an end is `aria-disabled` with the deck's end look, so
   focus never drops.
+- **The bar's bottom is the scroller's bottom at every viewport height**
+  (2026-12-09, MMR-906), a phone in landscape included: Previous and Next
+  are never off screen.
 - **Turning a piece** shows the next one at the top of the reader, scrolling
   the page up to the meta row when it had passed it.
 - **On a phone the strip follows the last piece.**
@@ -3784,6 +3787,14 @@ A phone reads a brief one piece to a screen.
 - **The tab's unread dot** is a 7 `accent` dot 6 after the tab's label,
   while the project's latest brief has pieces and is unread. It carries
   the word "unread" for assistive technology.
+- **The read mark** (2026-12-09, MMR-906): the console has shown the
+  operator a brief's pieces (ADR 0048) once the first piece's claim is
+  wholly in view: inside the scroller's visible area and, on a phone,
+  clear of the paged reader's pinned bar. This holds on the tab and on the
+  brief's own page, at every width. Rendering the pieces below the fold
+  does not mark the brief. Once shown, a brief stays shown for that page,
+  so a brief shown offline is marked when the page is back online, and the
+  mark is sent once for the brief's id.
 
 ### Considered and rejected
 
