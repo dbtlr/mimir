@@ -93,6 +93,7 @@ test('an upgrade names the migrations it applied and lands the current version',
         '0026_brief_store',
         '0027_brief_schedule',
         '0028_split_comma_tags',
+        '0029_canonical_upstream',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -277,6 +278,7 @@ test('0013_runs upgrades a version-12 store: an empty runs table that admits one
         '0026_brief_store',
         '0027_brief_schedule',
         '0028_split_comma_tags',
+        '0029_canonical_upstream',
       ],
       from: 12,
       to: SCHEMA_VERSION,
@@ -515,6 +517,7 @@ test('0014_task_staged upgrades a version-13 store: nodes survive, staged is adm
         '0026_brief_store',
         '0027_brief_schedule',
         '0028_split_comma_tags',
+        '0029_canonical_upstream',
       ],
       from: 13,
       to: SCHEMA_VERSION,
@@ -584,6 +587,77 @@ test('0028_split_comma_tags splits a comma tag into trimmed, non-empty, de-dupli
       ['project', 'MMR', 'p'],
       ['project', 'MMR', 'q'],
     ]);
+  } finally {
+    await db.destroy();
+  }
+});
+
+test('0029_canonical_upstream rewrites a padded seed upstream to its canonical id and leaves every other value', async () => {
+  const db = await freshDb();
+  try {
+    for (const statement of [
+      ...initStatements,
+      ...groomingStatements,
+      ...blockOwnerStatements,
+      ...seedParkedStatements,
+      ...projectPinnedStatements,
+      ...projectRemoteStatements,
+      ...taskQueuedStatements,
+      ...mainWorkerStatements,
+      ...deviceTokensStatements,
+      ...pairingRequestsStatements,
+      ...terminalHoldStatements,
+      ...hostSecretsStatements,
+      ...runsStatements,
+    ]) {
+      await sql.raw(statement).execute(db);
+    }
+    await sql`insert into schema_version (version, applied_at) values (1, 't'), (2, 't'), (3, 't'), (4, 't'), (5, 't'), (6, 't'), (7, 't'), (8, 't'), (9, 't'), (10, 't'), (11, 't'), (12, 't'), (13, 't')`.execute(
+      db,
+    );
+    await sql`insert into project (key, name, created_at, updated_at) values ('MMR', 'Mimir', 't', 't')`.execute(
+      db,
+    );
+    const upstreams = [
+      'XYZ-s01',
+      'XYZ-s00',
+      'ABCD-s007',
+      'XYZ-s0',
+      'XYZ-s10',
+      'XYZ-01',
+      'Xyz-s01',
+      'ABCDE-s01',
+      'XYZ-s01x',
+      null,
+    ];
+    for (const [index, upstream] of upstreams.entries()) {
+      const seq = index + 1;
+      await sql`insert into node (id, project_key, type, seq, title, lifecycle, hold, upstream, created_at, updated_at) values (${`MMR-${String(seq)}`}, 'MMR', 'task', ${seq}, 't', 'todo', 'none', ${upstream}, 't', 'u')`.execute(
+        db,
+      );
+    }
+
+    await upgradeSchema(db);
+
+    const rows = (
+      await sql<{
+        upstream: string | null;
+        updated_at: string;
+      }>`select upstream, updated_at from node order by seq`.execute(db)
+    ).rows;
+    expect(rows.map((r) => r.upstream)).toEqual([
+      'XYZ-s1',
+      'XYZ-s0',
+      'ABCD-s7',
+      'XYZ-s0',
+      'XYZ-s10',
+      'XYZ-01',
+      'Xyz-s01',
+      'ABCDE-s01',
+      'XYZ-s01x',
+      null,
+    ]);
+    expect(rows.every((r) => r.updated_at === 'u')).toBe(true);
   } finally {
     await db.destroy();
   }

@@ -13,7 +13,9 @@
  * can't act on (a behavioral error, not a parse error).
  */
 
-import { PROJECT_KEY_PATTERN } from '@mimir/contract';
+import { ID_KEY_SOURCE, PROJECT_KEY_PATTERN, RECORD_ID_LETTERS } from '@mimir/contract';
+
+export { ID_KEY_SOURCE, RECORD_ID_LETTERS } from '@mimir/contract';
 
 export type NodeRef = {
   key: string;
@@ -30,24 +32,8 @@ export type Identity =
   | { kind: 'brief'; key: string; seq: number }
   | { kind: 'delivery'; key: string; seq: number };
 
-/** The key every id starts with, as pattern source: two to four uppercase letters. */
-export const ID_KEY_SOURCE = '[A-Z]{2,4}';
-
-/**
- * The letter between the key and the sequence in each record kind's id; a
- * node's id has none. The grammar's one list of record kinds: the patterns
- * below are built from it, and so is the daily brief's matcher for ids in
- * text.
- */
-export const RECORD_ID_LETTERS = {
-  artifact: 'a',
-  brief: 'b',
-  decision: 'q',
-  delivery: 'd',
-  seed: 's',
-} as const;
-
-const idPattern = (letter: string) => new RegExp(`^(${ID_KEY_SOURCE})-${letter}(\\d+)$`);
+/** A sequence is canonical: `0`, or digits with no leading zero. */
+const idPattern = (letter: string) => new RegExp(`^(${ID_KEY_SOURCE})-${letter}(0|[1-9]\\d*)$`);
 
 const PROJECT_PATTERN = PROJECT_KEY_PATTERN;
 const NODE_PATTERN = idPattern('');

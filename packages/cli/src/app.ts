@@ -17,7 +17,7 @@ import { interaction } from '@loomcli/plugins/interaction';
 import { mcp } from '@loomcli/plugins/mcp';
 import { selfUpdate } from '@loomcli/plugins/self-update';
 import { skills } from '@loomcli/plugins/skills';
-import { MimirError } from '@mimir/contract';
+import { MimirError, refuseNonCanonicalId } from '@mimir/contract';
 import type { Engine } from '@mimir/contract';
 import {
   artifactSummaryToWire,
@@ -742,10 +742,16 @@ export function corePorts(source: CliSource): Ports {
         return filters;
       },
       filterToken: parseFilterToken,
-      idKind: (token) => parseIdentity(token)?.kind,
+      idKind: (token) => {
+        refuseNonCanonicalId(token);
+        return parseIdentity(token)?.kind;
+      },
       instant: parseInstant,
       maxSearchLimit: MAX_SEARCH_LIMIT,
-      projectKey: (token) => parseIdentity(token)?.key,
+      projectKey: (token) => {
+        refuseNonCanonicalId(token);
+        return parseIdentity(token)?.key;
+      },
       timeZone: requireTimeZone,
     },
     installation: {

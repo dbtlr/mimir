@@ -569,6 +569,18 @@ const refusals: Refusal[] = [
   },
   {
     code: 'validation',
+    input: () => ({ id: 'ENG-01', title: 'x' }),
+    label: 'a node id with a leading zero',
+    method: 'update',
+  },
+  {
+    code: 'validation',
+    input: () => ({ id: 'ENG-s01', title: 'x' }),
+    label: 'a seed id with a leading zero',
+    method: 'update',
+  },
+  {
+    code: 'validation',
     input: () => ({ id: 'ENG', title: 'x' }),
     label: 'a project key',
     method: 'update',

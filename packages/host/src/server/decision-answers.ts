@@ -1,4 +1,4 @@
-import { MimirError, parseEngineInput } from '@mimir/contract';
+import { MimirError, parseEngineInput, refuseNonCanonicalId } from '@mimir/contract';
 import { z } from 'zod';
 
 import type { T3WakeState } from './t3-states';
@@ -41,19 +41,17 @@ export type DecisionAnswers<Decision> = {
 /** The most answers one Send takes; a walkthrough opening holds at most this many decisions. */
 export const MAX_DECISION_ANSWERS = 100;
 
-const DELIVERY_ID = /^([A-Z]{2,4})-d(\d{1,10})$/;
-const DECISION_ID = /^([A-Z]{2,4})-q(\d{1,10})$/;
+const DELIVERY_ID = /^[A-Z]{2,4}-d(0|[1-9]\d{0,9})$/;
+const DECISION_ID = /^[A-Z]{2,4}-q(0|[1-9]\d{0,9})$/;
 
-/** A delivery id in canonical form (`MMR-d03` is `MMR-d3`), or null when it is not one. */
+/** The delivery id when it is one in canonical form, or null when it is not. */
 export function canonicalDeliveryId(id: string): string | null {
-  const match = DELIVERY_ID.exec(id);
-  return match === null ? null : `${match[1] ?? ''}-d${String(Number(match[2]))}`;
+  return DELIVERY_ID.test(id) ? id : null;
 }
 
-/** A decision id in canonical form (`MMR-q07` is `MMR-q7`), or null when it is not one. */
+/** The decision id when it is one in canonical form, or null when it is not. */
 export function canonicalDecisionId(id: string): string | null {
-  const match = DECISION_ID.exec(id);
-  return match === null ? null : `${match[1] ?? ''}-q${String(Number(match[2]))}`;
+  return DECISION_ID.test(id) ? id : null;
 }
 
 /** The project key an id of the form `KEY-xN` starts with. */
@@ -81,17 +79,19 @@ const inputSchema = z.strictObject({
 
 /**
  * Check `answerDecisions`'s input before anything is written, and return it
- * with every id in canonical form. Every refusal is a `validation` error, as
+ * with every id unchanged; an id with a leading zero is refused. Every refusal is a `validation` error, as
  * an Engine input error is. Whether an overturn has an option or a note is the
  * Engine's check, per answer.
  */
 export function parseAnswerDecisions(input: unknown): AnswerDecisionsInput {
+  // The shared input check refuses a padded `delivery`; the nested answer ids are checked below.
   const parsed = parseEngineInput(inputSchema, input);
   const delivery = parsed.delivery === null ? null : canonicalDeliveryId(parsed.delivery);
   if (parsed.delivery !== null && delivery === null) {
     throw new MimirError('validation', `delivery: "${parsed.delivery}" is not a delivery id`);
   }
   const answers = parsed.answers.map((answer): DecisionAnswer => {
+    refuseNonCanonicalId(answer.id);
     const id = canonicalDecisionId(answer.id);
     if (id === null) {
       throw new MimirError('validation', `answers: "${answer.id}" is not a decision id`);

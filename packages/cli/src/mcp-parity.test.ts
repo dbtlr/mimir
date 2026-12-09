@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { loomMcpSession } from './testing/mcp';
 import type { McpSession } from './testing/mcp';
 import { pinsOf, quoted } from './testing/pins';
+import { runArgv } from './testing/run';
 import { boardTemplate, openCopy, stateChanges } from './testing/writes';
 import type { BoardTemplate, OpenBoard, Tokens } from './testing/writes';
 
@@ -339,6 +340,69 @@ test('a refusal is a failed call whose structured content is the failure form', 
     failure: { code: 'not-found', exitCode: 1 },
   });
 });
+
+test('get refuses an id with a leading zero over MCP, naming the canonical id', async () => {
+  const answer = await loomServer.call('get', { id: 'MMR-b01' });
+  expect(answer.isError).toBe(true);
+  expect(answer.structured).toMatchObject({
+    failure: { code: 'validation', message: 'MMR-b01 is not a canonical id; use MMR-b1' },
+  });
+});
+
+test.each([
+  ['MMR-01', 'MMR-1'],
+  ['MMR-s01', 'MMR-s1'],
+])('get %s exits 1 with a validation error naming %s on the CLI', async (padded, canonical) => {
+  const run = await runArgv(open.board.app('MMR'), ['get', padded]);
+  expect(run.exitCode).toBe(1);
+  expect(run.stderr).toContain(`${padded} is not a canonical id; use ${canonical}`);
+});
+
+// A check that runs before the Engine refuses a padded id as the Engine does, not as usage.
+test.each([
+  [['promote', 'MMR-s01'], 'MMR-s01', 'MMR-s1'],
+  [['reject', 'MMR-s01', 'r'], 'MMR-s01', 'MMR-s1'],
+  [['resolve', 'MMR-s01', 'r'], 'MMR-s01', 'MMR-s1'],
+  [['create', 'task', 'X', '--parent', 'MMR-02'], 'MMR-02', 'MMR-2'],
+  [['create', 'phase', 'P', '--parent', 'MMR-01'], 'MMR-01', 'MMR-1'],
+  [['create', 'task', 'X', '--parent', 'MMR-2', '--upstream', 'XYZ-s01'], 'XYZ-s01', 'XYZ-s1'],
+  [['update', 'MMR-3', '--upstream', 'XYZ-s01'], 'XYZ-s01', 'XYZ-s1'],
+  [['get', 'MMR-d01', '--since', '2026-01-01T00:00:00Z'], 'MMR-d01', 'MMR-d1'],
+  [['promote', 'MMR-s1', '--link', 'MMR-04'], 'MMR-04', 'MMR-4'],
+  [['list', '--eq', 'parent:MMR-02'], 'MMR-02', 'MMR-2'],
+  [['next', '--in', 'id:MMR-2,MMR-03'], 'MMR-03', 'MMR-3'],
+])(
+  '%p exits 1 with a validation error naming the canonical id',
+  async (argv, padded, canonical) => {
+    const run = await runArgv(open.board.app('MMR'), argv);
+    expect(run.exitCode).toBe(1);
+    expect(run.stderr).toContain(`${padded} is not a canonical id; use ${canonical}`);
+  },
+);
+
+// `next --delivery` reads its project from the delivery id, so an unbound
+// checkout still names the padded id rather than asking for a project.
+test('next --delivery with a padded id in an unbound checkout names the canonical id', async () => {
+  const run = await runArgv(open.board.app(), ['next', '--delivery', 'MMR-d01']);
+  expect(run.exitCode).toBe(1);
+  expect(run.stderr).toContain('MMR-d01 is not a canonical id; use MMR-d1');
+});
+
+test.each([
+  ['promote', { id: 'MMR-s01' }, 'MMR-s01', 'MMR-s1'],
+  ['promote', { id: 'MMR-s1', link: 'MMR-04' }, 'MMR-04', 'MMR-4'],
+  ['create_task', { parent: 'MMR-02', title: 'X' }, 'MMR-02', 'MMR-2'],
+  ['create_task', { parent: 'MMR-2', title: 'X', upstream: 'XYZ-s01' }, 'XYZ-s01', 'XYZ-s1'],
+])(
+  'MCP %s %p refuses as validation naming the canonical id',
+  async (tool, args, padded, canonical) => {
+    const answer = await loomServer.call(tool, args);
+    expect(answer.isError).toBe(true);
+    expect(answer.structured).toMatchObject({
+      failure: { code: 'validation', message: `${padded} is not a canonical id; use ${canonical}` },
+    });
+  },
+);
 
 test('get refuses since on an id that is not a delivery over MCP', async () => {
   const answer = await loomServer.call('get', { id: 'MMR-3', since: '2026-10-01T11:00:00Z' });

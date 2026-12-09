@@ -703,10 +703,10 @@ answer outside the list ([ADR 0043](0043-the-decision-record.md)).
 - `attempt` breaks its grammar;
 - `delivery` is neither null nor a `KEY-dN`, or an answer's `id` is not a
   `KEY-qN`;
-- two answers name the same decision. `delivery` and the answer ids are
-  read in canonical form, so `MMR-q07` and `MMR-q7` are the same decision and
-  `MMR-d03` is `MMR-d3`. Every later check, the wake, and the answer use the
-  canonical form;
+- two answers name the same decision. An id with a leading zero in its
+  sequence is refused, naming the canonical form (`MMR-q07` is refused with
+  `use MMR-q7`; MMR-949 retired the earlier rule that read `MMR-q07` as
+  `MMR-q7`);
 - the answers name decisions in more than one project, or in a project other
   than the delivery's;
 - an answer breaks its shape: an unknown verdict, an `option` that is not a

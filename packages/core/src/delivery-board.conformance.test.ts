@@ -110,11 +110,14 @@ describe.each(backends)('delivery board ($name)', (backend) => {
       await f.close();
     }
   });
-  test('next --delivery reads a zero-padded id and refuses a delivery outside the selected project with a hint', async () => {
+  test('next --delivery refuses a zero-padded id, and refuses a delivery outside the selected project with a hint', async () => {
     const f = await fixture();
     try {
+      expect(await refusalOf(f.engine.next({ delivery: 'DEL-d01', project: 'DEL' }))).toContain(
+        'DEL-d01 is not a canonical id; use DEL-d1',
+      );
       expect(
-        (await f.engine.next({ delivery: 'DEL-d01', project: 'DEL' })).items.map((n) => n.id),
+        (await f.engine.next({ delivery: 'DEL-d1', project: 'DEL' })).items.map((n) => n.id),
       ).toEqual([f.a.id, f.b.id]);
       await createProject(f.store, { key: 'OTH', name: 'Other' });
       const refusal = await refusalOf(f.engine.next({ delivery: f.delivery.id, project: 'OTH' }));

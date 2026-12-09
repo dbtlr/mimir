@@ -5,6 +5,7 @@ import {
   DELIVERY_LIFECYCLE_VALUES,
   DELIVERY_MEMBER_EVENT_VALUES,
   FIELD_FACTS,
+  canonicalIdOf,
   commaInTagRefusal,
 } from '@mimir/contract';
 import { isMember } from '@mimir/helpers';
@@ -178,11 +179,29 @@ export function parseTransferDocument(input: unknown): StoreExport {
       'repair the document before importing it',
     );
   }
-  const document = parsed.data;
+  const document = withCanonicalUpstreams(parsed.data);
   assertSingleValuedIdentities(document);
   assertReferences(document);
   assertAcyclic(document);
   return document;
+}
+
+/**
+ * An earlier release stored a padded `--upstream` as typed (`XYZ-s01`); read it
+ * as its canonical seed id, as migration `0029_canonical_upstream` rewrites it
+ * in a store, so an old export restores. Any other value is left to validation.
+ */
+function withCanonicalUpstreams(document: StoreExport): StoreExport {
+  return {
+    ...document,
+    nodes: document.nodes.map((node) => ({ ...node, upstream: canonicalUpstream(node.upstream) })),
+  };
+}
+
+/** `upstream` as its canonical seed id when it is one spelled padded, else unchanged. */
+function canonicalUpstream(upstream: string | null): string | null {
+  const rewritten = upstream === null ? null : canonicalIdOf(upstream);
+  return rewritten !== null && isSeedRef(rewritten) ? rewritten : upstream;
 }
 
 /** Relations resolve in the complete document, including on resume. */

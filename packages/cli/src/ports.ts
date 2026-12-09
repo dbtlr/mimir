@@ -29,9 +29,16 @@ export type IdKind = 'project' | 'node' | 'artifact' | 'seed' | 'delivery' | 'de
 
 /** The input grammar core owns. Each parser throws a `MimirError` the command reports as usage. */
 export type Grammar = {
-  /** The kind an id token names, or `undefined` when it names none. */
+  /**
+   * The kind an id token names, or `undefined` when it names none. A padded id
+   * (`KEY-s01`) is refused first, with the Engine's validation error naming
+   * the canonical id, so a check before the Engine never hides it.
+   */
   idKind: (token: string) => IdKind | undefined;
-  /** The project key an id token names (`MMR` for `MMR-d1`), or `undefined` when it names none. */
+  /**
+   * The project key an id token names (`MMR` for `MMR-d1`), or `undefined` when
+   * it names none. A padded id is refused first, as {@link Grammar.idKind} does.
+   */
   projectKey: (token: string) => string | undefined;
   /** One `FIELD:VALUE` token (bare `FIELD` for has/missing) as a filter. */
   filterToken: (op: QueryOp, token: string) => FieldFilter;

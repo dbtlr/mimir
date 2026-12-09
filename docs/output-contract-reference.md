@@ -153,7 +153,7 @@ One task per line — `id`, a `state` cell, `priority`, `grooming`, `parent`, `t
 
 MMR-16   ● ready      p1   groomed         MMR-2    write the first migration
 MMR-23   ● ready      p2   not_groomed     MMR-2    core rollup functions
-MMR-09   ◔ awaiting   p0   needs_answers   MMR-5    mcp read tools
+MMR-9    ◔ awaiting   p0   needs_answers   MMR-5    mcp read tools
 ```
 
 (glyphs illustrative — pending the brand pass.)

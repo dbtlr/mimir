@@ -64,7 +64,7 @@ export function createScratchpadService(
     tokens: readonly string[],
     project: string,
   ): Promise<{ anchors: string[]; delivery: string | null }> => {
-    // Canonical spelling first, so JRN-d01 and JRN-d1 are one delivery.
+    // The Engine refuses a padded id before it gets here, so each token is canonical.
     const deliveries = [
       ...new Set(
         tokens.filter(isDelivery).map((token) => {

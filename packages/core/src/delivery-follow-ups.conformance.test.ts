@@ -270,27 +270,20 @@ describe.each(backends)('delivery follow-ups ($name)', (backend) => {
     }
   });
 
-  test('padded ids store and read back canonical, and padded duplicates and unlinks resolve', async () => {
+  test('padded ids are refused, naming the canonical id, on link and unlink', async () => {
     const f = await fixture();
     try {
-      const linked = await f.engine.deliveryUpdate({
-        follow_ups: [padded(f.task), padded(f.seed)],
-        id: f.id,
-      });
-      expect(linked.follow_ups.map((link) => link.id)).toEqual([f.task, f.seed]);
-      expect(
-        (await f.store.export()).delivery_follow_ups.map((row) => row.task ?? row.seed),
-      ).toEqual([f.task, f.seed]);
-      const twice = await errorOf(
-        f.engine.deliveryUpdate({ follow_ups: [f.foreign, padded(f.foreign)], id: f.id }),
+      const link = await errorOf(
+        f.engine.deliveryUpdate({ follow_ups: [padded(f.task)], id: f.id }),
       );
-      expect(twice.code).toBe('validation');
-      expect(twice.message).toContain('more than once');
-      const unlinked = await f.engine.deliveryUpdate({
-        id: f.id,
-        unfollow_ups: [padded(f.task)],
-      });
-      expect(unlinked.follow_ups.map((link) => link.id)).toEqual([f.seed]);
+      expect(link.code).toBe('validation');
+      expect(link.message).toBe(`${padded(f.task)} is not a canonical id; use ${f.task}`);
+      const unlink = await errorOf(
+        f.engine.deliveryUpdate({ id: f.id, unfollow_ups: [padded(f.seed)] }),
+      );
+      expect(unlink.code).toBe('validation');
+      expect(unlink.message).toBe(`${padded(f.seed)} is not a canonical id; use ${f.seed}`);
+      expect((await f.store.export()).delivery_follow_ups).toEqual([]);
     } finally {
       await f.close();
     }
