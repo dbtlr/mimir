@@ -13,7 +13,7 @@ import type { MainHandleFields } from './mutations/handles';
 import { appendRank } from './rank';
 import { normalizeRemoteInput } from './remote';
 import { resolveNodeTokenInSet, resolveProjectKeyInSet } from './resolve-set';
-import type { NodePatch, Store } from './store';
+import type { NodePatch, Store, StoreWriter } from './store';
 
 /**
  * Create verbs. Each opens one write scope: validate the behavioral invariants
@@ -152,41 +152,48 @@ export type CreateTaskInput = {
 };
 
 export async function createTask(store: Store, input: CreateTaskInput): Promise<Node> {
-  return store.transact(async (w) => {
-    const parent = await w.loadNode(input.parentId);
-    if (parent === undefined) {
-      throw notFound(`${input.parentId} doesn't exist`);
-    }
-    if (parent.type !== 'phase' && parent.type !== 'initiative') {
-      throw validation(`a task's parent must be a phase or initiative, not a ${parent.type}`);
-    }
-    await assertProjectActive(w, parent.project_id);
-    // A fresh task is todo + none → in the rankable set → append to bottom.
-    const rank = await appendRank(w, parent.project_id);
-    // The handles run the same normalizer `update`/`start` use, so one door can't
-    // store a value another wouldn't (MMR-320).
-    const handles: NodePatch = {};
-    applyHandlePatch(handles, input.handles ?? {});
-    const node = await w.insertNode({
-      ...handles,
-      description: input.description ?? null,
-      external_ref: input.externalRef ?? null,
-      grooming: input.groomed === true ? 'groomed' : 'not_groomed',
-      hold: 'none',
-      lifecycle: 'todo',
-      parent_id: parent.id,
-      priority: input.priority ?? null,
-      project_id: parent.project_id,
-      rank,
-      size: input.size ?? null,
-      summary: normalizeSummary(input.summary ?? null),
-      tags: input.tags,
-      title: input.title,
-      type: 'task',
-      upstream: input.upstream ?? null,
-    });
-    return node;
+  return store.transact((w) => insertTask(w, input));
+}
+
+/**
+ * The task create inside a write scope the caller already holds, so a verb can
+ * land the task in the same transaction as another write: `promote --parent`
+ * creates its task inside the seed's germinate (MMR-952).
+ */
+export async function insertTask(w: StoreWriter, input: CreateTaskInput): Promise<Node> {
+  const parent = await w.loadNode(input.parentId);
+  if (parent === undefined) {
+    throw notFound(`${input.parentId} doesn't exist`);
+  }
+  if (parent.type !== 'phase' && parent.type !== 'initiative') {
+    throw validation(`a task's parent must be a phase or initiative, not a ${parent.type}`);
+  }
+  await assertProjectActive(w, parent.project_id);
+  // A fresh task is todo + none → in the rankable set → append to bottom.
+  const rank = await appendRank(w, parent.project_id);
+  // The handles run the same normalizer `update`/`start` use, so one door can't
+  // store a value another wouldn't (MMR-320).
+  const handles: NodePatch = {};
+  applyHandlePatch(handles, input.handles ?? {});
+  const node = await w.insertNode({
+    ...handles,
+    description: input.description ?? null,
+    external_ref: input.externalRef ?? null,
+    grooming: input.groomed === true ? 'groomed' : 'not_groomed',
+    hold: 'none',
+    lifecycle: 'todo',
+    parent_id: parent.id,
+    priority: input.priority ?? null,
+    project_id: parent.project_id,
+    rank,
+    size: input.size ?? null,
+    summary: normalizeSummary(input.summary ?? null),
+    tags: input.tags,
+    title: input.title,
+    type: 'task',
+    upstream: input.upstream ?? null,
   });
+  return node;
 }
 
 // ─── Unified create dispatch (MMR-304) ──────────────────────────────────────

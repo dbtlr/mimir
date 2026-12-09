@@ -17,6 +17,7 @@ import { inLists, insertBatched } from './batch';
 import type { StoreDialect } from './dialect';
 import { storedProse } from './prose';
 import type { DB, Executor, SeedRow } from './schema';
+import { createSqlWriter } from './writer';
 
 /**
  * The SQL store's `SeedStore` (MMR-244) — a seed is one row keyed by its `KEY-sN`
@@ -237,7 +238,7 @@ export function createSqlSeedStore(db: Kysely<DB>, dialect: StoreDialect): SeedS
       });
     },
 
-    async germinate(key, seq, nodeStem) {
+    async germinate(key, seq, node) {
       await dialect.write(db, async (tx) => {
         await lockActiveBoard(tx, key);
         const row = await mutableRow(tx, key, seq);
@@ -246,13 +247,17 @@ export function createSqlSeedStore(db: Kysely<DB>, dialect: StoreDialect): SeedS
           row.lifecycle,
           'promote applies only to a new, parked, or promoted seed',
         );
+        // A spawn creates its node here, after the lock and the live check, so
+        // the node and the link commit together or not at all (MMR-952).
+        const nodeStem = typeof node === 'string' ? node : await node(createSqlWriter(tx, dialect));
         const spawned = list.decode(row.spawned);
         const alreadyLinked = spawned.includes(nodeStem);
         // The first promote crosses into `promoted` from whichever live state
         // the seed waited in — untriaged or parked.
         const needsPromote = row.lifecycle !== 'promoted';
-        // Idempotent: the stem is already linked AND the seed is already
-        // promoted, so a retried promote cannot double-record.
+        // Idempotent for an existing stem: the stem is already linked AND the
+        // seed is already promoted, so a retried `promote --link` cannot
+        // double-record. A spawn mints a new stem, so this never fires for one.
         if (alreadyLinked && !needsPromote) {
           return;
         }

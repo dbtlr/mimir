@@ -11,12 +11,12 @@ import type {
 import { isMember } from '@mimir/helpers';
 
 import { assertBoardActive } from '../archive-lock';
-import { createTask } from '../create';
+import { insertTask } from '../create';
 import { dateFilterWindows, withinWindow } from '../dates';
 import type { DateFilter } from '../dates';
 import type { DerivationSet } from '../derive';
 import { deriveSet, findNodeInSet, findProjectInSet, isNodeSettled } from '../derive';
-import { notFound, projectNotFound, validation } from '../errors';
+import { invariant, notFound, projectNotFound, validation } from '../errors';
 import { parseId, parseSeedRef, renderId, renderSeedRef } from '../ids';
 import type { Node, Project } from '../model';
 import { blankProseField, refuseBlankProse } from '../mutations/data';
@@ -438,8 +438,9 @@ export type PromoteSeedInput = {
 
 /**
  * `promote KEY-sN` — germinate the seed into work (MMR-245). Create mode
- * (`--parent`) creates a task via `createTask` (inheriting its guarantees) with
- * the seed's title/description as defaults; link mode (`--link`) records an
+ * (`--parent`) creates a task via `insertTask` (inheriting its guarantees) with
+ * the seed's title/description as defaults, inside the seed write, so the task
+ * and its spawned link land together or not at all (MMR-952); link mode (`--link`) records an
  * existing node as spawned without creating. Either way it appends the spawned
  * provenance link and, on the FIRST promote, transitions `new → promoted`
  * (repeatable while promoted). `--parent` and `--link` are mutually exclusive.
@@ -473,8 +474,10 @@ export async function promoteSeed(
   // paying a second find.
   const ws = await store.loadWorkingSet();
   const set = deriveSet(ws);
-  // Assert the seed's OWN board is active BEFORE createTask — a promote on an
-  // archived board must create nothing and mutate nothing (ADR 0015, B1a).
+  // Assert the seed's OWN board is active up front, for its error — a promote on
+  // an archived board must create nothing and mutate nothing (ADR 0015, B1a).
+  // The seed write holds the board's lock again, for an archive that lands after
+  // this check (MMR-685, MMR-952).
   assertBoardActive(findProjectInSet(set, ref.key), ref.key);
   let createdStem: string;
   let created: string | undefined;
@@ -487,20 +490,37 @@ export async function promoteSeed(
       throw notFound(`${input.link} doesn't exist`, 'see what exists: mimir list -f ids');
     }
     createdStem = node.id;
+    // ONE atomic seed write from ONE load: append the spawned link, cross
+    // new → promoted (first promote only), stamp updated_at, append the History
+    // record. Idempotent: a re-run with the stem already linked and the seed
+    // already promoted is a no-op, so a retried `--link` cannot double-record (B2).
+    await store.seeds.germinate(ref.key, ref.seq, createdStem);
   } else if (input.parent !== undefined) {
     const parent = findNodeInSet(set, input.parent);
     if (parent === undefined || set.archivedProjects.has(parent.project_id)) {
       throw notFound(`${input.parent} doesn't exist`, 'a task parent is a phase or initiative');
     }
     const key = parent.project_id;
-    const task = await createTask(store, {
+    const taskInput = {
       description: input.description ?? rec.description ?? null,
       parentId: parent.id,
       priority: input.priority,
       size: input.size,
       tags: input.tags,
       title: input.title ?? rec.title,
+    };
+    // The same seed write, with the task created inside it (MMR-952): one
+    // transaction under the seed board's archive lock, so an archive that
+    // commits meanwhile leaves neither a task nor a spawned link, and a retry
+    // after unarchiving cannot duplicate the task.
+    let task: Node | undefined;
+    await store.seeds.germinate(ref.key, ref.seq, async (w) => {
+      task = await insertTask(w, taskInput);
+      return renderId({ key, seq: task.seq });
     });
+    if (task === undefined) {
+      throw invariant('a create-mode germinate committed without creating its task');
+    }
     createdStem = renderId({ key, seq: task.seq });
     created = createdStem;
     createdNode = { ...task, id: createdStem };
@@ -509,15 +529,6 @@ export async function promoteSeed(
       'promote requires --parent <node> (create) or --link <KEY-seq> (record existing)',
     );
   }
-
-  // ONE atomic seed write from ONE load: append the spawned link, cross
-  // new → promoted (first promote only), stamp updated_at, append the History
-  // record — one store transaction. The task create above is its own
-  // transaction, so the pair is not atomic together; the seed write is
-  // idempotent instead: a re-run with the stem already linked and the seed
-  // already promoted is a no-op, so a retried `--parent`/`--link` cannot
-  // double-record (B2).
-  await store.seeds.germinate(ref.key, ref.seq, createdStem);
   // Echo by reusing the mid-promote load (MMR-251/D2): resolution is project-scoped,
   // so the whole-store set already resolves every spawned ref; create mode just
   // stitches in the task it spawned. No second whole-store find. Only the now-promoted
