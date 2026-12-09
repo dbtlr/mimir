@@ -6,7 +6,7 @@ import type { ArtifactDetail, SeedView } from '@mimir/contract';
 import { formatDay, formatInstant } from '@mimir/helpers';
 
 import { recordRow } from './node';
-import { bold, countLine } from './presentation';
+import { bold, countLine, oneLine } from './presentation';
 import type { Presentation } from './presentation';
 
 /** An artifact's one-row `table`. */
@@ -15,7 +15,7 @@ export function renderArtifactTable(artifact: ArtifactDetail, p: Presentation): 
   return [
     countLine(1, 'artifact'),
     '',
-    `${artifact.id}   ${artifact.title}${tags}   ${formatDay(artifact.createdAt, p.zone)}`,
+    `${artifact.id}   ${oneLine(artifact.title)}${tags}   ${formatDay(artifact.createdAt, p.zone)}`,
   ].join('\n');
 }
 

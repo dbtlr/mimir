@@ -8,7 +8,7 @@ import { seedLane } from '@mimir/contract';
 import type { ArtifactSummary, SearchHit, SeedView, SetResult } from '@mimir/contract';
 import { relativeTime } from '@mimir/helpers';
 
-import { bold, color, countLine, dimmed, pad } from './presentation';
+import { bold, color, countLine, dimmed, oneLine, pad } from './presentation';
 import type { Layout, Presentation } from './presentation';
 
 /** The indented, dimmed second line a row carries for its preview text. */
@@ -20,13 +20,13 @@ const preview = (text: string, p: Presentation): string => dimmed(`      ${text}
  */
 function artifactRows(items: readonly ArtifactSummary[], p: Layout): string[] {
   const idW = Math.max(...items.map((a) => p.width(a.id)));
-  const titleW = Math.max(...items.map((a) => p.width(a.title)));
+  const titleW = Math.max(...items.map((a) => p.width(oneLine(a.title))));
   const tagW = Math.max(...items.map((a) => p.width(a.tags.join(', '))));
   const now = Date.now();
   return items.map((a) => {
     const head = [
       pad(a.id, idW, p.width),
-      pad(a.title, titleW, p.width),
+      pad(oneLine(a.title), titleW, p.width),
       pad(a.tags.join(', '), tagW, p.width),
       relativeTime(a.createdAt, now),
     ].join('   ');
@@ -61,7 +61,7 @@ function searchRows(items: readonly SearchHit[], p: Presentation): string[] {
       h.id.padEnd(idW),
       h.kind.padEnd(kindW),
       searchMarker(h).padEnd(markerW),
-      h.title,
+      oneLine(h.title),
     ].join('   ');
     return h.snippet === undefined || h.snippet === '' ? head : `${head}\n${preview(h.snippet, p)}`;
   });
@@ -92,7 +92,7 @@ export function seedRows(seeds: readonly SeedView[], p: Presentation): string[] 
   const readyGlyph = p.plain ? ' *' : ` ${color('●', 32, false)}`;
   return seeds.map((s, i) => {
     const ready = s.readyToResolve ? readyGlyph : '';
-    const head = `${s.kind.padEnd(kindW)}   ${s.lifecycle.padEnd(lifeW)}   ${(s.requester ?? '-').padEnd(reqW)}   ${(ages[i] ?? '').padEnd(ageW)}   ${s.id.padEnd(idW)}   ${s.title}${ready}`;
+    const head = `${s.kind.padEnd(kindW)}   ${s.lifecycle.padEnd(lifeW)}   ${(s.requester ?? '-').padEnd(reqW)}   ${(ages[i] ?? '').padEnd(ageW)}   ${s.id.padEnd(idW)}   ${oneLine(s.title)}${ready}`;
     return s.lede == null || s.lede === '' ? head : `${head}\n${preview(s.lede, p)}`;
   });
 }

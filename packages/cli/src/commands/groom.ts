@@ -13,7 +13,7 @@ import { nodeToken, splitCsv, withListHint } from '../node-input';
 import { asciiOption, writeHints } from '../options';
 import { reasonWords } from '../parse';
 import type { Ports } from '../ports';
-import { okLine, presentationOf } from '../render/presentation';
+import { presentationOf } from '../render/presentation';
 import { noticeViews } from '../render/writes';
 import type { Notice } from '../render/writes';
 
@@ -87,10 +87,8 @@ export function groomCommand(ports: Ports) {
       await out.results({
         ids: written.join('\n'),
         json: { groomed: { ids: written, state } },
-        line: okLine(
-          presentationOf(host, options.ascii),
-          `groomed ${written.join(', ')} · ${state}`,
-        ),
+        line: `groomed ${written.join(', ')} · ${state}`,
+        presentation: presentationOf(host, options.ascii),
       });
     });
 }

@@ -16,7 +16,7 @@ import { flagPair, parseUpstream, withListHint } from '../node-input';
 import { asciiOption, tagOption, text, writeHints } from '../options';
 import { parsePriority, parseSize } from '../parse';
 import type { Ports } from '../ports';
-import { okLine, presentationOf } from '../render/presentation';
+import { presentationOf } from '../render/presentation';
 import { nodeEcho, nodeEchoViews, noticeViews } from '../render/writes';
 import type { NodeEcho, Notice } from '../render/writes';
 import { createDeliveryCommand } from './deliveries';
@@ -163,7 +163,8 @@ function projectCommand(ports: Ports) {
         await out.results({
           ids: project.id,
           json: { project: { key: project.id, name: project.title } },
-          line: okLine(presentationOf(host, options.ascii), `created project ${project.id}`),
+          line: `created project ${project.id}`,
+          presentation: presentationOf(host, options.ascii),
         });
       })
   );
