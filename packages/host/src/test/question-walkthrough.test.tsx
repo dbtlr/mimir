@@ -77,10 +77,16 @@ async function open(path = '/p/MMR/7?mode=questions', qc = client()) {
   return { ...view, layer, qc };
 }
 
-/** Serve `next` as the review read and refetch it, as a poll would. */
+/** Serve `next` as the review read and refetch it, as a poll would, until the page has rendered it. */
 async function refetch(qc: QueryClient, next: ReviewReport) {
   world.review = next;
   await act(() => qc.refetchQueries({ queryKey: ['review', browserTimeZone()] }));
+  // The cache tells its observers in a timeout, so the render waits a turn.
+  await act(async () => {
+    const turn = Promise.withResolvers<void>();
+    setTimeout(turn.resolve, 0);
+    await turn.promise;
+  });
 }
 
 const heading = (layer: HTMLElement, name: string | RegExp) =>
