@@ -14,6 +14,7 @@ import {
   refusalOf,
   seedWorkingSet,
   sharedSeededStore,
+  sqliteInstance,
   withoutStamp,
 } from './testing/conformance';
 import { documentSource } from './transfer-source';
@@ -451,5 +452,53 @@ test('postgres: databaseInstant reads statement time inside a transaction', asyn
     expect(Date.parse(second)).toBeGreaterThan(Date.parse(first));
   } finally {
     await close();
+  }
+});
+
+test('postgres: dialect.instant filters zone-offset session timestamps by instant', async () => {
+  const source = await sqliteInstance();
+  const target = await createPgliteTestStore();
+  try {
+    await createProject(source.store, { key: 'BRD', name: 'Board' });
+    for (let i = 0; i < 8; i++) {
+      await source.store.artifacts.create({
+        content: 'Session',
+        key: 'BRD',
+        links: [],
+        tags: ['session_summary'],
+        title: `Session ${i}`,
+      });
+    }
+    const document = structuredClone(await source.store.export());
+    const stamps = [
+      // Six inside the window (fills the 6-session fallback floor).
+      ...Array.from({ length: 6 }, (_, i) => `2026-11-15T0${i}:00:00.000Z`),
+      // 01:00Z, before the 05:00Z window opens, though its text sorts after.
+      '2026-11-14T06:00:00.000+05:00',
+      // 22:00Z, before the 2026-11-21T00:00:00Z window closes, though its text sorts after.
+      '2026-11-21T03:00:00.000+05:00',
+    ];
+    for (const artifact of document.artifacts) {
+      artifact.created_at = stamps[artifact.seq - 1] ?? artifact.created_at;
+    }
+    await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
+    await target.store.packedPage.read('BRD', async (_workingSet, queries) => {
+      const sessions = await queries.sessions({
+        from: '2026-11-14T05:00:00.000Z',
+        until: '2026-11-21T00:00:00.000Z',
+      });
+      expect(sessions.rows.map((row) => row.id).toSorted()).toEqual([
+        'BRD-a1',
+        'BRD-a2',
+        'BRD-a3',
+        'BRD-a4',
+        'BRD-a5',
+        'BRD-a6',
+        'BRD-a8',
+      ]);
+    });
+  } finally {
+    await source.close();
+    await target.close();
   }
 });
