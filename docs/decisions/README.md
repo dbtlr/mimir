@@ -26,7 +26,7 @@ dogfooded CLI conventions are prior art that ADR 0009 adopts.
 | [0001](0001-task-status-two-axes-derived-rollup.md)               | Task status — two axes, derived readiness, distribution rollup     |
 | [0002](0002-general-purpose-primitives-not-baked-in-semantics.md) | General-purpose primitives, not baked-in semantics                 |
 | [0003](0003-append-only-transition-log.md)                        | Append-only transition log                                         |
-| [0004](0004-artifact-model-project-anchored-flexibly-linked.md)   | Artifacts — project-anchored, flexibly linked                      |
+| [0004](0004-artifact-model-project-anchored-flexibly-linked.md)   | Artifacts — project-anchored, flexibly linked (media separated by 0049) |
 | [0005](0005-grouping-axis-is-tags.md)                             | The grouping axis is tags                                          |
 | [0006](0006-human-readable-node-ids.md)                           | Human-readable node ids                                            |
 | [0007](0007-rank-is-primary-order-priority-is-signal.md)          | Rank is the primary order; priority is a signal                    |
@@ -42,7 +42,7 @@ dogfooded CLI conventions are prior art that ADR 0009 adopts.
 | [0017](0017-runtime-data-tolerance.md)                            | Runtime data-tolerance; doctor is a non-gating diagnostic          |
 | [0018](0018-vault-access-is-norn-only.md)                         | Vault access is Norn-only (superseded by 0032)                     |
 | [0019](0019-meridian-console-design-system.md)                    | Meridian — the console design system; attention model              |
-| [0020](0020-seeds-grooming-queue-entity.md)                       | Seeds — the grooming-queue entity                                  |
+| [0020](0020-seeds-grooming-queue-entity.md)                       | Seeds — the grooming-queue entity (media links refined by 0049)    |
 | [0021](0021-seed-lede-derived-and-capture-grammar.md)             | Seed lede is derived at read; capture is one blob                  |
 | [0022](0022-changelog-fragments-compiled-at-cut.md)               | Changelog fragments, compiled at the cut                           |
 | [0023](0023-concurrency-and-safety-posture.md)                    | Concurrency & safety posture — not a write-safe datastore          |
@@ -56,7 +56,7 @@ dogfooded CLI conventions are prior art that ADR 0009 adopts.
 | [0031](0031-installation-authority-and-disposable-development.md) | Installation authority and scripted disposable development |
 | [0032](0032-sqlite-local-tier-shared-sql-store.md)                | SQLite is the local tier, beside Postgres, on one shared SQL store |
 | [0033](0033-task-grooming-state.md)                               | Tasks carry a stored grooming state                                |
-| [0034](0034-engine-interface-and-trpc-wire.md)                    | The Engine is a plain interface, and the remote wire is tRPC (transport checks refined by 0038) |
+| [0034](0034-engine-interface-and-trpc-wire.md)                    | The Engine is a plain interface, and the remote wire is tRPC (transport checks refined by 0038; byte routes by 0049) |
 | [0035](0035-tanstack-start-container-host.md)                    | The host is a TanStack Start container (refined by 0041)          |
 | [0036](0036-project-binding-through-git-config.md)               | A clone binds to its project through git config and the project remote |
 | [0037](0037-the-cli-and-mcp-on-loom.md)                         | The CLI and MCP on Loom                                            |
@@ -71,6 +71,7 @@ dogfooded CLI conventions are prior art that ADR 0009 adopts.
 | [0046](0046-console-primitives-on-ui-sdk.md)                     | The console builds on UI SDK primitives and a fixed set of patterns |
 | [0047](0047-below-1-0-a-feature-advances-the-minor.md)            | Below 1.0, a feature advances the minor (supersedes 0039's 0.x version rule) |
 | [0048](0048-the-daily-brief.md)                                   | The daily brief — agent-written judgment over a derived page |
+| [0049](0049-media-records-and-the-blob-seam.md)                     | Media — project-scoped records, bytes behind a blob seam |
 
 Two maintained engineering references live beside this directory:
 [`docs/schema-reference.md`](../schema-reference.md) (the concrete model

@@ -389,3 +389,15 @@ handling of a blank `description`, because nothing exists yet to lose.
 they are one line long and cheap to rewrite.
 Store import is outside the rule: a transfer document restores the prose it
 carries, a present-but-empty `## Next` included.
+
+## Refinement (2026-12-12, MMR-883): bytes travel outside tRPC
+
+Media bytes are the one Engine input and output that is not JSON
+([ADR 0049](0049-media-records-and-the-blob-seam.md)). They travel in a
+`mediaBytes` namespace, beside `console`, with two operations: `put` takes a
+`ReadableStream<Uint8Array>` and `read` returns one. Their other inputs and
+outputs are typed by contract schemas, as point 1 requires. The namespace has
+no tRPC procedure: `RemoteEngine` calls the host's byte routes, which check
+the version header and the device token as the tRPC middleware does, so
+point 4's derived router covers every other method and the byte routes cover
+these two. Every other media operation is an ordinary flat method.
