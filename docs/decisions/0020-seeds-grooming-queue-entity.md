@@ -246,3 +246,13 @@ browser.
 **Considered and rejected:** keeping parked seeds in the default queue with a
 marker. That keeps them visible, but the default list grows noisier as the
 backlog grows, which is what parking exists to stop.
+
+## Refinement (2026-12-12, MMR-883): a seed takes media links
+
+A seed links media as a node does
+([ADR 0049](0049-media-records-and-the-blob-seam.md)): an embed in its
+description links the media in the same write, and `media link` adds a link
+without an embed. This narrows the earlier ruling that a seed carries no
+linked records (MMR-s43) for media only. Annotations and linked artifacts on
+a seed stay declined, and evidence too long for its description still goes in
+an unlinked project artifact cited by id.

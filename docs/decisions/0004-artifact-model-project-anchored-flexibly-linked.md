@@ -42,3 +42,14 @@ column, beside its project and node links
 ([ADR 0027](0027-scratchpads-are-temporary-episode-state.md), MMR-691
 refinement). A delivery is not a node, so it is not an `artifact_link` row.
 The column is set at freeze and never changes after.
+
+## Refinement (2026-12-12, MMR-883): media is a separate record
+
+Images and video are media records, `KEY-mN`, not artifacts
+([ADR 0049](0049-media-records-and-the-blob-seam.md)). Both are anchored to
+one project and linked flexibly, but an artifact is frozen Markdown kept in
+the store, while a media record holds the facts about one file whose bytes
+live behind a blob seam. Media links reach seeds as well as nodes. `attach`
+stays the artifact verb, and media has its own `media` verbs. An artifact's
+text may embed media with a `mimir:` reference, which renders inline, but an
+artifact takes no media links.

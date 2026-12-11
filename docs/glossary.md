@@ -1,5 +1,5 @@
 ---
-description: Canonical terms for Mimir’s client/host boundary, task session ownership, task lifecycle steps, deliveries, and the daily brief.
+description: Canonical terms for Mimir’s client/host boundary, task session ownership, task lifecycle steps, deliveries, the daily brief, and media.
 ---
 
 # Mimir glossary
@@ -11,8 +11,9 @@ This glossary defines the client and host boundary terms used in
 [ADR 0041](decisions/0041-agent-runtime-on-the-host.md), the task lifecycle
 terms used in [ADR 0001](decisions/0001-task-status-two-axes-derived-rollup.md),
 the delivery terms used in [ADR 0042](decisions/0042-the-delivery-record.md),
-the decision record in [ADR 0043](decisions/0043-the-decision-record.md), and
-the daily brief terms used in [ADR 0048](decisions/0048-the-daily-brief.md).
+the decision record in [ADR 0043](decisions/0043-the-decision-record.md),
+the daily brief terms used in [ADR 0048](decisions/0048-the-daily-brief.md), and
+the media terms used in [ADR 0049](decisions/0049-media-records-and-the-blob-seam.md).
 
 **Host**: The Mimir server that serves the operator console and remote clients
 and owns their shared store.
@@ -238,3 +239,21 @@ project, its latest brief that has pieces, while that brief is unread, newest
 first, so at most one per project. An unread brief is not part of the
 needs-you set and does not count toward the app badge.
 _Avoid_: brief feed, notifications
+
+**Media**: An image or video uploaded to a project, held as a permanent record
+with the id `KEY-mN`. The record keeps the facts about the file, and its bytes
+live in a blob store. Removing media deletes its bytes and keeps the record.
+_Avoid_: attachment, upload (for the record), artifact
+
+**Embed**: A `![alt](mimir:KEY-mN)` reference in stored Markdown, which the
+console shows inline. It is the only image reference that renders inline, and
+a write refuses one that names no media in its own project.
+
+**Media link**: The fact that a node or a seed has a media record. An embed in
+the record's text creates its link in the same write, and `media link` adds
+one without an embed. A link stays until `media unlink` removes it.
+
+**Blob store**: Where media bytes live, behind one seam: an S3-compatible bucket
+on a host, or a directory on a CLI-only install, in development, and in tests.
+Only the store owner reads and writes it: on a host, the host.
+_Avoid_: bucket (for the seam), file store
