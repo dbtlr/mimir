@@ -121,7 +121,17 @@ own store at startup. The database stays reachable to operator tooling outside
 Mimir. Decision 6 stands: `store export` is the backup for a SQLite install, and
 the host exports with `mimir-host store export`.
 
+## Refinement (2026-12-12, MMR-883): media bytes travel beside the transfer document
+
+Decision 6 stands with one change for a store that holds media
+([ADR 0049](0049-media-records-and-the-blob-seam.md)). The transfer document
+carries media records and links, but not their bytes. From MMR-900 on,
+`store export` writes the bytes as a directory beside the document, and the
+backup is the document and that directory together. Until then, backing up a
+store that holds media means backing up its blob store as well.
+
 ## Changelog
 
 - 2026-10-03: Clarified that each backend opens its own connection and the dialect seam carries column encodings and error codes (MMR-416).
 - 2026-10-29: Postgres is a host backend only; the CLI no longer selects it or runs `store upgrade` (MMR-582).
+- 2026-12-12: Media bytes travel beside the transfer document, which together are the backup (MMR-883).

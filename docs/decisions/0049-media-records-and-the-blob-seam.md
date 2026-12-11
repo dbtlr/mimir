@@ -81,8 +81,10 @@ reference to a rendition without stored text changing.
 ### A link says a record has the media; an embed says where its text shows it
 
 The **media link** table ties a media record to a node or a seed in the same
-project. Nodes and seeds link alike. Artifacts, briefs, and other records may
-embed media, which renders, but they take no links.
+project. Nodes and seeds link alike. Artifacts and other records whose text is
+Markdown may embed media, which renders, but they take no links. A brief's
+text is plain, not Markdown, and ADR 0048 refuses record ids in it, so a
+brief cannot embed media.
 
 - **An embed creates its link in the same write.** A write that stores a
   node's or a seed's text links every media record the text embeds and is
@@ -124,13 +126,14 @@ conformance suite.
   The host reads and writes every byte, so the access rules live in one
   place.
 - **Bytes travel over HTTP routes on the host, beside `/trpc`,** which stays
-  JSON. A read route serves bytes and an upload route accepts them. A route
-  that a paired device calls checks the version header against the ADR 0038
-  version window and the device's bearer token, as `/trpc` does. The console
-  uploads from its own origin and passes the same-origin check its server
-  functions pass.
+  JSON. A read route serves bytes and an upload route accepts them. An
+  upload from a paired device is checked as `/trpc` checks a call: its
+  version header against the ADR 0038 version window, and its bearer token.
+  The console uploads from its own origin and passes the same-origin check
+  its server functions pass.
 - **The read route is as open as the console.** It serves media by id to
-  whatever can reach the host, as every record is served today. Console
+  whatever can reach the host, as every record is served today, and needs no
+  token or version header, so a browser can load an embed. Console
   authentication (MMR-456) covers it when it lands.
 - **A media response cannot run as a page.** It carries the stored content
   type, forbids content sniffing, and sets a sandboxing content security
@@ -245,10 +248,13 @@ missing, or media off on this host.
 
 ## Consequences
 
-- **Mimir now holds bytes, in a second place.** A Postgres dump and a store
-  export both miss them. Backing up a host means backing up its bucket too,
-  and the host guide says so. Records and bytes can drift; the health check
-  shows drift and nothing prevents it.
+- **Mimir now holds bytes, in a second place.** A Postgres dump misses them,
+  and so does the transfer document on its own. ADR 0032 makes `store
+  export` the backup for either tier, so from MMR-900 on an export writes the
+  bytes as a directory beside the document, and the backup is the pair. Until
+  then, backing up a store that holds media means backing up its blob store
+  too, and the host guide says so. Records and bytes can drift; the health
+  check shows drift and nothing prevents it.
 - **The schema and the transfer document both change.** The store gains the
   media and media link tables and a media counter on each project, on
   SQLite and Postgres, so the store schema version rises. The transfer

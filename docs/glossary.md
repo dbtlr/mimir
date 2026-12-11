@@ -255,5 +255,5 @@ one without an embed. A link stays until `media unlink` removes it.
 
 **Blob store**: Where media bytes live, behind one seam: an S3-compatible bucket
 on a host, or a directory on a CLI-only install, in development, and in tests.
-Only the host reads and writes it.
+Only the store owner reads and writes it: on a host, the host.
 _Avoid_: bucket (for the seam), file store

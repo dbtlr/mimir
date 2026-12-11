@@ -54,7 +54,7 @@ dogfooded CLI conventions are prior art that ADR 0009 adopts.
 | [0029](0029-caller-zoned-date-semantics.md)                       | Date queries use caller timezone context                           |
 | [0030](0030-postgres-store-backend-shared-store-bridge.md)        | A Postgres store backend, per install, bridges to multi-machine work (retired for clients 2026-10-29) |
 | [0031](0031-installation-authority-and-disposable-development.md) | Installation authority and scripted disposable development |
-| [0032](0032-sqlite-local-tier-shared-sql-store.md)                | SQLite is the local tier, beside Postgres, on one shared SQL store |
+| [0032](0032-sqlite-local-tier-shared-sql-store.md)                | SQLite is the local tier, beside Postgres, on one shared SQL store (backup refined by 0049) |
 | [0033](0033-task-grooming-state.md)                               | Tasks carry a stored grooming state                                |
 | [0034](0034-engine-interface-and-trpc-wire.md)                    | The Engine is a plain interface, and the remote wire is tRPC (transport checks refined by 0038; byte routes by 0049) |
 | [0035](0035-tanstack-start-container-host.md)                    | The host is a TanStack Start container (refined by 0041)          |

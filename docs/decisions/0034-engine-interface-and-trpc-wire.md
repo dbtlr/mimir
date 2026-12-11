@@ -397,7 +397,8 @@ Media bytes are the one Engine input and output that is not JSON
 `mediaBytes` namespace, beside `console`, with two operations: `put` takes a
 `ReadableStream<Uint8Array>` and `read` returns one. Their other inputs and
 outputs are typed by contract schemas, as point 1 requires. The namespace has
-no tRPC procedure: `RemoteEngine` calls the host's byte routes, which check
-the version header and the device token as the tRPC middleware does, so
-point 4's derived router covers every other method and the byte routes cover
-these two. Every other media operation is an ordinary flat method.
+no tRPC procedure: `RemoteEngine` calls the host's byte routes instead. The
+upload route checks a paired device's version header and token as the tRPC
+middleware does, and the read route is as open as the console, as ADR 0049
+states. Point 4's derived router covers every other method, and the byte
+routes cover these two. Every other media operation is an ordinary flat method.
