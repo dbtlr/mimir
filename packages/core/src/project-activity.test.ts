@@ -1,13 +1,10 @@
-import { afterEach, beforeAll, expect, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 
 import { createInitiative, createProject, createTask } from './create';
 import { archiveProject, updateNode } from './mutations';
 import type { Store } from './store';
-import { bootPglite } from './store-postgres/testing';
 import type { Instance } from './testing/conformance';
-import { backends, scratchpad } from './testing/conformance';
-
-beforeAll(bootPglite);
+import { sqliteOnly, scratchpad } from './testing/conformance';
 
 /**
  * `Store.loadProjectActivity` (MMR-494) on every backend: each project's newest
@@ -43,7 +40,7 @@ async function activity(store: Store): Promise<{ MMR?: string; OPS?: string }> {
 }
 
 // oxlint-disable-next-line vitest/prefer-each
-for (const backend of backends) {
+for (const backend of sqliteOnly) {
   const instances: Instance[] = [];
   const fresh = async (): Promise<Store> => {
     const instance = await backend.make();

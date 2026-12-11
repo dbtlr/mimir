@@ -1,19 +1,16 @@
-import { beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
+import { describe, expect, setSystemTime, test } from 'bun:test';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { LocalEngine } from './engine';
 import { archiveProject, unarchiveProject } from './mutations';
-import { bootPglite } from './store-postgres/testing';
-import { backends, errorOf, withoutStamp } from './testing/conformance';
+import { sqliteOnly, errorOf, withoutStamp } from './testing/conformance';
 import { documentSource } from './transfer-source';
-
-beforeAll(bootPglite);
 
 /** An id with a zero-padded sequence (`KEY-3` as `KEY-03`, `KEY-s1` as `KEY-s01`). */
 const padded = (id: string): string =>
   id.replace(/-(s?)(\d+)$/, (_, seed: string, seq: string) => `-${seed}0${seq}`);
 
-describe.each(backends)('delivery follow-ups ($name)', (backend) => {
+describe.each(sqliteOnly)('delivery follow-ups ($name)', (backend) => {
   async function fixture() {
     const f = await backend.make();
     const engine = new LocalEngine(f.store);

@@ -1,0 +1,187 @@
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+
+import { createProject, LocalEngine, updateProject } from '@mimir/core';
+import { createTestStore, errorOf, pairTestDevice, WINDOW_VERSION } from '@mimir/core/testing';
+import type { TestStore } from '@mimir/core/testing';
+
+import { RemoteEngine } from './client';
+import { createEngineHandler } from './server';
+
+let fixture: TestStore;
+let local: LocalEngine;
+let remote: RemoteEngine;
+
+beforeAll(async () => {
+  fixture = await createTestStore();
+  local = new LocalEngine(fixture.store);
+  const token = await pairTestDevice(fixture.tokens, 'domain-writes');
+  const handle = createEngineHandler(local, {
+    verifyToken: fixture.tokens.verify,
+    version: WINDOW_VERSION,
+  });
+  remote = new RemoteEngine({
+    fetch: async (input, init) => {
+      const response = await handle(new Request(input, init));
+      return { json: () => response.json(), ok: response.ok };
+    },
+    headers: { authorization: `Bearer ${token}` },
+    url: 'http://engine.test/trpc',
+    version: WINDOW_VERSION,
+  });
+});
+
+afterAll(async () => {
+  await fixture.close();
+});
+
+test('brief writes cross the wire with Date instants, and inbox/changes/refusals match', async () => {
+  await createProject(fixture.store, { key: 'BRF', name: 'Briefs' });
+  await updateProject(fixture.store, 'BRF', { briefed: true });
+  const task = await local.create({ parent: 'BRF', title: 'Plan', type: 'initiative' });
+  const saved = await remote.saveBrief({
+    brief: {
+      pieces: [
+        {
+          action_prompt: null,
+          action_statement: null,
+          brief: 'The plan is open.',
+          related_records: [task.id],
+          theme: 'momentum',
+          title: 'Plan',
+        },
+      ],
+      project: 'BRF',
+    },
+    model: 'writer-1',
+    page_read_at: new Date('2020-01-01T00:00:00.000Z'),
+    project: 'BRF',
+  });
+  expect(saved.saved_at).toBeInstanceOf(Date);
+  expect(await local.getBrief({ id: saved.id })).toEqual(saved);
+  expect(await remote.console.briefInbox({})).toEqual([saved]);
+  expect(await remote.console.briefRecords({ id: saved.id })).toEqual([
+    { id: task.id, kind: 'initiative', state: 'found', title: 'Plan' },
+  ]);
+  const read = await remote.markBriefRead({ id: saved.id });
+  expect(read.read_at).toBeInstanceOf(Date);
+  expect(await remote.latestBrief({ project: 'BRF' })).toEqual(read);
+  const refused = await errorOf(
+    remote.saveBrief({
+      brief: { pieces: [], project: 'OTH' },
+      model: 'writer-1',
+      page_read_at: new Date('2020-01-01T00:00:00.000Z'),
+      project: 'BRF',
+    }),
+  );
+  expect(refused.code).toBe('validation');
+});
+
+test('checklist item verbs cross the wire with Date instants and conflict refusals', async () => {
+  await createProject(fixture.store, { key: 'CHK', name: 'Checklists' });
+  const plan = await local.create({ parent: 'CHK', title: 'Plan', type: 'initiative' });
+  const task = await local.create({ parent: plan.id, title: 'Build', type: 'task' });
+  const added = await remote.itemAdd({ content: 'one', task: task.id });
+  expect(added.items[0]?.created_at).toBeInstanceOf(Date);
+  await remote.itemAdd({ content: 'two', task: task.id });
+  const checked = await remote.itemCheck({ number: 1, task: task.id });
+  expect(checked.items[0]?.settled_at).toBeInstanceOf(Date);
+  const dropped = await remote.itemDrop({ number: 2, reason: 'no', task: task.id });
+  expect(dropped.items.map((item) => item.state)).toEqual(['checked', 'dropped']);
+  expect((await errorOf(remote.itemCheck({ number: 1, task: task.id }))).code).toBe('conflict');
+});
+
+test('decision mutations cross the wire with Date instants and read back identically', async () => {
+  await createProject(fixture.store, { key: 'DEC', name: 'Decisions' });
+  const d = await remote.decide({
+    class: 'other',
+    option_details: [null, 'Context'],
+    options: ['Here', 'There'],
+    project: 'DEC',
+    question: 'Where?',
+    recommended: 1,
+  });
+  expect(d.created_at).toBeInstanceOf(Date);
+  expect(await local.getDecision({ id: d.id })).toEqual(d);
+  const confirmed = await remote.confirm({ id: d.id, note: 'Accepted' });
+  expect(confirmed.history[0]?.at).toBeInstanceOf(Date);
+  const second = await local.decide({
+    class: 'other',
+    options: ['Here', 'There'],
+    project: 'DEC',
+    question: 'Where?',
+    recommended: 1,
+  });
+  const init = await local.create({ parent: 'DEC', title: 'Plan', type: 'initiative' });
+  const child = await local.create({ parent: init.id, title: 'Build', type: 'task' });
+  await remote.decisionUpdate({ id: second.id, tasks: [child.id] });
+  const overturned = await remote.overturn({ id: second.id, option: 2 });
+  expect(await local.getDecision({ id: second.id })).toEqual(overturned);
+});
+
+test('delivery lists, follow-ups, and since reads cross the wire with Date instants', async () => {
+  await createProject(fixture.store, { key: 'LST', name: 'Lists' });
+  const plan = await local.create({ parent: 'LST', title: 'Plan', type: 'initiative' });
+  const phase = await local.create({ parent: plan.id, title: 'Phase', type: 'phase' });
+  const task = await local.create({ parent: phase.id, title: 'Cleanup', type: 'task' });
+  const delivery = await remote.deliveryCreate({ phase: phase.id, tasks: [], title: 'Attempt' });
+
+  const limited = await remote.deliveryLimitation({ id: delivery.id, text: 'edge case' });
+  expect(limited.limitations[0]?.created_at).toBeInstanceOf(Date);
+  const declined = await remote.deliveryDecline({
+    finding: 'a finding',
+    id: delivery.id,
+    reason: 'later',
+  });
+  expect(declined.declined.map((entry) => entry.number)).toEqual([2]);
+
+  const linked = await remote.deliveryUpdate({ follow_ups: [task.id], id: delivery.id });
+  expect(linked.follow_ups[0]?.linked_at).toBeInstanceOf(Date);
+  const feed = await remote.deliverySince({
+    id: delivery.id,
+    since: new Date('2000-01-01T00:00:00.000Z'),
+  });
+  expect(feed.as_of).toBeInstanceOf(Date);
+  expect(feed.events.map((event) => event.kind)).toContain('limitation');
+  expect(feed.events.map((event) => event.kind)).toContain('follow_up');
+  expect(
+    (
+      await errorOf(
+        remote.deliverySince({ id: 'LST-d99', since: new Date('2000-01-01T00:00:00.000Z') }),
+      )
+    ).code,
+  ).toBe('not_found');
+});
+
+test('seed and scratchpad writes cross the wire with Date instants and stale-guard refusals', async () => {
+  await createProject(fixture.store, { key: 'SSD', name: 'Seeds and Scratch' });
+  const seed = await remote.seedCreate({
+    description: 'Wire seed',
+    kind: 'idea',
+    project: 'SSD',
+    title: 'Remote seed',
+  });
+  expect(seed.createdAt).toBeInstanceOf(Date);
+  expect(await local.getSeed({ id: seed.id })).toMatchObject({ id: seed.id, title: 'Remote seed' });
+  const parked = await remote.seedPark({ id: seed.id, reason: 'later' });
+  expect(parked.lifecycle).toBe('parked');
+
+  const pad = await remote.scratchCreate({ project: 'SSD', title: 'Wire pad' });
+  expect(pad.updatedAt).toBeInstanceOf(Date);
+  const updated = await remote.scratchCheckpoint({
+    content: 'Step 1',
+    expectedUpdatedAt: pad.updatedAt,
+    id: pad.id,
+  });
+  expect(updated.journal).toHaveLength(1);
+  expect(
+    (
+      await errorOf(
+        remote.scratchCheckpoint({
+          content: 'Stale',
+          expectedUpdatedAt: new Date('2000-01-01T00:00:00.000Z'),
+          id: pad.id,
+        }),
+      )
+    ).code,
+  ).toBe('validation');
+});

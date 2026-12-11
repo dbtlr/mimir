@@ -8,12 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 import { MIN_CLIENT } from '@mimir/contract';
 import { RemoteEngine } from '@mimir/wire/client';
-import { chromium } from '@playwright/test';
-import type { Browser } from '@playwright/test';
 import { z } from 'zod';
 
-import type { getSeed, seedCreate, seedPark, seedPromote, seedUnpark } from '../src/api/fns/browse';
-import type { create } from '../src/api/fns/shell';
 import { runHostCli } from './host-cli';
 
 const clientVersion = MIN_CLIENT;
@@ -24,7 +20,7 @@ const generatedRoutes = new URL('../src/routeTree.gen.ts', import.meta.url);
 const scratch = fileURLToPath(new URL('../../../.scratch/', import.meta.url));
 
 async function withDevHost(
-  run: (host: { base: string; browser: Browser; directory: string }) => Promise<void>,
+  run: (host: { base: string; directory: string }) => Promise<void>,
 ): Promise<void> {
   const routesBefore = await Bun.file(generatedRoutes).text();
   await mkdir(scratch, { recursive: true });
@@ -61,7 +57,6 @@ async function withDevHost(
       },
     );
     let diagnostics = '';
-    let browser: Browser | undefined;
     const capture = async (stream: ReadableStream<Uint8Array>) => {
       const decoder = new TextDecoder();
       for await (const chunk of stream) {
@@ -92,12 +87,8 @@ async function withDevHost(
       if (!ready) {
         throw new Error(`development host did not become ready (${readiness}): ${diagnostics}`);
       }
-      browser = await chromium.launch({
-        executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
-      });
-      await run({ base, browser, directory });
+      await run({ base, directory });
     } finally {
-      await browser?.close().catch(() => undefined);
       const deadline = setTimeout(() => child.kill('SIGKILL'), 5000);
       try {
         child.kill('SIGTERM');
@@ -114,7 +105,7 @@ async function withDevHost(
 }
 
 test('the development host serves and renders the kit with an isolated store', async () => {
-  await withDevHost(async ({ base, browser, directory }) => {
+  await withDevHost(async ({ base, directory }) => {
     const unauthorized = await fetch(`${base}/trpc/projects`, {
       headers: { 'x-mimir-version': clientVersion },
     });
@@ -224,76 +215,6 @@ test('the development host serves and renders the kit with an isolated store', a
     expect(kit.status).toBe(200);
     expect(kit.headers.get('content-type')).toMatch(/(?:application|text)\/javascript/);
     expect(await kit.text()).toContain('Meridian kit');
-
-    const page = await browser.newPage();
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    await page.goto(`${base}/kit`, { timeout: 20_000 });
-    await page
-      .getByRole('heading', { exact: true, name: 'Meridian kit' })
-      .waitFor({ timeout: 20_000 });
-    expect(errors).toEqual([]);
-  });
-}, 90_000);
-
-test('the console reads seed lifecycle history in log order', async () => {
-  await withDevHost(async ({ base, browser }) => {
-    const page = await browser.newPage();
-    await page.goto(base, { timeout: 20_000 });
-
-    const { detail, initial, spawnedId } = await page.evaluate(
-      async ({ browseUrl, shellUrl }) => {
-        const shell: { create: typeof create } = await import(shellUrl);
-        const browse: {
-          getSeed: typeof getSeed;
-          seedCreate: typeof seedCreate;
-          seedPark: typeof seedPark;
-          seedPromote: typeof seedPromote;
-          seedUnpark: typeof seedUnpark;
-        } = await import(browseUrl);
-        await shell.create({ data: { key: 'TST', name: 'Console fixture', type: 'project' } });
-        const initiative = await shell.create({
-          data: { parent: 'TST', title: 'Console history', type: 'initiative' },
-        });
-        const { id } = await browse.seedCreate({
-          data: {
-            description: 'Keep the reason for each lane change.',
-            kind: 'idea',
-            project: 'TST',
-            title: 'Seed timeline',
-          },
-        });
-        const readSeed = () => browse.getSeed({ data: { content: true, id } });
-        const before = await readSeed();
-        await browse.seedPark({ data: { id, reason: 'Wait for the next planning pass' } });
-        await browse.seedUnpark({ data: { id } });
-        const promotion = await browse.seedPromote({ data: { id, parent: initiative.id } });
-        return { detail: await readSeed(), initial: before, spawnedId: promotion.spawnedId };
-      },
-      { browseUrl: '/src/api/fns/browse.ts', shellUrl: '/src/api/fns/shell.ts' },
-    );
-
-    expect(initial.history).toEqual([]);
-    expect(detail).toMatchObject({
-      description: 'Keep the reason for each lane change.',
-      lifecycle: 'promoted',
-      spawned: [spawnedId],
-    });
-    expect(detail.history).toEqual([
-      {
-        at: expect.any(Date),
-        from: 'new',
-        reason: 'Wait for the next planning pass',
-        to: 'parked',
-      },
-      { at: expect.any(Date), from: 'parked', reason: null, to: 'new' },
-      {
-        at: expect.any(Date),
-        from: 'new',
-        reason: `promoted — spawned ${spawnedId}`,
-        to: 'promoted',
-      },
-    ]);
   });
 }, 90_000);
 

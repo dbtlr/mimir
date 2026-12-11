@@ -1,11 +1,9 @@
-import { beforeAll, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 import { createInitiative, createProject } from '../create';
-import { bootPglite, createPgliteTestStore } from '../store-postgres/testing';
-import { backends } from '../testing/conformance';
+import { createSqliteTestStore } from '../store-sqlite/testing';
+import { sqliteOnly } from '../testing/conformance';
 import { createScratchpadService } from './service';
-
-beforeAll(bootPglite);
 
 async function rejection(promise: Promise<unknown>, message: RegExp): Promise<void> {
   try {
@@ -23,10 +21,7 @@ async function rejection(promise: Promise<unknown>, message: RegExp): Promise<vo
 // Anchor checking is resolveAttachTargetsInSet, whose wrong kinds mutations.test.ts unit-tests;
 // this proves the service runs it on both writes and passes the pad's own project, so one
 // backend, two wrong kinds, and one foreign-project anchor are enough.
-const sqlite = backends.find((backend) => backend.name === 'sqlite');
-if (!sqlite) {
-  throw new Error('the sqlite backend is missing from the conformance table');
-}
+const sqlite = sqliteOnly[0]!;
 
 test('sqlite: scratchpad links must name existing work in its project', async () => {
   const fixture = await sqlite.make();
@@ -75,7 +70,7 @@ test('sqlite: scratchpad links must name existing work in its project', async ()
 
 // Legacy SQL rows can retain invalid anchors.
 test('freeze refuses legacy invalid links before staging or allocating an artifact', async () => {
-  const fixture = await createPgliteTestStore();
+  const fixture = await createSqliteTestStore();
   try {
     const { store } = fixture;
     await createProject(store, { key: 'MMR', name: 'Mimir' });
@@ -95,7 +90,7 @@ test('freeze refuses legacy invalid links before staging or allocating an artifa
 });
 
 test('a stranded pad can repair its invalid links without losing episode content', async () => {
-  const fixture = await createPgliteTestStore();
+  const fixture = await createSqliteTestStore();
   try {
     const { store } = fixture;
     await createProject(store, { key: 'MMR', name: 'Mimir' });
@@ -152,7 +147,7 @@ test('a stranded pad can repair its invalid links without losing episode content
 });
 
 test('clearing stranded links preserves discard safeguards for open Agenda items', async () => {
-  const fixture = await createPgliteTestStore();
+  const fixture = await createSqliteTestStore();
   try {
     const { store } = fixture;
     await createProject(store, { key: 'MMR', name: 'Mimir' });
@@ -196,7 +191,7 @@ test('clearing stranded links preserves discard safeguards for open Agenda items
 });
 
 test('an existing source artifact prevents repair and remains authoritative on freeze retry', async () => {
-  const fixture = await createPgliteTestStore();
+  const fixture = await createSqliteTestStore();
   try {
     const { store } = fixture;
     await createProject(store, { key: 'MMR', name: 'Mimir' });

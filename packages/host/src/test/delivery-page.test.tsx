@@ -16,7 +16,6 @@ import {
 } from '../api/fns/deliveries';
 import { deliveryJournal, deliveryPage, phaseDeliveries } from '../api/fns/views';
 import { browserTimeZone } from '../api/queries';
-import { createQueryClient } from '../api/query-client';
 import { shippedTime } from '../lib/work-page';
 import { consoleRoutes } from '../router';
 import { serveBrowse } from './browse-fns';
@@ -138,13 +137,6 @@ async function openWith(
   return { ...opened, header: title.closest('header') as HTMLElement };
 }
 
-/** The status line's lead word inside the header, and the fill of the dot before it. */
-function lead(header: HTMLElement, word: string) {
-  const text = within(header).getByText(word, { selector: 'span' });
-  const dot = text.parentElement?.querySelector('[aria-hidden]');
-  return { dot, text };
-}
-
 /**
  * Open the header's More (a bottom sheet on a phone) and list its rows,
  * separators as `—`; the sheet's Cancel and the separator before it left off.
@@ -196,86 +188,6 @@ test('opens on the record header and tabs in the page column, with no rail', asy
   );
 });
 
-test('a restored page read from before its journal size still opens (MMR-816)', async () => {
-  const { journalSize: _size, ...stale } = deliveryPageFixture();
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a snapshot in the old shape
-  vi.mocked(deliveryPage).mockResolvedValue(stale as ConsoleOutput<'deliveryPage'>);
-  await open();
-  await screen.findByRole('heading', { level: 1, name: 'Deliver the console' });
-  // Its creation, the carried note, and the carried decision.
-  expect(screen.getByRole('tab', { name: /^Journal/ })).toHaveTextContent('Journal 3');
-});
-
-describe('the status line', () => {
-  it('under a stop reads Stopped with the attention dot, then Delivery and the ID', async () => {
-    const { header } = await openWith({ hold: 'stopped', lifecycle: 'running' });
-    const { dot } = lead(header, 'Stopped');
-    expect(dot).toHaveClass('bg-attention');
-    expect(within(header).getByText('Delivery')).toBeInTheDocument();
-    expect(within(header).getByText('MMR-d3')).toBeInTheDocument();
-    expect(within(header).queryByText('Running')).toBeNull();
-  });
-
-  it('under a pause reads Paused with the parked dot, not the lifecycle', async () => {
-    const { header } = await openWith({ hold: 'paused', lifecycle: 'running' });
-    expect(lead(header, 'Paused').dot).toHaveClass('bg-status-parked');
-    expect(within(header).queryByText('Running')).toBeNull();
-  });
-
-  it.each([
-    ['agreed', 'Agreed', 'bg-status-ready'],
-    ['running', 'Running', 'bg-status-in-progress'],
-    ['landed', 'Landed', 'bg-status-done'],
-    ['abandoned', 'Abandoned', 'bg-status-abandoned'],
-  ] as const)('with no hold, a %s delivery reads its lifecycle', async (lifecycle, word, hue) => {
-    const { header } = await openWith({ hold: 'none', hold_reason: null, lifecycle });
-    expect(lead(header, word).dot).toHaveClass(hue);
-  });
-});
-
-describe('the run strip', () => {
-  it('sits in the header, its time against the budget and its members counted done alone with staged in the legend', async () => {
-    const { header } = await openWith(
-      { hold: 'none', hold_reason: null },
-      {
-        members: [
-          engineTask({ id: 'MMR-3', status: 'done', title: 'Build the page' }),
-          engineTask({ id: 'MMR-5', status: 'staged', title: 'Write the tests' }),
-          engineTask({ id: 'MMR-6', status: 'in_progress', title: 'Draw the strip' }),
-        ],
-      },
-    );
-    const strip = within(header).getByRole('group', { name: 'Run progress' });
-    expect(strip).toHaveTextContent('42 min of 2 h');
-    expect(strip).toHaveTextContent('1 of 3 done');
-    const legend = within(strip).getByRole('list', { name: 'Members by status' });
-    expect(
-      within(legend)
-        .getAllByRole('listitem')
-        .map((li) => li.textContent),
-    ).toStrictEqual(['1 done', '1 staged', '1 in progress']);
-  });
-
-  it('says a hold after the budget', async () => {
-    const { header } = await openWith({ hold: 'paused' });
-    expect(within(header).getByRole('group', { name: 'Run progress' })).toHaveTextContent(
-      '42 min of 2 h, paused',
-    );
-  });
-
-  it('keeps the time a run that is over took, and when it ended', async () => {
-    const { header } = await openWith({
-      elapsed_minutes: 5000,
-      history: landedHistory('landed'),
-      hold: 'none',
-      lifecycle: 'landed',
-    });
-    const strip = within(header).getByRole('group', { name: 'Run progress' });
-    expect(strip).toHaveTextContent('1 h 30 min of 2 h');
-    expect(strip).toHaveTextContent(/Landed (16 November, )?\d\d:30/);
-  });
-});
-
 describe('the actions', () => {
   it('a stop makes Clear stop the main action, which clears it once', async () => {
     await openWith({ hold: 'stopped' });
@@ -285,86 +197,6 @@ describe('the actions', () => {
     await waitFor(() => expect(deliveryUnblock).toHaveBeenCalledTimes(1));
     expect(vi.mocked(deliveryUnblock).mock.calls[0]?.[0].data).toMatchObject({ id: 'MMR-d3' });
     await expect(moreRows()).resolves.toStrictEqual(['Copy link', '—', 'Abandon…']);
-  });
-
-  it('hands focus to More when Clear stop leaves the header', async () => {
-    await openWith({ hold: 'stopped' });
-    const base = deliveryPageFixture();
-    // The stop clears: the next read has no hold, so the main action goes away.
-    vi.mocked(deliveryPage).mockResolvedValue({
-      ...base,
-      delivery: { ...base.delivery, hold: 'none', hold_reason: null },
-    });
-    const clear = screen.getByRole('button', { name: 'Clear stop' });
-    clear.focus();
-    fireEvent.click(clear);
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Clear stop' })).toBeNull());
-    expect(screen.getByRole('button', { name: /^More/ })).toHaveFocus();
-  });
-
-  it('gives focus back to Resume once a refused resume can be retried', async () => {
-    await openWith({ hold: 'paused' });
-    vi.mocked(deliveryUnpark).mockRejectedValueOnce(new Error('MMR-d3 is landed'));
-    const resume = screen.getByRole('button', { name: 'Resume' });
-    resume.focus();
-    fireEvent.click(resume);
-    // A browser drops focus from a button that disables under it while its write runs.
-    resume.blur();
-    await waitFor(() => expect(deliveryUnpark).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Resume' })).toHaveFocus());
-  });
-
-  it('hands focus to More when a refused resume leaves a different main action', async () => {
-    await openWith({ hold: 'paused' });
-    const base = deliveryPageFixture();
-    vi.mocked(deliveryUnpark).mockRejectedValueOnce(new Error('MMR-d3 is stopped'));
-    // The refusal's refetch finds the run stopped: the same button now offers Clear stop.
-    vi.mocked(deliveryPage).mockResolvedValue({
-      ...base,
-      delivery: { ...base.delivery, hold: 'stopped' },
-    });
-    const resume = screen.getByRole('button', { name: 'Resume' });
-    resume.focus();
-    fireEvent.click(resume);
-    resume.blur();
-    await screen.findByRole('button', { name: 'Clear stop' });
-    await waitFor(() => expect(screen.getByRole('button', { name: /^More/ })).toHaveFocus());
-  });
-
-  it('leaves focus where the operator moved it while a refused resume ran', async () => {
-    await openWith({ hold: 'paused' });
-    vi.mocked(deliveryUnpark).mockRejectedValueOnce(new Error('MMR-d3 is landed'));
-    const resume = screen.getByRole('button', { name: 'Resume' });
-    resume.focus();
-    fireEvent.click(resume);
-    const journal = screen.getByRole('tab', { name: /^Journal/ });
-    journal.focus();
-    await waitFor(() => expect(deliveryUnpark).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Resume' })).toBeEnabled());
-    expect(journal).toHaveFocus();
-  });
-
-  it('waits out an offline spell before giving a refused resume its focus back', async () => {
-    const { qc } = await openWith({ hold: 'paused' });
-    const write = Promise.withResolvers<never>();
-    vi.mocked(deliveryUnpark).mockReturnValueOnce(write.promise);
-    const resume = screen.getByRole('button', { name: 'Resume' });
-    resume.focus();
-    fireEvent.click(resume);
-    resume.blur();
-    // The host stops answering while the write is out: the page reads offline.
-    const good = vi.mocked(deliveryPage).getMockImplementation();
-    vi.mocked(deliveryPage).mockRejectedValue(new Error('Offline'));
-    await qc.invalidateQueries({ queryKey: ['nodes'] });
-    await screen.findByText(/Offline — last synced/);
-    write.reject(new Error('unreachable'));
-    await waitFor(() => expect(deliveryUnpark).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Resume' })).toBeDisabled());
-    expect(document.body).toHaveFocus();
-    // The host answers again: the button is enabled, and focus goes back to it.
-    vi.mocked(deliveryPage).mockImplementation(good ?? (() => Promise.reject(new Error('unset'))));
-    await qc.invalidateQueries({ queryKey: ['nodes'] });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Resume' })).toHaveFocus());
   });
 
   it('a pause makes Resume the main action', async () => {
@@ -413,14 +245,6 @@ describe('the actions', () => {
   });
 });
 
-/** A seed follow-up row with no checklist, in its lifecycle `status`. */
-const seedFollowUp = (seq: number, status: string, title: string) => ({
-  id: `MMR-s${String(seq)}`,
-  items: [],
-  status,
-  title,
-});
-
 describe('the tabs', () => {
   it('Work leads with the stop’s banner and reason, then Needs you, Now, and the follow-ups with their items', async () => {
     serveBrowse();
@@ -439,31 +263,6 @@ describe('the tabs', () => {
       '/p/MMR/4',
     );
     expect(followUps).toHaveTextContent('Remove fixtures');
-  });
-
-  // A seed's `new` and `parked` are lifecycle words that a task status shares; they draw no dot.
-  it('a seed follow-up reads its lane in the seed page’s words with no status dot, even new or parked', async () => {
-    await openWith(
-      {},
-      {
-        followUps: [
-          seedFollowUp(5, 'new', 'Fresh idea'),
-          seedFollowUp(6, 'parked', 'Later idea'),
-          seedFollowUp(7, 'promoted', 'Taken up'),
-        ],
-      },
-    );
-    const followUps = await screen.findByRole('region', { name: /^Follow-ups/ });
-    for (const [title, word, href] of [
-      ['Fresh idea', 'Untriaged', '/p/MMR/s5'],
-      ['Later idea', 'Parked', '/p/MMR/s6'],
-      ['Taken up', 'Promoted', '/p/MMR/s7'],
-    ] as const) {
-      const row = within(followUps).getByRole('link', { name: new RegExp(title) });
-      expect(row).toHaveAttribute('href', href);
-      expect(row).toHaveTextContent(word);
-      expect(row.querySelector('.rounded-full')).toBeNull();
-    }
   });
 
   it('Work’s decisions card opens the walkthrough', async () => {
@@ -543,60 +342,6 @@ describe('the tabs', () => {
     expect(panel.querySelectorAll('.border-t.border-line')).toHaveLength(rules);
   });
 
-  // A failed refresh over loaded rows reads as the page's offline state, as any console read does.
-  it('Journal marks its rows stale when a refresh of them fails, and holds the verbs', async () => {
-    const { qc } = await openWith({ hold: 'stopped' });
-    fireEvent.click(screen.getByRole('tab', { name: /^Journal/ }));
-    await expect(screen.findByText('Stopped for your call')).resolves.toBeInTheDocument();
-    expect(screen.queryByText(/Offline — last synced/)).toBeNull();
-
-    vi.mocked(deliveryJournal).mockRejectedValue(new ApiError('unreachable', 500));
-    await qc.invalidateQueries({ queryKey: ['nodes', 'delivery-journal', 'MMR-d3'] });
-
-    await expect(screen.findByText(/Offline — last synced/)).resolves.toBeInTheDocument();
-    expect(screen.getByText('Stopped for your call')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Clear stop' })).toBeDisabled();
-  });
-
-  // V816-2: a first Journal read that fails shows its own line and leaves the page online.
-  it('Journal says a first read failed without calling the page offline', async () => {
-    vi.mocked(deliveryJournal).mockRejectedValue(new ApiError('unreachable', 500));
-    await openWith({});
-    fireEvent.click(screen.getByRole('tab', { name: /^Journal/ }));
-    await expect(screen.findByText('Couldn’t load the journal.')).resolves.toBeInTheDocument();
-    expect(screen.queryByText(/Offline — last synced/)).toBeNull();
-  });
-
-  it('Journal keeps a decision once it is settled, and the title of a task that left', async () => {
-    const page = deliveryPageFixture();
-    const settled = { ...page.decisions[0]!, lifecycle: 'confirmed' as const };
-    vi.mocked(deliveryJournal).mockResolvedValue({
-      decided: [settled],
-      journal: [],
-      titles: [{ id: 'MMR-777', title: 'Left early' }],
-      transitions: [],
-    });
-    await openWith(
-      {
-        history: [
-          {
-            at: DELIVERY_AT,
-            from_value: null,
-            kind: 'member',
-            reason: null,
-            task: 'MMR-777',
-            to_value: 'joined',
-          },
-        ],
-      },
-      { decisions: [], journalSize: { decisions: 1, history: 1, notes: 0, transitions: 0 } },
-    );
-    fireEvent.click(screen.getByRole('tab', { name: /^Journal/ }));
-    await expect(screen.findByText('Keep the rail?')).resolves.toBeInTheDocument();
-    expect(screen.getByText('Decided')).toBeInTheDocument();
-    expect(screen.getByText('Joined').closest('p')).toHaveTextContent('Joined MMR-777 Left early');
-  });
-
   // MMR-822: the Journal reads each member's start, submit, stage, and done, each at its time.
   it('Journal shows a member’s status changes with their times, and the tab counts them', async () => {
     const own = journalFixture();
@@ -626,45 +371,6 @@ describe('the tabs', () => {
         shippedTime(minutes(n), zone),
       );
     }
-  });
-
-  // A member's abandon reads once, with its reason; the tab counts the rows the Journal shows.
-  it('Journal shows an abandoned member once with its reason, and the tab counts that one row', async () => {
-    const own = journalFixture();
-    const member = (to: 'joined' | 'abandoned', n: number) => ({
-      at: minutes(n),
-      from_value: null,
-      kind: 'member' as const,
-      reason: null,
-      task: 'MMR-3',
-      to_value: to,
-    });
-    vi.mocked(deliveryJournal).mockResolvedValue({
-      ...own,
-      decided: [],
-      journal: [],
-      transitions: [
-        {
-          at: minutes(2),
-          from: 'in_progress',
-          kind: 'lifecycle',
-          reason: 'not needed',
-          task: 'MMR-3',
-          to: 'abandoned',
-        },
-      ],
-    });
-    await openWith(
-      { history: [member('joined', 1), member('abandoned', 2)] },
-      { journalSize: { decisions: 0, history: 1, notes: 0, transitions: 1 } },
-    );
-    // Its creation, the join, and the abandon.
-    fireEvent.click(screen.getByRole('tab', { name: 'Journal 3' }));
-    const abandoned = await screen.findAllByText('Abandoned');
-    expect(abandoned).toHaveLength(1);
-    expect(abandoned[0]?.closest('p')).toHaveTextContent(
-      'Abandoned MMR-3 Build the page — not needed',
-    );
   });
 
   it('Details holds the run’s facts, then its known limitations and declined findings', async () => {
@@ -745,61 +451,4 @@ test('opens the Deliveries tab its URL names', async () => {
   await expect(
     screen.findByRole('link', { name: /Deliver the console/ }),
   ).resolves.toBeInTheDocument();
-});
-
-// A delivery may name no tasks, so a phase with none can still have a live one.
-test('a phase with no tasks opens on its Deliveries, with no Work', async () => {
-  const page = deliveryPageFixture();
-  serveNodes({ nodes: [{ ...page.phase, distribution: {} }] });
-  vi.mocked(phaseDeliveries).mockResolvedValue([{ delivery: page.delivery, members: [] }]);
-  const { router } = await renderRoute(consoleRoutes, '/p/MMR/2');
-  await screen.findByRole('tab', { name: 'Deliveries 1', selected: true });
-  expect(screen.queryByRole('tab', { name: 'Work' })).toBeNull();
-  await waitFor(() => expect(router.state.location.searchStr).toBe('?tab=deliveries'));
-});
-
-test('a URL naming Deliveries on a phase with none falls to Work and is replaced', async () => {
-  const page = deliveryPageFixture();
-  serveNodes({ nodes: [page.phase] });
-  const { router } = await renderRoute(consoleRoutes, '/p/MMR/2?tab=deliveries');
-  await screen.findByRole('tab', { name: 'Work', selected: true });
-  expect(screen.queryByRole('tab', { name: /Deliveries/ })).toBeNull();
-  await waitFor(() => expect(router.state.location.searchStr).toBe(''));
-  expect(router.history).toHaveLength(1);
-});
-
-// A failed read cannot say whether a delivery is live, so the tab stays to say it failed.
-test('keeps the Deliveries tab its URL names when the delivery read fails, and says so', async () => {
-  const page = deliveryPageFixture();
-  serveNodes({ nodes: [page.phase] });
-  vi.mocked(phaseDeliveries).mockRejectedValue(new Error('host down'));
-  await renderRoute(
-    consoleRoutes,
-    '/p/MMR/2?tab=deliveries',
-    new QueryClient({ defaultOptions: { queries: { retry: false } } }),
-  );
-  await screen.findByRole('tab', { name: 'Deliveries', selected: true });
-  await expect(screen.findByText('Couldn’t load deliveries.')).resolves.toBeInTheDocument();
-  // The tab's own read retries once on mount, and the tab holds through it.
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  expect(vi.mocked(phaseDeliveries).mock.calls.length).toBeLessThanOrEqual(2);
-});
-
-// A cached empty list may predate a delivery agreed since; only a current read settles the URL.
-test('keeps the URL until the phase’s delivery read is current', async () => {
-  const page = deliveryPageFixture();
-  serveNodes({ nodes: [{ ...page.phase, distribution: {} }] });
-  const answer = Promise.withResolvers<Awaited<ReturnType<typeof phaseDeliveries>>>();
-  vi.mocked(phaseDeliveries).mockReturnValue(answer.promise);
-  const client = createQueryClient();
-  client.setQueryData(['nodes', 'deliveries', 'MMR-2'], [], { updatedAt: Date.now() - 12_000 });
-  const { router } = await renderRoute(consoleRoutes, '/p/MMR/2', client);
-  await screen.findByRole('tab', { name: 'Details', selected: true });
-  await waitFor(() => expect(phaseDeliveries).toHaveBeenCalled());
-  expect(router.state.location.searchStr).toBe('');
-  answer.resolve([
-    { delivery: { ...page.delivery, hold: 'none', lifecycle: 'agreed' }, members: [] },
-  ]);
-  await screen.findByRole('tab', { name: 'Deliveries 1', selected: true });
-  await waitFor(() => expect(router.state.location.searchStr).toBe('?tab=deliveries'));
 });

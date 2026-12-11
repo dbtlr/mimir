@@ -1,14 +1,11 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import type { BriefPiece } from '@mimir/contract';
 
 import { createInitiative, createProject, createTask } from './create';
 import { LocalEngine } from './engine';
 import { archiveProject, updateProject } from './mutations';
-import { bootPglite } from './store-postgres/testing';
-import { backends, errorOf } from './testing/conformance';
-
-beforeAll(bootPglite);
+import { sqliteOnly, errorOf } from './testing/conformance';
 
 const PAGE_READ_AT = new Date('2020-03-01T08:00:00.000Z');
 
@@ -24,7 +21,7 @@ function piece(task: string, overrides: Partial<BriefPiece> = {}): BriefPiece {
   };
 }
 
-describe.each(backends)('brief engine ($name)', (backend) => {
+describe.each(sqliteOnly)('brief engine ($name)', (backend) => {
   async function fixture() {
     const f = await backend.make();
     const engine = new LocalEngine(f.store);

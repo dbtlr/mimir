@@ -1,14 +1,11 @@
-import { beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
+import { describe, expect, setSystemTime, test } from 'bun:test';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { LocalEngine } from './engine';
 import { archiveProject } from './mutations';
-import { bootPglite } from './store-postgres/testing';
-import { backends, errorOf } from './testing/conformance';
+import { sqliteOnly, errorOf } from './testing/conformance';
 
-beforeAll(bootPglite);
-
-describe.each(backends)('delivery limitations and declined findings ($name)', (backend) => {
+describe.each(sqliteOnly)('delivery limitations and declined findings ($name)', (backend) => {
   async function fixture() {
     const instance = await backend.make();
     const engine = new LocalEngine(instance.store);

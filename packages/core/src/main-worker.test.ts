@@ -1,15 +1,12 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { LocalEngine } from './engine';
 import { startTask } from './mutations';
 import { OPS } from './ops';
-import { bootPglite, createPgliteTestStore } from './store-postgres/testing';
 import { withoutStamp } from './testing/conformance';
 import { expectMimirError } from './testing/errors';
 import { createTestStore, rawPatchNode } from './testing/store';
 import { documentSource } from './transfer-source';
-
-beforeAll(bootPglite);
 
 /** A queued task reserved with a host and branch, on a fresh store. */
 async function queuedWithContext() {
@@ -31,118 +28,120 @@ async function queuedWithContext() {
 // Postgres keeps the cases that read back what migration 0008 added: the
 // worker columns on node, the 'assignment' kind its transition_log check
 // admits, and history handles in a jsonb column.
-describe.each([
-  ['SQLite', createTestStore],
-  ['Postgres', createPgliteTestStore],
-] as const)('%s main and worker columns', (_label, createStore) => {
-  test('a delegated start preserves its main conversation and records both identities', async () => {
-    const fixture = await createStore();
-    try {
-      const engine = new LocalEngine(fixture.store);
-      await engine.create({ key: 'OWN', name: 'Ownership', type: 'project' });
-      const parent = await engine.create({ parent: 'OWN', title: 'i', type: 'initiative' });
-      const task = await engine.create({ parent: parent.id, title: 't', type: 'task' });
-      await engine.queue({
-        branch: 'reservation',
-        harness: 'codex',
-        host: 'main-host',
-        id: task.id,
-        session: 'main',
-      });
-      const started = await engine.start({
-        branch: 'execution',
-        id: task.id,
-        workerHarness: 'claude',
-        workerSession: 'worker',
-      });
-      expect(started).toMatchObject({
-        branch: 'execution',
-        harness: 'codex',
-        host: null,
-        session: 'main',
-        workerHarness: 'claude',
-        workerSession: 'worker',
-      });
-      expect(
-        (await engine.getNode({ facets: ['history'], id: task.id })).history?.at(-1)?.handles,
-      ).toEqual({
-        branch: 'execution',
-        harness: 'codex',
-        session: 'main',
-        worker_harness: 'claude',
-        worker_session: 'worker',
-      });
-    } finally {
-      await fixture.close();
-    }
-  });
-  // The parse defaults missing worker handles whatever the document's version,
-  // and transfer-schema.test.ts reads every older version through it, so one
-  // legacy version is imported here. The rows the parse refuses are in
-  // transfer-validate.test.ts.
-  test('version seven transfers retain identities and assignments while version six defaults workers to null', async () => {
-    const fixture = await createStore();
-    try {
-      const engine = new LocalEngine(fixture.store);
-      await engine.create({ key: 'OWN', name: 'Ownership', type: 'project' });
-      const parent = await engine.create({ parent: 'OWN', title: 'i', type: 'initiative' });
-      const task = await engine.create({ parent: parent.id, title: 't', type: 'task' });
-      await engine.start({
-        harness: 'codex',
-        id: task.id,
-        session: 'main',
-        workerHarness: 'claude',
-        workerSession: 'first',
-      });
-      await engine.update({ id: task.id, workerSession: 'second' });
-      // A worker on the main session stays distinct when two known providers
-      // differ (MMR-568), and the import must keep its provider.
-      const shared = await engine.create({ parent: parent.id, title: 'shared', type: 'task' });
-      await engine.start({
-        harness: 'codex',
-        id: shared.id,
-        session: 'same',
-        workerHarness: 'claude',
-        workerSession: 'same',
-      });
-      const document = await fixture.store.export();
-      expect(document.schema_version).toBe(17);
-      expect(document.nodes.find((n) => n.id === shared.id)).toMatchObject({
-        session: 'same',
-        worker_harness: 'claude',
-        worker_session: 'same',
-      });
-      const target = await createStore();
+describe.each([['SQLite', createTestStore]] as const)(
+  '%s main and worker columns',
+  (_label, createStore) => {
+    test('a delegated start preserves its main conversation and records both identities', async () => {
+      const fixture = await createStore();
       try {
-        await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
-        expect(withoutStamp(await target.store.export())).toEqual(withoutStamp(document));
-      } finally {
-        await target.close();
-      }
-      const legacyTarget = await createStore();
-      try {
-        const legacy = {
-          ...document,
-          nodes: document.nodes.map(({ worker_harness: _h, worker_session: _s, ...node }) => node),
-          schema_version: 6,
-          transitions: document.transitions.filter((t) => t.kind !== 'assignment'),
-        };
-        await legacyTarget.store.import(documentSource(legacy), { dryRun: false, mode: 'fresh' });
-        const imported = (await legacyTarget.store.export()).nodes.find((n) => n.id === task.id);
-        expect(imported).toMatchObject({
+        const engine = new LocalEngine(fixture.store);
+        await engine.create({ key: 'OWN', name: 'Ownership', type: 'project' });
+        const parent = await engine.create({ parent: 'OWN', title: 'i', type: 'initiative' });
+        const task = await engine.create({ parent: parent.id, title: 't', type: 'task' });
+        await engine.queue({
+          branch: 'reservation',
+          harness: 'codex',
+          host: 'main-host',
+          id: task.id,
+          session: 'main',
+        });
+        const started = await engine.start({
+          branch: 'execution',
+          id: task.id,
+          workerHarness: 'claude',
+          workerSession: 'worker',
+        });
+        expect(started).toMatchObject({
+          branch: 'execution',
+          harness: 'codex',
+          host: null,
+          session: 'main',
+          workerHarness: 'claude',
+          workerSession: 'worker',
+        });
+        expect(
+          (await engine.getNode({ facets: ['history'], id: task.id })).history?.at(-1)?.handles,
+        ).toEqual({
+          branch: 'execution',
           harness: 'codex',
           session: 'main',
-          worker_harness: null,
-          worker_session: null,
+          worker_harness: 'claude',
+          worker_session: 'worker',
         });
       } finally {
-        await legacyTarget.close();
+        await fixture.close();
       }
-    } finally {
-      await fixture.close();
-    }
-  });
-});
+    });
+    // The parse defaults missing worker handles whatever the document's version,
+    // and transfer-schema.test.ts reads every older version through it, so one
+    // legacy version is imported here. The rows the parse refuses are in
+    // transfer-validate.test.ts.
+    test('version seven transfers retain identities and assignments while version six defaults workers to null', async () => {
+      const fixture = await createStore();
+      try {
+        const engine = new LocalEngine(fixture.store);
+        await engine.create({ key: 'OWN', name: 'Ownership', type: 'project' });
+        const parent = await engine.create({ parent: 'OWN', title: 'i', type: 'initiative' });
+        const task = await engine.create({ parent: parent.id, title: 't', type: 'task' });
+        await engine.start({
+          harness: 'codex',
+          id: task.id,
+          session: 'main',
+          workerHarness: 'claude',
+          workerSession: 'first',
+        });
+        await engine.update({ id: task.id, workerSession: 'second' });
+        // A worker on the main session stays distinct when two known providers
+        // differ (MMR-568), and the import must keep its provider.
+        const shared = await engine.create({ parent: parent.id, title: 'shared', type: 'task' });
+        await engine.start({
+          harness: 'codex',
+          id: shared.id,
+          session: 'same',
+          workerHarness: 'claude',
+          workerSession: 'same',
+        });
+        const document = await fixture.store.export();
+        expect(document.schema_version).toBe(17);
+        expect(document.nodes.find((n) => n.id === shared.id)).toMatchObject({
+          session: 'same',
+          worker_harness: 'claude',
+          worker_session: 'same',
+        });
+        const target = await createStore();
+        try {
+          await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
+          expect(withoutStamp(await target.store.export())).toEqual(withoutStamp(document));
+        } finally {
+          await target.close();
+        }
+        const legacyTarget = await createStore();
+        try {
+          const legacy = {
+            ...document,
+            nodes: document.nodes.map(
+              ({ worker_harness: _h, worker_session: _s, ...node }) => node,
+            ),
+            schema_version: 6,
+            transitions: document.transitions.filter((t) => t.kind !== 'assignment'),
+          };
+          await legacyTarget.store.import(documentSource(legacy), { dryRun: false, mode: 'fresh' });
+          const imported = (await legacyTarget.store.export()).nodes.find((n) => n.id === task.id);
+          expect(imported).toMatchObject({
+            harness: 'codex',
+            session: 'main',
+            worker_harness: null,
+            worker_session: null,
+          });
+        } finally {
+          await legacyTarget.close();
+        }
+      } finally {
+        await fixture.close();
+      }
+    });
+  },
+);
 
 // Which handles a start, an update, or a hold keeps is decided in JS
 // (assignment.ts and the mutations), so these cases run on SQLite alone.

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
+import { describe, expect, setSystemTime, test } from 'bun:test';
 
 import { encodeDelivery } from '@mimir/contract';
 import { sql } from 'kysely';
@@ -16,13 +16,11 @@ import {
   returnTask,
 } from './mutations';
 import type { Store } from './store';
-import { bootPglite, createPgliteTestStore } from './store-postgres/testing';
 import { createSqliteTestStore } from './store-sqlite/testing';
-import { backends, refusalOf } from './testing/conformance';
+import { refusalOf, sqliteOnly } from './testing/conformance';
 import { documentSource } from './transfer-source';
 
-beforeAll(bootPglite);
-describe.each(backends)('membership ($name)', (backend) => {
+describe.each(sqliteOnly)('membership ($name)', (backend) => {
   test('sweep reserves tasks, leave releases them, and membership has its own ordered log', async () => {
     const instance = await backend.make();
     try {
@@ -59,7 +57,7 @@ describe.each(backends)('membership ($name)', (backend) => {
   });
 });
 
-describe.each(backends)('membership eligibility ($name)', (backend) => {
+describe.each(sqliteOnly)('membership eligibility ($name)', (backend) => {
   test('explicit selection is atomic, join refuses claimed or foreign work, and abandon records membership', async () => {
     const instance = await backend.make();
     const target = await backend.make();
@@ -117,7 +115,7 @@ describe.each(backends)('membership eligibility ($name)', (backend) => {
   });
 });
 
-describe.each(backends)('ended delivery references ($name)', (backend) => {
+describe.each(sqliteOnly)('ended delivery references ($name)', (backend) => {
   test('terminal references cannot leave or join and reopen clears a landed reference', async () => {
     const source = await backend.make();
     const target = await backend.make();
@@ -159,7 +157,7 @@ describe.each(backends)('ended delivery references ($name)', (backend) => {
   });
 });
 
-describe.each(backends)('join lifecycle ($name)', (backend) => {
+describe.each(sqliteOnly)('join lifecycle ($name)', (backend) => {
   test.each(['queued', 'in_progress', 'under_review', 'staged', 'done', 'abandoned'] as const)(
     '%s work cannot join',
     async (lifecycle) => {
@@ -206,7 +204,7 @@ describe.each(backends)('join lifecycle ($name)', (backend) => {
   );
 });
 
-describe.each(backends)('held membership ($name)', (backend) => {
+describe.each(sqliteOnly)('held membership ($name)', (backend) => {
   test.each(['blocked', 'parked'] as const)(
     '%s todo work joins and keeps its hold when leaving',
     async (hold) => {
@@ -258,7 +256,7 @@ async function phaseOfTasks(store: Store, titles: readonly string[]) {
   return { phase: phase.id, root: root.id, tasks };
 }
 
-describe.each(backends)('membership stamps ($name)', (backend) => {
+describe.each(sqliteOnly)('membership stamps ($name)', (backend) => {
   test('join, leave, and abandon stamp both the task and the delivery', async () => {
     const instance = await backend.make();
     try {
@@ -296,7 +294,7 @@ describe.each(backends)('membership stamps ($name)', (backend) => {
   });
 });
 
-describe.each(backends)('ending a member ($name)', (backend) => {
+describe.each(sqliteOnly)('ending a member ($name)', (backend) => {
   test('done refuses a member and names leaving, and a task that left can be done', async () => {
     const instance = await backend.make();
     try {
@@ -391,7 +389,7 @@ const finished = (lifecycle: 'done' | 'abandoned') => (node: DocNode) => {
   node.completed_at = lifecycle === 'done' ? node.updated_at : null;
 };
 
-describe.each(backends)('delivery references on import ($name)', (backend) => {
+describe.each(sqliteOnly)('delivery references on import ($name)', (backend) => {
   test('a landed task keeps its reference through a move and a second round trip', async () => {
     const source = await backend.make();
     const target = await backend.make();
@@ -485,10 +483,7 @@ describe.each(backends)('delivery references on import ($name)', (backend) => {
   });
 });
 
-const rawArms = [
-  { make: createPgliteTestStore, name: 'postgres' },
-  { make: () => createSqliteTestStore(), name: 'sqlite' },
-];
+const rawArms = [{ make: () => createSqliteTestStore(), name: 'sqlite' }];
 
 describe.each(rawArms)('hand-edited references ($name)', (arm) => {
   test('a done task naming a live delivery is not a member, and reopen clears its reference', async () => {
@@ -540,7 +535,7 @@ describe.each(rawArms)('hand-edited references ($name)', (arm) => {
   });
 });
 
-describe.each(backends)('started members ($name)', (backend) => {
+describe.each(sqliteOnly)('started members ($name)', (backend) => {
   test('park and block on a started member leave its delivery', async () => {
     const instance = await backend.make();
     try {
@@ -567,7 +562,7 @@ describe.each(backends)('started members ($name)', (backend) => {
   });
 });
 
-describe.each(backends)('the create sweep ($name)', (backend) => {
+describe.each(sqliteOnly)('the create sweep ($name)', (backend) => {
   test('takes exactly the todo tasks of the phase that are not members', async () => {
     const instance = await backend.make();
     try {

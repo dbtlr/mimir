@@ -78,9 +78,8 @@ bun run test:pwa       # Chromium lane for every packages/host/e2e suite
 
 `test:host` also runs in CI. It checks the isolated development server and
 needs Docker for the SQLite and Postgres image checks. It uses a temporary volume, an owned Postgres container, and random loopback
-ports, then removes its containers, network, volume, and image. `test:pwa` runs every
-`packages/host/e2e` suite: the PWA update lifecycle across two host builds, plus
-the layout, focus, touch-target, drawer, feed, and list suites. It is a manual
+ports, then removes its containers, network, volume, and image. `test:pwa` runs the
+`packages/host/e2e` browser suites (PWA update lifecycle, push notifications, and server-fn refusals). It is a manual
 browser lane outside `verify`, and CI does not run it, so run every e2e file a
 change could move before the PR. Browser checks need Chromium:
 `bun run --cwd packages/host playwright install chromium`.
@@ -88,11 +87,7 @@ change could move before the PR. Browser checks need Chromium:
 A new store migration also changes the host image checks, and `bun run verify`
 does not run them. `packages/host/scripts/container.integration.test.ts`
 asserts the latest migration's name, read from the migrations registry, in the
-SQLite and Postgres container logs. It also rolls a Postgres store back to
-schema 4 by dropping every table, column, and constraint a later migration
-creates, so the host can apply them again. A constraint that a migration
-replaces stays, because the migration drops it first. Update the rollback with
-each migration, and run `bun run test:host` before pushing.
+SQLite and Postgres container logs. Run `bun run test:host` before pushing.
 
 The real-Postgres lane also pins every migration:
 `packages/core/src/store-postgres/postgres.integration.test.ts` expects the
@@ -116,9 +111,7 @@ backend of every CLI install, and its table rebuilds can lose rows or ids.
 Retiring a Postgres step test gives up two proofs: that the step keeps and
 backfills the rows of an existing Postgres store, and that a constraint the
 step adds refuses a bad value on Postgres. The from-empty test proves that
-every step applies in order, not what each constraint refuses. The container
-rollback above still upgrades an empty Postgres store from schema 4, step by
-step. No test upgrades a Postgres store that holds rows from before the newest
+every step applies in order, not what each constraint refuses. No test upgrades a Postgres store that holds rows from before the newest
 step.
 
 ## Tests that run slow or time out
@@ -320,9 +313,7 @@ only the Engine; `src/app.ts` is the composition root and the only module that
 imports `@mimir/core`, which the lint rule enforces, and `src/main.ts` is the
 entry. The layering `contract ← core ← cli` is enforced by an oxlint rule:
 `@mimir/core` may not import `@mimir/cli`, and the CLI reaches core only through
-its two entries. The parity cases pin each command's output as snapshots in
-`src/parity-pins`; re-record them with `bun run pins:update`. Help pages are
-pinned in `src/help-pages`. `scripts/` holds the release and developer tooling
+its two entries. `scripts/` holds the release and developer tooling
 (changelog compiler, release publisher, docs fixture). `bun run
 build` compiles the binary into `dist/mimir` with `loom build`; the skill's
 `mimir …` invocations are checked against the command graph by the drift guard

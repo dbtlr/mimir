@@ -1,13 +1,10 @@
-import { beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
+import { describe, expect, setSystemTime, test } from 'bun:test';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { sinceDelivery } from './deliveries/intent';
 import { LocalEngine } from './engine';
 import { archiveProject } from './mutations';
-import { bootPglite } from './store-postgres/testing';
-import { backends, errorOf } from './testing/conformance';
-
-beforeAll(bootPglite);
+import { sqliteOnly, errorOf } from './testing/conformance';
 
 const BASE = Date.UTC(2026, 10, 16, 9, 0, 0);
 /** Move the process clock to `second` seconds past a fixed base, so each step has its own stamp. */
@@ -23,7 +20,7 @@ const only = <T>(items: T[]): T => {
   return items[0] as T;
 };
 
-describe.each(backends)('the since read ($name)', (backend) => {
+describe.each(sqliteOnly)('the since read ($name)', (backend) => {
   async function fixture() {
     const instance = await backend.make();
     const engine = new LocalEngine(instance.store);

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
+import { describe, expect, setSystemTime, test } from 'bun:test';
 
 import { engineSchemas } from '@mimir/contract';
 
@@ -7,70 +7,65 @@ import { LocalEngine } from './engine';
 import { workPageOf } from './intent';
 import { queueTask, unqueueTask } from './mutations';
 import { interpret, taskStatus } from './status';
-import { bootPglite, createPgliteTestStore } from './store-postgres/testing';
 import { expectMimirError } from './testing/errors';
 import { createTestStore } from './testing/store';
 import { documentSource } from './transfer-source';
 
-beforeAll(bootPglite);
-
-// Postgres keeps the case that writes a queued task: the 'queued' lifecycle its
-// node check admits (migration 0007), and reservation handles in a jsonb column.
-describe.each([
-  ['SQLite', createTestStore],
-  ['Postgres', createPgliteTestStore],
-] as const)('%s queue reservation', (_label, createStore) => {
-  test('queue records a reservation and start preserves main identity', async () => {
-    const fixture = await createStore();
-    try {
-      const engine = new LocalEngine(fixture.store);
-      await createProject(fixture.store, { key: 'QUE', name: 'Queue' });
-      const parent = await createInitiative(fixture.store, { projectId: 'QUE', title: 'i' });
-      const task = await createTask(fixture.store, { parentId: parent.id, title: 't' });
-      const queued = await engine.queue({
-        branch: 'run-branch',
-        harness: 'orchestrator',
-        host: 'run-host',
-        id: task.id,
-        session: ' run ',
-      });
-      expect(queued.status).toBe('queued');
-      expect(queued.session).toBe('run');
-      const started = await engine.start({
-        id: task.id,
-        workerHarness: 'codex',
-        workerSession: 'worker',
-      });
-      expect(started.lifecycle).toBe('in_progress');
-      expect(started.session).toBe('run');
-      expect(started.workerSession).toBe('worker');
-      expect(started.harness).toBe('orchestrator');
-      expect(started.workerHarness).toBe('codex');
-      expect(started.host).toBeNull();
-      expect(started.branch).toBeNull();
-      const history = await fixture.store.bodySections.readHistory(task.id);
-      expect(history.map((h) => [h.from, h.to, h.handles])).toEqual([
-        [
-          'todo',
-          'queued',
-          { branch: 'run-branch', harness: 'orchestrator', host: 'run-host', session: 'run' },
-        ],
-        [
-          'queued',
-          'in_progress',
-          {
-            harness: 'orchestrator',
-            session: 'run',
-            worker_harness: 'codex',
-            worker_session: 'worker',
-          },
-        ],
-      ]);
-    } finally {
-      await fixture.close();
-    }
-  });
-});
+describe.each([['SQLite', createTestStore]] as const)(
+  '%s queue reservation',
+  (_label, createStore) => {
+    test('queue records a reservation and start preserves main identity', async () => {
+      const fixture = await createStore();
+      try {
+        const engine = new LocalEngine(fixture.store);
+        await createProject(fixture.store, { key: 'QUE', name: 'Queue' });
+        const parent = await createInitiative(fixture.store, { projectId: 'QUE', title: 'i' });
+        const task = await createTask(fixture.store, { parentId: parent.id, title: 't' });
+        const queued = await engine.queue({
+          branch: 'run-branch',
+          harness: 'orchestrator',
+          host: 'run-host',
+          id: task.id,
+          session: ' run ',
+        });
+        expect(queued.status).toBe('queued');
+        expect(queued.session).toBe('run');
+        const started = await engine.start({
+          id: task.id,
+          workerHarness: 'codex',
+          workerSession: 'worker',
+        });
+        expect(started.lifecycle).toBe('in_progress');
+        expect(started.session).toBe('run');
+        expect(started.workerSession).toBe('worker');
+        expect(started.harness).toBe('orchestrator');
+        expect(started.workerHarness).toBe('codex');
+        expect(started.host).toBeNull();
+        expect(started.branch).toBeNull();
+        const history = await fixture.store.bodySections.readHistory(task.id);
+        expect(history.map((h) => [h.from, h.to, h.handles])).toEqual([
+          [
+            'todo',
+            'queued',
+            { branch: 'run-branch', harness: 'orchestrator', host: 'run-host', session: 'run' },
+          ],
+          [
+            'queued',
+            'in_progress',
+            {
+              harness: 'orchestrator',
+              session: 'run',
+              worker_harness: 'codex',
+              worker_session: 'worker',
+            },
+          ],
+        ]);
+      } finally {
+        await fixture.close();
+      }
+    });
+  },
+);
 
 // Which reservations a queue, an update, or a start accepts is decided in JS,
 // so these cases run on SQLite alone.

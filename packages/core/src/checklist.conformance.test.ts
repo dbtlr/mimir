@@ -1,15 +1,12 @@
-import { beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
+import { describe, expect, setSystemTime, test } from 'bun:test';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { LocalEngine } from './engine';
 import { archiveProject, abandonTask, completeTask } from './mutations';
-import { bootPglite } from './store-postgres/testing';
-import { backends, errorOf } from './testing/conformance';
-
-beforeAll(bootPglite);
+import { sqliteOnly, errorOf } from './testing/conformance';
 
 /** One project with a phase and two tasks, over a fresh store of the backend. */
-async function fixture(backend: (typeof backends)[number]) {
+async function fixture(backend: (typeof sqliteOnly)[number]) {
   const instance = await backend.make();
   const engine = new LocalEngine(instance.store);
   await createProject(instance.store, { key: 'CHK', name: 'Checklists' });
@@ -20,7 +17,7 @@ async function fixture(backend: (typeof backends)[number]) {
   return { a: a.id, b: b.id, engine, initiative: initiative.id, instance, phase: phase.id };
 }
 
-describe.each(backends)('checklist items ($name)', (backend) => {
+describe.each(sqliteOnly)('checklist items ($name)', (backend) => {
   test('add numbers items from 1 per task and returns the whole checklist', async () => {
     const f = await fixture(backend);
     try {

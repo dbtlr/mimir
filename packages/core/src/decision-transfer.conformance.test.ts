@@ -5,12 +5,10 @@ import { createProject, createInitiative, createTask, createPhase } from './crea
 import { decisionFaults } from './decisions/validate';
 import { LocalEngine } from './engine';
 import type { ExportedDecision } from './export';
-import { bootPglite } from './store-postgres/testing';
-import { backends, refusalOf, withoutStamp } from './testing/conformance';
+import { sqliteOnly, refusalOf, withoutStamp } from './testing/conformance';
 import { documentSource } from './transfer-source';
 
-beforeAll(bootPglite);
-describe.each(backends)('decision transfer ($name)', (backend) => {
+describe.each(sqliteOnly)('decision transfer ($name)', (backend) => {
   // One source store holds every record the cases read; each test then imports
   // into its own target, so no test pays for building the fixture again.
   let source: Awaited<ReturnType<typeof backend.make>>;

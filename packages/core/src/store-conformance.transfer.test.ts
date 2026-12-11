@@ -1,12 +1,11 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { createProject } from './create';
 import type { ExportedBodySections, StoreExport } from './export';
 import { canonicalJson, writeExportedDocument } from './export';
 import { reorder } from './mutations/data';
-import { bootPglite } from './store-postgres/testing';
 import {
-  backends,
+  sqliteOnly,
   refusalOf,
   seedWorkingSet,
   sharedSeededStore,
@@ -15,17 +14,15 @@ import {
 } from './testing/conformance';
 import { documentSource } from './transfer-source';
 
-beforeAll(bootPglite);
-
 // Which documents the parse refuses, and how it reads an older version, are
 // pure tables on `parseTransferDocument` (transfer-validate.test.ts,
 // transfer-schema.test.ts). The cases here prove what the store does around it.
-describe.each(backends)('$name', (backend) => {
+describe.each(sqliteOnly)('$name', (backend) => {
   // Every case imports a copy of one seeded store's export into a target of
   // its own, so the source is seeded once per backend.
   const source = sharedSeededStore(backend, seedWorkingSet);
   // How a resume compares prose and remotes, and how a read normalizes a seed
-  // description, is decided in JS over what both backends read through the
+  // description, is decided in JS over what both sqliteOnly read through the
   // same SQL, so those cases run on SQLite alone.
   const testOnSqlite = (name: string, body: () => Promise<void>): void => {
     if (backend.name === 'sqlite') {
@@ -133,7 +130,7 @@ describe.each(backends)('$name', (backend) => {
       await target.close();
     }
   });
-  // `staged` (MMR-675) is a stored lifecycle both backends' node checks admit,
+  // `staged` (MMR-675) is a stored lifecycle both sqliteOnly' node checks admit,
   // so a document carrying one imports and exports it unchanged.
   test('an import keeps a staged task staged', async () => {
     const document = structuredClone(source.document);

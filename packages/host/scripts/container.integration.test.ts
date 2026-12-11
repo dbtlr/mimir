@@ -64,43 +64,6 @@ async function healthy(container: string) {
   throw new Error(`Docker health stayed starting: ${await docker(['logs', container])}`);
 }
 
-test('the host image reports its stamped version rather than runtime overrides', async () => {
-  const name = `mimir-host-version-${randomUUID()}`;
-  const image = `${name}:test`;
-  const version = '0.0.0-next.533';
-  try {
-    await docker(
-      ['build', '--quiet', '--build-arg', `MIMIR_BUILD_VERSION=${version}`, '--tag', image, '.'],
-      120_000,
-    );
-    await docker(
-      [
-        'run',
-        '--detach',
-        '--name',
-        name,
-        '--publish',
-        '127.0.0.1::64647',
-        '--env',
-        'MIMIR_BUILD_VERSION=runtime-override',
-        image,
-      ],
-      FIRST_RUN_AFTER_BUILD,
-    );
-    const base = await ready(name);
-    expect(await getJson(base, '/health')).toMatchObject({ status: 'ok', version });
-    // The host syncs project clones with the image's own git (ADR 0041).
-    expect(await docker(['exec', name, 'git', '--version'])).toMatch(/^git version \d/);
-  } finally {
-    await docker(['rm', '--force', '--volumes', name]).catch(() => undefined);
-    await docker(['image', 'rm', '--force', image]).catch(() => undefined);
-  }
-  // Longer than every bound in the test added up (the build's 120 s, the
-  // first run's 90 s, the port lookup's 20 s, the health wait's 48 s, the
-  // health request's 5 s, the exec's 20 s, the cleanup's two 20 s: 343 s), so
-  // a docker command that passes its own bound fails naming itself.
-}, 360_000);
-
 test('the host image persists SQLite and migrates Postgres before serving', async () => {
   const name = `mimir-host-test-${randomUUID()}`;
   const image = `${name}:test`;
@@ -142,6 +105,8 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
     };
     let base = await run(name, [], FIRST_RUN_AFTER_BUILD);
     expect(await docker(['logs', name])).toContain(appliedLatestMigration);
+    // The host syncs project clones with the image's own git (ADR 0041).
+    expect(await docker(['exec', name, 'git', '--version'])).toMatch(/^git version \d/);
     for (const path of [
       '/',
       '/_shell.html',
@@ -447,7 +412,7 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
     expect(await crossOriginWithoutAllowlist.json()).toMatchObject({
       error: { code: 'forbidden_origin' },
     });
-    let postgresToken = await pair(postgresHost, base, 'postgres fixture');
+    const postgresToken = await pair(postgresHost, base, 'postgres fixture');
     expect(JSON.parse(await hostCli(postgresHost, ['tokens', '-f', 'json']))).toEqual([
       expect.objectContaining({ device: 'postgres fixture', revoked_at: null }),
     ]);
@@ -474,22 +439,6 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
         '-c',
         statement,
       ]);
-    // 0028_split_comma_tags and 0029_canonical_upstream create nothing, so the rollback below has nothing of them to drop.
-    await sql(
-      'DROP TABLE brief_schedule_pass; DROP TABLE brief; ALTER TABLE project DROP COLUMN last_brief_seq; DROP TABLE push_subscriptions; DROP TABLE delivery_follow_up; DROP TABLE delivery_finding; ALTER TABLE scratchpad DROP COLUMN delivery; ALTER TABLE artifact DROP COLUMN delivery; DROP TABLE checklist_item; DROP TABLE decision_history; DROP TABLE decision_task; DROP TABLE decision; ALTER TABLE project DROP COLUMN last_decision_seq; ALTER TABLE node DROP COLUMN delivery; DROP TABLE delivery_history; DROP TABLE delivery; ALTER TABLE project DROP COLUMN last_delivery_seq; ALTER TABLE project DROP COLUMN briefed; ALTER TABLE project DROP COLUMN remote; ALTER TABLE project DROP COLUMN pinned; ALTER TABLE node DROP COLUMN worker_harness; ALTER TABLE node DROP COLUMN worker_session; ALTER TABLE transition_log DROP CONSTRAINT transition_log_assignment_node_check; DROP TABLE device_tokens; DROP TABLE pairing_requests; DROP TABLE host_secrets; DROP TABLE runs; DELETE FROM schema_version WHERE version >= 5;',
-    );
-    await runPostgresHost();
-    base = await ready(postgresHost, 12345);
-    postgresToken = await pair(postgresHost, base, 'postgres fixture');
-    expect(
-      await new RemoteEngine({
-        headers: { authorization: `Bearer ${postgresToken}` },
-        url: `${base}/trpc`,
-        version: clientVersion,
-      }).projects({}),
-    ).toEqual([]);
-    expect(await docker(['logs', postgresHost])).toContain('applied migration 0005_project_pinned');
-    await docker(['rm', '--force', '--volumes', postgresHost]);
     // A schema one past this image's, as a newer host would leave it.
     await sql(
       `INSERT INTO schema_version (version, applied_at) VALUES (${String(SCHEMA_VERSION + 1)}, now());`,

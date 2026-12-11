@@ -599,19 +599,21 @@ const refusals: Refusal[] = [
   },
 ];
 
-describe.each(refusals)('$method refuses $label', (entry) => {
-  test('with the same code, message, and hint locally and remotely', async () => {
-    const [a, b] = [await buildFixture(), await buildFixture()];
-    try {
-      const localError = await errorOf(call(a.local, entry.method, entry.input(a.ids)));
-      const remoteError = await errorOf(call(b.remote, entry.method, entry.input(b.ids)));
-      expect(localError.code).toBe(entry.code);
-      expect(remoteError.code).toBe(localError.code);
-      expect(remoteError.message).toBe(localError.message);
-      expect(remoteError.hint).toBe(localError.hint);
-    } finally {
-      await a.close();
-      await b.close();
-    }
+describe('refusals preserve code, message, and hint across the wire', () => {
+  let shared: Fixture;
+  beforeAll(async () => {
+    shared = await buildFixture();
+  });
+  afterAll(async () => {
+    await shared.close();
+  });
+
+  test.each(refusals)('$method refuses $label', async (entry) => {
+    const localError = await errorOf(call(shared.local, entry.method, entry.input(shared.ids)));
+    const remoteError = await errorOf(call(shared.remote, entry.method, entry.input(shared.ids)));
+    expect(localError.code).toBe(entry.code);
+    expect(remoteError.code).toBe(localError.code);
+    expect(remoteError.message).toBe(localError.message);
+    expect(remoteError.hint).toBe(localError.hint);
   });
 });

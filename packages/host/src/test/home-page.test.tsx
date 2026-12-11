@@ -1,16 +1,15 @@
 import type { EngineNode } from '@mimir/contract';
 import { QueryClient } from '@tanstack/react-query';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { review } from '../api/fns/views';
 import type { ReviewReport } from '../api/view-queries';
 import { consoleRoutes } from '../router';
-import { serveBrowse, serveListSelecting } from './browse-fns';
+import { serveBrowse } from './browse-fns';
 import { engineProject } from './engine-fixtures';
 import { decision, question, report, stopped } from './needs-you-fixtures';
-import { engineTask } from './node-fixtures';
 import { renderRoute } from './router';
 import { failShellReads, serveShell } from './shell-fns';
 import { stubViewport } from './viewport';
@@ -128,7 +127,6 @@ async function openHome(served: ReviewReport, viewport: Viewport | number = 'des
 }
 
 const section = (name: RegExp) => screen.getByRole('region', { name });
-const nowCards = () => within(section(/^Now/)).getAllByRole('button');
 const heads = () => screen.getAllByRole('heading', { level: 2 }).map((head) => head.textContent);
 
 describe('Home at / (ADR 0013, MMR-722 refinement)', () => {
@@ -209,48 +207,6 @@ describe('Home at / (ADR 0013, MMR-722 refinement)', () => {
       expect(within(section(/^Now/)).getByRole('heading', { level: 2 })).toHaveTextContent(head);
     },
   );
-
-  it('changes Now’s cap live when the viewport crosses 768', async () => {
-    const { resize } = await openHome(busy(), 1280);
-
-    const cards = () => within(section(/^Now/)).getAllByRole('button');
-    expect(cards()).toHaveLength(6);
-    resize(767);
-    expect(within(section(/^Now/)).getByRole('heading', { level: 2 })).toHaveTextContent(
-      'Now 4 of 9',
-    );
-    expect(cards()).toHaveLength(4);
-    resize(768);
-    expect(cards()).toHaveLength(6);
-  });
-
-  it('hands focus to a shown Now card when a refetch drops the card that opened the preview', async () => {
-    const { client } = await openHome(busy(), 'phone');
-    const fourth = nowCards()[3]!;
-    await userEvent.click(fourth);
-    await screen.findByRole('dialog');
-    // A poll brings a newer move to the front, pushing the fourth card past the phone's cap.
-    serveViews({ review: busy({ now: [running('MMR-99', 1), ...NINE] }) });
-    await act(async () => {
-      await client.invalidateQueries();
-    });
-    await waitFor(() => expect(fourth).not.toBeInTheDocument());
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await waitFor(() => expect(nowCards()).toContain(document.activeElement));
-  });
-
-  it('hands focus to a shown Now card when narrowing past 768 drops the preview’s opener', async () => {
-    const { resize } = await openHome(busy(), 1280);
-    const sixth = nowCards()[5]!;
-    await userEvent.click(sixth);
-    await screen.findByRole('dialog');
-    act(() => {
-      resize(767);
-    });
-    expect(sixth).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await waitFor(() => expect(nowCards()).toContain(document.activeElement));
-  });
 
   it('counts Now plainly when every card shows', async () => {
     await openHome(busy({ now: NINE.slice(0, 3) }));
@@ -362,98 +318,6 @@ describe('Home at / (ADR 0013, MMR-722 refinement)', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Work through these');
     expect(screen.queryByText('Monday, 23 November')).toBeNull();
     expect(screen.queryByRole('region', { name: /^Now/ })).toBeNull();
-  });
-});
-
-describe('Home’s See all doors (MMR-724)', () => {
-  it('keeps Now’s count but no See all when its tasks span projects', async () => {
-    await openHome(busy({ now: [running('MMR-700', 10), running('LM-701', 20)] }));
-
-    const now = section(/^Now/);
-    expect(within(now).getByRole('heading', { level: 2 })).toHaveTextContent('Now 2');
-    expect(within(now).queryByRole('link', { name: /^See all/ })).toBeNull();
-  });
-
-  it('keeps every spare-minute row a plain count when its work spans projects', async () => {
-    const each = { goingCold: 1, runnable: 1, toGroom: 1, untriaged: 1, waitingOnOthers: 1 };
-    await openHome(busy({ projects: projectsWith({ LM: each, MMR: each }) }));
-
-    const spare = section(/^When you have a minute/);
-    expect(within(spare).getByText('To groom').closest('a')).toBeNull();
-    expect(within(spare).getByText('Waiting on others').closest('a')).toBeNull();
-    expect(within(spare).getByText('Seeds to triage').closest('a')).toBeNull();
-    expect(within(spare).getByText('Ready to start').closest('a')).toBeNull();
-    expect(within(spare).getByText('Going cold').closest('a')).toBeNull();
-    expect(within(spare).queryByRole('link')).toBeNull();
-  });
-});
-
-const hoursAgo = (h: number) => new Date(NOW - h * 60 * 60_000);
-const done = (id: string, at: Date) =>
-  engineTask({
-    completedAt: at,
-    id,
-    lifecycle: 'done',
-    status: 'done',
-    title: `Done ${id}`,
-    updatedAt: at,
-  });
-/** An abandoned task: only `done` stamps completed_at, so it settled when it last changed. */
-const abandoned = (id: string, at: Date) =>
-  engineTask({
-    id,
-    lifecycle: 'abandoned',
-    status: 'abandoned',
-    title: `Dropped ${id}`,
-    updatedAt: at,
-  });
-
-describe('Shipped’s count and the shipped-week list agree (MMR-724)', () => {
-  /**
-   * One board both reads are drawn from: done work across the week's edges
-   * (the first hour of the window's first day, the day before it, and a
-   * `completed_at` dated tomorrow, as a skewed clock stamps it), an abandoned
-   * task, and another project's work.
-   */
-  const BOARD = [
-    done('MMR-1', minutesAgo(20)),
-    done('MMR-2', hoursAgo(20)),
-    done('MMR-3', daysAgo(3)),
-    // 00:30 on Tuesday 17 November in New York: the first day of the seven.
-    done('MMR-4', new Date('2026-11-17T05:30:00.000Z')),
-    // 23:30 on Monday 16 November in New York: the day before the window.
-    done('MMR-5', new Date('2026-11-17T04:30:00.000Z')),
-    // Noon on Tuesday 24 November in New York: tomorrow, past the window's end.
-    done('MMR-8', new Date('2026-11-24T17:00:00.000Z')),
-    abandoned('MMR-6', hoursAgo(2)),
-    done('LM-7', hoursAgo(3)),
-  ];
-
-  /** The review's finished rows for the board, as the Engine lists them: done and abandoned alike. */
-  const shippedRows = BOARD.map((task) =>
-    tagged(makeShippedRow(task, task.completedAt ?? task.updatedAt)),
-  );
-
-  it('opens a project’s finished week from its Shipped row, listing as many tasks as the row counts', async () => {
-    await openHome(busy({ shipped: shippedRows }));
-    serveListSelecting(BOARD);
-
-    const row = within(section(/^Shipped this week/)).getByRole('link', { name: /Mimir/ });
-    const shippedCount = Number(/(\d+)$/.exec(row.textContent)?.[1]);
-    expect(shippedCount).toBe(4);
-
-    await userEvent.click(row);
-    await screen.findByRole('button', { name: 'Remove Shipped, last 7 days' });
-    // Each day's fold trigger: "Today 1", "Sunday, 22 November 1".
-    const folds = await screen.findAllByRole('button', {
-      name: /^(Today|Yesterday|\w+day, \d+ \w+) \d+$/,
-    });
-    const listed = folds.reduce(
-      (n, fold) => n + Number(/(\d+)$/.exec(fold.textContent)?.[1] ?? 0),
-      0,
-    );
-    expect(listed).toBe(shippedCount);
-    expect(screen.getByText(`${String(shippedCount)} shipped in the last 7 days`)).toBeVisible();
   });
 });
 

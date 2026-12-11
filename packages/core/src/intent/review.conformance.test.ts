@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, expect, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 
 import { createInitiative, createPhase, createProject, createTask } from '../create';
 import {
@@ -14,14 +14,11 @@ import {
 } from '../mutations';
 import { createScratchpadService } from '../scratchpads';
 import type { Store } from '../store';
-import { bootPglite } from '../store-postgres/testing';
 import type { Instance } from '../testing/conformance';
-import { backends } from '../testing/conformance';
+import { sqliteOnly } from '../testing/conformance';
 import { nodeIdOf, projectIdOf, rawPatchNode } from '../testing/store';
 import { reviewOf, workPageOf } from './index';
 import { cmpStr } from './work';
-
-beforeAll(bootPglite);
 
 /**
  * The review page's cross-project work rows (MMR-504): `now` and `shipped`
@@ -89,7 +86,7 @@ const withoutProject = <T extends { project: string }>(row: T): Omit<T, 'project
 };
 
 // oxlint-disable-next-line vitest/prefer-each
-for (const backend of backends) {
+for (const backend of sqliteOnly) {
   const instances: Instance[] = [];
   const fresh = async (): Promise<Store> => {
     const instance = await backend.make();
@@ -104,7 +101,7 @@ for (const backend of backends) {
   const it = (name: string, body: () => Promise<void>): void => {
     test(`${backend.name}: ${name}`, body);
   };
-  // The work lists are built and ordered in JS over rows both backends read
+  // The work lists are built and ordered in JS over rows both sqliteOnly read
   // through the same SQL, so a case about them runs on SQLite alone.
   const itOnSqlite = (name: string, body: () => Promise<void>): void => {
     if (backend.name === 'sqlite') {

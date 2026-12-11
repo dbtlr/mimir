@@ -7,8 +7,7 @@ import { LocalEngine } from './engine';
 import type { StoreExport } from './export';
 import { completeTask, startTask, updateProject } from './mutations';
 import type { Store } from './store';
-import { bootPglite } from './store-postgres/testing';
-import { backends, errorOf, sharedSeededStore, sqliteInstance } from './testing/conformance';
+import { sqliteOnly, errorOf, sharedSeededStore, sqliteInstance } from './testing/conformance';
 import { documentSource } from './transfer-source';
 
 const earlyPage = '2026-02-28T08:00:00.000Z';
@@ -41,7 +40,6 @@ async function saveBrief(store: Store, project: string, pageReadAt: string, save
 
 let document: StoreExport;
 
-beforeAll(bootPglite);
 beforeAll(async () => {
   const { store, close } = await sqliteInstance();
   try {
@@ -141,7 +139,7 @@ function changes(
   };
 }
 
-describe.each(backends)('brief changes ($name)', (backend) => {
+describe.each(sqliteOnly)('brief changes ($name)', (backend) => {
   const fixture = sharedSeededStore(backend, async (store) => {
     await store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
   });

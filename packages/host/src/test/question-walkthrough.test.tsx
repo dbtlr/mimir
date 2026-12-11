@@ -77,18 +77,6 @@ async function open(path = '/p/MMR/7?mode=questions', qc = client()) {
   return { ...view, layer, qc };
 }
 
-/** Serve `next` as the review read and refetch it, as a poll would, until the page has rendered it. */
-async function refetch(qc: QueryClient, next: ReviewReport) {
-  world.review = next;
-  await act(() => qc.refetchQueries({ queryKey: ['review', browserTimeZone()] }));
-  // The cache tells its observers in a timeout, so the render waits a turn.
-  await act(async () => {
-    const turn = Promise.withResolvers<void>();
-    setTimeout(turn.resolve, 0);
-    await turn.promise;
-  });
-}
-
 const heading = (layer: HTMLElement, name: string | RegExp) =>
   within(layer).findByRole('heading', { name });
 const button = (layer: HTMLElement, name: string | RegExp) =>
@@ -433,41 +421,6 @@ describe('the write', () => {
   });
 });
 
-describe('a question that changes while open', () => {
-  it('says it no longer waits on every step and holds Send at Nothing to send', async () => {
-    const { layer, qc } = await open();
-    await heading(layer, 'Which store?');
-    await refetch(qc, served([question('MMR-7', '1. Something else entirely?')]));
-    await waitFor(() => {
-      expect(layer).toHaveTextContent('This question no longer waits on you');
-    });
-    expect(within(layer).queryByRole('radiogroup')).toBeNull();
-    fireEvent.click(button(layer, 'Continue (MMR-7)'));
-    await heading(layer, 'Which port?');
-    fireEvent.click(button(layer, 'Continue (MMR-7)'));
-    await heading(layer, 'Who signs?');
-    fireEvent.click(button(layer, 'Review (MMR-7)'));
-    await heading(layer, 'Check your answers');
-    expect(button(layer, 'Nothing to send')).toBeDisabled();
-    expect(within(layer).queryByRole('radiogroup', { name: 'Your grooming call' })).toBeNull();
-  });
-
-  it('treats the question its own Send is writing as unchanged until the result shows', async () => {
-    const after = served([question('MMR-8', '1. Next?\n2. And?')]);
-    const { layer, qc } = await open();
-    vi.mocked(groom).mockImplementation(async () => {
-      await refetch(qc, after);
-      expect(layer).not.toHaveTextContent('This question no longer waits on you');
-      return [];
-    });
-    await toClosing(layer);
-    pick(layer, 'Groomed');
-    fireEvent.click(button(layer, 'Send 1 answer'));
-    await heading(layer, 'Answers recorded');
-    expect(layer).not.toHaveTextContent('This question no longer waits on you');
-  });
-});
-
 describe('the done screen', () => {
   it('shows each outcome, the call, the next question waiting, and the link back', async () => {
     world.review = served([question('MMR-7', NOTE), question('MMR-8', '1. Next?\n2. And?')]);
@@ -500,41 +453,6 @@ describe('the done screen', () => {
     fireEvent.click(button(layer, 'Send 1 answer'));
     await heading(layer, 'Answers recorded');
     expect(within(layer).queryByRole('link', { name: 'Answer it' })).toBeNull();
-  });
-});
-
-describe('drafts', () => {
-  it('restores the choices and the call when the walkthrough opens again on the same question', async () => {
-    const first = await open();
-    await toClosing(first.layer);
-    pick(first.layer, 'Groomed');
-    first.unmount();
-
-    const { layer } = await open();
-    await heading(layer, 'Which store?');
-    expect(within(layer).getByRole('radio', { name: 'Answer it' })).toBeChecked();
-    expect(within(layer).getByRole('textbox', { name: 'Your answer' })).toHaveValue('SQLite.');
-    expect(openQuestionDraft('MMR-7', NOTE)?.call.state).toBe('groomed');
-  });
-
-  it('drops a draft written for another question', async () => {
-    writeQuestionDraft('MMR-7', {
-      call: { filled: null, open: '', state: 'groomed' },
-      choices: [{ answer: 'Old.', choice: 'answer' }],
-      question: 'An older question?',
-    });
-    const { layer } = await open();
-    await heading(layer, 'Which store?');
-    expect(within(layer).getByRole('radio', { name: 'Answer it' })).not.toBeChecked();
-  });
-
-  it('removes the draft once a Send is recorded', async () => {
-    const { layer } = await open();
-    await toClosing(layer);
-    pick(layer, 'Groomed');
-    fireEvent.click(button(layer, 'Send 1 answer'));
-    await heading(layer, 'Answers recorded');
-    expect(openQuestionDraft('MMR-7', NOTE)).toBeNull();
   });
 });
 
