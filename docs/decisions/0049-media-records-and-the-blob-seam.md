@@ -55,8 +55,10 @@ adds its duration, where its container states one.
   from the bytes it receives rather than trusting the caller. Only the
   removed time is written later, once.
 - **The record is permanent and its bytes are removable.** A media record is
-  never deleted. `media remove` deletes its bytes and sets its removed time.
-  Embeds of removed media still resolve, and render as removed.
+  never deleted. `media remove` sets its removed time, then deletes its
+  bytes, so a failed delete leaves bytes no live record names rather than a
+  live record without bytes. Embeds of removed media still resolve, and
+  render as removed.
 - **The host stores what it is given.** It never transforms an upload. A
   later rendition, such as a transcode or a thumbnail, sits beside the
   original and never replaces it, so the original stays the record and
@@ -103,8 +105,9 @@ A node never moves to another project, so a link never crosses projects.
 
 ### Bytes live behind a blob seam
 
-The **blob seam** has four operations: put a stream under a key, read a key
-whole or by byte range, test whether a key exists, and delete a key. It has
+The **blob seam** has five operations: put a stream under a key, read a key
+whole or by byte range, test whether a key exists, delete a key, and list the
+keys under a prefix, so a check can find bytes no record names. It has
 two drivers, a directory and an S3-compatible bucket, and both pass one
 conformance suite.
 
@@ -194,6 +197,13 @@ in a directory in its data directory.
 
 An embed renders in one of four states: shown inline, removed, bytes
 missing, or media off on this host.
+
+### Media follows its project's archive
+
+Media belongs to its project, so ADR 0015's archive covers it as it covers
+the project's artifacts. An archived project's media drops out of every
+default read, its bytes are not served, and every media write against it is
+refused until the project is unarchived.
 
 ## Why
 
