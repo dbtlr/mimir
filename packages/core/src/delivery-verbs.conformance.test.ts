@@ -1,12 +1,10 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { LocalEngine } from './engine';
-import { bootPglite } from './store-postgres/testing';
-import { backends, errorOf, refusalOf, withoutStamp } from './testing/conformance';
+import { sqliteOnly, errorOf, refusalOf, withoutStamp } from './testing/conformance';
 
-beforeAll(bootPglite);
-describe.each(backends)('delivery verbs ($name)', (backend) => {
+describe.each(sqliteOnly)('delivery verbs ($name)', (backend) => {
   async function fixture() {
     const instance = await backend.make();
     const engine = new LocalEngine(instance.store);

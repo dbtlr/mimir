@@ -90,11 +90,14 @@ export async function sqliteInstance(): Promise<Instance> {
   return { close: () => test_.close(), store: test_.store };
 }
 
-/** The backend table every conformance suite loops over. One row per backend. */
+/** The backend table every dual-backend conformance suite loops over. One row per backend. */
 export const backends: Backend[] = [
   { make: postgresInstance, name: 'postgres' },
   { make: sqliteInstance, name: 'sqlite' },
 ];
+
+/** SQLite-only backend table for store suites whose rules do not depend on SQL dialect. */
+export const sqliteOnly: Backend[] = [{ make: sqliteInstance, name: 'sqlite' }];
 
 /** A seeded store the cases of one scope share, and the document it exported once seeded. */
 export type SharedStore = {

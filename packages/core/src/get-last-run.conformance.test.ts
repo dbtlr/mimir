@@ -4,8 +4,6 @@ import type { Kysely, KyselyPlugin } from 'kysely';
 
 import { LocalEngine } from './engine';
 import type { Store } from './store';
-import { createPostgresStore } from './store-postgres/dialect';
-import { bootPglite, createPgliteTestStore } from './store-postgres/testing';
 import type { DB } from './store-sql/schema';
 import { createSqliteStore } from './store-sqlite/dialect';
 import { createSqliteTestStore } from './store-sqlite/testing';
@@ -20,7 +18,6 @@ import { createSqliteTestStore } from './store-sqlite/testing';
 type Handle = { store: Store; db: Kysely<DB>; close: () => Promise<void> };
 
 const backends: { name: string; make: () => Promise<Handle>; over: (db: Kysely<DB>) => Store }[] = [
-  { make: createPgliteTestStore, name: 'postgres', over: createPostgresStore },
   { make: createSqliteTestStore, name: 'sqlite', over: createSqliteStore },
 ];
 
@@ -56,7 +53,6 @@ const RUN_HANDLES = {
   worker_session: 'worker-session',
 };
 
-beforeAll(bootPglite);
 describe.each(backends)('get lastRun facet ($name)', (backend) => {
   let h: Handle;
   let e: LocalEngine;

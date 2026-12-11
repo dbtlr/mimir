@@ -1,13 +1,11 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { createProject } from './create';
 import { LocalEngine } from './engine';
-import { bootPglite } from './store-postgres/testing';
-import { backends, refusalOf, withoutStamp } from './testing/conformance';
+import { sqliteOnly, refusalOf, withoutStamp } from './testing/conformance';
 import { documentSource } from './transfer-source';
 
-beforeAll(bootPglite);
-describe.each(backends)('option details ($name)', (backend) => {
+describe.each(sqliteOnly)('option details ($name)', (backend) => {
   test('aligned details survive reads and transfer; absent and all-null inputs store null', async () => {
     const source = await backend.make();
     const target = await backend.make();

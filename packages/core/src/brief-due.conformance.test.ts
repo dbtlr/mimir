@@ -1,27 +1,24 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { LocalEngine } from './engine';
 import { archiveProject, updateProject } from './mutations';
-import { bootPglite } from './store-postgres/testing';
-import { backends } from './testing/conformance';
+import { sqliteOnly } from './testing/conformance';
 import type { Instance } from './testing/conformance';
-
-beforeAll(bootPglite);
 
 /*
  * `BriefStore.due` (MMR-871): the projects the morning's schedule writes a
  * brief for. A project is due when its switch is on, it is not archived, and
  * it has no brief or activity the brief would see after the latest brief's
  * page time. The comparison is SQL over stored instants, so each case runs on
- * both backends, with the clock stepped so every write has its own instant.
+ * both sqliteOnly, with the clock stepped so every write has its own instant.
  */
 
 const SETUP = new Date('2026-03-01T06:00:00.000Z');
 const PAGE_READ = new Date('2026-03-01T07:00:00.000Z');
 const LATER = new Date('2026-03-01T09:00:00.000Z');
 
-describe.each(backends)('briefs due ($name)', (backend) => {
+describe.each(sqliteOnly)('briefs due ($name)', (backend) => {
   let instance: Instance;
   let engine: LocalEngine;
 

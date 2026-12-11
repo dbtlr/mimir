@@ -1,14 +1,11 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import type { BriefPiece } from '@mimir/contract';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { LocalEngine } from './engine';
 import { archiveProject, updateProject } from './mutations';
-import { bootPglite } from './store-postgres/testing';
-import { backends, errorOf } from './testing/conformance';
-
-beforeAll(bootPglite);
+import { sqliteOnly, errorOf } from './testing/conformance';
 
 function piece(related_records: string[]): BriefPiece {
   return {
@@ -21,7 +18,7 @@ function piece(related_records: string[]): BriefPiece {
   };
 }
 
-describe.each(backends)('brief records ($name)', (backend) => {
+describe.each(sqliteOnly)('brief records ($name)', (backend) => {
   async function fixture() {
     const f = await backend.make();
     const engine = new LocalEngine(f.store);

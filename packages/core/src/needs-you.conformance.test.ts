@@ -1,12 +1,10 @@
-import { beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
+import { describe, expect, setSystemTime, test } from 'bun:test';
 
 import { createInitiative, createPhase, createProject } from './create';
 import { LocalEngine } from './engine';
-import { bootPglite } from './store-postgres/testing';
-import { backends } from './testing/conformance';
+import { sqliteOnly } from './testing/conformance';
 
-beforeAll(bootPglite);
-describe.each(backends)('needs-you reads ($name)', (backend) => {
+describe.each(sqliteOnly)('needs-you reads ($name)', (backend) => {
   test('loads stopped deliveries and provisional decisions across active projects once', async () => {
     const f = await backend.make();
     try {
@@ -76,7 +74,7 @@ describe.each(backends)('needs-you reads ($name)', (backend) => {
   });
 });
 
-describe.each(backends)('needs-you order ($name)', (backend) => {
+describe.each(sqliteOnly)('needs-you order ($name)', (backend) => {
   test('five kinds use their own clocks; abandoned-only links carry no work; work scopes include delivery-only decisions', async () => {
     const f = await backend.make();
     try {

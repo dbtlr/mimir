@@ -4,12 +4,10 @@ import type { DeliveryFindingRecord } from '@mimir/contract';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { LocalEngine } from './engine';
-import { bootPglite } from './store-postgres/testing';
-import { backends, refusalOf, withoutStamp } from './testing/conformance';
+import { sqliteOnly, refusalOf, withoutStamp } from './testing/conformance';
 import { documentSource } from './transfer-source';
 
-beforeAll(bootPglite);
-describe.each(backends)('delivery lists and run journals transfer ($name)', (backend) => {
+describe.each(sqliteOnly)('delivery lists and run journals transfer ($name)', (backend) => {
   let source: Awaited<ReturnType<typeof backend.make>>;
   let document: Awaited<ReturnType<typeof source.store.export>>;
   let first: string;

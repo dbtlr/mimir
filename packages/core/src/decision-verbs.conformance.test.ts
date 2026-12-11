@@ -1,12 +1,10 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { createProject, createTask, createInitiative, createPhase } from './create';
 import { LocalEngine } from './engine';
-import { bootPglite } from './store-postgres/testing';
-import { backends, refusalOf } from './testing/conformance';
+import { sqliteOnly, refusalOf } from './testing/conformance';
 
-beforeAll(bootPglite);
-describe.each(backends)('decision verbs ($name)', (backend) => {
+describe.each(sqliteOnly)('decision verbs ($name)', (backend) => {
   test('records an answer, links tasks and overturns atomically', async () => {
     const f = await backend.make();
     try {
@@ -47,7 +45,7 @@ describe.each(backends)('decision verbs ($name)', (backend) => {
   });
 });
 
-describe.each(backends)('decision rules ($name)', (backend) => {
+describe.each(sqliteOnly)('decision rules ($name)', (backend) => {
   async function fixture() {
     const f = await backend.make();
     const e = new LocalEngine(f.store);

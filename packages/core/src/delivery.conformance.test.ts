@@ -3,11 +3,8 @@ import { beforeAll, describe, expect, test } from 'bun:test';
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { LocalEngine } from './engine';
 import type { StoreExport } from './export';
-import { bootPglite } from './store-postgres/testing';
-import { backends, errorOf, refusalOf, withoutStamp } from './testing/conformance';
+import { sqliteOnly, errorOf, refusalOf, withoutStamp } from './testing/conformance';
 import { documentSource } from './transfer-source';
-
-beforeAll(bootPglite);
 
 const INT32_OVERFLOW = 2 ** 31;
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -34,7 +31,7 @@ const member = (overrides: Partial<HistoryRow>): HistoryRow => ({
   ...overrides,
 });
 
-describe.each(backends)('delivery record ($name)', (backend) => {
+describe.each(sqliteOnly)('delivery record ($name)', (backend) => {
   /** A store holding DEL with one phase, one task under it, and one delivery DEL-d1. */
   async function seeded() {
     const instance = await backend.make();

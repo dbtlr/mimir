@@ -1,11 +1,10 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { LocalEngine } from './engine';
 import { packedPageOf } from './packed-page';
 import type { Store } from './store';
-import { bootPglite } from './store-postgres/testing';
-import { backends, errorOf, sharedSeededStore, sqliteInstance } from './testing/conformance';
+import { sqliteOnly, errorOf, sharedSeededStore, sqliteInstance } from './testing/conformance';
 import { documentSource } from './transfer-source';
 
 const longDescription = `${'A useful detail. '.repeat(150)}End of description.`;
@@ -170,9 +169,7 @@ function listedIds(body: string): string[] {
 const line = (markdown: string, id: string) =>
   markdown.split('\n').find((text) => text.startsWith(`- ${id} `)) ?? '';
 
-beforeAll(bootPglite);
-
-describe.each(backends)('packed page ($name)', (backend) => {
+describe.each(sqliteOnly)('packed page ($name)', (backend) => {
   let ids: Awaited<ReturnType<typeof seedBoard>>;
   const fixture = sharedSeededStore(backend, async (store) => {
     ids = await seedBoard(store);

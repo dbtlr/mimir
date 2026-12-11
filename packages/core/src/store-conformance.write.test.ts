@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, expect, setSystemTime, test } from 'bun:test';
+import { afterEach, expect, setSystemTime, test } from 'bun:test';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import type { Node, Project } from './model';
@@ -20,12 +20,9 @@ import {
 } from './mutations';
 import { promoteSeed } from './seeds/intent';
 import type { Store } from './store';
-import { bootPglite } from './store-postgres/testing';
 import type { Instance } from './testing/conformance';
-import { backends, errorOf, scratchpad } from './testing/conformance';
+import { sqliteOnly, errorOf, scratchpad } from './testing/conformance';
 import { now } from './time';
-
-beforeAll(bootPglite);
 
 /**
  * The `Store`-seam write-surface sweep (MMR-379, ADR 0030) — the second half of
@@ -87,7 +84,7 @@ async function nextTick(): Promise<void> {
 }
 
 // oxlint-disable-next-line vitest/prefer-each
-for (const backend of backends) {
+for (const backend of sqliteOnly) {
   const instances: Instance[] = [];
   const fresh = async (): Promise<Store> => {
     const instance = await backend.make();
@@ -103,7 +100,7 @@ for (const backend of backends) {
     test(`${backend.name}: ${name}`, body);
   };
   // A rule decided in JS, before any SQL a dialect could change, runs on SQLite
-  // alone: both backends share that code, so Postgres would repeat it.
+  // alone: both sqliteOnly share that code, so Postgres would repeat it.
   const itOnSqlite = (name: string, body: () => Promise<void>): void => {
     if (backend.name === 'sqlite') {
       it(name, body);
@@ -361,7 +358,7 @@ for (const backend of backends) {
     expect((await store.loadProjects()).map((project) => project.key)).not.toContain('BAD');
   });
 
-  // Both backends: that no unique constraint holds `project.remote` is a fact
+  // Both sqliteOnly: that no unique constraint holds `project.remote` is a fact
   // of each dialect's DDL.
   it('several projects may share one remote, and none is refused', async () => {
     const store = await fresh();

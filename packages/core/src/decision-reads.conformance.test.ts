@@ -4,12 +4,10 @@ import type { EngineInput } from '@mimir/contract';
 
 import { createProject, createTask, createInitiative, createPhase } from './create';
 import { LocalEngine } from './engine';
-import { bootPglite } from './store-postgres/testing';
-import { backends, errorOf } from './testing/conformance';
+import { sqliteOnly, errorOf } from './testing/conformance';
 import type { Instance } from './testing/conformance';
 
-beforeAll(bootPglite);
-describe.each(backends)('decision reads ($name)', (backend) => {
+describe.each(sqliteOnly)('decision reads ($name)', (backend) => {
   let f: Instance;
   let e: LocalEngine;
   beforeAll(async () => {

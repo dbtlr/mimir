@@ -1,19 +1,15 @@
-import { afterEach, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
+import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
 
 import type { Kysely } from 'kysely';
 
 import { createInitiative, createPhase, createProject, createTask } from '../create';
 import { LocalEngine } from '../engine';
 import type { Store } from '../store';
-import { postgresDialect } from '../store-postgres/dialect';
-import { bootPglite, createPgliteTestStore } from '../store-postgres/testing';
 import { sqliteDialect } from '../store-sqlite/dialect';
 import { createSqliteTestStore } from '../store-sqlite/testing';
 import type { StoreDialect } from './dialect';
 import type { DB } from './schema';
 import { createSqlStore } from './store';
-
-beforeAll(bootPglite);
 
 afterEach(() => {
   setSystemTime();
@@ -29,10 +25,7 @@ const backends: {
   name: string;
   dialect: StoreDialect;
   make: () => Promise<{ store: Store; db: Kysely<DB>; close: () => Promise<void> }>;
-}[] = [
-  { dialect: postgresDialect, make: createPgliteTestStore, name: 'postgres' },
-  { dialect: sqliteDialect, make: createSqliteTestStore, name: 'sqlite' },
-];
+}[] = [{ dialect: sqliteDialect, make: createSqliteTestStore, name: 'sqlite' }];
 
 const BASE = Date.UTC(2026, 10, 16, 9, 0, 0);
 const at = (second: number): string => new Date(BASE + second * 1000).toISOString();

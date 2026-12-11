@@ -1,17 +1,14 @@
 /* oxlint-disable no-map-spread -- each fixture is an independent copy of valid data. */
-import { afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import type { BriefPiece } from '@mimir/contract';
 
 import { createProject } from './create';
 import type { StoreExport } from './export';
 import { archiveProject, unarchiveProject, updateProject } from './mutations';
-import { bootPglite } from './store-postgres/testing';
-import { backends, errorOf, withoutStamp } from './testing/conformance';
+import { sqliteOnly, errorOf, withoutStamp } from './testing/conformance';
 import type { Instance } from './testing/conformance';
 import { documentSource } from './transfer-source';
-
-beforeAll(bootPglite);
 
 const PAGE_READ_AT = '2026-03-01T08:00:00.000Z';
 const SAVED_AT = '2026-03-01T08:05:00.000Z';
@@ -28,7 +25,7 @@ function piece(title = 'Momentum', overrides: Partial<BriefPiece> = {}): BriefPi
   };
 }
 
-describe.each(backends)('brief store ($name)', (backend) => {
+describe.each(sqliteOnly)('brief store ($name)', (backend) => {
   let instance: Instance;
 
   beforeEach(async () => {

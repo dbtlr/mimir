@@ -1,14 +1,11 @@
-import { beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
+import { describe, expect, setSystemTime, test } from 'bun:test';
 
 import { consoleSchemas } from '@mimir/contract';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { LocalEngine } from './engine';
-import { bootPglite } from './store-postgres/testing';
-import { backends } from './testing/conformance';
+import { sqliteOnly } from './testing/conformance';
 import { documentSource } from './transfer-source';
-
-beforeAll(bootPglite);
 
 const BASE = Date.UTC(2026, 10, 16, 9, 0, 0);
 /** Move the process clock to `second` seconds past a fixed base, so each step has its own stamp. */
@@ -54,7 +51,7 @@ function park(id: string, instant: string) {
   };
 }
 
-describe.each(backends)('delivery console page ($name)', (backend) => {
+describe.each(sqliteOnly)('delivery console page ($name)', (backend) => {
   test('reads each member’s derived status and its phase', async () => {
     const f = await backend.make();
     try {

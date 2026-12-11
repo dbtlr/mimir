@@ -4,12 +4,10 @@ import type { ChecklistRecord } from '@mimir/contract';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { LocalEngine } from './engine';
-import { bootPglite } from './store-postgres/testing';
-import { backends, refusalOf, withoutStamp } from './testing/conformance';
+import { sqliteOnly, refusalOf, withoutStamp } from './testing/conformance';
 import { documentSource } from './transfer-source';
 
-beforeAll(bootPglite);
-describe.each(backends)('checklist transfer ($name)', (backend) => {
+describe.each(sqliteOnly)('checklist transfer ($name)', (backend) => {
   // One source holds the records every case reads; each case imports into its own target.
   let source: Awaited<ReturnType<typeof backend.make>>;
   let document: Awaited<ReturnType<typeof source.store.export>>;

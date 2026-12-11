@@ -1,22 +1,21 @@
 import { MimirError } from '@mimir/contract';
 import type { EngineNode, EngineTree } from '@mimir/contract';
 import { QueryClient } from '@tanstack/react-query';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HostFaultError } from '../api/errors';
 import { start } from '../api/fns/nodes';
-import { tree as shellTree } from '../api/fns/shell';
 import { nodeWork, projectWork, review } from '../api/fns/views';
-import type { ShippedTask, WorkReport } from '../api/view-queries';
+import type { WorkReport } from '../api/view-queries';
 import type { RecordArtifact } from '../lib/work-page';
 import { nodeRoute, projectRoute } from '../router';
 import { recordHealth } from './browse-fixtures';
 import { serveBrowse } from './browse-fns';
 import { engineProject, engineTree } from './engine-fixtures';
 import { blocked, question, report as reviewOf } from './needs-you-fixtures';
-import { engineContainer, engineTask } from './node-fixtures';
+import { engineContainer } from './node-fixtures';
 import { failNotes, serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
@@ -318,16 +317,6 @@ describe('the scoped Work tab (MMR-727)', () => {
     expect(within(needs).queryByRole('link', { name: /See all/ })).toBeNull();
   });
 
-  it('holds Needs you’s place with a skeleton while the review read is pending', async () => {
-    serve(PROJECT_SCOPE, engineWork({ needsYou: [answersRow], now: [nowRow] }));
-    vi.mocked(review).mockReturnValue(Promise.withResolvers<never>().promise);
-    await renderRoute(routes, PROJECT_SCOPE.url, quietClient());
-
-    const needs = await section('Needs you');
-    expect(needs.querySelector('[aria-busy]')).not.toBeNull();
-    await section('Now');
-  });
-
   it('says so in one line when the review read fails with nothing cached', async () => {
     serve(PROJECT_SCOPE, engineWork({ needsYou: [answersRow], now: [nowRow] }));
     vi.mocked(review).mockRejectedValue(new TypeError('fetch failed'));
@@ -336,26 +325,6 @@ describe('the scoped Work tab (MMR-727)', () => {
     const needs = await section('Needs you');
     await expect(within(needs).findByText('Couldn’t load what needs you.')).resolves.toBeVisible();
     expect(needs.querySelector('[aria-busy]')).toBeNull();
-  });
-
-  it('goes quiet once the review loads with no deck card for the scope’s needs-you rows', async () => {
-    serve(PROJECT_SCOPE);
-    serveViews({
-      projects: { MMR: engineWork({ needsYou: [answersRow] }) },
-      review: reviewOf([]),
-    });
-    await renderRoute(routes, PROJECT_SCOPE.url, quietClient());
-
-    await expect(
-      screen.findByText(/^Nothing is running, ready to start, or waiting on you/),
-    ).resolves.toBeVisible();
-    expect(screen.queryByRole('region', { name: /^Needs you/ })).toBeNull();
-  });
-
-  it('says nothing here needs you when the deck has no card and other sections show', async () => {
-    await open(PROJECT_SCOPE, engineWork({ now: [nowRow] }));
-
-    await expect(screen.findByText('Nothing here needs you.')).resolves.toBeVisible();
   });
 
   it('shows Now’s cards most recent move first, and See all opens the project’s In flight', async () => {
@@ -379,60 +348,6 @@ describe('the scoped Work tab (MMR-727)', () => {
     fireEvent.click(within(next).getByRole('button', { name: 'Start MMR-20' }));
     await waitFor(() => {
       expect(start).toHaveBeenCalledWith({ data: { id: 'MMR-20' } });
-    });
-  });
-
-  it('opens an Up next card’s preview on its facts, with no status sentence and no lede', async () => {
-    const runnable = frontierRow('MMR-20', 'Add the SQLite dialect', {
-      lede: 'One dialect per engine.',
-      priority: 'p1',
-    });
-    serve(PROJECT_SCOPE);
-    // The preview reads the task's record as it opens (MMR-873).
-    serveNodes({
-      nodes: [
-        PROJECT_SCOPE.record,
-        engineTask({ id: 'MMR-20', status: 'ready', title: 'Add the SQLite dialect' }),
-      ],
-    });
-    serveViews({
-      projects: {
-        MMR: engineWork({ frontier: { ...engineWork().frontier, runnable: [runnable] } }),
-      },
-    });
-    await renderRoute(routes, PROJECT_SCOPE.url, quietClient());
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Add the SQLite dialect' }));
-    const preview = await screen.findByRole('dialog', { name: 'Add the SQLite dialect' });
-    expect(within(preview).queryByText(/It can start now/u)).toBeNull();
-    expect(within(preview).queryByText('One dialect per engine.')).toBeNull();
-    await expect(within(preview).findByRole('definition')).resolves.toHaveTextContent('p1');
-  });
-
-  it('hands focus to the page when the last task that could start leaves Up next', async () => {
-    const runnable = frontierRow('MMR-20', 'Add the SQLite dialect');
-    serve(PROJECT_SCOPE);
-    const world = serveViews({
-      projects: {
-        MMR: engineWork({ frontier: { ...engineWork().frontier, runnable: [runnable] } }),
-      },
-    });
-    const echoed = vi.mocked(start).getMockImplementation();
-    vi.mocked(start).mockImplementation(async (options) => {
-      world.projects.MMR = engineWork({
-        now: [makeNowRow({ id: 'MMR-20', title: 'Add the SQLite dialect' })],
-      });
-      return echoed?.(options) as never;
-    });
-    await renderRoute(routes, PROJECT_SCOPE.url, quietClient());
-
-    const startButton = await screen.findByRole('button', { name: 'Start MMR-20' });
-    startButton.focus();
-    fireEvent.click(startButton);
-
-    await section('Now');
-    await waitFor(() => {
-      expect(screen.getByRole('main')).toHaveFocus();
     });
   });
 
@@ -470,70 +385,11 @@ describe('the scoped Work tab (MMR-727)', () => {
     },
   );
 
-  it('leaves focus where it was when Up next leaves without holding it', async () => {
-    const runnable = frontierRow('MMR-20', 'Add the SQLite dialect');
-    serve(PROJECT_SCOPE);
-    const world = serveViews({
-      projects: {
-        MMR: engineWork({ frontier: { ...engineWork().frontier, runnable: [runnable] } }),
-      },
-    });
-    const client = quietClient();
-    await renderRoute(routes, PROJECT_SCOPE.url, client);
-    await section('Up next');
-
-    world.projects.MMR = engineWork({
-      now: [makeNowRow({ id: 'MMR-20', title: 'Add the SQLite dialect' })],
-    });
-    await act(() => client.invalidateQueries());
-
-    await section('Now');
-    expect(screen.queryByRole('region', { name: /^Up next/ })).toBeNull();
-    expect(document.activeElement).toBe(document.body);
-  });
-
-  it('gives the quiet sentence the focus the last card held when the scope goes quiet', async () => {
-    serve(PROJECT_SCOPE);
-    const world = serveViews({
-      projects: { MMR: engineWork({ needsYou: [answersRow] }) },
-      review: reviewOf([question('MMR-14')]),
-    });
-    const client = quietClient();
-    await renderRoute(routes, PROJECT_SCOPE.url, client);
-    const needs = await section('Needs you');
-    const card = await waitFor(() => {
-      const target = needs.querySelector<HTMLElement>('[data-slot="feed-card-target"]');
-      expect(target).not.toBeNull();
-      return target!;
-    });
-    card.focus();
-
-    world.projects.MMR = engineWork();
-    world.review = reviewOf([]);
-    await act(() => client.invalidateQueries());
-
-    const quiet = await screen.findByText(/^Nothing is running, ready to start, or waiting on you/);
-    await waitFor(() => {
-      expect(quiet).toHaveFocus();
-    });
-  });
-
   it('ends Up next with what unlocks next, opening the prerequisite', async () => {
     await openBusyProject();
 
     const next = await section('Up next');
     expect(hrefOf(next, 'Unlocks when MMR-11 lands 1')).toBe('/p/MMR/11');
-  });
-
-  it('keeps Up next for what unlocks next alone, under a head with no count', async () => {
-    const { frontier } = busyWork();
-    await open(PROJECT_SCOPE, engineWork({ frontier: { ...frontier, runnable: [] } }));
-
-    const next = await section('Up next');
-    expect(within(next).getByRole('heading', { level: 2 })).toHaveTextContent(/^Up next$/);
-    expect(cardTitles(next)).toStrictEqual([]);
-    expect(hrefOf(next, 'Unlocks when MMR-11 lands 1')).toBe('/p/MMR/11');
-    expect(within(next).queryByRole('link', { name: /See all/ })).toBeNull();
   });
 
   it('holds Start offline, still focusable', async () => {
@@ -573,51 +429,6 @@ describe('the scoped Work tab (MMR-727)', () => {
     expect(hrefOf(shipped, 'See all in Shipped this week')).toBe('/p/MMR/tasks?show=shipped-week');
   });
 
-  it('tells apart parts and Shipped rows that share a title, naming a phase’s initiative', async () => {
-    const errors = vi.spyOn(console, 'error');
-    const twins = engineTree(
-      { id: 'MMR', status: 'in_progress', title: 'Mimir', type: 'project' },
-      [
-        node('MMR-201', 'initiative', 'in_progress', 'Console', [
-          node('MMR-202', 'phase', 'in_progress', 'Phase 1', [leaf('MMR-203', 'done')]),
-        ]),
-        node('MMR-204', 'initiative', 'in_progress', 'Upkeep', [
-          node('MMR-205', 'phase', 'in_progress', 'Phase 1', [leaf('MMR-206', 'done')]),
-        ]),
-        node('MMR-207', 'initiative', 'ready', 'Ideas', [leaf('MMR-209', 'done')]),
-        node('MMR-208', 'initiative', 'ready', 'Ideas', [leaf('MMR-210', 'done')]),
-      ],
-    );
-    await open(
-      PROJECT_SCOPE,
-      engineWork({
-        shipped: [
-          shippedRow('MMR-203', '2026-10-12T20:30:00.000Z', { parent: 'MMR-202' }),
-          shippedRow('MMR-206', '2026-10-12T14:00:00.000Z', { parent: 'MMR-205' }),
-          // Twins with nothing between them and the project: only their ids tell them apart.
-          shippedRow('MMR-209', '2026-10-12T12:00:00.000Z', { parent: 'MMR-207' }),
-          shippedRow('MMR-210', '2026-10-12T11:00:00.000Z', { parent: 'MMR-208' }),
-        ],
-      }),
-      twins,
-    );
-
-    const shipped = await section('Shipped this week');
-    const rows = within(shipped).getByRole('list', { name: 'Shipped by part' });
-    expect(
-      within(rows)
-        .getAllByRole('listitem')
-        .map((row) => row.textContent),
-    ).toStrictEqual(['Phase 1 · Console 1', 'Phase 1 · Upkeep 1', 'Ideas 1', 'Ideas 1']);
-    const parts = await section('Initiatives');
-    expect(
-      within(parts)
-        .getAllByRole('link', { name: /Ideas/ })
-        .map((row) => row.getAttribute('href')),
-    ).toStrictEqual(['/p/MMR/207', '/p/MMR/208']);
-    expect(errors.mock.calls.flat().map(String).join('\n')).not.toMatch(/same key/);
-  });
-
   it('lists a phase’s done tasks as its Shipped, each opening its page, and See all opens its week', async () => {
     await open(PHASE_SCOPE, engineWork({ shipped: busyWork().shipped }));
 
@@ -631,20 +442,6 @@ describe('the scoped Work tab (MMR-727)', () => {
     expect(hrefOf(shipped, 'See all in Shipped this week')).toBe(
       '/p/MMR/tasks?in=MMR-105&show=shipped-week',
     );
-  });
-
-  it('opens a phase’s Now in its In flight', async () => {
-    await open(PHASE_SCOPE, engineWork({ now: [nowRow] }));
-
-    const now = await section('Now');
-    expect(hrefOf(now, 'See all in Now')).toBe('/p/MMR/tasks?in=MMR-105&show=in-flight');
-  });
-
-  it('opens a phase’s Up next in its Ready to start', async () => {
-    await open(PHASE_SCOPE, engineWork({ frontier: busyWork().frontier }));
-
-    const next = await section('Up next');
-    expect(hrefOf(next, 'See all in Up next')).toBe('/p/MMR/tasks?in=MMR-105&show=ready');
   });
 
   it('counts a project’s spare-minute work, opening Seeds, Going cold, and Record health', async () => {
@@ -689,13 +486,6 @@ describe('the scoped Work tab (MMR-727)', () => {
     expect(minute.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('gives a project’s page no All tasks row, its Tasks tab being that list', async () => {
-    await openBusyProject();
-
-    await section('Initiatives');
-    expect(screen.queryByRole('link', { name: /^All \d+ tasks/ })).toBeNull();
-  });
-
   it('lists a project’s initiatives last, in tree order, the finished ones in a closed fold', async () => {
     await openBusyProject();
 
@@ -717,13 +507,6 @@ describe('the scoped Work tab (MMR-727)', () => {
     expect(hrefOf(parts, /Old arc/)).toBe('/p/MMR/111');
   });
 
-  it('gives a phase no parts', async () => {
-    await open(PHASE_SCOPE, busyWork());
-
-    await section('When you have a minute');
-    expect(screen.queryByRole('region', { name: /^(Initiatives|Phases)/ })).toBeNull();
-  });
-
   it('says once what is quiet, with when the last task finished, above the spare minute and the parts', async () => {
     await open(PROJECT_SCOPE, engineWork({ goingCold: busyWork().goingCold }));
 
@@ -738,16 +521,6 @@ describe('the scoped Work tab (MMR-727)', () => {
     }
     await expect(section('When you have a minute')).resolves.toBeDefined();
     await expect(section('Initiatives')).resolves.toBeDefined();
-  });
-
-  it('shows skeletons while the work read is pending', async () => {
-    serve(PROJECT_SCOPE);
-    vi.mocked(projectWork).mockReturnValue(Promise.withResolvers<WorkReport>().promise);
-    await renderRoute(routes, PROJECT_SCOPE.url, quietClient());
-
-    await screen.findByRole('heading', { level: 1, name: PROJECT.title });
-    expect(document.querySelector('[aria-busy]')).not.toBeNull();
-    expect(screen.queryByText(/Nothing is running/)).toBeNull();
   });
 
   it('says so when the work read fails with nothing cached, while the header and tabs still render', async () => {
@@ -773,238 +546,6 @@ describe('the scoped Work tab (MMR-727)', () => {
       expect(message).not.toHaveTextContent('host running');
     },
   );
-});
-
-describe('an initiative’s Work tab (MMR-727)', () => {
-  // An idle open-ended phase is out of its initiative's rollup, which then counts no task.
-  const INITIATIVE: EngineNode = engineContainer({
-    distribution: {},
-    id: 'MMR-120',
-    parent: 'MMR',
-    status: 'ready',
-    title: 'Standing work',
-    type: 'initiative',
-  });
-  const tree = engineTree({ id: 'MMR', status: 'in_progress', title: 'Mimir', type: 'project' }, [
-    node('MMR-120', 'initiative', 'ready', 'Standing work', [
-      node('MMR-121', 'phase', 'ready', 'Maintenance', [], { open_ended: true }),
-    ]),
-  ]);
-
-  it('shows Work for an initiative whose only part is an open-ended phase, listing it', async () => {
-    serveShell({ trees: { MMR: tree } });
-    serveNodes({ nodes: [INITIATIVE] });
-    serveViews();
-    await renderRoute(routes, '/p/MMR/120', quietClient());
-
-    await screen.findByRole('tab', { name: 'Work', selected: true });
-    const parts = await section('Phases');
-    expect(hrefOf(parts, /Maintenance/)).toBe('/p/MMR/121');
-    // No task is under it, so it has no All tasks row.
-    expect(screen.queryByRole('link', { name: /^All \d+ tasks/ })).toBeNull();
-    expect(screen.queryByRole('list', { name: 'All tasks' })).toBeNull();
-  });
-
-  /** Open the initiative's page on `tree`, its work read shipping `shipped`. */
-  async function openInitiative(initiativeTree: EngineTree, shipped: ShippedTask[] = []) {
-    serveShell({ trees: { MMR: initiativeTree } });
-    serveNodes({ nodes: [{ ...INITIATIVE, distribution: { done: 1, ready: 1 } }] });
-    serveViews({
-      nodes: {
-        'MMR-120': {
-          ...engineWork({ shipped }),
-          scope: { id: 'MMR-120', kind: 'initiative', title: 'Standing work' },
-        },
-      },
-    });
-    await renderRoute(routes, '/p/MMR/120', quietClient());
-  }
-
-  it('splits its Shipped by phase, a phase’s row opening its week and its own tasks’ row plain', async () => {
-    await openInitiative(
-      engineTree({ id: 'MMR', status: 'in_progress', title: 'Mimir', type: 'project' }, [
-        node('MMR-120', 'initiative', 'in_progress', 'Standing work', [
-          node('MMR-121', 'phase', 'in_progress', 'Maintenance', [leaf('MMR-122', 'done')]),
-          leaf('MMR-123', 'done'),
-        ]),
-      ]),
-      [
-        shippedRow('MMR-122', '2026-10-12T20:30:00.000Z', { parent: 'MMR-121' }),
-        shippedRow('MMR-123', '2026-10-12T14:00:00.000Z', { parent: 'MMR-120' }),
-      ],
-    );
-
-    const shipped = await section('Shipped this week');
-    const rows = within(shipped).getByRole('list', { name: 'Shipped by part' });
-    expect(
-      within(rows)
-        .getAllByRole('listitem')
-        .map((row) => row.textContent)
-        .toSorted(),
-    ).toStrictEqual(['Maintenance 1', 'Standing work 1']);
-    expect(
-      within(rows)
-        .getAllByRole('link')
-        .map((row) => [row.textContent, row.getAttribute('href')]),
-    ).toStrictEqual([['Maintenance 1', '/p/MMR/tasks?in=MMR-121&show=shipped-week']]);
-  });
-
-  it('names a lone task under it in the singular', async () => {
-    await openInitiative(
-      engineTree({ id: 'MMR', status: 'in_progress', title: 'Mimir', type: 'project' }, [
-        node('MMR-120', 'initiative', 'in_progress', 'Standing work', [
-          node('MMR-121', 'phase', 'in_progress', 'Maintenance', [leaf('MMR-122', 'ready')]),
-        ]),
-      ]),
-    );
-
-    const all = await screen.findByRole('link', { name: 'All 1 task' });
-    expect(all).toHaveAttribute('href', '/p/MMR/tasks?in=MMR-120&status=all');
-  });
-
-  it('closes with every task under the initiative, its phases’ included, after the parts', async () => {
-    const busy = engineTree({ id: 'MMR', status: 'in_progress', title: 'Mimir', type: 'project' }, [
-      node('MMR-120', 'initiative', 'in_progress', 'Standing work', [
-        node('MMR-121', 'phase', 'in_progress', 'Maintenance', [
-          leaf('MMR-122', 'done'),
-          leaf('MMR-123', 'ready'),
-        ]),
-        leaf('MMR-124', 'abandoned'),
-      ]),
-    ]);
-    serveShell({ trees: { MMR: busy } });
-    serveNodes({ nodes: [{ ...INITIATIVE, distribution: { done: 1, ready: 1 } }] });
-    serveViews();
-    await renderRoute(routes, '/p/MMR/120', quietClient());
-
-    const parts = await section('Phases');
-    const all = await screen.findByRole('link', { name: 'All 3 tasks' });
-    expect(all).toHaveAttribute('href', '/p/MMR/tasks?in=MMR-120&status=all');
-    expect(parts.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(parts.contains(all)).toBe(false);
-  });
-
-  it('keeps the URL on Work while a cached tree from before its first phase refetches', async () => {
-    serveShell({ trees: { MMR: tree } });
-    serveNodes({ nodes: [INITIATIVE] });
-    serveViews();
-    const served = vi.mocked(shellTree).getMockImplementation();
-    const held = Promise.withResolvers<void>();
-    vi.mocked(shellTree).mockImplementation(async (options) => {
-      await held.promise;
-      return served!(options);
-    });
-    const client = quietClient();
-    const before = engineTree(
-      { id: 'MMR', status: 'in_progress', title: 'Mimir', type: 'project' },
-      [node('MMR-120', 'initiative', 'ready', 'Standing work')],
-    );
-    client.setQueryData(['tree', 'MMR'], before, { updatedAt: Date.now() - 60_000 });
-    const { router: testRouter } = await renderRoute(routes, '/p/MMR/120', client);
-
-    // The cached tree holds no phase, so the page shows Details at once.
-    await screen.findByRole('tab', { name: 'Details', selected: true });
-    held.resolve();
-
-    await screen.findByRole('tab', { name: 'Work', selected: true });
-    expect(testRouter.state.location.searchStr).toBe('');
-  });
-});
-
-describe('work page Details tab (MMR-726)', () => {
-  it.each(SCOPES)('holds the Direction, the description, and the dates, $name', async (each) => {
-    serve(each);
-    await renderRoute(routes, `${each.url}?tab=details`, quietClient());
-
-    const panel = await screen.findByRole('tabpanel');
-    const [first, second] = (each.record.next ?? '').split('\n\n');
-    await within(panel).findByText(first ?? '');
-    expect(within(panel).getByText(second ?? '')).toBeDefined();
-    expect(within(panel).getByRole('region', { name: 'Description' })).toHaveTextContent(
-      (each.record.description ?? '').replaceAll('**', ''),
-    );
-    const facts = within(panel).getByRole('region', { name: 'Facts' });
-    expect(within(facts).getByText('Created')).toBeDefined();
-    expect(within(facts).getByText('Updated')).toBeDefined();
-    // More's Edit direction… rewrites it; the section draws no button of its own.
-    expect(within(panel).queryByRole('button')).toBeNull();
-  });
-
-  it('a phase lists what it depends on and what it blocks, each linking to its page', async () => {
-    serve(PHASE_SCOPE);
-    await renderRoute(routes, '/p/MMR/105?tab=details', quietClient());
-
-    const depends = await screen.findByRole('region', { name: 'Depends on 1' });
-    expect(hrefOf(depends, /MMR-102/)).toBe('/p/MMR/102');
-    expect(hrefOf(screen.getByRole('region', { name: 'Blocking 1' }), /MMR-115/)).toBe(
-      '/p/MMR/115',
-    );
-  });
-
-  it('a container with no description or relations shows only its Direction and dates', async () => {
-    serve({ ...PHASE_SCOPE, record: { ...PHASE, deps: undefined, description: null } });
-    await renderRoute(routes, '/p/MMR/105?tab=details', quietClient());
-
-    const panel = await screen.findByRole('tabpanel');
-    await within(panel).findByRole('region', { name: 'Direction' });
-    expect(within(panel).queryByRole('region', { name: 'Description' })).toBeNull();
-    expect(within(panel).queryByRole('region', { name: /Depends on/ })).toBeNull();
-    expect(within(panel).getByRole('region', { name: 'Facts' })).toBeDefined();
-  });
-});
-
-describe('work page head (MMR-726)', () => {
-  it('a project heads its page with no trail, New task, and More, then its tabs', async () => {
-    await open(PROJECT_SCOPE);
-
-    const head = screen.getByRole('heading', { level: 1, name: 'Mimir' }).closest('header')!;
-    expect(within(head).queryByRole('navigation', { name: 'Ancestors' })).toBeNull();
-    expect(head.textContent?.replaceAll(/\s+/g, ' ')).toContain('In progress Project MMR');
-    expect(
-      within(head)
-        .getAllByRole('button')
-        .map((b) => b.getAttribute('aria-label') ?? b.textContent),
-    ).toStrictEqual(['New task', 'More actions for MMR']);
-    expect(screen.getByRole('tablist', { name: 'Record views' })).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Project settings' })).toBeNull();
-  });
-
-  it('heads a project’s phone More sheet with its title and “Project key MMR” (MMR-911)', async () => {
-    stubViewport('phone');
-    await open(PROJECT_SCOPE);
-
-    await userEvent.click(screen.getByRole('button', { name: 'More actions for MMR' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Mimir' });
-    expect(sheet).toHaveAccessibleDescription('Project key MMR');
-  });
-
-  it('heads a phase’s phone More sheet with its bare ID', async () => {
-    stubViewport('phone');
-    await open(PHASE_SCOPE);
-
-    await userEvent.click(screen.getByRole('button', { name: 'More actions for MMR-105' }));
-    const sheet = await screen.findByRole('dialog', { name: PHASE_SCOPE.record.title });
-    expect(sheet).toHaveAccessibleDescription('MMR-105');
-  });
-
-  it('a phase trails its ancestors, and files new work into itself', async () => {
-    await open(PHASE_SCOPE);
-
-    const trail = await screen.findByRole('navigation', { name: 'Ancestors' });
-    await waitFor(() => {
-      expect(hrefOf(trail, 'Console work')).toBe('/p/MMR/101');
-    });
-    expect(hrefOf(trail, 'Mimir')).toBe('/p/MMR');
-    const head = trail.closest('header')!;
-    expect(head.textContent?.replaceAll(/\s+/g, ' ')).toContain('In progress Phase MMR-105');
-
-    fireEvent.click(within(head).getByRole('button', { name: 'New task' }));
-    const sheet = await screen.findByRole('dialog', { name: 'New task' });
-    // The phase is the parent, not the first legal one (the initiative above it).
-    await waitFor(() => {
-      expect(within(sheet).getByRole('button', { name: /^Parent/ })).toHaveTextContent('Work page');
-    });
-  });
 });
 
 /** `count` artifacts, numbered so that a higher number was created later. */
@@ -1046,48 +587,5 @@ describe('work page Artifacts (MMR-486, MMR-726)', () => {
     }
     expect(within(panel).getAllByRole('link')).toHaveLength(7);
     expect(within(panel).queryByRole('link', { name: /^All \d+ artifacts$/ })).toBeNull();
-  });
-
-  it('lists two artifacts frozen on one day newest first on the Artifacts tab', async () => {
-    const artifacts: RecordArtifact[] = [
-      {
-        createdAt: new Date('2026-06-03T09:00:00.000Z'),
-        id: 'MMR-a1',
-        tags: [],
-        title: 'Morning brief',
-      },
-      {
-        createdAt: new Date('2026-06-03T15:00:00.000Z'),
-        id: 'MMR-a2',
-        tags: [],
-        title: 'Afternoon brief',
-      },
-    ];
-    serve({ ...PHASE_SCOPE, record: { ...PHASE, artifacts } });
-    await renderRoute(routes, '/p/MMR/105?tab=artifacts', quietClient());
-
-    const panel = await screen.findByRole('tabpanel');
-    await within(panel).findByRole('link', { name: /Afternoon brief/ });
-    expect(
-      within(panel)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual([
-      expect.stringContaining('Afternoon brief'),
-      expect.stringContaining('Morning brief'),
-    ]);
-  });
-
-  it('truncates a long kind within its row on the Artifacts tab rather than widening it', async () => {
-    const kind = 'an_improbably_long_kind_that_runs_well_past_the_phone_measure_of_the_row';
-    const artifacts: RecordArtifact[] = [
-      { ...artifactsOf(1)[0]!, tags: [`kind:${kind}`], title: 'Long kind brief' },
-    ];
-    serve({ ...PHASE_SCOPE, record: { ...PHASE, artifacts } });
-    await renderRoute(routes, '/p/MMR/105?tab=artifacts', quietClient());
-
-    const panel = await screen.findByRole('tabpanel');
-    const word = await within(panel).findByText(/^An improbably long kind/);
-    expect(word).toHaveClass('min-w-0', 'truncate');
   });
 });

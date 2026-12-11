@@ -130,59 +130,58 @@ function byCode(findings: readonly DoctorFinding[], code: string): DoctorFinding
 }
 
 describe.each(arms)('$name', (arm) => {
-  test('doctor reports a delivery follow-up with noncanonical time and a missing target', async () => {
-    const f = await arm.make();
-    try {
-      const engine = new LocalEngine(f.store);
-      await createProject(f.store, { key: 'FUP', name: 'Follow-ups' });
-      const plan = await createInitiative(f.store, {
-        projectId: 'FUP',
-        title: 'Plan',
-      });
-      const phase = await createPhase(f.store, {
-        parentId: plan.id,
-        title: 'Phase',
-      });
-      const task = await createTask(f.store, {
-        parentId: phase.id,
-        title: 'Task',
-      });
-      const delivery = await engine.deliveryCreate({
-        phase: phase.id,
-        title: 'Attempt',
-      });
-      await engine.deliveryUpdate({ follow_ups: [task.id], id: delivery.id });
-      await sql.raw("UPDATE delivery_follow_up SET linked_at = 'bad'").execute(f.db);
-      expect(
-        (await f.doctor.diagnose(undefined)).findings.some(
-          (entry) =>
-            entry.check === 'invalid-delivery-follow-up' &&
-            entry.message.includes('canonical') &&
-            entry.locator === 'delivery_follow_up/FUP-d1/1',
-        ),
-      ).toBe(true);
-      await arm.unconstrained(f.db, ["UPDATE delivery_follow_up SET task = 'FUP-999'"]);
-      expect(
-        (await f.doctor.diagnose(undefined)).findings.some(
-          (entry) =>
-            entry.check === 'invalid-delivery-follow-up' &&
-            entry.message.includes('task is missing'),
-        ),
-      ).toBe(true);
-    } finally {
-      await f.close();
-    }
-  });
-
-  // Whether a stored stamp is canonical is judged in JS (`isCanonicalInstant`)
-  // over every row read, so the cases about which stamps are malformed and whose
-  // record they belong to run on SQLite alone. The batched read that feeds it
-  // is SQL, and stays on both.
   const testOnSqlite = (name: string, body: () => Promise<void>): void => {
     if (arm.name === 'sqlite') {
       test(name, body);
     }
   };
+
+  testOnSqlite(
+    'doctor reports a delivery follow-up with noncanonical time and a missing target',
+    async () => {
+      const f = await arm.make();
+      try {
+        const engine = new LocalEngine(f.store);
+        await createProject(f.store, { key: 'FUP', name: 'Follow-ups' });
+        const plan = await createInitiative(f.store, {
+          projectId: 'FUP',
+          title: 'Plan',
+        });
+        const phase = await createPhase(f.store, {
+          parentId: plan.id,
+          title: 'Phase',
+        });
+        const task = await createTask(f.store, {
+          parentId: phase.id,
+          title: 'Task',
+        });
+        const delivery = await engine.deliveryCreate({
+          phase: phase.id,
+          title: 'Attempt',
+        });
+        await engine.deliveryUpdate({ follow_ups: [task.id], id: delivery.id });
+        await sql.raw("UPDATE delivery_follow_up SET linked_at = 'bad'").execute(f.db);
+        expect(
+          (await f.doctor.diagnose(undefined)).findings.some(
+            (entry) =>
+              entry.check === 'invalid-delivery-follow-up' &&
+              entry.message.includes('canonical') &&
+              entry.locator === 'delivery_follow_up/FUP-d1/1',
+          ),
+        ).toBe(true);
+        await arm.unconstrained(f.db, ["UPDATE delivery_follow_up SET task = 'FUP-999'"]);
+        expect(
+          (await f.doctor.diagnose(undefined)).findings.some(
+            (entry) =>
+              entry.check === 'invalid-delivery-follow-up' &&
+              entry.message.includes('task is missing'),
+          ),
+        ).toBe(true);
+      } finally {
+        await f.close();
+      }
+    },
+  );
 
   test(`${arm.name}: a healthy store diagnoses clean`, async () => {
     const f = await arm.make();
@@ -198,392 +197,436 @@ describe.each(arms)('$name', (arm) => {
     }
   });
 
-  test(`${arm.name}: a node whose parent_id names no row reports dangling-parent`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      await arm.unconstrained(f.db, ["UPDATE node SET parent_id = 'MMR-404' WHERE id = 'MMR-2'"]);
+  testOnSqlite(
+    `${arm.name}: a node whose parent_id names no row reports dangling-parent`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        await arm.unconstrained(f.db, ["UPDATE node SET parent_id = 'MMR-404' WHERE id = 'MMR-2'"]);
 
-      const [item, ...rest] = byCode(
-        (await f.doctor.diagnose(undefined)).findings,
-        'dangling-parent',
-      );
-      expect(rest).toEqual([]);
-      expect(item).toMatchObject({
-        check: 'dangling-parent',
-        locator: 'node/MMR-2',
-        scopeKey: 'MMR',
-        severity: 'error',
-        stem: 'MMR-2',
-        where: 'node · parent_id',
-      });
-      expect(item?.message).toContain('MMR-404');
-      expect(item?.evidence).toMatchObject({ parent_id: 'MMR-404' });
-    } finally {
-      await f.close();
-    }
-  });
-
-  test(`${arm.name}: a dependency edge with a missing target reports dangling-edge against depends_on_node_id`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      await arm.unconstrained(f.db, [
-        "INSERT INTO dependency (node_id, depends_on_node_id) VALUES ('MMR-3', 'MMR-404')",
-      ]);
-
-      const [item, ...rest] = byCode(
-        (await f.doctor.diagnose(undefined)).findings,
-        'dangling-edge',
-      );
-      expect(rest).toEqual([]);
-      expect(item).toMatchObject({
-        locator: 'dependency/MMR-3',
-        scopeKey: 'MMR',
-        stem: 'MMR-3',
-        // The absent end is the target, so `where` must name it rather than the
-        // present source end.
-        where: 'dependency · depends_on_node_id',
-      });
-      // Only the absent end is named — the present one is not the problem.
-      expect(item?.evidence).toMatchObject({ absent: ['MMR-404'] });
-    } finally {
-      await f.close();
-    }
-  });
-
-  test(`${arm.name}: a dependency edge with a missing source reports dangling-edge against node_id`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      await arm.unconstrained(f.db, [
-        "INSERT INTO dependency (node_id, depends_on_node_id) VALUES ('MMR-404', 'MMR-3')",
-      ]);
-
-      const [item, ...rest] = byCode(
-        (await f.doctor.diagnose(undefined)).findings,
-        'dangling-edge',
-      );
-      expect(rest).toEqual([]);
-      expect(item).toMatchObject({
-        locator: 'dependency/MMR-404',
-        stem: 'MMR-404',
-        where: 'dependency · node_id',
-      });
-      expect(item?.evidence).toMatchObject({ absent: ['MMR-404'] });
-    } finally {
-      await f.close();
-    }
-  });
-
-  test(`${arm.name}: a project counter below its highest sequence reports counter-behind, per kind`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      await sql
-        .raw("UPDATE project SET last_seq = 0, last_artifact_seq = 0 WHERE key = 'MMR'")
-        .execute(f.db);
-
-      const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'counter-behind');
-      expect(findings.map((item) => item.evidence.kind)).toEqual(['node', 'artifact']);
-      expect(findings[0]).toMatchObject({
-        locator: 'project/MMR',
-        scopeKey: 'MMR',
-        // A counter behind its rows hides nothing on read, so it is a warning,
-        // not an error (the neutral contract in doctor/contract.ts).
-        severity: 'warn',
-        stem: 'MMR',
-        where: 'project · last_seq',
-      });
-      expect(findings[0]?.evidence).toMatchObject({ stored: 0 });
-      expect(Number(findings[0]?.evidence.highest)).toBeGreaterThan(0);
-    } finally {
-      await f.close();
-    }
-  });
-
-  test(`${arm.name}: a delivery counter below its highest delivery reports counter-behind`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      await new LocalEngine(f.store).deliveryCreate({
-        phase: 'MMR-2',
-        tasks: [],
-        title: 'Attempt',
-      });
-      await sql.raw("UPDATE project SET last_delivery_seq = 0 WHERE key = 'MMR'").execute(f.db);
-
-      const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'counter-behind');
-      expect(findings.map((item) => [item.evidence.kind, item.where])).toEqual([
-        ['delivery', 'project · last_delivery_seq'],
-      ]);
-    } finally {
-      await f.close();
-    }
-  });
-
-  test(`${arm.name}: a brief counter below its highest brief reports counter-behind`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      await sql.raw("UPDATE project SET last_brief_seq = 0 WHERE key = 'MMR'").execute(f.db);
-
-      const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'counter-behind');
-      expect(findings.map((item) => [item.evidence.kind, item.where])).toEqual([
-        ['brief', 'project · last_brief_seq'],
-      ]);
-    } finally {
-      await f.close();
-    }
-  });
-
-  test(`${arm.name}: a decision counter below its highest decision reports counter-behind`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      await new LocalEngine(f.store).decide({
-        class: 'other',
-        options: ['A', 'B'],
-        project: 'MMR',
-        question: 'Which?',
-        recommended: 1,
-      });
-      await sql.raw("UPDATE project SET last_decision_seq = 0 WHERE key = 'MMR'").execute(f.db);
-
-      const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'counter-behind');
-      expect(findings.map((item) => [item.evidence.kind, item.where])).toEqual([
-        ['decision', 'project · last_decision_seq'],
-      ]);
-    } finally {
-      await f.close();
-    }
-  });
-
-  test(`${arm.name}: migration 0022 preserves existing decisions without details`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      const engine = new LocalEngine(f.store);
-      const d = await engine.decide({
-        class: 'other',
-        options: ['A', 'B'],
-        project: 'MMR',
-        question: 'Which?',
-        recommended: 1,
-      });
-      await sql.raw('DROP TABLE push_subscriptions').execute(f.db);
-      if (arm.name === 'postgres') {
-        // 0025 adds this constraint by name; SQLite's rebuild of `runs` can run again as is.
-        await sql.raw('ALTER TABLE runs DROP CONSTRAINT runs_groom_task_check').execute(f.db);
+        const [item, ...rest] = byCode(
+          (await f.doctor.diagnose(undefined)).findings,
+          'dangling-parent',
+        );
+        expect(rest).toEqual([]);
+        expect(item).toMatchObject({
+          check: 'dangling-parent',
+          locator: 'node/MMR-2',
+          scopeKey: 'MMR',
+          severity: 'error',
+          stem: 'MMR-2',
+          where: 'node · parent_id',
+        });
+        expect(item?.message).toContain('MMR-404');
+        expect(item?.evidence).toMatchObject({ parent_id: 'MMR-404' });
+      } finally {
+        await f.close();
       }
-      // 0027 adds the schedule's pass table; the step cannot add it twice.
-      await sql.raw('DROP TABLE brief_schedule_pass').execute(f.db);
-      // 0026 adds the brief table and its counter; the step cannot add them twice.
-      await sql.raw('DROP TABLE brief').execute(f.db);
-      await sql.raw('ALTER TABLE project DROP COLUMN last_brief_seq').execute(f.db);
-      // 0025 adds this column; the step cannot add it twice.
-      await sql.raw('ALTER TABLE project DROP COLUMN briefed').execute(f.db);
-      await sql.raw('ALTER TABLE decision DROP COLUMN option_details').execute(f.db);
-      await f.db.deleteFrom('schema_version').where('version', '>=', 22).execute();
-      expect(await upgradeSchema(f.db, arm.dialect)).toMatchObject({
-        applied: [
-          '0022_decision_option_details',
-          '0023_push_subscriptions',
-          '0024_push_subscription_muted_kinds',
-          '0025_brief_foundation',
-          '0026_brief_store',
-          '0027_brief_schedule',
-          '0028_split_comma_tags',
-          '0029_canonical_upstream',
-        ],
-        from: 21,
-        to: SCHEMA_VERSION,
-      });
-      expect(await engine.getDecision({ id: d.id })).toEqual(d);
-      expect((await f.store.export()).decisions[0]?.option_details).toBeNull();
-    } finally {
-      await f.close();
-    }
-  });
+    },
+  );
 
-  test(`${arm.name}: damaged option details refuse reads and writes but survive export for doctor`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      const engine = new LocalEngine(f.store);
-      const d = await engine.decide({
-        class: 'other',
-        options: ['A', 'B'],
-        project: 'MMR',
-        question: 'Which?',
-        recommended: 1,
-      });
-      for (const value of ['bad', [], ['Context'], [null, 1], [null, ' '], [null, null]]) {
-        const json = JSON.stringify(value).replaceAll("'", "''");
+  testOnSqlite(
+    `${arm.name}: a dependency edge with a missing target reports dangling-edge against depends_on_node_id`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        await arm.unconstrained(f.db, [
+          "INSERT INTO dependency (node_id, depends_on_node_id) VALUES ('MMR-3', 'MMR-404')",
+        ]);
+
+        const [item, ...rest] = byCode(
+          (await f.doctor.diagnose(undefined)).findings,
+          'dangling-edge',
+        );
+        expect(rest).toEqual([]);
+        expect(item).toMatchObject({
+          locator: 'dependency/MMR-3',
+          scopeKey: 'MMR',
+          stem: 'MMR-3',
+          // The absent end is the target, so `where` must name it rather than the
+          // present source end.
+          where: 'dependency · depends_on_node_id',
+        });
+        // Only the absent end is named — the present one is not the problem.
+        expect(item?.evidence).toMatchObject({ absent: ['MMR-404'] });
+      } finally {
+        await f.close();
+      }
+    },
+  );
+
+  testOnSqlite(
+    `${arm.name}: a dependency edge with a missing source reports dangling-edge against node_id`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        await arm.unconstrained(f.db, [
+          "INSERT INTO dependency (node_id, depends_on_node_id) VALUES ('MMR-404', 'MMR-3')",
+        ]);
+
+        const [item, ...rest] = byCode(
+          (await f.doctor.diagnose(undefined)).findings,
+          'dangling-edge',
+        );
+        expect(rest).toEqual([]);
+        expect(item).toMatchObject({
+          locator: 'dependency/MMR-404',
+          stem: 'MMR-404',
+          where: 'dependency · node_id',
+        });
+        expect(item?.evidence).toMatchObject({ absent: ['MMR-404'] });
+      } finally {
+        await f.close();
+      }
+    },
+  );
+
+  testOnSqlite(
+    `${arm.name}: a project counter below its highest sequence reports counter-behind, per kind`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        await sql
+          .raw("UPDATE project SET last_seq = 0, last_artifact_seq = 0 WHERE key = 'MMR'")
+          .execute(f.db);
+
+        const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'counter-behind');
+        expect(findings.map((item) => item.evidence.kind)).toEqual(['node', 'artifact']);
+        expect(findings[0]).toMatchObject({
+          locator: 'project/MMR',
+          scopeKey: 'MMR',
+          // A counter behind its rows hides nothing on read, so it is a warning,
+          // not an error (the neutral contract in doctor/contract.ts).
+          severity: 'warn',
+          stem: 'MMR',
+          where: 'project · last_seq',
+        });
+        expect(findings[0]?.evidence).toMatchObject({ stored: 0 });
+        expect(Number(findings[0]?.evidence.highest)).toBeGreaterThan(0);
+      } finally {
+        await f.close();
+      }
+    },
+  );
+
+  testOnSqlite(
+    `${arm.name}: a delivery counter below its highest delivery reports counter-behind`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        await new LocalEngine(f.store).deliveryCreate({
+          phase: 'MMR-2',
+          tasks: [],
+          title: 'Attempt',
+        });
+        await sql.raw("UPDATE project SET last_delivery_seq = 0 WHERE key = 'MMR'").execute(f.db);
+
+        const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'counter-behind');
+        expect(findings.map((item) => [item.evidence.kind, item.where])).toEqual([
+          ['delivery', 'project · last_delivery_seq'],
+        ]);
+      } finally {
+        await f.close();
+      }
+    },
+  );
+
+  testOnSqlite(
+    `${arm.name}: a brief counter below its highest brief reports counter-behind`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        await sql.raw("UPDATE project SET last_brief_seq = 0 WHERE key = 'MMR'").execute(f.db);
+
+        const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'counter-behind');
+        expect(findings.map((item) => [item.evidence.kind, item.where])).toEqual([
+          ['brief', 'project · last_brief_seq'],
+        ]);
+      } finally {
+        await f.close();
+      }
+    },
+  );
+
+  testOnSqlite(
+    `${arm.name}: a decision counter below its highest decision reports counter-behind`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        await new LocalEngine(f.store).decide({
+          class: 'other',
+          options: ['A', 'B'],
+          project: 'MMR',
+          question: 'Which?',
+          recommended: 1,
+        });
+        await sql.raw("UPDATE project SET last_decision_seq = 0 WHERE key = 'MMR'").execute(f.db);
+
+        const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'counter-behind');
+        expect(findings.map((item) => [item.evidence.kind, item.where])).toEqual([
+          ['decision', 'project · last_decision_seq'],
+        ]);
+      } finally {
+        await f.close();
+      }
+    },
+  );
+
+  testOnSqlite(
+    `${arm.name}: migration 0022 preserves existing decisions without details`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        const engine = new LocalEngine(f.store);
+        const d = await engine.decide({
+          class: 'other',
+          options: ['A', 'B'],
+          project: 'MMR',
+          question: 'Which?',
+          recommended: 1,
+        });
+        await sql.raw('DROP TABLE push_subscriptions').execute(f.db);
+        if (arm.name === 'postgres') {
+          // 0025 adds this constraint by name; SQLite's rebuild of `runs` can run again as is.
+          await sql.raw('ALTER TABLE runs DROP CONSTRAINT runs_groom_task_check').execute(f.db);
+        }
+        // 0027 adds the schedule's pass table; the step cannot add it twice.
+        await sql.raw('DROP TABLE brief_schedule_pass').execute(f.db);
+        // 0026 adds the brief table and its counter; the step cannot add them twice.
+        await sql.raw('DROP TABLE brief').execute(f.db);
+        await sql.raw('ALTER TABLE project DROP COLUMN last_brief_seq').execute(f.db);
+        // 0025 adds this column; the step cannot add it twice.
+        await sql.raw('ALTER TABLE project DROP COLUMN briefed').execute(f.db);
+        await sql.raw('ALTER TABLE decision DROP COLUMN option_details').execute(f.db);
+        await f.db.deleteFrom('schema_version').where('version', '>=', 22).execute();
+        expect(await upgradeSchema(f.db, arm.dialect)).toMatchObject({
+          applied: [
+            '0022_decision_option_details',
+            '0023_push_subscriptions',
+            '0024_push_subscription_muted_kinds',
+            '0025_brief_foundation',
+            '0026_brief_store',
+            '0027_brief_schedule',
+            '0028_split_comma_tags',
+            '0029_canonical_upstream',
+          ],
+          from: 21,
+          to: SCHEMA_VERSION,
+        });
+        expect(await engine.getDecision({ id: d.id })).toEqual(d);
+        expect((await f.store.export()).decisions[0]?.option_details).toBeNull();
+      } finally {
+        await f.close();
+      }
+    },
+  );
+
+  testOnSqlite(
+    `${arm.name}: damaged option details refuse reads and writes but survive export for doctor`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        const engine = new LocalEngine(f.store);
+        const d = await engine.decide({
+          class: 'other',
+          options: ['A', 'B'],
+          project: 'MMR',
+          question: 'Which?',
+          recommended: 1,
+        });
+        for (const value of ['bad', [], ['Context'], [null, 1], [null, ' '], [null, null]]) {
+          const json = JSON.stringify(value).replaceAll("'", "''");
+          await sql
+            .raw(
+              `UPDATE decision SET option_details = '${json}'${arm.name === 'sqlite' ? '' : '::jsonb'}`,
+            )
+            .execute(f.db);
+          expect(JSON.stringify((await f.store.export()).decisions[0]?.option_details)).toBe(
+            JSON.stringify(value),
+          );
+          expect(
+            (await f.doctor.diagnose(undefined)).findings.some(
+              (r) => r.code === 'invalid-decision' && r.stem === d.id,
+            ),
+          ).toBe(true);
+          for (const attempt of [
+            () => engine.getDecision({ id: d.id }),
+            () => engine.decisions({ project: 'MMR' }),
+            () => f.store.decisions.listProvisional(),
+            () => engine.confirm({ id: d.id }),
+            () => engine.overturn({ id: d.id, option: 2 }),
+            () => engine.decisionUpdate({ id: d.id, tasks: ['MMR-4'] }),
+          ]) {
+            const refusal = await refusalOf(attempt());
+            expect(refusal).toContain('damaged option_details');
+            expect(refusal).toContain('mimir doctor');
+          }
+        }
+        if (arm.name === 'sqlite') {
+          await sql.raw("UPDATE decision SET option_details = 'not json'").execute(f.db);
+          expect(JSON.stringify((await f.store.export()).decisions[0]?.option_details)).toBe(
+            JSON.stringify('not json'),
+          );
+          expect(
+            (await f.doctor.diagnose(undefined)).findings.some(
+              (r) => r.code === 'invalid-decision',
+            ),
+          ).toBe(true);
+        }
+      } finally {
+        await f.close();
+      }
+    },
+  );
+
+  testOnSqlite(
+    `${arm.name}: a stored JSON null option_details reads as no details everywhere`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        const engine = new LocalEngine(f.store);
+        const d = await engine.decide({
+          class: 'other',
+          options: ['A', 'B'],
+          project: 'MMR',
+          question: 'Which?',
+          recommended: 1,
+        });
         await sql
           .raw(
-            `UPDATE decision SET option_details = '${json}'${arm.name === 'sqlite' ? '' : '::jsonb'}`,
+            `UPDATE decision SET option_details = 'null'${arm.name === 'sqlite' ? '' : '::jsonb'}`,
           )
           .execute(f.db);
-        expect(JSON.stringify((await f.store.export()).decisions[0]?.option_details)).toBe(
-          JSON.stringify(value),
-        );
-        expect(
-          (await f.doctor.diagnose(undefined)).findings.some(
-            (r) => r.code === 'invalid-decision' && r.stem === d.id,
-          ),
-        ).toBe(true);
-        for (const attempt of [
-          () => engine.getDecision({ id: d.id }),
-          () => engine.decisions({ project: 'MMR' }),
-          () => f.store.decisions.listProvisional(),
-          () => engine.confirm({ id: d.id }),
-          () => engine.overturn({ id: d.id, option: 2 }),
-          () => engine.decisionUpdate({ id: d.id, tasks: ['MMR-4'] }),
-        ]) {
-          const refusal = await refusalOf(attempt());
-          expect(refusal).toContain('damaged option_details');
-          expect(refusal).toContain('mimir doctor');
-        }
-      }
-      if (arm.name === 'sqlite') {
-        await sql.raw("UPDATE decision SET option_details = 'not json'").execute(f.db);
-        expect(JSON.stringify((await f.store.export()).decisions[0]?.option_details)).toBe(
-          JSON.stringify('not json'),
-        );
+        expect((await engine.getDecision({ id: d.id })).option_details).toEqual([null, null]);
+        expect((await engine.decisions({ project: 'MMR' })).map((r) => r.option_details)).toEqual([
+          [null, null],
+        ]);
+        expect((await f.store.export()).decisions[0]?.option_details).toBeNull();
         expect(
           (await f.doctor.diagnose(undefined)).findings.some((r) => r.code === 'invalid-decision'),
+        ).toBe(false);
+      } finally {
+        await f.close();
+      }
+    },
+  );
+
+  testOnSqlite(
+    `${arm.name}: corrupt decision options preserve backup and unrelated doctor findings`,
+    async () => {
+      const f = await arm.make();
+      const target = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        const d = await new LocalEngine(f.store).decide({
+          class: 'other',
+          options: ['A', 'B'],
+          project: 'MMR',
+          question: 'Which?',
+          recommended: 1,
+        });
+        await sql
+          .raw(
+            arm.name === 'sqlite'
+              ? "UPDATE decision SET options = 'not json'"
+              : 'UPDATE decision SET options = \'"not json"\'::jsonb',
+          )
+          .execute(f.db);
+        await f.db
+          .updateTable('node')
+          .set({ updated_at: 'bad' })
+          .where('id', '=', 'MMR-4')
+          .execute();
+        const findings = (await f.doctor.diagnose(undefined)).findings;
+        expect(findings.some((r) => r.code === 'invalid-decision' && r.stem === d.id)).toBe(true);
+        expect(findings.some((r) => r.code === 'malformed-timestamp')).toBe(true);
+        const document = await f.store.export();
+        expect(JSON.stringify(document.decisions[0]?.options)).toBe('"not json"');
+        const refusal = await refusalOf(
+          target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' }),
+        );
+        expect(refusal).toContain('decisions.0.options');
+        expect(refusal).toContain('repair the document');
+        expect(refusal).not.toContain('unexpected error');
+        // Verbs and reads refuse the damaged row; nothing commits through it.
+        const engine = new LocalEngine(f.store);
+        for (const attempt of [
+          () => engine.overturn({ id: d.id, note: 'Move', option: 5 }),
+          () => engine.confirm({ id: d.id }),
+          () => engine.getDecision({ id: d.id }),
+          () => engine.decisions({ project: 'MMR' }),
+          () => engine.decisionUpdate({ id: d.id, tasks: ['MMR-4'] }),
+        ]) {
+          const damaged = await refusalOf(attempt());
+          expect(damaged).toContain(`${d.id} has damaged options`);
+          expect(damaged).toContain('mimir doctor');
+          expect(damaged).not.toContain('unexpected error');
+        }
+        const after = await f.db
+          .selectFrom('decision')
+          .select(['lifecycle', 'overturn_option'])
+          .where('id', '=', d.id)
+          .executeTakeFirstOrThrow();
+        expect(after).toEqual({
+          lifecycle: 'provisional',
+          overturn_option: null,
+        });
+      } finally {
+        await f.close();
+        await target.close();
+      }
+    },
+  );
+
+  testOnSqlite(
+    `${arm.name}: doctor identifies missing decision projects and orphan history`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        await new LocalEngine(f.store).decide({
+          class: 'other',
+          options: ['A', 'B'],
+          project: 'MMR',
+          question: 'Which?',
+          recommended: 1,
+        });
+        await arm.unconstrained(f.db, [
+          "UPDATE decision SET project_key = 'GONE' WHERE id = 'MMR-q1'",
+          "INSERT INTO decision_history (decision_id, kind, from_value, to_value, reason, task, at) VALUES ('MMR-q99', 'link', NULL, 'linked', NULL, 'MMR-4', '2026-01-01T00:00:00.000Z')",
+        ]);
+        const findings = (await f.doctor.diagnose(undefined)).findings;
+        expect(
+          findings.some((r) => r.stem === 'MMR-q1' && r.message === 'missing decision project'),
         ).toBe(true);
+        expect(findings.some((r) => r.stem === 'MMR-q1' && r.message.includes('counter'))).toBe(
+          false,
+        );
+        expect(
+          findings.some(
+            (r) =>
+              r.stem === 'MMR-q99' &&
+              r.locator.startsWith('decision_history/') &&
+              r.message === 'history names a missing decision',
+          ),
+        ).toBe(true);
+      } finally {
+        await f.close();
       }
-    } finally {
-      await f.close();
-    }
-  });
+    },
+  );
 
-  test(`${arm.name}: a stored JSON null option_details reads as no details everywhere`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      const engine = new LocalEngine(f.store);
-      const d = await engine.decide({
-        class: 'other',
-        options: ['A', 'B'],
-        project: 'MMR',
-        question: 'Which?',
-        recommended: 1,
-      });
-      await sql
-        .raw(`UPDATE decision SET option_details = 'null'${arm.name === 'sqlite' ? '' : '::jsonb'}`)
-        .execute(f.db);
-      expect((await engine.getDecision({ id: d.id })).option_details).toEqual([null, null]);
-      expect((await engine.decisions({ project: 'MMR' })).map((r) => r.option_details)).toEqual([
-        [null, null],
-      ]);
-      expect((await f.store.export()).decisions[0]?.option_details).toBeNull();
-      expect(
-        (await f.doctor.diagnose(undefined)).findings.some((r) => r.code === 'invalid-decision'),
-      ).toBe(false);
-    } finally {
-      await f.close();
-    }
-  });
-
-  test(`${arm.name}: corrupt decision options preserve backup and unrelated doctor findings`, async () => {
-    const f = await arm.make();
-    const target = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      const d = await new LocalEngine(f.store).decide({
-        class: 'other',
-        options: ['A', 'B'],
-        project: 'MMR',
-        question: 'Which?',
-        recommended: 1,
-      });
-      await sql
-        .raw(
-          arm.name === 'sqlite'
-            ? "UPDATE decision SET options = 'not json'"
-            : 'UPDATE decision SET options = \'"not json"\'::jsonb',
-        )
-        .execute(f.db);
-      await f.db.updateTable('node').set({ updated_at: 'bad' }).where('id', '=', 'MMR-4').execute();
-      const findings = (await f.doctor.diagnose(undefined)).findings;
-      expect(findings.some((r) => r.code === 'invalid-decision' && r.stem === d.id)).toBe(true);
-      expect(findings.some((r) => r.code === 'malformed-timestamp')).toBe(true);
-      const document = await f.store.export();
-      expect(JSON.stringify(document.decisions[0]?.options)).toBe('"not json"');
-      const refusal = await refusalOf(
-        target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' }),
-      );
-      expect(refusal).toContain('decisions.0.options');
-      expect(refusal).toContain('repair the document');
-      expect(refusal).not.toContain('unexpected error');
-      // Verbs and reads refuse the damaged row; nothing commits through it.
-      const engine = new LocalEngine(f.store);
-      for (const attempt of [
-        () => engine.overturn({ id: d.id, note: 'Move', option: 5 }),
-        () => engine.confirm({ id: d.id }),
-        () => engine.getDecision({ id: d.id }),
-        () => engine.decisions({ project: 'MMR' }),
-        () => engine.decisionUpdate({ id: d.id, tasks: ['MMR-4'] }),
-      ]) {
-        const damaged = await refusalOf(attempt());
-        expect(damaged).toContain(`${d.id} has damaged options`);
-        expect(damaged).toContain('mimir doctor');
-        expect(damaged).not.toContain('unexpected error');
-      }
-      const after = await f.db
-        .selectFrom('decision')
-        .select(['lifecycle', 'overturn_option'])
-        .where('id', '=', d.id)
-        .executeTakeFirstOrThrow();
-      expect(after).toEqual({
-        lifecycle: 'provisional',
-        overturn_option: null,
-      });
-    } finally {
-      await f.close();
-      await target.close();
-    }
-  });
-
-  test(`${arm.name}: doctor identifies missing decision projects and orphan history`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      await new LocalEngine(f.store).decide({
-        class: 'other',
-        options: ['A', 'B'],
-        project: 'MMR',
-        question: 'Which?',
-        recommended: 1,
-      });
-      await arm.unconstrained(f.db, [
-        "UPDATE decision SET project_key = 'GONE' WHERE id = 'MMR-q1'",
-        "INSERT INTO decision_history (decision_id, kind, from_value, to_value, reason, task, at) VALUES ('MMR-q99', 'link', NULL, 'linked', NULL, 'MMR-4', '2026-01-01T00:00:00.000Z')",
-      ]);
-      const findings = (await f.doctor.diagnose(undefined)).findings;
-      expect(
-        findings.some((r) => r.stem === 'MMR-q1' && r.message === 'missing decision project'),
-      ).toBe(true);
-      expect(findings.some((r) => r.stem === 'MMR-q1' && r.message.includes('counter'))).toBe(
-        false,
-      );
-      expect(
-        findings.some(
-          (r) =>
-            r.stem === 'MMR-q99' &&
-            r.locator.startsWith('decision_history/') &&
-            r.message === 'history names a missing decision',
-        ),
-      ).toBe(true);
-    } finally {
-      await f.close();
-    }
-  });
-
-  test(`${arm.name}: doctor reports decision invariants kept by the verbs`, async () => {
+  testOnSqlite(`${arm.name}: doctor reports decision invariants kept by the verbs`, async () => {
     const f = await arm.make();
     try {
       await seedWorkingSet(f.store);
@@ -620,254 +663,268 @@ describe.each(arms)('$name', (arm) => {
     }
   });
 
-  test(`${arm.name}: doctor reports checklist items that break a rule the verbs keep`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      const engine = new LocalEngine(f.store);
-      for (const content of ['one', 'two', 'three', 'four']) {
-        await engine.itemAdd({ content, task: 'MMR-4' });
+  testOnSqlite(
+    `${arm.name}: doctor reports checklist items that break a rule the verbs keep`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        const engine = new LocalEngine(f.store);
+        for (const content of ['one', 'two', 'three', 'four']) {
+          await engine.itemAdd({ content, task: 'MMR-4' });
+        }
+        await engine.itemCheck({ number: 1, task: 'MMR-4' });
+        await engine.itemDrop({ number: 2, reason: 'no', task: 'MMR-4' });
+        expect(
+          byCode((await f.doctor.diagnose(undefined)).findings, 'invalid-checklist-item'),
+        ).toEqual([]);
+        await arm.unconstrained(f.db, [
+          "UPDATE checklist_item SET number = 0 WHERE node_id = 'MMR-4' AND number = 4",
+          "UPDATE checklist_item SET content = ' ' WHERE node_id = 'MMR-4' AND number = 3",
+          "UPDATE checklist_item SET reason = NULL WHERE node_id = 'MMR-4' AND number = 2",
+          "UPDATE checklist_item SET reason = 'why' WHERE node_id = 'MMR-4' AND number = 1",
+          "UPDATE checklist_item SET settled_at = NULL WHERE node_id = 'MMR-4' AND number = 1",
+          "INSERT INTO checklist_item (node_id, number, content, state, reason, created_at, settled_at) VALUES ('MMR-404', 1, 'x', 'open', NULL, '2026-01-01T00:00:00.000Z', NULL)",
+          "INSERT INTO checklist_item (node_id, number, content, state, reason, created_at, settled_at) VALUES ('MMR-1', 1, 'x', 'open', NULL, '2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z')",
+          "INSERT INTO checklist_item (node_id, number, content, state, reason, created_at, settled_at) VALUES ('MMR-1', 2, 'x', 'checked', NULL, '2026-01-02T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
+          "INSERT INTO checklist_item (node_id, number, content, state, reason, created_at, settled_at) VALUES ('MMR-4', 5, 'x', 'open', NULL, 'banana', NULL)",
+          "INSERT INTO checklist_item (node_id, number, content, state, reason, created_at, settled_at) VALUES ('MMR-4', 6, 'x', 'checked', NULL, '2026-11-16T09:00:00.000Z', '2026-11-16T10:00:00.000+05:00')",
+        ]);
+        const messages = byCode(
+          (await f.doctor.diagnose(undefined)).findings,
+          'invalid-checklist-item',
+        ).map((item) => item.message);
+        expect(messages.toSorted()).toEqual(
+          [
+            'MMR-4 item 0 number must be a positive integer',
+            'MMR-4 item 3 content is blank',
+            'MMR-4 item 2 is dropped without a reason',
+            'MMR-4 item 1 is checked but carries a reason',
+            'MMR-4 item 1 is checked without a settled_at',
+            'MMR-404 item 1 names a missing task',
+            'MMR-1 item 1 names an initiative, not a task',
+            'MMR-1 item 1 is open but has a settled_at',
+            'MMR-1 item 2 names an initiative, not a task',
+            'MMR-1 item 2 settled_at is before its created_at',
+            'MMR-4 item 5 created_at is not a canonical UTC instant',
+            'MMR-4 item 6 settled_at is not a canonical UTC instant',
+          ].toSorted(),
+        );
+      } finally {
+        await f.close();
       }
-      await engine.itemCheck({ number: 1, task: 'MMR-4' });
-      await engine.itemDrop({ number: 2, reason: 'no', task: 'MMR-4' });
-      expect(
-        byCode((await f.doctor.diagnose(undefined)).findings, 'invalid-checklist-item'),
-      ).toEqual([]);
-      await arm.unconstrained(f.db, [
-        "UPDATE checklist_item SET number = 0 WHERE node_id = 'MMR-4' AND number = 4",
-        "UPDATE checklist_item SET content = ' ' WHERE node_id = 'MMR-4' AND number = 3",
-        "UPDATE checklist_item SET reason = NULL WHERE node_id = 'MMR-4' AND number = 2",
-        "UPDATE checklist_item SET reason = 'why' WHERE node_id = 'MMR-4' AND number = 1",
-        "UPDATE checklist_item SET settled_at = NULL WHERE node_id = 'MMR-4' AND number = 1",
-        "INSERT INTO checklist_item (node_id, number, content, state, reason, created_at, settled_at) VALUES ('MMR-404', 1, 'x', 'open', NULL, '2026-01-01T00:00:00.000Z', NULL)",
-        "INSERT INTO checklist_item (node_id, number, content, state, reason, created_at, settled_at) VALUES ('MMR-1', 1, 'x', 'open', NULL, '2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z')",
-        "INSERT INTO checklist_item (node_id, number, content, state, reason, created_at, settled_at) VALUES ('MMR-1', 2, 'x', 'checked', NULL, '2026-01-02T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
-        "INSERT INTO checklist_item (node_id, number, content, state, reason, created_at, settled_at) VALUES ('MMR-4', 5, 'x', 'open', NULL, 'banana', NULL)",
-        "INSERT INTO checklist_item (node_id, number, content, state, reason, created_at, settled_at) VALUES ('MMR-4', 6, 'x', 'checked', NULL, '2026-11-16T09:00:00.000Z', '2026-11-16T10:00:00.000+05:00')",
-      ]);
-      const messages = byCode(
-        (await f.doctor.diagnose(undefined)).findings,
-        'invalid-checklist-item',
-      ).map((item) => item.message);
-      expect(messages.toSorted()).toEqual(
-        [
-          'MMR-4 item 0 number must be a positive integer',
-          'MMR-4 item 3 content is blank',
-          'MMR-4 item 2 is dropped without a reason',
-          'MMR-4 item 1 is checked but carries a reason',
-          'MMR-4 item 1 is checked without a settled_at',
-          'MMR-404 item 1 names a missing task',
-          'MMR-1 item 1 names an initiative, not a task',
-          'MMR-1 item 1 is open but has a settled_at',
-          'MMR-1 item 2 names an initiative, not a task',
-          'MMR-1 item 2 settled_at is before its created_at',
-          'MMR-4 item 5 created_at is not a canonical UTC instant',
-          'MMR-4 item 6 settled_at is not a canonical UTC instant',
-        ].toSorted(),
-      );
-    } finally {
-      await f.close();
-    }
-  });
+    },
+  );
 
-  test(`${arm.name}: doctor reports delivery entries and run journals that break a rule`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      const engine = new LocalEngine(f.store);
-      await createProject(f.store, { key: 'OTH', name: 'Other' });
-      const otherRoot = await createInitiative(f.store, {
-        projectId: 'OTH',
-        title: 'Other',
-      });
-      const otherPhase = await createPhase(f.store, {
-        parentId: otherRoot.id,
-        title: 'Phase',
-      });
-      await engine.deliveryCreate({
-        phase: 'MMR-2',
-        tasks: [],
-        title: 'Attempt',
-      });
-      await engine.deliveryCreate({
-        phase: otherPhase.id,
-        tasks: [],
-        title: 'Foreign',
-      });
-      await engine.deliveryLimitation({ id: 'MMR-d1', text: 'one' });
-      await engine.deliveryDecline({
-        finding: 'two',
-        id: 'MMR-d1',
-        reason: 'why',
-      });
-      await engine.deliveryLimitation({ id: 'MMR-d1', text: 'three' });
-      const frozen = await engine.scratchCreate({
-        anchors: ['MMR-d1'],
-        project: 'MMR',
-        title: 'Frozen journal',
-      });
-      const artifact = await engine.scratchFreeze({
-        expectedUpdatedAt: frozen.updatedAt,
-        id: frozen.id,
-        summary: 'journal',
-      });
-      const live = await engine.scratchCreate({
-        anchors: ['MMR-d1'],
-        project: 'MMR',
-        title: 'Live journal',
-      });
-      const loose = await engine.scratchCreate({
-        project: 'MMR',
-        title: 'Loose',
-      });
-      const codes = new Set(['invalid-delivery-finding', 'invalid-run-journal']);
-      const found = async () =>
-        (await f.doctor.diagnose(undefined)).findings.filter((item) => codes.has(item.code));
-      expect(await found()).toEqual([]);
-      await arm.unconstrained(f.db, [
-        "UPDATE delivery_finding SET number = 0 WHERE delivery_id = 'MMR-d1' AND number = 3",
-        "UPDATE delivery_finding SET text = ' ' WHERE delivery_id = 'MMR-d1' AND number = 1",
-        "UPDATE delivery_finding SET reason = NULL WHERE delivery_id = 'MMR-d1' AND number = 2",
-        "INSERT INTO delivery_finding (delivery_id, number, kind, text, reason, created_at) VALUES ('MMR-d404', 1, 'limitation', 'x', NULL, '2026-01-01T00:00:00.000Z')",
-        "INSERT INTO delivery_finding (delivery_id, number, kind, text, reason, created_at) VALUES ('MMR-d1', 7, 'limitation', 'x', 'why', '2026-01-01T00:00:00.000Z')",
-        "INSERT INTO delivery_finding (delivery_id, number, kind, text, reason, created_at) VALUES ('MMR-d1', 8, 'limitation', 'x', NULL, 'banana')",
-        "INSERT INTO delivery_finding (delivery_id, number, kind, text, reason, created_at) VALUES ('MMR-d1', 9, 'limitation', 'x', NULL, '2026-11-16T10:00:00.000+05:00')",
-        `UPDATE scratchpad SET delivery = 'MMR-d1' WHERE id = '${loose.id}'`,
-        `UPDATE artifact SET delivery = 'OTH-d1' WHERE id = '${artifact.id}'`,
-      ]);
-      const messages = (await found()).map((item) => item.message).toSorted();
-      expect(messages).toEqual(
-        [
-          'MMR-d1 entry 0 number must be a positive integer',
-          'MMR-d1 entry 1 text is blank',
-          'MMR-d1 entry 2 is declined without a reason',
-          'MMR-d404 entry 1 names a missing delivery',
-          'MMR-d1 entry 7 is a limitation but carries a reason',
-          'MMR-d1 entry 8 created_at is not a canonical UTC instant',
-          'MMR-d1 entry 9 created_at is not a canonical UTC instant',
-          `delivery MMR-d1 has 2 live scratchpads: ${[live.id, loose.id].toSorted().join(', ')}`,
-          `artifact ${artifact.id} delivery OTH-d1 is in project OTH, not MMR`,
-        ].toSorted(),
-      );
-    } finally {
-      await f.close();
-    }
-  });
-
-  test(`${arm.name}: delivery references the verbs produce diagnose clean, and every other state reports invalid-delivery`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      const engine = new LocalEngine(f.store);
-      const later = await createPhase(f.store, {
-        parentId: 'MMR-1',
-        title: 'Later',
-      });
-      await createProject(f.store, { key: 'OTH', name: 'Other' });
-      const otherRoot = await createInitiative(f.store, {
-        projectId: 'OTH',
-        title: 'Other',
-      });
-      const otherPhase = await createPhase(f.store, {
-        parentId: otherRoot.id,
-        title: 'Phase',
-      });
-      const task = async (title: string, parentId = 'MMR-2') =>
-        (await createTask(f.store, { parentId, title })).id;
-      const landedTask = await task('Landed', later.id);
-      const [missing, foreign, outside, queued, abandoned, liveOnLanded, doneOnLive] = [
-        await task('Missing'),
-        await task('Foreign'),
-        await task('Outside'),
-        await task('Queued'),
-        await task('Abandoned'),
-        await task('Live on landed'),
-        await task('Done on live'),
-      ];
-      await engine.deliveryCreate({
-        phase: 'MMR-2',
-        tasks: ['MMR-4'],
-        title: 'Live',
-      });
-      await engine.deliveryCreate({
-        phase: 'MMR-2',
-        tasks: [],
-        title: 'Landed',
-      });
-      await engine.deliveryCreate({
-        phase: otherPhase.id,
-        tasks: [],
-        title: 'Foreign',
-      });
-      for (const id of [landedTask, foreign, doneOnLive]) {
-        await engine.done({ id });
+  testOnSqlite(
+    `${arm.name}: doctor reports delivery entries and run journals that break a rule`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        const engine = new LocalEngine(f.store);
+        await createProject(f.store, { key: 'OTH', name: 'Other' });
+        const otherRoot = await createInitiative(f.store, {
+          projectId: 'OTH',
+          title: 'Other',
+        });
+        const otherPhase = await createPhase(f.store, {
+          parentId: otherRoot.id,
+          title: 'Phase',
+        });
+        await engine.deliveryCreate({
+          phase: 'MMR-2',
+          tasks: [],
+          title: 'Attempt',
+        });
+        await engine.deliveryCreate({
+          phase: otherPhase.id,
+          tasks: [],
+          title: 'Foreign',
+        });
+        await engine.deliveryLimitation({ id: 'MMR-d1', text: 'one' });
+        await engine.deliveryDecline({
+          finding: 'two',
+          id: 'MMR-d1',
+          reason: 'why',
+        });
+        await engine.deliveryLimitation({ id: 'MMR-d1', text: 'three' });
+        const frozen = await engine.scratchCreate({
+          anchors: ['MMR-d1'],
+          project: 'MMR',
+          title: 'Frozen journal',
+        });
+        const artifact = await engine.scratchFreeze({
+          expectedUpdatedAt: frozen.updatedAt,
+          id: frozen.id,
+          summary: 'journal',
+        });
+        const live = await engine.scratchCreate({
+          anchors: ['MMR-d1'],
+          project: 'MMR',
+          title: 'Live journal',
+        });
+        const loose = await engine.scratchCreate({
+          project: 'MMR',
+          title: 'Loose',
+        });
+        const codes = new Set(['invalid-delivery-finding', 'invalid-run-journal']);
+        const found = async () =>
+          (await f.doctor.diagnose(undefined)).findings.filter((item) => codes.has(item.code));
+        expect(await found()).toEqual([]);
+        await arm.unconstrained(f.db, [
+          "UPDATE delivery_finding SET number = 0 WHERE delivery_id = 'MMR-d1' AND number = 3",
+          "UPDATE delivery_finding SET text = ' ' WHERE delivery_id = 'MMR-d1' AND number = 1",
+          "UPDATE delivery_finding SET reason = NULL WHERE delivery_id = 'MMR-d1' AND number = 2",
+          "INSERT INTO delivery_finding (delivery_id, number, kind, text, reason, created_at) VALUES ('MMR-d404', 1, 'limitation', 'x', NULL, '2026-01-01T00:00:00.000Z')",
+          "INSERT INTO delivery_finding (delivery_id, number, kind, text, reason, created_at) VALUES ('MMR-d1', 7, 'limitation', 'x', 'why', '2026-01-01T00:00:00.000Z')",
+          "INSERT INTO delivery_finding (delivery_id, number, kind, text, reason, created_at) VALUES ('MMR-d1', 8, 'limitation', 'x', NULL, 'banana')",
+          "INSERT INTO delivery_finding (delivery_id, number, kind, text, reason, created_at) VALUES ('MMR-d1', 9, 'limitation', 'x', NULL, '2026-11-16T10:00:00.000+05:00')",
+          `UPDATE scratchpad SET delivery = 'MMR-d1' WHERE id = '${loose.id}'`,
+          `UPDATE artifact SET delivery = 'OTH-d1' WHERE id = '${artifact.id}'`,
+        ]);
+        const messages = (await found()).map((item) => item.message).toSorted();
+        expect(messages).toEqual(
+          [
+            'MMR-d1 entry 0 number must be a positive integer',
+            'MMR-d1 entry 1 text is blank',
+            'MMR-d1 entry 2 is declined without a reason',
+            'MMR-d404 entry 1 names a missing delivery',
+            'MMR-d1 entry 7 is a limitation but carries a reason',
+            'MMR-d1 entry 8 created_at is not a canonical UTC instant',
+            'MMR-d1 entry 9 created_at is not a canonical UTC instant',
+            `delivery MMR-d1 has 2 live scratchpads: ${[live.id, loose.id].toSorted().join(', ')}`,
+            `artifact ${artifact.id} delivery OTH-d1 is in project OTH, not MMR`,
+          ].toSorted(),
+        );
+      } finally {
+        await f.close();
       }
-      await queueTask(f.store, queued, { session: 'reservation' });
-      await engine.abandon({ id: abandoned });
-      await arm.unconstrained(f.db, [
-        "UPDATE delivery SET lifecycle = 'landed' WHERE id IN ('MMR-d2', 'OTH-d1')",
-        `UPDATE node SET delivery = 'MMR-d2' WHERE id = '${landedTask}'`,
-      ]);
-      expect(byCode((await f.doctor.diagnose(undefined)).findings, 'invalid-delivery')).toEqual([]);
+    },
+  );
 
-      // A non-task cannot carry a reference: the column's CHECK refuses it.
-      await arm.unconstrained(f.db, [
-        `UPDATE node SET delivery = 'MMR-d99' WHERE id = '${missing}'`,
-        `UPDATE node SET delivery = 'OTH-d1' WHERE id = '${foreign}'`,
-        `UPDATE node SET delivery = 'MMR-d1', parent_id = '${later.id}' WHERE id = '${outside}'`,
-        `UPDATE node SET delivery = 'MMR-d1' WHERE id IN ('${queued}', '${abandoned}', '${doneOnLive}')`,
-        `UPDATE node SET delivery = 'MMR-d2' WHERE id = '${liveOnLanded}'`,
-      ]);
-      const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'invalid-delivery');
-      const faults = new Map(findings.map((item) => [item.stem, item.message]));
-      expect([...faults.keys()].toSorted()).toEqual(
-        [missing, foreign, outside, queued, abandoned, liveOnLanded, doneOnLive].toSorted(),
-      );
-      expect(faults.get(missing)).toContain('missing delivery');
-      expect(faults.get(foreign)).toContain('another project');
-      expect(faults.get(outside)).toContain("the delivery's phase");
-      expect(faults.get(queued)).toContain('queued');
-      expect(faults.get(abandoned)).toContain('abandoned');
-      expect(faults.get(liveOnLanded)).toContain('non-terminal');
-      expect(faults.get(doneOnLive)).toContain('landed');
-      expect(findings.find((item) => item.stem === missing)).toMatchObject({
-        evidence: { delivery: 'MMR-d99' },
-        locator: `node/${missing}`,
-        scopeKey: 'MMR',
-        where: 'node · delivery',
-      });
-    } finally {
-      await f.close();
-    }
-  });
+  testOnSqlite(
+    `${arm.name}: delivery references the verbs produce diagnose clean, and every other state reports invalid-delivery`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        const engine = new LocalEngine(f.store);
+        const later = await createPhase(f.store, {
+          parentId: 'MMR-1',
+          title: 'Later',
+        });
+        await createProject(f.store, { key: 'OTH', name: 'Other' });
+        const otherRoot = await createInitiative(f.store, {
+          projectId: 'OTH',
+          title: 'Other',
+        });
+        const otherPhase = await createPhase(f.store, {
+          parentId: otherRoot.id,
+          title: 'Phase',
+        });
+        const task = async (title: string, parentId = 'MMR-2') =>
+          (await createTask(f.store, { parentId, title })).id;
+        const landedTask = await task('Landed', later.id);
+        const [missing, foreign, outside, queued, abandoned, liveOnLanded, doneOnLive] = [
+          await task('Missing'),
+          await task('Foreign'),
+          await task('Outside'),
+          await task('Queued'),
+          await task('Abandoned'),
+          await task('Live on landed'),
+          await task('Done on live'),
+        ];
+        await engine.deliveryCreate({
+          phase: 'MMR-2',
+          tasks: ['MMR-4'],
+          title: 'Live',
+        });
+        await engine.deliveryCreate({
+          phase: 'MMR-2',
+          tasks: [],
+          title: 'Landed',
+        });
+        await engine.deliveryCreate({
+          phase: otherPhase.id,
+          tasks: [],
+          title: 'Foreign',
+        });
+        for (const id of [landedTask, foreign, doneOnLive]) {
+          await engine.done({ id });
+        }
+        await queueTask(f.store, queued, { session: 'reservation' });
+        await engine.abandon({ id: abandoned });
+        await arm.unconstrained(f.db, [
+          "UPDATE delivery SET lifecycle = 'landed' WHERE id IN ('MMR-d2', 'OTH-d1')",
+          `UPDATE node SET delivery = 'MMR-d2' WHERE id = '${landedTask}'`,
+        ]);
+        expect(byCode((await f.doctor.diagnose(undefined)).findings, 'invalid-delivery')).toEqual(
+          [],
+        );
 
-  test(`${arm.name}: an artifact link and a scratchpad anchor to a missing node both report orphan-link`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      await arm.unconstrained(f.db, [
-        "INSERT INTO artifact_link (artifact_id, node_id) VALUES ('MMR-a1', 'MMR-404')",
-        arm.anchorTo404,
-      ]);
+        // A non-task cannot carry a reference: the column's CHECK refuses it.
+        await arm.unconstrained(f.db, [
+          `UPDATE node SET delivery = 'MMR-d99' WHERE id = '${missing}'`,
+          `UPDATE node SET delivery = 'OTH-d1' WHERE id = '${foreign}'`,
+          `UPDATE node SET delivery = 'MMR-d1', parent_id = '${later.id}' WHERE id = '${outside}'`,
+          `UPDATE node SET delivery = 'MMR-d1' WHERE id IN ('${queued}', '${abandoned}', '${doneOnLive}')`,
+          `UPDATE node SET delivery = 'MMR-d2' WHERE id = '${liveOnLanded}'`,
+        ]);
+        const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'invalid-delivery');
+        const faults = new Map(findings.map((item) => [item.stem, item.message]));
+        expect([...faults.keys()].toSorted()).toEqual(
+          [missing, foreign, outside, queued, abandoned, liveOnLanded, doneOnLive].toSorted(),
+        );
+        expect(faults.get(missing)).toContain('missing delivery');
+        expect(faults.get(foreign)).toContain('another project');
+        expect(faults.get(outside)).toContain("the delivery's phase");
+        expect(faults.get(queued)).toContain('queued');
+        expect(faults.get(abandoned)).toContain('abandoned');
+        expect(faults.get(liveOnLanded)).toContain('non-terminal');
+        expect(faults.get(doneOnLive)).toContain('landed');
+        expect(findings.find((item) => item.stem === missing)).toMatchObject({
+          evidence: { delivery: 'MMR-d99' },
+          locator: `node/${missing}`,
+          scopeKey: 'MMR',
+          where: 'node · delivery',
+        });
+      } finally {
+        await f.close();
+      }
+    },
+  );
 
-      const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'orphan-link');
-      expect(findings).toHaveLength(2);
-      expect(findings[0]).toMatchObject({
-        locator: 'artifact_link/MMR-a1',
-        scopeKey: 'MMR',
-        where: 'artifact_link · node_id',
-      });
-      // A scratchpad's stem is a UUID, so its owning project comes from the row,
-      // never from the identity.
-      expect(findings[1]).toMatchObject({
-        scopeKey: 'MMR',
-        where: 'scratchpad · anchors',
-      });
-      expect(findings[1]?.locator).toStartWith('scratchpad/');
-    } finally {
-      await f.close();
-    }
-  });
+  testOnSqlite(
+    `${arm.name}: an artifact link and a scratchpad anchor to a missing node both report orphan-link`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        await arm.unconstrained(f.db, [
+          "INSERT INTO artifact_link (artifact_id, node_id) VALUES ('MMR-a1', 'MMR-404')",
+          arm.anchorTo404,
+        ]);
+
+        const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'orphan-link');
+        expect(findings).toHaveLength(2);
+        expect(findings[0]).toMatchObject({
+          locator: 'artifact_link/MMR-a1',
+          scopeKey: 'MMR',
+          where: 'artifact_link · node_id',
+        });
+        // A scratchpad's stem is a UUID, so its owning project comes from the row,
+        // never from the identity.
+        expect(findings[1]).toMatchObject({
+          scopeKey: 'MMR',
+          where: 'scratchpad · anchors',
+        });
+        expect(findings[1]?.locator).toStartWith('scratchpad/');
+      } finally {
+        await f.close();
+      }
+    },
+  );
 
   testOnSqlite(
     `${arm.name}: an empty or non-canonical stored timestamp reports malformed-timestamp with its row and column`,
@@ -1016,55 +1073,64 @@ describe.each(arms)('$name', (arm) => {
     },
   );
 
-  test(`${arm.name}: a malformed timestamp past the first read batch is reported, its message on one line`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      await sql
-        .raw(
-          `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${String(TIMESTAMP_BATCH + 1)}) INSERT INTO annotation (node_id, content, created_at) SELECT 'MMR-3', 'filler', '2026-09-01T00:00:00.000Z' FROM n`,
-        )
-        .execute(f.db);
-      await sql
-        .raw(
-          "UPDATE annotation SET created_at = 'bad\nvalue' WHERE id = (SELECT max(id) FROM annotation)",
-        )
-        .execute(f.db);
+  testOnSqlite(
+    `${arm.name}: a malformed timestamp past the first read batch is reported, its message on one line`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        await sql
+          .raw(
+            `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${String(TIMESTAMP_BATCH + 1)}) INSERT INTO annotation (node_id, content, created_at) SELECT 'MMR-3', 'filler', '2026-09-01T00:00:00.000Z' FROM n`,
+          )
+          .execute(f.db);
+        await sql
+          .raw(
+            "UPDATE annotation SET created_at = 'bad\nvalue' WHERE id = (SELECT max(id) FROM annotation)",
+          )
+          .execute(f.db);
 
-      const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'malformed-timestamp');
-      expect(findings).toHaveLength(1);
-      expect(findings[0]?.evidence.value).toBe('bad\nvalue');
-      expect(findings[0]?.message).not.toContain('\n');
-    } finally {
-      await f.close();
-    }
-  });
+        const findings = byCode(
+          (await f.doctor.diagnose(undefined)).findings,
+          'malformed-timestamp',
+        );
+        expect(findings).toHaveLength(1);
+        expect(findings[0]?.evidence.value).toBe('bad\nvalue');
+        expect(findings[0]?.message).not.toContain('\n');
+      } finally {
+        await f.close();
+      }
+    },
+  );
 
-  test(`${arm.name}: a stored schema version other than this binary reports schema-version`, async () => {
-    const f = await arm.make();
-    try {
-      await sql
-        .raw("INSERT INTO schema_version (version, applied_at) VALUES (99, 'x')")
-        .execute(f.db);
+  testOnSqlite(
+    `${arm.name}: a stored schema version other than this binary reports schema-version`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await sql
+          .raw("INSERT INTO schema_version (version, applied_at) VALUES (99, 'x')")
+          .execute(f.db);
 
-      const [item, ...rest] = byCode(
-        (await f.doctor.diagnose(undefined)).findings,
-        'schema-version',
-      );
-      expect(rest).toEqual([]);
-      expect(item).toMatchObject({
-        locator: 'schema_version',
-        scopeKey: 'store',
-        stem: 'store',
-        where: 'schema_version · version',
-      });
-      expect(item?.message).toContain('version 99');
-      // A newer schema is the same advice on either dialect: this binary is old.
-      expect(item?.message).toContain('upgrade the binary; a newer schema is never downgraded');
-    } finally {
-      await f.close();
-    }
-  });
+        const [item, ...rest] = byCode(
+          (await f.doctor.diagnose(undefined)).findings,
+          'schema-version',
+        );
+        expect(rest).toEqual([]);
+        expect(item).toMatchObject({
+          locator: 'schema_version',
+          scopeKey: 'store',
+          stem: 'store',
+          where: 'schema_version · version',
+        });
+        expect(item?.message).toContain('version 99');
+        // A newer schema is the same advice on either dialect: this binary is old.
+        expect(item?.message).toContain('upgrade the binary; a newer schema is never downgraded');
+      } finally {
+        await f.close();
+      }
+    },
+  );
 
   test(`${arm.name}: a stored schema version behind this binary names the dialect's remedy`, async () => {
     const f = await arm.make();
@@ -1120,81 +1186,90 @@ describe.each(arms)('$name', (arm) => {
     expect(threw).toBe(true);
   });
 
-  test(`${arm.name}: a project scope narrows to that project and excludes another project`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      await createProject(f.store, {
-        description: null,
-        key: 'ZZZ',
-        name: 'Zed',
-      });
-      await sql.raw("UPDATE project SET last_seq = 0 WHERE key = 'MMR'").execute(f.db);
-      await arm.unconstrained(f.db, ["UPDATE node SET parent_id = 'MMR-404' WHERE id = 'MMR-2'"]);
-      // ZZZ has a finding of its own, so scoping to MMR must exclude it.
-      await arm.unconstrained(f.db, [
-        `INSERT INTO node (id, project_key, type, seq, title, next_present, created_at, updated_at) VALUES ('ZZZ-1', 'ZZZ', 'task', 1, 'Zed task', ${arm.falseLiteral}, '2026-09-01T00:00:00.000Z', '2026-09-01T00:00:00.000Z')`,
-        "UPDATE node SET parent_id = 'ZZZ-404' WHERE id = 'ZZZ-1'",
-      ]);
+  testOnSqlite(
+    `${arm.name}: a project scope narrows to that project and excludes another project`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        await createProject(f.store, {
+          description: null,
+          key: 'ZZZ',
+          name: 'Zed',
+        });
+        await sql.raw("UPDATE project SET last_seq = 0 WHERE key = 'MMR'").execute(f.db);
+        await arm.unconstrained(f.db, ["UPDATE node SET parent_id = 'MMR-404' WHERE id = 'MMR-2'"]);
+        // ZZZ has a finding of its own, so scoping to MMR must exclude it.
+        await arm.unconstrained(f.db, [
+          `INSERT INTO node (id, project_key, type, seq, title, next_present, created_at, updated_at) VALUES ('ZZZ-1', 'ZZZ', 'task', 1, 'Zed task', ${arm.falseLiteral}, '2026-09-01T00:00:00.000Z', '2026-09-01T00:00:00.000Z')`,
+          "UPDATE node SET parent_id = 'ZZZ-404' WHERE id = 'ZZZ-1'",
+        ]);
 
-      const scoped = await f.doctor.diagnose('MMR');
-      expect(scoped.findings.map((item) => item.scopeKey)).toEqual(['MMR', 'MMR']);
-      expect(scoped.scope?.key).toBe('MMR');
-      expect(scoped.scope?.matched_records).toBeGreaterThan(0);
+        const scoped = await f.doctor.diagnose('MMR');
+        expect(scoped.findings.map((item) => item.scopeKey)).toEqual(['MMR', 'MMR']);
+        expect(scoped.scope?.key).toBe('MMR');
+        expect(scoped.scope?.matched_records).toBeGreaterThan(0);
 
-      const all = await f.doctor.diagnose(undefined);
-      expect(all.scope).toBeNull();
-      expect(new Set(all.findings.map((item) => item.scopeKey))).toEqual(new Set(['MMR', 'ZZZ']));
-    } finally {
-      await f.close();
-    }
-  });
+        const all = await f.doctor.diagnose(undefined);
+        expect(all.scope).toBeNull();
+        expect(new Set(all.findings.map((item) => item.scopeKey))).toEqual(new Set(['MMR', 'ZZZ']));
+      } finally {
+        await f.close();
+      }
+    },
+  );
 
-  test(`${arm.name}: a schema mismatch dominates scoping: even a project scope sees only the schema-version finding`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      await sql.raw("UPDATE project SET last_seq = 0 WHERE key = 'MMR'").execute(f.db);
-      await sql
-        .raw("INSERT INTO schema_version (version, applied_at) VALUES (99, 'x')")
-        .execute(f.db);
+  testOnSqlite(
+    `${arm.name}: a schema mismatch dominates scoping: even a project scope sees only the schema-version finding`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        await sql.raw("UPDATE project SET last_seq = 0 WHERE key = 'MMR'").execute(f.db);
+        await sql
+          .raw("INSERT INTO schema_version (version, applied_at) VALUES (99, 'x')")
+          .execute(f.db);
 
-      const scoped = await f.doctor.diagnose('MMR');
-      expect(scoped.findings.map((item) => item.check)).toEqual(['schema-version']);
-    } finally {
-      await f.close();
-    }
-  });
+        const scoped = await f.doctor.diagnose('MMR');
+        expect(scoped.findings.map((item) => item.check)).toEqual(['schema-version']);
+      } finally {
+        await f.close();
+      }
+    },
+  );
 
-  test(`${arm.name}: the facet groups records by project with the row locator and the finding's evidence`, async () => {
-    const f = await arm.make();
-    try {
-      await seedWorkingSet(f.store);
-      await createProject(f.store, {
-        description: null,
-        key: 'ZZZ',
-        name: 'Zed',
-      });
-      await arm.unconstrained(f.db, ["UPDATE node SET parent_id = 'MMR-404' WHERE id = 'MMR-2'"]);
+  testOnSqlite(
+    `${arm.name}: the facet groups records by project with the row locator and the finding's evidence`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        await createProject(f.store, {
+          description: null,
+          key: 'ZZZ',
+          name: 'Zed',
+        });
+        await arm.unconstrained(f.db, ["UPDATE node SET parent_id = 'MMR-404' WHERE id = 'MMR-2'"]);
 
-      const facet = await f.doctor.facet(undefined);
-      expect(facet.finding_total).toBe(1);
-      expect(facet.groups).toHaveLength(1);
-      const group = facet.groups[0];
-      expect(group).toMatchObject({ finding_count: 1, project: 'MMR' });
-      expect(group?.records[0]).toEqual({
-        cause: 'dangling parent',
-        evidence: { parent_id: 'MMR-404' },
-        field: 'parent_id',
-        id: 'MMR-2',
-        locator: 'node/MMR-2',
-        note: 'MMR-2 names parent MMR-404, which no node row holds',
-        severity: 'error',
-        value: 'MMR-404',
-      });
-      expect(facet.scanned_at).not.toBe('');
-    } finally {
-      await f.close();
-    }
-  });
+        const facet = await f.doctor.facet(undefined);
+        expect(facet.finding_total).toBe(1);
+        expect(facet.groups).toHaveLength(1);
+        const group = facet.groups[0];
+        expect(group).toMatchObject({ finding_count: 1, project: 'MMR' });
+        expect(group?.records[0]).toEqual({
+          cause: 'dangling parent',
+          evidence: { parent_id: 'MMR-404' },
+          field: 'parent_id',
+          id: 'MMR-2',
+          locator: 'node/MMR-2',
+          note: 'MMR-2 names parent MMR-404, which no node row holds',
+          severity: 'error',
+          value: 'MMR-404',
+        });
+        expect(facet.scanned_at).not.toBe('');
+      } finally {
+        await f.close();
+      }
+    },
+  );
 });

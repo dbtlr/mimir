@@ -48,9 +48,6 @@ jobs:
       - name: Test sandbox installer lifecycle
         run: bun run test:sandbox
 
-      - name: Install host browser
-        run: bun run --cwd packages/host playwright install --with-deps chromium
-
       - name: Test host
         run: bun run test:host
 

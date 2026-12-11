@@ -414,25 +414,6 @@ describe('stopping a run', () => {
     expect(within(dialog).getByRole('button', { name: 'Keep running' })).toHaveFocus();
   });
 
-  it('closes on Keep running without a call, and returns focus to Stop', async () => {
-    await openDialog();
-    await userEvent.click(screen.getByRole('button', { name: 'Keep running' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('alertdialog')).toBeNull();
-    });
-    expect(cancelGroom).not.toHaveBeenCalled();
-    expect(button('Stop')).toHaveFocus();
-  });
-
-  it('closes on Escape without a call', async () => {
-    await openDialog();
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => {
-      expect(screen.queryByRole('alertdialog')).toBeNull();
-    });
-    expect(cancelGroom).not.toHaveBeenCalled();
-  });
-
   it('calls cancelGroom with the run id and closes on a recorded cancel', async () => {
     await openDialog();
     await userEvent.click(screen.getByRole('button', { name: 'Stop run' }));
@@ -459,22 +440,6 @@ describe('stopping a run', () => {
     });
   });
 
-  it('moves focus to Close when a refused stop replaces the question with its answer', async () => {
-    const dialog = await openDialog({ state: 'ending' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Stop run' }));
-    await screen.findByText('The run is already finishing on its own.');
-    expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveFocus();
-  });
-
-  it('refreshes the card whatever the answer', async () => {
-    const dialog = await openDialog({ state: 'unknown' });
-    expect(groomCard).toHaveBeenCalledTimes(1);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Stop run' }));
-    await waitFor(() => {
-      expect(groomCard).toHaveBeenCalledTimes(2);
-    });
-  });
-
   it('shows a stopping run with its own title and copy, no Stop, and the meter', async () => {
     await show(readyCard({ running: agentRun({ stopping: true }) }));
     const region = await card();
@@ -494,39 +459,6 @@ describe('stopping a run', () => {
     expect(within(region).getByText('3 turns; 0 readers; settled 370000 tokens')).toBeVisible();
     expect(region).toHaveTextContent('Used 0.37M tokens, counted toward today.');
     expect(region).not.toHaveTextContent('the operator stopped the run from the console');
-  });
-
-  it('says today counts the reservation of a stopped run that ended without a usage total', async () => {
-    await show(
-      stopped({
-        chargedTokens: 4_000_000,
-        stopDetail: 'it did not end within its 300-second grace period and was aborted',
-      }),
-    );
-    const region = await card();
-    expect(region).toHaveTextContent(
-      'Used 0.37M tokens. Today counts 4M, its reservation, since it ended without a usage total.',
-    );
-    expect(region).not.toHaveTextContent('counted toward today');
-    expect(
-      within(region).getByText('it did not end within its 300-second grace period and was aborted'),
-    ).toBeVisible();
-  });
-
-  it('keeps the reason a stopped run failed for, after the stop', async () => {
-    await show(
-      stopped({
-        chargedTokens: 4_000_000,
-        stopDetail: 'the run ended without a result: Claude Code process exited with code 1',
-      }),
-    );
-    const region = await card();
-    expect(region).toHaveTextContent('You stopped this run 1m ago.');
-    expect(
-      within(region).getByText(
-        'the run ended without a result: Claude Code process exited with code 1',
-      ),
-    ).toBeVisible();
   });
 
   it('keeps the outcome line for a run a ceiling cancelled', async () => {

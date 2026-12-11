@@ -1,9 +1,12 @@
 import { afterEach, beforeAll, expect, test } from 'bun:test';
 
+import { sql } from 'kysely';
+
 import { createProject, createTask } from './create';
 import type { StoreExport } from './export';
 import { canonicalJson } from './export';
-import { bootPglite } from './store-postgres/testing';
+import { postgresDialect } from './store-postgres/dialect';
+import { bootPglite, createPgliteTestStore } from './store-postgres/testing';
 import type { Backend, Instance, SharedStore } from './testing/conformance';
 import {
   backends,
@@ -433,3 +436,20 @@ function crossBackendCase(source: Backend, target: Backend): void {
     }
   });
 }
+
+test('postgres: databaseInstant reads statement time inside a transaction', async () => {
+  const { close, db } = await createPgliteTestStore();
+  try {
+    const [first, second] = await postgresDialect.write(db, async (tx) => {
+      const read = async () =>
+        (await sql<{ at: string }>`select ${postgresDialect.databaseInstant()} as at`.execute(tx))
+          .rows[0]?.at ?? '';
+      const before = await read();
+      await sql`select pg_sleep(0.05)`.execute(tx);
+      return [before, await read()];
+    });
+    expect(Date.parse(second)).toBeGreaterThan(Date.parse(first));
+  } finally {
+    await close();
+  }
+});
