@@ -25,7 +25,7 @@ export type SidebarContext =
 const PROJECT_PATH = /^\/p\/([^/]+)(?:\/([^/]+))?\/?$/;
 
 /** The key and trailing segment of a `/p/KEY[/segment]` path, or undefined off a project. */
-function projectSegments(pathname: string): { key: string; segment?: string } | undefined {
+export function projectSegments(pathname: string): { key: string; segment?: string } | undefined {
   const match = PROJECT_PATH.exec(pathname);
   const key = match?.[1];
   if (key === undefined) {

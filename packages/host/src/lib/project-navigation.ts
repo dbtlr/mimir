@@ -1,6 +1,7 @@
 import type { EngineTree } from '@mimir/contract';
 
-import { ancestorsOf, subtreeOf } from './ancestry';
+import { sharedPathOf } from './ancestry';
+import { projectSegments } from './project-sidebar';
 import { nodeIdOf } from './record-url';
 
 /*
@@ -38,54 +39,30 @@ export type ProjectLocation = {
 
 const isContainer = (node: EngineTree): boolean => node.type !== 'task';
 
-function rowOf(node: EngineTree, depth: number): OutlineRow {
+function rowOf(node: EngineTree): OutlineRow {
   return {
-    children: depth === 0 ? node.children.filter(isContainer).map((n) => rowOf(n, 1)) : [],
+    children: node.children.filter(isContainer).map(rowOf),
     id: node.id,
     status: node.status,
     title: node.title,
   };
 }
 
-/**
- * The project's outline: its initiatives in tree order, finished ones
- * included, each with its phases. Tasks are never rows.
- */
+/** Initiatives and phases in tree order, including finished ones. */
 export function projectOutlineOf(tree: EngineTree): OutlineRow[] {
-  return tree.children.filter(isContainer).map((node) => rowOf(node, 0));
+  return tree.children.filter(isContainer).map(rowOf);
 }
 
-/**
- * The outline row that is `id` or holds it, with the top-level row whose
- * branch it sits in; undefined when the project itself holds it.
- */
-function outlineRowFor(
-  tree: EngineTree,
-  id: string,
-): { row: string; branch: string; self: boolean } | undefined {
-  const above = ancestorsOf(tree, id);
-  const node = subtreeOf(tree, id);
-  if (above === undefined || node === undefined || node.id === tree.id) {
-    return undefined;
-  }
-  // The outline holds two levels of containers: the project's and theirs. The
-  // row is the deepest container of the first two steps from the project.
-  const rows: EngineTree[] = [];
-  for (const step of [...above, node].slice(0, 2)) {
-    if (!isContainer(step)) {
-      break;
-    }
-    rows.push(step);
-  }
-  const row = rows.at(-1);
-  const branch = rows[0];
+/** The last container on the path holds this record or is the page itself. */
+function outlineLocation(path: EngineTree[], page: boolean): ProjectLocation {
+  const containers = path.filter(isContainer);
+  const branch = containers[0];
+  const row = containers.at(-1);
   if (row === undefined || branch === undefined) {
-    return undefined;
+    return {};
   }
-  return { branch: branch.id, row: row.id, self: row.id === node.id };
+  return { branch: branch.id, outline: { id: row.id, mark: page ? 'page' : 'holds' } };
 }
-
-const SEGMENT = /^\/p\/([^/]+)(?:\/([^/]+))?\/?$/;
 
 /**
  * Where the page at `pathname` sits in its project. `tab` is `/p/KEY`'s
@@ -104,12 +81,11 @@ export function projectLocationOf({
   tree?: EngineTree | undefined;
   holder?: string | undefined;
 }): ProjectLocation {
-  const match = SEGMENT.exec(pathname);
-  const key = match?.[1];
-  if (key === undefined) {
+  const parts = projectSegments(pathname);
+  if (parts === undefined) {
     return {};
   }
-  const segment = match?.[2];
+  const { key, segment } = parts;
   if (segment === undefined) {
     const value = tab === 'brief' || tab === 'details' ? tab : 'work';
     return { view: { page: true, value } };
@@ -117,12 +93,8 @@ export function projectLocationOf({
   if (segment === 'tasks' || segment === 'seeds' || segment === 'artifacts') {
     return { view: { page: true, value: segment } };
   }
-  const held = (id: string | undefined): Omit<ProjectLocation, 'view'> => {
-    const found = id === undefined || tree === undefined ? undefined : outlineRowFor(tree, id);
-    return found === undefined
-      ? {}
-      : { branch: found.branch, outline: { id: found.row, mark: 'holds' } };
-  };
+  const pathTo = (id: string | undefined) =>
+    id === undefined || tree === undefined ? [] : (sharedPathOf(tree, [id]) ?? []);
   const kind = /^([sabd])\d+$/.exec(segment)?.[1];
   switch (kind) {
     case 's': {
@@ -132,29 +104,21 @@ export function projectLocationOf({
       return { view: { page: false, value: 'brief' } };
     }
     case 'a': {
-      return { ...held(holder), view: { page: false, value: 'artifacts' } };
+      return {
+        ...outlineLocation(pathTo(holder), false),
+        view: { page: false, value: 'artifacts' },
+      };
     }
     case 'd': {
-      return held(holder);
+      return outlineLocation(pathTo(holder), false);
     }
     default: {
       break;
     }
   }
-  const id = nodeIdOf(key, segment);
-  const node = id === undefined || tree === undefined ? undefined : subtreeOf(tree, id);
-  if (id === undefined || node === undefined || tree === undefined) {
-    return {};
+  const path = pathTo(nodeIdOf(key, segment));
+  if (path.at(-1)?.type === 'task') {
+    return { ...outlineLocation(path, false), view: { page: false, value: 'tasks' } };
   }
-  if (node.type === 'task') {
-    return { ...held(id), view: { page: false, value: 'tasks' } };
-  }
-  const found = outlineRowFor(tree, id);
-  if (found === undefined) {
-    return {};
-  }
-  return {
-    branch: found.branch,
-    outline: { id: found.row, mark: found.self ? 'page' : 'holds' },
-  };
+  return outlineLocation(path, true);
 }
