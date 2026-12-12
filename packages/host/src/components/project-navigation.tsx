@@ -121,17 +121,18 @@ function markOf(location: ProjectLocation, id: string): 'page' | 'holds' | undef
 
 /**
  * Which initiatives show their phases: shut at first but for the branch that
- * holds the page, which opens on arrival and whenever the page moves into
- * another branch; the reader's own toggles hold in between. Keyed by project
+ * holds the page. Reveal it on navigation even inside the same initiative.
+ * The reader's toggles hold in between. Keyed by project
  * (the caller remounts it per project), so nothing carries across projects.
  */
 function useOpenBranches(branch: string | undefined) {
   const [open, setOpen] = useState<ReadonlySet<string>>(
     () => new Set(branch === undefined ? [] : [branch]),
   );
-  const [seen, setSeen] = useState(branch);
-  if (seen !== branch) {
-    setSeen(branch);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const [seen, setSeen] = useState({ branch, pathname });
+  if (seen.branch !== branch || seen.pathname !== pathname) {
+    setSeen({ branch, pathname });
     if (branch !== undefined && !open.has(branch)) {
       setOpen(new Set([...open, branch]));
     }

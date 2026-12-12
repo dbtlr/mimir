@@ -705,6 +705,19 @@ describe('desktop project navigation (MMR-970)', () => {
     expect(within(nav).queryByRole('link', { name: /phase MMR-2/ })).toBeNull();
   });
 
+  it('reveals a phase on Back even after its initiative was collapsed', async () => {
+    const testRouter = await renderAt('/p/MMR/2');
+    const nav = within(await sidebar());
+    await userEvent.click(await nav.findByRole('link', { name: /^initiative MMR-1,/ }));
+    await waitFor(() => expect(testRouter.state.location.pathname).toBe('/p/MMR/1'));
+    await userEvent.click(nav.getByRole('button', { name: 'Phases of initiative MMR-1' }));
+    expect(nav.queryByRole('link', { name: /^phase MMR-2/ })).toBeNull();
+
+    act(() => testRouter.history.back());
+    await waitFor(() => expect(testRouter.state.location.pathname).toBe('/p/MMR/2'));
+    expect(nav.getByRole('link', { name: /^phase MMR-2/ })).toHaveAttribute('aria-current', 'page');
+  });
+
   it('carries no selection or open branch to another project, nor stale marks on Back', async () => {
     serve([MMR, NRN]);
     const testRouter = await renderAt('/p/MMR/3');
