@@ -15,6 +15,23 @@ import { nodeIdOf } from './record-url';
 /** A project's six views, in the sidebar's order. */
 export type ProjectView = 'work' | 'brief' | 'tasks' | 'seeds' | 'artifacts' | 'details';
 
+/** A view's route: Work, Brief, and Details are `/p/KEY` and its `?tab=`; the rest their own paths. */
+export function projectViewTarget(projectKey: string, view: ProjectView) {
+  const params = { key: projectKey };
+  switch (view) {
+    case 'work': {
+      return { params, to: '/p/$key' } as const;
+    }
+    case 'brief':
+    case 'details': {
+      return { params, search: { tab: view }, to: '/p/$key' } as const;
+    }
+    default: {
+      return { params, to: `/p/$key/${view}` } as const;
+    }
+  }
+}
+
 /** An outline row: an initiative and its phases, or a phase. */
 export type OutlineRow = {
   id: string;

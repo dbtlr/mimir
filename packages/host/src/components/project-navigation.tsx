@@ -8,7 +8,7 @@ import { isNotFound } from '../api/errors';
 import { projectQuery } from '../api/node-queries';
 import { cn } from '../lib/cn';
 import { useHolderOf } from '../lib/held-page';
-import { projectLocationOf, projectOutlineOf } from '../lib/project-navigation';
+import { projectLocationOf, projectOutlineOf, projectViewTarget } from '../lib/project-navigation';
 import type { OutlineRow, ProjectLocation, ProjectView } from '../lib/project-navigation';
 import { nodeLink } from '../lib/record-url';
 import { briefUnread, projectViews } from './project-frame';
@@ -46,23 +46,6 @@ const VIEW_ICON: Record<ProjectView, ComponentType<{ className?: string }>> = {
   work: WorkIcon,
 };
 
-/** A view's route: Work, Brief, and Details are `/p/KEY` and its `?tab=`; the rest their own paths. */
-function viewTarget(projectKey: string, view: ProjectView) {
-  const params = { key: projectKey };
-  switch (view) {
-    case 'work': {
-      return { params, to: '/p/$key' } as const;
-    }
-    case 'brief':
-    case 'details': {
-      return { params, search: { tab: view }, to: '/p/$key' } as const;
-    }
-    default: {
-      return { params, to: `/p/$key/${view}` } as const;
-    }
-  }
-}
-
 /** A row's 16 glyph, in `ink-dim`, in the accent's foreground while the row is selected. */
 const ROW_ICON = 'size-4 text-ink-dim group-aria-[current]:text-accent-foreground md:size-4';
 
@@ -84,7 +67,7 @@ function ViewLink({
   view: ProjectViewEntry;
   selected: ProjectLocation['view'];
 }) {
-  const linkProps = useLinkProps({ ...viewTarget(projectKey, view.value) });
+  const linkProps = useLinkProps(projectViewTarget(projectKey, view.value));
   const Icon = VIEW_ICON[view.value];
   let current: 'page' | 'true' | undefined;
   if (selected?.value === view.value) {

@@ -531,10 +531,9 @@ describe('desktop project views (MMR-970)', () => {
     await renderRoute(consoleRoutes, '/p/MMR/tasks', quietClient());
 
     const panel = await screen.findByRole('tabpanel', { name: 'Tasks' });
-    expect(screen.getByRole('tab', { name: 'Tasks', selected: true })).toHaveAttribute(
-      'aria-controls',
-      panel.id,
-    );
+    const tab = screen.getByRole('tab', { name: 'Tasks', selected: true });
+    expect(tab).toHaveAttribute('aria-controls', panel.id);
+    expect(panel).toHaveAttribute('aria-labelledby', tab.id);
     resize(1024);
     expect(screen.queryByRole('tabpanel')).toBeNull();
     expect(panel).not.toHaveAttribute('tabindex');

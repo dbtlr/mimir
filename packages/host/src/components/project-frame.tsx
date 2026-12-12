@@ -8,6 +8,7 @@ import { isNotFound } from '../api/errors';
 import { projectQuery } from '../api/node-queries';
 import { connectivity } from '../lib/connectivity';
 import type { ConnectivitySource } from '../lib/connectivity';
+import { projectViewTarget } from '../lib/project-navigation';
 import type { ProjectView } from '../lib/project-navigation';
 import { SIDEBAR_BESIDE } from '../lib/project-sidebar';
 import { useArchivedProject } from '../lib/use-archived-project';
@@ -158,42 +159,8 @@ export function ProjectFrame({
   const conn = connectivity([project, ...reads]);
   const { offline } = conn;
 
-  const open = (next: ProjectTab) => {
-    const params = { key: projectKey };
-    switch (next) {
-      case 'work': {
-        return navigate({ params, to: '/p/$key' });
-      }
-      case 'brief': {
-        return navigate({ params, search: { tab: 'brief' }, to: '/p/$key' });
-      }
-      case 'details': {
-        return navigate({ params, search: { tab: 'details' }, to: '/p/$key' });
-      }
-      case 'tasks': {
-        return navigate({ params, to: '/p/$key/tasks' });
-      }
-      case 'seeds': {
-        return navigate({ params, to: '/p/$key/seeds' });
-      }
-      case 'artifacts': {
-        return navigate({ params, to: '/p/$key/artifacts' });
-      }
-      default: {
-        const _exhaustive: never = next;
-        return _exhaustive;
-      }
-    }
-  };
-
-  // From 1024 the sidebar names the project and lists its views, so the page
-  // heads the view it shows, with the project's actions, and drops the tab row
-  // (ADR 0050, MMR-970 refinement). Either way the header's actions and the
-  // tab's content keep their place, so an open sheet or a draft survives the
-  // window crossing 1024.
-  const view = beside
-    ? (projectViews(undefined).find((entry) => entry.value === tab)?.label ?? '')
-    : undefined;
+  const tabs = projectTabs(project.data, tab, briefUnread(brief.data));
+  const view = beside ? tabs.find((entry) => entry.value === tab)?.label : undefined;
   return (
     <>
       <OfflineBanner {...conn} />
@@ -209,9 +176,9 @@ export function ProjectFrame({
         <RecordTabs
           manual
           listed={!beside}
-          tabs={projectTabs(project.data, tab, briefUnread(brief.data))}
+          tabs={tabs}
           value={tab}
-          onSelect={(next) => void open(next)}
+          onSelect={(next) => void navigate(projectViewTarget(projectKey, next))}
         >
           {children}
         </RecordTabs>
