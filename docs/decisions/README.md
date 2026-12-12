@@ -35,13 +35,13 @@ dogfooded CLI conventions are prior art that ADR 0009 adopts.
 | [0010](0010-one-binary-transport-only-consumption.md)             | One binary; transport-only consumption                             |
 | [0011](0011-repo-binding-is-repo-side.md)                         | Repo binding is repo-side; the store knows no paths (superseded by 0036) |
 | [0012](0012-http-api-true-resource-envelope.md)                   | The HTTP API is a true resource envelope                           |
-| [0013](0013-ui-embedded-spa.md)                                   | The UI is an embedded SPA — board-first console, PWA (component layer refined by 0046) |
+| [0013](0013-ui-embedded-spa.md)                                   | The UI is an embedded SPA — board-first console, PWA (component layer refined by 0046; Tasks width superseded by 0050) |
 | [0014](0014-work-artifacts-authored-into-mimir.md)                | Work artifacts are authored into Mimir, not the vault              |
 | [0015](0015-project-archive-frozen-and-hidden.md)                 | Project archive — a frozen, hidden, reversible project state       |
 | [0016](0016-norn-vault-system-of-record.md)                       | A Norn-managed markdown vault is the system of record (superseded by 0032) |
 | [0017](0017-runtime-data-tolerance.md)                            | Runtime data-tolerance; doctor is a non-gating diagnostic          |
 | [0018](0018-vault-access-is-norn-only.md)                         | Vault access is Norn-only (superseded by 0032)                     |
-| [0019](0019-meridian-console-design-system.md)                    | Meridian — the console design system; attention model              |
+| [0019](0019-meridian-console-design-system.md)                    | Meridian — the console design system; attention model (Tasks card columns superseded by 0050) |
 | [0020](0020-seeds-grooming-queue-entity.md)                       | Seeds — the grooming-queue entity (media links refined by 0049)    |
 | [0021](0021-seed-lede-derived-and-capture-grammar.md)             | Seed lede is derived at read; capture is one blob                  |
 | [0022](0022-changelog-fragments-compiled-at-cut.md)               | Changelog fragments, compiled at the cut                           |
