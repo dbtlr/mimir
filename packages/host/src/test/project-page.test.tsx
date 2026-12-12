@@ -484,6 +484,31 @@ describe('desktop project views (MMR-970)', () => {
     expect(description.querySelector('[class~="max-w-[70ch]"]')).not.toBeNull();
   });
 
+  it('keeps an unsaved task when the sidebar moves into the drawer and back', async () => {
+    const resize = stubViewport(1024);
+    serveProject();
+    await renderRoute(consoleRoutes, '/p/MMR/tasks', quietClient());
+    await userEvent.click(await screen.findByRole('button', { name: 'New task' }));
+    const title = await screen.findByLabelText('Title');
+    fireEvent.change(title, { target: { value: 'Unfinished draft' } });
+
+    for (const width of [1023, 1024]) {
+      resize(width);
+      expect(screen.getByLabelText('Title')).toHaveValue('Unfinished draft');
+    }
+  });
+
+  it('keeps unapplied filters when the project destinations move to the sidebar', async () => {
+    const resize = stubViewport(1023);
+    serveProject();
+    await renderRoute(consoleRoutes, '/p/MMR/seeds', quietClient(), SeedCaptureProvider);
+    await userEvent.click(await screen.findByRole('button', { name: /^Filter/ }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Bug' }));
+
+    resize(1024);
+    expect(screen.getByRole('checkbox', { name: 'Bug' })).toBeChecked();
+  });
+
   it('keeps the header and tabs below 1024', async () => {
     stubViewport(1023);
     serveProject();
