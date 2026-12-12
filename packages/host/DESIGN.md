@@ -508,6 +508,28 @@ A Notice that needs to stay longer than a banner would be a banner itself.
 
 ### Pages
 
+#### Project navigation from 1024px
+
+**Adopted (MMR-970)**. On project routes with the sidebar beside the page,
+[ADR 0050](../../docs/decisions/0050-desktop-task-list-width.md) replaces
+the project tab strip, repeated project heading, sidebar Needs you slot
+and single-level container list described below. The drawer keeps them.
+
+- Keep the 256 sidebar, 12 padding and its own vertical scroll. Use the
+  existing Jump to, Inbox and switcher controls. Group Home, Needs you and
+  Inbox between Jump to and the switcher. Project links follow the switcher,
+  then the Initiatives outline and Settings. Use the sidebar row type,
+  selection wash and ring, 32 minimum row height and 16 phase indent.
+  Keep the full name accessible when a label truncates. A disclosure has
+  its own focus indicator, accessible name and expanded state.
+- Mark one current destination. Use the ring alone for a containing row,
+  with its relationship in accessible text. On a record the selected
+  section identifies the current location, without claiming its list is
+  the current page.
+- Use the desktop record title and action sizes for the view heading.
+  Keep 24 to the content below the header. Preserve the project summary's
+  reading measure on Details. Record-specific tabs keep the rules below.
+
 | Where | Value | Mark |
 | --- | --- | --- |
 | Page gutter | 20 (`p-5`); 14 on a phone where cards run edge to edge (`max-md:px-3.5`) | existing (`RecordColumn` in `work-page.tsx`, `focus-queue.tsx`) |
