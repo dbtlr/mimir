@@ -65,6 +65,83 @@ export function InboxIcon({ className }: IconProps) {
   );
 }
 
+/*
+ * Desktop project navigation's glyphs (MMR-970): Home, Needs you, and a
+ * project's six views, each beside its sidebar link.
+ */
+
+export function HomeIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4z" />
+    </Icon>
+  );
+}
+
+/** Needs you: a bell, what waits on the operator. */
+export function BellIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M6 15.5V10a6 6 0 0 1 12 0v5.5l1.75 2.5H4.25zM10 21h4" />
+    </Icon>
+  );
+}
+
+/** Work: four tiles, the project's overview. */
+export function WorkIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z" />
+    </Icon>
+  );
+}
+
+/** Brief: a page with lines, the daily brief. */
+export function BriefIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M5 4h14v16H5zM8.5 8.5h7M8.5 12h7M8.5 15.5h4" />
+    </Icon>
+  );
+}
+
+/** Tasks: a checked list. */
+export function TasksIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="m4 6.5 1.75 1.75L9 5M12.5 6.5H20M4 13l1.75 1.75L9 11.5M12.5 13H20M4.5 19.5H8M12.5 19.5H20" />
+    </Icon>
+  );
+}
+
+/** Seeds: a sprout with two leaves. */
+export function SeedsIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 20.5V12M12 15.5C12 10 8 8.5 4.5 8.5c0 5 3 7 7.5 7ZM12 12c0-5 2.75-7.5 7.5-7.5 0 5.5-3 7.5-7.5 7.5Z" />
+    </Icon>
+  );
+}
+
+/** Artifacts: stacked layers, the records frozen to the project. */
+export function ArtifactsIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="m4 7.5 8-4 8 4-8 4zM4 12l8 4 8-4M4 16.5l8 4 8-4" />
+    </Icon>
+  );
+}
+
+/** Details: an information mark in a circle. */
+export function DetailsIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v5.5M12 7.75v.25" />
+    </Icon>
+  );
+}
+
 export function RefreshIcon({ className }: IconProps) {
   return (
     <Icon className={className}>

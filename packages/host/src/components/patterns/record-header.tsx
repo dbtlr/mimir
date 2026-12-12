@@ -280,6 +280,28 @@ function useActionsBeside(
   return enabled && beside;
 }
 
+/**
+ * A view's heading where the sidebar names the record (ADR 0050, MMR-970
+ * refinement): a project view's name ("Tasks") at the desktop record title's
+ * size, with the record's actions beside it at their desktop size, centred on
+ * the title's first line as in `RecordHeader`. Only beside the sidebar, so
+ * only on desktop.
+ */
+export function ViewHeader({ title, actions }: { title: string; actions?: ReactNode }) {
+  return (
+    <header className="flex min-w-0 items-start gap-6">
+      <h1 className="min-w-0 flex-1 text-header leading-7 font-bold tracking-[-0.01em] text-pretty wrap-anywhere text-ink-bright">
+        {title}
+      </h1>
+      {actions !== undefined && (
+        <div data-slot="record-actions" className="-my-1 flex shrink-0 items-center gap-3">
+          {actions}
+        </div>
+      )}
+    </header>
+  );
+}
+
 export function RecordHeader({
   trail = NO_TRAIL,
   title,

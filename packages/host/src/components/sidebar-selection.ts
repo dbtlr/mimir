@@ -17,3 +17,12 @@ export const ROW_CURRENT =
   'aria-[current=page]:bg-accent/10 aria-[current=page]:text-ink-bright aria-[current=page]:inset-ring aria-[current=page]:inset-ring-accent';
 export const ROW_HOLDS =
   'data-[holds]:text-ink-bright data-[holds]:inset-ring data-[holds]:inset-ring-accent';
+
+/**
+ * A project view's selection beside the page (ADR 0050, MMR-970): the wash
+ * and the full ring on its own route (`aria-current="page"`) and on a record
+ * it lists (`aria-current="true"`), which names the location without claiming
+ * the list is the page.
+ */
+export const ROW_SELECTED =
+  'aria-[current]:bg-accent/10 aria-[current]:font-semibold aria-[current]:text-ink-bright aria-[current]:inset-ring aria-[current]:inset-ring-accent';

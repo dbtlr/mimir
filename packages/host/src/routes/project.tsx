@@ -9,8 +9,10 @@ import { BriefTab } from '../components/project-brief';
 import { ProjectFrame } from '../components/project-frame';
 import { ContainerDetails, WorkTab } from '../components/work-page';
 import { connectivity } from '../lib/connectivity';
+import { SIDEBAR_BESIDE } from '../lib/project-sidebar';
 import { useRememberRecord } from '../lib/recent-records';
 import { useArchivedProject } from '../lib/use-archived-project';
+import { useMediaQuery } from '../lib/use-media-query';
 import { projectRoute } from '../router';
 
 /**
@@ -42,12 +44,14 @@ export function ProjectPage() {
     enabled: archived === undefined && tab === 'brief',
   });
   const offline = project.isError;
+  // From 1024 the view heading carries no rollup, so Details shows it (ADR 0050, MMR-970).
+  const beside = useMediaQuery(SIDEBAR_BESIDE);
 
   let content: ReactNode;
   if (project.data === undefined) {
     content = undefined;
   } else if (tab === 'details') {
-    content = <ContainerDetails record={project.data} />;
+    content = <ContainerDetails record={project.data} rollup={beside} />;
   } else if (tab === 'brief') {
     content = (
       <BriefTab

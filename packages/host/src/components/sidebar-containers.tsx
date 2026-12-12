@@ -72,12 +72,15 @@ function tallyText(tally: ContainerTally): string {
 function RowLink({
   target,
   mark,
+  name,
   className,
   onNavigate,
   children,
 }: {
   target: RowTarget;
   mark: RowMark;
+  /** The whole accessible name, where the row's text alone would not join cleanly. */
+  name?: string | undefined;
   className?: string;
   onNavigate?: (() => void) | undefined;
   children: ReactNode;
@@ -86,6 +89,7 @@ function RowLink({
   return (
     <a
       {...linkProps}
+      aria-label={name}
       aria-current={mark === 'page' ? 'page' : undefined}
       data-holds={mark === 'holds' ? 'true' : undefined}
       className={cn(SIDEBAR_ROW, ROW_CURRENT, ROW_HOLDS, className)}
@@ -127,10 +131,22 @@ export function ContainerRowLink({
   indent?: boolean;
   onNavigate?: (() => void) | undefined;
 }) {
+  // The dot is aria-hidden, so its status is said in words too (MMR-807), and
+  // so is a row that holds the page.
+  const words = [
+    status === undefined ? undefined : STATUS_META[status].label,
+    mark === 'holds' ? 'contains this page' : undefined,
+  ].filter((word) => word !== undefined);
+  const said = words.length > 0 && <span className="sr-only">, {words.join(', ')}</span>;
+  // A row of a title alone (the desktop outline's) is named outright: a
+  // browser would set the words after the truncated title apart with a space.
+  const plain = title !== undefined && tally === undefined && trailing === undefined;
+  const name = plain && projectKey === undefined ? [title, ...words].join(', ') : undefined;
   return (
     <RowLink
       target={target}
       mark={mark}
+      name={name}
       onNavigate={onNavigate}
       className={indent ? CHILD_INDENT : undefined}
     >
@@ -165,9 +181,7 @@ export function ContainerRowLink({
         </>
       )}
       {trailing !== undefined && <> {trailing}</>}
-      {/* The dot is aria-hidden, so its status is said in words too (MMR-807). */}
-      {status !== undefined && <span className="sr-only">, {STATUS_META[status].label}</span>}
-      {mark === 'holds' && <span className="sr-only">, contains this page</span>}
+      {name === undefined && said}
     </RowLink>
   );
 }

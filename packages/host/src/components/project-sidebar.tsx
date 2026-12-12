@@ -8,9 +8,10 @@ import type { SidebarContext } from '../lib/project-sidebar';
 import { DRAWER_TAP_ROW } from '../lib/touch-target';
 import { SidebarJumpTo, useOpenJumpPalette } from './jump-palette';
 import { NavigationDrawer } from './patterns/navigation-drawer';
+import { ProjectNavigation, SidebarSettings } from './project-navigation';
 import { ProjectPicker } from './project-picker';
 import { ProjectContainers } from './sidebar-containers';
-import { SidebarInbox } from './sidebar-inbox';
+import { SidebarHome, SidebarInbox, SidebarNeedsYou } from './sidebar-inbox';
 import { ProjectNeedsYou } from './sidebar-needs-you';
 import { HomeContainers } from './sidebar-projects';
 import { ROW_CURRENT, ROW_HOLDS } from './sidebar-selection';
@@ -23,7 +24,9 @@ import { ROW_CURRENT, ROW_HOLDS } from './sidebar-selection';
  * projects (MMR-505), where the list is Home and the projects. On Settings'
  * pages and `/pair` it lists Settings' pages instead (MMR-733). From `lg` up
  * it sits beside the page; below that it folds into a drawer behind a top-bar
- * button.
+ * button. Beside a project page it is the project's navigation instead
+ * (ADR 0050, MMR-970 refinement): Home, Needs you, and Inbox, the switcher,
+ * the project's views and initiative outline, and Settings.
  */
 
 /** A Settings row: a page, or the way back to work. */
@@ -136,6 +139,28 @@ function landmarkLabel(context: SidebarContext): string {
 }
 
 /**
+ * A project's sidebar beside the page, from 1024 (ADR 0050, MMR-970
+ * refinement): Jump to, then Home, Needs you, and Inbox, the switcher, the
+ * project's views and outline, and Settings last. The drawer keeps
+ * `SidebarBody`'s container list.
+ */
+function ProjectNavigationBody({ context }: { context: { kind: 'project'; key: string } }) {
+  return (
+    <nav aria-label={landmarkLabel(context)} className="flex min-h-full flex-col gap-0.5">
+      <SidebarJumpTo />
+      <SidebarHome />
+      <SidebarNeedsYou />
+      <SidebarInbox />
+      <div className="mb-1.5">
+        <ProjectPicker context={context} />
+      </div>
+      <ProjectNavigation key={context.key} projectKey={context.key} />
+      <SidebarSettings />
+    </nav>
+  );
+}
+
+/**
  * The sidebar's content for its context: Jump to, the Inbox row, the switcher, the
  * project's Needs you slot, then the context's container list (or Settings'
  * pages). In the drawer, `onJump` closes it before the palette
@@ -183,7 +208,11 @@ export function ProjectSidebar({ context }: { context: SidebarContext }) {
       aria-label={landmarkLabel(context)}
       className="w-64 shrink-0 overflow-y-auto border-r border-line bg-well-950 p-3"
     >
-      <SidebarBody context={context} />
+      {context.kind === 'project' ? (
+        <ProjectNavigationBody context={context} />
+      ) : (
+        <SidebarBody context={context} />
+      )}
     </aside>
   );
 }

@@ -10,14 +10,17 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 
+import { getNode } from '../api/fns/nodes';
 import { consoleSearch, projects, tree } from '../api/fns/shell';
 import { review } from '../api/fns/views';
 import { Shell } from '../routes/shell';
 import { engineProject, engineTree, searchHit } from './engine-fixtures';
+import { serveNodes } from './node-fns';
 import { serveShell } from './shell-fns';
 import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
 
+vi.mock('../api/fns/nodes');
 vi.mock('../api/fns/shell');
 vi.mock('../api/fns/views');
 
@@ -25,7 +28,8 @@ vi.mock('../api/fns/views');
  * The shell runs on server functions (MMR-537): its project lists, sidebar
  * tree, and palette search reach the Engine, and its version reads the host's
  * /health. The review report behind the attention alert and the switcher's
- * decision counts reach the Engine too (MMR-538). The pages are stubs: only
+ * decision counts reach the Engine too (MMR-538), as does a project's record
+ * behind its view counts beside the page (MMR-970). The pages are stubs: only
  * the chrome around them is under test.
  */
 vi.mock('../api/health', () => ({
@@ -39,6 +43,7 @@ vi.mock('../api/health', () => ({
 
 beforeEach(() => {
   serveViews();
+  serveNodes({ nodes: [engineProject({ id: 'MMR', title: 'Mimir' })] });
   stubViewport('desktop');
   localStorage.clear();
   serveShell({
@@ -116,6 +121,7 @@ describe('the shell on server functions (MMR-537)', () => {
       data: expect.objectContaining({ status: 'archived' }),
     });
     expect(tree).toHaveBeenCalledWith({ data: { id: 'MMR' } });
+    expect(getNode).toHaveBeenCalledWith({ data: expect.objectContaining({ id: 'MMR' }) });
     expect(review).toHaveBeenCalledWith({ data: { timeZone: expect.any(String) } });
     expect(consoleSearch).toHaveBeenCalledWith({ data: { project: 'MMR', query: 'outline' } });
   });

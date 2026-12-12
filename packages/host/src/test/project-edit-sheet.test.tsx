@@ -75,7 +75,8 @@ async function openProject(project: EngineNode = MIMIR) {
   serveNodes({ nodes: [project] });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = await renderRoute(consoleRoutes, '/p/MMR', client);
-  await screen.findByRole('heading', { level: 1, name: project.title });
+  // The record header below 1024, the view heading from 1024 (MMR-970): More shows once the record has.
+  await screen.findByRole('button', { name: `More actions for ${project.id}` });
   return { client, router: view.router, shell };
 }
 
