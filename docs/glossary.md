@@ -62,6 +62,12 @@ while the top-bar alert counts records
 ([ADR 0019](decisions/0019-meridian-console-design-system.md), MMR-721 and
 MMR-723 refinements). The full list is the Needs you page, `/needs-you`.
 
+**Preview panel**: A modal view of a record over the page. Close it to
+interact with the list again ([ADR 0019](decisions/0019-meridian-console-design-system.md)).
+
+**Inspector**: A non-modal view of a selection beside a list. Unlike a
+preview panel, it lets the operator select another item without closing it.
+
 **Staged**: A task whose review and checks passed and whose code is accepted
 on its branch, but not yet on `main`. It is not terminal: it leaves by `done`
 when the code lands, or by `return` for rework

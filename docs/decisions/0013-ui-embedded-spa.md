@@ -1038,6 +1038,8 @@ MMR-727 rebuilds them on Home's pattern.
 
 ## Refinement (2026-11-24, MMR-729): the desktop frame matches the phone's
 
+> 2026-12-12: [ADR 0050](0050-desktop-task-list-width.md) supersedes the 900px page cap below for the desktop Tasks tab only.
+
 The readability phase (MMR-717) makes desktop the phone layout with more
 room. The MMR-492 refinement's top bar kept the jump palette at every width,
 and the MMR-733 refinement left the wide bar with the brand, _Jump to_,

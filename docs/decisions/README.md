@@ -72,6 +72,7 @@ dogfooded CLI conventions are prior art that ADR 0009 adopts.
 | [0047](0047-below-1-0-a-feature-advances-the-minor.md)            | Below 1.0, a feature advances the minor (supersedes 0039's 0.x version rule) |
 | [0048](0048-the-daily-brief.md)                                   | The daily brief — agent-written judgment over a derived page |
 | [0049](0049-media-records-and-the-blob-seam.md)                     | Media — project-scoped records, bytes behind a blob seam |
+| [0050](0050-desktop-task-list-width.md)                          | Desktop Tasks uses the available workspace (supersedes the Tasks width limits in 0013 and 0019) |
 
 Two maintained engineering references live beside this directory:
 [`docs/schema-reference.md`](../schema-reference.md) (the concrete model

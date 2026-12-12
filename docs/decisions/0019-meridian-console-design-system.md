@@ -2611,6 +2611,8 @@ that are about cards and focus, and has nothing to turn, page, or anchor.
 
 ## Refinement (2026-11-24, MMR-724): the list page and the Filter sheet
 
+> 2026-12-12: [ADR 0050](0050-desktop-task-list-width.md) allows a third card column on desktop Tasks only. Search follows the first column; other lists keep their grid.
+
 Every kind of record gets one list page (principle 2 of MMR-a420), and they
 share one layout, the **list page**, in `components/patterns/list-page.tsx`.
 The Tasks tab is the first (ADR 0013, MMR-724 refinement); Seeds,
