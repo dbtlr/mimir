@@ -40,7 +40,7 @@ import { DayFolds, FinishedRow } from './patterns/feed/day-fold';
 import { FEED_FOCUS_RING } from './patterns/feed/link';
 import type { FeedLink } from './patterns/feed/link';
 import { FeedStatusLine } from './patterns/feed/status-line';
-import { RecordHeader, ViewHeader } from './patterns/record-header';
+import { RecordHeader } from './patterns/record-header';
 import { RecordTabs } from './patterns/record-tabs';
 import type { RecordTab } from './patterns/record-tabs';
 import { ProjectEditSheet } from './project-edit-sheet';
@@ -267,19 +267,16 @@ export function ContainerHead({
   );
   return (
     <>
-      {view === undefined ? (
-        <RecordHeader
-          trail={isProject ? [] : recordTrail(projectKey, tree, record.id)}
-          title={record.title}
-          status={<StatusBadge status={record.status} />}
-          type={RECORD_TYPE_LABEL[isProject ? 'project' : record.type]}
-          recordId={record.id}
-          summary={isProject ? record.description : record.summary}
-          actions={actions}
-        />
-      ) : (
-        <ViewHeader title={view} actions={actions} />
-      )}
+      <RecordHeader
+        trail={isProject ? [] : recordTrail(projectKey, tree, record.id)}
+        title={record.title}
+        status={<StatusBadge status={record.status} />}
+        type={RECORD_TYPE_LABEL[isProject ? 'project' : record.type]}
+        recordId={record.id}
+        summary={isProject ? record.description : record.summary}
+        actions={actions}
+        view={view}
+      />
       {isProject ? (
         <ProjectEditSheet
           project={record}

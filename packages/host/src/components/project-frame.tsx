@@ -83,17 +83,32 @@ export function projectTabs(
     .map(({ filled: _filled, ...tab }) => tab);
 }
 
-/** The header's place while the project's record is on its way, or the notice when it cannot come. */
-function HeadPending({ unreachable }: { unreachable: boolean }) {
-  return unreachable ? (
+/**
+ * The header's place while the project's record is on its way, or the notice
+ * when it cannot come. Beside the sidebar the view's name heads the page over
+ * the notice, with no placeholder for a header it will not show.
+ */
+function HeadPending({ unreachable, view }: { unreachable: boolean; view: string | undefined }) {
+  const notice = unreachable && (
     <p className="text-xs text-status-blocked-foreground">
       Unreachable, and nothing cached yet — is the Mimir host running?
     </p>
-  ) : (
-    <div className="flex flex-col gap-2" aria-busy>
-      <Skeleton className="h-7 w-1/2" />
-      <Skeleton className="h-5 w-1/3" />
-    </div>
+  );
+  if (view !== undefined) {
+    return (
+      <>
+        <ViewHeader title={view} />
+        {notice !== false && <div className="mt-3">{notice}</div>}
+      </>
+    );
+  }
+  return (
+    notice || (
+      <div className="flex flex-col gap-2" aria-busy>
+        <Skeleton className="h-7 w-1/2" />
+        <Skeleton className="h-5 w-1/3" />
+      </div>
+    )
   );
 }
 
@@ -171,52 +186,29 @@ export function ProjectFrame({
     }
   };
 
-  if (beside) {
-    // The sidebar names the project and lists its views, so the page heads the
-    // view it shows, with the project's actions (ADR 0050, MMR-970 refinement).
-    const view = projectViews(undefined).find((entry) => entry.value === tab)?.label ?? '';
-    return (
-      <>
-        <OfflineBanner {...conn} />
-        <RecordColumn offline={offline} workspace={tab === 'tasks'}>
-          {project.data === undefined ? (
-            <>
-              <ViewHeader title={view} />
-              {project.isError && (
-                <div className="mt-3">
-                  <HeadPending unreachable />
-                </div>
-              )}
-            </>
-          ) : (
-            // Keyed by the project, as below.
-            <ProjectHead
-              key={project.data.id}
-              record={project.data}
-              offline={offline}
-              view={view}
-            />
-          )}
-          <div className="pt-6">{children}</div>
-        </RecordColumn>
-      </>
-    );
-  }
-
+  // From 1024 the sidebar names the project and lists its views, so the page
+  // heads the view it shows, with the project's actions, and drops the tab row
+  // (ADR 0050, MMR-970 refinement). Either way the header's actions and the
+  // tab's content keep their place, so an open sheet or a draft survives the
+  // window crossing 1024.
+  const view = beside
+    ? (projectViews(undefined).find((entry) => entry.value === tab)?.label ?? '')
+    : undefined;
   return (
     <>
       <OfflineBanner {...conn} />
       <RecordColumn offline={offline} workspace={tab === 'tasks'}>
         {project.data === undefined ? (
-          <HeadPending unreachable={project.isError} />
+          <HeadPending unreachable={project.isError} view={view} />
         ) : (
           // Keyed by the project: the frame outlives a change of project (Back
           // to a cached one), and an editor opened from More must close with
           // the project it was opened for rather than save into the next.
-          <ProjectHead key={project.data.id} record={project.data} offline={offline} />
+          <ProjectHead key={project.data.id} record={project.data} offline={offline} view={view} />
         )}
         <RecordTabs
           manual
+          listed={!beside}
           tabs={projectTabs(project.data, tab, briefUnread(brief.data))}
           value={tab}
           onSelect={(next) => void open(next)}

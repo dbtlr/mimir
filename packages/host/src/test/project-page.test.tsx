@@ -524,4 +524,19 @@ describe('desktop project views (MMR-970)', () => {
       'Details',
     ]);
   });
+
+  it('makes the content the selected tab’s panel only while the tab row shows', async () => {
+    const resize = stubViewport(1023);
+    serveProject();
+    await renderRoute(consoleRoutes, '/p/MMR/tasks', quietClient());
+
+    const panel = await screen.findByRole('tabpanel', { name: 'Tasks' });
+    expect(screen.getByRole('tab', { name: 'Tasks', selected: true })).toHaveAttribute(
+      'aria-controls',
+      panel.id,
+    );
+    resize(1024);
+    expect(screen.queryByRole('tabpanel')).toBeNull();
+    expect(panel).not.toHaveAttribute('tabindex');
+  });
 });
