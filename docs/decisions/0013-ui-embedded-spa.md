@@ -992,6 +992,7 @@ MMR-727 rebuilds them on Home's pattern.
 - **The container rail and its phone chips retire.** Direction, About, and
   Artifacts were text behind buttons that look like badges; they move into
   tabs. A container's page is one column, 900 wide at most.
+  (2026-12-12, [ADR 0050](0050-desktop-task-list-width.md): desktop Tasks fills the available page width.)
 - **An initiative or phase has four tabs: _Work_, _Details_, _Timeline_, and
   _Artifacts_.** _Work_ opens with the rollup's progress bar and its legend,
   then the work sections. _Details_ holds the Direction in full, which
@@ -1037,6 +1038,8 @@ MMR-727 rebuilds them on Home's pattern.
   width. The sidebar outline still shows where the record sits.
 
 ## Refinement (2026-11-24, MMR-729): the desktop frame matches the phone's
+
+> 2026-12-12: [ADR 0050](0050-desktop-task-list-width.md) supersedes the 900px page cap below for the desktop Tasks tab only.
 
 The readability phase (MMR-717) makes desktop the phone layout with more
 room. The MMR-492 refinement's top bar kept the jump palette at every width,

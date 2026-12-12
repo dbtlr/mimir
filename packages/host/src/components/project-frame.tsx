@@ -154,7 +154,7 @@ export function ProjectFrame({
   return (
     <>
       <OfflineBanner {...conn} />
-      <RecordColumn offline={offline}>
+      <RecordColumn offline={offline} workspace={tab === 'tasks'}>
         {project.data === undefined ? (
           <HeadPending unreachable={project.isError} />
         ) : (

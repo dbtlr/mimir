@@ -66,8 +66,16 @@ import { StatusDot } from './ui/status-dot';
  * is navigated in the shell's sidebar container list.
  */
 
-/** The record's own column: one centred column of at most 900px, no rail (MMR-726). */
-export function RecordColumn({ offline, children }: { offline: boolean; children: ReactNode }) {
+/** The centred record column caps at 900px. Only the project Tasks tab lifts that cap from `md` (ADR 0050). */
+export function RecordColumn({
+  offline,
+  workspace = false,
+  children,
+}: {
+  offline: boolean;
+  workspace?: boolean;
+  children: ReactNode;
+}) {
   return (
     // tabIndex -1: a focus fallback for a control that unmounts itself, such
     // as a row's button once its action moves the row out of the list. The
@@ -81,7 +89,15 @@ export function RecordColumn({ offline, children }: { offline: boolean; children
         offline && 'offline-demoted',
       )}
     >
-      <div className={cn(PAGE_COLUMN, 'px-3.5 pt-4 pb-10 md:px-5 md:pt-6')}>{children}</div>
+      <div
+        className={cn(
+          PAGE_COLUMN,
+          workspace && 'md:max-w-none',
+          'px-3.5 pt-4 pb-10 md:px-5 md:pt-6',
+        )}
+      >
+        {children}
+      </div>
     </main>
   );
 }

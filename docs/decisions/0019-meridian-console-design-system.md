@@ -1778,6 +1778,7 @@ Open navigates to the record's page.
   have drawn two cards of 266 beside the panel. (2026-12-03, MMR-873: the
   container rule stays, but the open drawer no longer narrows the feed, so
   a feed keeps its columns while it is open.)
+  (2026-12-12, [ADR 0050](0050-desktop-task-list-width.md): desktop Tasks adds a third column at 924 of grid.)
 - **The selected card stays in view.** A reflow on open, switch, or close can
   move the selected card, as when two columns become one. After any such
   reflow, the selected card scrolls into view, at once rather than smoothly. The feed and the panel scroll
@@ -2610,6 +2611,8 @@ that are about cards and focus, and has nothing to turn, page, or anchor.
   set, and paging a full list hides what the page is for.
 
 ## Refinement (2026-11-24, MMR-724): the list page and the Filter sheet
+
+> 2026-12-12: [ADR 0050](0050-desktop-task-list-width.md) allows a third card column on desktop Tasks only. Search follows the first column; other lists keep their grid.
 
 Every kind of record gets one list page (principle 2 of MMR-a420), and they
 share one layout, the **list page**, in `components/patterns/list-page.tsx`.
@@ -3480,6 +3483,7 @@ every sheet does; and the click rules of a non-modal panel. The card grid's
 container rule (two columns only when two cards of 300 fit) stays. It is a
 rule about the grid's width, and the open drawer no longer changes that
 width.
+(2026-12-12, [ADR 0050](0050-desktop-task-list-width.md): desktop Tasks can have three columns, also unchanged by the drawer.)
 
 ### What a task's preview shows
 

@@ -51,6 +51,7 @@ test('two builds defer updates per tab and preserve offline operation', async ({
     // The modal correctly blocks shell actions; the operator finishes or
     // closes that work before taking the explicit refresh transition.
     await pageA.getByRole('dialog').press('Escape');
+    await expect(pageA.getByRole('dialog', { includeHidden: true })).toHaveCount(0);
     await pageA.getByRole('button', { name: 'Refresh now' }).click();
     await expect(pageA.getByTestId('console-version')).toHaveAttribute(
       'title',
