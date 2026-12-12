@@ -1,15 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link, useLinkProps, useRouterState } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import type { ComponentType } from 'react';
 
 import { latestBriefQuery } from '../api/brief-queries';
 import { isNotFound } from '../api/errors';
-import { projectQuery } from '../api/node-queries';
+import { nodeQuery, projectQuery } from '../api/node-queries';
 import { cn } from '../lib/cn';
 import { useHolderOf } from '../lib/held-page';
 import { projectLocationOf, projectOutlineOf, projectViewTarget } from '../lib/project-navigation';
 import type { OutlineRow, ProjectLocation, ProjectView } from '../lib/project-navigation';
+import { projectPlaceOf } from '../lib/project-sidebar';
 import { nodeLink } from '../lib/record-url';
 import { briefUnread, projectViews } from './project-frame';
 import type { ProjectViewEntry } from './project-frame';
@@ -182,7 +183,7 @@ function OutlineBranch({
         </div>
       </div>
       {hasPhases && (
-        <ul id={phasesId} hidden={!open} className="ml-10 flex flex-col gap-px pt-px">
+        <ul id={phasesId} hidden={!open} className="ml-10.5 flex flex-col gap-px pt-px">
           {row.children.map((phase) => (
             <li key={phase.id} className="flex min-w-0 flex-col">
               <ContainerRowLink
@@ -263,6 +264,11 @@ export function ProjectNavigation({ projectKey }: { projectKey: string }) {
     },
   });
   const holder = useHolderOf(pathname);
+  // Observe the record page's own read without starting a second request.
+  // A task can load even when the project tree is unavailable.
+  const place = projectPlaceOf(pathname);
+  const queries = place?.kind === 'node' ? [{ ...nodeQuery(place.id), enabled: false }] : [];
+  const [record] = useQueries({ queries });
   const { archived, tree, unavailable } = useProjectStructure(projectKey);
   const project = useQuery({ ...projectQuery(projectKey), enabled: archived === undefined });
   const notProject = project.data !== undefined && project.data.type !== 'project';
@@ -274,7 +280,13 @@ export function ProjectNavigation({ projectKey }: { projectKey: string }) {
   if (gone) {
     return null;
   }
-  const location = projectLocationOf({ holder, pathname, tab, tree: tree.data });
+  const location = projectLocationOf({
+    holder,
+    nodeType: record && !isNotFound(record.error) ? record.data?.type : undefined,
+    pathname,
+    tab,
+    tree: tree.data,
+  });
   const views = projectViews(project.data, briefUnread(brief.data));
   return (
     <>
@@ -297,7 +309,7 @@ export function ProjectNavigation({ projectKey }: { projectKey: string }) {
 export function SidebarSettings() {
   return (
     <div className="mt-auto flex flex-col pt-3">
-      <hr aria-hidden="true" className="mb-2.5 border-line" />
+      <hr aria-hidden="true" className="mb-3 border-line" />
       <Link to="/settings" className={cn(SIDEBAR_ROW, 'group')}>
         <SettingsIcon className={ROW_ICON} />
         Settings

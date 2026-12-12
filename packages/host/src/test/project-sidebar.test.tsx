@@ -652,6 +652,14 @@ describe('desktop project navigation (MMR-970)', () => {
     );
   });
 
+  it('keeps Tasks selected when the task loads but the outline fails', async () => {
+    vi.mocked(tree).mockRejectedValue(new Error('down'));
+    await renderAt('/p/MMR/3');
+    await screen.findByRole('heading', { level: 1, name: 'task MMR-3' });
+    await within(await sidebar()).findByText('Couldn’t load the initiatives.');
+    await expect(marks()).resolves.toStrictEqual([['Tasks', 'true']]);
+  });
+
   it('rings the initiative that holds a task outside any phase', async () => {
     await renderAt('/p/MMR/11');
     await waitFor(async () => {

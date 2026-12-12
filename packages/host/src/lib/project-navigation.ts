@@ -89,11 +89,13 @@ function outlineLocation(path: EngineTree[], page: boolean): ProjectLocation {
  */
 export function projectLocationOf({
   pathname,
+  nodeType,
   tab,
   tree,
   holder,
 }: {
   pathname: string;
+  nodeType?: EngineTree['type'] | undefined;
   tab?: string | undefined;
   tree?: EngineTree | undefined;
   holder?: string | undefined;
@@ -134,7 +136,7 @@ export function projectLocationOf({
     }
   }
   const path = pathTo(nodeIdOf(key, segment));
-  if (path.at(-1)?.type === 'task') {
+  if ((path.at(-1)?.type ?? nodeType) === 'task') {
     return { ...outlineLocation(path, false), view: { page: false, value: 'tasks' } };
   }
   return outlineLocation(path, true);
