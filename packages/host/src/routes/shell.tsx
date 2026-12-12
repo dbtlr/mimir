@@ -20,17 +20,11 @@ import { TopBarMore } from '../components/top-bar-more';
 import { VersionFooter } from '../components/version-footer';
 import { useCurrentProjectKey, useRememberCurrentProject } from '../lib/current-project';
 import { focusMain } from '../lib/focus-main';
-import { isSettingsPath, sidebarContextOf } from '../lib/project-sidebar';
+import { SIDEBAR_BESIDE, isSettingsPath, sidebarContextOf } from '../lib/project-sidebar';
 import { useDropTrailingSlash } from '../lib/trailing-slash';
 import { useMediaQuery } from '../lib/use-media-query';
 import { useTheme } from '../lib/use-theme';
 import { useOpenerFocus } from '../lib/walkthrough-mark';
-
-/**
- * Tailwind's `lg`: from here up the project sidebar sits beside the page; below
- * it, a drawer.
- */
-export const DESKTOP = '(min-width: 1024px)';
 
 /** The element's height in pixels, kept as it resizes (the top bar grows under a status bar). */
 function useHeight(element: RefObject<HTMLElement | null>): number {
@@ -93,7 +87,7 @@ export function Shell() {
 function ShellContent() {
   const { theme, toggle } = useTheme();
   useOpenerFocus();
-  const desktop = useMediaQuery(DESKTOP);
+  const desktop = useMediaQuery(SIDEBAR_BESIDE);
   useRememberCurrentProject();
   useDropTrailingSlash();
   const pathname = useRouterState({ select: (s) => s.location.pathname });

@@ -8,8 +8,12 @@ import { isNotFound } from '../api/errors';
 import { projectQuery } from '../api/node-queries';
 import { connectivity } from '../lib/connectivity';
 import type { ConnectivitySource } from '../lib/connectivity';
+import type { ProjectView } from '../lib/project-navigation';
+import { SIDEBAR_BESIDE } from '../lib/project-sidebar';
 import { useArchivedProject } from '../lib/use-archived-project';
+import { useMediaQuery } from '../lib/use-media-query';
 import { OfflineBanner } from './offline-banner';
+import { ViewHeader } from './patterns/record-header';
 import { RecordTabs } from './patterns/record-tabs';
 import type { RecordTab } from './patterns/record-tabs';
 import { UnavailableProject } from './project-unavailable';
@@ -17,54 +21,66 @@ import { Skeleton } from './ui/skeleton';
 import { ProjectHead, RecordColumn } from './work-page';
 
 /** A project page's tabs: Work, Brief, and Details at `/p/KEY`, the rest its browsers. */
-export type ProjectTab = 'work' | 'brief' | 'tasks' | 'seeds' | 'artifacts' | 'details';
+export type ProjectTab = ProjectView;
 
 /** Whether a brief waits to be read: it has pieces and no read mark (ADR 0048). */
 export function briefUnread(brief: EngineBrief | null | undefined): boolean {
   return brief != null && brief.pieces.length > 0 && brief.read_at === null;
 }
 
+/** A project view with its count and unread dot, and whether it holds anything to show. */
+export type ProjectViewEntry = RecordTab<ProjectView> & { filled: boolean };
+
 /**
- * A project's tabs in order (ADR 0013, MMR-726 and MMR-868 refinements): Work,
- * Brief, Tasks, Seeds, Artifacts, Details. Brief always shows, since it holds
- * the brief switch, and carries a dot while the latest brief is unread
- * (`briefUnread`). Tasks hides while the project holds no task,
- * Seeds while it has none, and Artifacts while nothing is frozen to it;
- * Details always shows. The tab being shown always shows, and is the only one
- * while the project's record has not arrived. Seeds reads the record's seed
- * tally (MMR-787): it shows while any seed exists, settled ones included, and
- * counts the open ones, so the tab row never loads the seed history.
+ * A project's six views in order (ADR 0013, MMR-726 and MMR-868 refinements):
+ * Work, Brief, Tasks, Seeds, Artifacts, Details. Brief carries a dot while the
+ * latest brief is unread (`briefUnread`). Seeds reads the record's seed tally
+ * (MMR-787) and counts the open ones; Artifacts counts what is frozen to the
+ * project. `filled` says whether the view holds anything: Tasks while the
+ * project holds a task, Seeds while any seed exists, settled ones included,
+ * and Artifacts while anything is frozen to it; Work, Brief, and Details once
+ * the project's record has arrived.
+ */
+export function projectViews(project: EngineNode | undefined, unread = false): ProjectViewEntry[] {
+  // The leaf tally, not the rollup: the rollup counts roots and drops an idle open-ended one.
+  const tasks = Object.values(project?.leafCounts ?? {}).some((count) => count > 0);
+  const artifacts = project?.artifacts?.length ?? project?.artifactCount ?? 0;
+  const seeds = project?.seedCounts ?? { open: 0, total: 0 };
+  return [
+    { filled: project !== undefined, label: 'Work', value: 'work' },
+    { filled: project !== undefined, label: 'Brief', unread, value: 'brief' },
+    { filled: tasks, label: 'Tasks', value: 'tasks' },
+    {
+      count: seeds.open > 0 ? seeds.open : undefined,
+      filled: seeds.total > 0,
+      label: 'Seeds',
+      value: 'seeds',
+    },
+    {
+      count: artifacts > 0 ? artifacts : undefined,
+      filled: artifacts > 0,
+      label: 'Artifacts',
+      value: 'artifacts',
+    },
+    { filled: project !== undefined, label: 'Details', value: 'details' },
+  ];
+}
+
+/**
+ * A project's tabs below 1024 (ADR 0013, MMR-726 and MMR-868 refinements):
+ * the views that hold something (`projectViews`). Brief always shows, since it
+ * holds the brief switch, and Details always shows. The tab being shown always
+ * shows, and is the only one while the project's record has not arrived. From
+ * 1024 the sidebar lists all six instead (ADR 0050, MMR-970 refinement).
  */
 export function projectTabs(
   project: EngineNode | undefined,
   current: ProjectTab,
   unread = false,
 ): RecordTab<ProjectTab>[] {
-  // The leaf tally, not the rollup: the rollup counts roots and drops an idle open-ended one.
-  const tasks = Object.values(project?.leafCounts ?? {}).some((count) => count > 0);
-  const artifacts = project?.artifacts?.length ?? project?.artifactCount ?? 0;
-  const seeds = project?.seedCounts ?? { open: 0, total: 0 };
-  const all: (RecordTab<ProjectTab> & { shown: boolean })[] = [
-    { label: 'Work', shown: project !== undefined, value: 'work' },
-    { label: 'Brief', shown: project !== undefined, unread, value: 'brief' },
-    { label: 'Tasks', shown: tasks, value: 'tasks' },
-    {
-      count: seeds.open > 0 ? seeds.open : undefined,
-      label: 'Seeds',
-      shown: seeds.total > 0,
-      value: 'seeds',
-    },
-    {
-      count: artifacts > 0 ? artifacts : undefined,
-      label: 'Artifacts',
-      shown: artifacts > 0,
-      value: 'artifacts',
-    },
-    { label: 'Details', shown: project !== undefined, value: 'details' },
-  ];
-  return all
-    .filter((tab) => tab.shown || tab.value === current)
-    .map(({ shown: _shown, ...tab }) => tab);
+  return projectViews(project, unread)
+    .filter((tab) => tab.filled || tab.value === current)
+    .map(({ filled: _filled, ...tab }) => tab);
 }
 
 /** The header's place while the project's record is on its way, or the notice when it cannot come. */
@@ -90,7 +106,10 @@ function HeadPending({ unreachable }: { unreachable: boolean }) {
  * for (archived or gone, ADR 0015), or a key that reads back as another kind
  * of record, shows the unavailable notice in its place,
  * with no Offline banner, since the server answered; otherwise the banner
- * reads the project and the tab's own `reads` (ADR 0013 §5).
+ * reads the project and the tab's own `reads` (ADR 0013 §5). From 1024 the
+ * sidebar lists the views, so the frame heads the page with the view's name
+ * and the project's actions in place of the header and tab row (ADR 0050,
+ * MMR-970 refinement).
  */
 export function ProjectFrame({
   projectKey,
@@ -116,6 +135,7 @@ export function ProjectFrame({
   // A node id in the project segment (`/p/MMR-5/tasks`) names no project either.
   const notProject = project.data !== undefined && project.data.type !== 'project';
   const navigate = useNavigate();
+  const beside = useMediaQuery(SIDEBAR_BESIDE);
 
   if (archived !== undefined || isNotFound(project.error) || notProject) {
     return <UnavailableProject projectKey={projectKey} />;
@@ -150,6 +170,38 @@ export function ProjectFrame({
       }
     }
   };
+
+  if (beside) {
+    // The sidebar names the project and lists its views, so the page heads the
+    // view it shows, with the project's actions (ADR 0050, MMR-970 refinement).
+    const view = projectViews(undefined).find((entry) => entry.value === tab)?.label ?? '';
+    return (
+      <>
+        <OfflineBanner {...conn} />
+        <RecordColumn offline={offline} workspace={tab === 'tasks'}>
+          {project.data === undefined ? (
+            <>
+              <ViewHeader title={view} />
+              {project.isError && (
+                <div className="mt-3">
+                  <HeadPending unreachable />
+                </div>
+              )}
+            </>
+          ) : (
+            // Keyed by the project, as below.
+            <ProjectHead
+              key={project.data.id}
+              record={project.data}
+              offline={offline}
+              view={view}
+            />
+          )}
+          <div className="pt-6">{children}</div>
+        </RecordColumn>
+      </>
+    );
+  }
 
   return (
     <>
