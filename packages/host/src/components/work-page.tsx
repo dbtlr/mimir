@@ -66,7 +66,7 @@ import { StatusDot } from './ui/status-dot';
  * is navigated in the shell's sidebar container list.
  */
 
-/** Working lists can use the full page without widening the records they open. */
+/** The centred record column caps at 900px. Only the project Tasks tab lifts that cap from `md` (ADR 0050). */
 export function RecordColumn({
   offline,
   workspace = false,
