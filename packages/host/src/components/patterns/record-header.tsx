@@ -280,6 +280,23 @@ function useActionsBeside(
   return enabled && beside;
 }
 
+/** A record page's title: the record title, at its desktop size from 768. */
+const TITLE =
+  'min-w-0 text-dossier leading-6 font-bold tracking-[-0.01em] text-pretty wrap-anywhere text-ink-bright md:text-header md:leading-7';
+
+/**
+ * A view's heading while its record has not arrived, where the sidebar names
+ * the record (ADR 0050, MMR-970 refinement). Once it arrives, `RecordHeader`'s
+ * `view` takes over with the record's actions.
+ */
+export function ViewHeader({ title }: { title: string }) {
+  return (
+    <header>
+      <h1 className={TITLE}>{title}</h1>
+    </header>
+  );
+}
+
 export function RecordHeader({
   trail = NO_TRAIL,
   title,
@@ -290,6 +307,7 @@ export function RecordHeader({
   chips,
   strip,
   actions,
+  view,
   className,
 }: {
   /** The record's ancestors, outermost first, ending with its parent; none for a project. */
@@ -307,18 +325,27 @@ export function RecordHeader({
   strip?: ReactNode;
   /** The main action, then More. */
   actions?: ReactNode;
+  /**
+   * A view's name ("Tasks") heading the page in place of the record's title,
+   * trail, status line, summary, chips, and strip, where the sidebar names the
+   * record (ADR 0050, MMR-970 refinement). Only beside the sidebar, so only on
+   * desktop: the actions sit beside it.
+   */
+  view?: string | undefined;
   className?: string;
 }) {
   const desktop = useMediaQuery(DRAWER_DESKTOP_QUERY);
   const header = useRef<HTMLElement>(null);
   const group = useRef<HTMLDivElement>(null);
-  const beside = useActionsBeside(header, group, desktop && actions !== undefined);
-  const text = summary?.trim() ?? '';
+  const viewed = view !== undefined;
+  const measured = useActionsBeside(header, group, desktop && !viewed && actions !== undefined);
+  const beside = viewed ? actions !== undefined : measured;
+  const text = viewed ? '' : (summary?.trim() ?? '');
   // One action subtree, last in reading order and placed by the grid, so a
-  // change of place keeps an open sheet. Beside the title it takes the second
-  // column of the title's row; the 36px buttons centre on the title's 28px
-  // first line and lend the row only those 28, so the status line stays 8
-  // below the title.
+  // change of place, or between the record's head and a view's, keeps an open
+  // sheet. Beside the title it takes the second column of the title's row;
+  // the 36px buttons centre on the title's 28px first line and lend the row
+  // only those 28, so the status line stays 8 below the title.
   return (
     <header
       ref={header}
@@ -328,22 +355,24 @@ export function RecordHeader({
         className,
       )}
     >
-      {trail.length > 0 && <RecordTrail steps={trail} />}
-      <h1 className="min-w-0 text-dossier leading-6 font-bold tracking-[-0.01em] text-pretty wrap-anywhere text-ink-bright md:text-header md:leading-7">
-        {title}
-      </h1>
-      <FeedStatusLine
-        className="col-span-full mt-2"
-        lead={status}
-        type={type}
-        recordId={recordId}
-      />
+      {!viewed && trail.length > 0 && <RecordTrail steps={trail} />}
+      <h1 className={TITLE}>{view ?? title}</h1>
+      {!viewed && (
+        <FeedStatusLine
+          className="col-span-full mt-2"
+          lead={status}
+          type={type}
+          recordId={recordId}
+        />
+      )}
       {/* Keyed by the text, so a new summary measures its own clamp afresh. */}
       {text !== '' && <RecordSummary key={text} text={text} />}
-      {chips !== undefined && chips !== null && (
+      {!viewed && chips !== undefined && chips !== null && (
         <div className="col-span-full mt-2 flex flex-wrap items-center gap-1">{chips}</div>
       )}
-      {strip !== undefined && strip !== null && <div className="col-span-full mt-3">{strip}</div>}
+      {!viewed && strip !== undefined && strip !== null && (
+        <div className="col-span-full mt-3">{strip}</div>
+      )}
       {actions !== undefined && (
         <div
           ref={group}
@@ -353,7 +382,7 @@ export function RecordHeader({
             'flex flex-wrap items-center gap-3',
             !beside && 'mt-4',
             beside && 'col-start-2 -my-1',
-            beside && (trail.length > 0 ? 'row-start-2' : 'row-start-1'),
+            beside && (!viewed && trail.length > 0 ? 'row-start-2' : 'row-start-1'),
           )}
         >
           {actions}

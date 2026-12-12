@@ -39,6 +39,7 @@ import { Fact, Facts } from './patterns/facts';
 import { DayFolds, FinishedRow } from './patterns/feed/day-fold';
 import { FEED_FOCUS_RING } from './patterns/feed/link';
 import type { FeedLink } from './patterns/feed/link';
+import { FeedStatusLine } from './patterns/feed/status-line';
 import { RecordHeader } from './patterns/record-header';
 import { RecordTabs } from './patterns/record-tabs';
 import type { RecordTab } from './patterns/record-tabs';
@@ -153,13 +154,26 @@ function useArchiveFromMore(project: EngineNode) {
   };
 }
 
-/** A project's header: ContainerHead, with Archive project below a separator in its More. */
-export function ProjectHead({ record, offline }: { record: EngineNode; offline: boolean }) {
+/**
+ * A project's header: ContainerHead, with Archive project below a separator
+ * in its More. `view` names the project view under a view heading in place
+ * of the record header, from 1024 (ADR 0050, MMR-970 refinement).
+ */
+export function ProjectHead({
+  record,
+  offline,
+  view,
+}: {
+  record: EngineNode;
+  offline: boolean;
+  view?: string;
+}) {
   const archive = useArchiveFromMore(record);
   return (
     <ContainerHead
       record={record}
       offline={offline}
+      view={view}
       holdEdit={archive.pending}
       lifecycle={[
         {
@@ -189,12 +203,15 @@ export function ContainerHead({
   offline,
   holdEdit = false,
   lifecycle,
+  view,
 }: {
   record: EngineNode;
   tree?: EngineTree;
   offline: boolean;
   holdEdit?: boolean;
   lifecycle?: ActionMenuAction[];
+  /** A view's name, heading the page with the same actions in place of the record header. */
+  view?: string | undefined;
 }) {
   const isProject = record.type === 'project';
   const projectKey = projectKeyOf(record.id);
@@ -231,6 +248,23 @@ export function ContainerHead({
   const closeEditing = () => {
     setEditing(null);
   };
+  const actions = (
+    <>
+      <NewTaskButton
+        main
+        projectKey={projectKey}
+        offline={offline}
+        home={isProject ? undefined : record.id}
+      />
+      <RecordMore
+        title={record.title}
+        recordId={record.id}
+        idLine={isProject ? <ProjectKeyLine projectKey={record.id} /> : undefined}
+        entries={moreEntries([edit, lifecycle ?? []])}
+        triggerRef={more}
+      />
+    </>
+  );
   return (
     <>
       <RecordHeader
@@ -240,23 +274,8 @@ export function ContainerHead({
         type={RECORD_TYPE_LABEL[isProject ? 'project' : record.type]}
         recordId={record.id}
         summary={isProject ? record.description : record.summary}
-        actions={
-          <>
-            <NewTaskButton
-              main
-              projectKey={projectKey}
-              offline={offline}
-              home={isProject ? undefined : record.id}
-            />
-            <RecordMore
-              title={record.title}
-              recordId={record.id}
-              idLine={isProject ? <ProjectKeyLine projectKey={record.id} /> : undefined}
-              entries={moreEntries([edit, lifecycle ?? []])}
-              triggerRef={more}
-            />
-          </>
-        }
+        actions={actions}
+        view={view}
       />
       {isProject ? (
         <ProjectEditSheet
@@ -498,14 +517,31 @@ export function RelationRow({
 /**
  * The Details tab: the Direction, in full (More's Edit direction… rewrites
  * it); the description, in full (a project's also stands in for the summary its header clamps); what
- * it depends on and blocks; its signals; and its dates.
+ * it depends on and blocks; its signals; and its dates. With `rollup`, a
+ * project's Details opens with its status line, which the view heading that
+ * replaces its header from 1024 does not carry (ADR 0050, MMR-970).
  */
-export function ContainerDetails({ record }: { record: EngineNode }) {
+export function ContainerDetails({
+  record,
+  rollup = false,
+}: {
+  record: EngineNode;
+  rollup?: boolean;
+}) {
   const description = trimBlankLines(record.description ?? '');
   const prerequisites = record.deps === undefined ? [] : prerequisiteRows(record.deps);
   const blocking = record.deps?.blocking ?? [];
   return (
     <div className="flex flex-col">
+      {rollup && (
+        <DetailsSection title="Status">
+          <FeedStatusLine
+            lead={<StatusBadge status={record.status} />}
+            type={RECORD_TYPE_LABEL[record.type === 'project' ? 'project' : record.type]}
+            recordId={record.id}
+          />
+        </DetailsSection>
+      )}
       <DetailsSection title="Direction">
         <DirectionProse text={record.next ?? ''} />
       </DetailsSection>

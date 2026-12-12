@@ -10,18 +10,16 @@ test('two builds defer updates per tab and preserve offline operation', async ({
   context,
   pwaFixture: fixture,
 }) => {
-  const cachedProjectTitle = 'Offline-ready operator project';
   const pageA = await context.newPage();
+  // Other suites can push the fixture project out of Home's six-project shortlist.
+  const cachedProject = pageA
+    .getByRole('option')
+    .getByText('Offline-ready operator project', { exact: true });
   await pageA.goto(fixture.origin);
   await pageA.evaluate(() => navigator.serviceWorker.ready);
   await expect(pageA.getByRole('status').filter({ hasText: 'Update' })).toHaveCount(0);
-  await expect(
-    pageA
-      .getByRole('navigation', { name: 'All projects' })
-      .getByText(cachedProjectTitle, { exact: true }),
-  ).toBeVisible();
-
   await pageA.getByRole('button', { exact: true, name: 'All projects' }).click();
+  await expect(cachedProject).toBeVisible();
   await pageA.getByRole('button', { name: 'New project' }).click();
   const title = pageA.getByRole('dialog').getByLabel('Title');
   await title.fill('Unsaved operator work');
@@ -69,12 +67,8 @@ test('two builds defer updates per tab and preserve offline operation', async ({
     await expect(pageA.getByRole('status').filter({ hasText: 'Offline' })).toBeVisible({
       timeout: 20_000,
     });
-    await expect(
-      pageA
-        .getByRole('navigation', { name: 'All projects' })
-        .getByText(cachedProjectTitle, { exact: true }),
-    ).toBeVisible();
     await pageA.getByRole('button', { exact: true, name: 'All projects' }).click();
+    await expect(cachedProject).toBeVisible();
     await expect(pageA.getByRole('button', { name: 'New project' })).toBeDisabled();
 
     await context.setOffline(false);

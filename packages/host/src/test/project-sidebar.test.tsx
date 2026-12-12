@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 
 import { ApiError } from '../api/errors';
+import { latestBrief } from '../api/fns/briefs';
 import { getNode } from '../api/fns/nodes';
 import { projects, tree } from '../api/fns/shell';
 import type { ReviewReport } from '../api/view-queries';
@@ -117,6 +118,13 @@ const renderAt = async (initial: string) =>
     )
   ).router;
 
+/** Below 1024 the sidebar is the drawer: render `initial` and open it. */
+async function renderDrawerAt(initial: string) {
+  const testRouter = await renderAt(initial);
+  await userEvent.click(await screen.findByRole('button', { name: 'Open project menu' }));
+  return testRouter;
+}
+
 const MMR = engineProject({ id: 'MMR', title: 'Mimir' });
 const NRN = engineProject({ id: 'NRN', title: 'Norn' });
 
@@ -181,8 +189,9 @@ afterEach(() => {
 
 describe('sidebar names the current project', () => {
   it('shows the URL’s project in the header', async () => {
+    stubViewport('tablet');
     serve([MMR, NRN]);
-    await renderAt('/p/NRN/seeds');
+    await renderDrawerAt('/p/NRN/seeds');
     const nav = await sidebar();
     await expect(
       within(nav).findByRole('button', { name: /NRN.*Norn/ }),
@@ -217,12 +226,16 @@ describe('sidebar’s Inbox (MMR-869)', () => {
     serveBriefs();
   });
 
-  it.each(['/', '/p/MMR'])(
-    'leads the sidebar after Jump to on %s, counting the unread briefs',
-    async (path) => {
+  it.each([
+    ['/', 'desktop'],
+    ['/p/MMR', 'tablet'],
+  ] as const)(
+    'leads the sidebar after Jump to on %s (%s), counting the unread briefs',
+    async (path, viewport) => {
+      stubViewport(viewport);
       serveWorld();
       serveBriefs({ inbox: UNREAD });
-      await renderAt(path);
+      await (viewport === 'desktop' ? renderAt(path) : renderDrawerAt(path));
       await waitFor(async () => {
         const [inbox] = await sidebarLinks();
         expect(inbox).toHaveAccessibleName('Inbox, 3 unread');
@@ -292,9 +305,14 @@ describe('sidebar’s Inbox (MMR-869)', () => {
   });
 });
 
-describe('sidebar on a project (MMR-730)', () => {
+// Below 1024 the drawer keeps the container list; from 1024 the sidebar is project navigation (MMR-970).
+describe('drawer on a project (MMR-730)', () => {
+  beforeEach(() => {
+    stubViewport('tablet');
+  });
+
   it('leads back to Home, washes the project as the page, and lists its live initiatives', async () => {
-    await renderAt('/p/MMR');
+    await renderDrawerAt('/p/MMR');
     const nav = await expectRows([
       '← Home',
       'MMR Mimir 1/5, In progress',
@@ -312,21 +330,21 @@ describe('sidebar on a project (MMR-730)', () => {
   });
 
   it('sets the project’s key in the switcher row’s key column', async () => {
-    await renderAt('/p/MMR');
+    await renderDrawerAt('/p/MMR');
     const nav = await sidebar();
     const project = await within(nav).findByRole('link', { name: /^MMR Mimir/ });
     expect(within(project).getByText('MMR')).toHaveClass('w-10');
   });
 
   it('keeps the project the page on its Details tab', async () => {
-    await renderAt('/p/MMR?tab=details');
+    await renderDrawerAt('/p/MMR?tab=details');
     await waitFor(async () => {
       await expect(pageMarks()).resolves.toStrictEqual(['MMR Mimir 1/5, In progress']);
     });
   });
 
   it('shows no task, no Work row, and no Tasks, Seeds, or Artifacts rows', async () => {
-    await renderAt('/p/MMR');
+    await renderDrawerAt('/p/MMR');
     const nav = await expectRows([
       '← Home',
       'MMR Mimir 1/5, In progress',
@@ -340,7 +358,7 @@ describe('sidebar on a project (MMR-730)', () => {
   });
 
   it('folds the finished initiatives into one closed row, in the singular for one', async () => {
-    await renderAt('/p/MMR');
+    await renderDrawerAt('/p/MMR');
     const nav = await sidebar();
     const fold = await within(nav).findByText('1 finished initiative');
     expect(within(nav).getByRole('link', { name: /initiative MMR-5/ })).not.toBeVisible();
@@ -353,21 +371,26 @@ describe('sidebar on a project (MMR-730)', () => {
   });
 
   it('closes the fold again on the next navigation', async () => {
-    const testRouter = await renderAt('/p/MMR');
+    const testRouter = await renderDrawerAt('/p/MMR');
     const nav = await sidebar();
     await userEvent.click(await within(nav).findByText('1 finished initiative'));
     expect(nav.querySelector('details')).toHaveAttribute('open');
     await act(async () => {
       await testRouter.navigate({ params: { key: 'MMR' }, to: '/p/$key/tasks' });
     });
-    await within(nav).findByRole('link', { name: /^MMR Mimir.*contains this page/ });
-    expect(nav.querySelector('details')).not.toHaveAttribute('open');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Open project menu' }));
+    const reopened = await sidebar();
+    await within(reopened).findByRole('link', { name: /^MMR Mimir.*contains this page/ });
+    expect(reopened.querySelector('details')).not.toHaveAttribute('open');
   });
 
   it.each(['/p/MMR/tasks', '/p/MMR/seeds', '/p/MMR/artifacts', '/p/MMR/s41', '/p/MMR/99'])(
     'rings the project on %s, which it holds, with its initiatives below',
     async (path) => {
-      await renderAt(path);
+      await renderDrawerAt(path);
       const nav = await expectRows([
         '← Home',
         'MMR Mimir 1/5, In progress, contains this page',
@@ -385,14 +408,14 @@ describe('sidebar on a project (MMR-730)', () => {
 
   it('shows ← Home and a skeleton while the tree loads', async () => {
     vi.mocked(tree).mockReturnValue(Promise.withResolvers<never>().promise);
-    await renderAt('/p/MMR');
+    await renderDrawerAt('/p/MMR');
     const nav = await expectRows(['← Home']);
     expect(nav.querySelector('[aria-busy="true"]')).not.toBeNull();
   });
 
   it('says so when the tree cannot be read, keeping the project’s key and name', async () => {
     vi.mocked(tree).mockRejectedValue(new Error('down'));
-    await renderAt('/p/MMR');
+    await renderDrawerAt('/p/MMR');
     const nav = await sidebar();
     await expect(
       within(nav).findByText('Couldn’t load the structure.'),
@@ -406,6 +429,7 @@ describe('sidebar on a project (MMR-730)', () => {
       defaultOptions: { queries: { refetchInterval: false, retry: false } },
     });
     await renderShell('/p/MMR', client);
+    await userEvent.click(await screen.findByRole('button', { name: 'Open project menu' }));
     await expectRows([
       '← Home',
       'MMR Mimir 1/5, In progress',
@@ -420,7 +444,11 @@ describe('sidebar on a project (MMR-730)', () => {
   });
 });
 
-describe('sidebar on an archived or unavailable project (MMR-730)', () => {
+describe('drawer on an archived or unavailable project (MMR-730)', () => {
+  beforeEach(() => {
+    stubViewport('tablet');
+  });
+
   const OLD = engineProject({
     archivedAt: new Date('2026-09-30T15:00:00.000Z'),
     id: 'OLD',
@@ -445,7 +473,7 @@ describe('sidebar on an archived or unavailable project (MMR-730)', () => {
 
   it('shows ← Home and the archived project’s key and name alone, with no dot, tally, or error', async () => {
     serveArchived();
-    await renderAt('/p/OLD');
+    await renderDrawerAt('/p/OLD');
     const nav = await expectRows(['← Home', 'OLD Old project']);
     const row = within(nav).getByRole('link', { name: /^OLD/ });
     expect(row).toHaveAttribute('aria-current', 'page');
@@ -455,7 +483,7 @@ describe('sidebar on an archived or unavailable project (MMR-730)', () => {
 
   it('rings the archived project’s row, not marking it the page, on a page it holds', async () => {
     serveArchived();
-    await renderAt('/p/OLD/s3');
+    await renderDrawerAt('/p/OLD/s3');
     const nav = await expectRows(['← Home', 'OLD Old project, contains this page']);
     const row = within(nav).getByRole('link', { name: /^OLD/ });
     expect(row).not.toHaveAttribute('aria-current');
@@ -465,9 +493,340 @@ describe('sidebar on an archived or unavailable project (MMR-730)', () => {
 
   it('shows ← Home and an unavailable project’s key alone', async () => {
     serveArchived();
-    await renderAt('/p/GONE');
+    await renderDrawerAt('/p/GONE');
     const nav = await expectRows(['← Home', 'GONE']);
     expect(within(nav).queryByText('Couldn’t load the structure.')).toBeNull();
+  });
+});
+
+/** A link's accessible name, for links named by their label or their text. */
+const nameOf = (link: HTMLElement) =>
+  (link.getAttribute('aria-label') ?? link.textContent).replaceAll(/\s+/g, ' ').trim();
+
+/** The sidebar's links in order, by accessible name. */
+const linkNames = async () =>
+  within(await sidebar())
+    .getAllByRole('link')
+    .map((link) => nameOf(link));
+
+/** Every sidebar link that names a current location, with its `aria-current` or `holds`. */
+const marks = async () =>
+  within(await sidebar())
+    .getAllByRole('link')
+    .filter((link) => link.hasAttribute('aria-current') || link.hasAttribute('data-holds'))
+    .map((link) => [
+      nameOf(link),
+      link.getAttribute('aria-current') ?? (link.hasAttribute('data-holds') ? 'holds' : ''),
+    ]);
+
+/** One of the project's views in the sidebar, by its label. */
+const viewLink = async (name: string) =>
+  within(await sidebar()).findByRole('link', { name: new RegExp(`^${name}\\b`) });
+
+/*
+ * From 1024 the sidebar beside a project page is its navigation (ADR 0050,
+ * MMR-970 refinement): the global links, the switcher, the project's six
+ * views, the initiative outline, and Settings.
+ */
+describe('desktop project navigation (MMR-970)', () => {
+  const VIEWS = ['Work', 'Brief', 'Tasks', 'Seeds', 'Artifacts', 'Details'];
+  const OUTLINE = [
+    'initiative MMR-1, In progress',
+    'initiative MMR-5, Done',
+    'initiative MMR-8, Ready',
+    'initiative MMR-9, Parked',
+  ];
+
+  afterEach(() => {
+    vi.mocked(latestBrief).mockResolvedValue(null);
+  });
+
+  it('lists the global links, the six views, the outline in tree order, and Settings', async () => {
+    serveViews({ review: engineReview({ queue: [{ id: 'MMR-3', kind: 'blocked' }] as never }) });
+    await renderAt('/p/MMR');
+    await waitFor(async () => {
+      await expect(linkNames()).resolves.toStrictEqual([
+        'Home',
+        'Needs you, 1 waiting',
+        'Inbox',
+        ...VIEWS,
+        ...OUTLINE,
+        'Settings',
+      ]);
+    });
+    const nav = await sidebar();
+    // Jump to and the switcher stay its buttons, ahead of the links.
+    const buttons = within(nav).getAllByRole('button');
+    expect(buttons[0]).toHaveAccessibleName('Jump to…');
+    expect(buttons[1]).toHaveAccessibleName(/Mimir/);
+    expect(within(nav).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+    expect(within(nav).getByRole('link', { name: /^Needs you/ })).toHaveAttribute(
+      'href',
+      '/needs-you',
+    );
+    expect(within(nav).getByRole('link', { name: 'Settings' })).toHaveAttribute(
+      'href',
+      '/settings',
+    );
+    expect(
+      ['Work', 'Brief', 'Tasks', 'Seeds', 'Artifacts', 'Details'].map((name) =>
+        within(nav)
+          .getByRole('link', { name: new RegExp(`^${name}`) })
+          .getAttribute('href'),
+      ),
+    ).toStrictEqual([
+      '/p/MMR',
+      '/p/MMR?tab=brief',
+      '/p/MMR/tasks',
+      '/p/MMR/seeds',
+      '/p/MMR/artifacts',
+      '/p/MMR?tab=details',
+    ]);
+    // No container list, no Needs you slot, and no task in the outline.
+    expect(within(nav).queryByRole('link', { name: '← Home' })).toBeNull();
+    expect(within(nav).queryByText('Nothing needs you in Mimir.')).toBeNull();
+    expect(within(nav).queryByRole('link', { name: /task MMR-/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open project menu' })).toBeNull();
+  });
+
+  it('keeps the counts and the unread dot the tabs carried', async () => {
+    serve([MMR]);
+    vi.mocked(getNode).mockResolvedValue(
+      engineProject({
+        artifactCount: 2,
+        id: 'MMR',
+        seedCounts: { open: 4, total: 6 },
+        title: 'Mimir',
+      }),
+    );
+    vi.mocked(latestBrief).mockResolvedValue(inboxBrief('MMR-b3'));
+    await renderAt('/p/MMR/tasks');
+    await expect(viewLink('Seeds')).resolves.toHaveAccessibleName('Seeds, 4 open');
+    await expect(viewLink('Artifacts')).resolves.toHaveAccessibleName('Artifacts, 2');
+    await expect(viewLink('Brief')).resolves.toHaveAccessibleName('Brief, unread');
+  });
+
+  it.each([
+    ['/p/MMR', 'Work'],
+    ['/p/MMR?tab=brief', 'Brief'],
+    ['/p/MMR?tab=details', 'Details'],
+    ['/p/MMR?mode=decisions', 'Work'],
+    ['/p/MMR/tasks', 'Tasks'],
+    ['/p/MMR/seeds', 'Seeds'],
+    ['/p/MMR/artifacts', 'Artifacts'],
+  ])('marks the view %s shows as the page', async (path, view) => {
+    await renderAt(path);
+    await waitFor(async () => {
+      await expect(marks()).resolves.toStrictEqual([[view, 'page']]);
+    });
+    expect((await viewLink(view)).className).toContain('aria-[current]:inset-ring-accent');
+  });
+
+  it.each([
+    ['/p/MMR/s41', 'Seeds'],
+    ['/p/MMR/b3', 'Brief'],
+  ])('keeps the view that lists %s selected, without calling it the page', async (path, view) => {
+    await renderAt(path);
+    await waitFor(async () => {
+      await expect(marks()).resolves.toStrictEqual([[view, 'true']]);
+    });
+  });
+
+  it('selects Tasks on a task and rings the phase that holds it, revealing its branch', async () => {
+    await renderAt('/p/MMR/3');
+    await waitFor(async () => {
+      await expect(marks()).resolves.toStrictEqual([
+        ['Tasks', 'true'],
+        ['phase MMR-2, In progress, contains this page', 'holds'],
+      ]);
+    });
+    const nav = await sidebar();
+    expect(within(nav).getByRole('button', { name: 'Phases of initiative MMR-1' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    // Only the branch that holds the page opens.
+    expect(within(nav).getByRole('button', { name: 'Phases of initiative MMR-5' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('keeps Tasks selected when the task loads but the outline fails', async () => {
+    vi.mocked(tree).mockRejectedValue(new Error('down'));
+    await renderAt('/p/MMR/3');
+    await screen.findByRole('heading', { level: 1, name: 'task MMR-3' });
+    await within(await sidebar()).findByText('Couldn’t load the initiatives.');
+    await expect(marks()).resolves.toStrictEqual([['Tasks', 'true']]);
+  });
+
+  it('rings the initiative that holds a task outside any phase', async () => {
+    await renderAt('/p/MMR/11');
+    await waitFor(async () => {
+      await expect(marks()).resolves.toStrictEqual([
+        ['Tasks', 'true'],
+        ['initiative MMR-1, In progress, contains this page', 'holds'],
+      ]);
+    });
+  });
+
+  it('selects nothing but Tasks on a task the project holds directly', async () => {
+    await renderAt('/p/MMR/7');
+    await waitFor(async () => {
+      await expect(marks()).resolves.toStrictEqual([['Tasks', 'true']]);
+    });
+  });
+
+  it.each([
+    ['/p/MMR/1', 'initiative MMR-1, In progress'],
+    ['/p/MMR/2', 'phase MMR-2, In progress'],
+    ['/p/MMR/6', 'phase MMR-6, Done'],
+  ])('marks the outline link of the container %s as the page', async (path, name) => {
+    await renderAt(path);
+    await waitFor(async () => {
+      await expect(marks()).resolves.toStrictEqual([[name, 'page']]);
+    });
+  });
+
+  it('shows each initiative’s phases behind its own disclosure, without navigating', async () => {
+    const testRouter = await renderAt('/p/MMR');
+    const nav = await sidebar();
+    const toggle = await within(nav).findByRole('button', { name: 'Phases of initiative MMR-1' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(within(nav).queryByRole('link', { name: /phase MMR-2/ })).toBeNull();
+    // Initiatives with no phases have no disclosure.
+    expect(within(nav).queryByRole('button', { name: /initiative MMR-8/ })).toBeNull();
+    expect(within(nav).queryByRole('button', { name: /initiative MMR-9/ })).toBeNull();
+
+    toggle.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveFocus();
+    expect(
+      within(nav)
+        .getAllByRole('link', { name: /^phase MMR-/ })
+        .map((link) => link.getAttribute('href')),
+    ).toStrictEqual(['/p/MMR/2', '/p/MMR/4']);
+    expect(testRouter.state.location.pathname).toBe('/p/MMR');
+    await userEvent.keyboard(' ');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(within(nav).queryByRole('link', { name: /phase MMR-2/ })).toBeNull();
+  });
+
+  it('reveals a phase on Back even after its initiative was collapsed', async () => {
+    const testRouter = await renderAt('/p/MMR/2');
+    const nav = within(await sidebar());
+    await userEvent.click(await nav.findByRole('link', { name: /^initiative MMR-1,/ }));
+    await waitFor(() => expect(testRouter.state.location.pathname).toBe('/p/MMR/1'));
+    await userEvent.click(nav.getByRole('button', { name: 'Phases of initiative MMR-1' }));
+    expect(nav.queryByRole('link', { name: /^phase MMR-2/ })).toBeNull();
+
+    act(() => testRouter.history.back());
+    await waitFor(() => expect(testRouter.state.location.pathname).toBe('/p/MMR/2'));
+    expect(nav.getByRole('link', { name: /^phase MMR-2/ })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('carries no selection or open branch to another project, nor stale marks on Back', async () => {
+    serve([MMR, NRN]);
+    const testRouter = await renderAt('/p/MMR/3');
+    await waitFor(async () => {
+      await expect(marks()).resolves.toHaveLength(2);
+    });
+    await act(async () => {
+      await testRouter.navigate({ params: { key: 'NRN' }, to: '/p/$key/seeds' });
+    });
+    await waitFor(async () => {
+      await expect(marks()).resolves.toStrictEqual([['Seeds', 'page']]);
+    });
+    expect(within(await sidebar()).queryByRole('link', { name: /MMR-/ })).toBeNull();
+    await expect(viewLink('Seeds')).resolves.toHaveAttribute('href', '/p/NRN/seeds');
+
+    act(() => {
+      testRouter.history.back();
+    });
+    await waitFor(async () => {
+      await expect(marks()).resolves.toStrictEqual([
+        ['Tasks', 'true'],
+        ['phase MMR-2, In progress, contains this page', 'holds'],
+      ]);
+    });
+  });
+
+  it('keeps the views usable while the outline loads, and says when it fails', async () => {
+    vi.mocked(tree).mockReturnValue(Promise.withResolvers<never>().promise);
+    await renderAt('/p/MMR/tasks');
+    await waitFor(async () => {
+      await expect(linkNames()).resolves.toStrictEqual([
+        'Home',
+        'Needs you',
+        'Inbox',
+        ...VIEWS,
+        'Settings',
+      ]);
+    });
+    expect((await sidebar()).querySelector('[aria-busy="true"]')).not.toBeNull();
+    await expect(marks()).resolves.toStrictEqual([['Tasks', 'page']]);
+  });
+
+  it('says so when the outline cannot be read', async () => {
+    vi.mocked(tree).mockRejectedValue(new Error('down'));
+    await renderAt('/p/MMR');
+    const nav = await sidebar();
+    await expect(
+      within(nav).findByText('Couldn’t load the initiatives.'),
+    ).resolves.toBeInTheDocument();
+    await expect(linkNames()).resolves.toStrictEqual([
+      'Home',
+      'Needs you',
+      'Inbox',
+      ...VIEWS,
+      'Settings',
+    ]);
+  });
+
+  it('omits the views and the outline for an archived project, marking nothing', async () => {
+    const OLD = engineProject({
+      archivedAt: new Date('2026-09-30T15:00:00.000Z'),
+      id: 'OLD',
+      status: 'done',
+      title: 'Old project',
+    });
+    vi.mocked(projects).mockImplementation(async ({ data }) =>
+      data.status === 'archived' ? [OLD] : [MMR],
+    );
+    vi.mocked(getNode).mockRejectedValue(new MimirError('not_found', 'no such project'));
+    await renderAt('/p/OLD/tasks');
+    await screen.findByText(/^Archived/);
+    const nav = await sidebar();
+    await waitFor(async () => {
+      await expect(linkNames()).resolves.toStrictEqual(['Home', 'Needs you', 'Inbox', 'Settings']);
+    });
+    expect(within(nav).getAllByRole('button')[1]).toHaveAccessibleName(/OLD/);
+    await expect(marks()).resolves.toStrictEqual([]);
+  });
+
+  it('omits the views and the outline for a key that names no project', async () => {
+    vi.mocked(tree).mockRejectedValue(new ApiError('tree GONE → 404', 404));
+    vi.mocked(getNode).mockRejectedValue(new MimirError('not_found', 'no such project'));
+    await renderAt('/p/GONE');
+    await waitFor(async () => {
+      await expect(linkNames()).resolves.toStrictEqual(['Home', 'Needs you', 'Inbox', 'Settings']);
+    });
+  });
+
+  it('is the drawer’s container list again below 1024', async () => {
+    const resize = stubViewport('desktop');
+    await renderAt('/p/MMR/tasks');
+    await expect(viewLink('Tasks')).resolves.toHaveAttribute('aria-current', 'page');
+    resize(1023);
+    await userEvent.click(await screen.findByRole('button', { name: 'Open project menu' }));
+    await expectRows([
+      '← Home',
+      'MMR Mimir 1/5, In progress, contains this page',
+      'initiative MMR-1 0/3, In progress',
+      'initiative MMR-8 ∞, Ready',
+      'initiative MMR-9 parked, Parked',
+    ]);
   });
 });
 

@@ -25,7 +25,7 @@ export type SidebarContext =
 const PROJECT_PATH = /^\/p\/([^/]+)(?:\/([^/]+))?\/?$/;
 
 /** The key and trailing segment of a `/p/KEY[/segment]` path, or undefined off a project. */
-function projectSegments(pathname: string): { key: string; segment?: string } | undefined {
+export function projectSegments(pathname: string): { key: string; segment?: string } | undefined {
   const match = PROJECT_PATH.exec(pathname);
   const key = match?.[1];
   if (key === undefined) {
@@ -88,3 +88,10 @@ export function sidebarContextOf(pathname: string): SidebarContext {
   const key = projectSegments(pathname)?.key;
   return key === undefined ? { kind: 'all' } : { key, kind: 'project' };
 }
+
+/**
+ * Tailwind's `lg`: from here up the sidebar sits beside the page, and on a
+ * project page it holds the project's views (ADR 0050, MMR-970); below it,
+ * a drawer, with the project's header and tabs on the page.
+ */
+export const SIDEBAR_BESIDE = '(min-width: 1024px)';

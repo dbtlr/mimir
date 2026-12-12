@@ -26,12 +26,15 @@ export function RecordTabs<T extends string>({
   value,
   onSelect,
   manual = false,
+  listed = true,
   children,
 }: {
   tabs: readonly RecordTab<T>[];
   value: T;
   onSelect: (value: T) => void;
   manual?: boolean;
+  /** Keep the content mounted when the project sidebar takes over navigation. */
+  listed?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -46,16 +49,32 @@ export function RecordTabs<T extends string>({
       }}
     >
       {/* The row runs to the phone's screen edges, so a scrolled row is never cut at the gutter. */}
-      <TabsList aria-label="Record views" className="-mx-3.5 mt-5 px-3.5 md:mx-0 md:mt-6 md:px-0">
-        {tabs.map((tab) => (
-          <TabsTab key={tab.value} value={tab.value}>
-            {tab.label}{' '}
-            {tab.count !== undefined && <TabsCount>{tab.count.toLocaleString('en-US')}</TabsCount>}
-            {tab.unread === true && <TabsUnread />}
-          </TabsTab>
-        ))}
-      </TabsList>
-      <TabsPanel value={value} className="pt-5 md:pt-6">
+      {listed && (
+        <TabsList aria-label="Record views" className="-mx-3.5 mt-5 px-3.5 md:mx-0 md:mt-6 md:px-0">
+          {tabs.map((tab) => (
+            <TabsTab key={tab.value} value={tab.value}>
+              {tab.label}{' '}
+              {tab.count !== undefined && (
+                <TabsCount>{tab.count.toLocaleString('en-US')}</TabsCount>
+              )}
+              {tab.unread === true && <TabsUnread />}
+            </TabsTab>
+          ))}
+        </TabsList>
+      )}
+      <TabsPanel
+        value={value}
+        className="pt-5 md:pt-6"
+        // With no tabs the same div is plain content. Keep its children mounted
+        // so a change of width cannot reset a draft or an open sheet.
+        render={
+          listed
+            ? undefined
+            : (props) => (
+                <div {...props} role={undefined} tabIndex={undefined} aria-labelledby={undefined} />
+              )
+        }
+      >
         {children}
       </TabsPanel>
     </Tabs>

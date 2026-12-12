@@ -2,18 +2,22 @@ import type { EngineNode } from '@mimir/contract';
 import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 
+import { getBrief } from '../api/fns/briefs';
 import { list, seeds } from '../api/fns/browse';
 import { getNode } from '../api/fns/nodes';
 import { updateProject } from '../api/fns/shell';
 import { projectQuery } from '../api/node-queries';
+import { SeedCaptureProvider } from '../components/seed-capture';
 import { consoleRoutes } from '../router';
+import { inboxBrief } from './brief-fixtures';
 import { serveBrowse } from './browse-fns';
 import { engineProject, engineTree } from './engine-fixtures';
 import { serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { failShellReads, serveShell } from './shell-fns';
+import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
 
 vi.mock('../api/fns/nodes');
@@ -379,5 +383,159 @@ describe('a project change closes what its header opened (MMR-726)', () => {
 
     expect(screen.queryByRole('dialog', { name: 'Edit project' })).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: 'Norn' })).toBeDefined();
+  });
+
+  it('closes the edit sheet under a desktop view heading too (MMR-970)', async () => {
+    stubViewport('desktop');
+    try {
+      const testRouter = await onMimirAfterNorn();
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+      await screen.findByRole('dialog', { name: 'Edit project' });
+
+      await goBackToNorn(testRouter);
+
+      expect(screen.queryByRole('dialog', { name: 'Edit project' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'More actions for NRN' })).toBeDefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+/*
+ * From 1024 the sidebar holds the project's views (ADR 0050, MMR-970
+ * refinement), so a view opens under a heading that names it, with New task
+ * and More, in place of the project's header and tab strip.
+ */
+describe('desktop project views (MMR-970)', () => {
+  beforeEach(() => {
+    stubViewport('desktop');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['/p/MMR', 'Work'],
+    ['/p/MMR?tab=brief', 'Brief'],
+    ['/p/MMR?tab=details', 'Details'],
+    ['/p/MMR/tasks', 'Tasks'],
+    ['/p/MMR/seeds', 'Seeds'],
+    ['/p/MMR/artifacts', 'Artifacts'],
+    // A saved brief reads under Brief's heading.
+    ['/p/MMR/b3', 'Brief'],
+  ])('opens %s under the heading %s, with no project title or tab strip', async (url, view) => {
+    serveProject();
+    vi.mocked(getBrief).mockResolvedValue(inboxBrief('MMR-b3'));
+    await renderRoute(consoleRoutes, url, quietClient(), SeedCaptureProvider);
+
+    const newTask = await screen.findByRole('button', { name: 'New task' });
+    expect(newTask).toBeEnabled();
+    const header = newTask.closest('header') as HTMLElement;
+    expect(within(header).getByRole('heading', { level: 1 })).toHaveAccessibleName(view);
+    expect(within(header).getByRole('button', { name: 'More actions for MMR' })).toBeDefined();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Mimir' })).toBeNull();
+    expect(screen.queryByRole('tablist', { name: 'Record views' })).toBeNull();
+  });
+
+  it('keeps Edit, Edit direction…, and Archive project in More', async () => {
+    serveProject();
+    await renderRoute(consoleRoutes, '/p/MMR/tasks', quietClient());
+
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions for MMR' }));
+    for (const name of ['Edit', 'Edit direction…', 'Archive project']) {
+      await expect(screen.findByRole('menuitem', { name })).resolves.toBeEnabled();
+    }
+  });
+
+  it('names the view while the project loads', async () => {
+    serveProject();
+    vi.mocked(getNode).mockReturnValue(Promise.withResolvers<never>().promise);
+    await renderRoute(consoleRoutes, '/p/MMR/tasks', quietClient());
+
+    await expect(
+      screen.findByRole('heading', { level: 1, name: 'Tasks' }),
+    ).resolves.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New task' })).toBeNull();
+  });
+
+  it('carries no rollup on Work, and shows it with the description on Details', async () => {
+    serveProject();
+    const { router: testRouter } = await renderRoute(consoleRoutes, '/p/MMR', quietClient());
+
+    const work = (await screen.findByRole('button', { name: 'New task' })).closest(
+      'header',
+    ) as HTMLElement;
+    expect(within(work).getByRole('heading', { level: 1 })).toHaveAccessibleName('Work');
+    expect(work.textContent).not.toContain('In progress');
+    await act(async () => {
+      await testRouter.navigate({
+        params: { key: 'MMR' },
+        search: { tab: 'details' },
+        to: '/p/$key',
+      });
+    });
+    await screen.findByRole('heading', { level: 1, name: 'Details' });
+    const status = screen.getByRole('region', { name: 'Status' });
+    expect(status.textContent?.replaceAll(/\s+/g, ' ')).toContain('In progress Project MMR');
+    const description = screen.getByRole('region', { name: 'Description' });
+    expect(within(description).getByText('work')).toBeDefined();
+    expect(description.querySelector('[class~="max-w-[70ch]"]')).not.toBeNull();
+  });
+
+  it('keeps an unsaved task when the sidebar moves into the drawer and back', async () => {
+    const resize = stubViewport(1024);
+    serveProject();
+    await renderRoute(consoleRoutes, '/p/MMR/tasks', quietClient());
+    await userEvent.click(await screen.findByRole('button', { name: 'New task' }));
+    const title = await screen.findByLabelText('Title');
+    fireEvent.change(title, { target: { value: 'Unfinished draft' } });
+
+    for (const width of [1023, 1024]) {
+      resize(width);
+      expect(screen.getByLabelText('Title')).toHaveValue('Unfinished draft');
+    }
+  });
+
+  it('keeps unapplied filters when the project destinations move to the sidebar', async () => {
+    const resize = stubViewport(1023);
+    serveProject();
+    await renderRoute(consoleRoutes, '/p/MMR/seeds', quietClient(), SeedCaptureProvider);
+    await userEvent.click(await screen.findByRole('button', { name: /^Filter/ }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Bug' }));
+
+    resize(1024);
+    expect(screen.getByRole('checkbox', { name: 'Bug' })).toBeChecked();
+  });
+
+  it('keeps the header and tabs below 1024', async () => {
+    stubViewport(1023);
+    serveProject();
+    await renderRoute(consoleRoutes, '/p/MMR/tasks', quietClient());
+
+    await expect(
+      screen.findByRole('heading', { level: 1, name: 'Mimir' }),
+    ).resolves.toBeInTheDocument();
+    expect(tabNames().map((name) => name.trim())).toStrictEqual([
+      'Work',
+      'Brief',
+      'Tasks',
+      'Details',
+    ]);
+  });
+
+  it('makes the content the selected tab’s panel only while the tab row shows', async () => {
+    const resize = stubViewport(1023);
+    serveProject();
+    await renderRoute(consoleRoutes, '/p/MMR/tasks', quietClient());
+
+    const panel = await screen.findByRole('tabpanel', { name: 'Tasks' });
+    const tab = screen.getByRole('tab', { name: 'Tasks', selected: true });
+    expect(tab).toHaveAttribute('aria-controls', panel.id);
+    expect(panel).toHaveAttribute('aria-labelledby', tab.id);
+    resize(1024);
+    expect(screen.queryByRole('tabpanel')).toBeNull();
+    expect(panel).not.toHaveAttribute('tabindex');
   });
 });
