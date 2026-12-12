@@ -70,13 +70,9 @@ function SidebarDoor({
 const DOOR_ICON = 'size-4 text-ink-dim';
 
 /**
- * The sidebar's Inbox row (ADR 0013, MMR-869 refinement): the first row after
- * Jump to, in the sidebar and the drawer, a door to `/inbox` with how many
- * briefs wait unread. With none, or before the read lands, it shows no count.
- * On the inbox it takes the container list's selection treatment. An unread
- * brief is not a needs-you entry (ADR 0048), so the count is never the
- * attention hue. Beside a project page it closes the Home, Needs you, and
- * Inbox group (MMR-970).
+ * Inbox follows Home and Needs you beside a desktop project page (MMR-970).
+ * Elsewhere it follows Jump to. Its count of unread briefs stays neutral
+ * (ADR 0048) and disappears at zero or while the read is pending.
  */
 export function SidebarInbox({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
   const unread = useQuery(briefInboxQuery).data?.length ?? 0;
