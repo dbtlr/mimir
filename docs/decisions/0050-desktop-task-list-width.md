@@ -1,6 +1,6 @@
 ---
 title: 'ADR 0050: Desktop Tasks uses the available workspace'
-description: The project Tasks tab fills the width beside navigation. Its status groups and search share up to three tracks, while individual records keep their reading width.
+description: Desktop Tasks fills the workspace. Project navigation stays beside lists and records from 1024px.
 status: accepted
 date: 2026-12-12
 ---
@@ -61,24 +61,30 @@ the hierarchy first. **While the sidebar sits beside a project page (from
   including the Brief and Details query values. A task keeps Tasks selected,
   a seed keeps Seeds, an artifact keeps Artifacts and a saved brief keeps
   Brief. This also works on direct entry and Back. An initiative or phase
-  selects its own outline link. A delivery belongs under its phase.
+  selects its own outline link. A delivery has no project destination.
+  Once its phase is known, ring that phase alone as the containing row.
   Distinguish the container holding a record from the selected destination.
   Never carry selection or outline state across projects.
 - Show initiatives in tree order with separate links and disclosure buttons
   for those with phases. Include finished containers. Reveal the current
   branch on arrival, allow keyboard users to expand and collapse it without
   navigating, and keep ordinary tasks out of the outline. Navigation stays
-  usable while the tree loads or fails. Retain the existing unavailable
-  project and offline states.
-- On the six views replace the repeated project title and project tab strip
-  with a heading for the view. Keep New task and More available, including
-  edit, direction and archive actions with their existing guards. Keep the
-  project's status and description accessible on Details. Individual records
-  retain their own headers, actions and local tabs.
+  usable while the tree loads or fails. Retain the existing offline states.
+  For a known archived or unavailable project keep the global links,
+  Jump to, switcher and Settings. Omit project destinations and the outline,
+  mark no destination and leave the unavailable notice on the page.
+- On the six views and saved brief pages, replace the repeated project
+  title and project tab strip with a heading for the view. A saved brief
+  uses the Brief heading. Keep New task and More available, including
+  edit, direction and archive actions with their existing guards. Show
+  the project rollup and description on Details. The Work heading no
+  longer carries the rollup. Records with their own headers, actions and
+  local tabs retain them.
 
 This replaces the project header, tab placement, empty-tab and sidebar
-rules in ADR 0013 (MMR-726, MMR-730, MMR-804, MMR-868 and MMR-869), the
-corresponding presentation and selection rules in ADR 0019 and the tab
-strip above for this layout only. Below 1024px keep the navigation drawer,
-project header and tabs. The All projects and Settings layouts, project
-switching rules, list widths, record widths and modal preview are unchanged.
+rules in ADR 0013 (MMR-726, MMR-727, MMR-730, MMR-804, MMR-868 and MMR-869),
+the corresponding header, tab and Inbox rules in ADR 0019 (MMR-726,
+MMR-868 and MMR-869) and the tab strip above for this layout only.
+Below 1024px keep the navigation drawer, project header and tabs.
+The All projects and Settings layouts, project switching rules, list
+widths, record widths and modal preview are unchanged.

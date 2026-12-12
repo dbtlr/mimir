@@ -981,6 +981,8 @@ Considered and rejected (mocked as variants A and C beside the chosen B):
 
 ## Refinement (2026-11-24, MMR-726): record pages take a header and tabs
 
+> 2026-12-12, MMR-970 — [ADR 0050](0050-desktop-task-list-width.md) moves project tabs into the sidebar from 1024px, including empty collections.
+
 Project, initiative, phase, and task pages open with ADR 0019's record
 header (its MMR-726 refinement): a trail of the record's ancestors, the
 title, the status line, the summary, and the state's main action with More.
@@ -1342,6 +1344,8 @@ until the hold lifts.
 
 ## Refinement (2026-11-26, MMR-727): a project, initiative, or phase is Home's page with a scope
 
+> 2026-12-12, MMR-970 — [ADR 0050](0050-desktop-task-list-width.md) moves the desktop project rollup from Work to Details from 1024px.
+
 The MMR-726 refinement put containers under the record header and tabs but
 kept their Work tab's sections, the MMR-467 order (Now, Needs you, the
 Frontier, Shipped, Going cold) under a progress bar. A container's Work tab
@@ -1459,6 +1463,8 @@ Considered and rejected:
 
 ## Refinement (2026-11-26, MMR-730): the sidebar is container navigation
 
+> 2026-12-12, MMR-970 — [ADR 0050](0050-desktop-task-list-width.md) replaces the single-level list on project pages from 1024px.
+
 The MMR-492 refinement gave a project's sidebar its sections (_Work_,
 _Tasks_, _Seeds_, _Artifacts_) and the project's whole initiative and phase
 outline; the MMR-503, MMR-562, MMR-567, MMR-733, and MMR-790 refinements gave
@@ -1547,6 +1553,8 @@ Considered and rejected:
   then show different numbers for the same record.
 
 ## Refinement (2026-11-27, MMR-804): a project's sidebar shows what needs you there
+
+> 2026-12-12, MMR-970 — [ADR 0050](0050-desktop-task-list-width.md) keeps project attention cards on Work and removes this slot from 1024px.
 
 The MMR-730 refinement left a slot under the switcher for what needs the
 operator; this fills it. DESIGN.md's _Sidebar's Needs you_ row holds its
@@ -1750,6 +1758,8 @@ door that matched its count.
 
 ## Refinement (2026-12-04, MMR-868): a project page shows its daily brief
 
+> 2026-12-12, MMR-970 — [ADR 0050](0050-desktop-task-list-width.md) uses the Brief view heading and sidebar on both brief routes from 1024px.
+
 A project's latest daily brief ([ADR 0048](0048-the-daily-brief.md)) reads
 on the project's page, on a tab of its own. ADR 0019's MMR-868 refinement
 holds its look and the shapes it adds.
@@ -1802,6 +1812,8 @@ holds its look and the shapes it adds.
   summaries on its packed page, and nothing in the brief lists releases.
 
 ## Refinement (2026-12-04, MMR-869): the inbox at `/inbox`, and its door in the sidebar
+
+> 2026-12-12, MMR-970 — [ADR 0050](0050-desktop-task-list-width.md) groups Inbox with Home and Needs you on project pages from 1024px.
 
 ADR 0048 places the inbox at `/inbox`, a top-level page beside `/needs-you`.
 ADR 0019's MMR-869 refinement sets the inbox's layout; this refinement sets

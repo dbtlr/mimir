@@ -43,9 +43,11 @@ Its identity is not attached to the task.
 
 **Container**: A node that holds other work: a project, an initiative, or a
 phase. Its status is a rollup over its direct children
-([ADR 0001](decisions/0001-task-status-two-axes-derived-rollup.md)). The console
-sidebar lists containers, never ordinary tasks: Home is the root and its
-children are projects. Only initiatives and phases can be open-ended; ADR
+([ADR 0001](decisions/0001-task-status-two-axes-derived-rollup.md)). The All projects
+sidebar and navigation drawer list containers under Home. On desktop
+project pages the sidebar pairs project links with an initiative and phase
+outline ([ADR 0050](decisions/0050-desktop-task-list-width.md)). Neither
+outline lists ordinary tasks. Only initiatives and phases can be open-ended; ADR
 0001's open-ended refinement (MMR-204) says "a project is never a container" in
 that sense alone.
 _Avoid_: calling a task a container

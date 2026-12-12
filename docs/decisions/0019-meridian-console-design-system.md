@@ -2336,6 +2336,8 @@ feed blocks. It adds four options to the blocks rather than new blocks.
 
 ## Refinement (2026-11-24, MMR-726): the record header, More, and the record tabs
 
+> 2026-12-12, MMR-970 — [ADR 0050](0050-desktop-task-list-width.md) replaces the project header and project tabs from 1024px.
+
 Project, initiative, phase, and task pages open with one header, drawn by
 the record header pattern (`components/patterns/record-header.tsx`), and the
 three containers put everything else behind tabs, the record tabs pattern
@@ -3683,6 +3685,8 @@ happen:
 
 ## Refinement (2026-12-04, MMR-868): the brief reader, the margin citation list, and the paged reader
 
+> 2026-12-12, MMR-970 — [ADR 0050](0050-desktop-task-list-width.md) puts Brief and its unread dot in project navigation from 1024px.
+
 A project's daily brief ([ADR 0048](0048-the-daily-brief.md)) reads on its
 own tab of the project page (ADR 0013's MMR-868 refinement). The operator
 picked variant B, "The brief has its own tab, read like a short paper", from
@@ -3824,6 +3828,8 @@ A phone reads a brief one piece to a screen.
   pages slides of their own heights.
 
 ## Refinement (2026-12-04, MMR-869): the inbox is a framed Row group with a detail line
+
+> 2026-12-12, MMR-970 — [ADR 0050](0050-desktop-task-list-width.md) changes the Inbox position on project pages from 1024px.
 
 The inbox (ADR 0048; ADR 0013, MMR-869 refinement) is built from the design
 picked in MMR-866, variant B, and reviewed there. `packages/host/DESIGN.md`

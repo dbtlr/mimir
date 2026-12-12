@@ -508,28 +508,6 @@ A Notice that needs to stay longer than a banner would be a banner itself.
 
 ### Pages
 
-#### Project navigation from 1024px
-
-**Adopted (MMR-970)**. On project routes with the sidebar beside the page,
-[ADR 0050](../../docs/decisions/0050-desktop-task-list-width.md) replaces
-the project tab strip, repeated project heading, sidebar Needs you slot
-and single-level container list described below. The drawer keeps them.
-
-- Keep the 256 sidebar, 12 padding and its own vertical scroll. Use the
-  existing Jump to, Inbox and switcher controls. Group Home, Needs you and
-  Inbox between Jump to and the switcher. Project links follow the switcher,
-  then the Initiatives outline and Settings. Use the sidebar row type,
-  selection wash and ring, 32 minimum row height and 16 phase indent.
-  Keep the full name accessible when a label truncates. A disclosure has
-  its own focus indicator, accessible name and expanded state.
-- Mark one current destination. Use the ring alone for a containing row,
-  with its relationship in accessible text. On a record the selected
-  section identifies the current location, without claiming its list is
-  the current page.
-- Use the desktop record title and action sizes for the view heading.
-  Keep 24 to the content below the header. Preserve the project summary's
-  reading measure on Details. Record-specific tabs keep the rules below.
-
 | Where | Value | Mark |
 | --- | --- | --- |
 | Page gutter | 20 (`p-5`); 14 on a phone where cards run edge to edge (`max-md:px-3.5`) | existing (`RecordColumn` in `work-page.tsx`, `focus-queue.tsx`) |
@@ -555,6 +533,34 @@ and single-level container list described below. The drawer keeps them.
 | Sidebar's switcher popup | the Record picker's popup (ADR 0019's MMR-800 refinement): `well-800`, a 1px `ink-faint` edge, `shadow-menu` in light, 8 radius, 4 inset, 360 wide (less the page's 16 margins on a narrow phone), at most 480 tall (less on a short screen), opening at the button's start edge; where less than 480 is left below the button, the button first scrolls to the top of its sidebar or drawer, so on a short screen the popup opens below it rather than squeezed above. Its search box is the Record picker's (44 tall, `ink-dim` placeholder). Rows are the shared picker rows at 13 / 20: the accent-washed highlight, and the shared check at the right of the current project (or All projects outside a project); a project row is its dot or snowflake (centred in a 12 column, where All projects sets its tiles), its key in a 40 column (13 mono 700), its name, its needs-you count, and its pin. Every row is 32 tall from `md` up and 44 on a phone, the pin (a 44 tap target on a phone) included, and keeps the check's slot, so the pins and counts line up. Groups head Pinned and Recent as a menu's group headings. After Recent, a row of the list: "Show archived · N" (or "Hide archived · N") with the icon set's chevron in the leading column, set as a group heading (13 / 20 500 `ink-dim`) at a row's height; the archived rows open below it, so it stays under the pointer that opened it, in a group whose "Archived" heading only a screen reader hears. Hiding them with the list scrolled further than the folded list can scroll (within the archived rows' height of its end) is the known exception: the list shortens, the browser pulls the scroll back, and the row moves. While a search is typed there is no such row: the archived matches list last, under an "Archived" heading everyone sees, whether the archive was shown or not, and clearing the search brings the row back as it was. Nothing in the list sticks; it all scrolls together. Below a `line` hairline, "+ New project" (13 / 20). The list takes the preview panel's scroll cue: once it has scrolled from its top, the search box gains the pinned header's scroll shadow; while it runs on below its visible end, the foot's hairline steps from `line` to `ink-ghost` in dark and to `line-bright` in light, and its top edge gains the same shadow; all go at the list's ends | **adopted (MMR-800)**: was a `well-850` popover with a search icon in a `well-950` box, a `well-800` highlight, an accent-washed current row, and the archive in a second list under its fold |
 | Sidebar's Needs you | On the pages of a project the review report lists (not Home, `/projects`, `/needs-you`, `/doctor`, Settings, or an archived or unavailable project; until the report answers, the container list's archived and tree reads decide, per ADR 0013's MMR-804 refinement), 16 below the switcher. The head "Needs you" in 14 / 20 600 `ink-bright` and its count in 13 / 20 400 `ink-dim`, 8 apart, at the rows' 8 inset, 4 above the first row. The count is the project's cards, as its Work tab's deck counts them, where a bundle of decisions is one card; the switcher's "N elsewhere" and Home's project rows count the records instead, as the top-bar alert does. Then up to three rows, one per card the report's Needs you deck holds for the project, in the deck's order: the card's 7 dot (the attention dot, or a blocked task's status dot), its lead word (_Question_, _Stopped_, _Decisions_, or _Blocked_) in 13 / 20 600 `ink-bright`, then its title in 13 / 20 `ink`, truncated, 8 apart; each row a link to where the card's Open leads. When more cards wait, "See all N" to the project's Work tab, drawn as See all projects is, its words lined up with the lead words. A task's or delivery's row on that record's page, whatever `?tab=`, is plain text as drawn; on the Work tab (the project's page without `?tab=details`), "See all N" is plain text in 500 `ink-bright` and a bundle of the project's decisions with no delivery is plain text as drawn. On the Details tab both stay links. No part of the slot takes `aria-current`, so the container list keeps the one selection. A 1px `line` hairline closes the slot in every state, 12 below its last line and 12 above the container list. With no card, the quiet line "Nothing needs you in Mimir." (`text-body`, `ink`, the project's name, wrapping) takes the slot's place with no head, 16 below the switcher. While the read loads, the head without a count over three row-high skeletons; when it fails with nothing cached, the head over "Couldn't load what needs you." in `text-body` `status-blocked-foreground`; offline, the cached rows stay. Rows 32 tall beside the page, 44 in the drawer, which scrolls the slot with the list | **adopted (MMR-804)**: the head's 14 / 20 and 4 gap depart from the feed section head's 15 / 22 and 12 (Type; Section head), and the quiet line sits 16 below the switcher, not 32 (Quiet line), to keep the sidebar's rhythm. The lead word is the deck card's, so a set of decisions reads _Decisions_ in both places |
 | Sidebar's container list | 16 below the switcher (12 below the Needs you slot's hairline where the slot shows), the same at every level: "←" and the parent's title in `ink-dim` (no dot or tally); the current container, its title 600; then its child containers, indented 16, 1 apart. A row is a 7 status dot, the title (a project's row its key in the switcher row's 40-wide key column, then its name, so Home's project rows and a project's own row line up) in `text-meta` `ink`, truncated, and the tally at its right in 12.5 mono `ink-dim` ("12/16", "∞", "parked", "Empty"). Home's row has no dot and counts the active projects; its children are the switcher's project rows with the needs-you count. The finished children close the list in one fold indented 16: a 12 chevron (2.5 stroke) and "3 finished initiatives" in `ink-dim`, closed again when you move to another page, holding their rows unindented under it. The row that is the page takes the selection wash (`accent/10`) with a full-strength 1px `accent` inset ring and `aria-current="page"`; a row that holds the page takes the ring alone, which reads at 3:1 without the wash, and ", contains this page" for a screen reader. Rows, the finished fold's included, 32 tall beside the page with their `text-meta` text, 44 in the drawer (Sizes) | **adopted (MMR-730)**: replaces the sections (Work, Tasks, Seeds, Artifacts), the full outline, and the per-initiative disclosure, whose rows were 25 tall and fold 24 |
+
+#### Project navigation from 1024px
+
+**Adopted (MMR-970)**. On project routes with the sidebar beside the page,
+[ADR 0050](../../docs/decisions/0050-desktop-task-list-width.md) replaces
+the project tab strip, repeated project heading, sidebar Needs you slot
+and single-level container list in the Pages table. It also replaces
+the Inbox position, Jump to and switcher gaps and the project ring on
+seed and artifact pages. The drawer keeps the previous rules.
+
+- Keep the 256 sidebar, 12 padding and its own vertical scroll. Use the
+  existing Jump to, Inbox and switcher controls. Group Home, Needs you and
+  Inbox between Jump to and the switcher, with 12 above and below the
+  group. Inbox keeps its 36 height and label style. Project links follow
+  the switcher, then the Initiatives outline and Settings. Use the sidebar row type,
+  selection wash and ring, 32 minimum row height and 16 phase indent.
+  Keep the full name accessible when a label truncates. A disclosure has
+  its own focus indicator, accessible name and expanded state.
+- Mark one current destination when known. Use the ring alone for a
+  containing row, with its relationship in accessible text. On a record
+  the selected section identifies the current location without claiming
+  its list is the current page. A delivery rings its phase alone. Archived and
+  unavailable projects have no project links, outline or selection.
+  Seeds and Artifacts select their section even without a containing
+  outline row.
+- Use the desktop record title and action sizes for the view heading.
+  Keep 24 to the content below the header. Preserve the project summary's
+  reading measure on Details. Record-specific tabs keep the rules below.
 
 ### Feed blocks
 
