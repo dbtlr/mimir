@@ -4,6 +4,7 @@ import type { ReactNode, Ref } from 'react';
 
 import { cn } from '../lib/cn';
 import type { artifactLink, nodeLink, seedLink } from '../lib/record-url';
+import { CardGrid } from './patterns/feed/card-grid';
 import { SearchIcon } from './ui/icons';
 
 /**
@@ -17,24 +18,24 @@ import { SearchIcon } from './ui/icons';
  * The list page's search box (MMR-724), controlled; debouncing is the
  * caller's concern. A 44-tall field on its own row, 15/22 text, an ink-dim
  * edge on the page ground, full width wherever the page's cards stack, and the
- * width of the card grid's first track where they sit two across, so it lines
- * up with the first column of cards.
+ * width of the first card track even when the list is empty.
  */
 export function BrowserSearch({
   value,
   onChange,
   label,
   placeholder,
+  maxColumns = 2,
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
   placeholder: string;
+  maxColumns?: 2 | 3;
 }) {
-  // The card grid's columns follow its container's width, so the field reads the same container.
   return (
-    <div className="@container w-full">
-      <label className="flex h-11 w-full min-w-0 items-center gap-2 rounded-md border border-ink-dim bg-well-950 px-3 transition-colors focus-within:border-accent md:@min-[612px]:w-[calc((100%-0.75rem)/2)]">
+    <CardGrid maxColumns={maxColumns}>
+      <label className="flex h-11 w-full min-w-0 items-center gap-2 rounded-md border border-ink-dim bg-well-950 px-3 transition-colors focus-within:border-accent">
         <SearchIcon className="size-4 text-ink-dim [stroke-width:2] md:size-4" />
         <input
           type="search"
@@ -47,7 +48,7 @@ export function BrowserSearch({
           className="min-w-0 flex-1 bg-transparent text-[15px] leading-[22px] text-ink-bright caret-accent outline-none placeholder:text-ink-dim"
         />
       </label>
-    </div>
+    </CardGrid>
   );
 }
 

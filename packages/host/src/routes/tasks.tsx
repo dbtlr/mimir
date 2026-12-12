@@ -338,6 +338,7 @@ export function TasksPage() {
         search={
           <div ref={searchRef}>
             <BrowserSearch
+              maxColumns={3}
               value={q}
               onChange={setQ}
               label="Search tasks"
@@ -409,7 +410,7 @@ export function TasksPage() {
             <div ref={cards}>
               {groups.map((group) => (
                 <ListGroup key={group.key} title={group.label} count={group.items.length}>
-                  <CardGrid>
+                  <CardGrid maxColumns={3}>
                     {group.items.map((node) => (
                       <TaskCard
                         key={node.id}
