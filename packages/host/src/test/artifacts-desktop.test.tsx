@@ -329,10 +329,17 @@ describe('the desktop artifact page (MMR-979)', () => {
     expect(screen.queryByRole('link', { name: 'Download .md' })).toBeNull();
   });
 
-  it('keeps the tabs below 1024', async () => {
+  it('heads the page with no trail, since the sidebar rings what it reads under (MMR-980)', async () => {
+    await openArtifact(plan);
+
+    expect(screen.queryByRole('navigation', { name: 'Ancestors' })).toBeNull();
+  });
+
+  it('keeps the tabs and the trail below 1024', async () => {
     stubViewport('tablet');
     await openArtifact(plan);
 
+    expect(screen.getByRole('navigation', { name: 'Ancestors' })).toBeInTheDocument();
     expect(screen.getByRole('tablist', { name: 'Record views' })).toBeInTheDocument();
     expect(screen.queryByRole('complementary')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Download .md' })).toBeNull();

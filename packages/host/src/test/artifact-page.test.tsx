@@ -157,6 +157,11 @@ describe('artifact page header (MMR-815)', () => {
   });
 
   describe('trail', () => {
+    // From 1024 the sidebar's ring stands in for the trail (MMR-980); 768 to 1023 keeps it.
+    beforeEach(() => {
+      stubViewport('tablet');
+    });
+
     it('attached to nothing: the project alone', async () => {
       serve(loose);
       await open('/p/MMR/a9');

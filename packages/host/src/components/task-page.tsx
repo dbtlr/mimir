@@ -17,6 +17,8 @@ import { MarkdownBody } from './markdown-body';
 import { ExternalRef, holdLabel, prerequisiteRows } from './node-record';
 import { OpenInT3 } from './open-in-t3';
 import { FACT_LINK_CLASS, Fact, FactMono, Facts } from './patterns/facts';
+import type { FactsLayout } from './patterns/facts';
+import { MarginGroup } from './patterns/record-margin';
 import { BannerFacts, BannerLabel, BannerText, StateBanner } from './patterns/state-banner';
 import { recordTrail } from './record-head';
 import { OpenEndedBadge, StaleBadge } from './signal-badges';
@@ -30,7 +32,8 @@ import { DetailsSection, RelationRow } from './work-page';
  * refinements). Work leads with one state banner when the state asks for
  * one, then the description at reading width, then what the task depends on
  * and what it blocks. Details holds the facts in three sections: Status,
- * Record, and Run. Their prose is `text-body`, 14 / 23.
+ * Record, and Run; from 1024 (MMR-980) they are the record margin's groups
+ * beside every tab instead (`TaskMargin`). Their prose is `text-body`, 14 / 23.
  */
 
 /** One active Scratchpad on the task's board, with the work it is anchored to. */
@@ -80,18 +83,26 @@ function WorkerFact({ node }: { node: Pick<EngineNode, 'workerHarness' | 'worker
   );
 }
 
-/** Agent at work: the latest note and how old it is, the run's harness and branch, and Open in T3. */
+/**
+ * Agent at work: the latest note and how old it is, the run's harness and
+ * branch, and Open in T3. Beside the margin (MMR-980) the run's facts and
+ * Open in T3 are the margin's Run group's alone, so the banner keeps its head
+ * and the note.
+ */
 function AgentBanner({
   node,
   annotations,
+  margin,
 }: {
   node: EngineNode;
   annotations: readonly NodeAnnotation[];
+  margin: boolean;
 }) {
   const note = annotations.at(-1);
   const started = latest(node.history, (e) => e.kind === 'lifecycle' && e.to === 'in_progress');
   const since = note?.createdAt ?? started?.at;
-  const facts = node.harness != null || node.workerSession != null || node.branch != null;
+  const facts =
+    !margin && (node.harness != null || node.workerSession != null || node.branch != null);
   return (
     <StateBanner
       title="Agent at work"
@@ -125,27 +136,40 @@ function AgentBanner({
           </Facts>
         </BannerFacts>
       )}
-      <OpenInT3
-        look="card"
-        harness={node.harness}
-        host={node.host}
-        session={node.session}
-        className="mt-4"
-      />
+      {!margin && (
+        <OpenInT3
+          look="card"
+          harness={node.harness}
+          host={node.host}
+          session={node.session}
+          className="mt-4"
+        />
+      )}
     </StateBanner>
   );
 }
 
-/** Submitted for review: what was written since the submit, and the external ref as its PR. */
+/** Text compared as read: its runs of white space as one space, its ends trimmed. */
+const asRead = (text: string) => text.replaceAll(/\s+/g, ' ').trim();
+
+/**
+ * Submitted for review: what was written since the submit, and the external
+ * ref as its PR. Beside the margin (MMR-980) a summary that only repeats the
+ * header's is left out, so the banner keeps its head and the pull request.
+ */
 function ReviewBanner({
   node,
   annotations,
+  margin,
 }: {
   node: EngineNode;
   annotations: readonly NodeAnnotation[];
+  margin: boolean;
 }) {
   const submitted = latest(node.history, (e) => e.kind === 'lifecycle' && e.to === 'under_review');
-  const summary = verdictSummary(node.history, annotations);
+  const written = verdictSummary(node.history, annotations);
+  const repeats = margin && written !== undefined && asRead(written) === asRead(node.summary ?? '');
+  const summary = repeats ? undefined : written;
   const ref = node.externalRef;
   return (
     <StateBanner
@@ -198,23 +222,45 @@ function HoldBanner({ node, hold }: { node: EngineNode; hold: 'blocked' | 'parke
   );
 }
 
+/** The banner a task's state calls for: Work's first block. */
+type BannerKind = 'agent' | 'review' | 'blocked' | 'parked';
+
 /**
- * The one banner a task's state calls for, or null: Agent at work while a run
+ * Which banner a task's state calls for, if any: Agent at work while a run
  * is live, Submitted for review in review, and a hold (a park only with its
  * reason). A finished task, or one waiting to start, has none.
  */
-function stateBanner(node: EngineNode, annotations: readonly NodeAnnotation[]): ReactNode {
+function bannerOf(node: EngineNode): BannerKind | undefined {
   if (runIsLive(node)) {
-    return <AgentBanner node={node} annotations={annotations} />;
+    return 'agent';
   }
   if (node.status === 'under_review') {
-    return <ReviewBanner node={node} annotations={annotations} />;
+    return 'review';
   }
   if (node.hold === 'blocked') {
-    return <HoldBanner node={node} hold="blocked" />;
+    return 'blocked';
   }
   if (node.hold === 'parked' && (node.holdReason?.trim() ?? '') !== '') {
-    return <HoldBanner node={node} hold="parked" />;
+    return 'parked';
+  }
+  return undefined;
+}
+
+/** The one banner a task's state calls for, or null (`bannerOf`). */
+function stateBanner(
+  node: EngineNode,
+  annotations: readonly NodeAnnotation[],
+  margin: boolean,
+): ReactNode {
+  const kind = bannerOf(node);
+  if (kind === 'agent') {
+    return <AgentBanner node={node} annotations={annotations} margin={margin} />;
+  }
+  if (kind === 'review') {
+    return <ReviewBanner node={node} annotations={annotations} margin={margin} />;
+  }
+  if (kind === 'blocked' || kind === 'parked') {
+    return <HoldBanner node={node} hold={kind} />;
   }
   return null;
 }
@@ -263,16 +309,21 @@ export function TaskWork({
   node,
   annotations,
   offline,
+  margin = false,
 }: {
   node: EngineNode;
   annotations: readonly NodeAnnotation[];
   offline: boolean;
+  /** Work sits beside the record margin (from 1024, MMR-980), which holds what Details holds. */
+  margin?: boolean;
 }) {
   const prerequisites = node.deps === undefined ? [] : prerequisiteRows(node.deps);
   const blocking = node.deps?.blocking ?? [];
   return (
     <div className="flex flex-col gap-6">
-      {stateBanner(node, annotations) ?? <GroomWithAgentCard node={node} offline={offline} />}
+      {stateBanner(node, annotations, margin) ?? (
+        <GroomWithAgentCard node={node} offline={offline} />
+      )}
       <TaskDescription text={node.description ?? ''} />
       {(prerequisites.length > 0 || blocking.length > 0) && (
         <div className="flex flex-col gap-7 border-t border-line pt-6">
@@ -351,52 +402,58 @@ function ParentFact({ node, tree }: { node: EngineNode; tree: EngineTree | undef
   );
 }
 
-/** Details › Run: every run fact that is set, whatever the status, then Open in T3. */
-function RunSection({
+/** Run's facts: every run fact that is set, whatever the status. */
+function RunFactList({
   run,
   scratchpads,
+  layout,
 }: {
   run: RunFacts;
   scratchpads: readonly ScratchpadRow[];
+  layout: FactsLayout;
 }) {
   return (
-    <DetailsSection title="Run">
-      <Facts>
-        {run.harness != null && (
-          <Fact label="Harness">
-            <FactMono>{run.harness}</FactMono>
-          </Fact>
-        )}
-        {run.session != null && (
-          <Fact label="Main session">
-            <FactMono>{run.session}</FactMono>
-          </Fact>
-        )}
-        <WorkerFact node={run} />
-        {run.branch != null && (
-          <Fact label="Branch">
-            <FactMono>{run.branch}</FactMono>
-          </Fact>
-        )}
-        {run.host != null && (
-          <Fact label="Host">
-            <FactMono>{run.host}</FactMono>
-          </Fact>
-        )}
-        {scratchpads.map((s) => (
-          <Fact key={s.id} label="Scratchpad">
-            {s.title}
-          </Fact>
-        ))}
-      </Facts>
-      <OpenInT3
-        look="page"
-        harness={run.harness}
-        host={run.host}
-        session={run.session}
-        className="mt-5"
-      />
-    </DetailsSection>
+    <Facts layout={layout}>
+      {run.harness != null && (
+        <Fact label="Harness">
+          <FactMono>{run.harness}</FactMono>
+        </Fact>
+      )}
+      {run.session != null && (
+        <Fact label="Main session">
+          <FactMono>{run.session}</FactMono>
+        </Fact>
+      )}
+      <WorkerFact node={run} />
+      {run.branch != null && (
+        <Fact label="Branch">
+          <FactMono>{run.branch}</FactMono>
+        </Fact>
+      )}
+      {run.host != null && (
+        <Fact label="Host">
+          <FactMono>{run.host}</FactMono>
+        </Fact>
+      )}
+      {scratchpads.map((s) => (
+        <Fact key={s.id} label="Scratchpad">
+          {s.title}
+        </Fact>
+      ))}
+    </Facts>
+  );
+}
+
+/** Open in T3 for the run, 20 under Run's facts, as the page's outline. */
+function RunOpenInT3({ run }: { run: RunFacts }) {
+  return (
+    <OpenInT3
+      look="page"
+      harness={run.harness}
+      host={run.host}
+      session={run.session}
+      className="mt-5"
+    />
   );
 }
 
@@ -409,11 +466,124 @@ export function FactTime({ at }: { at: Date }) {
   );
 }
 
+/** One of Details' groups: a section of the tab below 1024, or a group of the margin from 1024. */
+type TaskGroup = { title: string; body: ReactNode };
+
 /**
- * A task's Details tab: Status (the status, its signals, and grooming before
- * it starts), Record (its parent, dates, and external ref), and Run, which a
- * task that never ran has none of.
+ * What Details holds, in its groups: Status (the status, its signals, and
+ * grooming before it starts), Record (its parent, dates, and external ref),
+ * and Run, which a task that never ran has none of. In the margin (from
+ * 1024, MMR-980) Status leaves out the status and grooming, which the
+ * header's status line and chip show, and is
+ * left out with nothing else to hold, and Record leaves out the external ref
+ * while the review banner shows it as the pull request.
  */
+function taskGroups(
+  node: EngineNode,
+  tree: EngineTree | undefined,
+  scratchpads: readonly ScratchpadRow[],
+  layout: FactsLayout,
+): TaskGroup[] {
+  const margin = layout === 'margin';
+  const grooming = visibleGrooming(node);
+  const tags = node.tags ?? [];
+  const signals = node.open_ended === true || node.verdicts?.stale === true;
+  const run = runFactsOf(node);
+  const statusFacts = [
+    !margin && (
+      <Fact key="status" label="Status">
+        <StatusBadge status={node.status} />
+      </Fact>
+    ),
+    node.size != null && (
+      <Fact key="size" label="Size">
+        {SIZE_WORD[node.size]}
+      </Fact>
+    ),
+    node.priority != null && (
+      <Fact key="priority" label="Priority">
+        <FactMono>{node.priority}</FactMono>
+      </Fact>
+    ),
+    // The header's chip names grooming beside the margin, as its status line names the status.
+    !margin && grooming !== undefined && (
+      <Fact key="grooming" label="Grooming">
+        {GROOMING_WORD[grooming]}
+      </Fact>
+    ),
+    tags.length > 0 && (
+      <Fact key="tags" label="Tags">
+        <span className="flex min-w-0 flex-wrap gap-1">
+          {tags.map((t) => (
+            // A long tag wraps inside its value track, so the margin never pushes the page sideways.
+            <Badge
+              key={t.tag}
+              variant="mono"
+              className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+            >
+              {t.tag}
+            </Badge>
+          ))}
+        </span>
+      </Fact>
+    ),
+    signals && (
+      <Fact key="signals" label="Signals">
+        <span className="flex flex-wrap gap-1">
+          {node.open_ended === true && <OpenEndedBadge />}
+          {node.verdicts?.stale === true && <StaleBadge />}
+        </span>
+      </Fact>
+    ),
+  ].filter((fact) => fact !== false);
+  // The review banner shows the external ref as its pull request; beside it the margin repeats it not.
+  const refInBanner = margin && bannerOf(node) === 'review';
+  const groups: TaskGroup[] = [];
+  if (statusFacts.length > 0) {
+    groups.push({ body: <Facts layout={layout}>{statusFacts}</Facts>, title: 'Status' });
+  }
+  groups.push({
+    body: (
+      <Facts layout={layout}>
+        <ParentFact node={node} tree={tree} />
+        <Fact label="Created">
+          <FactTime at={node.createdAt} />
+        </Fact>
+        <Fact label="Updated">
+          <FactTime at={node.updatedAt} />
+        </Fact>
+        <Fact label="Completed">
+          {node.completedAt == null ? (
+            <span className="text-ink-dim">Not yet</span>
+          ) : (
+            <FactTime at={node.completedAt} />
+          )}
+        </Fact>
+        {node.target != null && <Fact label="Target">{node.target}</Fact>}
+        {node.externalRef != null && !refInBanner && (
+          <Fact label="External ref">
+            <ExternalRef value={node.externalRef} className={FACT_LINK_CLASS} />
+          </Fact>
+        )}
+      </Facts>
+    ),
+    title: 'Record',
+  });
+  if (hasRunFacts(run, scratchpads)) {
+    groups.push({
+      body: (
+        <>
+          <RunFactList run={run} scratchpads={scratchpads} layout={layout} />
+          <RunOpenInT3 run={run} />
+        </>
+      ),
+      title: 'Run',
+    });
+  }
+  return groups;
+}
+
+/** A task's Details tab, below 1024: its groups as sections (`taskGroups`). */
 export function TaskDetails({
   node,
   tree,
@@ -423,70 +593,37 @@ export function TaskDetails({
   tree: EngineTree | undefined;
   scratchpads: readonly ScratchpadRow[];
 }) {
-  const grooming = visibleGrooming(node);
-  const tags = node.tags ?? [];
-  const signals = node.open_ended === true || node.verdicts?.stale === true;
-  const run = runFactsOf(node);
   return (
     <div className="flex flex-col">
-      <DetailsSection title="Status">
-        <Facts>
-          <Fact label="Status">
-            <StatusBadge status={node.status} />
-          </Fact>
-          {node.size != null && <Fact label="Size">{SIZE_WORD[node.size]}</Fact>}
-          {node.priority != null && (
-            <Fact label="Priority">
-              <FactMono>{node.priority}</FactMono>
-            </Fact>
-          )}
-          {grooming !== undefined && <Fact label="Grooming">{GROOMING_WORD[grooming]}</Fact>}
-          {tags.length > 0 && (
-            <Fact label="Tags">
-              <span className="flex flex-wrap gap-1">
-                {tags.map((t) => (
-                  <Badge key={t.tag} variant="mono">
-                    {t.tag}
-                  </Badge>
-                ))}
-              </span>
-            </Fact>
-          )}
-          {signals && (
-            <Fact label="Signals">
-              <span className="flex flex-wrap gap-1">
-                {node.open_ended === true && <OpenEndedBadge />}
-                {node.verdicts?.stale === true && <StaleBadge />}
-              </span>
-            </Fact>
-          )}
-        </Facts>
-      </DetailsSection>
-      <DetailsSection title="Record">
-        <Facts>
-          <ParentFact node={node} tree={tree} />
-          <Fact label="Created">
-            <FactTime at={node.createdAt} />
-          </Fact>
-          <Fact label="Updated">
-            <FactTime at={node.updatedAt} />
-          </Fact>
-          <Fact label="Completed">
-            {node.completedAt == null ? (
-              <span className="text-ink-dim">Not yet</span>
-            ) : (
-              <FactTime at={node.completedAt} />
-            )}
-          </Fact>
-          {node.target != null && <Fact label="Target">{node.target}</Fact>}
-          {node.externalRef != null && (
-            <Fact label="External ref">
-              <ExternalRef value={node.externalRef} className={FACT_LINK_CLASS} />
-            </Fact>
-          )}
-        </Facts>
-      </DetailsSection>
-      {hasRunFacts(run, scratchpads) && <RunSection run={run} scratchpads={scratchpads} />}
+      {taskGroups(node, tree, scratchpads, 'column').map((group) => (
+        <DetailsSection key={group.title} title={group.title}>
+          {group.body}
+        </DetailsSection>
+      ))}
     </div>
+  );
+}
+
+/**
+ * A task's record margin, from 1024 (ADR 0019, MMR-980 refinement): what
+ * Details holds, as margin groups, beside every tab.
+ */
+export function TaskMargin({
+  node,
+  tree,
+  scratchpads,
+}: {
+  node: EngineNode;
+  tree: EngineTree | undefined;
+  scratchpads: readonly ScratchpadRow[];
+}) {
+  return (
+    <>
+      {taskGroups(node, tree, scratchpads, 'margin').map((group) => (
+        <MarginGroup key={group.title} title={group.title}>
+          {group.body}
+        </MarginGroup>
+      ))}
+    </>
   );
 }

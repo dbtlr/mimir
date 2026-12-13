@@ -1,11 +1,133 @@
-import { useId } from 'react';
-import type { ReactNode } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { useId, useRef } from 'react';
+import type { KeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 
 import { cn } from '../../../lib/cn';
+import { isPlainClick } from '../../../lib/plain-click';
+import { SIDEBAR_BESIDE } from '../../../lib/project-sidebar';
+import { useMediaQuery } from '../../../lib/use-media-query';
 import { cardVariants } from '../../ui/card';
 import { useDrawerSide } from '../../ui/drawer';
 import { useCardPreview } from './feed-preview';
+import { isNewTabPress } from './inspector';
+import type { FeedLink } from './link';
 import { FeedStatusLine } from './status-line';
+import type { RecordLinkHandlers } from './status-line';
+
+/** How long after a card's press its double press may follow: the longest usual system setting. */
+const DOUBLE_PRESS_MS = 500;
+
+/** How far, in CSS pixels, a double press's second press may land from its first. */
+const DOUBLE_PRESS_SLOP = 8;
+
+/** A control whose press is its own: a second press on one outside the card is not a double press. */
+const OTHER_CONTROL = 'a, button, input, select, textarea, [role="menuitem"], [role="option"]';
+
+/**
+ * Wait for the double press a card's press may start, and open `to` on it.
+ * The first press opens the modal preview, so the second lands on its
+ * backdrop rather than the card. The backdrop takes that press's pointerdown
+ * and the browser sends no mouse events, click or dblclick after it (Needs
+ * you, MMR-980 review), so the listener on the document counts a plain
+ * pointerdown at the first press's place, within the window, as the second
+ * press. Any other press, or the window passing, stands it down.
+ */
+function awaitDoublePress(first: { x: number; y: number }, open: () => void) {
+  const stand = () => {
+    document.removeEventListener('pointerdown', onDown, true);
+    clearTimeout(timer);
+  };
+  const onDown = (event: PointerEvent) => {
+    stand();
+    const near =
+      Math.abs(event.clientX - first.x) <= DOUBLE_PRESS_SLOP &&
+      Math.abs(event.clientY - first.y) <= DOUBLE_PRESS_SLOP;
+    // A press on another control (the preview's Start, its Close) is that control's, never the second press.
+    const control = event.target instanceof Element ? event.target.closest(OTHER_CONTROL) : null;
+    const onCard = control === null || control.closest('[data-slot="feed-card"]') !== null;
+    if (near && onCard && isPlainClick(event)) {
+      event.preventDefault();
+      open();
+    }
+  };
+  document.addEventListener('pointerdown', onDown, true);
+  const timer = setTimeout(stand, DOUBLE_PRESS_MS);
+}
+
+/**
+ * A card's ways to its record from 1024, beside the sidebar (ADR 0019,
+ * MMR-980 refinement, after ADR 0050's MMR-972 and MMR-973 for a table row):
+ * a press on the card or its ID previews, and a double press, or Enter on
+ * the card, opens the record where its preview's Open leads; Space still
+ * previews, Enter on the ID follows its link, and Ctrl or Cmd on the card
+ * passes the press to the ID's link, which opens a new tab. Below 1024 none
+ * of it applies: a press previews, and the ID is a plain link.
+ */
+function useDeliberateOpen(to: FeedLink | undefined, preview: (opener: HTMLElement) => void) {
+  const desktop = useMediaQuery(SIDEBAR_BESIDE) && to !== undefined;
+  const navigate = useNavigate();
+  const idRef = useRef<HTMLAnchorElement>(null);
+  const openRecord = () => {
+    if (to !== undefined) {
+      void navigate(to);
+    }
+  };
+  const press = (event: ReactMouseEvent<HTMLElement>, opener: HTMLElement) => {
+    if (event.detail <= 1) {
+      preview(opener);
+    }
+    if (desktop && event.detail === 1) {
+      awaitDoublePress({ x: event.clientX, y: event.clientY }, openRecord);
+    }
+  };
+  const handleTargetClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    if (desktop && isNewTabPress(event)) {
+      // The press goes on to the ID's link with its modifiers, so the browser opens the tab itself.
+      idRef.current?.dispatchEvent(
+        new MouseEvent('click', {
+          bubbles: true,
+          button: 0,
+          cancelable: true,
+          ctrlKey: event.ctrlKey,
+          metaKey: event.metaKey,
+          shiftKey: event.shiftKey,
+        }),
+      );
+      return;
+    }
+    if (!desktop) {
+      preview(event.currentTarget);
+      return;
+    }
+    press(event, event.currentTarget);
+  };
+  const handleTargetKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    // Enter opens the record; Space keeps the button's press, which previews.
+    if (desktop && event.key === 'Enter' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      if (!event.repeat) {
+        openRecord();
+      }
+    }
+  };
+  const idLink: RecordLinkHandlers | undefined = desktop
+    ? {
+        onClick: (event) => {
+          // A plain pointer press previews; a modified one, or Enter (detail 0), follows the link.
+          if (!isPlainClick(event) || event.detail === 0) {
+            return;
+          }
+          event.preventDefault();
+          const target = event.currentTarget
+            .closest('[data-slot="feed-card"]')
+            ?.querySelector<HTMLElement>('[data-slot="feed-card-target"]');
+          press(event, target ?? event.currentTarget);
+        },
+        ref: idRef,
+      }
+    : undefined;
+  return { handleTargetClick, handleTargetKeyDown, idLink };
+}
 
 /**
  * A feed card (ADR 0019, MMR-719 and MMR-720 refinements): a status line, the
@@ -17,7 +139,8 @@ import { FeedStatusLine } from './status-line';
  * its own target. A card sits inside a `FeedPreview`, which holds which card is
  * selected. From 768 up the ID in its status line is a link to where its
  * preview's Open leads (MMR-873 refinement), stacked above the stretched
- * target and first in the card's tab order.
+ * target and first in the card's tab order. From 1024 a press previews and a
+ * double press or Enter opens the record (`useDeliberateOpen`, MMR-980).
  *
  * `lead` is what the item is, from the feature: a task's status badge, or the
  * word _Decisions_ after an attention dot. The target's accessible description
@@ -66,6 +189,7 @@ export function FeedCard({
   const { selected, open, link } = useCardPreview(previewKey);
   // From 768 up the ID is the link to the record; below it, plain text (MMR-873).
   const linksId = useDrawerSide() === 'right';
+  const deliberate = useDeliberateOpen(linksId ? link?.to : undefined, open);
   // A slot given `false` or `null` (`chips={stale && <StaleBadge />}`) is empty.
   const hasChips = chips !== undefined && chips !== null && chips !== false;
   const hasAction = action !== undefined && action !== null && action !== false;
@@ -86,6 +210,7 @@ export function FeedCard({
         lead={lead}
         recordId={id}
         recordLink={linksId ? link : undefined}
+        recordLinkHandlers={deliberate.idLink}
         project={project}
         age={age}
         className="mb-2"
@@ -102,9 +227,8 @@ export function FeedCard({
           aria-haspopup="dialog"
           aria-expanded={selected}
           aria-describedby={describedBy}
-          onClick={(event) => {
-            open(event.currentTarget);
-          }}
+          onClick={deliberate.handleTargetClick}
+          onKeyDown={deliberate.handleTargetKeyDown}
           // The ring is drawn on the stretched overlay, so it rings the whole
           // card. `outline-none` sets the outline style the overlay inherits, so
           // the overlay sets its own style back to solid.

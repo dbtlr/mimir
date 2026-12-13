@@ -16,7 +16,7 @@ import { TaskQuestions } from '../components/question-walkthrough';
 import { RECORD_TYPE_LABEL, recordTrail } from '../components/record-head';
 import { T3LaunchSettingsHost, canLaunchOnT3 } from '../components/t3-launch-control';
 import { useTaskHeaderActions } from '../components/task-actions';
-import { TaskDetails, TaskWork } from '../components/task-page';
+import { TaskDetails, TaskMargin, TaskWork } from '../components/task-page';
 import type { ScratchpadRow } from '../components/task-page';
 import { StatusBadge } from '../components/ui/status-badge';
 import {
@@ -30,10 +30,12 @@ import type { OpenTab, RecordPageTabs } from '../components/work-page';
 import { connectivity } from '../lib/connectivity';
 import { visibleGrooming } from '../lib/grooming';
 import { projectKeyOf } from '../lib/project-key';
+import { SIDEBAR_BESIDE } from '../lib/project-sidebar';
 import { useRememberRecord } from '../lib/recent-records';
 import { nodeIdOf } from '../lib/record-url';
 import { buildFeed } from '../lib/timeline';
 import type { NodeAnnotation } from '../lib/timeline';
+import { useMediaQuery } from '../lib/use-media-query';
 import { nodeRoute } from '../router';
 import { NotFoundPage } from './not-found';
 
@@ -158,7 +160,9 @@ function NodeRecord({ nodeId }: { nodeId: string }) {
  * header, with the state's main action and More, over its tabs in the one
  * page column. Work is the default; Details holds the facts, Timeline the
  * record timeline, and Artifacts shows once one is attached. More's Edit opens
- * the edit sheet over the page (MMR-731).
+ * the edit sheet over the page (MMR-731). From 1024 (MMR-980) the header has
+ * no trail and Details is no tab: its facts sit in the record margin beside
+ * every tab.
  */
 function TaskRecord({
   node,
@@ -179,7 +183,10 @@ function TaskRecord({
   const projectKey = projectKeyOf(nodeId);
   const head = useTaskHeaderActions(node, tree, offline);
   const groomingState = visibleGrooming(node);
-  const tabs = recordTabs(node, page.timelineCount, true);
+  const desktop = useMediaQuery(SIDEBAR_BESIDE);
+  const tabs = recordTabs(node, page.timelineCount, true).filter(
+    (t) => !desktop || t.value !== 'details',
+  );
   const tab = useShownTab(tabs, page.tab, page.recordReadAt >= page.since, page.onTab);
 
   return (
@@ -187,6 +194,7 @@ function TaskRecord({
       <RecordColumn offline={offline}>
         <RecordHeader
           trail={recordTrail(projectKey, tree, nodeId)}
+          margin={desktop}
           title={node.title}
           status={<StatusBadge status={node.status} />}
           type={RECORD_TYPE_LABEL.task}
@@ -201,8 +209,18 @@ function TaskRecord({
           onSelect={(next) => {
             page.onTab(next);
           }}
+          margin={
+            desktop
+              ? {
+                  groups: <TaskMargin node={node} tree={tree} scratchpads={scratchpads} />,
+                  label: 'About this task',
+                }
+              : undefined
+          }
         >
-          {tab === 'work' && <TaskWork node={node} annotations={annotations} offline={offline} />}
+          {tab === 'work' && (
+            <TaskWork node={node} annotations={annotations} offline={offline} margin={desktop} />
+          )}
           {tab === 'details' && <TaskDetails node={node} tree={tree} scratchpads={scratchpads} />}
           {tab === 'timeline' && page.timeline}
           {tab === 'artifacts' && <ArtifactsTab record={node} />}

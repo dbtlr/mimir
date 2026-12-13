@@ -10,29 +10,43 @@ import { ShowMoreButton } from './feed/show-more';
  * beside a 240 margin, the Brief tab's layout (MMR-868) for a record page
  * from 1024. The prose takes at most 600 and the margin sits 48 right of it
  * behind a `line` rule, 16 inside it, holding the record's groups (an
- * artifact's Attached to and Details) one under another.
+ * artifact's Attached to and Details; MMR-980, a task's Status, Record, and
+ * Run, and a seed's Details) one under another.
  */
 
 /** The prose at most 600 and the 240 margin 48 right of it: the Brief tab's piece grid too. */
 export const PROSE_MARGIN_GRID = 'grid grid-cols-[minmax(0,600px)_240px] justify-between gap-x-12';
 
-/** A record's prose beside its margin. `label` names the margin's landmark. */
+/**
+ * A record's prose beside its margin. `label` names the margin's landmark. On
+ * a page with tabs (MMR-980) the prose is the selected tab's panel, and the
+ * margin stays beside every tab. With no `margin` (below 1024) the prose
+ * stands alone in the same tree, so a change of width keeps it mounted.
+ */
 export function RecordMargin({
   label,
   margin,
+  className,
   children,
 }: {
   label: string;
-  /** The margin's groups, each a `MarginGroup`. */
+  /** The margin's groups, each a `MarginGroup`; none leaves the prose alone. */
   margin: ReactNode;
+  className?: string;
   children: ReactNode;
 }) {
+  const beside = margin !== undefined && margin !== null && margin !== false;
   return (
-    <div data-slot="record-margin" className={cn(PROSE_MARGIN_GRID, 'items-start')}>
+    <div
+      data-slot={beside ? 'record-margin' : undefined}
+      className={cn(beside && [PROSE_MARGIN_GRID, 'items-start'], className)}
+    >
       <div className="min-w-0">{children}</div>
-      <aside aria-label={label} className="min-w-0 border-l border-line pl-4">
-        {margin}
-      </aside>
+      {beside && (
+        <aside aria-label={label} className="min-w-0 border-l border-line pl-4">
+          {margin}
+        </aside>
+      )}
     </div>
   );
 }
