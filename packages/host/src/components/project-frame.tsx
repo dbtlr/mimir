@@ -145,6 +145,7 @@ export function ProjectFrame({
   tab,
   reads,
   newTaskOutline = false,
+  newTaskHome,
   children,
 }: {
   projectKey: string;
@@ -153,6 +154,8 @@ export function ProjectFrame({
   reads: readonly ConnectivitySource[];
   /** New task takes the page outline while the Tasks inspector offers Stage, Start or Unblock (ADR 0050, MMR-974). */
   newTaskOutline?: boolean;
+  /** The container the view is narrowed to, which New task suggests as the parent (MMR-975). */
+  newTaskHome?: string | undefined;
   children: ReactNode;
 }) {
   // An archived project's record 404s; once the archived list names the key,
@@ -193,6 +196,7 @@ export function ProjectFrame({
             offline={offline}
             view={view}
             newTaskOutline={newTaskOutline}
+            newTaskHome={newTaskHome}
           />
         )}
         <RecordTabs

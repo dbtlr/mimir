@@ -575,6 +575,8 @@ function TasksList({ project }: { project: string }) {
       tab="tasks"
       reads={frameReads}
       newTaskOutline={inspectorLeads}
+      // Only a container the tree confirms in this project: the sheet takes its project from the parent.
+      newTaskHome={container?.id}
     >
       <ListPage
         label="Tasks"

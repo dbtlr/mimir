@@ -164,12 +164,15 @@ export function ProjectHead({
   offline,
   view,
   newTaskOutline = false,
+  newTaskHome,
 }: {
   record: EngineNode;
   offline: boolean;
   view?: string;
   /** New task takes the page outline while the Tasks inspector holds the primary action (ADR 0050, MMR-974). */
   newTaskOutline?: boolean;
+  /** The container the view is narrowed to, which New task suggests as the parent (MMR-975). */
+  newTaskHome?: string | undefined;
 }) {
   const archive = useArchiveFromMore(record);
   return (
@@ -178,6 +181,7 @@ export function ProjectHead({
       offline={offline}
       view={view}
       newTaskOutline={newTaskOutline}
+      newTaskHome={newTaskHome}
       holdEdit={archive.pending}
       lifecycle={[
         {
@@ -209,6 +213,7 @@ export function ContainerHead({
   lifecycle,
   view,
   newTaskOutline = false,
+  newTaskHome,
 }: {
   record: EngineNode;
   tree?: EngineTree;
@@ -217,6 +222,8 @@ export function ContainerHead({
   lifecycle?: ActionMenuAction[];
   /** New task takes the page outline while another surface holds the primary action. */
   newTaskOutline?: boolean;
+  /** A project's New task parent suggestion; a container's own page always suggests itself. */
+  newTaskHome?: string | undefined;
   /** A view's name, heading the page with the same actions in place of the record header. */
   view?: string | undefined;
 }) {
@@ -262,7 +269,7 @@ export function ContainerHead({
         outline={newTaskOutline}
         projectKey={projectKey}
         offline={offline}
-        home={isProject ? undefined : record.id}
+        home={isProject ? newTaskHome : record.id}
       />
       <RecordMore
         title={record.title}
