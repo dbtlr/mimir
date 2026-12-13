@@ -294,40 +294,50 @@ creation defaults and queue progression are unchanged.
 ## Refinement (2026-12-13, MMR-976) — keep or advance the selection after an action
 
 Acting from the inspector should keep the operator's place in a filtered
-list or the In review queue. **From 768px, a write from the inspector
-keeps its task selected while the task still matches. When the write
-removes the task from the list, the inspector moves to the next match.**
-A phone keeps the preview sheet, and the focus queue and other feeds are
-unchanged.
+list, such as Tasks narrowed to tasks under review. **From 768px, a
+lifecycle or hold write from the inspector keeps its task selected while
+the task stays in the live table. When the write removes the task from
+the live table, the selection moves to the next live row.** A phone keeps
+the preview sheet, and the focus queue and other feeds are unchanged.
 
 - An advance follows only a successful lifecycle or hold write made from
-  the inspector: its direct actions, a transition in More, or Send back
-  once its reason dialog is confirmed. The write stays pending until the
-  list has read again, so success already shows whether the task is still
-  listed. A task that stays updates in place and keeps the selection, the
-  inspector and focus.
-- The next task comes from the list order when the action was pressed,
-  so a reorder while the write is pending cannot land on a task the
-  operator never saw beside it. The inspector selects the first row that
-  followed the task then and still matches. A row the read brings into the
-  loaded window below the task, past a Show more boundary, counts as
-  following it. Otherwise it selects the nearest row that preceded the
-  task then. When none of those rows remain, the inspector closes, and a
-  list with no task left shows its empty state.
-- Focus moves to the newly selected row's title, as ↑ and ↓ move it,
+  the inspector: its direct actions, or a transition or hold in More,
+  once its Reason is confirmed when it asks for one. An edit saved from
+  More and a T3 launch are not such writes. The write stays pending until
+  the list has read again, so its success can tell whether the task is
+  still in the live table. Only live rows are inspected, so a task that
+  becomes done or abandoned leaves the table even where the list still
+  shows it among the finished days. A task that stays updates in place
+  and keeps the selection and the inspector, and focus stays in the
+  inspector, on More when the pressed action has gone (MMR-974).
+- The next task comes from the live table's order when the write was
+  sent, at Confirm for a write that asks for a Reason. A reorder while
+  the write is pending therefore cannot land on a task the operator
+  never saw beside it. The selection moves to the first row that
+  followed the task then and is still live. A row the read brings into
+  the loaded window below the task, past a Show more boundary, counts as
+  following it. Otherwise it moves to the nearest row that preceded the
+  task then. When none of those rows remain, nothing is selected and the
+  inspector closes, and a list with no live task left shows its empty
+  state.
+- An open inspector follows the selection, and a closed one stays
+  closed, as with ↑ and ↓. Focus moves to the newly selected row's title
+  only when it would otherwise be lost: when it was in the inspector, in
+  the Reason dialog, or on the task's row. It moves as ↑ and ↓ move it,
   scrolling the list only as far as needed, and never to an action. A
-  repeated Enter therefore cannot act on the next task. When the
-  inspector closes because nothing remains, the Inspector toggle takes
-  focus, as for any other removal.
+  repeated Enter therefore writes nothing to the next task. When nothing
+  remains, focus that would be lost goes to the Inspector toggle. Focus
+  the operator moved elsewhere stays where it is.
 - A failed or cancelled write keeps the task, its context and its error
-  visible, and moves nothing. If the operator selected another task while
-  the write was pending, the selection stays where they put it. A write
-  stays bound to the task that opened it, so no write reaches the next
-  task.
-- Any other removal keeps the MMR-972 rule: the inspector closes and the
-  Inspector toggle takes focus. That covers another session's change, a
-  refresh, and a write made on the full record before Back returns to
-  the list.
+  visible, and moves nothing. If the operator selected another task, or
+  changed the filters, sort or search, while the write was pending,
+  nothing advances. A write stays bound to the task that opened it, so no
+  write reaches the next task.
+- Any other removal keeps the MMR-972 rule: the inspector closes, and
+  the Inspector toggle takes focus only when focus was inside the panel.
+  That covers an edit saved from More, a T3 launch, another session's
+  change, and a refresh. A write made on the full record never advances:
+  Back to the list restores it as MMR-973 describes, without the task.
 
 The URL, the reads and the stored board state are unchanged. This
 supersedes the MMR-974 refinement's statement that queue progression is
