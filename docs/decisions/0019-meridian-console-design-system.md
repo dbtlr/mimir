@@ -2711,6 +2711,8 @@ width and a desktop's.
 
 ## Refinement (2026-11-25, MMR-725): the Seeds and Artifacts lists
 
+> 2026-12-13, MMR-979 — From 1024px the Artifacts list takes the page's width and the Artifact row its wide option; see the MMR-979 refinement below.
+
 The project's Seeds and Artifacts tabs take the list page and the Filter
 sheet of the MMR-724 refinement, with the options below; the URLs and reads
 are ADR 0013's MMR-725 refinement. The operator picked variant C of three
@@ -4260,3 +4262,90 @@ The done screen replaces the steps. Its heading is "Answers recorded", or
   opens this walkthrough.
 - `packages/host/DESIGN.md`'s Card button row no longer lists _Answer…_ as a
   write button.
+
+## Refinement (2026-12-13, MMR-979): desktop Artifacts, the wide Artifact row and the reading page
+
+From 1024 px, where the sidebar sits beside the page
+([ADR 0050](0050-desktop-task-list-width.md)'s `SIDEBAR_BESIDE`), the
+Artifacts list and an opened artifact spend the desktop's width on what
+they used to truncate or hide behind tabs, and keep the reading text at its
+measure. The operator picked variant B3, "Wide day folds, and a reading page
+with a margin", from three mocks, after three rounds of design review.
+Below 1024, the phone and 768–1023 keep the MMR-725 list and the MMR-815
+page. `packages/host/DESIGN.md` holds the numbers, under Feed blocks (Day
+fold), List page, and Artifact page.
+
+### The list
+
+- **The Artifacts list is a working list.** From 1024 it takes the page's
+  width between the sidebar and the 20 gutters, as desktop Tasks does, and
+  the 900 column no longer caps it. Its search, Filter and the chips a link
+  carries share the compact toolbar row of the MMR-971 refinement, 8 under
+  the count line, and the day folds start 16 under it. New task is the
+  page outline beside More: the view has no action of its own, so it keeps
+  no solid button.
+- **The Artifact row has a wide option.** The day folds stay, since an
+  artifact is an archive entry scanned by day. Each row is four tracks: the
+  empty 16 column, so the title stays on the day label's edge; the title,
+  which wraps, over the kind as a word in `ink` and the other tags as sans
+  `Badge` chips; the _On_ column; and the time. The _On_ column leads with
+  "On" and names the records by ID and title, one a line, each truncated:
+  two, then "and N more", or all three when three are attached, since "and
+  1 more" would take the line the record fits on. A record the project tree
+  cannot place (a seed, or a record of another project) shows its ID alone.
+  Below 47.5rem of row, at 1024, the _On_ column and the time narrow and
+  the tags step aside; the kind stays.
+
+### The reading page
+
+- **An opened artifact reads as one page, with no tabs.** It replaces the
+  MMR-815 page's Content, Attached to and Details tabs from 1024: under the
+  record header a `line` hairline, then 24 below it the body beside a
+  margin. Nothing about the artifact waits behind a tab, and a `?tab=` in
+  its URL shows the same page.
+- **The body is Reading prose.** The markdown body sets at 16 / 25 with
+  `text-wrap: pretty`, at most 600 wide (440 at 1024), in `MarkdownBody`'s
+  own treatments: inline code in plain mono `code` ink and fenced blocks on
+  the machine ground. A wide table takes its content's width, each cell
+  wrapping past 320, and scrolls sideways inside the measure rather than
+  crush its columns, as a fenced block's long line does. A body with
+  nothing in it reads "No content." in the same place.
+- **The record margin is the Brief tab's.** The prose-and-margin grid of the
+  MMR-868 refinement becomes a pattern for a record page: a 240 margin 48
+  right of the prose, behind a `line` rule, 16 inside it, its groups one
+  under another, each headed in the margin's voice (13 / 20, 600,
+  `ink-dim`, a count 8 after it at 400) and 20 above and below a hairline
+  between groups. An artifact's groups are _Attached to_, hidden when it is
+  attached to nothing, and _Details_.
+- **Attached to takes the relation row's margin option.** Each record is the
+  stacked relation row with its title at 14 / 20, 500, `ink-bright`, two
+  lines at most, and its ID in 13 mono `ink-dim` and the status word under
+  it; the whole row is the link, so the ID is not underlined. The first row
+  takes no hairline, since the group's head sets the list apart. Four show,
+  then the rest behind "N more records", the feed's disclosure, its words on
+  the rows' titles 24 in.
+- **Details takes the Facts margin option:** an 88 label column, 16 apart,
+  14 between rows, holding the kind, when it froze, and the other tags.
+  The project is not repeated, since the sidebar names it beside the page.
+- **Download .md is a visible outline beside More,** the page outline with
+  the download glyph, and leaves More, which keeps Copy link. An artifact
+  with no stored body shows no Download .md.
+
+The Facts margin option, the relation row's margin option and the record
+margin are shared shapes: a later record page that reads as prose beside
+its details takes them as they are.
+
+Considered and rejected:
+
+- **Cards for artifacts on desktop.** A grid of cards reads as live work,
+  which an artifact is not (the MMR-725 refinement's reason still holds).
+- **Keeping the tabs beside a wider body.** Stretching the reader past 600
+  breaks the measure; the room that measure leaves inside the record column
+  is where the margin goes.
+
+`packages/host/src/test/artifacts-desktop.test.tsx` checks the wide row's
+parts and the toolbar, the return to the same filtered list, the reading
+page's margin, its disclosure, Download .md and the states without
+attachments, kind or body; `e2e/artifact-reader.test.ts` measures the
+reading column, the margin, the scrolling table and code, the disclosure's
+indent and focus, and the row's tracks at 1024 and 1440.

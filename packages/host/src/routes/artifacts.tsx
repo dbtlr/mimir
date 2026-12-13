@@ -1,13 +1,17 @@
+import type { EngineTree } from '@mimir/contract';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { ARTIFACT_PAGE_SIZE, artifactsQuery } from '../api/browse-queries';
 import type { ArtifactSummary } from '../api/browse-queries';
 import { browserTimeZone } from '../api/queries';
+import { treeQuery } from '../api/shell-queries';
 import { ArtifactFilterSheet } from '../components/artifact-filter-sheet';
 import { BrowserSearch } from '../components/browser-list';
 import { DayFolds, FinishedRow } from '../components/patterns/feed/day-fold';
+import type { WideArtifact } from '../components/patterns/feed/day-fold';
 import { Quiet } from '../components/patterns/feed/quiet';
 import { FilterChip, ListPage, ListShowMore, PresetChip } from '../components/patterns/list-page';
 import { ProjectFrame } from '../components/project-frame';
@@ -19,11 +23,13 @@ import {
   chosenKind,
 } from '../lib/artifact-list';
 import type { ArtifactListSearch } from '../lib/artifact-list';
-import { kindName, splitKindTags } from '../lib/artifacts';
+import { attachedRefs, kindName, splitKindTags } from '../lib/artifacts';
 import { cn } from '../lib/cn';
 import { foldByDay } from '../lib/day-folds';
+import { SIDEBAR_BESIDE } from '../lib/project-sidebar';
 import { artifactLink } from '../lib/record-url';
 import { useListWindow } from '../lib/use-list-window';
+import { useMediaQuery } from '../lib/use-media-query';
 import { useSearchText } from '../lib/use-search-text';
 import { shippedTime } from '../lib/work-page';
 import { artifactsRoute } from '../router';
@@ -80,15 +86,36 @@ function artifactMeta(artifact: ArtifactSummary): ReactElement | undefined {
   );
 }
 
-/** One artifact as a fold's row: its title, its kind and records, and when it was frozen. */
-function artifactRow(artifact: ArtifactSummary, zone: string): ReactElement {
+/**
+ * The wide row's parts (MMR-979): the kind as a word, the other tags, and the
+ * records it is on with the titles the project tree gives them.
+ */
+function wideParts(artifact: ArtifactSummary, tree: EngineTree | undefined): WideArtifact {
+  const { kind, rest } = splitKindTags(artifact.tags);
+  return {
+    kind: kind === undefined ? undefined : kindName(kind),
+    on: attachedRefs(artifact.links, tree),
+    tags: rest,
+  };
+}
+
+/**
+ * One artifact as a fold's row: its title, its kind and records, and when it
+ * was frozen. Given `tree` (from 1024, beside the sidebar), the wide row.
+ */
+function artifactRow(
+  artifact: ArtifactSummary,
+  zone: string,
+  wide: { tree: EngineTree | undefined } | undefined,
+): ReactElement {
   return (
     <FinishedRow
       key={artifact.id}
       variant="artifact"
       to={artifactLink(artifact.id)}
       title={artifact.title}
-      meta={artifactMeta(artifact)}
+      meta={wide === undefined ? artifactMeta(artifact) : undefined}
+      wide={wide === undefined ? undefined : wideParts(artifact, wide.tree)}
       time={shippedTime(artifact.createdAt, zone)}
     />
   );
@@ -108,6 +135,10 @@ export function ArtifactsPage() {
   const search = artifactsRoute.useSearch();
   const zone = browserTimeZone();
   const filters = artifactListFilters(search, project);
+  // From 1024 the rows name the records they are on by title, from the tree
+  // the sidebar's outline already reads.
+  const wide = useMediaQuery(SIDEBAR_BESIDE);
+  const tree = useQuery({ ...treeQuery(project), enabled: wide, refetchInterval: false });
 
   const { read, shown, hasMore, loadingMore, loadMoreFailed, loadMore } = useListWindow(
     filters,
@@ -135,21 +166,68 @@ export function ArtifactsPage() {
     () =>
       foldByDay(loaded ?? [], {
         at: (artifact) => artifact.createdAt,
-        row: (artifact) => artifactRow(artifact, zone),
+        row: (artifact) => artifactRow(artifact, zone, wide ? { tree: tree.data } : undefined),
         zone,
       }),
-    [loaded, zone],
+    [loaded, zone, wide, tree.data],
   );
   const narrowed = Object.values(search).some((value) => value !== undefined);
 
+  const filterButton = (
+    <FilterChip
+      ref={filterChip}
+      open={filtering}
+      applied={chosenKind(search) === undefined ? 0 : 1}
+      onClick={() => {
+        setFiltering(true);
+      }}
+    />
+  );
+  const carried = carriedChips(search, { zone }).map((chip) => (
+    <PresetChip
+      key={chip.key}
+      label={`${chip.lead} ${chip.value}`}
+      onRemove={() => {
+        searchRef.current?.querySelector('input')?.focus();
+        const { [chip.key]: _removed, ...rest } = search;
+        apply(rest);
+      }}
+    >
+      {chip.lead}{' '}
+      {chip.mono ? (
+        <span className="font-mono [font-size-adjust:var(--mono-adjust)]">{chip.value}</span>
+      ) : (
+        chip.value
+      )}
+    </PresetChip>
+  ));
+  // The toolbar has Filter of its own and strips only the chips that remove a filter.
+  let chips: ReactNode = (
+    <>
+      {filterButton}
+      {carried}
+    </>
+  );
+  if (wide) {
+    chips = carried.length === 0 ? undefined : carried;
+  }
+
   return (
-    <ProjectFrame projectKey={project} tab="artifacts" reads={[read]}>
+    <ProjectFrame
+      projectKey={project}
+      tab="artifacts"
+      reads={[read]}
+      // The view has no action of its own, so New task stays the page outline (MMR-979).
+      newTaskOutline={wide}
+      working={wide}
+    >
       <ListPage
         label="Artifacts"
         count={shown !== undefined && artifactCountLine(shown.items.length, shown.total)}
         search={
           <div ref={searchRef}>
             <BrowserSearch
+              compact={wide}
               value={q}
               onChange={setQ}
               label="Search artifacts"
@@ -157,38 +235,10 @@ export function ArtifactsPage() {
             />
           </div>
         }
-        chips={
-          <>
-            <FilterChip
-              ref={filterChip}
-              open={filtering}
-              applied={chosenKind(search) === undefined ? 0 : 1}
-              onClick={() => {
-                setFiltering(true);
-              }}
-            />
-            {carriedChips(search, { zone }).map((chip) => (
-              <PresetChip
-                key={chip.key}
-                label={`${chip.lead} ${chip.value}`}
-                onRemove={() => {
-                  searchRef.current?.querySelector('input')?.focus();
-                  const { [chip.key]: _removed, ...rest } = search;
-                  apply(rest);
-                }}
-              >
-                {chip.lead}{' '}
-                {chip.mono ? (
-                  <span className="font-mono [font-size-adjust:var(--mono-adjust)]">
-                    {chip.value}
-                  </span>
-                ) : (
-                  chip.value
-                )}
-              </PresetChip>
-            ))}
-          </>
-        }
+        // From 1024 the search, Filter and the carried chips share the list's compact toolbar.
+        toolbar={wide}
+        filter={wide && filterButton}
+        chips={chips}
       >
         {read.isPending && loaded === undefined && <Skeleton className="h-40" />}
         {read.isError && loaded === undefined && (

@@ -41,6 +41,7 @@ import { FeedPreview } from './patterns/feed/feed-preview';
 import type { FeedLink } from './patterns/feed/link';
 import type { Preview } from './patterns/feed/preview-panel';
 import { PagedReader } from './patterns/paged-reader';
+import { PROSE_MARGIN_GRID } from './patterns/record-margin';
 import { BannerActions, BannerText, StateBanner } from './patterns/state-banner';
 import { seedPreview } from './seed-preview';
 import { taskRecord } from './task-preview-record';
@@ -326,7 +327,7 @@ function DesktopPieces({
           // oxlint-disable-next-line react/no-array-index-key
           key={index}
           data-slot="brief-piece"
-          className="grid grid-cols-[minmax(0,600px)_240px] justify-between gap-12 border-t border-line py-7"
+          className={cn(PROSE_MARGIN_GRID, 'border-t border-line py-7')}
         >
           <div className="min-w-0">
             <PieceText piece={piece} />

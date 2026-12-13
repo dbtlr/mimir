@@ -68,10 +68,14 @@ import { StatusDot } from './ui/status-dot';
  * is navigated in the shell's sidebar container list.
  */
 
-/** The centred record column caps at 900px. Only the project Tasks tab lifts that cap from `md` (ADR 0050). */
+/**
+ * The centred record column caps at 900px. A working list lifts that cap from
+ * `md` when `workspace` says so: the project Tasks tab (ADR 0050), and desktop
+ * Seeds and Artifacts once the sidebar sits beside the page (MMR-978, MMR-979).
+ */
 export function RecordColumn({
   offline,
-  workspace = false,
+  workspace,
   children,
 }: {
   offline: boolean;
@@ -171,7 +175,7 @@ export function ProjectHead({
   record: EngineNode;
   offline: boolean;
   view?: string;
-  /** New task takes the page outline while the Tasks inspector holds the primary action (ADR 0050, MMR-974). */
+  /** New task takes the page outline: while the Tasks inspector holds the primary action (ADR 0050, MMR-974), and on desktop Artifacts, which has no action of its own (MMR-979). */
   newTaskOutline?: boolean;
   /** The container the view is narrowed to, which New task suggests as the parent (MMR-975). */
   newTaskHome?: string | undefined;
@@ -490,6 +494,10 @@ export function DetailsSection({
  * then its status at the right in the header's idiom, the dot right before a
  * bright word. Its hairline above runs straight to the column's edges.
  *
+ * `margin` is the stacked form in a record's 240 margin (MMR-979): the
+ * title 14 / 20 at two lines at most, wrapping pretty, the row 36 at least
+ * with 8 above and below, and no hairline over the first row.
+ *
  * `stacked` is a task's form on Work (MMR-728): the status dot in a 16
  * column, the title in `text-title` `ink-bright` (two lines at most on a
  * phone, one from `md`), and under it the ID in mono and the status word,
@@ -502,32 +510,44 @@ export function DetailsSection({
 export function RelationRow({
   refNode,
   stacked = false,
+  margin = false,
   to,
   word,
   relation,
 }: {
   refNode: NodeRef;
   stacked?: boolean;
+  /** The stacked form in a record's 240 margin (MMR-979); implies `stacked`. */
+  margin?: boolean;
   to?: FeedLink;
   word?: string;
   relation?: string;
 }) {
   const status = refNode.status === undefined ? word : STATUS_META[refNode.status].label;
-  if (stacked) {
+  if (stacked || margin) {
     const titled = refNode.title !== undefined;
     return (
       <Link
         {...(to ?? nodeLink(refNode.id))}
         className={cn(
-          'grid min-h-11 grid-cols-[16px_minmax(0,1fr)] gap-x-2 border-t border-line py-[11px] transition-colors hover:bg-well-800 md:min-h-9 md:py-[7px]',
+          'grid grid-cols-[16px_minmax(0,1fr)] gap-x-2 border-t border-line transition-colors hover:bg-well-800',
+          // In the margin the section's head sets the list apart, so the first row takes no hairline.
+          margin ? 'min-h-9 py-2 first:border-t-0' : 'min-h-11 py-[11px] md:min-h-9 md:py-[7px]',
           FEED_FOCUS_RING,
         )}
       >
-        <span aria-hidden className="flex justify-center pt-2">
+        {/* The 7 dot centred on the title's first line: 22 tall in a column, 20 in the margin. */}
+        <span aria-hidden className={cn('flex justify-center', margin ? 'pt-[6.5px]' : 'pt-2')}>
           {refNode.status !== undefined && <StatusDot status={refNode.status} />}
         </span>
         <span className="min-w-0">
-          <span className="block text-title font-medium text-ink-bright line-clamp-2 wrap-anywhere md:line-clamp-1">
+          <span
+            data-slot="relation-title"
+            className={cn(
+              'block font-medium text-ink-bright line-clamp-2 wrap-anywhere',
+              margin ? 'text-label text-pretty' : 'text-title md:line-clamp-1',
+            )}
+          >
             {refNode.title ?? refNode.id}
           </span>{' '}
           <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-meta text-ink-dim">

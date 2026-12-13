@@ -6,13 +6,34 @@ import { cn } from '../../lib/cn';
  * Facts (ADR 0019, MMR-726 and MMR-728 refinements; DESIGN.md, Record
  * header): a record's label and value pairs, in two columns, 104 then the
  * rest, 16 apart and 14 between rows. A record page's Details sections and a
- * state banner on a task's Work hold them.
+ * state banner on a task's Work hold them; the `margin` layout sets them in a
+ * record's 240 margin (MMR-979).
  */
 
+/** Where a list of facts sits: a page's column, or a record's 240 margin. */
+export type FactsLayout = 'column' | 'margin';
+
+/**
+ * The label column: 104 in a page's column, 88 in a record's margin (ADR
+ * 0019, MMR-979 refinement), so a value keeps about 136 of the margin's 240.
+ */
+const LABEL_COLUMN: Record<FactsLayout, string> = {
+  column: 'grid-cols-[104px_minmax(0,1fr)]',
+  margin: 'grid-cols-[88px_minmax(0,1fr)]',
+};
+
 /** A list of facts: render `Fact`s inside. */
-export function Facts({ className, children }: { className?: string; children: ReactNode }) {
+export function Facts({
+  layout = 'column',
+  className,
+  children,
+}: {
+  layout?: FactsLayout;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <dl className={cn('m-0 grid grid-cols-[104px_minmax(0,1fr)] gap-x-4 gap-y-3.5', className)}>
+    <dl className={cn('m-0 grid gap-x-4 gap-y-3.5', LABEL_COLUMN[layout], className)}>
       {children}
     </dl>
   );

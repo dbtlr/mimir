@@ -12,23 +12,28 @@ import type { ActionMenuAction } from '../components/patterns/action-menu';
 import { FACT_LINK_CLASS, Fact, Facts } from '../components/patterns/facts';
 import { RecordHeader } from '../components/patterns/record-header';
 import type { TrailStep } from '../components/patterns/record-header';
+import { MarginGroup, MarginRows, RecordMargin } from '../components/patterns/record-margin';
 import { RecordPending } from '../components/patterns/record-pending';
 import { RecordTabs } from '../components/patterns/record-tabs';
 import type { RecordTab } from '../components/patterns/record-tabs';
 import { RecordMore, moreEntries } from '../components/record-head';
 import { FactTime } from '../components/task-page';
+import { actionButtonVariants } from '../components/ui/action-button';
 import { Badge } from '../components/ui/badge';
-import { SnowflakeIcon } from '../components/ui/icons';
+import { DownloadIcon, SnowflakeIcon } from '../components/ui/icons';
 import { StatusWord } from '../components/ui/status-badge';
 import { RecordColumn, RelationRow } from '../components/work-page';
-import { sharedPathOf, subtreeOf } from '../lib/ancestry';
-import { kindName, splitKindTags } from '../lib/artifacts';
+import { sharedPathOf } from '../lib/ancestry';
+import { attachedRefs, kindName, splitKindTags } from '../lib/artifacts';
 import { copyText } from '../lib/clipboard';
+import { cn } from '../lib/cn';
 import { connectivity } from '../lib/connectivity';
 import { useHolder } from '../lib/held-page';
 import { projectKeyOf } from '../lib/project-key';
+import { SIDEBAR_BESIDE } from '../lib/project-sidebar';
 import { useRememberRecord } from '../lib/recent-records';
 import { artifactIdOf, artifactPath, nodeLink } from '../lib/record-url';
+import { useMediaQuery } from '../lib/use-media-query';
 import { artifactRoute } from '../router';
 import { NotFoundPage } from './not-found';
 
@@ -37,7 +42,9 @@ import { NotFoundPage } from './not-found';
  * MMR-452), on the record patterns (MMR-815): the record header over three
  * tabs in the one page column. Content, the default, is the frozen body;
  * Attached to lists the records it is attached to, hidden with none; Details
- * holds its facts. The trail runs through the work the artifact reads under,
+ * holds its facts. From 1024 (MMR-979) the tabs give way to one reading
+ * page: the body beside a margin holding Attached to and Details, with
+ * Download .md out of More as a visible outline. The trail runs through the work the artifact reads under,
  * and the sidebar rings the container that ends it. A suffix off the artifact
  * grammar shows the not-found state without a lookup.
  */
@@ -56,23 +63,6 @@ export function ArtifactPage() {
 
 /** The artifact page's tabs; Content, the first, is the default. */
 type ArtifactTab = 'content' | 'attached' | 'details';
-
-/** The number after an id's hyphen: `MMR-417` → 417. */
-const seqOf = (id: string): number => Number(id.slice(id.indexOf('-') + 1));
-
-/**
- * The attached records in id-number order (the wire sorts them as text,
- * putting MMR-10 before MMR-9), each with the title and status the project
- * tree adds when it can place the record; one it cannot keeps its bare id.
- */
-function attachedRefs(ids: readonly string[], tree: EngineTree | undefined): NodeRef[] {
-  return ids
-    .toSorted((a, b) => seqOf(a) - seqOf(b))
-    .map((id) => {
-      const node = tree === undefined ? undefined : subtreeOf(tree, id);
-      return node === undefined ? { id } : { id, status: node.status, title: node.title };
-    });
-}
 
 /**
  * The trail above an artifact: its project, then the containers down to the
@@ -122,8 +112,35 @@ function FrozenLead() {
   );
 }
 
-/** More: Copy link, and the frozen body as a markdown download. */
-function moreActions(artifact: ArtifactRecord): ActionMenuAction[] {
+/** The frozen body as a markdown file named for the artifact. */
+const markdownHref = (content: string) =>
+  `data:text/markdown;charset=utf-8,${encodeURIComponent(content)}`;
+
+/**
+ * Download .md as the header's visible outline beside More (from 1024,
+ * MMR-979): the page outline with the download glyph, 36 tall.
+ */
+function DownloadLink({ artifact, content }: { artifact: ArtifactRecord; content: string }) {
+  return (
+    <a
+      href={markdownHref(content)}
+      download={`${artifact.id}.md`}
+      className={cn(
+        actionButtonVariants({ size: 'header', variant: 'pageOutline' }),
+        'no-underline',
+      )}
+    >
+      <DownloadIcon className="size-4 md:size-4" />
+      Download .md
+    </a>
+  );
+}
+
+/**
+ * More: Copy link, and the frozen body as a markdown download unless the
+ * header already offers it (`download: false`, from 1024).
+ */
+function moreActions(artifact: ArtifactRecord, download: boolean): ActionMenuAction[] {
   const copy: ActionMenuAction = {
     key: 'copy-link',
     kind: 'action',
@@ -134,7 +151,7 @@ function moreActions(artifact: ArtifactRecord): ActionMenuAction[] {
         failed: `Couldn't copy the link to ${artifact.id}.`,
       }),
   };
-  if (artifact.content === undefined) {
+  if (artifact.content === undefined || !download) {
     return [copy];
   }
   return [
@@ -145,20 +162,23 @@ function moreActions(artifact: ArtifactRecord): ActionMenuAction[] {
       label: 'Download .md',
       render: (
         // oxlint-disable-next-line jsx-a11y/anchor-has-content, jsx-a11y/control-has-associated-label -- the pattern gives the row its label
-        <a
-          href={`data:text/markdown;charset=utf-8,${encodeURIComponent(artifact.content)}`}
-          download={`${artifact.id}.md`}
-        />
+        <a href={markdownHref(artifact.content)} download={`${artifact.id}.md`} />
       ),
     },
   ];
 }
 
+/** Whether the artifact has a body to read; trimmed only to test, so a body opening on an indented code block keeps its indent. */
+const hasBody = (content: string | undefined): content is string =>
+  content !== undefined && content.trim() !== '';
+
+/** What stands in a missing body's place. */
+const NO_CONTENT = 'No content.';
+
 /** Content: the frozen body at the prose measure, its headings stepped down on a phone. */
 function ContentTab({ content }: { content: string | undefined }) {
-  // Trimmed only to test for blank: a body opening on an indented code block keeps its indent.
-  if (content === undefined || content.trim() === '') {
-    return <p className="text-body text-ink">No content.</p>;
+  if (!hasBody(content)) {
+    return <p className="text-body text-ink">{NO_CONTENT}</p>;
   }
   return (
     <MarkdownBody images phoneHeadingSteps className="max-w-[70ch]">
@@ -175,6 +195,75 @@ function AttachedTab({ refs }: { refs: readonly NodeRef[] }) {
         <RelationRow key={ref.id} refNode={ref} stacked />
       ))}
     </div>
+  );
+}
+
+/**
+ * The desktop reader (from 1024, MMR-979): no tabs, a hairline under the
+ * header, then the body in Reading prose on the margin grid's 600 measure,
+ * and beside it the margin's Attached to (hidden with none) and Details.
+ */
+function ArtifactReader({
+  artifact,
+  refs,
+}: {
+  artifact: ArtifactRecord;
+  refs: readonly NodeRef[];
+}) {
+  const { kind, rest: tags } = splitKindTags(artifact.tags);
+  return (
+    <div className="mt-6 border-t border-line pt-6">
+      <RecordMargin
+        label="About this artifact"
+        margin={
+          <>
+            {refs.length > 0 && (
+              <MarginGroup title="Attached to" count={refs.length}>
+                <MarginRows>
+                  {refs.map((ref) => (
+                    <RelationRow key={ref.id} refNode={ref} margin />
+                  ))}
+                </MarginRows>
+              </MarginGroup>
+            )}
+            <MarginGroup title="Details">
+              <Facts layout="margin">
+                {kind !== undefined && <Fact label="Kind">{kindName(kind)}</Fact>}
+                <Fact label="Frozen">
+                  <FactTime at={artifact.createdAt} />
+                </Fact>
+                {tags.length > 0 && <Fact label="Tags">{tagChips(tags)}</Fact>}
+              </Facts>
+            </MarginGroup>
+          </>
+        }
+      >
+        {hasBody(artifact.content) ? (
+          <MarkdownBody images size="reading">
+            {artifact.content}
+          </MarkdownBody>
+        ) : (
+          <p className="m-0 text-base leading-[1.5625rem] text-ink">{NO_CONTENT}</p>
+        )}
+      </RecordMargin>
+    </div>
+  );
+}
+
+/** The tags left once the kind is lifted out, each a sans chip. */
+function tagChips(tags: readonly string[]) {
+  return (
+    <span className="flex min-w-0 flex-wrap gap-1">
+      {tags.map((tag) => (
+        // A long tag wraps inside the margin's value track rather than push the page sideways.
+        <Badge
+          key={tag}
+          className="max-w-full font-sans whitespace-normal [overflow-wrap:anywhere]"
+        >
+          {tag}
+        </Badge>
+      ))}
+    </span>
   );
 }
 
@@ -198,17 +287,7 @@ function DetailsTab({
       <Fact label="Frozen">
         <FactTime at={artifact.createdAt} />
       </Fact>
-      {tags.length > 0 && (
-        <Fact label="Tags">
-          <span className="flex flex-wrap gap-1">
-            {tags.map((tag) => (
-              <Badge key={tag} className="font-sans">
-                {tag}
-              </Badge>
-            ))}
-          </span>
-        </Fact>
-      )}
+      {tags.length > 0 && <Fact label="Tags">{tagChips(tags)}</Fact>}
     </Facts>
   );
 }
@@ -221,6 +300,8 @@ function ArtifactRecord({ artifactId }: { artifactId: string }) {
   const tree = useQuery({ ...treeQuery(projectKey), refetchInterval: false });
   const { tab: asked } = artifactRoute.useSearch();
   const navigate = useNavigate({ from: artifactRoute.fullPath });
+  // From 1024 the artifact reads as one page beside its margin (MMR-979).
+  const desktop = useMediaQuery(SIDEBAR_BESIDE);
   const conn = connectivity([artifact]);
   const data = artifact.data;
   const refs = attachedRefs(data?.links ?? [], tree.data);
@@ -271,24 +352,33 @@ function ArtifactRecord({ artifactId }: { artifactId: string }) {
             kind === undefined ? undefined : <Badge className="font-sans">{kindName(kind)}</Badge>
           }
           actions={
-            <RecordMore
-              title={data.title}
-              recordId={artifactId}
-              entries={moreEntries([moreActions(data)])}
-            />
+            <>
+              {desktop && data.content !== undefined && (
+                <DownloadLink artifact={data} content={data.content} />
+              )}
+              <RecordMore
+                title={data.title}
+                recordId={artifactId}
+                entries={moreEntries([moreActions(data, !desktop)])}
+              />
+            </>
           }
         />
-        <RecordTabs
-          tabs={tabs}
-          value={tab}
-          onSelect={(next) => {
-            void navigate({ search: { tab: next === 'content' ? undefined : next } });
-          }}
-        >
-          {tab === 'content' && <ContentTab content={data.content} />}
-          {tab === 'attached' && <AttachedTab refs={refs} />}
-          {tab === 'details' && <DetailsTab artifact={data} projectLabel={projectLabel} />}
-        </RecordTabs>
+        {desktop ? (
+          <ArtifactReader artifact={data} refs={refs} />
+        ) : (
+          <RecordTabs
+            tabs={tabs}
+            value={tab}
+            onSelect={(next) => {
+              void navigate({ search: { tab: next === 'content' ? undefined : next } });
+            }}
+          >
+            {tab === 'content' && <ContentTab content={data.content} />}
+            {tab === 'attached' && <AttachedTab refs={refs} />}
+            {tab === 'details' && <DetailsTab artifact={data} projectLabel={projectLabel} />}
+          </RecordTabs>
+        )}
       </RecordColumn>
     </>
   );

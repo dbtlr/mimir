@@ -1,6 +1,6 @@
 import { describe, expect } from 'vitest';
 
-import { kindName, kindTagLabel, kindTagOptions, splitKindTags } from '../lib/artifacts';
+import { kindName, kindTagLabel, kindTagOptions, onColumn, splitKindTags } from '../lib/artifacts';
 
 describe('an artifact’s kind (MMR-725)', () => {
   it('reads a kind: tag first, before a bare kind tag earlier in the list', () => {
@@ -91,5 +91,17 @@ describe('kind tags as filter values', () => {
   it('does not offer a plain tag as a kind', () => {
     const values = kindTagOptions([['doctor']], 'doctor').map((o) => o.tag);
     expect(values).not.toContain('doctor');
+  });
+});
+
+describe('a wide Artifacts row’s On column (MMR-979)', () => {
+  it('names every record when there are three or fewer', () => {
+    expect(onColumn([])).toStrictEqual({ more: 0, named: [] });
+    expect(onColumn(['a', 'b', 'c'])).toStrictEqual({ more: 0, named: ['a', 'b', 'c'] });
+  });
+
+  it('names two and counts the rest from four on', () => {
+    expect(onColumn(['a', 'b', 'c', 'd'])).toStrictEqual({ more: 2, named: ['a', 'b'] });
+    expect(onColumn(['a', 'b', 'c', 'd', 'e'])).toStrictEqual({ more: 3, named: ['a', 'b'] });
   });
 });

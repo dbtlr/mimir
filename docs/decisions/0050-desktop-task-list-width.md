@@ -42,8 +42,10 @@ opening it neither displaces the sidebar nor changes column widths or count.
 A short group can leave empty space on the right. Stretching its cards to
 fill that space would move the alignment points as results change. Keeping
 two columns everywhere would keep those points stable but show fewer tasks
-at once in busy groups. Other project tabs, including Seeds and Artifacts,
-retain their current width, so switching tabs can change the page margins.
+at once in busy groups. The other project tabs kept their width until
+2026-12-13, when Seeds (MMR-978) and Artifacts (MMR-979) took the page's
+width from 1024px. Work, Brief and Details still keep theirs, so switching
+tabs can change the page margins.
 
 ## Refinement (2026-12-12, MMR-970) — project navigation beside the page
 

@@ -328,15 +328,23 @@ const PREVIEW_CODE_PROSE = 'prose-pre:overflow-hidden';
  * The text scales a host can ask for. `default` is the reading scale;
  * `body` is `text-body`, 14 / 23 at every width, for the task page's prose
  * (its description, a state banner's, a timeline note's); `lead` is a
- * preview's lead, 16 / 25 in `ink-bright` (DESIGN.md, Preview panel).
+ * preview's lead, 16 / 25 in `ink-bright` (DESIGN.md, Preview panel);
+ * `reading` is Reading prose, 16 / 25 in `ink`, for a record read beside its
+ * margin (an artifact from 1024, MMR-979), on the margin grid's 600 measure;
+ * a wide table takes its content's width, each cell up to 320, and scrolls.
  */
-export type MarkdownSize = 'default' | 'body' | 'lead';
+export type MarkdownSize = 'default' | 'body' | 'lead' | 'reading';
 
 const SIZE_PROSE: Record<MarkdownSize, string> = {
   // A paragraph's last line never holds a single word (DESIGN.md).
   body: 'text-body leading-[23px] text-pretty',
   default: 'text-[0.84375rem] leading-[1.75] max-md:text-sm',
   lead: 'text-base leading-[1.5625rem] text-pretty',
+  // A wide table scrolls in its wrapper rather than crush its columns to a
+  // word a line on the reading measure (440 at 1024): it fills the measure at
+  // least and otherwise takes its content's width, a cell wrapping past 320.
+  reading:
+    'text-base leading-[1.5625rem] text-pretty [&_table]:w-max [&_table]:min-w-full [&_:is(td,th)]:max-w-80',
 };
 
 /** The lead's prose in `ink-bright`, set after INK_PROSE so it wins. */

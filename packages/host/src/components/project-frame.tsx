@@ -127,6 +127,16 @@ export function useFrameOffline(): boolean {
 }
 
 /**
+ * Whether the column lifts its 900 cap: Tasks from 768 (ADR 0050), and desktop
+ * Seeds (MMR-978) and a working list such as Artifacts (MMR-979) once the
+ * sidebar sits beside the page, on the same 1024px query as their layout, so a
+ * larger browser text size cannot leave them capped beside the sidebar.
+ */
+function workspaceOf(tab: ProjectTab, working: boolean, beside: boolean): boolean {
+  return tab === 'tasks' || ((tab === 'seeds' || working) && beside);
+}
+
+/**
  * A project's page around one of its tabs: the record header and the tab row,
  * with the tab's content below. `/p/KEY` (Work, Details) and the project's
  * browsers (`/p/KEY/tasks`, `/seeds`, `/artifacts`) all render in it, so a
@@ -147,13 +157,14 @@ export function ProjectFrame({
   newTaskOutline = false,
   newTaskHome,
   viewAction,
+  working = false,
   children,
 }: {
   projectKey: string;
   tab: ProjectTab;
   /** The tab's own reads, which count toward the page's connectivity. */
   reads: readonly ConnectivitySource[];
-  /** New task takes the page outline while the Tasks inspector offers Stage, Start or Unblock (ADR 0050, MMR-974). */
+  /** New task takes the page outline: while the Tasks inspector offers Stage, Start or Unblock (ADR 0050, MMR-974), and on desktop Artifacts, which has no action of its own (MMR-979). */
   newTaskOutline?: boolean;
   /** The container the view is narrowed to, which New task suggests as the parent (MMR-975). */
   newTaskHome?: string | undefined;
@@ -163,6 +174,8 @@ export function ProjectFrame({
    * Below 1024 the project header keeps New task.
    */
   viewAction?: ReactNode;
+  /** The view is a working list that takes the page's width from 1024 (Artifacts, MMR-979). */
+  working?: boolean;
   children: ReactNode;
 }) {
   // An archived project's record 404s; once the archived list names the key,
@@ -187,11 +200,11 @@ export function ProjectFrame({
 
   const tabs = projectTabs(project.data, tab, briefUnread(brief.data));
   const view = beside ? tabs.find((entry) => entry.value === tab)?.label : undefined;
+  const workspace = workspaceOf(tab, working, beside);
   return (
     <>
       <OfflineBanner {...conn} />
-      {/* Desktop Tasks takes the width from 768 and desktop Seeds from 1024 (ADR 0050, MMR-978). */}
-      <RecordColumn offline={offline} workspace={tab === 'tasks' || (tab === 'seeds' && beside)}>
+      <RecordColumn offline={offline} workspace={workspace}>
         {project.data === undefined ? (
           <HeadPending unreachable={project.isError} view={view} />
         ) : (
