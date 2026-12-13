@@ -19,24 +19,26 @@ import { HELD_OUTLINE } from '../../ui/action-button';
 import { cardVariants } from '../../ui/card';
 import { IconButton } from '../../ui/icon-button';
 import { CloseIcon, PanelIcon } from '../../ui/icons';
+import { nextAfterRemoval } from './inspection-advance';
 import { FEED_FOCUS_RING, FEED_LINK_TEXT } from './link';
 import { PreviewFrame } from './preview-panel';
 import type { Preview } from './preview-panel';
 import { FeedStatusLine } from './status-line';
 
 /*
- * The desktop inspector (ADR 0050, MMR-972 and MMR-973 refinements): a feed table's
+ * The desktop inspector (ADR 0050, MMR-972, MMR-973 and MMR-976 refinements): a feed table's
  * selected row, read beside the list in a panel that is not modal. A single
  * press on a row selects it and shows it there; a press on another row
  * switches it in place. Nothing goes inert, focus stays where the press left
  * it, and the panel reads its task's record as the drawer preview does.
  * Escape, Close or the toolbar's toggle puts it away and keeps the selection
  * by key, so the toggle shows the same row again. ↑ and ↓ move the
- * selection, and the feature opens a row's full record when asked; the view
- * it leaves is kept for Back (`inspection-return.ts`). The list page places it:
- * beside the table from 44.5rem of list, over the list's right edge below
- * that (`styles.css`, the desktop Tasks workspace). A phone keeps the preview
- * sheet (`FeedPreview`).
+ * selection, and a write from the panel that removes its row moves the
+ * selection to the next row. The feature opens a row's full record when
+ * asked; the view it leaves is kept for Back (`inspection-return.ts`). The
+ * list page places it: beside the table from 44.5rem of list, over the list's
+ * right edge below that (`styles.css`, the desktop Tasks workspace). A phone
+ * keeps the preview sheet (`FeedPreview`).
  */
 
 /** What a row reads of its feed's inspection, and what it asks of it. */
@@ -62,6 +64,12 @@ export type FeedInspection = InspectionRows & {
   close: (refocus: boolean) => void;
   /** Show the selection, or the first row when nothing listed is selected; or put the panel away. */
   toggle: () => void;
+  /**
+   * A write to the row `key` is being sent from the panel (MMR-976). Until it
+   * settles the panel keeps showing that row, even once the row has left the
+   * list. Call what it returns with whether the write succeeded.
+   */
+  sent: (key: string) => (succeeded: boolean) => void;
 };
 
 /** The selection and whether the panel is open, as a list keeps them for Back. */
@@ -75,6 +83,24 @@ export type InspectionOptions = {
   onOpen?: (key: string, from: Element, view: InspectionView) => void;
   /** A link of a row or the panel leaves the list; keep `view` for Back. */
   onLeave?: (from: Element, view: InspectionView) => void;
+  /**
+   * When the rows on screen were read, and when the newest read of them
+   * landed (MMR-976). A write that succeeded waits until the rows on screen
+   * are at least as new as the read that landed with it, then keeps its row
+   * or moves the selection on. Without them a write never moves it.
+   */
+  listedAt?: number;
+  freshAt?: () => number;
+  /** The view's filters, sort and search; a change while a write is pending cancels its advance. */
+  scope?: string;
+};
+
+/** A write sent from the panel: its row, the rows' order and the view at the send, and, once it succeeded, how new a read must be to judge it. */
+type Landing = {
+  acted: string;
+  order: readonly string[];
+  scope: string | undefined;
+  freshAt: number | null;
 };
 
 const ROW = '[data-slot="feed-table-row"]';
@@ -110,7 +136,10 @@ function handledElsewhere(event: KeyboardEvent): boolean {
  * A feed's inspection, over `keys`, its rows' keys in list order. The
  * selection is a key, not a position, so a sort, a filter or a refetch that
  * moves the row keeps it; while the selected row is not listed, the panel
- * shows nothing, and it shows the row again once it is. ↑ and ↓ on a row move
+ * shows nothing, and it shows the row again once it is, except that a write
+ * sent from the panel (`sent`) holds its row there until the write settles.
+ * After it succeeds the selection stays while the row is listed, or moves to
+ * the row that followed it at the send (MMR-976). ↑ and ↓ on a row move
  * the selection by key and update an open panel, leaving a closed one closed
  * (MMR-973). `enabled` is whether the table shows (from 768): on a phone
  * nothing is shown and Escape is left to the page, and the panel returns with
@@ -123,8 +152,16 @@ export function useFeedInspection(
 ): FeedInspection {
   const [selected, setSelected] = useState<string | null>(options.initial?.selected ?? null);
   const [open, setOpen] = useState(options.initial?.open ?? false);
+  const [landing, setLanding] = useState<Landing | null>(null);
+  // Another selection or a view change while a write is pending cancels its advance, even
+  // once undone (ADR 0050, MMR-976 refinement).
+  if (landing !== null && (landing.acted !== selected || landing.scope !== options.scope)) {
+    setLanding(null);
+  }
   const toggleRef = useRef<HTMLButtonElement>(null);
-  const listed = selected !== null && keys.includes(selected);
+  // A write sent from the panel holds its row there until it settles.
+  const holding = landing !== null && landing.acted === selected && landing.scope === options.scope;
+  const listed = selected !== null && (holding || keys.includes(selected));
   const shown = enabled && open && listed ? selected : null;
   const first = keys[0];
   // A filter can hide the panel while we remember its task. A new gesture
@@ -193,6 +230,61 @@ export function useFeedInspection(
     }
   }, [close, first, listed, select, shown]);
 
+  const sent = useCallback((key: string) => {
+    const sending: Landing = {
+      acted: key,
+      freshAt: null,
+      order: latest.current.keys,
+      scope: latest.current.options.scope,
+    };
+    setLanding(sending);
+    return (succeeded: boolean) => {
+      const freshAt = latest.current.options.freshAt;
+      setLanding((now) => {
+        if (now?.acted !== key || now.order !== sending.order) {
+          return now;
+        }
+        return succeeded && freshAt !== undefined ? { ...now, freshAt: freshAt() } : null;
+      });
+    };
+  }, []);
+
+  // A write that succeeded is judged once the rows on screen are as new as its read: its row
+  // stays selected while listed, or the selection moves on (ADR 0050, MMR-976 refinement).
+  const [moved, setMoved] = useState<{ to: string | null; seq: number } | null>(null);
+  if (landing !== null && landing.freshAt !== null && (options.listedAt ?? 0) >= landing.freshAt) {
+    setLanding(null);
+    if (!keys.includes(landing.acted)) {
+      const next = nextAfterRemoval(landing.order, landing.acted, keys);
+      setSelected(next);
+      if (next === null) {
+        setOpen(false);
+      }
+      setMoved({ seq: (moved?.seq ?? 0) + 1, to: next });
+    }
+  }
+
+  // Focus follows a move only when it would otherwise be lost: it was in the panel or its
+  // dialog, which the move replaced, or on the row that left. Focus moved elsewhere stays.
+  const focusedMove = useRef(0);
+  useLayoutEffect(() => {
+    if (moved === null || focusedMove.current === moved.seq) {
+      return;
+    }
+    focusedMove.current = moved.seq;
+    const active = document.activeElement;
+    if (active !== null && active !== document.body && active.isConnected) {
+      return;
+    }
+    if (moved.to === null) {
+      toggleRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    const target = rowTarget(moved.to);
+    target?.focus({ preventScroll: true });
+    target?.closest(ROW)?.scrollIntoView({ block: 'nearest' });
+  }, [moved]);
+
   useEffect(() => {
     if (shown === null) {
       return undefined;
@@ -217,6 +309,7 @@ export function useFeedInspection(
     open: openRecord,
     select,
     selected,
+    sent,
     shown,
     toggle,
     toggleRef,

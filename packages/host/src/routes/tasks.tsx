@@ -1,5 +1,6 @@
 import type { EngineNode, StatusSelector, TaskStatusWord } from '@mimir/contract';
 import { STATUS_SELECTOR_VALUES } from '@mimir/contract';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
 import type { ReactElement, ReactNode, RefObject } from 'react';
@@ -221,11 +222,15 @@ function inspectionContext(node: EngineNode): string | undefined {
 function InspectedTaskActions({
   node,
   leaveTo,
+  sent,
 }: {
   node: EngineNode;
   leaveTo: RefObject<HTMLElement | null>;
+  sent: (key: string) => (succeeded: boolean) => void;
 }) {
-  return <TaskInspectorActions node={node} offline={useFrameOffline()} leaveTo={leaveTo} />;
+  return (
+    <TaskInspectorActions node={node} offline={useFrameOffline()} leaveTo={leaveTo} sent={sent} />
+  );
 }
 
 /**
@@ -470,11 +475,16 @@ function TasksList({ project }: { project: string }) {
   const live = useMemo(() => groups.flatMap((group) => group.items), [groups]);
   // One open per visit: a second gesture before the record shows must not push it again.
   const leaving = useRef(false);
+  const qc = useQueryClient();
+  const listKey = tasksBrowserQuery(filters, windows).queryKey;
   const inspection = useFeedInspection(
     useMemo(() => live.map((node) => node.id), [live]),
     table,
     {
       ...(kept === undefined ? {} : { initial: kept }),
+      // A write from the inspector waits for the list's read before it keeps or moves the selection (MMR-976).
+      freshAt: () => qc.getQueryState(listKey)?.dataUpdatedAt ?? 0,
+      listedAt: tasks.dataUpdatedAt,
       onLeave: (from, view) => {
         keep({ ...view, windows }, from);
       },
@@ -486,10 +496,19 @@ function TasksList({ project }: { project: string }) {
         keep({ ...view, windows }, from);
         void navigate(nodeLink(key));
       },
+      scope: JSON.stringify([filters, sort]),
     },
   );
   useRestoreFeedReturn(kept, loadedTasks !== undefined);
-  const inspected = inspection.shown === null ? undefined : byId.get(inspection.shown);
+  // While a write from the inspector is pending, it keeps showing its task after the task left the list.
+  const listedTask = inspection.shown === null ? undefined : byId.get(inspection.shown);
+  const [heldTask, setHeldTask] = useState<EngineNode>();
+  if (listedTask !== undefined && listedTask !== heldTask) {
+    setHeldTask(listedTask);
+  }
+  const inspected =
+    listedTask ??
+    (heldTask !== undefined && heldTask.id === inspection.shown ? heldTask : undefined);
   // While the inspector offers Stage, Start or Unblock, New task steps back to an outline (MMR-974).
   const inspectorLeads = table && inspected !== undefined && mainVerbs(inspected, true).length > 0;
 
@@ -606,6 +625,7 @@ function TasksList({ project }: { project: string }) {
                   key={inspected.id}
                   node={inspected}
                   leaveTo={inspection.toggleRef}
+                  sent={inspection.sent}
                 />
               }
               {...(inspectionContext(inspected) === undefined
