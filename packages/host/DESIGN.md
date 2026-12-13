@@ -888,9 +888,12 @@ takes the sidebar ring (MMR-817).
 
 #### Desktop task actions
 
+**Adopted (MMR-974).** The inspector previously had no actions, and the
+record header called completion _Approve_ and kept _Stage_ in More.
+
 From 768px the task record and the desktop Tasks inspector share the
 actions in [ADR 0050](../../docs/decisions/0050-desktop-task-list-width.md)
-(MMR-974). Under review, show **Stage**, **Mark done**, **Send back…**
+for desktop Tasks. Under review, show **Stage**, **Mark done**, **Send back…**
 and **More** in reading order. Only Stage takes the solid action fill.
 
 - While the inspector offers Stage, Start or Unblock, New task uses the

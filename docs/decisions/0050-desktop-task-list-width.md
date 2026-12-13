@@ -135,6 +135,9 @@ replaces it.
 
 ## Refinement (2026-12-13, MMR-972) — inspect a task beside the list
 
+> 2026-12-13, MMR-974 — The desktop inspector now has a pinned footer for
+> task actions. See the MMR-974 refinement below.
+
 The modal preview made the list inert, so moving to the next task meant
 closing it first. **From 768px, a press on a desktop Tasks row inspects the
 task beside the list, and the list stays live.** A phone keeps the preview
