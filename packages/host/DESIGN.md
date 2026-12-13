@@ -886,6 +886,31 @@ takes the sidebar ring (MMR-817).
 | Facts | two columns, 104 then the rest, 16 apart, 14 between rows: the label 13 / 20 `ink-dim`, the value 14 / 20 `ink-bright` | same | **adopted (MMR-726)** |
 | Progress (Work) | retired: the header's status line carries the rollup, and a project's Record health findings are a spare-minute row (Scoped Work tab) | same | **retired (MMR-727)**: was the rollup's 6 bar and its legend, and the Record health row under it |
 
+#### Desktop task actions
+
+From 768px the task record and the desktop Tasks inspector share the
+actions in [ADR 0050](../../docs/decisions/0050-desktop-task-list-width.md)
+(MMR-974). Under review, show **Stage**, **Mark done**, **Send back…**
+and **More** in reading order. Only Stage takes the solid action fill.
+
+- The record keeps the header's 36px controls, 12px gaps, page outlines
+  and icon-only More. Beside the title, centre the controls on its first
+  28px line, extending 4px above and below it. When that leaves less than
+  440px for the title, place them 16px below the summary or chips.
+- The inspector has its own compact footer on `well-850`. Keep 12px
+  above and below, 16px on the sides and 12px between controls on both
+  axes. Use two equal columns, with Stage and Mark done above Send back
+  and More. Buttons have 12px side padding, 14/20 semibold text, 8px
+  radius and a 36px minimum height. Centre and wrap labels as needed,
+  keeping both buttons in a row equally tall. Use the form outline on
+  this surface. More shows the 18px ellipsis and the word More. Both
+  views name the menu trigger “More actions for `<ID>`”.
+- Keep the footer visible as content scrolls. Use the Preview panel's
+  rule for letting the header scroll with the body when space runs short.
+  While content continues below, the footer's top edge has the upward
+  shadow and a 1px `ink-ghost` line in dark or `line-bright` in light.
+  At the end, or when everything fits, only a 1px `line` remains.
+
 #### Scoped Work tab
 
 A project's, initiative's, or phase's Work tab (ADR 0013's MMR-727

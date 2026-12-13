@@ -244,3 +244,43 @@ preview sheet, which nothing here changes.
   Another project's list starts afresh.
 
 The URL, the reads and the stored board state are unchanged.
+
+## Refinement (2026-12-13, MMR-974) — act on the inspected task
+
+The full record used _Approve_ for completion and put _Stage_ in More.
+Those outcomes differ even when the same checks have passed. From 768px,
+the desktop Tasks inspector and every tab of the task record offer the
+same task transitions for the displayed state.
+
+- **Under review**, show _Stage_, _Mark done_, _Send back…_ and _More_,
+  in that order. Stage accepts work on its branch and leaves it staged.
+  Mark done requests completion. Send back opens the existing optional
+  reason dialog and returns the task to in progress on confirmation.
+  Stage is the sole solid action. Keep the review note in the body.
+- Keep _Start_ direct when ready and _Unblock_ direct when blocked on
+  the operator. Other states retain the record's existing choices in
+  More, including Mark done and Send back for staged work. A hold takes
+  precedence over the underlying lifecycle. More keeps the record's
+  action groups and never repeats a direct action.
+- **In the inspector**, keep Open task and Close in the header. Pin the
+  task actions below the scrolling content. Under review, Stage and Mark
+  done share the first row, Send back and More the second. A single
+  direct action shares a row with More. Keep New task available in the
+  project header as an outline while a task has the primary action.
+  Opening or switching the inspector preserves the list's anchors.
+- **On the record**, keep the actions in the shared header on every tab.
+  Keep the title's 440px minimum for placing the actions beside it.
+  [The design guidelines](../../packages/host/DESIGN.md#desktop-task-actions)
+  give the inspector spacing and the two treatments of More.
+- Bind a write to the task that opened the action. A later selection
+  cannot inherit its reason or receive its write. Prevent duplicate
+  submissions while pending and disable writes offline. Cancellation
+  writes nothing. Show a refusal and keep the current context. The
+  Engine still enforces all guards, including [ADR 0042](0042-the-delivery-record.md)'s
+  requirement to land a delivery to complete a member.
+
+This supersedes the MMR-972 restriction on inspector actions and the
+desktop review placement and labels in [ADR 0013](0013-ui-embedded-spa.md)
+(MMR-615) and [ADR 0019](0019-meridian-console-design-system.md)
+(MMR-615, MMR-726 and MMR-728). Phone actions and preview sheets, other
+feeds, creation defaults and queue progression are unchanged.
