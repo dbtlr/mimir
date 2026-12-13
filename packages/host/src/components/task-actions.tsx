@@ -6,6 +6,7 @@ import type { ReactNode, RefObject } from 'react';
 import { transitionKey, useTransition } from '../api/node-mutations';
 import { nodeQuery } from '../api/node-queries';
 import { treeQuery } from '../api/shell-queries';
+import { cn } from '../lib/cn';
 import { useBrowserOnline } from '../lib/connectivity';
 import { useFocusHandoff } from '../lib/focus-main';
 import { projectKeyOf } from '../lib/project-key';
@@ -92,7 +93,13 @@ function useTaskActions({
   const qc = useQueryClient();
   const { mutate, mutateAsync } = useTransition(id);
   const pending = useIsMutating({ mutationKey: transitionKey(id) }) > 0;
-  const [reason, setReason] = useState<{ id: string; verb: VerbSpec; opener: Element | null }>();
+  // The reason asked for, kept through its close so the dialog can hand focus back to its opener.
+  const [reason, setReason] = useState<{
+    id: string;
+    verb: VerbSpec;
+    opener: Element | null;
+    open: boolean;
+  }>();
   const [editing, setEditing] = useState<string>();
   const moreRef = useRef<HTMLButtonElement | null>(null);
   const t3 = useT3LaunchEntries(node, hostOffline);
@@ -115,7 +122,7 @@ function useTaskActions({
       return;
     }
     if (v.needsReason) {
-      setReason({ id, opener: document.activeElement, verb: v });
+      setReason({ id, open: true, opener: document.activeElement, verb: v });
     } else {
       mutate({ verb: v.verb });
     }
@@ -142,7 +149,7 @@ function useTaskActions({
     grouped.abandon.map((v) => verbRow(v, held, fire, true)),
   ]);
 
-  const asking = reason?.id === id ? reason : undefined;
+  const asking = reason?.id === id && reason.open ? reason : undefined;
   const overlays = (
     <>
       <Reason
@@ -151,9 +158,9 @@ function useTaskActions({
         open={asking !== undefined}
         commitHeld={offline}
         onClose={() => {
-          setReason(undefined);
+          setReason((asked) => asked && { ...asked, open: false });
         }}
-        finalFocus={() => focusable(asking?.opener) ?? focusable(moreRef.current)}
+        finalFocus={() => focusable(reason?.opener) ?? focusable(moreRef.current)}
         commits={[
           {
             label: 'Confirm',
@@ -245,14 +252,15 @@ function MainAction({
 
 /**
  * A task record's header actions: the main actions at the header's 36, the
- * first solid and the rest page outlines, then the ⋯ More. Its overlays render
- * beside the page, through `useTaskHeaderActions`.
+ * first solid and the rest page outlines, then the ⋯ More. The page renders
+ * `overlays`, the reason dialog and the edit sheet, beside its column. Call it
+ * under a `T3LaunchSettingsHost`.
  */
 export function useTaskHeaderActions(
   node: EngineNode,
   tree: EngineTree | undefined,
   offline: boolean,
-): { actions: ReactNode; overlays: ReactNode; moreRef: RefObject<HTMLButtonElement | null> } {
+): { actions: ReactNode; overlays: ReactNode } {
   const model = useTaskActions({ node, offline, tree });
   return {
     actions: (
@@ -275,7 +283,6 @@ export function useTaskHeaderActions(
         />
       </>
     ),
-    moreRef: model.moreRef,
     overlays: model.overlays,
   };
 }
@@ -308,26 +315,17 @@ function InspectorActions({ node, offline }: { node: EngineNode; offline: boolea
           variant={index === 0 ? 'action' : 'formOutline'}
         />
       ))}
-      {model.main.length === 0 ? (
-        <span className="col-start-2 grid">
-          <InspectorMore node={node} model={model} />
-        </span>
-      ) : (
-        <InspectorMore node={node} model={model} />
-      )}
+      {/* One cell whatever comes before it, so a change of state keeps More mounted. */}
+      <span className={cn('grid', model.main.length === 0 && 'col-start-2')}>
+        <RecordMore
+          labelled
+          title={node.title}
+          recordId={node.id}
+          triggerRef={model.setMore}
+          entries={model.more}
+        />
+      </span>
       {model.overlays}
     </>
-  );
-}
-
-function InspectorMore({ node, model }: { node: EngineNode; model: TaskActionModel }) {
-  return (
-    <RecordMore
-      labelled
-      title={node.title}
-      recordId={node.id}
-      triggerRef={model.setMore}
-      entries={model.more}
-    />
   );
 }
