@@ -342,22 +342,37 @@ export function ListFolds({ children }: { children: ReactNode }) {
 /**
  * One fold of `ListFolds`: its label and count, closed until opened (or open
  * until closed, with `defaultOpen`, as a delivery's open statuses are), what it
- * holds inside.
+ * holds inside. A list whose rows are inspected holds `open` itself, since an
+ * open fold's rows join the selection's order (desktop Seeds, MMR-978).
  */
 export function ListFold({
   label,
   count,
   defaultOpen = false,
+  open: held,
+  onOpenChange,
   children,
 }: {
   label: string;
   count: number;
   defaultOpen?: boolean;
+  /** Whether it is open, when the list holds that itself. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [own, setOwn] = useState(defaultOpen);
+  const open = held ?? own;
   return (
-    <Fold label={label} count={count} open={open} onOpenChange={setOpen}>
+    <Fold
+      label={label}
+      count={count}
+      open={open}
+      onOpenChange={(next) => {
+        setOwn(next);
+        onOpenChange?.(next);
+      }}
+    >
       <div className="pt-1 pb-4">{children}</div>
     </Fold>
   );

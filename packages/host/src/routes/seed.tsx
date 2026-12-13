@@ -11,7 +11,6 @@ import { browserTimeZone } from '../api/queries';
 import { projectsQuery } from '../api/shell-queries';
 import { LinkifiedText } from '../components/linkified-text';
 import { OfflineBanner } from '../components/offline-banner';
-import type { ActionMenuAction } from '../components/patterns/action-menu';
 import { FACT_LINK_CLASS, Fact, Facts } from '../components/patterns/facts';
 import { DayFolds } from '../components/patterns/feed/day-fold';
 import { ThreadDot, ThreadEvent } from '../components/patterns/feed/thread';
@@ -21,22 +20,22 @@ import { RecordPending } from '../components/patterns/record-pending';
 import { RecordTabs } from '../components/patterns/record-tabs';
 import type { RecordTab } from '../components/patterns/record-tabs';
 import { RecordMore, moreEntries } from '../components/record-head';
+import { seedMoreActions } from '../components/seed-actions';
 import { SeedCall } from '../components/seed-call';
 import type { SpawnedTask } from '../components/seed-call';
-import { SEED_KIND_OPTIONS } from '../components/seed-capture';
+import { seedKindWord } from '../components/seed-capture';
 import { SeedEditSheet } from '../components/seed-edit-sheet';
-import { SEED_CHIP_CLASS, SeedKindChip } from '../components/seed-kind-chip';
+import { SeedFromChip, SeedKindChip } from '../components/seed-kind-chip';
 import { SeedPromoteSheet } from '../components/seed-promote-sheet';
 import { FactTime, TaskDescription } from '../components/task-page';
 import { Skeleton } from '../components/ui/skeleton';
 import { LaneBadge } from '../components/ui/status-badge';
 import { DetailsSection, RecordColumn, RelationRow } from '../components/work-page';
-import { copyText } from '../lib/clipboard';
 import { connectivity } from '../lib/connectivity';
 import { foldByDay } from '../lib/day-folds';
 import { projectKeyOf } from '../lib/project-key';
 import { useRememberRecord } from '../lib/recent-records';
-import { seedIdOf, seedPath } from '../lib/record-url';
+import { seedIdOf } from '../lib/record-url';
 import { laneOf } from '../lib/seed-lanes';
 import { seedLaneWord, seedTimeline } from '../lib/seed-page';
 import type { SeedTimelineRow } from '../lib/seed-page';
@@ -74,25 +73,12 @@ type SeedTab = 'work' | 'details' | 'timeline';
 /** A seed is editable until a terminal verb freezes it. */
 const isLive = (seed: EngineSeedDetail): boolean => laneOf(seed) !== 'settled';
 
-/** A seed kind as a sentence-case word, as the seed form names it. */
-const kindWord = (kind: EngineSeedDetail['kind']): string =>
-  SEED_KIND_OPTIONS.find((option) => option.value === kind)?.label ?? kind;
-
 /** The trail above a seed: its project, then the project's Seeds list. */
 function seedTrail(projectKey: string, projectLabel: string): TrailStep[] {
   return [
     { key: projectKey, label: projectLabel, to: { params: { key: projectKey }, to: '/p/$key' } },
     { key: 'seeds', label: 'Seeds', to: { params: { key: projectKey }, to: '/p/$key/seeds' } },
   ];
-}
-
-/** "From `KEY`": another board filed the seed. */
-function FromChip({ requester }: { requester: string }) {
-  return (
-    <span className={`${SEED_CHIP_CLASS} font-sans`}>
-      From&nbsp;<span className="font-mono">{requester}</span>
-    </span>
-  );
 }
 
 /** Whether the read of the tasks naming the seed upstream has answered. */
@@ -161,7 +147,7 @@ function DetailsTab({
   const requester = seed.requester;
   return (
     <Facts>
-      <Fact label="Kind">{kindWord(seed.kind)}</Fact>
+      <Fact label="Kind">{seedKindWord(seed.kind)}</Fact>
       <Fact label="Requested by">
         {requester === null ? (
           'You'
@@ -228,28 +214,6 @@ function TimelineTab({ rows }: { rows: readonly SeedTimelineRow[] }) {
     [rows, zone],
   );
   return <DayFolds days={days} cap={Number.POSITIVE_INFINITY} thread />;
-}
-
-/** More: Edit while the seed is live, then Copy link. */
-function moreActions(
-  seed: EngineSeedDetail,
-  offline: boolean,
-  onEdit: () => void,
-): ActionMenuAction[][] {
-  const edit: ActionMenuAction[] = isLive(seed)
-    ? [{ disabled: offline, key: 'edit', kind: 'action', label: 'Edit', onSelect: onEdit }]
-    : [];
-  const copy: ActionMenuAction = {
-    key: 'copy-link',
-    kind: 'action',
-    label: 'Copy link',
-    onSelect: () =>
-      void copyText(`${globalThis.location.origin}${seedPath(seed.id)}`, {
-        copied: `Copied the link to ${seed.id}`,
-        failed: `Couldn't copy the link to ${seed.id}.`,
-      }),
-  };
-  return [edit, [copy]];
 }
 
 function SeedRecord({ seedId }: { seedId: string }) {
@@ -321,7 +285,9 @@ function SeedRecord({ seedId }: { seedId: string }) {
           chips={
             <>
               <SeedKindChip kind={data.kind} />
-              {fromOtherBoard && data.requester !== null && <FromChip requester={data.requester} />}
+              {fromOtherBoard && data.requester !== null && (
+                <SeedFromChip requester={data.requester} />
+              )}
             </>
           }
           actions={
@@ -329,7 +295,7 @@ function SeedRecord({ seedId }: { seedId: string }) {
               title={data.title}
               recordId={seedId}
               entries={moreEntries(
-                moreActions(data, offline, () => {
+                seedMoreActions(data, !offline, () => {
                   setEditing(true);
                 }),
               )}

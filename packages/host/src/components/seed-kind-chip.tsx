@@ -14,3 +14,12 @@ export const SEED_CHIP_CLASS =
 export function SeedKindChip({ kind, className }: { kind: SeedKind; className?: string }) {
   return <span className={cn(SEED_CHIP_CLASS, className)}>{kind}</span>;
 }
+
+/** "From `KEY`" in the kind's pill: another board filed the seed (MMR-814), its key in mono. */
+export function SeedFromChip({ requester }: { requester: string }) {
+  return (
+    <span className={cn(SEED_CHIP_CLASS, 'font-sans')}>
+      From&nbsp;<span className="font-mono">{requester}</span>
+    </span>
+  );
+}

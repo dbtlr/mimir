@@ -28,6 +28,7 @@ import { useRecordEditGate } from '../lib/use-record-edit';
 import { newestArtifacts, shippedTime } from '../lib/work-page';
 import type { RecordArtifact } from '../lib/work-page';
 import { archivedUndoToast } from './archive-undo-toast';
+import { AuthoringSheet } from './authoring-sheet';
 import { ContainerEditSheet } from './container-edit-sheet';
 import { PhaseDeliveries } from './delivery-summary';
 import { DirectionProse, DirectionSheet } from './direction-sheet';
@@ -165,6 +166,7 @@ export function ProjectHead({
   view,
   newTaskOutline = false,
   newTaskHome,
+  viewAction,
 }: {
   record: EngineNode;
   offline: boolean;
@@ -173,6 +175,8 @@ export function ProjectHead({
   newTaskOutline?: boolean;
   /** The container the view is narrowed to, which New task suggests as the parent (MMR-975). */
   newTaskHome?: string | undefined;
+  /** The view's own main action in New task's place, which moves to More (desktop Seeds' File a seed, MMR-978). */
+  viewAction?: ReactNode;
 }) {
   const archive = useArchiveFromMore(record);
   return (
@@ -182,6 +186,7 @@ export function ProjectHead({
       view={view}
       newTaskOutline={newTaskOutline}
       newTaskHome={newTaskHome}
+      main={viewAction}
       holdEdit={archive.pending}
       lifecycle={[
         {
@@ -203,7 +208,9 @@ export function ProjectHead({
  * `lifecycle` rows (a project's Archive project, from ProjectHead). A project
  * has no summary of its own, so its description stands in for one. `holdEdit`
  * disables Edit while a lifecycle write is in flight: an archive leaves the
- * page, and would take an edit sheet's refusal with it.
+ * page, and would take an edit sheet's refusal with it. A view with its own
+ * `main` action takes New task's place with it, and New task leads More
+ * (desktop Seeds' File a seed, ADR 0050, MMR-978 refinement).
  */
 export function ContainerHead({
   record,
@@ -214,6 +221,7 @@ export function ContainerHead({
   view,
   newTaskOutline = false,
   newTaskHome,
+  main,
 }: {
   record: EngineNode;
   tree?: EngineTree;
@@ -226,11 +234,14 @@ export function ContainerHead({
   newTaskHome?: string | undefined;
   /** A view's name, heading the page with the same actions in place of the record header. */
   view?: string | undefined;
+  /** A main action in New task's place; New task then leads More, above Edit (MMR-978). */
+  main?: ReactNode;
 }) {
   const isProject = record.type === 'project';
   const projectKey = projectKeyOf(record.id);
-  const [editing, setEditing] = useState<'record' | 'direction' | null>(null);
+  const [editing, setEditing] = useState<'record' | 'direction' | 'task' | null>(null);
   const more = useRef<HTMLButtonElement>(null);
+  const home = isProject ? newTaskHome : record.id;
   const gate = useRecordEditGate(
     isProject ? projectQuery(record.id).queryKey : nodeQuery(record.id).queryKey,
   );
@@ -262,20 +273,36 @@ export function ContainerHead({
   const closeEditing = () => {
     setEditing(null);
   };
+  const newTask: ActionMenuAction[] =
+    main === undefined
+      ? []
+      : [
+          {
+            disabled: offline,
+            key: 'new-task',
+            kind: 'action',
+            label: 'New task',
+            onSelect: () => {
+              setEditing('task');
+            },
+          },
+        ];
   const actions = (
     <>
-      <NewTaskButton
-        main
-        outline={newTaskOutline}
-        projectKey={projectKey}
-        offline={offline}
-        home={isProject ? newTaskHome : record.id}
-      />
+      {main ?? (
+        <NewTaskButton
+          main
+          outline={newTaskOutline}
+          projectKey={projectKey}
+          offline={offline}
+          home={home}
+        />
+      )}
       <RecordMore
         title={record.title}
         recordId={record.id}
         idLine={isProject ? <ProjectKeyLine projectKey={record.id} /> : undefined}
-        entries={moreEntries([edit, lifecycle ?? []])}
+        entries={moreEntries([newTask, edit, lifecycle ?? []])}
         triggerRef={more}
       />
     </>
@@ -308,6 +335,18 @@ export function ContainerHead({
           offline={offline}
           finalFocus={() => more.current}
           onClose={closeEditing}
+        />
+      )}
+      {main !== undefined && (
+        <AuthoringSheet
+          open={editing === 'task'}
+          onOpenChange={(open) => {
+            setEditing(open ? 'task' : null);
+          }}
+          projectKey={projectKey}
+          offline={offline}
+          prefill={home === undefined ? undefined : { home }}
+          finalFocus={() => more.current}
         />
       )}
       <DirectionSheet

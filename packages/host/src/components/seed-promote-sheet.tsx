@@ -28,12 +28,15 @@ export function SeedPromoteSheet({
   open,
   onOpenChange,
   offline,
+  sent,
 }: {
   /** The seed as its surface read it; a list row carries no body, the detail read does. */
   seed: Pick<EngineSeed, 'id' | 'project' | 'kind' | 'title' | 'description'>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   offline?: boolean;
+  /** Told as the promotion is sent and whether it landed (the desktop Seeds inspector, MMR-978). */
+  sent?: (seedId: string) => (succeeded: boolean) => void;
 }) {
   // Same key the seed page already fetched, so the body is typically warm —
   // but the sheet can open before that read lands.
@@ -66,7 +69,7 @@ export function SeedPromoteSheet({
         title: body?.title ?? seed.title,
       }}
       descriptionPending={descriptionPending}
-      promote={{ kind: seed.kind, seedId: seed.id }}
+      promote={{ kind: seed.kind, seedId: seed.id, ...(sent === undefined ? {} : { sent }) }}
       context={
         <>
           <span className="font-mono">{seed.id}</span> {seed.title}{' '}

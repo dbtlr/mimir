@@ -146,6 +146,7 @@ export function ProjectFrame({
   reads,
   newTaskOutline = false,
   newTaskHome,
+  viewAction,
   children,
 }: {
   projectKey: string;
@@ -156,6 +157,12 @@ export function ProjectFrame({
   newTaskOutline?: boolean;
   /** The container the view is narrowed to, which New task suggests as the parent (MMR-975). */
   newTaskHome?: string | undefined;
+  /**
+   * From 1024, the view heading's main action in New task's place, which
+   * moves to More: desktop Seeds' File a seed (ADR 0050, MMR-978 refinement).
+   * Below 1024 the project header keeps New task.
+   */
+  viewAction?: ReactNode;
   children: ReactNode;
 }) {
   // An archived project's record 404s; once the archived list names the key,
@@ -183,7 +190,8 @@ export function ProjectFrame({
   return (
     <>
       <OfflineBanner {...conn} />
-      <RecordColumn offline={offline} workspace={tab === 'tasks'}>
+      {/* Desktop Tasks takes the width from 768 and desktop Seeds from 1024 (ADR 0050, MMR-978). */}
+      <RecordColumn offline={offline} workspace={tab === 'tasks' || (tab === 'seeds' && beside)}>
         {project.data === undefined ? (
           <HeadPending unreachable={project.isError} view={view} />
         ) : (
@@ -197,6 +205,7 @@ export function ProjectFrame({
             view={view}
             newTaskOutline={newTaskOutline}
             newTaskHome={newTaskHome}
+            viewAction={beside ? viewAction : undefined}
           />
         )}
         <RecordTabs

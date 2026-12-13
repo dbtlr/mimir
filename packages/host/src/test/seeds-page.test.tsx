@@ -1,18 +1,19 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
-import type { EngineSeed } from '../api/browse-queries';
-import { seeds } from '../api/fns/browse';
+import type { EngineSeed, EngineSeedDetail } from '../api/browse-queries';
+import { seedCreate, seedPark, seeds, seedUnpark } from '../api/fns/browse';
 import { SeedCaptureProvider } from '../components/seed-capture';
 import { seedsRoute } from '../router';
 import { seedIn } from './browse-fixtures';
 import { serveBrowse } from './browse-fns';
 import { engineProject } from './engine-fixtures';
-import { serveBareRecords } from './node-fns';
+import { serveBareRecords, serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
+import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
 
 vi.mock('../api/fns/nodes');
@@ -31,7 +32,7 @@ vi.mock('../components/patterns/notice', () => ({
 }));
 
 /** One seed in every lane, two of them settled. */
-const list: EngineSeed[] = [
+const list: EngineSeedDetail[] = [
   seedIn('untriaged', {
     id: 'MMR-s1',
     kind: 'bug',
@@ -354,3 +355,267 @@ function cardOf(target: HTMLElement): HTMLElement {
   }
   return card;
 }
+
+/** The desktop table's rows, each read as its text. */
+const tableRows = () =>
+  [...document.querySelectorAll('[data-slot="feed-table-row"]')].map((row) => {
+    const read = row.cloneNode(true) as HTMLElement;
+    for (const hidden of read.querySelectorAll('[hidden]')) {
+      hidden.remove();
+    }
+    return read.textContent;
+  });
+
+/** The desktop inspector, a non-modal region named by its seed. */
+const inspector = (title: string) => screen.findByRole('complementary', { name: title });
+
+/** The footer's controls, in reading order. */
+const footerNames = (panel: HTMLElement) =>
+  within(panel.querySelector('[data-slot="inspector-actions"]') as HTMLElement)
+    .getAllByRole('button')
+    .map((b) => b.textContent);
+
+/** Desktop Seeds over a live world: a write stub changes `world.seeds` before it answers. */
+function mockDesktop(items: EngineSeedDetail[] = list) {
+  const projects = [
+    engineProject({ id: 'MMR', title: 'Mimir' }),
+    engineProject({ id: 'NRN', status: 'ready', title: 'Norn' }),
+  ];
+  serveShell({ projects });
+  // The view heading reads the project's record.
+  serveNodes({ nodes: projects });
+  return serveBrowse({
+    seeds: items.map((seed) => ({ ...seed, description: `Body of ${seed.id}.` })),
+  });
+}
+
+describe('seedsPage desktop table and inspector (ADR 0050, MMR-978 refinement)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('lists the live seeds as one table in lane order, with the folds after it holding their own', async () => {
+    stubViewport('desktop');
+    mockDesktop();
+    const user = userEvent.setup();
+    await renderSeeds();
+    await screen.findByRole('button', { name: 'Scroll snaps to top' });
+    expect(document.querySelectorAll('[data-slot="feed-card"]')).toHaveLength(0);
+    // No lane heads: the Lane column says it.
+    expect(screen.queryAllByRole('heading', { level: 2 })).toHaveLength(0);
+    const captions = document.querySelectorAll('[data-slot="feed-table-captions"]');
+    expect(captions).toHaveLength(1);
+    expect(captions[0]?.textContent).toBe('IDSeedKindLaneWhat came of itFiled');
+    expect(tableRows()).toStrictEqual([
+      expect.stringMatching(/^MMR-s1Scroll snaps to topbugUntriagedFiled \S+$/u),
+      expect.stringMatching(
+        /^MMR-s2Offline banner flickerFrom NRNfeatureReady to resolveMMR-118 is doneFiled \S+$/u,
+      ),
+      expect.stringMatching(/^MMR-s3Promoted ideaideaPromotedBecame MMR-90Filed \S+$/u),
+    ]);
+    expect(screen.getByRole('link', { name: 'MMR-90' })).toHaveAttribute('href', '/p/MMR/90');
+    expect(screen.getByRole('button', { name: 'Scroll snaps to top' })).toHaveAccessibleDescription(
+      'MMR-s1 bug Untriaged',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Parked 1' }));
+    expect(document.querySelectorAll('[data-slot="feed-table"]')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Someday idea' }).closest('li')).toHaveTextContent(
+      'Parked',
+    );
+  });
+
+  it('a row inspects its seed beside the list, and File a seed steps back while it does', async () => {
+    stubViewport('desktop');
+    mockDesktop();
+    const user = userEvent.setup();
+    await renderSeeds();
+    const fileSeed = await screen.findByRole('button', { name: 'File a seed' });
+    expect(fileSeed).toHaveAttribute('data-variant', 'action');
+    // The count line no longer holds File a seed: the heading does, once.
+    expect(screen.getAllByRole('button', { name: 'File a seed' })).toHaveLength(1);
+
+    const target = screen.getByRole('button', { name: 'Offline banner flicker' });
+    await user.click(target);
+    const panel = await inspector('Offline banner flicker');
+    expect(target).toHaveFocus();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(within(panel).getByRole('link', { name: 'Open seed MMR-s2' })).toHaveAttribute(
+      'href',
+      '/p/MMR/s2',
+    );
+    expect(within(panel).getByText('Ready to resolve')).toBeVisible();
+    expect(panel.querySelector('[data-slot="inspector-chips"]')).toHaveTextContent(
+      /^featureFrom\sNRN$/u,
+    );
+    await within(panel).findByText('Body of MMR-s2.');
+    expect(within(panel).getByText('Requested by').nextSibling).toHaveTextContent('NRN Norn');
+    expect(within(panel).getByText('What came of it').nextSibling).toHaveTextContent(
+      'MMR-118 is done',
+    );
+    expect(footerNames(panel)).toStrictEqual(['Resolve…', 'Promote', 'More']);
+    expect(screen.getByRole('button', { name: 'File a seed' })).toHaveAttribute(
+      'data-variant',
+      'pageOutline',
+    );
+
+    await user.click(within(panel).getByRole('button', { name: 'Close inspector' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('complementary')).toBeNull();
+    });
+    expect(target).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'File a seed' })).toHaveAttribute(
+      'data-variant',
+      'action',
+    );
+  });
+
+  it.each([
+    ['untriaged', ['Promote', 'Reject…', 'Park…', 'More']],
+    ['promoted', ['Promote', 'Reject…', 'More']],
+    ['parked', ['Unpark', 'Promote', 'More']],
+    ['settled', ['More']],
+  ] as const)(
+    'a %s seed’s inspector offers its lane’s verbs, as its page does',
+    async (lane, verbs) => {
+      stubViewport('desktop');
+      mockDesktop([seedIn(lane, { id: 'MMR-s9', title: 'The seed' })]);
+      const user = userEvent.setup();
+      const show = {
+        parked: 'parked',
+        promoted: undefined,
+        settled: 'settled',
+        untriaged: 'to-triage',
+      }[lane];
+      await renderSeeds(show === undefined ? '/p/MMR/seeds' : `/p/MMR/seeds?show=${show}`);
+      await user.click(await screen.findByRole('button', { name: 'The seed' }));
+      const panel = await inspector('The seed');
+      expect(footerNames(panel)).toStrictEqual(verbs);
+      // The first verb is the one solid button, so File a seed steps back; a settled seed has none.
+      expect(screen.getByRole('button', { name: 'File a seed' })).toHaveAttribute(
+        'data-variant',
+        lane === 'settled' ? 'action' : 'pageOutline',
+      );
+    },
+  );
+
+  it('parking a seed from the inspector hands it to the row that followed it, focusing that row', async () => {
+    stubViewport('desktop');
+    const world = mockDesktop([
+      seedIn('untriaged', { id: 'MMR-s1', title: 'First' }),
+      seedIn('untriaged', { id: 'MMR-s2', title: 'Second' }),
+      seedIn('untriaged', { id: 'MMR-s3', title: 'Third' }),
+    ]);
+    vi.mocked(seedPark).mockImplementation(async ({ data }) => {
+      world.seeds = world.seeds.map((seed) =>
+        seed.id === data.id ? { ...seed, lifecycle: 'parked' } : seed,
+      );
+      return world.seeds.find((seed) => seed.id === data.id) ?? seedIn('parked');
+    });
+    const user = userEvent.setup();
+    await renderSeeds();
+    await user.click(await screen.findByRole('button', { name: 'Second' }));
+    const panel = await inspector('Second');
+    await user.click(within(panel).getByRole('button', { name: 'Park…' }));
+    const reason = await screen.findByRole('dialog', { name: 'Park seed' });
+    await user.click(within(reason).getByRole('button', { name: 'Park' }));
+
+    await expect(inspector('Third')).resolves.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Third' })).toHaveFocus();
+    expect(seedPark).toHaveBeenCalledTimes(1);
+    expect(seedPark).toHaveBeenCalledWith({ data: { id: 'MMR-s2' } });
+    // The parked seed went to its closed fold, out of the table.
+    expect(screen.queryByRole('button', { name: 'Second' })).toBeNull();
+  });
+
+  it('offline disables the inspector’s verbs and sends nothing', async () => {
+    stubViewport('desktop');
+    mockDesktop();
+    const user = userEvent.setup();
+    await renderSeeds();
+    // A parked seed is inspected from its open fold.
+    await user.click(await screen.findByRole('button', { name: 'Parked 1' }));
+    await user.click(screen.getByRole('button', { name: 'Someday idea' }));
+    const panel = await inspector('Someday idea');
+    expect(footerNames(panel)).toStrictEqual(['Unpark', 'Promote', 'More']);
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    onTestFinished(() => {
+      onlineManager.setOnline(true);
+    });
+    for (const name of ['Unpark', 'Promote']) {
+      expect(within(panel).getByRole('button', { name })).toBeDisabled();
+    }
+    await user.click(within(panel).getByRole('button', { name: 'Unpark' }));
+    expect(seedUnpark).not.toHaveBeenCalled();
+  });
+
+  it('Enter on a row opens the seed’s page, and ↓ moves the selection on', async () => {
+    stubViewport('desktop');
+    mockDesktop();
+    const user = userEvent.setup();
+    const { router } = await renderSeeds();
+    await user.click(await screen.findByRole('button', { name: 'Scroll snaps to top' }));
+    await inspector('Scroll snaps to top');
+    await user.keyboard('{ArrowDown}');
+    await expect(inspector('Offline banner flicker')).resolves.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Offline banner flicker' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/p/MMR/s2');
+    });
+  });
+
+  it('puts New task in the view heading’s More, which files into this project', async () => {
+    stubViewport('desktop');
+    mockDesktop();
+    const user = userEvent.setup();
+    await renderSeeds();
+    await screen.findByRole('button', { name: 'Scroll snaps to top' });
+    expect(screen.queryByRole('button', { name: 'New task' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'More actions for MMR' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'New task' }));
+    await expect(screen.findByRole('dialog', { name: 'New task' })).resolves.toBeDefined();
+  });
+
+  it('files a seed from the view heading into this project', async () => {
+    stubViewport('desktop');
+    mockDesktop([]);
+    const user = userEvent.setup();
+    await renderSeeds('/p/NRN/seeds');
+    await expect(screen.findByText('No seeds yet.')).resolves.toBeVisible();
+    await user.click(await screen.findByRole('button', { name: 'File a seed' }));
+    const sheet = await screen.findByRole('dialog', { name: /seed/iu });
+    expect(within(sheet).getByText(/Norn/u)).toBeDefined();
+    // Cancelling files nothing and hands focus back to File a seed.
+    await user.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: 'File a seed' })).toHaveFocus();
+    expect(seedCreate).not.toHaveBeenCalled();
+  });
+
+  it.each(['tablet', 'phone'] as const)(
+    'a %s keeps the lane groups of cards, the preview sheet and the count line’s File a seed',
+    async (viewport) => {
+      stubViewport(viewport);
+      mockDesktop();
+      const user = userEvent.setup();
+      await renderSeeds();
+      await screen.findByText('Scroll snaps to top');
+      expect(document.querySelector('[data-slot="feed-table"]')).toBeNull();
+      expect(groupHeadings()).toStrictEqual(['To triage 1', 'Ready to resolve 1', 'Promoted 1']);
+      const countLine = document.querySelector('[data-slot="list-count"]')?.parentElement;
+      expect(
+        within(countLine as HTMLElement).getByRole('button', { name: 'File a seed' }),
+      ).toBeVisible();
+      await user.click(screen.getByRole('button', { name: 'Scroll snaps to top' }));
+      await expect(
+        screen.findByRole('dialog', { name: 'Scroll snaps to top' }),
+      ).resolves.toBeDefined();
+      expect(screen.queryByRole('complementary')).toBeNull();
+    },
+  );
+});
