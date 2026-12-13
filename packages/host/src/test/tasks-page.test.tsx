@@ -1874,6 +1874,48 @@ describe('tasksPage keeps or advances the selection after an inspector write (AD
     expect(selectedTitles()).toStrictEqual([]);
   });
 
+  it('a search changed and changed back while the write is pending still cancels the advance', async () => {
+    const { board, router, user } = await openQueue();
+    const gate = Promise.withResolvers<void>();
+    vi.mocked(done).mockImplementation(landing(board, { status: 'done' }, gate.promise));
+    await user.click(titleTarget('Review 2'));
+    const panel = await inspector('Review 2');
+    await user.click(within(panel).getByRole('button', { name: 'Mark done' }));
+    await act(() =>
+      router.navigate({ replace: true, search: (prev) => ({ ...prev, q: 'Review' }), to: '.' }),
+    );
+    await act(() =>
+      router.navigate({ replace: true, search: (prev) => ({ ...prev, q: undefined }), to: '.' }),
+    );
+    gate.resolve();
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Review 2' })).toBeNull();
+    });
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(selectedTitles()).toStrictEqual([]);
+  });
+
+  it('selecting another task and back while the write is pending still cancels the advance', async () => {
+    const { board, user } = await openQueue();
+    const gate = Promise.withResolvers<void>();
+    vi.mocked(done).mockImplementation(landing(board, { status: 'done' }, gate.promise));
+    await user.click(titleTarget('Review 2'));
+    const panel = await inspector('Review 2');
+    await user.click(within(panel).getByRole('button', { name: 'Mark done' }));
+    await user.click(titleTarget('Review 4'));
+    await inspector('Review 4');
+    await user.click(titleTarget('Review 2'));
+    await inspector('Review 2');
+    gate.resolve();
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Review 2' })).toBeNull();
+    });
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(selectedTitles()).toStrictEqual([]);
+  });
+
   it('a task finished in a list that still shows finished work leaves the table and advances', async () => {
     const { board, user } = await openQueue('/p/MMR/tasks?status=all');
     vi.mocked(done).mockImplementation(landing(board, { status: 'done' }));

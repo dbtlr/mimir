@@ -250,6 +250,9 @@ The URL, the reads and the stored board state are unchanged.
 
 ## Refinement (2026-12-13, MMR-974) — act on the inspected task
 
+> 2026-12-13, MMR-976 — A write from the inspector that removes its task
+> now moves the selection on. See the MMR-976 refinement below.
+
 The full record used _Approve_ for completion and put _Stage_ in More.
 Those outcomes differ even when the same checks have passed. From 768px,
 the desktop Tasks inspector and every tab of the task record offer the
@@ -306,7 +309,8 @@ the preview sheet, and the focus queue and other feeds are unchanged.
   More and a T3 launch are not such writes. The write stays pending until
   the list has read again, so its success can tell whether the task is
   still in the live table. Until it settles, the inspector keeps showing
-  its task, even once a read shows the task gone. Only live rows are inspected, so a task that
+  its task, even once a read shows the task gone, unless the filters, sort
+  or search change. Only live rows are inspected, so a task that
   becomes done or abandoned leaves the table even where the list still
   shows it among the finished days. A task that stays updates in place
   and keeps the selection and the inspector, and focus stays in the
