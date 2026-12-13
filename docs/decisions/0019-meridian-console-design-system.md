@@ -1315,6 +1315,7 @@ which one the console keeps is an open design pass.
 | Form sheet | creating or editing a record, with several fields | Sheet | Drawer, Field, Input, Textarea, Token Input, with Choice and Record picker |
 | Content sheet | a record's or a row's content and settings that apply as they change, closed by Done or the caller's own actions | Sheet, 440 from `md` up | Drawer |
 | Preview panel | a feed card's key facts, its one action, and Open, opened by the card's tap (MMR-720) | Sheet, 440 from `md` up and non-modal there; a modal bottom sheet below `md` (2026-12-03, MMR-873: a modal 520 drawer over its own scrim from `md` up, and a task's preview shows more of its record) | Drawer |
+| Inspector | a desktop table row's preview read beside the list while the list stays live: rows switch it, Escape, Close or its toggle put it away and keep the selection (2026-12-13, [ADR 0050](0050-desktop-task-list-width.md), MMR-972) | a panel beside the list from 44.5rem of list, an undimmed overlay at its right edge below; desktop Tasks only, the phone keeps the Preview panel | none: the Preview panel's content in a plain `<aside>` |
 | Composer | text added in place, such as an annotation | inline | Textarea |
 | Action menu | a list of actions, including a record's More | Popup, or a Sheet below `md` | Menu, Drawer, Separator, Radio |
 | Suggestion | a one-time offer on a page | card | `ConfirmCard`'s `card` surface |
@@ -2618,6 +2619,8 @@ that are about cards and focus, and has nothing to turn, page, or anchor.
 > 2026-12-12: [ADR 0050](0050-desktop-task-list-width.md) allows a third card column on desktop Tasks only. Search follows the first column; other lists keep their grid.
 >
 > 2026-12-13, MMR-971 — from 768, desktop Tasks lists live tasks as table rows under a compact toolbar: a 36 search beside the chips. Its groups, chips, Filter sheet, finished day folds and Show more stay as below. Other lists and the phone keep this page as written.
+>
+> 2026-12-13, MMR-972 — the desktop Tasks table is one list in the groups' order with no group headings. The toolbar adds Sort and the inspector toggle and keeps its height during inspection ([ADR 0050](0050-desktop-task-list-width.md)).
 
 Every kind of record gets one list page (principle 2 of MMR-a420), and they
 share one layout, the **list page**, in `components/patterns/list-page.tsx`.
@@ -3489,7 +3492,8 @@ container rule (two columns only when two cards of 300 fit) stays. It is a
 rule about the grid's width, and the open drawer no longer changes that
 width.
 (2026-12-12, [ADR 0050](0050-desktop-task-list-width.md): desktop Tasks can have three columns, also unchanged by the drawer.
-2026-12-13, MMR-971: desktop Tasks is a table; a row opens this same drawer and holds the selected marker while it is open.)
+2026-12-13, MMR-971: desktop Tasks is a table; a row opens this same drawer and holds the selected marker while it is open.
+2026-12-13, MMR-972: a desktop Tasks row opens the non-modal Inspector instead, which reuses this panel's content; the drawer stays for every other feed and the phone.)
 
 ### What a task's preview shows
 

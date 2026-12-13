@@ -2,19 +2,26 @@ import type { EngineNode, StatusSelector, TaskStatusWord } from '@mimir/contract
 import { STATUS_SELECTOR_VALUES } from '@mimir/contract';
 import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { FINISHED_PAGE_SIZE, isFinishedSelection, tasksBrowserQuery } from '../api/browse-queries';
 import { browserTimeZone } from '../api/queries';
 import { BrowserSearch } from '../components/browser-list';
 import { GroomingChip } from '../components/grooming-chip';
+import { ActionMenu } from '../components/patterns/action-menu';
 import { FeedCard } from '../components/patterns/feed/card';
 import { CardGrid } from '../components/patterns/feed/card-grid';
 import { DayFolds, FinishedRow } from '../components/patterns/feed/day-fold';
 import type { FoldDay } from '../components/patterns/feed/day-fold';
 import { FeedPreview } from '../components/patterns/feed/feed-preview';
-import { PreviewRelation } from '../components/patterns/feed/preview-panel';
-import type { Preview } from '../components/patterns/feed/preview-panel';
+import {
+  FeedInspectionRows,
+  FeedInspectorPanel,
+  InspectorToggle,
+  useFeedInspection,
+} from '../components/patterns/feed/inspector';
+import { openName, PreviewRelation } from '../components/patterns/feed/preview-panel';
+import type { Preview, PreviewFact } from '../components/patterns/feed/preview-panel';
 import { Quiet } from '../components/patterns/feed/quiet';
 import { FeedTable, FeedTableRow, useFeedTable } from '../components/patterns/feed/table';
 import type { FeedTableParent } from '../components/patterns/feed/table';
@@ -29,6 +36,8 @@ import { ProjectFrame } from '../components/project-frame';
 import { SizeBadge, StaleBadge } from '../components/signal-badges';
 import { TaskFilterSheet } from '../components/task-filter-sheet';
 import { taskRecord } from '../components/task-preview-record';
+import { IconButton } from '../components/ui/icon-button';
+import { SortIcon } from '../components/ui/icons';
 import { Skeleton } from '../components/ui/skeleton';
 import { StatusBadge } from '../components/ui/status-badge';
 import { dateBoundChips } from '../lib/date-bound-chips';
@@ -43,8 +52,10 @@ import {
   carriedSelector,
   countLine,
   extraFilterCount,
+  isTaskSort,
   taskListFilters,
 } from '../lib/task-list';
+import type { TaskSort } from '../lib/task-list';
 import { relativeTime } from '../lib/time';
 import { useListWindow } from '../lib/use-list-window';
 import { useSearchText } from '../lib/use-search-text';
@@ -169,14 +180,48 @@ function foldDays(items: readonly EngineNode[], zone: string): FoldDay[] {
   });
 }
 
+/** A task's facts after where it sits: its priority, harness and branch, each when set. */
+function taskFacts(node: EngineNode): PreviewFact[] {
+  return [
+    ...(node.priority == null ? [] : [{ label: 'Priority', value: node.priority }]),
+    ...(node.harness == null ? [] : [{ label: 'Harness', value: node.harness }]),
+    ...(node.branch == null
+      ? []
+      : [{ label: 'Branch', value: <span className="font-mono">{node.branch}</span> }]),
+  ];
+}
+
+/**
+ * A live task's desktop inspection (ADR 0050, MMR-972 refinement): its
+ * preview's status, record and facts, with where it sits on its own line under
+ * the title (`inspectionContext`) rather than as a fact. The status line gives
+ * no age; the record's newest note carries its own.
+ */
+function taskInspection(node: EngineNode): Preview {
+  return {
+    facts: taskFacts(node),
+    id: node.id,
+    lead: <StatusBadge status={node.status} />,
+    open: nodeLink(node.id),
+    record: taskRecord(node.id),
+    title: node.title,
+  };
+}
+
+/** Where a task sits, under its title in the inspector ("In Push Notifications"). */
+function inspectionContext(node: EngineNode): string | undefined {
+  const parent = node.home?.parentTitle ?? node.home?.parentId;
+  return parent == null ? undefined : `In ${parent}`;
+}
+
 /**
  * A live task's card preview: its status line, its record, and where it sits.
  * It has no reason, since the card waits on nobody and the status line gives
  * the status and its age.
  */
 function taskPreview(node: EngineNode): Preview {
-  const facts = [
-    ...(node.home?.parentId == null
+  const parent =
+    node.home?.parentId == null
       ? []
       : [
           {
@@ -188,21 +233,11 @@ function taskPreview(node: EngineNode): Preview {
               />
             ),
           },
-        ]),
-    ...(node.priority == null ? [] : [{ label: 'Priority', value: node.priority }]),
-    ...(node.harness == null ? [] : [{ label: 'Harness', value: node.harness }]),
-    ...(node.branch == null
-      ? []
-      : [{ label: 'Branch', value: <span className="font-mono">{node.branch}</span> }]),
-  ];
+        ];
   return {
+    ...taskInspection(node),
     age: relativeTime(node.updatedAt),
-    facts,
-    id: node.id,
-    lead: <StatusBadge status={node.status} />,
-    open: nodeLink(node.id),
-    record: taskRecord(node.id),
-    title: node.title,
+    facts: [...parent, ...taskFacts(node)],
   };
 }
 
@@ -254,8 +289,9 @@ function taskParent(node: EngineNode): FeedTableParent | undefined {
 }
 
 /**
- * A live task as a desktop table row (ADR 0050, MMR-971 refinement): the
- * card's parts in columns, with where it sits in its own.
+ * A live task as a desktop table row (ADR 0050, MMR-971 and MMR-972
+ * refinements): the card's parts in columns, with where it sits in its own.
+ * A press on it inspects it.
  */
 function TaskRow({ node, goingCold }: { node: EngineNode; goingCold: boolean }) {
   const cold = isCold(node, goingCold);
@@ -264,6 +300,7 @@ function TaskRow({ node, goingCold }: { node: EngineNode; goingCold: boolean }) 
       previewKey={node.id}
       lead={<StatusBadge status={node.status} />}
       id={node.id}
+      link={{ name: openName({ id: node.id }), to: nodeLink(node.id) }}
       age={relativeTime(node.updatedAt)}
       title={node.title}
       parent={taskParent(node)}
@@ -273,12 +310,58 @@ function TaskRow({ node, goingCold }: { node: EngineNode; goingCold: boolean }) 
   );
 }
 
+/** The sorts in the Filter sheet's order. */
+const SORT_ORDER: readonly TaskSort[] = ['recent', 'priority', 'oldest'];
+
+const SORT_LABEL: Record<TaskSort, string> = {
+  oldest: 'Oldest',
+  priority: 'Priority',
+  recent: 'Recent',
+};
+
+/**
+ * The desktop toolbar's Sort (ADR 0050, MMR-972 refinement): a 36 outline
+ * square that opens the list's sorts, the Filter sheet's own, as one choice
+ * that applies at once. Its name says the sort in force.
+ */
+function SortControl({ sort, onChange }: { sort: TaskSort; onChange: (sort: TaskSort) => void }) {
+  return (
+    <ActionMenu
+      title="Sort"
+      trigger={
+        <IconButton variant="pageOutline" aria-label={`Sort: ${SORT_LABEL[sort]}`}>
+          <SortIcon className="size-4.5" />
+        </IconButton>
+      }
+      entries={[
+        {
+          key: 'sort',
+          kind: 'choice',
+          label: 'Sort',
+          onChange: (value) => {
+            if (isTaskSort(value)) {
+              onChange(value);
+            }
+          },
+          options: SORT_ORDER.map((value) => ({
+            label: SORT_LABEL[value],
+            value,
+          })),
+          value: sort,
+        },
+      ]}
+    />
+  );
+}
+
 /**
  * `/p/KEY/tasks` — the Tasks list (ADR 0013, MMR-724 refinement; ADR 0019's
  * list page): the count line, the search, the preset as a removable chip and
- * Filter, then the tasks. Live tasks are grouped by status under headings that
- * pin while their group scrolls: feed cards on a phone, and from 768 rows of a
- * table under a compact toolbar (ADR 0050, MMR-971 refinement). Finished tasks
+ * Filter, then the tasks. On a phone live tasks are feed cards grouped by
+ * status under headings that pin while their group scrolls, each opening the
+ * preview sheet. From 768 they are one table in the groups' order under a
+ * compact toolbar, and a row opens the inspector beside it (ADR 0050, MMR-971
+ * and MMR-972 refinements). Finished tasks
  * are rows folded by the day they finished. Every filter is in the URL (`show`, `status`,
  * `q`, `priority`, `size`, `tag`, `sort`), so a link opens the same list; a
  * status a link carries that no Show option holds (`?status=terminal`) still
@@ -351,6 +434,13 @@ export function TasksPage() {
   }, [loadedTasks, sort]);
   const days = useMemo(() => foldDays(finished, zone), [finished, zone]);
   const cards = useRef<HTMLDivElement>(null);
+  // The table's rows: the groups' order, each sorted within its status.
+  const live = useMemo(() => groups.flatMap((group) => group.items), [groups]);
+  const inspection = useFeedInspection(
+    useMemo(() => live.map((node) => node.id), [live]),
+    table,
+  );
+  const inspected = inspection.shown === null ? undefined : byId.get(inspection.shown);
 
   // The chip for the view: the preset, or a status a link carries that no Show option holds.
   // Removing it returns to live tasks, which have no finish time, so the finish-time bounds go too.
@@ -367,12 +457,101 @@ export function TasksPage() {
   }
 
   const folds = days.length > 0 && <DayFolds days={days} cap={FINISHED_DAY_CAP} />;
+  const focusSearch = () => searchRef.current?.querySelector('input')?.focus();
+  const presetChip =
+    chip === undefined ? undefined : (
+      <PresetChip
+        key="preset"
+        label={chip.label}
+        onRemove={() => {
+          focusSearch();
+          setFilter(chip.remove);
+        }}
+      />
+    );
+  // The filters a link carried that the Filter sheet does not hold: the container and the date bounds.
+  const carriedChips = [
+    ...(container === undefined
+      ? []
+      : [
+          <PresetChip
+            key="in"
+            label={`In ${container.title}`}
+            onRemove={() => {
+              focusSearch();
+              setFilter({ in: undefined });
+            }}
+          />,
+        ]),
+    ...dateBoundChips(search, { zone }).map((bound) => (
+      <PresetChip
+        key={bound.key}
+        label={`${bound.lead} ${bound.value}`}
+        onRemove={() => {
+          focusSearch();
+          setFilter({ [bound.key]: undefined });
+        }}
+      />
+    )),
+  ];
+  // The desktop toolbar keeps Filter whole on its own and strips only the chips that remove a filter.
+  const removable = presetChip === undefined ? carriedChips : [presetChip, ...carriedChips];
+  const filterButton = (
+    <FilterChip
+      ref={filterChip}
+      open={filtering}
+      applied={extraFilterCount(search)}
+      onClick={() => {
+        setFiltering(true);
+      }}
+    />
+  );
+  // A phone's chip row: the preset, Filter, then the carried chips. The desktop toolbar has Filter of its own.
+  let chips: ReactNode = (
+    <>
+      {presetChip}
+      {filterButton}
+      {carriedChips}
+    </>
+  );
+  if (table) {
+    chips = removable.length === 0 ? undefined : removable;
+  }
 
   return (
     <ProjectFrame projectKey={project} tab="tasks" reads={frameReads}>
       <ListPage
         label="Tasks"
         toolbar={table}
+        toolbarEnd={
+          <>
+            {!finishedOnly && (
+              <SortControl
+                sort={sort}
+                onChange={(next) => {
+                  setFilter({ sort: next === 'recent' ? undefined : next });
+                }}
+              />
+            )}
+            <InspectorToggle inspection={inspection} disabled={live.length === 0} />
+          </>
+        }
+        inspector={
+          table &&
+          inspected !== undefined && (
+            <FeedInspectorPanel
+              preview={taskInspection(inspected)}
+              shownKey={inspected.id}
+              toggleRef={inspection.toggleRef}
+              {...(inspectionContext(inspected) === undefined
+                ? {}
+                : { context: inspectionContext(inspected) })}
+              onClose={() => {
+                inspection.close(true);
+              }}
+            />
+          )
+        }
         count={
           loadedTasks !== undefined &&
           totalTasks !== undefined &&
@@ -389,46 +568,8 @@ export function TasksPage() {
             />
           </div>
         }
-        chips={
-          <>
-            {chip !== undefined && (
-              <PresetChip
-                label={chip.label}
-                onRemove={() => {
-                  searchRef.current?.querySelector('input')?.focus();
-                  setFilter(chip.remove);
-                }}
-              />
-            )}
-            <FilterChip
-              ref={filterChip}
-              open={filtering}
-              applied={extraFilterCount(search)}
-              onClick={() => {
-                setFiltering(true);
-              }}
-            />
-            {container !== undefined && (
-              <PresetChip
-                label={`In ${container.title}`}
-                onRemove={() => {
-                  searchRef.current?.querySelector('input')?.focus();
-                  setFilter({ in: undefined });
-                }}
-              />
-            )}
-            {dateBoundChips(search, { zone }).map((bound) => (
-              <PresetChip
-                key={bound.key}
-                label={`${bound.lead} ${bound.value}`}
-                onRemove={() => {
-                  searchRef.current?.querySelector('input')?.focus();
-                  setFilter({ [bound.key]: undefined });
-                }}
-              />
-            ))}
-          </>
-        }
+        filter={table && filterButton}
+        chips={chips}
       >
         {(tasks.isPending || waiting) && !treeFailed && loadedTasks === undefined && (
           <Skeleton className="h-40" />
@@ -439,34 +580,29 @@ export function TasksPage() {
           </p>
         )}
         {loadedTasks !== undefined && loadedTasks.length === 0 && <Quiet>No tasks match.</Quiet>}
-        {groups.length > 0 && (
-          <FeedPreview
-            // When a refetch drops the card that opened the preview, focus a shown card.
-            fallbackFocus={() =>
-              cards.current?.querySelector<HTMLElement>(
-                '[data-slot="feed-card-target"], [data-slot="feed-table-target"]',
-              ) ?? null
-            }
-            preview={(key) => {
-              const node = byId.get(key);
-              return node === undefined || isFinished(node) ? undefined : taskPreview(node);
-            }}
-          >
-            <div ref={cards}>
-              {groups.map((group, index) => (
-                <ListGroup key={group.key} title={group.label} count={group.items.length}>
-                  {table ? (
-                    // The first group's frame names the columns for the list.
-                    <FeedTable captions={index === 0}>
-                      {group.items.map((node) => (
-                        <TaskRow
-                          key={node.id}
-                          node={node}
-                          goingCold={search.show === 'going-cold'}
-                        />
-                      ))}
-                    </FeedTable>
-                  ) : (
+        {groups.length > 0 &&
+          (table ? (
+            <FeedInspectionRows inspection={inspection}>
+              <FeedTable captions>
+                {live.map((node) => (
+                  <TaskRow key={node.id} node={node} goingCold={search.show === 'going-cold'} />
+                ))}
+              </FeedTable>
+            </FeedInspectionRows>
+          ) : (
+            <FeedPreview
+              // When a refetch drops the card that opened the preview, focus a shown card.
+              fallbackFocus={() =>
+                cards.current?.querySelector<HTMLElement>('[data-slot="feed-card-target"]') ?? null
+              }
+              preview={(key) => {
+                const node = byId.get(key);
+                return node === undefined || isFinished(node) ? undefined : taskPreview(node);
+              }}
+            >
+              <div ref={cards}>
+                {groups.map((group) => (
+                  <ListGroup key={group.key} title={group.label} count={group.items.length}>
                     <CardGrid>
                       {group.items.map((node) => (
                         <TaskCard
@@ -476,12 +612,11 @@ export function TasksPage() {
                         />
                       ))}
                     </CardGrid>
-                  )}
-                </ListGroup>
-              ))}
-            </div>
-          </FeedPreview>
-        )}
+                  </ListGroup>
+                ))}
+              </div>
+            </FeedPreview>
+          ))}
         {/* A finished-only view folds straight under the chips; a mixed one heads them as a group. */}
         {folds !== false &&
           (finishedOnly ? (

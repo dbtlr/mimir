@@ -345,10 +345,9 @@ function hasBlocks(preview: Preview): boolean {
 }
 
 /**
- * The header, body, and footer of one record's preview. The scroller holds the
- * header and the body: pinned, it clips and only the body scrolls under the
- * header; unpinned (`headerPins`), it scrolls itself, header and body together.
- * The scroll cue and the resting rules follow whichever one scrolls.
+ * The header, body, and footer of one record's preview in the drawer: the
+ * status line, the title the drawer is named by, and Close in the header;
+ * Open and the card's action in the footer.
  */
 function PreviewContent({
   open,
@@ -361,19 +360,7 @@ function PreviewContent({
   title: RefObject<HTMLHeadingElement | null>;
   onClose: () => void;
 }) {
-  const scroller = useRef<HTMLDivElement>(null);
-  const header = useRef<HTMLElement>(null);
-  const body = useRef<HTMLDivElement>(null);
-  const pinned = useHeaderPin({ body, header, scroller });
-  const scrolls = pinned ? body : scroller;
-  useRestingBody({ body: scrolls, head: header, measure: measureRests });
-  const { attach, scrolled, continues, overflows } = useScrollCue();
   const { action } = preview;
-  const blocks = hasBlocks(preview);
-
-  useLayoutEffect(() => {
-    attach(scrolls.current);
-  }, [attach, scrolls]);
 
   // The title takes focus on a touch's open too, where UI SDK would focus the drawer itself.
   useEffect(() => {
@@ -381,6 +368,120 @@ function PreviewContent({
       title.current?.focus({ preventScroll: true });
     }
   }, [open, title]);
+
+  return (
+    <PreviewFrame
+      preview={preview}
+      headerClassName="pt-3 frame-pr-14 pb-4 frame-pl-5 md:pt-7 md:frame-pr-16 md:pb-5 md:frame-pl-8"
+      header={
+        <>
+          <FeedStatusLine
+            lead={preview.lead}
+            recordId={preview.id}
+            project={preview.project}
+            age={preview.age}
+            className="mb-2 leading-5"
+          />
+          <DrawerTitle
+            ref={title}
+            tabIndex={-1}
+            onKeyDown={wrapBackFromTitle}
+            className="m-0 rounded text-dossier leading-6 font-semibold text-pretty text-ink-bright wrap-anywhere outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent"
+          >
+            {preview.title}
+          </DrawerTitle>
+          <button
+            type="button"
+            aria-label="Close preview"
+            data-slot="preview-close"
+            onClick={onClose}
+            className="absolute top-0 frame-right-2 inline-flex size-11 items-center justify-center rounded-lg text-ink-dim transition-colors hover:bg-line hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:top-5 md:frame-right-5.5 md:size-9"
+          >
+            <CloseIcon className="size-5 md:size-4.5" />
+          </button>
+        </>
+      }
+      renderFooter={(continues) => (
+        <div
+          data-slot="preview-footer"
+          data-continues={continues ? '' : undefined}
+          className={cn(
+            'relative z-10 grid shrink-0 gap-3 border-t border-line bg-well-850 frame-px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-[box-shadow,border-color] data-continues:border-ink-ghost data-continues:elevation-edge-up light:data-continues:border-line-bright md:flex md:justify-end md:frame-px-8 md:pt-4 md:pb-[calc(1rem+env(safe-area-inset-bottom))]',
+            action === undefined ? 'grid-cols-1' : 'grid-cols-2',
+          )}
+        >
+          <Link
+            {...preview.open}
+            aria-label={openName(preview)}
+            className={cn(
+              actionButtonVariants({ size: 'form', variant: 'formOutline' }),
+              FOOTER_BUTTON,
+            )}
+          >
+            Open
+          </Link>
+          {action !== undefined && (
+            <ActionButton
+              size="form"
+              variant="action"
+              aria-label={action.name}
+              aria-disabled={action.disabled === true ? true : undefined}
+              onClick={(event) => {
+                if (action.disabled === true) {
+                  return;
+                }
+                if (action.keepsOpen !== true) {
+                  onClose();
+                }
+                action.onAction(null, event.currentTarget);
+              }}
+              className={FOOTER_BUTTON}
+            >
+              {action.label}
+            </ActionButton>
+          )}
+        </div>
+      )}
+    />
+  );
+}
+
+/**
+ * A preview's scroller, which holds its header and its body, and the footer
+ * under them: the frame the drawer and the desktop inspector share (ADR 0050,
+ * MMR-972 refinement). Pinned (`headerPins`), the scroller clips and only the
+ * body scrolls under the header; unpinned, it scrolls itself, header and body
+ * together. The scroll cue and the resting rules follow whichever one
+ * scrolls. The caller draws the header's contents and the footer; `compact`
+ * sets the inspector's tighter body insets.
+ */
+export function PreviewFrame({
+  preview,
+  header,
+  headerClassName,
+  renderFooter,
+  compact = false,
+}: {
+  preview: Preview;
+  header: ReactNode;
+  /** The header's insets. */
+  headerClassName: string;
+  /** The footer, told whether the body continues past its bottom edge. */
+  renderFooter?: (continues: boolean) => ReactNode;
+  compact?: boolean;
+}) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const pinned = useHeaderPin({ body, header: headerRef, scroller });
+  const scrolls = pinned ? body : scroller;
+  useRestingBody({ body: scrolls, head: headerRef, measure: measureRests });
+  const { attach, scrolled, continues, overflows } = useScrollCue();
+  const blocks = hasBlocks(preview);
+
+  useLayoutEffect(() => {
+    attach(scrolls.current);
+  }, [attach, scrolls]);
 
   return (
     <>
@@ -395,42 +496,20 @@ function PreviewContent({
       >
         <div className={pinned ? 'flex min-h-0 flex-1 flex-col' : undefined}>
           <header
-            ref={header}
+            ref={headerRef}
             // Unpinned, the header scrolls away itself: it casts no shadow on the body.
             data-scrolled={pinned && scrolled ? '' : undefined}
             className={cn(
-              'relative z-10 shrink-0 bg-well-850 pt-3 frame-pr-14 pb-4 frame-pl-5 transition-shadow data-scrolled:elevation-edge md:pt-7 md:frame-pr-16 md:pb-5 md:frame-pl-8',
+              'relative z-10 shrink-0 bg-well-850 transition-shadow data-scrolled:elevation-edge',
+              headerClassName,
               // With no body, the footer's hairline is the only one under the header.
               blocks && 'border-b border-line',
             )}
           >
-            <FeedStatusLine
-              lead={preview.lead}
-              recordId={preview.id}
-              project={preview.project}
-              age={preview.age}
-              className="mb-2 leading-5"
-            />
-            <DrawerTitle
-              ref={title}
-              tabIndex={-1}
-              onKeyDown={wrapBackFromTitle}
-              className="m-0 rounded text-dossier leading-6 font-semibold text-pretty text-ink-bright wrap-anywhere outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent"
-            >
-              {preview.title}
-            </DrawerTitle>
-            <button
-              type="button"
-              aria-label="Close preview"
-              data-slot="preview-close"
-              onClick={onClose}
-              className="absolute top-0 frame-right-2 inline-flex size-11 items-center justify-center rounded-lg text-ink-dim transition-colors hover:bg-line hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:top-5 md:frame-right-5.5 md:size-9"
-            >
-              <CloseIcon className="size-5 md:size-4.5" />
-            </button>
+            {header}
           </header>
           {blocks && (
-            <PreviewBody bodyRef={body} pinned={pinned} overflows={overflows}>
+            <PreviewBody bodyRef={body} pinned={pinned} overflows={overflows} compact={compact}>
               {preview.record === undefined ? (
                 <PreviewBlocks preview={preview} />
               ) : (
@@ -440,45 +519,7 @@ function PreviewContent({
           )}
         </div>
       </div>
-      <div
-        data-slot="preview-footer"
-        data-continues={continues ? '' : undefined}
-        className={cn(
-          'relative z-10 grid shrink-0 gap-3 border-t border-line bg-well-850 frame-px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-[box-shadow,border-color] data-continues:border-ink-ghost data-continues:elevation-edge-up light:data-continues:border-line-bright md:flex md:justify-end md:frame-px-8 md:pt-4 md:pb-[calc(1rem+env(safe-area-inset-bottom))]',
-          action === undefined ? 'grid-cols-1' : 'grid-cols-2',
-        )}
-      >
-        <Link
-          {...preview.open}
-          aria-label={openName(preview)}
-          className={cn(
-            actionButtonVariants({ size: 'form', variant: 'formOutline' }),
-            FOOTER_BUTTON,
-          )}
-        >
-          Open
-        </Link>
-        {action !== undefined && (
-          <ActionButton
-            size="form"
-            variant="action"
-            aria-label={action.name}
-            aria-disabled={action.disabled === true ? true : undefined}
-            onClick={(event) => {
-              if (action.disabled === true) {
-                return;
-              }
-              if (action.keepsOpen !== true) {
-                onClose();
-              }
-              action.onAction(null, event.currentTarget);
-            }}
-            className={FOOTER_BUTTON}
-          >
-            {action.label}
-          </ActionButton>
-        )}
-      </div>
+      {renderFooter?.(continues)}
     </>
   );
 }
@@ -787,11 +828,14 @@ function PreviewBody({
   bodyRef,
   pinned,
   overflows,
+  compact,
   children,
 }: {
   bodyRef: RefObject<HTMLDivElement | null>;
   pinned: boolean;
   overflows: boolean;
+  /** The inspector's insets: 16 at the sides and top, 20 below. */
+  compact: boolean;
   children: ReactNode;
 }) {
   return (
@@ -800,7 +844,8 @@ function PreviewBody({
       data-slot="preview-body"
       {...(overflows ? { 'aria-label': 'Details', role: 'region', tabIndex: 0 } : {})}
       className={cn(
-        'frame-px-5 pt-6 pb-8 outline-none [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent md:frame-px-8 md:pt-8 md:pb-10',
+        'outline-none [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent',
+        compact ? 'px-4 pt-4 pb-5' : 'frame-px-5 pt-6 pb-8 md:frame-px-8 md:pt-8 md:pb-10',
         pinned ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : 'shrink-0',
       )}
     >

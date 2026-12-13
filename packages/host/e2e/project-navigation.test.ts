@@ -84,7 +84,9 @@ test('Tasks, a task, its phase, and Back keep one coherent selection', async ({
   await expect(page.getByRole('tablist')).toHaveCount(0);
   await expect.poll(() => marks(sidebar)).toStrictEqual(['Tasks: page']);
 
-  await page.getByRole('link', { name: `Open ${task}` }).click();
+  // A press on the row's ID inspects the task; the inspector's Open task leads to its page.
+  await page.getByRole('link', { exact: true, name: `Open ${task}` }).click();
+  await page.getByRole('link', { exact: true, name: `Open task ${task}` }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Wire up the welcome carousel' }),
   ).toBeVisible();

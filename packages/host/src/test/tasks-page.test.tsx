@@ -504,9 +504,9 @@ describe('tasksPage Sort (MMR-724)', () => {
   });
 });
 
-/** One group's rows, each its cells' text in order, as read (hidden names left out). */
-const rowsIn = (heading: string) =>
-  within(within(screen.getByRole('region', { name: heading })).getByRole('list'))
+/** The desktop table's rows, each its cells' text in order, as read (hidden names left out). */
+const tableRows = () =>
+  within(document.querySelector('[data-slot="feed-table"]') as HTMLElement)
     .getAllByRole('listitem')
     .map((row) => {
       const read = row.cloneNode(true) as HTMLElement;
@@ -516,32 +516,60 @@ const rowsIn = (heading: string) =>
       return read.textContent;
     });
 
-describe('tasksPage desktop table (ADR 0050, MMR-971 refinement)', () => {
+/** The row whose title button is named `title`. */
+const rowOf = (title: string) =>
+  screen.getByRole('button', { name: title }).closest('li') as HTMLElement;
+
+/** The desktop inspector, a non-modal region named by its task. */
+const inspector = (title: string) => screen.findByRole('complementary', { name: title });
+
+/** Serve each task's record reads (the node and its notes), by ID, from `rows`, held until its ID is released. */
+function holdRecordReads() {
+  const held = new Map<string, PromiseWithResolvers<void>>();
+  const gate = (id: string) => {
+    const known = held.get(id) ?? Promise.withResolvers<void>();
+    held.set(id, known);
+    return known;
+  };
+  vi.mocked(getNode).mockImplementation(async ({ data }) => {
+    const node = rows.find((row) => row.id === data.id);
+    if (node === undefined) {
+      return Promise.withResolvers<never>().promise;
+    }
+    await gate(data.id).promise;
+    return { ...node, annotations: [], summary: `Summary of ${node.id}` };
+  });
+  return (id: string) => {
+    gate(id).resolve();
+  };
+}
+
+describe('tasksPage desktop table and inspector (ADR 0050, MMR-971 and MMR-972 refinements)', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.mocked(getNode).mockReset();
   });
 
-  it('lists each status group as aligned rows under one caption row, with no cards', async () => {
+  it('lists live tasks as one table in status order with captions once, and keeps the finished folds', async () => {
     stubViewport('desktop');
     mockApi();
     await renderTasks();
     await screen.findByText('Doctor the wire');
-    expect(groupHeadings()).toStrictEqual(['Under review 1', 'Ready 2', 'Finished 2']);
+    // One table, no status headings over its rows: the Status column says it.
+    expect(groupHeadings()).toStrictEqual(['Finished 2']);
+    expect(document.querySelectorAll('[data-slot="feed-table"]')).toHaveLength(1);
     expect(document.querySelectorAll('[data-slot="feed-card"]')).toHaveLength(0);
-    // The captions name the columns once; each row names its own cells.
     const captions = document.querySelectorAll('[data-slot="feed-table-captions"]');
     expect(captions).toHaveLength(1);
     expect(captions[0]).toHaveAttribute('aria-hidden', 'true');
     expect(captions[0]?.textContent).toBe('IDTaskParentStatusUpdated');
-    expect(titlesIn('Ready 2')).toStrictEqual(['Hoist the lookup', 'Doctor the wire']);
-    expect(rowsIn('Ready 2')[1]).toMatch(
-      /^MMR-10Doctor the wireParent Wire hardeningReadyUpdated \S+$/u,
-    );
-    // The ID and the parent are real links that act on their own.
-    const row = screen
-      .getByRole('button', { name: 'Doctor the wire' })
-      .closest('li') as HTMLElement;
+    // Status order first (Under review before Ready), the sort within it (most recent first).
+    const read = tableRows();
+    expect(read).toHaveLength(3);
+    expect(read[0]).toMatch(/^MMR-11Review the cutover/u);
+    expect(read[1]).toMatch(/^NRN-4Hoist the lookup/u);
+    expect(read[2]).toMatch(/^MMR-10Doctor the wireParent Wire hardeningReadyUpdated \S+$/u);
+    const row = rowOf('Doctor the wire');
     expect(within(row).getByRole('link', { name: 'Open MMR-10' })).toHaveAttribute(
       'href',
       '/p/MMR/10',
@@ -550,41 +578,172 @@ describe('tasksPage desktop table (ADR 0050, MMR-971 refinement)', () => {
       'href',
       '/p/MMR/1',
     );
-    // Finished work keeps its day folds.
     expect(screen.getByRole('region', { name: 'Finished 2' })).toBeVisible();
   });
 
-  it('a row opens the existing preview and holds the selected marker while it is open', async () => {
+  it('a row inspects its task beside the list without a dialog, and another row switches it in place', async () => {
     stubViewport('desktop');
     mockApi();
-    vi.mocked(getNode).mockImplementation(async ({ data }) => {
-      const node = rows.find((row) => row.id === data.id);
-      return node === undefined
-        ? Promise.withResolvers<never>().promise
-        : { ...node, annotations: [] };
-    });
+    const release = holdRecordReads();
     await renderTasks();
     const user = userEvent.setup();
     const target = await screen.findByRole('button', { name: 'Review the cutover' });
     expect(target).toHaveAccessibleDescription(/^MMR-11 Under review$/u);
-    const row = target.closest('li') as HTMLElement;
-    expect(row).not.toHaveAttribute('data-selected');
     await user.click(target);
-    const preview = await screen.findByRole('dialog', { name: 'Review the cutover' });
-    expect(row).toHaveAttribute('data-selected');
+    const panel = await inspector('Review the cutover');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Non-modal: nothing on the page goes inert, and focus stays on the row.
+    expect(document.querySelector('[inert]')).toBeNull();
+    expect(target).toHaveFocus();
+    expect(rowOf('Review the cutover')).toHaveAttribute('data-selected');
     expect(target).toHaveAttribute('aria-expanded', 'true');
-    expect(within(preview).getByRole('link', { name: 'Open MMR-11' })).toHaveAttribute(
+    expect(within(panel).getByRole('link', { name: 'Open task MMR-11' })).toHaveAttribute(
       'href',
       '/p/MMR/11',
     );
-    await user.keyboard('{Escape}');
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).toBeNull();
-    });
-    expect(row).not.toHaveAttribute('data-selected');
+    expect(within(panel).getByText('In Storage cutover')).toBeDefined();
+    expect(within(panel).getByRole('status')).toHaveTextContent('Loading this task’s details.');
+    release('MMR-11');
+    await within(panel).findByText('Summary of MMR-11');
+
+    await user.click(screen.getByRole('button', { name: 'Doctor the wire' }));
+    await inspector('Doctor the wire');
+    expect(screen.queryByRole('complementary', { name: 'Review the cutover' })).toBeNull();
+    expect(rowOf('Review the cutover')).not.toHaveAttribute('data-selected');
+    expect(rowOf('Doctor the wire')).toHaveAttribute('data-selected');
   });
 
-  it('puts the search in one compact toolbar with the chips, while a phone keeps its own row', async () => {
+  it('only the last selection shows when record reads return out of order', async () => {
+    stubViewport('desktop');
+    mockApi();
+    const release = holdRecordReads();
+    await renderTasks();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Review the cutover' }));
+    await user.click(screen.getByRole('button', { name: 'Hoist the lookup' }));
+    await user.click(screen.getByRole('button', { name: 'Doctor the wire' }));
+    const panel = await inspector('Doctor the wire');
+    release('MMR-10');
+    await within(panel).findByText('Summary of MMR-10');
+    release('MMR-11');
+    release('NRN-4');
+    // Each selection read its node and its notes.
+    await waitFor(() => {
+      expect(vi.mocked(getNode).mock.calls.length).toBeGreaterThanOrEqual(6);
+    });
+    expect(screen.getAllByRole('complementary')).toHaveLength(1);
+    expect(within(panel).queryByText(/Summary of (MMR-11|NRN-4)/u)).toBeNull();
+    expect(within(panel).getByRole('heading', { name: 'Doctor the wire' })).toBeDefined();
+  });
+
+  it('Escape and Close put the inspector away, keep the selection, and return focus to its row', async () => {
+    stubViewport('desktop');
+    mockApi();
+    holdRecordReads();
+    const router = await renderTasks('/p/MMR/tasks?q=the&sort=oldest');
+    const user = userEvent.setup();
+    const target = await screen.findByRole('button', { name: 'Doctor the wire' });
+    await user.click(target);
+    const panel = await inspector('Doctor the wire');
+    await user.click(within(panel).getByRole('button', { name: 'Close inspector' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('complementary')).toBeNull();
+    });
+    expect(target).toHaveFocus();
+    expect(rowOf('Doctor the wire')).toHaveAttribute('data-selected');
+    expect(target).toHaveAttribute('aria-current', 'true');
+    expect(target).toHaveAttribute('aria-expanded', 'false');
+    expect(search(router)).toEqual({ q: 'the', sort: 'oldest' });
+
+    // The toggle shows the same task again; Escape from inside the panel closes it.
+    const toggle = screen.getByRole('button', { name: 'Inspector' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await user.click(toggle);
+    const again = await inspector('Doctor the wire');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    within(again).getByRole('link', { name: 'Open task MMR-10' }).focus();
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('complementary')).toBeNull();
+    });
+    expect(target).toHaveFocus();
+    expect(rowOf('Doctor the wire')).toHaveAttribute('data-selected');
+  });
+
+  it('the toggle inspects the first task when nothing is selected, and hides the inspector again', async () => {
+    stubViewport('desktop');
+    mockApi();
+    holdRecordReads();
+    await renderTasks();
+    const user = userEvent.setup();
+    await screen.findByText('Doctor the wire');
+    const toggle = screen.getByRole('button', { name: 'Inspector' });
+    await user.click(toggle);
+    await inspector('Review the cutover');
+    expect(rowOf('Review the cutover')).toHaveAttribute('data-selected');
+    await user.click(toggle);
+    await waitFor(() => {
+      expect(screen.queryByRole('complementary')).toBeNull();
+    });
+    expect(rowOf('Review the cutover')).toHaveAttribute('data-selected');
+  });
+
+  it('a plain click on the ID inspects; a modified click leaves it to the link', async () => {
+    stubViewport('desktop');
+    mockApi();
+    holdRecordReads();
+    const router = await renderTasks();
+    const user = userEvent.setup();
+    const id = await screen.findByRole('link', { name: 'Open MMR-10' });
+    // Check that the app leaves the click to the browser before stopping jsdom's navigation.
+    let leftToBrowser = false;
+    const cancelNavigation = (event: MouseEvent) => {
+      leftToBrowser = !event.defaultPrevented;
+      event.preventDefault();
+    };
+    await user.keyboard('{Control>}');
+    globalThis.addEventListener('click', cancelNavigation);
+    try {
+      await user.click(id);
+    } finally {
+      globalThis.removeEventListener('click', cancelNavigation);
+    }
+    await user.keyboard('{/Control}');
+    expect(leftToBrowser).toBe(true);
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(router.state.location.pathname).toBe('/p/MMR/tasks');
+    await user.click(id);
+    await inspector('Doctor the wire');
+    expect(router.state.location.pathname).toBe('/p/MMR/tasks');
+    // The parent is its own link: it navigates and does not inspect.
+    await user.click(
+      within(rowOf('Review the cutover')).getByRole('link', { name: 'Storage cutover' }),
+    );
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/p/MMR/1');
+    });
+  });
+
+  it('the Sort control offers the list’s sorts and applies one at once', async () => {
+    stubViewport('desktop');
+    mockApi();
+    const router = await renderTasks();
+    const user = userEvent.setup();
+    await screen.findByText('Doctor the wire');
+    await user.click(screen.getByRole('button', { name: 'Sort: Recent' }));
+    const oldest = await screen.findByRole('menuitemradio', { name: 'Oldest' });
+    expect(screen.getByRole('menuitemradio', { name: 'Recent' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await user.click(oldest);
+    await waitFor(() => {
+      expect(search(router)).toEqual({ sort: 'oldest' });
+    });
+    expect(tableRows()[1]).toMatch(/^MMR-10Doctor the wire/u);
+  });
+
+  it('puts the search, chips, Sort and the inspector toggle in one toolbar, while a phone keeps its own rows', async () => {
     const resize = stubViewport('desktop');
     serveBrowse({ tasks: rows });
     await renderTasks('/p/MMR/tasks?show=in-flight');
@@ -594,20 +753,28 @@ describe('tasksPage desktop table (ADR 0050, MMR-971 refinement)', () => {
     expect(within(toolbar).getByRole('searchbox', { name: 'Search tasks' })).toBeDefined();
     expect(within(toolbar).getByRole('button', { name: 'Remove In flight' })).toBeDefined();
     expect(within(toolbar).getByRole('button', { name: /^Filter/ })).toBeDefined();
+    expect(within(toolbar).getByRole('button', { name: /^Sort/ })).toBeDefined();
+    expect(within(toolbar).getByRole('button', { name: 'Inspector' })).toBeDefined();
 
     resize('phone');
     expect(document.querySelector('[data-slot="list-toolbar"]')).toBeNull();
     expect(document.querySelector('[data-slot="feed-table"]')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Inspector' })).toBeNull();
     expect(screen.getByRole('searchbox', { name: 'Search tasks' })).toBeDefined();
   });
 
-  it('a phone keeps the card stack and never draws the table', async () => {
+  it('a phone keeps the card stack, its status groups and the preview sheet', async () => {
     stubViewport('phone');
     mockApi();
+    holdRecordReads();
     await renderTasks();
     await screen.findByText('Doctor the wire');
     expect(document.querySelector('[data-slot="feed-table"]')).toBeNull();
     expect(document.querySelectorAll('[data-slot="feed-card"]')).toHaveLength(3);
+    expect(groupHeadings()).toStrictEqual(['Under review 1', 'Ready 2', 'Finished 2']);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Doctor the wire' }));
+    await expect(screen.findByRole('dialog', { name: 'Doctor the wire' })).resolves.toBeDefined();
+    expect(screen.queryByRole('complementary')).toBeNull();
   });
 
   it('a task without a parent leaves its parent cell empty, and the empty list draws no table', async () => {
@@ -617,7 +784,7 @@ describe('tasksPage desktop table (ADR 0050, MMR-971 refinement)', () => {
     });
     await renderTasks();
     await screen.findByText('Loose task');
-    expect(rowsIn('Ready 1')[0]).toMatch(/^MMR-50Loose taskReadyUpdated \S+$/u);
+    expect(tableRows()[0]).toMatch(/^MMR-50Loose taskReadyUpdated \S+$/u);
 
     serveBrowse();
     await userEvent.setup().type(screen.getByRole('searchbox', { name: 'Search tasks' }), 'zzz');

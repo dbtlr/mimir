@@ -25,9 +25,15 @@ import { ShowMoreButton } from './feed/show-more';
  * search or chips the list starts 24 below the count line.
  *
  * `toolbar` is the desktop Tasks table's compact toolbar (ADR 0050, MMR-971
- * refinement): the search and the chips share one row 8 below the count
- * line, the search growing from 288 to 576 beside them and wrapping the chips under
- * it when they run out of room, and the first group 16 below.
+ * and MMR-972 refinements): the search, `filter`, the removable chips and
+ * `toolbarEnd` share one 36 row 8 below the count line, and the list starts
+ * 16 below. The search grows from 288 to 576 and never gives way past its
+ * whole prompt; the chips scroll sideways in their own strip, on their own
+ * row below 62.5rem of list. Every choice keys on the list's width, so
+ * opening the inspector preserves the toolbar's height.
+ * With a toolbar the page is the desktop Tasks workspace (`styles.css`):
+ * `inspector` sits beside the toolbar and the list from 44.5rem of list, and
+ * over the list's right edge below that. Under 40rem the toolbar stays above it.
  */
 export function ListPage({
   label,
@@ -36,6 +42,9 @@ export function ListPage({
   search,
   chips,
   toolbar = false,
+  filter,
+  toolbarEnd,
+  inspector,
   children,
 }: {
   /** The list's accessible name ("Tasks"). */
@@ -50,21 +59,24 @@ export function ListPage({
   chips?: ReactNode;
   /** Set the search and chips in one compact row (desktop Tasks). */
   toolbar?: boolean;
+  /** The toolbar's Filter, whole after the search; `chips` then holds only the removable chips, absent when there are none. */
+  filter?: ReactNode;
+  /** The toolbar's trailing controls, at its right edge: desktop Tasks' Sort and inspector toggle. */
+  toolbarEnd?: ReactNode;
+  /** The desktop inspector's panel, while it shows; only with `toolbar`. */
+  inspector?: ReactNode;
   children: ReactNode;
 }) {
   const filtered = search !== undefined || chips !== undefined;
   const compact = toolbar && filtered;
+  const inspecting =
+    compact && inspector !== undefined && inspector !== null && inspector !== false;
   const chipRow = chips !== undefined && (
     // On a phone each 36 pill sits in a 44 tap area; the row pulls those 4s back, so the
     // pills keep the 8 and 32 and wrapped rows sit 8 apart, as the Filter sheet's pills do.
-    // In the toolbar the chips are its own items.
     <div
       data-slot="list-chips"
-      className={
-        compact
-          ? 'contents'
-          : '-mb-1 mt-1 flex flex-wrap items-center gap-x-2 md:mt-2 md:mb-0 md:gap-y-2'
-      }
+      className="-mb-1 mt-1 flex flex-wrap items-center gap-x-2 md:mt-2 md:mb-0 md:gap-y-2"
     >
       {chips}
     </div>
@@ -86,26 +98,39 @@ export function ListPage({
         {countAction}
       </div>
       {compact ? (
-        <div data-slot="list-toolbar" className="flex flex-wrap items-center gap-2">
-          {search !== undefined && (
-            <div className="max-w-xl min-w-0 flex-[1_1_18rem]">{search}</div>
-          )}
-          {chipRow}
-          {/* Takes the free room as the search does, so the search stops near half the row. */}
-          <span aria-hidden="true" className="flex-[1_0_0]" />
+        <div data-slot="list-workspace" className="feed-workspace">
+          <div
+            data-slot="list-split"
+            data-inspecting={inspecting ? '' : undefined}
+            className="feed-split"
+          >
+            <div data-slot="list-toolbar" className="feed-toolbar">
+              {search !== undefined && <div className="feed-toolbar-search">{search}</div>}
+              {filter}
+              {chips !== undefined && (
+                <div data-slot="list-chips" className="feed-toolbar-chips">
+                  {chips}
+                </div>
+              )}
+              {toolbarEnd !== undefined && <div className="feed-toolbar-end">{toolbarEnd}</div>}
+            </div>
+            <div data-slot="list-body">{children}</div>
+            {inspecting && (
+              <div data-slot="list-inspector" className="feed-inspector-slot">
+                {inspector}
+              </div>
+            )}
+          </div>
         </div>
       ) : (
         <>
           {search}
           {chipRow}
+          <div data-slot="list-body" className={filtered ? 'mt-8' : 'mt-6'}>
+            {children}
+          </div>
         </>
       )}
-      <div
-        data-slot="list-body"
-        className={cn(compact && 'mt-4', !compact && (filtered ? 'mt-8' : 'mt-6'))}
-      >
-        {children}
-      </div>
     </section>
   );
 }

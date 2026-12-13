@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useId } from 'react';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 
 import { cn } from '../../../lib/cn';
 import type { FeedLink } from './link';
@@ -25,12 +25,22 @@ export type RecordLink = { to: FeedLink; name?: string };
  * step 2B) but reads its aria-label, so the card's stretched target, which
  * the status line describes, still hears the plain ID.
  */
-export function RecordIdLink({ recordId, link }: { recordId: string; link: RecordLink }) {
+export function RecordIdLink({
+  recordId,
+  link,
+  onClick,
+}: {
+  recordId: string;
+  link: RecordLink;
+  /** A press's own handling before the link's; preventing its default keeps the link from navigating. */
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
+}) {
   const nameId = useId();
   return (
     <>
       <Link
         {...link.to}
+        onClick={onClick}
         aria-labelledby={link.name === undefined ? undefined : nameId}
         data-slot="feed-card-id"
         className="relative z-10 rounded font-mono leading-5 whitespace-nowrap underline-offset-3 outline-none group-hover/card:text-accent-foreground group-hover/card:underline group-has-focus-visible/card:text-accent-foreground group-has-focus-visible/card:underline after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent"

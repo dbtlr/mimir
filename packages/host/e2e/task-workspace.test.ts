@@ -3,12 +3,14 @@ import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
+import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
 /*
- * Desktop Tasks (ADR 0050 and its MMR-971 refinement): the list fills the
- * workspace as a table of aligned columns under a compact toolbar, with no
- * room set aside beside it. A phone keeps the card stack.
+ * Desktop Tasks (ADR 0050 and its MMR-971 and MMR-972 refinements): the list
+ * fills the workspace as one table of aligned columns under a compact
+ * toolbar, with no room set aside beside it until a row is inspected. A
+ * phone keeps the card stack.
  */
 
 test.use({ actionTimeout: 15_000 });
@@ -89,15 +91,25 @@ test('Tasks fills the workspace with its table while loading and after returning
   } finally {
     loading.resolve();
   }
-  const open = tasks.getByRole('link', { name: `Open ${task.id}` });
+  const open = tasks.getByRole('link', { exact: true, name: `Open ${task.id}` });
   await expect(open).toBeVisible();
+  // A modified press leaves the ID to its link: the record opens in a new tab and the list stays.
+  const [tab] = await Promise.all([
+    page.context().waitForEvent('page'),
+    open.click({ modifiers: ['ControlOrMeta'] }),
+  ]);
+  await expect(tab).toHaveURL(new RegExp(`/p/AUR/${task.id.split('-')[1] ?? ''}$`));
+  await tab.close();
+  await expect(tasks.getByRole('complementary')).toHaveCount(0);
   // The table takes the list's whole width: nothing is set aside for an inspector.
   await expect(table).toHaveCSS('width', '1144px');
   const loadedBox = await field.evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
   expect(loadedBox).toStrictEqual(loadingBox);
   expect(loadedBox.left).toBe(await table.evaluate((el) => el.getBoundingClientRect().left));
+  // A plain press inspects; the inspector's Open task is the record's real link.
   await open.click();
-  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await page.getByRole('link', { exact: true, name: `Open task ${task.id}` }).click();
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   await expect(page.getByRole('tablist')).toHaveCSS('width', '860px');
   const prose = page.getByText(/^A long description/);
   await expect(prose).toBeVisible();
@@ -138,12 +150,12 @@ test('the Tasks table keeps aligned columns and whole status words at 1024 and 1
   const field = page.locator('label').filter({ has: search });
   const filter = page.getByRole('button', { name: /^Filter/ });
   await expect(rows).toHaveCount(16);
-  await expect(list.getByRole('heading', { level: 2 })).toHaveText([
-    'In progress 1',
-    'Under review 1',
-    'Ready 13',
-    'Parked 1',
-  ]);
+  // One table in the status groups' order, with no headings between its rows.
+  await expect(list.getByRole('heading', { level: 2 })).toHaveCount(0);
+  await expect(list.locator('[data-slot="feed-table"]')).toHaveCount(1);
+  const statuses = await list.locator('[data-slot="feed-table-status"]').allTextContents();
+  expect(statuses.slice(0, 2)).toStrictEqual(['In progress', 'Under review']);
+  expect(statuses.at(-1)).toBe('Parked');
 
   for (const width of [1024, 1440] as const) {
     for (const scheme of ['dark', 'light'] as const) {
@@ -241,24 +253,21 @@ test('the Tasks table keeps aligned columns and whole status words at 1024 and 1
     }
   }
 
-  // Opening a row's preview marks it and moves nothing: the drawer lies over the page.
+  // Inspecting a row marks it, and Escape keeps the mark (the inspector's own checks follow below).
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.setViewportSize({ height: 900, width: 1440 });
   const before = await rowCells(list);
   const target = list.getByRole('button', { name: 'Fix crash on cold start' });
   await target.click();
-  await expect(page.getByRole('dialog', { name: 'Fix crash on cold start' })).toBeVisible();
+  await expect(list.getByRole('complementary', { name: 'Fix crash on cold start' })).toBeVisible();
   await expect(
     page.locator('[data-slot="feed-table-row"][data-selected]', { hasText: running }),
   ).toHaveCount(1);
-  expect(await rowCells(list)).toStrictEqual(before);
-  if (SHOTS !== undefined) {
-    await page.screenshot({ path: join(SHOTS, 'tasks-1440-selected.png') });
-  }
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(list.getByRole('complementary')).toHaveCount(0);
   await expect(target).toBeFocused();
-  await expect(page.locator('[data-slot="feed-table-row"][data-selected]')).toHaveCount(0);
+  await expect(page.locator('[data-slot="feed-table-row"][data-selected]')).toHaveCount(1);
+  expect(await rowCells(list)).toStrictEqual(before);
 
   // A filter change keeps the columns where they were; no match leaves no table.
   await search.fill('cold start');
@@ -282,7 +291,61 @@ test('the Tasks table keeps aligned columns and whole status words at 1024 and 1
   }
 });
 
-test('larger browser text leaves room for the task title, status and age', async ({
+/**
+ * Whether a control shows whole: inside the view and every box that clips it,
+ * and on top at its middle and both ends, so nothing (a strip's clip, the
+ * inspector) hides any of it.
+ */
+const shownWhole = (control: Locator) =>
+  control.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    let [left, top, right, bottom] = [0, 0, innerWidth, innerHeight];
+    for (let at = el.parentElement; at !== null; at = at.parentElement) {
+      const style = getComputedStyle(at);
+      if (style.overflowX !== 'visible' || style.overflowY !== 'visible') {
+        const clip = at.getBoundingClientRect();
+        [left, top] = [Math.max(left, clip.left), Math.max(top, clip.top)];
+        [right, bottom] = [Math.min(right, clip.right), Math.min(bottom, clip.bottom)];
+      }
+    }
+    const inside =
+      box.width > 0 &&
+      box.left >= left - 0.5 &&
+      box.top >= top - 0.5 &&
+      box.right <= right + 0.5 &&
+      box.bottom <= bottom + 0.5;
+    const middle = box.top + box.height / 2;
+    const inset = Math.min(box.height / 2, box.width / 2);
+    const onTop = [box.left + inset, box.left + box.width / 2, box.right - inset].every((x) => {
+      const hit = document.elementFromPoint(x, middle);
+      return hit !== null && el.contains(hit);
+    });
+    return inside && onTop;
+  });
+
+/** Whether the empty search field's prompt fits its input whole. */
+const promptWhole = (search: Locator) =>
+  search.evaluate((input) => {
+    const field = input as HTMLInputElement;
+    const style = getComputedStyle(field);
+    const context = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const room =
+      field.clientWidth -
+      Number.parseFloat(style.paddingLeft) -
+      Number.parseFloat(style.paddingRight);
+    return field.value === '' && context.measureText(field.placeholder).width <= room + 0.5;
+  });
+
+/** The desktop toolbar's controls, each of which must show whole: the search, Filter, Sort and the toggle. */
+const toolbarControls = (page: Page) => [
+  page.getByRole('searchbox', { name: 'Search tasks' }),
+  page.getByRole('button', { name: /^Filter/ }),
+  page.getByRole('button', { name: /^Sort/ }),
+  page.getByRole('button', { exact: true, name: 'Inspector' }),
+];
+
+test('larger browser text keeps every column, the whole toolbar and a usable inspector at 1024 and 1440', async ({
   page,
   pwaFixture: fixture,
 }) => {
@@ -293,28 +356,645 @@ test('larger browser text leaves room for the task title, status and age', async
   await fixture.move('submit', task.id);
 
   const cdp = await page.context().newCDPSession(page);
-  for (const standard of [24, 32]) {
-    await cdp.send('Page.setFontSizes', { fontSizes: { standard } });
-    for (const width of [1024, 1440]) {
-      await page.setViewportSize({ height: 900, width });
-      await page.goto(`${fixture.origin}/p/TXT/tasks`);
-      const list = page.getByRole('region', { name: 'Tasks' });
-      const title = list.getByRole('button', { name: 'Read more' });
-      await expect(title).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
-      const row = list.locator('[data-slot="feed-table-row"]');
-      const bounds = await edges(row);
-      for (const cell of [
-        title,
-        row.getByText('Under review'),
-        row.locator('[data-slot="feed-table-age"]'),
-      ]) {
-        const box = await edges(cell);
-        expect(box.left).toBeGreaterThanOrEqual(bounds.left);
-        expect(box.right).toBeLessThanOrEqual(bounds.right);
-        expect(await cell.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await cdp.send('Page.enable');
+  try {
+    for (const standard of [24, 32]) {
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard } });
+      for (const width of [1024, 1440]) {
+        const at = `at ${String(width)}px, ${String(standard)}px text`;
+        await page.setViewportSize({ height: 900, width });
+        // A preset adds a removable chip, which must not crowd Filter.
+        await page.goto(`${fixture.origin}/p/TXT/tasks?show=in-flight`);
+        await expect(page.locator('html'), at).toHaveCSS('font-size', `${String(standard)}px`);
+        const list = page.getByRole('region', { name: 'Tasks' });
+        const title = list.getByRole('button', { name: 'Read more' });
+        await expect(title, at).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const row = list.locator('[data-slot="feed-table-row"]', { hasText: 'Read more' });
+        const bounds = await edges(row);
+        for (const cell of [
+          row.locator('[data-slot="feed-table-id"]'),
+          title,
+          row.getByText('Under review'),
+          row.locator('[data-slot="feed-table-parent"] a'),
+          row.locator('[data-slot="feed-table-age"]'),
+        ]) {
+          await expect(cell, at).toBeVisible();
+          const box = await edges(cell);
+          expect(box.left, at).toBeGreaterThanOrEqual(bounds.left);
+          expect(box.right, at).toBeLessThanOrEqual(bounds.right);
+          expect(await cell.evaluate((el) => el.scrollWidth <= el.clientWidth), at).toBe(true);
+        }
+        expect(await sideways(page), at).toBe(0);
+        const toolbar = page.locator('[data-slot="list-toolbar"]');
+        const closedToolbar = await boxOf(toolbar);
+        for (const control of toolbarControls(page)) {
+          expect(await shownWhole(control), `${at}: ${String(control)}`).toBe(true);
+        }
+        expect(await promptWhole(page.getByRole('searchbox', { name: 'Search tasks' })), at).toBe(
+          true,
+        );
+
+        // Inspecting keeps the rows, the toolbar and its controls whole, and the panel usable.
+        const closed = await anchors(list);
+        await title.click();
+        const panel = list.getByRole('complementary', { name: 'Read more' });
+        await expect(panel, at).toBeVisible();
+        if (SHOTS !== undefined) {
+          await page.screenshot({
+            path: join(SHOTS, `inspect-${String(width)}-text-${String(standard)}.png`),
+          });
+        }
+        expect(await anchors(list), at).toStrictEqual(closed);
+        const openToolbar = await boxOf(toolbar);
+        const panelBox = await boxOf(panel);
+        expect(openToolbar, at).toMatchObject({
+          height: closedToolbar.height,
+          left: closedToolbar.left,
+          top: closedToolbar.top,
+        });
+        if (closedToolbar.width >= 40 * standard) {
+          expect(panelBox.top, at).toBe(openToolbar.top);
+          expect(panelBox.left - openToolbar.right, at).toBeCloseTo(standard, 0);
+        } else {
+          expect(openToolbar.width, at).toBe(closedToolbar.width);
+          expect(panelBox.top, at).toBeGreaterThanOrEqual(openToolbar.bottom);
+        }
+        for (const control of [
+          ...toolbarControls(page),
+          panel.getByRole('link', { name: /^Open task / }),
+          panel.getByRole('button', { name: 'Close inspector' }),
+        ]) {
+          expect(await shownWhole(control), `${at}: ${String(control)}`).toBe(true);
+        }
+        expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth), at).toBe(true);
+        expect(await sideways(page), at).toBe(0);
+        await panel.getByRole('button', { name: 'Close inspector' }).click();
+        await expect(panel, at).toHaveCount(0);
+        expect(await anchors(list), at).toStrictEqual(closed);
       }
-      expect(await sideways(page)).toBe(0);
+    }
+  } finally {
+    await cdp.send('Page.setFontSizes', { fontSizes: { fixed: 13, standard: 16 } });
+  }
+});
+
+/** What must not move while a row is inspected: each row's top and height, and its ID's and title's starts. */
+type Anchor = { top: number; height: number; id: number; title: number };
+
+/** Every table row's anchors, top to bottom. */
+const anchors = (list: Locator): Promise<Anchor[]> =>
+  list.locator('[data-slot="feed-table-row"]').evaluateAll((rows) =>
+    rows.map((row) => {
+      const box = row.getBoundingClientRect();
+      const left = (slot: string) =>
+        (row.querySelector(`[data-slot="${slot}"]`) as HTMLElement).getBoundingClientRect().left;
+      return {
+        height: box.height,
+        id: left('feed-card-id'),
+        title: left('feed-table-target'),
+        top: box.top,
+      };
+    }),
+  );
+
+/** A box as plain numbers. */
+const boxOf = (target: Locator) =>
+  target.evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
+
+/** The project sidebar's box, which inspecting never moves. */
+const sidebarBox = (page: Page) => boxOf(page.getByRole('navigation').first());
+
+/** Seed a project with an initiative of tasks long enough to scroll, one of each status the table shows. */
+async function seedLongList(fixture: PwaFixture, key: string) {
+  await fixture.create({ key, name: 'Inspector', type: 'project' });
+  const parent = await fixture.create({
+    parent: key,
+    title: 'Push Notifications',
+    type: 'initiative',
+  });
+  const make = async (title: string, description?: string) =>
+    (
+      await fixture.create({
+        parent: parent.id,
+        title,
+        type: 'task',
+        ...(description === undefined ? {} : { description }),
+      })
+    ).id;
+  const running = await make('Silent push delivery receipts', 'About the receipts.');
+  const reviewed = await make(
+    'Guard the upload session across screen rotation, reconnect and a backgrounded app on every device',
+    'About the upload session.',
+  );
+  const ids: string[] = [];
+  for (let n = 1; n <= 22; n += 1) {
+    ids.push(await make(`Ready task ${String(n)}`, `About ready task ${String(n)}.`));
+  }
+  await make('Unrelated chore');
+  await fixture.move('start', running);
+  await fixture.move('start', reviewed);
+  await fixture.move('submit', reviewed);
+  return { ids, parent: parent.id, reviewed, running };
+}
+
+test('inspecting rows keeps the sidebar, every row and its ID and title in place at 1024 and 1440 in both themes, and closing restores the list', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const { parent } = await seedLongList(fixture, 'INA');
+  await page.setViewportSize({ height: 800, width: 1440 });
+  // A filtered list: the container chip and a search, so the toolbar carries chips.
+  await page.goto(`${fixture.origin}/p/INA/tasks?in=${parent}&q=e`);
+  const list = page.getByRole('region', { name: 'Tasks' });
+  const rows = list.locator('[data-slot="feed-table-row"]');
+  await expect(rows).toHaveCount(25);
+  await expect(page.getByRole('button', { name: 'Remove In Push Notifications' })).toBeVisible();
+  const scroller = page.getByTestId('record-scroll');
+  const toolbar = page.locator('[data-slot="list-toolbar"]');
+  const url = page.url();
+
+  for (const width of [1024, 1440] as const) {
+    for (const scheme of ['dark', 'light'] as const) {
+      const at = `at ${String(width)}px, ${scheme}`;
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ height: 800, width });
+      await scroller.evaluate((el) => {
+        el.scrollTop = 0;
+      });
+      await scroller.evaluate((el) => {
+        el.scrollTop = 260;
+      });
+      const scrolled = await scroller.evaluate((el) => el.scrollTop);
+      expect(scrolled, at).toBe(260);
+      const closed = await anchors(list);
+      const side = await sidebarBox(page);
+      const toolbarBox = await boxOf(toolbar);
+      const tableBox = await boxOf(list.locator('[data-slot="feed-table"]'));
+      expect(tableBox.width, `${at}: the closed table takes the list's width`).toBe(
+        width - 256 - 40,
+      );
+
+      // Inspect a row, then switch rapidly, out of order, without closing, among rows in view.
+      const inView = await rows.evaluateAll((items) =>
+        items
+          .filter((row) => {
+            const box = row.getBoundingClientRect();
+            return box.top > 200 && box.bottom < innerHeight - 8;
+          })
+          .map((row) => ({
+            id: (row.querySelector('[data-slot="feed-card-id"]') as HTMLElement).textContent ?? '',
+            title:
+              (row.querySelector('[data-slot="feed-table-target"]') as HTMLElement).textContent ??
+              '',
+          })),
+      );
+      expect(inView.length, at).toBeGreaterThanOrEqual(5);
+      const picks = [inView[3], inView[0], inView[4], inView[1]] as { id: string; title: string }[];
+      for (const { id } of picks) {
+        await list.getByRole('link', { exact: true, name: `Open ${id}` }).click();
+        await expect(list.getByRole('complementary'), at).toHaveCount(1);
+        expect(await anchors(list), `${at}: ${id}`).toStrictEqual(closed);
+        expect(await sidebarBox(page), at).toStrictEqual(side);
+        expect(await scroller.evaluate((el) => el.scrollTop), at).toBe(scrolled);
+      }
+      const { id: last, title: lastTitle } = picks.at(-1) as { id: string; title: string };
+      const panel = list.getByRole('complementary', { name: lastTitle });
+      await expect(panel, at).toBeVisible();
+      await expect(panel.getByRole('heading', { level: 2 }), at).toHaveText(lastTitle);
+      await expect(rows.and(page.locator('[data-selected]')), at).toHaveCount(1);
+      await expect(rows.and(page.locator('[data-selected]')), at).toContainText(last);
+      // The toolbar keeps its row and height; the panel starts level with it and stays inside the page.
+      const open = await boxOf(toolbar);
+      expect(open.top, at).toBe(toolbarBox.top);
+      expect(open.height, at).toBe(toolbarBox.height);
+      const panelBox = await boxOf(panel);
+      expect(panelBox.top, at).toBeGreaterThanOrEqual(open.top - 1);
+      expect(panelBox.right, at).toBeLessThanOrEqual(width - 20);
+      expect(panelBox.bottom, at).toBeLessThanOrEqual(800);
+      // Split: the table and the panel sit side by side, neither under the other.
+      const narrowed = await boxOf(list.locator('[data-slot="feed-table"]'));
+      expect(narrowed.right, at).toBeLessThanOrEqual(panelBox.left);
+      expect(await sideways(page), at).toBe(0);
+      // Parent goes; at 1440 Updated stays, at 1024 it goes too; Status shows whole.
+      await expect(rows.first().locator('[data-slot="feed-table-parent"]'), at).toBeHidden();
+      await expect(rows.first().locator('[data-slot="feed-table-status"]'), at).toBeVisible();
+      if (width === 1440) {
+        await expect(rows.first().locator('[data-slot="feed-table-age"]'), at).toBeVisible();
+      } else {
+        await expect(rows.first().locator('[data-slot="feed-table-age"]'), at).toBeHidden();
+      }
+      // The long title takes two lines in the row's own height.
+      const long = list.getByRole('button', { name: /^Guard the upload session/ });
+      await long.scrollIntoViewIfNeeded();
+      await scroller.evaluate((el, top) => {
+        el.scrollTop = top;
+      }, scrolled);
+      const lines = await long.evaluate(
+        (el) =>
+          el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight),
+      );
+      expect(Math.round(lines), at).toBe(2);
+      if (SHOTS !== undefined) {
+        await page.screenshot({ path: join(SHOTS, `inspect-${String(width)}-${scheme}.png`) });
+      }
+
+      // Escape puts it away, keeps the selection, the filters and the scroll, and returns focus to the row.
+      await page.keyboard.press('Escape');
+      await expect(list.getByRole('complementary'), at).toHaveCount(0);
+      await expect(list.getByRole('button', { exact: true, name: lastTitle }), at).toBeFocused();
+      await expect(rows.and(page.locator('[data-selected]')), at).toContainText(last);
+      expect(await anchors(list), at).toStrictEqual(closed);
+      expect(await scroller.evaluate((el) => el.scrollTop), at).toBe(scrolled);
+      expect(page.url(), at).toBe(url);
+      // The toggle shows the same task again (pressed in place: a pointer press would scroll it into view); Close puts it away.
+      await page.getByRole('button', { exact: true, name: 'Inspector' }).evaluate((el) => {
+        (el as HTMLElement).click();
+      });
+      await panel.getByRole('button', { name: 'Close inspector' }).click();
+      await expect(list.getByRole('complementary'), at).toHaveCount(0);
+      await expect(list.getByRole('button', { exact: true, name: lastTitle }), at).toBeFocused();
+      expect(await anchors(list), at).toStrictEqual(closed);
+      expect(await scroller.evaluate((el) => el.scrollTop), at).toBe(scrolled);
     }
   }
+});
+
+/** Narrow the list by `reserve` px at its right edge, as a scrollbar or an inset takes it. */
+const reserveRight = (page: Page, reserve: number) =>
+  page.addStyleTag({
+    content: `[data-testid="record-scroll"] > div { padding-right: calc(1.25rem + ${String(reserve)}px) !important; }`,
+  });
+
+test('the inspector splits from 712px of list and overlays the right edge at 711, each with the toolbar whole', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const { reviewed } = await seedLongList(fixture, 'INB');
+  await page.setViewportSize({ height: 768, width: 1024 });
+  await page.goto(`${fixture.origin}/p/INB/tasks?show=in-flight&sort=oldest`);
+  const list = page.getByRole('region', { name: 'Tasks' });
+  const toolbar = page.locator('[data-slot="list-toolbar"]');
+  await expect(list.locator('[data-slot="feed-table-row"]')).toHaveCount(2);
+
+  for (const [usable, layout] of [
+    [712, 'split'],
+    [711, 'overlay'],
+  ] as const) {
+    const at = `at ${String(usable)}px of list`;
+    const style = await reserveRight(page, 728 - usable);
+    await expect(list, at).toHaveCSS('width', `${String(usable)}px`);
+    const closed = await anchors(list);
+    const toolbarBox = await boxOf(toolbar);
+    for (const control of [
+      ...toolbarControls(page),
+      page.getByRole('button', { name: 'Remove In flight' }),
+    ]) {
+      expect(await shownWhole(control), `${at}, closed: ${String(control)}`).toBe(true);
+    }
+    expect(await promptWhole(page.getByRole('searchbox', { name: 'Search tasks' })), at).toBe(true);
+    if (SHOTS !== undefined) {
+      await page.screenshot({ path: join(SHOTS, `filter-1024-${String(usable)}-preset.png`) });
+    }
+    await list.getByRole('button', { name: /^Guard the upload session/ }).click();
+    const panel = list.getByRole('complementary');
+    await expect(panel, at).toBeVisible();
+    expect(await anchors(list), at).toStrictEqual(closed);
+    const panelBox = await boxOf(panel);
+    const listBox = await boxOf(list);
+    // The toolbar keeps its place and rows, its first row 36 tall.
+    const open = await boxOf(toolbar);
+    expect([open.top, open.height], at).toStrictEqual([toolbarBox.top, toolbarBox.height]);
+    expect(panelBox.top, at).toBe(open.top);
+    await expect(page.locator('label').filter({ has: page.getByRole('searchbox') }), at).toHaveCSS(
+      'height',
+      '36px',
+    );
+    // Every toolbar control shows whole, as it did before: the whole search prompt, Filter,
+    // Sort, the toggle and the preset's chip, on its own row where the list is narrow.
+    const preset = page.getByRole('button', { name: 'Remove In flight' });
+    for (const control of [...toolbarControls(page), preset]) {
+      expect(await shownWhole(control), `${at}: ${String(control)}`).toBe(true);
+      expect((await boxOf(control)).right, at).toBeLessThanOrEqual(panelBox.left - 16);
+    }
+    expect(await promptWhole(page.getByRole('searchbox', { name: 'Search tasks' })), at).toBe(true);
+    if (layout === 'split') {
+      expect(panelBox.width, at).toBe(320);
+      expect(panelBox.right, at).toBe(listBox.right);
+      const tableBox = await boxOf(list.locator('[data-slot="feed-table"]'));
+      expect(panelBox.left - tableBox.right, at).toBe(16);
+    } else {
+      // Over the list's right edge to the page's, beside the toolbar, with no scrim: the rows
+      // beside it still take presses. However short the list, it reaches the scroller's
+      // bottom, above the version footer.
+      expect(panelBox.width, at).toBe(340);
+      expect(panelBox.right, at).toBe(listBox.right + 20);
+      const scrollerBox = await boxOf(page.getByTestId('record-scroll'));
+      expect(Math.abs(panelBox.bottom - scrollerBox.bottom), at).toBeLessThanOrEqual(1);
+      expect(
+        await page.getByTestId('record-scroll').evaluate((el) => el.scrollHeight - el.clientHeight),
+        at,
+      ).toBe(0);
+      await expect(page.locator('[data-slot="drawer-backdrop"]'), at).toHaveCount(0);
+      const titles = await list
+        .locator('[data-slot="feed-table-target"]')
+        .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().right));
+      for (const right of titles) {
+        expect(right, at).toBeLessThanOrEqual(panelBox.left - 8);
+      }
+      await expect(list.locator('[data-slot="feed-table-status"]').first(), at).toBeHidden();
+      await list.getByRole('button', { name: 'Silent push delivery receipts' }).click();
+      await expect(
+        list.getByRole('complementary', { name: 'Silent push delivery receipts' }),
+        at,
+      ).toBeVisible();
+      await expect(
+        list.locator('[data-slot="feed-table-row"][data-selected]', { hasText: 'Silent push' }),
+        at,
+      ).toHaveCount(1);
+    }
+    expect(await sideways(page), at).toBe(0);
+    if (SHOTS !== undefined) {
+      await page.screenshot({ path: join(SHOTS, `inspect-1024-${String(usable)}.png`) });
+    }
+    await page.keyboard.press('Escape');
+    await expect(panel, at).toHaveCount(0);
+    await style.evaluate((el) => {
+      (el as Element).remove();
+    });
+  }
+  // A reviewed row has its own ID link name: a sanity check that the seeded one is listed.
+  await expect(list.getByRole('link', { exact: true, name: `Open ${reviewed}` })).toBeVisible();
+});
+
+test('the overlay reaches the bottom of the page scroller however short the list, and scrolls long content to its end', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const { parent } = await seedLongList(fixture, 'INE');
+  const longTitle = 'Write the long migration note';
+  await fixture.create({
+    description: 'A long paragraph about the migration. '.repeat(120),
+    parent,
+    title: longTitle,
+    type: 'task',
+  });
+  await page.setViewportSize({ height: 600, width: 1024 });
+  await page.goto(`${fixture.origin}/p/INE/tasks`);
+  const list = page.getByRole('region', { name: 'Tasks' });
+  const scroller = page.getByTestId('record-scroll');
+  await reserveRight(page, 728 - 711);
+  await expect(list).toHaveCSS('width', '711px');
+  const target = list.getByRole('button', { exact: true, name: longTitle });
+  await target.click();
+  const panel = list.getByRole('complementary', { name: longTitle });
+  await expect(panel.getByText(/^A long paragraph/)).toBeVisible();
+  /** Scroll the panel's body to its end; whether that end then shows above the scroller's bottom. */
+  const bodyEndShows = () =>
+    panel.evaluate((el) => {
+      const view = (
+        document.querySelector('[data-testid="record-scroll"]') as HTMLElement
+      ).getBoundingClientRect().bottom;
+      const bodies = [...el.querySelectorAll<HTMLElement>('*')].filter(
+        (box) => getComputedStyle(box).overflowY === 'auto' && box.scrollHeight > box.clientHeight,
+      );
+      return (
+        bodies.length === 1 &&
+        bodies.every((box) => {
+          box.scrollTop = box.scrollHeight;
+          const end = box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
+          return end && box.getBoundingClientRect().bottom <= view + 0.5;
+        })
+      );
+    });
+  // At rest the overlay runs from the toolbar to the scroller's bottom, above the version footer.
+  const reachesBottom = async (at: string) => {
+    const [panelBox, scrollerBox] = [await boxOf(panel), await boxOf(scroller)];
+    expect(Math.abs(panelBox.bottom - scrollerBox.bottom), at).toBeLessThanOrEqual(1);
+    expect(panelBox.top, at).toBeGreaterThanOrEqual(scrollerBox.top - 0.5);
+  };
+  await reachesBottom('at rest');
+  expect((await boxOf(panel)).top).toBe(
+    (await boxOf(list.locator('[data-slot="list-toolbar"]'))).top,
+  );
+  // Its body scrolls to the end of the note.
+  expect(await bodyEndShows()).toBe(true);
+  // At the end of a long list it sticks to the scroller's top and still reaches its bottom.
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect
+    .poll(async () => Math.round((await boxOf(panel)).top))
+    .toBe(Math.round((await boxOf(scroller)).top));
+  await reachesBottom('at the end of the list');
+  expect(await shownWhole(panel.getByRole('button', { name: 'Close inspector' }))).toBe(true);
+  expect(await bodyEndShows()).toBe(true);
+  if (SHOTS !== undefined) {
+    await page.screenshot({ path: join(SHOTS, 'inspect-1024-711-long.png') });
+  }
+});
+
+test('the toggle returns focus to the selected row without scrolling, and a phone leaves Escape to the page', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await seedLongList(fixture, 'INF');
+  await page.setViewportSize({ height: 600, width: 1024 });
+  await page.goto(`${fixture.origin}/p/INF/tasks`);
+  const list = page.getByRole('region', { name: 'Tasks' });
+  const scroller = page.getByTestId('record-scroll');
+  const target = list.getByRole('button', { exact: true, name: 'Silent push delivery receipts' });
+  await target.click();
+  const panel = list.getByRole('complementary', { name: 'Silent push delivery receipts' });
+  await expect(panel).toBeVisible();
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  // The toggle puts it away and returns focus to the selected row, which is out of view, without scrolling.
+  const scrolled = await scroller.evaluate((el) => el.scrollTop);
+  expect(await target.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThan(
+    (await boxOf(scroller)).top,
+  );
+  // Pressed from the keyboard, in place: a pointer press would scroll it into view.
+  await page.getByRole('button', { exact: true, name: 'Inspector' }).evaluate((el) => {
+    (el as HTMLElement).focus({ preventScroll: true });
+    (el as HTMLElement).click();
+  });
+  await expect(panel).toHaveCount(0);
+  await expect(target).toBeFocused();
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(scrolled);
+
+  // On a phone the hidden inspection leaves Escape alone, and comes back with the table.
+  await page.getByRole('button', { exact: true, name: 'Inspector' }).evaluate((el) => {
+    (el as HTMLElement).click();
+  });
+  await expect(panel).toBeVisible();
+  await panel.getByRole('button', { name: 'Close inspector' }).focus();
+  await page.setViewportSize({ height: 844, width: 390 });
+  await expect(list.getByRole('article').first()).toBeVisible();
+  await expect(page.getByRole('main')).toBeFocused();
+  await page.evaluate(() => {
+    const seen = globalThis as unknown as { escapePrevented?: boolean };
+    globalThis.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        seen.escapePrevented = event.defaultPrevented;
+      }
+    });
+  });
+  await scroller.focus();
+  await page.keyboard.press('Escape');
+  expect(
+    await page.evaluate(
+      () => (globalThis as unknown as { escapePrevented?: boolean }).escapePrevented,
+    ),
+  ).toBe(false);
+  await page.setViewportSize({ height: 600, width: 1024 });
+  await expect(panel).toBeVisible();
+});
+
+test('polling hands inspector focus to the toggle and keeps it there when the last task leaves', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const { running, reviewed } = await seedLongList(fixture, 'FOC');
+  await page.clock.install();
+  await page.goto(`${fixture.origin}/p/FOC/tasks?show=in-flight`);
+  const list = page.getByRole('region', { name: 'Tasks' });
+  const toggle = list.getByRole('button', { exact: true, name: 'Inspector' });
+  await list.getByRole('button', { name: 'Silent push delivery receipts' }).click();
+  const panel = list.getByRole('complementary');
+  await panel.getByRole('link', { name: /^Open task/ }).focus();
+  await fixture.move('park', running);
+  await page.clock.fastForward(10_001);
+  await expect(panel).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+  await fixture.move('done', reviewed);
+  await page.clock.fastForward(10_001);
+  await expect(toggle).toBeDisabled();
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(panel).toHaveCount(0);
+});
+
+test('a zoomed short window and 200% text keep the inspector readable beside a usable list, and a phone keeps its sheet', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const { running } = await seedLongList(fixture, 'INC');
+  // 175% zoom on a 1366 × 768 screen: 780 × 439 CSS px, no sidebar, 740 of list, so the split stays.
+  await page.setViewportSize({ height: 439, width: 780 });
+  await page.goto(`${fixture.origin}/p/INC/tasks`);
+  const list = page.getByRole('region', { name: 'Tasks' });
+  await expect(list.locator('[data-slot="feed-table-row"]').first()).toBeVisible();
+  const guard = list.getByRole('button', { name: /^Guard the upload session/ });
+  await guard.scrollIntoViewIfNeeded();
+  const closed = await anchors(list);
+  await guard.click();
+  const panel = list.getByRole('complementary');
+  await expect(panel.getByText('About the upload session.')).toBeVisible();
+  expect(await anchors(list)).toStrictEqual(closed);
+  const panelBox = await boxOf(panel);
+  expect(panelBox.width).toBe(320);
+  expect(panelBox.bottom).toBeLessThanOrEqual(439);
+  // The whole title shows, and Close and Open task stay reachable.
+  const heading = panel.getByRole('heading', { level: 2 });
+  expect(await heading.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  await expect(panel.getByRole('button', { name: 'Close inspector' })).toBeInViewport();
+  await expect(panel.getByRole('link', { name: /^Open task / })).toBeInViewport();
+  expect(await sideways(page)).toBe(0);
+  if (SHOTS !== undefined) {
+    await page.screenshot({ path: join(SHOTS, 'inspect-780x439.png') });
+  }
+  // No focus trap: Tab runs from Close out of the panel.
+  await panel.getByRole('button', { name: 'Close inspector' }).focus();
+  for (let n = 0; n < 6; n += 1) {
+    await page.keyboard.press('Tab');
+  }
+  expect(await panel.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+
+  // 200% text at 1440: the list is under 44.5rem, so the inspector overlays and the titles beside it stay readable.
+  await page.setViewportSize({ height: 900, width: 1440 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.enable');
+  await cdp.send('Page.setFontSizes', { fontSizes: { fixed: 26, standard: 32 } });
+  try {
+    await page.reload();
+    await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+    await expect(list.locator('[data-slot="feed-table-row"]').first()).toBeVisible();
+    // The closed table's own fit at this text size is MMR-971's; the ID shows whole, and inspects.
+    await list.getByRole('link', { exact: true, name: `Open ${running}` }).click();
+    const big = list.getByRole('complementary', { name: 'Silent push delivery receipts' });
+    await expect(big).toBeVisible();
+    const bigBox = await boxOf(big);
+    if (SHOTS !== undefined) {
+      await page.screenshot({ path: join(SHOTS, 'inspect-1440-text-200.png') });
+    }
+    expect(bigBox.right).toBeLessThanOrEqual(1440);
+    const titleWidths = await list
+      .locator('[data-slot="feed-table-target"]')
+      .evaluateAll((buttons) =>
+        buttons.map((b) => {
+          const box = b.getBoundingClientRect();
+          return box.right <= 1440 - 20 ? box.width : 0;
+        }),
+      );
+    expect(titleWidths.filter((width) => width < 160)).toStrictEqual([]);
+    await expect(page.getByRole('searchbox', { name: 'Search tasks' })).toBeInViewport();
+    expect(await sideways(page)).toBe(0);
+  } finally {
+    await cdp.send('Page.setFontSizes', { fontSizes: { fixed: 13, standard: 16 } });
+  }
+
+  // A phone keeps the card stack and opens the preview sheet, never the inspector.
+  await page.setViewportSize({ height: 844, width: 390 });
+  await page.reload();
+  await list.getByRole('button', { name: 'Silent push delivery receipts' }).click();
+  await expect(page.getByRole('dialog', { name: 'Silent push delivery receipts' })).toBeVisible();
+  await expect(list.getByRole('complementary')).toHaveCount(0);
+});
+
+/** Whether a server function request reads the record `id`. */
+const reads = (id: string) => (request: { url: () => string; postData: () => string | null }) =>
+  decodeURIComponent(`${request.url()} ${request.postData() ?? ''}`).includes(`"${id}"`);
+
+test('a slow, failed or out-of-order read never shows another task, and the list stays usable', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const { ids } = await seedLongList(fixture, 'IND');
+  const [first, second, third] = ids as [string, string, string];
+  await page.setViewportSize({ height: 900, width: 1440 });
+  // Hold the first task's record reads; fail the second's.
+  const held = Promise.withResolvers<void>();
+  await page.route('**/_serverFn/**', async (route) => {
+    if (reads(first)(route.request())) {
+      await held.promise;
+      await route.continue();
+    } else if (reads(second)(route.request())) {
+      await route.abort();
+    } else {
+      await route.continue();
+    }
+  });
+  await page.goto(`${fixture.origin}/p/IND/tasks`);
+  const list = page.getByRole('region', { name: 'Tasks' });
+  await list.getByRole('button', { exact: true, name: 'Ready task 1' }).click();
+  const panel = list.getByRole('complementary');
+  await expect(panel.getByRole('status')).toContainText('Loading this task’s details.');
+  await list.getByRole('button', { exact: true, name: 'Ready task 2' }).click();
+  await expect(panel.getByText('This task’s details did not load.')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(panel.getByRole('link', { exact: true, name: `Open task ${second}` })).toBeVisible();
+  await list.getByRole('button', { exact: true, name: 'Ready task 3' }).click();
+  await expect(panel.getByText('About ready task 3.')).toBeVisible();
+  // The first read lands last; the panel keeps the last selection.
+  held.resolve();
+  await page.waitForTimeout(300);
+  await expect(list.getByRole('complementary')).toHaveCount(1);
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Ready task 3');
+  await expect(panel.getByText('About ready task 1.')).toHaveCount(0);
+  await expect(panel.getByRole('link', { exact: true, name: `Open task ${third}` })).toBeVisible();
+  await expect(list.locator('[data-slot="feed-table-row"][data-selected]')).toHaveCount(1);
 });
