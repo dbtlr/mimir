@@ -1523,7 +1523,7 @@ describe('tasksPage New task scope (MMR-975)', () => {
     });
   });
 
-  it('clearing the narrowing, or switching projects, leaves no earlier scope behind', async () => {
+  it('clearing the narrowing leaves no earlier scope behind', async () => {
     serveScopes();
     const router = await renderTasks('/p/MMR/tasks?in=MMR-2');
     const user = userEvent.setup();
@@ -1534,10 +1534,22 @@ describe('tasksPage New task scope (MMR-975)', () => {
     await act(() => router.navigate({ params: { key: 'MMR' }, search: {}, to: '/p/$key/tasks' }));
     await openNewTask(user);
     expect(parentButton()).toHaveAccessibleName(/MMR-1/);
+  });
+
+  it('switching projects straight from a narrowed list leaves the earlier scope behind', async () => {
+    serveScopes();
+    const router = await renderTasks('/p/MMR/tasks?in=MMR-2');
+    const user = userEvent.setup();
+    await openNewTask(user);
+    expect(parentButton()).toHaveAccessibleName(/MMR-2/);
     await closeSheet(user);
 
     await act(() => router.navigate({ params: { key: 'NRN' }, search: {}, to: '/p/$key/tasks' }));
     await openNewTask(user);
     expect(parentButton()).toHaveAccessibleName(/NRN-1/);
+    await createTitled(user, 'Lookup cache');
+    await waitFor(() => {
+      expect(create).toHaveBeenCalledWith(taskUnder('NRN-1'));
+    });
   });
 });
