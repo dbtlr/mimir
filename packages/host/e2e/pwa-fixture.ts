@@ -248,6 +248,12 @@ export class PwaFixture {
     return promoted.spawnedId;
   }
 
+  /** Freeze a document on the host as an artifact, and answer its id. */
+  async attach(input: EngineInput<'attach'>): Promise<{ id: string }> {
+    const attached = await this.engine().attach(input);
+    return { id: attached.id };
+  }
+
   /** Move a task through one verb on the host's Engine, so a list holds more than one status. */
   async move(verb: 'start' | 'submit' | 'park' | 'done', id: string): Promise<void> {
     await this.engine()[verb]({ id });

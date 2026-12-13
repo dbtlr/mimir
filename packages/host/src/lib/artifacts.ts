@@ -1,3 +1,7 @@
+import type { EngineTree, NodeRef } from '@mimir/contract';
+
+import { subtreeOf } from './ancestry';
+
 /**
  * An artifact's kind (MMR-229, MMR-725): a read-side convention over its tags,
  * not a wire field (ADR 0005 grouping-by-tags). A `kind:` tag names it first;
@@ -72,4 +76,37 @@ export function kindTagOptions(
     }
   }
   return [...tagByKind].map(([kind, tag]) => ({ label: kindName(kind), tag }));
+}
+
+/** The number after an id's hyphen: `MMR-417` → 417. */
+const seqOf = (id: string): number => Number(id.slice(id.indexOf('-') + 1));
+
+/**
+ * The records an artifact is attached to, in id-number order (the wire sorts
+ * them as text, putting MMR-10 before MMR-9), each with the title and status
+ * the project tree adds when it can place the record; one it cannot (a seed,
+ * or a record of another project) keeps its bare id.
+ */
+export function attachedRefs(ids: readonly string[], tree: EngineTree | undefined): NodeRef[] {
+  return ids
+    .toSorted((a, b) => seqOf(a) - seqOf(b))
+    .map((id) => {
+      const node = tree === undefined ? undefined : subtreeOf(tree, id);
+      return node === undefined ? { id } : { id, status: node.status, title: node.title };
+    });
+}
+
+/** How many records a wide Artifacts row names before "and N more" (MMR-979). */
+const ON_NAMED = 2;
+
+/**
+ * The records a wide Artifacts row names in its On column (MMR-979): every
+ * record when there are at most three, else the first two and how many more,
+ * so "and 1 more" never stands where the record itself fits.
+ */
+export function onColumn<T>(records: readonly T[]): { named: T[]; more: number } {
+  if (records.length <= ON_NAMED + 1) {
+    return { more: 0, named: [...records] };
+  }
+  return { more: records.length - ON_NAMED, named: records.slice(0, ON_NAMED) };
 }

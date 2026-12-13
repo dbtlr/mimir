@@ -264,6 +264,15 @@ export function ExternalIcon({ className }: IconProps) {
   );
 }
 
+/** A download: an arrow down onto a tray (an artifact's Download .md, MMR-979). */
+export function DownloadIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 4v11m-5-5 5 5 5-5M5 19.5h14" />
+    </Icon>
+  );
+}
+
 /*
  * Key glyphs for a key hint (the jump palette's footer), drawn on the same
  * grid rather than taken from the system font, so they match its weight.

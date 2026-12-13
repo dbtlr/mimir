@@ -39,7 +39,7 @@ export const UNREAD_TITLE = 'Didn’t load';
 const PLACEHOLDER = { missing: MISSING_TITLE, unread: UNREAD_TITLE } as const;
 
 /** "1 more record", "3 more records". */
-function moreLabel(count: number): string {
+export function moreLabel(count: number): string {
   return `${String(count)} more record${count === 1 ? '' : 's'}`;
 }
 
@@ -130,7 +130,7 @@ function CitationRow({ citation, layout }: { citation: Citation; layout: Citatio
  * down past the rows it shows, under a phone's pinned bar, while it holds
  * focus. Its scroll margin (the paged reader's) keeps it and its ring clear.
  */
-function useKeepInView(button: RefObject<HTMLButtonElement | null>, expanded: boolean) {
+export function useKeepInView(button: RefObject<HTMLButtonElement | null>, expanded: boolean) {
   const shown = useRef(expanded);
   useLayoutEffect(() => {
     if (shown.current === expanded) {

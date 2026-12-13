@@ -203,6 +203,11 @@ describe('artifact page header (MMR-815)', () => {
 });
 
 describe('artifact page tabs (MMR-815)', () => {
+  // Below 1024 the page keeps its tabs and More's Download .md; from 1024 it reads as one page (artifacts-desktop.test.tsx).
+  beforeEach(() => {
+    stubViewport('tablet');
+  });
+
   it('opens on Content, the whole body at the prose measure', async () => {
     serve(spec);
     await open('/p/MMR/a232');
@@ -338,6 +343,11 @@ describe('artifact page tabs (MMR-815)', () => {
 });
 
 describe('artifact page More (MMR-815)', () => {
+  // Below 1024 the page keeps its tabs and More's Download .md; from 1024 it reads as one page (artifacts-desktop.test.tsx).
+  beforeEach(() => {
+    stubViewport('tablet');
+  });
+
   it('copies the page link', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
