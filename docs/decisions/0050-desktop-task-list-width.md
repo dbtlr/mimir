@@ -290,3 +290,45 @@ desktop review placement and labels in [ADR 0013](0013-ui-embedded-spa.md)
 supersedes ADR 0019's solid New task (MMR-726) only while the inspector
 has the primary action. Phone actions and preview sheets, other feeds,
 creation defaults and queue progression are unchanged.
+
+## Refinement (2026-12-13, MMR-976) — keep or advance the selection after an action
+
+Acting from the inspector should keep the operator's place in a filtered
+list or the In review queue. **From 768px, a write from the inspector
+keeps its task selected while the task still matches. When the write
+removes the task from the list, the inspector moves to the next match.**
+A phone keeps the preview sheet, and the focus queue and other feeds are
+unchanged.
+
+- An advance follows only a successful lifecycle or hold write made from
+  the inspector: its direct actions, a transition in More, or Send back
+  once its reason dialog is confirmed. The write stays pending until the
+  list has read again, so success already shows whether the task is still
+  listed. A task that stays updates in place and keeps the selection, the
+  inspector and focus.
+- The next task comes from the list order when the action was pressed,
+  so a reorder while the write is pending cannot land on a task the
+  operator never saw beside it. The inspector selects the first row that
+  followed the task then and still matches. A row the read brings into the
+  loaded window below the task, past a Show more boundary, counts as
+  following it. Otherwise it selects the nearest row that preceded the
+  task then. When none of those rows remain, the inspector closes, and a
+  list with no task left shows its empty state.
+- Focus moves to the newly selected row's title, as ↑ and ↓ move it,
+  scrolling the list only as far as needed, and never to an action. A
+  repeated Enter therefore cannot act on the next task. When the
+  inspector closes because nothing remains, the Inspector toggle takes
+  focus, as for any other removal.
+- A failed or cancelled write keeps the task, its context and its error
+  visible, and moves nothing. If the operator selected another task while
+  the write was pending, the selection stays where they put it. A write
+  stays bound to the task that opened it, so no write reaches the next
+  task.
+- Any other removal keeps the MMR-972 rule: the inspector closes and the
+  Inspector toggle takes focus. That covers another session's change, a
+  refresh, and a write made on the full record before Back returns to
+  the list.
+
+The URL, the reads and the stored board state are unchanged. This
+supersedes the MMR-974 refinement's statement that queue progression is
+unchanged.
