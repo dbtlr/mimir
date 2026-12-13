@@ -194,6 +194,24 @@ export function FilterIcon({ className }: IconProps) {
   );
 }
 
+/** Sort: three lines shortening from the left edge, desktop Tasks' Sort control (MMR-972). */
+export function SortIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M4 6h16M4 12h11M4 18h6" />
+    </Icon>
+  );
+}
+
+/** Panel: a frame with a pane at its right, desktop Tasks' inspector toggle (MMR-972). */
+export function PanelIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M3 5h18v14H3zM15 5v14" />
+    </Icon>
+  );
+}
+
 /** Plus: a new record, the Seeds list's File a seed (MMR-725). */
 export function PlusIcon({ className }: IconProps) {
   return (

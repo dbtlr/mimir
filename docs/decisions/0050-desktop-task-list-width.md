@@ -1,6 +1,6 @@
 ---
 title: 'ADR 0050: Desktop Tasks uses the available workspace'
-description: Desktop Tasks fills the workspace as a table of tasks. Project navigation stays beside lists and records from 1024px.
+description: Desktop Tasks fills the workspace as a table of tasks, inspected beside the list. Project navigation stays beside lists and records from 1024px.
 status: accepted
 date: 2026-12-12
 ---
@@ -132,3 +132,74 @@ Tasks card grid of the MMR-720 and MMR-724 refinements in
 stay as written until the desktop exception is settled there. The modal
 preview of ADR 0019's MMR-873 refinement is unchanged until the inspector
 replaces it.
+
+## Refinement (2026-12-13, MMR-972) — inspect a task beside the list
+
+The modal preview made the list inert, so moving to the next task meant
+closing it first. **From 768px, a press on a desktop Tasks row inspects the
+task beside the list, and the list stays live.** A phone keeps the preview
+sheet.
+
+- The live tasks are one table in the status groups' order, each group in
+  the active sort, with no group headings: the Status column says the
+  group. Finished day folds, Show more and the phone's grouped cards stay.
+- A single press on a row, its title or its ID selects it and shows it in
+  the inspector; a press on another row switches it in place. Nothing goes
+  inert and focus stays where the press left it. The ID stays a real link: a
+  modified press or a key follows it. The parent link, and Open task in the
+  inspector, navigate on their own.
+- The inspector reuses the preview's content and task reads: the status and
+  plain ID with Open task and Close, the title, where the task sits, then
+  the note, updates, About and facts, read as the preview reads them. It has
+  no footer and no actions. Each selection mounts afresh, so a slow read for
+  an earlier row never shows; loading and failure show in place, and the
+  list keeps working.
+- Escape, Close or the toolbar's inspector toggle put it away and keep the
+  selection by task ID, the filters, the sort and the scroll; focus returns
+  to the selected row without scrolling the list. The toggle shows the same
+  task again, or the first row when nothing listed is selected. The selected
+  row keeps its marker while the inspector is closed. Text fields, menus
+  and dialogs keep their own Escape behavior. A phone has no inspector.
+- If a refresh removes the inspected task while focus is inside the panel,
+  the Inspector toggle takes focus. It stays focusable when the list empties,
+  but cannot open a panel until a task appears. When the layout switches
+  to phone width, focus from the disappearing panel goes to the main content.
+- **The anchors never move.** The sidebar, each row's top and height, and
+  each ID's and title's start stay put while the inspector opens, switches
+  and closes. The table's tracks and insets key on the list's width, not
+  the table's. Opening it drops Parent, then Updated (kept from 62.5rem of
+  list), and the chips. A title may take two balanced lines in the row's
+  fixed height. Below 40rem of list a row keeps its three lines and its
+  title its one line, and the cells beside the overlay hide in place.
+- **From 44.5rem (712px) of list, the inspector sits beside the table**,
+  level with the toolbar: 320px with a 16px gap, 384px with a 24px gap from
+  62.5rem. Its height is its content's, up to the bottom of the page's
+  scroller. **Below 44.5rem, it lies over the list's right edge** to the
+  page's edge with the preview drawer's edge and shadow and no scrim. It
+  starts level with the toolbar and leaves at least 23rem for the controls.
+  Below 40rem the toolbar takes the full width above the overlay. The panel
+  reaches the bottom of the page's scroller, above the version footer, even
+  on a short list. Its body scrolls to the end. It is up to 340px beside
+  the sidebar and 320px without it. At large text sizes the panel keeps
+  16rem where possible and can cover the full list. Titles stop 8px before
+  it, and Status hides. The widths are in rem, so a larger text size
+  reaches the overlay sooner.
+- The toolbar's first row is 36px: the search, Filter, the removable
+  chips, then Sort and the inspector toggle at its end. The search grows
+  from 288 to 576px and never gives way past its whole prompt, and Filter,
+  Sort and the toggle always show whole. Below 62.5rem of list the
+  removable chips take their own row under it, and a list too narrow for
+  the first row gives the search a row of its own. Each choice keys on the
+  list's width, so the inspector preserves the toolbar's height. Extra
+  chips scroll sideways in their strip. Sort
+  offers the Filter sheet's sorts as one choice that applies at once.
+- The URL, reads and stored board state are unchanged. Arrow keys, Enter,
+  double-press and restoring the list on Back are MMR-973's.
+
+This supersedes, for desktop Tasks only, the modal preview drawer of
+[ADR 0019](0019-meridian-console-design-system.md)'s MMR-873 refinement,
+this ADR's MMR-971 refinement where it opens that drawer and groups the
+table under headings, and the "nothing is reserved for an inspector" rule
+while a row is inspected. ADR 0019's pattern table lists the Inspector. The
+design guidelines stay as written until the desktop exception is settled
+there.

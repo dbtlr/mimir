@@ -20,7 +20,8 @@ import { SearchIcon } from './ui/icons';
  * edge on the page ground, full width wherever the page's cards stack, and the
  * width of the first card track even when the list is empty. `compact` is the
  * desktop Tasks table's (ADR 0050, MMR-971 refinement): 36 tall, filling the
- * slot the list page's toolbar gives it beside the chips.
+ * slot the list page's toolbar gives it beside the chips, and never narrower
+ * than its whole prompt.
  */
 export function BrowserSearch({
   value,
@@ -35,24 +36,46 @@ export function BrowserSearch({
   placeholder: string;
   compact?: boolean;
 }) {
+  const input = (className: string) => (
+    <input
+      type="search"
+      value={value}
+      onChange={(e) => {
+        onChange(e.target.value);
+      }}
+      aria-label={label}
+      placeholder={placeholder}
+      className={cn(
+        'min-w-0 bg-transparent text-[15px] leading-[22px] text-ink-bright caret-accent outline-none placeholder:text-ink-dim',
+        className,
+      )}
+    />
+  );
   const field = (
     <label
       className={cn(
-        'flex w-full min-w-0 items-center gap-2 rounded-md border border-ink-dim bg-well-950 px-3 transition-colors focus-within:border-accent',
-        compact ? 'h-9' : 'h-11',
+        'flex w-full min-w-0 items-center gap-2 rounded-md border border-ink-dim bg-well-950 transition-colors focus-within:border-accent',
+        compact ? 'h-9 px-2' : 'h-11 px-3',
       )}
     >
       <SearchIcon className="size-4 text-ink-dim [stroke-width:2] md:size-4" />
-      <input
-        type="search"
-        value={value}
-        onChange={(e) => {
-          onChange(e.target.value);
-        }}
-        aria-label={label}
-        placeholder={placeholder}
-        className="min-w-0 flex-1 bg-transparent text-[15px] leading-[22px] text-ink-bright caret-accent outline-none placeholder:text-ink-dim"
-      />
+      {compact ? (
+        // The prompt, unseen, sets the field's least width, so the toolbar never cuts it off. While
+        // the prompt shows, the input drops the room it keeps for its clear button, unseen till typing.
+        <span className="grid min-w-0 flex-1">
+          <span
+            aria-hidden="true"
+            className="invisible col-start-1 row-start-1 h-0 text-[15px] whitespace-pre"
+          >
+            {placeholder}
+          </span>
+          {input(
+            'col-start-1 row-start-1 w-full [&:placeholder-shown::-webkit-search-cancel-button]:hidden',
+          )}
+        </span>
+      ) : (
+        input('flex-1')
+      )}
     </label>
   );
   return compact ? field : <CardGrid>{field}</CardGrid>;

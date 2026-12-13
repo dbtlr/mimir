@@ -379,6 +379,287 @@ body {
   transition: filter 400ms ease;
 }
 
+/*
+ * The desktop Tasks workspace (ADR 0050, MMR-971 and MMR-972 refinements;
+ * `list-page.tsx`, `feed/table.tsx`, `feed/inspector.tsx`). Unlayered, so the
+ * table's tracks, insets and row heights here win over utilities. Every rule
+ * keys on the list's width (the `workspace` container), not the table's, so
+ * the inspector narrowing the table never moves an ID, a title or a row; it
+ * only takes Parent, then Updated, and the chips away. Widths are in rem, so a
+ * larger text size reaches the overlay sooner and keeps the list usable.
+ */
+.feed-workspace {
+  container: workspace / inline-size;
+  /* The overlay's width: 340 beside the sidebar, 320 without it (a zoomed window). */
+  --inspector-overlay: 20rem;
+  /* The overlay's least width, which it keeps by covering more of the list. */
+  --inspector-least: 16rem;
+  /* The page's gutter beside the list (`RecordColumn`): 14, then 20 from `md`, which is 48rem. */
+  --page-gutter: 0.875rem;
+}
+@media (min-width: 48rem) {
+  .feed-workspace {
+    --page-gutter: 1.25rem;
+  }
+}
+@media (min-width: 1024px) {
+  .feed-workspace {
+    --inspector-overlay: 21.25rem;
+  }
+}
+/* The toolbar above the list, and the inspector beside both or over the list. */
+.feed-split {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  row-gap: 1rem;
+}
+.feed-split > [data-slot='list-toolbar'] {
+  grid-area: 1 / 1;
+}
+.feed-split > [data-slot='list-body'] {
+  grid-area: 2 / 1;
+  min-width: 0;
+}
+.feed-inspector-slot {
+  position: relative;
+  min-width: 0;
+}
+/* The panel stays in view as the list scrolls; `inspector.tsx` fits it to the page's scroller. */
+.feed-inspector {
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100dvh - var(--top-bar-height, 0px) - 2rem);
+}
+
+/*
+ * The toolbar: the search, which never gives way past its whole prompt, then
+ * Filter, then the removable chips, with Sort and the inspector toggle at its
+ * end. Its first row is 36 tall. The chips take their own row below 62.5rem
+ * of list, so a chip or the inspector never squeezes or hides Filter, Sort or
+ * the toggle; past their room they scroll sideways in their strip. Too narrow
+ * for one row, the search takes the first row alone. Each choice keys on the
+ * list's width, so opening the inspector keeps the list at the same height.
+ */
+.feed-toolbar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+}
+.feed-toolbar-search {
+  flex: 1 4 18rem;
+  max-width: 36rem;
+}
+.feed-toolbar-chips {
+  /* Padded 4 inside its clip, so a chip's focus ring shows whole. */
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: -0.25rem;
+  padding: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.feed-toolbar-end {
+  /* Takes the free room as the search does, so the search stops near half the row. */
+  display: flex;
+  flex: 1 0 0;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+}
+@container workspace (width < 62.5rem) {
+  /* A wrapping row breaks by each item's base size, so the search's is its whole prompt. */
+  .feed-toolbar {
+    flex-wrap: wrap;
+  }
+  .feed-toolbar-search {
+    flex-basis: 0;
+  }
+  .feed-toolbar-chips {
+    order: 1;
+    flex-basis: calc(100% + 0.5rem);
+  }
+}
+@container workspace (width < 26rem) {
+  .feed-toolbar-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+
+.feed-table-tracks {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 5rem minmax(0, 1fr) 8.5rem 6.75rem 4.5rem;
+  column-gap: 0.5rem;
+  padding-inline: 0.625rem;
+}
+/* A fixed height with room for a title's two lines, so a row never grows when it wraps. */
+.feed-table-row {
+  height: 3rem;
+}
+[data-col='chips'] {
+  display: none;
+}
+@container workspace (width >= 62.5rem) {
+  .feed-table-tracks {
+    grid-template-columns: 5rem minmax(0, 1fr) minmax(10rem, 22%) 7.5rem 4.5rem;
+    column-gap: 0.75rem;
+    padding-inline: 1rem;
+  }
+  .feed-table-row {
+    height: 3.25rem;
+  }
+  [data-col='chips'] {
+    display: flex;
+  }
+}
+/* Inspecting: Parent, Updated and the chips give way, and a title may take two balanced lines. */
+[data-inspecting] .feed-table-tracks {
+  grid-template-columns: 5rem minmax(0, 1fr) 6.75rem;
+}
+[data-inspecting] :is([data-col='parent'], [data-col='age'], [data-col='chips']) {
+  display: none;
+}
+[data-inspecting] [data-slot='feed-table-target'] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  text-wrap: balance;
+}
+/* The split: 320 and 16 beside the list from 44.5rem of list, 384 and 24 from 62.5rem, where Updated stays. */
+@container workspace (width >= 44.5rem) {
+  [data-inspecting].feed-split {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    column-gap: 1rem;
+  }
+  .feed-inspector-slot {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}
+@container workspace (width >= 62.5rem) {
+  [data-inspecting].feed-split {
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    column-gap: 1.5rem;
+  }
+  [data-inspecting] .feed-table-tracks {
+    grid-template-columns: 5rem minmax(0, 1fr) 7.5rem 4.5rem;
+  }
+  [data-inspecting] [data-col='age'] {
+    display: block;
+  }
+}
+/*
+ * The overlay, below 44.5rem of list: the panel lies over the list's right
+ * edge to the page's, from the toolbar or list top to the bottom of
+ * the page's scroller, with the preview drawer's edge and shadow and no scrim.
+ * Titles stop 8 before it and Status hides whole. It leaves the list its IDs
+ * and about 9rem of title, but at a large text size keeps at least 16rem by
+ * covering more of the list, up to all of it. `inspector.tsx` sets its reach.
+ */
+@container workspace (width < 44.5rem) {
+  .feed-split {
+    --inspector-width: max(
+      min(var(--inspector-overlay), 100cqw - 14.25rem),
+      min(var(--inspector-least), 100cqw + var(--page-gutter))
+    );
+  }
+  .feed-inspector-slot {
+    position: absolute;
+    grid-area: 2 / 1;
+    top: 0;
+    right: calc(-1 * var(--page-gutter));
+    bottom: 0;
+    z-index: 20;
+    width: var(--inspector-width);
+    height: var(--inspector-reach, auto);
+    /* The slot runs past the panel to the page's end; only the panel takes presses. */
+    pointer-events: none;
+  }
+  .feed-inspector {
+    top: 0;
+    max-height: none;
+    pointer-events: auto;
+    border-width: 0 0 0 1px;
+    border-color: var(--color-ink-ghost);
+    border-radius: 0;
+    box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  }
+  [data-inspecting] .feed-table-tracks {
+    grid-template-columns: 5rem minmax(0, 1fr);
+    padding-right: calc(var(--inspector-width) - var(--page-gutter) + 0.5rem);
+  }
+  [data-inspecting] [data-col='status'] {
+    display: none;
+  }
+  :root[data-theme='light'] .feed-inspector {
+    border-color: var(--color-line-bright);
+    box-shadow: var(--shadow-panel);
+  }
+}
+/* Keep the overlay level with the toolbar while its controls fit beside it.
+ * Below 40rem the toolbar keeps the full workspace above the overlay. */
+@container workspace (40rem <= width < 44.5rem) {
+  .feed-split {
+    --inspector-width: min(var(--inspector-overlay), 100cqw - 23rem);
+  }
+  .feed-inspector-slot {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  [data-inspecting] .feed-toolbar {
+    margin-right: calc(var(--inspector-width) - var(--page-gutter) + 1rem);
+  }
+}
+/*
+ * Below 40rem of list, enlarged text leaves too little room for five columns:
+ * the captions hide, the ID and Status share the first line, the title takes
+ * the second whole and the parent and age the third. Inspecting keeps those
+ * three lines and the title's one, so no row moves; the cells beside the
+ * overlay hide without giving up their room.
+ */
+@container workspace (width < 40rem) {
+  .feed-table-tracks {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 0.5rem;
+  }
+  .feed-table-row {
+    height: auto;
+  }
+  [data-slot='feed-table-captions'] {
+    display: none;
+  }
+  [data-slot='feed-table-title'] {
+    grid-column: 1 / -1;
+  }
+  [data-slot='feed-table-status'] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  [data-inspecting] .feed-table-tracks {
+    grid-template-columns: minmax(0, 1fr) 0;
+    column-gap: 0;
+  }
+  [data-inspecting] :is([data-col='parent'], [data-col='age'], [data-col='status']) {
+    display: block;
+    visibility: hidden;
+  }
+  [data-inspecting] [data-col='parent'] {
+    display: flex;
+  }
+  [data-inspecting] [data-slot='feed-table-target'] {
+    display: block;
+    white-space: nowrap;
+  }
+}
+
 /* micro-label: the control-room caption idiom — 12/600, tracked 0.1em (MMR-718).
    Layered as a component so single-purpose utility overrides (the authoring
    type selector's mixed-case pills) can win —
