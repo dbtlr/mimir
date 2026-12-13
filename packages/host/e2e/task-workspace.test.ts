@@ -1424,6 +1424,59 @@ test('the inspector’s Stage, Mark done and Send back… reach their statuses o
   await expect(panel).toBeVisible();
 });
 
+test('a reason dialog that takes the inspected task out of the list hands focus to the toggle, and one that keeps it returns to More', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const ids = await seedReviews(fixture, 'RSN');
+  await page.setViewportSize({ height: 800, width: 1280 });
+  const list = page.getByRole('region', { name: 'Tasks' });
+  const toggle = list.getByRole('button', { exact: true, name: 'Inspector' });
+  const inspect = async (title: string) => {
+    await list.getByRole('button', { exact: true, name: title }).click();
+    return list.getByRole('complementary', { name: title });
+  };
+  const reasonFromMore = async (panel: Locator, id: string, item: string, title: RegExp) => {
+    await panel.getByRole('button', { name: `More actions for ${id}` }).click();
+    await page.getByRole('menuitem', { name: item }).click();
+    const dialog = page.getByRole('dialog', { name: title });
+    await dialog.getByRole('textbox').fill('Not needed');
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
+    return dialog;
+  };
+
+  // The default list: Park… keeps the task listed, so focus returns to More.
+  await page.goto(`${fixture.origin}/p/RSN/tasks`);
+  let panel = await inspect('Quiet hours for marketing pushes');
+  let dialog = await reasonFromMore(panel, ids.ready, 'Park for later…', /Park/);
+  await expect.poll(() => fixture.status(ids.ready)).toBe('parked');
+  await expect(dialog).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: `More actions for ${ids.ready}` })).toBeFocused();
+
+  // Abandon… takes the task off the default list: the inspector and More go with it.
+  panel = await inspect('Group notification settings by channel');
+  dialog = await reasonFromMore(panel, ids.done, 'Abandon…', /Abandon/);
+  await expect.poll(() => fixture.status(ids.done)).toBe('abandoned');
+  await expect(panel).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+
+  // A list filtered to reviews: Send back… takes the task out of it, by keyboard alone.
+  await page.goto(`${fixture.origin}/p/RSN/tasks?status=under_review`);
+  panel = await inspect('Deep link from a notification into the right conversation');
+  await panel.getByRole('button', { name: 'Send back…' }).focus();
+  await page.keyboard.press('Enter');
+  dialog = page.getByRole('dialog', { name: 'Send back' });
+  await expect(dialog.getByRole('textbox')).toBeFocused();
+  await page.keyboard.type('Open the thread itself');
+  await dialog.getByRole('button', { name: 'Confirm' }).focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => fixture.status(ids.returned)).toBe('in_progress');
+  await expect(panel).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+});
+
 test('the inspector footer keeps its two columns, spacing and edge at 1024, 1280 and 1440 in both themes as long content scrolls', async ({
   page,
   pwaFixture: fixture,

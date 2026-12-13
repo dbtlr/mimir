@@ -80,11 +80,14 @@ function useTaskActions({
   node,
   tree,
   offline: hostOffline,
+  leaveTo,
 }: {
   node: EngineNode;
   /** The board, for the edit sheet's parent choices; `read` reads it once Edit opens. */
   tree: EngineTree | undefined | 'read';
   offline: boolean;
+  /** Where a closing reason dialog sends focus once its opener and More have left with the task. */
+  leaveTo?: RefObject<HTMLElement | null>;
 }): TaskActionModel {
   const id = node.id;
   const desktop = useMediaQuery(DESKTOP);
@@ -160,7 +163,9 @@ function useTaskActions({
         onClose={() => {
           setReason((asked) => asked && { ...asked, open: false });
         }}
-        finalFocus={() => focusable(reason?.opener) ?? focusable(moreRef.current)}
+        finalFocus={() =>
+          focusable(reason?.opener) ?? focusable(moreRef.current) ?? focusable(leaveTo?.current)
+        }
         commits={[
           {
             label: 'Confirm',
@@ -293,16 +298,23 @@ export function useTaskHeaderActions(
  * form outlines, then More with its ellipsis and word. More alone takes the
  * second column. Launch in T3's form lives here, above More.
  */
-export function TaskInspectorActions({ node, offline }: { node: EngineNode; offline: boolean }) {
+export function TaskInspectorActions(props: InspectorActionsProps) {
   return (
-    <T3LaunchSettingsHost eligible={canLaunchOnT3(node)}>
-      <InspectorActions node={node} offline={offline} />
+    <T3LaunchSettingsHost eligible={canLaunchOnT3(props.node)}>
+      <InspectorActions {...props} />
     </T3LaunchSettingsHost>
   );
 }
 
-function InspectorActions({ node, offline }: { node: EngineNode; offline: boolean }) {
-  const model = useTaskActions({ node, offline, tree: 'read' });
+type InspectorActionsProps = {
+  node: EngineNode;
+  offline: boolean;
+  /** The inspector's toggle, which takes focus from a reason dialog whose task left the list. */
+  leaveTo: RefObject<HTMLElement | null>;
+};
+
+function InspectorActions({ node, offline, leaveTo }: InspectorActionsProps) {
+  const model = useTaskActions({ leaveTo, node, offline, tree: 'read' });
   return (
     <>
       {model.main.map(({ verb, label }, index) => (

@@ -2,7 +2,7 @@ import type { EngineNode, StatusSelector, TaskStatusWord } from '@mimir/contract
 import { STATUS_SELECTOR_VALUES } from '@mimir/contract';
 import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode, RefObject } from 'react';
 
 import { FINISHED_PAGE_SIZE, isFinishedSelection, tasksBrowserQuery } from '../api/browse-queries';
 import { browserTimeZone } from '../api/queries';
@@ -218,8 +218,14 @@ function inspectionContext(node: EngineNode): string | undefined {
 }
 
 /** The inspected task's actions, held by the frame's offline decision, which also reads the project. */
-function InspectedTaskActions({ node }: { node: EngineNode }) {
-  return <TaskInspectorActions node={node} offline={useFrameOffline()} />;
+function InspectedTaskActions({
+  node,
+  leaveTo,
+}: {
+  node: EngineNode;
+  leaveTo: RefObject<HTMLElement | null>;
+}) {
+  return <TaskInspectorActions node={node} offline={useFrameOffline()} leaveTo={leaveTo} />;
 }
 
 /**
@@ -593,7 +599,13 @@ function TasksList({ project }: { project: string }) {
               preview={taskInspection(inspected)}
               shownKey={inspected.id}
               toggleRef={inspection.toggleRef}
-              actions={<InspectedTaskActions key={inspected.id} node={inspected} />}
+              actions={
+                <InspectedTaskActions
+                  key={inspected.id}
+                  node={inspected}
+                  leaveTo={inspection.toggleRef}
+                />
+              }
               {...(inspectionContext(inspected) === undefined
                 ? {}
                 : { context: inspectionContext(inspected) })}
