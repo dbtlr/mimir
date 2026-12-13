@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, onTestFinished, vi } from 'vit
 import { FINISHED_PAGE_SIZE } from '../api/browse-queries';
 import { list } from '../api/fns/browse';
 import { done, getNode, returnTask, stage } from '../api/fns/nodes';
-import { create } from '../api/fns/shell';
+import { create, tree } from '../api/fns/shell';
 import { tasksRoute } from '../router';
 import { failBrowseReads, serveBrowse, serveListSelecting } from './browse-fns';
 import { engineProject, engineTree } from './engine-fixtures';
@@ -1454,6 +1454,28 @@ describe('tasksPage New task scope (MMR-975)', () => {
       });
     },
   );
+
+  it('New task opened from a direct link before the tree lands still files under the narrowed phase', async () => {
+    serveScopes();
+    const served = vi.mocked(tree).getMockImplementation();
+    const landed = Promise.withResolvers<void>();
+    vi.mocked(tree).mockImplementation(async (input) => {
+      await landed.promise;
+      return served!(input);
+    });
+    await renderTasks('/p/MMR/tasks?in=MMR-2&show=in-flight');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'New task' }));
+    await screen.findByRole('dialog');
+    landed.resolve();
+    await waitFor(() => {
+      expect(parentButton()).toHaveAccessibleName(/MMR-2/);
+    });
+    await createTitled(user, 'Welcome screen');
+    await waitFor(() => {
+      expect(create).toHaveBeenCalledWith(taskUnder('MMR-2'));
+    });
+  });
 
   it('a list narrowed to an initiative suggests that initiative', async () => {
     serveScopes();

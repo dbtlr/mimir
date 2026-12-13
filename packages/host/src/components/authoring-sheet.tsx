@@ -192,9 +192,15 @@ function AuthoringForm({
           return standing.length === 1 ? standing[0] : undefined;
         })()
       : undefined;
-  // A stale pick (after a type/project switch) falls back to the suggestion, then
-  // the first legal home. Until the user picks, the suggestion is the effective home.
-  const pickedHome = homes.find((h) => h.id === parentPick) ?? suggestedHome ?? homes[0];
+  // A stale pick (after a type/project switch) falls back to the prefilled home, which
+  // can arrive after the sheet opened (a narrowed list's container once its tree
+  // loads, MMR-975), then the suggestion, then the first legal home. Until the user
+  // picks, that fallback is the effective home.
+  const pickedHome =
+    homes.find((h) => h.id === parentPick) ??
+    homes.find((h) => h.id === prefill?.home) ??
+    suggestedHome ??
+    homes[0];
   const effectiveParent = type === 'initiative' ? projKey : (pickedHome?.id ?? '');
   const homesPending = type !== 'initiative' && projKey !== '' && tree.isPending;
 
