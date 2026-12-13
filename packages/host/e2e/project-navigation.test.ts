@@ -122,6 +122,14 @@ test('Tasks, a task, its phase, and Back keep one coherent selection', async ({
   await page.goBack();
   await expect.poll(() => marks(sidebar)).toStrictEqual(['Tasks: page']);
   await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible();
+
+  // The table's Parent cell is its own link: it opens the phase, which the outline then marks.
+  const row = page.locator('[data-slot="feed-table-row"]', { hasText: task });
+  await row.getByRole('link', { name: 'Onboarding Flow' }).click();
+  await expect(page).toHaveURL(new RegExp(`/p/NAV/${phase.split('-')[1] ?? ''}$`));
+  await expect.poll(() => marks(sidebar)).toStrictEqual(['Onboarding Flow, Ready: page']);
+  await page.goBack();
+  await expect.poll(() => marks(sidebar)).toStrictEqual(['Tasks: page']);
 });
 
 test('a deep link and a change of project carry no stale selection or open branch', async ({

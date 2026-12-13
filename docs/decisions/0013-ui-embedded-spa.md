@@ -1132,6 +1132,8 @@ state; this refinement sets where it sits in the console.
 
 ## Refinement (2026-11-24, MMR-724): the Tasks list's presets, and Home's doors into it
 
+> 2026-12-13, MMR-971 — [ADR 0050](0050-desktop-task-list-width.md) lists live tasks as table rows from 768. The presets, URL and reads below are unchanged.
+
 A project's Tasks tab (`/p/KEY/tasks`) becomes the first list page (ADR
 0019, MMR-724 refinement): live tasks as cards grouped by status, finished
 tasks as rows folded by day, and four presets that a URL sets (2026-12-01,

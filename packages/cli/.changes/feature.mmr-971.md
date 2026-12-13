@@ -1,0 +1,1 @@
+- Scan desktop tasks in a table with aligned ID, Task, Parent, Status and Updated columns. Search and filter the list from a compact toolbar. Phones keep the card list.

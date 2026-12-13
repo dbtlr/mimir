@@ -23,6 +23,11 @@ import { ShowMoreButton } from './feed/show-more';
  * chips, and the chips 32 above the first group's head row, the gap between
  * groups, so the first group starts on the same beat as the rest. Without a
  * search or chips the list starts 24 below the count line.
+ *
+ * `toolbar` is the desktop Tasks table's compact toolbar (ADR 0050, MMR-971
+ * refinement): the search and the chips share one row 8 below the count
+ * line, the search growing from 288 to 576 beside them and wrapping the chips under
+ * it when they run out of room, and the first group 16 below.
  */
 export function ListPage({
   label,
@@ -30,6 +35,7 @@ export function ListPage({
   countAction,
   search,
   chips,
+  toolbar = false,
   children,
 }: {
   /** The list's accessible name ("Tasks"). */
@@ -42,32 +48,62 @@ export function ListPage({
   search?: ReactNode;
   /** The chip row's chips: the preset chip, then the Filter chip, then any carried chips. */
   chips?: ReactNode;
+  /** Set the search and chips in one compact row (desktop Tasks). */
+  toolbar?: boolean;
   children: ReactNode;
 }) {
   const filtered = search !== undefined || chips !== undefined;
+  const compact = toolbar && filtered;
+  const chipRow = chips !== undefined && (
+    // On a phone each 36 pill sits in a 44 tap area; the row pulls those 4s back, so the
+    // pills keep the 8 and 32 and wrapped rows sit 8 apart, as the Filter sheet's pills do.
+    // In the toolbar the chips are its own items.
+    <div
+      data-slot="list-chips"
+      className={
+        compact
+          ? 'contents'
+          : '-mb-1 mt-1 flex flex-wrap items-center gap-x-2 md:mt-2 md:mb-0 md:gap-y-2'
+      }
+    >
+      {chips}
+    </div>
+  );
   return (
     // The room under the last item is Home's: 40 on a phone, the record column's
     // own bottom padding, and 48 from `md` up, 8 more than that padding.
     <section aria-label={label} className="w-full md:pb-2">
       {/* The line holds its height while the count is on its way, so nothing below moves. */}
-      <div className={cn('flex min-h-5 items-center justify-between gap-3', filtered && 'mb-4')}>
+      <div
+        className={cn(
+          'flex min-h-5 items-center justify-between gap-3',
+          filtered && (compact ? 'mb-2' : 'mb-4'),
+        )}
+      >
         <p data-slot="list-count" className="m-0 min-w-0 text-meta leading-5 text-ink-dim">
           {count}
         </p>
         {countAction}
       </div>
-      {search}
-      {/* On a phone each 36 pill sits in a 44 tap area; the row pulls those 4s back, so the
-          pills keep the 8 and 32 and wrapped rows sit 8 apart, as the Filter sheet's pills do. */}
-      {chips !== undefined && (
-        <div
-          data-slot="list-chips"
-          className="-mb-1 mt-1 flex flex-wrap items-center gap-x-2 md:mt-2 md:mb-0 md:gap-y-2"
-        >
-          {chips}
+      {compact ? (
+        <div data-slot="list-toolbar" className="flex flex-wrap items-center gap-2">
+          {search !== undefined && (
+            <div className="max-w-xl min-w-0 flex-[1_1_18rem]">{search}</div>
+          )}
+          {chipRow}
+          {/* Takes the free room as the search does, so the search stops near half the row. */}
+          <span aria-hidden="true" className="flex-[1_0_0]" />
         </div>
+      ) : (
+        <>
+          {search}
+          {chipRow}
+        </>
       )}
-      <div data-slot="list-body" className={filtered ? 'mt-8' : 'mt-6'}>
+      <div
+        data-slot="list-body"
+        className={cn(compact && 'mt-4', !compact && (filtered ? 'mt-8' : 'mt-6'))}
+      >
         {children}
       </div>
     </section>

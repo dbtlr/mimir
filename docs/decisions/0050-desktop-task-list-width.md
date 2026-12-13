@@ -1,6 +1,6 @@
 ---
 title: 'ADR 0050: Desktop Tasks uses the available workspace'
-description: Desktop Tasks fills the workspace. Project navigation stays beside lists and records from 1024px.
+description: Desktop Tasks fills the workspace as a table of tasks. Project navigation stays beside lists and records from 1024px.
 status: accepted
 date: 2026-12-12
 ---
@@ -88,3 +88,47 @@ MMR-868 and MMR-869) and the tab strip above for this layout only.
 Below 1024px keep the navigation drawer, project header and tabs.
 The All projects and Settings layouts, project switching rules, list
 widths, record widths and modal preview are unchanged.
+
+## Refinement (2026-12-13, MMR-971) — a table of tasks
+
+The reviewed desktop layout replaces the Tasks card grid with a table. An
+operator scanning a project reads down a column of IDs, titles or
+statuses; cards scatter those across a grid. **From 768px, the Tasks tab
+lists live tasks as rows of aligned columns: ID, Task, Parent, Status and
+Updated.** A phone keeps the card stack.
+
+- Keep the status groups, their pinned heads and counts, the sort, the
+  finished day folds, Show more, and the loading, failed and empty
+  states. Each group's rows sit in one card-surface frame. The first frame
+  carries the column captions, which assistive technology skips because
+  each row names its own cells. Every frame uses the same fixed tracks, so
+  columns line up across groups. Below 62.5rem of table, the tracks and
+  gaps tighten and the size, grooming and stale chips step aside. Below
+  40rem, enlarged text leaves too little room for five columns. Hide the
+  column captions and give the title its own line between the ID and
+  status above and the parent and age below. Long titles and parent names
+  end in an ellipsis. IDs, status words and ages stay visible.
+- A row stays a list item, not a data grid. Its title is the card's
+  preview button, stretched over the row, so a press anywhere on the row
+  opens the existing modal preview. The ID links to the record, named as
+  the preview's Open is. The parent's title links to the initiative or
+  phase. Both links take their own clicks. The row whose
+  preview is open shows the selected marker: a 3px accent bar at its
+  leading edge over the card's 7% accent wash, which moves nothing.
+- The search and chips share one compact toolbar row, 8px below the count
+  line. The search is 36px tall and grows from 288 to 576px beside the
+  chips. The list body starts 16px below the toolbar in every state,
+  including loading, failed and empty results and finished-only day folds.
+  The rest of the search keeps its existing style.
+- The table takes the list's whole width. Nothing is reserved for an
+  inspector. The URL, reads and stored board state are unchanged.
+
+This supersedes, for desktop Tasks only, the third card column and the
+search's alignment with the first card track in this ADR's decision, the
+Tasks card grid of the MMR-720 and MMR-724 refinements in
+[ADR 0019](0019-meridian-console-design-system.md), and that refinement's
+44px search on its own row. It also supersedes the matching rows of
+[the design guidelines](../../packages/host/DESIGN.md#list-page), which
+stay as written until the desktop exception is settled there. The modal
+preview of ADR 0019's MMR-873 refinement is unchanged until the inspector
+replaces it.
