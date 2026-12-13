@@ -1586,3 +1586,321 @@ describe('tasksPage New task scope (MMR-975)', () => {
     });
   });
 });
+
+/** Four tasks under review, newest first, so the default sort lists them R1 to R4. */
+const review = (n: number, extra: Partial<EngineNode> = {}) =>
+  engineTask({
+    home: home('Wire hardening'),
+    id: `MMR-${30 + n}`,
+    status: 'under_review',
+    title: `Review ${n}`,
+    updatedAt: new Date(`2026-06-1${9 - n}T10:00:00.000Z`),
+    ...extra,
+  });
+
+/** Change a task on the board as the write that `stub` stands for would. */
+const writes = (board: EngineNode[], id: string, change: Partial<EngineNode>) => {
+  const at = board.findIndex((task) => task.id === id);
+  board[at] = { ...board[at], ...change } as EngineNode;
+};
+
+/** A write stub that applies `change` to `id` and answers once `gate` (if any) opens. */
+const landing =
+  (board: EngineNode[], change: Partial<EngineNode>, gate?: Promise<void>) =>
+  async ({ data }: { data: { id: string } }) => {
+    await gate;
+    writes(board, data.id, change);
+    return board.find((task) => task.id === data.id) as EngineNode;
+  };
+
+/** A task's row title, by its title. */
+const titleTarget = (title: string) => screen.getByRole('button', { name: title });
+/** The titles of the selected rows. */
+const selectedTitles = () =>
+  [...document.querySelectorAll('[aria-current="true"]')].map((el) => el.textContent);
+
+/**
+ * Desktop Tasks over a live board the Engine filters as it selects. A write
+ * stub changes `board` before it answers, so the refetch it waits for sees it.
+ */
+async function openQueue(
+  path = '/p/MMR/tasks?status=under_review',
+  { count = 4, client = quietClient() } = {},
+) {
+  const board: EngineNode[] = [1, 2, 3, 4].slice(0, count).map((n) => review(n));
+  stubViewport('desktop');
+  serveListSelecting(board);
+  serveNodes({
+    nodes: [
+      engineContainer({
+        id: 'MMR',
+        parent: null,
+        status: 'in_progress',
+        title: 'Mimir',
+        type: 'project',
+      }),
+      ...board,
+    ],
+  });
+  const router = await renderTasks(path, client);
+  const user = userEvent.setup();
+  await screen.findByRole('button', { name: 'Review 1' });
+  return { board, router, user };
+}
+
+describe('tasksPage keeps or advances the selection after an inspector write (ADR 0050, MMR-976 refinement)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('a task that stays keeps the selection and the inspector', async () => {
+    const { board, user } = await openQueue('/p/MMR/tasks');
+    vi.mocked(stage).mockImplementation(landing(board, { status: 'staged' }));
+    await user.click(titleTarget('Review 2'));
+    const panel = await inspector('Review 2');
+    await user.click(within(panel).getByRole('button', { name: 'Stage' }));
+
+    await waitFor(() => {
+      expect(within(panel).queryByRole('button', { name: 'Stage' })).toBeNull();
+    });
+    await expect(inspector('Review 2')).resolves.toBeInTheDocument();
+    expect(selectedTitles()).toStrictEqual(['Review 2']);
+    expect(stage).toHaveBeenCalledTimes(1);
+  });
+
+  it('a task that leaves hands the inspector to the row that followed it, focusing that row', async () => {
+    const { board, user } = await openQueue();
+    vi.mocked(done).mockImplementation(landing(board, { status: 'done' }));
+    await user.click(titleTarget('Review 2'));
+    const panel = await inspector('Review 2');
+    await user.click(within(panel).getByRole('button', { name: 'Mark done' }));
+
+    await expect(inspector('Review 3')).resolves.toBeInTheDocument();
+    expect(selectedTitles()).toStrictEqual(['Review 3']);
+    expect(titleTarget('Review 3')).toHaveFocus();
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledWith({ data: { id: 'MMR-32' } });
+  });
+
+  it('the last row that leaves hands the inspector to the row above it', async () => {
+    const { board, user } = await openQueue();
+    vi.mocked(done).mockImplementation(landing(board, { status: 'done' }));
+    await user.click(titleTarget('Review 4'));
+    const panel = await inspector('Review 4');
+    await user.click(within(panel).getByRole('button', { name: 'Mark done' }));
+
+    await expect(inspector('Review 3')).resolves.toBeInTheDocument();
+    expect(titleTarget('Review 3')).toHaveFocus();
+  });
+
+  it('the last match that leaves closes the inspector, selects nothing and shows the empty list', async () => {
+    const { board, user } = await openQueue(undefined, { count: 1 });
+    await user.click(titleTarget('Review 1'));
+    const panel = await inspector('Review 1');
+    vi.mocked(done).mockImplementation(landing(board, { status: 'done' }));
+    await user.click(within(panel).getByRole('button', { name: 'Mark done' }));
+
+    await expect(screen.findByText('No tasks match.')).resolves.toBeInTheDocument();
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(selectedTitles()).toStrictEqual([]);
+    expect(screen.getByRole('button', { name: 'Inspector' })).toHaveFocus();
+  });
+
+  it('a Send back confirmed in its Reason advances once the task leaves', async () => {
+    const { board, user } = await openQueue();
+    vi.mocked(returnTask).mockImplementation(landing(board, { status: 'in_progress' }));
+    await user.click(titleTarget('Review 1'));
+    const panel = await inspector('Review 1');
+    await user.click(within(panel).getByRole('button', { name: 'Send back…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Send back' });
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+
+    await expect(inspector('Review 2')).resolves.toBeInTheDocument();
+    await waitFor(() => {
+      expect(titleTarget('Review 2')).toHaveFocus();
+    });
+    expect(returnTask).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed write keeps the task, its inspector and focus, and writes nothing else', async () => {
+    const { user } = await openQueue();
+    vi.mocked(done).mockRejectedValue(new Error('Land its delivery first.'));
+    await user.click(titleTarget('Review 2'));
+    const panel = await inspector('Review 2');
+    const markDone = within(panel).getByRole('button', { name: 'Mark done' });
+    await user.click(markDone);
+
+    await waitFor(() => {
+      expect(markDone).not.toHaveAttribute('aria-disabled');
+    });
+    await expect(inspector('Review 2')).resolves.toBe(panel);
+    expect(selectedTitles()).toStrictEqual(['Review 2']);
+    expect(markDone).toHaveFocus();
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it('a second press while the write is pending sends nothing, to this task or the next', async () => {
+    const { board, user } = await openQueue();
+    const gate = Promise.withResolvers<void>();
+    vi.mocked(done).mockImplementation(landing(board, { status: 'done' }, gate.promise));
+    await user.click(titleTarget('Review 2'));
+    const panel = await inspector('Review 2');
+    const markDone = within(panel).getByRole('button', { name: 'Mark done' });
+    await user.click(markDone);
+    await user.click(markDone);
+    await user.keyboard('{Enter}');
+    gate.resolve();
+
+    await expect(inspector('Review 3')).resolves.toBeInTheDocument();
+    await user.keyboard('{Enter}{Enter}');
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledWith({ data: { id: 'MMR-32' } });
+  });
+
+  it('a reorder while the write is pending still moves to the row that followed it at the press', async () => {
+    const { board, user } = await openQueue();
+    const gate = Promise.withResolvers<void>();
+    vi.mocked(done).mockImplementation(landing(board, { status: 'done' }, gate.promise));
+    await user.click(titleTarget('Review 2'));
+    const panel = await inspector('Review 2');
+    await user.click(within(panel).getByRole('button', { name: 'Mark done' }));
+    // Another session touches Review 4, which now sorts first, ahead of Review 3.
+    writes(board, 'MMR-34', { updatedAt: new Date('2026-06-20T10:00:00.000Z') });
+    gate.resolve();
+
+    await expect(inspector('Review 3')).resolves.toBeInTheDocument();
+    expect(selectedTitles()).toStrictEqual(['Review 3']);
+  });
+
+  it('keeps showing the task while its write is pending, even after a read shows it gone', async () => {
+    const client = quietClient();
+    const { board, user } = await openQueue(undefined, { client });
+    const gate = Promise.withResolvers<void>();
+    vi.mocked(done).mockImplementation(async ({ data }) => {
+      // The list reads the change before the write's answer arrives.
+      writes(board, data.id, { status: 'done' });
+      await gate.promise;
+      return board.find((task) => task.id === data.id) as EngineNode;
+    });
+    await user.click(titleTarget('Review 2'));
+    const panel = await inspector('Review 2');
+    const markDone = within(panel).getByRole('button', { name: 'Mark done' });
+    await user.click(markDone);
+    await act(() => client.refetchQueries({ queryKey: ['nodes', 'tasks-browser'] }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Review 2' })).toBeNull();
+    });
+    expect(screen.getByRole('complementary', { name: 'Review 2' })).toBe(panel);
+    expect(markDone).toHaveFocus();
+    gate.resolve();
+
+    await expect(inspector('Review 3')).resolves.toBeInTheDocument();
+    await waitFor(() => {
+      expect(titleTarget('Review 3')).toHaveFocus();
+    });
+  });
+
+  it('a late answer after the operator selected another task leaves the selection where they put it', async () => {
+    const { board, user } = await openQueue();
+    const gate = Promise.withResolvers<void>();
+    vi.mocked(done).mockImplementation(landing(board, { status: 'done' }, gate.promise));
+    await user.click(titleTarget('Review 2'));
+    const panel = await inspector('Review 2');
+    await user.click(within(panel).getByRole('button', { name: 'Mark done' }));
+    await user.click(titleTarget('Review 4'));
+    await inspector('Review 4');
+    gate.resolve();
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Review 2' })).toBeNull();
+    });
+    await expect(inspector('Review 4')).resolves.toBeInTheDocument();
+    expect(selectedTitles()).toStrictEqual(['Review 4']);
+    expect(titleTarget('Review 4')).toHaveFocus();
+  });
+
+  it('a closed inspector stays closed while the selection still moves on', async () => {
+    const { board, user } = await openQueue();
+    const gate = Promise.withResolvers<void>();
+    vi.mocked(done).mockImplementation(landing(board, { status: 'done' }, gate.promise));
+    await user.click(titleTarget('Review 2'));
+    const panel = await inspector('Review 2');
+    await user.click(within(panel).getByRole('button', { name: 'Mark done' }));
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('complementary')).toBeNull();
+    });
+    expect(titleTarget('Review 2')).toHaveFocus();
+    gate.resolve();
+
+    await waitFor(() => {
+      expect(selectedTitles()).toStrictEqual(['Review 3']);
+    });
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(titleTarget('Review 3')).toHaveFocus();
+  });
+
+  it('focus the operator moved elsewhere stays there when the selection moves on', async () => {
+    const { board, user } = await openQueue();
+    const gate = Promise.withResolvers<void>();
+    vi.mocked(done).mockImplementation(landing(board, { status: 'done' }, gate.promise));
+    await user.click(titleTarget('Review 2'));
+    const panel = await inspector('Review 2');
+    await user.click(within(panel).getByRole('button', { name: 'Mark done' }));
+    const sort = screen.getByRole('button', { name: /^Sort/ });
+    sort.focus();
+    gate.resolve();
+
+    await expect(inspector('Review 3')).resolves.toBeInTheDocument();
+    expect(sort).toHaveFocus();
+  });
+
+  it('a search changed while the write is pending cancels the advance', async () => {
+    const { board, router, user } = await openQueue();
+    const gate = Promise.withResolvers<void>();
+    vi.mocked(done).mockImplementation(landing(board, { status: 'done' }, gate.promise));
+    await user.click(titleTarget('Review 2'));
+    const panel = await inspector('Review 2');
+    await user.click(within(panel).getByRole('button', { name: 'Mark done' }));
+    await act(() =>
+      router.navigate({ replace: true, search: (prev) => ({ ...prev, q: 'Review' }), to: '.' }),
+    );
+    gate.resolve();
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Review 2' })).toBeNull();
+    });
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(selectedTitles()).toStrictEqual([]);
+  });
+
+  it('a task finished in a list that still shows finished work leaves the table and advances', async () => {
+    const { board, user } = await openQueue('/p/MMR/tasks?status=all');
+    vi.mocked(done).mockImplementation(landing(board, { status: 'done' }));
+    await user.click(titleTarget('Review 2'));
+    const panel = await inspector('Review 2');
+    await user.click(within(panel).getByRole('button', { name: 'Mark done' }));
+
+    await expect(inspector('Review 3')).resolves.toBeInTheDocument();
+    expect(selectedTitles()).toStrictEqual(['Review 3']);
+  });
+
+  it('a removal that no write from the inspector caused closes it without moving on', async () => {
+    const client = quietClient();
+    const { board } = await openQueue(undefined, { client });
+    const user = userEvent.setup();
+    await user.click(titleTarget('Review 2'));
+    const panel = await inspector('Review 2');
+    within(panel).getByRole('button', { name: 'Mark done' }).focus();
+    // Another session finishes it.
+    writes(board, 'MMR-32', { status: 'done' });
+    await act(() => client.refetchQueries({ queryKey: ['nodes'] }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('complementary')).toBeNull();
+    });
+    expect(selectedTitles()).toStrictEqual([]);
+    expect(screen.getByRole('button', { name: 'Inspector' })).toHaveFocus();
+    expect(done).not.toHaveBeenCalled();
+  });
+});

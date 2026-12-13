@@ -81,6 +81,7 @@ function useTaskActions({
   tree,
   offline: hostOffline,
   leaveTo,
+  sent,
 }: {
   node: EngineNode;
   /** The board, for the edit sheet's parent choices; `read` reads it once Edit opens. */
@@ -88,13 +89,33 @@ function useTaskActions({
   offline: boolean;
   /** Where a closing reason dialog sends focus once its opener and More have left with the task. */
   leaveTo?: RefObject<HTMLElement | null>;
+  /** Told as a lifecycle or hold write is sent; what it returns is told whether it succeeded (MMR-976). */
+  sent?: (key: string) => (succeeded: boolean) => void;
 }): TaskActionModel {
   const id = node.id;
   const desktop = useMediaQuery(DESKTOP);
   const online = useBrowserOnline();
   const offline = hostOffline || !online;
   const qc = useQueryClient();
-  const { mutate, mutateAsync } = useTransition(id);
+  const { mutateAsync } = useTransition(id);
+  // Send a verb, telling `sent` when it goes and whether it landed; a failure is already shown by the hook.
+  const send = async (input: Parameters<typeof mutateAsync>[0]) => {
+    const settle = sent?.(id);
+    try {
+      await mutateAsync(input);
+      settle?.(true);
+    } catch (error) {
+      settle?.(false);
+      throw error;
+    }
+  };
+  const sendQuietly = async (input: Parameters<typeof mutateAsync>[0]) => {
+    try {
+      await send(input);
+    } catch {
+      // The transition's own error handler has shown it.
+    }
+  };
   const pending = useIsMutating({ mutationKey: transitionKey(id) }) > 0;
   // The reason asked for, kept through its close so the dialog can hand focus back to its opener.
   const [reason, setReason] = useState<{
@@ -127,7 +148,7 @@ function useTaskActions({
     if (v.needsReason) {
       setReason({ id, open: true, opener: document.activeElement, verb: v });
     } else {
-      mutate({ verb: v.verb });
+      void sendQuietly({ verb: v.verb });
     }
   };
 
@@ -174,7 +195,7 @@ function useTaskActions({
                 return;
               }
               const { verb } = asking.verb;
-              await mutateAsync(text === '' ? { verb } : { reason: text, verb });
+              await send(text === '' ? { verb } : { reason: text, verb });
             },
           },
         ]}
@@ -311,10 +332,12 @@ type InspectorActionsProps = {
   offline: boolean;
   /** The inspector's toggle, which takes focus from a reason dialog whose task left the list. */
   leaveTo: RefObject<HTMLElement | null>;
+  /** The inspection told of each write sent, so it can keep or move the selection (MMR-976). */
+  sent?: (key: string) => (succeeded: boolean) => void;
 };
 
-function InspectorActions({ node, offline, leaveTo }: InspectorActionsProps) {
-  const model = useTaskActions({ leaveTo, node, offline, tree: 'read' });
+function InspectorActions({ node, offline, leaveTo, sent }: InspectorActionsProps) {
+  const model = useTaskActions({ leaveTo, node, offline, sent, tree: 'read' });
   return (
     <>
       {model.main.map(({ verb, label }, index) => (

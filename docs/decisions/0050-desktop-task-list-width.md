@@ -305,7 +305,8 @@ the preview sheet, and the focus queue and other feeds are unchanged.
   once its Reason is confirmed when it asks for one. An edit saved from
   More and a T3 launch are not such writes. The write stays pending until
   the list has read again, so its success can tell whether the task is
-  still in the live table. Only live rows are inspected, so a task that
+  still in the live table. Until it settles, the inspector keeps showing
+  its task, even once a read shows the task gone. Only live rows are inspected, so a task that
   becomes done or abandoned leaves the table even where the list still
   shows it among the finished days. A task that stays updates in place
   and keeps the selection and the inspector, and focus stays in the
@@ -314,12 +315,12 @@ the preview sheet, and the focus queue and other feeds are unchanged.
   sent, at Confirm for a write that asks for a Reason. A reorder while
   the write is pending therefore cannot land on a task the operator
   never saw beside it. The selection moves to the first row that
-  followed the task then and is still live. A row the read brings into
-  the loaded window below the task, past a Show more boundary, counts as
-  following it. Otherwise it moves to the nearest row that preceded the
-  task then. When none of those rows remain, nothing is selected and the
-  inspector closes, and a list with no live task left shows its empty
-  state.
+  followed the task then and is still live, otherwise to the nearest row
+  that preceded the task then. A row that arrived since is never chosen.
+  The live table holds every live task, since Show more pages only a list
+  of finished work, so no live row waits below a page boundary. When none
+  of those rows remain, nothing is selected and the inspector closes, and
+  a list with no live task left shows its empty state.
 - An open inspector follows the selection, and a closed one stays
   closed, as with ↑ and ↓. Focus moves to the newly selected row's title
   only when it would otherwise be lost: when it was in the inspector, in

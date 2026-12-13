@@ -1330,6 +1330,22 @@ const footerNames = (panel: Locator) =>
     .locator('[data-slot="inspector-actions"] button')
     .evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label') ?? b.textContent));
 
+/** The live table's task IDs, top to bottom. */
+const rowKeys = (list: Locator) =>
+  list
+    .locator('[data-slot="feed-table-row"]')
+    .evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.key ?? ''));
+
+/** A live row's title target, by task ID. */
+const rowTitle = (list: Locator, id: string) =>
+  list.locator(`[data-slot="feed-table-row"][data-key="${id}"] [data-slot="feed-table-target"]`);
+
+/** The row a write that removes `id` should move to: the next one in `order`, else the one above (MMR-976). */
+const followerOf = (order: readonly string[], id: string) => {
+  const at = order.indexOf(id);
+  return order[at + 1] ?? order[at - 1];
+};
+
 test('the inspector’s Stage, Mark done and Send back… reach their statuses on the host, keep focus and give New task back its fill', async ({
   page,
   pwaFixture: fixture,
@@ -1397,13 +1413,18 @@ test('the inspector’s Stage, Mark done and Send back… reach their statuses o
     panel.getByRole('button', { name: `More actions for ${ids.returned}` }),
   ).toBeFocused();
 
-  // Mark done: the task finishes and leaves the live list; the inspector goes and the toggle takes focus.
+  // Mark done: the task finishes and leaves the live list; the selection moves to the row that
+  // followed it, whose title takes focus (MMR-976).
   await rowNamed('Group notification settings by channel').click();
   panel = list.getByRole('complementary', { name: 'Group notification settings by channel' });
+  const order = await rowKeys(list);
   await panel.getByRole('button', { name: 'Mark done' }).click();
   await expect.poll(() => fixture.status(ids.done)).toBe('done');
   await expect(panel).toHaveCount(0);
-  await expect(list.getByRole('button', { name: 'Inspector' })).toBeFocused();
+  const next = followerOf(order, ids.done);
+  await expect(rowTitle(list, next)).toBeFocused();
+  await expect(rowTitle(list, next)).toHaveAttribute('aria-current', 'true');
+  await expect(list.locator('[data-slot="feed-inspector"]')).toHaveCount(1);
 
   // More opens as a menu anchored to its trigger, and Escape returns to it.
   await rowNamed('Quiet hours for marketing pushes').click();
@@ -1424,7 +1445,7 @@ test('the inspector’s Stage, Mark done and Send back… reach their statuses o
   await expect(panel).toBeVisible();
 });
 
-test('a reason dialog that takes the inspected task out of the list hands focus to the toggle, and one that keeps it returns to More', async ({
+test('a write that takes the inspected task out of the list moves to the next task, writes nothing to it, and closes on the last match', async ({
   page,
   pwaFixture: fixture,
 }) => {
@@ -1432,6 +1453,7 @@ test('a reason dialog that takes the inspected task out of the list hands focus 
   await page.setViewportSize({ height: 800, width: 1280 });
   const list = page.getByRole('region', { name: 'Tasks' });
   const toggle = list.getByRole('button', { exact: true, name: 'Inspector' });
+  const inspector = list.locator('[data-slot="feed-inspector"]');
   const inspect = async (title: string) => {
     await list.getByRole('button', { exact: true, name: title }).click();
     return list.getByRole('complementary', { name: title });
@@ -1453,17 +1475,21 @@ test('a reason dialog that takes the inspected task out of the list hands focus 
   await expect(dialog).toHaveCount(0);
   await expect(panel.getByRole('button', { name: `More actions for ${ids.ready}` })).toBeFocused();
 
-  // Abandon… takes the task off the default list: the inspector and More go with it.
+  // Abandon… takes the task off the default list: the next row is inspected and its title takes focus.
   panel = await inspect('Group notification settings by channel');
+  let order = await rowKeys(list);
   dialog = await reasonFromMore(panel, ids.done, 'Abandon…', /Abandon/);
   await expect.poll(() => fixture.status(ids.done)).toBe('abandoned');
   await expect(panel).toHaveCount(0);
   await expect(dialog).toHaveCount(0);
-  await expect(toggle).toBeFocused();
+  await expect(rowTitle(list, followerOf(order, ids.done))).toBeFocused();
+  await expect(inspector).toHaveCount(1);
 
-  // A list filtered to reviews: Send back… takes the task out of it, by keyboard alone.
+  // A list filtered to reviews, by keyboard alone: Send back… moves on to the next review.
   await page.goto(`${fixture.origin}/p/RSN/tasks?status=under_review`);
   panel = await inspect('Deep link from a notification into the right conversation');
+  order = await rowKeys(list);
+  expect(order).toHaveLength(3);
   await panel.getByRole('button', { name: 'Send back…' }).focus();
   await page.keyboard.press('Enter');
   dialog = page.getByRole('dialog', { name: 'Send back' });
@@ -1472,9 +1498,37 @@ test('a reason dialog that takes the inspected task out of the list hands focus 
   await dialog.getByRole('button', { name: 'Confirm' }).focus();
   await page.keyboard.press('Enter');
   await expect.poll(() => fixture.status(ids.returned)).toBe('in_progress');
-  await expect(panel).toHaveCount(0);
   await expect(dialog).toHaveCount(0);
+  let next = followerOf(order, ids.returned);
+  await expect(rowTitle(list, next)).toBeFocused();
+  await expect(inspector).toHaveCount(1);
+
+  // Mark done pressed twice by keyboard writes once, to its own task; the next one keeps its status.
+  order = await rowKeys(list);
+  const current = next;
+  next = followerOf(order, current);
+  await inspector.getByRole('button', { name: 'Mark done' }).focus();
+  // Hold the host's answers until both presses are in, so the second lands while the write is pending.
+  const held = Promise.withResolvers<void>();
+  await page.route('**/_serverFn/**', async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  held.resolve();
+  await expect.poll(() => fixture.status(current)).toBe('done');
+  await page.unrouteAll({ behavior: 'wait' });
+  await expect(rowTitle(list, next)).toBeFocused();
+  expect(await fixture.status(next)).toBe('under_review');
+
+  // The last match: Stage takes it out of the reviews, the inspector closes and the toggle takes focus.
+  await expect.poll(() => rowKeys(list)).toStrictEqual([next]);
+  await inspector.getByRole('button', { name: 'Stage' }).click();
+  await expect.poll(() => fixture.status(next)).toBe('staged');
+  await expect(inspector).toHaveCount(0);
   await expect(toggle).toBeFocused();
+  await expect(list.getByText('No tasks match.')).toBeVisible();
 });
 
 test('the inspector footer keeps its two columns, spacing and edge at 1024, 1280 and 1440 in both themes as long content scrolls', async ({
