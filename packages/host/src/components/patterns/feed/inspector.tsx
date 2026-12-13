@@ -364,6 +364,15 @@ export function useInspectedRow(key: string): {
   };
 }
 
+/** A link inside a row: it tells the feed's inspection the list is being left, so it is kept for Back. */
+export function useInspectionLeave(): (from: Element) => void {
+  const state = useContext(InspectionContext);
+  if (state === null) {
+    throw new Error('A feed table link sits in a row, so inside FeedInspectionRows.');
+  }
+  return state.leave;
+}
+
 /**
  * The toolbar's toggle, which shows and hides the inspector: a 36 outline
  * square that takes the chips' selected treatment, the accent wash and edge,
@@ -501,7 +510,8 @@ function InspectorActions({ continues, children }: { continues: boolean; childre
 
 /**
  * The inspector's panel: the preview's status line with the plain ID, Open
- * task and Close in its header, the title and where the task sits under it,
+ * task (or `openLabel`) and Close in its header, the title and where the task
+ * sits or the item's chips under it,
  * then the preview's blocks, which scroll while the header stays, and the
  * task's `actions` pinned below them. It is a complementary region named by
  * its title, so the list beside it stays the page's main content. With
@@ -511,6 +521,8 @@ function InspectorActions({ continues, children }: { continues: boolean; childre
 export function FeedInspectorPanel({
   preview,
   context,
+  chips,
+  openLabel = 'Open task',
   shownKey,
   toggleRef,
   actions,
@@ -520,6 +532,10 @@ export function FeedInspectorPanel({
   preview: Preview;
   /** Where the item sits, under its title ("In Push Notifications"). */
   context?: string;
+  /** The chips under the title, 8 below it, 4 apart: a seed's kind and where it was filed from (MMR-978). */
+  chips?: ReactNode;
+  /** The header's link to the full record, by the item's kind: "Open task", "Open seed". */
+  openLabel?: string;
   /** Which row the panel shows; each mounts its content afresh, so a read for another row never shows here. */
   shownKey: string;
   toggleRef: FeedInspection['toggleRef'];
@@ -580,14 +596,14 @@ export function FeedInspectorPanel({
                       onLeave?.(event.currentTarget);
                     }
                   }}
-                  aria-label={preview.id === undefined ? undefined : `Open task ${preview.id}`}
+                  aria-label={preview.id === undefined ? undefined : `${openLabel} ${preview.id}`}
                   className={cn(
                     'inline-flex min-h-9 items-center rounded-md px-1 text-label font-semibold whitespace-nowrap',
                     FEED_LINK_TEXT,
                     FEED_FOCUS_RING,
                   )}
                 >
-                  Open task
+                  {openLabel}
                 </Link>
                 <IconButton aria-label="Close inspector" onClick={() => onClose()}>
                   <CloseIcon className="size-4.5" />
@@ -602,6 +618,11 @@ export function FeedInspectorPanel({
             </h2>
             {context !== undefined && (
               <p className="m-0 mt-0.5 text-meta text-ink-dim">{context}</p>
+            )}
+            {chips !== undefined && (
+              <div data-slot="inspector-chips" className="mt-2 flex flex-wrap gap-1">
+                {chips}
+              </div>
             )}
           </>
         }

@@ -28,6 +28,7 @@ import {
   FormTextInput,
 } from './patterns/form-sheet';
 import { toast } from './patterns/notice';
+import type { FinalFocus } from './patterns/opener';
 import { useOpeningKey } from './patterns/opening';
 import type { PickerRecord } from './patterns/record-picker';
 import { TagsField } from './record-edit-fields';
@@ -78,6 +79,12 @@ export type AuthoringPrefill = {
 export type AuthoringPromote = {
   seedId: string;
   kind: SeedKind;
+  /**
+   * Told as the promotion is sent; what it returns is told whether it
+   * landed, so the desktop Seeds inspector can keep or move its selection
+   * (ADR 0050, MMR-976 and MMR-978 refinements).
+   */
+  sent?: (seedId: string) => (succeeded: boolean) => void;
 };
 
 export type AuthoringSheetProps = {
@@ -97,6 +104,8 @@ export type AuthoringSheetProps = {
   context?: ReactNode;
   /** MMR-248: present in promote mode — germinate a seed rather than create a node. */
   promote?: AuthoringPromote;
+  /** Where focus lands when the sheet closes, when its opener leaves with a menu (More › New task). */
+  finalFocus?: FinalFocus;
 };
 
 /**
@@ -128,6 +137,7 @@ function AuthoringForm({
   descriptionPending,
   context,
   promote,
+  finalFocus,
 }: AuthoringSheetProps) {
   const [type, setType] = useState<AuthoringType>('task');
   const [title, setTitle] = useState(prefill?.title ?? '');
@@ -149,6 +159,13 @@ function AuthoringForm({
   const [created, setCreated] = useState<string | null>(null);
   // The depend write refused because the browser was offline (not a server refusal).
   const [createdOffline, setCreatedOffline] = useState(false);
+  // A promotion that landed whose dependencies have not attached yet: the
+  // inspector holds the seed until it is told, so Retry deps stays on screen.
+  const promoteLanding = useRef<((succeeded: boolean) => void) | undefined>(undefined);
+  const settlePromote = () => {
+    promoteLanding.current?.(true);
+    promoteLanding.current = undefined;
+  };
   // Promote's folded Depends on group; the retry posture opens it, so Retry deps
   // never writes dependencies the form is hiding.
   const [depsOpen, setDepsOpen] = useState(false);
@@ -318,11 +335,21 @@ function AuthoringForm({
         toast.error(error instanceof Error ? error.message : String(error));
         throw error;
       }
+      settlePromote();
       finish(created, openAfter);
       return;
     }
     // A refusal is toasted by the hook and rejects, so the sheet stays, fields intact.
-    const result = await promoteSeed.mutateAsync(buildPromoteInput());
+    const settle = promote.sent?.(promote.seedId);
+    let result: Awaited<ReturnType<typeof promoteSeed.mutateAsync>>;
+    try {
+      result = await promoteSeed.mutateAsync(buildPromoteInput());
+      // Told only once the dependencies attach, so a failed attach keeps the sheet in its retry posture.
+      promoteLanding.current = settle;
+    } catch (error) {
+      settle?.(false);
+      throw error;
+    }
     const spawnedId = result.created;
     // The promote endpoint takes no deps, so declared blockers are chained onto
     // the spawned task (create's create-then-depend seam). A partial failure —
@@ -342,6 +369,7 @@ function AuthoringForm({
         throw error;
       }
     }
+    settlePromote();
     toast.success(
       spawnedId !== undefined
         ? `Promoted ${promote.seedId} → ${spawnedId}`
@@ -430,7 +458,12 @@ function AuthoringForm({
   return (
     <FormSheet
       open={open}
-      onClose={() => onOpenChange(false)}
+      onClose={() => {
+        // Closing in the retry posture still ends a promotion that landed.
+        settlePromote();
+        onOpenChange(false);
+      }}
+      {...(finalFocus === undefined ? {} : { finalFocus })}
       title={promote !== undefined ? 'Promote seed' : `New ${type}`}
       context={
         context ??

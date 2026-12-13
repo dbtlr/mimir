@@ -386,3 +386,75 @@ The work read, the review read, the Tasks list and the stored board state
 are unchanged; the composition is the console's (`workOnce` in
 `src/lib/scoped-work.ts`). Below 1024px each section shows its whole read
 as before. Home is unchanged.
+
+## Refinement (2026-12-13, MMR-978) — Seeds takes the table and the inspector
+
+Seeds was a stack of cards that each opened a modal preview, and its only
+creation action was a text link at the count line's end, while the header
+offered New task. Triage means reading a seed, deciding, and moving to the
+next, so the list must stay live while a seed is read. **While the sidebar
+sits beside the page (from 1024px), the Seeds tab lists seeds as the Tasks
+table, a row inspects its seed beside the list with its lane's verbs, and
+File a seed is the view's main action.** 768 to 1023px and the phone keep
+the lane groups of cards, the preview sheet and the count line's File a
+seed.
+
+- The table takes the seed's columns: ID, Seed, Kind, Lane, What came of it
+  and Filed. It takes the Tasks table's insets, gaps, row heights and
+  80px ID track for the list's width, and its unadjusted 12.5px mono IDs.
+  The Lane column is 136px at every width, so _Ready to resolve_ shows
+  whole, and it reads the lane in the seed page's status words: Untriaged,
+  Ready to resolve, Promoted, Parked, Rejected and Resolved. Filter's Show
+  options and the count line keep "To triage", as presets and counts. A
+  seed filed from another board shows "From `KEY`" after its title at
+  every width. What came of it gives way below 56rem of list, where it
+  would leave a title too little room. Each task a seed became is a link,
+  the first two named and the rest counted ("Became MMR-17, MMR-18 +1").
+- With no view, the live lanes (Untriaged, Ready to resolve, Promoted) are
+  one table in lane order, with the column captions and no group
+  headings, since the Lane column says the lane. Parked and Settled keep
+  their folds 32px under it, each holding a table of its own. A view lists
+  its lane as one table. The search, Filter, the removable chips and the
+  inspector toggle share the Tasks toolbar; Seeds has no Sort.
+- The inspector is the Tasks inspector with a seed in it, at the same
+  geometry: beside the table from 44.5rem of list, 320px with a 16px gap
+  and 384px with a 24px gap from 62.5rem, level with the toolbar, and an
+  overlay at the list's right edge below 44.5rem. Its header holds the
+  lane and plain ID, _Open seed_ and Close, then the title, then the kind
+  chip and the "From `KEY`" chip 8px under it. Its body is the seed's
+  description, read as the panel opens, its first paragraph leading, then
+  Kind, Requested by and Filed as the seed page's Details give them, and
+  What came of it as the table's row says it.
+- The footer holds each lane's verbs as the seed page's Your call card
+  defines them, then More: Untriaged offers _Promote_, _Reject…_, _Park…_;
+  Promoted, _Promote_ and _Reject…_; Parked, _Unpark_ and _Promote_; Ready
+  to resolve, _Resolve…_ and _Promote_. The first is the one solid action.
+  A settled seed has More alone. More holds the seed page's Edit, while the
+  seed is live and once its body is read, and Copy link. Both surfaces
+  share one verb list and one set of Reason dialogs. Each write is bound
+  to its seed, held while pending and disabled offline.
+- **File a seed is the view heading's solid main action,** with its plus
+  glyph, and New task moves to the top of the heading's More. While the
+  inspector shows a seed that has verbs, File a seed steps back to the
+  page outline, by MMR-974's rule for New task, so the seed's first verb
+  is the one solid action. A settled seed leaves it solid. The count line
+  loses its File a seed. The seed form still files into the project in
+  the address.
+- Selection, the keyboard and Back are the Tasks table's (MMR-972, MMR-973
+  and MMR-976): a single press inspects, ↑ and ↓ move the selection, and
+  Enter, a double press or _Open seed_ opens the seed's page. Back restores
+  the selection, the inspector, the scroll and focus, and reopens the fold
+  that holds the kept seed. The rows in the selection's order are the
+  table's and those of any open fold. A lifecycle write from the inspector,
+  Promote included, that takes its seed out of those rows moves the
+  selection to the row that followed it. A seed that only moves between
+  shown rows (an untriaged seed promoted with no view) keeps the selection.
+
+This reverses, from 1024px, the rejection of seed rows in
+[ADR 0019](0019-meridian-console-design-system.md)'s MMR-725 refinement.
+That rejection held because a row opened a page, so triage meant leaving
+the list; the inspector removes that cost. It also supersedes, for desktop
+Seeds, that refinement's lane groups, its count-line File a seed and
+ADR 0019's solid New task (MMR-726). The lane dot colours, the Filter sheet,
+the seed page, the URL, the reads and the stored board state are
+unchanged.

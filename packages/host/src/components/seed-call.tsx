@@ -1,12 +1,9 @@
 import type { StatusWord } from '@mimir/contract';
 import { Link } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
 import type { EngineSeedDetail } from '../api/browse-queries';
 import { browserTimeZone } from '../api/queries';
-import { useParkSeed, useRejectSeed, useResolveSeed, useUnparkSeed } from '../api/seed-mutations';
-import { useBrowserOnline } from '../lib/connectivity';
 import { dayAndTime } from '../lib/day-folds';
 import { nodeLink } from '../lib/record-url';
 import { laneOf } from '../lib/seed-lanes';
@@ -16,8 +13,9 @@ import { STATUS_META } from '../lib/status';
 import { ago } from '../lib/time';
 import { LinkifiedText } from './linkified-text';
 import { Fact, Facts } from './patterns/facts';
-import { Reason } from './patterns/reason';
 import { BannerActions, BannerFacts, BannerText, StateBanner } from './patterns/state-banner';
+import { useSeedVerbs } from './seed-actions';
+import type { SeedVerb } from './seed-actions';
 import { ActionButton } from './ui/action-button';
 import { LaneDot } from './ui/status-badge';
 
@@ -31,9 +29,6 @@ import { LaneDot } from './ui/status-badge';
  * stands in its place: the lane, its date, the reason its history recorded,
  * and the tasks it became.
  */
-
-/** The verb that waits on a reason, while its Reason dialog is open. */
-type PendingVerb = 'park' | 'reject' | 'resolve' | null;
 
 /** A spawned task's status, once its read has landed. */
 export type SpawnedTask = { id: string; status: StatusWord | undefined };
@@ -62,70 +57,23 @@ function decisionPrompt(
   return 'Its work is under way. Promote it again for more, or reject it with a reason.';
 }
 
-/**
- * A live seed's verbs, by lane: untriaged, Promote, Reject…, and Park…;
- * promoted, Promote and Reject… (the lifecycle machine takes a promoted seed
- * only to resolved or rejected, so it cannot park); parked, Unpark and
- * Promote; ready, Resolve… and Promote. The first is the solid button.
- * Reject…, Park…, and Resolve… take their reason through the Reason dialog,
- * which holds until the write lands and holds its commit while the console is
- * offline, so nothing queues for reconnect (ADR 0013 §5). Every verb stays off
- * while one runs, or while the console is offline.
- */
-function SeedCallVerbs({
-  lane,
-  off,
-  onAsk,
-  onUnpark,
-  onPromote,
-}: {
-  lane: ReturnType<typeof laneOf>;
-  off: boolean;
-  /** Open the Reason dialog for a verb, naming the button that asked. */
-  onAsk: (which: Exclude<PendingVerb, null>, opener: HTMLElement) => void;
-  onUnpark: () => void;
-  onPromote: () => void;
-}) {
-  const verb = (
-    key: string,
-    label: string,
-    onClick: (opener: HTMLElement) => void,
-    solid = false,
-  ): ReactNode => (
-    <ActionButton
-      key={key}
-      size="header"
-      variant={solid ? 'action' : 'formOutline'}
-      disabled={off}
-      onClick={(event) => {
-        onClick(event.currentTarget);
-      }}
-    >
-      {label}
-    </ActionButton>
-  );
-  const promote = (solid: boolean) => verb('promote', 'Promote', onPromote, solid);
-  if (lane === 'ready') {
-    return (
-      <BannerActions>
-        {verb('resolve', 'Resolve…', (el) => onAsk('resolve', el), true)}
-        {promote(false)}
-      </BannerActions>
-    );
-  }
-  if (lane === 'parked') {
-    return (
-      <BannerActions>
-        {verb('unpark', 'Unpark', onUnpark, true)}
-        {promote(false)}
-      </BannerActions>
-    );
-  }
+/** The Your call card's verbs, 36 tall from md (44 on a phone): the first solid, the rest outlines. */
+function SeedCallVerbs({ verbs, off }: { verbs: readonly SeedVerb[]; off: boolean }) {
   return (
     <BannerActions>
-      {promote(true)}
-      {verb('reject', 'Reject…', (el) => onAsk('reject', el))}
-      {lane === 'untriaged' && verb('park', 'Park…', (el) => onAsk('park', el))}
+      {verbs.map((verb, index) => (
+        <ActionButton
+          key={verb.key}
+          size="header"
+          variant={index === 0 ? 'action' : 'formOutline'}
+          disabled={off}
+          onClick={(event) => {
+            verb.run(event.currentTarget);
+          }}
+        >
+          {verb.label}
+        </ActionButton>
+      ))}
     </BannerActions>
   );
 }
@@ -208,106 +156,19 @@ export function SeedCall({
   /** The record header's More, where focus goes when the verb that opened a dialog is gone. */
   moreRef: RefObject<HTMLButtonElement | null>;
 }) {
-  // The verb whose Reason dialog is open, and the lane its decision was drafted in.
-  const [pending, setPending] = useState<{
-    verb: Exclude<PendingVerb, null>;
-    lane: ReturnType<typeof laneOf>;
-  } | null>(null);
-  const opener = useRef<HTMLElement | null>(null);
-  // Set once the open dialog's write succeeds: every such write moves the seed out of its
-  // lane, so the verb that opened the dialog leaves the page and focus goes to More.
-  const landed = useRef(false);
-  const reject = useRejectSeed(seed.id);
-  const resolve = useResolveSeed(seed.id);
-  const park = useParkSeed(seed.id);
-  const unpark = useUnparkSeed(seed.id);
-  const browserOnline = useBrowserOnline();
-  const commitHeld = offline || !browserOnline;
-  const off = commitHeld || [reject, resolve, park, unpark].some((verb) => verb.isPending);
+  const {
+    verbs: seedVerbs,
+    off,
+    dialogs,
+  } = useSeedVerbs({
+    fallbackFocus: () => moreRef.current,
+    offline,
+    onPromote,
+    seed,
+  });
   const lane = laneOf(seed);
   const outcome = seedOutcome(seed);
-  // A dialog whose seed moved to another lane while it was open (elsewhere, or a refetch)
-  // closes, unless its own write is what moved it: a decision drafted for one lane never
-  // commits in another, even where the verb is still offered (Reject on a promoted seed).
-  const writes = { park, reject, resolve };
-  if (pending !== null && lane !== pending.lane && !writes[pending.verb].isPending) {
-    setPending(null);
-  }
-  const verbs = (
-    <SeedCallVerbs
-      lane={lane}
-      off={off}
-      onAsk={(which, el) => {
-        opener.current = el;
-        landed.current = false;
-        setPending({ lane, verb: which });
-      }}
-      onUnpark={() => unpark.mutate()}
-      onPromote={onPromote}
-    />
-  );
-  // The dialogs sit beside the card, not in it: a park or a reject swaps the card for the
-  // outcome banner while its dialog is open, and a dialog inside it would unmount and drop focus.
-  // Closing returns focus to the verb that opened it while it is there, else to More.
-  const returnTo = () =>
-    !landed.current && opener.current?.isConnected === true ? opener.current : moreRef.current;
-  const close = () => setPending(null);
-  const dialogs = (
-    <>
-      <Reason
-        title="Park seed"
-        commitHeld={commitHeld}
-        open={pending?.verb === 'park'}
-        onClose={close}
-        finalFocus={returnTo}
-        commits={[
-          {
-            label: 'Park',
-            onCommit: async (reason) => {
-              await park.mutateAsync(reason);
-              landed.current = true;
-            },
-          },
-        ]}
-      />
-      <Reason
-        title="Reject seed"
-        commitHeld={commitHeld}
-        required
-        open={pending?.verb === 'reject'}
-        onClose={close}
-        finalFocus={returnTo}
-        commits={[
-          {
-            label: 'Reject',
-            onCommit: async (reason) => {
-              await reject.mutateAsync(reason);
-              landed.current = true;
-            },
-            // Rejecting ends the seed, so its confirm wears the red hairline (ADR 0019, MMR-635).
-            variant: 'destructiveOutline',
-          },
-        ]}
-      />
-      <Reason
-        title="Resolve seed"
-        commitHeld={commitHeld}
-        required
-        open={pending?.verb === 'resolve'}
-        onClose={close}
-        finalFocus={returnTo}
-        commits={[
-          {
-            label: 'Resolve',
-            onCommit: async (reason) => {
-              await resolve.mutateAsync(reason);
-              landed.current = true;
-            },
-          },
-        ]}
-      />
-    </>
-  );
+  const verbs = <SeedCallVerbs verbs={seedVerbs} off={off} />;
   let card: ReactNode = null;
   if (outcome !== undefined) {
     card = (

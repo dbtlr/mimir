@@ -840,7 +840,7 @@ finished rows the Day fold's, and its preview the Preview panel's.
 | Archived fold, Projects | after the rows, 32 below, the Lane folds' trigger ("Archived 3"), a full-width 44 row, closed until opened, holding the archived projects' rows 4 below it: key and name only, both `ink-dim`, no count, no indent, in the active rows' key and name columns, each opening `/p/KEY`; no fold with nothing archived | a 36 trigger | **adopted (MMR-790)** |
 | Empty, Projects | "No projects yet." 24 below the count line when the store holds no project, with _New project_ still beside the title; with every project archived, the count line reads "No projects" and the Archived fold stays | same | **adopted (MMR-790)** |
 | Sidebar's See all projects | the last row of Home's level of the sidebar, once the projects read has landed: "See all 11 projects", 13 / 20, 500, `accent-foreground`, underlined on hover (See all), its words lined up with the rows' keys; 44 tall in the drawer; on `/projects` the sidebar's selection treatment, with Home ringed | 32 tall beside the page | **adopted (MMR-790)**; moved under Home's row, indented with the projects, **adopted (MMR-730)** |
-| Empty, Seeds and Artifacts | "No seeds yet." or "No artifacts yet." when the project holds none, with the count line's File a seed still above; "No seeds match." or "No artifacts match." when a filter or the search leaves none; a Seeds view with nothing in it says so ("Nothing to triage. Every seed has a lane.") | same | **adopted (MMR-725)** |
+| Empty, Seeds and Artifacts | "No seeds yet." or "No artifacts yet." when the project holds none, with the count line's File a seed still above (below 1024; from 1024 Seeds keeps File a seed as its heading's action and the count line holds none, Desktop Seeds); "No seeds match." or "No artifacts match." when a filter or the search leaves none; a Seeds view with nothing in it says so ("Nothing to triage. Every seed has a lane.") | same | **adopted (MMR-725)** |
 | Room under the last item | 40, the record column's bottom padding, to the end of the page's scroller | 48, as on Home and the Needs you page | **adopted (MMR-724)** |
 
 The Filter sheet:
@@ -916,6 +916,27 @@ and **More** in reading order. Only Stage takes the solid action fill.
   While content continues below, the footer's top edge has the upward
   shadow and a 1px `ink-ghost` line in dark or `line-bright` in light.
   At the end, or when everything fits, only a 1px `line` remains.
+
+#### Desktop Seeds
+
+**Adopted (MMR-978).** Seeds was cards that each opened a modal preview, with
+File a seed as a text link at the count line's end and New task as the
+header's solid action. From 1024px, beside the sidebar, Seeds takes the
+Tasks table and inspector ([ADR 0050](../../docs/decisions/0050-desktop-task-list-width.md),
+MMR-978 refinement), in `src/routes/seeds.tsx` and
+`src/components/seed-inspector.tsx`. Below 1024 the List page's seed rows
+apply as written.
+
+| Part | Below 1024 | From 1024 | Mark |
+| --- | --- | --- | --- |
+| Main action | _File a seed_ at the count line's right (Count-line action); the project header keeps New task | the view heading's solid action: a 16 plus glyph, then "File a seed", 8 apart, 36 tall with 14 side padding; the page outline, its glyph in `ink-dim`, while the inspector shows a seed with verbs; New task moves to the top of the heading's More, above Edit, and opens the same authoring sheet; the count line holds no action | **adopted (MMR-978)** |
+| Toolbar | the search on its own row, then the chip row | the Tasks toolbar: the 36 search, Filter, the removable chips, then the inspector toggle at its end; no Sort | **adopted (MMR-978)** |
+| Table | lane groups of seed cards | one framed table of the live lanes in lane order (Untriaged, Ready to resolve, Promoted), captions once, no group heads; a view lists its lane as one table; empty, loading and failed states as the List page's | **adopted (MMR-978)** |
+| Columns | (cards) | ID, Seed, Kind, Lane, What came of it, Filed. Tracks below 62.5rem of list: 80, the title, 84, 136, 176, 72, 8 apart with 10 insets; from 62.5rem: 80, the title, 84, 136, at least 176 or 22%, 72, 12 apart with 16 insets; below 56rem What came of it gives way. Rows 48 below 62.5rem of list and 52 from it (the Tasks table's) | **adopted (MMR-978)** |
+| Cells | (cards) | the ID in the table's 12.5 mono, unadjusted; the title `text-title` 500 `ink-bright` (a settled seed's `ink-dim`), one line ending in an ellipsis, then "From `KEY`" in the kind's pill when another board filed it, at every width; the kind chip (`SeedKindChip`); the lane's 7 dot and its word in the seed page's status words (Untriaged, Ready to resolve, Promoted, Parked, Rejected, Resolved), whole on one line; What came of it 13 / 20 `ink-dim` on one line ("`MMR-699` is done", "Became `MMR-17`, `MMR-18` +1"), each task a link in mono, `accent-foreground` and underlined on hover; Filed `text-meta` `ink-dim`, right aligned | **adopted (MMR-978)** |
+| Lane folds | the List page's, holding cards | Parked and Settled 32 under the table, each holding a table of the seed columns with no captions; an open fold's rows join the selection's order, and Back reopens the fold that holds the kept seed | **adopted (MMR-978)** |
+| Inspector | the preview sheet | the Tasks inspector's geometry and behaviour (ADR 0050, MMR-972 to MMR-976): the lane's dot and word and the plain ID, _Open seed_ and Close in the header; the title; the kind chip and "From `KEY`" 8 under it, 4 apart; the body, the description's first paragraph leading at 16 / 25 with _Show the full description_ for the rest, then Kind, Requested by ("You", or the key in mono with `--mono-adjust` and the project's title, a link), Filed (in the timeline's voice) and What came of it. Inspecting keeps ID, Seed and Lane, and Filed from 62.5rem of list | **adopted (MMR-978)** |
+| Inspector footer | (the Your call card on the seed's page) | the Desktop task actions footer with each lane's verbs from the Your call card, then More: Untriaged, Promote, Reject…, Park…, More (2 × 2); Promoted, Promote, Reject…, then More; Parked, Unpark, Promote, then More; Ready to resolve, Resolve…, Promote, then More; Settled, More alone in the second column. The first verb is the one solid action. More holds Edit (while live, once the body is read) and Copy link. Offline every verb is disabled; while a write runs they hold, `aria-disabled` | **adopted (MMR-978)** |
 
 #### Scoped Work tab
 

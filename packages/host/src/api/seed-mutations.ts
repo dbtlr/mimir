@@ -47,6 +47,9 @@ export function useFileSeed() {
  * cannot be sent twice.
  */
 
+/** A seed's triage verbs (reject, resolve, park, unpark), so any surface can ask whether one is in flight. */
+export const seedVerbKey = (id: string) => ['seed-verb', id] as const;
+
 /**
  * Reject a seed (MMR-247). The Engine requires a non-empty `reason`; the reason
  * dialog gates confirm on it, so the call always carries one.
@@ -55,6 +58,7 @@ export function useRejectSeed(id: string) {
   const invalidate = useInvalidateOnWrite();
   return useMutation({
     mutationFn: (reason: string) => seedReject({ data: { id, reason } }),
+    mutationKey: seedVerbKey(id),
     onError: (err: Error) => toast.error(err.message),
     onSettled: invalidate,
   });
@@ -65,6 +69,7 @@ export function useResolveSeed(id: string) {
   const invalidate = useInvalidateOnWrite();
   return useMutation({
     mutationFn: (reason: string) => seedResolve({ data: { id, reason } }),
+    mutationKey: seedVerbKey(id),
     onError: (err: Error) => toast.error(err.message),
     onSettled: invalidate,
   });
@@ -75,6 +80,7 @@ export function useParkSeed(id: string) {
   const invalidate = useInvalidateOnWrite();
   return useMutation({
     mutationFn: (reason?: string) => seedPark({ data: { id, ...reasonBody(reason) } }),
+    mutationKey: seedVerbKey(id),
     onError: (err: Error) => toast.error(err.message),
     onSettled: invalidate,
   });
@@ -85,6 +91,7 @@ export function useUnparkSeed(id: string) {
   const invalidate = useInvalidateOnWrite();
   return useMutation({
     mutationFn: () => seedUnpark({ data: { id } }),
+    mutationKey: seedVerbKey(id),
     onError: (err: Error) => toast.error(err.message),
     onSettled: invalidate,
   });

@@ -123,6 +123,8 @@ export type Preview = {
    * previews have none.
    */
   record?: PreviewRecordRead;
+  /** What the record is, in the read's loading and failed lines ("this seed’s details"); a task by default. */
+  noun?: string;
   facts?: readonly PreviewFact[];
   open: FeedLink;
   /** The ID Open leads to when the header names no record (a delivery's bundle), for Open's name. */
@@ -579,7 +581,7 @@ function PreviewBlocks({ preview, record }: { preview: Preview; record?: Preview
       return (
         <>
           {reason}
-          <PreviewLoading />
+          <PreviewLoading noun={preview.noun ?? 'task'} />
         </>
       );
     }
@@ -587,7 +589,7 @@ function PreviewBlocks({ preview, record }: { preview: Preview; record?: Preview
       return (
         <>
           {reason}
-          <PreviewFailed retry={record.retry} />
+          <PreviewFailed noun={preview.noun ?? 'task'} retry={record.retry} />
         </>
       );
     }
@@ -718,11 +720,11 @@ function PreviewAboutBlock({ about, leads }: { about: PreviewAbout; leads: boole
 }
 
 /** While the record loads: a 10-tall label line, then three 14-tall text lines, in the place of the blocks it will fill. */
-function PreviewLoading() {
+function PreviewLoading({ noun }: { noun: string }) {
   return (
     <div data-slot="preview-loading" data-preview-block="" className={BLOCK}>
       <div data-rest="" role="status" className="flex flex-col">
-        <span className="sr-only">Loading this task’s details.</span>
+        <span className="sr-only">Loading this {noun}’s details.</span>
         <Skeleton aria-hidden variant="line" className="h-2.5 w-24" />
         <Skeleton aria-hidden variant="line" className="mt-6 h-3.5 w-full" />
         <Skeleton aria-hidden variant="line" className="mt-3 h-3.5 w-[94%]" />
@@ -733,12 +735,12 @@ function PreviewLoading() {
 }
 
 /** The read failed: what happened, that Open still works, and Try again, which reads again. */
-function PreviewFailed({ retry }: { retry: () => void }) {
+function PreviewFailed({ noun, retry }: { noun: string; retry: () => void }) {
   return (
     <div data-slot="preview-failed" data-preview-block="" className={BLOCK}>
       <div data-rest="">
         <p className="m-0 text-body text-pretty text-status-blocked-foreground">
-          This task’s details did not load.
+          This {noun}’s details did not load.
         </p>
         <p className="m-0 mt-2 text-body text-pretty text-ink">Open still leads to its page.</p>
         <div className="mt-5">

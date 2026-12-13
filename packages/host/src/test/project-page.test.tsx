@@ -417,27 +417,31 @@ describe('desktop project views (MMR-970)', () => {
   });
 
   it.each([
-    ['/p/MMR', 'Work'],
-    ['/p/MMR?tab=brief', 'Brief'],
-    ['/p/MMR?tab=details', 'Details'],
-    ['/p/MMR/tasks', 'Tasks'],
-    ['/p/MMR/seeds', 'Seeds'],
-    ['/p/MMR/artifacts', 'Artifacts'],
+    ['/p/MMR', 'Work', 'New task'],
+    ['/p/MMR?tab=brief', 'Brief', 'New task'],
+    ['/p/MMR?tab=details', 'Details', 'New task'],
+    ['/p/MMR/tasks', 'Tasks', 'New task'],
+    // Seeds leads with File a seed, and New task moves to More (MMR-978).
+    ['/p/MMR/seeds', 'Seeds', 'File a seed'],
+    ['/p/MMR/artifacts', 'Artifacts', 'New task'],
     // A saved brief reads under Brief's heading.
-    ['/p/MMR/b3', 'Brief'],
-  ])('opens %s under the heading %s, with no project title or tab strip', async (url, view) => {
-    serveProject();
-    vi.mocked(getBrief).mockResolvedValue(inboxBrief('MMR-b3'));
-    await renderRoute(consoleRoutes, url, quietClient(), SeedCaptureProvider);
+    ['/p/MMR/b3', 'Brief', 'New task'],
+  ])(
+    'opens %s under the heading %s, with no project title or tab strip',
+    async (url, view, main) => {
+      serveProject();
+      vi.mocked(getBrief).mockResolvedValue(inboxBrief('MMR-b3'));
+      await renderRoute(consoleRoutes, url, quietClient(), SeedCaptureProvider);
 
-    const newTask = await screen.findByRole('button', { name: 'New task' });
-    expect(newTask).toBeEnabled();
-    const header = newTask.closest('header') as HTMLElement;
-    expect(within(header).getByRole('heading', { level: 1 })).toHaveAccessibleName(view);
-    expect(within(header).getByRole('button', { name: 'More actions for MMR' })).toBeDefined();
-    expect(screen.queryByRole('heading', { level: 1, name: 'Mimir' })).toBeNull();
-    expect(screen.queryByRole('tablist', { name: 'Record views' })).toBeNull();
-  });
+      const mainAction = await screen.findByRole('button', { name: main });
+      expect(mainAction).toBeEnabled();
+      const header = mainAction.closest('header') as HTMLElement;
+      expect(within(header).getByRole('heading', { level: 1 })).toHaveAccessibleName(view);
+      expect(within(header).getByRole('button', { name: 'More actions for MMR' })).toBeDefined();
+      expect(screen.queryByRole('heading', { level: 1, name: 'Mimir' })).toBeNull();
+      expect(screen.queryByRole('tablist', { name: 'Record views' })).toBeNull();
+    },
+  );
 
   it('keeps Edit, Edit direction…, and Archive project in More', async () => {
     serveProject();

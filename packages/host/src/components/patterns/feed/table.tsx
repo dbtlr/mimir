@@ -1,12 +1,12 @@
 import { Link } from '@tanstack/react-router';
-import { useId, useRef } from 'react';
+import { createContext, useContext, useId, useRef } from 'react';
 import type { KeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 
 import { cn } from '../../../lib/cn';
 import { isPlainClick } from '../../../lib/plain-click';
 import { cardVariants } from '../../ui/card';
 import { useDrawerSide } from '../../ui/drawer';
-import { isNewTabPress, useInspectedRow } from './inspector';
+import { isNewTabPress, useInspectedRow, useInspectionLeave } from './inspector';
 import type { FeedLink } from './link';
 import { RecordIdLink } from './status-line';
 import type { RecordLink } from './status-line';
@@ -14,7 +14,8 @@ import type { RecordLink } from './status-line';
 /*
  * The desktop Tasks table (ADR 0050, MMR-971, MMR-972 and MMR-973 refinements): a
  * feed's cards laid out as rows of aligned columns (ID, the item, Parent,
- * Status, Updated) in one framed panel. It stays a list of items, not a data
+ * Status, Updated) in one framed panel. Desktop Seeds lays out a seed's
+ * columns in it (ID, Seed, Kind, Lane, What came of it, Filed; MMR-978). It stays a list of items, not a data
  * grid: each row is a list item whose title is the button that inspects it,
  * stretched over the row, with the ID and the parent as real links above it.
  * A phone keeps the card stack.
@@ -35,19 +36,38 @@ export function useFeedTable(): boolean {
 const TRACKS = 'feed-table-tracks';
 
 /**
+ * Which columns a table lays out: a task's (ID, Task, Parent, Status,
+ * Updated), or a seed's (ID, Seed, Kind, Lane, What came of it, Filed).
+ */
+export type FeedTableColumns = 'task' | 'seed';
+
+/** The rows read their table's columns, so a row draws the cells its captions name. */
+const ColumnsContext = createContext<FeedTableColumns>('task');
+
+/** The age column's name, which the captions show and each row's age cell says to assistive technology. */
+const AGE_LABEL: Record<FeedTableColumns, string> = { seed: 'Filed', task: 'Updated' };
+
+/**
  * The rows in the table's frame: the card surface, a `line` hairline between
  * rows. `captions` heads the frame with the column names; it is decoration,
  * since each row names its own cells.
  */
 export function FeedTable({
   captions = false,
+  columns = 'task',
   children,
 }: {
   captions?: boolean;
+  /** The columns its rows lay out; a task's by default. */
+  columns?: FeedTableColumns;
   children: ReactNode;
 }) {
   return (
-    <div data-slot="feed-table" className={cn(cardVariants(), 'overflow-hidden')}>
+    <div
+      data-slot="feed-table"
+      data-columns={columns}
+      className={cn(cardVariants(), 'overflow-hidden')}
+    >
       {captions && (
         <div
           aria-hidden="true"
@@ -55,16 +75,63 @@ export function FeedTable({
           className={cn(TRACKS, 'h-9 border-b border-line bg-well-800 microlabel text-ink-dim')}
         >
           <span>ID</span>
-          <span>Task</span>
-          <span data-col="parent">Parent</span>
-          <span data-col="status">Status</span>
+          {columns === 'seed' ? (
+            <>
+              <span>Seed</span>
+              <span data-col="kind">Kind</span>
+              <span data-col="status">Lane</span>
+              <span data-col="outcome">What came of it</span>
+            </>
+          ) : (
+            <>
+              <span>Task</span>
+              <span data-col="parent">Parent</span>
+              <span data-col="status">Status</span>
+            </>
+          )}
           <span data-col="age" className="text-right">
-            Updated
+            {AGE_LABEL[columns]}
           </span>
         </div>
       )}
-      <ul className="m-0 list-none divide-y divide-line p-0">{children}</ul>
+      <ColumnsContext.Provider value={columns}>
+        <ul className="m-0 list-none divide-y divide-line p-0">{children}</ul>
+      </ColumnsContext.Provider>
     </div>
+  );
+}
+
+/** A row's link to a record of its own beside the ID (a task's parent, a seed's spawned task), kept for Back. */
+const ROW_LINK =
+  'relative z-10 min-w-0 truncate rounded py-2 underline-offset-3 outline-none hover:text-accent-foreground hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-accent';
+
+/**
+ * A link in a row's cell to another record (a task's parent, the task a seed
+ * became): it takes its own press above the row's stretched target, and a
+ * plain press keeps the list for Back as it leaves (ADR 0050, MMR-973).
+ */
+export function FeedTableLink({
+  to,
+  className,
+  children,
+}: {
+  to: FeedLink;
+  className?: string;
+  children: ReactNode;
+}) {
+  const leave = useInspectionLeave();
+  return (
+    <Link
+      {...to}
+      onClick={(event) => {
+        if (isPlainClick(event)) {
+          leave(event.currentTarget);
+        }
+      }}
+      className={cn(ROW_LINK, className)}
+    >
+      {children}
+    </Link>
   );
 }
 
@@ -91,6 +158,8 @@ export function FeedTableRow({
   title,
   lead,
   parent,
+  kind,
+  outcome,
   age,
   chips,
   cold = false,
@@ -104,7 +173,11 @@ export function FeedTableRow({
   /** What the item is: a task's status badge. */
   lead: ReactNode;
   parent?: FeedTableParent;
-  /** How long ago the item last moved ("50m"). */
+  /** A seed's kind chip, in its own column. */
+  kind?: ReactNode;
+  /** Where a seed's spawned work stands ("Became MMR-456"), in its own column. */
+  outcome?: ReactNode;
+  /** How long ago the item last moved ("50m"), or a seed's age since it was filed. */
   age: string;
   /** The row chips (size, grooming, stale) after the title, where the table has room for them. */
   chips?: ReactNode;
@@ -112,10 +185,17 @@ export function FeedTableRow({
   cold?: boolean;
 }) {
   const idCell = useId();
+  const kindCell = useId();
   const statusCell = useId();
   const chipsCell = useId();
+  const columns = useContext(ColumnsContext);
   const { selected, shown, select, move, open, leave, rowRef } = useInspectedRow(previewKey);
   const hasChips = chips !== undefined && chips !== null && chips !== false;
+  const hasKind = columns === 'seed' && kind !== undefined && kind !== null && kind !== false;
+  // The title's description: its ID, a seed's kind, its status, and its chips, each the row shows.
+  const describedBy = [idCell, hasKind && kindCell, statusCell, hasChips && chipsCell]
+    .filter((cell) => cell !== false)
+    .join(' ');
   const idRef = useRef<HTMLAnchorElement>(null);
   // ↑ and ↓ on the row's own controls move the selection; a modified arrow, or one at either end, is the page's.
   const onArrow = (event: KeyboardEvent) => {
@@ -177,9 +257,7 @@ export function FeedTableRow({
           data-slot="feed-table-target"
           aria-current={selected ? 'true' : undefined}
           aria-expanded={shown}
-          aria-describedby={
-            hasChips ? `${idCell} ${statusCell} ${chipsCell}` : `${idCell} ${statusCell}`
-          }
+          aria-describedby={describedBy}
           onClick={(event) => {
             // Ctrl or Cmd opens the ID's link in a new tab, as a press on the link itself would.
             if (isNewTabPress(event)) {
@@ -228,29 +306,31 @@ export function FeedTableRow({
           </span>
         )}
       </span>
-      <span
-        data-slot="feed-table-parent"
-        data-col="parent"
-        className="flex min-w-0 text-meta text-ink-dim"
-      >
-        {parent !== undefined && <span className="sr-only">Parent </span>}
-        {parent !== undefined &&
-          (parent.to === undefined ? (
-            <span className="min-w-0 truncate">{parent.title}</span>
-          ) : (
-            <Link
-              {...parent.to}
-              onClick={(event) => {
-                if (isPlainClick(event)) {
-                  leave(event.currentTarget);
-                }
-              }}
-              className="relative z-10 min-w-0 truncate rounded py-2 underline-offset-3 outline-none hover:text-accent-foreground hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-accent"
-            >
-              {parent.title}
-            </Link>
-          ))}
-      </span>
+      {columns === 'task' && (
+        <span
+          data-slot="feed-table-parent"
+          data-col="parent"
+          className="flex min-w-0 text-meta text-ink-dim"
+        >
+          {parent !== undefined && <span className="sr-only">Parent </span>}
+          {parent !== undefined &&
+            (parent.to === undefined ? (
+              <span className="min-w-0 truncate">{parent.title}</span>
+            ) : (
+              <FeedTableLink to={parent.to}>{parent.title}</FeedTableLink>
+            ))}
+        </span>
+      )}
+      {columns === 'seed' && (
+        <span
+          id={kindCell}
+          data-slot="feed-table-kind"
+          data-col="kind"
+          className="flex min-w-0 whitespace-nowrap"
+        >
+          {kind}
+        </span>
+      )}
       <span
         id={statusCell}
         data-slot="feed-table-status"
@@ -259,12 +339,21 @@ export function FeedTableRow({
       >
         {lead}
       </span>
+      {columns === 'seed' && (
+        <span
+          data-slot="feed-table-outcome"
+          data-col="outcome"
+          className="min-w-0 truncate text-meta text-ink-dim"
+        >
+          {outcome}
+        </span>
+      )}
       <span
         data-slot="feed-table-age"
         data-col="age"
         className="text-right text-meta whitespace-nowrap text-ink-dim tabular-nums"
       >
-        <span className="sr-only">Updated </span>
+        <span className="sr-only">{AGE_LABEL[columns]} </span>
         {age}
       </span>
     </li>

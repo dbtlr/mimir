@@ -231,6 +231,23 @@ export class PwaFixture {
     return { id: created.id };
   }
 
+  /** File a seed on the host through its Engine, and answer its id. */
+  async seed(input: EngineInput<'seedCreate'>): Promise<{ id: string }> {
+    const created = await this.engine().seedCreate(input);
+    return { id: created.id };
+  }
+
+  /** Park a seed, so a Seeds list holds more than one lane. */
+  async seedPark(id: string): Promise<void> {
+    await this.engine().seedPark({ id });
+  }
+
+  /** Promote a seed under `parent`, and answer the task it became. */
+  async seedPromote(id: string, parent: string): Promise<string> {
+    const promoted = await this.engine().seedPromote({ id, parent });
+    return promoted.spawnedId;
+  }
+
   /** Move a task through one verb on the host's Engine, so a list holds more than one status. */
   async move(verb: 'start' | 'submit' | 'park' | 'done', id: string): Promise<void> {
     await this.engine()[verb]({ id });

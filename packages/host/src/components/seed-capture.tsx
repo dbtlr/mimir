@@ -37,6 +37,10 @@ export const SEED_KIND_OPTIONS = [
   { label: 'Feature', value: 'feature' },
 ] as const satisfies readonly { label: string; value: SeedKind }[];
 
+/** A seed kind as a sentence-case word, as the seed form names it ("Bug"). */
+export const seedKindWord = (kind: SeedKind): string =>
+  SEED_KIND_OPTIONS.find((option) => option.value === kind)?.label ?? kind;
+
 /**
  * Hosts the global "File a seed" form (Meridian 12c, MMR-247) so it works from
  * any surface without leaving it: the seed form in the Form sheet (ADR 0019,

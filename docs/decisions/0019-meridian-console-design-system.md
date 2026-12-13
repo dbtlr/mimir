@@ -1317,7 +1317,7 @@ which one the console keeps is an open design pass.
 | Form sheet | creating or editing a record, with several fields | Sheet | Drawer, Field, Input, Textarea, Token Input, with Choice and Record picker |
 | Content sheet | a record's or a row's content and settings that apply as they change, closed by Done or the caller's own actions | Sheet, 440 from `md` up | Drawer |
 | Preview panel | a feed card's key facts, its one action, and Open, opened by the card's tap (MMR-720) | Sheet, 440 from `md` up and non-modal there; a modal bottom sheet below `md` (2026-12-03, MMR-873: a modal 520 drawer over its own scrim from `md` up, and a task's preview shows more of its record) | Drawer |
-| Inspector | a desktop table row's preview read beside the list while the list stays live: rows switch it, Escape, Close or its toggle put it away and keep the selection (2026-12-13, [ADR 0050](0050-desktop-task-list-width.md), MMR-972); a lifecycle or hold write from it that removes its task from the live table moves the selection to the next live row (MMR-976) | a panel beside the list from 44.5rem of list, an undimmed overlay at its right edge below; desktop Tasks only, the phone keeps the Preview panel | none: the Preview panel's content in a plain `<aside>` |
+| Inspector | a desktop table row's preview read beside the list while the list stays live: rows switch it, Escape, Close or its toggle put it away and keep the selection (2026-12-13, [ADR 0050](0050-desktop-task-list-width.md), MMR-972); a lifecycle or hold write from it that removes its task from the live table moves the selection to the next live row (MMR-976) | a panel beside the list from 44.5rem of list, an undimmed overlay at its right edge below; desktop Tasks from 768 and desktop Seeds from 1024 (MMR-978), the phone keeps the Preview panel | none: the Preview panel's content in a plain `<aside>` |
 | Composer | text added in place, such as an annotation | inline | Textarea |
 | Action menu | a list of actions, including a record's More | Popup, or a Sheet below `md` | Menu, Drawer, Separator, Radio |
 | Suggestion | a one-time offer on a page | card | `ConfirmCard`'s `card` surface |
@@ -2764,7 +2764,12 @@ Considered and rejected:
   shows and made a long lane long to scroll; artifact cards in a two-column
   grid read as live work.
 - **Rows for both (B).** A seed row opens a page, not the preview, so
-  triage means leaving the list and coming back.
+  triage means leaving the list and coming back. (2026-12-13, MMR-978: from
+  1024, beside the sidebar, desktop Seeds lists seeds as rows after all. A
+  single press inspects a seed beside the list with its lane's verbs, which
+  removes this reason; see
+  [ADR 0050](0050-desktop-task-list-width.md)'s MMR-978 refinement. Below
+  1024 the cards stay.)
 - **File a seed as a chip in the chip row, or at the list's end.** A chip
   reads as a filter, and the list's end is out of reach on a long list.
 
