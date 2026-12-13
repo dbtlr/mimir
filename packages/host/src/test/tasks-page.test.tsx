@@ -1477,6 +1477,39 @@ describe('tasksPage New task scope (MMR-975)', () => {
     });
   });
 
+  it.each([
+    ['opened before the tree landed', '/p/MMR/tasks?in=MMR-2', true, /MMR-2/],
+    ['opened on an unnarrowed list', '/p/MMR/tasks', false, /MMR-1/],
+  ])(
+    'an open sheet %s keeps its parent when the narrowing changes under it',
+    async (_, start, gated, parent) => {
+      serveScopes();
+      const landed = Promise.withResolvers<void>();
+      if (gated) {
+        const served = vi.mocked(tree).getMockImplementation();
+        vi.mocked(tree).mockImplementation(async (input) => {
+          await landed.promise;
+          return served!(input);
+        });
+      }
+      const router = await renderTasks(start);
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: 'New task' }));
+      await screen.findByRole('dialog');
+      landed.resolve();
+      await waitFor(() => {
+        expect(parentButton()).toHaveAccessibleName(parent);
+      });
+
+      await act(() =>
+        router.navigate({ params: { key: 'MMR' }, search: { in: 'MMR-4' }, to: '/p/$key/tasks' }),
+      );
+      await screen.findByText(/In Storage cutover/);
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(parentButton()).toHaveAccessibleName(parent);
+    },
+  );
+
   it('a list narrowed to an initiative suggests that initiative', async () => {
     serveScopes();
     await renderTasks('/p/MMR/tasks?in=MMR-4');

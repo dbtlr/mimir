@@ -192,15 +192,20 @@ function AuthoringForm({
           return standing.length === 1 ? standing[0] : undefined;
         })()
       : undefined;
-  // A stale pick (after a type/project switch) falls back to the prefilled home, which
-  // can arrive after the sheet opened (a narrowed list's container once its tree
-  // loads, MMR-975), then the suggestion, then the first legal home. Until the user
-  // picks, that fallback is the effective home.
-  const pickedHome =
-    homes.find((h) => h.id === parentPick) ??
-    homes.find((h) => h.id === prefill?.home) ??
-    suggestedHome ??
-    homes[0];
+  // A prefilled home can arrive after the sheet opened: a narrowed list confirms its
+  // container only once the project's tree loads (MMR-975). The form adopts it once,
+  // when its homes first arrive, so a later change to the page's narrowing never
+  // moves an open form's parent.
+  const [homesArrived, setHomesArrived] = useState(homes.length > 0);
+  if (!homesArrived && homes.length > 0) {
+    setHomesArrived(true);
+    if (parentPick === '' && prefill?.home !== undefined) {
+      setParentPick(prefill.home);
+    }
+  }
+  // A stale pick (after a type/project switch) falls back to the suggestion, then
+  // the first legal home. Until the user picks, the suggestion is the effective home.
+  const pickedHome = homes.find((h) => h.id === parentPick) ?? suggestedHome ?? homes[0];
   const effectiveParent = type === 'initiative' ? projKey : (pickedHome?.id ?? '');
   const homesPending = type !== 'initiative' && projKey !== '' && tree.isPending;
 
