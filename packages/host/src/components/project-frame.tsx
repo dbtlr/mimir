@@ -1,6 +1,7 @@
 import type { EngineBrief, EngineNode } from '@mimir/contract';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
 
 import { latestBriefQuery } from '../api/brief-queries';
@@ -113,6 +114,18 @@ function HeadPending({ unreachable, view }: { unreachable: boolean; view: string
   );
 }
 
+const FrameOffline = createContext(false);
+
+/**
+ * Whether the project frame around this component reads offline: the decision
+ * its Offline banner shows, from the project's own read and the tab's `reads`.
+ * A write inside the frame holds on it, so nothing under the banner sends
+ * (ADR 0013 §5).
+ */
+export function useFrameOffline(): boolean {
+  return useContext(FrameOffline);
+}
+
 /**
  * A project's page around one of its tabs: the record header and the tab row,
  * with the tab's content below. `/p/KEY` (Work, Details) and the project's
@@ -131,12 +144,15 @@ export function ProjectFrame({
   projectKey,
   tab,
   reads,
+  newTaskOutline = false,
   children,
 }: {
   projectKey: string;
   tab: ProjectTab;
   /** The tab's own reads, which count toward the page's connectivity. */
   reads: readonly ConnectivitySource[];
+  /** New task takes the page outline while the Tasks inspector offers Stage, Start or Unblock (ADR 0050, MMR-974). */
+  newTaskOutline?: boolean;
   children: ReactNode;
 }) {
   // An archived project's record 404s; once the archived list names the key,
@@ -171,7 +187,13 @@ export function ProjectFrame({
           // Keyed by the project: the frame outlives a change of project (Back
           // to a cached one), and an editor opened from More must close with
           // the project it was opened for rather than save into the next.
-          <ProjectHead key={project.data.id} record={project.data} offline={offline} view={view} />
+          <ProjectHead
+            key={project.data.id}
+            record={project.data}
+            offline={offline}
+            view={view}
+            newTaskOutline={newTaskOutline}
+          />
         )}
         <RecordTabs
           manual
@@ -180,7 +202,7 @@ export function ProjectFrame({
           value={tab}
           onSelect={(next) => void navigate(projectViewTarget(projectKey, next))}
         >
-          {children}
+          <FrameOffline.Provider value={offline}>{children}</FrameOffline.Provider>
         </RecordTabs>
       </RecordColumn>
     </>

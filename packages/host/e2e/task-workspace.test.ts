@@ -785,8 +785,8 @@ test('the overlay reaches the bottom of the page scroller however short the list
   expect((await boxOf(panel)).top).toBe(
     (await boxOf(list.locator('[data-slot="list-toolbar"]'))).top,
   );
-  // Its body scrolls to the end of the note.
-  const continuation = panel.locator('[data-slot="inspector-overflow"]');
+  // Its body scrolls to the end of the note, the pinned actions' edge marking more below (MMR-974).
+  const continuation = panel.locator('[data-slot="inspector-actions"][data-continues]');
   await expect(continuation).toBeVisible();
   await expect(continuation).not.toHaveCSS('box-shadow', 'none');
   expect(await bodyEndShows()).toBe(true);
@@ -1279,4 +1279,427 @@ test('the parent link, the search, Sort and the Filter sheet act on their own, a
   await expect(page.getByRole('dialog', { name: 'Ready task 5' })).toBeVisible();
   expect(page.url()).toBe(origin);
   expect(await historyLength(page)).toBe(baseline + 1);
+});
+
+/*
+ * Acting on the inspected task (ADR 0050, MMR-974 refinement): the inspector
+ * pins the task's actions in a two-column footer below its content, and the
+ * record header offers the same ones on every tab.
+ */
+
+/** Seed a project of tasks under review, one ready, and one long note under review. */
+async function seedReviews(fixture: PwaFixture, key: string) {
+  await fixture.create({ key, name: 'Reviews', type: 'project' });
+  const parent = await fixture.create({
+    parent: key,
+    title: 'Push Notifications',
+    type: 'initiative',
+  });
+  const review = async (title: string, description: string) => {
+    const { id } = await fixture.create({ description, parent: parent.id, title, type: 'task' });
+    await fixture.move('start', id);
+    await fixture.move('submit', id);
+    return id;
+  };
+  const staged = await review(
+    'Retry push token registration when the app comes back online',
+    'Retry on reconnect, with backoff.',
+  );
+  const done = await review('Group notification settings by channel', 'One switch per channel.');
+  const returned = await review(
+    'Deep link from a notification into the right conversation',
+    'Open the thread, not the inbox.',
+  );
+  const long = await review(
+    'Guard the upload session across screen rotation, reconnect and a backgrounded app on every device',
+    'A long paragraph about the upload session and what the review checked. '.repeat(40),
+  );
+  const ready = (
+    await fixture.create({
+      parent: parent.id,
+      title: 'Quiet hours for marketing pushes',
+      type: 'task',
+    })
+  ).id;
+  return { done, long, ready, returned, staged };
+}
+
+/** The inspector footer's controls, by name, in reading order. */
+const footerNames = (panel: Locator) =>
+  panel
+    .locator('[data-slot="inspector-actions"] button')
+    .evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label') ?? b.textContent));
+
+test('the inspector’s Stage, Mark done and Send back… reach their statuses on the host, keep focus and give New task back its fill', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const ids = await seedReviews(fixture, 'ACT');
+  await page.setViewportSize({ height: 800, width: 1280 });
+  await page.goto(`${fixture.origin}/p/ACT/tasks`);
+  const list = page.getByRole('region', { name: 'Tasks' });
+  const newTask = page.getByRole('button', { exact: true, name: 'New task' });
+  await expect(newTask).toHaveAttribute('data-variant', 'action');
+  const rowNamed = (title: string) => list.getByRole('button', { exact: true, name: title });
+  const statusOf = (id: string) =>
+    list.locator(`[data-slot="feed-table-row"][data-key="${id}"] [data-slot="feed-table-status"]`);
+
+  // Stage: the task stays live and staged, and focus moves from the leaving Stage to More.
+  const closed = await anchors(list);
+  const listBox = await boxOf(list);
+  await rowNamed('Retry push token registration when the app comes back online').click();
+  let panel = list.getByRole('complementary', {
+    name: 'Retry push token registration when the app comes back online',
+  });
+  await expect(panel.getByText('Retry on reconnect, with backoff.')).toBeVisible();
+  expect(await footerNames(panel)).toStrictEqual([
+    'Stage',
+    'Mark done',
+    'Send back…',
+    `More actions for ${ids.staged}`,
+  ]);
+  // The primary action takes the fill; New task steps back without moving the list.
+  await expect(newTask).toHaveAttribute('data-variant', 'pageOutline');
+  expect((await boxOf(list)).top).toBe(listBox.top);
+  expect((await anchors(list)).map((row) => row.top)).toStrictEqual(closed.map((row) => row.top));
+  await panel.getByRole('button', { name: 'Stage' }).click();
+  await expect.poll(() => fixture.status(ids.staged)).toBe('staged');
+  await expect(statusOf(ids.staged)).toHaveText('Staged');
+  await expect(panel.getByRole('button', { name: `More actions for ${ids.staged}` })).toBeFocused();
+  expect(await footerNames(panel)).toStrictEqual([`More actions for ${ids.staged}`]);
+  await expect(newTask).toHaveAttribute('data-variant', 'action');
+
+  // Send back…: Escape writes nothing; Confirm returns the task to in progress with its reason.
+  await rowNamed('Deep link from a notification into the right conversation').click();
+  panel = list.getByRole('complementary', {
+    name: 'Deep link from a notification into the right conversation',
+  });
+  const sendBack = panel.getByRole('button', { name: 'Send back…' });
+  await sendBack.click();
+  let dialog = page.getByRole('dialog', { name: 'Send back' });
+  await expect(dialog.getByRole('textbox')).toBeFocused();
+  await dialog.getByRole('textbox').fill('Not this one');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(sendBack).toBeFocused();
+  // Escape closed the dialog alone; the inspector stays.
+  await expect(panel).toBeVisible();
+  expect(await fixture.status(ids.returned)).toBe('under_review');
+  await sendBack.click();
+  dialog = page.getByRole('dialog', { name: 'Send back' });
+  await expect(dialog.getByRole('textbox')).toHaveValue('');
+  await dialog.getByRole('textbox').fill('Open the thread itself');
+  await dialog.getByRole('button', { name: 'Confirm' }).click();
+  await expect.poll(() => fixture.status(ids.returned)).toBe('in_progress');
+  await expect(dialog).toHaveCount(0);
+  await expect(statusOf(ids.returned)).toHaveText('In progress');
+  await expect(
+    panel.getByRole('button', { name: `More actions for ${ids.returned}` }),
+  ).toBeFocused();
+
+  // Mark done: the task finishes and leaves the live list; the inspector goes and the toggle takes focus.
+  await rowNamed('Group notification settings by channel').click();
+  panel = list.getByRole('complementary', { name: 'Group notification settings by channel' });
+  await panel.getByRole('button', { name: 'Mark done' }).click();
+  await expect.poll(() => fixture.status(ids.done)).toBe('done');
+  await expect(panel).toHaveCount(0);
+  await expect(list.getByRole('button', { name: 'Inspector' })).toBeFocused();
+
+  // More opens as a menu anchored to its trigger, and Escape returns to it.
+  await rowNamed('Quiet hours for marketing pushes').click();
+  panel = list.getByRole('complementary', { name: 'Quiet hours for marketing pushes' });
+  expect(await footerNames(panel)).toStrictEqual(['Start', `More actions for ${ids.ready}`]);
+  await expect(newTask).toHaveAttribute('data-variant', 'pageOutline');
+  const more = panel.getByRole('button', { name: `More actions for ${ids.ready}` });
+  await more.click();
+  const menu = page.getByRole('menu');
+  await expect(menu.getByRole('menuitem', { name: 'Edit' })).toBeVisible();
+  for (const name of ['Edit', 'Park for later…', 'Mark blocked…', 'Abandon…']) {
+    // The menu is fixed to its trigger, so the panel's clip does not cut it.
+    await expect(menu.getByRole('menuitem', { name }), name).toBeInViewport({ ratio: 1 });
+  }
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(more).toBeFocused();
+  await expect(panel).toBeVisible();
+});
+
+test('a reason dialog that takes the inspected task out of the list hands focus to the toggle, and one that keeps it returns to More', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const ids = await seedReviews(fixture, 'RSN');
+  await page.setViewportSize({ height: 800, width: 1280 });
+  const list = page.getByRole('region', { name: 'Tasks' });
+  const toggle = list.getByRole('button', { exact: true, name: 'Inspector' });
+  const inspect = async (title: string) => {
+    await list.getByRole('button', { exact: true, name: title }).click();
+    return list.getByRole('complementary', { name: title });
+  };
+  const reasonFromMore = async (panel: Locator, id: string, item: string, title: RegExp) => {
+    await panel.getByRole('button', { name: `More actions for ${id}` }).click();
+    await page.getByRole('menuitem', { name: item }).click();
+    const dialog = page.getByRole('dialog', { name: title });
+    await dialog.getByRole('textbox').fill('Not needed');
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
+    return dialog;
+  };
+
+  // The default list: Park… keeps the task listed, so focus returns to More.
+  await page.goto(`${fixture.origin}/p/RSN/tasks`);
+  let panel = await inspect('Quiet hours for marketing pushes');
+  let dialog = await reasonFromMore(panel, ids.ready, 'Park for later…', /Park/);
+  await expect.poll(() => fixture.status(ids.ready)).toBe('parked');
+  await expect(dialog).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: `More actions for ${ids.ready}` })).toBeFocused();
+
+  // Abandon… takes the task off the default list: the inspector and More go with it.
+  panel = await inspect('Group notification settings by channel');
+  dialog = await reasonFromMore(panel, ids.done, 'Abandon…', /Abandon/);
+  await expect.poll(() => fixture.status(ids.done)).toBe('abandoned');
+  await expect(panel).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+
+  // A list filtered to reviews: Send back… takes the task out of it, by keyboard alone.
+  await page.goto(`${fixture.origin}/p/RSN/tasks?status=under_review`);
+  panel = await inspect('Deep link from a notification into the right conversation');
+  await panel.getByRole('button', { name: 'Send back…' }).focus();
+  await page.keyboard.press('Enter');
+  dialog = page.getByRole('dialog', { name: 'Send back' });
+  await expect(dialog.getByRole('textbox')).toBeFocused();
+  await page.keyboard.type('Open the thread itself');
+  await dialog.getByRole('button', { name: 'Confirm' }).focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => fixture.status(ids.returned)).toBe('in_progress');
+  await expect(panel).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+});
+
+test('the inspector footer keeps its two columns, spacing and edge at 1024, 1280 and 1440 in both themes as long content scrolls', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const { long } = await seedReviews(fixture, 'ACG');
+  await page.setViewportSize({ height: 800, width: 1440 });
+  await page.goto(`${fixture.origin}/p/ACG/tasks`);
+  const list = page.getByRole('region', { name: 'Tasks' });
+  await list.getByRole('button', { exact: true, name: /^Guard the upload session/ }).click();
+  const panel = list.getByRole('complementary', { name: /^Guard the upload session/ });
+  const footer = panel.locator('[data-slot="inspector-actions"]');
+  for (const scheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const width of [1024, 1280, 1440]) {
+      const at = `${scheme} ${String(width)}`;
+      await page.setViewportSize({ height: 800, width });
+      await expect(panel.getByText(/^A long paragraph/)).toBeVisible();
+      const geometry = await footer.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        const buttons = [...el.querySelectorAll('button')].map(
+          (b) => b.getBoundingClientRect().toJSON() as DOMRect,
+        );
+        return {
+          box: box.toJSON() as DOMRect,
+          buttons,
+          columnGap: style.columnGap,
+          paddingBottom: style.paddingBottom,
+          paddingLeft: style.paddingLeft,
+          paddingTop: style.paddingTop,
+          rowGap: style.rowGap,
+        };
+      });
+      expect([geometry.paddingTop, geometry.paddingBottom, geometry.paddingLeft], at).toStrictEqual(
+        ['12px', '12px', '16px'],
+      );
+      expect([geometry.rowGap, geometry.columnGap], at).toStrictEqual(['12px', '12px']);
+      const [stage, done, back, more] = geometry.buttons;
+      if (stage === undefined || done === undefined || back === undefined || more === undefined) {
+        throw new Error(`${at}: four footer controls`);
+      }
+      // Stage and Mark done share the first row, Send back… and More the second, in equal columns.
+      expect(stage.top, at).toBe(done.top);
+      expect(back.top, at).toBe(more.top);
+      expect(back.top - stage.bottom, at).toBeCloseTo(12, 0);
+      expect(stage.left, at).toBe(back.left);
+      expect(done.left - stage.right, at).toBeCloseTo(12, 0);
+      expect(stage.width, at).toBeCloseTo(done.width, 0);
+      expect(stage.height, at).toBe(done.height);
+      expect(back.height, at).toBe(more.height);
+      for (const button of geometry.buttons) {
+        expect(button.height, at).toBeGreaterThanOrEqual(36);
+      }
+      // Pinned: the footer shows whole at the panel's bottom while the note continues above it.
+      expect(Math.abs(geometry.box.bottom - (await boxOf(panel)).bottom), at).toBeLessThanOrEqual(
+        1.5,
+      );
+      for (const name of ['Stage', 'Mark done', 'Send back…', `More actions for ${long}`]) {
+        expect(await shownWhole(panel.getByRole('button', { name })), `${at} ${name}`).toBe(true);
+      }
+      await expect(footer, at).toHaveAttribute('data-continues', '');
+      await expect(footer, at).not.toHaveCSS('box-shadow', 'none');
+      if (SHOTS !== undefined) {
+        await page.screenshot({
+          path: join(SHOTS, `actions-inspector-${String(width)}-${scheme}.png`),
+        });
+      }
+    }
+  }
+  // At the end of the note only the hairline remains.
+  await panel
+    .locator('[data-slot="preview-body"], [data-slot="preview-scroller"]')
+    .evaluateAll((boxes) => {
+      for (const box of boxes) {
+        box.scrollTop = box.scrollHeight;
+      }
+    });
+  await expect(footer).not.toHaveAttribute('data-continues');
+  await expect(footer).toHaveCSS('box-shadow', 'none');
+  await page.emulateMedia({ colorScheme: 'dark' });
+});
+
+test('200% text in a short window keeps Close, the content and every action reachable, by keyboard too', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const { long } = await seedReviews(fixture, 'ACZ');
+  await page.setViewportSize({ height: 768, width: 1024 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.enable');
+  await cdp.send('Page.setFontSizes', { fontSizes: { fixed: 26, standard: 32 } });
+  try {
+    await page.goto(`${fixture.origin}/p/ACZ/tasks`);
+    await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+    const list = page.getByRole('region', { name: 'Tasks' });
+    await list.getByRole('link', { exact: true, name: `Open ${long}` }).click();
+    const panel = list.getByRole('complementary', { name: /^Guard the upload session/ });
+    await expect(panel).toBeVisible();
+    if (SHOTS !== undefined) {
+      await page.screenshot({ path: join(SHOTS, 'actions-inspector-1024x768-text-200.png') });
+    }
+    // Close shows, or scrolls into view within the panel.
+    const close = panel.getByRole('button', { name: 'Close inspector' });
+    await close.scrollIntoViewIfNeeded();
+    expect(await shownWhole(close)).toBe(true);
+    // However short the panel, its content keeps 6rem of reading room beside the footer.
+    const room = await panel
+      .locator('[data-slot="preview-scroller"]')
+      .evaluate((el) => el.getBoundingClientRect().height);
+    expect(room).toBeGreaterThanOrEqual(6 * 32 - 0.5);
+    // Scrolling the page lets the sticky panel grow, and the note's end can then be read above the actions.
+    await page.getByTestId('record-scroll').evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect.poll(async () => (await boxOf(panel)).height).toBeGreaterThan(400);
+    const end = await panel.evaluate((el) => {
+      const scrollers = [el, ...el.querySelectorAll<HTMLElement>('*')].filter(
+        (box) =>
+          ['auto', 'scroll'].includes(getComputedStyle(box).overflowY) &&
+          box.scrollHeight > box.clientHeight,
+      );
+      for (const box of scrollers) {
+        box.scrollTop = box.scrollHeight;
+      }
+      const body = el.querySelector('[data-slot="preview-body"]') as HTMLElement;
+      const actions = el.querySelector('[data-slot="inspector-actions"]') as HTMLElement;
+      return {
+        actionsTop: actions.getBoundingClientRect().top,
+        bodyBottom: body.getBoundingClientRect().bottom,
+        scrolled: scrollers.length,
+      };
+    });
+    expect(end.scrolled).toBeGreaterThan(0);
+    expect(end.bodyBottom).toBeLessThanOrEqual(end.actionsTop + 0.5);
+    for (const name of ['Stage', 'Mark done', 'Send back…', `More actions for ${long}`]) {
+      expect(await shownWhole(panel.getByRole('button', { name })), name).toBe(true);
+    }
+    await page.getByTestId('record-scroll').evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    // Tab from Close reaches each action whole, in reading order, then leaves the panel.
+    await close.focus();
+    const reached: string[] = [];
+    for (let n = 0; n < 12 && reached.length < 4; n += 1) {
+      await page.keyboard.press('Tab');
+      const focused = page.locator(':focus');
+      const name = await focused.evaluate((el) =>
+        el.closest('[data-slot="inspector-actions"]') === null
+          ? null
+          : (el.getAttribute('aria-label') ?? el.textContent),
+      );
+      if (name !== null) {
+        expect(await shownWhole(focused), name).toBe(true);
+        reached.push(name);
+      }
+    }
+    expect(reached).toStrictEqual(['Stage', 'Mark done', 'Send back…', `More actions for ${long}`]);
+    await page.keyboard.press('Tab');
+    expect(await panel.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+    expect(await sideways(page)).toBe(0);
+  } finally {
+    await cdp.send('Page.setFontSizes', { fontSizes: { fixed: 13, standard: 16 } });
+  }
+});
+
+test('the record header offers Stage, Mark done, Send back… and More on every tab, centred on the title’s first line', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const { staged } = await seedReviews(fixture, 'ACR');
+  const seq = staged.split('-')[1] ?? '';
+  for (const scheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const width of [768, 1024, 1280, 1440]) {
+      const at = `${scheme} ${String(width)}`;
+      await page.setViewportSize({ height: 800, width });
+      for (const tab of ['work', 'details', 'timeline']) {
+        await page.goto(`${fixture.origin}/p/ACR/${seq}${tab === 'work' ? '' : `?tab=${tab}`}`);
+        const header = page
+          .locator('header')
+          .filter({ has: page.getByRole('heading', { level: 1 }) });
+        const actions = header.locator('[data-slot="record-actions"]');
+        await expect(actions.getByRole('button', { name: 'Stage' })).toBeVisible();
+        const names = await actions
+          .locator('button')
+          .evaluateAll((buttons) =>
+            buttons.map((b) => b.getAttribute('aria-label') ?? b.textContent),
+          );
+        expect(names, `${at} ${tab}`).toStrictEqual([
+          'Stage',
+          'Mark done',
+          'Send back…',
+          `More actions for ${staged}`,
+        ]);
+        const title = await boxOf(header.getByRole('heading', { level: 1 }));
+        const row = await actions
+          .locator('button')
+          .evaluateAll((buttons) =>
+            buttons.map((b) => b.getBoundingClientRect().toJSON() as DOMRect),
+          );
+        for (const button of row) {
+          expect(button.height, at).toBe(36);
+        }
+        if ((await actions.getAttribute('data-beside')) === '') {
+          // Beside the title: centred on its 28px first line, 4 above and below it, the title keeping 440.
+          expect(row[0]?.top, at).toBeCloseTo(title.top - 4, 0);
+          expect(title.width, at).toBeGreaterThanOrEqual(440);
+        } else {
+          expect(row[0]?.top ?? 0, at).toBeGreaterThan(title.bottom);
+        }
+        if (SHOTS !== undefined && tab === 'work') {
+          await page.screenshot({
+            path: join(SHOTS, `actions-record-${String(width)}-${scheme}.png`),
+          });
+        }
+      }
+    }
+  }
+  await page.emulateMedia({ colorScheme: 'dark' });
+  // A phone keeps Approve and Send back…, with Stage in More.
+  await page.setViewportSize({ height: 844, width: 390 });
+  await page.goto(`${fixture.origin}/p/ACR/${seq}`);
+  const header = page.locator('header').filter({ has: page.getByRole('heading', { level: 1 }) });
+  await expect(header.getByRole('button', { name: 'Approve' })).toBeVisible();
+  await expect(header.getByRole('button', { name: 'Stage' })).toHaveCount(0);
 });

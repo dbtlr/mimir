@@ -56,18 +56,33 @@ export type TransitionInput = {
   reason?: string;
 };
 
+/** Why a verb was not sent: the browser is offline (ADR 0013 §5, no offline write queue). */
+export const TRANSITION_OFFLINE = "You're offline, so nothing changed.";
+
+/** The mutation key of a task's verbs, which `useIsMutating` reads to hold its other verbs. */
+export const transitionKey = (id: string) => ['transition', id] as const;
+
 /**
- * Fire a lifecycle or hold verb. It stays pending until the refetches land, so
- * a button that disables on `isPending` stays off until its row has moved and
- * cannot send the verb twice.
+ * Fire a lifecycle or hold verb on the task `id`. It stays pending until the
+ * refetches land, so a control that holds while `transitionKey(id)` is
+ * mutating stays off until its row has moved and cannot send the verb twice,
+ * even once it has remounted. Offline it sends nothing and nothing waits for
+ * reconnect: with `networkMode: 'always'` the verb is refused rather than
+ * paused for replay.
  */
 export function useTransition(id: string) {
   const invalidate = useInvalidateOnWrite();
   return useMutation({
-    mutationFn: ({ verb, reason }: TransitionInput) =>
-      verb === 'unqueue'
+    mutationFn: async ({ verb, reason }: TransitionInput) => {
+      if (!onlineManager.isOnline()) {
+        throw new Error(TRANSITION_OFFLINE);
+      }
+      return verb === 'unqueue'
         ? unqueue({ data: { id, reason: reason ?? '' } })
-        : VERB_FNS[verb]({ data: { id, ...reasonBody(reason) } }),
+        : VERB_FNS[verb]({ data: { id, ...reasonBody(reason) } });
+    },
+    mutationKey: transitionKey(id),
+    networkMode: 'always',
     onError: (err: Error) => {
       toast.error(err.message);
     },

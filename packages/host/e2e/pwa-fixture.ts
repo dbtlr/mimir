@@ -236,6 +236,11 @@ export class PwaFixture {
     await this.engine()[verb]({ id });
   }
 
+  /** A record's status word, as the host's Engine reads it now. */
+  async status(id: string): Promise<string> {
+    return (await this.engine().getNode({ id })).status;
+  }
+
   /**
    * Write one statement straight into the host's store, as damage a host
    * could find there: the one way a case can make a read fault inside the host.

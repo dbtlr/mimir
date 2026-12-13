@@ -1,8 +1,9 @@
+import { MimirError } from '@mimir/contract';
 import type { EngineNode } from '@mimir/contract';
-import { QueryClient } from '@tanstack/react-query';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
   annotate,
@@ -16,6 +17,7 @@ import {
   unqueue,
 } from '../api/fns/nodes';
 import { nodeWork } from '../api/fns/views';
+import { toast } from '../components/patterns/notice';
 import { consoleRoutes } from '../router';
 import { serveBrowse } from './browse-fns';
 import { engineTree } from './engine-fixtures';
@@ -937,5 +939,239 @@ describe('task page verbs (MMR-453)', () => {
     for (const name of ['Edit', 'Park for later…', 'Abandon…']) {
       expect(within(sheet).getByRole('button', { name })).toBeDisabled();
     }
+  });
+});
+
+/** The open desktop More menu's rows, in order, with its separators as `—`. */
+async function menuRows() {
+  const menu = await screen.findByRole('menu');
+  return [...menu.querySelectorAll('[role="menuitem"], [role="separator"]')].map((el) =>
+    el.getAttribute('role') === 'separator' ? '—' : (el.textContent ?? ''),
+  );
+}
+
+describe('desktop task actions (ADR 0050, MMR-974 refinement)', () => {
+  const review = engineTask({
+    externalRef: 'https://example.test/pr/41',
+    id: 'MMR-70',
+    lifecycle: 'under_review',
+    status: 'under_review',
+  });
+
+  it('under review offers Stage, Mark done and Send back… before More, with Stage the one solid action', async () => {
+    stubViewport('desktop');
+    await openTask(review);
+
+    const head = await header();
+    expect(actionsOf(head)).toStrictEqual([
+      'Stage',
+      'Mark done',
+      'Send back…',
+      'More actions for MMR-70',
+    ]);
+    const solid = within(head)
+      .getAllByRole('button')
+      .filter((button) => button.dataset.variant === 'action')
+      .map((button) => button.textContent);
+    expect(solid).toStrictEqual(['Stage']);
+  });
+
+  it.each([
+    ['Stage', stage],
+    ['Mark done', done],
+  ])('%s in the header writes to the task on the page', async (name, verb) => {
+    stubViewport('desktop');
+    await openTask(review);
+
+    await userEvent.click(within(await header()).getByRole('button', { name }));
+
+    await waitFor(() => {
+      expect(verb).toHaveBeenCalledWith({ data: { id: 'MMR-70' } });
+    });
+  });
+
+  it('Send back… asks for an optional reason and returns the task, and Cancel writes nothing', async () => {
+    stubViewport('desktop');
+    await openTask(review);
+    const sendBack = within(await header()).getByRole('button', { name: 'Send back…' });
+
+    await userEvent.click(sendBack);
+    let dialog = await screen.findByRole('dialog', { name: 'Send back' });
+    await userEvent.type(within(dialog).getByRole('textbox'), 'Not this');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(returnTask).not.toHaveBeenCalled();
+
+    await userEvent.click(sendBack);
+    dialog = await screen.findByRole('dialog', { name: 'Send back' });
+    expect(within(dialog).getByRole('textbox')).toHaveValue('');
+    await userEvent.type(within(dialog).getByRole('textbox'), 'Cover the empty case');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => {
+      expect(returnTask).toHaveBeenCalledWith({
+        data: { id: 'MMR-70', reason: 'Cover the empty case' },
+      });
+    });
+    expect(returnTask).toHaveBeenCalledTimes(1);
+  });
+
+  it('More keeps the record’s groups and repeats no direct action', async () => {
+    stubViewport('desktop');
+    await openTask(review);
+
+    await userEvent.click(
+      within(await header()).getByRole('button', { name: 'More actions for MMR-70' }),
+    );
+    await expect(menuRows()).resolves.toStrictEqual([
+      'Edit',
+      '—',
+      'Park for later…',
+      'Mark blocked…',
+      '—',
+      'Abandon…',
+    ]);
+  });
+
+  it.each([
+    ['ready', { lifecycle: 'todo' as const, status: 'ready' as const }, ['Start']],
+    [
+      'blocked on you, over a review',
+      {
+        blockOwner: 'you' as const,
+        hold: 'blocked' as const,
+        lifecycle: 'under_review' as const,
+        status: 'blocked' as const,
+      },
+      ['Unblock'],
+    ],
+    [
+      'parked over a review',
+      { hold: 'parked' as const, lifecycle: 'under_review' as const, status: 'parked' as const },
+      [],
+    ],
+    ['staged', { lifecycle: 'staged' as const, status: 'staged' as const }, []],
+    ['in progress', { lifecycle: 'in_progress' as const, status: 'in_progress' as const }, []],
+  ])('keeps the direct action its state calls for: %s', async (_name, state, direct) => {
+    stubViewport('desktop');
+    await openTask(engineTask({ id: 'MMR-70', ...state }));
+
+    expect(actionsOf(await header())).toStrictEqual([...direct, 'More actions for MMR-70']);
+  });
+
+  it('holds every write while one is pending, so a second press sends nothing', async () => {
+    stubViewport('desktop');
+    await openTask(review);
+    const write = Promise.withResolvers<EngineNode>();
+    vi.mocked(stage).mockImplementationOnce(async () => write.promise);
+    const head = await header();
+
+    const held = (name: string) =>
+      expect(within(head).getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(within(head).getByRole('button', { name: 'Stage' }));
+    await waitFor(() => {
+      held('Stage');
+    });
+    held('Mark done');
+    held('Send back…');
+    // The hold keeps focus on the pressed action.
+    expect(within(head).getByRole('button', { name: 'Stage' })).toHaveFocus();
+    await userEvent.click(within(head).getByRole('button', { name: 'Stage' }));
+    await userEvent.click(within(head).getByRole('button', { name: 'Send back…' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.click(within(head).getByRole('button', { name: 'More actions for MMR-70' }));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Park for later…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await userEvent.keyboard('{Escape}');
+    expect(stage).toHaveBeenCalledTimes(1);
+    expect(done).not.toHaveBeenCalled();
+
+    write.resolve(engineTask({ id: 'MMR-70', lifecycle: 'staged', status: 'staged' }));
+    await waitFor(() => {
+      expect(within(head).getByRole('button', { name: 'Stage' })).not.toHaveAttribute(
+        'aria-disabled',
+      );
+    });
+  });
+
+  it('shows a refusal and keeps the page, its actions free for another try', async () => {
+    stubViewport('desktop');
+    vi.mocked(stage).mockRejectedValueOnce(
+      new MimirError('invariant', 'MMR-70 is in a delivery that has not landed'),
+    );
+    await openTask(review);
+    const head = await header();
+
+    await userEvent.click(within(head).getByRole('button', { name: 'Stage' }));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith('MMR-70 is in a delivery that has not landed');
+    });
+    await waitFor(() => {
+      expect(within(head).getByRole('button', { name: 'Stage' })).not.toHaveAttribute(
+        'aria-disabled',
+      );
+    });
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+  });
+
+  it('a refused Send back keeps its dialog and the reason for another try', async () => {
+    stubViewport('desktop');
+    vi.mocked(returnTask).mockRejectedValueOnce(new MimirError('conflict', 'MMR-70 moved on'));
+    await openTask(review);
+
+    await userEvent.click(within(await header()).getByRole('button', { name: 'Send back…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Send back' });
+    await userEvent.type(within(dialog).getByRole('textbox'), 'Cover the empty case');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith('MMR-70 moved on');
+    });
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: 'Confirm' })).toBeEnabled();
+    });
+    expect(screen.getByRole('dialog', { name: 'Send back' })).toBe(dialog);
+    expect(within(dialog).getByRole('textbox')).toHaveValue('Cover the empty case');
+  });
+
+  it('offline in the browser disables the actions and sends nothing', async () => {
+    stubViewport('desktop');
+    await openTask(review);
+    const head = await header();
+
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    onTestFinished(() => {
+      onlineManager.setOnline(true);
+    });
+
+    for (const name of ['Stage', 'Mark done', 'Send back…']) {
+      expect(within(head).getByRole('button', { name })).toBeDisabled();
+    }
+    await userEvent.click(within(head).getByRole('button', { name: 'More actions for MMR-70' }));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Abandon…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(stage).not.toHaveBeenCalled();
+  });
+
+  it('a staged task keeps Mark done and Send back… in More', async () => {
+    stubViewport('desktop');
+    await openTask(engineTask({ id: 'MMR-71', lifecycle: 'staged', status: 'staged' }));
+
+    await userEvent.click(
+      within(await header()).getByRole('button', { name: 'More actions for MMR-71' }),
+    );
+    const rows = await menuRows();
+    expect(rows.slice(0, 5)).toStrictEqual(['Edit', '—', 'Mark done', 'Send back…', '—']);
+    expect(rows).not.toContain('Stage');
   });
 });

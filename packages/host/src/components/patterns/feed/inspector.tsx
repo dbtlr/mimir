@@ -389,17 +389,38 @@ function useFitToScroller(): RefObject<HTMLElement | null> {
 }
 
 /**
+ * The inspector's footer (ADR 0050, MMR-974 refinement): the task's actions in
+ * two equal columns on `well-850`, pinned under the scrolling content. While
+ * the content continues below, its top edge takes the upward shadow and the
+ * brighter line; at the end only the `line` hairline remains.
+ */
+function InspectorActions({ continues, children }: { continues: boolean; children: ReactNode }) {
+  return (
+    <div
+      data-slot="inspector-actions"
+      data-continues={continues ? '' : undefined}
+      className="relative z-10 grid shrink-0 grid-cols-2 gap-3 border-t border-line bg-well-850 px-4 py-3 transition-[box-shadow,border-color] data-continues:border-ink-ghost data-continues:elevation-edge-up light:data-continues:border-line-bright"
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
  * The inspector's panel: the preview's status line with the plain ID, Open
  * task and Close in its header, the title and where the task sits under it,
- * then the preview's blocks, which scroll while the header stays. It has no
- * footer; the record's actions stay on its page. It is a complementary region
- * named by its title, so the list beside it stays the page's main content.
+ * then the preview's blocks, which scroll while the header stays, and the
+ * task's `actions` pinned below them. It is a complementary region named by
+ * its title, so the list beside it stays the page's main content. With
+ * actions, a panel too short for its header, some body and the footer
+ * scrolls as a whole, so Close and every action stay reachable.
  */
 export function FeedInspectorPanel({
   preview,
   context,
   shownKey,
   toggleRef,
+  actions,
   onClose,
   onLeave,
 }: {
@@ -409,31 +430,43 @@ export function FeedInspectorPanel({
   /** Which row the panel shows; each mounts its content afresh, so a read for another row never shows here. */
   shownKey: string;
   toggleRef: FeedInspection['toggleRef'];
+  /** The task's actions, in the footer's reading order; none leaves the footer out. */
+  actions?: ReactNode;
   onClose: () => void;
   /** Open task is about to leave the list, from the link `from`; a modified press opens a new tab and leaves nothing. */
   onLeave?: (from: Element) => void;
 }) {
   const titleId = useId();
   const ref = useFitToScroller();
+  const hasActions = actions !== undefined && actions !== null && actions !== false;
   useFocusHandoff({ block: ref, to: toggleRef });
   return (
     <aside
       ref={ref}
       aria-labelledby={titleId}
       data-slot="feed-inspector"
-      className={cn(cardVariants(), 'feed-inspector flex flex-col overflow-hidden')}
+      className={cn(
+        cardVariants(),
+        'feed-inspector flex flex-col',
+        hasActions ? 'overflow-y-auto overscroll-contain' : 'overflow-hidden',
+      )}
     >
       <PreviewFrame
         key={shownKey}
         compact
         preview={preview}
+        scrollerClassName={hasActions ? 'min-h-24' : undefined}
         renderFooter={(continues) =>
-          continues && (
-            <div
-              aria-hidden="true"
-              data-slot="inspector-overflow"
-              className="pointer-events-none absolute inset-x-0 bottom-0 z-10 border-t border-ink-ghost elevation-edge-up light:border-line-bright"
-            />
+          hasActions ? (
+            <InspectorActions continues={continues}>{actions}</InspectorActions>
+          ) : (
+            continues && (
+              <div
+                aria-hidden="true"
+                data-slot="inspector-overflow"
+                className="pointer-events-none absolute inset-x-0 bottom-0 z-10 border-t border-ink-ghost elevation-edge-up light:border-line-bright"
+              />
+            )
           )
         }
         headerClassName="pt-2.5 pr-2.5 pb-3.5 pl-4"

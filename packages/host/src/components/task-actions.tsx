@@ -1,0 +1,343 @@
+import type { EngineNode, EngineTree } from '@mimir/contract';
+import { onlineManager, useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import type { ReactNode, RefObject } from 'react';
+
+import { transitionKey, useTransition } from '../api/node-mutations';
+import { nodeQuery } from '../api/node-queries';
+import { treeQuery } from '../api/shell-queries';
+import { cn } from '../lib/cn';
+import { useBrowserOnline } from '../lib/connectivity';
+import { useFocusHandoff } from '../lib/focus-main';
+import { projectKeyOf } from '../lib/project-key';
+import { transitionLabel } from '../lib/transitions';
+import type { VerbSpec } from '../lib/transitions';
+import { useMediaQuery } from '../lib/use-media-query';
+import { useRecordEditGate } from '../lib/use-record-edit';
+import { mainVerbLabel, mainVerbs, moreVerbs } from './node-record';
+import type { ActionMenuAction, ActionMenuEntry } from './patterns/action-menu';
+import { Reason } from './patterns/reason';
+import { RecordMore, moreEntries } from './record-head';
+import { T3LaunchSettingsHost, canLaunchOnT3, useT3LaunchEntries } from './t3-launch-control';
+import { TaskEditSheet } from './task-edit-sheet';
+import { ActionButton } from './ui/action-button';
+import type { ActionButtonProps } from './ui/action-button';
+
+/*
+ * A task's actions (ADR 0019, MMR-726 and MMR-728 refinements; ADR 0050,
+ * MMR-974 refinement): its main verbs, More's groups, and the reason dialog and
+ * edit sheet they open. The record header and the desktop Tasks inspector
+ * share them. From 768 a review offers Stage, Mark done and Send back…; a
+ * phone keeps Approve and Send back…, with Stage in More.
+ */
+
+/** From 768 a task offers the desktop's actions. */
+const DESKTOP = '(min-width: 768px)';
+
+/** What a task offers, and the overlays its actions open, for a view to place. */
+type TaskActionModel = {
+  main: { verb: VerbSpec; label: string }[];
+  /** Offline: the main actions disable. */
+  offline: boolean;
+  /** A write to this task is pending: the main actions hold, keeping focus. */
+  pending: boolean;
+  fire: (verb: VerbSpec) => void;
+  more: ActionMenuEntry[];
+  /** More's button, kept through its unmount, where focus goes when a pressed action leaves. */
+  moreRef: RefObject<HTMLButtonElement | null>;
+  setMore: (button: HTMLButtonElement | null) => void;
+  overlays: ReactNode;
+};
+
+/** A verb as a More row: its label, with "…" when it asks for a reason first. */
+function verbRow(
+  v: VerbSpec,
+  held: boolean,
+  fire: (v: VerbSpec) => void,
+  destructive = false,
+): ActionMenuAction {
+  return {
+    destructive,
+    disabled: held,
+    key: v.verb,
+    kind: 'action',
+    label: v.needsReason ? `${v.label}…` : v.label,
+    onSelect: () => {
+      fire(v);
+    },
+  };
+}
+
+/**
+ * A task's actions, each bound to the task it was opened for. A write holds
+ * every verb of its task until its refetches land, read from the mutation
+ * cache, so a view that remounts, or a return to the task, finds it held. A
+ * reason opened for one task never shows over another or writes to it. Offline
+ * nothing is sent and nothing waits for reconnect; a refusal toasts and keeps
+ * the view.
+ */
+function useTaskActions({
+  node,
+  tree,
+  offline: hostOffline,
+  leaveTo,
+}: {
+  node: EngineNode;
+  /** The board, for the edit sheet's parent choices; `read` reads it once Edit opens. */
+  tree: EngineTree | undefined | 'read';
+  offline: boolean;
+  /** Where a closing reason dialog sends focus once its opener and More have left with the task. */
+  leaveTo?: RefObject<HTMLElement | null>;
+}): TaskActionModel {
+  const id = node.id;
+  const desktop = useMediaQuery(DESKTOP);
+  const online = useBrowserOnline();
+  const offline = hostOffline || !online;
+  const qc = useQueryClient();
+  const { mutate, mutateAsync } = useTransition(id);
+  const pending = useIsMutating({ mutationKey: transitionKey(id) }) > 0;
+  // The reason asked for, kept through its close so the dialog can hand focus back to its opener.
+  const [reason, setReason] = useState<{
+    id: string;
+    verb: VerbSpec;
+    opener: Element | null;
+    open: boolean;
+  }>();
+  const [editing, setEditing] = useState<string>();
+  const moreRef = useRef<HTMLButtonElement | null>(null);
+  const t3 = useT3LaunchEntries(node, hostOffline);
+  const edit = useRecordEditGate(nodeQuery(id).queryKey);
+  // The board is read once, as the record page reads it.
+  const board = useQuery({
+    ...treeQuery(projectKeyOf(id)),
+    enabled: tree === 'read' && editing === id,
+    refetchInterval: false,
+  });
+
+  // Read at the press, not the render: a second press can land before the hold renders.
+  const sendable = () =>
+    !hostOffline &&
+    onlineManager.isOnline() &&
+    qc.isMutating({ mutationKey: transitionKey(id) }) === 0;
+
+  const fire = (v: VerbSpec) => {
+    if (!sendable()) {
+      return;
+    }
+    if (v.needsReason) {
+      setReason({ id, open: true, opener: document.activeElement, verb: v });
+    } else {
+      mutate({ verb: v.verb });
+    }
+  };
+
+  const grouped = moreVerbs(node, desktop);
+  const held = offline || pending;
+  const more = moreEntries([
+    [
+      {
+        disabled: offline || edit.disabled,
+        key: 'edit',
+        kind: 'action',
+        label: 'Edit',
+        onSelect: () => {
+          if (edit.ready()) {
+            setEditing(id);
+          }
+        },
+      },
+    ],
+    [...grouped.status.map((v) => verbRow(v, held, fire)), ...t3],
+    grouped.holds.map((v) => verbRow(v, held, fire)),
+    grouped.abandon.map((v) => verbRow(v, held, fire, true)),
+  ]);
+
+  const asking = reason?.id === id && reason.open ? reason : undefined;
+  const overlays = (
+    <>
+      <Reason
+        title={asking === undefined ? '' : transitionLabel(asking.verb.verb)}
+        required={asking?.verb.verb === 'unqueue'}
+        open={asking !== undefined}
+        commitHeld={offline}
+        onClose={() => {
+          setReason((asked) => asked && { ...asked, open: false });
+        }}
+        finalFocus={() =>
+          focusable(reason?.opener) ?? focusable(moreRef.current) ?? focusable(leaveTo?.current)
+        }
+        commits={[
+          {
+            label: 'Confirm',
+            onCommit: async (text) => {
+              if (asking === undefined || !sendable()) {
+                return;
+              }
+              const { verb } = asking.verb;
+              await mutateAsync(text === '' ? { verb } : { reason: text, verb });
+            },
+          },
+        ]}
+      />
+      <TaskEditSheet
+        node={node}
+        tree={tree === 'read' ? board.data : tree}
+        open={editing === id}
+        offline={hostOffline}
+        finalFocus={() => moreRef.current}
+        onClose={() => {
+          setEditing(undefined);
+        }}
+      />
+    </>
+  );
+
+  return {
+    fire,
+    main: mainVerbs(node, desktop).map((verb) => ({ label: mainVerbLabel(verb, desktop), verb })),
+    more,
+    moreRef,
+    offline,
+    overlays,
+    pending,
+    // More's trigger unmounts with its menu's view; keep the last one so a leaving action can find it.
+    setMore: (button) => {
+      if (button !== null) {
+        moreRef.current = button;
+      }
+    },
+  };
+}
+
+/** The element when it is still on the page and can take focus, else nothing. */
+function focusable(element: Element | null | undefined): HTMLElement | null {
+  return element instanceof HTMLElement &&
+    element.isConnected &&
+    !(element instanceof HTMLButtonElement && element.disabled)
+    ? element
+    : null;
+}
+
+/**
+ * A main action. While a write to its task is pending it holds with
+ * `aria-disabled`, so focus stays on it; when it leaves holding focus (the
+ * write moved the task on), More takes the focus.
+ */
+function MainAction({
+  model,
+  verb,
+  label,
+  size,
+  variant,
+}: {
+  model: TaskActionModel;
+  verb: VerbSpec;
+  label: string;
+  size: ActionButtonProps['size'];
+  variant: ActionButtonProps['variant'];
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  useFocusHandoff({ block: button, to: model.moreRef });
+  return (
+    <ActionButton
+      ref={button}
+      size={size}
+      variant={variant}
+      disabled={model.offline}
+      aria-disabled={model.pending ? true : undefined}
+      aria-haspopup={verb.needsReason ? 'dialog' : undefined}
+      onClick={() => {
+        model.fire(verb);
+      }}
+    >
+      {label}
+    </ActionButton>
+  );
+}
+
+/**
+ * A task record's header actions: the main actions at the header's 36, the
+ * first solid and the rest page outlines, then the ⋯ More. The page renders
+ * `overlays`, the reason dialog and the edit sheet, beside its column. Call it
+ * under a `T3LaunchSettingsHost`.
+ */
+export function useTaskHeaderActions(
+  node: EngineNode,
+  tree: EngineTree | undefined,
+  offline: boolean,
+): { actions: ReactNode; overlays: ReactNode } {
+  const model = useTaskActions({ node, offline, tree });
+  return {
+    actions: (
+      <>
+        {model.main.map(({ verb, label }, index) => (
+          <MainAction
+            key={verb.verb}
+            model={model}
+            verb={verb}
+            label={label}
+            size="header"
+            variant={index === 0 ? 'action' : 'pageOutline'}
+          />
+        ))}
+        <RecordMore
+          title={node.title}
+          recordId={node.id}
+          triggerRef={model.setMore}
+          entries={model.more}
+        />
+      </>
+    ),
+    overlays: model.overlays,
+  };
+}
+
+/**
+ * The desktop Tasks inspector's actions (ADR 0050, MMR-974 refinement), for
+ * its footer's two columns: the main actions, the first solid and the rest
+ * form outlines, then More with its ellipsis and word. More alone takes the
+ * second column. Launch in T3's form lives here, above More.
+ */
+export function TaskInspectorActions(props: InspectorActionsProps) {
+  return (
+    <T3LaunchSettingsHost eligible={canLaunchOnT3(props.node)}>
+      <InspectorActions {...props} />
+    </T3LaunchSettingsHost>
+  );
+}
+
+type InspectorActionsProps = {
+  node: EngineNode;
+  offline: boolean;
+  /** The inspector's toggle, which takes focus from a reason dialog whose task left the list. */
+  leaveTo: RefObject<HTMLElement | null>;
+};
+
+function InspectorActions({ node, offline, leaveTo }: InspectorActionsProps) {
+  const model = useTaskActions({ leaveTo, node, offline, tree: 'read' });
+  return (
+    <>
+      {model.main.map(({ verb, label }, index) => (
+        <MainAction
+          key={verb.verb}
+          model={model}
+          verb={verb}
+          label={label}
+          size="panel"
+          variant={index === 0 ? 'action' : 'formOutline'}
+        />
+      ))}
+      {/* One cell whatever comes before it, so a change of state keeps More mounted. */}
+      <span className={cn('grid', model.main.length === 0 && 'col-start-2')}>
+        <RecordMore
+          labelled
+          title={node.title}
+          recordId={node.id}
+          triggerRef={model.setMore}
+          entries={model.more}
+        />
+      </span>
+      {model.overlays}
+    </>
+  );
+}

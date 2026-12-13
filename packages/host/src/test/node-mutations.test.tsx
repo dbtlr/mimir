@@ -14,6 +14,7 @@ import {
   done,
   groom,
   park,
+  stage,
   start,
   tag,
   undepend,
@@ -23,6 +24,7 @@ import {
 import { create, updateProject } from '../api/fns/shell';
 import {
   DEPEND_OFFLINE,
+  TRANSITION_OFFLINE,
   useCreateNode,
   useDepend,
   useGroom,
@@ -103,6 +105,26 @@ describe('mutation hooks', () => {
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith('already done');
     });
+  });
+
+  it('useTransition sends nothing offline and replays nothing on reconnect (MMR-974)', async () => {
+    onlineManager.setOnline(false);
+    onTestFinished(() => {
+      onlineManager.setOnline(true);
+    });
+    const client = new QueryClient();
+    const { result } = renderHook(() => useTransition('MMR-9'), { wrapper: wrapper(client) });
+    result.current.mutate({ verb: 'stage' });
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(TRANSITION_OFFLINE);
+    });
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    await waitFor(() => {
+      expect(client.isMutating()).toBe(0);
+    });
+    expect(stage).not.toHaveBeenCalled();
   });
 });
 

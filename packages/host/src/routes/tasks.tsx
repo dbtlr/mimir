@@ -2,12 +2,13 @@ import type { EngineNode, StatusSelector, TaskStatusWord } from '@mimir/contract
 import { STATUS_SELECTOR_VALUES } from '@mimir/contract';
 import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode, RefObject } from 'react';
 
 import { FINISHED_PAGE_SIZE, isFinishedSelection, tasksBrowserQuery } from '../api/browse-queries';
 import { browserTimeZone } from '../api/queries';
 import { BrowserSearch } from '../components/browser-list';
 import { GroomingChip } from '../components/grooming-chip';
+import { mainVerbs } from '../components/node-record';
 import { ActionMenu } from '../components/patterns/action-menu';
 import { FeedCard } from '../components/patterns/feed/card';
 import { CardGrid } from '../components/patterns/feed/card-grid';
@@ -33,8 +34,9 @@ import {
   ListShowMore,
   PresetChip,
 } from '../components/patterns/list-page';
-import { ProjectFrame } from '../components/project-frame';
+import { ProjectFrame, useFrameOffline } from '../components/project-frame';
 import { SizeBadge, StaleBadge } from '../components/signal-badges';
+import { TaskInspectorActions } from '../components/task-actions';
 import { TaskFilterSheet } from '../components/task-filter-sheet';
 import { taskRecord } from '../components/task-preview-record';
 import { IconButton } from '../components/ui/icon-button';
@@ -213,6 +215,17 @@ function taskInspection(node: EngineNode): Preview {
 function inspectionContext(node: EngineNode): string | undefined {
   const parent = node.home?.parentTitle ?? node.home?.parentId;
   return parent == null ? undefined : `In ${parent}`;
+}
+
+/** The inspected task's actions, held by the frame's offline decision, which also reads the project. */
+function InspectedTaskActions({
+  node,
+  leaveTo,
+}: {
+  node: EngineNode;
+  leaveTo: RefObject<HTMLElement | null>;
+}) {
+  return <TaskInspectorActions node={node} offline={useFrameOffline()} leaveTo={leaveTo} />;
 }
 
 /**
@@ -477,6 +490,8 @@ function TasksList({ project }: { project: string }) {
   );
   useRestoreFeedReturn(kept, loadedTasks !== undefined);
   const inspected = inspection.shown === null ? undefined : byId.get(inspection.shown);
+  // While the inspector offers Stage, Start or Unblock, New task steps back to an outline (MMR-974).
+  const inspectorLeads = table && inspected !== undefined && mainVerbs(inspected, true).length > 0;
 
   // The chip for the view: the preset, or a status a link carries that no Show option holds.
   // Removing it returns to live tasks, which have no finish time, so the finish-time bounds go too.
@@ -555,7 +570,12 @@ function TasksList({ project }: { project: string }) {
   }
 
   return (
-    <ProjectFrame projectKey={project} tab="tasks" reads={frameReads}>
+    <ProjectFrame
+      projectKey={project}
+      tab="tasks"
+      reads={frameReads}
+      newTaskOutline={inspectorLeads}
+    >
       <ListPage
         label="Tasks"
         toolbar={table}
@@ -579,6 +599,13 @@ function TasksList({ project }: { project: string }) {
               preview={taskInspection(inspected)}
               shownKey={inspected.id}
               toggleRef={inspection.toggleRef}
+              actions={
+                <InspectedTaskActions
+                  key={inspected.id}
+                  node={inspected}
+                  leaveTo={inspection.toggleRef}
+                />
+              }
               {...(inspectionContext(inspected) === undefined
                 ? {}
                 : { context: inspectionContext(inspected) })}

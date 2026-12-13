@@ -1,15 +1,12 @@
 import type { EngineNode, NodeRef } from '@mimir/contract';
-import { useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { useTransition } from '../api/node-mutations';
 import { cn } from '../lib/cn';
 import { externalRefText, isBareUrl } from '../lib/links';
-import { availableTransitions, transitionLabel } from '../lib/transitions';
+import { availableTransitions } from '../lib/transitions';
 import type { TransitionVerb, VerbSpec } from '../lib/transitions';
 import { MarkdownBody } from './markdown-body';
 import { FactMono } from './patterns/facts';
-import { Reason } from './patterns/reason';
 import { OpenEndedBadge, PriorityBadge, SizeBadge, StaleBadge } from './signal-badges';
 import { Badge } from './ui/badge';
 import { ExternalIcon } from './ui/icons';
@@ -136,27 +133,34 @@ const MAIN_VERBS: Partial<Record<EngineNode['status'], readonly TransitionVerb[]
   under_review: ['done', 'return'],
 };
 
+/** From 768 a review offers Stage beside completion (ADR 0050, MMR-974 refinement). */
+const DESKTOP_MAIN_VERBS: typeof MAIN_VERBS = {
+  ...MAIN_VERBS,
+  under_review: ['stage', 'done', 'return'],
+};
+
 /**
- * The verbs a task's header offers as its main action (ADR 0019, MMR-726 and
+ * The verbs a task offers as its main actions (ADR 0019, MMR-726 and
  * MMR-728): Start when it is ready, Approve and Send back… under review,
  * Unblock when it is blocked on you, and nothing otherwise, as while an agent
- * runs or the task waits on others. Only a task transitions: a container's
- * status is a rollup of its children.
+ * runs or the task waits on others. On `desktop` a review offers Stage, Mark
+ * done and Send back… (ADR 0050, MMR-974 refinement). Only a task
+ * transitions: a container's status is a rollup of its children.
  */
-export function mainVerbs(node: EngineNode): VerbSpec[] {
+export function mainVerbs(node: EngineNode, desktop = false): VerbSpec[] {
   if (node.type !== 'task') {
     return [];
   }
   const main: readonly TransitionVerb[] =
     node.status === 'blocked' && node.blockOwner === 'you'
       ? ['unblock']
-      : (MAIN_VERBS[node.status] ?? []);
+      : ((desktop ? DESKTOP_MAIN_VERBS : MAIN_VERBS)[node.status] ?? []);
   return availableTransitions(node.status).filter((v) => main.includes(v.verb));
 }
 
-/** The header's label for a main verb: under review, Mark done reads Approve. */
-export function mainVerbLabel(v: VerbSpec): string {
-  const label = v.verb === 'done' ? 'Approve' : v.label;
+/** A main verb's label: on a phone's review, Mark done reads Approve. */
+export function mainVerbLabel(v: VerbSpec, desktop = false): string {
+  const label = v.verb === 'done' && !desktop ? 'Approve' : v.label;
   return v.needsReason ? `${label}…` : label;
 }
 
@@ -166,7 +170,10 @@ const HOLD_VERBS: ReadonlySet<TransitionVerb> = new Set(['park', 'block', 'unpar
  * The verbs a task's More offers, outside its main action, in More's groups:
  * status changes, then holds, then Abandon on its own.
  */
-export function moreVerbs(node: EngineNode): {
+export function moreVerbs(
+  node: EngineNode,
+  desktop = false,
+): {
   status: VerbSpec[];
   holds: VerbSpec[];
   abandon: VerbSpec[];
@@ -174,51 +181,11 @@ export function moreVerbs(node: EngineNode): {
   if (node.type !== 'task') {
     return { abandon: [], holds: [], status: [] };
   }
-  const main = new Set(mainVerbs(node).map((v) => v.verb));
+  const main = new Set(mainVerbs(node, desktop).map((v) => v.verb));
   const rest = availableTransitions(node.status).filter((v) => !main.has(v.verb));
   return {
     abandon: rest.filter((v) => v.verb === 'abandon'),
     holds: rest.filter((v) => HOLD_VERBS.has(v.verb)),
     status: rest.filter((v) => v.verb !== 'abandon' && !HOLD_VERBS.has(v.verb)),
   };
-}
-
-/**
- * Fire a node's transition verbs: a verb that takes a reason opens the reason
- * dialog first. Render `dialog` once wherever the verbs are offered.
- */
-export function useNodeVerbs(nodeId: string) {
-  const { mutate: transition } = useTransition(nodeId);
-  const [reasonVerb, setReasonVerb] = useState<VerbSpec | null>(null);
-
-  function handleVerb(v: VerbSpec) {
-    if (v.needsReason) {
-      setReasonVerb(v);
-    } else {
-      transition({ verb: v.verb });
-    }
-  }
-
-  const dialog = (
-    <Reason
-      title={reasonVerb === null ? '' : transitionLabel(reasonVerb.verb)}
-      required={reasonVerb?.verb === 'unqueue'}
-      open={reasonVerb !== null}
-      onClose={() => setReasonVerb(null)}
-      commits={[
-        {
-          label: 'Confirm',
-          onCommit: (reason) => {
-            if (reasonVerb !== null) {
-              transition(
-                reason === '' ? { verb: reasonVerb.verb } : { reason, verb: reasonVerb.verb },
-              );
-            }
-          },
-        },
-      ]}
-    />
-  );
-
-  return { dialog, handleVerb };
 }

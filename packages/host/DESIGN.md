@@ -876,7 +876,7 @@ takes the sidebar ring (MMR-817).
 | Chip row | 8 below the summary, chips 4 apart, wrapping (a task's grooming chip, before it starts) | same | **adopted (MMR-726)** |
 | Status line, delivery | the lead is the hold when the delivery has one, _Paused_ after the parked dot or _Stopped_ after the attention dot; else the lifecycle, _Agreed_, _Running_, _Milestone_, _Landed_, or _Abandoned_, after the dot of the status whose hue it borrows (ready, in progress, under review, done, abandoned); then the hairline, "Delivery", and the ID | same | **adopted (MMR-816)** |
 | Run strip | a delivery's header part, on every tab, 12 below the status line, with no card surface; two blocks stacked 16 apart. The time: its line, 13 / 20 `ink-dim` with the figure 600 `ink-bright` ("**38 min** of 4 h"; held, "of 4 h, paused" or "of 4 h, stopped"; past the budget, "of 4 h, 20 min over"; with no budget, "elapsed, no time budget", or held with no budget, "elapsed, paused" or "elapsed, stopped"; before the run starts, "**Not started**"), counted from the run's first start so a return does not restart it (ADR 0042), and at its right when the run first started ("Started 13:02", a day before the time once it is not today), when it ended once it is over ("Landed 16:14", or "Abandoned 14:31" for a run abandoned before it started), or the budget before it starts ("4 h budget"); 8 below, a 6 bar on `well-800` filled to the share of the budget in the lifecycle's hue, the parked hue under either hold, whole past the budget, and none with no budget. A run that is over keeps the time it took. The members: "**6 of 15** done", counting done alone so it agrees with the sidebar's done over total; 8 below, the distribution, an 8 bar, 2 between segments, done first, then staged, under review, in progress, and the statuses still to run; 8 below that, its legend in words, 13 / 20 `ink-dim`, each status's 7 dot 6 before its count and word ("3 staged"), 12 apart, rows 4 apart, a zero count left out. A run that is over has no members left, so its line comes from its history: a landed run's tasks that stayed to the landing, all done ("6 of 6 done"); an abandoned run's released tasks ("4 tasks released to the board") over the empty track. A live run with no members reads "**No tasks** in this run yet" over the empty track. With no segment, no legend. The bars draw only what the words say, so a screen reader reads the words. The actions follow 16 below | side by side from 768, 24 apart, each block half the width | **adopted (MMR-816)** (`patterns/run-strip.tsx`, the record header's `strip`) |
-| Actions | 16 below the summary (or the chip row): the main action (the one solid button) then More, 12 apart, each 44 tall; a labelled button takes 16 side padding, 14 / 20 600 | beside the title, top-aligned, 24 after it, while the title keeps at least 440; otherwise below the summary as on a phone. Each 36 tall; a labelled button takes 14 side padding | **adopted (MMR-726)** |
+| Actions | 16 below the summary (or the chip row): the main action (the one solid button) then More, 12 apart, each 44 tall; a labelled button takes 16 side padding, 14 / 20 600 | 24 after the title, centred on its first line while the title keeps at least 440. Otherwise below the summary as on a phone. Each 36 tall with 14 side padding for a labelled button | **adopted (MMR-726)** |
 | More | the ⋯ icon button (`IconButton` `pageOutline`): a 44 square, 8 radius, the page surface's `ink-dim` edge, a 20 `MoreIcon` glyph in `ink-bright`, no visible label; its accessible name "More actions for <ID>". After the main action, or alone when the state calls for none. Opens the Action menu's bottom sheet, headed by the record's title and ID line (a project's reads "Project key <KEY>", as its edit sheet's context line does), the heading on the rows' 20 inset, its rows grouped Edit, status changes, holds, then Abandon… in the MMR-635 hairline, with separators between groups and one more before the Cancel row, which is last (MMR-911) | a 36 square with an 18 glyph, beside the title with the main action; opens the anchored Action menu, at least 240 wide with 36 rows in 15 / 22 type (Sizes, MMR-933) | **adopted (MMR-726)**; the icon **adopted (MMR-812)**: More was a labelled outline with a chevron from 768 |
 | Tabs | 20 below the header; the row runs to the screen's edges with the 14 gutter inside it and scrolls sideways when it does not fit, never clipping. Each tab is a 44 × 44 tap target with its label at the left of its box, 20 apart; the label 14 / 20, 500 `ink-dim`, the selected one 600 `ink-bright` over a 2px `accent` underline on the row's `line` hairline; a count 13 / 20 sans `ink-dim` 6 after it | 24 below the header, on the column's edges; each tab 36 tall, 20 apart | **adopted (MMR-726)**: tabs were 36 tall with a 12.5 mono count |
 | Panel | 20 below the tabs | 24 below the tabs | **adopted (MMR-726)** |
@@ -885,6 +885,37 @@ takes the sidebar ring (MMR-817).
 | Relation row | a link, at least 44 tall with a `line` hairline above, straight to the column's edges, and none of its own under the last row: the ID in mono at the line's 14, `ink-dim`; the title in ink, truncated; at the right the status dot right before its 13 / 600 `ink-bright` word. This one-line form is for a container's relations: a project's, initiative's, or phase's Details lists, Depends on and Blocking. Every relation list on a task's, seed's, artifact's, or delivery's page takes the stacked form, which leads with the status dot and the title and sets the ID and the status under them (Task page, Depends on, Blocks): a task's Depends on and Blocks, a seed's What came of it, an artifact's Attached to, and a delivery's tasks and follow-ups | at least 36 tall | **adopted (MMR-726)**; the stacked form **adopted (MMR-728)** |
 | Facts | two columns, 104 then the rest, 16 apart, 14 between rows: the label 13 / 20 `ink-dim`, the value 14 / 20 `ink-bright` | same | **adopted (MMR-726)** |
 | Progress (Work) | retired: the header's status line carries the rollup, and a project's Record health findings are a spare-minute row (Scoped Work tab) | same | **retired (MMR-727)**: was the rollup's 6 bar and its legend, and the Record health row under it |
+
+#### Desktop task actions
+
+**Adopted (MMR-974).** The inspector previously had no actions, and the
+record header called completion _Approve_ and kept _Stage_ in More.
+
+From 768px the task record and the desktop Tasks inspector share the
+actions in [ADR 0050](../../docs/decisions/0050-desktop-task-list-width.md)
+for desktop Tasks. Under review, show **Stage**, **Mark done**, **Send back…**
+and **More** in reading order. Only Stage takes the solid action fill.
+
+- While the inspector offers Stage, Start or Unblock, New task uses the
+  page outline in the project header or, from 1024px, the view heading.
+  Otherwise New task keeps its solid fill.
+- The record keeps the header's 36px controls, 12px gaps, page outlines
+  and icon-only More. Beside the title, centre the controls on its first
+  28px line, extending 4px above and below it. When that leaves less than
+  440px for the title, place them 16px below the summary or chips.
+- The inspector has its own compact footer on `well-850`. Keep 12px
+  above and below, 16px on the sides and 12px between controls on both
+  axes. Use two equal columns, with Stage and Mark done above Send back
+  and More. Buttons have 12px side padding, 14/20 semibold text, 8px
+  radius and a 36px minimum height. Centre and wrap labels as needed,
+  keeping both buttons in a row equally tall. Use the form outline on
+  this surface. More shows the 18px ellipsis and the word More. Both
+  views name the menu trigger “More actions for `<ID>`”.
+- Keep the footer visible as content scrolls. Use the Preview panel's
+  rule for letting the header scroll with the body when space runs short.
+  While content continues below, the footer's top edge has the upward
+  shadow and a 1px `ink-ghost` line in dark or `line-bright` in light.
+  At the end, or when everything fits, only a 1px `line` remains.
 
 #### Scoped Work tab
 

@@ -1,15 +1,16 @@
 import type { EngineNode } from '@mimir/contract';
-import { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, onTestFinished, vi } from 'vitest';
 
 import { FINISHED_PAGE_SIZE } from '../api/browse-queries';
 import { list } from '../api/fns/browse';
-import { getNode } from '../api/fns/nodes';
+import { done, getNode, returnTask, stage } from '../api/fns/nodes';
 import { tasksRoute } from '../router';
 import { failBrowseReads, serveBrowse, serveListSelecting } from './browse-fns';
-import { engineTask } from './node-fixtures';
+import { engineContainer, engineTask } from './node-fixtures';
+import { serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
@@ -85,14 +86,13 @@ const STRIP_FROM = '2025-03-01T03:00:00.001Z';
 const STRIP_TO = '2025-03-03T08:00:00.000Z';
 const STRIP_BOUNDS = `atOrAfter=${STRIP_FROM}&atOrBefore=${STRIP_TO}`;
 
-async function renderTasks(initial = '/p/MMR/tasks') {
-  const { router } = await renderRoute(
-    [tasksRoute],
-    initial,
-    new QueryClient({
-      defaultOptions: { queries: { refetchInterval: false, retry: false } },
-    }),
-  );
+const quietClient = () =>
+  new QueryClient({
+    defaultOptions: { queries: { refetchInterval: false, retry: false } },
+  });
+
+async function renderTasks(initial = '/p/MMR/tasks', client = quietClient()) {
+  const { router } = await renderRoute([tasksRoute], initial, client);
   return router;
 }
 
@@ -1071,5 +1071,281 @@ describe('tasksPage desktop record navigation (ADR 0050, MMR-973 refinement)', (
     await screen.findByRole('button', { name: 'Doctor the wire' });
     expect(document.querySelector('[data-slot="feed-table-row"][data-selected]')).toBeNull();
     expect(screen.queryByRole('complementary')).toBeNull();
+  });
+});
+
+/** The inspector footer's controls, by name, in reading order. */
+const footerNames = (panel: HTMLElement) =>
+  within(panel.querySelector('[data-slot="inspector-actions"]') as HTMLElement)
+    .getAllByRole('button')
+    .map((button) => button.getAttribute('aria-label') ?? button.textContent);
+
+/** A task in `state` under project MMR, alone in the list. */
+const lone = (state: Partial<EngineNode> & Pick<EngineNode, 'status'>) => [
+  engineTask({ home: home('Wire hardening'), id: 'MMR-20', title: 'Lone task', ...state }),
+];
+
+/** Serve the list and each task's record, and open the desktop list. */
+async function openDesktop(
+  viewport: 'desktop' | 'tablet' = 'desktop',
+  tasks = rows,
+  client = quietClient(),
+) {
+  stubViewport(viewport);
+  serveBrowse({ tasks });
+  serveNodes({
+    nodes: [
+      engineContainer({
+        id: 'MMR',
+        parent: null,
+        status: 'in_progress',
+        title: 'Mimir',
+        type: 'project',
+      }),
+      ...tasks,
+    ],
+  });
+  await renderTasks('/p/MMR/tasks', client);
+  return userEvent.setup();
+}
+
+describe('tasksPage inspector actions (ADR 0050, MMR-974 refinement)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('under review pins Stage, Mark done, Send back… and More below the content, Stage the one solid action', async () => {
+    const user = await openDesktop();
+    await user.click(await screen.findByRole('button', { name: 'Review the cutover' }));
+    const panel = await inspector('Review the cutover');
+
+    expect(footerNames(panel)).toStrictEqual([
+      'Stage',
+      'Mark done',
+      'Send back…',
+      'More actions for MMR-11',
+    ]);
+    const solid = within(panel)
+      .getAllByRole('button')
+      .filter((button) => button.dataset.variant === 'action')
+      .map((button) => button.textContent);
+    expect(solid).toStrictEqual(['Stage']);
+    // Open task and Close stay in the header.
+    expect(within(panel).getByRole('link', { name: 'Open task MMR-11' })).toBeDefined();
+    expect(within(panel).getByRole('button', { name: 'Close inspector' })).toBeDefined();
+  });
+
+  it('Stage writes to the inspected task and holds its actions while pending, also after a return to it', async () => {
+    const user = await openDesktop();
+    const write = Promise.withResolvers<EngineNode>();
+    vi.mocked(stage).mockImplementationOnce(async () => write.promise);
+    await user.click(await screen.findByRole('button', { name: 'Review the cutover' }));
+    let panel = await inspector('Review the cutover');
+    await user.click(within(panel).getByRole('button', { name: 'Stage' }));
+    expect(stage).toHaveBeenCalledWith({ data: { id: 'MMR-11' } });
+    await waitFor(() => {
+      expect(within(panel).getByRole('button', { name: 'Mark done' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+    });
+
+    // Another task's actions are its own.
+    await user.click(screen.getByRole('button', { name: 'Doctor the wire' }));
+    const other = await inspector('Doctor the wire');
+    expect(footerNames(other)).toStrictEqual(['Start', 'More actions for MMR-10']);
+    expect(within(other).getByRole('button', { name: 'Start' })).not.toHaveAttribute(
+      'aria-disabled',
+    );
+
+    // Back on the first task, its write still holds every action.
+    await user.click(screen.getByRole('button', { name: 'Review the cutover' }));
+    panel = await inspector('Review the cutover');
+    for (const name of ['Stage', 'Mark done', 'Send back…']) {
+      expect(within(panel).getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
+    }
+    await user.click(within(panel).getByRole('button', { name: 'Mark done' }));
+    expect(done).not.toHaveBeenCalled();
+    expect(stage).toHaveBeenCalledTimes(1);
+    write.resolve(engineTask({ id: 'MMR-11', status: 'staged' }));
+  });
+
+  it('a reason belongs to the task it was opened for: Cancel writes nothing, and the next task starts empty', async () => {
+    const user = await openDesktop();
+    await user.click(await screen.findByRole('button', { name: 'Review the cutover' }));
+    const panel = await inspector('Review the cutover');
+
+    await user.click(within(panel).getByRole('button', { name: 'Send back…' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Send back' });
+    await user.type(within(dialog).getByRole('textbox'), 'Cover the empty case');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(returnTask).not.toHaveBeenCalled();
+    // The inspector stays on its task after the dialog.
+    expect(screen.getByRole('complementary', { name: 'Review the cutover' })).toBe(panel);
+
+    await user.click(within(panel).getByRole('button', { name: 'Send back…' }));
+    dialog = await screen.findByRole('dialog', { name: 'Send back' });
+    expect(within(dialog).getByRole('textbox')).toHaveValue('');
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => {
+      expect(returnTask).toHaveBeenCalledWith({ data: { id: 'MMR-11' } });
+    });
+  });
+
+  it('offline disables the inspector’s actions', async () => {
+    const user = await openDesktop();
+    await user.click(await screen.findByRole('button', { name: 'Review the cutover' }));
+    const panel = await inspector('Review the cutover');
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    onTestFinished(() => {
+      onlineManager.setOnline(true);
+    });
+
+    for (const name of ['Stage', 'Mark done', 'Send back…']) {
+      expect(within(panel).getByRole('button', { name })).toBeDisabled();
+    }
+    await user.click(within(panel).getByRole('button', { name: 'Stage' }));
+    expect(stage).not.toHaveBeenCalled();
+  });
+
+  it('a failed project refresh over a cached project holds every write, even a reason already open', async () => {
+    const client = quietClient();
+    const user = await openDesktop('desktop', rows, client);
+    await user.click(await screen.findByRole('button', { name: 'Review the cutover' }));
+    const panel = await inspector('Review the cutover');
+    await user.click(within(panel).getByRole('button', { name: 'Send back…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Send back' });
+
+    // The task list stays healthy; only the project's own read fails.
+    const served = vi.mocked(getNode).getMockImplementation();
+    vi.mocked(getNode).mockImplementation(async (options) => {
+      if (options.data.id === 'MMR') {
+        throw new Error('down');
+      }
+      return served?.(options) as Promise<EngineNode>;
+    });
+    await act(() => client.refetchQueries({ queryKey: ['project', 'MMR'] }));
+    await screen.findByText(/Offline — last synced/);
+
+    const confirm = within(dialog).getByRole('button', { name: 'Confirm' });
+    expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    await user.click(confirm);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    for (const name of ['Stage', 'Mark done', 'Send back…']) {
+      expect(within(panel).getByRole('button', { name })).toBeDisabled();
+    }
+    await user.click(within(panel).getByRole('button', { name: 'More actions for MMR-11' }));
+    const menu = await screen.findByRole('menu');
+    for (const name of ['Edit', 'Abandon…']) {
+      expect(within(menu).getByRole('menuitem', { name })).toHaveAttribute('aria-disabled', 'true');
+    }
+    expect(returnTask).not.toHaveBeenCalled();
+    expect(stage).not.toHaveBeenCalled();
+  });
+
+  it('More keeps the record’s groups, Edit first, and repeats no direct action', async () => {
+    const user = await openDesktop();
+    await user.click(await screen.findByRole('button', { name: 'Review the cutover' }));
+    const panel = await inspector('Review the cutover');
+
+    const more = within(panel).getByRole('button', { name: 'More actions for MMR-11' });
+    expect(more).toHaveTextContent('More');
+    await user.click(more);
+    const menu = await screen.findByRole('menu');
+    expect(
+      [...menu.querySelectorAll('[role="menuitem"], [role="separator"]')].map((el) =>
+        el.getAttribute('role') === 'separator' ? '—' : el.textContent,
+      ),
+    ).toStrictEqual(['Edit', '—', 'Park for later…', 'Mark blocked…', '—', 'Abandon…']);
+  });
+
+  it.each(['tablet', 'desktop'] as const)(
+    'New task steps back to an outline while the inspector offers Stage, as the same button (%s)',
+    async (viewport) => {
+      const user = await openDesktop(viewport);
+      const newTask = await screen.findByRole('button', { name: 'New task' });
+      expect(newTask.dataset.variant).toBe('action');
+
+      await user.click(await screen.findByRole('button', { name: 'Review the cutover' }));
+      await inspector('Review the cutover');
+      expect(screen.getByRole('button', { name: 'New task' })).toBe(newTask);
+      expect(newTask.dataset.variant).toBe('pageOutline');
+
+      await user.click(screen.getByRole('button', { name: 'Close inspector' }));
+      await waitFor(() => {
+        expect(newTask.dataset.variant).toBe('action');
+      });
+      expect(screen.getByRole('button', { name: 'New task' })).toBe(newTask);
+    },
+  );
+
+  it.each([
+    ['ready', { status: 'ready' as const }, ['Start'], 'pageOutline'],
+    [
+      'blocked on you over a review',
+      {
+        blockOwner: 'you' as const,
+        hold: 'blocked' as const,
+        lifecycle: 'under_review' as const,
+        status: 'blocked' as const,
+      },
+      ['Unblock'],
+      'pageOutline',
+    ],
+    [
+      'blocked on others',
+      { blockOwner: 'others' as const, hold: 'blocked' as const, status: 'blocked' as const },
+      [],
+      'action',
+    ],
+    [
+      'parked over a review',
+      { hold: 'parked' as const, lifecycle: 'under_review' as const, status: 'parked' as const },
+      [],
+      'action',
+    ],
+    ['staged', { lifecycle: 'staged' as const, status: 'staged' as const }, [], 'action'],
+    [
+      'in progress',
+      { lifecycle: 'in_progress' as const, status: 'in_progress' as const },
+      [],
+      'action',
+    ],
+  ])(
+    'offers the record’s direct action for %s, and New task steps back only beside one',
+    async (_name, state, direct, newTask) => {
+      const user = await openDesktop('desktop', lone(state));
+      await user.click(await screen.findByRole('button', { name: 'Lone task' }));
+      const panel = await inspector('Lone task');
+
+      expect(footerNames(panel)).toStrictEqual([...direct, 'More actions for MMR-20']);
+      expect(screen.getByRole('button', { name: 'New task' }).dataset.variant).toBe(newTask);
+    },
+  );
+
+  it('a staged task keeps Mark done and Send back… in More, which sits alone in the second column', async () => {
+    const user = await openDesktop('desktop', lone({ lifecycle: 'staged', status: 'staged' }));
+    await user.click(await screen.findByRole('button', { name: 'Lone task' }));
+    const panel = await inspector('Lone task');
+    const more = within(panel).getByRole('button', { name: 'More actions for MMR-20' });
+    expect(more.parentElement).toHaveClass('col-start-2');
+
+    await user.click(more);
+    const menu = await screen.findByRole('menu');
+    const items = within(menu)
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent);
+    expect(items).toContain('Mark done');
+    expect(items).toContain('Send back…');
+    expect(items).not.toContain('Stage');
   });
 });

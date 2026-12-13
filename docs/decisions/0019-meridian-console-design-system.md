@@ -339,6 +339,8 @@ refinement):
 
 ## Refinement (2026-11-02, MMR-615): a review is not a decision
 
+> 2026-12-13, MMR-974 — From 768px, [ADR 0050](0050-desktop-task-list-width.md) puts Stage, Mark done and Send back… in the Tasks inspector and task record header. Phone actions stay the same.
+
 `under_review` is work in flight (ADR 0001, MMR-615 refinement), so a task
 under review leaves the decisions set. This ADR's §9 member list and its own
 MMR-467, MMR-476, and MMR-492 refinements are revised, and so is the premise
@@ -2339,6 +2341,7 @@ feed blocks. It adds four options to the blocks rather than new blocks.
 ## Refinement (2026-11-24, MMR-726): the record header, More, and the record tabs
 
 > 2026-12-12, MMR-970 — [ADR 0050](0050-desktop-task-list-width.md) replaces the project header and project tabs from 1024px.
+> 2026-12-13, MMR-974 — From 768px, [ADR 0050](0050-desktop-task-list-width.md) gives the Tasks inspector and task record header direct Stage, Mark done and Send back… actions. New task takes an outline while the inspector has the primary action. Phone actions stay the same.
 
 Project, initiative, phase, and task pages open with one header, drawn by
 the record header pattern (`components/patterns/record-header.tsx`), and the
@@ -2835,6 +2838,8 @@ counts, captions, fold, empty states, and New project;
 `feed-blocks.test.tsx` the row group's options.
 
 ## Refinement (2026-11-26, MMR-728): the state banner, and the threaded day-folded timeline
+
+> 2026-12-13, MMR-974 — From 768px, [ADR 0050](0050-desktop-task-list-width.md) keeps the review note in the body and offers Stage, Mark done and Send back… in the task record header and Tasks inspector. Phone actions stay the same.
 
 A task's page moves onto the record tabs (ADR 0013's MMR-728 refinement),
 and two patterns come with it. The operator picked variant A, "Cards on a
