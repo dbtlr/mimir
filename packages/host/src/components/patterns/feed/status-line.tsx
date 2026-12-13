@@ -17,12 +17,15 @@ export type RecordLink = { to: FeedLink; name?: string };
  * above the card's stretched target. The ring on `:focus-visible` is the
  * preview title's, around the ID itself.
  *
+ * A desktop table row (`FeedTableRow`) is a `group/card` too, so the ID in
+ * its first column reads and behaves the same.
+ *
  * Its name comes through `aria-labelledby` from a hidden span, not
  * `aria-label`: a description skips a descendant's labelledby (accname 1.2,
  * step 2B) but reads its aria-label, so the card's stretched target, which
  * the status line describes, still hears the plain ID.
  */
-function RecordIdLink({ recordId, link }: { recordId: string; link: RecordLink }) {
+export function RecordIdLink({ recordId, link }: { recordId: string; link: RecordLink }) {
   const nameId = useId();
   return (
     <>

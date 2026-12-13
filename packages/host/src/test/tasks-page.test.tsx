@@ -11,6 +11,7 @@ import { tasksRoute } from '../router';
 import { failBrowseReads, serveBrowse, serveListSelecting } from './browse-fns';
 import { engineTask } from './node-fixtures';
 import { renderRoute } from './router';
+import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
 
 vi.mock('../api/fns/nodes');
@@ -500,5 +501,127 @@ describe('tasksPage Sort (MMR-724)', () => {
     });
     expect(titlesIn('Ready 4')).toStrictEqual(['Oldest p0', 'Newer p1', 'Older p1', 'No priority']);
     expect(filterChip()).toHaveAccessibleName('Filter, 1 applied');
+  });
+});
+
+/** One group's rows, each its cells' text in order, as read (hidden names left out). */
+const rowsIn = (heading: string) =>
+  within(within(screen.getByRole('region', { name: heading })).getByRole('list'))
+    .getAllByRole('listitem')
+    .map((row) => {
+      const read = row.cloneNode(true) as HTMLElement;
+      for (const hidden of read.querySelectorAll('[hidden]')) {
+        hidden.remove();
+      }
+      return read.textContent;
+    });
+
+describe('tasksPage desktop table (ADR 0050, MMR-971 refinement)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.mocked(getNode).mockReset();
+  });
+
+  it('lists each status group as aligned rows under one caption row, with no cards', async () => {
+    stubViewport('desktop');
+    mockApi();
+    await renderTasks();
+    await screen.findByText('Doctor the wire');
+    expect(groupHeadings()).toStrictEqual(['Under review 1', 'Ready 2', 'Finished 2']);
+    expect(document.querySelectorAll('[data-slot="feed-card"]')).toHaveLength(0);
+    // The captions name the columns once; each row names its own cells.
+    const captions = document.querySelectorAll('[data-slot="feed-table-captions"]');
+    expect(captions).toHaveLength(1);
+    expect(captions[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(captions[0]?.textContent).toBe('IDTaskParentStatusUpdated');
+    expect(titlesIn('Ready 2')).toStrictEqual(['Hoist the lookup', 'Doctor the wire']);
+    expect(rowsIn('Ready 2')[1]).toMatch(
+      /^MMR-10Doctor the wireParent Wire hardeningReadyUpdated \S+$/u,
+    );
+    // The ID and the parent are real links that act on their own.
+    const row = screen
+      .getByRole('button', { name: 'Doctor the wire' })
+      .closest('li') as HTMLElement;
+    expect(within(row).getByRole('link', { name: 'Open MMR-10' })).toHaveAttribute(
+      'href',
+      '/p/MMR/10',
+    );
+    expect(within(row).getByRole('link', { name: 'Wire hardening' })).toHaveAttribute(
+      'href',
+      '/p/MMR/1',
+    );
+    // Finished work keeps its day folds.
+    expect(screen.getByRole('region', { name: 'Finished 2' })).toBeVisible();
+  });
+
+  it('a row opens the existing preview and holds the selected marker while it is open', async () => {
+    stubViewport('desktop');
+    mockApi();
+    vi.mocked(getNode).mockImplementation(async ({ data }) => {
+      const node = rows.find((row) => row.id === data.id);
+      return node === undefined
+        ? Promise.withResolvers<never>().promise
+        : { ...node, annotations: [] };
+    });
+    await renderTasks();
+    const user = userEvent.setup();
+    const target = await screen.findByRole('button', { name: 'Review the cutover' });
+    expect(target).toHaveAccessibleDescription(/^MMR-11 Under review$/u);
+    const row = target.closest('li') as HTMLElement;
+    expect(row).not.toHaveAttribute('data-selected');
+    await user.click(target);
+    const preview = await screen.findByRole('dialog', { name: 'Review the cutover' });
+    expect(row).toHaveAttribute('data-selected');
+    expect(target).toHaveAttribute('aria-expanded', 'true');
+    expect(within(preview).getByRole('link', { name: 'Open MMR-11' })).toHaveAttribute(
+      'href',
+      '/p/MMR/11',
+    );
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(row).not.toHaveAttribute('data-selected');
+  });
+
+  it('puts the search in one compact toolbar with the chips, while a phone keeps its own row', async () => {
+    const resize = stubViewport('desktop');
+    serveBrowse({ tasks: rows });
+    await renderTasks('/p/MMR/tasks?show=in-flight');
+    const toolbar = await waitFor(
+      () => document.querySelector('[data-slot="list-toolbar"]') as HTMLElement,
+    );
+    expect(within(toolbar).getByRole('searchbox', { name: 'Search tasks' })).toBeDefined();
+    expect(within(toolbar).getByRole('button', { name: 'Remove In flight' })).toBeDefined();
+    expect(within(toolbar).getByRole('button', { name: /^Filter/ })).toBeDefined();
+
+    resize('phone');
+    expect(document.querySelector('[data-slot="list-toolbar"]')).toBeNull();
+    expect(document.querySelector('[data-slot="feed-table"]')).toBeNull();
+    expect(screen.getByRole('searchbox', { name: 'Search tasks' })).toBeDefined();
+  });
+
+  it('a phone keeps the card stack and never draws the table', async () => {
+    stubViewport('phone');
+    mockApi();
+    await renderTasks();
+    await screen.findByText('Doctor the wire');
+    expect(document.querySelector('[data-slot="feed-table"]')).toBeNull();
+    expect(document.querySelectorAll('[data-slot="feed-card"]')).toHaveLength(3);
+  });
+
+  it('a task without a parent leaves its parent cell empty, and the empty list draws no table', async () => {
+    stubViewport('desktop');
+    serveBrowse({
+      tasks: [engineTask({ home: undefined, id: 'MMR-50', status: 'ready', title: 'Loose task' })],
+    });
+    await renderTasks();
+    await screen.findByText('Loose task');
+    expect(rowsIn('Ready 1')[0]).toMatch(/^MMR-50Loose taskReadyUpdated \S+$/u);
+
+    serveBrowse();
+    await userEvent.setup().type(screen.getByRole('searchbox', { name: 'Search tasks' }), 'zzz');
+    await expect(screen.findByText('No tasks match.')).resolves.toBeVisible();
+    expect(document.querySelector('[data-slot="feed-table"]')).toBeNull();
   });
 });

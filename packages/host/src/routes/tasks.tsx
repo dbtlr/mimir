@@ -16,6 +16,8 @@ import { FeedPreview } from '../components/patterns/feed/feed-preview';
 import { PreviewRelation } from '../components/patterns/feed/preview-panel';
 import type { Preview } from '../components/patterns/feed/preview-panel';
 import { Quiet } from '../components/patterns/feed/quiet';
+import { FeedTable, FeedTableRow, useFeedTable } from '../components/patterns/feed/table';
+import type { FeedTableParent } from '../components/patterns/feed/table';
 import {
   FilterChip,
   ListGroup,
@@ -204,15 +206,30 @@ function taskPreview(node: EngineNode): Preview {
   };
 }
 
+/** Whether a task reads as going cold: the list read sends no verdicts, so the going-cold preset says what it holds. */
+const isCold = (node: EngineNode, goingCold: boolean) => goingCold || node.verdicts?.stale === true;
+
+/** A live task's row chips: its size and grooming, and stale when it is going cold. */
+function taskChips(node: EngineNode, cold: boolean): ReactElement | false {
+  const size = node.size == null ? null : <SizeBadge size={node.size} />;
+  const hasChips = size !== null || cold || visibleGrooming(node) !== undefined;
+  return (
+    hasChips && (
+      <>
+        {size}
+        <GroomingChip node={node} />
+        {cold && <StaleBadge />}
+      </>
+    )
+  );
+}
+
 /**
  * A live task as a feed card: status, ID, and age, the title, and its size and
  * grooming chips. A task going cold demotes its title and adds the stale chip.
  */
 function TaskCard({ node, goingCold }: { node: EngineNode; goingCold: boolean }) {
-  // The list read sends no verdicts, so the going-cold preset says what it holds.
-  const cold = goingCold || node.verdicts?.stale === true;
-  const size = node.size == null ? null : <SizeBadge size={node.size} />;
-  const hasChips = size !== null || cold || visibleGrooming(node) !== undefined;
+  const cold = isCold(node, goingCold);
   return (
     <FeedCard
       previewKey={node.id}
@@ -221,15 +238,37 @@ function TaskCard({ node, goingCold }: { node: EngineNode; goingCold: boolean })
       age={relativeTime(node.updatedAt)}
       title={node.title}
       cold={cold}
-      chips={
-        hasChips && (
-          <>
-            {size}
-            <GroomingChip node={node} />
-            {cold && <StaleBadge />}
-          </>
-        )
-      }
+      chips={taskChips(node, cold)}
+    />
+  );
+}
+
+/** Link to the task's initiative or phase. Leave the cell empty when the read omits the parent. */
+function taskParent(node: EngineNode): FeedTableParent | undefined {
+  const parentId = node.home?.parentId;
+  if (parentId == null) {
+    return undefined;
+  }
+  const title = node.home?.parentTitle ?? parentId;
+  return parentId.includes('-') ? { title, to: nodeLink(parentId) } : { title };
+}
+
+/**
+ * A live task as a desktop table row (ADR 0050, MMR-971 refinement): the
+ * card's parts in columns, with where it sits in its own.
+ */
+function TaskRow({ node, goingCold }: { node: EngineNode; goingCold: boolean }) {
+  const cold = isCold(node, goingCold);
+  return (
+    <FeedTableRow
+      previewKey={node.id}
+      lead={<StatusBadge status={node.status} />}
+      id={node.id}
+      age={relativeTime(node.updatedAt)}
+      title={node.title}
+      parent={taskParent(node)}
+      cold={cold}
+      chips={taskChips(node, cold)}
     />
   );
 }
@@ -237,9 +276,10 @@ function TaskCard({ node, goingCold }: { node: EngineNode; goingCold: boolean })
 /**
  * `/p/KEY/tasks` — the Tasks list (ADR 0013, MMR-724 refinement; ADR 0019's
  * list page): the count line, the search, the preset as a removable chip and
- * Filter, then the tasks. Live tasks are feed cards grouped by status under
- * headings that pin while their group scrolls; finished tasks are rows folded
- * by the day they finished. Every filter is in the URL (`show`, `status`,
+ * Filter, then the tasks. Live tasks are grouped by status under headings that
+ * pin while their group scrolls: feed cards on a phone, and from 768 rows of a
+ * table under a compact toolbar (ADR 0050, MMR-971 refinement). Finished tasks
+ * are rows folded by the day they finished. Every filter is in the URL (`show`, `status`,
  * `q`, `priority`, `size`, `tag`, `sort`), so a link opens the same list; a
  * status a link carries that no Show option holds (`?status=terminal`) still
  * filters, as its own chip. `in` narrows the list to an initiative's or a
@@ -272,6 +312,8 @@ export function TasksPage() {
   // While the tree loads, the list's read is the unnarrowed one's, so its state is not this list's.
   const frameReads = [...(waiting ? [] : [tasks]), ...(search.in === undefined ? [] : [tree])];
   const searchRef = useRef<HTMLDivElement>(null);
+  // From 768 the live tasks are a table under a compact toolbar; a phone keeps the card stack.
+  const table = useFeedTable();
   const filterChip = useRef<HTMLButtonElement>(null);
   const [filtering, setFiltering] = useState(false);
 
@@ -330,6 +372,7 @@ export function TasksPage() {
     <ProjectFrame projectKey={project} tab="tasks" reads={frameReads}>
       <ListPage
         label="Tasks"
+        toolbar={table}
         count={
           loadedTasks !== undefined &&
           totalTasks !== undefined &&
@@ -338,7 +381,7 @@ export function TasksPage() {
         search={
           <div ref={searchRef}>
             <BrowserSearch
-              maxColumns={3}
+              compact={table}
               value={q}
               onChange={setQ}
               label="Search tasks"
@@ -400,7 +443,9 @@ export function TasksPage() {
           <FeedPreview
             // When a refetch drops the card that opened the preview, focus a shown card.
             fallbackFocus={() =>
-              cards.current?.querySelector<HTMLElement>('[data-slot="feed-card-target"]') ?? null
+              cards.current?.querySelector<HTMLElement>(
+                '[data-slot="feed-card-target"], [data-slot="feed-table-target"]',
+              ) ?? null
             }
             preview={(key) => {
               const node = byId.get(key);
@@ -408,17 +453,30 @@ export function TasksPage() {
             }}
           >
             <div ref={cards}>
-              {groups.map((group) => (
+              {groups.map((group, index) => (
                 <ListGroup key={group.key} title={group.label} count={group.items.length}>
-                  <CardGrid maxColumns={3}>
-                    {group.items.map((node) => (
-                      <TaskCard
-                        key={node.id}
-                        node={node}
-                        goingCold={search.show === 'going-cold'}
-                      />
-                    ))}
-                  </CardGrid>
+                  {table ? (
+                    // The first group's frame names the columns for the list.
+                    <FeedTable captions={index === 0}>
+                      {group.items.map((node) => (
+                        <TaskRow
+                          key={node.id}
+                          node={node}
+                          goingCold={search.show === 'going-cold'}
+                        />
+                      ))}
+                    </FeedTable>
+                  ) : (
+                    <CardGrid>
+                      {group.items.map((node) => (
+                        <TaskCard
+                          key={node.id}
+                          node={node}
+                          goingCold={search.show === 'going-cold'}
+                        />
+                      ))}
+                    </CardGrid>
+                  )}
                 </ListGroup>
               ))}
             </div>

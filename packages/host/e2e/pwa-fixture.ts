@@ -215,16 +215,25 @@ export class PwaFixture {
     return [...this.hostLines];
   }
 
-  /** File a record on the host through its Engine, and answer its id. */
-  async create(input: EngineInput<'create'>): Promise<{ id: string }> {
-    const engine = new RemoteEngine({
+  /** The host's Engine, as the fixture's own client. */
+  private engine(): RemoteEngine {
+    return new RemoteEngine({
       headers: { authorization: `Bearer ${this.token}` },
       url: `${this.hostOrigin}/trpc`,
       // The fixture's own client, not a console build: it must sit inside the host's window.
       version: VERSION,
     });
-    const created = await engine.create(input);
+  }
+
+  /** File a record on the host through its Engine, and answer its id. */
+  async create(input: EngineInput<'create'>): Promise<{ id: string }> {
+    const created = await this.engine().create(input);
     return { id: created.id };
+  }
+
+  /** Move a task through one verb on the host's Engine, so a list holds more than one status. */
+  async move(verb: 'start' | 'submit' | 'park' | 'done', id: string): Promise<void> {
+    await this.engine()[verb]({ id });
   }
 
   /**

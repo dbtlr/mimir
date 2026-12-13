@@ -18,38 +18,44 @@ import { SearchIcon } from './ui/icons';
  * The list page's search box (MMR-724), controlled; debouncing is the
  * caller's concern. A 44-tall field on its own row, 15/22 text, an ink-dim
  * edge on the page ground, full width wherever the page's cards stack, and the
- * width of the first card track even when the list is empty.
+ * width of the first card track even when the list is empty. `compact` is the
+ * desktop Tasks table's (ADR 0050, MMR-971 refinement): 36 tall, filling the
+ * slot the list page's toolbar gives it beside the chips.
  */
 export function BrowserSearch({
   value,
   onChange,
   label,
   placeholder,
-  maxColumns = 2,
+  compact = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
   placeholder: string;
-  maxColumns?: 2 | 3;
+  compact?: boolean;
 }) {
-  return (
-    <CardGrid maxColumns={maxColumns}>
-      <label className="flex h-11 w-full min-w-0 items-center gap-2 rounded-md border border-ink-dim bg-well-950 px-3 transition-colors focus-within:border-accent">
-        <SearchIcon className="size-4 text-ink-dim [stroke-width:2] md:size-4" />
-        <input
-          type="search"
-          value={value}
-          onChange={(e) => {
-            onChange(e.target.value);
-          }}
-          aria-label={label}
-          placeholder={placeholder}
-          className="min-w-0 flex-1 bg-transparent text-[15px] leading-[22px] text-ink-bright caret-accent outline-none placeholder:text-ink-dim"
-        />
-      </label>
-    </CardGrid>
+  const field = (
+    <label
+      className={cn(
+        'flex w-full min-w-0 items-center gap-2 rounded-md border border-ink-dim bg-well-950 px-3 transition-colors focus-within:border-accent',
+        compact ? 'h-9' : 'h-11',
+      )}
+    >
+      <SearchIcon className="size-4 text-ink-dim [stroke-width:2] md:size-4" />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value);
+        }}
+        aria-label={label}
+        placeholder={placeholder}
+        className="min-w-0 flex-1 bg-transparent text-[15px] leading-[22px] text-ink-bright caret-accent outline-none placeholder:text-ink-dim"
+      />
+    </label>
   );
+  return compact ? field : <CardGrid>{field}</CardGrid>;
 }
 
 /**
