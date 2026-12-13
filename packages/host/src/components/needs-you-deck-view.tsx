@@ -1,4 +1,5 @@
 import { useMemo, useRef } from 'react';
+import type { ReactNode } from 'react';
 
 import type { ReviewReport } from '../api/view-queries';
 import { scopeCards } from '../lib/scoped-work';
@@ -18,6 +19,9 @@ import type { FeedLink } from './patterns/feed/link';
  * server functions; `NeedsYouDeck` (needs-you-deck.tsx) passes the console's own.
  */
 
+/** A run on a task's card: the task it grooms, its facts, and its Stop, when it can be stopped. */
+export type DeckRun = { task: string; detail: ReactNode; control: ReactNode };
+
 export function NeedsYouDeckView({
   report,
   writes,
@@ -26,6 +30,7 @@ export function NeedsYouDeckView({
   countItems = false,
   scope,
   quiet = 'Nothing needs you.',
+  run,
   className,
 }: {
   report: ReviewReport;
@@ -41,6 +46,12 @@ export function NeedsYouDeckView({
   scope?: readonly string[];
   /** The line that takes the deck's place when it has no card. */
   quiet?: string;
+  /**
+   * A running agent's run that rides on its task's card (desktop Work, ADR
+   * 0050's MMR-977 refinement): its facts take the detail line and its Stop
+   * follows the card's button, as on a Now card.
+   */
+  run?: DeckRun;
   className?: string;
 }) {
   const cards = useMemo(
@@ -69,12 +80,17 @@ export function NeedsYouDeckView({
   };
   useReturnTargetResolver((entry) => (entries.has(entry) ? turnAfterCommit(entry) : false));
 
-  const deckCards: DeckCard[] = cards.map((card) => ({
-    action: actionOf(card),
-    card: needsYouContent(card),
-    key: card.key,
-    previewKey: card.key,
-  }));
+  const deckCards: DeckCard[] = cards.map((card) => {
+    const content = needsYouContent(card);
+    const carries = run !== undefined && card.preview.open.kind === 'task' && card.key === run.task;
+    return {
+      action: actionOf(card),
+      card: carries ? { ...content, detail: run.detail } : content,
+      ...(carries ? { control: run.control } : {}),
+      key: card.key,
+      previewKey: card.key,
+    };
+  });
   const previews = new Map(cards.map((card) => [card.key, card]));
 
   return (

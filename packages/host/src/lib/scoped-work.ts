@@ -52,9 +52,12 @@ export type UpNext = {
 /**
  * Up next from the Frontier: three of the tasks that can start now, and the
  * first next-to-unlock group, in the read's board order, that holds a task
- * waiting on that prerequisite alone, with the count of such tasks.
+ * waiting on that prerequisite alone, with the count of such tasks. The cards
+ * leave out the tasks in `shown`, which a section above already holds, before
+ * the cap; the total still counts every task that can start, as the Tasks
+ * list's Ready to start, which See all opens, does.
  */
-export function upNext(frontier: Frontier): UpNext {
+export function upNext(frontier: Frontier, shown: ReadonlySet<string> = new Set()): UpNext {
   const unlocks = frontier.nextToUnlock
     .map(({ prerequisite, tasks }) => ({
       count: tasks.filter(
@@ -64,9 +67,60 @@ export function upNext(frontier: Frontier): UpNext {
     }))
     .find((group) => group.count > 0);
   return {
-    cards: frontier.runnable.slice(0, UP_NEXT_CAP),
+    cards: frontier.runnable.filter((row) => !shown.has(row.task.id)).slice(0, UP_NEXT_CAP),
     total: frontier.runnable.length,
     ...(unlocks === undefined ? {} : { unlocks }),
+  };
+}
+
+/**
+ * The tasks the Needs you cards hold: a question's or a blocked task's own
+ * card. A bundle holds decisions and a stopped delivery is a delivery, so
+ * neither claims a task, though work may be built on them.
+ */
+export function needsYouTasks(cards: readonly NeedsYouCard[]): Set<string> {
+  return new Set(cards.filter((card) => card.preview.open.kind === 'task').map((card) => card.key));
+}
+
+/** Now and Up next with each task once, and whether the run rides on its task's Needs you card. */
+export type WorkOnce<Row extends NowTask> = { now: Row[]; runInNeedsYou: boolean; next: UpNext };
+
+/**
+ * Desktop Work with each task once (ADR 0050, MMR-977 refinement): Needs you
+ * claims its tasks first (`needsYou`, its cards' tasks), then Now the rest of
+ * what is in flight and the agent's run (`run`, the task it grooms), then Up
+ * next what is left that can start, each before its display cap. Until the
+ * Needs you read lands (`needsYou` undefined) it claims nothing, so a task
+ * keeps its other section rather than vanish. The work read already puts a
+ * task in one section; the run is what repeats one, as its row in Now beside
+ * its task's question, or once answered beside its task in Up next.
+ */
+export function workOnce<Row extends NowTask>({
+  needsYou,
+  firstPage,
+  now,
+  run,
+  frontier,
+}: {
+  needsYou: ReadonlySet<string> | undefined;
+  /** The tasks whose Needs you cards the deck shows on its first page: the run rides only on one of those. */
+  firstPage?: ReadonlySet<string> | undefined;
+  now: readonly Row[];
+  run: string | undefined;
+  frontier: Frontier;
+}): WorkOnce<Row> {
+  const claimed = needsYou ?? new Set<string>();
+  const nowRows = now.filter((row) => !claimed.has(row.task.id));
+  const shown = new Set([
+    ...claimed,
+    ...nowRows.map((row) => row.task.id),
+    ...(run === undefined ? [] : [run]),
+  ]);
+  return {
+    next: upNext(frontier, shown),
+    now: nowRows,
+    // The run's row stays in Now until its task's card is shown (ADR 0050, MMR-977 refinement).
+    runInNeedsYou: run !== undefined && claimed.has(run) && (firstPage?.has(run) ?? true),
   };
 }
 

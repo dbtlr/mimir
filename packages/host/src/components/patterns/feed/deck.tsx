@@ -61,6 +61,12 @@ export type DeckCard = {
   previewKey: string;
   card: DeckCardContent;
   action?: DeckAction;
+  /**
+   * A control the feature owns, after the action: a running agent's Stop on
+   * desktop Work, where the run rides on its task's card (ADR 0050, MMR-977
+   * refinement). The card's preview never carries it.
+   */
+  control?: ReactNode;
 };
 
 /** What a feature asks of the deck from outside it. */
@@ -482,9 +488,25 @@ function DeckBody({
     turn(event.key === 'ArrowRight' ? 1 : -1);
   };
 
-  const cardOf = (card: DeckCard) => (
-    <FeedCard previewKey={card.previewKey} {...card.card} action={actionOf(card)} />
-  );
+  const cardOf = (card: DeckCard) => {
+    const action = actionOf(card);
+    return (
+      <FeedCard
+        previewKey={card.previewKey}
+        {...card.card}
+        action={
+          card.control === undefined ? (
+            action
+          ) : (
+            <>
+              {action}
+              {card.control}
+            </>
+          )
+        }
+      />
+    );
+  };
   const position = (at: number) => `${String(at + 1)} of ${String(keys.length)}`;
 
   const shownCards = (): ReactNode => {
