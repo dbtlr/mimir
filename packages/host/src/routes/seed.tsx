@@ -12,10 +12,12 @@ import { projectsQuery } from '../api/shell-queries';
 import { LinkifiedText } from '../components/linkified-text';
 import { OfflineBanner } from '../components/offline-banner';
 import { FACT_LINK_CLASS, Fact, Facts } from '../components/patterns/facts';
+import type { FactsLayout } from '../components/patterns/facts';
 import { DayFolds } from '../components/patterns/feed/day-fold';
 import { ThreadDot, ThreadEvent } from '../components/patterns/feed/thread';
 import { RecordHeader } from '../components/patterns/record-header';
 import type { TrailStep } from '../components/patterns/record-header';
+import { MarginGroup } from '../components/patterns/record-margin';
 import { RecordPending } from '../components/patterns/record-pending';
 import { RecordTabs } from '../components/patterns/record-tabs';
 import type { RecordTab } from '../components/patterns/record-tabs';
@@ -34,12 +36,14 @@ import { DetailsSection, RecordColumn, RelationRow } from '../components/work-pa
 import { connectivity } from '../lib/connectivity';
 import { foldByDay } from '../lib/day-folds';
 import { projectKeyOf } from '../lib/project-key';
+import { SIDEBAR_BESIDE } from '../lib/project-sidebar';
 import { useRememberRecord } from '../lib/recent-records';
 import { seedIdOf } from '../lib/record-url';
 import { laneOf } from '../lib/seed-lanes';
 import { seedLaneWord, seedTimeline } from '../lib/seed-page';
 import type { SeedTimelineRow } from '../lib/seed-page';
 import { isSettledTask } from '../lib/status';
+import { useMediaQuery } from '../lib/use-media-query';
 import { shippedTime } from '../lib/work-page';
 import { seedRoute } from '../router';
 import { NotFoundPage } from './not-found';
@@ -47,7 +51,9 @@ import { NotFoundPage } from './not-found';
 /**
  * `/p/$key/s$seq` — a seed's own page (ADR 0013, v0.23 refinement; MMR-451),
  * on the record patterns (ADR 0019, MMR-814 refinement): the record header
- * over Work, Details, and Timeline in the one page column. Work leads with
+ * over Work, Details, and Timeline in the one page column; from 1024
+ * (MMR-980) no trail, and Details' facts in the record margin beside Work and
+ * Timeline rather than a tab. Work leads with
  * the Your call card, which holds the triage verbs while the seed waits on a
  * decision, or the outcome banner once it has settled; then the description
  * and what came of it. A seed has no container, so the sidebar keeps the
@@ -136,17 +142,23 @@ function OutcomeSection({
   );
 }
 
-/** Details: what kind of seed it is, who asked, the owning board, and its dates. */
-function DetailsTab({
+/**
+ * Details: what kind of seed it is, who asked, the owning board, and its
+ * dates. In the record margin (from 1024, MMR-980) the project goes, since
+ * the sidebar beside the page names it.
+ */
+function SeedFacts({
   seed,
   titleOf,
+  layout = 'column',
 }: {
   seed: EngineSeedDetail;
   titleOf: (key: string) => string | undefined;
+  layout?: FactsLayout;
 }) {
   const requester = seed.requester;
   return (
-    <Facts>
+    <Facts layout={layout}>
       <Fact label="Kind">{seedKindWord(seed.kind)}</Fact>
       <Fact label="Requested by">
         {requester === null ? (
@@ -158,11 +170,13 @@ function DetailsTab({
           </Link>
         )}
       </Fact>
-      <Fact label="Project">
-        <Link to="/p/$key" params={{ key: seed.project }} className={FACT_LINK_CLASS}>
-          {titleOf(seed.project) ?? seed.project}
-        </Link>
-      </Fact>
+      {layout === 'column' && (
+        <Fact label="Project">
+          <Link to="/p/$key" params={{ key: seed.project }} className={FACT_LINK_CLASS}>
+            {titleOf(seed.project) ?? seed.project}
+          </Link>
+        </Fact>
+      )}
       <Fact label="Filed">
         <FactTime at={seed.createdAt} />
       </Fact>
@@ -227,6 +241,8 @@ function SeedRecord({ seedId }: { seedId: string }) {
   const [editing, setEditing] = useState(false);
   const [promoting, setPromoting] = useState(false);
   const more = useRef<HTMLButtonElement>(null);
+  // From 1024 Details is no tab: its facts sit in the record margin beside every tab (MMR-980).
+  const desktop = useMediaQuery(SIDEBAR_BESIDE);
   const conn = connectivity([seed]);
   const data = seed.data;
   useRememberRecord(data && { id: seedId, kind: 'seed', project: data.project, title: data.title });
@@ -267,7 +283,7 @@ function SeedRecord({ seedId }: { seedId: string }) {
 
   const tabs: RecordTab<SeedTab>[] = [
     { label: 'Work', value: 'work' },
-    { label: 'Details', value: 'details' },
+    ...(desktop ? [] : [{ label: 'Details', value: 'details' as const }]),
     { count: timeline.length, label: 'Timeline', value: 'timeline' },
   ];
   const tab = tabs.find((t) => t.value === asked)?.value ?? 'work';
@@ -278,6 +294,7 @@ function SeedRecord({ seedId }: { seedId: string }) {
       <RecordColumn offline={offline}>
         <RecordHeader
           trail={seedTrail(data.project, ownerTitle)}
+          margin={desktop}
           title={data.title}
           status={<LaneBadge lane={laneOf(data)} label={seedLaneWord(data)} />}
           type="Seed"
@@ -309,6 +326,18 @@ function SeedRecord({ seedId }: { seedId: string }) {
           onSelect={(next) => {
             void navigate({ search: { tab: next === 'work' ? undefined : next } });
           }}
+          margin={
+            desktop
+              ? {
+                  groups: (
+                    <MarginGroup title="Details">
+                      <SeedFacts seed={data} titleOf={titleOf} layout="margin" />
+                    </MarginGroup>
+                  ),
+                  label: 'About this seed',
+                }
+              : undefined
+          }
         >
           {tab === 'work' && (
             <div className="flex flex-col gap-6">
@@ -328,7 +357,7 @@ function SeedRecord({ seedId }: { seedId: string }) {
               </div>
             </div>
           )}
-          {tab === 'details' && <DetailsTab seed={data} titleOf={titleOf} />}
+          {tab === 'details' && <SeedFacts seed={data} titleOf={titleOf} />}
           {tab === 'timeline' && <TimelineTab rows={timeline} />}
         </RecordTabs>
       </RecordColumn>

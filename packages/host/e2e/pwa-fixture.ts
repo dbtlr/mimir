@@ -259,6 +259,21 @@ export class PwaFixture {
     await this.engine()[verb]({ id });
   }
 
+  /** Block a task on you, so it needs you and shows on the Needs you list. */
+  async blockOnYou(id: string, reason: string): Promise<void> {
+    await this.engine().block({ id, on: 'you', reason });
+  }
+
+  /** Lift a task's block, so a suite that needed it leaves the shared host as it found it. */
+  async unblock(id: string): Promise<void> {
+    await this.engine().unblock({ id });
+  }
+
+  /** Start a task with run handles (a branch, a worker), so its record shows a run. */
+  async startWith(id: string, handles: Omit<EngineInput<'start'>, 'id'>): Promise<void> {
+    await this.engine().start({ id, ...handles });
+  }
+
   /** A record's status word, as the host's Engine reads it now. */
   async status(id: string): Promise<string> {
     return (await this.engine().getNode({ id })).status;

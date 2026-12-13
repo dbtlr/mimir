@@ -44,8 +44,9 @@ import { NotFoundPage } from './not-found';
  * Attached to lists the records it is attached to, hidden with none; Details
  * holds its facts. From 1024 (MMR-979) the tabs give way to one reading
  * page: the body beside a margin holding Attached to and Details, with
- * Download .md out of More as a visible outline. The trail runs through the work the artifact reads under,
- * and the sidebar rings the container that ends it. A suffix off the artifact
+ * Download .md out of More as a visible outline. The trail runs through the
+ * work the artifact reads under, and the sidebar rings the container that
+ * ends it; from 1024 the ring alone shows it, with no trail (MMR-980). A suffix off the artifact
  * grammar shows the not-found state without a lookup.
  */
 export function ArtifactPage() {
@@ -343,6 +344,7 @@ function ArtifactRecord({ artifactId }: { artifactId: string }) {
       <RecordColumn offline={conn.offline}>
         <RecordHeader
           trail={trail}
+          margin={desktop}
           title={data.title}
           status={<FrozenLead />}
           type="Artifact"

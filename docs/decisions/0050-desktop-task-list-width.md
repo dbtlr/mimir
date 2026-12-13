@@ -211,6 +211,8 @@ there.
 
 ## Refinement (2026-12-13, MMR-973) — open a task deliberately and come back
 
+> 2026-12-13, MMR-980 — From 1024px a feed card (Work, Home and Needs you) takes these gestures, its modal preview standing where the table's inspector would. See [ADR 0019](0019-meridian-console-design-system.md)'s MMR-980 refinement.
+
 A single press inspects, so opening the full record needs a gesture of its
 own, and coming back must not cost the operator their place. **From 768px,
 the arrows move the selection, a double press, Enter or Open task opens the

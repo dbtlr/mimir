@@ -76,12 +76,19 @@ export function RecordIdLink({
  * Task MMR-726"; ADR 0019, MMR-726). A feed card passes `recordLink` from 768
  * up, which makes the ID the link to its record (MMR-873).
  */
+/** A feed card's own handling of its ID link: its presses, and a ref to pass a press on to it. */
+export type RecordLinkHandlers = Pick<
+  Parameters<typeof RecordIdLink>[0],
+  'ref' | 'onClick' | 'onDoubleClick'
+>;
+
 export function FeedStatusLine({
   id,
   lead,
   type,
   recordId,
   recordLink,
+  recordLinkHandlers,
   project,
   age,
   className,
@@ -94,6 +101,8 @@ export function FeedStatusLine({
   recordId?: string;
   /** Makes the ID a link to the record; only a feed card, inside its `group/card`, sets it. */
   recordLink?: RecordLink;
+  /** The card's handling of the ID link's presses (from 1024, MMR-980). */
+  recordLinkHandlers?: RecordLinkHandlers;
   /**
    * What follows the ID: the project's name where the card's feed spans
    * projects (the Needs you deck), or where a seed was filed from (MMR-725).
@@ -118,7 +127,7 @@ export function FeedStatusLine({
           (recordLink === undefined ? (
             <span className="font-mono whitespace-nowrap">{recordId}</span>
           ) : (
-            <RecordIdLink recordId={recordId} link={recordLink} />
+            <RecordIdLink recordId={recordId} link={recordLink} {...recordLinkHandlers} />
           ))}{' '}
         {project !== undefined && <span>{project}</span>}
       </span>{' '}

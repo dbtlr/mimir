@@ -16,7 +16,8 @@ import { WayLink } from './way-link';
  * clamped to three lines, optional chips, and a delivery's run strip. On
  * desktop the actions sit beside the title while the title keeps at least
  * 440px. They drop 16px below the summary on a phone or when space is tight.
- * Tabs follow the header.
+ * Tabs follow the header. Beside the record margin, from 1024 (MMR-980), it
+ * has no trail and its summary stops at the reading column.
  */
 
 /** One ancestor in the trail: its name and where it leads. */
@@ -183,7 +184,7 @@ function RecordTrail({ steps }: { steps: readonly TrailStep[] }) {
 }
 
 /** The summary, clamped to three lines, with "more" when it runs past them. */
-function RecordSummary({ text }: { text: string }) {
+function RecordSummary({ text, reading }: { text: string; reading: boolean }) {
   const [open, setOpen] = useState(false);
   const [clamped, setClamped] = useState(false);
   const body = useRef<HTMLParagraphElement>(null);
@@ -212,7 +213,9 @@ function RecordSummary({ text }: { text: string }) {
         id={id}
         ref={body}
         className={cn(
-          'max-w-[70ch] text-body text-pretty wrap-anywhere whitespace-pre-line text-ink',
+          'text-body text-pretty wrap-anywhere whitespace-pre-line text-ink',
+          // Beside a margin it stops where the reading column stops: the margin and its 48 gap are 288.
+          reading ? 'max-w-[min(70ch,calc(100%-288px))]' : 'max-w-[70ch]',
           !open && 'line-clamp-3',
         )}
       >
@@ -308,6 +311,7 @@ export function RecordHeader({
   strip,
   actions,
   view,
+  margin = false,
   className,
 }: {
   /** The record's ancestors, outermost first, ending with its parent; none for a project. */
@@ -332,6 +336,13 @@ export function RecordHeader({
    * desktop: the actions sit beside it.
    */
   view?: string | undefined;
+  /**
+   * The record reads beside its margin (`RecordMargin`, from 1024; ADR 0019,
+   * MMR-980 refinement): no trail, since the sidebar beside the page names the
+   * project and rings the container, and the summary stops at the reading
+   * column's edge rather than running over the margin.
+   */
+  margin?: boolean;
   className?: string;
 }) {
   const desktop = useMediaQuery(DRAWER_DESKTOP_QUERY);
@@ -341,6 +352,7 @@ export function RecordHeader({
   const measured = useActionsBeside(header, group, desktop && !viewed && actions !== undefined);
   const beside = viewed ? actions !== undefined : measured;
   const text = viewed ? '' : (summary?.trim() ?? '');
+  const steps = viewed || margin ? NO_TRAIL : trail;
   // One action subtree, last in reading order and placed by the grid, so a
   // change of place, or between the record's head and a view's, keeps an open
   // sheet. Beside the title it takes the second column of the title's row;
@@ -355,7 +367,7 @@ export function RecordHeader({
         className,
       )}
     >
-      {!viewed && trail.length > 0 && <RecordTrail steps={trail} />}
+      {steps.length > 0 && <RecordTrail steps={steps} />}
       <h1 className={TITLE}>{view ?? title}</h1>
       {!viewed && (
         <FeedStatusLine
@@ -366,7 +378,7 @@ export function RecordHeader({
         />
       )}
       {/* Keyed by the text, so a new summary measures its own clamp afresh. */}
-      {text !== '' && <RecordSummary key={text} text={text} />}
+      {text !== '' && <RecordSummary key={text} text={text} reading={margin} />}
       {!viewed && chips !== undefined && chips !== null && (
         <div className="col-span-full mt-2 flex flex-wrap items-center gap-1">{chips}</div>
       )}
@@ -382,7 +394,7 @@ export function RecordHeader({
             'flex flex-wrap items-center gap-3',
             !beside && 'mt-4',
             beside && 'col-start-2 -my-1',
-            beside && (!viewed && trail.length > 0 ? 'row-start-2' : 'row-start-1'),
+            beside && (steps.length > 0 ? 'row-start-2' : 'row-start-1'),
           )}
         >
           {actions}

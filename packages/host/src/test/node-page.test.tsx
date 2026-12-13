@@ -221,8 +221,9 @@ describe('task page (MMR-449)', () => {
     ).toStrictEqual(['Mimir', 'Hosted and external backends', 'SQLite replaces Norn']);
   });
 
-  it('shows every ancestor on desktop, where the trail has room', async () => {
-    stubViewport('desktop');
+  it('shows every ancestor from 768, where the trail has room', async () => {
+    // From 1024 the sidebar stands in for the trail (MMR-980), so 768 to 1023 holds it.
+    stubViewport('tablet');
     serve(sqlite);
     await renderRoute(consoleRoutes, '/p/MMR/417', quietClient());
 

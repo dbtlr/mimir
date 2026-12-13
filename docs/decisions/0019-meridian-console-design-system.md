@@ -1317,7 +1317,7 @@ which one the console keeps is an open design pass.
 | Form sheet | creating or editing a record, with several fields | Sheet | Drawer, Field, Input, Textarea, Token Input, with Choice and Record picker |
 | Content sheet | a record's or a row's content and settings that apply as they change, closed by Done or the caller's own actions | Sheet, 440 from `md` up | Drawer |
 | Preview panel | a feed card's key facts, its one action, and Open, opened by the card's tap (MMR-720) | Sheet, 440 from `md` up and non-modal there; a modal bottom sheet below `md` (2026-12-03, MMR-873: a modal 520 drawer over its own scrim from `md` up, and a task's preview shows more of its record) | Drawer |
-| Inspector | a desktop table row's preview read beside the list while the list stays live: rows switch it, Escape, Close or its toggle put it away and keep the selection (2026-12-13, [ADR 0050](0050-desktop-task-list-width.md), MMR-972); a lifecycle or hold write from it that removes its task from the live table moves the selection to the next live row (MMR-976) | a panel beside the list from 44.5rem of list, an undimmed overlay at its right edge below; desktop Tasks from 768 and desktop Seeds from 1024 (MMR-978), the phone keeps the Preview panel | none: the Preview panel's content in a plain `<aside>` |
+| Inspector | a desktop table row's preview read beside the list while the list stays live: rows switch it, Escape, Close or its toggle put it away and keep the selection (2026-12-13, [ADR 0050](0050-desktop-task-list-width.md), MMR-972); a lifecycle or hold write from it that removes its task from the live table moves the selection to the next live row (MMR-976) | a panel beside the list from 44.5rem of list, an undimmed overlay at its right edge below; desktop Tasks from 768 and desktop Seeds from 1024 (MMR-978), the phone, and desktop Seeds from 768 to 1023, keep the Preview panel | none: the Preview panel's content in a plain `<aside>` |
 | Composer | text added in place, such as an annotation | inline | Textarea |
 | Action menu | a list of actions, including a record's More | Popup, or a Sheet below `md` | Menu, Drawer, Separator, Radio |
 | Suggestion | a one-time offer on a page | card | `ConfirmCard`'s `card` surface |
@@ -2346,6 +2346,8 @@ feed blocks. It adds four options to the blocks rather than new blocks.
 
 > 2026-12-12, MMR-970 — [ADR 0050](0050-desktop-task-list-width.md) replaces the project header and project tabs from 1024px.
 > 2026-12-13, MMR-974 — From 768px, [ADR 0050](0050-desktop-task-list-width.md) gives the Tasks inspector and task record header direct Stage, Mark done and Send back… actions. New task takes an outline while the inspector has the primary action. Phone actions stay the same.
+> 2026-12-13, MMR-978 and MMR-979 — From 1024px desktop Seeds moves New task into More behind File a seed, and desktop Artifacts draws New task as the page outline; "New task, always" holds elsewhere. See ADR 0050's MMR-978 refinement and the MMR-979 refinement below.
+> 2026-12-13, MMR-980 — From 1024px a task's, seed's and artifact's header has no trail, and a task and a seed have no Details tab: its facts sit in the record margin beside every tab. See the MMR-980 refinement below.
 
 Project, initiative, phase, and task pages open with one header, drawn by
 the record header pattern (`components/patterns/record-header.tsx`), and the
@@ -2851,6 +2853,7 @@ counts, captions, fold, empty states, and New project;
 ## Refinement (2026-11-26, MMR-728): the state banner, and the threaded day-folded timeline
 
 > 2026-12-13, MMR-974 — From 768px, [ADR 0050](0050-desktop-task-list-width.md) keeps the review note in the body and offers Stage, Mark done and Send back… in the task record header and Tasks inspector. Phone actions stay the same.
+> 2026-12-13, MMR-980 — From 1024px Details' sections are the record margin's groups, and a banner leaves out what the header or the margin already shows. See the MMR-980 refinement below.
 
 A task's page moves onto the record tabs (ADR 0013's MMR-728 refinement),
 and two patterns come with it. The operator picked variant A, "Cards on a
@@ -3190,6 +3193,8 @@ commits, Create and Create & open, and can file several records in a row
 
 ## Refinement (2026-11-30, MMR-814): the seed page and its Your call card
 
+> 2026-12-13, MMR-980 — From 1024px the seed page has no trail and no Details tab: Kind, Requested by, Filed and Updated sit in the record margin. See the MMR-980 refinement below.
+
 A seed's page moves onto the record header and the record tabs in the page
 column (ADR 0013's v0.23 seed page), leaving the 1200 grid and its rail. The
 operator picked variant B of the MMR-732 design pass, "A Your call card
@@ -3453,6 +3458,8 @@ contrast, that the ground loses its hue, and that the bar under the page
 keeps its own.
 
 ## Refinement (2026-12-03, MMR-873): the preview is a drawer over the page
+
+> 2026-12-13, MMR-980 — From 1024px a press on a card's ID previews, and a double press or Enter on the card opens its record. See the MMR-980 refinement below.
 
 The MMR-720 preview panel repeated its card: it showed the status line, the
 title, a reason the card already gave, and facts. On desktop it also pushed
@@ -4349,3 +4356,102 @@ page's margin, its disclosure, Download .md and the states without
 attachments, kind or body; `e2e/artifact-reader.test.ts` measures the
 reading column, the margin, the scrolling table and code, the disclosure's
 indent and focus, and the row's tracks at 1024 and 1440.
+
+## Refinement (2026-12-13, MMR-980): the record margin on every tab, and one way to open a task
+
+From 1024 px, where the sidebar sits beside the page
+([ADR 0050](0050-desktop-task-list-width.md)'s `SIDEBAR_BESIDE`), a record
+page repeated what the sidebar and its own header already showed. The trail
+named the project and the container the sidebar rings. The Details tab held
+the status the status line shows, and the review banner repeated the
+summary. The operator picked variant C3, "Header as identity, details in a
+margin", from three mocks, after three rounds of design review. Below 1024,
+the phone and 768–1023 keep the MMR-726, MMR-728, MMR-814 and MMR-815
+pages. `packages/host/DESIGN.md` holds the numbers, under Record header,
+Task page, Seed page and Artifact page.
+
+### The record pages
+
+- **The header is the record's identity.** Its title, status line, summary,
+  chips and actions stay. The trail goes on a task, a seed and an artifact:
+  the sidebar names the project and rings the container that held it. The
+  summary stops at the reading column's edge, `min(70ch, 100% − 288)`, so
+  it never runs over the margin below it.
+- **The tabs span the record column, and the record margin sits under
+  them on every tab.** The MMR-979 record margin takes a tab's panel as its
+  prose: the panel at most 600 (440 at 1024) and the 240 margin 48 right of
+  it, 24 under the tabs' hairline. The margin is the same whichever tab is
+  selected, so Work, Timeline and Artifacts all read beside it. The margin
+  is a sibling of the panel, not inside it, and a window that crosses 1024
+  keeps the panel mounted, so a draft note survives the change.
+- **Details is no tab.** What it held is the margin's, in the margin's
+  groups and the Facts margin option. A task's groups are Status, Record and
+  Run. Status leaves out the status and grooming, which the status line and
+  the chip show, and is left out when nothing else is set. Record holds the
+  parent as a link fact, the dates, the target and the external ref. Run,
+  which a task that never ran has none of, holds the run's handles and Open
+  in T3 20 under them. A seed's one group, Details, holds Kind, Requested
+  by, Filed and Updated; the project goes, since the sidebar names it. A
+  `?tab=details` link opens Work, whose margin holds the same facts. The
+  phone and 768–1023 keep the Details tab as written.
+- **A banner holds only what the header and the margin do not.** Submitted
+  for review leaves out a summary that only repeats the header's, as read
+  with its white space folded, and keeps its head and the pull request; the
+  margin's Record then leaves out the external ref. Agent at work keeps its
+  head and the latest note: the run's Harness, Worker and Branch, and Open
+  in T3, are the margin's Run group's alone, so the page has one Open in
+  T3. A hold's banner, the Groom with agent card, and a seed's Your call
+  card and outcome banner are unchanged beside the margin.
+- **The artifact page keeps its MMR-979 reading page** and loses its trail;
+  the container it reads under keeps the sidebar's ring.
+
+### One way to open a task
+
+A table row inspects on a press and opens on a double press, Enter or Open
+task (ADR 0050, MMR-972 and MMR-973). A feed card previewed on a press, but
+its ID opened the record on a press, Enter on the card previewed, and a
+double press only previewed twice. **From 1024 a feed card takes the
+table's gestures, its modal preview standing where the table's
+inspector would:**
+
+- A press on the card or on its ID previews it.
+- A double press on the card or its ID opens the record once, where its
+  preview's Open leads. The first press opens the modal preview, so the
+  second lands on its backdrop; the card listens on the document for that
+  double press, for half a second after its own press, and opens the
+  record from there.
+- Enter on the card opens the record; Space still previews. Enter on the ID
+  follows its link, and Ctrl or Cmd on the card passes the press to the
+  ID's link, which opens one new tab.
+- A card's own button (Start, Answer…, Stop) and a link out of the console
+  act on their own, as before.
+
+Each card opens where its own preview's Open leads, so a task's card opens
+the task and a seed's card the seed; no card opens another kind's page. A
+link that leads to one record and
+offers no preview (a relation row, the margin's parent, Attached to, a
+Shipped row, the Parts and Unlocks rows, the sidebar) keeps opening on a
+press, since there is nothing to inspect first. Below 1024 a card previews
+on any press and its ID is a link from 768, as the MMR-873 refinement
+gives them.
+
+Considered and rejected:
+
+- **Keeping Details as a tab beside the margin.** Every fact would show
+  twice, once in the margin and once behind the tab.
+- **Keeping the run's facts and Open in T3 in the Agent at work banner and
+  leaving them out of the margin.** The margin would then change its groups
+  with the task's state, and the run's facts would sit in the margin on
+  every state but the one where the run is live.
+- **A row inspector on Work.** Work curates cards, not a table; the modal
+  preview is its inspection, and a second surface would compete with it.
+
+`packages/host/src/test/record-margin-desktop.test.tsx` checks the tabs,
+the margin's groups for a task, a run, a task that never ran, the banners
+and a seed, the `?tab=details` link, and the 768–1023 layout;
+`packages/host/src/test/work-card-open.test.tsx` checks a card's press,
+Space, Enter, double press and ID press on both sides of 1024;
+`e2e/record-margin.test.ts` measures the tabs, the margin, its 24 offset,
+the reading column and long run values wrapping in it at 1024 and 1440 in
+both themes, the change at 1023 and 1024, and a real double press through
+the preview.

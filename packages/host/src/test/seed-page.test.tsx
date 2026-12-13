@@ -136,7 +136,8 @@ describe('seed page (MMR-451, MMR-814)', () => {
       await expect(screen.findByText('No record NRN-s99.')).resolves.toBeInTheDocument();
     });
 
-    it('opens on Work, with Details and Timeline beside it', async () => {
+    it('opens on Work, with Details and Timeline beside it below 1024', async () => {
+      stubViewport('tablet');
       serve(crossBoardBug);
       await open('/p/NRN/s30');
 
