@@ -754,6 +754,8 @@ implementation in `components/project-options.tsx`.
 
 ## Refinement (2026-11-02, MMR-615): reviews are in Now
 
+> 2026-12-13, MMR-974 — From 768px, [ADR 0050](0050-desktop-task-list-width.md) puts Stage, Mark done and Send back… in the Tasks inspector and task record header. Phone actions stay the same.
+
 A task under review is work in flight, not a decision (ADR 0001 and ADR 0019,
 MMR-615 refinements). This ADR's MMR-467 refinement (_Now_ and _Needs you_),
 MMR-476 refinement (_Decide_'s verbs and the focus queue), MMR-503 refinement

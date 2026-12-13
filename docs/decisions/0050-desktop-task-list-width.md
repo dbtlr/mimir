@@ -265,8 +265,9 @@ same task transitions for the displayed state.
 - **In the inspector**, keep Open task and Close in the header. Pin the
   task actions below the scrolling content. Under review, Stage and Mark
   done share the first row, Send back and More the second. A single
-  direct action shares a row with More. Keep New task available in the
-  project header as an outline while a task has the primary action.
+  direct action shares a row with More. While the inspector offers
+  Stage, Start or Unblock, keep New task available as an outline in the
+  project header below 1024px and in the view heading from 1024px.
   Opening or switching the inspector preserves the list's anchors.
 - **On the record**, keep the actions in the shared header on every tab.
   Keep the title's 440px minimum for placing the actions beside it.
@@ -282,5 +283,7 @@ same task transitions for the displayed state.
 This supersedes the MMR-972 restriction on inspector actions and the
 desktop review placement and labels in [ADR 0013](0013-ui-embedded-spa.md)
 (MMR-615) and [ADR 0019](0019-meridian-console-design-system.md)
-(MMR-615, MMR-726 and MMR-728). Phone actions and preview sheets, other
-feeds, creation defaults and queue progression are unchanged.
+(MMR-615, MMR-726 and MMR-728). On desktop Tasks, the outline rule above
+supersedes ADR 0019's solid New task (MMR-726) only while the inspector
+has the primary action. Phone actions and preview sheets, other feeds,
+creation defaults and queue progression are unchanged.
