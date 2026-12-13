@@ -14,6 +14,7 @@ import { CardGrid } from '../components/patterns/feed/card-grid';
 import { DayFolds, FinishedRow } from '../components/patterns/feed/day-fold';
 import type { FoldDay } from '../components/patterns/feed/day-fold';
 import { FeedPreview } from '../components/patterns/feed/feed-preview';
+import { useFeedReturn, useRestoreFeedReturn } from '../components/patterns/feed/inspection-return';
 import {
   FeedInspectionRows,
   FeedInspectorPanel,
@@ -368,15 +369,30 @@ function SortControl({ sort, onChange }: { sort: TaskSort; onChange: (sort: Task
  * filters, as its own chip. `in` narrows the list to an initiative's or a
  * phase's tasks (MMR-801), as a chip after Filter, once the project tree says
  * what the container holds.
+ *
+ * On desktop, ↑ and ↓ move the selection, and a double press, Enter on a row
+ * or the inspector's Open task opens the full record. Leaving for a record
+ * keeps the selection, the inspector, the scroll and focus in this list's
+ * history entry, which Back restores (ADR 0050, MMR-973 refinement). Each
+ * project's list starts afresh.
  */
 export function TasksPage() {
-  const navigate = useNavigate();
   const { key: project } = tasksRoute.useParams();
+  return <TasksList key={project} project={project} />;
+}
+
+function TasksList({ project }: { project: string }) {
+  const navigate = useNavigate();
   const search = tasksRoute.useSearch();
   const zone = browserTimeZone();
   const { container, tree, waiting, failed: treeFailed } = useTaskContainer(project, search.in);
   const filters = taskListFilters(search, { container, project, zone });
   const finishedOnly = isFinishedSelection(filters.status);
+  // From 768 the live tasks are a table under a compact toolbar; a phone keeps the card stack.
+  const table = useFeedTable();
+  // What this list's history entry kept for Back; a phone keeps and restores nothing.
+  const { kept: entryKept, keep } = useFeedReturn();
+  const kept = table ? entryKept : undefined;
 
   const {
     read: tasks,
@@ -385,18 +401,21 @@ export function TasksPage() {
     loadingMore,
     loadMoreFailed,
     loadMore,
-  } = useListWindow(filters, (windows) => ({
-    ...tasksBrowserQuery(filters, windows),
-    enabled: !waiting,
-  }));
+    windows,
+  } = useListWindow(
+    filters,
+    (count) => ({
+      ...tasksBrowserQuery(filters, count),
+      enabled: !waiting,
+    }),
+    kept?.windows,
+  );
   // While the tree loads the read's key is the unnarrowed list's, so its cached rows are not this list's.
   const loadedTasks = waiting ? undefined : shown?.items;
   const totalTasks = shown?.total;
   // While the tree loads, the list's read is the unnarrowed one's, so its state is not this list's.
   const frameReads = [...(waiting ? [] : [tasks]), ...(search.in === undefined ? [] : [tree])];
   const searchRef = useRef<HTMLDivElement>(null);
-  // From 768 the live tasks are a table under a compact toolbar; a phone keeps the card stack.
-  const table = useFeedTable();
   const filterChip = useRef<HTMLButtonElement>(null);
   const [filtering, setFiltering] = useState(false);
 
@@ -436,10 +455,27 @@ export function TasksPage() {
   const cards = useRef<HTMLDivElement>(null);
   // The table's rows: the groups' order, each sorted within its status.
   const live = useMemo(() => groups.flatMap((group) => group.items), [groups]);
+  // One open per visit: a second gesture before the record shows must not push it again.
+  const leaving = useRef(false);
   const inspection = useFeedInspection(
     useMemo(() => live.map((node) => node.id), [live]),
     table,
+    {
+      ...(kept === undefined ? {} : { initial: kept }),
+      onLeave: (from, view) => {
+        keep({ ...view, windows }, from);
+      },
+      onOpen: (key, from, view) => {
+        if (leaving.current) {
+          return;
+        }
+        leaving.current = true;
+        keep({ ...view, windows }, from);
+        void navigate(nodeLink(key));
+      },
+    },
   );
+  useRestoreFeedReturn(kept, loadedTasks !== undefined);
   const inspected = inspection.shown === null ? undefined : byId.get(inspection.shown);
 
   // The chip for the view: the preset, or a status a link carries that no Show option holds.
@@ -548,6 +584,9 @@ export function TasksPage() {
                 : { context: inspectionContext(inspected) })}
               onClose={() => {
                 inspection.close(true);
+              }}
+              onLeave={(from) => {
+                inspection.leave(from);
               }}
             />
           )

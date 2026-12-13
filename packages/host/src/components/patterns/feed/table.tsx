@@ -1,17 +1,18 @@
 import { Link } from '@tanstack/react-router';
-import { useId } from 'react';
-import type { ReactNode } from 'react';
+import { useId, useRef } from 'react';
+import type { KeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 
 import { cn } from '../../../lib/cn';
+import { isPlainClick } from '../../../lib/plain-click';
 import { cardVariants } from '../../ui/card';
 import { useDrawerSide } from '../../ui/drawer';
-import { useInspectedRow } from './inspector';
+import { isNewTabPress, useInspectedRow } from './inspector';
 import type { FeedLink } from './link';
 import { RecordIdLink } from './status-line';
 import type { RecordLink } from './status-line';
 
 /*
- * The desktop Tasks table (ADR 0050, MMR-971 and MMR-972 refinements): a
+ * The desktop Tasks table (ADR 0050, MMR-971, MMR-972 and MMR-973 refinements): a
  * feed's cards laid out as rows of aligned columns (ID, the item, Parent,
  * Status, Updated) in one framed panel. It stays a list of items, not a data
  * grid: each row is a list item whose title is the button that inspects it,
@@ -74,7 +75,10 @@ export type FeedTableParent = { title: string; to?: FeedLink };
  * One row of the table, a feed card in columns: the ID as the link to the
  * record, the title as the button that inspects the row, stretched over the
  * row, then the parent, the status, and the age. A single pointer press on
- * the ID inspects too; a modified press, or a key, leaves it to the link. The
+ * the ID inspects too; a modified press, or a key, leaves it to the link.
+ * ↑ and ↓ on the title or ID move the selection; a double press on either,
+ * or Enter on the title, opens the record; Ctrl or Cmd on the title passes
+ * the press to the ID's link, which opens a new tab (MMR-973). The
  * title and parent keep one line and end in an ellipsis; the ID, status word,
  * and age always show whole. The selected row takes the selected marker,
  * whether or not the inspector shows it: a 3 `accent` bar at its leading edge
@@ -110,10 +114,26 @@ export function FeedTableRow({
   const idCell = useId();
   const statusCell = useId();
   const chipsCell = useId();
-  const { selected, shown, select } = useInspectedRow(previewKey);
+  const { selected, shown, select, move, open, leave, rowRef } = useInspectedRow(previewKey);
   const hasChips = chips !== undefined && chips !== null && chips !== false;
+  const idRef = useRef<HTMLAnchorElement>(null);
+  // ↑ and ↓ on the row's own controls move the selection; a modified arrow, or one at either end, is the page's.
+  const onArrow = (event: KeyboardEvent) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    const modified = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+    if (step !== undefined && !modified && move(step === 1 ? 1 : -1)) {
+      event.preventDefault();
+    }
+  };
+  // A double press opens the full record once; its first press has already selected the row.
+  const onDoubleClick = (event: ReactMouseEvent) => {
+    if (isPlainClick(event)) {
+      open(event.currentTarget, true);
+    }
+  };
   return (
     <li
+      ref={rowRef}
       data-slot="feed-table-row"
       data-key={previewKey}
       data-selected={selected ? '' : undefined}
@@ -129,20 +149,24 @@ export function FeedTableRow({
         className="text-mono-id whitespace-nowrap text-ink-dim"
       >
         <RecordIdLink
+          ref={idRef}
           recordId={id}
           link={link}
+          onKeyDown={onArrow}
+          onDoubleClick={onDoubleClick}
           onClick={(event) => {
-            // A pointer's plain press inspects; a modified one, or Enter (detail 0), follows the link.
-            const plain =
-              event.button === 0 &&
-              event.detail > 0 &&
-              !event.metaKey &&
-              !event.ctrlKey &&
-              !event.shiftKey &&
-              !event.altKey;
-            if (plain) {
+            // A pointer's plain press inspects; a modified one opens a new tab, and Enter (detail 0) follows the link.
+            if (!isPlainClick(event)) {
+              return;
+            }
+            if (event.detail > 0) {
               event.preventDefault();
-              select();
+              // A double press's second press leaves the selection to its first.
+              if (event.detail === 1) {
+                select();
+              }
+            } else {
+              leave(event.currentTarget);
             }
           }}
         />
@@ -156,7 +180,39 @@ export function FeedTableRow({
           aria-describedby={
             hasChips ? `${idCell} ${statusCell} ${chipsCell}` : `${idCell} ${statusCell}`
           }
-          onClick={select}
+          onClick={(event) => {
+            // Ctrl or Cmd opens the ID's link in a new tab, as a press on the link itself would.
+            if (isNewTabPress(event)) {
+              // The press goes on to the link with its modifiers, so the browser opens the tab itself.
+              idRef.current?.dispatchEvent(
+                new MouseEvent('click', {
+                  bubbles: true,
+                  button: 0,
+                  cancelable: true,
+                  ctrlKey: event.ctrlKey,
+                  metaKey: event.metaKey,
+                  shiftKey: event.shiftKey,
+                }),
+              );
+              return;
+            }
+            // A double press's second press leaves the selection to its first; a key press (detail 0) selects.
+            if (event.detail <= 1) {
+              select();
+            }
+          }}
+          onDoubleClick={onDoubleClick}
+          onKeyDown={(event) => {
+            // Enter opens the full record; Space keeps the button's press, which inspects.
+            if (event.key === 'Enter' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+              event.preventDefault();
+              if (!event.repeat) {
+                open(event.currentTarget, false);
+              }
+              return;
+            }
+            onArrow(event);
+          }}
           // The ring is drawn inside the stretched overlay, so it rings the whole row inside the frame.
           className={cn(
             'min-w-0 cursor-pointer truncate text-left text-title font-medium outline-none',
@@ -184,6 +240,11 @@ export function FeedTableRow({
           ) : (
             <Link
               {...parent.to}
+              onClick={(event) => {
+                if (isPlainClick(event)) {
+                  leave(event.currentTarget);
+                }
+              }}
               className="relative z-10 min-w-0 truncate rounded py-2 underline-offset-3 outline-none hover:text-accent-foreground hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-accent"
             >
               {parent.title}

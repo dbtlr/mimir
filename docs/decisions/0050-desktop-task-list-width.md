@@ -203,3 +203,44 @@ table under headings, and the "nothing is reserved for an inspector" rule
 while a row is inspected. ADR 0019's pattern table lists the Inspector. The
 design guidelines stay as written until the desktop exception is settled
 there.
+
+## Refinement (2026-12-13, MMR-973) — open a task deliberately and come back
+
+A single press inspects, so opening the full record needs a gesture of its
+own, and coming back must not cost the operator their place. **From 768px,
+the arrows move the selection, a double press, Enter or Open task opens the
+record, and Back restores the list as it was left.** A phone keeps the
+preview sheet, which nothing here changes.
+
+- ↑ and ↓ on a row's title or ID move the selection to the row above or
+  below, by task ID, and focus it, scrolling it into view only as far as
+  needed. An open inspector follows the selection; a closed one stays
+  closed. At either end, or with a modifier, the key is the page's. The
+  arrows act nowhere else. The search, the parent link,
+  Sort's menu, the Filter sheet and the inspector keep their own keys,
+  and Escape there stays theirs.
+- A double press on a row, its title or its ID opens the record once. Its
+  first press inspects as usual and its second leaves the selection alone.
+  Enter on a row's title opens it; Space still inspects. Enter on the ID
+  follows its link. Open task in the inspector stays a real link. Each
+  gesture pushes one history entry. Ctrl- or Cmd-press on the row or its
+  title passes the press, with its modifiers, to the ID's link, so the
+  browser opens one new tab as it does for the ID. The list, selection and
+  inspector stay as they were.
+- Moving the selection adds no history and leaves the URL alone. When a
+  row's ID, title or parent link, or Open task, leaves the list, the list's
+  own history entry keeps its view in the entry's state, as a
+  walkthrough's opener keeps its mark (ADR 0019, MMR-704 refinement): the
+  selected task, whether the inspector was open, the scroll, the Show more
+  windows and the control that had focus. That write replaces the current
+  entry once, just before the push. Back to that entry restores the
+  filters, sort and search (from the URL), and the rows, selection,
+  inspector, scroll and focus once the rows show. A double press keeps the
+  inspector as its first press found it, so a closed inspector comes back
+  closed. The list consumes the saved view on arrival, so returning from
+  a later sidebar trip or reloading cannot replay the previous selection.
+  A fresh visit, even at the same address, starts with nothing selected.
+  Changing a filter, sort or search replaces the entry without the view.
+  Another project's list starts afresh.
+
+The URL, the reads and the stored board state are unchanged.

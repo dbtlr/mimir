@@ -11,14 +11,16 @@ export type WindowedSet = { items: readonly unknown[]; total: number };
  * and resets whenever `scope` (the filters) changes; the query refetches the
  * larger prefix, keeping the shown rows meanwhile. If that larger read fails
  * the last good rows stay on screen and `loadMoreFailed` says so, and the
- * next Show more retries it.
+ * next Show more retries it. `initialWindows` starts it larger: the count a
+ * list kept for Back (MMR-973).
  */
 export function useListWindow<D extends WindowedSet, K extends QueryKey>(
   scope: unknown,
   query: (windows: number) => UseQueryOptions<D, Error, D, K>,
+  initialWindows = 1,
 ) {
   const key = JSON.stringify(scope);
-  const [grown, setGrown] = useState({ key, windows: 1 });
+  const [grown, setGrown] = useState({ key, windows: initialWindows });
   // A filter change starts over at one window (reset during render, so the
   // stale window count never reaches a query).
   if (grown.key !== key) {
@@ -53,5 +55,7 @@ export function useListWindow<D extends WindowedSet, K extends QueryKey>(
     read,
     /** The rows on screen: this read's, or the last good ones while a larger read fails. */
     shown,
+    /** How many windows the read asks for. */
+    windows,
   };
 }

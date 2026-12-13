@@ -124,6 +124,11 @@ test('Tasks, a task, its phase, and Back keep one coherent selection', async ({
   await page.goBack();
   await expect.poll(() => marks(sidebar)).toStrictEqual(['Tasks: page']);
   await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible();
+  // Back restores the inspector the task was opened from (ADR 0050, MMR-973); Escape puts it away, bringing Parent back.
+  const inspector = page.getByRole('complementary', { name: 'Wire up the welcome carousel' });
+  await expect(inspector).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(inspector).toHaveCount(0);
 
   // The table's Parent cell is its own link: it opens the phase, which the outline then marks.
   const row = page.locator('[data-slot="feed-table-row"]', { hasText: task });

@@ -792,3 +792,284 @@ describe('tasksPage desktop table and inspector (ADR 0050, MMR-971 and MMR-972 r
     expect(document.querySelector('[data-slot="feed-table"]')).toBeNull();
   });
 });
+
+/** The history entries the router has, and where it is among them. */
+const entries = (r: Awaited<ReturnType<typeof renderTasks>>) => ({
+  at: (r.history.location.state as { __TSR_index: number }).__TSR_index,
+  length: r.history.length,
+});
+
+async function hideInspectedTask() {
+  stubViewport('desktop');
+  mockApi();
+  holdRecordReads();
+  const router = await renderTasks();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Hoist the lookup' }));
+  await inspector('Hoist the lookup');
+  serveBrowse({ tasks: rows.filter((row) => row.title.includes('r')) });
+  await user.type(screen.getByRole('searchbox', { name: 'Search tasks' }), 'r');
+  await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
+  await screen.findByRole('button', { name: 'Doctor the wire' });
+  return { router, user };
+}
+
+describe('tasksPage desktop record navigation (ADR 0050, MMR-973 refinement)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.mocked(getNode).mockReset();
+  });
+
+  it('↑ and ↓ move the selection by task and update an open inspector, without history or a closed panel opening', async () => {
+    stubViewport('desktop');
+    mockApi();
+    holdRecordReads();
+    const router = await renderTasks('/p/MMR/tasks?q=o');
+    const user = userEvent.setup();
+    const first = await screen.findByRole('button', { name: 'Review the cutover' });
+    const before = entries(router);
+    await user.click(first);
+    await inspector('Review the cutover');
+    await user.keyboard('{ArrowDown}');
+    await inspector('Hoist the lookup');
+    expect(screen.getByRole('button', { name: 'Hoist the lookup' })).toHaveFocus();
+    expect(rowOf('Hoist the lookup')).toHaveAttribute('data-selected');
+    expect(rowOf('Review the cutover')).not.toHaveAttribute('data-selected');
+    await user.keyboard('{ArrowDown}');
+    await inspector('Doctor the wire');
+    // The last row keeps the selection; the first row's ↑ too.
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('button', { name: 'Doctor the wire' })).toHaveFocus();
+    await user.keyboard('{ArrowUp}');
+    await inspector('Hoist the lookup');
+
+    // Closed, the panel stays closed while the selection moves.
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('complementary')).toBeNull();
+    });
+    await user.keyboard('{ArrowUp}');
+    expect(screen.getByRole('button', { name: 'Review the cutover' })).toHaveFocus();
+    expect(rowOf('Review the cutover')).toHaveAttribute('data-selected');
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Review the cutover' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(entries(router)).toStrictEqual(before);
+    expect(router.state.location.href).toBe('/p/MMR/tasks?q=o');
+  });
+
+  it('moving away from a filtered-out task keeps the inspector closed', async () => {
+    const { user } = await hideInspectedTask();
+    screen.getByRole('button', { name: 'Review the cutover' }).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(rowOf('Doctor the wire')).toHaveAttribute('data-selected');
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('Back after double-clicking another task keeps a hidden inspector closed', async () => {
+    const { router, user } = await hideInspectedTask();
+    await user.dblClick(screen.getByRole('button', { name: 'Doctor the wire' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/p/MMR/10'));
+    router.history.back();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Doctor the wire' })).toHaveFocus(),
+    );
+    expect(rowOf('Doctor the wire')).toHaveAttribute('data-selected');
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('arrows in the search, on a parent link or with a modifier leave the selection alone', async () => {
+    stubViewport('desktop');
+    mockApi();
+    holdRecordReads();
+    await renderTasks();
+    const user = userEvent.setup();
+    const first = await screen.findByRole('button', { name: 'Review the cutover' });
+    await user.click(first);
+    await inspector('Review the cutover');
+    await user.keyboard('{Shift>}{ArrowDown}{/Shift}');
+    expect(rowOf('Review the cutover')).toHaveAttribute('data-selected');
+    const parent = within(rowOf('Review the cutover')).getByRole('link', {
+      name: 'Storage cutover',
+    });
+    parent.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(parent).toHaveFocus();
+    const searchbox = screen.getByRole('searchbox', { name: 'Search tasks' });
+    searchbox.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(searchbox).toHaveFocus();
+    expect(rowOf('Review the cutover')).toHaveAttribute('data-selected');
+    expect(screen.getByRole('complementary', { name: 'Review the cutover' })).toBeDefined();
+  });
+
+  it('Enter on a row opens its record once, and Back restores the selection, the closed panel and focus', async () => {
+    stubViewport('desktop');
+    mockApi();
+    holdRecordReads();
+    const router = await renderTasks('/p/MMR/tasks?sort=oldest');
+    const user = userEvent.setup();
+    const target = await screen.findByRole('button', { name: 'Hoist the lookup' });
+    await user.click(target);
+    await inspector('Hoist the lookup');
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('complementary')).toBeNull();
+    });
+    const before = entries(router);
+    // Opening from the already selected row with the panel closed.
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/p/NRN/4');
+    });
+    expect(entries(router)).toStrictEqual({ at: before.at + 1, length: before.length + 1 });
+
+    router.history.back();
+    const again = await screen.findByRole('button', { name: 'Hoist the lookup' });
+    expect(router.state.location.href).toBe('/p/MMR/tasks?sort=oldest');
+    expect(rowOf('Hoist the lookup')).toHaveAttribute('data-selected');
+    expect(screen.queryByRole('complementary')).toBeNull();
+    await waitFor(() => {
+      expect(again).toHaveFocus();
+    });
+    // The selection is live again: ↑ moves it on (it is last, oldest first) without opening the panel.
+    await user.keyboard('{ArrowUp}');
+    expect(rowOf('Doctor the wire')).toHaveAttribute('data-selected');
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('a double-click on a row or its ID opens one record, and Back keeps the panel as the double-click found it', async () => {
+    stubViewport('desktop');
+    mockApi();
+    holdRecordReads();
+    const router = await renderTasks();
+    const user = userEvent.setup();
+    const target = await screen.findByRole('button', { name: 'Doctor the wire' });
+    const before = entries(router);
+    // From a closed panel: its first press inspects, and Back comes back closed.
+    await user.dblClick(target);
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/p/MMR/10');
+    });
+    expect(entries(router)).toStrictEqual({ at: before.at + 1, length: before.length + 1 });
+    router.history.back();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Doctor the wire' })).toHaveFocus();
+    });
+    expect(rowOf('Doctor the wire')).toHaveAttribute('data-selected');
+    expect(screen.queryByRole('complementary')).toBeNull();
+
+    // From an open panel on another row: Back shows the opened row there.
+    await user.click(screen.getByRole('button', { name: 'Hoist the lookup' }));
+    await inspector('Hoist the lookup');
+    const id = within(rowOf('Review the cutover')).getByRole('link', { name: 'Open MMR-11' });
+    await user.dblClick(id);
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/p/MMR/11');
+    });
+    expect(entries(router)).toStrictEqual({ at: before.at + 1, length: before.length + 1 });
+    router.history.back();
+    await inspector('Review the cutover');
+    await waitFor(() => {
+      expect(
+        within(rowOf('Review the cutover')).getByRole('link', { name: 'Open MMR-11' }),
+      ).toHaveFocus();
+    });
+  });
+
+  it('Open task, Enter on the ID and the parent link each keep the list for Back', async () => {
+    stubViewport('desktop');
+    mockApi();
+    holdRecordReads();
+    const router = await renderTasks('/p/MMR/tasks?q=the');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Doctor the wire' }));
+    const panel = await inspector('Doctor the wire');
+    await user.click(within(panel).getByRole('link', { name: 'Open task MMR-10' }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/p/MMR/10');
+    });
+    router.history.back();
+    const again = await inspector('Doctor the wire');
+    await waitFor(() => {
+      expect(within(again).getByRole('link', { name: 'Open task MMR-10' })).toHaveFocus();
+    });
+
+    // The ID from the keyboard follows its link.
+    within(rowOf('Review the cutover')).getByRole('link', { name: 'Open MMR-11' }).focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/p/MMR/11');
+    });
+    router.history.back();
+    await inspector('Doctor the wire');
+    await waitFor(() => {
+      expect(
+        within(rowOf('Review the cutover')).getByRole('link', { name: 'Open MMR-11' }),
+      ).toHaveFocus();
+    });
+
+    await user.click(
+      within(rowOf('Doctor the wire')).getByRole('link', { name: 'Wire hardening' }),
+    );
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/p/MMR/1');
+    });
+    router.history.back();
+    await inspector('Doctor the wire');
+    expect(router.state.location.href).toBe('/p/MMR/tasks?q=the');
+  });
+
+  it('Ctrl- or Cmd-click on a row opens its record in one new tab and leaves the list as it was', async () => {
+    stubViewport('desktop');
+    mockApi();
+    holdRecordReads();
+    const router = await renderTasks();
+    const user = userEvent.setup();
+    const target = await screen.findByRole('button', { name: 'Doctor the wire' });
+    // The press goes on to the row's ID link with its modifier, which the app leaves to the browser.
+    const pressed: string[] = [];
+    const leftToBrowser = (event: MouseEvent) => {
+      const link = (event.target as Element).closest('a');
+      if (link !== null && !event.defaultPrevented) {
+        pressed.push(
+          `${event.ctrlKey ? 'Ctrl' : ''}${event.metaKey ? 'Cmd' : ''} ${link.getAttribute('href') ?? ''}`,
+        );
+      }
+      event.preventDefault();
+    };
+    globalThis.addEventListener('click', leftToBrowser);
+    try {
+      await user.keyboard('{Control>}');
+      await user.click(target);
+      await user.keyboard('{/Control}');
+      await user.keyboard('{Meta>}');
+      await user.click(screen.getByRole('button', { name: 'Review the cutover' }));
+      await user.keyboard('{/Meta}');
+    } finally {
+      globalThis.removeEventListener('click', leftToBrowser);
+    }
+    expect(pressed).toStrictEqual(['Ctrl /p/MMR/10', 'Cmd /p/MMR/11']);
+    expect(router.state.location.pathname).toBe('/p/MMR/tasks');
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(document.querySelector('[data-slot="feed-table-row"][data-selected]')).toBeNull();
+  });
+
+  it('a fresh visit to the list, even at the same address, starts with nothing selected', async () => {
+    stubViewport('desktop');
+    mockApi();
+    holdRecordReads();
+    const router = await renderTasks();
+    const user = userEvent.setup();
+    await user.dblClick(await screen.findByRole('button', { name: 'Doctor the wire' }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/p/MMR/10');
+    });
+    await router.navigate({ params: { key: 'MMR' }, to: '/p/$key/tasks' });
+    await screen.findByRole('button', { name: 'Doctor the wire' });
+    expect(document.querySelector('[data-slot="feed-table-row"][data-selected]')).toBeNull();
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+});

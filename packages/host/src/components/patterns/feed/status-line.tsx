@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useId } from 'react';
-import type { MouseEvent, ReactNode } from 'react';
+import type { KeyboardEvent, MouseEvent, ReactNode, Ref } from 'react';
 
 import { cn } from '../../../lib/cn';
 import type { FeedLink } from './link';
@@ -28,19 +28,30 @@ export type RecordLink = { to: FeedLink; name?: string };
 export function RecordIdLink({
   recordId,
   link,
+  ref,
   onClick,
+  onDoubleClick,
+  onKeyDown,
 }: {
   recordId: string;
   link: RecordLink;
+  ref?: Ref<HTMLAnchorElement>;
   /** A press's own handling before the link's; preventing its default keeps the link from navigating. */
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
+  /** A double press, which a table row takes to open its record. */
+  onDoubleClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
+  /** A key on the link before its own handling: a table row's ↑ and ↓. */
+  onKeyDown?: (event: KeyboardEvent<HTMLAnchorElement>) => void;
 }) {
   const nameId = useId();
   return (
     <>
       <Link
         {...link.to}
+        ref={ref}
         onClick={onClick}
+        onDoubleClick={onDoubleClick}
+        onKeyDown={onKeyDown}
         aria-labelledby={link.name === undefined ? undefined : nameId}
         data-slot="feed-card-id"
         className="relative z-10 rounded font-mono leading-5 whitespace-nowrap underline-offset-3 outline-none group-hover/card:text-accent-foreground group-hover/card:underline group-has-focus-visible/card:text-accent-foreground group-has-focus-visible/card:underline after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent"
