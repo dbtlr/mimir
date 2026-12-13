@@ -1626,7 +1626,11 @@ cards, not those rows or the focus queue's card.
   line. The whole card is one stretched target whose accessible description
   is its status line and chip row. Its one button is stacked over that
   target as a separate target, so a tap beside the button still reaches the
-  card. The stretched target was a link to the record's page until MMR-720
+  card. (2026-12-13, MMR-977: on desktop Work, a Needs you card that
+  carries its task's agent run adds the run's Stop after its button, 8
+  apart, as [ADR 0050](0050-desktop-task-list-width.md)'s MMR-977
+  refinement records; every other card keeps one button.) The stretched
+  target was a link to the record's page until MMR-720
   made it a button that opens the card's preview (the MMR-720 refinement
   below); the preview's Open reaches the record's page. (2026-12-03,
   MMR-873: from 768 up, on every device, the status line's ID is a link to

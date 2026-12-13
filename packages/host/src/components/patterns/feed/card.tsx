@@ -9,7 +9,8 @@ import { FeedStatusLine } from './status-line';
 
 /**
  * A feed card (ADR 0019, MMR-719 and MMR-720 refinements): a status line, the
- * title, an optional detail line, an optional chip row, and at most one button.
+ * title, an optional detail line, an optional chip row, and at most one button,
+ * with a run's Stop after it on a desktop Work Needs you card (ADR 0050, MMR-977).
  * The whole card is one button that opens the card's preview: the title's
  * button stretches over the card, so a tap anywhere on it, beside the button
  * too, opens the preview. The card's own button is stacked over that target as
@@ -52,7 +53,10 @@ export function FeedCard({
   detail?: ReactNode;
   /** The row chips (size, grooming, stale), in their own row under the title. */
   chips?: ReactNode;
-  /** The card's one button, passed itself rather than wrapped, so the card can size it. */
+  /**
+   * The card's one button, passed itself rather than wrapped, so the card can
+   * size it; a Needs you card carrying a run passes its Stop after it, 8 apart.
+   */
   action?: ReactNode;
   /** A card set back, its title demoted to ink-dim: a going-cold task (ADR 0019 §7, MMR-718) or a settled seed (MMR-725). */
   cold?: boolean;
@@ -128,7 +132,7 @@ export function FeedCard({
         // and a disabled one keeps its faded edge (DESIGN.md, Color roles).
         <div
           data-slot="feed-card-action"
-          className="pointer-events-none relative mt-auto flex pt-3 *:pointer-events-auto *:relative *:z-10 *:min-h-11 group-data-selected/card:*:not-data-[variant=destructiveOutline]:not-aria-disabled:not-disabled:inset-ring-ink-dim md:*:min-h-9"
+          className="pointer-events-none relative mt-auto flex gap-2 pt-3 *:pointer-events-auto *:relative *:z-10 *:min-h-11 group-data-selected/card:*:not-data-[variant=destructiveOutline]:not-aria-disabled:not-disabled:inset-ring-ink-dim md:*:min-h-9"
         >
           {action}
         </div>

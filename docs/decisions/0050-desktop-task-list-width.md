@@ -347,3 +347,42 @@ the preview sheet, and the focus queue and other feeds are unchanged.
 The URL, the reads and the stored board state are unchanged. This
 supersedes the MMR-974 refinement's statement that queue progression is
 unchanged.
+
+## Refinement (2026-12-13, MMR-977) — Work shows each task once
+
+Work curates and Tasks inventories. The Engine's work read already puts
+each task in one section, but an agent's run repeated one: grooming a
+task that asks a question, the run's row sat in Now beside the task's
+card in Needs you, and once the question was answered, beside its card
+in Up next. **While the sidebar sits beside the page (from 1024px), a
+scoped Work tab shows each task once.** The sections claim tasks in
+page order, each before its display cap:
+
+- Needs you claims the tasks its cards hold: a question's or a blocked
+  task's own card. A bundle holds decisions and a stopped delivery is a
+  delivery, so neither claims a task, even one built on it.
+- When the scope's agent run grooms a task that Needs you holds, the
+  run rides on that card, as it rides on a Now card: the run's facts
+  take the detail line, and its Stop follows _Answer…_, 8 apart. The
+  card's preview is unchanged. Now leaves out the run's row, and Stop's
+  confirm returns focus to the card's Stop, or to the card once Stop has
+  gone. This is the one feed card with two buttons.
+- Now holds the rest of what is in flight and the run. Its head counts
+  its cards, as before. Its See all opens _In flight_, which holds the
+  same tasks, since a task in flight never needs you.
+- Up next's cards leave out every task shown above, the run's task
+  included, before the three-card cap. While it has a card, its "N can
+  start" counts every task that can start, the _Ready to start_ list its
+  See all opens, so the count describes its destination. With no card
+  left, the count and See all go: the unlocks row stands alone under a
+  bare head, or with no unlocks row the section is left out.
+- Shipped is a summary of completions, which no other section holds, and
+  is unchanged.
+- Until the review read lands, and when it fails, Needs you claims
+  nothing, so a task stays in its other section rather than disappear.
+  The run's row stays in Now until its task's card is shown.
+
+The work read, the review read, the Tasks list and the stored board state
+are unchanged; the composition is the console's (`workOnce` in
+`src/lib/scoped-work.ts`). Below 1024px each section shows its whole read
+as before. Home is unchanged.

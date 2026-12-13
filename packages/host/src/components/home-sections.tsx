@@ -218,13 +218,14 @@ function useStopHandoff(
 
   // Read each render, once the commit has moved Stop: `shown` is the cards the DOM now holds.
   const landing: StopLanding = (task) => {
+    // The run's Stop, wherever it now shows: in Now, or on its task's Needs you card on desktop Work (MMR-977).
+    const stop = document.querySelector<HTMLElement>(`[${RUN_STOP}="${CSS.escape(task)}"]`);
+    if (stop !== null) {
+      return stop;
+    }
     const root = body.current?.closest('section');
     if (root == null) {
       return null;
-    }
-    const stop = root.querySelector<HTMLElement>(`[${RUN_STOP}="${CSS.escape(task)}"]`);
-    if (stop !== null) {
-      return stop;
     }
     const index = shown.findIndex((row) => row.task.id === task);
     const card =

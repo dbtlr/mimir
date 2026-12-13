@@ -8,10 +8,12 @@ import type { FrontierTask, ReviewReport, ShippedTask, WorkReport } from '../api
 import type { AgentRun } from '../lib/agent-card';
 import { focusPage, useFocusHandoff } from '../lib/focus-main';
 import { lastSevenDays, weekday } from '../lib/home';
+import { SIDEBAR_BESIDE } from '../lib/project-sidebar';
 import { nodeLink } from '../lib/record-url';
 import {
   lastFinishedAt,
   latestMoveFirst,
+  needsYouTasks,
   partsOf,
   quietSentence,
   scopeCards,
@@ -19,11 +21,13 @@ import {
   shippedSplit,
   tasksUnder,
   upNext,
+  workOnce,
 } from '../lib/scoped-work';
 import type { Part, Parts, ShippedBreakdown, UpNext } from '../lib/scoped-work';
 import { STATUS_META } from '../lib/status';
 import { allTasksLink, presetLink } from '../lib/task-list';
 import { relativeTime } from '../lib/time';
+import { useMediaQuery } from '../lib/use-media-query';
 import { dayOf } from '../lib/work-page';
 import { MinuteSection, NowSection, ShippedSection } from './home-sections';
 import type { NowAgent, NowHandle } from './home-sections';
@@ -34,6 +38,7 @@ import type { CardAction } from './patterns/feed/card-actions';
 import { FeedCardList } from './patterns/feed/card-list';
 import type { ListCard } from './patterns/feed/card-list';
 import { FinishedRow } from './patterns/feed/day-fold';
+import { DECK_PAGE } from './patterns/feed/deck-model';
 import type { FeedLink } from './patterns/feed/link';
 import type { Preview } from './patterns/feed/preview-panel';
 import { Quiet } from './patterns/feed/quiet';
@@ -100,7 +105,7 @@ function UnlocksRow({ unlocks }: { unlocks: NonNullable<UpNext['unlocks']> }) {
  * Up next: the tasks that can start now as cards whose one action is Start,
  * three at most, under "N can start" and a See all into the Tasks list's
  * Ready to start, which lists the same tasks (MMR-792), then the one row for
- * what unlocks next. With nothing startable, that row alone keeps the
+ * what unlocks next. With no card to show, that row alone keeps the
  * section, under a head with no count and no See all.
  */
 function UpNextSection({
@@ -114,7 +119,8 @@ function UpNextSection({
   offline: boolean;
   quiet: RefObject<HTMLParagraphElement | null>;
 }) {
-  if (next.total === 0 && next.unlocks === undefined) {
+  // With every task that can start shown above (desktop Work, MMR-977), the section has no card to show.
+  if (next.cards.length === 0 && next.unlocks === undefined) {
     return null;
   }
   const unlocks = next.unlocks === undefined ? undefined : <UnlocksRow unlocks={next.unlocks} />;
@@ -334,6 +340,20 @@ export function NeedsYouUnread({ failed }: { failed: boolean }) {
   );
 }
 
+/**
+ * Where Stop's confirm returns focus on desktop Work, where the run rides on
+ * its task's Needs you card: the card's Stop, else the card itself once the
+ * run has ended, or nothing once the card has left the deck.
+ */
+function deckLanding(task: string): HTMLElement | null {
+  const card = document.querySelector(`[data-deck-card="${CSS.escape(task)}"]`);
+  return (
+    card?.querySelector<HTMLElement>(`[data-run-stop="${CSS.escape(task)}"]`) ??
+    card?.querySelector<HTMLElement>('[data-slot="feed-card-target"]') ??
+    null
+  );
+}
+
 /** What the Work tab reads besides the work read. */
 export type ScopedReads = {
   /** The project tree: the parts, the Shipped split's names, and the last finish. */
@@ -364,24 +384,40 @@ export function ScopedWork({
   const { tree, review, reviewFailed, findings, agentRun } = reads;
   const { scope } = work;
   const isProject = scope.kind === 'project';
-  // Stop's confirm returns focus through Now, which knows where the run's Stop, card, or row is now.
+  // Desktop Work shows each task once (ADR 0050, MMR-977 refinement); a phone keeps every section whole.
+  const desktop = useMediaQuery(SIDEBAR_BESIDE);
+  const needsYou = useMemo(() => work.needsYou.map(needsYouId), [work.needsYou]);
+  const deck = useMemo(
+    () => (review === undefined ? undefined : scopeCards(needsYouCards(review), needsYou)),
+    [review, needsYou],
+  );
+  // Until the review lands, the work read's own needs-you rows say whether the deck will hold any.
+  const cards = deck === undefined ? needsYou.length : deck.length;
+  const ordered = latestMoveFirst(work.now);
+  const run = agentRun ?? undefined;
+  const { now, next, runInNeedsYou } = desktop
+    ? workOnce({
+        firstPage: deck === undefined ? undefined : needsYouTasks(deck.slice(0, DECK_PAGE)),
+        frontier: work.frontier,
+        needsYou: deck === undefined ? undefined : needsYouTasks(deck),
+        now: ordered,
+        run: run?.task,
+      })
+    : { next: upNext(work.frontier), now: ordered, runInNeedsYou: false };
+  // Stop's confirm returns focus to where the run's Stop, card, or row is now: its Needs you card, or Now.
+  // The card is asked on desktop even once the run has ended, since the card itself can still show.
   const nowSection = useRef<NowHandle>(null);
   const stop = useRowStop(
-    agentRun ?? undefined,
-    (task) => nowSection.current?.stopLanding(task) ?? focusPage(),
+    run,
+    (task) =>
+      (desktop ? deckLanding(task) : null) ?? nowSection.current?.stopLanding(task) ?? focusPage(),
   );
-  const needsYou = useMemo(() => work.needsYou.map(needsYouId), [work.needsYou]);
-  // Until the review lands, the work read's own needs-you rows say whether the deck will hold any.
-  const cards =
-    review === undefined ? needsYou.length : scopeCards(needsYouCards(review), needsYou).length;
-  const now = latestMoveFirst(work.now);
-  const next = upNext(work.frontier);
   const shipped = shippedSplit({ rows: work.shipped, scope, tree, zone });
   const quiet =
     cards === 0 &&
     now.length === 0 &&
     agentRun === null &&
-    next.total === 0 &&
+    next.cards.length === 0 &&
     next.unlocks === undefined &&
     shipped.total === 0;
   const untriaged = review?.projects.find((project) => project.key === projectKey)?.untriaged ?? 0;
@@ -390,7 +426,7 @@ export function ScopedWork({
   const container = isProject ? undefined : scope.id;
   const allTasks = isProject ? 0 : tasksUnder(tree, scope.id);
   const agent: NowAgent | undefined =
-    agentRun === null
+    agentRun === null || runInNeedsYou
       ? undefined
       : {
           action: stop.button,
@@ -419,6 +455,15 @@ export function ScopedWork({
               scope={needsYou}
               quiet="Nothing here needs you."
               offline={offline}
+              run={
+                runInNeedsYou && agentRun !== null
+                  ? {
+                      control: stop.button,
+                      detail: <AgentFacts run={agentRun} />,
+                      task: agentRun.task,
+                    }
+                  : undefined
+              }
             />
           )}
           <NowSection
