@@ -6,6 +6,7 @@ import { nodeLink } from '../lib/record-url';
 import { ActionMenu } from './patterns/action-menu';
 import type { ActionMenuAction, ActionMenuEntry } from './patterns/action-menu';
 import type { TrailStep } from './patterns/record-header';
+import { ActionButton } from './ui/action-button';
 import { IconButton } from './ui/icon-button';
 import { MoreIcon } from './ui/icons';
 
@@ -61,7 +62,8 @@ export function moreEntries(groups: readonly (readonly ActionMenuAction[])[]): A
 /**
  * A record's More: every action but its main one, as a menu from md and a sheet
  * below it. Its trigger is the ⋯ icon button on the page surface's outline,
- * named for the record (MMR-812).
+ * named for the record (MMR-812). `labelled` is the desktop inspector's: the
+ * ellipsis and the word More on the form outline (ADR 0050, MMR-974).
  */
 export function RecordMore({
   title,
@@ -69,6 +71,7 @@ export function RecordMore({
   entries,
   idLine,
   triggerRef,
+  labelled = false,
 }: {
   title: string;
   recordId: string;
@@ -77,23 +80,28 @@ export function RecordMore({
   idLine?: ReactNode;
   /** The More button, for a dialog that one of its rows opens to hand focus back to. */
   triggerRef?: Ref<HTMLButtonElement>;
+  labelled?: boolean;
 }) {
   if (entries.length === 0) {
     return null;
   }
+  const name = `More actions for ${recordId}`;
   return (
     <ActionMenu
       title={title}
       description={idLine ?? <span className="font-mono">{recordId}</span>}
       entries={entries}
       trigger={
-        <IconButton
-          ref={triggerRef}
-          variant="pageOutline"
-          aria-label={`More actions for ${recordId}`}
-        >
-          <MoreIcon className="size-5 md:size-[18px]" />
-        </IconButton>
+        labelled ? (
+          <ActionButton ref={triggerRef} size="panel" variant="formOutline" aria-label={name}>
+            <MoreIcon className="size-[18px] shrink-0" />
+            More
+          </ActionButton>
+        ) : (
+          <IconButton ref={triggerRef} variant="pageOutline" aria-label={name}>
+            <MoreIcon className="size-5 md:size-[18px]" />
+          </IconButton>
+        )
       }
     />
   );

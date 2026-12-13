@@ -1,31 +1,23 @@
 import type { EngineNode, EngineTree } from '@mimir/contract';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
-import type { Ref } from 'react';
+import { useState } from 'react';
 
 import { isNotFound } from '../api/errors';
 import { annotationsQuery, nodeQuery, scratchpadsQuery } from '../api/node-queries';
 import { treeQuery } from '../api/shell-queries';
 import { GroomingBadge } from '../components/grooming-chip';
-import { mainVerbLabel, mainVerbs, moreVerbs, useNodeVerbs } from '../components/node-record';
 import { RecordTimeline } from '../components/node-timeline';
 import { OfflineBanner } from '../components/offline-banner';
-import type { ActionMenuAction } from '../components/patterns/action-menu';
 import { RecordHeader } from '../components/patterns/record-header';
 import { RecordPending } from '../components/patterns/record-pending';
 import { RecordTabs } from '../components/patterns/record-tabs';
 import { TaskQuestions } from '../components/question-walkthrough';
-import { RECORD_TYPE_LABEL, RecordMore, moreEntries, recordTrail } from '../components/record-head';
-import {
-  T3LaunchSettingsHost,
-  canLaunchOnT3,
-  useT3LaunchEntries,
-} from '../components/t3-launch-control';
-import { TaskEditSheet } from '../components/task-edit-sheet';
+import { RECORD_TYPE_LABEL, recordTrail } from '../components/record-head';
+import { T3LaunchSettingsHost, canLaunchOnT3 } from '../components/t3-launch-control';
+import { useTaskHeaderActions } from '../components/task-actions';
 import { TaskDetails, TaskWork } from '../components/task-page';
 import type { ScratchpadRow } from '../components/task-page';
-import { ActionButton } from '../components/ui/action-button';
 import { StatusBadge } from '../components/ui/status-badge';
 import {
   ArtifactsTab,
@@ -42,8 +34,6 @@ import { useRememberRecord } from '../lib/recent-records';
 import { nodeIdOf } from '../lib/record-url';
 import { buildFeed } from '../lib/timeline';
 import type { NodeAnnotation } from '../lib/timeline';
-import type { VerbSpec } from '../lib/transitions';
-import { useRecordEditGate } from '../lib/use-record-edit';
 import { nodeRoute } from '../router';
 import { NotFoundPage } from './not-found';
 
@@ -148,14 +138,17 @@ function NodeRecord({ nodeId }: { nodeId: string }) {
     <>
       <OfflineBanner {...conn} />
       {mode === 'questions' && <TaskQuestions key={nodeId} id={nodeId} />}
-      <TaskRecord
-        node={data}
-        tree={tree.data}
-        annotations={annotations.data?.items ?? []}
-        scratchpads={(scratchpadRows.data ?? []).filter((s) => s.linkedWork.includes(nodeId))}
-        offline={offline}
-        tabs={tabs}
-      />
+      {/* Launch in T3's settings form lives above More, so it outlives the menu that opened it. */}
+      <T3LaunchSettingsHost eligible={canLaunchOnT3(data)}>
+        <TaskRecord
+          node={data}
+          tree={tree.data}
+          annotations={annotations.data?.items ?? []}
+          scratchpads={(scratchpadRows.data ?? []).filter((s) => s.linkedWork.includes(nodeId))}
+          offline={offline}
+          tabs={tabs}
+        />
+      </T3LaunchSettingsHost>
     </>
   );
 }
@@ -184,17 +177,13 @@ function TaskRecord({
 }) {
   const nodeId = node.id;
   const projectKey = projectKeyOf(nodeId);
-  const verbs = useNodeVerbs(nodeId);
-  const [editing, setEditing] = useState(false);
-  const more = useRef<HTMLButtonElement>(null);
-  const launchEligible = canLaunchOnT3(node);
+  const head = useTaskHeaderActions(node, tree, offline);
   const groomingState = visibleGrooming(node);
   const tabs = recordTabs(node, page.timelineCount, true);
   const tab = useShownTab(tabs, page.tab, page.recordReadAt >= page.since, page.onTab);
 
   return (
-    // Launch in T3's settings form lives above More, so it outlives the menu that opened it.
-    <T3LaunchSettingsHost eligible={launchEligible}>
+    <>
       <RecordColumn offline={offline}>
         <RecordHeader
           trail={recordTrail(projectKey, tree, nodeId)}
@@ -204,17 +193,7 @@ function TaskRecord({
           recordId={nodeId}
           summary={node.summary}
           chips={groomingState === undefined ? undefined : <GroomingBadge state={groomingState} />}
-          actions={
-            <TaskActions
-              node={node}
-              offline={offline}
-              moreRef={more}
-              onEdit={() => {
-                setEditing(true);
-              }}
-              onVerb={verbs.handleVerb}
-            />
-          }
+          actions={head.actions}
         />
         <RecordTabs
           tabs={tabs}
@@ -229,104 +208,7 @@ function TaskRecord({
           {tab === 'artifacts' && <ArtifactsTab record={node} />}
         </RecordTabs>
       </RecordColumn>
-      {verbs.dialog}
-      <TaskEditSheet
-        node={node}
-        tree={tree}
-        open={editing}
-        offline={offline}
-        finalFocus={() => more.current}
-        onClose={() => {
-          setEditing(false);
-        }}
-      />
-    </T3LaunchSettingsHost>
-  );
-}
-
-/** A verb as a More row: its label, with "…" when it asks for a reason first. */
-function verbRow(
-  v: VerbSpec,
-  offline: boolean,
-  onVerb: (v: VerbSpec) => void,
-  destructive = false,
-): ActionMenuAction {
-  return {
-    destructive,
-    disabled: offline,
-    key: v.verb,
-    kind: 'action',
-    label: v.needsReason ? `${v.label}…` : v.label,
-    onSelect: () => {
-      onVerb(v);
-    },
-  };
-}
-
-/**
- * A task's main action and More (ADR 0019, MMR-726). More leads with Edit,
- * which opens the edit sheet (MMR-731), then the status changes (the T3 rows
- * after them), then the holds, then Abandon… alone, in the destructive
- * hairline.
- */
-function TaskActions({
-  node,
-  offline,
-  moreRef,
-  onEdit,
-  onVerb,
-}: {
-  node: EngineNode;
-  offline: boolean;
-  /** More's button, where focus returns when the edit sheet closes. */
-  moreRef: Ref<HTMLButtonElement>;
-  onEdit: () => void;
-  onVerb: (v: VerbSpec) => void;
-}) {
-  const t3 = useT3LaunchEntries(node, offline);
-  const edit = useRecordEditGate(nodeQuery(node.id).queryKey);
-  const grouped = moreVerbs(node);
-  const editing: ActionMenuAction[] = [
-    {
-      disabled: offline || edit.disabled,
-      key: 'edit',
-      kind: 'action',
-      label: 'Edit',
-      onSelect: () => {
-        if (edit.ready()) {
-          onEdit();
-        }
-      },
-    },
-  ];
-  const status = [...grouped.status.map((v) => verbRow(v, offline, onVerb)), ...t3];
-  return (
-    <>
-      {mainVerbs(node).map((v, index) => (
-        <ActionButton
-          key={v.verb}
-          size="header"
-          variant={index === 0 ? 'action' : 'pageOutline'}
-          disabled={offline}
-          aria-haspopup={v.needsReason ? 'dialog' : undefined}
-          onClick={() => {
-            onVerb(v);
-          }}
-        >
-          {mainVerbLabel(v)}
-        </ActionButton>
-      ))}
-      <RecordMore
-        title={node.title}
-        recordId={node.id}
-        triggerRef={moreRef}
-        entries={moreEntries([
-          editing,
-          status,
-          grouped.holds.map((v) => verbRow(v, offline, onVerb)),
-          grouped.abandon.map((v) => verbRow(v, offline, onVerb, true)),
-        ])}
-      />
+      {head.overlays}
     </>
   );
 }

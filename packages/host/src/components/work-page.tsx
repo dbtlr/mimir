@@ -163,10 +163,13 @@ export function ProjectHead({
   record,
   offline,
   view,
+  newTaskOutline = false,
 }: {
   record: EngineNode;
   offline: boolean;
   view?: string;
+  /** New task takes the page outline while the Tasks inspector holds the primary action (ADR 0050, MMR-974). */
+  newTaskOutline?: boolean;
 }) {
   const archive = useArchiveFromMore(record);
   return (
@@ -174,6 +177,7 @@ export function ProjectHead({
       record={record}
       offline={offline}
       view={view}
+      newTaskOutline={newTaskOutline}
       holdEdit={archive.pending}
       lifecycle={[
         {
@@ -204,12 +208,15 @@ export function ContainerHead({
   holdEdit = false,
   lifecycle,
   view,
+  newTaskOutline = false,
 }: {
   record: EngineNode;
   tree?: EngineTree;
   offline: boolean;
   holdEdit?: boolean;
   lifecycle?: ActionMenuAction[];
+  /** New task takes the page outline while another surface holds the primary action. */
+  newTaskOutline?: boolean;
   /** A view's name, heading the page with the same actions in place of the record header. */
   view?: string | undefined;
 }) {
@@ -252,6 +259,7 @@ export function ContainerHead({
     <>
       <NewTaskButton
         main
+        outline={newTaskOutline}
         projectKey={projectKey}
         offline={offline}
         home={isProject ? undefined : record.id}

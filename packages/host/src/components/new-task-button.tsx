@@ -6,14 +6,16 @@ import { ActionButton } from './ui/action-button';
 /**
  * New task: opens the authoring sheet (MMR-227) pre-filled to the project, or
  * to `home` when the page is a container. In a record header it is the
- * container's main action, the one solid button (MMR-726); in an empty
- * frontier it is a quiet outline.
+ * container's main action, the one solid button (MMR-726), or the page outline
+ * while another surface holds the primary action (`outline`, ADR 0050, MMR-974);
+ * in an empty frontier it is a quiet outline.
  */
 export function NewTaskButton({
   projectKey,
   offline,
   home,
   main = false,
+  outline = false,
 }: {
   projectKey: string;
   offline?: boolean;
@@ -21,6 +23,8 @@ export function NewTaskButton({
   home?: string;
   /** The record header's main action. */
   main?: boolean;
+  /** The main action steps back to the page outline; the same button, so an open sheet stays. */
+  outline?: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -29,6 +33,7 @@ export function NewTaskButton({
       {main ? (
         <ActionButton
           size="header"
+          variant={outline ? 'pageOutline' : 'action'}
           aria-haspopup="dialog"
           disabled={offline === true}
           onClick={() => setOpen(true)}

@@ -461,6 +461,7 @@ export function PreviewFrame({
   headerClassName,
   renderFooter,
   compact = false,
+  scrollerClassName,
 }: {
   preview: Preview;
   header: ReactNode;
@@ -469,6 +470,8 @@ export function PreviewFrame({
   /** The footer, told whether the body continues past its bottom edge. */
   renderFooter?: (continues: boolean) => ReactNode;
   compact?: boolean;
+  /** The scroller's own size rules, as the room it keeps beside a footer. */
+  scrollerClassName?: string;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -492,6 +495,7 @@ export function PreviewFrame({
         className={cn(
           'flex min-h-0 flex-1 flex-col overscroll-contain [overflow-anchor:none]',
           pinned ? 'overflow-hidden' : 'overflow-y-auto',
+          scrollerClassName,
         )}
       >
         <div className={pinned ? 'flex min-h-0 flex-1 flex-col' : undefined}>

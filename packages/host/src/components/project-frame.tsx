@@ -131,12 +131,15 @@ export function ProjectFrame({
   projectKey,
   tab,
   reads,
+  newTaskOutline = false,
   children,
 }: {
   projectKey: string;
   tab: ProjectTab;
   /** The tab's own reads, which count toward the page's connectivity. */
   reads: readonly ConnectivitySource[];
+  /** New task takes the page outline while the Tasks inspector offers Stage, Start or Unblock (ADR 0050, MMR-974). */
+  newTaskOutline?: boolean;
   children: ReactNode;
 }) {
   // An archived project's record 404s; once the archived list names the key,
@@ -171,7 +174,13 @@ export function ProjectFrame({
           // Keyed by the project: the frame outlives a change of project (Back
           // to a cached one), and an editor opened from More must close with
           // the project it was opened for rather than save into the next.
-          <ProjectHead key={project.data.id} record={project.data} offline={offline} view={view} />
+          <ProjectHead
+            key={project.data.id}
+            record={project.data}
+            offline={offline}
+            view={view}
+            newTaskOutline={newTaskOutline}
+          />
         )}
         <RecordTabs
           manual

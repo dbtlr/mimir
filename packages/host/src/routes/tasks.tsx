@@ -8,6 +8,7 @@ import { FINISHED_PAGE_SIZE, isFinishedSelection, tasksBrowserQuery } from '../a
 import { browserTimeZone } from '../api/queries';
 import { BrowserSearch } from '../components/browser-list';
 import { GroomingChip } from '../components/grooming-chip';
+import { mainVerbs } from '../components/node-record';
 import { ActionMenu } from '../components/patterns/action-menu';
 import { FeedCard } from '../components/patterns/feed/card';
 import { CardGrid } from '../components/patterns/feed/card-grid';
@@ -35,12 +36,14 @@ import {
 } from '../components/patterns/list-page';
 import { ProjectFrame } from '../components/project-frame';
 import { SizeBadge, StaleBadge } from '../components/signal-badges';
+import { TaskInspectorActions } from '../components/task-actions';
 import { TaskFilterSheet } from '../components/task-filter-sheet';
 import { taskRecord } from '../components/task-preview-record';
 import { IconButton } from '../components/ui/icon-button';
 import { SortIcon } from '../components/ui/icons';
 import { Skeleton } from '../components/ui/skeleton';
 import { StatusBadge } from '../components/ui/status-badge';
+import { connectivity } from '../lib/connectivity';
 import { dateBoundChips } from '../lib/date-bound-chips';
 import { foldByDay } from '../lib/day-folds';
 import { visibleGrooming } from '../lib/grooming';
@@ -415,6 +418,7 @@ function TasksList({ project }: { project: string }) {
   const totalTasks = shown?.total;
   // While the tree loads, the list's read is the unnarrowed one's, so its state is not this list's.
   const frameReads = [...(waiting ? [] : [tasks]), ...(search.in === undefined ? [] : [tree])];
+  const { offline } = connectivity(frameReads);
   const searchRef = useRef<HTMLDivElement>(null);
   const filterChip = useRef<HTMLButtonElement>(null);
   const [filtering, setFiltering] = useState(false);
@@ -477,6 +481,8 @@ function TasksList({ project }: { project: string }) {
   );
   useRestoreFeedReturn(kept, loadedTasks !== undefined);
   const inspected = inspection.shown === null ? undefined : byId.get(inspection.shown);
+  // While the inspector offers Stage, Start or Unblock, New task steps back to an outline (MMR-974).
+  const inspectorLeads = table && inspected !== undefined && mainVerbs(inspected, true).length > 0;
 
   // The chip for the view: the preset, or a status a link carries that no Show option holds.
   // Removing it returns to live tasks, which have no finish time, so the finish-time bounds go too.
@@ -555,7 +561,12 @@ function TasksList({ project }: { project: string }) {
   }
 
   return (
-    <ProjectFrame projectKey={project} tab="tasks" reads={frameReads}>
+    <ProjectFrame
+      projectKey={project}
+      tab="tasks"
+      reads={frameReads}
+      newTaskOutline={inspectorLeads}
+    >
       <ListPage
         label="Tasks"
         toolbar={table}
@@ -579,6 +590,9 @@ function TasksList({ project }: { project: string }) {
               preview={taskInspection(inspected)}
               shownKey={inspected.id}
               toggleRef={inspection.toggleRef}
+              actions={
+                <TaskInspectorActions key={inspected.id} node={inspected} offline={offline} />
+              }
               {...(inspectionContext(inspected) === undefined
                 ? {}
                 : { context: inspectionContext(inspected) })}
