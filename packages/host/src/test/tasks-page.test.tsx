@@ -86,14 +86,13 @@ const STRIP_FROM = '2025-03-01T03:00:00.001Z';
 const STRIP_TO = '2025-03-03T08:00:00.000Z';
 const STRIP_BOUNDS = `atOrAfter=${STRIP_FROM}&atOrBefore=${STRIP_TO}`;
 
-async function renderTasks(initial = '/p/MMR/tasks') {
-  const { router } = await renderRoute(
-    [tasksRoute],
-    initial,
-    new QueryClient({
-      defaultOptions: { queries: { refetchInterval: false, retry: false } },
-    }),
-  );
+const quietClient = () =>
+  new QueryClient({
+    defaultOptions: { queries: { refetchInterval: false, retry: false } },
+  });
+
+async function renderTasks(initial = '/p/MMR/tasks', client = quietClient()) {
+  const { router } = await renderRoute([tasksRoute], initial, client);
   return router;
 }
 
@@ -1087,7 +1086,11 @@ const lone = (state: Partial<EngineNode> & Pick<EngineNode, 'status'>) => [
 ];
 
 /** Serve the list and each task's record, and open the desktop list. */
-async function openDesktop(viewport: 'desktop' | 'tablet' = 'desktop', tasks = rows) {
+async function openDesktop(
+  viewport: 'desktop' | 'tablet' = 'desktop',
+  tasks = rows,
+  client = quietClient(),
+) {
   stubViewport(viewport);
   serveBrowse({ tasks });
   serveNodes({
@@ -1102,7 +1105,7 @@ async function openDesktop(viewport: 'desktop' | 'tablet' = 'desktop', tasks = r
       ...tasks,
     ],
   });
-  await renderTasks();
+  await renderTasks('/p/MMR/tasks', client);
   return userEvent.setup();
 }
 
@@ -1207,6 +1210,45 @@ describe('tasksPage inspector actions (ADR 0050, MMR-974 refinement)', () => {
       expect(within(panel).getByRole('button', { name })).toBeDisabled();
     }
     await user.click(within(panel).getByRole('button', { name: 'Stage' }));
+    expect(stage).not.toHaveBeenCalled();
+  });
+
+  it('a failed project refresh over a cached project holds every write, even a reason already open', async () => {
+    const client = quietClient();
+    const user = await openDesktop('desktop', rows, client);
+    await user.click(await screen.findByRole('button', { name: 'Review the cutover' }));
+    const panel = await inspector('Review the cutover');
+    await user.click(within(panel).getByRole('button', { name: 'Send back…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Send back' });
+
+    // The task list stays healthy; only the project's own read fails.
+    const served = vi.mocked(getNode).getMockImplementation();
+    vi.mocked(getNode).mockImplementation(async (options) => {
+      if (options.data.id === 'MMR') {
+        throw new Error('down');
+      }
+      return served?.(options) as Promise<EngineNode>;
+    });
+    await act(() => client.refetchQueries({ queryKey: ['project', 'MMR'] }));
+    await screen.findByText(/Offline — last synced/);
+
+    const confirm = within(dialog).getByRole('button', { name: 'Confirm' });
+    expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    await user.click(confirm);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    for (const name of ['Stage', 'Mark done', 'Send back…']) {
+      expect(within(panel).getByRole('button', { name })).toBeDisabled();
+    }
+    await user.click(within(panel).getByRole('button', { name: 'More actions for MMR-11' }));
+    const menu = await screen.findByRole('menu');
+    for (const name of ['Edit', 'Abandon…']) {
+      expect(within(menu).getByRole('menuitem', { name })).toHaveAttribute('aria-disabled', 'true');
+    }
+    expect(returnTask).not.toHaveBeenCalled();
     expect(stage).not.toHaveBeenCalled();
   });
 

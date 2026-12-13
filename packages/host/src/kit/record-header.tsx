@@ -16,7 +16,9 @@ import { Section } from './section';
  * states the design review named: a project, a task in review with a long
  * trail, a blocked task with More alone, a record with no summary, and a title
  * that is one long word. More is the ⋯ icon button (MMR-812), after the main
- * action or alone.
+ * action or alone. A review shows its two shapes (ADR 0050, MMR-974
+ * refinement): from 768 Stage, Mark done and Send back…, with no Stage in More;
+ * on a phone Approve and Send back…, with Stage in More.
  */
 
 const project: TrailStep = {
@@ -44,8 +46,26 @@ const TASK_MORE: ActionMenuEntry[] = moreEntries([
   [{ destructive: true, key: 'abandon', kind: 'action', label: 'Abandon…', onSelect: noop }],
 ]);
 
-function More({ title, id }: { title: string; id: string }) {
-  return <RecordMore title={title} recordId={id} entries={TASK_MORE} />;
+/** A review's More from 768, where Stage is a main action. */
+const DESKTOP_REVIEW_MORE: ActionMenuEntry[] = moreEntries([
+  [{ key: 'edit', kind: 'action', label: 'Edit', onSelect: noop }],
+  [
+    { key: 'park', kind: 'action', label: 'Park for later…', onSelect: noop },
+    { key: 'block', kind: 'action', label: 'Mark blocked…', onSelect: noop },
+  ],
+  [{ destructive: true, key: 'abandon', kind: 'action', label: 'Abandon…', onSelect: noop }],
+]);
+
+function More({
+  title,
+  id,
+  entries = TASK_MORE,
+}: {
+  title: string;
+  id: string;
+  entries?: ActionMenuEntry[];
+}) {
+  return <RecordMore title={title} recordId={id} entries={entries} />;
 }
 
 /** One header on the page surface, as a record page shows it. */
@@ -89,7 +109,7 @@ export function RecordHeaderKit() {
           <p className="text-body text-ink">The Work tab's sections.</p>
         </RecordTabs>
       </Sample>
-      <Sample label="task in review · long trail · three actions">
+      <Sample label="task in review from 768 · long trail · Stage, Mark done, Send back…">
         <RecordHeader
           trail={LONG_TRAIL}
           title="Sidebar disclosure and seed composer close meet 44px phone targets"
@@ -99,11 +119,32 @@ export function RecordHeaderKit() {
           summary="The sidebar's disclosure and the seed composer's close drew 32px targets on a phone; both now take the 44px minimum, measured at 390 and 1280 in both themes, and /kit shows each one. The review checks every other phone control on those surfaces for the same miss, so the summary runs long enough to clamp."
           actions={
             <>
+              <ActionButton size="header">Stage</ActionButton>
+              <ActionButton size="header" variant="pageOutline">
+                Mark done
+              </ActionButton>
+              <ActionButton size="header" variant="pageOutline">
+                Send back…
+              </ActionButton>
+              <More title="Sidebar disclosure" id="MMR-753" entries={DESKTOP_REVIEW_MORE} />
+            </>
+          }
+        />
+      </Sample>
+      <Sample label="task in review on a phone · Approve, Send back… · Stage in More">
+        <RecordHeader
+          trail={[project]}
+          title="Seed composer close meets the 44px phone target"
+          status={<StatusBadge status="under_review" />}
+          type="Task"
+          recordId="MMR-754"
+          actions={
+            <>
               <ActionButton size="header">Approve</ActionButton>
               <ActionButton size="header" variant="pageOutline">
                 Send back…
               </ActionButton>
-              <More title="Sidebar disclosure" id="MMR-753" />
+              <More title="Seed composer close" id="MMR-754" />
             </>
           }
         />

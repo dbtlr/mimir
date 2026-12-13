@@ -34,7 +34,7 @@ import {
   ListShowMore,
   PresetChip,
 } from '../components/patterns/list-page';
-import { ProjectFrame } from '../components/project-frame';
+import { ProjectFrame, useFrameOffline } from '../components/project-frame';
 import { SizeBadge, StaleBadge } from '../components/signal-badges';
 import { TaskInspectorActions } from '../components/task-actions';
 import { TaskFilterSheet } from '../components/task-filter-sheet';
@@ -43,7 +43,6 @@ import { IconButton } from '../components/ui/icon-button';
 import { SortIcon } from '../components/ui/icons';
 import { Skeleton } from '../components/ui/skeleton';
 import { StatusBadge } from '../components/ui/status-badge';
-import { connectivity } from '../lib/connectivity';
 import { dateBoundChips } from '../lib/date-bound-chips';
 import { foldByDay } from '../lib/day-folds';
 import { visibleGrooming } from '../lib/grooming';
@@ -216,6 +215,11 @@ function taskInspection(node: EngineNode): Preview {
 function inspectionContext(node: EngineNode): string | undefined {
   const parent = node.home?.parentTitle ?? node.home?.parentId;
   return parent == null ? undefined : `In ${parent}`;
+}
+
+/** The inspected task's actions, held by the frame's offline decision, which also reads the project. */
+function InspectedTaskActions({ node }: { node: EngineNode }) {
+  return <TaskInspectorActions node={node} offline={useFrameOffline()} />;
 }
 
 /**
@@ -418,7 +422,6 @@ function TasksList({ project }: { project: string }) {
   const totalTasks = shown?.total;
   // While the tree loads, the list's read is the unnarrowed one's, so its state is not this list's.
   const frameReads = [...(waiting ? [] : [tasks]), ...(search.in === undefined ? [] : [tree])];
-  const { offline } = connectivity(frameReads);
   const searchRef = useRef<HTMLDivElement>(null);
   const filterChip = useRef<HTMLButtonElement>(null);
   const [filtering, setFiltering] = useState(false);
@@ -590,9 +593,7 @@ function TasksList({ project }: { project: string }) {
               preview={taskInspection(inspected)}
               shownKey={inspected.id}
               toggleRef={inspection.toggleRef}
-              actions={
-                <TaskInspectorActions key={inspected.id} node={inspected} offline={offline} />
-              }
+              actions={<InspectedTaskActions key={inspected.id} node={inspected} />}
               {...(inspectionContext(inspected) === undefined
                 ? {}
                 : { context: inspectionContext(inspected) })}

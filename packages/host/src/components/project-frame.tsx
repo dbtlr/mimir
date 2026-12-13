@@ -1,6 +1,7 @@
 import type { EngineBrief, EngineNode } from '@mimir/contract';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
 
 import { latestBriefQuery } from '../api/brief-queries';
@@ -113,6 +114,18 @@ function HeadPending({ unreachable, view }: { unreachable: boolean; view: string
   );
 }
 
+const FrameOffline = createContext(false);
+
+/**
+ * Whether the project frame around this component reads offline: the decision
+ * its Offline banner shows, from the project's own read and the tab's `reads`.
+ * A write inside the frame holds on it, so nothing under the banner sends
+ * (ADR 0013 §5).
+ */
+export function useFrameOffline(): boolean {
+  return useContext(FrameOffline);
+}
+
 /**
  * A project's page around one of its tabs: the record header and the tab row,
  * with the tab's content below. `/p/KEY` (Work, Details) and the project's
@@ -189,7 +202,7 @@ export function ProjectFrame({
           value={tab}
           onSelect={(next) => void navigate(projectViewTarget(projectKey, next))}
         >
-          {children}
+          <FrameOffline.Provider value={offline}>{children}</FrameOffline.Provider>
         </RecordTabs>
       </RecordColumn>
     </>
