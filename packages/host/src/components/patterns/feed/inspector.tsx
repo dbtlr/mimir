@@ -10,10 +10,11 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import type { MouseEvent as ReactMouseEvent, ReactNode, RefObject } from 'react';
 
 import { cn } from '../../../lib/cn';
 import { useFocusHandoff } from '../../../lib/focus-main';
+import { isPlainClick } from '../../../lib/plain-click';
 import { HELD_OUTLINE } from '../../ui/action-button';
 import { cardVariants } from '../../ui/card';
 import { IconButton } from '../../ui/icon-button';
@@ -24,23 +25,33 @@ import type { Preview } from './preview-panel';
 import { FeedStatusLine } from './status-line';
 
 /*
- * The desktop inspector (ADR 0050, MMR-972 refinement): a feed table's
+ * The desktop inspector (ADR 0050, MMR-972 and MMR-973 refinements): a feed table's
  * selected row, read beside the list in a panel that is not modal. A single
  * press on a row selects it and shows it there; a press on another row
  * switches it in place. Nothing goes inert, focus stays where the press left
  * it, and the panel reads its task's record as the drawer preview does.
  * Escape, Close or the toolbar's toggle puts it away and keeps the selection
- * by key, so the toggle shows the same row again. The list page places it:
+ * by key, so the toggle shows the same row again. ↑ and ↓ move the
+ * selection, and the feature opens a row's full record when asked; the view
+ * it leaves is kept for Back (`inspection-return.ts`). The list page places it:
  * beside the table from 44.5rem of list, over the list's right edge below
  * that (`styles.css`, the desktop Tasks workspace). A phone keeps the preview
  * sheet (`FeedPreview`).
  */
 
-/** What a row reads of its feed's inspection. */
+/** What a row reads of its feed's inspection, and what it asks of it. */
 type InspectionRows = {
   selected: string | null;
   shown: string | null;
+  /** Takes focus from a removed row or panel while the desktop toolbar remains mounted. */
+  toggleRef: RefObject<HTMLButtonElement | null>;
   select: (key: string) => void;
+  /** Move the selection a row up or down from `from`, focusing it; false when there is no row there. */
+  move: (from: string, step: 1 | -1) => boolean;
+  /** Open a row's full record, from the control `from` (MMR-973); `double` for a double press, whose first press selected it. */
+  open: (key: string, from: Element, double: boolean) => void;
+  /** A row's or the panel's link is about to leave the list, from the control `from`. */
+  leave: (from: Element) => void;
 };
 
 const InspectionContext = createContext<InspectionRows | null>(null);
@@ -51,13 +62,31 @@ export type FeedInspection = InspectionRows & {
   close: (refocus: boolean) => void;
   /** Show the selection, or the first row when nothing listed is selected; or put the panel away. */
   toggle: () => void;
-  /** Receives focus from a disappearing panel while the desktop toolbar remains mounted. */
-  toggleRef: RefObject<HTMLButtonElement | null>;
 };
 
-/** The selected row's own press target, found by its key. */
+/** The selection and whether the panel is open, as a list keeps them for Back. */
+export type InspectionView = { selected: string | null; open: boolean };
+
+/** What a feed does when a row is opened in full or a link leaves the list. */
+export type InspectionOptions = {
+  /** The view to start from: the one the list's history entry kept. */
+  initial?: InspectionView;
+  /** Open the row's full record, once; `view` is the inspection as it was left. */
+  onOpen?: (key: string, from: Element, view: InspectionView) => void;
+  /** A link of a row or the panel leaves the list; keep `view` for Back. */
+  onLeave?: (from: Element, view: InspectionView) => void;
+};
+
+const ROW = '[data-slot="feed-table-row"]';
+
+/** A press that asks for a new tab: Ctrl or Cmd with the primary button. */
+export function isNewTabPress(event: MouseEvent | ReactMouseEvent): boolean {
+  return event.button === 0 && (event.metaKey || event.ctrlKey);
+}
+
+/** A row's own press target, found by its key. */
 function rowTarget(key: string): HTMLElement | null {
-  for (const row of document.querySelectorAll<HTMLElement>('[data-slot="feed-table-row"]')) {
+  for (const row of document.querySelectorAll<HTMLElement>(ROW)) {
     if (row.dataset.key === key) {
       return row.querySelector<HTMLElement>('[data-slot="feed-table-target"]');
     }
@@ -81,21 +110,65 @@ function handledElsewhere(event: KeyboardEvent): boolean {
  * A feed's inspection, over `keys`, its rows' keys in list order. The
  * selection is a key, not a position, so a sort, a filter or a refetch that
  * moves the row keeps it; while the selected row is not listed, the panel
- * shows nothing, and it shows the row again once it is. `enabled` is whether
- * the table shows (from 768): on a phone nothing is shown and Escape is left
- * to the page, and the panel returns with the table.
+ * shows nothing, and it shows the row again once it is. ↑ and ↓ on a row move
+ * the selection by key and update an open panel, leaving a closed one closed
+ * (MMR-973). `enabled` is whether the table shows (from 768): on a phone
+ * nothing is shown and Escape is left to the page, and the panel returns with
+ * the table.
  */
-export function useFeedInspection(keys: readonly string[], enabled: boolean): FeedInspection {
-  const [selected, setSelected] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
+export function useFeedInspection(
+  keys: readonly string[],
+  enabled: boolean,
+  options: InspectionOptions = {},
+): FeedInspection {
+  const [selected, setSelected] = useState<string | null>(options.initial?.selected ?? null);
+  const [open, setOpen] = useState(options.initial?.open ?? false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const listed = selected !== null && keys.includes(selected);
   const shown = enabled && open && listed ? selected : null;
   const first = keys[0];
+  // A filter can hide the panel while we remember its task. A new gesture
+  // inherits only the panel state the user can see.
+  const latest = useRef({ keys, options, view: { open: shown !== null, selected } });
+  useLayoutEffect(() => {
+    latest.current = { keys, options, view: { open: shown !== null, selected } };
+  });
 
+  // Whether the panel was open before the last press selected a row: a double press's first press
+  // opens it, and the list kept for Back is the one the double press began on.
+  const openBeforePress = useRef(open);
   const select = useCallback((key: string) => {
+    openBeforePress.current = latest.current.view.open;
     setSelected(key);
     setOpen(true);
+  }, []);
+
+  const move = useCallback((from: string, step: 1 | -1) => {
+    const order = latest.current.keys;
+    const at = order.indexOf(from);
+    const next = at === -1 ? undefined : order[at + step];
+    if (next === undefined) {
+      return false;
+    }
+    setOpen(latest.current.view.open);
+    setSelected(next);
+    const target = rowTarget(next);
+    target?.focus({ preventScroll: true });
+    target?.closest(ROW)?.scrollIntoView({ block: 'nearest' });
+    return true;
+  }, []);
+
+  const openRecord = useCallback((key: string, from: Element, double: boolean) => {
+    const { view } = latest.current;
+    latest.current.options.onOpen?.(
+      key,
+      from,
+      double ? { open: openBeforePress.current, selected: key } : view,
+    );
+  }, []);
+
+  const leave = useCallback((from: Element) => {
+    latest.current.options.onLeave?.(from, latest.current.view);
   }, []);
 
   const close = useCallback(
@@ -137,7 +210,17 @@ export function useFeedInspection(keys: readonly string[], enabled: boolean): Fe
     };
   }, [close, shown]);
 
-  return { close, select, selected, shown, toggle, toggleRef };
+  return {
+    close,
+    leave,
+    move,
+    open: openRecord,
+    select,
+    selected,
+    shown,
+    toggle,
+    toggleRef,
+  };
 }
 
 /** The rows of a feed under its inspection. */
@@ -148,23 +231,44 @@ export function FeedInspectionRows({
   inspection: FeedInspection;
   children: ReactNode;
 }) {
-  const { selected, shown, select } = inspection;
-  const value = useMemo(() => ({ select, selected, shown }), [select, selected, shown]);
+  const { selected, shown, select, move, open, leave, toggleRef } = inspection;
+  const value = useMemo(
+    () => ({ leave, move, open, select, selected, shown, toggleRef }),
+    [leave, move, open, select, selected, shown, toggleRef],
+  );
   return <InspectionContext.Provider value={value}>{children}</InspectionContext.Provider>;
 }
 
-/** A row's part in its feed's inspection: whether it is selected, whether the panel shows it, and its press. */
+/** A row's part in its feed's inspection: whether it is selected, whether the panel shows it, and what it asks of it. */
 export function useInspectedRow(key: string): {
+  rowRef: RefObject<HTMLLIElement | null>;
   selected: boolean;
   shown: boolean;
   select: () => void;
+  move: (step: 1 | -1) => boolean;
+  open: (from: Element, double: boolean) => void;
+  leave: (from: Element) => void;
 } {
   const state = useContext(InspectionContext);
   if (state === null) {
     throw new Error('A feed table row is inspected, so it sits inside FeedInspectionRows.');
   }
-  const { selected, shown, select } = state;
-  return { select: () => select(key), selected: selected === key, shown: shown === key };
+  const { selected, shown, select, move, open, leave, toggleRef } = state;
+  const rowRef = useRef<HTMLLIElement>(null);
+  useFocusHandoff({ block: rowRef, to: toggleRef });
+  return {
+    leave,
+    move: (step) => move(key, step),
+    open: (from, double) => {
+      open(key, from, double);
+    },
+    rowRef,
+    select: () => {
+      select(key);
+    },
+    selected: selected === key,
+    shown: shown === key,
+  };
 }
 
 /**
@@ -297,6 +401,7 @@ export function FeedInspectorPanel({
   shownKey,
   toggleRef,
   onClose,
+  onLeave,
 }: {
   preview: Preview;
   /** Where the item sits, under its title ("In Push Notifications"). */
@@ -305,6 +410,8 @@ export function FeedInspectorPanel({
   shownKey: string;
   toggleRef: FeedInspection['toggleRef'];
   onClose: () => void;
+  /** Open task is about to leave the list, from the link `from`; a modified press opens a new tab and leaves nothing. */
+  onLeave?: (from: Element) => void;
 }) {
   const titleId = useId();
   const ref = useFitToScroller();
@@ -342,6 +449,11 @@ export function FeedInspectorPanel({
               <span className="flex shrink-0 items-center gap-2">
                 <Link
                   {...preview.open}
+                  onClick={(event) => {
+                    if (isPlainClick(event)) {
+                      onLeave?.(event.currentTarget);
+                    }
+                  }}
                   aria-label={preview.id === undefined ? undefined : `Open task ${preview.id}`}
                   className={cn(
                     'inline-flex min-h-9 items-center rounded-md px-1 text-label font-semibold whitespace-nowrap',

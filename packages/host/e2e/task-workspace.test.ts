@@ -117,6 +117,14 @@ test('Tasks fills the workspace with its table while loading and after returning
 
   await page.goBack();
   await expect(open).toBeVisible();
+  // Back restores the inspector it was opened from (MMR-973) beside a narrower table; closing it gives the table its width.
+  const inspector = tasks.getByRole('complementary', { name: title });
+  await expect(inspector).toBeVisible();
+  await expect(
+    inspector.getByRole('link', { exact: true, name: `Open task ${task.id}` }),
+  ).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(inspector).toHaveCount(0);
   await expect(table).toHaveCSS('width', '1144px');
 });
 
@@ -778,7 +786,11 @@ test('the overlay reaches the bottom of the page scroller however short the list
     (await boxOf(list.locator('[data-slot="list-toolbar"]'))).top,
   );
   // Its body scrolls to the end of the note.
+  const continuation = panel.locator('[data-slot="inspector-overflow"]');
+  await expect(continuation).toBeVisible();
+  await expect(continuation).not.toHaveCSS('box-shadow', 'none');
   expect(await bodyEndShows()).toBe(true);
+  await expect(continuation).toHaveCount(0);
   // At the end of a long list it sticks to the scroller's top and still reaches its bottom.
   await scroller.evaluate((el) => {
     el.scrollTop = el.scrollHeight;
@@ -852,11 +864,13 @@ test('the toggle returns focus to the selected row without scrolling, and a phon
   await expect(panel).toBeVisible();
 });
 
-test('polling hands inspector focus to the toggle and keeps it there when the last task leaves', async ({
+test('polling hands focus from the inspected row or panel to the toggle, even when the list empties', async ({
   page,
   pwaFixture: fixture,
 }) => {
-  const { running, reviewed } = await seedLongList(fixture, 'FOC');
+  const { parent, running, reviewed } = await seedLongList(fixture, 'FOC');
+  const last = await fixture.create({ parent, title: 'Last task', type: 'task' });
+  await fixture.move('start', last.id);
   await page.clock.install();
   await page.goto(`${fixture.origin}/p/FOC/tasks?show=in-flight`);
   const list = page.getByRole('region', { name: 'Tasks' });
@@ -868,7 +882,14 @@ test('polling hands inspector focus to the toggle and keeps it there when the la
   await page.clock.fastForward(10_001);
   await expect(panel).toHaveCount(0);
   await expect(toggle).toBeFocused();
+  const row = list.getByRole('button', { name: /^Guard the upload session/ });
+  await row.click();
+  await expect(row).toBeFocused();
   await fixture.move('done', reviewed);
+  await page.clock.fastForward(10_001);
+  await expect(row).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+  await fixture.move('park', last.id);
   await page.clock.fastForward(10_001);
   await expect(toggle).toBeDisabled();
   await expect(toggle).toBeFocused();
@@ -997,4 +1018,265 @@ test('a slow, failed or out-of-order read never shows another task, and the list
   await expect(panel.getByText('About ready task 1.')).toHaveCount(0);
   await expect(panel.getByRole('link', { exact: true, name: `Open task ${third}` })).toBeVisible();
   await expect(list.locator('[data-slot="feed-table-row"][data-selected]')).toHaveCount(1);
+});
+
+/*
+ * Opening a full record from desktop Tasks and coming back (ADR 0050, MMR-973
+ * refinement): ↑ and ↓ move the selection, a double press, Enter or Open task
+ * opens one record, and Back restores the list as it was left.
+ */
+
+/** The browser history's length, which only an open may grow. */
+const historyLength = (page: Page) => page.evaluate(() => history.length);
+
+/** The rows marked selected, by title. */
+const selectedTitles = (list: Locator) =>
+  list
+    .locator('[data-slot="feed-table-row"][data-selected] [data-slot="feed-table-target"]')
+    .allTextContents();
+
+test('a scrolled, filtered list opens one record by double-click, Enter, the ID or Open task, and Back restores it', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const { ids, parent } = await seedLongList(fixture, 'INN');
+  await page.setViewportSize({ height: 800, width: 1280 });
+  const origin = `${fixture.origin}/p/INN/tasks?in=${parent}&q=e&sort=oldest`;
+  await page.goto(origin);
+  const list = page.getByRole('region', { name: 'Tasks' });
+  const rows = list.locator('[data-slot="feed-table-row"]');
+  await expect(rows).toHaveCount(25);
+  const scroller = page.getByTestId('record-scroll');
+  const panel = list.getByRole('complementary');
+  const row = (n: number) =>
+    list.getByRole('button', { exact: true, name: `Ready task ${String(n)}` });
+  const record = (n: number) =>
+    page.getByRole('heading', { exact: true, level: 1, name: `Ready task ${String(n)}` });
+  const baseline = await historyLength(page);
+
+  // Back where it was left: the address, the rows, the scroll, the selection, the panel and focus.
+  const expectRestored = async (
+    scrolled: number,
+    selected: string,
+    focused: Locator,
+    open: boolean,
+  ) => {
+    await expect(rows).toHaveCount(25);
+    expect(page.url()).toBe(origin);
+    await expect(page.getByRole('searchbox', { name: 'Search tasks' })).toHaveValue('e');
+    await expect(page.getByRole('button', { name: 'Remove In Push Notifications' })).toBeVisible();
+    await expect(focused).toBeFocused();
+    expect(await scroller.evaluate((el) => el.scrollTop)).toBe(scrolled);
+    expect(await selectedTitles(list)).toStrictEqual([selected]);
+    await expect(panel).toHaveCount(open ? 1 : 0);
+    expect(await historyLength(page)).toBe(baseline + 1);
+  };
+
+  await scroller.evaluate((el) => {
+    el.scrollTop = 260;
+  });
+  await row(5).click();
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Ready task 5');
+  // ↓ moves the selection and the open panel with it, and adds no history.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(row(7)).toBeFocused();
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Ready task 7');
+  expect(await selectedTitles(list)).toStrictEqual(['Ready task 7']);
+  // Escape closes it; ↑ moves the selection and leaves it closed.
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await page.keyboard.press('ArrowUp');
+  await expect(row(6)).toBeFocused();
+  await expect(panel).toHaveCount(0);
+  expect(await selectedTitles(list)).toStrictEqual(['Ready task 6']);
+  expect(page.url()).toBe(origin);
+  expect(await historyLength(page)).toBe(baseline);
+
+  // A double press opens the full record once.
+  let scrolled = await scroller.evaluate((el) => el.scrollTop);
+  await row(6).dblclick();
+  await expect(record(6)).toBeVisible();
+  expect(await historyLength(page)).toBe(baseline + 1);
+  await page.goBack();
+  await expectRestored(scrolled, 'Ready task 6', row(6), false);
+  if (SHOTS !== undefined) {
+    await page.screenshot({ path: join(SHOTS, 'back-closed-1280.png') });
+  }
+
+  // Enter on the row that is already selected, with the panel closed.
+  await page.keyboard.press('Enter');
+  await expect(record(6)).toBeVisible();
+  expect(await historyLength(page)).toBe(baseline + 1);
+  await page.goBack();
+  await expectRestored(scrolled, 'Ready task 6', row(6), false);
+
+  // Open task from the panel comes back to the open panel, focus on Open task.
+  await row(8).click();
+  const openTask = panel.getByRole('link', { exact: true, name: `Open task ${ids[7] ?? ''}` });
+  await expect(openTask).toBeVisible();
+  scrolled = await scroller.evaluate((el) => el.scrollTop);
+  await openTask.click();
+  await expect(record(8)).toBeVisible();
+  await page.goBack();
+  await expectRestored(scrolled, 'Ready task 8', openTask, true);
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Ready task 8');
+  if (SHOTS !== undefined) {
+    await page.screenshot({ path: join(SHOTS, 'back-open-1280.png') });
+  }
+
+  // A double press on the ID opens its record once, and comes back to its ID.
+  const id = list.getByRole('link', { exact: true, name: `Open ${ids[8] ?? ''}` });
+  await id.scrollIntoViewIfNeeded();
+  scrolled = await scroller.evaluate((el) => el.scrollTop);
+  await id.dblclick();
+  await expect(record(9)).toBeVisible();
+  await page.goBack();
+  await expectRestored(scrolled, 'Ready task 9', id, true);
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Ready task 9');
+
+  // At 175% zoom the project header measures its actions again on Back.
+  await page.setViewportSize({ height: 439, width: 780 });
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await id.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  scrolled = await scroller.evaluate((el) => el.scrollTop);
+  await id.press('Enter');
+  await expect(record(9)).toBeVisible();
+  await page.goBack();
+  await expectRestored(scrolled, 'Ready task 9', id, false);
+});
+
+test('Ctrl- or Cmd-click on a row, its title or its ID opens one new tab and leaves the list in place', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const { ids } = await seedLongList(fixture, 'INT');
+  await page.setViewportSize({ height: 800, width: 1440 });
+  await page.goto(`${fixture.origin}/p/INT/tasks?q=Ready`);
+  const list = page.getByRole('region', { name: 'Tasks' });
+  await list.getByRole('button', { exact: true, name: 'Ready task 2' }).click();
+  const url = page.url();
+  const baseline = await historyLength(page);
+  const tabs: Page[] = [];
+  page.context().on('page', (tab) => {
+    tabs.push(tab);
+  });
+  const opens = async (press: () => Promise<void>, id: string) => {
+    const before = tabs.length;
+    const [tab] = await Promise.all([page.context().waitForEvent('page'), press()]);
+    await expect(tab).toHaveURL(new RegExp(`/p/INT/${id.split('-')[1] ?? ''}$`));
+    await page.waitForTimeout(300);
+    expect(tabs.length).toBe(before + 1);
+    await tab.close();
+  };
+  const target = list.getByRole('button', { exact: true, name: 'Ready task 4' });
+  // The title, a spot on the row beside it, and the ID.
+  await opens(() => target.click({ modifiers: ['ControlOrMeta'] }), ids[3] ?? '');
+  // A spot on the row beside the title, where the row's stretched press target lies over the status.
+  const status = await boxOf(
+    list
+      .locator('[data-slot="feed-table-row"]', {
+        has: page.getByRole('button', { exact: true, name: 'Ready task 4' }),
+      })
+      .locator('[data-slot="feed-table-status"]'),
+  );
+  await opens(async () => {
+    await page.keyboard.down('ControlOrMeta');
+    await page.mouse.click(status.left + status.width / 2, status.top + status.height / 2);
+    await page.keyboard.up('ControlOrMeta');
+  }, ids[3] ?? '');
+  await opens(
+    () =>
+      list
+        .getByRole('link', { exact: true, name: `Open ${ids[4] ?? ''}` })
+        .click({ modifiers: ['ControlOrMeta'] }),
+    ids[4] ?? '',
+  );
+  expect(page.url()).toBe(url);
+  expect(await historyLength(page)).toBe(baseline);
+  expect(await selectedTitles(list)).toStrictEqual(['Ready task 2']);
+  await expect(list.getByRole('complementary').getByRole('heading', { level: 2 })).toHaveText(
+    'Ready task 2',
+  );
+});
+
+test('the parent link, the search, Sort and the Filter sheet act on their own, and a phone keeps its sheet', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await seedLongList(fixture, 'INP');
+  await page.setViewportSize({ height: 800, width: 1440 });
+  const origin = `${fixture.origin}/p/INP/tasks`;
+  await page.goto(origin);
+  const list = page.getByRole('region', { name: 'Tasks' });
+  const panel = list.getByRole('complementary');
+  const target = list.getByRole('button', { exact: true, name: 'Ready task 3' });
+  await target.click();
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Ready task 3');
+  // At 1440 the open panel drops the Parent column; the arrows below find the panel closed.
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  const baseline = await historyLength(page);
+
+  // Arrows in the search move its caret, not the selection.
+  const searchbox = page.getByRole('searchbox', { name: 'Search tasks' });
+  await searchbox.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowUp');
+  await expect(searchbox).toBeFocused();
+  // Sort's menu takes its own arrows and Escape.
+  await page.getByRole('button', { name: /^Sort/ }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  // So does the Filter sheet.
+  await page.getByRole('button', { name: /^Filter/ }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  expect(await selectedTitles(list)).toStrictEqual(['Ready task 3']);
+  expect(page.url()).toBe(origin);
+  expect(await historyLength(page)).toBe(baseline);
+
+  // A double press on the parent link goes to the parent, once, and Back comes back to the list.
+  const parentLink = list
+    .locator('[data-slot="feed-table-row"]', {
+      has: page.getByRole('button', { exact: true, name: 'Ready task 3' }),
+    })
+    .getByRole('link', { name: 'Push Notifications' });
+  await parentLink.dblclick();
+  await expect(
+    page.getByRole('heading', { exact: true, level: 1, name: 'Push Notifications' }),
+  ).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await historyLength(page)).toBe(baseline + 1);
+  await page.goBack();
+  expect(page.url()).toBe(origin);
+  await expect(parentLink).toBeFocused();
+  expect(await selectedTitles(list)).toStrictEqual(['Ready task 3']);
+  await expect(panel).toHaveCount(0);
+
+  // The saved view belongs to the record trip. Returning from Work must not replay it.
+  await list.getByRole('button', { exact: true, name: 'Ready task 4' }).click();
+  await expect(panel).toBeVisible();
+  await page.getByRole('link', { exact: true, name: 'Work' }).click();
+  await expect(page.getByRole('heading', { exact: true, level: 1, name: 'Work' })).toBeVisible();
+  await page.goBack();
+  await expect(target).toBeVisible();
+  expect(await selectedTitles(list)).toStrictEqual([]);
+  await expect(panel).toHaveCount(0);
+  await page.reload();
+  await expect(target).toBeVisible();
+  expect(await selectedTitles(list)).toStrictEqual([]);
+
+  // A phone keeps the preview sheet and adds no history.
+  await page.setViewportSize({ height: 844, width: 390 });
+  await list.getByRole('button', { exact: true, name: 'Ready task 5' }).click();
+  await expect(page.getByRole('dialog', { name: 'Ready task 5' })).toBeVisible();
+  expect(page.url()).toBe(origin);
+  expect(await historyLength(page)).toBe(baseline + 1);
 });
