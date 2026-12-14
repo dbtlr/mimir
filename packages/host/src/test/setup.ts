@@ -190,9 +190,11 @@ vi.useFakeTimers = (...args: Parameters<typeof vi.useFakeTimers>) => {
   return result;
 };
 
-// jsdom has no matchMedia; the theme resolver (lib/theme.ts) reads it on mount.
-// Default to "no match" (→ dark). theme.test.ts stubs it per-case for OS-pref tests.
-if (typeof globalThis !== 'undefined' && typeof globalThis.matchMedia !== 'function') {
+// Every media query answers "no match": the phone layout and the dark theme, whatever the
+// environment. Installed unconditionally because jsdom 31.1 ships a matchMedia that matches
+// its 1024 × 768 window, which would switch every suite to the desktop layout.
+// theme.test.ts stubs it per-case for OS-pref tests.
+if (typeof globalThis !== 'undefined') {
   globalThis.matchMedia = (query: string) =>
     ({
       addEventListener: () => {},
