@@ -1,69 +1,68 @@
 # Capture temporary work with Scratchpads
 
-A Scratchpad keeps temporary, resumable context while an episode is still
-changing. Use one for shaping, investigation, planning, or another thread that
-may outlive the current agent context but does not yet belong in a durable work
-product.
-
-A Scratchpad belongs to one project and may link to work. It contains:
-
-- an append-only **Journal** of checkpoints;
-- a numbered **Agenda** whose items can be completed or superseded;
-- an optimistic concurrency token, `updated_at`, required by every mutation.
+Use a Scratchpad to resume an unfinished investigation. Its **Journal**
+keeps observations in order. Its **Agenda** tracks open steps. When the
+work is settled, you can freeze both into an [Artifact](preserving-work-products.md).
 
 ## Create and resume
 
-```sh
-mimir scratch create "Investigate recovery timeouts" --link AUR-8 -f json
-mimir scratch list
-mimir scratch get <uuid> -f json
-```
-
-Keep the returned `updated_at`. Pass the latest value to the next mutation so a
-stale writer cannot overwrite newer work.
-
-## Checkpoint reasoning
+This example uses `jq` to capture the ID and timestamp from JSON. You can
+also read the two values yourself. Replace `AUR-8` with a task from the
+bound project. Run the commands in the same shell.
 
 ```sh
-mimir scratch checkpoint <uuid> \
-  "The timeout starts after token exchange, not during authentication." \
-  --expected-updated-at <timestamp>
+pad=$(mimir scratch create "Investigate recovery timeouts" --link AUR-8 -f json)
+id=$(printf '%s' "$pad" | jq -r .id)
+stamp=$(printf '%s' "$pad" | jq -r .updated_at)
 ```
 
-Checkpoints preserve how the episode moved forward. They should capture a
-settled observation or decision, not a transcript.
+To resume later, find the UUID with `mimir scratch list`. Set `id` to that
+UUID, read `mimir scratch get "$id" -f json`, and set `stamp` to the
+`updated_at` you just read.
 
-## Track the open agenda
+## Record a finding
 
 ```sh
-mimir scratch agenda add <uuid> "Compare mobile and web traces" \
-  --expected-updated-at <timestamp>
-mimir scratch agenda complete <uuid> 1 \
-  --expected-updated-at <new-timestamp>
-mimir scratch agenda supersede <uuid> 2 --reason "covered by AUR-11" \
-  --expected-updated-at <newer-timestamp>
+pad=$(mimir scratch checkpoint "$id" "The timeout starts after token exchange." \
+  --expected-updated-at "$stamp" -f json)
+stamp=$(printf '%s' "$pad" | jq -r .updated_at)
 ```
 
-Agenda numbers remain stable. Completing or superseding an item records its
-outcome instead of rewriting history.
+Every change to an existing Scratchpad requires the latest timestamp.
+If another session has written since your last read, the command fails.
+Read the Scratchpad again and review what changed before retrying.
+
+## Track the next step
+
+```sh
+pad=$(mimir scratch agenda add "$id" "Compare mobile and web traces" \
+  --expected-updated-at "$stamp" -f json)
+stamp=$(printf '%s' "$pad" | jq -r .updated_at)
+mimir scratch get "$id"
+```
+
+When you finish the comparison, complete item 1. If you resumed an older
+Scratchpad, use the item number shown by `get`.
+
+```sh
+pad=$(mimir scratch agenda complete "$id" 1 --expected-updated-at "$stamp" -f json)
+stamp=$(printf '%s' "$pad" | jq -r .updated_at)
+```
+
+If another task takes over an open item, use `scratch agenda supersede`
+with the item number and a reason instead. Agenda numbers stay stable.
 
 ## Freeze or discard
 
-Freeze useful temporary context into a normal, immutable Artifact:
+To keep the investigation, freeze it. The Artifact keeps the project and
+links. If a freeze stops partway through, you can retry it.
 
 ```sh
-mimir scratch freeze <uuid> --summary "Recovery timeout investigation" \
-  --tag investigation --expected-updated-at <timestamp>
+mimir scratch freeze "$id" --summary "Recovery timeout investigation" \
+  --tag investigation --expected-updated-at "$stamp"
 ```
 
-The Artifact contains the complete Scratchpad and retains its project and linked
-work. Freeze is safe to retry after a staged failure.
-
-Discard an episode when no durable record is needed:
-
-```sh
-mimir scratch discard <uuid> --expected-updated-at <timestamp>
-```
-
-Discard refuses an open Agenda. `--force --reason` is available when abandoning
-the episode is intentional.
+If you no longer need the work, use
+`mimir scratch discard "$id" --expected-updated-at "$stamp"` **instead
+of freezing**. An open Agenda prevents discard unless you explicitly
+supply `--force` and `--reason`.

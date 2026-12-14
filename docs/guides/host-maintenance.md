@@ -101,7 +101,8 @@ existing files. Keep the previous volume until you verify the restored board.
 
 ```sh
 docker volume create mimir_restore
-docker run --rm -v mimir_restore:/data -v "$PWD":/backup:ro alpine   sh -c 'test -z "$(ls -A /data)" && tar -xzf /backup/mimir-data.tgz -C /data && chown -R 1000:1000 /data'
+docker run --rm -v mimir_restore:/data -v "$PWD":/backup:ro alpine \
+  sh -c 'test -z "$(ls -A /data)" && tar -xzf /backup/mimir-data.tgz -C /data && chown -R 1000:1000 /data'
 ```
 
 After extraction succeeds, stop the old SQLite host. In the top-level
