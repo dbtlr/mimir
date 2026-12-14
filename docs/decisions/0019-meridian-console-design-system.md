@@ -6,7 +6,7 @@ date: 2026-07-07
 
 # ADR 0019: Meridian — the console design system
 
-Names and fixes the console's design language: **Meridian** — deep indigo
+Names and fixes the console's design language: **Meridian** — deep blue-black
 wells, one teal accent, violet attention, humanist type with mono reserved for
 identifiers, dark-first with a fully specified light mode. It replaces the
 first-generation "instrument panel" styling, which grew surface by surface
@@ -4458,8 +4458,8 @@ the preview.
 
 ## Refinement (2026-12-14, MMR-986) — Ink and water
 
-Meridian keeps the color roles in §1. The dark surfaces follow the indigo
-ink in the illustration. In light mode, white cards sit on warm paper.
+Meridian keeps the color roles in §1. The original blue-black wells give
+way to the deep indigo ink in the illustration. In light mode, white cards sit on warm paper.
 The water supplies the teal for focus, selection and links. The top bar
 and browser chrome share one ground per theme. The installed app starts
 with the dark bar and page colors until the console resolves its theme.

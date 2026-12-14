@@ -257,6 +257,11 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
   page's `well-900` itself, so the ground is inside the filter with the
   cards on it. The page and cards keep their contrast
   when desaturated together. Text must still meet 4.5:1 offline.
+  In Chromium, `ink-dim` on the page goes from 7.89:1 to 7.84:1 in dark
+  and from 5.47:1 to 5.51:1 in light. The page's `accent` goes from
+  9.90:1 to 9.16:1 in dark and from 3.87:1 to 4.47:1 in light.
+  On a card, the field edge holds at 3.43:1 in dark and goes from
+  3.68:1 to 3.69:1 in light.
   The top bar, the sidebar, the offline banner, the version footer strip,
   a bar under the scroller (the Needs you page's), and an open preview panel
   sit outside the filter and keep their hue, so a status dot can draw in
