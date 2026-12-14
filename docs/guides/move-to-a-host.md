@@ -128,7 +128,7 @@ CLI reports the pairing:
 
 It saves its device token in `credentials.toml` and the host's URL as
 `[host] url` in `config.toml`. See
-[Pair the CLI with a host](host.md#pair-the-cli-with-a-host) for its flags and
+[Pair the CLI with a host](pairing.md#pair-the-cli-with-a-host) for its flags and
 for what happens when a request is denied or lost.
 
 ## 6. Check the setup
@@ -174,11 +174,6 @@ work), and checks the result with `mimir doctor` (step 6).
 
 ## Source
 
-`packages/host/scripts/migration.integration.test.ts` runs these steps against
-the built image: it exports a board from a CLI on SQLite, imports it into the
-host, pairs the CLI, checks `mimir doctor`, and reads and writes the imported
-work through the host. It starts the image with `docker run` and reaches it with
-`docker exec -i` where this guide uses Compose, and it runs the CLI's commands
-with `--device`, `--no-input`, and `-f json` so that a script can read them. `packages/cli/src/commands/pair.ts` (`mimir pair`),
-`packages/cli/src/commands/store.ts` (export and import), and
-`packages/host/src/admin/` (`mimir-host`).
+- [Local export and import](../../packages/cli/src/commands/store.ts)
+- [Host administration commands](../../packages/host/src/admin/)
+- [CLI pairing](../../packages/cli/src/commands/pair.ts)

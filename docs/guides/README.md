@@ -1,17 +1,27 @@
-# Operator guides
+# Install and operate Mimir
 
-Recipes for running a `mimir` install day to day: the host container, self-update, and where the
-binary should live. Each page is self-contained — read the one you need.
+## Use the CLI locally
 
-| Guide                                       | Covers                                                               |
-| ------------------------------------------- | -------------------------------------------------------------------- |
-| [Mimir host](host.md)                       | Running the host container over SQLite or Postgres: network access, accepted hosts, health, errors, upgrades, and backups |
-| [Move to a host](move-to-a-host.md)         | Moving a CLI-only install's board into a host and pairing the CLI with it |
-| [Self-update](self-update.md)               | `mimir self-update`'s channels, verification, and failure behavior   |
-| [Install location](install-location.md)     | Where the binary belongs, and registering a legacy installation      |
-| [Store transfer](store-transfer.md)         | `store export` and `store import`: backups, the transfer document, and moving a Norn vault |
-| [Development sandboxes](development-sandboxes.md) | Isolated installations for testing the CLI and installer         |
+- [Install the binary](install-location.md) and choose its location.
+- [Update Mimir](self-update.md) or switch release channels.
+- [Back up a local board](store-transfer.md) or restore a transfer document.
 
-A recipe worth keeping lands as a direct edit to one of these pages in the PR
-that discovers it (or a stub here if it isn't fully statable yet) — a recipe
-parked for later tends to rot instead of landing.
+## Share a board or use the console
+
+1. [Run the host](host.md) on SQLite or PostgreSQL. Keep the console private.
+2. [Move an existing board](move-to-a-host.md) if your CLI already has data.
+3. [Pair each CLI](pairing.md) and [open the console](../user/using-the-console.md).
+
+## Configure optional features
+
+- [Connect T3 Code](host-integrations.md#connect-t3-code) or [turn on Web Push](host-integrations.md#turn-on-web-push-notifications).
+- [Run agents](host-agents.md) to groom tasks and write daily briefs.
+- [Give agents access to private repositories](host-agents.md#clone-private-repositories).
+
+## Maintain the host
+
+- [Diagnose a problem](host-maintenance.md), [back up the board](host-maintenance.md#back-up-the-store), or [upgrade the host and clients](host-maintenance.md#upgrade-the-host-and-its-paired-clis).
+- Look up [environment variables](host.md#configure-the-host) and [HTTP endpoints](host-protocol.md).
+
+For development, use [disposable sandboxes](development-sandboxes.md).
+See [all documentation](../README.md) for the user guides and technical references.

@@ -1,103 +1,79 @@
 # Work with agents
 
-Mimir gives an agent a stable work contract instead of asking each session to
-reconstruct project state. Repository binding supplies identity, `overview`
-supplies orientation, lifecycle verbs keep claims honest, and Artifacts retain
-the useful result.
+Start the agent in a [bound Git clone](getting-started.md). Run `mimir bind`
+there to check which project the agent will use.
 
-## Install the workflow
+## Connect the agent
 
-Mimir ships its own agent skill:
+Install the workflow instructions with `mimir skills install`. By default,
+this installs the skill in your home directory for all supported agents.
+Use `--project` to keep it in this repository or `--agent claude` or
+`--agent agents` to choose a destination.
 
-```sh
-mimir skills install
-```
+The installer also registers the MCP server with Claude Code and Codex
+when it finds them. If you skipped that step or added a client later,
+run `mimir mcp install`. To target one client, pass `--agent claude` or
+`--agent codex`. For another client, run `mimir mcp config`.
 
-The command installs into your home folder for every supported agent; use
-`--agent claude` or `--agent agents` to choose one, and `--project` when the
-skill should live with one repository. `mimir mcp` serves the tool surface to
-an MCP client, and `mimir mcp install` registers it with Claude Code and Codex,
-whichever are installed (the Loom installer does this for you); `--agent claude`
-or `--agent codex` chooses one. Both the CLI and MCP server honor the clone's git
-config binding (the MCP server reads the directory it was started in). A board
-read names exactly one project, from the binding or from `scope`.
+The skill explains the workflow. MCP lets the agent run commands as tools
+such as `create_task` and `scratch_checkpoint`. The server uses the clone
+where it started. For a different project, specify the scope on the read.
 
-An MCP tool is named for its command path joined with `_` (`create_task`,
-`scratch_checkpoint`), and its inputs are the command's arguments and options
-by their declared kebab-case names (`worker-session`, `at-or-before`).
-
-## Orient once
-
-At session start, the agent should read:
+## Find work in progress
 
 ```sh
 mimir overview -f records
-mimir triage -f records
+mimir triage --dry-run -f records
 ```
 
-An agent's shell is not a terminal, so both commands would print JSON there.
-The records view is shorter and reads in one pass; JSON is for scripts that
-pick out fields.
+The overview shows direction, current work, ready tasks, dependencies,
+recent sessions, and active Scratchpads. Triage finds Seeds to review and
+upstream requests that have settled. Remove `--dry-run` to annotate affected
+tasks. Both commands default to JSON in a pipe. Use `-f records` for a
+shorter view an agent can read directly.
 
-`overview` composes project direction, in-flight work, the ready head,
-dependency-gated work, recent sessions, active Scratchpads, and hygiene.
-`triage` reconciles the Seed queue and upstream resolutions. An agent should
-drill into `get`, `tree`, or `list` only when the composite points there.
-
-## Claim and transition at the moment
+## Start a task
 
 ```sh
 mimir start AUR-8 --host workstation --harness codex \
   --session recovery-fix --branch fix/aur-8-recovery
 ```
 
-The optional handles answer where the work is happening and how another session
-can resume it. They are pointers, not telemetry.
+The optional fields tell the next session where to resume. If the task
+is already in progress, read it with `mimir get AUR-8 --col annotations`
+before continuing. [Record a question or decision](decisions.md) when the
+plan needs input.
 
-Use lifecycle and hold verbs when their claims become true. Do not save all
-status updates for session close. A task should be `in_progress` while an agent
-owns it, `under_review` while it awaits review, and `blocked` or `parked` as soon
-as work stops for those reasons.
+## Leave a handoff
 
-## Keep transient and durable context separate
+Record the smallest fact that changes what the next session does.
 
-- Use **annotations** for short, append-only facts on existing work.
-- Use a **Scratchpad** for temporary reasoning that needs to survive context
-  loss while it is still changing.
-- Use an **Artifact** for a frozen plan, specification, investigation, or
-  session summary.
-- Use a **Seed** for an uncommitted idea or a request owned by another board.
+```sh
+mimir annotate AUR-8 "Only expired links reproduce the redirect. Test with a link older than 30 minutes."
+mimir submit AUR-8
+```
 
-This separation keeps the agent's active context small without discarding the
-record needed by a future session.
-
-## Finish with proof
-
-Before completion, verify the work, transition the task, update non-derivable
-direction when it changed, and attach a concise session summary. The chat
-transcript is not the work-state record; Mimir is.
+Submit when the work is ready for review. If there’s more to investigate,
+leave the task in progress and save the open steps in a
+[Scratchpad](capturing-temporary-work.md). For a finished investigation,
+attach a [session summary](preserving-work-products.md#close-a-work-session)
+with the result and the checks you ran.
 
 ## Hand a whole task to another session
 
-The main session is the user conversation or workflow coordinating the work.
-A worker is a separate session entrusted with the whole task lifecycle,
-including any helper agents it uses. Helpers are not attached to the task.
-When the main agent works a task itself, a separate worker identity is absent.
+If a separate worker will manage a task through completion, reserve the
+task in the main session first. This example starts with a different
+`todo` task.
 
-Reserve with the main session, then identify the worker explicitly:
-
-```bash
-mimir queue AUR-8 --harness codex --session workflow-session
-mimir start AUR-8 --worker-harness claude --worker-session task-session
+```sh
+mimir queue AUR-9 --harness codex --session workflow-session
+mimir start AUR-9 --worker-harness claude --worker-session task-session
 ```
 
-Starting the task preserves the main session and an explicitly preassigned
-worker. Supply `--worker-session` to identify a handoff and `--worker-harness`
-when known; the harness can remain unknown. The CLI does not infer worker
-identity from the invoking shell. The worker manages task state
-through review and completion. Explicit reassignment through update retains
-previous identities in history.
+The main session remains the return point. Starting preserves a preassigned
+worker. Supply the worker session explicitly and include its harness when
+known. Leave helpers off the task.
 
-Park, block, cancellation, and settlement clear both identities and preserve
-them in history. Releasing a hold restores nothing; the next session sets
-its identity explicitly when it resumes the task.
+Reassignment keeps the previous identities in history. Parking, blocking,
+cancelling a reservation, or settling the task clears both identities.
+After releasing a hold, set the new session explicitly when resuming.

@@ -4,6 +4,8 @@ Mimir is a project board for you and your coding agents. Plan a change with
 Claude Code, pick it up in Codex, and review the decisions from your phone.
 When the chat ends, the next session can look up what you tried and why.
 
+[Documentation](docs/README.md) · [First project](docs/user/getting-started.md) · [Run a host](docs/guides/host.md)
+
 ## How a handoff works
 
 Imagine you’re working on Aurora, the iOS app in the
@@ -30,7 +32,7 @@ Suppose Codex proposes waiting until the next launch to retry the disk
 cache. That keeps the fix simple, but someone who frees up space would
 have to restart the app.
 
-If the choice can wait for review, Codex can record the options, explain
+If the choice can wait for review, Codex can [record the options](docs/user/decisions.md), explain
 its pick, and link the decision to two tasks, one for the fix and one for
 the tests. Work continues. If you overturn the decision and explain when
 to retry, **Mimir adds your answer to both tasks**. The next agent to open
@@ -47,7 +49,7 @@ When the answer has to come first, the agent can block the task and ask you.
   notes as they go, and keep a working plan in a
   [Scratchpad](docs/user/capturing-temporary-work.md). Freeze it as an
   [Artifact](docs/user/preserving-work-products.md) to preserve that version.
-- **Ship several tasks together.** A delivery groups tasks from one phase
+- **Ship several tasks together.** A [delivery](docs/user/deliveries.md) groups tasks from one phase
   for a single pull request. Accepted work stays staged on the branch.
   After the merge, `mimir land` marks all the staged tasks done together.
 
@@ -58,15 +60,15 @@ When the answer has to come first, the agent can block the task and ask you.
 In the [operator console](docs/user/using-the-console.md), **Needs you**
 collects questions, provisional decisions, and work waiting on you across
 projects. Install the console on your phone to get
-[notifications](docs/guides/host.md#turn-on-web-push-notifications)
+[notifications](docs/guides/host-integrations.md#turn-on-web-push-notifications)
 and answer questions away from your desk.
 
-With [Claude configured on the host](docs/guides/host.md#set-up-agent-runs),
+With [Claude configured on the host](docs/guides/host-agents.md#set-up-agent-runs),
 an agent can check a task against the code and flag missing details. Turn on
-the [daily brief](docs/guides/host.md#write-a-projects-daily-brief) for
+the [daily brief](docs/guides/host-agents.md#write-a-projects-daily-brief) for
 a project and you might learn that two features waiting in the backlog
 could share the same offline cache. Each observation cites its sources.
-With [T3 Code connected](docs/guides/host.md#connect-t3-code), you can
+With [T3 Code connected](docs/guides/host-integrations.md#connect-t3-code), you can
 edit a suggested prompt and start a thread from the brief.
 
 ## Try a handoff

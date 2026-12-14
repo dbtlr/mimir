@@ -1,0 +1,154 @@
+# Board and console reports
+
+[Output contract](../output-contract-reference.md) · [Documentation](../README.md)
+
+## Overview
+
+`mimir overview` reads the bound project or one named by `-s KEY`.
+It prints records in a terminal and JSON in a pipe. Use `-f records`,
+`-f json`, or `-f jsonl` to choose explicitly. JSONL writes the report
+as one object on one line.
+
+The report is one object. `in_flight` lists all active work. `next`,
+`awaiting`, and `active_scratchpads` show up to five rows each with the
+full count. Awaiting tasks include `awaiting_on`. Recent sessions are
+bounded and report only the number shown.
+
+`hygiene` counts untriaged Seeds, blocked tasks, and stale tasks, with
+short lists under `listings`. Parked Seeds have a count only.
+`direction` includes the project and up to five containers. Each entry
+shows the first paragraph up to 600 characters. Use `mimir get ID` to
+read the full text.
+
+This example omits some fields and rows.
+
+```json
+{
+  "active_scratchpads": {
+    "count": 1,
+    "scratchpads": [
+      {
+        "id": "123e4567-e89b-42d3-a456-426614174000",
+        "project": "MMR",
+        "title": "Console parity",
+        "linked_work": ["MMR-332"],
+        "state": "active",
+        "open_agenda": 2,
+        "updated_at": "2026-08-04T12:00:00.000Z"
+      }
+    ]
+  },
+  "awaiting": {
+    "count": 12,
+    "tasks": [{ "id": "MMR-9", "status": "awaiting", "awaiting_on": ["MMR-2", "MMR-3"] }]
+  },
+  "hygiene": { "blocked": 1, "parked_seeds": 1, "stale": 2, "untriaged": 3 },
+  "in_flight": {
+    "count": 2,
+    "tasks": [{ "id": "MMR-16", "status": "in_progress" }]
+  },
+  "next": { "count": 8, "tasks": [{ "id": "MMR-23", "status": "ready" }] },
+  "project": {
+    "distribution": { "ready": 8, "done": 5 },
+    "id": "MMR",
+    "status": "in_progress"
+  }
+}
+```
+
+The MCP `overview` tool returns the identical envelope; the Engine's `console.overview`
+returns the same report with camelCase fields and `Date` instants, except that
+its `direction` carries each narrative whole.
+
+## Project work
+
+The Engine's `console.projectWork` (by project key) and `console.nodeWork` (by
+node id) return the console work page for a project, or for an initiative or
+phase and its whole subtree. A task id is refused (`validation`); an unknown or
+archived id is `not_found`. Both **require `timeZone`**, the caller's IANA zone,
+and refuse a missing or unknown zone with `validation`: it decides where the
+`shipped` days begin and end (ADR 0029), and there is no fallback zone. The page
+has no CLI or MCP form yet. The field names below are the report's snake_case
+specification names; the Engine returns them in camelCase (`needsYou`,
+`goingCold`, `startedAt`, `submittedAt`) with `Date` instants.
+
+The envelope is one composite object. Rows are tasks (`needs_you` also holds delivery and decision rows), and no section is
+capped. A row appears in the first section that claims it: `now`, `needs_you`,
+`frontier`, `shipped`. `going_cold` is the one exception and repeats tasks the
+other sections show. Parked tasks have no row. Every task row is the lean node
+object `list`/`next` emit with the section's fields folded on, and carries
+`stale` (true once the task is past the stale threshold; a finished task is
+never stale, so it is always false on `shipped` rows).
+
+- `scope`: `{ kind, id, title }`, where `kind` is `project`, `initiative`, or `phase`.
+- `now`: queued, in-progress, and under-review tasks. Adds `started_at` (the latest queue, start, or reopen),
+  `submitted_at` (the latest submit for a task under review, otherwise `null`),
+  `latest_note` (`{ content, created_at }` or `null`), and `scratchpads`
+  (`[{ id, title }]`, the active Scratchpads anchored to the task). The agent
+  context (`harness`, `session`, optional `worker_harness`/`worker_session`, `branch`, `host`, `external_ref`) is on the
+  task object.
+- `needs_you`: rows of three kinds, told apart by `kind`. A `delivery` row is
+  a stopped delivery. A `decision` row is a provisional decision, with
+  `work_built_on_it`. A `task` row is a block owned by `you` or a todo task
+  whose grooming is `needs_answers`; a task under review is in `now`, not
+  here. A task row adds `reason` (`blocked` or `needs_answers`) and `question`
+  (the task's latest note for `needs_answers`, otherwise `null`). Rows come in
+  five ranks: stopped deliveries, decisions with work built on them, blocks,
+  questions, then the other decisions. Within a rank they run newest first,
+  then lowest sequence, then project.
+- `frontier`: todo, un-held tasks, plus the blocked-on-others list. `runnable`
+  and `next_to_unlock` hold groomed tasks that are ready or await only
+  prerequisites that are in progress, under review, staged, or ready.
+  - `runnable`: groomed, ready, and ranked, in `next` order. A groomed, ready
+    task with no rank has no row, as `next` omits it.
+  - `next_to_unlock`: `[{ prerequisite: { id, title, status }, tasks }]`, groomed
+    tasks grouped by the prerequisite they wait on. A task waiting on several
+    prerequisites appears under each.
+  - `to_groom`: every task whose grooming is `not_groomed` and that is ready
+    or awaiting, at any distance from startable, in rank order.
+  - Every `runnable`, `next_to_unlock`, and `to_groom` row adds `awaiting_on`,
+    the unsettled prerequisite ids (empty when ready).
+  - `waiting_on_others`: tasks blocked with a block owner of `others`, started or
+    not, oldest `updated_at` first (blocking clears rank). Adds `block_reason`
+    (the task's hold reason, also on the row as `hold_reason`).
+- `shipped`: tasks done or abandoned in the last seven calendar days, today
+  included, in the caller's zone; newest first. Adds `finished_at` and
+  `abandon_reason` (`null` for a done task).
+- `going_cold`: every stale task in scope, oldest `updated_at` first, including
+  tasks an earlier section shows; each row has `stale: true`.
+
+## Cross-project review
+
+The Engine's `console.review` returns the console's cross-project review across
+every active project (archived projects contribute nothing). It has no CLI or MCP
+form. `timeZone` is required, as on the work reads: it is the caller's IANA zone
+and places the `shipped` window. A missing or unknown zone is a `validation`
+refusal. Field names follow the work page's convention above.
+
+- `needs_you`: per project with any, the work page's `needs_you` rows (tasks,
+  stopped deliveries, and decisions), projects in urgency order (leading
+  reason, then newest, then key).
+- `needs_you_facts`: what the Needs you deck shows that the rows do not carry:
+  each shown delivery's title and phase, and each decision bundle's linked
+  tasks that are not abandoned.
+- `queue`: every needs-you member as `{ kind, id }`, `kind` one of `delivery`,
+  `decision`, or `task`, in the shared focus-queue order across projects.
+- `now`, `shipped`: the work page's `now` and `shipped` rows across every
+  active project. One set of section rules and row builders serves both, so a
+  project's rows here equal its work report's rows. Across projects, `now`
+  lists the latest move first (a review's `submitted_at`, otherwise its
+  `started_at`) and `shipped` lists the newest first. Every row adds `project`,
+  the project key.
+- `projects`: every active project, pinned first, then newest `last_activity_at`
+  first, then key. Each carries `key`, `name`, and counts: `needs_you`,
+  `in_flight` (status `queued`, `in_progress`, `under_review`, or `staged`, the
+  `now` rows), `live` (the `--status live` group: every status other than
+  `done` and `abandoned`, so parked work counts), `runnable` (the work page's
+  `frontier.runnable` rows: groomed, ready, and ranked), `triage`
+  (`untriaged` + `going_cold` + `findings`), `untriaged` (seeds whose
+  lifecycle is `new`, the `untriaged` lane), `going_cold` (tasks past the stale threshold), `findings`
+  (`doctor` findings the project owns), `to_groom` (the work page's
+  `frontier.to_groom` rows: ungroomed, un-held todo tasks that are ready or
+  awaiting), and `waiting_on_others` (the work page's
+  `frontier.waiting_on_others` rows: tasks blocked with an owner of `others`).
+  The review report counts these rather than listing them (MMR-763, MMR-753).

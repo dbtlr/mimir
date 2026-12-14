@@ -1,0 +1,88 @@
+# Choose checks for a change
+
+[Contributing](../../CONTRIBUTING.md) · [Documentation](../README.md)
+
+Start with `bun run verify`. Add the integration checks that exercise your
+change. [Development sandboxes](../guides/development-sandboxes.md)
+explains how the test stores stay isolated.
+
+## Release binaries and native tests
+
+Pull requests run the complete ordinary suite once in Linux CI. The Release
+matrix runs `bun run test:native` on macOS ARM64, Linux x64, and Linux ARM64.
+This subset covers native SQLite files and process races, installation receipts,
+filesystem permissions, Git subprocesses, process cleanup, and time-zone formatting.
+Tag and manually dispatched release runs keep the complete suite on each platform.
+Platform-specific failures outside the native subset can therefore surface at release time.
+
+After compilation, every Release matrix job tests its candidate binary before upload.
+The CLI creates isolated SQLite boards, reports its build version and installation
+protocol, and serves MCP calls over real subprocess stdio. The same fixture runs
+in `test:sandbox` with `dist/mimir`. To test another compiled candidate:
+
+```bash
+MIMIR_TEST_BINARY=dist/mimir-linux-x64 MIMIR_SANDBOX_LIFECYCLE_TEST=1 \
+  bun test packages/sandbox/src/mcp-binding.integration.test.ts
+```
+
+`MIMIR_TEST_BINARY` selects the file to copy into a disposable directory. A missing
+candidate fails the enabled fixture. The fixture expects a `MIMIR_TEST_BINARY`
+candidate to report the version in `packages/cli/package.json`, which the release
+workflow stamps before it builds, and the default `dist/mimir` to report the CLI's
+development version.
+
+## Host and browser changes
+
+For host and PWA changes, run the local integration gates:
+
+```bash
+bun run test:host      # dev browser and disposable SQLite container checks
+bun run test:pwa       # Chromium lane for every packages/host/e2e suite
+```
+
+CI runs `test:host`. It checks the development server and uses Docker
+for both SQLite and PostgreSQL image checks. It removes the temporary
+volume, containers, network, and image when it finishes.
+
+Run `bun run --cwd packages/host playwright install chromium` before your
+first browser check. `test:pwa` exercises updates, push notifications,
+server-function refusals, and desktop and phone layouts and workflows
+against a real host. CI and `verify` skip this suite. Before opening a PR,
+run `bun run test:pwa <file name>` for each affected file, or run the full
+suite in about four minutes.
+
+If you override `TMPDIR` for `verify` or `test:pwa`, use a short, owner-only
+directory outside any Git checkout. Some tests check writable ancestors
+or need to run outside Git. Chromium in the push suite cannot start if
+the path to its profile socket is too long.
+
+## Store migrations
+
+A new store migration also changes the host image checks, and `bun run verify`
+does not run them. `packages/host/scripts/container.integration.test.ts`
+asserts the latest migration's name, read from the migrations registry, in the
+SQLite and Postgres container logs. Run `bun run test:host` before pushing.
+
+The real-Postgres lane also pins every migration:
+`packages/core/src/store-postgres/postgres.integration.test.ts` expects the
+full list of applied migration names in order, so add each new migration to
+that list. The list stays when a migration closes: it is how the lane proves
+that every migration applied in order on real Postgres, so [rule 6 of Which tests to write](testing.md#which-tests-to-write) does not retire it. `bun run verify` does not run this lane either; run
+`bun run test:postgres` (needs Docker) before pushing, or CI's gate fails.
+A Postgres migration adds or replaces a CHECK constraint in one step, without
+the `NOT VALID` / `VALIDATE CONSTRAINT` split: the host migrates before it
+serves, so no request waits on the validating scan.
+
+A Postgres step-migration test in
+`packages/core/src/store-postgres/migrator.test.ts` is deleted once the release
+that carries its step has been applied to every Postgres store. Postgres runs
+only behind a host, so after that the step runs again only on an empty store,
+unless a store is restored from a backup older than the step. The from-empty
+upgrade test and the newest step's test always stay. SQLite step tests in
+`packages/core/src/store-sqlite/sqlite.test.ts` stay: SQLite is the default
+backend of every CLI install, and its table rebuilds can lose rows or ids.
+Retiring a Postgres step test gives up two proofs: that the step keeps and
+backfills the rows of an existing Postgres store, and that a constraint the
+step adds refuses a bad value on Postgres. The from-empty test proves that
+every step applies in order, not what each constraint refuses. No test upgrades a Postgres store that holds rows from before the newest
+step.

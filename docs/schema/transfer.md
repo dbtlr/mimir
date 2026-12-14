@@ -1,0 +1,73 @@
+# Transfer document
+
+[Schema reference](../schema-reference.md) · [Documentation](../README.md)
+
+A board export is one JSON document. It preserves record IDs, timestamps,
+and project counters across SQLite and PostgreSQL. Mimir recomputes
+derived values such as status and rollups. Host-only data stays on the
+host, including pairing requests, device tokens, integration secrets,
+push subscriptions, agent runs, and the morning brief schedule.
+
+See [local backup and restore](../guides/store-transfer.md) or
+[host backup and restore](../guides/host-maintenance.md#back-up-the-store)
+for commands.
+
+## Versions and defaults
+
+- `schema_version` identifies the [document format](../../packages/core/src/export.ts),
+  independently of the database schema. Export writes version 17. Import
+  accepts versions 1 through 17.
+- `exported_at` is the time of export. It changes on a new export.
+- Older versions can omit newer collections and counters. Import supplies
+  empty collections, zero counters, and null worker and delivery references
+  where the earlier format lacked them.
+- A terminal task imports without a hold. An omitted `option_details` on a
+  decision imports as null. Legacy upstream IDs with leading zeros normalize
+  to their canonical form.
+
+## Collections
+
+| Collection | Contents |
+| --- | --- |
+| `projects` | Active and archived projects, six counters per project, `pinned`, `briefed`, and `remote` |
+| `nodes` | Initiatives, phases, and tasks |
+| `edges` | Dependency edges |
+| `tags` | Project and node tags. Artifact tags travel with the Artifact. |
+| `annotations` | Notes on nodes |
+| `checklist_items` | Items ordered by project, task sequence, then item number |
+| `artifacts` | Frozen `content`, `source_scratch`, tags, and links |
+| `seeds` | Seeds with descriptions and history |
+| `decisions` | Decisions, linked task IDs, option details, and history |
+| `deliveries` | Deliveries with ordered history |
+| `delivery_findings` | Limitations and declined findings ordered by project, delivery sequence, then number |
+| `delivery_follow_ups` | Links ordered by project, delivery sequence, then row order |
+| `briefs` | Briefs with pieces and read marks ordered by project and brief sequence |
+| `scratchpads` | Full Scratchpads, including the `delivery` of a run journal |
+| `bodySections` | Project and node descriptions and direction, including whether direction is present |
+| `transitions` | Transition log and session handles |
+
+## Compatibility checks
+
+For documents that predate these fields, projects default to unpinned,
+briefs off, and no remote. Tasks default to `not_groomed`. A blocked task’s
+default owner depends on its upstream Seed. An open task with a hold
+reason but no hold fails validation.
+
+A brief needs a unique ID matching its project and sequence, an existing
+project, and a nonblank model. The page read, save, and optional read mark
+use canonical UTC instants. The page read cannot follow the save.
+A brief holds at most four pieces and uses the seven defined themes.
+Each piece has both action fields or neither. Empty briefs need a read
+mark. Import skips the writer’s length, prose ID, and citation checks.
+
+## Ordering and validation
+
+Sets such as tags and links have a canonical order, as do transitions.
+Export reads stored values even when a cross-field rule has been violated.
+Import validates the full document before committing any board records.
+Preview runs the transaction and rolls it back.
+
+Export pages artifact content in batches of up to 100 records and 8 MiB,
+always reading at least one artifact. Import stages bodies in a temporary
+table as it reads the stream. Both still keep other records in memory.
+A single large artifact can raise peak memory by its own size.

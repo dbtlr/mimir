@@ -1,8 +1,8 @@
 # Plan and run work
 
-Mimir separates structural facts from derived readings. You record the work,
-order, dependencies, lifecycle, and holds. Mimir calculates the queue and
-rollups.
+Use `mimir next` to find ready tasks in project order. Use `mimir get ID`
+to see what a task depends on, who is working on it, and why it may be
+on hold. Replace the Aurora IDs below with IDs from your project.
 
 ## Shape the hierarchy
 
@@ -16,8 +16,19 @@ project → initiative → phase → task
 - A **task** is a discrete outcome with a knowable done state.
 
 Tasks may sit directly under an initiative when a phase would add no useful
-meaning. There is no subtask level; use a local checklist or annotation for
-execution steps.
+meaning. Use a checklist for steps that share one outcome.
+
+## Track steps within a task
+
+```sh
+mimir item add AUR-8 "Try an expired link"
+mimir get AUR-8
+mimir item check AUR-8 1
+```
+
+Use the number returned by `item add`. To retire an open step, run
+`mimir item drop AUR-8 1 "Covered by the integration test"` instead of
+checking it. Both outcomes are final. Open items do not block completion.
 
 ## Order the ready queue
 
@@ -35,7 +46,18 @@ Rank belongs to tasks only and runs across the whole project, so `--before` and
 no rank. To run one phase after another, depend on it: `mimir depend AUR-12 --on
 AUR-11` holds every task under AUR-12 out of `next` until AUR-11 settles.
 
-This keeps one answer to “what is next?” without maintaining a separate queue.
+### Find a missing task
+
+Read `mimir get AUR-8` and check its status and delivery.
+
+- **Awaiting** means a dependency on the task or a parent has yet to settle.
+- **Blocked** or **parked** means a hold is in effect.
+- **Queued** means a session reserved the task. Started or finished work
+  also leaves the ready list.
+- For a [delivery member](deliveries.md), use `mimir next --delivery AUR-d1`.
+
+If the task looks ready, check `mimir bind` and retry `mimir next` without
+filters. For example, `--eq grooming:groomed` hides ungroomed tasks.
 
 ## Groom tasks
 
@@ -71,21 +93,27 @@ mimir undepend AUR-9 --on AUR-8
 ```
 
 An unsettled dependency makes a task `awaiting`. A task that other work awaits
-is `blocking`. These are derived readings, not editable labels.
+is `blocking`. Mimir calculates both from the dependency links.
 
-## Keep lifecycle true
+<a name="keep-lifecycle-true"></a>
+
+## Submit and finish a task
 
 ```sh
 mimir start AUR-8
 mimir submit AUR-8
-mimir return AUR-8 "integration coverage is missing"
+# After approval and merge:
 mimir done AUR-8
 ```
+
+If review finds a problem, run `mimir return AUR-8 "Missing integration coverage"`
+before marking it done. Make the change and submit again. For a group of
+tasks on one branch, [stage them in a delivery](deliveries.md).
 
 Use `abandon` when work is no longer worth completing. Use `reopen` only when a
 terminal decision was wrong, not when new follow-up work appears.
 
-Holds answer a different question:
+## Put work on hold
 
 ```sh
 mimir block AUR-8 --on others "waiting for vendor credentials"
@@ -106,15 +134,14 @@ waiting on a dependency stays the derived `awaiting` status.
 
 To change an owner, `unblock` the task and `block` it again; `block` refuses a
 task that already has a hold. `mimir get` shows a `block owner` line while a task
-is blocked, and `--eq block_owner:you` lists the blocks waiting on you. In the
-console, only blocks you own count under "for you". A stale block of either
+is blocked, and `--eq block_owner:you` lists the blocks waiting on you. Only blocks you own appear under **Needs you**. A stale block of either
 owner still shows as going cold, so an old external block nudges you to chase
 the other party.
 
 ## Record direction and context
 
-Use a project's or container's direction for sequencing judgment that cannot be
-derived from the tree:
+Use direction to explain why one goal comes first. Read the existing
+direction before updating it. `--direction` replaces the whole text.
 
 ```sh
 mimir update AUR --direction "Finish recovery before widening sign-in work."

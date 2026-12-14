@@ -1,0 +1,82 @@
+# Connect T3 Code and enable notifications
+
+[Run the Mimir host](host.md) · [All guides](README.md)
+
+These features work independently. If you enable both, use the same
+secret key. Keep it outside the database and back it up separately.
+
+## Connect T3 Code
+
+The host can connect to one T3 Code
+server and reach the T3 systems linked to it. The connection's access token is
+encrypted in the database with the key you keep separately.
+
+1. If you already use Web Push, reuse its key. Otherwise generate a key
+   and save it with your deployment secrets.
+
+   ```sh
+   openssl rand -base64 32
+   ```
+
+2. Set these variables on the host, then restart it:
+   - `MIMIR_T3_URL`: the T3 server's origin, such as
+     `https://asgard.tail1234.ts.net`. Use HTTPS, or HTTP on a loopback name.
+     It must be the origin T3 reports as its own address.
+   - `MIMIR_SECRET_KEY_FILE`, naming a mounted file that holds the key, or
+     `MIMIR_SECRET_KEY` with the key itself. Prefer the file: container
+     inspection shows environment values.
+   - `MIMIR_HOSTS`, to turn on the Host allowlist. An empty value is allowed.
+   - `MIMIR_URL`, as an HTTPS origin, unless you open the console only on
+     loopback. T3 returns the browser only to an HTTPS or loopback address.
+
+3. Open **Settings**, then **Connections** (`/settings/connections`), in the console. The **T3 Code** card shows the connection's
+   state. When a setting is wrong, the card names it.
+4. Select **Connect T3**. On T3's screen, approve the connection and pick full
+   access if threads that Mimir launches should run without approval prompts.
+   T3 returns you to `/settings/connections`, which reports the outcome.
+
+A connection lasts 30 days. When it expires, or T3 stops accepting it, the
+card says so: select **Reconnect T3** and approve again. Changing the secret
+key makes the saved connection unreadable, and the card asks you to connect
+again.
+
+## Turn on Web Push notifications
+
+The host can send a notification to each browser that subscribed to it when
+something needs you. A push carries the record's title and a short text, and
+opening it opens the record in the console. The host signs each push with a
+key that it stores in the store, encrypted under the secret key.
+
+Set these variables on the host, then restart it:
+
+- `MIMIR_PUSH_CONTACT`: a contact the push services can reach if your host
+  misbehaves. Use a `mailto:` URL with one address, such as
+  `mailto:you@example.net`, or an `https:` URL whose host is not this
+  machine: not `localhost` or a name under it, not an address in
+  `127.0.0.0/8`, and not `0.0.0.0` or `[::1]`.
+- `MIMIR_URL`, as an HTTPS origin. A notification opens this address. HTTP
+  is allowed only on a loopback name, for a development host.
+- `MIMIR_HOSTS`, to turn on the Host allowlist. An empty value is allowed.
+- `MIMIR_SECRET_KEY_FILE` or `MIMIR_SECRET_KEY`, as for
+  [T3 Code](#connect-t3-code). Both integrations use the same key.
+
+Then open the console in each browser and go to Settings › Notifications. Turn
+on subscribes that browser; Send test notification checks that it arrives. The
+page lists every subscribed browser. Each other browser can be tested or
+removed, and one subscribed under an old key can only be removed. On an
+iPhone or iPad, open the console from the Home Screen first. Open the console
+at the address `MIMIR_URL` names: the host refuses a subscription from any
+other.
+
+When a setting is missing or wrong, the host still starts. It logs one
+warning for each problem, naming the setting but never its value, and sends
+no notification until you fix the setting and restart.
+
+Changing the secret key makes the stored signing key unreadable. The host
+then sends nothing until you restore the old secret key. If the old value is
+lost, use Reset push key on the Notifications page. A reset replaces the
+signing key, so every device stops receiving notifications until its console is
+opened again, and each browser then subscribes again by itself. A browser that
+does not report its subscription's key, and that turned notifications on
+before the console stored that key, can stay Off after its console is
+reopened; tap Turn on there.

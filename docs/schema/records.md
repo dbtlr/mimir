@@ -1,0 +1,111 @@
+# Artifacts, Seeds, Scratchpads, tags, and briefs
+
+[Schema reference](../schema-reference.md) · [Documentation](../README.md)
+
+## `artifact` and `artifact_link`
+
+A frozen markdown document — not diffed or edited in place, only ever added to. **Anchored to exactly one project** (required); **linked to 0..N nodes** through `artifact_link` (optional context) ([ADR 0004](../decisions/0004-artifact-model-project-anchored-flexibly-linked.md)). No `type` classification enum and no `consolidated_at`: `spec`/`plan`/`session_log` and consolidation state are **tags** ([ADR 0002](../decisions/0002-general-purpose-primitives-not-baked-in-semantics.md)/0004). Correct a bad artifact by attaching a new one.
+
+| Column           | Type | Null     | Allowed / default                                                    |
+| ---------------- | ---- | -------- | -------------------------------------------------------------------- |
+| `id`             | text | primary  | `KEY-aN`                                                             |
+| `project_key`    | text | required | foreign key to `project.key`                                         |
+| `seq`            | int  | required | per-project artifact sequence; `(project_key, seq)` is unique        |
+| `title`          | text | required | display title                                                        |
+| `summary`        | text | optional | ≤256-char lede, newlines collapsed                                   |
+| `content`        | text | required | the frozen markdown, stored without a trailing newline               |
+| `source_scratch` | text | optional | canonical Scratchpad UUID; freeze provenance. No foreign key         |
+| `delivery`       | text | optional | the `KEY-dN` a frozen run journal names; set at freeze, never after. No foreign key |
+| `created_at`     | text | required | ISO-8601 UTC                                                         |
+| `updated_at`     | text | required | ISO-8601 UTC; metadata mutations only                                |
+
+`artifact_link` holds `(artifact_id, node_id)`, both foreign keys, primary key over the pair, with an index on `node_id` for a node's artifacts. A link names a node in the artifact's own project; the write path enforces the **project-consistency rule** before any write.
+
+`summary` is the artifact's optional lede — the same field a node carries, with the same 256-character cap and the same core normalization (newlines collapse to spaces, a blank stores as null). With `title` it makes the artifact's two mutable fields; `content` stays frozen. `updated_at` tracks **metadata** mutations only (retitle, re-lede, tag/untag): it is the CAS drift guard those writes co-stamp, exactly like the node, project, and seed write paths. Like every entity, artifacts **carry no tag notes** (ADR 0005 Refinement).
+
+## `seed` and `seed_history`
+
+The grooming-queue record ([ADR 0020](../decisions/0020-seeds-grooming-queue-entity.md)/[0021](../decisions/0021-seed-lede-derived-and-capture-grammar.md)): project-anchored, its own `KEY-sN` id, **not** a node. A seed's lifecycle is triage progress, and both `kind` and `lifecycle` are **required closed columns**, not tags (the feature interprets them, so [ADR 0005](../decisions/0005-grouping-axis-is-tags.md) does not apply).
+
+| Column        | Type      | Null     | Allowed / default                                                         |
+| ------------- | --------- | -------- | ------------------------------------------------------------------------- |
+| `id`          | text      | primary  | `KEY-sN`                                                                  |
+| `project_key` | text      | required | foreign key to `project.key`; the anchoring project                       |
+| `seq`         | integer   | required | per-project seed sequence; `(project_key, seq)` is unique                 |
+| `title`       | text      | required | display title                                                             |
+| `kind`        | text      | required | `idea` \| `bug` \| `feature`                                              |
+| `lifecycle`   | text      | required | `new` \| `parked` \| `promoted` \| `resolved` \| `rejected`; starts `new` |
+| `requester`   | text      | optional | `KEY` of a requesting project. No foreign key                             |
+| `description` | text      | optional | the prose body (the lede is derived from it, ADR 0021)               |
+| `spawned`     | text list | required | `KEY-seq` work nodes germinated from this seed; default empty             |
+| `created_at`  | text      | required | ISO-8601 UTC                                                              |
+| `updated_at`  | text      | required | ISO-8601 UTC, every write                                                 |
+
+`seed_history` holds a seed's lifecycle transitions: `id` (append order), `seed_id` (foreign key), `kind` (the transition vocabulary), `from_value`, `to_value`, `reason`, and `at`. Seed transitions are **not** in `transition_log`: that feed is keyed to nodes and projects (ADR 0015).
+
+**Lifecycle machine:** `new → parked | promoted | resolved | rejected`, `parked → new | promoted | resolved | rejected`, and `promoted → resolved | rejected`. `parked` is a seed set aside on purpose: it is not untriaged, and `unpark` returns it to `new`. `resolved`/`rejected` are terminal (a terminal seed is frozen — `patch`/`transition` refuse it); the terminal states are set only by explicit triager verbs, never derived from spawned work. `promote`/germinate moves a `new` or `parked` seed to `promoted` and appends the spawned node to `spawned` in one transaction. A park's reason is optional, so a `seed_history` reason may be null.
+
+The task-side `upstream` column (see the node table) is the requester-side pointer at a seed — reference-only in v1, resolved by the read seam.
+
+`seed_history` is indexed on `(seed_id, id)`.
+
+## `scratchpad`
+
+A Scratchpad is temporary, project-anchored state for one unsettled work episode ([ADR 0027](../decisions/0027-scratchpads-are-temporary-episode-state.md)). Its id is a canonical lowercase UUID v4 generated by the runtime. The storage seam accepts exact UUIDs only; any human-facing prefix convenience belongs above it.
+
+| Column        | Type      | Null     | Allowed / default                                        |
+| ------------- | --------- | -------- | -------------------------------------------------------- |
+| `id`          | text      | primary  | UUID v4                                                  |
+| `project_key` | text      | required | foreign key to `project.key`, the one required home      |
+| `title`       | text      | required | display title                                            |
+| `anchors`     | text list | required | same-project linked-work ids; default empty. No foreign key |
+| `delivery`    | text      | optional | the `KEY-dN` this pad is the run journal of; at most one live pad per delivery. No foreign key |
+| `journal`     | JSON      | required | the Journal entries, an array                            |
+| `agenda`      | JSON      | required | the Agenda items, an array                               |
+| `freezing_at` | text      | optional | set while the idempotent freeze protocol runs            |
+| `created_at`  | text      | required | canonical ISO-8601 UTC milliseconds                      |
+| `updated_at`  | text      | required | canonical ISO-8601 UTC milliseconds                      |
+
+`created_at <= updated_at` is the only relational timestamp invariant. Journal timestamps use the same canonical representation, but their numbering — not wall-clock order — is authoritative; they need not be monotonic or equal `updated_at`. A row with `freezing_at` set remains readable so the service can recover an interrupted freeze.
+
+The service validates supplied anchors on create and metadata update, and before freeze stages a pad. Anchors must name existing work nodes in the same project. Because `anchors` is a list column with no foreign key, the database does not enforce this, and `mimir doctor` checks anchors. A staged pad with invalid anchors can clear or replace them only when no source Artifact exists. This guarded update clears `freezing_at` and advances `updated_at`. Other staged pads remain locked for freeze retry.
+
+`journal` and `agenda` are JSON arrays. Their local number spaces are independent, start at 1, and remain contiguous and monotonic:
+
+```json
+{
+  "journal": [{ "number": 1, "at": "2026-08-01T20:44:00.000Z", "content": "Freeform checkpoint prose." }],
+  "agenda": [
+    { "number": 1, "state": "open", "content": "Open question", "reason": null },
+    { "number": 2, "state": "done", "content": "Settled question", "reason": null },
+    { "number": 3, "state": "superseded", "content": "Superseded question", "reason": "replaced by agenda 7" }
+  ]
+}
+```
+
+Journal entries are append-only free Markdown. Agenda supports only add (`open`), complete (`done`), and supersede with a required reason (`superseded`). Reopening or deleting an item is not a transition; a revived concern gets a new number referencing the old item. The Agenda states are the closed vocabulary `open | done | superseded`.
+
+## `tag`
+
+The whole grouping axis and classification layer ([ADR 0005](../decisions/0005-grouping-axis-is-tags.md)/[0002](../decisions/0002-general-purpose-primitives-not-baked-in-semantics.md)) is one table of opaque strings on any project, node, or artifact — `workspace:*` on projects, `release:*` on tasks, `spec`/`consolidated` classification, all uniform. Seeds do **not** carry tags: their classification (`kind`) and triage state (`lifecycle`) are intrinsic closed columns. The core does set-membership filtering composed with structural scope (`project = X AND has(tag)`) and **never parses** the string. A tag never holds a comma, because the `in` filter splits its value on commas: every write refuses one, and import refuses a transfer document that holds one.
+
+A row is `(entity_type, entity_id, tag)` with the whole triple as the primary key. `entity_type` is `project`, `node`, or `artifact`, and `entity_id` is a project key or an artifact or node id. `entity_id` has no foreign key, because it points into three tables.
+
+The store keeps **only the string**: there is **no per-tag note and no per-tag timestamp**. **A tag application carries no note on any entity** ([ADR 0005](../decisions/0005-grouping-axis-is-tags.md) Refinement): membership is the whole signal, and note-intent routes to annotations (one-off rationale) or a tagged artifact (shared grouping metadata). The read path synthesizes a tag's `created_at` from the owning entity's own `created_at`. Removing a tag is a plain, unlogged delete (`untag`).
+
+## `brief`
+
+One daily brief about one project ([ADR 0048](../decisions/0048-the-daily-brief.md)). Project-anchored like a seed, its own `KEY-bN` id, **not** a node and not an artifact. Every brief is kept; a project's latest brief is its highest `seq`.
+
+| Column         | Type    | Null     | Allowed / default                                                                                   |
+| -------------- | ------- | -------- | --------------------------------------------------------------------------------------------------- |
+| `id`           | text    | primary  | `KEY-bN`                                                                                            |
+| `project_key`  | text    | required | foreign key to `project.key`                                                                        |
+| `seq`          | integer | required | per-project brief sequence; `(project_key, seq)` is unique                                          |
+| `model`        | text    | required | the writer's model name, nonblank, supplied by the host                                             |
+| `page_read_at` | text    | required | ISO-8601 UTC; when the brief's packed page was read                                                 |
+| `saved_at`     | text    | required | ISO-8601 UTC; when the brief was saved                                                              |
+| `read_at`      | text    | optional | ISO-8601 UTC; the read mark, set once and never cleared; set at save for a brief with no pieces     |
+| `pieces`       | text    | required | JSON array (`jsonb` on Postgres) of 0 to 4 pieces in the writer's order, written once with the row |
+
+A piece is the contract's `briefPieceSchema`: `theme`, `title`, `brief`, `related_records`, `action_statement`, and `action_prompt`. `read_at` is the only column that changes after the row is written. Saving refuses an archived project first, then a project whose `briefed` switch is off, both inside the write, and then one validation refusal that lists every failure: a blank `model`, a `page_read_at` that is not a canonical instant or is after the save, and each check the brief fails.

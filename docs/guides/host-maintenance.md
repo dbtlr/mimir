@@ -1,0 +1,154 @@
+# Maintain a Mimir host
+
+[Run the Mimir host](host.md) · [All guides](README.md)
+
+Run the Compose commands from the repository root. For PostgreSQL, include
+`-f deploy/compose.postgres.yaml` after `-f deploy/compose.yaml`.
+For SQLite, use only `-f deploy/compose.yaml`, including during upgrades.
+
+## Diagnose a host problem
+
+`GET /health` returns `status`, `version`, `minClient`, and the supported `schema`
+without a token or a store query. The host answers no request until its store has opened
+and migrated, so a 200 means the store was usable at boot. It does not prove
+that the store is reachable now. The image's Docker health check probes
+`/health` over loopback every 10 seconds. `docker compose -f deploy/compose.yaml ps` shows the
+result.
+
+A configuration or store failure at boot exits the host process. With
+`restart: unless-stopped`, Docker restarts the container repeatedly and
+`up --wait` fails. `docker compose -f deploy/compose.yaml logs mimir` names the cause:
+
+```text
+host: startup refused: MIMIR_PORT must be an integer from 1 to 65535
+```
+
+| Check | What it tells you |
+| --- | --- |
+| `mimir doctor` on a paired client | Whether the client configuration, credentials, host version, and connection work |
+| `mimir projects` on that client | Whether the host can read the board now |
+| `mimir-host doctor` inside the container | Whether stored records have problems |
+
+Read the findings even if doctor exits successfully. For HTTP failures,
+see [Engine errors](host-protocol.md#read-an-error-from-the-engine-endpoint).
+
+## Administer the host with mimir-host
+
+The image carries `mimir-host`, the operator CLI. Run it inside the
+container:
+
+```sh
+docker compose -f deploy/compose.yaml exec mimir mimir-host <command>
+```
+
+It reads the host's configuration and opens the host's store. It never
+creates or migrates the store, because the host migrates it on boot. A missing
+store, or a schema other than the image's, is refused and left unchanged.
+
+| Command | Effect |
+| --- | --- |
+| `pending` | Lists the live pairing requests: device, age, and expiry. |
+| `approve <code>` | Approves the request whose device shows `<code>`. Notes when the device's current token will be replaced. |
+| `deny <code>` | Denies the request, or withdraws an approval the device has not collected. |
+| `unpair <device>` | Revokes the device's token, keeps its row, and discards its requests. |
+| `tokens [--all]` | Lists user, device, created, last used, and revoked. `--all` adds revoked tokens. |
+| `doctor [-s KEY]` | Reports the record-health findings that the console shows. Exits 0 after a scan. |
+| `brief run <KEY>` | Writes the project's daily brief now as a brief run, waits for it, and prints what it saved. Exits 1 with the reason when it saves nothing. See [Write a project's daily brief](host-agents.md#write-a-projects-daily-brief). |
+| `store export <file\|->` | Writes the transfer document. Refuses to overwrite a file. |
+| `store import <file\|-> [--apply] [--resume]` | Reads a transfer document. A preview unless `--apply`. |
+
+Codes are stored hashed, so `pending` cannot show them: read the code from the
+device. Listings print a table on a terminal and JSON when piped, and `-f`
+picks a format. `docker compose exec` gives the command a terminal, so pass
+`-T` or `-f json` when you pipe its output. `mimir-host` has no `store upgrade`.
+
+## Back up the store
+
+Export the store from the host with `mimir-host`, on either backend. `-T`
+keeps the transfer document's bytes off a terminal. The shell creates the
+output file before the export runs, so write to a partial file and give it a
+new name only when the export succeeds. Choose an unused filename for each backup.
+
+```sh
+docker compose -f deploy/compose.yaml exec -T mimir mimir-host store export - > board.json.partial \
+  && mv board.json.partial "board-$(date +%Y%m%d-%H%M%S).json"
+```
+
+The export is one backend-neutral document with ids, sequences, and
+timestamps intact. It excludes [host-only data](../schema/transfer.md), so pair devices again with a
+new host. To restore it, start a host on an empty store, preview the import,
+and then apply it:
+
+```sh
+docker compose -f deploy/compose.yaml exec -T mimir mimir-host store import - < board-20261020-120000.json
+docker compose -f deploy/compose.yaml exec -T mimir mimir-host store import - --apply < board-20261020-120000.json
+```
+
+### Back up a SQLite volume
+
+A volume archive includes device tokens and other host data. Protect it
+accordingly. Stop the host before copying the database. Use a fresh
+archive name. These commands assume the default `mimir_data` volume.
+
+```sh
+docker compose -f deploy/compose.yaml stop mimir
+docker run --rm -v mimir_data:/data:ro -v "$PWD":/backup alpine tar -czf /backup/mimir-data.tgz -C /data .
+docker compose -f deploy/compose.yaml start mimir
+```
+
+To restore, use a new, empty volume. The example refuses to extract over
+existing files. Keep the previous volume until you verify the restored board.
+
+```sh
+docker volume create mimir_restore
+docker run --rm -v mimir_restore:/data -v "$PWD":/backup:ro alpine \
+  sh -c 'test -z "$(ls -A /data)" && tar -xzf /backup/mimir-data.tgz -C /data && chown -R 1000:1000 /data'
+```
+
+After extraction succeeds, stop the old SQLite host. In the top-level
+`volumes` section of your Compose file, point `data` to the restored volume.
+
+```yaml
+volumes:
+  data:
+    external: true
+    name: mimir_restore
+```
+
+Run `docker compose -f deploy/compose.yaml up -d --wait`. Check a known
+task and its history. To roll back, stop the host, restore the previous
+volume definition, and run the same Compose command.
+
+## Upgrade the host and its paired CLIs
+
+Each version tag matches a CLI release. `next` follows the newest
+prerelease, and `latest` follows the newest official release. For a
+deployment, pin a version in `deploy/.env`, which Compose reads and Git
+ignores:
+
+```sh
+MIMIR_VERSION=0.26.0
+```
+
+To pin the exact build, append its digest:
+`MIMIR_VERSION=0.26.0@sha256:<digest>`.
+
+Paired CLIs reach the board through the host, so the host and its CLIs need an
+order. To upgrade, update the host first:
+
+1. [Back up the board](#back-up-the-store). Set the new `MIMIR_VERSION`, then pull and restart. This example uses PostgreSQL. For SQLite omit the second `-f` argument.
+
+   ```sh
+   docker compose -f deploy/compose.yaml -f deploy/compose.postgres.yaml pull mimir
+   docker compose -f deploy/compose.yaml -f deploy/compose.postgres.yaml up -d --wait
+   ```
+
+   The host applies the release's migrations before it serves. Its log lists
+   each one.
+
+2. Update every CLI paired with the host with `mimir self-update`.
+
+A CLI outside the host's version window is refused until you update it
+([ADR 0038](../decisions/0038-device-pairing-and-the-version-window.md)).
+The host migrates its own store at startup. The host never downgrades. An image older than the schema refuses startup and asks you
+to update the image.

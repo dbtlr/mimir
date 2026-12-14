@@ -336,7 +336,7 @@ artifacts already use (`--eq project:KEY`) had no node equivalent. A scoped
   new shape.** A structural bump alone (regenerated rules + marker) would leave
   every pre-existing document missing a now-required field — invisible to the
   scoped query the field exists to serve. So the `2 → 3` converge runs a data
-  migration ([`vault/backfill.ts`](../../packages/bin/src/vault/backfill.ts)):
+  migration ([`vault/backfill.ts`](https://github.com/dbtlr/mimir/blob/a62cb44dc92aab466dbe2ae60f8b39798718a147/packages/bin/src/vault/backfill.ts)):
   it finds documents `--missing project` and writes each one's value. The
   migration runs **first** — a throw-prone Norn side-effect under the still-current
   rules — and only once it succeeds are the regenerated rules and the bumped

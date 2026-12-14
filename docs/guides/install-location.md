@@ -77,6 +77,8 @@ the receipt records those roots, and Loom's installer then upgrades it with them
 kept. Reinstalling such a machine from scratch binds the `$HOME` defaults
 instead, and the existing board stays where it is.
 
+<a name="upgrade-an-installation-without-a-receipt"></a>
+
 ## Upgrade an earlier installation
 
 An installation made by the earlier installer (0.25.0 and before) keeps its
