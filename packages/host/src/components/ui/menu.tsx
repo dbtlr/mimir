@@ -12,6 +12,7 @@ import {
 import type { ComponentProps, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 
 import { mergeClassName } from './class-name';
+import { useKeptHandoff } from './final-focus';
 import { LIST_DIVIDER_CLASS } from './separator';
 
 /*
@@ -49,13 +50,18 @@ export function MenuContent({
   className,
   align = 'end',
   sideOffset = 4,
+  finalFocus: given,
+  ref: givenRef,
   ...props
 }: ComponentProps<typeof SdkMenuContent>) {
+  const { finalFocus, ref } = useKeptHandoff(given, givenRef);
   return (
     <SdkMenuContent
       align={align}
       sideOffset={sideOffset}
       className={mergeClassName(PANEL_CLASS, FIT_CLASS, className)}
+      finalFocus={finalFocus}
+      ref={ref}
       {...props}
     />
   );

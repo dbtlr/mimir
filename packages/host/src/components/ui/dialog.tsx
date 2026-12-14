@@ -8,6 +8,7 @@ import type { ComponentProps } from 'react';
 
 import { cn } from '../../lib/cn';
 import { mergeClassName } from './class-name';
+import { useKeptHandoff } from './final-focus';
 
 /*
  * The Dialog primitive (ADR 0046): UI SDK's dialog behavior (focus trap,
@@ -46,12 +47,17 @@ const SIZE_CLASS = {
 export function DialogContent({
   className,
   size = 'default',
+  finalFocus: given,
+  ref: givenRef,
   ...props
 }: ComponentProps<typeof SdkDialogContent> & { size?: keyof typeof SIZE_CLASS }) {
+  const { finalFocus, ref } = useKeptHandoff(given, givenRef);
   return (
     <SdkDialogContent
       className={mergeClassName(OVERLAY_PANEL_CLASS, SIZE_CLASS[size], className)}
       data-size={size}
+      finalFocus={finalFocus}
+      ref={ref}
       {...props}
     />
   );

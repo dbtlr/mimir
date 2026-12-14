@@ -367,7 +367,8 @@ function PreviewContent({
 }) {
   const { action } = preview;
 
-  // The title takes focus on a touch's open too, where UI SDK would focus the drawer itself.
+  // The title takes focus on every open, a touch's included. UI SDK before 0.1.0-beta.18
+  // focused the drawer itself on a touch's open; this effect does not rely on either.
   useEffect(() => {
     if (open) {
       title.current?.focus({ preventScroll: true });
