@@ -157,6 +157,33 @@ test.describe('by touch', () => {
     await layersGone(page);
     expect(await sideways(page)).toBe(0);
   });
+
+  test('a host that goes away holds a review’s actions under the Offline notice, and gives them back', async ({
+    page,
+    pwaFixture: fixture,
+  }) => {
+    const { review } = await seedProject(fixture, 'PHO', 'Phone offline');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.setViewportSize({ height: 844, width: 390 });
+    await page.goto(`${fixture.origin}${recordPath(review)}`);
+    const approve = page.getByRole('main').getByRole('button', { name: 'Approve' });
+    const offline = page.getByRole('status').filter({ hasText: 'Offline' });
+    await expect(approve).toBeEnabled();
+
+    // The console finds the host gone on its own, within its health check's interval.
+    fixture.setHostOnline(false);
+    try {
+      await expect(offline).toBeVisible({ timeout: 30_000 });
+      await expect(approve).toBeDisabled();
+      expect(await sideways(page)).toBe(0);
+      await shot(page, SHOTS, 'phone-host-away-390-light');
+    } finally {
+      fixture.setHostOnline(true);
+    }
+    await expect(offline).toHaveCount(0, { timeout: 30_000 });
+    await approve.tap();
+    await expect.poll(() => fixture.status(review)).toBe('done');
+  });
 });
 
 test('the sidebar begins at 1024, and the table, its inspector and the three review outcomes at 768', async ({
