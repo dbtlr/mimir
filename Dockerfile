@@ -16,7 +16,7 @@ RUN bun build packages/host/src/admin/main.ts --target bun --outfile /app/script
 # names in its optionalDependencies, fetched from the npm registry
 # (https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk-linux-<arch>). The version is the
 # SDK's own pin in packages/host/package.json, and each checksum is the binary's SHA-256 from that
-# SDK version's manifest.json ("claudeCodeVersion": "2.1.346"). An SDK update changes all three
+# SDK version's manifest.json (Claude Code "version": "2.1.346"). An SDK update changes all three
 # together; a checksum that does not match the fetched binary fails the build. Fetching runs
 # natively, so only the checksum names the arch.
 FROM --platform=$BUILDPLATFORM oven/bun:1.4.5 AS claude-code

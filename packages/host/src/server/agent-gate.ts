@@ -91,11 +91,12 @@ const CONTROL_CHARACTER = /\p{Cc}/u;
 
 /**
  * Why a path or pattern is not in the one spelling the tools act on, or
- * undefined when it is. Claude Code (2.1.318, its path expansion) trims a Glob
- * or Grep path and NFC-normalizes it after this hook decides, so the gate
- * would resolve `escape-dir ` (a real directory) while the tool searched the
- * symlink `escape-dir`. Read's file_path arrives already expanded. Requiring
- * the canonical spelling makes the gate and the tool name the same file.
+ * undefined when it is. Claude Code (2.1.318 and 2.1.346, its path expansion)
+ * trims a Glob or Grep path after this hook decides, so the gate would resolve
+ * `escape-dir ` (a real directory) while the tool searched the symlink
+ * `escape-dir`. Read's file_path arrives already expanded. NFC is required too,
+ * so every path has one spelling. Requiring the canonical spelling makes the
+ * gate and the tool name the same file.
  */
 function notCanonical(value: string): string | undefined {
   if (CONTROL_CHARACTER.test(value)) {

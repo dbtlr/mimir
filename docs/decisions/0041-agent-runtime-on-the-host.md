@@ -775,10 +775,12 @@ run on a sandbox host. Every guarantee held. The re-test did not cover arm64.
 - The read tools' and the subagent tool's input keys are unchanged from
   0.3.318, and the subagent tool still reaches the gate as `Agent` while the
   init message lists `Task`.
-- The CLI still trims a Grep or Glob path after the gate decides. An
-  NFC-normalized respelling was not reproduced, on 2.1.346 or on 2.1.318, with
-  a decomposed path beside a composed symlink, so the gate's one-spelling rule
-  stays as written.
+- The CLI still trims a Grep or Glob path after the gate decides. The NFC
+  normalization the MMR-632 refinement describes did not reproduce, on 2.1.346
+  or on 2.1.318, with a decomposed path beside a composed symlink; only the
+  trim is observed. The one-spelling rule keeps requiring NFC, as part of
+  having one spelling for every path rather than as a guard against an
+  observed CLI respelling.
 - A planted `managed-mcp.json` makes the CLI refuse to start under
   `strictMcpConfig`; the runner refuses the run before that, as for the other
   managed-settings paths.
