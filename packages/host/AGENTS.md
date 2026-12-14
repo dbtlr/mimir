@@ -68,9 +68,8 @@ so wrapping, size, hit-area, and focus-after-unmount claims are proved in
 - The suites share that host's board. A test that changes what every page
   reads, such as the Needs you list or the project list, puts it back before
   it ends, in a `finally`. The full run is the check for a leak.
-- The full run takes about 17 minutes. Pass the files a change can move
-  (`bun run test:pwa task-workspace`), or run the whole lane in the background
-  and wait for it.
+- The full run takes about three minutes. `bun run test:pwa task-workspace`
+  runs one file.
 - `e2e/helpers.ts` holds what the suites share. The fixture host cannot fail a
   write or run an agent on request, so `dropWrites` drops the page's next
   writes and `serveRunningAgent` answers the page's agent read with a live

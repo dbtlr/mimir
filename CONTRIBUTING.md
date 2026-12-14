@@ -82,8 +82,13 @@ ports, then removes its containers, network, volume, and image. `test:pwa` runs 
 `packages/host/e2e` browser suites against a real host: the PWA update lifecycle, push notifications, server-function
 refusals, and the console's desktop and phone layouts and workflows. It is a manual
 browser lane outside `verify`, and CI does not run it, so run every e2e file a
-change could move before the PR (`bun run test:pwa <file name>`); the whole lane takes about 17 minutes. Browser checks need Chromium:
+change could move before the PR (`bun run test:pwa <file name>`); the whole lane takes about three minutes. Browser checks need Chromium:
 `bun run --cwd packages/host playwright install chromium`.
+
+If you override `TMPDIR` for `verify` or `test:pwa`, point it at a short, owner-only
+directory outside any Git checkout. Some tests check a directory's writable
+ancestors or need a directory outside Git, and full Chromium, which the push
+suite launches, cannot start when the path to its profile socket is too long.
 
 A new store migration also changes the host image checks, and `bun run verify`
 does not run them. `packages/host/scripts/container.integration.test.ts`

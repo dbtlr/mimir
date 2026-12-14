@@ -125,7 +125,7 @@ test('a phase’s See all carries the phase into its list and into New task, whe
   await shot(page, SHOTS, 'see-all-new-task-1440-text-32');
 });
 
-test('changing project from a narrowed Tasks list keeps Tasks and drops the narrowing, and Back restores it', async ({
+test('changing project from a narrowed Tasks list keeps Tasks and drops the narrowing, Back restores it, and Details lands on Work', async ({
   page,
   pwaFixture: fixture,
 }) => {
@@ -155,6 +155,18 @@ test('changing project from a narrowed Tasks list keeps Tasks and drops the narr
   await expect(page).toHaveURL(`${fixture.origin}${narrowed}`);
   await expect(search).toHaveValue('carousel');
   await expect.poll(() => rowKeys(list)).toStrictEqual([carousel]);
+
+  // Details is a tab of the project's own page, with no route to keep: the change lands on Work.
+  await sidebar.getByRole('link', { name: /^Details/ }).click();
+  await expect(page).toHaveURL(`${fixture.origin}/p/DWF?tab=details`);
+  await sidebar.getByRole('button', { name: /^DWF/ }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('option', { name: /^DWG/ }).click();
+  await expect(page).toHaveURL(`${fixture.origin}/p/DWG`);
+  await expect(sidebar.getByRole('link', { name: /^Work/ })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
 });
 
 test('a running task that needs an answer shows once on Work, on its Needs you card, and is Now’s again once answered', async ({
