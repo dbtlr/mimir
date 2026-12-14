@@ -98,6 +98,21 @@ const PHONE_HEADING_STEPS = cn(
 );
 
 /**
+ * A preview's description in place of the ladder (DESIGN.md, Preview panel,
+ * Description headings; MMR-943): past its first block the text is 14 / 23
+ * `ink`, so a lead's opening paragraph alone keeps 16 / 25, and every heading
+ * level is that text at 600 with 20 above, the first heading included, so
+ * none rivals the preview's 17 / 600 title. A heading sits on the block it heads.
+ */
+const PREVIEW_DESCRIPTION_PROSE = cn(
+  '[&>:not(:first-child)]:text-body [&>:not(:first-child)]:text-ink',
+  '[&_:is(h3,h4,h5,h6)]:text-body [&_:is(h3,h4,h5,h6)]:font-semibold [&_:is(h3,h4,h5,h6)]:text-ink',
+  '[&_:is(h3,h4,h5,h6)]:tracking-normal [&_:is(h3,h4,h5,h6)]:normal-case',
+  '[&_:is(h3,h4,h5,h6)]:mt-5 [&_:is(h3,h4,h5,h6)]:mb-1 [&_:is(h3,h4,h5,h6)+*]:mt-0',
+  '[&>:first-child:not(:is(h3,h4,h5,h6))]:mt-0 [&>:last-child]:mb-0',
+);
+
+/**
  * GFM task-list boxes are read-only, and a browser greys a native disabled
  * checkbox past what `accent-color` or `opacity` can undo, so they are drawn
  * here: a hollow ink-dim box, filled with the action token (and its tick) when
@@ -486,6 +501,10 @@ function contentBottom(el: HTMLElement): number {
  *
  * `phoneHeadingSteps` sets the headings in PHONE_HEADING_STEPS below 768, for
  * the artifact page's reader; every other body keeps the ladder at every width.
+ *
+ * `previewDescription` sets a description as the preview panel and the desktop
+ * inspectors show it (PREVIEW_DESCRIPTION_PROSE), with no ladder; the record
+ * pages keep the ladder.
  */
 export function MarkdownBody({
   children,
@@ -494,6 +513,7 @@ export function MarkdownBody({
   breaks = false,
   images = false,
   phoneHeadingSteps = false,
+  previewDescription = false,
   clamp,
   onClampMeasure,
 }: {
@@ -503,6 +523,7 @@ export function MarkdownBody({
   breaks?: boolean;
   images?: boolean;
   phoneHeadingSteps?: boolean;
+  previewDescription?: boolean;
   clamp?: MarkdownClamp;
   onClampMeasure?: (measure: ClampMeasure) => void;
 }) {
@@ -553,7 +574,7 @@ export function MarkdownBody({
       data-overflowing={clamp !== undefined && overflowing ? 'true' : undefined}
       className={cn(
         'prose prose-sm dark:prose-invert',
-        HEADING_PROSE,
+        previewDescription ? PREVIEW_DESCRIPTION_PROSE : HEADING_PROSE,
         phoneHeadingSteps && PHONE_HEADING_STEPS,
         BLOCK_PROSE,
         FOOTNOTE_PROSE,

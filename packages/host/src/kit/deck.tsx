@@ -70,7 +70,9 @@ function bundle(
   age: string,
 ): MakeSample {
   const name = set.slice(set.indexOf(':') + 1);
-  const detail = tasks === 0 ? 'No work is built on them yet.' : `Across ${String(tasks)} tasks.`;
+  const detail = set.startsWith('project:')
+    ? `No delivery yet. ${tasks === 0 ? 'No tasks linked.' : `Across ${String(tasks)} tasks.`}`
+    : `Across ${String(tasks)} tasks.`;
   return (key = set) => ({
     card: {
       action: {
@@ -180,7 +182,7 @@ function samples(hold: (held: Held) => void): MakeSample[] {
       'Approve the notarization account before the release job can sign.',
       '3h',
     ),
-    bundle('project:MMR', 'Mimir decisions without a delivery', 4, 0, '5h'),
+    bundle('project:MMR', '4 open decisions', 4, 0, '5h'),
     question(
       'NORN-560',
       'Let a release channel pin a minimum version, so a bad build can be held back without deleting its tag',

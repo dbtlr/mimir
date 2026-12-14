@@ -149,8 +149,16 @@ describe('a delivery’s bundle', () => {
   });
 });
 
+/** The detail of a project's bundle whose one decision links `tasks`. */
+const across = (tasks: string[]) =>
+  needsYouCards(
+    report([decision('MMR-q5', { tasks })], {
+      facts: { bundles: [{ set: { key: 'MMR', kind: 'project' }, tasks }], deliveries: [] },
+    }),
+  )[0]?.detail;
+
 describe('a project’s bundle', () => {
-  it('leads with the project’s key and name and reads as decisions without a delivery', () => {
+  it('leads with the project’s key and name, is titled by its count, and says the delivery is missing', () => {
     const [card] = needsYouCards(
       report([decision('MMR-q5', { tasks: ['MMR-40'] }), decision('MMR-q6', {})], {
         facts: {
@@ -166,11 +174,11 @@ describe('a project’s bundle', () => {
         name: 'Review 2 decisions without a delivery in MMR',
         set: { key: 'MMR', kind: 'project' },
       },
-      detail: 'Across 1 task.',
+      detail: 'No delivery yet. Across 1 task.',
       id: 'MMR',
       key: 'project:MMR',
       project: 'Mimir',
-      title: 'Mimir decisions without a delivery',
+      title: '2 open decisions',
     });
     expect(card?.preview).toEqual({
       facts: [{ ids: ['MMR-40'], label: 'Tasks' }],
@@ -182,12 +190,17 @@ describe('a project’s bundle', () => {
   it('shows its key alone when the project is missing from the report’s projects, and no Tasks fact without tasks', () => {
     const [card] = needsYouCards(report([decision('NORN-q1', {})], { names: {} }));
     expect(card).toMatchObject({
-      detail: 'No work is built on it yet.',
+      detail: 'No delivery yet. No tasks linked.',
       id: 'NORN',
-      title: 'NORN decisions without a delivery',
+      title: '1 open decision',
     });
     expect(card?.project).toBeUndefined();
     expect(card?.preview.facts).toEqual([]);
+  });
+
+  it('counts two tasks in the plural and one in the singular', () => {
+    expect(across(['MMR-40', 'MMR-41'])).toBe('No delivery yet. Across 2 tasks.');
+    expect(across(['MMR-40'])).toBe('No delivery yet. Across 1 task.');
   });
 });
 

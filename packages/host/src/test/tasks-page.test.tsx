@@ -419,7 +419,7 @@ describe('tasksPage presets (MMR-724)', () => {
     const card = (await screen.findByRole('button', { name: 'Left alone' })).closest(
       '[data-slot="feed-card"]',
     ) as HTMLElement;
-    expect(within(card).getByText('⧗ stale')).toBeVisible();
+    expect(within(card).getByText('Stale')).toBeVisible();
   });
 
   it('lists a queued task under in flight, as Home’s Now counts it', async () => {
@@ -446,8 +446,8 @@ describe('tasksPage presets (MMR-724)', () => {
   });
 });
 
-describe('tasksPage Sort (MMR-724)', () => {
-  /** Four ready tasks, listed out of every order the sorts give. */
+describe('tasksPage Sort (MMR-724, MMR-944)', () => {
+  /** Four ready tasks, listed in rank order as the read lists them, out of every order the other sorts give. */
   const ready = [
     engineTask({
       id: 'MMR-80',
@@ -482,11 +482,97 @@ describe('tasksPage Sort (MMR-724)', () => {
     ['', ['No priority', 'Newer p1', 'Older p1', 'Oldest p0']],
     ['?sort=oldest', ['Oldest p0', 'Older p1', 'Newer p1', 'No priority']],
     ['?sort=priority', ['Oldest p0', 'Newer p1', 'Older p1', 'No priority']],
+    ['?sort=next', ['Older p1', 'No priority', 'Oldest p0', 'Newer p1']],
+    ['?show=ready', ['Older p1', 'No priority', 'Oldest p0', 'Newer p1']],
+    ['?show=ready&sort=recent', ['No priority', 'Newer p1', 'Older p1', 'Oldest p0']],
   ])('orders a group by the URL’s sort%s', async (query, titles) => {
     serveBrowse({ tasks: ready });
     await renderTasks(`/p/MMR/tasks${query}`);
     await screen.findByText('Oldest p0');
     expect(titlesIn('Ready 4')).toStrictEqual(titles);
+  });
+
+  it('keeps a group with no rank in Recent’s order under Up next', async () => {
+    serveBrowse({
+      tasks: [
+        engineTask({
+          id: 'MMR-90',
+          status: 'under_review',
+          title: 'Older review',
+          updatedAt: new Date('2026-06-11T09:00:00.000Z'),
+        }),
+        engineTask({
+          id: 'MMR-91',
+          status: 'under_review',
+          title: 'Newer review',
+          updatedAt: new Date('2026-06-11T12:00:00.000Z'),
+        }),
+        ...ready,
+      ],
+    });
+    await renderTasks('/p/MMR/tasks?sort=next');
+    await screen.findByText('Older review');
+    expect(titlesIn('Under review 2')).toStrictEqual(['Newer review', 'Older review']);
+    expect(titlesIn('Ready 4')).toStrictEqual(['Older p1', 'No priority', 'Oldest p0', 'Newer p1']);
+  });
+
+  it('offers Up next, Recent, Priority, and Oldest, opening Ready to start on Up next and leaving its default out of the URL', async () => {
+    serveBrowse({ tasks: ready });
+    const testRouter = await renderTasks('/p/MMR/tasks?show=ready');
+    const user = userEvent.setup();
+    await screen.findByText('Oldest p0');
+    await user.click(filterChip());
+    const sheet = await screen.findByRole('dialog', { name: 'Filter tasks' });
+    const sorts = within(sheet).getByRole('radiogroup', { name: 'Sort' });
+    expect(
+      within(sorts)
+        .getAllByRole('radio')
+        .map((radio) => radio.textContent),
+    ).toStrictEqual(['Up next', 'Recent', 'Priority', 'Oldest']);
+    expect(within(sorts).getByRole('radio', { name: 'Up next' })).toBeChecked();
+    expect(filterChip()).toHaveAccessibleName('Filter');
+
+    await user.click(within(sorts).getByRole('radio', { name: 'Recent' }));
+    await user.click(within(sheet).getByRole('button', { name: /^Show / }));
+    await waitFor(() => {
+      expect(search(testRouter)).toEqual({ show: 'ready', sort: 'recent' });
+    });
+    expect(filterChip()).toHaveAccessibleName('Filter, 1 applied');
+  });
+
+  it('writes Up next to the URL on a view that defaults to Recent', async () => {
+    serveBrowse({ tasks: ready });
+    const testRouter = await renderTasks();
+    const user = userEvent.setup();
+    await screen.findByText('Oldest p0');
+    await user.click(filterChip());
+    const sheet = await screen.findByRole('dialog', { name: 'Filter tasks' });
+    const sorts = within(sheet).getByRole('radiogroup', { name: 'Sort' });
+    await user.click(within(sorts).getByRole('radio', { name: 'Up next' }));
+    await user.click(within(sheet).getByRole('button', { name: /^Show / }));
+    await waitFor(() => {
+      expect(search(testRouter)).toEqual({ sort: 'next' });
+    });
+    expect(titlesIn('Ready 4')).toStrictEqual(['Older p1', 'No priority', 'Oldest p0', 'Newer p1']);
+  });
+
+  it('moves a sort left at its view’s default to the new view’s default when Show changes', async () => {
+    serveBrowse({ tasks: ready });
+    const testRouter = await renderTasks('/p/MMR/tasks?show=ready');
+    const user = userEvent.setup();
+    await screen.findByText('Oldest p0');
+    await user.click(filterChip());
+    const sheet = await screen.findByRole('dialog', { name: 'Filter tasks' });
+    await user.click(within(sheet).getByRole('radio', { name: 'Every live task' }));
+    expect(
+      within(within(sheet).getByRole('radiogroup', { name: 'Sort' })).getByRole('radio', {
+        name: 'Recent',
+      }),
+    ).toBeChecked();
+    await user.click(within(sheet).getByRole('button', { name: /^Show / }));
+    await waitFor(() => {
+      expect(search(testRouter)).toEqual({});
+    });
   });
 
   it('applies a sort from the sheet, counted under Filter', async () => {
@@ -735,6 +821,12 @@ describe('tasksPage desktop table and inspector (ADR 0050, MMR-971 and MMR-972 r
     await screen.findByText('Doctor the wire');
     await user.click(screen.getByRole('button', { name: 'Sort: Recent' }));
     const oldest = await screen.findByRole('menuitemradio', { name: 'Oldest' });
+    expect(screen.getAllByRole('menuitemradio').map((item) => item.textContent)).toStrictEqual([
+      'Up next',
+      'Recent',
+      'Priority',
+      'Oldest',
+    ]);
     expect(screen.getByRole('menuitemradio', { name: 'Recent' })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -744,6 +836,45 @@ describe('tasksPage desktop table and inspector (ADR 0050, MMR-971 and MMR-972 r
       expect(search(router)).toEqual({ sort: 'oldest' });
     });
     expect(tableRows()[1]).toMatch(/^MMR-10Doctor the wire/u);
+  });
+
+  it('the Sort control opens with the highlight on the checked sort, by pointer or keyboard', async () => {
+    stubViewport('desktop');
+    mockApi();
+    await renderTasks('/p/MMR/tasks?sort=priority');
+    const user = userEvent.setup();
+    await screen.findByText('Doctor the wire');
+    const trigger = screen.getByRole('button', { name: 'Sort: Priority' });
+    await user.click(trigger);
+    const priority = await screen.findByRole('menuitemradio', { name: 'Priority' });
+    await waitFor(() => {
+      expect(priority).toHaveFocus();
+    });
+    expect(priority).toHaveAttribute('data-highlighted');
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(trigger).toHaveFocus();
+    });
+
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(screen.getByRole('menuitemradio', { name: 'Priority' })).toHaveFocus();
+    });
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitemradio', { name: 'Oldest' })).toHaveFocus();
+  });
+
+  it('the Sort control opens on Ready to start’s Up next, and choosing Recent there writes it', async () => {
+    stubViewport('desktop');
+    mockApi();
+    const router = await renderTasks('/p/MMR/tasks?show=ready');
+    const user = userEvent.setup();
+    await screen.findByText('Doctor the wire');
+    await user.click(screen.getByRole('button', { name: 'Sort: Up next' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Recent' }));
+    await waitFor(() => {
+      expect(search(router)).toEqual({ show: 'ready', sort: 'recent' });
+    });
   });
 
   it('puts the search, chips, Sort and the inspector toggle in one toolbar, while a phone keeps its own rows', async () => {

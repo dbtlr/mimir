@@ -93,16 +93,20 @@ export function firstSentence(text: string): { first: string; rest?: string } {
     : { first: match[1], rest: match[2] };
 }
 
-/** The decisions' card fields both kinds of bundle share: the detail's count, Tasks, and the button. */
+/**
+ * The decisions' card fields both kinds of bundle share: the linked tasks
+ * (none abandoned, as the report gathers them), Tasks, and the button.
+ */
 function bundleCount(bundle: Bundle, facts: Facts) {
   const tasks =
     facts.bundles.find((each) => entryName(each.set) === entryName(bundle.set))?.tasks ?? [];
-  const detail =
-    tasks.length === 0
-      ? `No work is built on ${bundle.count === 1 ? 'it' : 'them'} yet.`
-      : `Across ${counted(tasks.length, 'task', 'tasks')}.`;
   const taskFacts: NeedsYouFact[] = tasks.length === 0 ? [] : [{ ids: tasks, label: 'Tasks' }];
-  return { detail, label: entryLabel(bundle.count), taskFacts };
+  return { label: entryLabel(bundle.count), taskFacts, tasks };
+}
+
+/** "Across 2 tasks.": the tasks a bundle's decisions link. */
+function across(tasks: readonly string[]): string {
+  return `Across ${counted(tasks.length, 'task', 'tasks')}.`;
 }
 
 /** A phase by its title, or its ID when no title is available. */
@@ -116,11 +120,14 @@ function deliveryBundle(
 ): NeedsYouCard {
   const { id } = bundle.set;
   const entry = facts.deliveries.find((each) => each.id === id);
-  const { detail, label, taskFacts } = bundleCount(bundle, facts);
+  const { label, tasks, taskFacts } = bundleCount(bundle, facts);
   return {
     action: { kind: 'review', label, name: groupEntryLabel(bundle), set: bundle.set },
     at: bundle.at,
-    detail,
+    detail:
+      tasks.length === 0
+        ? `No work is built on ${bundle.count === 1 ? 'it' : 'them'} yet.`
+        : across(tasks),
     id,
     key: entryName(bundle.set),
     lead: { kind: 'attention', word: 'Decisions' },
@@ -139,12 +146,17 @@ function deliveryBundle(
   };
 }
 
+/**
+ * A project's decisions with no delivery (ADR 0019, MMR-942 refinement): titled
+ * by its count, since the status line already names the project, its detail
+ * leading with the missing delivery.
+ */
 function projectBundle(
   bundle: Bundle & { set: { kind: 'project' } },
   { facts, name }: { facts: Facts; name: string | undefined },
 ): NeedsYouCard {
   const { key } = bundle.set;
-  const { detail, label, taskFacts } = bundleCount(bundle, facts);
+  const { label, tasks, taskFacts } = bundleCount(bundle, facts);
   return {
     action: {
       kind: 'review',
@@ -153,7 +165,7 @@ function projectBundle(
       set: bundle.set,
     },
     at: bundle.at,
-    detail,
+    detail: `No delivery yet. ${tasks.length === 0 ? 'No tasks linked.' : across(tasks)}`,
     id: key,
     key: entryName(bundle.set),
     lead: { kind: 'attention', word: 'Decisions' },
@@ -168,7 +180,7 @@ function projectBundle(
     project: name,
     projectKey: key,
     records: bundle.count,
-    title: `${name ?? key} decisions without a delivery`,
+    title: counted(bundle.count, 'open decision', 'open decisions'),
   };
 }
 

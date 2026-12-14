@@ -595,7 +595,8 @@ body {
     border-width: 0 0 0 1px;
     border-color: var(--color-ink-ghost);
     border-radius: 0;
-    box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+    /* Depth is tone in dark: no overlay casts a shadow there (MMR-939). */
+    box-shadow: none;
   }
   [data-inspecting] .feed-table-tracks {
     grid-template-columns: 5rem minmax(0, 1fr);

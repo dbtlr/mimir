@@ -4,14 +4,15 @@ import { cn } from '../lib/cn';
 import { GROOMING_META, visibleGrooming } from '../lib/grooming';
 import type { Groomable } from '../lib/grooming';
 import { Badge } from './ui/badge';
+import { ChipCheckIcon } from './ui/icons';
 
 /**
  * Violet is the needs-you set's alone (ADR 0019), and grooming is a pre-start
  * judgment, not something that needs the operator. Needs answers is an unresolved
  * concern, so it takes the amber record damage uses.
  * Groomed is settled but not finished, so it stays neutral and brighter than
- * not groomed (with a check, which also tells them apart in greyscale); a green
- * chip on a ready card would read as done.
+ * Not groomed (with a drawn check, which also tells them apart in greyscale);
+ * a green chip on a ready card would read as done.
  */
 const GROOMING_STYLE: Record<Grooming, string> = {
   groomed: 'text-ink inset-ring-line-bright',
@@ -29,7 +30,7 @@ export function GroomingBadge({ state }: { state: Grooming }) {
       className={cn('font-sans', GROOMING_STYLE[state])}
       title={GROOMING_META[state].hint}
     >
-      {state === 'groomed' && <span aria-hidden>✓</span>}
+      {state === 'groomed' && <ChipCheckIcon />}
       {GROOMING_META[state].label}
     </Badge>
   );

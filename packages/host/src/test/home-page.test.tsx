@@ -262,17 +262,17 @@ describe('Home at / (ADR 0013, MMR-722 refinement)', () => {
     expect(screen.queryByRole('region', { name: /^Shipped/ })).toBeNull();
   });
 
-  it('counts the spare-minute work, each row but Doctor findings opening its one project’s list', async () => {
+  it('counts the spare-minute work, each row but Doctor findings opening its one project’s list, named by its key', async () => {
     await openHome(busy());
 
     const spare = section(/^When you have a minute/);
     const rows = within(spare).getAllByRole('listitem');
     expect(rows.map((row) => row.textContent)).toEqual([
-      'To groom 3',
-      'Seeds to triage 2',
-      'Ready to start 1',
-      'Going cold 1',
-      'Waiting on others 1',
+      'MMR To groom 3',
+      'MMR Seeds to triage 2',
+      'LM Ready to start 1',
+      'MMR Going cold 1',
+      'LM Waiting on others 1',
       'Doctor findings 2',
     ]);
     expect(
@@ -280,12 +280,49 @@ describe('Home at / (ADR 0013, MMR-722 refinement)', () => {
         .getAllByRole('link')
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
-      ['To groom 3', '/p/MMR/tasks?show=to-groom'],
-      ['Seeds to triage 2', '/p/MMR/seeds?show=to-triage'],
-      ['Ready to start 1', '/p/LM/tasks?show=ready'],
-      ['Going cold 1', '/p/MMR/tasks?show=going-cold'],
-      ['Waiting on others 1', '/p/LM/tasks?show=waiting-on-others'],
+      ['MMR To groom 3', '/p/MMR/tasks?show=to-groom'],
+      ['MMR Seeds to triage 2', '/p/MMR/seeds?show=to-triage'],
+      ['LM Ready to start 1', '/p/LM/tasks?show=ready'],
+      ['MMR Going cold 1', '/p/MMR/tasks?show=going-cold'],
+      ['LM Waiting on others 1', '/p/LM/tasks?show=waiting-on-others'],
     ]);
+  });
+
+  it('keeps an empty key slot on a spare-minute row that spans projects, so every name starts on one edge', async () => {
+    await openHome(
+      busy({
+        projects: projectsWith({
+          FLT: { toGroom: 1 },
+          MMR: { findings: 2, toGroom: 3, untriaged: 2 },
+        }),
+      }),
+    );
+
+    const rows = within(section(/^When you have a minute/)).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'To groom 4',
+      'MMR Seeds to triage 2',
+      'Doctor findings 2',
+    ]);
+    // Every row draws the key column; the spanning rows' slots are empty.
+    expect(
+      rows.map((row) => row.querySelector('[data-slot="row-key"]')?.textContent ?? null),
+    ).toEqual(['', 'MMR', '']);
+  });
+
+  it('draws no key column when no spare-minute row opens one project', async () => {
+    await openHome(
+      busy({
+        projects: projectsWith({
+          FLT: { findings: 1, toGroom: 1 },
+          MMR: { findings: 2, toGroom: 3 },
+        }),
+      }),
+    );
+
+    const rows = within(section(/^When you have a minute/)).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual(['To groom 4', 'Doctor findings 3']);
+    expect(section(/^When you have a minute/).querySelector('[data-slot="row-key"]')).toBeNull();
   });
 
   it('leaves out a spare-minute row at zero, and the section when every row is zero', async () => {
@@ -295,7 +332,7 @@ describe('Home at / (ADR 0013, MMR-722 refinement)', () => {
       within(section(/^When you have a minute/))
         .getAllByRole('listitem')
         .map((row) => row.textContent),
-    ).toEqual(['Seeds to triage 1']);
+    ).toEqual(['MMR Seeds to triage 1']);
     unmount();
 
     await openHome(quiet({ projects: projectsWith() }));

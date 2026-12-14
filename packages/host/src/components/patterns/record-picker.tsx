@@ -35,7 +35,7 @@ import { ArrowDownIcon, ArrowUpIcon, CommandKeyIcon, EnterKeyIcon } from '../ui/
 import { BLOCK_PROPS } from './form-block';
 import { useFinalFocus } from './opener';
 import type { FinalFocus } from './opener';
-import { useScrollCue } from './scroll-cue';
+import { CONTINUES_FOOT, SCROLLED_HEAD, useScrollCue } from './scroll-cue';
 
 /*
  * Record picker (ADR 0019, MMR-736): use it to pick a record found by search,
@@ -533,27 +533,39 @@ export function RecordSwitcher({
         }}
         className="max-h-[min(480px,var(--available-height))] w-[min(360px,calc(100vw-2rem))] gap-1 overflow-hidden border-ink-faint bg-well-800 p-1 light:shadow-menu"
       >
-        <ComboboxInput
-          // oxlint-disable-next-line jsx-a11y/no-autofocus -- the search box takes focus as the popup opens
-          autoFocus
-          aria-label={searchLabel}
-          aria-keyshortcuts={shortcut?.keys}
-          placeholder={searchLabel}
-          onKeyDown={(event) => {
-            if (
-              shortcut !== undefined &&
-              !event.nativeEvent.isComposing &&
-              shortcut.matches(event)
-            ) {
-              event.preventDefault();
-              if (highlighted.current !== null && !highlighted.current.startsWith(ACTION)) {
-                shortcut.run(highlighted.current);
-              }
-            }
-          }}
+        {/*
+         * The head: no hairline at rest. Scrolled, its rule shows 8 below the search box, so it never
+         * doubles the box's own edge; -mb-1 takes back the popup's gap, so the list starts under it.
+         */}
+        <div
+          data-slot="switcher-head"
           data-scrolled={scrolled ? '' : undefined}
-          className="relative z-10 shrink-0 pr-3 transition-shadow data-scrolled:elevation-edge"
-        />
+          className={cn(
+            'relative z-10 -mb-1 shrink-0 border-b border-transparent pb-2',
+            SCROLLED_HEAD,
+          )}
+        >
+          <ComboboxInput
+            // oxlint-disable-next-line jsx-a11y/no-autofocus -- the search box takes focus as the popup opens
+            autoFocus
+            aria-label={searchLabel}
+            aria-keyshortcuts={shortcut?.keys}
+            placeholder={searchLabel}
+            onKeyDown={(event) => {
+              if (
+                shortcut !== undefined &&
+                !event.nativeEvent.isComposing &&
+                shortcut.matches(event)
+              ) {
+                event.preventDefault();
+                if (highlighted.current !== null && !highlighted.current.startsWith(ACTION)) {
+                  shortcut.run(highlighted.current);
+                }
+              }
+            }}
+            className="pr-3"
+          />
+        </div>
         {/*
          * No tab stop: Chromium makes a scroller with nothing focusable in it one (MMR-809). A press
          * on it still leaves focus in the search box, as the popup keeps it there on any press. No
@@ -567,7 +579,7 @@ export function RecordSwitcher({
         {footer !== undefined && (
           <div
             data-continues={continues ? '' : undefined}
-            className="relative z-10 shrink-0 border-t border-line pt-1 transition-[box-shadow,border-color] data-continues:border-ink-ghost data-continues:elevation-edge-up light:data-continues:border-line-bright"
+            className={cn('relative z-10 shrink-0 border-t border-line pt-1', CONTINUES_FOOT)}
           >
             {footer}
           </div>

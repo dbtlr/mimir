@@ -342,7 +342,8 @@ function doorLink(door: MinuteDoor): FeedLink {
 /**
  * When you have a minute: what can wait, as count rows in a frame matching
  * Shipped's card. A row at zero is left out, and the section with it when
- * every row is zero.
+ * every row is zero. A row's `key` (Home's door, MMR-941) shows in the row
+ * group's key column; rows may share one, so each is identified by its name.
  */
 export function MinuteSection({ rows }: { rows: readonly MinuteRow[] }) {
   if (rows.every((row) => row.count === 0)) {
@@ -352,8 +353,10 @@ export function MinuteSection({ rows }: { rows: readonly MinuteRow[] }) {
     <FeedSection title="When you have a minute">
       <RowGroup
         label="When you have a minute"
-        rows={rows.map(({ name, count, door }) => ({
+        rows={rows.map(({ name, count, door, key }) => ({
           count,
+          id: name,
+          key,
           name,
           to: door === undefined ? undefined : doorLink(door),
         }))}

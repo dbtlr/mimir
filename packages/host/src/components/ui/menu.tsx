@@ -20,14 +20,16 @@ import { LIST_DIVIDER_CLASS } from './separator';
  * MMR-635); the highlighted item is a filled row, so state reads without
  * colour alone. Use Popover for content that holds controls of its own.
  * Anchored, from md up, it is at least 240 wide with 36 rows in 15 / 22 type
- * (DESIGN.md, Sizes, MMR-933); below md its rows are the sheet's 44.
+ * (DESIGN.md, Sizes, MMR-933); below md its rows are the sheet's 44. Like every
+ * floating menu it is edged `ink-faint` at radius 8 and casts `shadow-menu` in
+ * light only, so in dark the edge alone lifts it off the card under it (MMR-939).
  */
 
 /* Root, Trigger, Group, and Sub carry behavior only. */
 export { Menu, MenuGroup, MenuRadioGroup, MenuSub, MenuTrigger } from '@ui-sdk/react/menu';
 
 const PANEL_CLASS =
-  'z-50 min-w-60 origin-(--transform-origin) rounded-md border border-line-bright bg-well-800 p-1 text-ink shadow-xl outline-none transition-[opacity,scale] duration-100 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0';
+  'z-50 min-w-60 origin-(--transform-origin) rounded-lg border border-ink-faint bg-well-800 p-1 text-ink outline-none light:shadow-menu transition-[opacity,scale] duration-100 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0';
 
 /** One row: highlight fill, destructive colour, and a disabled state that still reads. */
 export const MENU_ITEM_CLASS =

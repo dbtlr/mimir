@@ -143,7 +143,7 @@ export function ComboboxContent({
     <SdkComboboxContent
       sideOffset={6}
       className={mergeClassName(
-        'z-50 flex max-h-[min(320px,var(--available-height))] w-(--anchor-width) flex-col overflow-y-auto rounded-lg border border-line-bright bg-well-900 p-1.5 text-ink shadow-2xl outline-none transition-opacity duration-100 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0',
+        'z-50 flex max-h-[min(320px,var(--available-height))] w-(--anchor-width) flex-col overflow-y-auto rounded-lg border border-ink-faint bg-well-900 p-1.5 text-ink outline-none light:shadow-menu transition-opacity duration-100 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0',
         className,
       )}
       {...props}

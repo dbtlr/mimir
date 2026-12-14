@@ -185,7 +185,8 @@ function transitionDetail({
 /**
  * About this task: the summary, the description's opening (its first
  * paragraph), and the rest it opens; a description that holds a definition
- * shows whole, with no rest (`splitDescription`). The kit builds its samples' About blocks with it too.
+ * shows whole, with no rest (`splitDescription`). Both set their headings at
+ * the text they head (`previewDescription`). The kit builds its samples' About blocks with it too.
  */
 export function aboutOf({
   summary: given,
@@ -199,17 +200,18 @@ export function aboutOf({
       ? {}
       : {
           opening: (prose) => (
-            <MarkdownBody breaks size={prose}>
+            <MarkdownBody breaks previewDescription size={prose}>
               {opening}
             </MarkdownBody>
           ),
         }),
-    // The Work tab's description body, untrimmed: an indented code block that leads the rest keeps its indent.
+    // The Work tab's description body, untrimmed (an indented code block that leads the rest keeps
+    // its indent), with the preview's headings in place of the Work tab's ladder.
     ...(rest === undefined
       ? {}
       : {
           rest: (
-            <MarkdownBody breaks size="body" className="max-w-[70ch]">
+            <MarkdownBody breaks previewDescription size="body" className="max-w-[70ch]">
               {rest}
             </MarkdownBody>
           ),

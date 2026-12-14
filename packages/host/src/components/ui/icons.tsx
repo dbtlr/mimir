@@ -310,6 +310,39 @@ export function CommandKeyIcon({ className }: IconProps) {
   );
 }
 
+/*
+ * A chip's mark (MMR-919): 12 square in the chip's ink, its stroke heavier than
+ * the set's so it stays crisp at 12. The chip centres it on the line box, whose
+ * middle sits 0.105em above Instrument Sans's x-height middle (ascent 0.97,
+ * descent 0.25, x-height 0.51), so it drops 1px to sit on the label's x-height.
+ */
+function ChipMark({ children }: { children: ReactNode }) {
+  return (
+    <Icon className="size-3 translate-y-px md:size-3" strokeWidth="2.5">
+      {children}
+    </Icon>
+  );
+}
+
+/** Groomed's mark: the picker's check, drawn for a chip. */
+export function ChipCheckIcon() {
+  return (
+    <ChipMark>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </ChipMark>
+  );
+}
+
+/** Stale's mark: a clock, which at 12 reads where an hourglass reads as an X. */
+export function ChipClockIcon() {
+  return (
+    <ChipMark>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </ChipMark>
+  );
+}
+
 /**
  * A brief piece's lens glyph. A function, not a module-level table: JSX built
  * at import runs before the bundled JSX runtime is initialized in the host's

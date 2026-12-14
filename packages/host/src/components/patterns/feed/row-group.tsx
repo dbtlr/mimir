@@ -18,9 +18,9 @@ export type RowGroupCount =
 
 /** One row in a row group: an optional key, a name, its count, and where it leads, if anywhere. */
 export type RowGroupRow = {
-  /** A project key, set in mono in its own column, unique within the group. */
+  /** A project key, set in mono in its own column; rows that share one set an `id`. */
   key?: string;
-  /** The row's identity when its name may repeat (a record ID), unique within the group; never shown. */
+  /** The row's identity when its name or key may repeat (a record ID), unique within the group; never shown. */
   id?: string;
   /** The row's label; a row without a key needs a name unique within the group. */
   name: string;
@@ -65,7 +65,10 @@ export type RowGroupColumns = {
  * link when it has somewhere to go (counts by project, the "When you have a
  * minute" rows). A row with no destination is plain: no chevron, no hover
  * fill (MMR-722); beside doors it keeps the chevron's slot empty, so every
- * count shares one right edge (MMR-753). A row counting zero is left out unless the group keeps it
+ * count shares one right edge (MMR-753). Likewise a row with no key, in a
+ * group where a shown row has one, keeps the key column's slot empty, so every
+ * name starts on one edge; a group where none has a key draws no key column
+ * (MMR-941). A row counting zero is left out unless the group keeps it
  * (`keepZero`). A capped group ends in `more`, a row of the same shape that
  * opens the full list with a filter set; a group of no rows is that door
  * alone (a scoped page's closing "All N tasks", MMR-801). A `framed` group is a section's
@@ -108,8 +111,8 @@ export function RowGroup({
   /** What closes the group under its last row, inside its frame (not with `columns`). */
   after?: ReactNode;
 }) {
-  const layout: Layout = { columns };
   const shown = rows.filter((row) => keepZero || row.count > 0);
+  const layout: Layout = { columns, keyed: shown.some((row) => row.key !== undefined) };
   // A plain row lines its count up with the doors' counts only when the group has doors.
   const besideDoors =
     columns === undefined &&
@@ -163,8 +166,8 @@ export function RowGroup({
   );
 }
 
-/** What a group's rows lay out by. */
-type Layout = { columns?: RowGroupColumns };
+/** What a group's rows lay out by: its columns, and whether a shown row has a key. */
+type Layout = { columns?: RowGroupColumns; keyed: boolean };
 
 /** A part that spans the group's grid and lays its children on the group's own tracks. */
 const SUBGRID = 'col-span-full grid grid-cols-subgrid';
@@ -339,7 +342,7 @@ function RowText({
   layout: Layout;
   more?: boolean;
 }): ReactNode {
-  const { columns } = layout;
+  const { columns, keyed } = layout;
   let ink = 'text-ink';
   if (more) {
     // The door's underline answers a hover anywhere on its row.
@@ -355,9 +358,11 @@ function RowText({
           <span className="flex w-4 shrink-0 justify-center self-start pt-2">{row.lead}</span>{' '}
         </>
       )}
-      {(row.key !== undefined || columns !== undefined) && (
+      {(keyed || columns !== undefined) && (
         <>
           <span
+            data-slot="row-key"
+            aria-hidden={row.key === undefined ? true : undefined}
             className={cn(
               'min-w-12 shrink-0 font-mono text-mono-id text-ink-dim',
               // On the name's first line, whose 22 line box sits 2 lower than the key's 20.
@@ -365,7 +370,8 @@ function RowText({
             )}
           >
             {row.key}
-          </span>{' '}
+          </span>
+          {row.key !== undefined && ' '}
         </>
       )}
       {row.detail === undefined ? (
