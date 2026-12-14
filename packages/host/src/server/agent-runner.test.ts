@@ -650,7 +650,7 @@ describe('in flight', () => {
     });
   });
 
-  // The messages Claude Code 2.1.318 streamed when a mock Messages API answered
+  // The messages Claude Code 2.1.346 streamed when a mock Messages API answered
   // every request with a 401 (probed against the real CLI and the run's options).
   test("the real CLI's shape of a refused token records it disconnected", async () => {
     const { runner: created } = runner(async function* script() {

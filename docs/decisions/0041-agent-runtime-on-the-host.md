@@ -761,3 +761,33 @@ latest brief run and the run holding the slot through a host server function
 run writing, holds Refresh while another run holds the slot, and shows the
 state banner when the latest brief run failed, was interrupted, or stopped
 reporting. A cancelled run shows no banner.
+
+## Refinement (2026-12-14, MMR-962): 0.3.346 and 2.1.346 are the second release-tested pair
+
+The pin moves to `@anthropic-ai/claude-agent-sdk` 0.3.346 and Claude Code
+2.1.346. Before it moved, every guarantee in "The SDK is pinned" and the
+MMR-632, MMR-635, and MMR-865 refinements was re-tested on amd64 against
+2.1.346: through the host's runner, gate, grant, and options with a mock
+Messages API, in the host image for the managed-settings check, and in live
+runs on a personal plan's token, among them a Groom with agent run and a brief
+run on a sandbox host. Every guarantee held. The re-test did not cover arm64.
+
+- The read tools' and the subagent tool's input keys are unchanged from
+  0.3.318, and the subagent tool still reaches the gate as `Agent` while the
+  init message lists `Task`.
+- The CLI still trims a Grep or Glob path after the gate decides. An
+  NFC-normalized respelling was not reproduced, on 2.1.346 or on 2.1.318, with
+  a decomposed path beside a composed symlink, so the gate's one-spelling rule
+  stays as written.
+- A planted `managed-mcp.json` makes the CLI refuse to start under
+  `strictMcpConfig`; the runner refuses the run before that, as for the other
+  managed-settings paths.
+- In every stopped run against the mock API, with one reader, two readers,
+  and a stop that reaches the main agent while a reader runs, the stopped call
+  did not run, and `modelUsage` equalled the mock API's per-model totals
+  across every turn, the readers' and the CLI's own Haiku calls included. A
+  live stopped run with two readers matched: no stopped call ran, and
+  `modelUsage` covered every streamed turn.
+- The brief run's live check, pending in the MMR-865 refinement, passed on
+  Claude Fable 5.2: the run answered through `StructuredOutput` and its brief
+  was saved.
