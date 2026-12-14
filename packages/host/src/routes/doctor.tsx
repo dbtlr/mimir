@@ -114,7 +114,7 @@ export function DoctorPage() {
               {project !== undefined && project !== ''
                 ? `Every record is consistent in ${project}.`
                 : 'Every record is consistent and nothing in the config needs attention.'}{' '}
-              A finding would surface here as an amber group; there is none.
+              A finding would surface here; there is none.
             </span>
           </div>
         )}

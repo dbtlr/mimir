@@ -148,6 +148,18 @@ describe('the Projects list (MMR-790)', () => {
     );
   });
 
+  it('leads the Need you figure with the Needs you state mark', async () => {
+    serve();
+    await openPage();
+    await screen.findByRole('list', { name: 'Active projects' });
+    const [needYou] = activeRows()[0]!.querySelectorAll('[data-slot="row-figure"]');
+    const mark = needYou!.querySelector('[data-slot="state-mark"]');
+    expect([mark?.getAttribute('data-shape'), mark?.getAttribute('data-family')]).toStrictEqual([
+      'solid',
+      'violet',
+    ]);
+  });
+
   it('folds the archived projects after the list, closed, each row its key and name opening its page', async () => {
     serve();
     const user = userEvent.setup();

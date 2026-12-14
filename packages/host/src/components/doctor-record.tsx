@@ -7,9 +7,8 @@ import { StateMark } from './ui/state-mark';
  * One `mimir doctor` finding in the Record-health panel (MMR-185). Strictly
  * read-only: the ONLY affordance is Copy location (a row's `<table>/<key>`, or
  * a config warning's path) — the fix happens at the database or the file, never
- * here. The surface stays in the
- * in-progress (amber) family, never red: amber is the system reporting, not an
- * alarm.
+ * here. A finding leads with the red outline diamond, Warning; its words are
+ * ink.
  */
 
 /** One evidence value as plain text — a list reads comma-joined, null as `none`. */

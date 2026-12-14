@@ -36,11 +36,11 @@ export function OutcomeWord({ outcome }: { outcome: Outcome }) {
   );
 }
 
-/** The line over a question: an attention dot and "Question", its age, and the task's ID. */
+/** The line over a question: the Needs you mark and "Question", its age, and the task's ID. */
 function QuestionMeta({ asked }: { asked: Asked }) {
   return (
     <MetaLine>
-      <span className="flex items-center gap-1.5 font-semibold text-attention-foreground">
+      <span className="flex items-center gap-1.5 font-semibold text-ink-bright">
         <StateMark mark={STATE_MARKS.signal['needs-you']} />
         Question
       </span>

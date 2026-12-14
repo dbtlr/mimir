@@ -127,6 +127,15 @@ describe('opening', () => {
     expect(layer).not.toHaveTextContent('From the question note');
   });
 
+  it('draws the Question word over a step in ink, its mark carrying the hue', async () => {
+    const { layer } = await open();
+    await heading(layer, 'Which store?');
+    const word = within(layer).getByText('Question', { exact: true });
+    expect(word.querySelector('[data-slot="state-mark"]')).toHaveAttribute('data-family', 'violet');
+    expect(word).toHaveClass('text-ink-bright');
+    expect(word).not.toHaveClass('text-attention-foreground');
+  });
+
   it('shows the note’s context under each step when it says more than a lead-in', async () => {
     world.review = served([
       question('MMR-7', 'The dialog is cramped.\n\n- Keep it?\n- Or replace it?'),

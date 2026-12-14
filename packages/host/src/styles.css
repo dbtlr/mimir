@@ -16,8 +16,9 @@
 
 /*
  * The Meridian console design system — dark-first, dense, hairline-bordered.
- * Flat wells carry depth by tone alone (no drop shadows in dark); accent,
- * attention, and state hues never fill a button. The state families are
+ * Flat wells carry depth by tone alone (no drop shadows in dark); the state
+ * hues never fill a button, and attention fills only the solid attention
+ * action. The state families are
  * declared once here; one map (`lib/state-marks.ts`) gives every state its
  * family and shape, and every surface reads it.
  */

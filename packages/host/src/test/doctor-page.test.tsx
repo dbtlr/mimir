@@ -183,6 +183,20 @@ describe('doctorPage record-health panel (MMR-185)', () => {
     expect(screen.queryByText(/each one names/)).toBeNull();
   });
 
+  it('names no colour for a finding in the zero state', async () => {
+    serveDoctor({
+      finding_total: 0,
+      groups: [],
+      scanned_at: new Date().toISOString(),
+      scope: null,
+    });
+    await renderRoute(consoleRoutes, '/doctor');
+
+    await expect(
+      screen.findByText(/A finding would surface here; there is none\./),
+    ).resolves.toBeDefined();
+  });
+
   it('claims nothing about the config in a project-scoped zero state', async () => {
     serveDoctor({
       finding_total: 0,

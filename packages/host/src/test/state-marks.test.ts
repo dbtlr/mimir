@@ -8,6 +8,7 @@ import {
   DECISION_LIFECYCLE_VALUES,
   DELIVERY_HOLD_VALUES,
   DELIVERY_LIFECYCLE_VALUES,
+  SEED_LANE_VALUES,
   SEED_LIFECYCLE_VALUES,
   STATUS_WORD_VALUES,
 } from '@mimir/contract';
@@ -131,7 +132,47 @@ const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../test/**', '!.
   query: '?raw',
 });
 
+/** Every state's name, as a map's key would spell it: the one map's, and the seed lanes'. */
+const stateNames = new Set([
+  ...Object.values(STATE_MARKS).flatMap((states) => Object.keys(states)),
+  ...SEED_LANE_VALUES,
+]);
+
+/*
+ * A colour no state's mark may take outside the one map: the accent, violet,
+ * the retired `status-*` tokens, the four families but red, and an ink.
+ */
+const OFF_MAP_HUE =
+  /\b(?:bg|text|border|fill|stroke|inset-ring|ring)-(?:accent|attention|status-[\w-]+|state-(?:grey|blue|amber|green)|ink)\b/;
+
+/** Each `state: 'classes'` line of a source that gives a state an off-map colour. */
+function offMapEntries(text: string): string[] {
+  return [...text.matchAll(/^\s*'?([\w-]+)'?:\s*'([^']*)'/gm)]
+    .filter(([, key = '', classes = '']) => stateNames.has(key) && OFF_MAP_HUE.test(classes))
+    .map(([line = '']) => line.trim());
+}
+
 describe('no surface keeps a map of its own', () => {
+  it('finds a state keyed to its own colour, as the retired seed-lane dots were', () => {
+    const retired = `export const SEED_LANE_DOT: Record<SeedLane, string> = {
+  parked: 'bg-status-parked',
+  promoted: 'bg-ink-dim',
+  ready: 'bg-attention',
+  settled: 'bg-ink-faint',
+  untriaged: 'bg-accent',
+};`;
+    expect(offMapEntries(retired)).toHaveLength(5);
+    // Red is the danger role, so an error keyed to it is not a map of its own.
+    expect(offMapEntries(`  error: 'border-state-red/40 text-state-red',`)).toEqual([]);
+  });
+
+  it('keys no state to a colour outside the one map', () => {
+    const found = Object.entries(sources)
+      .filter(([file]) => !file.endsWith('/lib/state-marks.ts'))
+      .flatMap(([file, text]) => offMapEntries(text).map((line) => `${file}: ${line}`));
+    expect(found).toEqual([]);
+  });
+
   it('names a state family only through the one map', () => {
     // Red is also the danger role (error text, an invalid edge), so surfaces name it directly.
     const family = /state-(grey|blue|amber|green)\b/;

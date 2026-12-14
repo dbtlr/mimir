@@ -2,7 +2,9 @@ import { Link } from '@tanstack/react-router';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { cn } from '../../../lib/cn';
+import { STATE_MARKS } from '../../../lib/state-marks';
 import { cardVariants } from '../../ui/card';
+import { StateMark } from '../../ui/state-mark';
 import { FEED_FOCUS_RING } from './link';
 import type { FeedLink } from './link';
 
@@ -48,7 +50,7 @@ export type RowGroupRow = {
 
 /**
  * One count column of a group laid out in columns (MMR-790). A figure above
- * zero draws as the attention figure (the violet dot, ink-bright 600: Need
+ * zero draws as the attention figure (the Needs you mark, ink-bright 600: Need
  * you), as a strong one (ink, 500: Live), or plain (ink-dim).
  */
 export type RowGroupColumn = { caption: string; tone?: 'attention' | 'strong' };
@@ -256,14 +258,9 @@ function rowBox(layout: Layout, row: RowGroupRow): string {
   );
 }
 
-/** The violet dot of the attention hue, before a count that needs you. */
-function AttentionDot({ size }: { size: 'pill' | 'figure' }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn('shrink-0 rounded-full bg-attention', size === 'pill' ? 'size-1.5' : 'size-2')}
-    />
-  );
+/** The attention pill's 6 violet dot: the pill's, not a state mark (DESIGN.md, The marks' geometry). */
+function AttentionDot() {
+  return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-attention" />;
 }
 
 /** The row's one count: the number, its words, or the attention pill. */
@@ -283,7 +280,7 @@ function Count({ row, columns }: { row: RowGroupRow; columns: boolean }) {
           phoneOnly,
         )}
       >
-        <AttentionDot size="pill" />
+        <AttentionDot />
         {shows.text}
       </span>
     );
@@ -324,7 +321,7 @@ function Figures({ row, columns }: { row: RowGroupRow; columns: RowGroupColumns 
           tone === 'attention' && 'font-semibold text-ink-bright',
         )}
       >
-        {tone === 'attention' && <AttentionDot size="figure" />}
+        {tone === 'attention' && <StateMark mark={STATE_MARKS.signal['needs-you']} />}
         <span aria-hidden="true">{value > 0 ? value.toLocaleString('en-US') : '–'}</span>
         <span className="sr-only">{`, ${value.toLocaleString('en-US')} ${column.caption.toLowerCase()}`}</span>
       </span>

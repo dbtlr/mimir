@@ -147,3 +147,19 @@ for (const scheme of ['dark', 'light'] as const) {
     expect(drawn).toStrictEqual(FAMILIES[scheme]);
   });
 }
+
+test('a history row’s amber half stands still', async ({ page, pwaFixture: fixture }) => {
+  const { review } = await seed(fixture);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ height: 900, width: 1280 });
+  await page.goto(`${fixture.origin}${recordPath(review)}`);
+  await page.getByRole('tab', { name: /^Timeline/ }).click();
+
+  // The task was started, then submitted: its Started row is history.
+  const started = page
+    .getByRole('tabpanel')
+    .locator('[data-slot="state-mark"][data-shape="half"][data-family="amber"]')
+    .first();
+  await expect(started).toBeVisible();
+  await expect(started).toHaveCSS('animation-name', 'none');
+});

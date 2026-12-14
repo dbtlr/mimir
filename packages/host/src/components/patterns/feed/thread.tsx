@@ -37,11 +37,11 @@ export function ThreadDot({ className }: { className?: string }) {
   );
 }
 
-/** A state's 10 mark on the thread, centred on the row's first 20 line. */
+/** A state's 10 mark on the thread, centred on the row's first 20 line; a past state's mark stands still. */
 export function ThreadMark({ mark }: { mark: StateMarkValue }) {
   return (
     <span aria-hidden className="mt-0.5 flex bg-well-900 p-[3px]">
-      <StateMark mark={mark} />
+      <StateMark mark={mark} still />
     </span>
   );
 }

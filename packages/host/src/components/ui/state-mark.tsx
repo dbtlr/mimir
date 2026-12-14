@@ -45,8 +45,20 @@ const SHAPES: Record<MarkShape, ReactNode> = {
   solid: <circle cx="5" cy="5" r="5" />,
 };
 
-/** A state's 10 mark in its family's hue; the amber half pulses unless motion is reduced. */
-export function StateMark({ mark, className }: { mark: Mark; className?: string }) {
+/**
+ * A state's 10 mark in its family's hue. The amber half pulses unless motion
+ * is reduced or the mark is `still`, as a history row's is: only a live state
+ * moves (ADR 0019 §8).
+ */
+export function StateMark({
+  mark,
+  still = false,
+  className,
+}: {
+  mark: Mark;
+  still?: boolean;
+  className?: string;
+}) {
   return (
     <svg
       aria-hidden
@@ -57,7 +69,7 @@ export function StateMark({ mark, className }: { mark: Mark; className?: string 
       fill="currentColor"
       className={cn(
         'inline-block size-2.5 shrink-0 overflow-visible',
-        markPulses(mark) && 'animate-pulse-dot rounded-full motion-reduce:animate-none',
+        !still && markPulses(mark) && 'animate-pulse-dot rounded-full motion-reduce:animate-none',
         className,
       )}
       style={{ color: FAMILY_COLOR[mark.family] }}
