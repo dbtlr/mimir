@@ -1,8 +1,8 @@
 import { join } from 'node:path';
 
 import { expect } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
 
+import { boxOf, sideways } from './helpers';
 import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
@@ -66,19 +66,6 @@ async function seed(fixture: PwaFixture): Promise<Board> {
   return board;
 }
 
-/** An element's box. */
-const box = async (locator: Locator) => {
-  const rect = await locator.boundingBox();
-  if (rect === null) {
-    throw new Error('not laid out');
-  }
-  return rect;
-};
-
-/** The page scroller's horizontal overflow, which must be none. */
-const sideways = (page: Page) =>
-  page.getByTestId('record-scroll').evaluate((el) => el.scrollWidth - el.clientWidth);
-
 const taskPath = (id: string) => `/p/REC/${id.split('-')[1] ?? ''}`;
 const seedPath = (id: string) => `/p/REC/s${id.split('-s')[1] ?? ''}`;
 
@@ -102,23 +89,23 @@ for (const [width, prose] of [
       await expect(page.getByRole('tab')).toHaveText(['Work', /^Timeline/]);
 
       // The tabs span the record column: the header's width.
-      const header = await box(page.locator('main header').first());
-      const tabs = await box(page.getByRole('tablist', { name: 'Record views' }));
+      const header = await boxOf(page.locator('main header').first());
+      const tabs = await boxOf(page.getByRole('tablist', { name: 'Record views' }));
       expect(Math.round(tabs.width)).toBe(Math.round(header.width));
       // The margin is 240, 24 under the tabs' hairline; the panel takes the reading column.
-      const side = await box(margin);
+      const side = await boxOf(margin);
       expect(Math.round(side.width)).toBe(240);
       expect(Math.round(side.y - (tabs.y + tabs.height))).toBe(24);
-      const panel = await box(page.getByRole('tabpanel'));
+      const panel = await boxOf(page.getByRole('tabpanel'));
       expect(Math.round(panel.width)).toBe(prose);
       expect(Math.round(panel.y)).toBe(Math.round(side.y));
       // The summary stops at the reading column's edge.
-      const summary = await box(page.locator('main header p').first());
+      const summary = await boxOf(page.locator('main header p').first());
       expect(summary.x + summary.width).toBeLessThanOrEqual(panel.x + panel.width + 0.5);
 
       // A long unbroken branch and worker wrap inside the margin rather than run past it.
       for (const value of [BRANCH, WORKER]) {
-        const fact = await box(margin.getByText(value));
+        const fact = await boxOf(margin.getByText(value));
         expect(fact.x + fact.width).toBeLessThanOrEqual(side.x + side.width + 0.5);
         expect(fact.height).toBeGreaterThan(20);
       }
@@ -130,7 +117,7 @@ for (const [width, prose] of [
       // The margin stays, in place, beside the Timeline.
       await page.getByRole('tab', { name: /^Timeline/ }).click();
       await expect(page).toHaveURL(/tab=timeline/);
-      const again = await box(margin);
+      const again = await boxOf(margin);
       expect(Math.round(again.x)).toBe(Math.round(side.x));
       expect(Math.round(again.y)).toBe(Math.round(side.y));
       expect(await sideways(page)).toBe(0);
@@ -147,9 +134,9 @@ for (const [width, prose] of [
 
     const margin = page.getByRole('complementary', { name: 'About this seed' });
     await expect(margin.getByText('Requested by')).toBeVisible();
-    expect(Math.round((await box(margin)).width)).toBe(240);
+    expect(Math.round((await boxOf(margin)).width)).toBe(240);
     await expect(page.getByRole('tab')).toHaveText(['Work', /^Timeline/]);
-    expect(Math.round((await box(page.getByRole('tabpanel'))).width)).toBe(prose);
+    expect(Math.round((await boxOf(page.getByRole('tabpanel'))).width)).toBe(prose);
     expect(await sideways(page)).toBe(0);
   });
 }

@@ -1,8 +1,9 @@
 import { join } from 'node:path';
 
 import { expect } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 
+import { boxOf, sideways } from './helpers';
 import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
@@ -52,10 +53,6 @@ async function seedBoard(fixture: PwaFixture, key: string) {
   return { first, last, long };
 }
 
-/** A box, as the page lays it out now. */
-const boxOf = (locator: Locator) =>
-  locator.evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
-
 /** Each row's top and its ID's and title's left edges: the anchors the inspector never moves. */
 const anchors = (list: Locator) =>
   list.locator('[data-slot="feed-table-row"]').evaluateAll((rows) =>
@@ -69,10 +66,6 @@ const anchors = (list: Locator) =>
       };
     }),
   );
-
-/** The page scroller's horizontal overflow, which must be none. */
-const sideways = (page: Page) =>
-  page.getByTestId('record-scroll').evaluate((el) => el.scrollWidth - el.clientWidth);
 
 test('the Seeds table keeps its measures, whole lane words and the inspector’s geometry at 1024, 1280 and 1440 in both themes', async ({
   page,

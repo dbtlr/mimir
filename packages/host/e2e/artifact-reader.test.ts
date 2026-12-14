@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
 
+import { boxOf, sideways } from './helpers';
 import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
@@ -63,19 +63,6 @@ async function seed(fixture: PwaFixture): Promise<Board> {
   return board;
 }
 
-/** An element's box. */
-const box = async (locator: Locator) => {
-  const rect = await locator.boundingBox();
-  if (rect === null) {
-    throw new Error('not laid out');
-  }
-  return rect;
-};
-
-/** The page scroller's horizontal overflow, which must be none. */
-const sideways = (page: Page) =>
-  page.getByTestId('record-scroll').evaluate((el) => el.scrollWidth - el.clientWidth);
-
 const artifactPath = (id: string) => `/p/ART/a${id.split('-a')[1] ?? ''}`;
 
 for (const [width, prose] of [
@@ -93,8 +80,8 @@ for (const [width, prose] of [
     const margin = page.getByRole('complementary', { name: 'About this artifact' });
     await expect(margin.getByRole('link')).toHaveCount(4);
     const article = page.getByRole('article');
-    const text = await box(article);
-    const side = await box(margin);
+    const text = await boxOf(article);
+    const side = await boxOf(margin);
     expect(Math.round(text.width)).toBe(prose);
     expect(Math.round(side.width)).toBe(240);
     // The margin sits 48 right of the prose, behind its rule.
@@ -105,7 +92,7 @@ for (const [width, prose] of [
     // The wide table and the long code line scroll inside the measure; the page never does.
     const table = article.locator('[data-md="table"]');
     expect(await table.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-    expect(Math.round((await box(table)).width)).toBe(prose);
+    expect(Math.round((await boxOf(table)).width)).toBe(prose);
     const pre = article.locator('pre');
     expect(await pre.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
     expect(await sideways(page)).toBe(0);
@@ -113,15 +100,15 @@ for (const [width, prose] of [
     // A margin row's title is 14 / 20 and holds two lines at most.
     const title = margin.getByRole('link').nth(1).locator('[data-slot="relation-title"]');
     await expect(title).toHaveCSS('font-size', '14px');
-    expect((await box(title)).height).toBeLessThanOrEqual(40);
+    expect((await boxOf(title)).height).toBeLessThanOrEqual(40);
 
     // The disclosure's words sit on the rows' titles and it keeps a 36 target.
     // By its expanded state, since its name turns to "Show less" once open.
     const more = margin.locator('button[aria-expanded]');
     await expect(more).toHaveAccessibleName('1 more record');
-    const moreBox = await box(more);
+    const moreBox = await boxOf(more);
     expect(moreBox.height).toBe(36);
-    const titleX = (await box(title)).x;
+    const titleX = (await boxOf(title)).x;
     const words = await more.evaluate((el) => {
       const range = document.createRange();
       range.selectNodeContents(el.firstChild as Node);
@@ -137,7 +124,7 @@ for (const [width, prose] of [
 
     // Download .md is a 36 outline beside More.
     const download = page.getByRole('link', { name: 'Download .md' });
-    expect((await box(download)).height).toBe(36);
+    expect((await boxOf(download)).height).toBe(36);
   });
 }
 
@@ -156,7 +143,7 @@ for (const [width, onWidth, tags] of [
     const row = page.getByRole('link', { name: /^Release readiness plan/ });
     const on = row.locator('[data-slot="artifact-on"]');
     await expect(on).toContainText('and 3 more');
-    expect(Math.round((await box(on)).width)).toBe(onWidth);
+    expect(Math.round((await boxOf(on)).width)).toBe(onWidth);
     await expect(row.getByText('release-2.4')).toBeVisible({ visible: tags });
 
     // The title sits on the day label's edge.
@@ -168,11 +155,11 @@ for (const [width, onWidth, tags] of [
       return range.getBoundingClientRect().x;
     });
     const title = row.locator('[data-slot="artifact-title"]');
-    expect(Math.round((await box(title)).x)).toBe(Math.round(label));
+    expect(Math.round((await boxOf(title)).x)).toBe(Math.round(label));
 
     // The list takes the page's width beside the sidebar: 20 gutters, past the 900 column.
     const list = page.getByRole('region', { name: 'Artifacts' });
-    expect(Math.round((await box(list)).width)).toBe(width - 256 - 40);
+    expect(Math.round((await boxOf(list)).width)).toBe(width - 256 - 40);
     expect(await sideways(page)).toBe(0);
   });
 }
