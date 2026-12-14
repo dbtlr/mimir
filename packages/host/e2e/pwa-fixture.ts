@@ -276,7 +276,8 @@ export class PwaFixture {
 
   /**
    * Set a task's grooming state. `needs_answers` takes the questions as its
-   * note, a line each, and puts the task on the Needs you list as a question.
+   * note, a line each, and puts a task that is todo and not on hold on the
+   * Needs you list as a question.
    */
   async groom(id: string, state: 'groomed' | 'needs_answers', note?: string): Promise<void> {
     await this.engine().groom({ ids: [id], state, ...(note === undefined ? {} : { note }) });

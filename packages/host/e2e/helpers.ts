@@ -13,11 +13,30 @@ import type { Locator, Page, Route } from '@playwright/test';
 export const sideways = (page: Page) =>
   page.getByTestId('record-scroll').evaluate((el) => el.scrollWidth - el.clientWidth);
 
-/** A box as plain numbers. */
+/** A laid-out element's box as plain numbers. An element with no box, such as a hidden one, is an error. */
 export const boxOf = (target: Locator) =>
   target.evaluate((el) => {
     const { bottom, height, left, right, top, width, x, y } = el.getBoundingClientRect();
+    if (width === 0 && height === 0) {
+      throw new Error('not laid out');
+    }
     return { bottom, height, left, right, top, width, x, y };
+  });
+
+/**
+ * How far the content of `layer` runs past the viewport's sides, in px; 0 when
+ * all of it fits. A sheet clips what overflows it, so its own box cannot say.
+ */
+export const pastTheSides = (layer: Locator) =>
+  layer.evaluate((el) => {
+    let past = 0;
+    for (const part of el.querySelectorAll('*')) {
+      const { left, right, width } = part.getBoundingClientRect();
+      if (width > 0) {
+        past = Math.max(past, -left, right - document.documentElement.clientWidth);
+      }
+    }
+    return Math.round(past);
   });
 
 /** The live table's task IDs, top to bottom. */
@@ -74,6 +93,7 @@ export async function atRest(layer: Locator): Promise<void> {
           viewport !== null &&
           box.x >= 0 &&
           box.y >= 0 &&
+          box.x + box.width <= viewport.width + 1 &&
           box.y + box.height <= viewport.height + 1
         );
       },

@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 
-import { atRest, boxOf, layersGone, recordPath, shot, sideways } from './helpers';
+import { atRest, layersGone, pastTheSides, recordPath, shot, sideways } from './helpers';
 import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
@@ -128,7 +128,7 @@ test.describe('by touch', () => {
     await sheet.getByRole('textbox', { name: 'Title' }).fill('Offer a passkey at sign in');
     const create = sheet.getByRole('button', { exact: true, name: 'Create' });
     await expect(create).toBeInViewport({ ratio: 1 });
-    expect((await boxOf(sheet)).width).toBeLessThanOrEqual(320);
+    expect(await pastTheSides(sheet)).toBe(0);
     await shot(page, SHOTS, 'phone-new-task-320-light');
     await create.tap();
     await expect(
@@ -149,7 +149,7 @@ test.describe('by touch', () => {
     await expect(filter.getByRole('radio', { name: 'In flight' })).toBeChecked();
     const apply = filter.getByRole('button', { name: 'Show 2 tasks' });
     await expect(apply).toBeInViewport({ ratio: 1 });
-    expect((await boxOf(filter)).width).toBeLessThanOrEqual(320);
+    expect(await pastTheSides(filter)).toBe(0);
     await shot(page, SHOTS, 'phone-filter-320-light');
     await apply.tap();
     await expect(page).toHaveURL(/show=in-flight/);
@@ -225,6 +225,7 @@ test('the sidebar begins at 1024, and the table, its inspector and the three rev
   await page.goto(`${fixture.origin}${recordPath(review)}`);
   await expect(header.getByRole('button', { name: 'Stage' })).toBeVisible();
   await expect(header.getByRole('button', { name: 'Mark done' })).toBeVisible();
+  await expect(header.getByRole('button', { name: 'Send back…' })).toBeVisible();
   await expect(header.getByRole('button', { name: 'Approve' })).toHaveCount(0);
 
   // One pixel short of 1024 the drawer and the project's own header and tabs still stand.

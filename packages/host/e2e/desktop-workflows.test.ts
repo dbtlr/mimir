@@ -70,6 +70,12 @@ const sidebarOf = (page: Page) => page.getByRole('complementary', { name: 'Proje
 const notices = (page: Page) =>
   page.getByRole('region', { name: 'Notifications' }).getByRole('listitem');
 
+/** One notice shows, and it reports a failure. Its words are the browser's, so they are not read. */
+const failureNoticed = async (page: Page) => {
+  await expect(notices(page)).toHaveCount(1);
+  await expect(notices(page)).toHaveAttribute('data-type', 'error');
+};
+
 test('a phase’s See all carries the phase into its list and into New task, where the task lands', async ({
   page,
   pwaFixture: fixture,
@@ -308,7 +314,7 @@ test('a write the connection drops changes nothing and says so, and the second t
   let dropped = await dropWrites(page, 1);
   const markDone = panel.getByRole('button', { name: 'Mark done' });
   await markDone.click();
-  await expect(notices(page)).toHaveCount(1);
+  await failureNoticed(page);
   expect(dropped()).toBe(1);
   // The task, its inspector, the selection, focus and the list's place all stay.
   await expect(panel).toBeVisible();
@@ -335,7 +341,7 @@ test('a write the connection drops changes nothing and says so, and the second t
   await dialog.getByRole('textbox').fill('Split it by channel first');
   const confirm = dialog.getByRole('button', { name: 'Confirm' });
   await confirm.click();
-  await expect(notices(page)).toHaveCount(1);
+  await failureNoticed(page);
   expect(dropped()).toBe(1);
   await expect(dialog.getByRole('textbox')).toHaveValue('Split it by channel first');
   await expect(confirm).toBeEnabled();
@@ -356,7 +362,7 @@ test('a write the connection drops changes nothing and says so, and the second t
   dropped = await dropWrites(page, 1);
   const stage = record.getByRole('button', { exact: true, name: 'Stage' });
   await stage.click();
-  await expect(notices(page)).toHaveCount(1);
+  await failureNoticed(page);
   expect(dropped()).toBe(1);
   await expect(record.getByRole('heading', { level: 1, name: titles.staged })).toBeVisible();
   await expect(stage).not.toHaveAttribute('aria-disabled');

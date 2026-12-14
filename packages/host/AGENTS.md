@@ -63,12 +63,15 @@ so wrapping, size, hit-area, and focus-after-unmount claims are proved in
 `e2e/` (Chromium, `bun run test:pwa`). CI does not run `test:pwa`.
 
 - Every suite runs against one real host, built from the checkout and started
-  once for the run over a scratch store (`e2e/pwa-fixture.ts`). A test seeds
-  its records through the fixture's Engine and gives each project its own key.
-- The suites share that host's board. A test that changes what every page
-  reads, such as the Needs you list or the project list, puts it back before
-  it ends, in a `finally`. The full run is the check for a leak.
-- The full run takes about three minutes. `bun run test:pwa task-workspace`
+  once for the Playwright worker over a scratch store (`e2e/pwa-fixture.ts`).
+  The lane has one worker. A failing test ends its worker, so the next test
+  gets a new host and an empty board.
+- A test seeds its records through the fixture's Engine. The projects it files
+  stay, so each takes a key no other suite uses.
+- The suites share that host's board. A test that puts a task on the Needs you
+  list takes it off before it ends, in a `finally`: other suites read that
+  list. The full run is the check for a leak between passing tests.
+- The full run takes about four minutes. `bun run test:pwa task-workspace`
   runs one file.
 - `e2e/helpers.ts` holds what the suites share. The fixture host cannot fail a
   write or run an agent on request, so `dropWrites` drops the page's next
