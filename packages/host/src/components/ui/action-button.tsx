@@ -76,11 +76,7 @@ export const actionButtonVariants = cva(
       {
         className:
           'disabled:inset-ring-ink-faint/40 aria-disabled:inset-ring-ink-faint/40 aria-disabled:hover:inset-ring-ink-faint/40',
-        variant: 'formOutline',
-      },
-      {
-        className: 'disabled:inset-ring-line-bright/40 aria-disabled:inset-ring-line-bright/40',
-        variant: 'outline',
+        variant: ['formOutline', 'outline'],
       },
       {
         className: 'disabled:inset-ring-ink-dim/40 aria-disabled:inset-ring-ink-dim/40',
@@ -110,7 +106,7 @@ export const actionButtonVariants = cva(
         /** A Form sheet's Cancel and Archive: an outline whose edge meets 3:1 (DESIGN.md). */
         formOutline: 'inset-ring inset-ring-ink-faint text-ink-bright hover:inset-ring-ink-dim',
         outline:
-          'inset-ring inset-ring-line-bright text-ink hover:bg-line/50 hover:text-ink-bright',
+          'inset-ring inset-ring-ink-faint text-ink hover:bg-line/50 hover:text-ink-bright hover:inset-ring-ink-dim',
         /**
          * An outline on the page surface (well-900), as a record header's Send back…:
          * keep the stronger ink-dim edge on the page (DESIGN.md).
