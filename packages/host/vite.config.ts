@@ -93,9 +93,15 @@ export default defineConfig({
             plugins: ['./src/server/lifecycle.ts'],
             preset: 'bun',
             // Missing chunks must not inherit the console's HTML fallback or
-            // Nitro's immutable asset cache policy.
+            // Nitro's immutable asset cache policy. Nitro 3.0 rc already
+            // registers the client build's /assets with fallthrough: false, so
+            // a miss answers 404; this entry states that claim here instead of
+            // leaving it to a Nitro default. The chunks themselves ship from
+            // the client build in .output/public, and Nitro refuses a source
+            // inside its output directory, so this entry's source is a
+            // directory that never exists.
             publicAssets: [
-              { baseURL: '/assets', dir: '.output/public/assets', fallthrough: false },
+              { baseURL: '/assets', dir: '.nitro-unclaimed-assets', fallthrough: false },
             ],
           }),
         ]),
