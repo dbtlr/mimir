@@ -24,14 +24,14 @@ Mimir allocates a stable ID such as `AUR-s4`.
 
 ```sh
 mimir seeds --grouped
-mimir seeds -p all --status live
+mimir seeds -p AUR --status all
 mimir get AUR-s4
 ```
 
-The grouped view separates untriaged, promoted, ready-to-resolve, and settled
-Seeds. Parked Seeds are left out of the default queue; add `--status all` to
-see them in their own lane. The console provides the same grooming lanes; each
-Seed opens on its own page.
+By default, `mimir seeds` shows new and promoted Seeds for one project.
+The grouped view separates untriaged Seeds from promoted work and Seeds
+ready to resolve. Add `--status all` to include parked and settled Seeds.
+Use `mimir projects` to find another board’s key.
 
 ## Park a Seed for later
 

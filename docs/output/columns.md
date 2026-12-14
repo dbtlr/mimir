@@ -1,0 +1,115 @@
+# Columns and formats
+
+[Output contract](../output-contract-reference.md) · [Documentation](../README.md)
+
+## Defaults
+
+`next` and `list` show compact rows. `get` includes the record’s scalar
+fields and related data such as dependencies, tags, and children. Add
+`--col history` to read a node’s transition log or `--col content` for an
+Artifact’s body. Repeat `--col` or separate names with commas.
+
+## Projection vocabulary (`--col`)
+
+`--col` is the projection flag. Help also lists Loom's `--fields` on every
+command with `--format`, but Mimir's `json` and `jsonl` views are its own, and
+Loom refuses `--fields` on them with exit 2. The MCP tools do not take it.
+
+### Bare fields
+
+| field                                        | on    | notes                                                                                                                                                       |
+| -------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id` | all | [Record ID](../output-contract-reference.md#record-ids) |
+| `type`                                       | all   | `task` \| `phase` \| `initiative` \| `project`                                                                                                              |
+| `title`                                      | all   |                                                                                                                                                             |
+| `status` | all | Derived status word (ADR 0008) |
+| `parent`                                     | all   | parent's `id`, or null                                                                                                                                      |
+| `description`                                | all   |                                                                                                                                                             |
+| `priority`                                   | task  | `p0`–`p3` or null (signal, ADR 0007)                                                                                                                        |
+| `size`                                       | task  | `small` \| `medium` \| `large` or null                                                                                                                      |
+| `lifecycle`                                  | task  | raw axis — `todo` \| `queued` \| `in_progress` \| `under_review` \| `staged` \| `done` \| `abandoned`                                                                                    |
+| `hold`                                       | task  | raw axis — `none` \| `blocked` \| `parked`                                                                                                                  |
+| `hold_reason`                                | task  | or null                                                                                                                                                     |
+| `block_owner`                                | task  | who can clear a block (ADR 0001, `MMR-438`) — `you` \| `others` while `hold` is `blocked`, otherwise null; `--eq block_owner:you` filters; absent on a container |
+| `grooming`                                   | task  | the stored grooming judgment (ADR 0033) — `not_groomed` \| `needs_answers` \| `groomed`; `--eq grooming:groomed` filters; absent on a container          |
+| `harness`, `session` | task | main conversation or coordinating workflow, or null |
+| `worker_harness`, `worker_session` | task | optional distinct agent entrusted with the whole task lifecycle |
+| `host`, `branch` | task | execution context, or null |
+| `target`                                     | phase | the milestone the phase aims at                                                                                                                             |
+| `external_ref`                               | task  | GitHub issue/PR linkage, or null                                                                                                                            |
+| `upstream`                                   | task  | the requester-side seed pointer (`KEY-sN`, MMR-244/245), reference-only, or null                                                                            |
+| `summary` | task | Short summary, or null |
+| `delivery` | task | Delivery ID, or null |
+| `pinned` | project | Boolean pin. Records show `pinned yes` only when set. |
+| `briefed` | project | Boolean [brief switch](../decisions/0048-the-daily-brief.md). Records show `briefed yes` only when set. |
+| `remote` | project | Normalized Git remote (`host/path`) or null. A blank update clears it. |
+| `created_at`, `updated_at` | all | UTC timestamps with milliseconds |
+| `completed_at` | task | Completion timestamp or null |
+| `last_activity_at` | project | [Latest project activity](../schema/work.md#project), always at least `updated_at` |
+
+The status word summarizes the task. Check `lifecycle` and `hold` separately
+before a transition. Rank is represented by row order. Its internal
+integer is never returned.
+
+### Additional columns
+
+- `deps` includes dependencies, unmet prerequisites, and work waiting on this node.
+- `annotations` contains chronological notes with `content` and `created_at`
+  in JSON and JSONL. `get` includes them by default in structured output.
+  The records view shows a count until `--col annotations` expands it.
+  On `list` and `next`, request the column explicitly.
+- `artifacts` lists linked documents with ID, title, tags, and creation time.
+  Use `get KEY-aN --col content` for the frozen body.
+- `tags` lists tags. `children` lists child IDs and statuses. `distribution`
+  gives counts by status for a container’s children.
+- `verdicts` returns `stale`, `blocking`, and `orphaned` as booleans.
+- `history` adds transition kind, previous and new values, time, and reason.
+- `links` on an Artifact feed item lists the attached node IDs in code-unit
+  order. An unlinked Artifact returns an empty array.
+- `items` expands a task’s [checklist](related.md#checklist-items).
+
+### List previews and project counts
+
+`--col lede` on `list` and `next` uses the row’s nonempty summary or
+derives plain text from its description. It flattens whitespace and caps
+text at 240 characters. It keeps whole sentences if that preserves at
+least 120 characters. Otherwise it cuts at a word boundary and adds an
+ellipsis. Missing text yields null. A failed batch read adds a warning
+on stderr and returns null previews.
+
+`leafCounts`, `artifactCount`, and `seedCounts` are project totals.
+`home` gives a node’s location. In JSON the keys are `leaf_counts`,
+`artifact_count`, `seed_counts`, and `home`. A column that does not apply
+to the row adds nothing. Tables print these values beneath the row.
+
+### Finished tasks
+
+- `--col abandonReason` applies to `list` only. An abandoned task gets
+  `abandon_reason` from its latest lifecycle transition if it was an
+  abandonment. Missing reasons and failed reads yield null. A failed
+  batch read also warns on stderr.
+- `--col lastRun` on `get` and `list` returns `last_run` for done or
+  abandoned tasks. This is the most recent set of cleared work handles,
+  distinct from a host agent run. Completion, abandonment, holds, and
+  release to `todo` can clear handles. Claims and explicit edits do not
+  count. Only populated handles appear. If none were cleared the value
+  is null.
+
+Other rows omit these keys. The records view prints only non-null values.
+Tables omit both fields.
+
+## Formats
+
+| Format | Result |
+| --- | --- |
+| `table` | A count and compact rows. Default for `next` and `list`. |
+| `records` | Labeled fields. Default for `get`. |
+| `ids` | One ID per line, suitable for shell variables and pipelines. |
+| `json` | One JSON value. Task lists contain `total`, `returned`, `starts_at`, and `tasks`. |
+| `jsonl` | One JSON object per line. A composite report occupies a single line. |
+
+The styled formats can change. Structured formats omit ANSI decoration.
+For `list` and `next`, `returned < total` indicates a partial result.
+A task table shows the ID, status, priority, grooming, parent, and title.
+Grooming appears on `todo` rows only. Structured task results retain
+the field after work starts.

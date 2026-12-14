@@ -1,0 +1,35 @@
+# Mimir documentation
+
+[Set up your first project](user/getting-started.md) to create a task and
+hand it to an agent. The CLI and MCP server can share a local SQLite board.
+For the console or access from another machine, [run a host](guides/host.md).
+
+## Work on a project
+
+| I want to… | Start here |
+| --- | --- |
+| Pick the next task or find out why it’s missing | [Plan and run work](user/planning-and-running-work.md) |
+| Resume work in another session | [Work with agents](user/working-with-agents.md) |
+| Ask for input or revisit an answer | [Questions and decisions](user/decisions.md) |
+| Review work from a phone or desktop | [Use the console](user/using-the-console.md) |
+| Ship several tasks in one pull request | [Deliver a phase](user/deliveries.md) |
+| Save an idea, a working draft, or a finished document | [Choose a record](user/README.md#choose-a-record) |
+
+## Run Mimir
+
+The [operator guides](guides/README.md) cover installation, pairing, backups,
+and upgrades. If your CLI already has a board, [move it to the host](guides/move-to-a-host.md)
+before pairing. Pairing alone does not copy data.
+
+## Look up a term or contract
+
+- [Glossary](glossary.md) defines the terms used across Mimir.
+- [Output contract](output-contract-reference.md) describes filters, fields, reports, and errors.
+- [Schema reference](schema-reference.md) covers stored records, migrations, and the transfer document.
+- [Architecture decisions](decisions/README.md) explain why the contracts work this way.
+
+## Contribute
+
+[Set up a checkout and run the checks](../CONTRIBUTING.md).
+For prose changes, see the [documentation guide](writing-style.md) and
+[CLI output voice](output-voice.md).

@@ -1,0 +1,90 @@
+# Database migrations and diagnostics
+
+[Schema reference](../schema-reference.md) · [Documentation](../README.md)
+
+## Schema version and migrations
+
+`schema_version` holds `(version, applied_at)`, one row per applied migration. The store's version is the highest `version` present. A fresh database has no `schema_version` table.
+
+The [migration registry](../../packages/core/src/store-sql/migrations.ts)
+is append-only. Each backend supplies the SQL for every step. Each step
+runs in its own transaction. A failure rolls back that step and leaves
+previously applied steps in place.
+
+- **Newer schema than the binary.** Every normal command refuses it, on both backends. A newer schema is never downgraded; update the binary.
+- **SQLite migrates on open.** The store is one file, `store.sqlite`, in the installation's data directory. Opening creates it when absent, runs it in WAL mode with foreign keys enforced, and applies every pending migration. A file that holds tables but no schema version is refused as not a Mimir store, and the file is left as found.
+- **The host migrates its own store at startup,** on SQLite or PostgreSQL. A failed migration prevents serving, and a schema newer than the host supports refuses startup. The upgrade runs under a lock so two host processes (an overlapping restart) serialize, and it re-reads the version inside the lock so the loser applies nothing. The CLI never opens Postgres, and `mimir store upgrade` no longer exists. See [Upgrade the host](../guides/host-maintenance.md#upgrade-the-host-and-its-paired-clis).
+
+The host's `/health` reports `schema` as the schema version it expects. A schema that differs from the build never reaches a doctor run: a local SQLite store migrates when the CLI opens it, and `mimir-host` refuses a store whose schema differs from its build before it runs. A paired CLI's `mimir doctor` never reads the host's database: it checks the host configuration, credentials, `/health`, the version window, and the device token, and points record health to `mimir-host doctor`. The host migrates its store when it starts, so a schema behind the host's build resolves with a host restart.
+
+## Constraints and diagnostics
+
+The database checks identities, foreign keys, and allowed column values.
+Some references have no foreign key, including `tag.entity_id`,
+`scratchpad.anchors`, `seed.spawned`, `seed.requester`,
+`artifact.source_scratch`, `artifact.delivery`, and `scratchpad.delivery`.
+
+[Doctor](../output/diagnostics.md) reports inconsistencies such as a
+missing parent, a dangling dependency, a counter behind its records, or
+an invalid timestamp. It makes no repairs. Legacy imports can contain
+noncanonical timestamps, including an empty `updated_at` that sorts before
+every real instant.
+
+## Migration history
+
+- `0001_init` creates the initial tables.
+- `0002_grooming` adds the task-only `node.grooming` column with its `CHECK` and sets every existing task to `not_groomed`.
+
+- `0003_block_owner` adds the nullable `node.block_owner` column with its `CHECK` and backfills each blocked task (`others` when it has an `upstream`, else `you`); parked and unheld tasks stay null.
+
+- `0004_seed_parked` widens the `seed.lifecycle` `CHECK` to admit `parked`; Postgres replaces the constraint, and SQLite, which cannot alter a `CHECK`, rebuilds `seed` and `seed_history` with every row and history id kept.
+
+- `0005_project_pinned` adds the `project.pinned` boolean, not null and false for every existing project (SQLite stores it as an integer checked to 0 or 1).
+
+- `0006_project_remote` adds the nullable `project.remote` text column.
+
+- `0007_task_queued` widens the task lifecycle to include queued reservations.
+
+- `0008_main_worker` adds nullable worker identity and node assignment-history support, preserving every old row and log counter.
+
+- `0009_device_tokens` adds the host's device-token and pairing-code tables, which hold transport credentials and never enter the transfer document ([ADR 0038](../decisions/0038-device-pairing-and-the-version-window.md)).
+
+- `0010_pairing_requests` replaces the pairing codes with client-requested, host-approved pairing requests.
+
+- `0011_terminal_hold` releases the hold on every done or abandoned task, setting `hold` to `none` and clearing `hold_reason` and `block_owner`; it leaves `updated_at` alone, because no one edited the task.
+
+- `0012_host_secrets` adds the host's `host_secrets` table, one row per secret `name` (the primary key) with its sealed `ciphertext`, `created_at`, and `updated_at`. The value is sealed with AES-256-GCM under a key kept outside the store, and like device tokens the table never enters the transfer document: export skips it, and import leaves the target host's rows intact ([ADR 0040](../decisions/0040-outbound-integrations-and-host-secrets.md)).
+
+- `0013_runs` adds the host's `runs` table, one row per agent run ([ADR 0041](../decisions/0041-agent-runtime-on-the-host.md)): its record (`project`, `task`), `kind`, `trigger`, `state`, owning `runner`, `heartbeat_at`, `model`, token reservation and usage (non-negative counts, `bigint` on Postgres), `usage_settled` (true only when the usage is the settled total from the run's result, which replaces the reservation; otherwise it is streamed usage and an interrupted or failed run counts the larger of reservation and usage), `cost_estimate_usd`, `started_at`, `ended_at`, and `outcome`. A partial unique index on `state = 'running'` admits one running row, and the table never enters the transfer document.
+
+- `0014_task_staged` widens the task lifecycle to include `staged`.
+
+- `0015_delivery` adds `project.last_delivery_seq` (default 0) and the `delivery` and `delivery_history` tables.
+
+- `0016_delivery_membership` links tasks to deliveries and records membership changes.
+
+- `0017_decision` adds decisions, task links, history, and the project counter.
+
+- `0018_checklist_item` records numbered steps within tasks.
+
+- `0019_delivery_finding` stores limitations and declined findings.
+
+- `0020_delivery_since_indexes` indexes changes for incremental delivery reads.
+
+- `0021_delivery_follow_up` links follow-up tasks and seeds to deliveries.
+
+- `0022_decision_option_details` adds optional context to decision options.
+
+- `0023_push_subscriptions` stores browser subscriptions on the host.
+
+- `0024_push_subscription_muted_kinds` stores each subscription’s muted kinds.
+
+- `0025_brief_foundation` holds the daily brief's store changes. It adds the `project.briefed` boolean, the brief switch, not null and false for every existing project (SQLite stores it as an integer checked to 0 or 1). It also widens `runs`: `kind` admits `brief` beside `groom`, `task` is nullable so a brief run names only its `project` (which stays required), and the table requires a task only for a `groom` run. Admission refuses a `groom` run with no task and a `brief` run with one. Postgres alters the table in place; SQLite, which cannot drop `NOT NULL` or alter a `CHECK`, rebuilds `runs` with every row kept and recreates the one-running index.
+
+- `0026_brief_store` adds `project.last_brief_seq` (default 0) and the `brief` table.
+
+- `0027_brief_schedule` adds the host's `brief_schedule_pass` table, one row per day the morning's brief pass ran: the operator's local date `day` (the primary key, `YYYY-MM-DD`), the `runner` that claimed it, and `claimed_at` from the database clock. The pass inserts its day's row before it starts a run, so the insert is its claim; like `runs`, the table never enters the transfer document.
+
+- `0028_split_comma_tags` creates no schema object: it splits each existing comma tag on its commas, trims each part (space, tab, CR, LF), drops empty parts and parts the entity already holds, deletes the comma tag, and leaves `updated_at` alone.
+
+- `0029_canonical_upstream` creates no schema object: it rewrites each `node.upstream` that an earlier release stored as a seed id with a leading zero in its sequence (`XYZ-s01`) to its canonical form (`XYZ-s1`), keeps the key, leaves every other value and `updated_at` alone, and import reads such an upstream in a transfer document the same way.

@@ -128,7 +128,7 @@ CLI reports the pairing:
 
 It saves its device token in `credentials.toml` and the host's URL as
 `[host] url` in `config.toml`. See
-[Pair the CLI with a host](host.md#pair-the-cli-with-a-host) for its flags and
+[Pair the CLI with a host](pairing.md#pair-the-cli-with-a-host) for its flags and
 for what happens when a request is denied or lost.
 
 ## 6. Check the setup

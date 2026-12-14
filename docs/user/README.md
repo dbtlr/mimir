@@ -1,29 +1,25 @@
 # Mimir user guide
 
-These guides follow the work an operator and an agent do together. Start with a
-repository, give it a project home, let the agent drive current work, and use
-the console to supervise the portfolio.
+1. [Set up a project](getting-started.md) and bind a Git clone to it.
+2. [Plan and run work](planning-and-running-work.md) by ordering tasks and recording dependencies.
+3. [Work with agents](working-with-agents.md) and leave enough context to resume.
+4. [Review questions and decisions](decisions.md) when work needs your input.
+5. [Deliver a phase](deliveries.md) when several tasks share a pull request.
 
-## Start here
+The [operator console](using-the-console.md) brings all your projects together.
+It requires a [host](../guides/host.md). You can use the CLI and MCP locally
+without one.
 
-1. [Start with an agent-driven repository](getting-started.md)
-2. [Plan and run work](planning-and-running-work.md)
-3. [Use the operator console](using-the-console.md)
-4. [Work with agents](working-with-agents.md)
+## Choose a record
 
-## Capture and preserve context
+| What you have | Where it goes |
+| --- | --- |
+| An idea that still needs a decision | [Seed](grooming-new-work.md) |
+| A concrete outcome with its own status | [Task](planning-and-running-work.md) |
+| A small step within one task | [Checklist item](planning-and-running-work.md#track-steps-within-a-task) |
+| A fact the next session needs | [Annotation](working-with-agents.md#leave-a-handoff) |
+| An investigation or plan still in progress | [Scratchpad](capturing-temporary-work.md) |
+| A finished plan, investigation, or session summary | [Artifact](preserving-work-products.md) |
 
-- [Capture temporary work with Scratchpads](capturing-temporary-work.md)
-- [Preserve work products as Artifacts](preserving-work-products.md)
-- [Groom new work with Seeds](grooming-new-work.md)
-
-## Reference material
-
-The guides explain intent and workflow. Run `mimir <command> --help` for exact
-flags and examples. Use the [operations guides](../guides/README.md) for the host
-container, updates, and installation paths.
-
-The [schema reference](../schema-reference.md),
-[output contract](../output-contract-reference.md), and
-[architecture decisions](../decisions/README.md) describe the maintained
-technical contracts.
+For exact arguments, run `mimir <command> --help`. For setup, backups, and
+technical references, see [all documentation](../README.md).

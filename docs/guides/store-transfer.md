@@ -8,7 +8,7 @@ description: Export a SQLite store to a transfer document, import it elsewhere, 
 backend-neutral JSON document. The export is the backup for a local SQLite
 store, and the import restores it or loads a board into a new store. A paired
 CLI has no store; the host runs the same commands as `mimir-host store export`
-and `mimir-host store import` ([Back up the store](host.md#back-up-the-store)).
+and `mimir-host store import` ([Back up the store](host-maintenance.md#back-up-the-store)).
 
 ## Back up
 
@@ -22,17 +22,10 @@ devices again. Import preserves any credentials already held by the target host.
 mimir store export board.json
 ```
 
-The document holds the stored work-state facts: the projects with their sequence
-counters, the nodes, the dependency edges, the tags, the annotations, the
-artifacts with their frozen content, the seeds with their history, the
-deliveries with their history, the scratchpads, the owned prose sections, and
-the transition log. It holds nothing
-derived — status and rollups are recomputed on read from these same
-facts. Identity is preserved: every `KEY-seq`, `KEY-aN`, `KEY-sN`, and `KEY-dN`,
-every timestamp, and the counters. The document carries a `schema_version` of its own,
-separate from the database schema version, so a later binary knows what it
-reads. The transfer document carries work state only. The database schema
-enforces its identities and references when records are written.
+The [transfer document](../schema/transfer.md) preserves IDs, timestamps,
+project counters, linked records, and history. This includes decisions,
+checklist items, deliveries, and briefs. Mimir recomputes derived values
+such as status. Keep this file private.
 
 Export refuses to overwrite an existing file. Name a new path, or remove the old
 backup first. The export writes to a temporary file beside the target, named
@@ -44,12 +37,10 @@ without hard links, such as exFAT, the finished file is copied into place
 instead, and a kill during that copy can leave a truncated file at the backup's
 name; check a backup there by importing it with a preview.
 
-The export writes the document as it reads the store. Artifacts are read a page
-at a time: up to 100 artifacts and 8 MiB of content per page, and always at
-least one, so a single larger artifact is read alone. Artifact bodies therefore
-add little to its memory. The other collections are still read whole, so memory
-grows with the number of tasks and their prose (follow-up MMR-s206). Write `-` instead of a path to send the document to
-stdout, and `-` in place of the import's path to read it from stdin.
+Use `-` in place of a filename to stream an export to stdout or an import
+from stdin.
+
+## Restore a board
 
 To restore, import the file into an empty store. A local SQLite store creates
 and migrates its schema when it opens:
@@ -59,38 +50,29 @@ mimir store import board.json
 mimir store import board.json --apply
 ```
 
-The import reads the document as a stream, from the file or from stdin, and
-never holds its text whole. It keeps the board's records in memory without
-their artifact bodies, and copies the bodies into a temporary table in the
-target as each read of the input completes them. Its memory therefore grows
-with the number of records and their prose, not with the board's total
-artifact bytes. A single body is held whole until it is staged, so one very
-large body raises the peak by its own size.
+Review the preview before running the second command. Preview checks the
+document and rolls back the transaction. `--apply` commits it. Check
+`mimir projects` and read a known task with `mimir get ID` after restoring.
 
-Both backends validate the complete transfer document before writing to the target.
-Malformed records, unsupported enum values, inconsistent identities, missing
-references, and cyclic parents or dependencies produce a validation error naming the offending fields or records.
-Repair the document before retrying. Preview, apply, and resume use the same rules.
-For resume, supply the original complete document, including records already imported.
+A fresh import refuses a project already on the target. If validation
+fails, correct the named record and retry. A failed transaction rolls back.
+To resume a partial import, use the same complete document with `--resume`.
+Mimir skips identical records and refuses a conflicting one.
 
-The first import is a preview: it runs every decision the write would make —
-the version check, the identity checks, the project fence, and the per-record
-skip-or-refuse — and reports what it would create, but writes nothing. It
-runs the write itself and rolls it back, so the database constraints answer
-too. `--apply` writes it. An import refuses when the
-target already holds one of the projects in the document, so a restore cannot
-half-merge into a live board.
+```sh
+mimir store import board.json --resume
+mimir store import board.json --resume --apply
+```
 
 ## Moving from a Norn vault
 
 Releases through v0.20 could keep work state in a Norn-managed Markdown vault.
 Norn was the v0.20 default, so a v0.20 config with no `backend` line under
-`[store]` is a Norn install too. This release removes that backend:
+`[store]` is a Norn install too. Current releases use SQLite by default.
 `[store] backend = "norn"` is a fatal config error, and a config with no
 `backend` line opens an empty SQLite store and never reads the vault. Move the
 vault in two steps: export it with mimir v0.20, then import the document with
-this release. The document is the same transfer format
-that `store export` writes today, so the import reads it unchanged.
+this release. The importer accepts the earlier transfer format.
 
 On the machine that holds the vault, with mimir v0.20 still installed, export:
 
@@ -116,22 +98,6 @@ Verify the result:
 mimir overview
 mimir doctor
 ```
-
-Identity is preserved end to end: every `KEY-seq`, `KEY-aN`, `KEY-sN`, and
-`KEY-dN`, every timestamp, and the sequence counters, so a create after the import never
-collides with an imported id.
-
-A failed import leaves nothing behind on either backend: the whole import is one
-transaction, so a failure rolls it back and the retry is the same command again.
-`--resume` skips a record already present and identical to what this import
-would write:
-
-```sh
-mimir store import vault.json --apply --resume
-```
-
-A record that is present but different stops the import and names it: resume
-finishes a partial run of one document, it does not merge two different ones.
 
 ### Removing a leftover snapshot timer
 

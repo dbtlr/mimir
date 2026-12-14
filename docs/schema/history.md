@@ -1,0 +1,52 @@
+# History, annotations, and direction
+
+[Schema reference](../schema-reference.md) · [Documentation](../README.md)
+
+## `transition_log` — the transition log
+
+The append-only history ([ADR 0003](../decisions/0003-append-only-transition-log.md)), written **in the same transaction** as the state change, by the same verb, so the state and the log can't drift.
+
+| Column        | Type    | Null     | Allowed / default                                                                 |
+| ------------- | ------- | -------- | --------------------------------------------------------------------------------- |
+| `id`          | key     | primary  | auto-incrementing; id order is append order                                       |
+| `node_id`     | text    | optional | foreign key to `node.id`; set for node-keyed rows                                 |
+| `project_key` | text    | optional | foreign key to `project.key`; set for `archive` rows                              |
+| `kind`        | text    | required | `lifecycle` \| `hold` \| `dependency` \| `move` \| `archive` \| `assignment`                      |
+| `from_value`  | text    | optional | the edge's old side                                                               |
+| `to_value`    | text    | optional | the edge's new side                                                               |
+| `reason`      | text    | optional | the transition reason                                                             |
+| `handles`     | JSON    | optional | the resume handles the transition moved, as an object                             |
+| `at`          | text    | required | ISO-8601 UTC                                                                      |
+
+A `CHECK` requires exactly one of `node_id` and `project_key`. `archive` is **project-keyed** ([ADR 0015](../decisions/0015-project-archive-frozen-and-hidden.md)); the other kinds are node-keyed.
+
+- **Assignment changes** carry previous and resulting main/worker identity snapshots as JSON in `from_value` and `to_value`. Their `handles` echo the resulting assignment. Other scalar updates remain unlogged.
+- **The edge** is the sole change carrier. A two-sided change fills `from_value` and `to_value` (lifecycle/hold/move/archive). A one-sided edge change fills only `to_value` when an edge was added, or only `from_value` when one was removed (`dependency`). A change with neither side leaves both null.
+- **`reason`** is the home of transition **reasons** — an abandon/park/block reason rides its row, beside the state change it explains, not in an annotation.
+- **The resume-handle echo** ([ADR 0026](../decisions/0026-work-state-composition.md) Decision 3): a transition that _moves_ the handles records them in `handles`. `queue` and `start` record **the resulting handle state at the transition** (main identity and optional whole-task worker identity; start preserves established main identity); the clearing transitions (`done`/`abandon`, `unqueue`, `park`/`block`) record what they cleared. Claim succession therefore survives in the append-only log. `handles` is null when no handle moved.
+
+Indexes cover `(node_id, id)`, `(at, id)`, and `(project_key, id)`. Derived flip-times (`became_ready_at`, `recently_completed`) are computed from this feed against a caller-supplied cursor, **never stored**.
+
+## `annotation`
+
+Each note has an auto-incrementing `id`, the owning `node_id` (an indexed
+foreign key), `content`, and `created_at`. `annotate` appends notes to
+tasks, phases, or initiatives. Projects have no annotations. Reasons for
+transitions live in `transition_log.reason`.
+
+## Direction
+
+Projects, initiatives, and phases store direction in `next_present` and
+`next_text`. This text explains sequencing choices that rank and
+dependencies alone cannot express ([ADR 0026](../decisions/0026-work-state-composition.md)).
+Tasks use descriptions and annotations.
+
+`next_present` is a stored fact the prose cannot carry. An absent narrative and an empty one are different stored states (`next_present` false versus true with null text), and the transfer document preserves the distinction. Only a store import produces the empty state; writes never do. Every projection omits the field when it is unset.
+
+`update --direction` replaces the entire text. `--clear-direction` clears it
+(`next: null` on the Engine). Blank input fails. Descriptions use the same
+rule with `--clear-desc`. A change updates `updated_at`. Identical text
+leaves it untouched. A concurrent change that fails the compare-and-swap
+check requires a fresh read. Only `update` accepts direction.
+
+The prose is **uncapped**. Reads: `get KEY` / `get KEY-seq` carry it by default, and `--col next` names it explicitly. Bulk paths (`list`, `next`, `tree`) pass their own facet lists and exclude it. The CLI `overview` (and its MCP tool) prints only each narrative's opening: the first paragraph, cut at 600 characters, followed by a line naming `mimir get <id>` when anything was left out. The Engine's `overview` read still returns the narrative whole.

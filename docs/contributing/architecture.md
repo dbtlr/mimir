@@ -1,0 +1,144 @@
+# How the packages fit together
+
+[Contributing](../../CONTRIBUTING.md) · [Documentation](../README.md)
+
+The CLI, MCP server, and operator console use the same Engine.
+A local CLI opens SQLite. A paired CLI calls the host over tRPC.
+The host owns its store and serves the console.
+
+## Contract and core
+
+`packages/contract` defines the shared types, Zod schemas, and `MimirError`.
+`packages/core` implements ranking, status, and mutations, plus installation,
+configuration, and diagnostics. Its SQL queries live in `src/store-sql`.
+`src/store-sqlite` and `src/store-postgres` provide the connection, DDL,
+and column encodings. Import core through `@mimir/core` and test fixtures
+through `@mimir/core/testing`.
+
+## CLI and MCP
+
+The CLI, host admin CLI, and sandbox use Loom 0.20. Keep every `@loomcli`
+dependency, the `@loomcli/loom` toolchain in `packages/cli` included, pinned to the
+same exact version. `vp check` loads Loom's lint
+rules, and `bun test` checks that each application assembles with
+`assertAssembles`. A `views()` default must name a view supplied in that
+same call; re-supply the default view to preserve the existing format order.
+
+`packages/cli` (`@mimir/cli`) is the `mimir` binary: the CLI and the MCP
+server, both on Loom (ADR 0037). Its commands are Loom declarations that call
+only the Engine; `src/app.ts` is the composition root and the only module that
+imports `@mimir/core`, which the lint rule enforces, and `src/main.ts` is the
+entry. The layering `contract ← core ← cli` is enforced by an oxlint rule:
+`@mimir/core` may not import `@mimir/cli`, and the CLI reaches core only through
+its two entries. `scripts/` holds the release and developer tooling
+(changelog compiler, release publisher, docs fixture). `bun run
+build` compiles the binary into `dist/mimir` with `loom build`; the skill's
+`mimir …` invocations are checked against the command graph by the drift guard
+in `src/testing/skill-invocations.test.ts`. The root `install.sh`, which the install URL serves, is
+the installer `loom init --only install` renders from `packages/cli`:
+`loom.config.json` places it at the root and holds its post-install step, and
+`src/installer.test.ts` fails when the script drifts. The skill installs from
+the repository's `skills/` folder, which `loom build` carries into the binary.
+
+## Host and console
+
+`packages/host` (`@mimir/host`) contains the operator console and the TanStack
+Start host. Start runs in SPA mode on Nitro's Bun preset. The client routes
+remain code-based in `src/router.tsx`, behind `src/start-router.tsx`.
+`src/start-routes` supplies Start's generated route tree, including the `/health`
+and `/trpc/$` server routes. The host imports `@mimir/wire/server`,
+never `@mimir/cli`. One host runtime shares a store and `LocalEngine` across the
+server bundles; `hostRuntime()` exposes the operator's view of the Engine for
+console server functions. Each host consumer that writes takes a named view
+from `createEngineViews` (`src/server/engine-view.ts`), never the raw Engine,
+because the view marks each mutation with its actor for the notifier
+(ADR 0045).
+
+`bun run build:ui` builds the host and prerenders a data-free `_shell.html`.
+Prerendering ignores deployment configuration and uses a loopback-only request
+guard. Serving launchers still validate the complete runtime configuration.
+The final client assets and PWA output live in `packages/host/.output/public`.
+The service worker precaches that shell and excludes `/auth`, `/trpc`,
+`/_serverFn`, and `/health` from navigation fallback. The compiled `mimir`
+binary does not embed them: the console ships only in the host image.
+
+To serve a built host outside Docker, run `bun run --cwd packages/host start`
+(`scripts/start.ts`). It validates the configuration and binds `MIMIR_PORT` on
+every interface (`0.0.0.0`), as the container does. Importing
+`.output/server/index.mjs` directly skips that validation and binds Nitro's
+default port 3000 instead.
+
+The console's query persister may restore an older read after mount, so
+`isFetchedAfterMount` does not show that a read is fresh. Judge freshness by
+comparing `dataUpdatedAt` with a mount time, as `attention-alert.tsx` and
+`routes/node.tsx` do.
+
+The root `Dockerfile` builds a separate host runtime from `oven/bun:1.4.5`.
+It runs as the `bun` user and reads validated environment configuration at boot,
+without reading the CLI's `config.toml`. SQLite defaults to `/data` in the image;
+`MIMIR_DATABASE_URL` or `MIMIR_DATABASE_URL_FILE` selects Postgres. Setting both
+refuses startup. `MIMIR_PORT` defaults to `64647`.
+
+The image build defines Postgres authority; runtime environment variables cannot
+grant it to development hosts. The host migrates before serving, logs applied
+migrations, and refuses a newer schema with an instruction to update the image.
+Development defaults to `.dev/host` beneath `packages/host` and port `64747`,
+separate from the live console origin. Use the
+[sandbox host launcher](../guides/development-sandboxes.md) for owned Postgres.
+The shared network guards cover every host route, including static assets.
+`MIMIR_HOSTS` enables optional Host filtering; `MIMIR_URL` adds its hostname only
+when filtering is enabled. Cross-origin writes are always refused. `/health`
+reports the build, minimum client, and supported schema without querying the
+store. Docker probes its JSON response with Bun. The console's `doctor` server function keeps the
+store's diagnostic facet without CLI configuration findings.
+`/trpc` serves the Engine through the same host guards. Every tRPC call requires
+`x-mimir-version` inside the host's version window:
+no older than `MIN_CLIENT` and no newer than the host by minor version.
+`RemoteEngine` takes the client build version and an optional headers hook.
+Version refusals carry a `MimirError` and the CLI or host update remedy.
+After the version check, every tRPC procedure requires `Authorization: Bearer`
+with an active device token. Missing or invalid tokens receive a uniform
+`UNAUTHORIZED` transport error. Outside the version and bearer checks,
+`POST /auth/pairing/requests` files a pairing request and `POST /auth/pairing/poll`
+collects `{device, token}` once the operator approves its code on the host. The
+host-wide creation limit refuses new requests after ten in a rolling ten minutes.
+Unexpected tRPC and server-function faults log structured diagnostics on stderr. tRPC replies
+omit stacks and replace internal library messages with a generic failure and doctor hint;
+domain errors retain their codes, messages, and hints.
+
+The console remains unauthenticated: every reachable client can read and mutate
+the store through server functions. Publish local test ports on loopback
+(`-p 127.0.0.1:64647:64647`). Hosted port publishing must restrict access to
+the single-user tailnet, as ADR 0035 requires.
+
+## Engine and wire
+
+`LocalEngine` owns a `Store` and delegates to the existing domain functions;
+`@mimir/wire/server` adapts an Engine to tRPC, and `@mimir/wire/client` provides
+the store-free `RemoteEngine`. The two wire entries share only types across
+the client/server boundary. Engine inputs and outputs come from contract
+schemas, and the procedure table is checked against the Engine's methods.
+Each decoded output schema is checked against the core projection it
+replaces, and the wire tests compare every read locally and remotely.
+Superjson preserves `Date` values and explicit `undefined` across the wire.
+Engine timestamps, including nested facet timestamps, are `Date` values;
+the existing intent DTOs and CLI and MCP renderings keep strings.
+
+## Engine contract changes
+
+`bun run verify` compares the Engine and console schemas with the checked-in
+input and output JSON Schema snapshot at `packages/contract/engine-schemas.json`.
+After changing a schema, run `bun run contract:snapshot` and include its diff.
+Review the diff for compatibility and raise `MIN_CLIENT` in `@mimir/contract`
+when the change breaks older clients. Contract changes belong in minor releases;
+patch releases leave the schemas unchanged (ADR 0038).
+The generator labels Superjson Dates explicitly and admits only supported
+schema types, checks, and options. New behavior needs an explicit snapshot
+representation before the Engine can use it. Checks are admitted only on the
+schema types whose JSON conversion represents them. Conversion ignores Zod
+metadata so annotations cannot override validation constraints. Unsupported
+constraints or transforms stop generation instead of disappearing from
+compatibility review.
+
+See [pull request requirements](../../CONTRIBUTING.md#pull-requests)
+for the changelog fragment that accompanies a contract change.
