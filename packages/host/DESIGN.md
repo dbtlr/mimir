@@ -228,8 +228,9 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
   replaced took a Select's value to about 2.4:1 on light (**adopted
   (MMR-777)**, `QUIET_DISABLED_FIELD_CLASS` in `input.tsx`). A checkbox,
   radio, or switch shows no value text and still fades.
-- **Brand mark** (**MMR-983, MMR-986**). The Home link has the accessible
-  name “Mimir” and a minimum height of 44px on phones and 36px from 768px.
+- **Brand mark** (**adopted (MMR-983, MMR-986)**, `brand-mark.tsx`).
+  The Home link in `shell.tsx` has the accessible name “Mimir” and a
+  minimum height of 44px on phones and 36px from 768px.
   Pair the 20px cream book and eye tile with the banner’s Fraunces vector
   wordmark in a 62 × 19px box, vertically centered with an 8px gap.
   The lettering uses `ink-bright`. The artwork carries no UI state.

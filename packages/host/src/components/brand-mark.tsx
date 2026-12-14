@@ -1,6 +1,6 @@
 import { HEADER_MARK } from '../lib/app-icons';
 
-/** The banner’s Fraunces outlines inherit the bar’s ink. The Home link supplies the name. */
+/** The Home link supplies the accessible name and the wordmark’s ink-bright color. */
 export function BrandMark() {
   return (
     <>
