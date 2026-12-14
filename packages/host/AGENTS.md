@@ -37,6 +37,10 @@ color roles, spacing, control sizes, radii, and layout widths.
     (`final-focus.ts`).
   - Drawer content keeps an inline `will-change: translate` at rest, which the
     preview drawer overrides (`drawer.tsx`).
+  - A touch press outside a Drawer closes it only after the tap's
+    compatibility `mousedown`, which would focus the page around the in-place
+    backdrop and viewport and so skip `finalFocus`; the Drawer cancels that
+    `mousedown`'s default (`drawer.tsx`).
   - Combobox reveals the highlighted row on pointer hover, closes on Tab with
     reason `focus-out`, fires no `onValueChange` when the same value is chosen
     again, and a refused controlled change calls `details.cancel()`

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
-import { boxOf, followerOf, rowKeys, rowTitle, sideways } from './helpers';
+import { atRest, boxOf, followerOf, layersGone, rowKeys, rowTitle, sideways } from './helpers';
 import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
@@ -1733,4 +1733,34 @@ test('the record header offers Stage, Mark done, Send back… and More on every 
   const header = page.locator('header').filter({ has: page.getByRole('heading', { level: 1 }) });
   await expect(header.getByRole('button', { name: 'Approve' })).toBeVisible();
   await expect(header.getByRole('button', { name: 'Stage' })).toHaveCount(0);
+});
+
+test.describe('by touch', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('a tap on the scrim above a phone’s preview returns focus to the card that opened it, with or without motion', async ({
+    page,
+    pwaFixture: fixture,
+  }) => {
+    await fixture.create({ key: 'SCR', name: 'Scrim taps', type: 'project' });
+    const initiative = await fixture.create({ parent: 'SCR', title: 'Scrim', type: 'initiative' });
+    await fixture.create({ parent: initiative.id, title: 'Tap above the sheet', type: 'task' });
+    await page.setViewportSize({ height: 844, width: 390 });
+    // Motion takes UI SDK's scroll-snap driver, whose viewport takes the tap; reduced motion
+    // takes the pointer driver, whose backdrop does.
+    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+      await page.emulateMedia({ reducedMotion });
+      await page.goto(`${fixture.origin}/p/SCR/tasks`);
+      const card = page
+        .getByRole('region', { name: 'Tasks' })
+        .getByRole('button', { exact: true, name: 'Tap above the sheet' });
+      await card.tap();
+      const preview = page.getByRole('dialog', { name: 'Tap above the sheet' });
+      await atRest(preview);
+      const sheet = await boxOf(preview);
+      await page.touchscreen.tap(195, sheet.top / 2);
+      await layersGone(page);
+      await expect(card, reducedMotion).toBeFocused();
+    }
+  });
 });

@@ -5,6 +5,7 @@ import {
   DrawerDescription as SdkDrawerDescription,
   DrawerTitle as SdkDrawerTitle,
 } from '@ui-sdk/react/drawer';
+import { useEffect } from 'react';
 import type { ComponentProps } from 'react';
 
 import { cn } from '../../lib/cn';
@@ -127,6 +128,25 @@ function DrawerGrip() {
   );
 }
 
+/*
+ * A tap on the scrim keeps focus in the drawer, so closing returns it as
+ * `finalFocus` says. UI SDK 0.1.0-beta.25 closes on a touch press outside only
+ * after the tap's compatibility `mousedown`, whose default focuses the page
+ * around the in-place backdrop and viewport, and a close that starts with focus
+ * outside skips `finalFocus`. A mouse press outside fires no `mousedown`.
+ */
+function keepFocusOnScrimPress(event: MouseEvent) {
+  const part =
+    event.target instanceof Element
+      ? event.target.closest(
+          '[data-slot="drawer-content"], [data-slot="drawer-viewport"], [data-slot="drawer-backdrop"]',
+        )
+      : null;
+  if (part !== null && part.getAttribute('data-slot') !== 'drawer-content') {
+    event.preventDefault();
+  }
+}
+
 export function DrawerContent({
   children,
   className,
@@ -136,6 +156,12 @@ export function DrawerContent({
   ...props
 }: ComponentProps<typeof SdkDrawerContent> & { size?: keyof typeof SIZE_CLASS }) {
   const { finalFocus, ref } = useKeptHandoff(given, givenRef);
+  useEffect(() => {
+    // Each drawer adds its own listener: the browser keeps one copy of a shared one.
+    const keep = (event: MouseEvent) => keepFocusOnScrimPress(event);
+    document.addEventListener('mousedown', keep, true);
+    return () => document.removeEventListener('mousedown', keep, true);
+  }, []);
   return (
     <SdkDrawerContent
       className={mergeClassName(PANEL_CLASS, SIZE_CLASS[size], className)}
