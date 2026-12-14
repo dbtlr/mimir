@@ -11,6 +11,7 @@ import { cn } from '../../lib/cn';
 import { useMediaQuery } from '../../lib/use-media-query';
 import { mergeClassName } from './class-name';
 import { OVERLAY_BACKDROP_CLASS, OVERLAY_DESCRIPTION_CLASS, OVERLAY_TITLE_CLASS } from './dialog';
+import { useKeptHandoff } from './final-focus';
 
 /*
  * The Drawer primitive (ADR 0046): the surface of the Sheet pattern (ADR 0019,
@@ -130,12 +131,17 @@ export function DrawerContent({
   children,
   className,
   size = 'content',
+  finalFocus: given,
+  ref: givenRef,
   ...props
 }: ComponentProps<typeof SdkDrawerContent> & { size?: keyof typeof SIZE_CLASS }) {
+  const { finalFocus, ref } = useKeptHandoff(given, givenRef);
   return (
     <SdkDrawerContent
       className={mergeClassName(PANEL_CLASS, SIZE_CLASS[size], className)}
       data-size={size}
+      finalFocus={finalFocus}
+      ref={ref}
       {...props}
     >
       {(state) => (

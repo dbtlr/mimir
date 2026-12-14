@@ -19,7 +19,7 @@ color roles, spacing, control sizes, radii, and layout widths.
   skill by replacing `skills/ui-sdk/` with `node_modules/@ui-sdk/core/skills/ui-sdk`
   (`rm -rf skills/ui-sdk && cp -R packages/host/node_modules/@ui-sdk/core/skills/ui-sdk skills/`
   from the repository root), so a file the package dropped goes too.
-- The patterns rely on behaviors of the pinned version (`0.1.0-beta.13`), each
+- The patterns rely on behaviors of the pinned version (`0.1.0-beta.25`), each
   handled where its code comment says. Recheck them on an upgrade:
   - Opening focus selects a text field's value (`form-sheet.tsx`).
   - Opening focus gives a textarea a plain focus without selecting its text,
@@ -27,8 +27,12 @@ color roles, spacing, control sizes, radii, and layout widths.
   - `onOpenChangeComplete` runs at once when nothing animates
     (`navigation-drawer.tsx`).
   - A Drawer is still moving after it opens, so tests and screenshots wait for
-    it to rest (`atRest` in `e2e/helpers.ts`). A touch aimed inside one that is
-    still moving scrolls it away.
+    it to rest (`atRest` in `e2e/helpers.ts`). A tap on one that is still
+    moving lets it settle where it was heading.
+  - An overlay runs its `finalFocus` on every close, and a function that finds
+    nothing sends focus to the nearest control after the trigger, so the
+    overlay primitives keep focus the page has already moved out
+    (`final-focus.ts`).
   - Drawer content keeps an inline `will-change: translate` at rest, which the
     preview drawer overrides (`drawer.tsx`).
   - Combobox reveals the highlighted row on pointer hover, closes on Tab with

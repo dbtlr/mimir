@@ -13,6 +13,7 @@ import {
   OVERLAY_PANEL_CLASS,
   OVERLAY_TITLE_CLASS,
 } from './dialog';
+import { useKeptHandoff } from './final-focus';
 
 /*
  * The Alert Dialog primitive (ADR 0046): the surface of the Destructive
@@ -40,11 +41,16 @@ export function AlertDialogBackdrop({
 
 export function AlertDialogContent({
   className,
+  finalFocus: given,
+  ref: givenRef,
   ...props
 }: ComponentProps<typeof SdkAlertDialogContent>) {
+  const { finalFocus, ref } = useKeptHandoff(given, givenRef);
   return (
     <SdkAlertDialogContent
       className={mergeClassName(OVERLAY_PANEL_CLASS, 'w-[min(92vw,380px)]', className)}
+      finalFocus={finalFocus}
+      ref={ref}
       {...props}
     />
   );
