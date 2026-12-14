@@ -460,8 +460,9 @@ const presetOf = (show: TaskFilterDraft['show']) => (show === 'all' ? undefined 
 
 /**
  * A draft with another Show option: its statuses start over at that option's
- * whole universe, in place of any selector a link carried. A sort left at the
- * old option's default moves to the new one's; a sort chosen stays.
+ * whole universe, in place of any selector a link carried. A sort equal to the
+ * old option's default moves to the new one's, even when it was picked; any
+ * other sort stays.
  */
 export function withShow(
   { carried: _replaced, ...draft }: TaskFilterDraft,

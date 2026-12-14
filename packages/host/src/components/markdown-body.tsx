@@ -99,13 +99,16 @@ const PHONE_HEADING_STEPS = cn(
 
 /**
  * A preview's description in place of the ladder (DESIGN.md, Preview panel,
- * Description headings; MMR-943): past its first block the text is 14 / 23
- * `ink`, so a lead's opening paragraph alone keeps 16 / 25, and every heading
- * level is that text at 600 with 20 above, the first heading included, so
- * none rivals the preview's 17 / 600 title. A heading sits on the block it heads.
+ * Description headings; MMR-943): past its first paragraph the text is 14 / 23
+ * `ink`, so a lead's opening paragraph alone keeps 16 / 25, even under a
+ * leading heading, and every heading level is that text at 600 with 20 above,
+ * the first heading included, so none rivals the preview's 17 / 600 title. A
+ * heading sits on the block it heads. Code blocks keep their own 12 / 20, as
+ * on the Work tab.
  */
 const PREVIEW_DESCRIPTION_PROSE = cn(
-  '[&>:not(:first-child)]:text-body [&>:not(:first-child)]:text-ink',
+  '[&>:not(:first-child,:is(h3,h4,h5,h6):first-child+*,pre)]:text-body',
+  '[&>:not(:first-child,:is(h3,h4,h5,h6):first-child+*,pre)]:text-ink',
   '[&_:is(h3,h4,h5,h6)]:text-body [&_:is(h3,h4,h5,h6)]:font-semibold [&_:is(h3,h4,h5,h6)]:text-ink',
   '[&_:is(h3,h4,h5,h6)]:tracking-normal [&_:is(h3,h4,h5,h6)]:normal-case',
   '[&_:is(h3,h4,h5,h6)]:mt-5 [&_:is(h3,h4,h5,h6)]:mb-1 [&_:is(h3,h4,h5,h6)+*]:mt-0',

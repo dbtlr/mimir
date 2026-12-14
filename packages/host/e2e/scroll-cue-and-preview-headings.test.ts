@@ -46,6 +46,13 @@ const ruleOf = (head: Locator) =>
     };
   });
 
+/** A block's computed size and line height. */
+const typeOf = (target: Locator) =>
+  target.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { lineHeight: style.lineHeight, size: style.fontSize };
+  });
+
 /** Turns the wheel over `target`, as a person scrolling it would. */
 async function wheelOver(page: Page, target: Locator, deltaY: number) {
   const box = await boxOf(target);
@@ -184,4 +191,58 @@ test('the switcher’s rule shows only once its list scrolls, 8 below the search
   } finally {
     await page.emulateMedia({ colorScheme: 'dark' });
   }
+});
+
+test('a preview keeps a heading-led lead paragraph at 16 / 25 and every code block at the Work tab’s 12 / 20', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'SCB', name: 'Preview blocks', type: 'project' });
+  const work = await fixture.create({ parent: 'SCB', title: 'Blocks', type: 'initiative' });
+  const led = await fixture.create({
+    // A footnote shows the description whole, so it leads with nothing above it.
+    description: [
+      '# Context',
+      'The first paragraph of the whole description.[^1]',
+      'A second paragraph after it.',
+      '[^1]: A footnote.',
+    ].join('\n\n'),
+    parent: work.id,
+    title: 'Whole led by a heading',
+    type: 'task',
+  });
+  const coded = await fixture.create({
+    description: [
+      'Opening paragraph.',
+      '```\ncode alpha\nline two\nline three\n```',
+      'A middle paragraph.',
+      '```\ncode beta\nline two\nline three\n```',
+    ].join('\n\n'),
+    parent: work.id,
+    title: 'Split with code blocks',
+    type: 'task',
+  });
+  await fixture.move('start', led.id);
+  await fixture.move('start', coded.id);
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await page.goto(`${fixture.origin}/p/SCB/tasks`);
+  const list = page.getByRole('region', { name: 'Tasks' });
+  // The paragraph under a leading heading is the lead, 16 / 25; only what follows it drops to 14 / 23.
+  await list.getByRole('button', { exact: true, name: 'Whole led by a heading' }).click();
+  const ledPanel = list.getByRole('complementary', { name: 'Whole led by a heading' });
+  await expect(ledPanel).toBeVisible();
+  const first = ledPanel.locator('p', { hasText: 'The first paragraph of the whole description.' });
+  const second = ledPanel.locator('p', { hasText: 'A second paragraph after it.' });
+  expect(await typeOf(first)).toStrictEqual({ lineHeight: '25px', size: '16px' });
+  expect(await typeOf(second)).toStrictEqual({ lineHeight: '23px', size: '14px' });
+
+  // Every code block keeps the Work tab's 12 / 20, the first of the rest and any after it alike.
+  await list.getByRole('button', { exact: true, name: 'Split with code blocks' }).click();
+  const codedPanel = list.getByRole('complementary', { name: 'Split with code blocks' });
+  await expect(codedPanel).toBeVisible();
+  await codedPanel.getByRole('button', { name: 'Show the full description' }).click();
+  const blocks = codedPanel.locator('pre');
+  await expect(blocks).toHaveCount(2);
+  expect(await typeOf(blocks.nth(0))).toStrictEqual({ lineHeight: '20px', size: '12px' });
+  expect(await typeOf(blocks.nth(1))).toStrictEqual({ lineHeight: '20px', size: '12px' });
 });
