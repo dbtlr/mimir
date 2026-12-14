@@ -143,8 +143,14 @@ Rules:
 ## Color roles
 
 Use roles, never raw hex. Dark is the default theme; light overrides the same
-tokens under `[data-theme='light']` (existing, `styles.css`). Contrast figures
-are measured against `well-850` / `well-900` / `well-950`.
+tokens under `[data-theme='light']` (existing, `styles.css`).
+
+**Ink and water (MMR-986)** uses deep indigo surfaces in dark and warm
+paper under white cards in light. Browser chrome follows the top bar.
+The manifest pairs the default dark bar with the dark page. Light shadows
+take their tint from light `ink-bright`. Contrast figures in the table
+follow `well-850` / `well-900` / `well-950` unless a row names its surface.
+Earlier measurements in adoption notes describe the previous palette.
 
 The root's `color-scheme` follows the theme: `dark` by default and `light`
 under `[data-theme='light']` (**adopted (MMR-948)**, `styles.css`). The parts
@@ -157,15 +163,15 @@ not the scheme. No element sets its own `color-scheme`.
 
 | Role | Token | Dark | Light | Use |
 | --- | --- | --- | --- | --- |
-| Primary text | `ink-bright` | 15.1 / 15.9 / 16.3 | 15.8 / 13.6 / 14.9 | titles, control values, headings |
-| Body text | `ink` | 10.0 / 10.6 / 10.8 | 9.3 / 8.0 / 8.8 | prose, field labels |
-| Secondary text | `ink-dim` | 6.6 / 7.0 / 7.2 | 5.5 / 4.8 / 5.2 | help, meta, context line, optional marker |
-| Faint | `ink-faint` | 3.2 / 3.4 / 3.5 | 3.1 / 2.6 / 2.9 | non-text only: a control's edge, an off switch, a grip, a separator line that marks a value (the Shipped chart's baseline), disabled glyphs |
-| Ghost | `ink-ghost` | 2.5 / 2.6 / 2.7 | 2.3 / 2.0 / 2.2 | decoration only, never placeholder ink (2.7:1 dark, 2.2:1 light on `well-950`); see the placeholder rule below. **Adopted (MMR-743)** in the text field and the search boxes of the Record picker and the jump palette; and, with MMR-744, the Composer and the Walkthrough's text boxes; the authoring sheet's and pairing's `ink-ghost` placeholders moved to `ink-dim` with MMR-718 |
-| Accent | `accent`, `accent-foreground` | 8.7, 10.5 on 850 | 3.7, 6.8 on 850 | focus, selection washes and rings, links (`-foreground` as text) |
-| Action | `action` / `action-foreground` | 8.0:1 | 9.5:1 | the one solid button per surface |
-| Danger | `status-blocked-foreground` | 8.7 on 850 | 6.3 on 850 | error text, the destructive outline's label |
-| Sheet seam | `sheet-seam` | `ink-dim`: 3.92–7.15 against the rendered scrim | `ink`: 4.38–7.29 against the rendered scrim | the top edge of a phone bottom sheet over the scrim: the preview panel's bottom sheet, a Select's bottom list, and the Action menu's bottom sheet (MMR-726). Its value was chosen by measurement against the rendered scrim (see Preview panel) |
+| Primary text | `ink-bright` | 14.3 / 16.0 / 16.9 | 15.8 / 13.9 / 15.1 | titles, control values, headings |
+| Body text | `ink` | 9.6 / 10.7 / 11.3 | 9.6 / 8.5 / 9.2 | prose, field labels |
+| Secondary text | `ink-dim` | 7.1 / 7.9 / 8.3 | 6.2 / 5.5 / 5.9 | help, meta, context line, optional marker |
+| Faint | `ink-faint` | 3.4 / 3.8 / 4.0 | 3.7 / 3.3 / 3.5 | non-text only: a control's edge, an off switch, a grip, a separator line that marks a value (the Shipped chart's baseline), disabled glyphs |
+| Ghost | `ink-ghost` | 2.6 / 2.9 / 3.1 | 2.4 / 2.1 / 2.3 | decoration only, never placeholder ink; see the placeholder rule below. **Adopted (MMR-743)** in the text field and the search boxes of the Record picker and the jump palette; and, with MMR-744, the Composer and the Walkthrough's text boxes; the authoring sheet's and pairing's `ink-ghost` placeholders moved to `ink-dim` with MMR-718 |
+| Accent | `accent`, `accent-foreground` | 8.9, 10.5 on 850 | 4.4, 6.3 on 850 | focus, selection washes and rings, links (`-foreground` as text) |
+| Action | `action` / `action-foreground` | 9.2:1 | 9.5:1 | the one solid button per surface |
+| Danger | `status-blocked-foreground` | 7.8 on 850 | 6.3 on 850 | error text, the destructive outline's label |
+| Sheet seam | `sheet-seam` | `ink-dim`: at least 3:1 against the rendered scrim | `ink`: at least 3:1 against the rendered scrim | the top edge of a phone bottom sheet over the scrim: the preview panel's bottom sheet, a Select's bottom list, and the Action menu's bottom sheet (MMR-726). Its value was chosen by measurement against the rendered scrim (see Preview panel) |
 
 All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
 
@@ -187,26 +193,25 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
   title. Shift+Enter for a body line.", or the Key's "It can't change
   later". A prompt for what to write ("What is this project for?") gets
   neither a placeholder nor a help line; the label carries the field. Help
-  is 13/20 `ink-dim` (6.6:1 dark, 5.5:1 light on `well-850`). Outside a
-  form, where a placeholder remains (a search box), it is `ink-dim`: 7.2:1
-  dark, 5.2:1 light on `well-950`.
+  is 13/20 `ink-dim` (7.1:1 dark, 6.2:1 light on `well-850`). Outside a
+  form, where a placeholder remains (a search box), it is `ink-dim`: 8.3:1
+  dark, 5.9:1 light on `well-950`.
 - **A disabled commit is a quiet button, not a faded one.** Fill `well-800`,
-  label `ink-dim` (6.4:1 dark, 5.1:1 light on `well-800`), and a 1px
+  label `ink-dim` (6.4:1 dark, 5.7:1 light on `well-800`), and a 1px
   `ink-ghost` inset edge so the shape holds on a `well-850` footer (the
-  fill alone differs by 1.04:1 dark, 1.08:1 light; a `line-bright` edge, 1.4:1,
+  fill alone differs by 1.11:1 dark, 1.08:1 light; a `line-bright` edge, 1.4:1,
   faded out on a phone's bottom bar, so the edge steps up to `ink-ghost`,
-  about 2.5:1 dark and 2.2:1 light). Disabled controls are
+  about 2.6:1 dark and 2.4:1 light). Disabled controls are
   exempt from the 3:1 edge rule, but their label still meets 4.5:1
   (**adopted (MMR-743)**, `QUIET_DISABLED` in `action-button.tsx`).
 - **A disabled outline button fades its edge, not its label.** An outline
   (`outline`, `formOutline`, `pageOutline`, `attentionOutline`,
   `destructiveOutline`), a hairline already, takes no fill: its own edge
   drops to 40% of its strength and its label draws in `ink-dim` at full
-  opacity (6.6:1 dark, 5.5:1 light on a `well-850` card), hover included. The
+  opacity (7.1:1 dark, 6.2:1 light on a `well-850` card), hover included. The
   faint edge and the dimmer label mark it disabled beside an enabled
   outline's own label colour; on the selected card its edge stays faded
-  rather than stepping to `ink-dim`. On a Notice banner's tint, where
-  `ink-dim` falls under 4.5:1 in light, a disabled action keeps the
+  rather than stepping to `ink-dim`. On a tinted Notice banner, a disabled action keeps the
   outline's `ink` label and only its edge fades. The 40% fade of the whole button it
   replaced took a card's offline _Clear stop_ to 2.4:1 in light and 3.4:1 in
   dark (**adopted (MMR-936)**, `DISABLED_OUTLINE_LABEL` in
@@ -215,18 +220,20 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
   (`HELD_OUTLINE`; Refresh on the Brief tab).
 - **A disabled field is quiet too, so its value still reads.** A disabled
   Input, Textarea, Token Input, Select trigger, or Combobox keeps its
-  `well-950` ground and draws its value in `ink-dim` at full opacity (7.2:1
-  dark, 5.2:1 light on `well-950`). Its edge drops to `ink-ghost`, hover
-  included (2.5:1 dark, 2.3:1 light on `well-850`), its chevron to
+  `well-950` ground and draws its value in `ink-dim` at full opacity (8.3:1
+  dark, 5.9:1 light on `well-950`). Its edge drops to `ink-ghost`, hover
+  included (2.6:1 dark, 2.4:1 light on `well-850`), its chevron to
   `ink-faint`, and the cursor is not-allowed. An invalid one keeps its
   `status-blocked` edge. The 40% and 50% fades it
   replaced took a Select's value to about 2.4:1 on light (**adopted
   (MMR-777)**, `QUIET_DISABLED_FIELD_CLASS` in `input.tsx`). A checkbox,
   radio, or switch shows no value text and still fades.
-- **Brand mark** (**adopted (MMR-983)**, `brand-mark.tsx`). The top bar
-  pairs the 20px book and eye with the Mimir wordmark, 8px apart. The artwork
-  keeps its cream tile in both themes. On the light top bar a 1px inset
-  `line-bright` outline follows the tile’s 4px corners.
+- **Brand mark** (**MMR-983, MMR-986**). The Home link has the accessible
+  name “Mimir” and a minimum height of 44px on phones and 36px from 768px.
+  Pair the 20px cream book and eye tile with the banner’s Fraunces vector
+  wordmark in a 62 × 19px box, vertically centered with an 8px gap.
+  The lettering uses `ink-bright`. The artwork carries no UI state.
+  In light mode a 1px inset `line-bright` outline follows the tile’s 4px corners.
 - **Surfaces, from deepest to most raised**: `well-950` (top bar, input
   ground), `well-900` (page), `well-850` (card, panel, menu), `well-800`
   (nested block). Depth is tone, not shadow, in dark; light adds the
@@ -236,7 +243,7 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
   except the Navigation drawer's, which keeps the sidebar's `well-950`
   (**adopted (MMR-799)**; Layout widths).
   **Proposed**: the Dialog panel is `well-900` today, and a `well-950` input
-  on `well-900` differs by under 2% luminance, so a control in a Dialog reads
+  on `well-900` has less than 1.1:1 contrast, so a control in a Dialog reads
   only by its edge.
 - **The overlay scrim** is `well-950` at 70% with a 2px blur (existing,
   `OVERLAY_BACKDROP_CLASS`). The preview drawer's scrim, from 768 up, is the
@@ -248,13 +255,8 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
   fail, Home, Needs you, Projects, and every record page give their scroller
   (`main`) `saturate(0.35)`, with no darkening, and the scroller draws the
   page's `well-900` itself, so the ground is inside the filter with the
-  cards on it. A card then stands off the page as it does online (1.16:1
-  light, 1.05:1 dark; Chromium, 1280). The filter keeps a neutral color's
-  lightness, so each ink keeps its ratio to within 0.1: `ink-dim` on the
-  page measures 4.79:1 light and 6.93:1 dark, against 4.76:1 and 6.99:1
-  online. A hued role moves by about 1 at most, up in light and down in
-  dark, and none falls under its rule (dark `accent` on the page 9.13:1 to
-  8.44:1, light `status-blocked-foreground` on a card 6.29:1 to 7.35:1).
+  cards on it. The page and cards keep their contrast
+  when desaturated together. Text must still meet 4.5:1 offline.
   The top bar, the sidebar, the offline banner, the version footer strip,
   a bar under the scroller (the Needs you page's), and an open preview panel
   sit outside the filter and keep their hue, so a status dot can draw in
@@ -267,16 +269,14 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
 - **Control edges meet 3:1 against the surface they sit on.** Where the edge
   is what identifies the control (Input, Textarea, Select trigger, Segmented
   track, Combobox, a menu that floats over the sheet, an outline button), the
-  edge is `ink-faint`: 3.2:1 on `well-850` in dark, 3.1:1 in light. Hover
+  edge is `ink-faint`: 3.4:1 on `well-850` in dark, 3.7:1 in light. Hover
   raises it to `ink-dim` (**adopted (MMR-743)**, `CONTROL_EDGE_CLASS`; the
   `line-bright` edge it replaced measured 1.4:1 dark and 1.5:1 light).
   An outline button on the page surface (`well-900`), such as a record
   header's More and _Send back…_, every record page's phone chips, and
   Settings › Devices' _Enter a code_ (MMR-912; its `line-bright` edge
-  measured 1.4:1 dark and 1.5:1 light), takes an
-  `ink-dim` edge instead: `ink-faint` measures 2.6:1 there in light
-  (**adopted (MMR-726)**, `pageOutline` in `action-button.tsx`; the deck's
-  arrows set the precedent).
+  measured 1.4:1 dark and 1.5:1 light), takes a
+  stronger `ink-dim` edge instead (**adopted (MMR-726)**).
   Checkbox and radio boxes already use `ink-dim` (existing).
   `line` and `line-bright` stay for structure: rules, panel edges, a toast's
   edge, never the edge that tells you where to type.
@@ -288,7 +288,7 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
   `accent/24` ring is under 3:1 and the state must read without color hue
   alone). Two fills are sanctioned, and only these:
   - **`action`**, the one solid button per surface. In dark it is the same hex
-    as `accent` on purpose: cyan is the console's single voice, and the commit
+    as `accent` on purpose: teal is the console's single voice, and the commit
     is the one place it is solid. In light, `action` is slate (`#31485e`)
     while `accent` stays teal. A second solid on a surface is never accent.
   - **State marks under 20px**: a checked Checkbox box and a radio dot fill
@@ -298,7 +298,7 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
   `line` inset ring, the placeholder-card idiom. On a `well-850` card, panel,
   or drawer that fill vanishes and only the ring shows, so a line of text
   loading there is the `line` Skeleton: fully rounded and filled `ink-ghost`,
-  2.46:1 on `well-850` in dark and 2.27:1 in light (Chromium). A placeholder on
+  2.62:1 on `well-850` in dark and 2.37:1 in light. A placeholder on
   a `well-850` card, panel, or drawer is built from line Skeletons shaped like
   the text it stands in for, at that text's line height and padding (Settings ›
   Devices' loading row: a 7px dot, then 12px bars in the row's 20px lines, and
@@ -421,7 +421,7 @@ Preview panel.
   Each commit button references it with `aria-describedby`.
 - **When content is scrolled above the fold,** the pinned header gains a
   hairline shadow (`0 1px 0` plus a 4px soft drop: black 35% and 45% in
-  dark, `#17242f` at 6% and 10% in light) that disappears at the top.
+  dark, `#222039` at 6% and 10% in light) that disappears at the top.
 - **A resting scroll keeps a field gap at both bars.** At any resting
   position after the body has scrolled (the end of a scroll, a restored
   scroll, a still), the first visible label sits at least 24 below the
@@ -489,7 +489,7 @@ last in their group, so the box opens below every row and none moves (ADR
 | Where | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |
 | Place | top, 8 below the app bar's bottom hairline, 14 from the sides, the phone page's gutter, so its edges line up with the cards below it; it never covers the bar or sits on its hairline. While a Walkthrough covers the console, 8 below the layer's fixed top instead | bottom left on the content column's 20 gutter: 20 from the content area's left edge (past the sidebar when it shows) and 20 above the content area's bottom edge, past the version footer's strip, 356 wide | **adopted (MMR-743)**: `NoticeHost` places it from the bar and footer heights the shell measures, `--top-bar-height` and `--version-footer-height`; an open Walkthrough sets `--layer-top-bar-height` from its fixed top (MMR-744), which holds a phone's segmented bar (MMR-875) |
-| Surface | `well-850`, 8 radius, and an edge brighter than a card's `line`: in dark a 1px `ink-ghost` edge (about 2.5:1), since tone and edge alone carry it; in light a 1px `line-bright` edge with the menu's drop (`0 8px 24px`, `#17242f` at 12%) plus a 2px contact shadow (`0 2px 6px`, at 10%). The overlay ramp's 48px drop washed out the card under it, so the light shadow is the menu's | same | **adopted (MMR-743)**: today `well-900` (the page's own fill) with `shadow-2xl` |
+| Surface | `well-850`, 8 radius, and an edge brighter than a card's `line`: in dark a 1px `ink-ghost` edge (about 2.6:1), since tone and edge alone carry it; in light a 1px `line-bright` edge with the menu's drop (`0 8px 24px`, `#222039` at 12%) plus a 2px contact shadow (`0 2px 6px`, at 10%). The overlay ramp's 48px drop washed out the card under it, so the light shadow is the menu's | same | **adopted (MMR-743)**: today `well-900` (the page's own fill) with `shadow-2xl` |
 | Padding | 4 around the action, 16 before the text | same | **adopted (MMR-743)** |
 | Text | 14 / 20 ink; the record's name ink-bright 600 | same | **adopted (MMR-743)** |
 | Action | `accent-foreground` 600 text button, named for its effect ("Undo"); a Dismiss (×) follows it, so a keyboard can clear the Notice | same | ADR 0019 |
@@ -530,8 +530,8 @@ A Notice that needs to stay longer than a banner would be a banner itself.
 | Between page sections | 24–40 | existing range (`/kit` uses 40) |
 | Between feed sections | 32 | **adopted (MMR-719)** |
 | Page column | one centred column, 900 at most by default, including while the page loads. From `md` the project Tasks tab instead fills the available page width, with the usual gutters, from header through list ([ADR 0050](../../docs/decisions/0050-desktop-task-list-width.md)), and from 1024 the Seeds and Artifacts lists do too (MMR-978, Desktop Seeds; MMR-979, List page). The task record keeps the default column. A single-purpose page may be narrower (the focus queue 720, pairing 560). The dev-only `/kit` keeps its own width. The column scrolls inside the page's `<main>`, which fills the shell between the top bar and the version footer, so the frame stays put. The shell is positioned and clips what a page draws past it, so nothing in a page (screen-reader-only text deep in its scroller included) stretches the document past the viewport | **adopted (MMR-729)** across the console, with the task page joining in MMR-728, the seed in MMR-814, the artifact in MMR-815, and the delivery in MMR-816; the focus queue's scroller **adopted (MMR-907)**: its main did not scroll, so a long card's actions sat below the screen; the shell's clip **adopted (MMR-907)**: a Work tab's screen-reader-only status words laid out against the document, which grew to 1667 at 390 × 844, and a wheel over the top bar scrolled the frame; the Tasks exception **adopted (MMR-969)** |
-| Sidebar's Jump to | the first thing in the sidebar and the drawer, full width, 12 above the switcher (or Settings' "← Back to work"): `well-850`, a 1px `ink-dim` edge (the page-surface outline's; `ink-faint` is 2.9:1 on the sidebar's `well-950` in light), `well-800` on hover as a sidebar row is, 8 radius, 12 sides; a 16 search icon and "Jump to…" in `text-label` at 400, `ink-dim`, 8 apart; beside the page, the shortcut (⌘K or Ctrl K) at its right in 12 mono `ink-dim`; the drawer draws no shortcut, since a drawer is opened by touch. Focus takes the button's 2px `accent` outline at 2px offset | **adopted (MMR-729)**: it was the top bar's button, which stays below `lg` and on a page with no sidebar (Top bar's Jump to, below) |
-| Top bar's Jump to | below `lg`, and on a page with no sidebar, in the top bar before the alert: on a phone the 44 ghost icon button; from `md` a field 32 tall, `well-850`, a 1px `ink-dim` edge, the sidebar Jump to's (7.2:1 dark, 5.2:1 light on the bar's `well-950`), 6 radius, 10 sides; a 14 search icon, "Jump to…" in `text-meta` `ink-dim` (`ink-bright` on hover), and the shortcut in 12 mono `ink-dim`, 8 apart | **adopted (MMR-908)**: its edge was `line`, about 1.2:1, below the 3:1 a control edge meets |
+| Sidebar's Jump to | the first thing in the sidebar and the drawer, full width, 12 above the switcher (or Settings' "← Back to work"): `well-850`, a 1px `ink-dim` edge (matching the page outline), `well-800` on hover as a sidebar row is, 8 radius, 12 sides; a 16 search icon and "Jump to…" in `text-label` at 400, `ink-dim`, 8 apart; beside the page, the shortcut (⌘K or Ctrl K) at its right in 12 mono `ink-dim`; the drawer draws no shortcut, since a drawer is opened by touch. Focus takes the button's 2px `accent` outline at 2px offset | **adopted (MMR-729)**: it was the top bar's button, which stays below `lg` and on a page with no sidebar (Top bar's Jump to, below) |
+| Top bar's Jump to | below `lg`, and on a page with no sidebar, in the top bar before the alert: on a phone the 44 ghost icon button; from `md` a field 32 tall, `well-850`, a 1px `ink-dim` edge, the sidebar Jump to's (8.3:1 dark, 5.9:1 light on the bar's `well-950`), 6 radius, 10 sides; a 14 search icon, "Jump to…" in `text-meta` `ink-dim` (`ink-bright` on hover), and the shortcut in 12 mono `ink-dim`, 8 apart | **adopted (MMR-908)**: its edge was `line`, about 1.2:1, below the 3:1 a control edge meets |
 | Sidebar's Inbox row | the first row after Jump to, in the sidebar and the drawer, outside Settings: 12 below Jump to and 12 above the switcher; 8 radius, 12 sides, no edge; a 16 inbox glyph in `ink-dim`, 8 to "Inbox" in `text-label` 600 `ink-bright`, and the unread count at its right in 13 / 20 400 `ink-dim`, never the attention hue (ADR 0048: an unread brief is not a needs-you entry); no count at zero; `well-800` on hover as a sidebar row is. On `/inbox` the container list's selection treatment (`accent/10` wash, 1px `accent` inset ring, `aria-current="page"`), which keeps its wash under the pointer as a selected container row does, with Home's row neither washed nor ringed | **adopted (MMR-869)** |
 | Sidebar's switcher | 12 below Jump to: `well-850`, Jump to's 1px `ink-dim` edge, 8 radius, 12 sides; a project's dot, key (13 mono 700 `ink-bright`), and name (`text-label` 600 `ink-bright`), or All projects with its four-tile glyph; a 12 chevron in `ink-dim` at its right, turned while open | **adopted (MMR-730)**: was a `line-bright` edge, 10 sides, and an 11 `ink-faint` chevron |
 | Sidebar's switcher popup | the Record picker's popup (ADR 0019's MMR-800 refinement): `well-800`, a 1px `ink-faint` edge, `shadow-menu` in light, 8 radius, 4 inset, 360 wide (less the page's 16 margins on a narrow phone), at most 480 tall (less on a short screen), opening at the button's start edge; where less than 480 is left below the button, the button first scrolls to the top of its sidebar or drawer, so on a short screen the popup opens below it rather than squeezed above. Its search box is the Record picker's (44 tall, `ink-dim` placeholder). Rows are the shared picker rows at 13 / 20: the accent-washed highlight, and the shared check at the right of the current project (or All projects outside a project); a project row is its dot or snowflake (centred in a 12 column, where All projects sets its tiles), its key in a 40 column (13 mono 700), its name, its needs-you count, and its pin. Every row is 32 tall from `md` up and 44 on a phone, the pin (a 44 tap target on a phone) included, and keeps the check's slot, so the pins and counts line up. Groups head Pinned and Recent as a menu's group headings. After Recent, a row of the list: "Show archived · N" (or "Hide archived · N") with the icon set's chevron in the leading column, set as a group heading (13 / 20 500 `ink-dim`) at a row's height; the archived rows open below it, so it stays under the pointer that opened it, in a group whose "Archived" heading only a screen reader hears. Hiding them with the list scrolled further than the folded list can scroll (within the archived rows' height of its end) is the known exception: the list shortens, the browser pulls the scroll back, and the row moves. While a search is typed there is no such row: the archived matches list last, under an "Archived" heading everyone sees, whether the archive was shown or not, and clearing the search brings the row back as it was. Nothing in the list sticks; it all scrolls together. Below a `line` hairline, "+ New project" (13 / 20). The list takes the preview panel's scroll cue: once it has scrolled from its top, the search box gains the pinned header's scroll shadow; while it runs on below its visible end, the foot's hairline steps from `line` to `ink-ghost` in dark and to `line-bright` in light, and its top edge gains the same shadow; all go at the list's ends | **adopted (MMR-800)**: was a `well-850` popover with a search icon in a `well-950` box, a `well-800` highlight, an accent-washed current row, and the archive in a second list under its fold |
@@ -577,7 +577,7 @@ column says otherwise.
 | Section head | Row | 44 tall on a phone, 36 on desktop, with or without See all; 12 to the content below. A desktop head whose pager wraps grows by one row (Needs you deck, Pager) | **adopted (MMR-719)** |
 | | Name and count | `text-section` ink-bright, then the count 13 / 20 ink-dim, 8 apart, both inside the `h2` | **adopted (MMR-719)** |
 | | A worded count | the same 13 / 20 ink-dim count, as words the caller gives: Now capped on Home reads "6 of 9" on desktop and "4 of 9" on a phone when the cap hides cards, else the plain count; the Needs you deck on Home reads "10 cards, 26 items", its cards then the records they hold (the top-bar alert's count), singular at one ("1 card, 1 item") | **adopted (MMR-722)** |
-| | See all | 13 / 20, 500, `accent-foreground`, underlined on hover (hover keeps the ink: `accent` measures 3.1:1 on a light page), right-aligned: its words end on the cards' right edge, and its 4 side padding reaches past it; a 44 hit area on a phone; its accessible name names the section ("See all in Now") | **adopted (MMR-719)**; the words on the cards' edge **adopted (MMR-932)**: the link's padding set them 4 inside it |
+| | See all | 13 / 20, 500, `accent-foreground`, underlined on hover (hover keeps the ink: `accent` measures 3.9:1 on a light page), right-aligned: its words end on the cards' right edge, and its 4 side padding reaches past it; a 44 hit area on a phone; its accessible name names the section ("See all in Now") | **adopted (MMR-719)**; the words on the cards' edge **adopted (MMR-932)**: the link's padding set them 4 inside it |
 | Card | Surface | `well-850`, 1px `line` edge (`line-bright` on hover), 10 radius, `shadow-card` in light; padding 12 top, 16 sides, 16 bottom | **adopted (MMR-719)**; surface existing (`Card`) |
 | | Status line | 13 / 20 ink-dim: the status badge, or for a set of decisions the word _Decisions_ after an attention dot, or _Stopped_ after an attention dot for a stopped delivery, or in the Needs you deck _Question_ after an attention dot for a task that needs answers (MMR-752), then the ID in 13px mono, 8 apart; the age right-aligned on line 1; 8 below it to the title | **adopted (MMR-719)** |
 | | ID link | from 768 up, on every device, the status line's ID is a link to the record's page, where the preview's Open leads, named as Open is ("Open LM-708", "Open FLT-d2" on a delivery's bundle, "Open MMR" on a project's), on every card kind that shows an ID. It reads as the plain ID until the card is under the pointer or holds keyboard focus; then `accent-foreground`, underlined, 3 offset. On a touch screen from 768 to 1023 a tap on the ID opens the record; from 1024 it previews, as a press does. Its target is 36 tall (8 above and below the 20 line, 4 past each end of the ID), inside the card's padding, stacked above the stretched target. In tab order it comes first in the card: the link, the stretched target, the card's button. On `:focus-visible`, the 2px `accent` outline at 2px offset around the ID, 4 radius, as the preview's title takes. While the preview drawer is open it is under the scrim, and a press on it only closes the drawer. Below 768, plain text; nothing else is added to the card, and the age stays. From 1024 a plain press on it previews, as the card's does; Enter, or a press with Ctrl or Cmd, follows the link | **adopted (MMR-873)**: the ID was plain text at every width; the press from 1024 **adopted (MMR-980)**: it opened the record |
@@ -624,7 +624,7 @@ own.
 
 | Where | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |
-| Surface | a bottom sheet over the scrim, `well-850`, 12 top corners; its top edge a 1px `sheet-seam`; `shadow-2xl` in dark, and in light the upward shadow of a Select's bottom list (`0 -12px 32px`, `#17242f` at 14%) | a 520 drawer from the right, from the top bar's measured bottom (`--top-bar-height`) to the viewport's bottom; `well-850`; its left edge 1px `ink-ghost` in dark and `line-bright` in light; `shadow-2xl` in dark, and in light `shadow-panel` (`-4px 0 12px`, `#17242f` at 12%). It may cover the selected card | **adopted (MMR-873)**: was a 440 panel with no scrim, its light shadow cast short to end clear of the selected card beside it (MMR-720) |
+| Surface | a bottom sheet over the scrim, `well-850`, 12 top corners; its top edge a 1px `sheet-seam`; `shadow-2xl` in dark, and in light the upward shadow of a Select's bottom list (`0 -12px 32px`, `#222039` at 14%) | a 520 drawer from the right, from the top bar's measured bottom (`--top-bar-height`) to the viewport's bottom; `well-850`; its left edge 1px `ink-ghost` in dark and `line-bright` in light; `shadow-2xl` in dark, and in light `shadow-panel` (`-4px 0 12px`, `#222039` at 12%). It may cover the selected card | **adopted (MMR-873)**: was a 440 panel with no scrim, its light shadow cast short to end clear of the selected card beside it (MMR-720) |
 | Scrim | the overlay scrim (`well-950` at 70% with its 2px blur) over the whole screen | the overlay scrim's colour, `well-950`, at 45% with no blur, from the top bar's bottom to the viewport's bottom; the top bar is not dimmed. Each theme keeps its one scrim colour. The page under it is inert and takes no hover | **adopted (MMR-873)**: the desktop panel drew no scrim |
 | Height | fits its content, up to 88% of the visible viewport; the grip, header, and footer stay put and only the body scrolls, until the header would crowd the body: when the content overflows and the pinned header would leave the body less than its own padding and two lines of the lead (the first block's 16 / 25 text: the reason, the note, or the About block's opening text) (24 + 32 + 2 × 25 = 106 at the default text size, 212 at 200%), the header unpins and scrolls with the body, and only the grip and footer stay put | the drawer's full height below the bar; the header and footer stay put and only the body scrolls, until the header would crowd the body by the same rule (32 + 40 + 2 × 25 = 122 at the default text size, 244 at 200%) | **adopted (MMR-720)**; the unpinning **adopted (MMR-762)**; the lead in place of the reason **adopted (MMR-873)** |
 | Grip | 40 × 4, full radius, `ink-faint` (decoration), 8 below the sheet's top edge | none | **adopted (MMR-720)**: `DrawerGrip` sits 12 below the edge |
@@ -640,7 +640,7 @@ own.
 | Earlier updates | newest first, four at most, rows 8 apart, each one line: the time in 13 mono `ink-dim` in a 44 column, 12 from the text; the record timeline's own label for the entry ("Started", "Queued", "Submitted for review", "Blocked", "Reparented", "Dependency added" from `describeTransition` in `lib/timeline.ts`; "Created" and "Note" from `components/node-timeline.tsx` and `ThreadNote` in `patterns/feed/thread.tsx`) 14 / 23, 500, `ink-bright`; then the detail the timeline gives after that label, if any, in `ink` (a note's text, a transition's detail), its session handles and reason in `ink-dim`; nothing the timeline does not show; cut with an ellipsis at the line's end. When a reason leads, every note is a row, the newest too; a note that leads is not repeated here. When a reason leads, a row whose detail repeats the reason's text shows its label alone | same | **adopted (MMR-873)** |
 | About this task | the heading "About this task", a Preview block heading (Type), 12 above its text; the summary, when the task has one, 14 / 23 `ink-bright`; then the description's opening, 14 / 23 `ink`, 12 below the summary: its first paragraph, or the whole description when it holds a link-reference or footnote definition, whole at any length; a long one scrolls with the body (Rules). Leading (no reason, no note): no heading, and its opening text, the summary or else the description's opening, at 16 / 25 `ink-bright` | same | **adopted (MMR-873)** |
 | Show the full description | when the description has more: the Show more button's underlined option, 14 / 20, 500, `accent-foreground`, always underlined (3 offset), a 14 chevron 6 after its words; a 44 target. It opens the rest of the description in place, at once, rendered as the Work tab renders it (`TaskDescription`), and turns into "Show less", its chevron pointing up | a 36 target | **adopted (MMR-873)** |
-| Loading | the header, the footer, and the reason when the card has one show at once; `Skeleton` lines (its `line` variant, Color roles) stand in for the rest of the body: a 10-tall label line, then three 14-tall text lines, filled `ink-ghost`, which measures 2.46:1 on the drawer's `well-850` in dark and 2.27:1 in light (Chromium): it reads as loading and stays quieter than text | same | **adopted (MMR-873)** |
+| Loading | the header, the footer, and the reason when the card has one show at once; `Skeleton` lines (its `line` variant, Color roles) stand in for the rest of the body: a 10-tall label line, then three 14-tall text lines, filled `ink-ghost`, which measures 2.62:1 on the drawer's `well-850` in dark and 2.37:1 in light: it reads as loading and stays quieter than text | same | **adopted (MMR-873)** |
 | The read failed | after the reason when the card has one: "This task's details did not load." in 14 / 23 `status-blocked-foreground`; 8 below it, "Open still leads to its page." in 14 / 23 `ink`; 20 below that, an outline _Try again_ (1px `ink-faint` inset edge, `ink-bright` label), 44 tall, that reads again. The footer stays | _Try again_ 36 tall | **adopted (MMR-873)** |
 | Fact list | a definition list 20 below the text above it, then a `line` hairline and 20 to the first fact; a 104 label column and the value column, 16 apart; 14 between facts. Label 13 / 20 `ink-dim`, set 1 down so its baseline meets the value's first line; value 14 / 22 `ink-bright`, a long word breaks | same | **adopted (MMR-720)** |
 | Relation (a parent, a dependency, a bundle's task) | plain text, not a link: the ID in mono `ink-dim` at the line's size with `--mono-adjust`, 6 before its title; one relation a line, 4 apart. A title that wraps hangs under its own first character, not under the ID | same | **adopted (MMR-720)**; the hanging indent **adopted (MMR-873)**: a wrapped title ran back under the ID |
@@ -735,8 +735,7 @@ Rules:
   `ink-ghost` in dark and to `line-bright` in light, and its top edge gains
   the same shadow, and all go when the body reaches its end. The hairline
   carries the cue in dark, where the shadow does not show on `well-850` and
-  `line-bright` is about 1.4:1; `ink-ghost` measures 2.5:1 against the
-  footer's `well-850` (Chromium, 390).
+  `ink-ghost` measures 2.6:1 against the footer's `well-850`.
 - **A header that would crowd the body scrolls with it** (Height). A long
   title at a large text size on a short viewport, such as a landscape phone
   at 200% text, can make the pinned header and the footer fill the cap, so
@@ -759,7 +758,7 @@ Rules:
   for the top edge of a phone bottom sheet. It clears 3:1 against the
   rendered scrim (the scrim over the feed) in both themes, at several
   feed scroll positions, over the page and over a card, and its value is
-  chosen by measurement in the build. `ink-faint` does not: it measures about
+  chosen by measurement in the build. The original `ink-faint` measured about
   2.7–2.8:1 against the light scrim. A Select's bottom list uses the same
   token, and so does the Action menu's bottom sheet, with the same light
   upward shadow (MMR-726). Measured in Chromium at 390 (MMR-720), the seam's pixels against the
@@ -1102,12 +1101,12 @@ other tap target keeps the 44 rule.
 | Chart bar, top corners | 3 | **adopted (MMR-719)** |
 | Structure line (section rule, header and footer edges, panel edge; the preview panel's desktop edge is its own, under Feed blocks) | 1px `line` | existing |
 | Control edge | 1px `ink-faint`, `ink-dim` on hover, `status-blocked` when invalid (hovered or not), `accent` on focus | **adopted (MMR-743)** `ink-faint` (today `line-bright`, 1.4:1); invalid existing (`TEXT_FIELD_CLASS`) |
-| Focus on a field (Input, Textarea, Select trigger, Combobox) | the edge itself turns `accent` and a 1px `accent` outline at offset 0 joins it: one 2px ring at the control's edge, never a frame inside a frame. 8.7:1 dark, 3.7:1 light on `well-850` | existing border turn (`focus-visible:border-accent`); the joined outline **adopted (MMR-743)** |
-| Focus on a segment | 2px `accent` outline at offset −2, inset inside the segment; while focused it replaces the selection ring (the wash stays). 7.7:1 dark, 3.0:1 light on the wash | **adopted (MMR-743)**: today the button ring, 2px out, which collides with the track |
+| Focus on a field (Input, Textarea, Select trigger, Combobox) | the edge itself turns `accent` and a 1px `accent` outline at offset 0 joins it: one 2px ring at the control's edge, never a frame inside a frame. 8.9:1 dark, 4.4:1 light on `well-850` | existing border turn (`focus-visible:border-accent`); the joined outline **adopted (MMR-743)** |
+| Focus on a segment | 2px `accent` outline at offset −2, inset inside the segment; while focused it replaces the selection ring (the wash stays). 8.4:1 dark, 3.6:1 light on the `well-950` wash | **adopted (MMR-743)**: today the button ring, 2px out, which collides with the track |
 | Focus on a button, checkbox, or the close | 2px `accent` outline, 2px offset | existing (`actionButtonVariants`) |
 | A menu over a sheet | `well-800`, 1px `ink-faint` edge, `shadow-menu` in light, 8 radius, 4 inset | **adopted (MMR-743)**: `SelectContent` is `well-850` with `line-bright`, which vanishes over a `well-850` sheet |
 | A Select's menu, desktop | opens 8 below the trigger, which clears the trigger's 1px focus ring by 7; at least the trigger's width. It either covers every block below it whole (a field, a hairline, a heading) or ends at least 12 above the next one; if neither fits, it flips above or caps its height and scrolls. Groups are set off by their heading (12 above it after the first group), not by a rule | **adopted (MMR-743)** |
-| A Select's menu, phone | a bottom list: a content-sized bottom sheet over the overlay scrim (70% `well-950` with its 2px blur), `well-850`, 12 top corners, a decorative `ink-faint` grip, the field's label as a 16/600 heading, 44 rows with text at the 20 gutter, a tick on the chosen row and no highlight on it when a tap opens the list (the highlight is the keyboard's), and the home-indicator inset below the last row. Its top edge is a 1px `sheet-seam` seam, 3:1 or better against the rendered scrim in both themes, the token the preview panel's bottom sheet uses (`ink-faint` measures about 2.7–2.8:1 against the light scrim, and a `line-bright` seam 1.4:1); in light it also casts a shadow upward (`0 -12px 32px`, `#17242f` at 14%) so the sheet separates from a light scrim. Its height is at most `100dvh - env(safe-area-inset-top) - 64`, so the scrim stays visible and tappable above it; a longer list scrolls inside, under its pinned grip and heading, with the home-indicator inset kept below the last row | **adopted (MMR-743)**: a popover on a phone lands over the next fields and cuts them; the seam token **adopted (MMR-720)**, as the `ink-faint` seam it replaces is under 3:1 in light |
+| A Select's menu, phone | a bottom list: a content-sized bottom sheet over the overlay scrim (70% `well-950` with its 2px blur), `well-850`, 12 top corners, a decorative `ink-faint` grip, the field's label as a 16/600 heading, 44 rows with text at the 20 gutter, a tick on the chosen row and no highlight on it when a tap opens the list (the highlight is the keyboard's), and the home-indicator inset below the last row. Its top edge is a 1px `sheet-seam` seam, 3:1 or better against the rendered scrim in both themes, the token the preview panel's bottom sheet uses (the seam must meet 3:1 against the rendered scrim); in light it also casts a shadow upward (`0 -12px 32px`, `#222039` at 14%) so the sheet separates from a light scrim. Its height is at most `100dvh - env(safe-area-inset-top) - 64`, so the scrim stays visible and tappable above it; a longer list scrolls inside, under its pinned grip and heading, with the home-indicator inset kept below the last row | **adopted (MMR-743)**: a popover on a phone lands over the next fields and cuts them; the seam token **adopted (MMR-720)**, as the `ink-faint` seam it replaces is under 3:1 in light |
 
 Hairlines divide groups; they never box a single field. A group is never a
 card inside a sheet.
