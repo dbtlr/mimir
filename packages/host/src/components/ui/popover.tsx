@@ -28,7 +28,7 @@ export function PopoverContent({
       align={align}
       sideOffset={sideOffset}
       className={mergeClassName(
-        'z-50 flex max-h-[min(70dvh,640px)] w-[min(440px,calc(100vw-2rem))] origin-(--transform-origin) flex-col overflow-y-auto rounded-lg border border-line-bright bg-well-900 text-ink shadow-2xl outline-none transition-[opacity,scale] duration-150 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0',
+        'z-50 flex max-h-[min(70dvh,640px)] w-[min(440px,calc(100vw-2rem))] origin-(--transform-origin) flex-col overflow-y-auto rounded-lg border border-ink-faint bg-well-900 text-ink outline-none light:shadow-menu transition-[opacity,scale] duration-150 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0',
         className,
       )}
       {...props}

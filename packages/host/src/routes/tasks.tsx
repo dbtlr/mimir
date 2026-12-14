@@ -52,11 +52,15 @@ import { nodeLink } from '../lib/record-url';
 import { STATUS_META, TASK_STATUS_ORDER } from '../lib/status';
 import {
   PRESET_LABEL,
+  SORT_LABEL,
+  TASK_SORTS,
   bySort,
   carriedSelector,
   countLine,
+  defaultSort,
   extraFilterCount,
   isTaskSort,
+  sortOf,
   taskListFilters,
 } from '../lib/task-list';
 import type { TaskSort } from '../lib/task-list';
@@ -329,24 +333,17 @@ function TaskRow({ node, goingCold }: { node: EngineNode; goingCold: boolean }) 
   );
 }
 
-/** The sorts in the Filter sheet's order. */
-const SORT_ORDER: readonly TaskSort[] = ['recent', 'priority', 'oldest'];
-
-const SORT_LABEL: Record<TaskSort, string> = {
-  oldest: 'Oldest',
-  priority: 'Priority',
-  recent: 'Recent',
-};
-
 /**
  * The desktop toolbar's Sort (ADR 0050, MMR-972 refinement): a 36 outline
  * square that opens the list's sorts, the Filter sheet's own, as one choice
- * that applies at once. Its name says the sort in force.
+ * that applies at once, with the highlight on the sort in force (MMR-944).
+ * Its name says that sort.
  */
 function SortControl({ sort, onChange }: { sort: TaskSort; onChange: (sort: TaskSort) => void }) {
   return (
     <ActionMenu
       title="Sort"
+      openOnChecked
       trigger={
         <IconButton variant="pageOutline" aria-label={`Sort: ${SORT_LABEL[sort]}`}>
           <SortIcon className="size-4.5" />
@@ -362,7 +359,7 @@ function SortControl({ sort, onChange }: { sort: TaskSort; onChange: (sort: Task
               onChange(value);
             }
           },
-          options: SORT_ORDER.map((value) => ({
+          options: TASK_SORTS.map((value) => ({
             label: SORT_LABEL[value],
             value,
           })),
@@ -457,7 +454,7 @@ function TasksList({ project }: { project: string }) {
     setFilter({ q: value });
   });
 
-  const sort = search.sort ?? 'recent';
+  const sort = sortOf(search);
   const { groups, finished, byId } = useMemo(() => {
     const items = loadedTasks ?? [];
     return {
@@ -465,7 +462,7 @@ function TasksList({ project }: { project: string }) {
       finished: items.filter(isFinished),
       groups: groupLive(
         items.filter((n) => !isFinished(n)),
-        bySort(sort),
+        bySort(sort, items),
       ),
     };
   }, [loadedTasks, sort]);
@@ -606,7 +603,7 @@ function TasksList({ project }: { project: string }) {
               <SortControl
                 sort={sort}
                 onChange={(next) => {
-                  setFilter({ sort: next === 'recent' ? undefined : next });
+                  setFilter({ sort: next === defaultSort(search.show) ? undefined : next });
                 }}
               />
             )}
@@ -663,9 +660,7 @@ function TasksList({ project }: { project: string }) {
           <Skeleton className="h-40" />
         )}
         {((tasks.isError && !waiting) || treeFailed) && loadedTasks === undefined && (
-          <p className="text-meta text-status-blocked-foreground">
-            Unreachable — is the Mimir host running?
-          </p>
+          <p className="text-meta text-state-red">Unreachable — is the Mimir host running?</p>
         )}
         {loadedTasks !== undefined && loadedTasks.length === 0 && <Quiet>No tasks match.</Quiet>}
         {groups.length > 0 &&

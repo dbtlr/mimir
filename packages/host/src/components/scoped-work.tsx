@@ -48,8 +48,8 @@ import { FeedSection } from './patterns/feed/section-head';
 import { ListFold } from './patterns/list-page';
 import { taskRecord } from './task-preview-record';
 import { Skeleton } from './ui/skeleton';
+import { StatusMark } from './ui/state-mark';
 import { StatusBadge } from './ui/status-badge';
-import { StatusDot } from './ui/status-dot';
 import { AgentFacts, AgentNowRow, useRowStop } from './work-sections';
 
 /*
@@ -261,7 +261,7 @@ function partRow(part: Part): RowGroupRow {
     id: part.id,
     lead: (
       <>
-        <StatusDot status={part.status} />
+        <StatusMark status={part.status} />
         <span className="sr-only">{STATUS_META[part.status].label}:</span>
       </>
     ),
@@ -332,7 +332,7 @@ export function NeedsYouUnread({ failed }: { failed: boolean }) {
   return (
     <FeedSection title="Needs you">
       {failed ? (
-        <p className="m-0 text-xs text-status-blocked-foreground">Couldn’t load what needs you.</p>
+        <p className="m-0 text-xs text-state-red">Couldn’t load what needs you.</p>
       ) : (
         <Skeleton aria-busy className="h-20 w-full" />
       )}

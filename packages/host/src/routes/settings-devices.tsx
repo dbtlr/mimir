@@ -11,8 +11,10 @@ import { DestructiveConfirm } from '../components/patterns/destructive-confirm';
 import { SettingsPage } from '../components/settings-page';
 import { actionButtonVariants, ActionButton } from '../components/ui/action-button';
 import { Skeleton } from '../components/ui/skeleton';
+import { StateMark } from '../components/ui/state-mark';
 import { cn } from '../lib/cn';
 import { connectivity } from '../lib/connectivity';
+import { STATE_MARKS } from '../lib/state-marks';
 import { absoluteTime, ago, calendarDate, until } from '../lib/time';
 
 /**
@@ -42,7 +44,7 @@ function LoadingRow({ title, action }: { title: string; action: boolean }) {
     <div role="status" className={ROW}>
       <span className="sr-only">Loading the {title.toLowerCase()} devices.</span>
       <span aria-hidden className="flex min-w-0 flex-1 items-center gap-x-4">
-        <Skeleton variant="line" className="size-[7px] shrink-0" />
+        <Skeleton variant="line" className="size-2.5 shrink-0" />
         <Skeleton variant="line" className="my-1 h-3 w-28 min-w-0 shrink" />
         <Skeleton variant="line" className="my-1 h-3 w-44 min-w-0 shrink" />
       </span>
@@ -87,17 +89,15 @@ function ListCard({
   );
 }
 
-function Dot({ className }: { className: string }) {
-  return <span aria-hidden className={cn('size-[7px] shrink-0 rounded-full', className)} />;
-}
-
 /** A paired device, with Unpair asking through a Destructive confirm. */
 function PairedRow({ device }: { device: PairedDevice }) {
   const [confirming, setConfirming] = useState(false);
   const unpair = useUnpairDevice();
   return (
     <li className={ROW}>
-      <Dot className={device.last_used_at === null ? 'bg-ink-ghost' : 'bg-status-done'} />
+      <StateMark
+        mark={device.last_used_at === null ? STATE_MARKS.signal.unused : STATE_MARKS.signal.success}
+      />
       <span className="min-w-0 truncate font-mono text-ink-bright">{device.device}</span>
       <span className="text-ink-dim" title={absoluteTime(device.created_at)}>
         paired {calendarDate(device.created_at)} ·{' '}
@@ -162,7 +162,7 @@ export function DevicesPage() {
           pending={pending.isPending}
           rows={(pending.data ?? []).map((request) => (
             <li key={request.device} className={ROW}>
-              <Dot className="bg-attention" />
+              <StateMark mark={STATE_MARKS.signal.pairing} />
               <span className="min-w-0 truncate font-mono text-ink-bright">{request.device}</span>
               <span className="text-ink-dim">filed {ago(request.created_at)}</span>
               <span className="text-ink-dim">expires {until(request.expires_at)}</span>

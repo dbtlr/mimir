@@ -12,6 +12,7 @@ import { isPlainClick } from '../lib/plain-click';
 import { seedLink } from '../lib/record-url';
 import { laneOf } from '../lib/seed-lanes';
 import { seedLaneWord } from '../lib/seed-page';
+import { STATE_MARKS, seedState } from '../lib/state-marks';
 import { FACT_LINK_CLASS } from './patterns/facts';
 import type { Preview, PreviewFact, PreviewRecordRead } from './patterns/feed/preview-panel';
 import { RecordMore, moreEntries } from './record-head';
@@ -25,7 +26,7 @@ import { SeedPromoteSheet } from './seed-promote-sheet';
 import { FactTime } from './task-page';
 import { aboutOf } from './task-preview-record';
 import { ActionButton } from './ui/action-button';
-import { LaneBadge } from './ui/status-badge';
+import { StateBadge } from './ui/status-badge';
 
 /*
  * A seed in the desktop Seeds inspector (ADR 0050, MMR-978 refinement): the
@@ -42,7 +43,7 @@ export function SeedLaneBadge({
 }: {
   seed: Pick<EngineSeed, 'lifecycle' | 'readyToResolve'>;
 }) {
-  return <LaneBadge lane={laneOf(seed)} label={seedLaneWord(seed)} />;
+  return <StateBadge mark={STATE_MARKS.seed[seedState(seed)]} label={seedLaneWord(seed)} />;
 }
 
 /** Whether another board filed the seed, so its chips say where it came from. */

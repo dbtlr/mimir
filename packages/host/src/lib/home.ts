@@ -224,20 +224,26 @@ export type MinuteDoor =
   | { list: 'seeds'; project: string; show: SeedShow }
   | { list: 'doctor'; project: string };
 
-/** One spare-minute row: what it counts, how many, and the list it opens when all of it is one project's. */
+/**
+ * One spare-minute row: what it counts, how many, and the list it opens when
+ * all of it is one project's. `key` names that project on a page that spans
+ * projects (Home, MMR-941); a scoped page's rows leave it out, since the
+ * scope names the project.
+ */
 export type MinuteRow = {
   name: string;
   count: number;
   door?: MinuteDoor;
+  key?: string;
 };
 
-/** A door to `show` in the one project `keys` share, or none when they span projects. */
+/** A door to `show` in the one project `keys` share, named by its key, or none when they span projects. */
 function doorTo(
   keys: readonly string[],
   to: { list: 'tasks'; show: TaskPreset } | { list: 'seeds'; show: SeedShow },
-): Pick<MinuteRow, 'door'> {
+): Pick<MinuteRow, 'door' | 'key'> {
   const project = oneProject(keys);
-  return project === undefined ? {} : { door: { ...to, project } };
+  return project === undefined ? {} : { door: { ...to, project }, key: project };
 }
 
 type ProjectCount =

@@ -121,12 +121,14 @@ describe('the Settings index', () => {
     await waitFor(async () => {
       await expect(row('/settings/connections')).resolves.toHaveTextContent(`Connections${word}`);
     });
-    // A connected value reads in the done hue's text tone, never its 4.0:1 base (MMR-718).
-    const value = within(await row('/settings/connections')).getByText(word);
-    expect(value.className.includes('text-status-done-foreground')).toBe(
-      status.state === 'connected',
+    // A connected value leads with the solid green Success mark; its words stay ink (MMR-940).
+    const connections = await row('/settings/connections');
+    const marks = [...connections.querySelectorAll('[data-slot="state-mark"]')].map(
+      (mark) =>
+        `${mark.getAttribute('data-shape') ?? ''} ${mark.getAttribute('data-family') ?? ''}`,
     );
-    expect(value.className).not.toMatch(/text-status-done(?!-)/);
+    expect(marks).toStrictEqual(status.state === 'connected' ? ['solid green'] : []);
+    expect(within(connections).getByText(word).className).not.toMatch(/state-|status-/);
   });
 
   it("shows the console's own version on About, not the host's", async () => {

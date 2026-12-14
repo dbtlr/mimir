@@ -26,9 +26,33 @@ export const TASK_PRESETS = [
 ] as const;
 export type TaskPreset = (typeof TASK_PRESETS)[number];
 
-/** The sorts the Filter sheet offers; `recent` is the default and leaves the URL. */
-export const TASK_SORTS = ['recent', 'priority', 'oldest'] as const;
+/**
+ * The sorts, in the order the Filter sheet and the desktop Sort menu offer
+ * them (ADR 0013, MMR-944 refinement). `next` is queue order, the order Up
+ * next shows.
+ */
+export const TASK_SORTS = ['next', 'recent', 'priority', 'oldest'] as const;
 export type TaskSort = (typeof TASK_SORTS)[number];
+
+/** Each sort's label. Up next, not Queue, which reads as the Queued status. */
+export const SORT_LABEL: Record<TaskSort, string> = {
+  next: 'Up next',
+  oldest: 'Oldest',
+  priority: 'Priority',
+  recent: 'Recent',
+};
+
+/**
+ * A view's sort when the URL names none, and the one that leaves it: Ready to
+ * start opens on Up next, so Up next's See all and Home's Ready to start door
+ * keep the queue order; every other view on Recent.
+ */
+export const defaultSort = (show: TaskPreset | undefined): TaskSort =>
+  show === 'ready' ? 'next' : 'recent';
+
+/** The sort a URL applies: its own, else its view's default. */
+export const sortOf = (search: Pick<TaskListSearch, 'show' | 'sort'>): TaskSort =>
+  search.sort ?? defaultSort(search.show);
 
 /** A preset's chip label, the Show option that picks it. */
 export const PRESET_LABEL: Record<TaskPreset, string> = {
@@ -325,9 +349,42 @@ const recent = (a: EngineNode, b: EngineNode) => b.updatedAt.getTime() - a.updat
 /** A priority's place in the Priority sort; a task with none sorts last. */
 const priorityRank = (n: EngineNode) => (n.priority == null ? 4 : PRIORITY_RANK[n.priority]);
 
-/** A live group's row order for a sort: latest activity first, priority first, or oldest first. */
-export function bySort(sort: TaskSort): (a: EngineNode, b: EngineNode) => number {
+/**
+ * The status words whose tasks hold a rank: todo, queued, or in progress, and
+ * not held (core's `isRankable`). Every other live word (under review, staged,
+ * blocked, parked) has none.
+ */
+const RANKED_STATUSES: ReadonlySet<string> = new Set<TaskStatusWord>([
+  'ready',
+  'awaiting',
+  'queued',
+  'in_progress',
+]);
+
+const isRanked = (n: EngineNode) => RANKED_STATUSES.has(n.status);
+
+/**
+ * A live group's row order for a sort: queue order, latest activity first,
+ * priority first, or oldest first. Queue order puts ranked tasks first in
+ * rank order, which is the order the list read returns them in (`listed`),
+ * then the tasks with no rank in Recent's order.
+ */
+export function bySort(
+  sort: TaskSort,
+  listed: readonly EngineNode[],
+): (a: EngineNode, b: EngineNode) => number {
   switch (sort) {
+    case 'next': {
+      const place = new Map(listed.map((node, index) => [node.id, index]));
+      const rank = (n: EngineNode) => place.get(n.id) ?? Infinity;
+      return (a, b) => {
+        const ranked = Number(isRanked(b)) - Number(isRanked(a));
+        if (ranked !== 0) {
+          return ranked;
+        }
+        return isRanked(a) ? rank(a) - rank(b) : recent(a, b);
+      };
+    }
     case 'recent': {
       return recent;
     }
@@ -375,7 +432,7 @@ export function draftOf(search: TaskListSearch): TaskFilterDraft {
     ...narrowing(search),
     ...(carried === undefined ? {} : { carried }),
     show,
-    sort: search.sort ?? 'recent',
+    sort: sortOf(search),
     statuses: [...presetSelection(preset, narrowedBy)],
   };
 }
@@ -398,15 +455,22 @@ export const CLEARED_DRAFT: TaskFilterDraft = {
   tags: [],
 };
 
+/** A draft's Show option as a preset, none for every live task. */
+const presetOf = (show: TaskFilterDraft['show']) => (show === 'all' ? undefined : show);
+
 /**
  * A draft with another Show option: its statuses start over at that option's
- * whole universe, in place of any selector a link carried.
+ * whole universe, in place of any selector a link carried. A sort equal to the
+ * old option's default moves to the new one's, even when it was picked; any
+ * other sort stays.
  */
 export function withShow(
   { carried: _replaced, ...draft }: TaskFilterDraft,
   show: TaskFilterDraft['show'],
 ): TaskFilterDraft {
-  return { ...draft, show, statuses: [...presetStatuses(show === 'all' ? undefined : show)] };
+  const sort =
+    draft.sort === defaultSort(presetOf(draft.show)) ? defaultSort(presetOf(show)) : draft.sort;
+  return { ...draft, show, sort, statuses: [...presetStatuses(presetOf(show))] };
 }
 
 /** A comma list of values, or nothing for none. */
@@ -416,8 +480,8 @@ const listOf = (values: readonly string[]) => (values.length > 0 ? values.join('
  * The URL a draft applies as, keeping what the sheet holds no field for: the
  * search text, date bounds, and container (`in`, MMR-801). Date bounds stay only
  * while the draft selects finished work, since they bound `completed_at`, which
- * live work lacks. Defaults leave the URL, and so does a sort for finished work,
- * which takes none.
+ * live work lacks. Defaults leave the URL, the sort's being its view's
+ * (`defaultSort`), and so does a sort for finished work, which takes none.
  */
 export function searchOf(
   draft: TaskFilterDraft,
@@ -445,7 +509,7 @@ export function searchOf(
     ...(priority === undefined ? {} : { priority }),
     ...(size === undefined ? {} : { size }),
     ...(tag === undefined ? {} : { tag }),
-    ...(draft.sort === 'recent' || finished ? {} : { sort: draft.sort }),
+    ...(draft.sort === defaultSort(preset) || finished ? {} : { sort: draft.sort }),
     ...(kept.in === undefined ? {} : { in: kept.in }),
   };
 }
@@ -463,6 +527,6 @@ export function extraFilterCount(search: TaskListSearch): number {
     draft.priorities.length > 0,
     draft.sizes.length > 0,
     draft.tags.length > 0,
-    draft.sort !== 'recent' && !draftIsFinished(draft),
+    draft.sort !== defaultSort(search.show) && !draftIsFinished(draft),
   ].filter(Boolean).length;
 }

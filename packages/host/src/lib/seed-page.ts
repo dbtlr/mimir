@@ -1,7 +1,10 @@
-import type { SeedLane, StatusWord } from '@mimir/contract';
+import { SEED_LIFECYCLE_VALUES } from '@mimir/contract';
+import type { SeedLane, SeedLifecycle, StatusWord } from '@mimir/contract';
 
 import type { EngineSeedDetail } from '../api/browse-queries';
 import { laneOf } from './seed-lanes';
+import { STATE_MARKS, seedMoveState, seedState } from './state-marks';
+import type { StateMark } from './state-marks';
 import { STATUS_META } from './status';
 
 /*
@@ -36,6 +39,7 @@ export function seedLaneWord(seed: Pick<EngineSeedDetail, 'lifecycle' | 'readyTo
 /** How a settled or parked seed stands: its lane, its word, when, and the reason its history gave. */
 export type SeedOutcome = {
   lane: Extract<SeedLane, 'parked' | 'settled'>;
+  mark: StateMark;
   word: string;
   at: Date;
   reason: string | null;
@@ -63,17 +67,23 @@ export function seedOutcome(seed: EngineSeedDetail): SeedOutcome | undefined {
   if (lane === 'parked' && reason === null) {
     return undefined;
   }
-  return { at: entry?.at ?? seed.updatedAt, lane, reason, word: seedLaneWord(seed) };
+  return {
+    at: entry?.at ?? seed.updatedAt,
+    lane,
+    mark: STATE_MARKS.seed[seedState(seed)],
+    reason,
+    word: seedLaneWord(seed),
+  };
 }
 
-/** A lifecycle's hue on the timeline's thread, the lane dots' (`SEED_LANE_DOT`). */
-const MOVE_DOT: Record<string, string> = {
-  new: 'bg-accent',
-  parked: 'bg-status-parked',
-  promoted: 'bg-ink-dim',
-  rejected: 'bg-ink-faint',
-  resolved: 'bg-ink-faint',
-};
+/** The mark a move draws on the thread: the state it lands in, none for a word that names no lifecycle. */
+function moveMark(to: string | null): StateMark | null {
+  return isSeedLifecycle(to) ? STATE_MARKS.seed[seedMoveState(to)] : null;
+}
+
+function isSeedLifecycle(word: string | null): word is SeedLifecycle {
+  return SEED_LIFECYCLE_VALUES.some((lifecycle) => lifecycle === word);
+}
 
 /** What a lifecycle move is called on the timeline. */
 function moveLabel(entry: SeedHistoryEntry): string {
@@ -110,8 +120,8 @@ export type SeedTimelineRow = {
   /** The task a promotion spawned, as its history names it. */
   became?: string;
   reason?: string;
-  /** The row's dot fill on the thread. */
-  dot: string;
+  /** The state the row moves the seed to, as its mark; none for its filing (`ink-dim`). */
+  mark: StateMark | null;
 };
 
 /**
@@ -122,9 +132,9 @@ export type SeedTimelineRow = {
 export function seedTimeline(seed: EngineSeedDetail): SeedTimelineRow[] {
   const filed: SeedTimelineRow = {
     at: seed.createdAt,
-    dot: 'bg-ink-dim',
     key: 'filed',
     label: 'Filed',
+    mark: null,
   };
   return [
     filed,
@@ -134,9 +144,9 @@ export function seedTimeline(seed: EngineSeedDetail): SeedTimelineRow[] {
       return {
         at: entry.at,
         became,
-        dot: MOVE_DOT[entry.to ?? ''] ?? 'bg-ink-dim',
         key: `move-${String(index)}`,
         label: moveLabel(entry),
+        mark: moveMark(entry.to),
         reason: became === undefined ? reason : undefined,
       };
     }),

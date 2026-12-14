@@ -16,10 +16,11 @@
 
 /*
  * The Meridian console design system — dark-first, dense, hairline-bordered.
- * Flat wells carry depth by tone alone (no drop shadows in dark); accent,
- * attention, and status hues render as washes, never solid backgrounds. One
- * status color system, declared once here and consumed identically by
- * distribution bars, status badges, and record pages.
+ * Flat wells carry depth by tone alone (no drop shadows in dark); the state
+ * hues never fill a button, and attention fills only the solid attention
+ * action. The state families are
+ * declared once here; one map (`lib/state-marks.ts`) gives every state its
+ * family and shape, and every surface reads it.
  */
 @theme {
   /*
@@ -103,7 +104,7 @@
   --color-action-foreground: #08222a;
 
   /* attention — the violet "needs you" hue (what waits on the operator: decisions, ready-to-resolve
-     seeds, pairing requests). No status hue borrows it (ADR 0019, MMR-617). */
+     seeds, pairing requests). It is also the violet state family (MMR-940). */
   --color-attention: #af8de6;
   --color-attention-foreground: #c9aef0;
   --color-attention-solid: #af8de6;
@@ -112,30 +113,15 @@
      vocabulary. It has no color token of its own: a cold marker draws in
      ink-dim (ADR 0019, MMR-619). */
 
-  /* the status vocabulary — the one color system.
-     `-foreground` is the text tone; the base is the dot / border / wash hue. */
-  --color-status-new: #8fa0ae;
-  --color-status-new-foreground: #8fa0ae;
-  --color-status-ready: #57b3d9;
-  --color-status-ready-foreground: #7cc4e0;
-  --color-status-queued: #70a0ce;
-  --color-status-queued-foreground: #9bbce0;
-  --color-status-in-progress: #dfa64a;
-  --color-status-in-progress-foreground: #e8c286;
-  --color-status-under-review: #a7bd58;
-  --color-status-under-review-foreground: #c1d582;
-  --color-status-staged: #78c066;
-  --color-status-staged-foreground: #a4d48d;
-  --color-status-awaiting: #7d8b99;
-  --color-status-awaiting-foreground: #7d8b99;
-  --color-status-blocked: #e17070;
-  --color-status-blocked-foreground: #e8a3a3;
-  --color-status-parked: #4d5866;
-  --color-status-parked-foreground: #4d5866;
-  --color-status-done: #4fbe8f;
-  --color-status-done-foreground: #4fbe8f;
-  --color-status-abandoned: #3a4552;
-  --color-status-abandoned-foreground: #3a4552;
+  /* the state families (ADR 0019, MMR-940; DESIGN.md, State marks): a state
+     mark's shape says where the state stands, its family hue what it means.
+     Violet is `attention`. Red is the one family that draws text (error text,
+     the destructive outline's label). No family is the accent teal. */
+  --color-state-grey: #807c91;
+  --color-state-blue: #7fbef3;
+  --color-state-amber: #fcbf4d;
+  --color-state-green: #4a9c42;
+  --color-state-red: #f66c6d;
 
   /* light-mode elevation family — all derived from ink #222039 (never black),
      per the light-mode shadow conversion rules. Scoped to light via the `light:`
@@ -147,16 +133,16 @@
      panel's was; the drawer may now cover the selected card (MMR-873) */
   --shadow-panel: -4px 0 12px rgba(34, 32, 57, 0.12);
 
+  /* Only the halo pulses: the mark keeps its full colour, so light amber
+     holds its 3:1 at every point of the pulse (MMR-940). */
   --animate-pulse-dot: pulse-dot 2.2s ease-in-out infinite;
 
   @keyframes pulse-dot {
     0%,
     100% {
-      opacity: 1;
       box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent);
     }
     50% {
-      opacity: 0.7;
       box-shadow: 0 0 0 3px transparent;
     }
   }
@@ -595,7 +581,8 @@ body {
     border-width: 0 0 0 1px;
     border-color: var(--color-ink-ghost);
     border-radius: 0;
-    box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+    /* Depth is tone in dark: no overlay casts a shadow there (MMR-939). */
+    box-shadow: none;
   }
   [data-inspecting] .feed-table-tracks {
     grid-template-columns: 5rem minmax(0, 1fr);
@@ -738,6 +725,39 @@ body {
   }
 }
 
+/* A delivery member bar's segment (DESIGN.md, The marks' geometry): each
+   state's shape as a pattern in its family hue, `--mark`, inside a 1.5 edge
+   around a 7 interior of the 10 bar. */
+@layer components {
+  [data-slot='state-segment'] {
+    height: 100%;
+    border-radius: 2px;
+    box-shadow: inset 0 0 0 1.5px var(--mark);
+  }
+  [data-slot='state-segment'][data-shape='centre'] {
+    background: repeating-linear-gradient(90deg, var(--mark) 0 3px, transparent 3px 5px) center /
+      calc(100% - 6px) 2px no-repeat;
+  }
+  [data-slot='state-segment'][data-shape='half'] {
+    background: repeating-linear-gradient(135deg, var(--mark) 0 2px, transparent 2px 4px);
+  }
+  [data-slot='state-segment'][data-shape='solid'] {
+    background: var(--mark);
+  }
+  [data-slot='state-segment'][data-shape='bars'] {
+    background: repeating-linear-gradient(90deg, var(--mark) 0 2px, transparent 2px 5px);
+  }
+  [data-slot='state-segment'][data-shape='dash'] {
+    background: linear-gradient(var(--mark), var(--mark)) bottom / 100% 3px no-repeat;
+    box-shadow: none;
+  }
+  [data-slot='state-segment']:is([data-shape='diamond'], [data-shape='diamond-outline']) {
+    background:
+      repeating-linear-gradient(45deg, var(--mark) 0 1.5px, transparent 1.5px 4px),
+      repeating-linear-gradient(-45deg, var(--mark) 0 1.5px, transparent 1.5px 4px);
+  }
+}
+
 ::selection {
   background: color-mix(in srgb, var(--color-accent) 30%, transparent);
 }
@@ -799,29 +819,10 @@ body {
   --color-attention-foreground: #54408f;
   --color-attention-solid: #7a55c4;
 
-  /* the status vocabulary — deepened for a light ground.
-     Amber trap: in-progress foreground #8a5c10 is the only amber allowed as
-     text on white; the #b57c1e base is decoration-only in light. */
-  --color-status-new: #5a6b77;
-  --color-status-new-foreground: #5a6b77;
-  --color-status-ready: #1b7dbf;
-  --color-status-ready-foreground: #12608f;
-  --color-status-queued: #4b78a8;
-  --color-status-queued-foreground: #345e89;
-  --color-status-in-progress: #b57c1e;
-  --color-status-in-progress-foreground: #8a5c10;
-  --color-status-under-review: #6b8316;
-  --color-status-under-review-foreground: #4c5e08;
-  --color-status-staged: #428c2a;
-  --color-status-staged-foreground: #356a18;
-  --color-status-awaiting: #8a9aa8;
-  --color-status-awaiting-foreground: #5f6d7a;
-  --color-status-blocked: #c74f4f;
-  --color-status-blocked-foreground: #a33f3f;
-  --color-status-parked: #6b7a87;
-  --color-status-parked-foreground: #54626e;
-  --color-status-done: #2c8f66;
-  --color-status-done-foreground: #1f6b4d;
-  --color-status-abandoned: #98a6b1;
-  --color-status-abandoned-foreground: #75838f;
+  /* the state families, deepened for a light ground (DESIGN.md, State marks) */
+  --color-state-grey: #827f8f;
+  --color-state-blue: #1d6fb6;
+  --color-state-amber: #b57500;
+  --color-state-green: #265721;
+  --color-state-red: #b01d28;
 }

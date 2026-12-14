@@ -23,13 +23,13 @@ export const segmentedTrackClass =
 
 /*
  * A form's track (DESIGN.md, Sizes): the field's full width on the control
- * ground, its edge ink-faint like every control's (status-blocked while its
+ * ground, its edge ink-faint like every control's (state-red while its
  * field is invalid), at least 50 tall on a phone (a 3px inset leaves each
  * segment a 44 tap target) and 44 from `md` up. These are minimums: the track
  * grows when a label wraps to two lines, so no label clips.
  */
 const FIELD_TRACK_CLASS =
-  'flex min-h-[50px] w-full gap-0.5 rounded-lg bg-well-950 p-[3px] inset-ring inset-ring-ink-faint aria-[invalid=true]:inset-ring-status-blocked md:min-h-11 data-wrap:flex-wrap';
+  'flex min-h-[50px] w-full gap-0.5 rounded-lg bg-well-950 p-[3px] inset-ring inset-ring-ink-faint aria-[invalid=true]:inset-ring-state-red md:min-h-11 data-wrap:flex-wrap';
 
 /*
  * Segment text is 14/20 at 500 in sentence case (a provider's values keep their

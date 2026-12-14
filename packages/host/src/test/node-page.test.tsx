@@ -186,7 +186,7 @@ describe('task page (MMR-449)', () => {
       within(head).getByRole('heading', { level: 1, name: 'Add the SQLite dialect' }),
       within(head).getByText('Task'),
       within(head).getByText('One dialect, two stores.'),
-      within(head).getByText('groomed'),
+      within(head).getByText('Groomed'),
       within(head).getByRole('button', { name: 'Start' }),
       within(head).getByRole('button', { name: /^More actions for / }),
     ];
@@ -352,8 +352,8 @@ describe('task page (MMR-449)', () => {
       'Abandon…',
     ]);
     // The red label as a class of its own, not inside a state selector every row carries.
-    expect(rowClasses('Abandon…')).toContain('text-status-blocked-foreground');
-    expect(rowClasses('Park for later…')).not.toContain('text-status-blocked-foreground');
+    expect(rowClasses('Abandon…')).toContain('text-state-red');
+    expect(rowClasses('Park for later…')).not.toContain('text-state-red');
   });
 
   it('lists the status changes the main action leaves, before the holds', async () => {

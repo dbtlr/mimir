@@ -6,14 +6,15 @@ import { Composer } from '../components/patterns/composer';
 import { FACT_LINK_CLASS, Fact, FactMono, Facts } from '../components/patterns/facts';
 import { DayFolds } from '../components/patterns/feed/day-fold';
 import type { FoldDay } from '../components/patterns/feed/day-fold';
-import { ThreadDot, ThreadEvent, ThreadNote } from '../components/patterns/feed/thread';
+import { ThreadDot, ThreadEvent, ThreadMark, ThreadNote } from '../components/patterns/feed/thread';
 import {
   BannerFacts,
   BannerLabel,
   BannerText,
   StateBanner,
 } from '../components/patterns/state-banner';
-import { StatusDot } from '../components/ui/status-dot';
+import { StatusMark } from '../components/ui/state-mark';
+import { statusMark } from '../lib/state-marks';
 import { Section } from './section';
 
 /*
@@ -63,7 +64,7 @@ const DAYS: FoldDay[] = [
           {LONG_NOTE}
         </MarkdownBody>
       </ThreadNote>,
-      <ThreadEvent key="e2" dot={<ThreadDot className="bg-status-in-progress" />} time="14:10">
+      <ThreadEvent key="e2" dot={<ThreadMark mark={statusMark('in_progress')} />} time="14:10">
         <span className="font-medium text-ink-bright">Started</span>{' '}
         <span className="font-mono text-meta text-ink-dim">main worker</span>
       </ThreadEvent>,
@@ -85,7 +86,7 @@ const DAYS: FoldDay[] = [
     key: 'yesterday',
     label: 'Yesterday',
     rows: [
-      <ThreadEvent key="q" dot={<ThreadDot className="bg-status-queued" />} time="11:28">
+      <ThreadEvent key="q" dot={<ThreadMark mark={statusMark('queued')} />} time="11:28">
         <span className="font-medium text-ink-bright">Queued</span>
       </ThreadEvent>,
     ],
@@ -96,7 +97,7 @@ export function RecordPageKit() {
   return (
     <Section title="Task page: state banners, facts, and the record timeline">
       <Sample label="agent at work · latest note · facts">
-        <StateBanner title="Agent at work" dot={<StatusDot status="in_progress" />} age="12m ago">
+        <StateBanner title="Agent at work" dot={<StatusMark status="in_progress" />} age="12m ago">
           <BannerLabel>Latest note</BannerLabel>
           <BannerText>
             <p>Wired notificationclick to focus an open console tab before opening a new one.</p>
@@ -116,7 +117,7 @@ export function RecordPageKit() {
       <Sample label="submitted for review · a link fact">
         <StateBanner
           title="Submitted for review"
-          dot={<StatusDot status="under_review" />}
+          dot={<StatusMark status="under_review" />}
           age="2h ago"
         >
           <BannerText>
@@ -135,14 +136,19 @@ export function RecordPageKit() {
         </StateBanner>
       </Sample>
       <Sample label="blocked on you · attention">
-        <StateBanner title="Blocked on you" tone="attention" age="1d ago">
+        <StateBanner
+          title="Blocked on you"
+          tone="attention"
+          dot={<StatusMark status="blocked" />}
+          age="1d ago"
+        >
           <BannerText>
             <p>Needs the VAPID key pair for the production host.</p>
           </BannerText>
         </StateBanner>
       </Sample>
       <Sample label="blocked on others · neutral, no reason">
-        <StateBanner title="Blocked on others" dot={<StatusDot status="blocked" />} age="3h ago" />
+        <StateBanner title="Blocked on others" dot={<StatusMark status="blocked" />} age="3h ago" />
       </Sample>
       <Sample label="timeline · composer, then threaded day folds">
         <div className="pb-6">

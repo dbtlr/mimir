@@ -471,9 +471,7 @@ function SeedsList({ project }: { project: string }) {
       >
         {seeds.isPending && <Skeleton className="h-40" />}
         {seeds.isError && all === undefined && (
-          <p className="text-meta text-status-blocked-foreground">
-            Unreachable — is the Mimir host running?
-          </p>
+          <p className="text-meta text-state-red">Unreachable — is the Mimir host running?</p>
         )}
         {empty !== undefined && <Quiet>{empty}</Quiet>}
         {matching.length > 0 &&

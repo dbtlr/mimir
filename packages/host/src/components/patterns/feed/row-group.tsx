@@ -2,7 +2,9 @@ import { Link } from '@tanstack/react-router';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { cn } from '../../../lib/cn';
+import { STATE_MARKS } from '../../../lib/state-marks';
 import { cardVariants } from '../../ui/card';
+import { StateMark } from '../../ui/state-mark';
 import { FEED_FOCUS_RING } from './link';
 import type { FeedLink } from './link';
 
@@ -18,9 +20,9 @@ export type RowGroupCount =
 
 /** One row in a row group: an optional key, a name, its count, and where it leads, if anywhere. */
 export type RowGroupRow = {
-  /** A project key, set in mono in its own column, unique within the group. */
+  /** A project key, set in mono in its own column; rows that share one set an `id`. */
   key?: string;
-  /** The row's identity when its name may repeat (a record ID), unique within the group; never shown. */
+  /** The row's identity when its name or key may repeat (a record ID), unique within the group; never shown. */
   id?: string;
   /** The row's label; a row without a key needs a name unique within the group. */
   name: string;
@@ -48,7 +50,7 @@ export type RowGroupRow = {
 
 /**
  * One count column of a group laid out in columns (MMR-790). A figure above
- * zero draws as the attention figure (the violet dot, ink-bright 600: Need
+ * zero draws as the attention figure (the Needs you mark, ink-bright 600: Need
  * you), as a strong one (ink, 500: Live), or plain (ink-dim).
  */
 export type RowGroupColumn = { caption: string; tone?: 'attention' | 'strong' };
@@ -65,7 +67,10 @@ export type RowGroupColumns = {
  * link when it has somewhere to go (counts by project, the "When you have a
  * minute" rows). A row with no destination is plain: no chevron, no hover
  * fill (MMR-722); beside doors it keeps the chevron's slot empty, so every
- * count shares one right edge (MMR-753). A row counting zero is left out unless the group keeps it
+ * count shares one right edge (MMR-753). Likewise a row with no key, in a
+ * group where a shown row has one, keeps the key column's slot empty, so every
+ * name starts on one edge; a group where none has a key draws no key column
+ * (MMR-941). A row counting zero is left out unless the group keeps it
  * (`keepZero`). A capped group ends in `more`, a row of the same shape that
  * opens the full list with a filter set; a group of no rows is that door
  * alone (a scoped page's closing "All N tasks", MMR-801). A `framed` group is a section's
@@ -108,8 +113,8 @@ export function RowGroup({
   /** What closes the group under its last row, inside its frame (not with `columns`). */
   after?: ReactNode;
 }) {
-  const layout: Layout = { columns };
   const shown = rows.filter((row) => keepZero || row.count > 0);
+  const layout: Layout = { columns, keyed: shown.some((row) => row.key !== undefined) };
   // A plain row lines its count up with the doors' counts only when the group has doors.
   const besideDoors =
     columns === undefined &&
@@ -163,8 +168,8 @@ export function RowGroup({
   );
 }
 
-/** What a group's rows lay out by. */
-type Layout = { columns?: RowGroupColumns };
+/** What a group's rows lay out by: its columns, and whether a shown row has a key. */
+type Layout = { columns?: RowGroupColumns; keyed: boolean };
 
 /** A part that spans the group's grid and lays its children on the group's own tracks. */
 const SUBGRID = 'col-span-full grid grid-cols-subgrid';
@@ -253,14 +258,9 @@ function rowBox(layout: Layout, row: RowGroupRow): string {
   );
 }
 
-/** The violet dot of the attention hue, before a count that needs you. */
-function AttentionDot({ size }: { size: 'pill' | 'figure' }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn('shrink-0 rounded-full bg-attention', size === 'pill' ? 'size-1.5' : 'size-2')}
-    />
-  );
+/** The attention pill's 6 violet dot: the pill's, not a state mark (DESIGN.md, The marks' geometry). */
+function AttentionDot() {
+  return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-attention" />;
 }
 
 /** The row's one count: the number, its words, or the attention pill. */
@@ -280,7 +280,7 @@ function Count({ row, columns }: { row: RowGroupRow; columns: boolean }) {
           phoneOnly,
         )}
       >
-        <AttentionDot size="pill" />
+        <AttentionDot />
         {shows.text}
       </span>
     );
@@ -321,7 +321,7 @@ function Figures({ row, columns }: { row: RowGroupRow; columns: RowGroupColumns 
           tone === 'attention' && 'font-semibold text-ink-bright',
         )}
       >
-        {tone === 'attention' && <AttentionDot size="figure" />}
+        {tone === 'attention' && <StateMark mark={STATE_MARKS.signal['needs-you']} />}
         <span aria-hidden="true">{value > 0 ? value.toLocaleString('en-US') : '–'}</span>
         <span className="sr-only">{`, ${value.toLocaleString('en-US')} ${column.caption.toLowerCase()}`}</span>
       </span>
@@ -339,7 +339,7 @@ function RowText({
   layout: Layout;
   more?: boolean;
 }): ReactNode {
-  const { columns } = layout;
+  const { columns, keyed } = layout;
   let ink = 'text-ink';
   if (more) {
     // The door's underline answers a hover anywhere on its row.
@@ -355,9 +355,11 @@ function RowText({
           <span className="flex w-4 shrink-0 justify-center self-start pt-2">{row.lead}</span>{' '}
         </>
       )}
-      {(row.key !== undefined || columns !== undefined) && (
+      {(keyed || columns !== undefined) && (
         <>
           <span
+            data-slot="row-key"
+            aria-hidden={row.key === undefined ? true : undefined}
             className={cn(
               'min-w-12 shrink-0 font-mono text-mono-id text-ink-dim',
               // On the name's first line, whose 22 line box sits 2 lower than the key's 20.
@@ -365,7 +367,8 @@ function RowText({
             )}
           >
             {row.key}
-          </span>{' '}
+          </span>
+          {row.key !== undefined && ' '}
         </>
       )}
       {row.detail === undefined ? (

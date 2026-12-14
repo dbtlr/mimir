@@ -8,6 +8,8 @@ import type {
 } from '@mimir/contract';
 
 import { dayAndTime } from './day-folds';
+import { STATE_MARKS, statusMark } from './state-marks';
+import type { DeliveryState, MarkFamily, StateMark } from './state-marks';
 import { STATUS_ORDER, isStatusWord } from './status';
 import { describeTransition } from './timeline';
 import { shippedTime } from './work-page';
@@ -19,29 +21,24 @@ import { shippedTime } from './work-page';
  * by status.
  */
 
-/** What the status line leads with: a hold's word, else the lifecycle's, each with its dot. */
-export type DeliveryStanding =
-  | { kind: 'attention'; word: 'Stopped' }
-  | { kind: 'status'; status: StatusWord; word: string };
+/** What the status line leads with: a hold's state and word, else the lifecycle's. */
+export type DeliveryStanding = { state: DeliveryState; word: string };
 
-/** Each lifecycle's word and the status hue its dot borrows. */
-const LIFECYCLE: Record<EngineDelivery['lifecycle'], { status: StatusWord; word: string }> = {
-  abandoned: { status: 'abandoned', word: 'Abandoned' },
-  agreed: { status: 'ready', word: 'Agreed' },
-  landed: { status: 'done', word: 'Landed' },
-  milestone: { status: 'under_review', word: 'Milestone' },
-  running: { status: 'in_progress', word: 'Running' },
+/** Each lifecycle's and hold's word. */
+const WORD: Record<DeliveryState, string> = {
+  abandoned: 'Abandoned',
+  agreed: 'Agreed',
+  landed: 'Landed',
+  milestone: 'Milestone',
+  paused: 'Paused',
+  running: 'Running',
+  stopped: 'Stopped',
 };
 
 /** A hold reads before the lifecycle, as a held task shows Blocked or Parked. */
 export function deliveryStanding(d: Pick<EngineDelivery, 'hold' | 'lifecycle'>): DeliveryStanding {
-  if (d.hold === 'stopped') {
-    return { kind: 'attention', word: 'Stopped' };
-  }
-  if (d.hold === 'paused') {
-    return { kind: 'status', status: 'parked', word: 'Paused' };
-  }
-  return { kind: 'status', ...LIFECYCLE[d.lifecycle] };
+  const state = d.hold === 'none' ? d.lifecycle : d.hold;
+  return { state, word: WORD[state] };
 }
 
 /** Whether the run is over: landed or abandoned. */
@@ -78,8 +75,8 @@ export type RunTime = {
   figure: string;
   words?: string;
   aside?: string;
-  /** The share of the budget used, at most 1, in a status hue; none without a budget. */
-  bar?: { share: number; hue: StatusWord };
+  /** The share of the budget used, at most 1, in a state family's hue; none without a budget. */
+  bar?: { share: number; family: MarkFamily };
 };
 
 /** The latest lifecycle entry into `to`, as when that lifecycle began. */
@@ -109,9 +106,10 @@ function runMinutes(d: EngineDelivery, ended: Date | undefined): number | null {
   return d.elapsed_minutes;
 }
 
-/** The bar's hue: the lifecycle's while the run moves, the parked hue under either hold. */
-function barHue(d: EngineDelivery): StatusWord {
-  return d.hold === 'none' || runIsOver(d) ? LIFECYCLE[d.lifecycle].status : 'parked';
+/** The bar's family: the lifecycle's while the run moves or once it is over, else the hold's. */
+function barFamily(d: EngineDelivery): MarkFamily {
+  const state = d.hold === 'none' || runIsOver(d) ? d.lifecycle : d.hold;
+  return STATE_MARKS.delivery[state].family;
 }
 
 /**
@@ -123,14 +121,14 @@ export function runTime(d: EngineDelivery, zone: string, now = Date.now()): RunT
   const cap = d.time_cap_minutes;
   const ended = runIsOver(d) ? enteredAt(d, d.lifecycle) : undefined;
   const minutes = runMinutes(d, ended);
-  const endedAside = ended && `${LIFECYCLE[d.lifecycle].word} ${when(ended, zone, now)}`;
+  const endedAside = ended && `${WORD[d.lifecycle]} ${when(ended, zone, now)}`;
   if (minutes === null) {
     // A run abandoned before it started says when it ended, as any run that is over does.
     const aside = endedAside ?? (cap === null ? undefined : `${runDuration(cap)} budget`);
     return {
       figure: 'Not started',
       ...(aside === undefined ? {} : { aside }),
-      ...(cap === null ? {} : { bar: { hue: barHue(d), share: 0 } }),
+      ...(cap === null ? {} : { bar: { family: barFamily(d), share: 0 } }),
     };
   }
   const started = startedAt(d);
@@ -147,7 +145,7 @@ export function runTime(d: EngineDelivery, zone: string, now = Date.now()): RunT
     figure: runDuration(minutes),
     words: words.join(', '),
     ...(aside === undefined ? {} : { aside }),
-    ...(cap === null ? {} : { bar: { hue: barHue(d), share: Math.min(1, minutes / cap) } }),
+    ...(cap === null ? {} : { bar: { family: barFamily(d), share: Math.min(1, minutes / cap) } }),
   };
 }
 
@@ -238,8 +236,8 @@ export type JournalEntry =
   | {
       kind: 'event';
       at: Date;
-      /** The dot's hue: a status's, the attention violet, or none (`ink-dim`). */
-      hue: StatusWord | 'attention' | null;
+      /** The state the event moves to, as its mark; none for an event that moves no state (`ink-dim`). */
+      mark: StateMark | null;
       lead: string;
       id?: string;
       text?: string;
@@ -285,13 +283,6 @@ function decisionOutcome(d: JournalDecision): string | undefined {
   return [took, settledLine].filter(Boolean).join('; ') || undefined;
 }
 
-/** A decision's dot: the attention violet while provisional, then its outcome's hue. */
-const DECISION_HUE = {
-  confirmed: 'done',
-  overturned: 'in_progress',
-  provisional: 'attention',
-} as const satisfies Record<JournalDecision['lifecycle'], StatusWord | 'attention'>;
-
 /** What a member's history row records happened to its task, as the journal says it. */
 const MEMBER_EVENT: Record<string, string> = {
   abandoned: 'Abandoned',
@@ -302,7 +293,7 @@ const MEMBER_EVENT: Record<string, string> = {
 
 /** Whether a history row's word names a lifecycle. */
 function isLifecycle(word: string | null): word is EngineDelivery['lifecycle'] {
-  return word !== null && Object.hasOwn(LIFECYCLE, word);
+  return word !== null && word !== 'paused' && word !== 'stopped' && Object.hasOwn(WORD, word);
 }
 
 /** A row's reason, or none when it is blank, so no dash trails the row. */
@@ -318,33 +309,33 @@ function historyEvent(
   const base = { at: entry.at, kind: 'event' as const, reason: reasonOf(entry.reason) };
   switch (entry.kind) {
     case 'lifecycle': {
-      const lifecycle = isLifecycle(entry.to_value) ? LIFECYCLE[entry.to_value] : undefined;
+      const lifecycle = isLifecycle(entry.to_value) ? entry.to_value : undefined;
       return {
         ...base,
-        hue: lifecycle?.status ?? null,
-        lead: lifecycle?.word ?? entry.to_value ?? 'Changed',
+        lead: lifecycle === undefined ? (entry.to_value ?? 'Changed') : WORD[lifecycle],
+        mark: lifecycle === undefined ? null : STATE_MARKS.delivery[lifecycle],
       };
     }
     case 'hold': {
       if (entry.to_value === 'stopped') {
-        return { ...base, hue: 'attention', lead: 'Stopped' };
+        return { ...base, lead: WORD.stopped, mark: STATE_MARKS.delivery.stopped };
       }
       if (entry.to_value === 'paused') {
-        return { ...base, hue: 'parked', lead: 'Paused' };
+        return { ...base, lead: WORD.paused, mark: STATE_MARKS.delivery.paused };
       }
       return {
         ...base,
-        hue: null,
         lead: entry.from_value === 'stopped' ? 'Stop cleared' : 'Resumed',
+        mark: null,
       };
     }
     case 'member': {
       const task = entry.task ?? undefined;
       return {
         ...base,
-        hue: null,
         id: task,
         lead: MEMBER_EVENT[entry.to_value ?? ''] ?? 'Changed',
+        mark: null,
         text: task === undefined ? undefined : titles.get(task),
       };
     }
@@ -360,16 +351,16 @@ type MemberTransition = ConsoleOutput<'deliveryJournal'>['transitions'][number];
 
 /**
  * A member's status change as a journal event, in the task timeline's words
- * ("Started", "Submitted for review", "Staged", "Completed"), its dot in the
- * hue of the status it moved to; a cleared hold has none.
+ * ("Started", "Submitted for review", "Staged", "Completed"), its dot the
+ * mark of the status it moved to; a cleared hold has none.
  */
 function transitionEvent(row: MemberTransition, titles: ReadonlyMap<string, string>): JournalEntry {
   return {
     at: row.at,
-    hue: isStatusWord(row.to) ? row.to : null,
     id: row.task,
     kind: 'event',
     lead: describeTransition(row).label,
+    mark: isStatusWord(row.to) ? statusMark(row.to) : null,
     reason: reasonOf(row.reason),
     text: titles.get(row.task),
   };
@@ -399,15 +390,15 @@ export function deliveryJournal({
   const titleOf = new Map(titles.map((t) => [t.id, t.title]));
   const decided: JournalEntry[] = decisions.map((d) => ({
     at: d.created_at,
-    hue: DECISION_HUE[d.lifecycle],
     id: d.id,
     kind: 'event',
     lead: 'Decided',
+    mark: STATE_MARKS.decision[d.lifecycle],
     reason: decisionOutcome(d),
     text: d.question,
   }));
   const entries: JournalEntry[] = [
-    { at: delivery.created_at, hue: null, kind: 'event', lead: 'Created' },
+    { at: delivery.created_at, kind: 'event', lead: 'Created', mark: null },
     ...delivery.history
       .filter((entry) => !abandonStandsIn(entry, transitions))
       .map((entry) => historyEvent(entry, titleOf)),

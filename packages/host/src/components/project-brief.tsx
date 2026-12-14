@@ -31,6 +31,7 @@ import { citedKindName } from '../lib/cited-records';
 import type { CitedKind, CitedRecord } from '../lib/cited-records';
 import { cn } from '../lib/cn';
 import { artifactLink, briefLink, deliveryLink, nodeLink, seedLink } from '../lib/record-url';
+import { STATE_MARKS } from '../lib/state-marks';
 import type { HeldAttempts } from '../lib/t3-attempt';
 import { useMediaQuery } from '../lib/use-media-query';
 import { PieceAction } from './brief-piece-action';
@@ -47,8 +48,8 @@ import { seedPreview } from './seed-preview';
 import { taskRecord } from './task-preview-record';
 import { LensIcon } from './ui/icons';
 import { Skeleton } from './ui/skeleton';
+import { StateMark } from './ui/state-mark';
 import { StatusBadge, StatusWord } from './ui/status-badge';
-import { StatusDot } from './ui/status-dot';
 import { Switch } from './ui/switch';
 
 /*
@@ -296,7 +297,11 @@ function KeptBriefNote({
 }) {
   if (failure !== undefined) {
     return (
-      <StateBanner title={failure.title} age={failure.age} dot={<StatusDot status="blocked" />}>
+      <StateBanner
+        title={failure.title}
+        age={failure.age}
+        dot={<StateMark mark={STATE_MARKS.signal.error} />}
+      >
         <BannerText>{failure.reason}</BannerText>
         {retry !== undefined && <BannerActions>{retry}</BannerActions>}
       </StateBanner>

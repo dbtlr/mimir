@@ -4,19 +4,17 @@ import { cn } from '../lib/cn';
 import { GROOMING_META, visibleGrooming } from '../lib/grooming';
 import type { Groomable } from '../lib/grooming';
 import { Badge } from './ui/badge';
+import { ChipCheckIcon } from './ui/icons';
 
 /**
- * Violet is the needs-you set's alone (ADR 0019), and grooming is a pre-start
- * judgment, not something that needs the operator. Needs answers is an unresolved
- * concern, so it takes the amber record damage uses.
- * Groomed is settled but not finished, so it stays neutral and brighter than
- * not groomed (with a check, which also tells them apart in greyscale); a green
- * chip on a ready card would read as done.
+ * Grooming describes the record, not where it stands, so no chip takes a
+ * state mark or a hue (ADR 0019, MMR-940): Not groomed draws in `ink-dim`,
+ * Groomed in `ink` with a drawn check, and Needs answers in `ink-bright` on a
+ * `line-bright` edge, so the three part by ink in greyscale too.
  */
 const GROOMING_STYLE: Record<Grooming, string> = {
   groomed: 'text-ink inset-ring-line-bright',
-  needs_answers:
-    'bg-status-in-progress/10 text-status-in-progress-foreground inset-ring-status-in-progress/30',
+  needs_answers: 'text-ink-bright inset-ring-line-bright',
   not_groomed: 'text-ink-dim inset-ring-line',
 };
 
@@ -29,7 +27,7 @@ export function GroomingBadge({ state }: { state: Grooming }) {
       className={cn('font-sans', GROOMING_STYLE[state])}
       title={GROOMING_META[state].hint}
     >
-      {state === 'groomed' && <span aria-hidden>✓</span>}
+      {state === 'groomed' && <ChipCheckIcon />}
       {GROOMING_META[state].label}
     </Badge>
   );

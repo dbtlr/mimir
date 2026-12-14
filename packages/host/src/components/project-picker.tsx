@@ -35,7 +35,7 @@ import {
   usePinToggle,
 } from './project-options';
 import { ChevronDownIcon, ChevronRightIcon } from './ui/icons';
-import { StatusDot } from './ui/status-dot';
+import { StatusMark } from './ui/state-mark';
 
 /** The picker heads the project and All projects contexts; Settings has none. */
 type WorkContext = Exclude<SidebarContext, { kind: 'settings' }>;
@@ -201,7 +201,7 @@ export function ProjectPicker({
               <>
                 {current !== undefined && (
                   <LeadingMark>
-                    {frozen === undefined ? <StatusDot status={current.status} /> : <Snowflake />}
+                    {frozen === undefined ? <StatusMark status={current.status} /> : <Snowflake />}
                   </LeadingMark>
                 )}
                 <span

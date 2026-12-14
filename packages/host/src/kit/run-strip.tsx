@@ -1,15 +1,16 @@
 import type { StatusWord } from '@mimir/contract';
 import type { ReactNode } from 'react';
 
-import { AttentionLead } from '../components/needs-you-cards';
 import { RecordHeader } from '../components/patterns/record-header';
 import type { TrailStep } from '../components/patterns/record-header';
 import { RunStrip } from '../components/patterns/run-strip';
 import type { RunStripMembers, RunStripTime } from '../components/patterns/run-strip';
 import { RecordMore } from '../components/record-head';
 import { ActionButton } from '../components/ui/action-button';
-import { StatusBadge } from '../components/ui/status-badge';
+import { StateBadge } from '../components/ui/status-badge';
 import { nodeLink } from '../lib/record-url';
+import { STATE_MARKS, statusMark } from '../lib/state-marks';
+import type { DeliveryState } from '../lib/state-marks';
 import { STATUS_META } from '../lib/status';
 import { Section } from './section';
 
@@ -30,9 +31,9 @@ const noop = () => {};
 function segments(counts: readonly [StatusWord, number][]): RunStripMembers['segments'] {
   return counts.map(([status, count]) => ({
     count,
-    hue: STATUS_META[status].dot,
     key: status,
     label: STATUS_META[status].label.toLowerCase(),
+    mark: statusMark(status),
   }));
 }
 
@@ -48,10 +49,19 @@ const RUNNING: RunStripMembers = {
   words: 'done',
 };
 
-const time = (share: number, hue: StatusWord, rest: Omit<RunStripTime, 'bar'>): RunStripTime => ({
+const time = (
+  share: number,
+  state: DeliveryState,
+  rest: Omit<RunStripTime, 'bar'>,
+): RunStripTime => ({
   ...rest,
-  bar: { hue: STATUS_META[hue].dot, share },
+  bar: { family: STATE_MARKS.delivery[state].family, share },
 });
+
+/** A delivery's status line lead: its state's mark and word. */
+const lead = (state: DeliveryState, word: string) => (
+  <StateBadge mark={STATE_MARKS.delivery[state]} label={word} />
+);
 
 /** One delivery header on the page surface, as its page shows it. */
 function Sample({
@@ -95,10 +105,10 @@ export function RunStripKit() {
     <Section title="Run strip">
       <Sample
         label="running"
-        status={<StatusBadge status="in_progress" label="Running" />}
+        status={lead('running', 'Running')}
         strip={
           <RunStrip
-            time={time(38 / 240, 'in_progress', {
+            time={time(38 / 240, 'running', {
               aside: 'Started 13:02',
               figure: '38 min',
               words: 'of 4 h',
@@ -109,11 +119,11 @@ export function RunStripKit() {
       />
       <Sample
         label="paused · Resume"
-        status={<StatusBadge status="parked" label="Paused" />}
+        status={lead('paused', 'Paused')}
         main="Resume"
         strip={
           <RunStrip
-            time={time(70 / 240, 'parked', {
+            time={time(70 / 240, 'paused', {
               aside: 'Started 13:02',
               figure: '1 h 10 min',
               words: 'of 4 h, paused',
@@ -132,11 +142,11 @@ export function RunStripKit() {
       />
       <Sample
         label="stopped · Clear stop"
-        status={<AttentionLead word="Stopped" />}
+        status={lead('stopped', 'Stopped')}
         main="Clear stop"
         strip={
           <RunStrip
-            time={time(130 / 240, 'parked', {
+            time={time(130 / 240, 'stopped', {
               aside: 'Started 13:02',
               figure: '2 h 10 min',
               words: 'of 4 h, stopped',
@@ -147,10 +157,10 @@ export function RunStripKit() {
       />
       <Sample
         label="past its budget"
-        status={<StatusBadge status="in_progress" label="Running" />}
+        status={lead('running', 'Running')}
         strip={
           <RunStrip
-            time={time(1, 'in_progress', {
+            time={time(1, 'running', {
               aside: 'Started 09:40',
               figure: '4 h 20 min',
               words: 'of 4 h, 20 min over',
@@ -161,7 +171,7 @@ export function RunStripKit() {
       />
       <Sample
         label="no time budget"
-        status={<StatusBadge status="in_progress" label="Running" />}
+        status={lead('running', 'Running')}
         strip={
           <RunStrip
             time={{ aside: 'Started 13:02', figure: '38 min', words: 'elapsed, no time budget' }}
@@ -171,10 +181,10 @@ export function RunStripKit() {
       />
       <Sample
         label="landed"
-        status={<StatusBadge status="done" label="Landed" />}
+        status={lead('landed', 'Landed')}
         strip={
           <RunStrip
-            time={time(192 / 240, 'done', {
+            time={time(192 / 240, 'landed', {
               aside: 'Landed 16:14',
               figure: '3 h 12 min',
               words: 'of 4 h',
@@ -185,10 +195,10 @@ export function RunStripKit() {
       />
       <Sample
         label="agreed · no members yet"
-        status={<StatusBadge status="ready" label="Agreed" />}
+        status={lead('agreed', 'Agreed')}
         strip={
           <RunStrip
-            time={time(0, 'ready', { aside: '4 h budget', figure: 'Not started' })}
+            time={time(0, 'agreed', { aside: '4 h budget', figure: 'Not started' })}
             members={{ figure: 'No tasks', segments: [], words: 'in this run yet' }}
           />
         }

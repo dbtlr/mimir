@@ -82,7 +82,7 @@ const SHEET_ROW_CLASS = cn(
 /** The hairline row of an action that ends or removes something (ADR 0019, MMR-635). */
 const DESTRUCTIVE_ROW = cn(
   DESTRUCTIVE_OUTLINE,
-  'data-[highlighted]:bg-line/50 data-[highlighted]:text-status-blocked-foreground',
+  'data-[highlighted]:bg-line/50 data-[highlighted]:text-state-red',
 );
 
 export type ActionMenuAction = {
@@ -130,6 +130,12 @@ export type ActionMenuProps = {
   menuClassName?: string;
   /** Where focus goes on close, for a trigger that may be gone by then. The default is the trigger. */
   finalFocus?: () => HTMLElement | null;
+  /**
+   * From `md` up, open with the highlight on the checked choice row rather
+   * than the first row, as a select does: for a menu that is one choice
+   * (the Tasks list's Sort, MMR-944).
+   */
+  openOnChecked?: boolean;
 };
 
 export function ActionMenu({
@@ -141,6 +147,7 @@ export function ActionMenu({
   onOpenChange,
   menuClassName,
   finalFocus: given,
+  openOnChecked = false,
 }: ActionMenuProps) {
   const desktop = useMediaQuery(ACTION_MENU_ANCHORED_QUERY);
   const [own, setOwn] = useState(false);
@@ -162,7 +169,29 @@ export function ActionMenu({
 
   if (desktop) {
     return (
-      <Menu open={open} onOpenChange={(next) => setOpen(next)}>
+      <Menu
+        open={open}
+        onOpenChange={(next) => setOpen(next)}
+        onOpenChangeComplete={(opened) => {
+          const content = contentRef.current;
+          if (!opened || !openOnChecked || content === null) {
+            return;
+          }
+          // An arrow key pressed during the open transition has moved focus off the first row; keep it.
+          const at = document.activeElement;
+          const moved =
+            at !== null &&
+            content.contains(at) &&
+            at.matches('[role^="menuitem"]') &&
+            at !== content.querySelector('[role^="menuitem"]');
+          if (!moved) {
+            // The menu has put its own opening highlight on the first row; focus moves it.
+            content
+              .querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]')
+              ?.focus();
+          }
+        }}
+      >
         <MenuTrigger ref={triggerRef} render={trigger} />
         <MenuContent
           ref={contentRef}
@@ -181,10 +210,11 @@ export function ActionMenu({
     <Drawer side="bottom" open={open} onOpenChange={(next) => setOpen(next)}>
       <DrawerTrigger ref={triggerRef} render={trigger} />
       <DrawerBackdrop />
+      {/* The side-scoped elevation outranks the Drawer's ramp shadow in light (MMR-939). */}
       <DrawerContent
         ref={contentRef}
         finalFocus={finalFocus}
-        className="gap-1 border-sheet-seam p-3 light:elevation-sheet-up"
+        className="gap-1 border-sheet-seam p-3 light:data-[side=bottom]:elevation-sheet-up"
       >
         {/* The heading takes the rows' inset (px-2), so the sheet has one left edge (MMR-911). */}
         <div className="px-2 pb-2">

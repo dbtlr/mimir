@@ -6,6 +6,7 @@ import { RecordHeader } from '../components/patterns/record-header';
 import type { TrailStep } from '../components/patterns/record-header';
 import { RecordTabs } from '../components/patterns/record-tabs';
 import { RecordMore, moreEntries } from '../components/record-head';
+import { SizeBadge, StaleBadge } from '../components/signal-badges';
 import { ActionButton } from '../components/ui/action-button';
 import { StatusBadge } from '../components/ui/status-badge';
 import { nodeLink } from '../lib/record-url';
@@ -15,7 +16,8 @@ import { Section } from './section';
  * The record header (ADR 0019, MMR-726 refinement) and the record tabs, in the
  * states the design review named: a project, a task in review with a long
  * trail, a blocked task with More alone, a record with no summary, and a title
- * that is one long word. More is the ⋯ icon button (MMR-812), after the main
+ * that is one long word, then the chips a header carries in each grooming state
+ * and stale. More is the ⋯ icon button (MMR-812), after the main
  * action or alone. A review shows its two shapes (ADR 0050, MMR-974
  * refinement): from 768 Stage, Mark done and Send back…, with no Stage in More;
  * on a phone Approve and Send back…, with Stage in More.
@@ -165,6 +167,15 @@ export function RecordHeaderKit() {
             </>
           }
         />
+      </Sample>
+      <Sample label="chips · every grooming state, and stale (MMR-919)">
+        <div className="flex flex-wrap gap-1">
+          <SizeBadge size="large" />
+          <GroomingBadge state="not_groomed" />
+          <GroomingBadge state="needs_answers" />
+          <GroomingBadge state="groomed" />
+          <StaleBadge />
+        </div>
       </Sample>
       <Sample label="blocked task · no summary · More alone">
         <RecordHeader

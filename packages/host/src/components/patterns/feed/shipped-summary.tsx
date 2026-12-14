@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { cn } from '../../../lib/cn';
+import { FAMILY_COLOR, STATE_MARKS } from '../../../lib/state-marks';
 import { cardVariants } from '../../ui/card';
 
 /** One day of the chart: its count, its full name for the accessible name, and its short label. */
@@ -14,6 +15,9 @@ export type ShippedDay = {
 
 /** The chart's plot height in px; the tallest bar fills it. */
 const PLOT = 84;
+
+/** The bars count Done tasks, so they fill in Done's family hue. */
+const DONE = FAMILY_COLOR[STATE_MARKS.task.done.family];
 
 /** A number to `digits` places, without a trailing `.0`. */
 function trim(value: number, digits: number): string {
@@ -111,13 +115,16 @@ export function ShippedSummary({
               </span>
               <span className="flex w-full max-w-11 items-end">
                 <span
-                  className={cn(
-                    'block w-full shrink-0 rounded-t-[3px]',
+                  className="block w-full shrink-0 rounded-t-[3px]"
+                  style={
                     today
-                      ? 'bg-[color-mix(in_srgb,var(--color-status-done)_45%,var(--color-well-850))] inset-ring inset-ring-status-done'
-                      : 'bg-status-done',
-                  )}
-                  style={{ height }}
+                      ? {
+                          background: `color-mix(in srgb, ${DONE} 45%, var(--color-well-850))`,
+                          boxShadow: `inset 0 0 0 1px ${DONE}`,
+                          height,
+                        }
+                      : { background: DONE, height }
+                  }
                 />
               </span>
               <span

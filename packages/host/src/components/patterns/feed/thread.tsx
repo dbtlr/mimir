@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 
 import { cn } from '../../../lib/cn';
+import type { StateMark as StateMarkValue } from '../../../lib/state-marks';
 import { Card } from '../../ui/card';
+import { StateMark } from '../../ui/state-mark';
 
 /*
  * A record's timeline rows (ADR 0019, MMR-728 refinement), hung on the
@@ -12,20 +14,35 @@ import { Card } from '../../ui/card';
  * the thread.
  */
 
+/*
+ * A thread row's mark sits on a `well-900` square 3 wider than itself on
+ * every side, which hides the thread behind it, so a ring, a dash, or a
+ * diamond reads clear of the line (MMR-940).
+ */
+
 /**
- * A 7 dot on the thread, ringed 3 in the page's ground so the thread stops
- * short of it. `className` gives the fill, such as a status hue; without one
- * the dot is hollow, as a note's is.
+ * A 7 dot on the thread: `className` gives the fill, `ink-dim` for an event
+ * that moves no state; without one the dot is hollow, as a note's is.
  */
 export function ThreadDot({ className }: { className?: string }) {
   return (
-    <span
-      aria-hidden
-      className={cn(
-        'size-[7px] shrink-0 rounded-full ring-3 ring-well-900',
-        className ?? 'bg-well-900 inset-ring-[1.5px] inset-ring-ink-dim',
-      )}
-    />
+    <span aria-hidden className="mt-1 flex bg-well-900 p-[3px]">
+      <span
+        className={cn(
+          'size-[7px] shrink-0 rounded-full',
+          className ?? 'inset-ring-[1.5px] inset-ring-ink-dim',
+        )}
+      />
+    </span>
+  );
+}
+
+/** A state's 10 mark on the thread, centred on the row's first 20 line; a past state's mark stands still. */
+export function ThreadMark({ mark }: { mark: StateMarkValue }) {
+  return (
+    <span aria-hidden className="mt-0.5 flex bg-well-900 p-[3px]">
+      <StateMark mark={mark} still />
+    </span>
   );
 }
 
@@ -33,7 +50,7 @@ export function ThreadDot({ className }: { className?: string }) {
 function ThreadRow({ dot, children }: { dot: ReactNode; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[16px_minmax(0,1fr)] gap-x-2">
-      <span aria-hidden className="relative z-[1] flex justify-center pt-[7px]">
+      <span aria-hidden className="relative z-[1] flex items-start justify-center">
         {dot}
       </span>
       {children}

@@ -1,13 +1,14 @@
 import type { WireDoctorRecord } from '../api/doctor-facet';
 import { copyText } from '../lib/clipboard';
+import { STATE_MARKS } from '../lib/state-marks';
+import { StateMark } from './ui/state-mark';
 
 /**
  * One `mimir doctor` finding in the Record-health panel (MMR-185). Strictly
  * read-only: the ONLY affordance is Copy location (a row's `<table>/<key>`, or
  * a config warning's path) — the fix happens at the database or the file, never
- * here. The surface stays in the
- * in-progress (amber) family, never red: amber is the system reporting, not an
- * alarm.
+ * here. A finding leads with the red outline diamond, Warning; its words are
+ * ink.
  */
 
 /** One evidence value as plain text — a list reads comma-joined, null as `none`. */
@@ -52,7 +53,8 @@ export function DoctorRecord({ record }: { record: WireDoctorRecord }) {
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-        <span className="rounded-full bg-status-in-progress/14 px-2 py-0.5 font-mono text-micro font-semibold text-status-in-progress-foreground">
+        <StateMark mark={STATE_MARKS.signal.warning} />
+        <span className="rounded-full px-2 py-0.5 font-mono text-micro font-semibold text-ink-bright inset-ring inset-ring-line-bright">
           {record.cause}
         </span>
         <span className="min-w-0 truncate text-sm font-medium text-ink-bright">{record.id}</span>

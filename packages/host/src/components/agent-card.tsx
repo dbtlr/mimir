@@ -18,11 +18,12 @@ import { cn } from '../lib/cn';
 import { visibleGrooming } from '../lib/grooming';
 import { projectKeyOf } from '../lib/project-key';
 import { nodeLink } from '../lib/record-url';
+import { FAMILY_COLOR, STATE_MARKS } from '../lib/state-marks';
 import { ago } from '../lib/time';
 import { StopRunDialog } from './stop-run-dialog';
 import type { StopTarget } from './stop-run-dialog';
 import { ActionButton } from './ui/action-button';
-import { StatusDot } from './ui/status-dot';
+import { StatusMark } from './ui/state-mark';
 
 /*
  * The Groom with agent card on a task's page (ADR 0041, MMR-633): what the
@@ -32,9 +33,9 @@ import { StatusDot } from './ui/status-dot';
  * was refused, or managed settings are on the host, it says what is wrong.
  */
 
+/** Tokens reserved by runs in flight: a hatch in the family of work being done (MMR-940). */
 const HATCH: CSSProperties = {
-  backgroundImage:
-    'repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-status-in-progress) 55%, transparent) 0 3px, transparent 3px 6px)',
+  backgroundImage: `repeating-linear-gradient(135deg, color-mix(in srgb, ${FAMILY_COLOR[STATE_MARKS.task.in_progress.family]} 55%, transparent) 0 3px, transparent 3px 6px)`,
 };
 
 /** A token bar: what is used, then a hatched reservation after it. */
@@ -64,7 +65,8 @@ function Meter({
         <span
           className={cn(
             'absolute inset-y-0 left-0',
-            over ? 'bg-status-in-progress/60' : 'bg-accent/55',
+            // Within budget the used share is a measure in accent; over it, trouble in red.
+            over ? 'bg-state-red' : 'bg-accent/55',
           )}
           style={{ width: `${String(usedPct)}%` }}
         />
@@ -125,16 +127,16 @@ function Frame({
       aria-label="Groom with agent"
       className={cn(
         'overflow-hidden rounded-xl border bg-well-850',
-        tone === 'bad' ? 'border-status-blocked/30' : 'border-line',
+        tone === 'bad' ? 'border-state-red/30' : 'border-line',
       )}
     >
       <div
         className={cn(
           'flex items-center gap-2 border-b border-line px-4 py-2.5',
-          tone === 'bad' ? 'bg-well-950 text-status-blocked-foreground' : 'bg-well-950',
+          tone === 'bad' ? 'bg-well-950 text-state-red' : 'bg-well-950',
         )}
       >
-        {dot && <StatusDot status="in_progress" />}
+        {dot && <StatusMark status="in_progress" />}
         <h2 className={cn('microlabel', tone === 'plain' && 'text-ink-dim')}>{title}</h2>
         {model !== undefined && (
           <span className="ml-auto font-mono text-mono-id text-ink-dim">{model}</span>
@@ -499,7 +501,7 @@ export function GroomWithAgentCard({ node, offline }: { node: EngineNode; offlin
   const alert = refusal !== undefined && (
     <p
       role="alert"
-      className="rounded-xl border border-status-blocked/30 px-4 py-2.5 text-xs text-status-blocked-foreground"
+      className="rounded-xl border border-state-red/30 px-4 py-2.5 text-xs text-state-red"
     >
       {refusalText(refusal)}
     </p>

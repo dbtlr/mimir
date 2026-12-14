@@ -29,7 +29,7 @@ export const OVERLAY_BACKDROP_CLASS =
 
 /** The centred panel a Dialog or Alert Dialog opens. */
 export const OVERLAY_PANEL_CLASS =
-  'fixed top-1/2 left-1/2 z-50 flex max-h-[min(88dvh,var(--visual-viewport-height,100dvh))] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-lg border border-line bg-well-900 p-4 text-ink shadow-2xl outline-none transition-[opacity,scale] duration-150 ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0';
+  'fixed top-1/2 left-1/2 z-50 flex max-h-[min(88dvh,var(--visual-viewport-height,100dvh))] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-lg border border-line bg-well-900 p-4 text-ink outline-none light:shadow-overlay transition-[opacity,scale] duration-150 ease-out data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0';
 
 export function DialogBackdrop({ className, ...props }: ComponentProps<typeof SdkDialogBackdrop>) {
   return (

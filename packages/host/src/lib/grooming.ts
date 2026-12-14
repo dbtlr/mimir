@@ -1,14 +1,17 @@
 import { GROOMING_VALUES } from '@mimir/contract';
 import type { EngineNode, Grooming } from '@mimir/contract';
 
-/** How the console names each grooming state, and what it says about the task. */
+/**
+ * How the console names each grooming state, in sentence case (MMR-919), and
+ * what it says about the task.
+ */
 export const GROOMING_META: Record<Grooming, { label: string; hint: string }> = {
-  groomed: { hint: 'Understood well enough to run', label: 'groomed' },
+  groomed: { hint: 'Understood well enough to run', label: 'Groomed' },
   needs_answers: {
     hint: 'Open questions must be answered before it can run',
-    label: 'needs answers',
+    label: 'Needs answers',
   },
-  not_groomed: { hint: 'Nobody has judged whether it is ready to run', label: 'not groomed' },
+  not_groomed: { hint: 'Nobody has judged whether it is ready to run', label: 'Not groomed' },
 };
 
 /** The states in the order the setter offers them. */

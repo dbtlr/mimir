@@ -4,100 +4,25 @@ import { TASK_STATUS_WORD_VALUES } from '@mimir/contract';
 import { calendarDate } from './time';
 
 /**
- * The status color system — one lookup, used identically everywhere a status
- * word shows (distribution bars, tree badges, record pages). Class strings are literal so Tailwind extracts them.
+ * Each status word's label (the glossary's casing). Its mark comes from the
+ * one map of state marks (`state-marks.ts`).
  */
 export type StatusMeta = {
-  /** Human label (the glossary's casing). */
   label: string;
-  /** Dot/segment fill. */
-  dot: string;
-  /** The status color as `currentColor`, which feeds the dot's pulse glow; no word draws in it (MMR-718). */
-  text: string;
-  /** Text in the status *foreground* tone — the legible-on-ground text tier. */
-  foreground: string;
-  /** Card/control left-accent border — a literal `border-l-status-*` class so Tailwind extracts it. */
-  border: string;
 };
 
 export const STATUS_META: Record<StatusWord, StatusMeta> = {
-  abandoned: {
-    border: 'border-l-status-abandoned',
-    dot: 'bg-status-abandoned',
-    foreground: 'text-status-abandoned-foreground',
-    label: 'Abandoned',
-    text: 'text-status-abandoned',
-  },
-  awaiting: {
-    border: 'border-l-status-awaiting',
-    dot: 'bg-status-awaiting',
-    foreground: 'text-status-awaiting-foreground',
-    label: 'Awaiting',
-    text: 'text-status-awaiting',
-  },
-  blocked: {
-    border: 'border-l-status-blocked',
-    dot: 'bg-status-blocked',
-    foreground: 'text-status-blocked-foreground',
-    label: 'Blocked',
-    text: 'text-status-blocked',
-  },
-  done: {
-    border: 'border-l-status-done',
-    dot: 'bg-status-done',
-    foreground: 'text-status-done-foreground',
-    label: 'Done',
-    text: 'text-status-done',
-  },
-  in_progress: {
-    border: 'border-l-status-in-progress',
-    dot: 'bg-status-in-progress',
-    foreground: 'text-status-in-progress-foreground',
-    label: 'In progress',
-    text: 'text-status-in-progress',
-  },
-  new: {
-    border: 'border-l-status-new',
-    dot: 'bg-status-new',
-    foreground: 'text-status-new-foreground',
-    label: 'New',
-    text: 'text-status-new',
-  },
-  parked: {
-    border: 'border-l-status-parked',
-    dot: 'bg-status-parked',
-    foreground: 'text-status-parked-foreground',
-    label: 'Parked',
-    text: 'text-status-parked',
-  },
-  queued: {
-    border: 'border-l-status-queued',
-    dot: 'bg-status-queued',
-    foreground: 'text-status-queued-foreground',
-    label: 'Queued',
-    text: 'text-status-queued',
-  },
-  ready: {
-    border: 'border-l-status-ready',
-    dot: 'bg-status-ready',
-    foreground: 'text-status-ready-foreground',
-    label: 'Ready',
-    text: 'text-status-ready',
-  },
-  staged: {
-    border: 'border-l-status-staged',
-    dot: 'bg-status-staged',
-    foreground: 'text-status-staged-foreground',
-    label: 'Staged',
-    text: 'text-status-staged',
-  },
-  under_review: {
-    border: 'border-l-status-under-review',
-    dot: 'bg-status-under-review',
-    foreground: 'text-status-under-review-foreground',
-    label: 'Under review',
-    text: 'text-status-under-review',
-  },
+  abandoned: { label: 'Abandoned' },
+  awaiting: { label: 'Awaiting' },
+  blocked: { label: 'Blocked' },
+  done: { label: 'Done' },
+  in_progress: { label: 'In progress' },
+  new: { label: 'New' },
+  parked: { label: 'Parked' },
+  queued: { label: 'Queued' },
+  ready: { label: 'Ready' },
+  staged: { label: 'Staged' },
+  under_review: { label: 'Under review' },
 };
 
 /** Whether a word from the store names a status, such as a delivery follow-up's or a history row's. */

@@ -8,7 +8,9 @@ import { OfflineBanner } from '../components/offline-banner';
 import { DestructiveConfirm } from '../components/patterns/destructive-confirm';
 import { ActionButton } from '../components/ui/action-button';
 import { Skeleton } from '../components/ui/skeleton';
+import { StateMark } from '../components/ui/state-mark';
 import { connectivity } from '../lib/connectivity';
+import { STATE_MARKS } from '../lib/state-marks';
 import { ago, until } from '../lib/time';
 import { pairRoute } from '../router';
 
@@ -70,8 +72,9 @@ function ConfirmCard({
         <Detail label="Expires">{until(request.expires_at)}</Detail>
       </dl>
       {request.rotates && (
-        <p className="rounded-lg bg-status-in-progress/[0.07] px-3 py-2 text-xs text-status-in-progress-foreground inset-ring inset-ring-status-in-progress/30">
-          {request.device} is already paired. Approving replaces its token.
+        <p className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-ink inset-ring inset-ring-state-red/40">
+          <StateMark mark={STATE_MARKS.signal.warning} />
+          <span>{request.device} is already paired. Approving replaces its token.</span>
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2.5">
@@ -168,9 +171,7 @@ export function PairPage() {
           )}
 
           {code !== undefined && decided === undefined && lookup.isError && (
-            <p className="text-xs text-status-blocked-foreground">
-              Unreachable — is the Mimir host running?
-            </p>
+            <p className="text-xs text-state-red">Unreachable — is the Mimir host running?</p>
           )}
 
           {code !== undefined && decided === undefined && request === null && (

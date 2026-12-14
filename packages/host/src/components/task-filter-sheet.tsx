@@ -10,7 +10,9 @@ import { STATUS_META } from '../lib/status';
 import {
   CLEARED_DRAFT,
   PRESET_LABEL,
+  SORT_LABEL,
   TASK_PRESETS,
+  TASK_SORTS,
   draftIsFinished,
   draftOf,
   presetStatuses,
@@ -23,7 +25,7 @@ import { FilterPills, FilterSegments, FilterSheet } from './patterns/filter-shee
 import type { FilterOption } from './patterns/filter-sheet';
 import type { FinalFocus } from './patterns/opener';
 import { SIZE_GLYPH } from './signal-badges';
-import { StatusDot } from './ui/status-dot';
+import { StatusMark } from './ui/state-mark';
 
 /** The Show options: every preset, then every live task. */
 const SHOW_OPTIONS: FilterOption<TaskFilterDraft['show']>[] = [
@@ -43,11 +45,10 @@ const SIZE_OPTIONS: FilterOption<Size>[] = SIZE_VALUES.map((size) => ({
   value: size,
 }));
 
-const SORT_OPTIONS: { value: TaskSort; label: string }[] = [
-  { label: 'Recent', value: 'recent' },
-  { label: 'Priority', value: 'priority' },
-  { label: 'Oldest', value: 'oldest' },
-];
+const SORT_OPTIONS: { value: TaskSort; label: string }[] = TASK_SORTS.map((value) => ({
+  label: SORT_LABEL[value],
+  value,
+}));
 
 /** The Tag field shows this many pills before "N more". */
 const TAG_LIMIT = 5;
@@ -56,7 +57,7 @@ const statusOptions = (statuses: readonly TaskStatusWord[]): FilterOption<TaskSt
   statuses.map((status) => ({
     label: (
       <>
-        <StatusDot status={status} />
+        <StatusMark status={status} />
         {STATUS_META[status].label}
       </>
     ),
@@ -76,7 +77,8 @@ const parentOf = (filters: TaskFilters['filters']) =>
  * checks every status that option holds. A status selector a link carried
  * that no Show option holds (`?status=terminal`) stays, with no Show option
  * checked and no Status field, until Show changes. Finished work folds by
- * day, newest first, so it offers no Sort. The search and the container
+ * day, newest first, so it offers no Sort. Sort opens on the view's
+ * default (Up next for Ready to start, MMR-944). The search and the container
  * (`in`, MMR-801) have no field and stay through Apply and Clear; the count
  * and the tags offered come from the read the container narrows.
  */
@@ -239,6 +241,8 @@ export function TaskFilterSheet({
           onChange={(sort) => {
             set({ sort });
           }}
+          // Up next runs past a word: each segment takes its label's width, so all four show at 320.
+          fit
         />
       )}
     </FilterSheet>

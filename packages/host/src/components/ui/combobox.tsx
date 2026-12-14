@@ -143,7 +143,7 @@ export function ComboboxContent({
     <SdkComboboxContent
       sideOffset={6}
       className={mergeClassName(
-        'z-50 flex max-h-[min(320px,var(--available-height))] w-(--anchor-width) flex-col overflow-y-auto rounded-lg border border-line-bright bg-well-900 p-1.5 text-ink shadow-2xl outline-none transition-opacity duration-100 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0',
+        'z-50 flex max-h-[min(320px,var(--available-height))] w-(--anchor-width) flex-col overflow-y-auto rounded-lg border border-ink-faint bg-well-900 p-1.5 text-ink outline-none light:shadow-menu transition-opacity duration-100 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0',
         className,
       )}
       {...props}
@@ -225,7 +225,7 @@ export function ComboboxChips({
     <SdkComboboxChips
       className={mergeClassName(
         TEXT_FIELD_CLASS,
-        'flex min-h-11 flex-wrap items-center focus-within:border-accent has-[[aria-invalid=true]]:border-status-blocked',
+        'flex min-h-11 flex-wrap items-center focus-within:border-accent has-[[aria-invalid=true]]:border-state-red',
         size === 'field'
           ? 'gap-y-0 py-0 focus-within:outline-1 focus-within:outline-offset-0 focus-within:outline-solid focus-within:outline-accent md:gap-y-1.5 md:py-[5px]'
           : 'gap-y-1 py-1.5 pr-10',

@@ -20,13 +20,13 @@ import { artifactLink, nodeLink, seedLink } from '../lib/record-url';
 import { latestMoveFirst } from '../lib/scoped-work';
 import { seedLaneWord } from '../lib/seed-page';
 import { capitalized } from '../lib/sentence-case';
+import { STATE_MARKS, seedState, statusMark } from '../lib/state-marks';
 import { STATUS_META, isStatusWord } from '../lib/status';
 import { t3ThreadLink } from '../lib/t3-link';
 import { ago } from '../lib/time';
 import { shippedTime } from '../lib/work-page';
 import { NowSection } from './home-sections';
 import { LinkifiedText } from './linkified-text';
-import { AttentionLead } from './needs-you-cards';
 import { NeedsYouDeck } from './needs-you-deck';
 import { ExternalRef } from './node-record';
 import { NoteBody } from './node-timeline';
@@ -34,15 +34,15 @@ import { OpenInT3 } from './open-in-t3';
 import { FACT_LINK_CLASS, Fact, FactMono, Facts } from './patterns/facts';
 import { DayFolds } from './patterns/feed/day-fold';
 import { FeedSection } from './patterns/feed/section-head';
-import { ThreadDot, ThreadEvent } from './patterns/feed/thread';
+import { ThreadDot, ThreadEvent, ThreadMark } from './patterns/feed/thread';
 import { ListFold, ListFolds } from './patterns/list-page';
 import { RunStrip } from './patterns/run-strip';
 import { BannerText, StateBanner } from './patterns/state-banner';
 import { NeedsYouUnread } from './scoped-work';
 import { FactTime } from './task-page';
 import { Skeleton } from './ui/skeleton';
-import { StatusBadge } from './ui/status-badge';
-import { StatusDot } from './ui/status-dot';
+import { StateMark } from './ui/state-mark';
+import { StateBadge } from './ui/status-badge';
 import { DetailsSection, RelationRow } from './work-page';
 
 /*
@@ -55,40 +55,33 @@ import { DetailsSection, RelationRow } from './work-page';
 /** The delivery page's read. */
 export type DeliveryRead = ConsoleOutput<'deliveryPage'>;
 
-/** The status line's lead: a stop's attention dot, else the hold's or lifecycle's dot and word. */
+/** The status line's lead: the hold's or else the lifecycle's mark and word. */
 export function DeliveryStatus({ delivery }: { delivery: EngineDelivery }) {
   const standing = deliveryStanding(delivery);
-  return standing.kind === 'attention' ? (
-    <AttentionLead word={standing.word} />
-  ) : (
-    <StatusBadge status={standing.status} label={standing.word} />
-  );
+  return <StateBadge mark={STATE_MARKS.delivery[standing.state]} label={standing.word} />;
 }
 
-/** The run strip: the time against the budget, and the members by status, in their hues. */
+/** The run strip: the time against the budget, and the members by status, in their marks. */
 export function DeliveryStrip({ read }: { read: DeliveryRead }) {
   const time = runTime(read.delivery, browserTimeZone());
   const members = runMembers(read.delivery, read.members);
   return (
     <RunStrip
-      time={{
-        ...time,
-        bar: time.bar && { hue: STATUS_META[time.bar.hue].dot, share: time.bar.share },
-      }}
+      time={time}
       members={{
         ...members,
         segments: members.segments.map((s) => ({
           count: s.count,
-          hue: STATUS_META[s.status].dot,
           key: s.status,
           label: STATUS_META[s.status].label.toLowerCase(),
+          mark: statusMark(s.status),
         })),
       }}
     />
   );
 }
 
-/** A hold's banner: Stopped in the attention tone, Paused neutral, each with its reason and age. */
+/** A hold's banner: Stopped in the attention tone, Paused neutral with its grey bars, each with its reason and age. */
 function HoldBanner({ delivery: d }: { delivery: EngineDelivery }) {
   if (d.hold === 'none') {
     return null;
@@ -98,9 +91,8 @@ function HoldBanner({ delivery: d }: { delivery: EngineDelivery }) {
   return (
     <StateBanner
       title={d.hold === 'stopped' ? 'Stopped' : 'Paused'}
-      {...(d.hold === 'stopped'
-        ? { tone: 'attention' as const }
-        : { dot: <StatusDot status="parked" /> })}
+      dot={<StateMark mark={STATE_MARKS.delivery[d.hold]} />}
+      tone={d.hold === 'stopped' ? 'attention' : 'neutral'}
       age={held === undefined ? undefined : ago(held.at)}
     >
       {reason !== '' && (
@@ -120,13 +112,16 @@ function isSeedRef(id: string): boolean {
 }
 
 /**
- * A seed follow-up's lane in the seed page's words ("Untriaged", not "New").
- * The row carries no ready-to-resolve verdict, so a promoted seed reads Promoted.
+ * A seed follow-up's lane in the seed page's words ("Untriaged", not "New"),
+ * with its mark. The row carries no ready-to-resolve verdict, so a promoted
+ * seed reads Promoted.
  */
-function followUpSeedWord(lifecycle: string): string {
-  return isSeedLifecycle(lifecycle)
-    ? seedLaneWord({ lifecycle, readyToResolve: false })
-    : capitalized(lifecycle);
+function followUpSeed(lifecycle: string) {
+  if (!isSeedLifecycle(lifecycle)) {
+    return { word: capitalized(lifecycle) };
+  }
+  const standing = { lifecycle, readyToResolve: false };
+  return { mark: STATE_MARKS.seed[seedState(standing)], word: seedLaneWord(standing) };
 }
 
 function isSeedLifecycle(word: string): word is SeedLifecycle {
@@ -150,7 +145,7 @@ function FollowUps({ rows }: { rows: DeliveryRead['followUps'] }) {
     <FeedSection title="Follow-ups" count={rows.length}>
       <div>
         {rows.map((row) => {
-          // A seed's lifecycle shares words with task statuses (new, parked) but draws no dot.
+          // A seed's lifecycle shares words with task statuses (new, parked) but draws its lane's mark.
           const seed = isSeedRef(row.id);
           const status = !seed && isStatusWord(row.status) ? row.status : undefined;
           return (
@@ -159,7 +154,7 @@ function FollowUps({ rows }: { rows: DeliveryRead['followUps'] }) {
                 stacked
                 refNode={{ id: row.id, status, title: row.title }}
                 to={followUpLink(row.id)}
-                word={seed ? followUpSeedWord(row.status) : undefined}
+                {...(seed ? followUpSeed(row.status) : {})}
               />
               {row.items.length > 0 && (
                 <ul className="m-0 mb-2 list-none space-y-1 p-0 pl-6 text-meta text-ink-dim">
@@ -237,14 +232,6 @@ export function DeliveryTasks({ members }: { members: DeliveryRead['members'] })
   );
 }
 
-/** A journal event's dot fill: its status's hue, the attention violet, or `ink-dim`. */
-function eventDot(hue: Extract<JournalEntry, { kind: 'event' }>['hue']): string {
-  if (hue === null) {
-    return 'bg-ink-dim';
-  }
-  return hue === 'attention' ? 'bg-attention' : STATUS_META[hue].dot;
-}
-
 /** One journal row on the thread: an event as a line, a note as a card. */
 function JournalRow({ entry, zone }: { entry: JournalEntry; zone: string }) {
   const time = shippedTime(entry.at, zone);
@@ -252,7 +239,16 @@ function JournalRow({ entry, zone }: { entry: JournalEntry; zone: string }) {
     return <NoteBody content={entry.content} time={time} />;
   }
   return (
-    <ThreadEvent dot={<ThreadDot className={eventDot(entry.hue)} />} time={time}>
+    <ThreadEvent
+      dot={
+        entry.mark === null ? (
+          <ThreadDot className="bg-ink-dim" />
+        ) : (
+          <ThreadMark mark={entry.mark} />
+        )
+      }
+      time={time}
+    >
       <p>
         <span className="font-medium text-ink-bright">{entry.lead}</span>
         {entry.id !== undefined && (

@@ -1,6 +1,8 @@
 import type { ComponentProps, ReactNode } from 'react';
 
 import { cn } from '../../lib/cn';
+import { STATE_MARKS } from '../../lib/state-marks';
+import { StateMark } from '../ui/state-mark';
 import type { CopyPart } from './copy';
 
 /*
@@ -10,15 +12,11 @@ import type { CopyPart } from './copy';
  * bars, answers, and commits are the Walkthrough pattern's.
  */
 
-/** "Confirmed" in the `done` green, "Overturned" in the amber of work sent back. */
+/** "Confirmed" after its solid green mark, "Overturned" after the grey dash, both in bright ink. */
 export function Outcome({ confirmed }: { confirmed: boolean }) {
   return (
-    <span
-      className={cn(
-        'mr-1.5 font-semibold',
-        confirmed ? 'text-status-done-foreground' : 'text-status-in-progress-foreground',
-      )}
-    >
+    <span className="mr-1.5 inline-flex items-center gap-1.5 font-semibold text-ink-bright">
+      <StateMark mark={STATE_MARKS.decision[confirmed ? 'confirmed' : 'overturned']} />
       {confirmed ? 'Confirmed' : 'Overturned'}
     </span>
   );

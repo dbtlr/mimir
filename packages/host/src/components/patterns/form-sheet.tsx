@@ -32,7 +32,7 @@ import { useFinalFocus } from './opener';
 import type { FinalFocus } from './opener';
 import { useOpening } from './opening';
 import { MultiRecordPicker, RecordPicker } from './record-picker';
-import { useScrollCue } from './scroll-cue';
+import { SCROLLED_HEAD, useScrollCue } from './scroll-cue';
 import { SHEET_FOOTER_CLASS, SheetBody, SheetClose } from './sheet-chrome';
 
 /*
@@ -239,7 +239,10 @@ export function FormSheet({
           <header
             data-slot="form-sheet-header"
             data-scrolled={scrolled ? '' : undefined}
-            className="relative z-10 flex shrink-0 items-start gap-3 border-b border-line bg-well-850 pt-[calc(1.25rem+env(safe-area-inset-top))] frame-pr-2 pb-5 frame-pl-5 transition-shadow data-[scrolled]:elevation-edge md:pt-7 md:frame-pr-6 md:frame-pl-8"
+            className={cn(
+              'relative z-10 flex shrink-0 items-start gap-3 border-b border-line bg-well-850 pt-[calc(1.25rem+env(safe-area-inset-top))] frame-pr-2 pb-5 frame-pl-5 md:pt-7 md:frame-pr-6 md:frame-pl-8',
+              SCROLLED_HEAD,
+            )}
           >
             <div className="min-w-0 flex-1">
               <DrawerTitle className="text-header leading-7 font-semibold tracking-[-0.01em] wrap-anywhere text-ink-bright">
@@ -262,7 +265,7 @@ export function FormSheet({
                 id={noteId}
                 className={cn(
                   'basis-full text-meta leading-5 text-pretty md:mr-auto md:basis-auto md:pr-4',
-                  noteTone === 'error' ? 'text-status-blocked-foreground' : 'text-ink-dim',
+                  noteTone === 'error' ? 'text-state-red' : 'text-ink-dim',
                 )}
               >
                 {note}
@@ -447,7 +450,7 @@ export function FormProseEditor({ preview, className, ...props }: FormProseEdito
       {/* Preview takes the invalid edge of the editor it stands in for, which stays mounted. */}
       <TabsPanel
         value="preview"
-        className="min-h-22 rounded-b-md border border-line-bright bg-well-850 px-4 pt-3 pb-3 group-has-[[aria-invalid=true]]/prose:border-status-blocked"
+        className="min-h-22 rounded-b-md border border-line-bright bg-well-850 px-4 pt-3 pb-3 group-has-[[aria-invalid=true]]/prose:border-state-red"
       >
         {preview}
       </TabsPanel>

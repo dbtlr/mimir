@@ -10,7 +10,7 @@ import { Skeleton } from '../../ui/skeleton';
 import type { FinalFocus } from '../opener';
 import { restsOf, useRestingBody } from '../resting-body';
 import type { BlockExtent, MeasuredRests } from '../resting-body';
-import { useScrollCue } from '../scroll-cue';
+import { CONTINUES_FOOT, SCROLLED_HEAD, useScrollCue } from '../scroll-cue';
 import { tabSequence } from '../tab-sequence';
 import type { FeedLink } from './link';
 import { useReportDesktopPreview } from './preview-open';
@@ -71,7 +71,10 @@ export type PreviewAbout = {
   summary?: string;
   /** The description's first paragraph, whole, rendered at `prose`. */
   opening?: (prose: PreviewProse) => ReactNode;
-  /** The rest of the description, rendered as the Work tab renders it, which "Show the full description" opens. */
+  /**
+   * The rest of the description, which "Show the full description" opens: rendered as the Work tab
+   * renders it, its headings set at the text they head (DESIGN.md, Preview panel, Description headings).
+   */
   rest?: ReactNode;
 };
 
@@ -408,7 +411,8 @@ function PreviewContent({
           data-slot="preview-footer"
           data-continues={continues ? '' : undefined}
           className={cn(
-            'relative z-10 grid shrink-0 gap-3 border-t border-line bg-well-850 frame-px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-[box-shadow,border-color] data-continues:border-ink-ghost data-continues:elevation-edge-up light:data-continues:border-line-bright md:flex md:justify-end md:frame-px-8 md:pt-4 md:pb-[calc(1rem+env(safe-area-inset-bottom))]',
+            'relative z-10 grid shrink-0 gap-3 border-t border-line bg-well-850 frame-px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:flex md:justify-end md:frame-px-8 md:pt-4 md:pb-[calc(1rem+env(safe-area-inset-bottom))]',
+            CONTINUES_FOOT,
             action === undefined ? 'grid-cols-1' : 'grid-cols-2',
           )}
         >
@@ -506,7 +510,8 @@ export function PreviewFrame({
             // Unpinned, the header scrolls away itself: it casts no shadow on the body.
             data-scrolled={pinned && scrolled ? '' : undefined}
             className={cn(
-              'relative z-10 shrink-0 bg-well-850 transition-shadow data-scrolled:elevation-edge',
+              'relative z-10 shrink-0 bg-well-850',
+              SCROLLED_HEAD,
               headerClassName,
               // With no body, the footer's hairline is the only one under the header.
               blocks && 'border-b border-line',
@@ -739,7 +744,7 @@ function PreviewFailed({ noun, retry }: { noun: string; retry: () => void }) {
   return (
     <div data-slot="preview-failed" data-preview-block="" className={BLOCK}>
       <div data-rest="">
-        <p className="m-0 text-body text-pretty text-status-blocked-foreground">
+        <p className="m-0 text-body text-pretty text-state-red">
           This {noun}’s details did not load.
         </p>
         <p className="m-0 mt-2 text-body text-pretty text-ink">Open still leads to its page.</p>

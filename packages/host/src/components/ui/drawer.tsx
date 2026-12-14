@@ -83,9 +83,11 @@ export function DrawerBackdrop({
  * The panel is well-850, so a well-950 control on it reads by its ground as
  * well as its edge (DESIGN.md, Color roles); the Navigation drawer keeps the
  * sidebar's well-950 instead, where the Jump to field is the well-850 one.
+ * In light the panel casts the ramp's overlay shadow and in dark none (MMR-939);
+ * a sheet with its own light elevation scopes it to its side, which outranks it.
  */
 const PANEL_CLASS =
-  'group/drawer flex flex-col gap-3 overflow-y-auto border-line bg-well-850 p-4 text-ink shadow-2xl outline-none ' +
+  'group/drawer flex flex-col gap-3 overflow-y-auto border-line bg-well-850 p-4 text-ink outline-none light:shadow-overlay ' +
   'data-[side=bottom]:max-h-[min(88dvh,var(--visual-viewport-height,100dvh))] data-[side=bottom]:w-full data-[side=bottom]:rounded-t-xl data-[side=bottom]:border-t data-[side=bottom]:pb-[max(1rem,env(safe-area-inset-bottom))] ' +
   'data-[side=left]:h-dvh data-[side=left]:w-[300px] data-[side=left]:max-w-[88vw] data-[side=left]:border-r data-[side=left]:away-from-right-edge ' +
   'data-[side=right]:h-dvh data-[side=right]:border-l data-[side=right]:away-from-left-edge';

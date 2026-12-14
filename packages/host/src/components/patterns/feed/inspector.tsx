@@ -19,6 +19,7 @@ import { HELD_OUTLINE } from '../../ui/action-button';
 import { cardVariants } from '../../ui/card';
 import { IconButton } from '../../ui/icon-button';
 import { CloseIcon, PanelIcon } from '../../ui/icons';
+import { CONTINUES_FOOT } from '../scroll-cue';
 import { nextAfterRemoval } from './inspection-advance';
 import { FEED_FOCUS_RING, FEED_LINK_TEXT } from './link';
 import { PreviewFrame } from './preview-panel';
@@ -501,7 +502,10 @@ function InspectorActions({ continues, children }: { continues: boolean; childre
     <div
       data-slot="inspector-actions"
       data-continues={continues ? '' : undefined}
-      className="relative z-10 grid shrink-0 grid-cols-2 gap-3 border-t border-line bg-well-850 px-4 py-3 transition-[box-shadow,border-color] data-continues:border-ink-ghost data-continues:elevation-edge-up light:data-continues:border-line-bright"
+      className={cn(
+        'relative z-10 grid shrink-0 grid-cols-2 gap-3 border-t border-line bg-well-850 px-4 py-3',
+        CONTINUES_FOOT,
+      )}
     >
       {children}
     </div>

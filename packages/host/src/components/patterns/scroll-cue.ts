@@ -4,15 +4,28 @@ import { useLayoutEffect, useState } from 'react';
 export type ScrollCue = {
   /** Pass as the `ref` of the element that scrolls; the cue follows it, and resets when it unmounts. */
   attach: (scroller: HTMLElement | null) => void;
-  /** It has scrolled from its top: the fixed head above it gains the elevation edge. */
+  /** It has scrolled from its top: the fixed head above it shows the cue (`SCROLLED_HEAD`). */
   scrolled: boolean;
-  /** It runs on below its visible end: the fixed foot below it shows the cue. */
+  /** It runs on below its visible end: the fixed foot below it shows the cue (`CONTINUES_FOOT`). */
   continues: boolean;
   /** Its content is taller than its box, so it can scroll. */
   overflows: boolean;
 };
 
 const REST = { continues: false, overflows: false, scrolled: false };
+
+/**
+ * The fixed head's cue, for the element with `data-scrolled` and a bottom
+ * border: once scrolled, its hairline steps from `line` to `ink-ghost` in dark
+ * and `line-bright` in light, beside the elevation edge (MMR-938). A black
+ * shadow does not show on a dark well, so the hairline carries the cue there.
+ */
+export const SCROLLED_HEAD =
+  'transition-[box-shadow,border-color] data-scrolled:border-ink-ghost data-scrolled:elevation-edge light:data-scrolled:border-line-bright';
+
+/** The fixed foot's cue, the head's mirrored, for the element with `data-continues` and a top border. */
+export const CONTINUES_FOOT =
+  'transition-[box-shadow,border-color] data-continues:border-ink-ghost data-continues:elevation-edge-up light:data-continues:border-line-bright';
 
 /**
  * The scroll cue (DESIGN.md, Preview panel): a list or body that scrolls

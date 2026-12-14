@@ -1,6 +1,7 @@
 import type { Priority, Size } from '@mimir/contract';
 
 import { Badge } from './ui/badge';
+import { ChipClockIcon } from './ui/icons';
 
 /**
  * Priority ink (ADR 0019 §1, MMR-626): priority is ordinal, so it steps down
@@ -52,14 +53,15 @@ export function OpenEndedBadge() {
 
 /**
  * The stale verdict marker — an open task nobody has touched in a while. Going
- * cold is a modifier in glyph plus demoted ink, never a status hue (ADR 0019
- * §3, MMR-620): it rides ready, queued, and blocked rows too, where an
- * in_progress hue would misread.
+ * cold is a modifier in a drawn clock plus demoted ink, never a status hue
+ * (ADR 0019 §3, MMR-620, MMR-919): it rides ready, queued, and blocked rows
+ * too, where an in_progress hue would misread.
  */
 export function StaleBadge() {
   return (
-    <Badge className="text-ink-dim" title="stale — untouched in a while">
-      ⧗ stale
+    <Badge className="text-ink-dim" title="Untouched in a while">
+      <ChipClockIcon />
+      Stale
     </Badge>
   );
 }

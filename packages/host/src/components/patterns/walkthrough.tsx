@@ -23,7 +23,7 @@ import { Radio, RadioGroup } from '../ui/radio';
 import { Textarea } from '../ui/textarea';
 import { useFinalFocus } from './opener';
 import { useOpening } from './opening';
-import { useScrollCue } from './scroll-cue';
+import { CONTINUES_FOOT, SCROLLED_HEAD, useScrollCue } from './scroll-cue';
 import type { ScrollCue } from './scroll-cue';
 
 /** What a Walkthrough's parts share: whether a commit holds the layer, how to run one, its heading, and the scroll cue. */
@@ -197,7 +197,7 @@ export function Walkthrough({
             ref={top}
             data-slot="walkthrough-top"
             data-scrolled={scrolled ? '' : undefined}
-            className="relative z-10 border-b border-line bg-well-950 transition-shadow data-scrolled:elevation-edge"
+            className={cn('relative z-10 border-b border-line bg-well-950', SCROLLED_HEAD)}
           >
             {banner}
             <header className="flex items-center gap-3 frame-px-5 py-3 md:frame-px-6">
@@ -405,7 +405,10 @@ export function WalkthroughBar({ children }: { children: ReactNode }) {
     <footer
       data-slot="walkthrough-bar"
       data-continues={continues ? '' : undefined}
-      className="relative z-10 border-t border-line bg-well-950 frame-px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-[box-shadow,border-color] data-continues:border-ink-ghost data-continues:elevation-edge-up light:data-continues:border-line-bright md:frame-px-12 md:pt-4 md:pb-[calc(1rem+env(safe-area-inset-bottom))]"
+      className={cn(
+        'relative z-10 border-t border-line bg-well-950 frame-px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:frame-px-12 md:pt-4 md:pb-[calc(1rem+env(safe-area-inset-bottom))]',
+        CONTINUES_FOOT,
+      )}
     >
       <div className="flex flex-col gap-2 md:max-w-[600px]">{children}</div>
     </footer>

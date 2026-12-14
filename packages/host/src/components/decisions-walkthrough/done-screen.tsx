@@ -123,9 +123,7 @@ export function DoneScreen({
         )}
         {notRecorded.length > 0 && (
           <div className="mt-3">
-            <p className="mb-1 text-meta leading-5 font-semibold text-status-blocked-foreground">
-              Not recorded
-            </p>
+            <p className="mb-1 text-meta leading-5 font-semibold text-state-red">Not recorded</p>
             <ul aria-label="Not recorded" className="flex flex-col gap-2 text-body">
               {notRecorded.map((r) => (
                 <li key={r.id} className="wrap-anywhere">

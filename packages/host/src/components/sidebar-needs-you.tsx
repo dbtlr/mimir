@@ -7,8 +7,9 @@ import { reviewQuery } from '../api/view-queries';
 import { cn } from '../lib/cn';
 import { projectPlaceOf } from '../lib/project-sidebar';
 import { deliveryPath } from '../lib/record-url';
+import { statusMark } from '../lib/state-marks';
 import { STATUS_META } from '../lib/status';
-import { openLink } from './needs-you-cards';
+import { attentionMark, openLink } from './needs-you-cards';
 import { needsYouCards } from './needs-you-deck-model';
 import type { NeedsYouCard, NeedsYouLead, NeedsYouOpen } from './needs-you-deck-model';
 import { FEED_LINK_TEXT } from './patterns/feed/link';
@@ -16,7 +17,7 @@ import { WayLink } from './patterns/way-link';
 import { useProjectStructure } from './sidebar-containers';
 import { SIDEBAR_ROW } from './sidebar-selection';
 import { Skeleton } from './ui/skeleton';
-import { StatusDot } from './ui/status-dot';
+import { StateMark } from './ui/state-mark';
 
 /*
  * The sidebar's Needs you slot (ADR 0013, MMR-804 refinement): on a project's
@@ -77,15 +78,13 @@ function useHere(): Here {
   };
 }
 
-/** A card's lead: the 7 attention dot or a blocked task's status dot, then its word. */
+/** A card's lead: its 10 state mark (violet, or a blocked task's red diamond), then its word. */
 function Lead({ lead }: { lead: NeedsYouLead }) {
   return (
     <>
-      {lead.kind === 'attention' ? (
-        <span aria-hidden className="inline-block size-[7px] shrink-0 rounded-full bg-attention" />
-      ) : (
-        <StatusDot status={lead.status} />
-      )}
+      <StateMark
+        mark={lead.kind === 'attention' ? attentionMark(lead.word) : statusMark(lead.status)}
+      />
       <span className="shrink-0 font-semibold text-ink-bright">
         {lead.kind === 'attention' ? lead.word : STATUS_META[lead.status].label}
       </span>
@@ -125,7 +124,7 @@ function CardRow({
 
 /**
  * "See all N" to the project's Work tab, in the See all treatment, its words
- * lined up with the lead words past the 7 dot. On the Work tab it is the page,
+ * lined up with the lead words past the 10 mark. On the Work tab it is the page,
  * so it is plain text in 500 `ink-bright`.
  */
 function SeeAll({
@@ -141,7 +140,7 @@ function SeeAll({
 }) {
   const content = (
     <>
-      <span aria-hidden="true" className="w-[7px] shrink-0" />
+      <span aria-hidden="true" className="w-2.5 shrink-0" />
       See all {count.toLocaleString('en-US')}
     </>
   );
@@ -237,9 +236,7 @@ export function ProjectNeedsYou({
     }
     return review.isError ? (
       <Headed>
-        <p className="px-2 text-body text-status-blocked-foreground">
-          Couldn’t load what needs you.
-        </p>
+        <p className="px-2 text-body text-state-red">Couldn’t load what needs you.</p>
       </Headed>
     ) : (
       <Headed busy>

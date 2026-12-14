@@ -1,0 +1,1 @@
+- **Keep a description's headings quieter than the preview's title (MMR-943).** In the preview panel and the desktop Tasks and Seeds inspectors, a description's headings, at every level, now read at the size and color of the text they head, in semibold with space above, and everything after the first paragraph is body text. Task and seed pages keep their larger heading sizes.

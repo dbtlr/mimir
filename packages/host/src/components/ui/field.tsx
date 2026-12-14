@@ -28,7 +28,7 @@ export function Field({ className, ...props }: ComponentProps<typeof SdkField>) 
  * step above its 13px help. Picker labels (Combobox) wear it too.
  */
 export const FIELD_LABEL_CLASS =
-  'text-label font-medium text-ink data-[disabled]:text-ink-dim data-[invalid]:text-status-blocked-foreground';
+  'text-label font-medium text-ink data-[disabled]:text-ink-dim data-[invalid]:text-state-red';
 
 /** The prose measure of a form: help and a group's explanation wrap at 440 (DESIGN.md, Type). */
 export const FORM_PROSE_CLASS = 'max-w-[440px] text-meta leading-5 text-ink-dim text-pretty';
@@ -58,7 +58,7 @@ export function FieldDescription({
 export function FieldError({ className, ...props }: ComponentProps<typeof SdkFieldError>) {
   return (
     <SdkFieldError
-      className={mergeClassName('text-meta leading-5 text-status-blocked-foreground', className)}
+      className={mergeClassName('text-meta leading-5 text-state-red', className)}
       {...props}
     />
   );
