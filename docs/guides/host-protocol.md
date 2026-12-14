@@ -11,8 +11,8 @@ These examples describe the requests a client sends to the host.
 without a token or a store query. The host answers no request until its store has opened
 and migrated, so a 200 means the store was usable at boot. It does not prove
 that the store is reachable now. The image's Docker health check probes
-`/health` over loopback every 10 seconds. `docker compose ps` shows the
-result.
+`/health` over loopback every 10 seconds. From the repository root, run
+`docker compose -f deploy/compose.yaml ps` to see the result.
 
 To prove that the store answers now, read it through the Engine endpoint. This
 request lists the active projects. It is a `GET` with a [superjson](https://github.com/flightcontrolhq/superjson)
@@ -35,11 +35,16 @@ The Loom CLI's remote `mimir doctor` checks client setup and connectivity instea
 The retired `/api` answers every method with `410` and a JSON body whose error
 code is `gone` and whose hint names `/trpc`, so a stale probe such as
 `curl --fail .../api/projects` fails instead of passing on the console's HTML.
-Besides that tombstone, the host serves `/health`, `/auth/pairing/requests`, `/auth/pairing/poll`, `/trpc`, the console's
-server functions under `/_serverFn`, and the console itself. The host guard
-covers every one of them. Any other path under `/auth`, including the removed
-`/auth/pairing/redeem`, answers `404` with a JSON body whose error code is
-`not_found`.
+
+The host guard covers the console, its server functions under `/_serverFn`,
+`/health`, `/trpc`, and the authentication routes.
+
+- `POST /auth/pairing/requests` and `POST /auth/pairing/poll` handle device pairing.
+- `GET /auth/t3/callback` receives the browser redirect when you
+  [connect T3 Code](host-integrations.md#connect-t3-code). Other methods,
+  including `HEAD`, return `405` with `Allow: GET`.
+- Other paths under `/auth`, including the retired `/auth/pairing/redeem`,
+  return `404` with the JSON error code `not_found`.
 
 ## Pair a device
 

@@ -148,8 +148,8 @@ Engine method is `deliverySince({ id, since })` and returns `Date` instants; the
 - `events` holds every event strictly after `since`, oldest first, in the
   total order the ADR defines. Every event carries all ten fields; a field a
   kind does not use is `null`. `kind` is one of `lifecycle`, `hold`, `member`,
-  `limitation`, `declined`, `dependency`, `assignment`, `note`, `item`,
-  `decided`, `link`, `delivery`, or `journal`.
+  `limitation`, `declined`, `follow_up`, `dependency`, `assignment`, `note`,
+  `item`, `decided`, `link`, `delivery`, or `journal`.
 - `as_of` is the reading process's clock minus 5 seconds, never earlier than
   `since`. Pass it as the next `--since` and drop events whose `id` you have
   seen: the overlap is the settle window. Event ids are opaque; compare them,
