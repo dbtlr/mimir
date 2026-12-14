@@ -369,7 +369,10 @@ delivery's member bar.
 | **Bar segment** in a delivery's member bar | edge only | edge, dashed centre line | diagonal hatch | solid fill | upright stripes | low strip, no edge | cross-hatch |
 
 The amber half is the one state mark that moves: it keeps ADR 0019 §8's
-pulse. A settled seed shows its outcome's mark, Resolved or Rejected.
+pulse, on a live record only (a history row's mark stands still). Only its
+halo pulses; the mark keeps its full colour, so light amber holds 3:1 at
+every point of the pulse. A settled seed shows its outcome's mark, Resolved
+or Rejected.
 
 ### The marks' geometry
 

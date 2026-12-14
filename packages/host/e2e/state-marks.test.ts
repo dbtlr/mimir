@@ -163,3 +163,30 @@ test('a history row’s amber half stands still', async ({ page, pwaFixture: fix
   await expect(started).toBeVisible();
   await expect(started).toHaveCSS('animation-name', 'none');
 });
+
+test('a live amber half keeps its full colour through the pulse, so it holds 3:1 in light', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await seed(fixture);
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await page.setViewportSize({ height: 900, width: 1280 });
+  await page.goto(`${fixture.origin}/p/SMK/tasks`);
+
+  // The live In progress mark pulses; freeze it at the pulse's midpoint and read its opacity.
+  const live = page
+    .locator('[data-slot="state-mark"][data-shape="half"][data-family="amber"]')
+    .first();
+  await expect(live).toHaveCSS('animation-name', 'pulse-dot');
+  const opacity = await live.evaluate((el) => {
+    const [pulse] = el.getAnimations();
+    const duration = Number(pulse?.effect?.getComputedTiming().duration ?? 0);
+    pulse?.pause();
+    if (pulse !== undefined) {
+      pulse.currentTime = duration / 2;
+    }
+    return Number.parseFloat(getComputedStyle(el).opacity);
+  });
+  // Light amber holds 3.21:1 at full opacity on its faintest surface; any fade takes it under 3:1.
+  expect(opacity).toBe(1);
+});
