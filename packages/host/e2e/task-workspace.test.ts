@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
+import { boxOf, followerOf, rowKeys, rowTitle, sideways } from './helpers';
 import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
@@ -46,10 +47,6 @@ const edges = (control: Locator) =>
     const box = el.getBoundingClientRect();
     return { left: box.left, middle: box.top + box.height / 2, right: box.right };
   });
-
-/** The page scroller's horizontal overflow, which must be none. */
-const sideways = (page: Page) =>
-  page.getByTestId('record-scroll').evaluate((el) => el.scrollWidth - el.clientWidth);
 
 test('Tasks fills the workspace with its table while loading and after returning from a readable record', async ({
   page,
@@ -465,10 +462,6 @@ const anchors = (list: Locator): Promise<Anchor[]> =>
       };
     }),
   );
-
-/** A box as plain numbers. */
-const boxOf = (target: Locator) =>
-  target.evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
 
 /** The project sidebar's box, which inspecting never moves. */
 const sidebarBox = (page: Page) => boxOf(page.getByRole('navigation').first());
@@ -1329,22 +1322,6 @@ const footerNames = (panel: Locator) =>
   panel
     .locator('[data-slot="inspector-actions"] button')
     .evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label') ?? b.textContent));
-
-/** The live table's task IDs, top to bottom. */
-const rowKeys = (list: Locator) =>
-  list
-    .locator('[data-slot="feed-table-row"]')
-    .evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.key ?? ''));
-
-/** A live row's title target, by task ID. */
-const rowTitle = (list: Locator, id: string) =>
-  list.locator(`[data-slot="feed-table-row"][data-key="${id}"] [data-slot="feed-table-target"]`);
-
-/** The row a write that removes `id` should move to: the next one in `order`, else the one above (MMR-976). */
-const followerOf = (order: readonly string[], id: string) => {
-  const at = order.indexOf(id);
-  return order[at + 1] ?? order[at - 1];
-};
 
 test('the inspector’s Stage, Mark done and Send back… reach their statuses on the host, keep focus and give New task back its fill', async ({
   page,

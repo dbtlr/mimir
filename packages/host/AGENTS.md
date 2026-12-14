@@ -26,8 +26,9 @@ color roles, spacing, control sizes, radii, and layout widths.
     so the Form sheet moves its caret after the value (`form-sheet.tsx`).
   - `onOpenChangeComplete` runs at once when nothing animates
     (`navigation-drawer.tsx`).
-  - The left Drawer is still moving after it opens, so tests and screenshots
-    wait for it to rest (`e2e/drawer-touch.test.ts`).
+  - A Drawer is still moving after it opens, so tests and screenshots wait for
+    it to rest (`atRest` in `e2e/helpers.ts`). A touch aimed inside one that is
+    still moving scrolls it away.
   - Drawer content keeps an inline `will-change: translate` at rest, which the
     preview drawer overrides (`drawer.tsx`).
   - Combobox reveals the highlighted row on pointer hover, closes on Tab with
@@ -59,10 +60,24 @@ color roles, spacing, control sizes, radii, and layout widths.
 
 jsdom has no layout and settles focus and closing differently from a browser,
 so wrapping, size, hit-area, and focus-after-unmount claims are proved in
-`e2e/` (Chromium, `bun run test:pwa`). The `e2e` harness's `noHost` plugin
-(`e2e/form-sheet/serve.ts`) stubs `src/api/fns`, so real shell components
-render over a seeded QueryClient (`e2e/form-sheet/touch-targets-page.tsx` is
-the example). CI does not run `test:pwa`.
+`e2e/` (Chromium, `bun run test:pwa`). CI does not run `test:pwa`.
+
+- Every suite runs against one real host, built from the checkout and started
+  once for the run over a scratch store (`e2e/pwa-fixture.ts`). A test seeds
+  its records through the fixture's Engine and gives each project its own key.
+- The suites share that host's board. A test that changes what every page
+  reads, such as the Needs you list or the project list, puts it back before
+  it ends, in a `finally`. The full run is the check for a leak.
+- The full run takes about 17 minutes. Pass the files a change can move
+  (`bun run test:pwa task-workspace`), or run the whole lane in the background
+  and wait for it.
+- `e2e/helpers.ts` holds what the suites share. The fixture host cannot fail a
+  write or run an agent on request, so `dropWrites` drops the page's next
+  writes and `serveRunningAgent` answers the page's agent read with a live
+  run. Everything else a page reads comes from the host.
+- A whole errand that crosses pages belongs in `e2e/desktop-workflows.test.ts`
+  or `e2e/phone-workflows.test.ts`; a rule of one page belongs in that page's
+  suite.
 
 Screenshots and manual checks run the development host against a scratch store
 (`MIMIR_DATA_DIR`). The installed `mimir` ignores that variable and always

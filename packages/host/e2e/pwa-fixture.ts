@@ -274,9 +274,25 @@ export class PwaFixture {
     await this.engine().start({ id, ...handles });
   }
 
+  /**
+   * Set a task's grooming state. `needs_answers` takes the questions as its
+   * note, a line each, and puts the task on the Needs you list as a question.
+   */
+  async groom(id: string, state: 'groomed' | 'needs_answers', note?: string): Promise<void> {
+    await this.engine().groom({ ids: [id], state, ...(note === undefined ? {} : { note }) });
+  }
+
   /** A record's status word, as the host's Engine reads it now. */
   async status(id: string): Promise<string> {
     return (await this.engine().getNode({ id })).status;
+  }
+
+  /** A record's parent, title and grooming state (null for a container), as the host's Engine reads them now. */
+  async record(
+    id: string,
+  ): Promise<{ grooming: string | null; parent: string | null; title: string }> {
+    const { grooming, parent, title } = await this.engine().getNode({ id });
+    return { grooming: grooming ?? null, parent, title };
   }
 
   /**

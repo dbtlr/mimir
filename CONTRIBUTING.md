@@ -79,9 +79,10 @@ bun run test:pwa       # Chromium lane for every packages/host/e2e suite
 `test:host` also runs in CI. It checks the isolated development server and
 needs Docker for the SQLite and Postgres image checks. It uses a temporary volume, an owned Postgres container, and random loopback
 ports, then removes its containers, network, volume, and image. `test:pwa` runs the
-`packages/host/e2e` browser suites (PWA update lifecycle, push notifications, and server-fn refusals). It is a manual
+`packages/host/e2e` browser suites against a real host: the PWA update lifecycle, push notifications, server-function
+refusals, and the console's desktop and phone layouts and workflows. It is a manual
 browser lane outside `verify`, and CI does not run it, so run every e2e file a
-change could move before the PR. Browser checks need Chromium:
+change could move before the PR (`bun run test:pwa <file name>`); the whole lane takes about 17 minutes. Browser checks need Chromium:
 `bun run --cwd packages/host playwright install chromium`.
 
 A new store migration also changes the host image checks, and `bun run verify`
