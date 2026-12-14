@@ -242,9 +242,7 @@ export function ArtifactsPage() {
       >
         {read.isPending && loaded === undefined && <Skeleton className="h-40" />}
         {read.isError && loaded === undefined && (
-          <p className="text-meta text-status-blocked-foreground">
-            Unreachable — is the Mimir host running?
-          </p>
+          <p className="text-meta text-state-red">Unreachable — is the Mimir host running?</p>
         )}
         {loaded !== undefined && loaded.length === 0 && (
           <Quiet>{narrowed ? 'No artifacts match.' : 'No artifacts yet.'}</Quiet>

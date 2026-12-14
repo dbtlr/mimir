@@ -8,8 +8,8 @@ import { cn } from '../../../lib/cn';
 import { STATUS_META } from '../../../lib/status';
 import { Badge } from '../../ui/badge';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '../../ui/collapsible';
+import { StatusMark } from '../../ui/state-mark';
 import { StatusWord } from '../../ui/status-badge';
-import { StatusDot } from '../../ui/status-dot';
 import { FEED_FOCUS_RING } from './link';
 import type { FeedLink } from './link';
 import { ShowMoreButton } from './show-more';
@@ -60,7 +60,7 @@ export function FinishedRow(
     (
       | {
           variant?: 'finished';
-          /** The finished status: it sets the dot and the label read before the title. */
+          /** The finished status: it sets the mark and the label read before the title. */
           status: Status;
           /** Why an abandoned row was abandoned, after its status word on the second line. */
           reason?: ReactNode;
@@ -89,10 +89,10 @@ export function FinishedRow(
         FEED_FOCUS_RING,
       )}
     >
-      {/* The dot sits in a 16 column, as the fold's chevron does, so the title
+      {/* The 10 mark sits in a 16 column, centred on the title's first 22 line, as the fold's chevron does, so the title
           lines up with the day label. It is hidden: the status is in words. */}
-      <span aria-hidden className="mt-2 flex w-4 shrink-0 justify-center">
-        {artifact ? null : <StatusDot status={props.status} />}
+      <span aria-hidden className="mt-1.5 flex w-4 shrink-0 justify-center">
+        {artifact ? null : <StatusMark status={props.status} />}
       </span>
       <span className="min-w-0 flex-1">
         {!artifact && (

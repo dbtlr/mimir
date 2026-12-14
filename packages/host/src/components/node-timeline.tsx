@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 
 import { browserTimeZone } from '../api/queries';
 import { foldByDay } from '../lib/day-folds';
+import { statusMark } from '../lib/state-marks';
+import { isStatusWord } from '../lib/status';
 import { transitionParts } from '../lib/timeline';
 import type { FeedItem, HistoryEntry } from '../lib/timeline';
 import { shippedTime } from '../lib/work-page';
@@ -12,7 +14,7 @@ import type { ClampMeasure } from './markdown-body';
 import { MetaPart } from './meta-part';
 import { DayFolds } from './patterns/feed/day-fold';
 import { ShowMoreButton } from './patterns/feed/show-more';
-import { ThreadDot, ThreadEvent, ThreadNote } from './patterns/feed/thread';
+import { ThreadDot, ThreadEvent, ThreadMark, ThreadNote } from './patterns/feed/thread';
 import { SessionHandle, SessionReassignment } from './session-handle';
 import { Skeleton } from './ui/skeleton';
 
@@ -24,17 +26,14 @@ import { Skeleton } from './ui/skeleton';
  * thread: an event as one line, a note as a card.
  */
 
-/** Filled dot color per transition destination; unmapped destinations stay neutral. */
-const TRANSITION_DOT: Record<string, string> = {
-  abandoned: 'bg-status-abandoned',
-  blocked: 'bg-status-blocked',
-  done: 'bg-status-done',
-  in_progress: 'bg-status-in-progress',
-  parked: 'bg-status-parked',
-  queued: 'bg-status-queued',
-  staged: 'bg-status-staged',
-  under_review: 'bg-status-under-review',
-};
+/** A transition's mark: the status it moved to, else an `ink-dim` dot for a move that names no status. */
+function transitionDot(to: string | null | undefined) {
+  return isStatusWord(to) ? (
+    <ThreadMark mark={statusMark(to)} />
+  ) : (
+    <ThreadDot className="bg-ink-dim" />
+  );
+}
 
 /** A note longer than this many lines folds under Show all. */
 const NOTE_CLAMP = 12;
@@ -152,10 +151,7 @@ function TimelineRow({ item, zone }: { item: FeedItem; zone: string }) {
     }
     case 'transition': {
       return (
-        <ThreadEvent
-          dot={<ThreadDot className={TRANSITION_DOT[item.entry.to ?? ''] ?? 'bg-ink-dim'} />}
-          time={time}
-        >
+        <ThreadEvent dot={transitionDot(item.entry.to)} time={time}>
           <TransitionLine entry={item.entry} />
         </ThreadEvent>
       );

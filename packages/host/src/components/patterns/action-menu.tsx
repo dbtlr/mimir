@@ -82,7 +82,7 @@ const SHEET_ROW_CLASS = cn(
 /** The hairline row of an action that ends or removes something (ADR 0019, MMR-635). */
 const DESTRUCTIVE_ROW = cn(
   DESTRUCTIVE_OUTLINE,
-  'data-[highlighted]:bg-line/50 data-[highlighted]:text-status-blocked-foreground',
+  'data-[highlighted]:bg-line/50 data-[highlighted]:text-state-red',
 );
 
 export type ActionMenuAction = {

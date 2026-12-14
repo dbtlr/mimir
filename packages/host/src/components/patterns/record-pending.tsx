@@ -10,7 +10,7 @@ export function RecordPending({ unreachable }: { unreachable: boolean }) {
   return (
     <main className={cn(PAGE_COLUMN, 'flex flex-1 flex-col gap-2 p-5')}>
       {unreachable ? (
-        <p className="text-xs text-status-blocked-foreground">
+        <p className="text-xs text-state-red">
           Unreachable, and nothing cached yet — is the Mimir host running?
         </p>
       ) : (

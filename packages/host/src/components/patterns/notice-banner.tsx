@@ -12,7 +12,7 @@ import { ActionButton } from '../ui/action-button';
 
 const TONES = {
   action: 'border-action/30 bg-action/10 text-ink',
-  blocked: 'border-status-blocked/40 bg-status-blocked/15 text-status-blocked-foreground',
+  error: 'border-state-red/40 bg-state-red/15 text-state-red',
 } as const;
 
 export type NoticeBannerProps = {

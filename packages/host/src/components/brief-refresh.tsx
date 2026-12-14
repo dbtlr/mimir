@@ -7,7 +7,7 @@ import { briefRunFailure, refreshState } from '../lib/brief-run';
 import type { BriefRunFailure, RefreshState } from '../lib/brief-run';
 import { ActionButton, HELD_OUTLINE } from './ui/action-button';
 import { RefreshIcon } from './ui/icons';
-import { StatusDot } from './ui/status-dot';
+import { StatusMark } from './ui/state-mark';
 
 /*
  * Refresh on a project's Brief tab (ADR 0048, MMR-871): it starts a brief run
@@ -93,7 +93,7 @@ export function RefreshButton({ refresh }: { refresh: BriefRefresh }) {
 /**
  * The line under the tab's header, 13 / 20: a brief being written after its
  * pulsing in-progress dot, a note on why Refresh waits in `ink-dim`, a refused
- * start in `status-blocked-foreground`. The polite region stays mounted, so each change is announced.
+ * start in `state-red`. The polite region stays mounted, so each change is announced.
  */
 export function RefreshStatus({
   refresh,
@@ -109,11 +109,11 @@ export function RefreshStatus({
       role={line.tone === 'alert' ? 'alert' : undefined}
       className={
         line.tone === 'alert'
-          ? 'm-0 text-meta leading-5 text-pretty text-status-blocked-foreground'
+          ? 'm-0 text-meta leading-5 text-pretty text-state-red'
           : 'm-0 flex items-center gap-2 text-meta leading-5 text-pretty text-ink-dim'
       }
     >
-      {line.tone === 'writing' && <StatusDot status="in_progress" />}
+      {line.tone === 'writing' && <StatusMark status="in_progress" />}
       {line.text}
     </p>
   );

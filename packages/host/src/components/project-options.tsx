@@ -6,7 +6,7 @@ import { usePinProject } from '../api/shell-mutations';
 import { cn } from '../lib/cn';
 import { STATUS_META } from '../lib/status';
 import { SnowflakeIcon } from './ui/icons';
-import { StatusDot } from './ui/status-dot';
+import { StatusMark } from './ui/state-mark';
 
 /*
  * The parts of the project switcher's rows (MMR-497): a project's content,
@@ -83,7 +83,7 @@ export function ProjectRowContent({
   const frozen = project.archivedAt != null;
   return (
     <>
-      <LeadingMark>{frozen ? <Snowflake /> : <StatusDot status={project.status} />}</LeadingMark>
+      <LeadingMark>{frozen ? <Snowflake /> : <StatusMark status={project.status} />}</LeadingMark>
       <span
         className={cn(
           'w-10 shrink-0 font-mono text-meta font-bold [font-size-adjust:var(--mono-adjust)]',

@@ -7,9 +7,11 @@ import type { Preview } from '../components/patterns/feed/preview-panel';
 import { SeedKindChip } from '../components/seed-kind-chip';
 import { SizeBadge } from '../components/signal-badges';
 import { ActionButton } from '../components/ui/action-button';
-import { LaneBadge, StatusBadge, StatusWord } from '../components/ui/status-badge';
+import { StateMark } from '../components/ui/state-mark';
+import { StateBadge, StatusBadge, StatusWord } from '../components/ui/status-badge';
 import { nodeLink, seedLink } from '../lib/record-url';
 import { SEED_LANE_LABEL } from '../lib/seed-lanes';
+import { STATE_MARKS } from '../lib/state-marks';
 import { PreviewRecordKit } from './preview-record';
 import { Section } from './section';
 
@@ -32,7 +34,7 @@ function DecisionsLead({ project }: { project: string }) {
   return (
     <>
       <span className="inline-flex items-center gap-1.5">
-        <span aria-hidden className="inline-block size-[7px] shrink-0 rounded-full bg-attention" />
+        <StateMark mark={STATE_MARKS.signal['needs-you']} />
         <StatusWord>Decisions</StatusWord>
       </span>{' '}
       <span>{project}</span>
@@ -94,7 +96,7 @@ const PREVIEWS: Record<string, Preview> = {
       },
     ],
     id: 'MMR-s41',
-    lead: <LaneBadge lane="untriaged" label={SEED_LANE_LABEL.untriaged} />,
+    lead: <StateBadge mark={STATE_MARKS.seed.untriaged} label={SEED_LANE_LABEL.untriaged} />,
     open: seedLink('MMR-s41'),
     reason: '“Don’t” finds nothing in Jump to…, though two tasks have it in their titles.',
     text: 'Searching for “don” finds both. Titles store a curly apostrophe, and the search box sends a straight one.',
@@ -264,7 +266,9 @@ export function PreviewKit() {
             />
             <FeedCard
               previewKey="MMR-s41"
-              lead={<LaneBadge lane="untriaged" label={SEED_LANE_LABEL.untriaged} />}
+              lead={
+                <StateBadge mark={STATE_MARKS.seed.untriaged} label={SEED_LANE_LABEL.untriaged} />
+              }
               id="MMR-s41"
               age="3h"
               title="Search drops results when a title has an apostrophe"

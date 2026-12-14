@@ -131,7 +131,7 @@ export function ProjectsPage() {
               />
             )}
             {unreachable && (
-              <p className="mt-8 text-meta text-status-blocked-foreground first:mt-0">
+              <p className="mt-8 text-meta text-state-red first:mt-0">
                 Unreachable — is the Mimir host running?
               </p>
             )}

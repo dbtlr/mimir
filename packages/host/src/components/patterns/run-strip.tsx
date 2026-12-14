@@ -1,4 +1,7 @@
 import { cn } from '../../lib/cn';
+import { FAMILY_COLOR } from '../../lib/state-marks';
+import type { MarkFamily, StateMark as Mark } from '../../lib/state-marks';
+import { StateMark, StateSegment } from '../ui/state-mark';
 
 /*
  * The run strip (ADR 0019, MMR-816 refinement; DESIGN.md, Record header): a
@@ -6,22 +9,22 @@ import { cn } from '../../lib/cn';
  * on every tab, so how far the run has got never hides behind one. No card
  * surface: it reads as the header. Two blocks, stacked 16 apart on a phone
  * and side by side 24 apart from 768: the time, its line over a 6 bar; and
- * the members, their line over the distribution bar with its legend in words
+ * the members, their line over the member bar with its legend in words
  * under it. Each line is 13 / 20 `ink-dim` with its figure 600 `ink-bright`;
  * a bar sits 8 under its line and the legend 8 under its bar. The bars are
  * drawing only: the words say everything they show.
  */
 
-/** One status in the distribution: its count, its word in the legend, and its hue's fill class. */
-export type RunStripSegment = { key: string; count: number; label: string; hue: string };
+/** One status in the distribution: its count, its word in the legend, and its state mark. */
+export type RunStripSegment = { key: string; count: number; label: string; mark: Mark };
 
 /** The time line: the elapsed figure, the words after it, what sits at the right, and the bar. */
 export type RunStripTime = {
   figure: string;
   words?: string;
   aside?: string;
-  /** The share of the budget used, 0 to 1, and its fill class; none when there is no budget. */
-  bar?: { share: number; hue: string };
+  /** The share of the budget used, 0 to 1, and the family hue it fills in; none when there is no budget. */
+  bar?: { share: number; family: MarkFamily };
 };
 
 /** The members: their line ("6 of 15" done), and each status present, in the bar's order. */
@@ -44,34 +47,37 @@ function StripLine({ figure, words, aside }: { figure: string; words?: string; a
   );
 }
 
-/** The distribution: an 8 bar on the `well-800` track, 2 between segments, each as wide as its count. */
+/**
+ * The member bar: 10 tall, 2 between segments, each as wide as its count and
+ * drawing its state's pattern (DESIGN.md, State marks). With no segment it is
+ * the empty `well-800` track.
+ */
 function SegmentBar({
   segments,
   className,
 }: {
-  segments: readonly Pick<RunStripSegment, 'key' | 'count' | 'hue'>[];
+  segments: readonly Pick<RunStripSegment, 'key' | 'count' | 'mark'>[];
   className?: string;
 }) {
   return (
     <div
       aria-hidden
       data-slot="segment-bar"
-      className={cn('flex h-2 gap-0.5 overflow-hidden rounded-full bg-well-800', className)}
+      className={cn(
+        'flex h-2.5 gap-0.5 overflow-hidden rounded-[2px]',
+        segments.length === 0 && 'bg-well-800',
+        className,
+      )}
     >
       {segments.map((s) => (
-        <span
-          key={s.key}
-          data-segment={s.key}
-          className={cn('h-full', s.hue)}
-          style={{ flexBasis: 0, flexGrow: s.count }}
-        />
+        <StateSegment key={s.key} segmentKey={s.key} mark={s.mark} grow={s.count} />
       ))}
     </div>
   );
 }
 
-/** The time bar: a 6 track filled to the budget's share, at most whole. */
-function TimeBar({ share, hue }: { share: number; hue: string }) {
+/** The time bar: a 6 track filled to the budget's share, at most whole, as a plain fill in a family hue. */
+function TimeBar({ share, family }: { share: number; family: MarkFamily }) {
   const percent = Math.min(100, Math.max(0, share * 100));
   return (
     <div
@@ -79,7 +85,11 @@ function TimeBar({ share, hue }: { share: number; hue: string }) {
       data-slot="time-bar"
       className="mt-2 h-1.5 overflow-hidden rounded-full bg-well-800"
     >
-      <div className={cn('h-full rounded-full', hue)} style={{ width: `${String(percent)}%` }} />
+      <div
+        data-family={family}
+        className="h-full rounded-full"
+        style={{ background: FAMILY_COLOR[family], width: `${String(percent)}%` }}
+      />
     </div>
   );
 }
@@ -103,7 +113,7 @@ export function RunStrip({
     >
       <div className="min-w-0">
         <StripLine figure={time.figure} words={time.words} aside={time.aside} />
-        {time.bar !== undefined && <TimeBar share={time.bar.share} hue={time.bar.hue} />}
+        {time.bar !== undefined && <TimeBar share={time.bar.share} family={time.bar.family} />}
       </div>
       <div className="min-w-0">
         <StripLine figure={members.figure} words={members.words} />
@@ -115,7 +125,7 @@ export function RunStrip({
           >
             {shown.map((s) => (
               <li key={s.key} className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <span aria-hidden className={cn('size-[7px] shrink-0 rounded-full', s.hue)} />
+                <StateMark mark={s.mark} />
                 {s.count.toLocaleString('en-US')} {s.label}
               </li>
             ))}

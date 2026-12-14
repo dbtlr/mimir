@@ -159,7 +159,7 @@ export function RecordPicker({
         id={labelId}
         className={cn(
           'flex items-baseline text-label font-medium',
-          failed ? 'text-status-blocked-foreground' : 'text-ink',
+          failed ? 'text-state-red' : 'text-ink',
         )}
       >
         {label}
@@ -238,10 +238,7 @@ export function RecordPicker({
         </ComboboxContent>
       </Combobox>
       {failed && (
-        <p
-          id={errorId}
-          className="max-w-[440px] text-meta leading-5 text-pretty text-status-blocked-foreground"
-        >
+        <p id={errorId} className="max-w-[440px] text-meta leading-5 text-pretty text-state-red">
           {error}
         </p>
       )}

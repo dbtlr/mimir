@@ -27,15 +27,6 @@ export const SEED_LANE_LABEL: Record<SeedLane, string> = {
   untriaged: 'To triage',
 };
 
-/** A lane's dot: the lane's hue sits on the dot, and its word reads in bright ink (MMR-718). */
-export const SEED_LANE_DOT: Record<SeedLane, string> = {
-  parked: 'bg-status-parked',
-  promoted: 'bg-ink-dim',
-  ready: 'bg-attention',
-  settled: 'bg-ink-faint',
-  untriaged: 'bg-accent',
-};
-
 /** What a seed's lane reads: its lifecycle and whether it is ready to resolve. */
 export type SeedStanding = Pick<EngineSeed, 'lifecycle' | 'readyToResolve'>;
 

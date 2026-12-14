@@ -5,10 +5,12 @@ import type { WireDoctorGroup } from '../api/doctor-facet';
 import { DoctorRecord } from '../components/doctor-record';
 import { OfflineBanner } from '../components/offline-banner';
 import { Skeleton } from '../components/ui/skeleton';
+import { StateMark } from '../components/ui/state-mark';
 import { cn } from '../lib/cn';
 import { connectivity } from '../lib/connectivity';
 import { findingCount } from '../lib/health';
 import { PAGE_COLUMN } from '../lib/page-column';
+import { STATE_MARKS } from '../lib/state-marks';
 import { ago } from '../lib/time';
 import { doctorRoute } from '../router';
 
@@ -76,17 +78,15 @@ export function DoctorPage() {
         {doctor.isPending && <Skeleton className="h-40" />}
 
         {doctor.isError && facet === undefined && (
-          <p className="text-xs text-status-blocked-foreground">
+          <p className="text-xs text-state-red">
             Unreachable, and nothing cached yet — is the Mimir host running?
           </p>
         )}
 
         {facet !== undefined && total > 0 && (
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-xl bg-status-in-progress/[0.07] px-3.5 py-3 inset-ring inset-ring-status-in-progress/30">
-            <span aria-hidden className="size-[7px] shrink-0 rounded-full bg-status-in-progress" />
-            <span className="text-sm font-semibold text-status-in-progress-foreground">
-              {findingCount(total)}
-            </span>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-xl px-3.5 py-3 inset-ring inset-ring-state-red/40">
+            <StateMark mark={STATE_MARKS.signal.warning} />
+            <span className="text-sm font-semibold text-ink-bright">{findingCount(total)}</span>
             <span className="text-xs text-ink-dim">
               — each one names what is wrong and how to fix it.
             </span>

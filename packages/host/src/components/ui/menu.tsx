@@ -33,7 +33,7 @@ const PANEL_CLASS =
 
 /** One row: highlight fill, destructive colour, and a disabled state that still reads. */
 export const MENU_ITEM_CLASS =
-  'flex w-full cursor-default items-center gap-2 rounded-sm px-2 py-2.5 text-left text-sm text-ink outline-none select-none max-md:min-h-11 md:min-h-9 md:py-1.5 md:text-[0.9375rem] md:leading-[1.375rem] data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-dim data-[highlighted]:bg-line-bright data-[highlighted]:text-ink-bright data-[destructive]:text-status-blocked-foreground data-[destructive]:data-[highlighted]:text-status-blocked-foreground';
+  'flex w-full cursor-default items-center gap-2 rounded-sm px-2 py-2.5 text-left text-sm text-ink outline-none select-none max-md:min-h-11 md:min-h-9 md:py-1.5 md:text-[0.9375rem] md:leading-[1.375rem] data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-dim data-[highlighted]:bg-line-bright data-[highlighted]:text-ink-bright data-[destructive]:text-state-red data-[destructive]:data-[highlighted]:text-state-red';
 
 /**
  * A menu flips above its trigger when it fits there and not below; when it

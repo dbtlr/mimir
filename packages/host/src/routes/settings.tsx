@@ -5,10 +5,12 @@ import type { ReactNode } from 'react';
 import { pairedDevicesQuery, pendingPairingsQuery } from '../api/device-queries';
 import { t3StatusQuery } from '../api/t3-queries';
 import { SETTINGS_CARD, SettingsGroup, SettingsPage } from '../components/settings-page';
+import { StateMark } from '../components/ui/state-mark';
 import { BUILD_VERSION } from '../lib/build-version';
 import { cn } from '../lib/cn';
 import { notificationsValue } from '../lib/push-this-device';
 import { connectionValue, devicesValue, THEME_CHOICE_LABEL, versionLabel } from '../lib/settings';
+import { STATE_MARKS } from '../lib/state-marks';
 import { useTheme } from '../lib/use-theme';
 import { useThisDevice } from '../lib/use-this-device';
 
@@ -50,14 +52,17 @@ function Row({
         className="flex min-h-11 items-center gap-3 px-4 py-2.5 text-meta text-ink-bright transition-colors hover:bg-well-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
       >
         <span>{name}</span>
-        <span
-          className={cn(
-            'ml-auto min-w-0 truncate text-ink-dim',
-            tone === 'attention' && 'font-semibold text-attention-foreground',
-            tone === 'ok' && 'text-status-done-foreground',
-          )}
-        >
-          {value}
+        <span className="ml-auto flex min-w-0 items-center gap-1.5">
+          {tone === 'ok' && <StateMark mark={STATE_MARKS.signal.success} />}
+          <span
+            className={cn(
+              'min-w-0 truncate text-ink-dim',
+              tone === 'attention' && 'font-semibold text-attention-foreground',
+              tone === 'ok' && 'text-ink',
+            )}
+          >
+            {value}
+          </span>
         </span>
         <span aria-hidden className="text-ink-faint">
           ›

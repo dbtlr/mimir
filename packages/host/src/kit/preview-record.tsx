@@ -10,8 +10,10 @@ import type {
 } from '../components/patterns/feed/preview-panel';
 import { aboutOf } from '../components/task-preview-record';
 import { ActionButton } from '../components/ui/action-button';
+import { StateMark } from '../components/ui/state-mark';
 import { StatusBadge, StatusWord } from '../components/ui/status-badge';
 import { nodeLink } from '../lib/record-url';
+import { STATE_MARKS } from '../lib/state-marks';
 
 /*
  * A task's preview with its record (ADR 0019, MMR-873 refinement) over
@@ -245,7 +247,7 @@ const RECORD_PREVIEWS: Record<string, Preview & { kitRecord: PreviewRecord }> = 
 function QuestionLead() {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="inline-block size-[7px] shrink-0 rounded-full bg-attention" />
+      <StateMark mark={STATE_MARKS.signal['needs-you']} />
       <StatusWord>Question</StatusWord>
     </span>
   );

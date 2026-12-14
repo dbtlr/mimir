@@ -28,7 +28,7 @@ import type { PaletteChoice, PaletteGroup, PaletteHint } from './patterns/record
 import { useSeedCapture } from './seed-capture';
 import { iconButtonClass } from './ui/icon-button';
 import { SearchIcon } from './ui/icons';
-import { StatusDot } from './ui/status-dot';
+import { StatusMark } from './ui/state-mark';
 
 const AuthoringSheet = lazySheet(async () => (await import('./authoring-sheet')).AuthoringSheet);
 
@@ -372,10 +372,10 @@ function RecordRow({ record, query }: { record: RowRecord; query: string }) {
       {status === undefined ? (
         <span
           aria-hidden
-          className="size-[7px] shrink-0 rounded-full inset-ring inset-ring-ink-faint"
+          className="size-2.5 shrink-0 rounded-full inset-ring inset-ring-ink-faint"
         />
       ) : (
-        <StatusDot status={status} />
+        <StatusMark status={status} />
       )}
       <span className="min-w-16 shrink-0 font-mono text-xs text-ink-dim">{record.id}</span>
       {record.link !== undefined && (

@@ -25,7 +25,7 @@ import { FilterPills, FilterSegments, FilterSheet } from './patterns/filter-shee
 import type { FilterOption } from './patterns/filter-sheet';
 import type { FinalFocus } from './patterns/opener';
 import { SIZE_GLYPH } from './signal-badges';
-import { StatusDot } from './ui/status-dot';
+import { StatusMark } from './ui/state-mark';
 
 /** The Show options: every preset, then every live task. */
 const SHOW_OPTIONS: FilterOption<TaskFilterDraft['show']>[] = [
@@ -57,7 +57,7 @@ const statusOptions = (statuses: readonly TaskStatusWord[]): FilterOption<TaskSt
   statuses.map((status) => ({
     label: (
       <>
-        <StatusDot status={status} />
+        <StatusMark status={status} />
         {STATUS_META[status].label}
       </>
     ),

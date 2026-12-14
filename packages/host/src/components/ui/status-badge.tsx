@@ -1,15 +1,16 @@
-import type { SeedLane, StatusWord as Status } from '@mimir/contract';
+import type { StatusWord as Status } from '@mimir/contract';
 import type { ReactNode } from 'react';
 
 import { cn } from '../../lib/cn';
-import { SEED_LANE_DOT } from '../../lib/seed-lanes';
+import { statusMark } from '../../lib/state-marks';
+import type { StateMark as Mark } from '../../lib/state-marks';
 import { STATUS_META } from '../../lib/status';
-import { StatusDot } from './status-dot';
+import { StateMark } from './state-mark';
 
 /**
  * The word of a status, or of a word that stands beside one (a seed's lane):
  * bright semibold ink at the meta size. The hue never sits on the word, only on
- * the dot before it (ADR 0019, MMR-718).
+ * the state mark before it (ADR 0019, MMR-718 and MMR-940).
  */
 export function StatusWord({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -17,11 +18,29 @@ export function StatusWord({ children, className }: { children: ReactNode; class
   );
 }
 
+/** A state's word: its state mark, then its word in bright semibold ink. */
+export function StateBadge({
+  mark,
+  label,
+  className,
+}: {
+  mark: Mark;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap', className)}>
+      <StateMark mark={mark} />
+      <StatusWord>{label}</StatusWord>
+    </span>
+  );
+}
+
 /**
- * A status word: its dot in the status hue, then its label in bright semibold
- * ink. Only the dot carries the hue, so a grey status (parked, abandoned)
- * reads as well as a bright one (ADR 0019, MMR-718). `label` replaces the
- * display label with a standing such as "Done 2026-11-21".
+ * A status word: its state mark, then its label in bright semibold ink. Only
+ * the mark carries the hue, so a grey status (parked, abandoned) reads as well
+ * as a bright one (ADR 0019, MMR-718). `label` replaces the display label with
+ * a standing such as "Done 2026-11-21".
  */
 export function StatusBadge({
   status,
@@ -33,30 +52,11 @@ export function StatusBadge({
   className?: string;
 }) {
   return (
-    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap', className)}>
-      <StatusDot status={status} />
-      <StatusWord>{label ?? STATUS_META[status].label}</StatusWord>
-    </span>
-  );
-}
-
-/** A seed lane's 7 dot in the lane's hue. */
-export function LaneDot({ lane }: { lane: SeedLane }) {
-  return (
-    <span
-      aria-hidden
-      className={cn('inline-block size-[7px] shrink-0 rounded-full', SEED_LANE_DOT[lane])}
+    <StateBadge
+      mark={statusMark(status)}
+      label={label ?? STATUS_META[status].label}
+      className={className}
     />
-  );
-}
-
-/** A seed's lane, read like a status: a dot in the lane's hue, then its word in bright ink. */
-export function LaneBadge({ lane, label }: { lane: SeedLane; label: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      <LaneDot lane={lane} />
-      <StatusWord>{label}</StatusWord>
-    </span>
   );
 }
 

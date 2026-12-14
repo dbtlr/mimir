@@ -254,6 +254,12 @@ export class PwaFixture {
     return { id: attached.id };
   }
 
+  /** Agree a delivery on a phase with its member tasks, and answer its id. */
+  async delivery(input: EngineInput<'deliveryCreate'>): Promise<{ id: string }> {
+    const created = await this.engine().deliveryCreate(input);
+    return { id: created.id };
+  }
+
   /** Move a task through one verb on the host's Engine, so a list holds more than one status. */
   async move(verb: 'start' | 'submit' | 'park' | 'done', id: string): Promise<void> {
     await this.engine()[verb]({ id });

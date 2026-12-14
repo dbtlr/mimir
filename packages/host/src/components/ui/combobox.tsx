@@ -225,7 +225,7 @@ export function ComboboxChips({
     <SdkComboboxChips
       className={mergeClassName(
         TEXT_FIELD_CLASS,
-        'flex min-h-11 flex-wrap items-center focus-within:border-accent has-[[aria-invalid=true]]:border-status-blocked',
+        'flex min-h-11 flex-wrap items-center focus-within:border-accent has-[[aria-invalid=true]]:border-state-red',
         size === 'field'
           ? 'gap-y-0 py-0 focus-within:outline-1 focus-within:outline-offset-0 focus-within:outline-solid focus-within:outline-accent md:gap-y-1.5 md:py-[5px]'
           : 'gap-y-1 py-1.5 pr-10',

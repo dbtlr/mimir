@@ -9,26 +9,25 @@ import { cardVariants } from '../ui/card';
  * a task's Work that says what its state asks of the reader, such as an
  * agent at work, a review waiting, or a hold. It is the Card block's surface
  * (10 radius, 12 top, 16 sides and bottom), 24 above what follows. Its head
- * is the state as a 15 / 22 600 `ink-bright` title after its dot, and how
- * long it has held, 13 / 20 `ink-dim`, at the right. A hold that waits on
- * the reader takes the attention tone: its own 7 violet dot and the card's
- * edge in the violet, which marks only what needs the operator.
+ * is the state as a 15 / 22 600 `ink-bright` title after its state mark, and
+ * how long it has held, 13 / 20 `ink-dim`, at the right. A state that waits
+ * on the reader takes the attention tone: the card's edge in the violet,
+ * which marks only what needs the operator, beside its state's own mark (a
+ * Blocked task on you keeps Blocked's red diamond; MMR-940).
  *
  * A seed's Your call card (MMR-814) is the banner too: the one page whose
  * verbs sit in a Work card rather than the header, in `BannerActions`.
  */
 
-/**
- * A banner's look: neutral, with the state's dot from the feature (a status
- * dot), or the attention tone, which draws its own dot.
- */
-export type StateBannerTone = { tone?: 'neutral'; dot: ReactNode } | { tone: 'attention' };
+/** A banner's look: the state's mark from the feature, on a neutral edge or the attention tone's. */
+export type StateBannerTone = { tone?: 'neutral' | 'attention'; dot: ReactNode };
 
 export function StateBanner({
   title,
   age,
   children,
-  ...look
+  tone = 'neutral',
+  dot,
 }: StateBannerTone & {
   title: string;
   /** How long the state has held ("12m ago"). */
@@ -36,18 +35,14 @@ export function StateBanner({
   children?: ReactNode;
 }) {
   const id = useId();
-  const attention = look.tone === 'attention';
+  const attention = tone === 'attention';
   return (
     <section
       aria-labelledby={id}
       className={cn(cardVariants(), 'px-4 pt-3 pb-4', attention && 'border-attention/35')}
     >
       <div className="flex items-center gap-2">
-        {attention ? (
-          <span aria-hidden className="size-[7px] shrink-0 rounded-full bg-attention" />
-        ) : (
-          look.dot
-        )}
+        {dot}
         <h2 id={id} className="min-w-0 text-section font-semibold text-ink-bright">
           {title}
         </h2>

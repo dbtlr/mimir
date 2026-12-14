@@ -265,7 +265,7 @@ export function FormSheet({
                 id={noteId}
                 className={cn(
                   'basis-full text-meta leading-5 text-pretty md:mr-auto md:basis-auto md:pr-4',
-                  noteTone === 'error' ? 'text-status-blocked-foreground' : 'text-ink-dim',
+                  noteTone === 'error' ? 'text-state-red' : 'text-ink-dim',
                 )}
               >
                 {note}
@@ -450,7 +450,7 @@ export function FormProseEditor({ preview, className, ...props }: FormProseEdito
       {/* Preview takes the invalid edge of the editor it stands in for, which stays mounted. */}
       <TabsPanel
         value="preview"
-        className="min-h-22 rounded-b-md border border-line-bright bg-well-850 px-4 pt-3 pb-3 group-has-[[aria-invalid=true]]/prose:border-status-blocked"
+        className="min-h-22 rounded-b-md border border-line-bright bg-well-850 px-4 pt-3 pb-3 group-has-[[aria-invalid=true]]/prose:border-state-red"
       >
         {preview}
       </TabsPanel>

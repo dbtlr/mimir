@@ -352,8 +352,8 @@ describe('task page (MMR-449)', () => {
       'Abandon…',
     ]);
     // The red label as a class of its own, not inside a state selector every row carries.
-    expect(rowClasses('Abandon…')).toContain('text-status-blocked-foreground');
-    expect(rowClasses('Park for later…')).not.toContain('text-status-blocked-foreground');
+    expect(rowClasses('Abandon…')).toContain('text-state-red');
+    expect(rowClasses('Park for later…')).not.toContain('text-state-red');
   });
 
   it('lists the status changes the main action leaves, before the holds', async () => {

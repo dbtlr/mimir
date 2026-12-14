@@ -14,9 +14,11 @@ import { ShippedSummary } from '../components/patterns/feed/shipped-summary';
 import type { ShippedDay } from '../components/patterns/feed/shipped-summary';
 import { SizeBadge, StaleBadge } from '../components/signal-badges';
 import { ActionButton } from '../components/ui/action-button';
+import { StateMark } from '../components/ui/state-mark';
 import { StatusBadge, StatusWord } from '../components/ui/status-badge';
 import { nodeLink } from '../lib/record-url';
 import { seedShowLink } from '../lib/seed-list';
+import { STATE_MARKS } from '../lib/state-marks';
 import { presetLink } from '../lib/task-list';
 import { Section } from './section';
 
@@ -38,7 +40,7 @@ function DecisionsLead({ project: name }: { project: string }) {
   return (
     <>
       <span className="inline-flex items-center gap-1.5">
-        <span aria-hidden className="inline-block size-[7px] shrink-0 rounded-full bg-attention" />
+        <StateMark mark={STATE_MARKS.signal['needs-you']} />
         <StatusWord>Decisions</StatusWord>
       </span>{' '}
       <span>{name}</span>

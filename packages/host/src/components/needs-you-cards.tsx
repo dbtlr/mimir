@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { nodeQuery } from '../api/node-queries';
 import { deliveryLink, nodeLink } from '../lib/record-url';
+import { STATE_MARKS } from '../lib/state-marks';
+import type { StateMark as StateMarkValue } from '../lib/state-marks';
 import { relativeTime } from '../lib/time';
 import { markState, useOpenerPath } from '../lib/walkthrough-mark';
 import { entryName } from './decisions-entry';
@@ -19,7 +21,7 @@ import type { FeedLink } from './patterns/feed/link';
 import { PreviewRelation } from './patterns/feed/preview-panel';
 import type { Preview } from './patterns/feed/preview-panel';
 import { taskRecord } from './task-preview-record';
-import { StatusBadge, StatusWord } from './ui/status-badge';
+import { StateBadge, StatusBadge } from './ui/status-badge';
 
 /*
  * The needs-you cards as the console draws and acts on them (ADR 0019,
@@ -38,14 +40,14 @@ export type NeedsYouWrites = {
   clearStop: (delivery: string) => Promise<unknown>;
 };
 
-/** An attention dot and a word: the lead of a stopped delivery, a set of decisions, or a question. */
+/** A violet lead's mark: Stopped's violet bars, else the solid Needs you mark (a set of decisions, a question). */
+export function attentionMark(word: string): StateMarkValue {
+  return word === 'Stopped' ? STATE_MARKS.delivery.stopped : STATE_MARKS.signal['needs-you'];
+}
+
+/** A violet mark and a word: the lead of a stopped delivery, a set of decisions, or a question. */
 export function AttentionLead({ word }: { word: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="inline-block size-[7px] shrink-0 rounded-full bg-attention" />
-      <StatusWord>{word}</StatusWord>
-    </span>
-  );
+  return <StateBadge mark={attentionMark(word)} label={word} className="whitespace-normal" />;
 }
 
 function leadOf(lead: NeedsYouLead): ReactNode {

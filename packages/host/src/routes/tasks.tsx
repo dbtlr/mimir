@@ -660,9 +660,7 @@ function TasksList({ project }: { project: string }) {
           <Skeleton className="h-40" />
         )}
         {((tasks.isError && !waiting) || treeFailed) && loadedTasks === undefined && (
-          <p className="text-meta text-status-blocked-foreground">
-            Unreachable — is the Mimir host running?
-          </p>
+          <p className="text-meta text-state-red">Unreachable — is the Mimir host running?</p>
         )}
         {loadedTasks !== undefined && loadedTasks.length === 0 && <Quiet>No tasks match.</Quiet>}
         {groups.length > 0 &&

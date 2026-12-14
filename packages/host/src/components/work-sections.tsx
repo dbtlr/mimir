@@ -16,8 +16,8 @@ import { StopRunDialog } from './stop-run-dialog';
 import type { StopTarget } from './stop-run-dialog';
 import { ActionButton } from './ui/action-button';
 import { Badge } from './ui/badge';
+import { StatusMark } from './ui/state-mark';
 import { StatusWord } from './ui/status-badge';
-import { StatusDot } from './ui/status-dot';
 import { RowTail } from './work-rows';
 
 /*
@@ -107,7 +107,7 @@ export function NowRow({
       to={nodeLink(row.task.id)}
       id={row.task.id}
       title={row.task.title}
-      leading={<StatusDot status={row.task.status} />}
+      leading={<StatusMark status={row.task.status} />}
       afterTitle={
         <>
           <RowTail row={row} />
@@ -185,7 +185,7 @@ export function AgentNowRow({ run, stopButton }: { run: AgentRun; stopButton?: R
       to={nodeLink(run.task)}
       id={run.task}
       title={run.taskTitle ?? run.task}
-      leading={<StatusDot status="in_progress" />}
+      leading={<StatusMark status="in_progress" />}
       afterTitle={
         <>
           <Badge variant="outline">Agent</Badge>

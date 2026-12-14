@@ -19,9 +19,11 @@ import { RecordHeaderKit } from '../kit/record-header';
 import { RecordPageKit } from '../kit/record-page';
 import { RunStripKit } from '../kit/run-strip';
 import { Section } from '../kit/section';
+import { StateMarksKit } from '../kit/state-marks';
 import { StructureKit } from '../kit/structure';
 import { TextKit } from '../kit/text';
 import { cn } from '../lib/cn';
+import { FAMILY_COLOR, statusMark } from '../lib/state-marks';
 import { STATUS_META, STATUS_ORDER } from '../lib/status';
 
 /*
@@ -126,6 +128,8 @@ export function KitPage() {
         </div>
       </Section>
 
+      <StateMarksKit />
+
       <Section title="Status words">
         <div className="flex flex-wrap gap-2">
           {STATUS_ORDER.map((s) => (
@@ -137,7 +141,11 @@ export function KitPage() {
       <Section title="Status left-border cards">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {STATUS_ORDER.map((s) => (
-            <Card key={s} className={cn('border-l-2 p-3', STATUS_META[s].border)}>
+            <Card
+              key={s}
+              className="border-l-2 p-3"
+              style={{ borderLeftColor: FAMILY_COLOR[statusMark(s).family] }}
+            >
               <p className="text-body font-medium text-ink-bright">{STATUS_META[s].label}</p>
               <p className="text-meta text-ink-dim">a card on the well</p>
             </Card>

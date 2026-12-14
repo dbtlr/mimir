@@ -18,7 +18,7 @@ import type { ContainerTally } from '../lib/work-page';
 import { ROW_CURRENT, ROW_HOLDS, SIDEBAR_ROW } from './sidebar-selection';
 import { ChevronRightIcon } from './ui/icons';
 import { Skeleton } from './ui/skeleton';
-import { StatusDot } from './ui/status-dot';
+import { StatusMark } from './ui/state-mark';
 
 /*
  * The sidebar's container list (ADR 0013, MMR-730 refinement): a link to the
@@ -102,7 +102,7 @@ function RowLink({
 /**
  * A container's row: its status dot, a project's key in the switcher row's
  * key column, the title, and the tally, each left out where the row has none.
- * The current row's title is semibold. A screen reader hears the dot's status
+ * The current row's title is semibold. A screen reader hears the mark's status
  * in words, and that a row holds the page. `tallyName` is what a screen
  * reader hears in place of a bare tally ("4 projects"). `trailing` takes the
  * tally's place with a part of its own, as Home's projects do with their
@@ -150,7 +150,7 @@ export function ContainerRowLink({
       onNavigate={onNavigate}
       className={indent ? CHILD_INDENT : undefined}
     >
-      {status !== undefined && <StatusDot status={status} />}
+      {status !== undefined && <StatusMark status={status} />}
       {projectKey !== undefined && (
         <span className="w-10 shrink-0 font-mono text-meta font-bold text-ink-bright">
           {projectKey}

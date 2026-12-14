@@ -49,8 +49,10 @@ color roles, spacing, control sizes, radii, and layout widths.
 - Primitives style UI SDK's unstyled parts with the Meridian tokens through
   their `data-slot` and state attributes. UI SDK's `web.css` is not used.
 - The plain parts (`ActionButton`, `IconButton`, `Badge`, `Card`, the icons,
-  `Skeleton`, and the status parts `StatusDot`, `StatusWord`, `StatusBadge`, and
-  `LaneBadge`) wrap no UI SDK behavior, and a feature uses them directly.
+  `Skeleton`, and the state parts `StateMark`, `StatusMark`, `StateSegment`,
+  `StatusWord`, `StatusBadge`, and `StateBadge`) wrap no UI SDK behavior, and a
+  feature uses them directly. A state's mark comes from the one map in
+  `src/lib/state-marks.ts` (DESIGN.md, State marks).
 - A feature never builds an overlay or an input from a primitive. It uses the
   pattern for that kind of input, as ADR 0019's MMR-736 refinement defines
   them. A shape no pattern provides is added to ADR 0019 first.

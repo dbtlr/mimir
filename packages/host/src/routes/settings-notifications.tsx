@@ -13,7 +13,7 @@ import type { KindSwitchesProps } from '../components/push-kind-switches';
 import { SETTINGS_CARD, SettingsGroup, SettingsPage } from '../components/settings-page';
 import { ActionButton } from '../components/ui/action-button';
 import { Skeleton } from '../components/ui/skeleton';
-import { cn } from '../lib/cn';
+import { StateMark } from '../components/ui/state-mark';
 import { focusMain, focusPage } from '../lib/focus-main';
 import {
   healSettled,
@@ -35,6 +35,7 @@ import {
   THIS_BROWSER_GONE_TEXT,
 } from '../lib/push-text';
 import { canTurnOn } from '../lib/push-this-device';
+import { STATE_MARKS } from '../lib/state-marks';
 import { useMediaQuery } from '../lib/use-media-query';
 import { usePushControl } from '../lib/use-push-control';
 import { withKind } from '../server/push-states';
@@ -63,13 +64,9 @@ function RowText({ label, meta, oldKey }: { label: string; meta: string; oldKey?
         {label}
       </span>
       {meta !== '' && (
-        <span
-          className={cn(
-            'truncate text-meta text-ink-dim',
-            oldKey === true && 'text-status-in-progress-foreground',
-          )}
-        >
-          {meta}
+        <span className="flex min-w-0 items-center gap-1.5 text-meta text-ink-dim">
+          {oldKey === true && <StateMark mark={STATE_MARKS.signal.warning} />}
+          <span className="truncate">{meta}</span>
         </span>
       )}
     </span>

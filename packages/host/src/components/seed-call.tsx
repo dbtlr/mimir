@@ -9,6 +9,7 @@ import { nodeLink } from '../lib/record-url';
 import { laneOf } from '../lib/seed-lanes';
 import { becameSummary, seedOutcome } from '../lib/seed-page';
 import type { SeedOutcome } from '../lib/seed-page';
+import { STATE_MARKS, seedState } from '../lib/state-marks';
 import { STATUS_META } from '../lib/status';
 import { ago } from '../lib/time';
 import { LinkifiedText } from './linkified-text';
@@ -17,7 +18,7 @@ import { BannerActions, BannerFacts, BannerText, StateBanner } from './patterns/
 import { useSeedVerbs } from './seed-actions';
 import type { SeedVerb } from './seed-actions';
 import { ActionButton } from './ui/action-button';
-import { LaneDot } from './ui/status-badge';
+import { StateMark } from './ui/state-mark';
 
 /*
  * The one card that leads a seed's Work (ADR 0019, MMR-814 refinement), on
@@ -112,7 +113,7 @@ function OutcomeBanner({
   return (
     <StateBanner
       title={outcome.word}
-      dot={<LaneDot lane={outcome.lane} />}
+      dot={<StateMark mark={outcome.mark} />}
       age={dayAndTime(outcome.at, browserTimeZone())}
     >
       {outcome.reason !== null && (
@@ -178,8 +179,10 @@ export function SeedCall({
     );
   } else if (lane !== 'settled') {
     const filed = `Filed ${ago(seed.createdAt)}`;
-    const look =
-      lane === 'ready' ? { tone: 'attention' as const } : { dot: <LaneDot lane={lane} /> };
+    const look = {
+      dot: <StateMark mark={STATE_MARKS.seed[seedState(seed)]} />,
+      tone: lane === 'ready' ? ('attention' as const) : ('neutral' as const),
+    };
     card = (
       <StateBanner title="Your call" age={filed} {...look}>
         <BannerText>

@@ -744,7 +744,7 @@ function PreviewFailed({ noun, retry }: { noun: string; retry: () => void }) {
   return (
     <div data-slot="preview-failed" data-preview-block="" className={BLOCK}>
       <div data-rest="">
-        <p className="m-0 text-body text-pretty text-status-blocked-foreground">
+        <p className="m-0 text-body text-pretty text-state-red">
           This {noun}’s details did not load.
         </p>
         <p className="m-0 mt-2 text-body text-pretty text-ink">Open still leads to its page.</p>

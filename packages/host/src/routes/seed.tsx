@@ -14,7 +14,7 @@ import { OfflineBanner } from '../components/offline-banner';
 import { FACT_LINK_CLASS, Fact, Facts } from '../components/patterns/facts';
 import type { FactsLayout } from '../components/patterns/facts';
 import { DayFolds } from '../components/patterns/feed/day-fold';
-import { ThreadDot, ThreadEvent } from '../components/patterns/feed/thread';
+import { ThreadDot, ThreadEvent, ThreadMark } from '../components/patterns/feed/thread';
 import { RecordHeader } from '../components/patterns/record-header';
 import type { TrailStep } from '../components/patterns/record-header';
 import { MarginGroup } from '../components/patterns/record-margin';
@@ -31,7 +31,7 @@ import { SeedFromChip, SeedKindChip } from '../components/seed-kind-chip';
 import { SeedPromoteSheet } from '../components/seed-promote-sheet';
 import { FactTime, TaskDescription } from '../components/task-page';
 import { Skeleton } from '../components/ui/skeleton';
-import { LaneBadge } from '../components/ui/status-badge';
+import { StateBadge } from '../components/ui/status-badge';
 import { DetailsSection, RecordColumn, RelationRow } from '../components/work-page';
 import { connectivity } from '../lib/connectivity';
 import { foldByDay } from '../lib/day-folds';
@@ -42,6 +42,7 @@ import { seedIdOf } from '../lib/record-url';
 import { laneOf } from '../lib/seed-lanes';
 import { seedLaneWord, seedTimeline } from '../lib/seed-page';
 import type { SeedTimelineRow } from '../lib/seed-page';
+import { STATE_MARKS, seedState } from '../lib/state-marks';
 import { isSettledTask } from '../lib/status';
 import { useMediaQuery } from '../lib/use-media-query';
 import { shippedTime } from '../lib/work-page';
@@ -190,7 +191,12 @@ function SeedFacts({
 /** One timeline row: the move, the task it became or its reason, and its time. */
 function TimelineRow({ row, zone }: { row: SeedTimelineRow; zone: string }) {
   return (
-    <ThreadEvent dot={<ThreadDot className={row.dot} />} time={shippedTime(row.at, zone)}>
+    <ThreadEvent
+      dot={
+        row.mark === null ? <ThreadDot className="bg-ink-dim" /> : <ThreadMark mark={row.mark} />
+      }
+      time={shippedTime(row.at, zone)}
+    >
       <p>
         <span className="font-medium text-ink-bright">{row.label}</span>
         {row.became !== undefined && (
@@ -296,7 +302,9 @@ function SeedRecord({ seedId }: { seedId: string }) {
           trail={seedTrail(data.project, ownerTitle)}
           margin={desktop}
           title={data.title}
-          status={<LaneBadge lane={laneOf(data)} label={seedLaneWord(data)} />}
+          status={
+            <StateBadge mark={STATE_MARKS.seed[seedState(data)]} label={seedLaneWord(data)} />
+          }
           type="Seed"
           recordId={seedId}
           chips={

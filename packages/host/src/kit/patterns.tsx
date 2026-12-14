@@ -245,7 +245,7 @@ function NoticeSample() {
           >
             A new version is ready.
           </NoticeBanner>
-          <NoticeBanner tone="blocked">Offline — last synced 3m ago</NoticeBanner>
+          <NoticeBanner tone="error">Offline — last synced 3m ago</NoticeBanner>
         </div>
       </Sample>
     </>

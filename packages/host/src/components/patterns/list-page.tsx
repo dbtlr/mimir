@@ -403,7 +403,7 @@ export function ListShowMore({
   return (
     <>
       {failed && (
-        <p role="alert" className="mt-4 text-meta text-status-blocked-foreground">
+        <p role="alert" className="mt-4 text-meta text-state-red">
           Couldn't load more {noun}.
         </p>
       )}

@@ -2,6 +2,7 @@ import type { Grooming } from '@mimir/contract';
 import { useId, useState } from 'react';
 
 import { cn } from '../../lib/cn';
+import { STATE_MARKS } from '../../lib/state-marks';
 import { ago } from '../../lib/time';
 import type { Instant } from '../../lib/time';
 import { CopyText, MetaLine } from '../decisions-walkthrough/parts';
@@ -9,6 +10,7 @@ import { MarkdownBody } from '../markdown-body';
 import type { PreviewAbout } from '../patterns/feed/preview-panel';
 import { ShowMoreButton } from '../patterns/feed/show-more';
 import { WalkthroughChoices, WalkthroughHeading, WalkthroughNote } from '../patterns/walkthrough';
+import { StateMark } from '../ui/state-mark';
 import { CALL_CHOICES, OUTCOME_WORD, filledHelp, leaveOpenDetail, sendBox } from './copy';
 import type { GroomingCall, Outcome, QuestionChoice } from './model';
 import { stepHeading } from './split';
@@ -24,17 +26,11 @@ import { stepHeading } from './split';
 /** A question's place in the task: the task's ID, and when it was asked. */
 export type Asked = { task: string; at: Instant | undefined };
 
-/** "Answered" in the `done` green, "Left open" in attention violet, "Dropped" in `ink-dim`. */
+/** The outcome's word in bright ink after its mark: Answered green solid, Left open violet bars, Dropped the grey dash. */
 export function OutcomeWord({ outcome }: { outcome: Outcome }) {
   return (
-    <span
-      className={cn(
-        'mr-1.5 font-semibold',
-        outcome === 'answered' && 'text-status-done-foreground',
-        outcome === 'left-open' && 'text-attention-foreground',
-        outcome === 'dropped' && 'text-ink-dim',
-      )}
-    >
+    <span className="mr-1.5 inline-flex items-center gap-1.5 font-semibold text-ink-bright">
+      <StateMark mark={STATE_MARKS.question[outcome]} />
       {OUTCOME_WORD[outcome]}
     </span>
   );
@@ -45,7 +41,7 @@ function QuestionMeta({ asked }: { asked: Asked }) {
   return (
     <MetaLine>
       <span className="flex items-center gap-1.5 font-semibold text-attention-foreground">
-        <span aria-hidden className="inline-block size-[7px] shrink-0 rounded-full bg-attention" />
+        <StateMark mark={STATE_MARKS.signal['needs-you']} />
         Question
       </span>
       {asked.at !== undefined && <span>Asked {ago(asked.at)}</span>}

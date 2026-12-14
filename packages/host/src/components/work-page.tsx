@@ -22,6 +22,8 @@ import { projectKeyOf } from '../lib/project-key';
 import { sidebarContextOf } from '../lib/project-sidebar';
 import { artifactLink, nodeLink } from '../lib/record-url';
 import { containerHasWork } from '../lib/scoped-work';
+import { statusMark } from '../lib/state-marks';
+import type { StateMark as StateMarkValue } from '../lib/state-marks';
 import { STATUS_META } from '../lib/status';
 import { absoluteTime } from '../lib/time';
 import { useRecordEditGate } from '../lib/use-record-edit';
@@ -54,8 +56,8 @@ import {
 } from './record-head';
 import { ScopedWork } from './scoped-work';
 import { Skeleton } from './ui/skeleton';
+import { StateMark } from './ui/state-mark';
 import { StatusBadge, StatusWord } from './ui/status-badge';
-import { StatusDot } from './ui/status-dot';
 
 /*
  * The work page (ADR 0013, MMR-467, MMR-492, MMR-726, and MMR-727
@@ -391,7 +393,7 @@ function WorkBody({
   const activity = useQuery(agentActivityQuery);
   if (work.data === undefined) {
     return work.isError ? (
-      <p className="text-xs text-status-blocked-foreground">
+      <p className="text-xs text-state-red">
         {/* An answered failure (an Engine refusal or a host fault) says no more than that; only a request that never got an answer asks about the server. */}
         {isEngineRefusal(work.error) || work.error instanceof HostFaultError
           ? 'Couldn’t load the work page.'
@@ -491,19 +493,19 @@ export function DetailsSection({
 
 /**
  * A link to a related record: its ID in mono at the line's size, its title,
- * then its status at the right in the header's idiom, the dot right before a
+ * then its status at the right in the header's idiom, the state mark right before a
  * bright word. Its hairline above runs straight to the column's edges.
  *
  * `margin` is the stacked form in a record's 240 margin (MMR-979): the
  * title 14 / 20 at two lines at most, wrapping pretty, the row 36 at least
  * with 8 above and below, and no hairline over the first row.
  *
- * `stacked` is a task's form on Work (MMR-728): the status dot in a 16
+ * `stacked` is a task's form on Work (MMR-728): the state mark in a 16
  * column, the title in `text-title` `ink-bright` (two lines at most on a
  * phone, one from `md`), and under it the ID in mono and the status word,
  * 8 apart around a "·". A record with no title shows its ID once, in the
  * title's place. A delivery's follow-up that is a seed passes its page as
- * `to` and its lifecycle as `word`, with no status and no dot. A stacked row
+ * `to`, its lane's word as `word`, and its lane's `mark`, with no status. A stacked row
  * that sits in a list of mixed relations names its own as `relation`, last on
  * the ID line ("waits on it").
  */
@@ -513,6 +515,7 @@ export function RelationRow({
   margin = false,
   to,
   word,
+  mark,
   relation,
 }: {
   refNode: NodeRef;
@@ -521,8 +524,10 @@ export function RelationRow({
   margin?: boolean;
   to?: FeedLink;
   word?: string;
+  mark?: StateMarkValue;
   relation?: string;
 }) {
+  const shown = refNode.status === undefined ? mark : statusMark(refNode.status);
   const status = refNode.status === undefined ? word : STATUS_META[refNode.status].label;
   if (stacked || margin) {
     const titled = refNode.title !== undefined;
@@ -536,9 +541,9 @@ export function RelationRow({
           FEED_FOCUS_RING,
         )}
       >
-        {/* The 7 dot centred on the title's first line: 22 tall in a column, 20 in the margin. */}
-        <span aria-hidden className={cn('flex justify-center', margin ? 'pt-[6.5px]' : 'pt-2')}>
-          {refNode.status !== undefined && <StatusDot status={refNode.status} />}
+        {/* The 10 mark centred on the title's first line: 22 tall in a column, 20 in the margin. */}
+        <span aria-hidden className={cn('flex justify-center', margin ? 'pt-[5px]' : 'pt-1.5')}>
+          {shown !== undefined && <StateMark mark={shown} />}
         </span>
         <span className="min-w-0">
           <span

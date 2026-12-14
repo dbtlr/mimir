@@ -23,8 +23,8 @@ import { BannerFacts, BannerLabel, BannerText, StateBanner } from './patterns/st
 import { recordTrail } from './record-head';
 import { OpenEndedBadge, StaleBadge } from './signal-badges';
 import { Badge } from './ui/badge';
+import { StatusMark } from './ui/state-mark';
 import { StatusBadge } from './ui/status-badge';
-import { StatusDot } from './ui/status-dot';
 import { DetailsSection, RelationRow } from './work-page';
 
 /*
@@ -106,7 +106,7 @@ function AgentBanner({
   return (
     <StateBanner
       title="Agent at work"
-      dot={<StatusDot status="in_progress" />}
+      dot={<StatusMark status="in_progress" />}
       age={since === undefined ? undefined : ago(since)}
     >
       {note !== undefined && (
@@ -174,7 +174,7 @@ function ReviewBanner({
   return (
     <StateBanner
       title="Submitted for review"
-      dot={<StatusDot status="under_review" />}
+      dot={<StatusMark status="under_review" />}
       age={submitted === undefined ? undefined : ago(submitted.at)}
     >
       {summary !== undefined && (
@@ -198,8 +198,9 @@ function ReviewBanner({
 }
 
 /**
- * A hold: its name, its reason, and how long it has held. Blocked on you
- * takes the attention violet; a block on others, or a park, stays neutral.
+ * A hold: its mark, name, reason, and how long it has held. Blocked on you
+ * keeps Blocked's red diamond on the attention edge; a block on others, or a
+ * park, stays neutral.
  */
 function HoldBanner({ node, hold }: { node: EngineNode; hold: 'blocked' | 'parked' }) {
   const reason = node.holdReason?.trim() ?? '';
@@ -208,7 +209,8 @@ function HoldBanner({ node, hold }: { node: EngineNode; hold: 'blocked' | 'parke
   return (
     <StateBanner
       title={holdLabel(hold, node.blockOwner)}
-      {...(onYou ? { tone: 'attention' as const } : { dot: <StatusDot status={hold} /> })}
+      dot={<StatusMark status={hold} />}
+      tone={onYou ? 'attention' : 'neutral'}
       age={held === undefined ? undefined : ago(held.at)}
     >
       {reason !== '' && (

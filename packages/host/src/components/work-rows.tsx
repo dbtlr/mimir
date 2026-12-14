@@ -16,7 +16,7 @@ import { DecisionActions } from './decision-actions';
 import { GroomingBadge } from './grooming-chip';
 import { SizeBadge, StaleBadge } from './signal-badges';
 import { actionButtonVariants } from './ui/action-button';
-import { StatusDot } from './ui/status-dot';
+import { StatusMark } from './ui/state-mark';
 
 /*
  * Rows for what needs the operator and their in-place actions, shared by the
@@ -82,7 +82,7 @@ function TaskNeedsYouRow({
         to={nodeLink(row.task.id)}
         id={row.task.id}
         title={row.task.title}
-        leading={<StatusDot status={row.task.status} />}
+        leading={<StatusMark status={row.task.status} />}
         beforeTitle={
           <>
             <NeedsYouReason row={row} />

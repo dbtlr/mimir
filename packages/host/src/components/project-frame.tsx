@@ -92,7 +92,7 @@ export function projectTabs(
  */
 function HeadPending({ unreachable, view }: { unreachable: boolean; view: string | undefined }) {
   const notice = unreachable && (
-    <p className="text-xs text-status-blocked-foreground">
+    <p className="text-xs text-state-red">
       Unreachable, and nothing cached yet — is the Mimir host running?
     </p>
   );
