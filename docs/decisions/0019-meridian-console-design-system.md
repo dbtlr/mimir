@@ -35,7 +35,9 @@ absorbing it as an ever-growing list of refinements.
    - **Status (×9)** — dots, 2px card left-borders, bar segments, tinted
      chips. (For status, the MMR-718 refinement keeps the hue on dots,
      borders, and bars; a status word draws in `ink-bright`.) Status hues never
-     fill buttons; control hues never mark state.
+     fill buttons; control hues never mark state. (The MMR-940 refinement
+     replaces the per-status hues with six families whose marks differ by
+     shape.)
 
 2. **Attention is violet, deliberately not red.** The attention set leads with
    `under_review` — work asking for a verdict, not work that is broken. Review
@@ -170,6 +172,8 @@ absorbing it as an ever-growing list of refinements.
 - New surfaces (seeds, record health, archive) inherit the role system as a
   constraint: e.g. record-damage surfacing is amber ("the system is
   behaving"), never red, and never joins the violet needs-you set's hue.
+  (2026-12-14, MMR-940: record damage now takes the red outline diamond,
+  Warning, and still never joins the violet set.)
 
 ## Refinement (2026-10-10, MMR-445): inline code is coloured text; code blocks stay machine ground
 
@@ -208,6 +212,8 @@ ownership refinement), the set's `blocked` member narrows to blocks owned by
   until then any blocked leaf still reads `needs_unsticking`.
 
 ## Refinement (2026-10-12, MMR-466): grooming chips stay out of the attention hue
+
+> 2026-12-14, MMR-940 — Needs answers draws in ink with no mark; see that refinement.
 
 Grooming state (ADR 0033) is a pre-start judgment, not part of the needs-you
 set, so its chips never take the attention violet.
@@ -372,6 +378,8 @@ and the rejected red badge:
   MMR-723: the popover retires.)
 
 ## Refinement (2026-11-02, MMR-617): `under_review` takes chartreuse
+
+> 2026-12-14, MMR-940 — `under_review` takes the green ring with a centre, and a new focused test replaces `role-hues.test.ts`; see that refinement.
 
 The MMR-615 refinement left the `under_review` status hue on the attention
 violet. That broke §1's rule that roles never borrow each other's hues: a
@@ -4526,3 +4534,152 @@ the MMR-724 refinement's Sort.
 `packages/host/DESIGN.md`'s Chip row, Sheets scroll cue, Walkthrough,
 Needs you deck, Sidebar's Needs you, Preview panel, A form, and List page
 rows say the same.
+
+## Refinement (2026-12-14, MMR-940) — state marks: shape for where a state stands, hue for what it means
+
+Every state the console draws takes a state mark: a task's status, a
+seed's lane, a delivery's lifecycle and hold, a decision's and a question's
+outcome, and the error, warning, and success signals. A mark's shape says
+where the state stands, and its hue says what the state means and who holds
+the work. `packages/host/DESIGN.md`'s State marks section holds the grammar
+table that places every state, the marks' geometry, the tokens with their
+contrast, the pair check, and the steps for placing a new state.
+
+### The decision
+
+- **Shapes.** On the path, one circle fills as the work advances: a ring
+  is not started, a ring with a centre is lined up (to start, or for a
+  verdict), a half is moving, and a solid circle has arrived (settled, or
+  reached the operator). Off the path, two bars are held, a dash is
+  dropped, and a diamond is trouble: solid when the work stops, outline
+  when it only warns. Each shape means the same in every family.
+- **Six families, one meaning each.** Grey is not in play or set aside.
+  Blue is work ahead. Amber is work being done. Green is acceptance: lined
+  up for review, accepted and on its way, or accepted. Red is something
+  wrong. Violet, the `attention` token unchanged, is what waits on the
+  operator. Five tokens, `state-grey`, `state-blue`, `state-amber`,
+  `state-green`, and `state-red`, replace the eleven `status-*` tokens and
+  their `-foreground` pairs.
+- **Every state mark is 10px,** with 1.5px strokes. The attention pill's
+  6px dot is the one exception. A delivery's member bar is 10px tall and
+  draws each shape as its own pattern.
+- **Accent teal marks no state.** It stays with focus, selection, and
+  links (§1).
+- **Violet marks a state whose meaning is that it waits on the operator**:
+  Needs you, Ready to resolve, a pairing request, Provisional, Stopped, and
+  Left open. A lifecycle state keeps its lifecycle hue even when the record
+  asks for the operator: a Blocked task owned by `you` stays red, and the
+  Needs you list and the attention pill carry the ask. Under review is work
+  in flight (MMR-615 refinement), so it takes green, the ring with a centre.
+- **A chip that describes the record rather than where it stands takes no
+  mark and stays ink**: priority, grooming, and staleness. Frozen is a
+  status word with its ink snowflake.
+- **Red is the one state hue that draws text.** An error that is a state
+  takes the solid red diamond. Error text, an invalid field's edge, and a
+  destructive button's hairline and label (MMR-635 refinement) take
+  `state-red` without a mark. Success and warning words are ink, after the
+  solid green circle and the red outline diamond.
+- **One map from state to mark** feeds every place a state's hue draws:
+  status words, lane and lifecycle words, timeline, seed-history, and
+  journal dots, card borders, bar segments, and run strips. DESIGN.md
+  settles each of those places.
+
+### What it overturns
+
+- **§1's Status role and §3's count.** "Status (×9)" with one hue per
+  status, and the counts of ten (MMR-617 refinement) and eleven (MMR-675
+  refinement) hues, give way to six families shared by shape. ADR 0008's
+  task status vocabulary is unchanged at eleven words; the closed list of
+  marks is DESIGN.md's grammar table. §3's one mapping for dots, borders,
+  and bars holds, and is now the one map above.
+- **Record damage is red, not amber.** The Consequences line that
+  record-damage surfacing is amber, never red, is reversed: record health
+  and Doctor findings take the red outline diamond, Warning. They still
+  never join the violet needs-you set.
+- **Needs answers draws in ink** (MMR-466 refinement). It took the amber of
+  record damage; it now draws in `ink-bright` with no wash, as a chip that
+  describes the record.
+- **The untriaged seed lane leaves accent.** A seed To triage, and a seed's
+  move there in its history, took `accent` against §1's "never marks
+  state"; it is now the grey ring. Its other lanes follow the grammar:
+  Parked grey bars, Promoted the green half, Ready to resolve violet solid,
+  and a settled seed its outcome's mark, Resolved green solid or Rejected
+  the grey dash.
+- **`under_review` leaves chartreuse** (MMR-617 refinement) and `staged`
+  its separate green (MMR-675 refinement). Amber, then chartreuse, green,
+  and jade no longer read as the path to done; one green family does, by
+  shape: ring with a centre, half, solid.
+- **A delivery's lifecycle and hold take their own marks** (MMR-816
+  refinement). The lifecycle no longer borrows the dot of the nearest
+  status: Agreed is the blue ring, Running the amber half, Milestone the
+  green ring with a centre, Landed green solid, and Abandoned the grey dash.
+  Paused is grey bars and Stopped violet bars. The run strip's time bar
+  takes the family of the state the status line leads with, so it is grey
+  under Paused and violet under Stopped, where it took the parked hue under
+  either hold. A stopped delivery's card leads with the violet bars, where
+  the MMR-719 and MMR-721 refinements set an attention dot.
+- **Decision and question outcomes are marks, not hued words** (MMR-703
+  refinement and the MMR-958 refinement's outcome words). Confirmed and
+  Answered are green solid, Overturned and Dropped the grey dash,
+  Provisional violet solid, and Left open violet bars; every outcome word
+  is `ink-bright`.
+- **A blocked task's State banner** (MMR-728 refinement) takes Blocked's
+  red diamond for a block on `you`, where it took the attention dot. Its
+  card edge in `attention` at 35% stays and carries the ask.
+- **§7's amber-text rule loses its consumers.** No state draws amber text.
+- **The MMR-718 refinement's status word** keeps its rule with "dot" read
+  as "mark": only the mark carries the hue, at 10px where the dot was 7px.
+
+### Why
+
+The inventory taken for this refinement measured the set MMR-986 left
+behind. That refinement retinted the wells, the ink, and the accent, and
+left every status hue at its value for the old blue-black wells.
+
+- **Pairs had collapsed.** OKLab ΔE ×100 under normal vision: `done` and
+  the accent teal 8.4 in dark and 5.3 in light; `ready` and `queued` 5.2 in
+  dark; `under_review` and `staged` 5.3 in dark and 4.7 in light; `new` and
+  `ink-dim` 3.5 in light. Six meanings sat on one blue-grey axis between
+  hue 228 and 255.
+- **Marks failed 3:1.** On a card, dark `parked` measured 2.2:1 and
+  `abandoned` 1.6:1, and light `awaiting` 2.9:1 and `abandoned` 2.5:1. The
+  word carries no hue since the MMR-718 refinement, so the dot was the only
+  signal and it nearly vanished.
+- **Hues carried several meanings.** Amber marked in progress, warnings,
+  record damage, Needs answers, Overturned, and a running delivery. Red
+  marked both the `blocked` status and every error. Accent marked the
+  untriaged lane and a seed's new move.
+- **The new set holds.** Every mark keeps at least 3:1 on the card, the
+  page, a selected sidebar row, and a checked Filter pill in both themes;
+  the lowest is the dark grey on a checked pill, 3.08:1. Amber is the
+  lightest family and green the deepest, 0.22 apart in OKLCH lightness in
+  dark and 0.21 in light. Every pair of marks that share a shape and can
+  appear together stays at least 10 apart after each full-severity Machado
+  2009 simulation (protanopia, deuteranopia, tritanopia) in both themes;
+  the lowest is New and Ready at 10.4 under protanopia in light. Hue pairs
+  that merge never share a shape: red and green fall to 4.1 under
+  protanopia in light, and Blocked is a diamond while Done is a circle.
+
+### A test guards the rules
+
+A focused test replaces `role-hues.test.ts`, which held the old rules
+until the test-suite cut of 2026-12-11 removed it. It fails if a state
+mark uses the accent, if violet marks a state that does not wait on the
+operator, or if a surface maps a state to a mark outside the one map.
+
+Considered and rejected:
+
+- **Families with fills** (mock round 2, A): five families and three fills,
+  but amber and green merged under protanopia.
+- **One hue per state, rebuilt on the new wells** (B): nine solid dots
+  relied on hue alone, and several pairs merged under deuteranopia and
+  protanopia.
+- **Shape first** (C): seven shapes on four hues of a blue-orange axis held
+  under every simulation, but Done was blue.
+- **A's colours with C's shapes** (mock round 3, D): Under review as a
+  solid amber dot sat 1.5 from Done under protanopia, and amber and green
+  differed in lightness by 0.04 in dark and 0.02 in light.
+- **A crimson light red** (`#a31b41`): it moved red and green from 4.1 to
+  8.2 under protanopia, but dropped them from 9.9 to 7.1 under
+  deuteranopia and brought red 3.2 closer to violet. The diamond separates
+  Blocked from Done instead.
