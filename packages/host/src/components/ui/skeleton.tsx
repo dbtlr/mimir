@@ -13,7 +13,7 @@ import { cn } from '../../lib/cn';
  *   well-recessed is lighter than the page.
  * - `line` stands in for a line of text loading on a `well-850` card, panel, or
  *   drawer, where the card fill vanishes into the ground. It fills `ink-ghost`,
- *   2.46:1 on `well-850` in dark and 2.27:1 in light (Chromium, MMR-912): it
+ *   2.62:1 on `well-850` in dark and 2.37:1 in light. It
  *   reads as loading and stays quieter than text.
  */
 const SKELETON_CLASS = {

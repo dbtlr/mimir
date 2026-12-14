@@ -1502,7 +1502,7 @@ switcher's, recorded here too, has since closed.
 ## Refinement (2026-11-22, MMR-718): readable type, and the status word in bright ink
 
 Measured on a phone on 2026-11-18: meta lines and IDs at 11.5px and
-timestamps at 10.5px, all in `ink-faint`, which measures 3.4:1 on the dark
+timestamps at 10.5px, all in `ink-faint`, which measured 3.4:1 on the dark
 page (`well-900`) and 2.6:1 on the light one, below AA's 4.5:1. Row titles
 were 14px at regular weight, the same as body text, so a feed's titles did
 not lead. Status words carried their hue as text, so the grey statuses were
@@ -1821,7 +1821,7 @@ Open navigates to the record's page.
   `accent` wash mixed into `well-850`, lighter than a selected segment's
   `accent/12`, and its 1px edge turns `accent`, as a selected segment's ring
   is. The ring moves when the preview switches. The card's outline button
-  takes an `ink-dim` edge, since its `ink-faint` edge falls under 3:1 on the
+  takes an `ink-dim` edge, since its original `ink-faint` edge fell under 3:1 on the
   wash. (2026-12-03, MMR-873: the selected card keeps its wash and ring under
   the drawer's scrim, and the preview no longer switches.)
 - **On a phone the preview panel is a bottom sheet that fits its content.**
@@ -2421,7 +2421,7 @@ with MMR-814.
   remembered choice. A T3 state that cannot launch reads as one disabled row
   that says why.
 - **An outline button on the page surface takes an `ink-dim` edge.**
-  `ink-faint` measures 2.6:1 on `well-900` in light, under the 3:1 a
+  The original `ink-faint` measured 2.6:1 on `well-900` in light, under the 3:1 a
   control's edge needs, so More, _Send back…_, and every record page's phone chips
   draw their edge in `ink-dim` there. On a card or a sheet (`well-850`) an
   outline keeps `ink-faint`.
@@ -4455,3 +4455,22 @@ Space, Enter, double press and ID press on both sides of 1024;
 the reading column and long run values wrapping in it at 1024 and 1440 in
 both themes, the change at 1023 and 1024, and a real double press through
 the preview.
+
+## Refinement (2026-12-14, MMR-986) — Ink and water
+
+Meridian keeps the color roles in §1. The original blue-black wells give
+way to the deep indigo ink in the illustration. In light mode, white cards sit on warm paper.
+The water supplies the teal for focus, selection and links. The top bar
+and browser chrome share one ground per theme. The installed app starts
+with the dark bar and page colors until the console resolves its theme.
+
+The Home link pairs the cream book and eye tile with the Fraunces lettering
+from the Mimir banner. Both are fixed artwork. The tile's violet and gold
+carry no state, and the lettering takes the surrounding title ink. Only the
+mark uses these letterforms. The two UI typefaces in §6 and violet's
+attention role remain unchanged.
+
+The contrast table in the host design guidelines supersedes measurements
+of the previous palette. Page outlines, selected card buttons and sidebar
+controls keep their stronger edges even where the new field edge clears
+3:1. This preserves their emphasis across the page and its raised surfaces.

@@ -1,0 +1,1 @@
+- Give the console warm paper and deep indigo themes, teal links and a larger Home target with the Mimir wordmark.

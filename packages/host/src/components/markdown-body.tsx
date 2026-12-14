@@ -14,7 +14,7 @@ import { isPlainClick } from '../lib/plain-click';
  * Two code treatments, one rule (ADR 0019 §7 rule 4 and its MMR-445
  * refinement). Fenced blocks are machine ground: the dark well stays dark in
  * BOTH themes (the inversion marks the boundary between UI and record), so
- * their values are literal, not theme tokens. Inline code is not a readout: it
+ * they use the fixed machine tokens. Inline code is not a readout: it
  * is coloured monospace text in the dedicated `--color-code` token, so it
  * reads apart from links (accent) and from blocks.
  *
@@ -33,12 +33,12 @@ const INLINE_CODE_PROSE = cn(
  */
 const CODE_BLOCK_PROSE = cn(
   // The hairline keeps the well legible against the dark page.
-  'prose-pre:border prose-pre:border-line-bright prose-pre:bg-[#0B0F14] prose-pre:text-[#B9C4CD]',
+  'prose-pre:border prose-pre:border-line-bright prose-pre:bg-machine prose-pre:text-machine-ink',
   // Inside a block the code sits on the pre's own ground.
   // The block's code keeps the machine ink, never the inline colour.
-  '[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-[#B9C4CD] [&_pre_code]:text-xs',
-  '[--tw-prose-pre-code:#B9C4CD] [--tw-prose-invert-pre-code:#B9C4CD]',
-  '[--tw-prose-pre-bg:#0B0F14] [--tw-prose-invert-pre-bg:#0B0F14]',
+  '[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-machine-ink [&_pre_code]:text-xs',
+  '[--tw-prose-pre-code:var(--color-machine-ink)] [--tw-prose-invert-pre-code:var(--color-machine-ink)]',
+  '[--tw-prose-pre-bg:var(--color-machine)] [--tw-prose-invert-pre-bg:var(--color-machine)]',
 );
 
 /**
