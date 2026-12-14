@@ -1,7 +1,12 @@
 /**
- * The installed app's icons. The PNGs in public/icons are renders of the two
- * SVGs; `bun run icons` regenerates them after an SVG changes.
+ * The tab and header use the small drawing. The installer and notifications
+ * use the full app mark. Run `bun run icons` to refresh its PNG exports.
  */
+export const HEADER_MARK = '/icons/favicon-32.svg';
+export const FAVICONS = [
+  { href: '/icons/favicon-16.svg', sizes: '16x16' },
+  { href: HEADER_MARK, sizes: '32x32' },
+];
 
 /**
  * The iPhone Home Screen icon. iOS reads apple-touch-icon only as a PNG and

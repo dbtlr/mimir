@@ -223,6 +223,10 @@ All existing (`styles.css`), except `sheet-seam`, **adopted (MMR-720)**. Rules:
   replaced took a Select's value to about 2.4:1 on light (**adopted
   (MMR-777)**, `QUIET_DISABLED_FIELD_CLASS` in `input.tsx`). A checkbox,
   radio, or switch shows no value text and still fades.
+- **Brand mark** (**adopted (MMR-983)**, `brand-mark.tsx`). The top bar
+  pairs the 20px book and eye with the Mimir wordmark, 8px apart. The artwork
+  keeps its cream tile in both themes. On the light top bar a 1px inset
+  `line-bright` outline follows the tile’s 4px corners.
 - **Surfaces, from deepest to most raised**: `well-950` (top bar, input
   ground), `well-900` (page), `well-850` (card, panel, menu), `well-800`
   (nested block). Depth is tone, not shadow, in dark; light adds the

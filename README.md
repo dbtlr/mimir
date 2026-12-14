@@ -1,139 +1,138 @@
----
-description: Mimir work-state storage, installation, interfaces, and development entry points.
----
+# ![Mimir](docs/assets/mimir-banner.svg)
 
-# mimir
+Mimir is a project board for you and your coding agents. Plan a change with
+Claude Code, pick it up in Codex, and review the decisions from your phone.
+When the chat ends, the next session can look up what you tried and why.
 
-Mimir is a local-first source of truth for agent-driven work. It keeps projects,
-tasks, dependencies, decisions, and work products in one queryable system so an
-agent can act on current state and an operator can see what needs attention.
+## How a handoff works
 
-Work state lives in one local SQLite file by default, or in a shared
-PostgreSQL database for agents on several machines. Mimir derives queues, status rollups, blockers, and stale work when queried;
-there is no second cache of project status to keep in sync.
-
-![Mimir Home: the sidebar lists the projects, those that need you first; the page shows the Needs you cards, the work in flight, and what shipped this week](docs/assets/console-overview.png)
-
-## Why Mimir
-
-- **One work model.** The CLI, MCP server, `/trpc` Engine endpoint, and operator console
-  use the same domain logic.
-- **Agent-ready context.** Repository binding and `mimir overview` give an agent
-  the current direction, active work, ready queue, dependencies, and recent
-  sessions.
-- **Operator control.** The console spans projects, tasks, Artifacts, Seeds, and
-  record health. It supports daily authoring and lifecycle actions.
-- **Store ownership.** The CLI keeps a local SQLite file, or pairs with a host
-  that owns a SQLite or PostgreSQL store. Both keep work state in one SQL store
-  with transactional writes. `mimir store export` backs up a local store, and
-  `mimir-host store export` backs up the host's.
-- **Derived state.** Rank, dependencies, lifecycle, and holds determine what is
-  ready, awaiting, blocked, stale, or complete.
-
-## What it handles
-
-| Need | Mimir capability |
-| --- | --- |
-| Plan and run work | Project → initiative → phase → task hierarchy, ranked queues, dependencies, lifecycle, and holds |
-| Preserve outcomes | Frozen, tagged Artifacts linked to the work that produced them |
-| Keep temporary context | Resumable Scratchpads with a Journal and Agenda that freeze into Artifacts |
-| Groom new work | Seeds for ideas, bugs, features, and cross-project requests |
-| Resume agent sessions | Direction, execution handles, annotations, and session-summary Artifacts |
-| Operate the store | Record diagnostics, backup by export, and self-update |
-
-## Five-minute start
-
-Install the standalone binary:
+Imagine you’re working on Aurora, the iOS app in the
+[Mimir demo](https://dbtlr.com/projects/mimir/). Claude Code has reproduced
+a crash on launch. You open a fresh Codex session to write the fix.
 
 ```sh
-curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/dbtlr/mimir/main/install.sh | sh
+mimir overview -f records
+mimir get AUR-25 --col annotations
 ```
 
-The installer verifies the release, records the installation, and registers
-the MCP server with Claude Code and Codex, whichever are installed. See [Install location](docs/guides/install-location.md)
-for choosing a directory or version, the first-run binding, and upgrading an
-earlier installation. `mimir version`
-prints the installed version, and `mimir self-update` replaces the binary.
+The overview lists the crash under work in progress. One note on the task
+gives Codex the missing detail.
 
-The CLI keeps its board in SQLite: nothing to install or configure, and Mimir
-creates `store.sqlite` in its data directory on first use. To share a board
-across machines, run a [host](docs/guides/host.md) over SQLite or PostgreSQL and
-pair each CLI with it using `mimir pair`.
+> Reproduced locally by filling the simulator's disk to &lt;200MB free — matches the crash signature from Crashlytics.
 
-To move a Norn vault from an earlier release into SQLite, see
-[Moving from a Norn vault](docs/guides/store-transfer.md#moving-from-a-norn-vault).
+The task says to fall back to an in-memory cache if iOS can’t create the
+cache directory. Codex has a test case and the expected behavior without
+reading the previous conversation.
 
-Then create a project and bind a repository to it:
+### A decision you can revisit
+
+Suppose Codex proposes waiting until the next launch to retry the disk
+cache. That keeps the fix simple, but someone who frees up space would
+have to restart the app.
+
+If the choice can wait for review, Codex can record the options, explain
+its pick, and link the decision to two tasks, one for the fix and one for
+the tests. Work continues. If you overturn the decision and explain when
+to retry, **Mimir adds your answer to both tasks**. The next agent to open
+either one sees why the plan changed.
+
+When the answer has to come first, the agent can block the task and ask you.
+
+## From an idea to a pull request
+
+- **Plan the work.** Save an idea as a [Seed](docs/user/grooming-new-work.md).
+  Organize a project into initiatives, phases, and tasks. Set the order and
+  dependencies. `mimir next` shows what’s ready.
+- **Leave a trail.** Agents can record the branch and session on a task, add
+  notes as they go, and keep a working plan in a
+  [Scratchpad](docs/user/capturing-temporary-work.md). Freeze it as an
+  [Artifact](docs/user/preserving-work-products.md) to preserve that version.
+- **Ship several tasks together.** A delivery groups tasks from one phase
+  for a single pull request. Accepted work stays staged on the branch.
+  After the merge, `mimir land` marks all the staged tasks done together.
+
+## See what needs you
+
+<img src="docs/assets/console-handoff.png" width="358" alt="Mimir Home shows one Aurora decision across two tasks under Needs you and the crash fix in progress under Now.">
+
+In the [operator console](docs/user/using-the-console.md), **Needs you**
+collects questions, provisional decisions, and work waiting on you across
+projects. Install the console on your phone to get
+[notifications](docs/guides/host.md#turn-on-web-push-notifications)
+and answer questions away from your desk.
+
+With [Claude configured on the host](docs/guides/host.md#set-up-agent-runs),
+an agent can check a task against the code and flag missing details. Turn on
+the [daily brief](docs/guides/host.md#write-a-projects-daily-brief) for
+a project and you might learn that two features waiting in the backlog
+could share the same offline cache. Each observation cites its sources.
+With [T3 Code connected](docs/guides/host.md#connect-t3-code), you can
+edit a suggested prompt and start a thread from the brief.
+
+## Try a handoff
+
+The standalone CLI stores your board locally in SQLite. The
+[installer](docs/guides/install-location.md) registers Mimir’s MCP server
+with Claude Code and Codex when it finds them.
 
 ```sh
-mimir create project "Aurora" --key AUR --yes
-cd path/to/aurora
-mimir bind AUR
+curl --proto '=https' --tlsv1.2 -fsSL \
+  https://raw.githubusercontent.com/dbtlr/mimir/main/install.sh | sh
 mimir skills install
 ```
 
-From the bound repository, an agent can orient and begin the highest-ranked
-ready task without repeating the project key:
+In a fresh Git repository, create a small version of Aurora. This example
+assumes the project key `AUR` is available. It uses the IDs your board
+assigns.
 
 ```sh
-mimir overview
-mimir next
-initiative_id=$(mimir create initiative "Release 1.0" --parent AUR -f ids)
-task_id=$(mimir create task "Verify sign-in recovery" --parent "$initiative_id" --size s -f ids)
-mimir start "$task_id"
+mimir create project "Aurora" \
+  --key AUR --yes
+mimir bind AUR
+bugs=$(mimir create initiative \
+  "Bug fixes" --parent AUR -f ids)
+task=$(mimir create task \
+  "Fix crash on cold start" \
+  --parent "$bugs" -f ids)
+mimir start "$task"
+mimir annotate "$task" \
+  "iOS 17, less than 200 MB free."
 ```
 
-The operator console comes from the host container,
-`ghcr.io/dbtlr/mimir-host`. The [host guide](docs/guides/host.md) covers
-running it over SQLite or Postgres, reaching it from another device, and
-upgrading it. The `mimir` binary carries the CLI and the MCP server only.
+Open Claude Code or Codex in that repository and give it this prompt.
 
-## Learn Mimir
+```text
+Use Mimir to find the bug in progress.
+How would you reproduce it?
+Cite the note that helped you.
+Leave the code unchanged.
+```
 
-- [Start with an agent-driven repository](docs/user/getting-started.md)
-- [Plan and run work](docs/user/planning-and-running-work.md)
-- [Capture temporary work with Scratchpads](docs/user/capturing-temporary-work.md)
-- [Preserve work products as Artifacts](docs/user/preserving-work-products.md)
-- [Groom new work with Seeds](docs/user/grooming-new-work.md)
-- [Use the operator console](docs/user/using-the-console.md)
-- [Work with agents](docs/user/working-with-agents.md)
+Both agents can use the same board through the CLI or MCP. The bundled
+skill teaches them when to read a record and what to write back.
+[Set up a repository](docs/user/getting-started.md) or
+[follow a task through review](docs/user/working-with-agents.md).
 
-The [user guide](docs/user/README.md) collects these workflows. Host and installation
-operations live in [docs/guides](docs/guides/README.md). The maintained
-[schema](docs/schema-reference.md), [output contract](docs/output-contract-reference.md),
-and [ADRs](docs/decisions/README.md) cover engineering details.
+## Add the console or share a board across machines
 
-## Status
+The CLI and MCP server work on their own. For the console, run the
+[Mimir host](docs/guides/host.md) with SQLite or PostgreSQL. If you already
+have a local board, [move it to the host](docs/guides/move-to-a-host.md)
+before connecting each CLI with `mimir pair`.
 
-Mimir is pre-release (`0.x`) and built for a single operator. The CLI, MCP,
-`/trpc` Engine endpoint, and console cover read and write workflows. The console is an
-installable PWA with cached offline reads; writes require a live host and are
-not queued offline. Authentication and multi-operator collaboration are outside
-the current product.
+Mimir is in 0.x and built for one person. **The console has no sign-in.**
+Keep it on localhost or a single-user tailnet. The installed console can
+show cached pages offline. Writes need a connection.
 
 ## Develop
 
-Mimir uses Bun `1.4.5`:
+With Bun 1.4.5 installed, run the checks from the repository root.
 
 ```sh
 bun install
 bun run verify
 ```
 
-Use `bun run test:postgres` for the disposable Postgres server lane and
-`bun run test:sandbox` for the native installer lifecycle. To run the development
-host against Postgres, run `bun run sandbox create`. See the
-[sandbox guide](docs/guides/development-sandboxes.md).
-
-For documentation screenshots, `bun run fixtures:docs` generates a demo
-workspace that the development host serves.
-See [writing style](docs/writing-style.md#refresh-screenshots).
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the project structure and review
-process. The source tree also builds a TanStack Start host image for the local
-SQLite integration slice. Its current boundary is documented in
-[the project structure](CONTRIBUTING.md#project-shape).
-
-## License
-
-[MIT](LICENSE)
+[Contributing](CONTRIBUTING.md) · [Development sandboxes](docs/guides/development-sandboxes.md) ·
+[User guide](docs/user/README.md) · [Operations](docs/guides/README.md) ·
+[Architecture decisions](docs/decisions/README.md) · [MIT license](LICENSE)

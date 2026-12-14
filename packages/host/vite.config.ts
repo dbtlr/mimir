@@ -10,7 +10,7 @@ import { searchForWorkspaceRoot } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 import { buildPushWorker } from './scripts/push-worker.ts';
-import { APPLE_TOUCH_ICON, MANIFEST_ICONS } from './src/lib/app-icons.ts';
+import { APPLE_TOUCH_ICON, FAVICONS, MANIFEST_ICONS } from './src/lib/app-icons.ts';
 import { WELL_900, WELL_950 } from './src/lib/theme-colors.ts';
 
 const HOST_ROOT = fileURLToPath(new URL('.', import.meta.url));
@@ -30,9 +30,8 @@ let pushWorkerFile: string | undefined;
 // VitePWA is a plugin factory, despite its third-party name.
 // oxlint-disable-next-line new-cap
 const pwaPlugins = VitePWA({
-  // The manifest's icons are precached with it; the iPhone icon is linked from
-  // the document instead, so it is listed here.
-  includeAssets: [APPLE_TOUCH_ICON.href.slice(1)],
+  // The manifest covers installed apps. Cache the icons linked by the document too.
+  includeAssets: [APPLE_TOUCH_ICON, ...FAVICONS].map(({ href }) => href.slice(1)),
   injectRegister: null,
   integration: {
     beforeBuildServiceWorker(options) {

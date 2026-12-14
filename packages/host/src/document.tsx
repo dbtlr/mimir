@@ -1,7 +1,7 @@
 import { HeadContent, Scripts } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
-import { APPLE_TOUCH_ICON } from './lib/app-icons';
+import { APPLE_TOUCH_ICON, FAVICONS } from './lib/app-icons';
 import { WELL_950 } from './lib/theme-colors';
 
 import stylesheet from './styles.css?url';
@@ -26,7 +26,9 @@ export function Document({ children }: { children: ReactNode }) {
         />
         <meta name="theme-color" content={WELL_950.dark} />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <link rel="icon" type="image/svg+xml" href="/icons/mimir.svg" />
+        {FAVICONS.map(({ href, sizes }) => (
+          <link key={href} rel="icon" type="image/svg+xml" sizes={sizes} href={href} />
+        ))}
         <link rel="apple-touch-icon" sizes={APPLE_TOUCH_ICON.sizes} href={APPLE_TOUCH_ICON.href} />
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="stylesheet" href={stylesheet} />
