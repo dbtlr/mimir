@@ -4475,23 +4475,43 @@ of the previous palette. Page outlines, selected card buttons and sidebar
 controls keep their stronger edges even where the new field edge clears
 3:1. This preserves their emphasis across the page and its raised surfaces.
 
-## Refinement (2026-12-14, MMR-942 and MMR-944) — a project's bundle counts what it holds, and Sort keeps the queue order
+## Refinement (2026-12-14, MMR-919, MMR-938, MMR-942, MMR-943, and MMR-944) — chip marks, the scrolled header's hairline, a bundle's count, preview headings, and the queue order
 
-This refines the MMR-721 refinement's project bundle and the MMR-724
-refinement's Sort.
+This refines the MMR-620 refinement's stale chip, the MMR-875 refinement's
+Walkthrough scroll cue, the MMR-721 refinement's project bundle, the
+MMR-873 and MMR-914 refinements' rendering of a preview's description, and
+the MMR-724 refinement's Sort.
 
+- **Chips read in sentence case, with drawn marks.** The stale chip reads
+  "Stale" with a drawn clock icon, and Groomed keeps its check as a drawn
+  icon, both at 12px in the chip's ink. The `⧗` and `✓` text glyphs go:
+  the bundled faces lack them, so `⧗` drew as an empty box. The MMR-620
+  rule otherwise holds: a neutral chip, a mark plus the word, no hue.
+- **A scrolled header's hairline steps brighter.** Once a body has
+  scrolled, the pinned header's closing hairline steps from `line` to
+  `ink-ghost` in dark and `line-bright` in light, beside its shadow, as the
+  foot's already does. Every surface `useScrollCue` drives shows it, so a
+  Walkthrough screen with no reply bar shows the fixed top's cue alone, its
+  shadow and its stepped hairline.
 - **A project's bundle is titled by its count.** Its title reads "2 open
   decisions" ("1 open decision") in place of "Mimir decisions without a
   delivery". The status line already names the project, and the sidebar's
   Needs you slot cut the old title to "Decisions  Mimir decisions with…".
   The missing delivery moves to the detail, which leads with it: "No
-  delivery yet. Across 2 tasks." ("Across 1 task."), or "No delivery yet. No
-  tasks linked." when its decisions link no task that is not abandoned. The button, its
-  accessible name, the preview's reason, and the entries keep their words.
-  The title and detail are the card's own, so Home's deck, the Needs you
-  page, the Work tab, and the sidebar slot all show them. ADR 0013's MMR-804
-  refinement still holds: the slot shows the card's title after its lead
-  word.
+  delivery yet. Across 2 tasks." ("Across 1 task."), or "No delivery yet.
+  No tasks linked." when its decisions link no task that is not abandoned.
+  The button, its accessible name, the preview's reason, and the entries
+  keep their words. Home's deck, the Needs you page, and the Work tab show
+  the title and the detail. ADR 0013's MMR-804 refinement still holds: the
+  slot shows the card's lead word and title, never its detail.
+- **A preview's description headings take their prose's size.** In the
+  preview panel and the desktop Tasks and Seeds inspectors, a description
+  renders as the Work tab renders it except for its type after the first
+  paragraph: everything after that paragraph is 14 / 23 `ink`, and every
+  heading level there is 14 / 23, 600, `ink`, with 20 above. This holds
+  whether the rest is opened or the description shows whole, so no heading
+  reaches the 17 / 600 title. Record pages keep the Work tab's heading
+  ladder.
 - **Sort adds Up next, queue order.** The Tasks list's sorts are Up next,
   Recent, Priority, and Oldest. Up next lists ranked tasks by rank, the
   order the Up next section shows, then the tasks with no rank in Recent's
@@ -4500,7 +4520,9 @@ refinement's Sort.
   showed. The label is "Up next", not "Queue", which reads as the Queued
   status. Sort stays a Segmented Control in the Filter sheet, though "Up
   next" runs past a word; `packages/host/DESIGN.md` records it as a fit
-  exception under A form.
+  exception under A form. ADR 0013's MMR-944 refinement holds the URL
+  values.
 
-`packages/host/DESIGN.md`'s Needs you deck, Sidebar's Needs you, A form, and
-List page rows say the same.
+`packages/host/DESIGN.md`'s Chip row, Sheets scroll cue, Walkthrough,
+Needs you deck, Sidebar's Needs you, Preview panel, A form, and List page
+rows say the same.

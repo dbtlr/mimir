@@ -1863,3 +1863,23 @@ redirect between them only reloads the slashed address.
   ignores the slash, so a slashed canonical address renders without a
   redirect, and a slashed misspelling opened by address moves in one
   replace.
+
+## Refinement (2026-12-14, MMR-944): Sort keeps the queue order on Ready to start
+
+This refines the MMR-724 refinement's Filter sheet fields, which gave `sort`
+two values and one default for every view.
+
+- **`sort` takes `next`, `recent`, `priority`, or `oldest`.** `next` is
+  queue order: ranked tasks first by rank, the order the Up next section
+  shows, then the tasks with no rank in `recent`'s order. `recent` is newest
+  activity first.
+- **Each view has a default, and the default leaves `sort` out of the
+  URL.** Ready to start (`show=ready`) defaults to `next`, so Up next's See
+  all and Home's Ready to start door open in the order Up next showed; every
+  other view defaults to `recent`. A non-default choice writes `sort`, so
+  `show=ready&sort=recent` and `sort=next` on another view are both valid
+  addresses.
+- Finished work still folds by day and takes no sort.
+
+ADR 0019's MMR-944 refinement and `packages/host/DESIGN.md`'s List page row
+hold the labels and the control.
