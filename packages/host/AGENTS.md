@@ -29,9 +29,11 @@ color roles, spacing, control sizes, radii, and layout widths.
   - A Drawer is still moving after it opens, so tests and screenshots wait for
     it to rest (`atRest` in `e2e/helpers.ts`). A tap on one that is still
     moving lets it settle where it was heading.
-  - An overlay runs its `finalFocus` on every close, and a function that finds
-    nothing sends focus to the nearest control after the trigger, so the
-    overlay primitives keep focus the page has already moved out
+  - An overlay runs its `finalFocus` on a close that starts with focus inside
+    it. When the app closes it through `open`, it resolves `finalFocus` again
+    in a microtask after the page's focus effects, and a function that finds
+    nothing falls back to the trigger, else the nearest control after it, so
+    the overlay primitives keep focus the page has already moved out
     (`final-focus.ts`).
   - Drawer content keeps an inline `will-change: translate` at rest, which the
     preview drawer overrides (`drawer.tsx`).

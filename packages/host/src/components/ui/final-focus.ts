@@ -6,10 +6,12 @@ import type { Ref, RefCallback } from 'react';
  * A popup content's `finalFocus` and `ref`, where a `finalFocus` function that
  * finds nothing leaves focus where the page already moved it, outside the
  * popup, such as an outcome that takes focus as the confirm closes (MMR-585).
- * From 0.1.0-beta.18 UI SDK runs `finalFocus` on every close and takes
- * nothing to mean the nearest control after the trigger, which would take
- * focus back from that handoff. Focus still inside the popup gets UI SDK's own
- * fallback. Dialog, Alert Dialog, Drawer and Menu content share the type.
+ * UI SDK runs `finalFocus` on a close that starts with focus inside the popup.
+ * From 0.1.0-beta.25, when the app closes the popup through `open`, it resolves
+ * `finalFocus` again in a microtask, after the page's own focus effects have
+ * run, and a function that finds nothing then falls back to its chain (the
+ * trigger, else the nearest control after it), which would take focus back
+ * from that handoff. Focus still inside the popup gets UI SDK's own fallback. Dialog, Alert Dialog, Drawer and Menu content share the type.
  */
 export function useKeptHandoff(
   finalFocus: DialogFinalFocus | undefined,
