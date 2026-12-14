@@ -6,7 +6,15 @@ import { WELL_950 } from './lib/theme-colors';
 
 import stylesheet from './styles.css?url';
 
-const themeScript = `(function(){try{var s=localStorage.getItem('mimir-theme');document.documentElement.dataset.theme=s==='light'||s==='dark'?s:window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}catch(e){}})()`;
+// Run before the stylesheet or app bundle loads. Mirror resolve() and apply() in lib/theme.
+const themeScript = `(function(){
+  var pick;
+  try { pick = localStorage.getItem('mimir-theme') } catch {}
+  var theme = pick === 'light' || pick === 'dark' ? pick :
+    window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]').content = ${JSON.stringify(WELL_950)}[theme];
+})()`;
 
 /** Start prerenders only this data-free document in SPA mode. */
 export function Document({ children }: { children: ReactNode }) {

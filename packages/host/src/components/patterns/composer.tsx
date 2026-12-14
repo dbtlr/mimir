@@ -39,7 +39,7 @@ export type ComposerProps = {
  */
 const COMMIT_CLASS = `${QUIET_DISABLED} disabled:opacity-100 aria-disabled:opacity-100`;
 
-/** The box's edge on the page: ink-faint measures 2.6:1 on well-900 in light, so it steps up (DESIGN.md). */
+/** The box keeps the stronger page outline in light mode (DESIGN.md). */
 const BOX_EDGE_CLASS = 'light:border-ink-dim';
 
 /** Focus fell with the commit as it disabled, or stayed on it: the box takes it for the next note. */

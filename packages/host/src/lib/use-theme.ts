@@ -10,7 +10,7 @@ const serverChoice = (): ThemeChoice => 'system';
 
 /**
  * The live theme, the stored choice, and the ways to change them. Seeded from
- * {@link resolve} (which the inline `index.html` script already applied, so
+ * {@link resolve} (which the inline document script already applied, so
  * this matches the painted state). While no pick is stored the theme follows
  * OS changes; a pick is recorded by {@link setTheme}, and `system` clears it.
  *
@@ -26,9 +26,7 @@ export function useTheme(): {
   const theme = useSyncExternalStore(subscribeTheme, resolve, serverTheme);
   const choice = useSyncExternalStore(subscribeTheme, themeChoice, serverChoice);
 
-  // Keep the document (incl. <meta name=theme-color>) in sync. The inline
-  // index.html script set data-theme pre-paint but not the meta color, so the
-  // first mount reconciles it; later changes flow through here too.
+  // Keep the first paint in sync with later changes to the OS or saved theme.
   useEffect(() => {
     apply(theme);
   }, [theme]);

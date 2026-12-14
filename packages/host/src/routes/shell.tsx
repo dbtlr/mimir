@@ -136,10 +136,10 @@ function ShellContent() {
             {context !== undefined && !desktop && <ProjectDrawer context={context} />}
             <WayLink
               link={{ to: '/' }}
-              className="flex items-center gap-2 rounded font-mono text-[15px] font-bold max-md:ml-1 tracking-tight text-ink-bright focus-visible:outline-2 focus-visible:outline-accent"
+              className="flex min-h-11 items-center gap-2 rounded text-ink-bright focus-visible:outline-2 focus-visible:outline-accent max-md:ml-1 md:min-h-9"
             >
               <BrandMark />
-              Mimir
+              <span className="sr-only">Mimir</span>
             </WayLink>
             <div className="ml-auto flex items-center gap-1">
               {!sidebarShown && <TopBarJumpTo />}

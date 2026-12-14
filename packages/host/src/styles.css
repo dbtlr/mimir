@@ -64,38 +64,42 @@
   --text-tag: 0.75rem; /* 12px — tags */
   --text-micro: 0.75rem; /* 12px — the all-caps microlabel idiom */
 
+  /* Fenced code keeps the dark theme's ground and ink in both themes (ADR 0019). */
+  --color-machine: #10101d;
+  --color-machine-ink: #c9c6d8;
+
   /* the well — page/panel depths (flat; tone carries elevation) */
-  --color-well-950: #0b0f14; /* top bar, list spines */
-  --color-well-900: #0d1219; /* page */
-  --color-well-850: #111823; /* card, panel, menu */
-  --color-well-800: #141c28; /* nested block */
-  --color-well-recessed: #101620; /* done / demoted */
+  --color-well-950: var(--color-machine); /* top bar, list spines */
+  --color-well-900: #161625; /* page */
+  --color-well-850: #1f2033; /* card, panel, menu */
+  --color-well-800: #27283b; /* nested block */
+  --color-well-recessed: #1a1a2b; /* done / demoted */
 
   /* ink — text depths */
-  --color-ink-bright: #e6edf2; /* titles, card text */
-  --color-ink: #b9c4cd; /* body */
-  --color-ink-dim: #8fa0ae; /* secondary */
-  --color-ink-faint: #5b6b78; /* non-text only: edges, grips, separators (MMR-718) */
-  --color-ink-ghost: #4d5866; /* decoration only */
+  --color-ink-bright: #f4f1fb; /* titles, card text */
+  --color-ink: var(--color-machine-ink); /* body */
+  --color-ink-dim: #adaabe; /* secondary */
+  --color-ink-faint: #747288; /* non-text only: edges, grips, separators (MMR-718) */
+  --color-ink-ghost: #606077; /* decoration only */
   /* the top edge of a phone bottom sheet over the scrim, 3:1 or better against the
      rendered scrim (DESIGN.md, Sheet seam; MMR-720): ink-faint fell to 1.95:1 where
      the scrim lies over a solid action */
   --color-sheet-seam: var(--color-ink-dim);
 
   /* hairlines — structure carried by lines, not elevation */
-  --color-line: rgba(140, 190, 215, 0.1);
-  --color-line-bright: rgba(140, 190, 215, 0.18);
+  --color-line: rgba(180, 166, 238, 0.16);
+  --color-line-bright: rgba(180, 166, 238, 0.26);
 
   /* accent — selection, links, focus (washes only, never a solid fill) */
-  --color-accent: #4fc4d6;
-  --color-accent-foreground: #7fd4e2;
+  --color-accent: #59d4c4;
+  --color-accent-foreground: #79e3d2;
 
   /* inline code — the only non-semantic hue: it carries no status meaning, so
      it reads apart from links (accent) and code blocks (machine ground) */
   --color-code: #e59ac0;
 
   /* action — THE one solid button fill per surface */
-  --color-action: #4fc4d6;
+  --color-action: var(--color-accent);
   --color-action-foreground: #08222a;
 
   /* attention — the violet "needs you" hue (what waits on the operator: decisions, ready-to-resolve
@@ -133,15 +137,15 @@
   --color-status-abandoned: #3a4552;
   --color-status-abandoned-foreground: #3a4552;
 
-  /* light-mode elevation family — all derived from ink #17242F (never black),
+  /* light-mode elevation family — all derived from ink #222039 (never black),
      per the light-mode shadow conversion rules. Scoped to light via the `light:`
      variant on consumers; dark carries no drop shadows. */
-  --shadow-card: 0 1px 2px rgba(23, 36, 47, 0.05);
-  --shadow-menu: 0 8px 24px rgba(23, 36, 47, 0.12);
-  --shadow-overlay: 0 20px 48px rgba(23, 36, 47, 0.18);
+  --shadow-card: 0 1px 2px rgba(34, 32, 57, 0.05);
+  --shadow-menu: 0 8px 24px rgba(34, 32, 57, 0.12);
+  --shadow-overlay: 0 20px 48px rgba(34, 32, 57, 0.18);
   /* the desktop preview drawer's in light: cast left and short, as the MMR-720
      panel's was; the drawer may now cover the selected card (MMR-873) */
-  --shadow-panel: -4px 0 12px rgba(23, 36, 47, 0.12);
+  --shadow-panel: -4px 0 12px rgba(34, 32, 57, 0.12);
 
   --animate-pulse-dot: pulse-dot 2.2s ease-in-out infinite;
 
@@ -745,44 +749,43 @@ body {
 
 /*
  * Light theme (MMR-74). Dark is the default (the @theme :root values above);
- * the resolver sets `data-theme="light"` to swap in this palette. No component
- * touches color directly, so overriding the tokens re-themes everything. Values
- * marked DERIVED fill a Meridian spec gap and are flagged for the fidelity pass.
+ * the resolver sets `data-theme="light"` to swap in this palette. The machine
+ * readout keeps its dark ground and ink across both themes.
  */
 :root[data-theme='light'] {
   /* browser-drawn parts (pickers, scrollbars) draw light (MMR-948) */
   color-scheme: light;
 
   /* the well — page/panel depths (deepest → most raised) */
-  --color-well-950: #f6f9fb;
-  --color-well-900: #e9eff3; /* page */
+  --color-well-950: #fcfaf3;
+  --color-well-900: #f3f1ea; /* page */
   --color-well-850: #ffffff; /* card */
-  --color-well-800: #f4f7fa; /* derived — spec gap: nested block on white */
-  --color-well-recessed: #f2f6f9;
+  --color-well-800: #f8f6f0;
+  --color-well-recessed: #f6f4ed;
 
   /* ink — text depths (brightest → faintest) */
-  --color-ink-bright: #17242f;
-  --color-ink: #384956; /* derived — spec gap: body, between bright and dim */
-  --color-ink-dim: #5a6b77;
-  --color-ink-faint: #8496a3;
-  --color-ink-ghost: #9faeba; /* derived — spec gap */
+  --color-ink-bright: #222039;
+  --color-ink: #464354;
+  --color-ink-dim: #625f71;
+  --color-ink-faint: #878395;
+  --color-ink-ghost: #aba6b5;
   --color-sheet-seam: var(--color-ink);
 
   /* elevation (see --elevation-edge above). The toast's is the menu's drop plus a
      2px contact shadow: lighter than the overlay ramp, so a Notice over a card
      floats without washing the card out (MMR-743). */
-  --elevation-edge: 0 1px 0 rgba(20, 45, 65, 0.06), 0 4px 8px -2px rgba(23, 36, 47, 0.1);
-  --elevation-edge-up: 0 -1px 0 rgba(20, 45, 65, 0.06), 0 -4px 8px -2px rgba(23, 36, 47, 0.1);
-  --elevation-toast: 0 8px 24px rgba(23, 36, 47, 0.12), 0 2px 6px rgba(23, 36, 47, 0.1);
-  --elevation-sheet-up: 0 -12px 32px rgba(23, 36, 47, 0.14);
+  --elevation-edge: 0 1px 0 rgba(34, 32, 57, 0.06), 0 4px 8px -2px rgba(34, 32, 57, 0.1);
+  --elevation-edge-up: 0 -1px 0 rgba(34, 32, 57, 0.06), 0 -4px 8px -2px rgba(34, 32, 57, 0.1);
+  --elevation-toast: 0 8px 24px rgba(34, 32, 57, 0.12), 0 2px 6px rgba(34, 32, 57, 0.1);
+  --elevation-sheet-up: 0 -12px 32px rgba(34, 32, 57, 0.14);
 
   /* hairlines */
-  --color-line: rgba(20, 45, 65, 0.12);
-  --color-line-bright: rgba(20, 45, 65, 0.2); /* derived — spec gap */
+  --color-line: rgba(34, 32, 57, 0.145);
+  --color-line-bright: rgba(34, 32, 57, 0.2);
 
   /* accent */
-  --color-accent: #0e93a8;
-  --color-accent-foreground: #0b6472;
+  --color-accent: #108780;
+  --color-accent-foreground: #106b70;
 
   /* inline code — deepened for a light ground */
   --color-code: #a8326e;

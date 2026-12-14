@@ -24,7 +24,7 @@ export const DESTRUCTIVE_OUTLINE =
  * A disabled solid is a quiet button, not a faded one (DESIGN.md, Color roles):
  * well-800 with an ink-dim label (4.5:1 or better in both themes) and an inset
  * edge that keeps its shape on a well-850 footer, where the fill alone differs
- * by under 1.1:1. The outline variants are hairlines already: theirs keep their
+ * by about 1.1:1. The outline variants are hairlines already: theirs keep their
  * own edge faded to 40% (`DISABLED_OUTLINE_LABEL` with the variant's edge).
  * `aria-disabled` looks the same: a write that keeps focus while it cannot run.
  */
@@ -113,7 +113,7 @@ export const actionButtonVariants = cva(
           'inset-ring inset-ring-line-bright text-ink hover:bg-line/50 hover:text-ink-bright',
         /**
          * An outline on the page surface (well-900), as a record header's Send back…:
-         * ink-faint measures 2.6:1 there in light, so the edge is ink-dim (DESIGN.md).
+         * keep the stronger ink-dim edge on the page (DESIGN.md).
          */
         pageOutline: 'inset-ring inset-ring-ink-dim text-ink-bright hover:bg-line/50',
       },
