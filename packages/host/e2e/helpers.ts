@@ -26,13 +26,15 @@ export const boxOf = (target: Locator) =>
 /**
  * How far the content of `layer` runs past the viewport's sides, in px; 0 when
  * all of it fits. A sheet clips what overflows it, so its own box cannot say.
+ * A visually hidden part (`clip-path: inset(50%)`, as UI SDK's form inputs are
+ * since 0.1.0-beta.25, 1px past their block's start) shows nothing, so it is skipped.
  */
 export const pastTheSides = (layer: Locator) =>
   layer.evaluate((el) => {
     let past = 0;
     for (const part of el.querySelectorAll('*')) {
       const { left, right, width } = part.getBoundingClientRect();
-      if (width > 0) {
+      if (width > 0 && getComputedStyle(part).clipPath !== 'inset(50%)') {
         past = Math.max(past, -left, right - document.documentElement.clientWidth);
       }
     }
