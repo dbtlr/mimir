@@ -16,16 +16,17 @@ RUN bun build packages/host/src/admin/main.ts --target bun --outfile /app/script
 # names in its optionalDependencies, fetched from the npm registry
 # (https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk-linux-<arch>). The version is the
 # SDK's own pin in packages/host/package.json, and each checksum is the binary's SHA-256 from that
-# SDK version's manifest.json ("claudeCodeVersion": "2.1.318"); agent-executable.test.ts keeps
-# these pins equal to the installed SDK. Fetching runs natively, so only the checksum names the arch.
+# SDK version's manifest.json (Claude Code "version": "2.1.346"). An SDK update changes all three
+# together; a checksum that does not match the fetched binary fails the build. Fetching runs
+# natively, so only the checksum names the arch.
 FROM --platform=$BUILDPLATFORM oven/bun:1.4.5 AS claude-code
 ARG TARGETARCH
-ARG AGENT_SDK_VERSION=0.3.318
+ARG AGENT_SDK_VERSION=0.3.346
 WORKDIR /claude-code
 RUN set -eu; \
     case "$TARGETARCH" in \
-      amd64) platform=linux-x64; checksum=708c77b204db30086ff6f1ed34577bda03e1be74ced80557cbf7b54249ebf0bd ;; \
-      arm64) platform=linux-arm64; checksum=53a0d7e219d7b0804ecba5dbc002745e89f786cc946d2de85a6470d5b2d1fb06 ;; \
+      amd64) platform=linux-x64; checksum=b76dfbed1b73751a5485bb8d44ea15325854909ac82010a77143b6210c220d06 ;; \
+      arm64) platform=linux-arm64; checksum=da5e5a2b886c5d1322ceaeb7f187007f7fb43bed5420e570d8de7f136d2f9efb ;; \
       *) echo "no Claude Code executable for $TARGETARCH" >&2; exit 1 ;; \
     esac; \
     url="https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk-$platform/-/claude-agent-sdk-$platform-$AGENT_SDK_VERSION.tgz"; \

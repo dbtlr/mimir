@@ -25,7 +25,7 @@ const deny = (reason: string): Decision => ({ allow: false, reason });
 const allow = (reason: string): Decision => ({ allow: true, reason });
 
 /*
- * Each read tool's input keys, from the SDK 0.3.318 tool input types
+ * Each read tool's input keys, from the SDK 0.3.346 tool input types
  * (sdk-tools.d.ts: FileReadInput, GlobInput, GrepInput). A key outside its
  * list denies the call, so a field a later CLI adds cannot widen a read
  * before the gate knows it.
@@ -91,11 +91,12 @@ const CONTROL_CHARACTER = /\p{Cc}/u;
 
 /**
  * Why a path or pattern is not in the one spelling the tools act on, or
- * undefined when it is. Claude Code (2.1.318, its path expansion) trims a Glob
- * or Grep path and NFC-normalizes it after this hook decides, so the gate
- * would resolve `escape-dir ` (a real directory) while the tool searched the
- * symlink `escape-dir`. Read's file_path arrives already expanded. Requiring
- * the canonical spelling makes the gate and the tool name the same file.
+ * undefined when it is. Claude Code (2.1.318 and 2.1.346, its path expansion)
+ * trims a Glob or Grep path after this hook decides, so the gate would resolve
+ * `escape-dir ` (a real directory) while the tool searched the symlink
+ * `escape-dir`. Read's file_path arrives already expanded. NFC is required too,
+ * so every path has one spelling. Requiring the canonical spelling makes the
+ * gate and the tool name the same file.
  */
 function notCanonical(value: string): string | undefined {
   if (CONTROL_CHARACTER.test(value)) {
@@ -302,7 +303,7 @@ export function createAgentGate(options: AgentGateOptions): HookCallback {
 /**
  * The tool Claude Code gives a run that asks for structured output: the run
  * answers by calling it, and the CLI validates its input against the schema
- * before it ends the run (probed on Claude Code 2.1.318, MMR-865).
+ * before it ends the run (probed on Claude Code 2.1.346, MMR-962).
  */
 export const STRUCTURED_OUTPUT_TOOL = 'StructuredOutput';
 

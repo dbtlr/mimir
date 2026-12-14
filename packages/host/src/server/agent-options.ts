@@ -56,7 +56,7 @@ export function runEnvironment(token: string, runDirectory: string): Record<stri
   return {
     CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS: '1',
     CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
-    // Claude Code 2.1.318 runs an Agent call that omits run_in_background in
+    // Claude Code 2.1.346 runs an Agent call that omits run_in_background in
     // the background, whatever the agent definition says, and a background
     // reader can outlive the result message and its settlement. With
     // background tasks disabled the CLI offers no run_in_background, strips
@@ -86,7 +86,7 @@ export const READER_MAX_TURNS = 30;
 /** The reader: survey code with Read, Grep, and Glob, and nothing else. */
 const READER_DEFINITION: AgentDefinition = {
   // Not enough on its own: an Agent call that omits run_in_background still ran
-  // in the background on 2.1.318. CLAUDE_CODE_DISABLE_BACKGROUND_TASKS in
+  // in the background on 2.1.346. CLAUDE_CODE_DISABLE_BACKGROUND_TASKS in
   // runEnvironment is what keeps every reader in the foreground.
   background: false,
   description:
