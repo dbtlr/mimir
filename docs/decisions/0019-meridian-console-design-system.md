@@ -4652,7 +4652,8 @@ left every status hue at its value for the old blue-black wells.
 - **The new set holds.** Every mark keeps at least 3:1 on the card, the
   page, a selected sidebar row, and a checked Filter pill in both themes;
   the lowest is the dark grey on a checked pill, 3.08:1. Amber is the
-  lightest family and green the deepest, 0.22 apart in OKLCH lightness in
+  lightest family and green the deepest chromatic family, 0.22 apart in
+  OKLCH lightness in
   dark and 0.21 in light. Every pair of marks that share a shape and can
   appear together stays at least 10 apart after each full-severity Machado
   2009 simulation (protanopia, deuteranopia, tritanopia) in both themes;
