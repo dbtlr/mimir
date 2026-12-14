@@ -49,6 +49,20 @@ Verify user-facing behavior against its owning surface before publishing:
 Prefer workflow examples over exhaustive command listings. CLI help owns exact
 syntax; guides own intent, sequence, and the reason a workflow matters.
 
+## Mimir artwork
+
+The [dbtlr.com identity guide](https://github.com/dbtlr/dbtlr.com/blob/2bc11b34b4904a3460d1acb4aa4b898ce2e23f69/DESIGN.md)
+pairs the illustrated well with the eye above an open book. The README banner
+uses the shelf illustration and Fraunces lettering converted to paths.
+Keep local copies so a build needs no website assets.
+
+Use the two small drawings in `packages/host/public/icons` for browser tabs.
+The 32px drawing also supplies the console header and the root `favicon.svg`.
+The full app icon and its maskable version use scalable SVGs without fixed
+dimensions. For the maskable version, extend the cream background to every
+edge and keep the book and eye inside the central 80% diameter circle.
+After editing either app SVG, run `bun run --cwd packages/host icons`.
+
 ## Refresh screenshots
 
 Screenshots use a generated demo workspace, never a personal store. Generate
@@ -72,6 +86,12 @@ Capture a dark 1440 × 900 viewport after the page settles:
 | --- | --- |
 | `docs/assets/console-overview.png` | `/` |
 | `docs/assets/console-project.png` | `/p/AUR` |
+
+For the README detail (`docs/assets/console-handoff.png`), use a copy of
+the fixture. Clear the two demo blocks and link a provisional cache retry
+decision to the cold-start crash and a new test task. Capture Home at 358px
+wide and 2× resolution in dark mode. Crop from Needs you through the crash
+card in Now, with a 1px edge to separate the image from a dark page.
 
 Regenerate the fixture immediately before capture. Inspect both images at full
 size and at the width used by the rendered Markdown page.

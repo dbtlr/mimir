@@ -51,6 +51,8 @@ async function completeShell(): Promise<string> {
     'assets/font.woff2',
     'manifest.webmanifest',
     'icons/mimir.svg',
+    'icons/favicon-16.svg',
+    'icons/favicon-32.svg',
     'icons/mimir-maskable.svg',
     'icons/mimir-apple-touch.png',
     'icons/mimir-192.png',
@@ -140,10 +142,12 @@ test('accepts the complete final public shell and its emitted files', async () =
   const urls = await assertPrecache(root);
   expect(urls).toContain('_shell.html');
   expect(urls).toContain(IMPORTED);
-  expect(urls).toHaveLength(12);
+  expect(urls).toHaveLength(14);
 });
 
 test.each([
+  ['16px favicon', 'icons/favicon-16.svg'],
+  ['32px favicon', 'icons/favicon-32.svg'],
   ['iPhone Home Screen icon', 'icons/mimir-apple-touch.png'],
   ['192 PNG icon', 'icons/mimir-192.png'],
   ['512 PNG icon', 'icons/mimir-512.png'],

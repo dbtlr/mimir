@@ -10,7 +10,7 @@ For access from another device, `tailscale serve` keeps HTTPS and the
 installable PWA, and a
 [reverse proxy](../guides/host.md#use-a-reverse-proxy) does too.
 
-![A Mimir project page: the sidebar shows the project under Home with its initiatives; the page has Work, Tasks, Seeds, Artifacts, and Details tabs, opening on Needs you and Now](../assets/console-project.png)
+![Aurora’s Work page shows Needs you and Now beside the project views and initiatives in the desktop sidebar.](../assets/console-project.png)
 
 ## Review what needs you
 
@@ -21,6 +21,8 @@ week, for example "3 cards need you, holding 4 items. 9 tasks are running, and
 3 have shipped this week." When nothing needs you, runs, or shipped, it reads
 "A quiet week". Home has no rail: your projects are in the
 [sidebar](#find-your-way-with-the-sidebar).
+
+![Home shows tasks waiting on you, work in progress across projects, and what shipped this week.](../assets/console-overview.png)
 
 Below the sentence come up to four sections, in this order. A section with
 nothing to show is left out. When this browser can turn on
