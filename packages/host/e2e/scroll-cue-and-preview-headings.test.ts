@@ -193,7 +193,7 @@ test('the switcher’s rule shows only once its list scrolls, 8 below the search
   }
 });
 
-test('a preview keeps a heading-led lead paragraph at 16 / 25 and every code block at the Work tab’s 12 / 20', async ({
+test('a preview keeps a heading-led lead paragraph, and only a paragraph, at 16 / 25 and every code block at the Work tab’s 12 / 20', async ({
   page,
   pwaFixture: fixture,
 }) => {
@@ -211,6 +211,14 @@ test('a preview keeps a heading-led lead paragraph at 16 / 25 and every code blo
     title: 'Whole led by a heading',
     type: 'task',
   });
+  const listed = await fixture.create({
+    description: ['# Context', '- A first item.[^1]', '- A second item.', '[^1]: A footnote.'].join(
+      '\n\n',
+    ),
+    parent: work.id,
+    title: 'Whole led by a heading and a list',
+    type: 'task',
+  });
   const coded = await fixture.create({
     description: [
       'Opening paragraph.',
@@ -223,6 +231,7 @@ test('a preview keeps a heading-led lead paragraph at 16 / 25 and every code blo
     type: 'task',
   });
   await fixture.move('start', led.id);
+  await fixture.move('start', listed.id);
   await fixture.move('start', coded.id);
   await page.setViewportSize({ height: 900, width: 1440 });
   await page.goto(`${fixture.origin}/p/SCB/tasks`);
@@ -235,6 +244,19 @@ test('a preview keeps a heading-led lead paragraph at 16 / 25 and every code blo
   const second = ledPanel.locator('p', { hasText: 'A second paragraph after it.' });
   expect(await typeOf(first)).toStrictEqual({ lineHeight: '25px', size: '16px' });
   expect(await typeOf(second)).toStrictEqual({ lineHeight: '23px', size: '14px' });
+
+  // A lead is a paragraph: a list under a leading heading is the rest's 14 / 23.
+  await list
+    .getByRole('button', { exact: true, name: 'Whole led by a heading and a list' })
+    .click();
+  const listedPanel = list.getByRole('complementary', {
+    name: 'Whole led by a heading and a list',
+  });
+  await expect(listedPanel).toBeVisible();
+  const items = listedPanel.locator('li', { hasText: /item/ });
+  await expect(items).toHaveCount(2);
+  expect(await typeOf(items.nth(0))).toStrictEqual({ lineHeight: '23px', size: '14px' });
+  expect(await typeOf(items.nth(1))).toStrictEqual({ lineHeight: '23px', size: '14px' });
 
   // Every code block keeps the Work tab's 12 / 20, the first of the rest and any after it alike.
   await list.getByRole('button', { exact: true, name: 'Split with code blocks' }).click();

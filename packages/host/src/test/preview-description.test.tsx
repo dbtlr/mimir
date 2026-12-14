@@ -49,8 +49,8 @@ describe('a preview sets a description’s headings at the text they head', () =
     const article = screen.getByRole('article');
     expect(article).toHaveClass(
       ...FLAT_HEADINGS,
-      '[&>:not(:first-child,:is(h3,h4,h5,h6):first-child+*,pre)]:text-body',
-      '[&>:not(:first-child,:is(h3,h4,h5,h6):first-child+*,pre)]:text-ink',
+      '[&>:not(p:first-child,:is(h3,h4,h5,h6):first-child+p,pre)]:text-body',
+      '[&>:not(p:first-child,:is(h3,h4,h5,h6):first-child+p,pre)]:text-ink',
     );
     expect(article).not.toHaveClass(LADDER_STEP);
   });

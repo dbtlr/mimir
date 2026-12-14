@@ -148,3 +148,21 @@ test('the desktop Sort menu opens with the highlight on the checked sort, by poi
   await page.getByRole('button', { name: 'Sort: Up next' }).click();
   await expect(highlighted).toHaveText('Up next');
 });
+
+test('an arrow key pressed as the desktop Sort menu opens keeps its move, not the checked sort', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await rankedBoard(fixture, 'SRK');
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await page.goto(`${fixture.origin}/p/SRK/tasks?sort=priority`);
+  const menu = page.getByRole('menu', { name: 'Sort' });
+
+  await page.getByRole('button', { name: 'Sort: Priority' }).focus();
+  await page.keyboard.press('Enter');
+  // Inside the open transition, before the menu moves focus to the checked sort.
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(400);
+  await expect(menu.getByRole('menuitemradio', { name: 'Recent' })).toBeFocused();
+  await expect(menu.locator('[data-highlighted]')).toHaveText('Recent');
+});

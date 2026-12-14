@@ -173,10 +173,21 @@ export function ActionMenu({
         open={open}
         onOpenChange={(next) => setOpen(next)}
         onOpenChangeComplete={(opened) => {
-          if (opened && openOnChecked) {
+          const content = contentRef.current;
+          if (!opened || !openOnChecked || content === null) {
+            return;
+          }
+          // An arrow key pressed during the open transition has moved focus off the first row; keep it.
+          const at = document.activeElement;
+          const moved =
+            at !== null &&
+            content.contains(at) &&
+            at.matches('[role^="menuitem"]') &&
+            at !== content.querySelector('[role^="menuitem"]');
+          if (!moved) {
             // The menu has put its own opening highlight on the first row; focus moves it.
-            contentRef.current
-              ?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]')
+            content
+              .querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]')
               ?.focus();
           }
         }}

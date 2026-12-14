@@ -11,39 +11,65 @@ import type { MarkShape, StateMark as Mark } from '../../lib/state-marks';
  * beside it names the state.
  */
 
-/** Each shape on a 10 grid: strokes are 1.5 and sit inside the box. */
-const SHAPES: Record<MarkShape, ReactNode> = {
-  bars: (
-    <>
-      <rect width="3.4" height="10" rx="1" />
-      <rect x="6.6" width="3.4" height="10" rx="1" />
-    </>
-  ),
-  centre: (
-    <>
-      <circle cx="5" cy="5" r="4.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <circle data-part="centre" cx="5" cy="5" r="1.25" />
-    </>
-  ),
-  dash: <rect y="3.5" width="10" height="3" rx="1.5" />,
-  diamond: (
-    <path d="M4.646 .854Q5 .5 5.354 .854L9.146 4.646Q9.5 5 9.146 5.354L5.354 9.146Q5 9.5 4.646 9.146L.854 5.354Q.5 5 .854 4.646Z" />
-  ),
-  'diamond-outline': (
-    <path
-      fillRule="evenodd"
-      d="M4.646 .854Q5 .5 5.354 .854L9.146 4.646Q9.5 5 9.146 5.354L5.354 9.146Q5 9.5 4.646 9.146L.854 5.354Q.5 5 .854 4.646ZM5 2.621L2.621 5L5 7.379L7.379 5Z"
-    />
-  ),
-  half: (
-    <>
-      <circle cx="5" cy="5" r="4.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M5 0A5 5 0 0 0 5 10Z" />
-    </>
-  ),
-  ring: <circle cx="5" cy="5" r="4.25" fill="none" stroke="currentColor" strokeWidth="1.5" />,
-  solid: <circle cx="5" cy="5" r="5" />,
-};
+/**
+ * Each shape on a 10 grid: strokes are 1.5 and sit inside the box. A function,
+ * not a module-level table: JSX built at import runs before the bundled JSX
+ * runtime is initialized in the host's server build, which then fails to start.
+ */
+function shapePath(shape: MarkShape): ReactNode {
+  switch (shape) {
+    case 'bars': {
+      return (
+        <>
+          <rect width="3.4" height="10" rx="1" />
+          <rect x="6.6" width="3.4" height="10" rx="1" />
+        </>
+      );
+    }
+    case 'centre': {
+      return (
+        <>
+          <circle cx="5" cy="5" r="4.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <circle data-part="centre" cx="5" cy="5" r="1.25" />
+        </>
+      );
+    }
+    case 'dash': {
+      return <rect y="3.5" width="10" height="3" rx="1.5" />;
+    }
+    case 'diamond': {
+      return (
+        <path d="M4.646 .854Q5 .5 5.354 .854L9.146 4.646Q9.5 5 9.146 5.354L5.354 9.146Q5 9.5 4.646 9.146L.854 5.354Q.5 5 .854 4.646Z" />
+      );
+    }
+    case 'diamond-outline': {
+      return (
+        <path
+          fillRule="evenodd"
+          d="M4.646 .854Q5 .5 5.354 .854L9.146 4.646Q9.5 5 9.146 5.354L5.354 9.146Q5 9.5 4.646 9.146L.854 5.354Q.5 5 .854 4.646ZM5 2.621L2.621 5L5 7.379L7.379 5Z"
+        />
+      );
+    }
+    case 'half': {
+      return (
+        <>
+          <circle cx="5" cy="5" r="4.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M5 0A5 5 0 0 0 5 10Z" />
+        </>
+      );
+    }
+    case 'ring': {
+      return <circle cx="5" cy="5" r="4.25" fill="none" stroke="currentColor" strokeWidth="1.5" />;
+    }
+    case 'solid': {
+      return <circle cx="5" cy="5" r="5" />;
+    }
+    default: {
+      const unexpected: never = shape;
+      return unexpected;
+    }
+  }
+}
 
 /**
  * A state's 10 mark in its family's hue. The amber half pulses unless motion
@@ -74,7 +100,7 @@ export function StateMark({
       )}
       style={{ color: FAMILY_COLOR[mark.family] }}
     >
-      {SHAPES[mark.shape]}
+      {shapePath(mark.shape)}
     </svg>
   );
 }

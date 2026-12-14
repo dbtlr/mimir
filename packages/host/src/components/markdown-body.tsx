@@ -107,8 +107,8 @@ const PHONE_HEADING_STEPS = cn(
  * on the Work tab.
  */
 const PREVIEW_DESCRIPTION_PROSE = cn(
-  '[&>:not(:first-child,:is(h3,h4,h5,h6):first-child+*,pre)]:text-body',
-  '[&>:not(:first-child,:is(h3,h4,h5,h6):first-child+*,pre)]:text-ink',
+  '[&>:not(p:first-child,:is(h3,h4,h5,h6):first-child+p,pre)]:text-body',
+  '[&>:not(p:first-child,:is(h3,h4,h5,h6):first-child+p,pre)]:text-ink',
   '[&_:is(h3,h4,h5,h6)]:text-body [&_:is(h3,h4,h5,h6)]:font-semibold [&_:is(h3,h4,h5,h6)]:text-ink',
   '[&_:is(h3,h4,h5,h6)]:tracking-normal [&_:is(h3,h4,h5,h6)]:normal-case',
   '[&_:is(h3,h4,h5,h6)]:mt-5 [&_:is(h3,h4,h5,h6)]:mb-1 [&_:is(h3,h4,h5,h6)+*]:mt-0',
