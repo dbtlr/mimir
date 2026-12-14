@@ -4474,3 +4474,33 @@ The contrast table in the host design guidelines supersedes measurements
 of the previous palette. Page outlines, selected card buttons and sidebar
 controls keep their stronger edges even where the new field edge clears
 3:1. This preserves their emphasis across the page and its raised surfaces.
+
+## Refinement (2026-12-14, MMR-942 and MMR-944) — a project's bundle counts what it holds, and Sort keeps the queue order
+
+This refines the MMR-721 refinement's project bundle and the MMR-724
+refinement's Sort.
+
+- **A project's bundle is titled by its count.** Its title reads "2 open
+  decisions" ("1 open decision") in place of "Mimir decisions without a
+  delivery". The status line already names the project, and the sidebar's
+  Needs you slot cut the old title to "Decisions  Mimir decisions with…".
+  The missing delivery moves to the detail, which leads with it: "No
+  delivery yet. Across 2 tasks." ("Across 1 task."), or "No delivery yet. No
+  tasks linked." when its decisions link no task that is not abandoned. The button, its
+  accessible name, the preview's reason, and the entries keep their words.
+  The title and detail are the card's own, so Home's deck, the Needs you
+  page, the Work tab, and the sidebar slot all show them. ADR 0013's MMR-804
+  refinement still holds: the slot shows the card's title after its lead
+  word.
+- **Sort adds Up next, queue order.** The Tasks list's sorts are Up next,
+  Recent, Priority, and Oldest. Up next lists ranked tasks by rank, the
+  order the Up next section shows, then the tasks with no rank in Recent's
+  order. Ready to start opens on Up next and every other view on Recent, so
+  Up next's See all and Home's Ready to start door keep the order Up next
+  showed. The label is "Up next", not "Queue", which reads as the Queued
+  status. Sort stays a Segmented Control in the Filter sheet, though "Up
+  next" runs past a word; `packages/host/DESIGN.md` records it as a fit
+  exception under A form.
+
+`packages/host/DESIGN.md`'s Needs you deck, Sidebar's Needs you, A form, and
+List page rows say the same.
