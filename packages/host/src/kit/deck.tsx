@@ -62,6 +62,14 @@ function stopped(
   });
 }
 
+/** A bundle sample's detail: a project's names the missing delivery first (MMR-942). */
+function bundleDetail(set: string, tasks: number): string {
+  if (set.startsWith('project:')) {
+    return `No delivery yet. ${tasks === 0 ? 'No tasks linked.' : `Across ${String(tasks)} tasks.`}`;
+  }
+  return tasks === 0 ? 'No work is built on them yet.' : `Across ${String(tasks)} tasks.`;
+}
+
 function bundle(
   set: string,
   title: string,
@@ -70,9 +78,7 @@ function bundle(
   age: string,
 ): MakeSample {
   const name = set.slice(set.indexOf(':') + 1);
-  const detail = set.startsWith('project:')
-    ? `No delivery yet. ${tasks === 0 ? 'No tasks linked.' : `Across ${String(tasks)} tasks.`}`
-    : `Across ${String(tasks)} tasks.`;
+  const detail = bundleDetail(set, tasks);
   return (key = set) => ({
     card: {
       action: {
