@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { OfflineBanner } from '../components/offline-banner';
 import { ActionMenu } from '../components/patterns/action-menu';
 import { Composer } from '../components/patterns/composer';
 import { DestructiveConfirm } from '../components/patterns/destructive-confirm';
@@ -41,6 +42,9 @@ import {
 } from '../components/patterns/walkthrough';
 import { ActionButton } from '../components/ui/action-button';
 import { Sample, Section } from './section';
+
+/** The offline example's last sync, so the console's own banner reads "3m ago". */
+const THREE_MINUTES_AGO = Date.now() - 3 * 60_000;
 
 /** The input patterns built on the overlay primitives (ADR 0019, MMR-736). */
 export function PatternsKit() {
@@ -244,7 +248,7 @@ function NoticeSample() {
           >
             A new version is ready.
           </NoticeBanner>
-          <NoticeBanner tone="error">Offline — last synced 3m ago</NoticeBanner>
+          <OfflineBanner offline lastSync={THREE_MINUTES_AGO} />
         </div>
       </Sample>
     </>

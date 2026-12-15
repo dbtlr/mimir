@@ -1,5 +1,6 @@
 import { createLazyRoute } from '@tanstack/react-router';
 
+import { RECORD_TITLE_CLASS } from '../components/patterns/record-header';
 import { ActionButton } from '../components/ui/action-button';
 import { Badge } from '../components/ui/badge';
 import { Card, CardContent, CardHeader } from '../components/ui/card';
@@ -59,7 +60,8 @@ const HUES = [
 const TYPE_SCALE = [
   { cls: 'text-page', note: '28 · page title · 700', weight: 'font-bold' },
   { cls: 'text-header', note: '21 · section header · 700', weight: 'font-bold' },
-  { cls: 'text-dossier', note: '17 · record title · 600', weight: 'font-semibold' },
+  // The record page's own title class: 17 / 24 on a phone, 21 / 28 from 768, 700 at both.
+  { cls: RECORD_TITLE_CLASS, note: '17 / 24 on a phone · 21 / 28 from 768 · record title · 700' },
   { cls: 'text-title', note: '16 · feed title · 500', weight: 'font-medium' },
   { cls: 'text-body', note: '14 · body · 400' },
   { cls: 'text-meta', note: '13 · meta' },
@@ -114,7 +116,8 @@ export function KitPage() {
               <span
                 className={cn(
                   t.cls,
-                  'text-ink-bright',
+                  // A specimen keeps its word whole; its caption wraps beside it.
+                  'shrink-0 text-ink-bright',
                   'weight' in t && t.weight,
                   'mono' in t && t.mono && 'font-mono',
                 )}

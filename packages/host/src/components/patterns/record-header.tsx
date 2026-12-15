@@ -299,7 +299,7 @@ function useActionsBeside(
 }
 
 /** A record page's title: the record title, at its desktop size from 768. */
-const TITLE =
+export const RECORD_TITLE_CLASS =
   'min-w-0 text-dossier leading-6 font-bold tracking-[-0.01em] text-pretty wrap-anywhere text-ink-bright md:text-header md:leading-7';
 
 /**
@@ -310,7 +310,7 @@ const TITLE =
 export function ViewHeader({ title }: { title: string }) {
   return (
     <header>
-      <h1 className={TITLE}>{title}</h1>
+      <h1 className={RECORD_TITLE_CLASS}>{title}</h1>
     </header>
   );
 }
@@ -383,7 +383,7 @@ export function RecordHeader({
       )}
     >
       {steps.length > 0 && <RecordTrail steps={steps} />}
-      <h1 className={TITLE}>{view ?? title}</h1>
+      <h1 className={RECORD_TITLE_CLASS}>{view ?? title}</h1>
       {!viewed && (
         <FeedStatusLine
           className="col-span-full mt-2"
