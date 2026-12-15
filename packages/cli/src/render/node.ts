@@ -1,11 +1,17 @@
 /**
- * The styled node views, `table` (a set) and `records` (one record), ported
- * from the old CLI's renderer. Layout is evolvable and never parsed (ADR
- * 0009); the parity harness holds it to the old CLI's bytes, and any change is
- * an entry in the checked-in difference list.
+ * The styled node views, `table` (compact rows) and `records` (labeled
+ * fields). Their layout is presentation under ADR 0009.
  */
 import { HANDLE_FIELD_KEYS } from '@mimir/contract';
-import type { AnnotationView, NodeView, SetResult, StatusWord } from '@mimir/contract';
+import type {
+  AnnotationView,
+  DepsFacet,
+  ListFacetName,
+  NodeRef,
+  NodeView,
+  SetResult,
+  StatusWord,
+} from '@mimir/contract';
 import { formatInstant } from '@mimir/helpers';
 
 import { itemCounts, itemsExpanded } from './checklist';
@@ -43,27 +49,30 @@ const groomingCell = (n: NodeView): string =>
 
 /**
  * One line per task: id, status cell, priority, grooming, parent, title, aligned
- * over `items`, with the `--col lede` preview as a dim second line. The grooming
+ * over `items`, with the lede and compact facets on dim lines below. The grooming
  * column appears only when some row has a state to show. `items` is non-empty.
  * Every padded column is ASCII by construction (ids, since project keys are
  * `[A-Z]`, and fixed vocabulary), so it pads by length; the title comes last.
  */
-export function taskRows(items: readonly NodeView[], p: Presentation): string[] {
+export function taskRows(
+  items: readonly NodeView[],
+  p: Presentation,
+  columns: readonly ListFacetName[] = [],
+): string[] {
   const idW = Math.max(...items.map((n) => n.id.length));
   const stW = Math.max(...items.map((n) => n.status.length));
   const parentW = Math.max(...items.map((n) => (n.parent ?? '').length));
   const groomW = Math.max(...items.map((n) => groomingCell(n).length));
+  const projected = [...new Set(columns)];
   return items.map((n) => {
     const grooming = groomW === 0 ? '' : `${groomingCell(n).padEnd(groomW)}   `;
     const head = `${n.id.padEnd(idW)}   ${statusCell(n.status, stW, p.plain)}   ${(n.priority ?? '').padEnd(2)}   ${grooming}${(n.parent ?? '').padEnd(parentW)}   ${oneLine(n.title)}`;
-    // One line, whatever a parent's title holds: a newline or tab in it would
-    // start a stray row, as it would in the row's own title.
-    const tally = oneLine(
-      tallyPairs(n, p.plain)
-        .map(([label, value]) => `${label} ${value}`)
-        .join(' · '),
-    );
-    const under = [n.lede == null || n.lede === '' ? '' : n.lede, tally].filter((u) => u !== '');
+    const details = [
+      // A parent's title in `home` may span lines in records.
+      ...tallyPairs(n, p.plain).map(([label, value]) => `${label} ${oneLine(value)}`),
+      ...tableFacetPairs(n, projected).map(([label, value]) => `${label} ${value}`),
+    ].join(' · ');
+    const under = [n.lede ?? '', details].filter((u) => u !== '');
     return under.length === 0
       ? head
       : `${head}\n${under.map((u) => dimmed(`      ${u}`, p.plain)).join('\n')}`;
@@ -76,6 +85,7 @@ export function renderTable(
   p: Presentation,
   unit: string,
   emptyMessage?: string,
+  columns?: readonly ListFacetName[],
 ): string {
   const lines = [countLine(result.total, unit)];
   if (result.items.length === 0) {
@@ -84,7 +94,7 @@ export function renderTable(
     }
     return lines.join('\n');
   }
-  lines.push('', ...taskRows(result.items, p));
+  lines.push('', ...taskRows(result.items, p, columns));
   return lines.join('\n');
 }
 
@@ -125,6 +135,88 @@ export function formatDistribution(distribution: Readonly<Record<string, number>
 /** One spelling for a seed tally: `N open of M`. */
 function formatSeedCounts(counts: { open: number; total: number }): string {
   return `${String(counts.open)} open of ${String(counts.total)}`;
+}
+
+function dependencyPairs(deps: DepsFacet, refText: (ref: NodeRef) => string): [string, string][] {
+  const pairs: [string, string][] = [
+    ['depends on', deps.dependsOn.map(refText).join(', ')],
+    [
+      'awaiting on',
+      deps.awaitingOn
+        .map((ref) => (ref.via ? `${refText(ref)} (via ${ref.via})` : refText(ref)))
+        .join(', '),
+    ],
+    ['blocking', deps.blocking.map(refText).join(', ')],
+  ];
+  return pairs.filter(([, value]) => value !== '');
+}
+
+function activeVerdicts(verdicts: NonNullable<NodeView['verdicts']>): string {
+  return Object.entries(verdicts)
+    .filter(([, holds]) => holds)
+    .map(([verdict]) => verdict)
+    .join(', ');
+}
+
+const withStatus = (ref: NodeRef, text: string): string =>
+  ref.status ? `${text} (${ref.status})` : text;
+
+/** An empty value applies to this row. An absent value does not. */
+function compactPair(label: string, value: string | undefined): [string, string][] {
+  return value === undefined ? [] : [[label, value || '(none)']];
+}
+
+/** Quote tags when needed to preserve whitespace and distinguish the empty marker. */
+function tableTag(tag: string): string {
+  if (tag === '' || tag === '(none)' || /[\s",]/u.test(tag)) {
+    return JSON.stringify(tag)
+      .replaceAll('\u2028', String.raw`\u2028`)
+      .replaceAll('\u2029', String.raw`\u2029`);
+  }
+  return tag;
+}
+
+/** `row` marks facets that the table already shows when the Engine supplies them. */
+const TABLE_FACETS: Record<
+  ListFacetName,
+  'row' | 'records' | ((node: NodeView) => [string, string][])
+> = {
+  abandonReason: 'records',
+  annotations: 'records',
+  artifactCount: 'row',
+  artifacts: (node) => compactPair('artifacts', node.artifacts?.map((ref) => ref.id).join(', ')),
+  children: (node) =>
+    compactPair('children', node.children?.map((ref) => withStatus(ref, ref.id)).join(', ')),
+  deps: (node) => {
+    if (node.deps === undefined) {
+      return [];
+    }
+    const pairs = dependencyPairs(node.deps, (ref) => ref.id);
+    return pairs.length === 0 ? compactPair('deps', '') : pairs;
+  },
+  description: 'records',
+  distribution: (node) =>
+    compactPair('distribution', node.distribution && formatDistribution(node.distribution)),
+  history: 'records',
+  home: 'row',
+  lastRun: 'records',
+  leafCounts: 'row',
+  lede: 'row',
+  next: 'records',
+  seedCounts: 'row',
+  tags: (node) => compactPair('tags', node.tags?.map(({ tag }) => tableTag(tag)).join(', ')),
+  verdicts: (node) => compactPair('verdicts', node.verdicts && activeVerdicts(node.verdicts)),
+};
+
+export const tableColumnNeedsRecords = (column: ListFacetName): boolean =>
+  TABLE_FACETS[column] === 'records';
+
+/** One compact summary of each requested facet that applies to this row. */
+function tableFacetPairs(node: NodeView, columns: readonly ListFacetName[]): [string, string][] {
+  return columns.flatMap((column) => {
+    const render = TABLE_FACETS[column];
+    return typeof render === 'function' ? render(node) : [];
+  });
 }
 
 /**
@@ -270,24 +362,11 @@ function facetPairs(
   expandItems: boolean,
 ): [string, string][] {
   const pairs: [string, string][] = [];
-  const deps = node.deps;
-  if (deps !== undefined && deps.dependsOn.length > 0) {
-    pairs.push(['depends on', deps.dependsOn.map(refLine).join(', ')]);
-  }
-  if (deps !== undefined && deps.awaitingOn.length > 0) {
-    pairs.push([
-      'awaiting on',
-      deps.awaitingOn.map((r) => (r.via ? `${refLine(r)} (via ${r.via})` : refLine(r))).join(', '),
-    ]);
-  }
-  if (deps !== undefined && deps.blocking.length > 0) {
-    pairs.push(['blocking', deps.blocking.map(refLine).join(', ')]);
+  if (node.deps !== undefined) {
+    pairs.push(...dependencyPairs(node.deps, refLine));
   }
   if (node.children !== undefined && node.children.length > 0) {
-    pairs.push([
-      'children',
-      node.children.map((r) => (r.status ? `${refLine(r)} (${r.status})` : refLine(r))).join(', '),
-    ]);
+    pairs.push(['children', node.children.map((ref) => withStatus(ref, refLine(ref))).join(', ')]);
   }
   if (node.distribution !== undefined && Object.keys(node.distribution).length > 0) {
     pairs.push(['distribution', formatDistribution(node.distribution)]);
@@ -329,11 +408,7 @@ function facetPairs(
     ]);
   }
   if (node.verdicts !== undefined) {
-    const holding = Object.entries(node.verdicts)
-      .filter(([, holds]) => holds)
-      .map(([verdict]) => verdict)
-      .join(', ');
-    pairs.push(['verdicts', holding === '' ? '(none)' : holding]);
+    pairs.push(['verdicts', activeVerdicts(node.verdicts) || '(none)']);
   }
   return pairs;
 }

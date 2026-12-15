@@ -62,6 +62,11 @@ export type ColumnVerb = 'next' | 'list' | 'get';
 /** The facets `verb` accepts at `--col`: `list` adds the list-only ones (MMR-849). */
 export type ColumnFacet<V extends ColumnVerb> = V extends 'list' ? ListFacetName : FacetName;
 
+/** The tokens in a repeated or comma-separated `--col`. */
+export function splitColumns(cols: readonly string[]): string[] {
+  return cols.flatMap((arg) => arg.split(',').map((col) => col.trim()));
+}
+
 /**
  * The `--col` facets, comma-separated or repeated. `content` is the artifact
  * body and a node simply has none; `lede` is a list column, refused on `get`;
@@ -76,8 +81,7 @@ export function parseFacets(cols: readonly string[], verb: ColumnVerb): ListFace
   const accepted: readonly ListFacetName[] = verb === 'list' ? LIST_FACET_NAMES : FACET_NAMES;
   const offered = [...accepted, 'content'].join(', ');
   const facets: ListFacetName[] = [];
-  for (const raw of cols.flatMap((c) => c.split(','))) {
-    const col = raw.trim();
+  for (const col of splitColumns(cols)) {
     if (col === '' || col === 'content') {
       continue;
     }

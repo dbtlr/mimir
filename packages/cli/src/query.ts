@@ -206,7 +206,16 @@ export async function readNodeSet<V extends 'next' | 'list'>(
   if (result.warnings !== undefined && result.warnings.length > 0) {
     await printWarnings(result.warnings, Reflect.get(options, 'format'), presentation.plain, out);
   }
-  await out.results(nodeSetValue(ports, result, presentation, 'task', empty(project)));
+  await out.results(
+    nodeSetValue(
+      ports,
+      result,
+      presentation,
+      'task',
+      empty(project),
+      verb === 'list' ? query.facets : undefined,
+    ),
+  );
 }
 
 /**

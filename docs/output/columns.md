@@ -24,7 +24,6 @@ Loom refuses `--fields` on them with exit 2. The MCP tools do not take it.
 | `title`                                      | all   |                                                                                                                                                             |
 | `status` | all | Derived status word (ADR 0008) |
 | `parent`                                     | all   | parent's `id`, or null                                                                                                                                      |
-| `description`                                | all   |                                                                                                                                                             |
 | `priority`                                   | task  | `p0`–`p3` or null (signal, ADR 0007)                                                                                                                        |
 | `size`                                       | task  | `small` \| `medium` \| `large` or null                                                                                                                      |
 | `lifecycle`                                  | task  | raw axis — `todo` \| `queued` \| `in_progress` \| `under_review` \| `staged` \| `done` \| `abandoned`                                                                                    |
@@ -54,12 +53,16 @@ integer is never returned.
 ### Additional columns
 
 - `deps` includes dependencies, unmet prerequisites, and work waiting on this node.
+- `description` reads the full description. `next` reads the direction
+  narrative for a project, initiative, or phase.
 - `annotations` contains chronological notes with `content` and `created_at`
   in JSON and JSONL. `get` includes them by default in structured output.
-  The records view shows a count until `--col annotations` expands it.
-  On `list` and `next`, request the column explicitly.
+  Records show the count, and `get --col annotations` expands the notes
+  in that format. On `list` and `next`, request the column explicitly.
 - `artifacts` lists linked documents with ID, title, tags, and creation time.
-  Use `get KEY-aN --col content` for the frozen body.
+  Use `get KEY-aN --col content -f records` for the frozen body.
+  Artifact tables include tags. Requesting `content` or a node-only column
+  such as `history` in an artifact table exits 2 and prints no rows.
 - `tags` lists tags. `children` lists child IDs and statuses. `distribution`
   gives counts by status for a container’s children.
 - `verdicts` returns `stale`, `blocking`, and `orphaned` as booleans.
@@ -96,7 +99,35 @@ to the row adds nothing. Tables print these values beneath the row.
   is null.
 
 Other rows omit these keys. The records view prints only non-null values.
-Tables omit both fields.
+
+### Node table columns
+
+For `get` and `list`, request compact columns beneath the row with
+`--col`. The default format for `list` is `table`, and `get` uses it
+when requested with `-f table`.
+
+| Column | Table value |
+| --- | --- |
+| `deps` | IDs under `depends on`, `awaiting on`, and `blocking`. Inherited prerequisites show their source as `via ID`. |
+| `tags` | Tag names. Names with whitespace appear in quotes. |
+| `children` | Child IDs and their status words. |
+| `artifacts` | Linked Artifact IDs. |
+| `distribution` | Direct-child counts by status. |
+| `verdicts` | The verdicts that hold. |
+| `lede`, `home`, `leafCounts`, `artifactCount`, `seedCounts` | The previews, locations, and totals described above. |
+
+Empty collections display `(none)`. Columns that do not apply to a row
+are omitted.
+
+Use `-f records` for `annotations`, `description`, `history`, `lastRun`,
+and `next`, as well as `items` on `get` and `abandonReason` on `list`.
+A node table request for any of these columns exits 2, names the columns
+that require records, and prints no rows.
+
+```sh
+mimir get AUR-8 -f table --col deps,tags
+mimir list -s AUR -f records --col tags,history
+```
 
 ## Formats
 
