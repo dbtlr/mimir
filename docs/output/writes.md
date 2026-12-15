@@ -80,6 +80,8 @@ the affected task IDs.
 a node. Every linked node must belong to that project. A file supplies
 the default title. Use `--title` for inline content or stdin.
 `tag` and `untag` take a comma-separated ID list and one or more tags.
+`tag` stores each tag without outer whitespace and refuses an empty
+tag. `untag` matches a tag by its exact spelling.
 Projects, nodes, and Artifacts can carry tags. Removing a tag leaves no
 transition history.
 

@@ -390,6 +390,21 @@ const invalidCases: InvalidCase[] = [
     name: 'artifact tag holding a comma',
   },
   {
+    change: (d) => ({ ...d, tags: [{ entity_id: 'MMR-3', entity_type: 'node', tag: ' ' }] }),
+    field: "tag on MMR-3: a tag can't be empty or only whitespace",
+    name: 'node tag of only whitespace',
+  },
+  {
+    change: (d) => ({ ...d, tags: [{ entity_id: 'MMR', entity_type: 'project', tag: '' }] }),
+    field: "tag on MMR: a tag can't be empty or only whitespace",
+    name: 'empty project tag',
+  },
+  {
+    change: (d) => ({ ...d, artifacts: patchFirst(d.artifacts, { tags: ['\t\n'] }) }),
+    field: "artifact MMR-a1 tag: a tag can't be empty or only whitespace",
+    name: 'artifact tag of only whitespace',
+  },
+  {
     change: (d) => ({ ...d, bodySections: patchFirst(d.bodySections, { stem: 'MMR-999' }) }),
     field: 'bodySections.stem',
     name: 'missing body owner',
@@ -645,3 +660,22 @@ function patchFirst(rows: readonly object[], patch: Record<string, unknown>): un
   }
   return rows.map((row, index) => (index === 0 ? { ...row, ...patch } : row));
 }
+
+test('a padded tag reads as the tag a write stores, kept once per record (MMR-995)', () => {
+  const input = structuredClone(exported);
+  const [artifact] = input.artifacts;
+  if (artifact === undefined) {
+    throw new Error('the fixture must export at least one artifact');
+  }
+  const parsed = parseTransferDocument({
+    ...input,
+    artifacts: patchFirst(input.artifacts, { tags: [' zeta', ...artifact.tags, ' spec '] }),
+    tags: [
+      { entity_id: 'MMR', entity_type: 'project', tag: ' core ' },
+      { entity_id: 'MMR', entity_type: 'project', tag: 'core' },
+      { entity_id: 'MMR', entity_type: 'project', tag: ' two words' },
+    ],
+  });
+  expect(parsed.tags.map((row) => row.tag)).toEqual(['core', 'two words']);
+  expect(parsed.artifacts[0]?.tags).toEqual(['Draft', 'api', 'spec', 'zeta']);
+});
