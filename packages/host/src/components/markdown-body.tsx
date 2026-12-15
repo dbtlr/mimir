@@ -10,6 +10,7 @@ import { isExternalHref } from '../lib/links';
 import { clampFit } from '../lib/markdown-clamp';
 import type { ClampBox } from '../lib/markdown-clamp';
 import { isPlainClick } from '../lib/plain-click';
+import { STANDALONE_LINK_CLASS, rehypeStandaloneLinks } from '../lib/standalone-link';
 
 /**
  * Two code treatments, one rule (ADR 0019 §7 rule 4 and its MMR-445
@@ -291,19 +292,22 @@ function followInPage(event: MouseEvent<HTMLAnchorElement>): void {
  * A link: an external http(s) one opens in a new tab so reading a record never
  * navigates away from the console; an in-document one scrolls to its target
  * in place (`followInPage`); relative and other-scheme links keep the
- * browser's default.
+ * browser's default. A standalone one (`rehypeStandaloneLinks`) takes a
+ * phone's 44 target.
  */
 function MarkdownLink({
   node: _node,
   children,
+  className,
   href,
   onClick,
   ...props
-}: ComponentProps<'a'> & { node?: unknown }) {
+}: ComponentProps<'a'> & { node?: unknown; 'data-standalone'?: boolean }) {
   const external = isExternalHref(href);
   return (
     <a
       {...props}
+      className={cn(className, props['data-standalone'] === true && STANDALONE_LINK_CLASS)}
       href={href}
       target={external ? '_blank' : props.target}
       rel={external ? 'noopener noreferrer' : props.rel}
@@ -338,6 +342,9 @@ const PREVIEW_COMPONENTS = {
   img: (props: ComponentProps<'img'>) => <ImageLink {...props} tabIndex={-1} />,
   table: ClippedTable,
 };
+
+/** Rehype passes over every body: standalone links take a phone's 44 target. */
+const REHYPE_PLUGINS = [rehypeStandaloneLinks];
 
 /** How a fenced block meets a line too wide for it: the body scrolls it, the preview clips it. */
 const BODY_CODE_PROSE = 'prose-pre:overflow-x-auto';
@@ -421,21 +428,33 @@ function lineBottoms(el: HTMLElement, lineHeight: number): number[] | undefined 
   }
   const walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   const boxes: { top: number; bottom: number }[] = [];
+  // Each standalone link's lowest text box, which its padded target extends.
+  const lastOfLink = new Map<Element, { top: number; bottom: number }>();
   for (let text = walker.nextNode(); text !== null; text = walker.nextNode()) {
     // The whitespace between blocks lays out as no line, but still reports a box.
     if (text.textContent?.trim() === '') {
       continue;
     }
+    const link = text.parentElement?.closest('a[data-standalone]') ?? null;
     range.selectNodeContents(text);
     for (const rect of range.getClientRects()) {
       if (rect.height > 0 && rect.width > 0) {
         // A text box is its glyphs' height; the line box adds half the leading below.
-        boxes.push({
+        const box = {
           bottom: rect.bottom + Math.max(0, lineHeight - rect.height) / 2,
           top: rect.top,
-        });
+        };
+        boxes.push(box);
+        const last = link === null ? undefined : lastOfLink.get(link);
+        if (link !== null && (last === undefined || box.bottom >= last.bottom)) {
+          lastOfLink.set(link, box);
+        }
       }
     }
+  }
+  // A phone pads a standalone link to its 44 target, so its last line ends at the link's bottom.
+  for (const [link, box] of lastOfLink) {
+    box.bottom = Math.max(box.bottom, link.getBoundingClientRect().bottom);
   }
   boxes.sort((a, b) => a.top - b.top);
   // A box that starts above the current line's bottom shares its line (a code span, a link).
@@ -602,6 +621,7 @@ export function MarkdownBody({
         <ReactMarkdown
           remarkPlugins={breaks ? [remarkGfm, remarkBreaks] : [remarkGfm]}
           remarkRehypeOptions={REHYPE_OPTIONS}
+          rehypePlugins={REHYPE_PLUGINS}
           components={images ? DOCUMENT_COMPONENTS : bodyComponents}
         >
           {children}

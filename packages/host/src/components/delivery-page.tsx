@@ -98,7 +98,7 @@ function HoldBanner({ delivery: d }: { delivery: EngineDelivery }) {
       {reason !== '' && (
         <BannerText>
           <p className="wrap-anywhere">
-            <LinkifiedText>{reason}</LinkifiedText>
+            <LinkifiedText block>{reason}</LinkifiedText>
           </p>
         </BannerText>
       )}

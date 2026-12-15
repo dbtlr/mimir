@@ -276,6 +276,11 @@ export class PwaFixture {
     await this.engine()[verb]({ id });
   }
 
+  /** Add a note to a record, so its preview leads with that note. */
+  async annotate(id: string, content: string): Promise<void> {
+    await this.engine().annotate({ content, id });
+  }
+
   /** Block a task on you, so it needs you and shows on the Needs you list. */
   async blockOnYou(id: string, reason: string): Promise<void> {
     await this.engine().block({ id, on: 'you', reason });

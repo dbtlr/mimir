@@ -281,7 +281,7 @@ function FocusCard({
       {holdReason !== undefined && holdReason !== '' && (
         <Context label="Waiting on">
           <span className="whitespace-pre-line text-ink">
-            <LinkifiedText>{holdReason}</LinkifiedText>
+            <LinkifiedText block>{holdReason}</LinkifiedText>
           </span>
         </Context>
       )}
