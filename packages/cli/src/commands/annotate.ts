@@ -26,7 +26,7 @@ export function annotateCommand(ports: Ports) {
             note: 'note on a task',
           },
           {
-            command: 'echo "long note" | mimir annotate MMR-16',
+            command: 'annotate MMR-16 < note.txt',
             note: 'the note from stdin',
           },
         ],

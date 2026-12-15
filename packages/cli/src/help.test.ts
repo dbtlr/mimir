@@ -32,6 +32,15 @@ test('subcommand --help and compact -h render usage and exit 0', async () => {
   expect(compact.stdout.length).toBeLessThanOrEqual(full.stdout.length);
 });
 
+test.each([
+  ['annotate', 'mimir annotate MMR-16 < note.txt'],
+  ['attach', 'mimir attach --project MMR --title "Notes" < notes.md'],
+])('%s --help shows a runnable stdin example', async (command, example) => {
+  const run = await runArgv(board.app(), [command, '--help']);
+  expect(run.exitCode).toBe(0);
+  expect(run.stdout.split('\n').map((line) => line.trim())).toContain(`$ ${example}`);
+});
+
 test('help never opens the store', async () => {
   let opened = false;
   const app = createApp({
