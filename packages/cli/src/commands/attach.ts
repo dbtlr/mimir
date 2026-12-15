@@ -33,7 +33,7 @@ export function attachCommand(ports: Ports) {
             note: 'an inline body, as an MCP host sends it',
           },
           {
-            command: 'cat notes.md | mimir attach --project MMR --title "Notes"',
+            command: 'attach --project MMR --title "Notes" < notes.md',
             note: 'a project-level artifact from stdin',
           },
         ],
