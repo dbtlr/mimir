@@ -102,8 +102,9 @@ file name is the kind, with the task id as the slug:
 - `feature.mmr-267.md` — something new, or a compatible change.
 - `mmr-267.md` — a fix.
 
-The body is `- ` bullets in the repo's entry voice (bolded lead, task id, prose
-body), no headings except a breaking fragment's migration. Links are relative to
+Follow [Write the entry](../../../packages/cli/.changes/README.md#write-the-entry)
+for bullet style. Start each bullet with a verb and include the task ID.
+Only a breaking fragment's migration takes a heading. Links are relative to
 `packages/cli/` (`../../docs/…`). The kind decides the next version, so choose it
 deliberately. Add the fragment on the branch, in the same PR — not at the release
 cut. v0.12 deferred every entry to the cut and the per-PR record drifted for a
