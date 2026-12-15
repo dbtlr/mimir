@@ -428,6 +428,61 @@ function contentBottom(scroller: HTMLElement): number {
   return bottom;
 }
 
+/** The overlay slot's place in the page's scroller, in view coordinates, and the least the panel needs. */
+export type OverlayRoom = {
+  /** The visible scroller's top and bottom. */
+  top: number;
+  bottom: number;
+  /** How far the scroller has scrolled. */
+  scrollTop: number;
+  /** The slot's top where it rests in the list, before any lift. */
+  slotTop: number;
+  /** The panel's least useful height: its bar, the body's least and its footer. */
+  least: number;
+};
+
+/**
+ * The overlay panel's height and how far its slot lifts (DESIGN.md, Desktop
+ * Tasks, Short window; MMR-1015). Level with the list, the panel runs from its
+ * top, or the scroller's once the list scrolls past it, to the scroller's
+ * bottom. When the room below the toolbar at the page's top is less than the
+ * panel's least, the slot lifts to the top of the scroller's content, so the
+ * panel sticks at the top of the visible scroller and fills it, whatever the
+ * scroll. The room is weighed at the page's top, so scrolling never flips the
+ * panel between the two places, and opening it scrolls nothing.
+ */
+export function overlayFit({ top, bottom, scrollTop, slotTop, least }: OverlayRoom): {
+  height: number;
+  lift: number;
+} {
+  const restingTop = slotTop + scrollTop;
+  if (bottom - restingTop < least) {
+    return { height: Math.max(Math.floor(bottom - top), 0), lift: Math.max(restingTop - top, 0) };
+  }
+  return { height: Math.max(Math.floor(bottom - Math.max(top, slotTop)), 0), lift: 0 };
+}
+
+/** The pinned bar, in rem: its 36 Close and 8 above and below (52); its 1px rule is added apart. */
+const BAR_REM = 3.25;
+/** The body's least view, in rem: its padding and two 25 lines of the lead (86). */
+const BODY_LEAST_REM = 5.375;
+/** The scroller's floor beside a footer, in rem: the panel's `min-h-24` (96), above the body's least. */
+const SCROLLER_FLOOR_REM = 6;
+
+/**
+ * The panel's least useful height, in px: the bar and its rule, the body's
+ * least, or the scroller's floor beside a footer, and the footer, if any.
+ */
+function leastOf(panel: HTMLElement): number {
+  const parsed = Number.parseFloat(getComputedStyle(panel.ownerDocument.documentElement).fontSize);
+  const rem = Number.isNaN(parsed) ? 16 : parsed;
+  const footer = panel.querySelector<HTMLElement>('[data-slot="inspector-actions"]');
+  if (footer === null) {
+    return (BAR_REM + BODY_LEAST_REM) * rem + 1;
+  }
+  return (BAR_REM + SCROLLER_FLOOR_REM) * rem + 1 + footer.offsetHeight;
+}
+
 /**
  * Fits the panel to the page's scroller, which ends above the version
  * footer. Beside the list (the split) the panel keeps its content's height,
@@ -437,9 +492,12 @@ function contentBottom(scroller: HTMLElement): number {
  * bottom. Over the list (the overlay, whose slot is absolute) the panel
  * reaches the scroller's bottom however short the list, and its slot runs to
  * the end of the page's content, so the panel rests there at the end of a
- * long list too. Returns the panel's ref.
+ * long list too; when the room below the toolbar is too short, the slot lifts
+ * so the panel fills the visible scroller (`overlayFit`). Each row the panel
+ * shows (`shown`) mounts its own footer, so the fit runs again and watches the
+ * new one. Returns the panel's ref.
  */
-function useFitToScroller(): RefObject<HTMLElement | null> {
+function useFitToScroller(shown: string, hasActions: boolean): RefObject<HTMLElement | null> {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const panel = ref.current;
@@ -449,6 +507,7 @@ function useFitToScroller(): RefObject<HTMLElement | null> {
     }
     const scroller = scrollerOf(panel);
     let frame = 0;
+    let lift = 0;
     const fit = () => {
       frame = 0;
       const top = scroller?.getBoundingClientRect().top ?? 0;
@@ -457,12 +516,27 @@ function useFitToScroller(): RefObject<HTMLElement | null> {
         window.visualViewport?.height ??
         window.innerHeight;
       if (getComputedStyle(slot).position === 'absolute') {
-        const slotTop = slot.getBoundingClientRect().top;
+        // Where the slot rests in the list: its top, less the lift this fit gave it.
+        const slotTop = slot.getBoundingClientRect().top + lift;
         const end = scroller === null ? bottom : Math.max(contentBottom(scroller), bottom);
-        slot.style.setProperty('--inspector-reach', `${String(Math.floor(end - slotTop))}px`);
+        const fitted = overlayFit({
+          bottom,
+          least: leastOf(panel),
+          scrollTop: scroller?.scrollTop ?? 0,
+          slotTop,
+          top,
+        });
+        lift = fitted.lift;
+        slot.style.setProperty('--inspector-lift', `${String(lift)}px`);
+        slot.style.setProperty(
+          '--inspector-reach',
+          `${String(Math.floor(end - slotTop + lift))}px`,
+        );
         panel.style.maxHeight = '';
-        panel.style.height = `${String(Math.max(Math.floor(bottom - Math.max(top, slotTop)), 0))}px`;
+        panel.style.height = `${String(fitted.height)}px`;
       } else {
+        lift = 0;
+        slot.style.removeProperty('--inspector-lift');
         slot.style.removeProperty('--inspector-reach');
         panel.style.height = '';
         panel.style.maxHeight = `${String(Math.max(bottom - panel.getBoundingClientRect().top - PANEL_GAP, 0))}px`;
@@ -479,15 +553,23 @@ function useFitToScroller(): RefObject<HTMLElement | null> {
     for (const child of scroller?.children ?? []) {
       resized.observe(child);
     }
+    // The footer's height sets the panel's least view.
+    const footer = panel.querySelector('[data-slot="inspector-actions"]');
+    if (footer !== null) {
+      resized.observe(footer);
+    }
     scroller?.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
     return () => {
       cancelAnimationFrame(frame);
+      slot.style.removeProperty('--inspector-lift');
       resized.disconnect();
       scroller?.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
     };
-  }, []);
+    // Another row, or actions arriving, mounts a new footer: fit again and watch that one.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
+  }, [shown, hasActions]);
   return ref;
 }
 
@@ -518,8 +600,11 @@ function InspectorActions({ continues, children }: { continues: boolean; childre
  * sits or the item's chips under it,
  * then the preview's blocks, which scroll while the header stays, and the
  * task's `actions` pinned below them. It is a complementary region named by
- * its title, so the list beside it stays the page's main content. With
- * actions, a panel too short for its header, some body and the footer
+ * its title, so the list beside it stays the page's main content. When the
+ * header would crowd the body (a large text size in a short window), a bar
+ * pinned at the top keeps the plain ID, Open task and Close, and the status,
+ * title and where it sits scroll with the body between the bar and the
+ * actions (ADR 0050, MMR-1015 refinement). A panel too short even for that
  * scrolls as a whole, so Close and every action stay reachable.
  */
 export function FeedInspectorPanel({
@@ -550,9 +635,52 @@ export function FeedInspectorPanel({
   onLeave?: (from: Element) => void;
 }) {
   const titleId = useId();
-  const ref = useFitToScroller();
   const hasActions = actions !== undefined && actions !== null && actions !== false;
+  const ref = useFitToScroller(shownKey, hasActions);
   useFocusHandoff({ block: ref, to: toggleRef });
+  const openLink = (
+    <Link
+      {...preview.open}
+      onClick={(event) => {
+        if (isPlainClick(event)) {
+          onLeave?.(event.currentTarget);
+        }
+      }}
+      aria-label={preview.id === undefined ? undefined : `${openLabel} ${preview.id}`}
+      data-bar-control="open"
+      className={cn(
+        'inline-flex min-h-9 items-center rounded-md px-1 text-label font-semibold whitespace-nowrap',
+        FEED_LINK_TEXT,
+        FEED_FOCUS_RING,
+      )}
+    >
+      {openLabel}
+    </Link>
+  );
+  const closeButton = (bar: boolean) => (
+    <IconButton
+      aria-label="Close inspector"
+      data-bar-control="close"
+      onClick={() => onClose()}
+      // The bar keeps its 36 target at any text size, so it stays 52 tall (MMR-1015).
+      className={bar ? 'size-9 rounded-md' : undefined}
+    >
+      <CloseIcon className="size-4.5" />
+    </IconButton>
+  );
+  const title = (
+    <h2
+      id={titleId}
+      className="m-0 mt-1 pr-1.5 text-dossier leading-6 font-semibold text-pretty text-ink-bright wrap-anywhere"
+    >
+      {preview.title}
+    </h2>
+  );
+  const chipRow = chips !== undefined && (
+    <div data-slot="inspector-chips" className="mt-2 flex flex-wrap gap-1">
+      {chips}
+    </div>
+  );
   return (
     <aside
       ref={ref}
@@ -593,43 +721,42 @@ export function FeedInspectorPanel({
                 className="min-w-0 flex-[1_1_8rem] items-center leading-5"
               />
               <span className="flex shrink-0 items-center gap-2">
-                <Link
-                  {...preview.open}
-                  onClick={(event) => {
-                    if (isPlainClick(event)) {
-                      onLeave?.(event.currentTarget);
-                    }
-                  }}
-                  aria-label={preview.id === undefined ? undefined : `${openLabel} ${preview.id}`}
-                  className={cn(
-                    'inline-flex min-h-9 items-center rounded-md px-1 text-label font-semibold whitespace-nowrap',
-                    FEED_LINK_TEXT,
-                    FEED_FOCUS_RING,
-                  )}
-                >
-                  {openLabel}
-                </Link>
-                <IconButton aria-label="Close inspector" onClick={() => onClose()}>
-                  <CloseIcon className="size-4.5" />
-                </IconButton>
+                {openLink}
+                {closeButton(false)}
               </span>
             </div>
-            <h2
-              id={titleId}
-              className="m-0 mt-1 pr-1.5 text-dossier leading-6 font-semibold text-pretty text-ink-bright wrap-anywhere"
-            >
-              {preview.title}
-            </h2>
+            {title}
             {context !== undefined && (
               <p className="m-0 mt-0.5 text-meta text-ink-dim">{context}</p>
             )}
-            {chips !== undefined && (
-              <div data-slot="inspector-chips" className="mt-2 flex flex-wrap gap-1">
-                {chips}
-              </div>
-            )}
+            {chipRow}
           </>
         }
+        crowded={{
+          bar: (
+            <>
+              <span
+                data-slot="inspector-id"
+                className="min-w-0 flex-1 font-mono text-meta text-ink-dim wrap-anywhere"
+              >
+                {preview.id}
+              </span>
+              {openLink}
+              {closeButton(true)}
+            </>
+          ),
+          className: 'p-4',
+          header: (
+            <>
+              <FeedStatusLine lead={preview.lead} className="leading-5" />
+              {title}
+              {context !== undefined && (
+                <p className="m-0 mt-2 text-meta text-ink-dim">{context}</p>
+              )}
+              {chipRow}
+            </>
+          ),
+        }}
       />
     </aside>
   );

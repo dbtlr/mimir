@@ -151,6 +151,9 @@ replaces it.
 >
 > 2026-12-15, MMR-1013 — [The design guidelines](../../packages/host/DESIGN.md#desktop-tasks)
 > now give the split, overlay and inspector numbers.
+>
+> 2026-12-15, MMR-1015 — A short window no longer scrolls the inspector's
+> header away. See the MMR-1015 refinement below.
 
 The modal preview made the list inert, so moving to the next task meant
 closing it first. **From 768px, a press on a desktop Tasks row inspects the
@@ -474,3 +477,37 @@ Seeds, that refinement's lane groups, its count-line File a seed and
 ADR 0019's solid New task (MMR-726). The lane dot colours, the Filter sheet,
 the seed page, the URL, the reads and the stored board state are
 unchanged.
+
+## Refinement (2026-12-15, MMR-1015) — keep the inspector usable when enlarged text leaves little space
+
+At 200% text in a 1024 × 768 window, the overlay started below the toolbar
+and could be as little as 108px tall, and at 800px wide it could have no
+height at all. The header then unpinned by the Preview panel's rule and
+scrolled away with Close and the task's ID, so the actions at the foot lost
+the task they act on. Scrolling the list on open would break the stable
+list this ADR requires. **The list stays where it is, and the inspector
+fits the visible list area with the task's ID, Open task and Close pinned
+at its top and the actions pinned at its foot.**
+
+- When the room below the toolbar at the page's top is less than the
+  panel's least view (the bar, then two lines of content or, beside the
+  actions, the scroller's 6rem floor, and the actions), the
+  overlay starts at the top of the visible scroller and fills it, even
+  below 40rem of list. It may cover the toolbar's end. The room is weighed
+  at the page's top, so scrolling the list never moves the panel between
+  the two places, and opening, switching and closing it scroll nothing.
+- When the header would crowd the body by the Preview panel's rule, a bar
+  pinned at the top replaces it: the plain task ID at its left, Open task
+  and Close at its right. The status mark and word, the title and where
+  the task sits scroll with the body between the bar and the actions. A
+  task whose header leaves the body room keeps the full header.
+- Each pinned edge takes the scroll cue while content is hidden past it.
+  A panel too short even for the bar, some body and the actions scrolls as
+  a whole, so every control stays reachable. Seeds' inspector follows the
+  same rule.
+
+[The design guidelines](../../packages/host/DESIGN.md#desktop-tasks) give
+the numbers. This supersedes, for the desktop inspector, the MMR-974
+refinement's use of the Preview panel's rule that lets the header scroll
+with the body, and the MMR-972 refinement's overlay start below the
+toolbar when the room there is too short.
