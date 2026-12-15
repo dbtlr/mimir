@@ -28,6 +28,9 @@ pad=$(mimir scratch checkpoint "$id" "The timeout starts after token exchange." 
 stamp=$(printf '%s' "$pad" | jq -r .updated_at)
 ```
 
+For a multiline finding, use `-` in place of the quoted text and pipe the
+finding into `mimir scratch checkpoint`.
+
 Every change to an existing Scratchpad requires the latest timestamp.
 If another session has written since your last read, the command fails.
 Read the Scratchpad again and review what changed before retrying.

@@ -113,6 +113,19 @@ test('scratch_checkpoint naming a file is refused', async () => {
   expect(refused.text).toContain('file');
 });
 
+test('scratch_checkpoint records a dash in MCP text', async () => {
+  const pad = await board.engine.scratchCreate({ project: 'MMR', title: 'Literal checkpoint' });
+  const written = await server.call('scratch_checkpoint', {
+    'expected-updated-at': pad.updatedAt.toISOString(),
+    id: pad.id,
+    text: ['-'],
+  });
+  expect(written.isError, written.text).toBe(false);
+  const read = await server.call('scratch_get', { id: pad.id });
+  expect(read.isError, read.text).toBe(false);
+  expect(read.structured).toMatchObject({ journal: [{ content: '-', number: 1 }] });
+});
+
 const directionOf = async (id: string): Promise<string | undefined> =>
   (await board.engine.getNode({ facets: ['next'], id })).next;
 
