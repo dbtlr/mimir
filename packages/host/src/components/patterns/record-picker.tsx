@@ -258,6 +258,8 @@ export type MultiRecordPickerProps = {
   optional?: boolean;
   /** Help 8 below the box, only for behavior its label does not say. */
   help?: ReactNode;
+  /** What went wrong with the choice (a write that failed): the edge turns invalid and the error stands 8 below, in the help's place. */
+  error?: ReactNode;
   /** The chosen records, in the order they were chosen. */
   value: readonly PickerRecord[];
   onValueChange: (records: PickerRecord[]) => void;
@@ -284,6 +286,7 @@ export function MultiRecordPicker({
   label,
   optional = false,
   help,
+  error,
   value,
   onValueChange,
   query,
@@ -294,10 +297,13 @@ export function MultiRecordPicker({
   disabled = false,
 }: MultiRecordPickerProps) {
   const helpId = useId();
+  const errorId = useId();
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const known = new Map([...records, ...value].map((record) => [record.id, record]));
-  const hasHelp = help !== undefined && help !== null;
+  const failed = error !== undefined && error !== null;
+  const hasHelp = !failed && help !== undefined && help !== null;
+  const helpedId = hasHelp ? helpId : undefined;
   return (
     <Combobox
       multiple
@@ -319,7 +325,7 @@ export function MultiRecordPicker({
       }}
     >
       <div {...BLOCK_PROPS} className={cn(BLOCK_PROPS.className, 'flex flex-col gap-2')}>
-        <ComboboxLabel className="flex items-baseline">
+        <ComboboxLabel className={cn('flex items-baseline', failed && 'text-state-red')}>
           {label}
           {optional && <FieldOptional />}
         </ComboboxLabel>
@@ -330,8 +336,17 @@ export function MultiRecordPicker({
               <ComboboxChipRemove size="field" aria-label={`Remove ${record.id}`} />
             </ComboboxChip>
           ))}
-          <ComboboxChipsInput size="field" aria-describedby={hasHelp ? helpId : undefined} />
+          <ComboboxChipsInput
+            size="field"
+            aria-invalid={failed ? true : undefined}
+            aria-describedby={failed ? errorId : helpedId}
+          />
         </ComboboxChips>
+        {failed && (
+          <p id={errorId} className="max-w-[440px] text-meta leading-5 text-pretty text-state-red">
+            {error}
+          </p>
+        )}
         {hasHelp && (
           <p id={helpId} className={FORM_PROSE_CLASS}>
             {help}

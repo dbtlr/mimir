@@ -310,6 +310,17 @@ export class PwaFixture {
     return (await this.engine().getNode({ id })).status;
   }
 
+  /** Declare that `id` depends on `on`, as a write from another page would. */
+  async depend(id: string, on: string[]): Promise<void> {
+    await this.engine().depend({ id, on });
+  }
+
+  /** The ids a task declares it depends on, as the host's Engine reads them now. */
+  async dependsOn(id: string): Promise<string[]> {
+    const node = await this.engine().getNode({ facets: ['deps'], id });
+    return (node.deps?.dependsOn ?? []).map((ref) => ref.id);
+  }
+
   /** A record's parent, title, description and grooming state (null for a container), as the host's Engine reads them now. */
   async record(id: string): Promise<{
     description: string | null;

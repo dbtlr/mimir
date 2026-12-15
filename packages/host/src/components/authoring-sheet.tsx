@@ -1,12 +1,14 @@
 import type { Priority, SeedKind, Size } from '@mimir/contract';
-import { useQuery } from '@tanstack/react-query';
+import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { tasksQuery } from '../api/browse-queries';
+import { refusedByHost } from '../api/errors';
 import { DEPEND_OFFLINE, useCreateNode, useDepend } from '../api/node-mutations';
 import type { CreateNodeInput } from '../api/node-mutations';
+import { nodeQuery } from '../api/node-queries';
 import { usePromoteSeed } from '../api/seed-mutations';
 import type { PromoteSeedInput } from '../api/seed-mutations';
 import { projectsQuery, treeQuery } from '../api/shell-queries';
@@ -45,8 +47,27 @@ const SEARCH_DEBOUNCE_MS = 250;
 const DEP_CANDIDATES = 8;
 const DEP_HELP = "This task won't read ready until these are done.";
 
-/** The hairline field shell (mock 19a's .16 border on the page well). */
-const FIELD_SHELL = 'rounded-[9px] border border-line-bright bg-well-900';
+/**
+ * Why the dependency write after a saved create or promote did not attach:
+ * refused offline before it was sent, refused by the host (nothing attached),
+ * or unconfirmed (the host's answer never arrived, so some may have).
+ */
+type DepFailure =
+  | { kind: 'offline' }
+  | { kind: 'refused'; reason: string }
+  | { kind: 'unconfirmed' };
+
+type FailedAttachment = DepFailure & { attached: number; total: number };
+
+function depFailureOf(error: unknown): DepFailure {
+  if (error instanceof Error && error.message === DEPEND_OFFLINE) {
+    return { kind: 'offline' };
+  }
+  if (refusedByHost(error)) {
+    return { kind: 'refused', reason: error.message.trim().replace(/\.$/, '') };
+  }
+  return { kind: 'unconfirmed' };
+}
 
 /** A home as the Record picker lists it: initiatives, then phases, as Edit task's Parent does. */
 function homeRecords(homes: readonly HomeOption[]): PickerRecord[] {
@@ -118,7 +139,9 @@ export type AuthoringSheetProps = {
  * sheet's second commit, lands on the new node's page.
  * Deps apply post-create (`/depend`) — accepted non-atomicity: on a depend
  * failure the node survives, the error toasts, and the sheet holds a
- * retry-deps posture pinned to the created node (never a duplicate create).
+ * retry-deps posture pinned to the created node (never a duplicate create),
+ * shown by the partial-save rule: the footer note, Depends on's error, and
+ * Close (MMR-1009).
  * Promote seed holds the same posture, pinned to the spawned task (never a
  * second promote, MMR-946).
  * Each opening starts a fresh form (`useOpeningKey`).
@@ -157,8 +180,10 @@ function AuthoringForm({
   // task a promote spawned) whose depend failed — the next submit retries the
   // attach instead of creating or promoting again.
   const [created, setCreated] = useState<string | null>(null);
-  // The depend write refused because the browser was offline (not a server refusal).
-  const [createdOffline, setCreatedOffline] = useState(false);
+  // Why that depend did not attach, which Depends on's error and the footer note say.
+  const [depFailure, setDepFailure] = useState<FailedAttachment | null>(null);
+  // Depends on changed since the failure, so its error no longer describes the field.
+  const [depsEdited, setDepsEdited] = useState(false);
   // A promotion that landed whose dependencies have not attached yet: the
   // inspector holds the seed until it is told, so Retry deps stays on screen.
   const promoteLanding = useRef<((succeeded: boolean) => void) | undefined>(undefined);
@@ -175,6 +200,7 @@ function AuthoringForm({
   // fieldset a retry left disabled has rendered enabled again.
   const [titleFocusTick, setTitleFocusTick] = useState(0);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const titleRef = useRef<HTMLInputElement>(null);
   // The description auto-fills from the (late) promote body only until the user
   // types — this guards the sync effect from clobbering an in-progress edit.
@@ -267,11 +293,10 @@ function AuthoringForm({
       : 'No open tasks match.';
 
   const create = useCreateNode();
-  // MMR-273: create mode has no other narrator for a depend failure, so the
-  // hook keeps owning that toast. Promote mode recaps the outcome itself
-  // (the honest partial-failure message below, naming the spawned task) —
-  // silencing the hook here is what keeps that outcome to one toast, not two.
-  const depend = useDepend({ silent: promote !== undefined });
+  // MMR-273: one toast per outcome. The sheet narrates every dependency failure
+  // itself (attachDeps), so a lost answer is never toasted as the transport's
+  // own words; the hook stays silent.
+  const depend = useDepend({ silent: true });
   const promoteSeed = usePromoteSeed(promote?.seedId ?? '');
   // The Form sheet holds both commits while one runs, so this is the form alone. A retry
   // attaches to the task already saved, so the form's Parent no longer decides it.
@@ -327,14 +352,7 @@ function AuthoringForm({
     // A prior promote already spawned this task and only the depend failed —
     // retry the attach against it; never promote again (a second spawned task).
     if (created !== null) {
-      try {
-        await attachDeps(created);
-      } catch (error) {
-        // The hook is silenced in promote mode (MMR-273), so the retry toasts its
-        // cause here, as New task's Retry deps does through the hook.
-        toast.error(error instanceof Error ? error.message : String(error));
-        throw error;
-      }
+      await attachDeps(created);
       settlePromote();
       finish(created, openAfter);
       return;
@@ -355,19 +373,7 @@ function AuthoringForm({
     // the spawned task (create's create-then-depend seam). A partial failure —
     // task created, deps didn't attach — keeps the sheet in the retry posture.
     if (spawnedId !== undefined) {
-      try {
-        await attachDeps(spawnedId);
-      } catch (error) {
-        // The hook is silenced in promote mode (MMR-273) — this recap is the
-        // only toast for the outcome, so it carries the cause, as New task's
-        // first failure does. Offline, the status line already says why.
-        const cause = error instanceof Error ? error.message : String(error);
-        const why = cause === DEPEND_OFFLINE ? '' : `: ${cause.replace(/\.$/, '')}`;
-        toast.error(
-          `Promoted ${promote.seedId} → ${spawnedId}, but its dependencies didn't attach${why}.`,
-        );
-        throw error;
-      }
+      await attachDeps(spawnedId);
     }
     settlePromote();
     toast.success(
@@ -382,26 +388,58 @@ function AuthoringForm({
 
   // The follow-on depend write for a node the commit has just saved. A failure
   // leaves the sheet in the retry-deps posture pinned to that node (accepted
-  // non-atomicity) and rethrows, so the Form sheet stays open. An offline
-  // refusal (the write itself refuses, MMR-845) takes its reason into the status line.
+  // non-atomicity) and rethrows, so the Form sheet stays open; the footer note
+  // and Depends on's error say what saved and why the rest did not (DESIGN.md,
+  // A commit that partly failed). A retry first reads back the dependencies the
+  // task holds and sends only the missing ones, so an earlier write whose answer
+  // was lost is not sent twice.
   async function attachDeps(nodeId: string) {
     if (type !== 'task' || deps.length === 0) {
       return;
     }
+    let attached = 0;
     try {
-      await depend.mutateAsync({ id: nodeId, on: deps.map((d) => d.id) });
+      const on = created === null ? deps.map((d) => d.id) : await missingDeps(nodeId);
+      // A refusal only applies to this batch. Keep the count from the retry's read.
+      attached = deps.length - on.length;
+      if (on.length > 0) {
+        await depend.mutateAsync({ id: nodeId, on });
+      }
     } catch (error) {
+      const failure = depFailureOf(error);
+      // The outcome's one toast: a promote's first attempt recaps the promote
+      // that saved; otherwise the host's reason, or that it didn't confirm.
+      toast.error(
+        promote !== undefined && created === null
+          ? promotedDepsToast(promote.seedId, nodeId, failure)
+          : depsToast(nodeId, failure, error),
+      );
       setCreated(nodeId);
-      setCreatedOffline(error instanceof Error && error.message === DEPEND_OFFLINE);
+      setDepFailure({ ...failure, attached, total: deps.length });
+      setDepsEdited(false);
       setDepsOpen(true);
       throw error;
     }
   }
 
+  // The chosen dependencies the saved task does not hold yet, read from the host.
+  async function missingDeps(nodeId: string): Promise<string[]> {
+    if (!onlineManager.isOnline()) {
+      throw new Error(DEPEND_OFFLINE);
+    }
+    const node = await queryClient.fetchQuery({
+      ...nodeQuery(nodeId),
+      networkMode: 'always',
+      staleTime: 0,
+    });
+    const held = new Set((node.deps?.dependsOn ?? []).map((ref) => ref.id));
+    return deps.map((d) => d.id).filter((id) => !held.has(id));
+  }
+
   // After a retry lands: leave the posture, then open the node when asked.
   function finish(nodeId: string, openAfter: boolean) {
     setCreated(null);
-    setCreatedOffline(false);
+    setDepFailure(null);
     if (openAfter) {
       void navigate(nodeLink(nodeId));
     }
@@ -445,8 +483,8 @@ function AuthoringForm({
     // A prior submit already created this node and only the depend failed —
     // retry the attach against it; never re-create (a duplicate node). A
     // refused create is toasted by the hook and rejects: nothing was written.
-    // A depend failure is toasted by the hook (promote mode recaps it itself,
-    // above), and the created node stays visible + linked below the fields.
+    // A depend failure is toasted by attachDeps, and the footer note names and
+    // links the created node.
     const nodeId = created ?? (await create.mutateAsync(buildInput())).id;
     await attachDeps(nodeId);
     finish(nodeId, openAfter);
@@ -454,6 +492,42 @@ function AuthoringForm({
       resetForNext();
     }
   }
+
+  // The footer note: what a partial save saved, else what Promote leads to.
+  function footerNote(): ReactNode {
+    if (created !== null) {
+      return (
+        <PartialSaveNote
+          id={created}
+          seedId={promote?.seedId}
+          failure={depFailure}
+          onOpen={() => {
+            onOpenChange(false);
+          }}
+        />
+      );
+    }
+    if (promote === undefined) {
+      return undefined;
+    }
+    return (
+      <>
+        The seed stays in the queue as <i>promoted</i>.
+      </>
+    );
+  }
+
+  // Depends on's error after a partial save, until the field changes (DESIGN.md, Form sheet).
+  const depsError =
+    created !== null && depFailure !== null && !depsEdited
+      ? depFailureText(depFailure, online)
+      : undefined;
+  const changeDeps = (next: PickerRecord[]) => {
+    setDeps(next);
+    if (created !== null) {
+      setDepsEdited(true);
+    }
+  };
 
   return (
     <FormSheet
@@ -483,13 +557,9 @@ function AuthoringForm({
       }}
       stayOpenOnCommit={promote === undefined && createAnother}
       commitDisabled={!canCreate}
-      note={
-        promote === undefined ? undefined : (
-          <>
-            The seed stays in the queue as <i>promoted</i>.
-          </>
-        )
-      }
+      note={footerNote()}
+      noteTone={created !== null ? 'error' : 'default'}
+      cancelLabel={created !== null ? 'Close' : 'Cancel'}
       initialFocus={titleRef}
     >
       <>
@@ -585,8 +655,9 @@ function AuthoringForm({
             label="Depends on"
             optional
             help={DEP_HELP}
+            error={depsError}
             value={deps}
-            onValueChange={setDeps}
+            onValueChange={changeDeps}
             query={depSearch}
             onQueryChange={setDepSearch}
             records={depOptions}
@@ -606,8 +677,9 @@ function AuthoringForm({
             <FormMultiRecordPicker
               label="Tasks"
               help={DEP_HELP}
+              error={depsError}
               value={deps}
-              onValueChange={setDeps}
+              onValueChange={changeDeps}
               query={depSearch}
               onQueryChange={setDepSearch}
               records={depOptions}
@@ -633,29 +705,6 @@ function AuthoringForm({
             <TagsField key={titleFocusTick} value={tags} onChange={setTags} />
           </FormGroup>
         </fieldset>
-
-        {/* ── retry posture — the created node stays visible + linked ────── */}
-        {created !== null && (
-          <p
-            {...BLOCK_PROPS}
-            role="status"
-            className={cn(BLOCK_PROPS.className, FIELD_SHELL, 'px-3 py-2 text-xs text-ink')}
-          >
-            <RetryStatus id={created} refusedOffline={createdOffline} online={online} />{' '}
-            <Link
-              {...nodeLink(created)}
-              onClick={(e) => {
-                // A modified click opens a new tab; keep the retry posture here.
-                if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)) {
-                  onOpenChange(false);
-                }
-              }}
-              className="rounded text-accent-foreground underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              open it
-            </Link>
-          </p>
-        )}
 
         {/* ── provenance contract (promote only) — the link-back verdict pact ─ */}
         {promote !== undefined && (
@@ -686,35 +735,108 @@ function AuthoringForm({
 }
 
 /**
- * The retry posture's account of a partial create. A dependency write refused
- * offline says so while the browser is offline, and drops "offline" once it is
- * back, when Retry deps can run (ADR 0013 §5, MMR-845).
+ * Depends on's error after the dependency write failed: a refusal gives the
+ * host's reason; offline says so while it lasts and drops it once Retry deps
+ * can run (ADR 0013 §5, MMR-845); a lost answer says the dependencies may have
+ * been added, which the retry checks before sending any.
  */
-function RetryStatus({
+function depFailureText(failure: DepFailure, online: boolean): string {
+  switch (failure.kind) {
+    case 'refused': {
+      return `Not added: ${failure.reason}.`;
+    }
+    case 'offline': {
+      return online
+        ? 'Not added while you were offline. Retry deps to add them.'
+        : "Not added: you're offline. Retry deps once you're back online.";
+    }
+    case 'unconfirmed': {
+      return "Not confirmed: the host didn't answer, so they may have been added. Retry deps to check and add any that are missing.";
+    }
+    default: {
+      const exhaustive: never = failure;
+      return exhaustive;
+    }
+  }
+}
+
+/** The toast for a dependency write that did not attach: its refusal, or that the host didn't confirm it. */
+function depsToast(nodeId: string, failure: DepFailure, error: unknown): string {
+  if (failure.kind === 'unconfirmed') {
+    return `The host didn't confirm ${nodeId}'s dependencies.`;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Promote's one toast for a dependency write that did not attach after the seed promoted. */
+function promotedDepsToast(seedId: string, spawnedId: string, failure: DepFailure): string {
+  const promoted = `Promoted ${seedId} → ${spawnedId}`;
+  switch (failure.kind) {
+    case 'refused': {
+      return `${promoted}, but its dependencies didn't attach: ${failure.reason}.`;
+    }
+    case 'offline': {
+      return `${promoted}, but its dependencies didn't attach.`;
+    }
+    case 'unconfirmed': {
+      return `${promoted}, but the host didn't confirm its dependencies.`;
+    }
+    default: {
+      const exhaustive: never = failure;
+      return exhaustive;
+    }
+  }
+}
+
+/**
+ * The footer note of a partial create or promote, in the danger ink: what saved,
+ * its task linked, then that its dependencies did not attach or are unconfirmed.
+ */
+function PartialSaveNote({
   id,
-  refusedOffline,
-  online,
+  seedId,
+  failure,
+  onOpen,
 }: {
   id: string;
-  refusedOffline: boolean;
-  online: boolean;
+  seedId: string | undefined;
+  failure: FailedAttachment | null;
+  onOpen: () => void;
 }) {
-  const mono = <span className="font-mono text-tag text-ink-dim">{id}</span>;
-  if (!refusedOffline) {
-    return <>{mono} created — dependencies not yet attached.</>;
-  }
-  if (!online) {
-    return (
+  const task = (
+    <Link
+      {...nodeLink(id)}
+      onClick={(e) => {
+        // A modified click opens a new tab; keep the retry posture here.
+        if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)) {
+          onOpen();
+        }
+      }}
+      className="rounded font-mono text-accent-foreground underline underline-offset-2 [font-size-adjust:var(--mono-adjust)] focus-visible:outline-2 focus-visible:outline-accent max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center max-md:align-middle"
+    >
+      {id}
+    </Link>
+  );
+  const confirmed = failure?.kind !== 'unconfirmed';
+  let rest: ReactNode = " Its dependencies didn't attach.";
+  if (failure !== null && failure.attached > 0) {
+    rest = ` ${String(failure.attached)} of ${String(failure.total)} dependencies ${confirmed ? 'attached' : 'confirmed'}.`;
+  } else if (!confirmed) {
+    rest = (
       <>
-        Created {mono}, but you're offline, so its dependencies weren't added. Retry deps once
-        you're back online.
+        {' Its dependencies '}
+        <span className="whitespace-nowrap">aren't confirmed.</span>
       </>
     );
   }
-  return (
+  return seedId === undefined ? (
     <>
-      Created {mono}, but its dependencies weren't added while you were offline. Retry deps to add
-      them.
+      Created {task}.{rest}
+    </>
+  ) : (
+    <>
+      Promoted <span className="font-mono [font-size-adjust:var(--mono-adjust)]">{seedId}</span> to{' '}
+      {task}.{rest}
     </>
   );
 }

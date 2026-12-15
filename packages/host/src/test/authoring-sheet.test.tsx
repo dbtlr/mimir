@@ -1,5 +1,6 @@
-import type { EngineTree } from '@mimir/contract';
-import { QueryClient } from '@tanstack/react-query';
+import { MimirError } from '@mimir/contract';
+import type { EngineNode, EngineTree } from '@mimir/contract';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, onTestFinished, vi } from 'vitest';
@@ -72,6 +73,45 @@ const promotion: PromotedSeed = {
 /** The node the Engine answers a create with. */
 const created = (id: string) => engineTask({ id, status: 'ready' });
 
+/** The Engine's refusal of a dependency write: a definite no, so nothing attached. */
+const cycleRefusal = () =>
+  new MimirError('validation', 'dependency would create a cycle (MMR-99 → MMR-40)');
+
+/** A dependency write whose answer never arrived: it may or may not have landed. */
+const lostResponse = () => new TypeError('Failed to fetch');
+
+/**
+ * The saved tasks a Retry deps reads back, each holding the dependencies the
+ * host has (`landed`), as a lost answer can leave them.
+ */
+function savedTasks(landed: Record<string, string[]> = {}): EngineNode[] {
+  return ['MMR-99', 'MMR-42'].map((id) =>
+    engineTask({
+      deps: {
+        awaitingOn: [],
+        blocking: [],
+        dependsOn: (landed[id] ?? []).map((on) => ({ id: on, status: 'ready' as const })),
+      },
+      id,
+      status: 'ready',
+    }),
+  );
+}
+
+/** The desktop layout, where the Form sheet's footer holds Cancel (DESIGN.md, Form sheet). */
+function desktop() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    addEventListener: () => undefined,
+    addListener: () => undefined,
+    dispatchEvent: () => false,
+    matches: query === '(min-width: 768px)',
+    media: query,
+    onchange: null,
+    removeEventListener: () => undefined,
+    removeListener: () => undefined,
+  }));
+}
+
 function mockReads() {
   serveShell({
     projects: [
@@ -80,7 +120,7 @@ function mockReads() {
     ],
     trees: { MMR: mmrTree, WEB: webTree },
   });
-  serveNodes();
+  serveNodes({ nodes: savedTasks() });
   vi.mocked(create).mockResolvedValue(created('MMR-99'));
 }
 
@@ -109,9 +149,8 @@ async function titleFocused() {
   await waitFor(() => expect(screen.getByLabelText('Title')).toHaveFocus());
 }
 
-/** The retry posture's status line, beside the picker's own result announcements. */
-const retryStatus = () =>
-  screen.getAllByRole('status').find((line) => line.textContent.includes('MMR-99'));
+/** The Form sheet's footer: its note, desktop Cancel or Close, and the commits. */
+const sheetFooter = () => document.querySelector<HTMLElement>('[data-slot="form-sheet-footer"]')!;
 
 /** The Depends on search box: "Depends on" in New task, "Tasks" under Promote's Depends on fold. */
 const depsBox = () => screen.getByRole('combobox', { name: /^(Depends on|Tasks)/ });
@@ -252,10 +291,10 @@ describe('authoringSheet', () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
 
-  it('a depend failure keeps the sheet open on a retry posture: the created node surfaces, fields freeze', async () => {
+  it('a refused depend keeps the sheet open on the partial-save rule: footer, field error, fields freeze', async () => {
     const user = userEvent.setup();
     const { onOpenChange, router } = await renderSheet();
-    vi.mocked(depend).mockRejectedValueOnce(new Error('would create a cycle'));
+    vi.mocked(depend).mockRejectedValueOnce(cycleRefusal());
     await sheetReady();
 
     await user.type(screen.getByLabelText('Title'), 'Wire auth');
@@ -263,15 +302,26 @@ describe('authoringSheet', () => {
     await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
     await user.click(screen.getByRole('button', { name: 'Create' }));
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('would create a cycle'));
-    // Create mode has no other narrator for this failure — the hook's toast
-    // is the only one (MMR-273: exactly one toast per outcome).
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('dependency would create a cycle (MMR-99 → MMR-40)'),
+    );
+    // attachDeps sends the only toast for this failure (MMR-273).
     expect(toast.error).toHaveBeenCalledOnce();
     expect(onOpenChange).not.toHaveBeenCalled();
 
-    // The created node stays visible + linked so the user can retry the dep.
-    await screen.findByRole('button', { name: 'Retry deps' });
-    expect(retryStatus()).toHaveTextContent('MMR-99 created — dependencies not yet attached.');
+    // The footer note names what saved and what didn't, in the danger ink, and
+    // describes the retry; Depends on takes the invalid edge and the host's reason.
+    const retry = await screen.findByRole('button', { name: 'Retry deps' });
+    expect(retry).toHaveAccessibleDescription("Created MMR-99. Its dependencies didn't attach.");
+    expect(document.querySelector('[data-slot="form-sheet-footer"] p')).toHaveClass(
+      'text-state-red',
+    );
+    expect(depsBox()).toHaveAttribute('aria-invalid', 'true');
+    expect(depsBox()).toHaveAccessibleDescription(
+      'Not added: dependency would create a cycle (MMR-99 → MMR-40).',
+    );
+    // The old status box in the body is gone: the footer note is the one account.
+    expect(screen.queryByText(/not yet attached/)).not.toBeInTheDocument();
     // Fields the created node can no longer absorb are frozen…
     expect(screen.getByLabelText('Title')).toBeDisabled();
     expect(screen.getByLabelText(/^Description/)).toBeDisabled();
@@ -281,8 +331,8 @@ describe('authoringSheet', () => {
     expect(depsBox()).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Remove MMR-40' })).toBeEnabled();
 
-    // "open it" links to the created node's page without any further write.
-    const openIt = screen.getByRole('link', { name: 'open it' });
+    // The saved task's ID in the footer links to its page without any further write.
+    const openIt = screen.getByRole('link', { name: 'MMR-99' });
     expect(openIt).toHaveAttribute('href', '/p/MMR/99');
     // A modified click is left to the browser (a new tab) and leaves the retry
     // posture alone. jsdom cannot open a tab, so a global listener records that
@@ -311,7 +361,7 @@ describe('authoringSheet', () => {
   it('retrying after a depend failure re-attaches to the created node — never a duplicate create', async () => {
     const user = userEvent.setup();
     const { onOpenChange } = await renderSheet();
-    vi.mocked(depend).mockRejectedValueOnce(new Error('would create a cycle'));
+    vi.mocked(depend).mockRejectedValueOnce(cycleRefusal());
     await sheetReady();
 
     await user.type(screen.getByLabelText('Title'), 'Wire auth');
@@ -326,6 +376,139 @@ describe('authoringSheet', () => {
     expect(create).toHaveBeenCalledTimes(1);
     expect(depend).toHaveBeenCalledTimes(2);
     expect(depend).toHaveBeenLastCalledWith({ data: { id: 'MMR-99', on: ['MMR-40'] } });
+  });
+
+  it('on desktop, a partial create relabels Cancel to Close, since the task stays saved', async () => {
+    desktop();
+    const user = userEvent.setup();
+    const { onOpenChange } = await renderSheet();
+    vi.mocked(depend).mockRejectedValueOnce(cycleRefusal());
+    await sheetReady();
+    expect(within(sheetFooter()).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Title'), 'Wire auth');
+    await user.type(depsBox(), 'auth');
+    await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+
+    await screen.findByRole('button', { name: 'Retry deps' });
+    expect(within(sheetFooter()).queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    await user.click(within(sheetFooter()).getByRole('button', { name: 'Close' }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it('a lost depend answer reads as unconfirmed, and Retry deps sends only what the task lacks', async () => {
+    const user = userEvent.setup();
+    const { onOpenChange } = await renderSheet();
+    // The write landed for MMR-40, but its answer never reached the page.
+    vi.mocked(depend).mockRejectedValueOnce(lostResponse());
+    await sheetReady();
+
+    await user.type(screen.getByLabelText('Title'), 'Wire auth');
+    await user.type(depsBox(), 'auth');
+    await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+
+    // Not "didn't attach": nothing says the write failed, only that it wasn't confirmed.
+    const retry = await screen.findByRole('button', { name: 'Retry deps' });
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+      "The host didn't confirm MMR-99's dependencies.",
+    );
+    expect(retry).toHaveAccessibleDescription("Created MMR-99. Its dependencies aren't confirmed.");
+    expect(depsBox()).toHaveAttribute('aria-invalid', 'true');
+    expect(depsBox()).toHaveAccessibleDescription(
+      "Not confirmed: the host didn't answer, so they may have been added. Retry deps to check and add any that are missing.",
+    );
+
+    // The host holds MMR-40; another dependency joins before the retry.
+    serveNodes({ nodes: savedTasks({ 'MMR-99': ['MMR-40'] }) });
+    await user.type(depsBox(), 'auth');
+    await user.click(await screen.findByRole('option', { name: /MMR-41/ }));
+    await user.click(retry);
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+
+    // The retry wrote only the missing edge, to the task already saved.
+    expect(create).toHaveBeenCalledOnce();
+    expect(depend).toHaveBeenCalledTimes(2);
+    expect(depend).toHaveBeenLastCalledWith({ data: { id: 'MMR-99', on: ['MMR-41'] } });
+  });
+
+  it('reports the confirmed dependency when the host refuses the remaining one', async () => {
+    const user = userEvent.setup();
+    await renderSheet();
+    vi.mocked(depend)
+      .mockRejectedValueOnce(lostResponse())
+      .mockRejectedValueOnce(
+        new MimirError('validation', 'dependency would create a cycle (MMR-99 → MMR-41)'),
+      );
+    await sheetReady();
+    await user.type(screen.getByLabelText('Title'), 'Wire auth');
+    await user.type(depsBox(), 'auth');
+    await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    const retry = await screen.findByRole('button', { name: 'Retry deps' });
+    serveNodes({ nodes: savedTasks({ 'MMR-99': ['MMR-40'] }) });
+    await user.type(depsBox(), 'auth');
+    await user.click(await screen.findByRole('option', { name: /MMR-41/ }));
+    await user.click(retry);
+    await waitFor(() => {
+      expect(retry).toHaveAccessibleDescription('Created MMR-99. 1 of 2 dependencies attached.');
+    });
+    expect(depend).toHaveBeenLastCalledWith({ data: { id: 'MMR-99', on: ['MMR-41'] } });
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it('a lost depend answer whose edges all landed closes on Retry deps without writing again', async () => {
+    const user = userEvent.setup();
+    const { onOpenChange } = await renderSheet();
+    vi.mocked(depend).mockRejectedValueOnce(lostResponse());
+    await sheetReady();
+
+    await user.type(screen.getByLabelText('Title'), 'Wire auth');
+    await user.type(depsBox(), 'auth');
+    await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    const retry = await screen.findByRole('button', { name: 'Retry deps' });
+
+    serveNodes({ nodes: savedTasks({ 'MMR-99': ['MMR-40'] }) });
+    await user.click(retry);
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(create).toHaveBeenCalledOnce();
+    expect(depend).toHaveBeenCalledOnce();
+  });
+
+  it('a depend refused offline says so on Depends on, then drops "offline" once Retry deps can run', async () => {
+    const user = userEvent.setup();
+    onTestFinished(() => {
+      onlineManager.setOnline(true);
+    });
+    await renderSheet();
+    // The connection drops while the create is in flight, so the depend refuses before sending.
+    vi.mocked(create).mockImplementationOnce(async () => {
+      onlineManager.setOnline(false);
+      return created('MMR-99');
+    });
+    await sheetReady();
+
+    await user.type(screen.getByLabelText('Title'), 'Wire auth');
+    await user.type(depsBox(), 'auth');
+    await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+
+    const retry = await screen.findByRole('button', { name: 'Retry deps' });
+    expect(retry).toHaveAccessibleDescription("Created MMR-99. Its dependencies didn't attach.");
+    expect(depsBox()).toHaveAccessibleDescription(
+      "Not added: you're offline. Retry deps once you're back online.",
+    );
+    expect(depend).not.toHaveBeenCalled();
+
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    expect(depsBox()).toHaveAccessibleDescription(
+      'Not added while you were offline. Retry deps to add them.',
+    );
   });
 
   it('Cancel and the close back out without a write', async () => {
@@ -441,6 +624,71 @@ describe('authoringSheet', () => {
       await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     });
 
+    it('a lost dependency answer after promote shows the promote that saved, Close, and a retry that never promotes again', async () => {
+      desktop();
+      const user = userEvent.setup();
+      vi.mocked(seedPromote).mockResolvedValue(promotion);
+      const { onOpenChange } = await renderSheet({
+        context: <span>Promote seed</span>,
+        prefill: { title: 'Tree lens scroll' },
+        promote: { kind: 'bug', seedId: 'MMR-s1' },
+      });
+      vi.mocked(depend).mockRejectedValueOnce(lostResponse());
+      await promoteReady();
+
+      await user.click(screen.getByRole('button', { name: /^depends on/i }));
+      await user.type(depsBox(), 'auth');
+      await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
+      await user.click(screen.getByRole('button', { name: 'Promote' }));
+
+      const retry = await screen.findByRole('button', { name: 'Retry deps' });
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        "Promoted MMR-s1 → MMR-42, but the host didn't confirm its dependencies.",
+      );
+      // What saved replaces the promote's description; the dependencies stand unconfirmed.
+      expect(retry).toHaveAccessibleDescription(
+        "Promoted MMR-s1 to MMR-42. Its dependencies aren't confirmed.",
+      );
+      expect(depsBox()).toHaveAttribute('aria-invalid', 'true');
+      expect(depsBox()).toHaveAccessibleDescription(/^Not confirmed: the host didn't answer/);
+      expect(within(sheetFooter()).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+      expect(
+        within(sheetFooter()).queryByRole('button', { name: 'Cancel' }),
+      ).not.toBeInTheDocument();
+
+      serveNodes({ nodes: savedTasks({ 'MMR-42': ['MMR-40'] }) });
+      await user.click(retry);
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+      expect(seedPromote).toHaveBeenCalledOnce();
+      expect(depend).toHaveBeenCalledOnce();
+    });
+
+    it('a refused dependency after promote names the promote that saved and the host’s reason', async () => {
+      const user = userEvent.setup();
+      vi.mocked(seedPromote).mockResolvedValue(promotion);
+      await renderSheet({
+        context: <span>Promote seed</span>,
+        prefill: { title: 'Tree lens scroll' },
+        promote: { kind: 'bug', seedId: 'MMR-s1' },
+      });
+      vi.mocked(depend).mockRejectedValueOnce(cycleRefusal());
+      await promoteReady();
+
+      await user.click(screen.getByRole('button', { name: /^depends on/i }));
+      await user.type(depsBox(), 'auth');
+      await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
+      await user.click(screen.getByRole('button', { name: 'Promote' }));
+
+      const retry = await screen.findByRole('button', { name: 'Retry deps' });
+      expect(retry).toHaveAccessibleDescription(
+        "Promoted MMR-s1 to MMR-42. Its dependencies didn't attach.",
+      );
+      expect(depsBox()).toHaveAccessibleDescription(
+        'Not added: dependency would create a cycle (MMR-99 → MMR-40).',
+      );
+      expect(screen.getByRole('link', { name: 'MMR-42' })).toHaveAttribute('href', '/p/MMR/42');
+    });
+
     it('a failed Retry deps after promote says why and keeps the posture; Retry deps & open lands on the spawned task (MMR-946)', async () => {
       const user = userEvent.setup();
       vi.mocked(seedPromote).mockResolvedValue(promotion);
@@ -450,8 +698,8 @@ describe('authoringSheet', () => {
         promote: { kind: 'bug', seedId: 'MMR-s1' },
       });
       vi.mocked(depend)
-        .mockRejectedValueOnce(new Error('would create a cycle'))
-        .mockRejectedValueOnce(new Error('MMR-40 is gone'));
+        .mockRejectedValueOnce(cycleRefusal())
+        .mockRejectedValueOnce(new MimirError('not_found', 'MMR-40 is gone'));
       await promoteReady();
 
       await user.click(screen.getByRole('button', { name: /^depends on/i }));
@@ -482,8 +730,8 @@ describe('authoringSheet', () => {
         promote: { kind: 'bug', seedId: 'MMR-s1' },
       });
       vi.mocked(depend)
-        .mockRejectedValueOnce(new Error('would create a cycle'))
-        .mockRejectedValueOnce(new Error('MMR-40 is gone'));
+        .mockRejectedValueOnce(cycleRefusal())
+        .mockRejectedValueOnce(new MimirError('not_found', 'MMR-40 is gone'));
       await promoteReady();
 
       await user.click(screen.getByRole('button', { name: /^depends on/i }));
@@ -512,7 +760,7 @@ describe('authoringSheet', () => {
         prefill: { title: 'Tree lens scroll' },
         promote: { kind: 'bug', seedId: 'MMR-s1' },
       });
-      vi.mocked(depend).mockRejectedValueOnce(new Error('would create a cycle'));
+      vi.mocked(depend).mockRejectedValueOnce(cycleRefusal());
       await promoteReady();
 
       await user.click(screen.getByRole('button', { name: /^depends on/i }));
