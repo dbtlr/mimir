@@ -1,5 +1,6 @@
 import { describe, expect, it, test } from 'vitest';
 
+import { openQuestions } from '../components/question-walkthrough/model';
 import { splitQuestion, stepHeading } from '../components/question-walkthrough/split';
 
 describe('a question note splits into steps and context', () => {
@@ -112,6 +113,133 @@ describe('a question note splits into steps and context', () => {
       steps: ['Real?'],
     });
   });
+
+  it('a wrapped line that starts with a later number stays in its sentence', () => {
+    expect(
+      splitQuestion('The launch moved from late\n2025. Should we keep the old date?'),
+    ).toStrictEqual({
+      context: null,
+      steps: ['The launch moved from late\n2025. Should we keep the old date?'],
+    });
+    expect(
+      splitQuestion(
+        'The launch moved from late\n2025. We shipped anyway.\n\n1. Keep the old date?\n2. Or move it?',
+      ),
+    ).toStrictEqual({
+      context: 'The launch moved from late\n2025. We shipped anyway.',
+      steps: ['Keep the old date?', 'Or move it?'],
+    });
+  });
+
+  it('only a non-empty bullet or a list numbered from 1 interrupts a paragraph', () => {
+    expect(splitQuestion('Two things to settle\n1. Which store?\n2. Which port?')).toStrictEqual({
+      context: 'Two things to settle',
+      steps: ['Which store?', 'Which port?'],
+    });
+    expect(splitQuestion('Two things to settle\n- Which store?')).toStrictEqual({
+      context: 'Two things to settle',
+      steps: ['Which store?'],
+    });
+    expect(splitQuestion('Settle this\n1.\n2. Which store?')).toStrictEqual({
+      context: null,
+      steps: ['Settle this\n1.\n2. Which store?'],
+    });
+  });
+
+  it('a list may start at a later number where no paragraph is open', () => {
+    expect(splitQuestion('Some context.\n\n7. Seventh?\n8. Eighth?')).toStrictEqual({
+      context: 'Some context.',
+      steps: ['Seventh?', 'Eighth?'],
+    });
+    expect(splitQuestion('## Still open\n7. Seventh?')).toStrictEqual({
+      context: '## Still open',
+      steps: ['Seventh?'],
+    });
+    expect(splitQuestion('Still open\n===\n7. Seventh?')).toStrictEqual({
+      context: 'Still open\n===',
+      steps: ['Seventh?'],
+    });
+    // Inside a list, a later number is the next item, as in Markdown.
+    expect(splitQuestion('1. The launch moved from late\n2025. Should we keep it?')).toStrictEqual({
+      context: null,
+      steps: ['The launch moved from late', 'Should we keep it?'],
+    });
+  });
+
+  it('a block quote or a code block does not hold a later number in its paragraph', () => {
+    expect(splitQuestion('> The agent asked this.\n2. The real one?')).toStrictEqual({
+      context: '> The agent asked this.',
+      steps: ['The real one?'],
+    });
+    expect(splitQuestion('Before:\n```\ncode\n```\n2. Real?')).toStrictEqual({
+      context: 'Before:\n```\ncode\n```',
+      steps: ['Real?'],
+    });
+  });
+
+  it('a tab after a bullet or a number opens an item', () => {
+    expect(splitQuestion('-\tWhich store?\n-\tWhich port?')).toStrictEqual({
+      context: null,
+      steps: ['Which store?', 'Which port?'],
+    });
+    expect(splitQuestion('Open:\n1.\tWhich store?\n2)\tWhich port?')).toStrictEqual({
+      context: null,
+      steps: ['Which store?', 'Which port?'],
+    });
+    // A tab can spell a thematic break, which is no item.
+    expect(splitQuestion('Before\n\n-\t-\t-\n\n- After?')).toStrictEqual({
+      context: 'Before\n\n-\t-\t-',
+      steps: ['After?'],
+    });
+  });
+
+  it('a tab widens to the next tab stop, which sets where an item’s continuation starts', () => {
+    // After "-" or "1." a tab reaches column four, so a continuation needs four columns of indent.
+    expect(
+      splitQuestion('-\tDoes the rail stay?\n\n    It did in the mock.\n-\tOr go?'),
+    ).toStrictEqual({
+      context: null,
+      steps: ['Does the rail stay?\n\nIt did in the mock.', 'Or go?'],
+    });
+    expect(splitQuestion('1.\tDoes the rail stay?\n\n   Three columns is context.')).toStrictEqual({
+      context: '   Three columns is context.',
+      steps: ['Does the rail stay?'],
+    });
+    // Two spaces then a tab reach column four, not six, so this is text, not indented code.
+    expect(splitQuestion('- Does the rail stay?\n\n  \tIt did in the mock.')).toStrictEqual({
+      context: null,
+      steps: ['Does the rail stay?\n\n  It did in the mock.'],
+    });
+  });
+
+  it('keeps literal tabs in code when an unanswered step is saved again', () => {
+    const diff =
+      '1. Keep this diff?\n   ```diff\n   \tunchanged()\n   -\told()\n   +\tnew()\n   ```';
+    const { steps } = splitQuestion(`${diff}\n2. Ship today?`);
+    expect(
+      openQuestions(steps, [
+        { answer: '', choice: 'open' },
+        { answer: 'Yes', choice: 'answer' },
+      ]),
+    ).toBe(diff);
+    expect(splitQuestion('-\tKeep this TSV?\n\t```\n\t-\tfoo\n\t1.\tbar\n\t```').steps).toEqual([
+      'Keep this TSV?\n```\n-\tfoo\n1.\tbar\n```',
+    ]);
+    expect(splitQuestion('1. Keep this recipe?\n\n       \techo hi\n       -\told').steps).toEqual([
+      'Keep this recipe?\n\n    \techo hi\n    -\told',
+    ]);
+  });
+
+  it('a tabbed list nested under a tabbed item belongs to that item', () => {
+    expect(
+      splitQuestion(
+        '-\tWhere does the pin live?\n\t-\tin the URL\n\t-\tin storage\n-\tWho sees it?',
+      ),
+    ).toStrictEqual({
+      context: null,
+      steps: ['Where does the pin live?\n-   in the URL\n-   in storage', 'Who sees it?'],
+    });
+  });
 });
 
 test('a step’s heading is its first paragraph; what follows it is its detail', () => {
@@ -123,6 +251,15 @@ test('a step’s heading is its first paragraph; what follows it is its detail',
     { detail: 'It did in the mock.', heading: 'Does the rail stay\nbeside the steps?' },
   );
   expect(stepHeading('One line?')).toStrictEqual({ detail: null, heading: 'One line?' });
+  // A wrapped later number stays in the heading; a tabbed bullet starts the detail.
+  expect(stepHeading('The launch moved from late\n2025. Keep the date?')).toStrictEqual({
+    detail: null,
+    heading: 'The launch moved from late\n2025. Keep the date?',
+  });
+  expect(stepHeading('Where does the pin live?\n-\tin the URL')).toStrictEqual({
+    detail: '-\tin the URL',
+    heading: 'Where does the pin live?',
+  });
   // Inline code that starts a line is not a fence: a backtick fence's info string holds no backtick.
   expect(stepHeading('Should we rename\n```foo``` to bar?')).toStrictEqual({
     detail: null,
