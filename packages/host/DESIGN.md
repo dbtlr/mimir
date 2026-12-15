@@ -371,7 +371,7 @@ delivery's member bar.
 
 | Family | Ring: not started | Ring with centre: lined up, to start (blue) or for a verdict (green) | Half: moving | Solid: arrived, settled (green) or reached you (violet) | Bars: held, waiting | Dash: dropped | Diamond: trouble, solid stops, outline warns |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Grey**: not in play, set aside | New (task), To triage (seed) | unused | unused | unused | Parked (task, seed), Paused (delivery) | Abandoned (task, delivery), Rejected (seed), Dropped (question), Overturned (decision) | unused |
+| **Grey**: not in play, set aside | New (task), Untriaged (seed) | unused | unused | unused | Parked (task, seed), Paused (delivery) | Abandoned (task, delivery), Rejected (seed), Dropped (question), Overturned (decision) | unused |
 | **Blue**: work ahead | Ready (task), Agreed (delivery) | Queued (task) | unused | unused | unused | unused | unused |
 | **Amber**: being done | unused | unused | In progress (task), Running (delivery); the amber half pulses | unused | Awaiting (task) | unused | unused |
 | **Green**: acceptance | unused | Under review (task), Milestone (delivery) | Staged (task), Promoted (seed) | Done (task), Landed (delivery), Resolved (seed), Confirmed (decision), Answered (question), Success | unused | unused | unused |
@@ -527,8 +527,8 @@ one).
   shape, so it only repeats the card's own status line.
 - **The timeline's transition dots, the seed history's move dots, and a
   delivery journal's event dots** draw the state's mark, 10px, in the
-  thread's 16 dot column. A seed's move to To triage is the grey ring, not
-  accent. A journal event that moves no state keeps its `ink-dim` dot, which
+  thread's 16 dot column. A seed's move to Untriaged takes the grey ring.
+  A journal event that moves no state keeps its `ink-dim` dot, which
   is not a state mark.
 - **A run strip's time bar** fills in the family hue of the state the
   status line leads with, as a plain fill with no pattern: the words above
