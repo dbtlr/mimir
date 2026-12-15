@@ -2,8 +2,16 @@
 
 import { expect, test } from 'bun:test';
 
+import hostPackage from '../package.json' with { type: 'json' };
 import type { DockerChild } from './docker';
 import { runContainerWithImage, runDocker } from './docker';
+
+test('Dockerfile AGENT_SDK_VERSION matches the host package pin for @anthropic-ai/claude-agent-sdk', async () => {
+  const dockerfile = await Bun.file(new URL('../../../Dockerfile', import.meta.url)).text();
+  const dockerVersion = /^ARG[ \t]+AGENT_SDK_VERSION=(\S+)[ \t]*$/m.exec(dockerfile)?.[1];
+
+  expect(dockerVersion).toBe(hostPackage.dependencies['@anthropic-ai/claude-agent-sdk']);
+});
 
 /** A docker child that never exits until it is killed, then exits 137, having written `stderr`. */
 function hungChild(stderr = ''): DockerChild & { killed: string[] } {
