@@ -40,7 +40,7 @@ export function SettingsPage({
         </WayLink>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-header font-bold tracking-[-0.01em] text-ink-bright">{title}</h1>
+        <h1 className="m-0 text-page leading-9 font-bold text-ink-bright">{title}</h1>
         {subtitle !== undefined && <span className="text-meta text-ink-dim">{subtitle}</span>}
         {actions !== undefined && <div className="ml-auto">{actions}</div>}
       </div>

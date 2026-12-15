@@ -459,13 +459,18 @@ function RunOpenInT3({ run }: { run: RunFacts }) {
   );
 }
 
-/** An instant as a Record fact: in the timeline's voice, the full zoned time in its title. */
-export function FactTime({ at }: { at: Date }) {
-  return (
+/**
+ * An instant as a Record fact: in the timeline's voice, the full zoned time in
+ * its title. `mono` sets it as a timestamp used as data (DESIGN.md, Type), as
+ * a task's Record dates are.
+ */
+export function FactTime({ at, mono = false }: { at: Date; mono?: boolean }) {
+  const time = (
     <time dateTime={at.toISOString()} title={absoluteTime(at)}>
       {dayAndTime(at, browserTimeZone())}
     </time>
   );
+  return mono ? <FactMono>{time}</FactMono> : time;
 }
 
 /** One of Details' groups: a section of the tab below 1024, or a group of the margin from 1024. */
@@ -549,16 +554,16 @@ function taskGroups(
       <Facts layout={layout}>
         <ParentFact node={node} tree={tree} />
         <Fact label="Created">
-          <FactTime at={node.createdAt} />
+          <FactTime at={node.createdAt} mono />
         </Fact>
         <Fact label="Updated">
-          <FactTime at={node.updatedAt} />
+          <FactTime at={node.updatedAt} mono />
         </Fact>
         <Fact label="Completed">
           {node.completedAt == null ? (
             <span className="text-ink-dim">Not yet</span>
           ) : (
-            <FactTime at={node.completedAt} />
+            <FactTime at={node.completedAt} mono />
           )}
         </Fact>
         {node.target != null && <Fact label="Target">{node.target}</Fact>}

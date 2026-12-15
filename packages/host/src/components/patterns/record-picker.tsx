@@ -791,7 +791,7 @@ export function RecordPalette({
         aria-label={label}
         initialFocus={() => input.current}
         finalFocus={returnTo}
-        className="inset-0 top-0 left-0 h-dvh max-h-none w-full translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none border-0 bg-well-850 p-0 md:inset-auto md:top-16 md:left-1/2 md:h-auto md:max-h-[min(560px,80dvh)] md:w-[min(620px,calc(100vw-2rem))] md:-translate-x-1/2 md:rounded-2xl md:border md:border-line-bright light:md:shadow-overlay"
+        className="inset-0 top-0 left-0 h-dvh max-h-none w-full translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none border-0 bg-well-850 p-0 md:inset-auto md:top-16 md:left-1/2 md:h-auto md:max-h-[min(560px,80dvh)] md:w-[min(620px,calc(100vw-2rem))] md:-translate-x-1/2 md:rounded-lg md:border md:border-line-bright light:md:shadow-overlay"
       >
         {open && (
           <PaletteBody
@@ -898,6 +898,8 @@ function PaletteBody({
               <CommandItem
                 key={choice.key}
                 value={choice.key}
+                // Every phone tap target is at least 44 (DESIGN.md, Control sizes), as the Record picker's rows are.
+                className="max-md:min-h-11"
                 onSelect={(event) => {
                   event.preventDefault();
                   // A row left from the previous query opens nothing, as Enter would not.
