@@ -77,7 +77,9 @@ docker compose -f deploy/compose.yaml exec -T mimir mimir-host store export - > 
 The export is one backend-neutral document with ids, sequences, and
 timestamps intact. It excludes [host-only data](../schema/transfer.md), so pair devices again with a
 new host. To restore it, start a host on an empty store, preview the import,
-and then apply it:
+and then apply it. For SQLite, allow space for both the restored store and
+the temporary copy of the artifact bodies. The image uses the data volume
+for both unless you set `SQLITE_TMPDIR`.
 
 ```sh
 docker compose -f deploy/compose.yaml exec -T mimir mimir-host store import - < board-20261020-120000.json

@@ -16,7 +16,8 @@ import type { DB } from './schema';
  * temporary on both engines, so it lives in the connection's own temporary
  * store, which spills to disk: Postgres's temporary buffers, and SQLite's
  * temporary database, which the SQLite client keeps in a file (see
- * `setConnectionPragmas` in store-sqlite/client.ts).
+ * `setConnectionPragmas` in store-sqlite/client.ts). That file needs a
+ * writable temporary directory, as that function's comment says.
  *
  * The portable builder spells every statement here, so no dialect member is
  * needed beyond the bind-parameter ceiling the inserts chunk under.

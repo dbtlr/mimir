@@ -66,7 +66,11 @@ export async function openSqlite(
  * The settings that are per connection and must be set on every open; none
  * writes to the file. Temporary tables, such as an import's staged artifact
  * bodies (MMR-953), are kept in a file whatever the SQLite build's default, so
- * a large import does not hold its bodies in memory.
+ * a large import does not hold its bodies in memory. SQLite puts that file, and
+ * any statement journal that spills, in the first writable directory of
+ * `SQLITE_TMPDIR`, `TMPDIR`, `/var/tmp`, `/usr/tmp`, `/tmp`, and the working
+ * directory; with none, the spill fails with "disk I/O error". The host image,
+ * whose root is read-only, sets `SQLITE_TMPDIR` to its data directory (MMR-991).
  */
 function setConnectionPragmas(database: Database): void {
   database.run('pragma foreign_keys = on');

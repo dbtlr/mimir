@@ -50,12 +50,19 @@ ENV NODE_ENV=production \
 COPY --from=build --chown=bun:bun /app/packages/host/.output ./.output
 COPY --from=build --chown=bun:bun /app/scripts/host-start.mjs ./scripts/host-start.mjs
 COPY --from=build --chown=bun:bun /app/scripts/mimir-host.mjs ./scripts/mimir-host.mjs
+# The root is read-only in the default deployment, so SQLite finds no writable temporary
+# directory of its own, and a statement or import that spills to disk fails with "disk I/O
+# error" (MMR-991). mimir-temp-storage points SQLITE_TMPDIR at the configured data directory,
+# unless the operator set it. SQLite reads it only from the starting environment, so the server
+# starts through it as the entrypoint and mimir-host, which `docker exec` runs, execs through it.
 RUN mkdir /data && chown bun:bun /data \
-    && printf '#!/bin/sh\nexec bun /app/scripts/mimir-host.mjs "$@"\n' > /usr/local/bin/mimir-host \
-    && chmod 755 /usr/local/bin/mimir-host
+    && printf '#!/bin/sh\n: "${SQLITE_TMPDIR:=${MIMIR_DATA_DIR:-/data}}"\nexport SQLITE_TMPDIR\nexec "$@"\n' > /usr/local/bin/mimir-temp-storage \
+    && printf '#!/bin/sh\nexec /usr/local/bin/mimir-temp-storage bun /app/scripts/mimir-host.mjs "$@"\n' > /usr/local/bin/mimir-host \
+    && chmod 755 /usr/local/bin/mimir-temp-storage /usr/local/bin/mimir-host
 USER bun
 VOLUME ["/data"]
 EXPOSE 64647
 HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=3 \
     CMD ["bun", "-e", "const response = await fetch('http://127.0.0.1:' + (process.env.MIMIR_PORT ?? '64647') + '/health', { signal: AbortSignal.timeout(2000) }); process.exit(response.ok && (await response.json()).status === 'ok' ? 0 : 1);"]
+ENTRYPOINT ["/usr/local/bin/mimir-temp-storage"]
 CMD ["bun", "scripts/host-start.mjs"]
