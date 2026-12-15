@@ -231,6 +231,10 @@ there.
 > 2026-12-15, MMR-1016 — A double press anywhere on a row opens the record
 > once, even where the inspector its first press opened now lies under the
 > pointer. See the double press below.
+>
+> 2026-12-15, MMR-1017 — A finished row leaves the list as a table row
+> does, and the kept view holds the day folds. The Artifacts list keeps
+> and restores its own view the same way. See the history entry below.
 
 A single press inspects, so opening the full record needs a gesture of its
 own, and coming back must not cost the operator their place. **From 768px,
@@ -262,11 +266,14 @@ preview sheet, which nothing here changes.
   browser opens one new tab as it does for the ID. The list, selection and
   inspector stay as they were.
 - Moving the selection adds no history and leaves the URL alone. When a
-  row's ID, title or parent link, or Open task, leaves the list, the list's
-  own history entry keeps its view in the entry's state, as a
-  walkthrough's opener keeps its mark (ADR 0019, MMR-704 refinement): the
-  selected task, whether the inspector was open, the scroll, the Show more
-  windows and the control that had focus. That write replaces the current
+  row's ID, title or parent link, Open task, or a finished task's row in
+  the day folds leaves the list, the list's own history entry keeps its
+  view in the entry's state, as a walkthrough's opener keeps its mark
+  (ADR 0019, MMR-704 refinement): the selected task, whether the inspector
+  was open, the scroll, the Show more windows, which day folds were open
+  and which had shown all their rows, and the control that had focus. The
+  Artifacts list keeps the same view, with nothing selected, when an
+  artifact's row leaves it, at every width (MMR-1017). That write replaces the current
   entry once, just before the push. Back to that entry restores the
   filters, sort and search (from the URL), and the rows, selection,
   inspector, scroll and focus once the rows show. A double press keeps the

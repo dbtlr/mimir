@@ -1156,6 +1156,85 @@ describe('tasksPage desktop record navigation (ADR 0050, MMR-973 refinement)', (
     expect(router.state.location.href).toBe('/p/MMR/tasks?q=the');
   });
 
+  it('a finished row keeps the list for Back: the inspection, the folds it opened and focus (MMR-1017)', async () => {
+    stubViewport('desktop');
+    mockApi();
+    holdRecordReads();
+    const router = await renderTasks('/p/MMR/tasks?status=all');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Hoist the lookup' }));
+    await inspector('Hoist the lookup');
+    // The older day starts closed; open it and leave by its row.
+    const older = screen.getByRole('button', { name: /5 June/ });
+    expect(older).toHaveAttribute('aria-expanded', 'false');
+    await user.click(older);
+    await user.click(screen.getByRole('link', { name: /Old dead end/ }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/p/MMR/13');
+    });
+
+    router.history.back();
+    await inspector('Hoist the lookup');
+    expect(screen.getByRole('button', { name: /5 June/ })).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: /Old dead end/ })).toHaveFocus();
+    });
+
+    // Changing filters must also discard the restored folds, even on this same route.
+    await act(() => router.navigate({ href: '/p/MMR/tasks?status=ready', replace: true }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /5 June/ })).toBeNull());
+    await act(() => router.navigate({ href: '/p/MMR/tasks?status=all', replace: true }));
+    const freshDay = await screen.findByRole('button', { name: /5 June/ });
+    expect(freshDay).toHaveAttribute('aria-expanded', 'false');
+
+    // The entry consumed what it kept: leaving another way and coming Back starts clean,
+    // nothing inspected and only the newest day open.
+    await act(() => router.navigate({ href: '/p/MMR/settings' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Hoist the lookup' })).toBeNull();
+    });
+    router.history.back();
+    await screen.findByRole('button', { name: 'Hoist the lookup' });
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(screen.getByRole('button', { name: /5 June/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('a finished row past the first window keeps the loaded windows and its day’s Show more for Back (MMR-1017)', async () => {
+    stubViewport('desktop');
+    const day = Date.parse('2026-06-09T12:00:00.000Z');
+    const finished = Array.from({ length: FINISHED_PAGE_SIZE + 1 }, (_, i) =>
+      engineTask({
+        completedAt: new Date(day - i * 60_000),
+        id: `MMR-${String(100 + i)}`,
+        status: 'done',
+        title: `Finished task ${String(i + 1)}`,
+        updatedAt: new Date(day - i * 60_000),
+      }),
+    );
+    serveBrowse({ tasks: finished });
+    serveListSelecting(finished);
+    const router = await renderTasks('/p/MMR/tasks?status=done');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^Show \d+ more finished tasks$/ }));
+    await user.click(
+      await screen.findByRole('button', { name: `Show ${String(FINISHED_PAGE_SIZE - 4)} more` }),
+    );
+    const last = `Finished task ${String(FINISHED_PAGE_SIZE + 1)}`;
+    await user.click(screen.getByRole('link', { name: new RegExp(last) }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/p/MMR/${String(100 + FINISHED_PAGE_SIZE)}`);
+    });
+
+    router.history.back();
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: new RegExp(last) })).toHaveFocus();
+    });
+    expect(screen.queryByRole('button', { name: /^Show \d+ more/ })).toBeNull();
+  });
+
   it('Ctrl- or Cmd-click on a row opens its record in one new tab and leaves the list as it was', async () => {
     stubViewport('desktop');
     mockApi();

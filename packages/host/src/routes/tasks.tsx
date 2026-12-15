@@ -16,7 +16,12 @@ import { CardGrid } from '../components/patterns/feed/card-grid';
 import { DayFolds, FinishedRow } from '../components/patterns/feed/day-fold';
 import type { FoldDay } from '../components/patterns/feed/day-fold';
 import { FeedPreview } from '../components/patterns/feed/feed-preview';
-import { useFeedReturn, useRestoreFeedReturn } from '../components/patterns/feed/inspection-return';
+import {
+  useFeedReturn,
+  useFoldReturn,
+  useRestoreFeedReturn,
+} from '../components/patterns/feed/inspection-return';
+import type { FeedReturnView } from '../components/patterns/feed/inspection-return';
 import {
   FeedInspectionRows,
   FeedInspectorPanel,
@@ -474,6 +479,19 @@ function TasksList({ project }: { project: string }) {
   const leaving = useRef(false);
   const qc = useQueryClient();
   const listKey = tasksBrowserQuery(filters, windows).queryKey;
+  // The day folds' view as it stands, kept with the rest when the list is left (MMR-1017).
+  const scope = JSON.stringify([filters, sort]);
+  const { foldProps, snapshot } = useFoldReturn(kept);
+  const keepList = (view: Pick<FeedReturnView, 'selected' | 'open'>, from: Element | null) => {
+    keep(
+      {
+        ...view,
+        windows,
+        ...snapshot(),
+      },
+      from,
+    );
+  };
   const inspection = useFeedInspection(
     useMemo(() => live.map((node) => node.id), [live]),
     table,
@@ -483,17 +501,17 @@ function TasksList({ project }: { project: string }) {
       freshAt: () => qc.getQueryState(listKey)?.dataUpdatedAt ?? 0,
       listedAt: tasks.dataUpdatedAt,
       onLeave: (from, view) => {
-        keep({ ...view, windows }, from);
+        keepList(view, from);
       },
       onOpen: (key, from, view) => {
         if (leaving.current) {
           return;
         }
         leaving.current = true;
-        keep({ ...view, windows }, from);
+        keepList(view, from);
         void navigate(nodeLink(key));
       },
-      scope: JSON.stringify([filters, sort]),
+      scope,
     },
   );
   useRestoreFeedReturn(kept, loadedTasks !== undefined);
@@ -523,7 +541,16 @@ function TasksList({ project }: { project: string }) {
     chip = { label: statusFilterLabel(carried), remove: { ...unbounded, status: undefined } };
   }
 
-  const folds = days.length > 0 && <DayFolds days={days} cap={FINISHED_DAY_CAP} />;
+  // On desktop a finished row's plain press keeps the list for Back, as a table row's does (MMR-1017).
+  const folds = days.length > 0 && (
+    <DayFolds
+      key={scope}
+      days={days}
+      cap={FINISHED_DAY_CAP}
+      {...foldProps}
+      {...(table ? { onLeave: inspection.leave } : {})}
+    />
+  );
   const focusSearch = () => searchRef.current?.querySelector('input')?.focus();
   const presetChip =
     chip === undefined ? undefined : (

@@ -5,6 +5,7 @@ import type { ComponentProps, ReactElement, ReactNode, Ref } from 'react';
 
 import { onColumn } from '../../../lib/artifacts';
 import { cn } from '../../../lib/cn';
+import { isPlainClick } from '../../../lib/plain-click';
 import { STATUS_META } from '../../../lib/status';
 import { Badge } from '../../ui/badge';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '../../ui/collapsible';
@@ -20,6 +21,11 @@ import { ShowMoreButton } from './show-more';
  * at once, with only the latest day open. A day shows `cap` rows, then a Show N
  * more that reveals the rest in place; a row that holds focus stays shown when
  * a refetch pushes it past the cap.
+ *
+ * A list that keeps its view for Back (ADR 0050, MMR-973; MMR-1017) gives
+ * `DayFolds` the view it kept, which days were open and which showed all their
+ * rows, and hears of every change to it and of a plain press on a row that
+ * leaves the list.
  */
 
 /** What every finished row has: its link, title, and time. */
@@ -267,6 +273,8 @@ export function DayFold({
   cap,
   open,
   onOpenChange,
+  expanded,
+  onExpand,
   thread = false,
 }: {
   label: string;
@@ -289,10 +297,13 @@ export function DayFold({
   cap: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Whether Show N more has revealed every row. */
+  expanded: boolean;
+  /** Show N more was pressed. */
+  onExpand: () => void;
   /** The rows hang on one thread through their dots, a record's timeline (MMR-728). */
   thread?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   // How many rows were shown when Show N more was pressed, until the effect
@@ -355,6 +366,9 @@ export function DayFold({
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- it only notes which row holds focus; the row's own link stays the control
           <li
             key={row.key}
+            // Back finds the row by its record's key to give its link focus again (`inspection-return.ts`).
+            data-slot="fold-row"
+            data-key={row.key ?? undefined}
             className={cn(thread && 'py-1.5 md:py-[5px]')}
             onFocus={() => {
               setFocusedKey(row.key);
@@ -375,7 +389,7 @@ export function DayFold({
           }}
           onClick={() => {
             shownWhenPressed.current = shown.length;
-            setExpanded(true);
+            onExpand();
           }}
           // Indented to the titles' left edge: 4 of padding, the 16 dot
           // column, and its 8 gap.
@@ -438,6 +452,9 @@ export function Fold({
   );
 }
 
+/** Which days' folds are open, and which have shown all their rows, by day key. */
+export type FoldsView = { open: string[]; expanded: string[] };
+
 /** A day's fold in a list of days. */
 export type FoldDay = {
   /** A stable key, such as the day's date. */
@@ -456,23 +473,38 @@ export type FoldDay = {
  * draws a hairline above the first day, closing off what sits above the days,
  * such as the Timeline's composer; with nothing above them, the tab row's own
  * rule is the only one (MMR-847).
+ *
+ * `kept` starts the folds as a list's history entry left them, `onViewChange`
+ * reports which are open and expanded, then clears the view on unmount.
+ * `onLeave` hears a plain press on a row's link before navigation (MMR-1017).
  */
 export function DayFolds({
   days,
   cap,
   thread = false,
   ruled = false,
+  kept,
+  onViewChange,
+  onLeave,
 }: {
   days: readonly FoldDay[];
   cap: number;
   thread?: boolean;
   ruled?: boolean;
+  kept?: FoldsView;
+  onViewChange?: (view: FoldsView | undefined) => void;
+  onLeave?: (from: Element) => void;
 }) {
   const latest = days[0]?.key;
   const [openFor, setOpenFor] = useState(latest);
   const [open, setOpen] = useState<ReadonlySet<string>>(
-    () => new Set(latest === undefined ? [] : [latest]),
+    () => new Set(kept?.open ?? (latest === undefined ? [] : [latest])),
   );
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set(kept?.expanded));
+  useEffect(() => {
+    onViewChange?.({ expanded: [...expanded], open: [...open] });
+  }, [open, expanded, onViewChange]);
+  useEffect(() => () => onViewChange?.(undefined), [onViewChange]);
   // Adjusting state while rendering, React's pattern for state derived from a
   // prop: a new latest day resets which folds are open.
   if (openFor !== latest) {
@@ -480,7 +512,19 @@ export function DayFolds({
     setOpen(new Set(latest === undefined ? [] : [latest]));
   }
   return (
-    <div className={cn('flex flex-col', ruled && 'border-t border-line')}>
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- it only notes a row's link leaving, in the capture phase before the link navigates; the links stay the controls
+    <div
+      className={cn('flex flex-col', ruled && 'border-t border-line')}
+      onClickCapture={(event) => {
+        if (onLeave === undefined || !isPlainClick(event) || !(event.target instanceof Element)) {
+          return;
+        }
+        const link = event.target.closest('[data-slot="fold-row"] a[href]');
+        if (link !== null && event.currentTarget.contains(link)) {
+          onLeave(link);
+        }
+      }}
+    >
       {days.map((day) => (
         <DayFold
           key={day.key}
@@ -489,6 +533,10 @@ export function DayFolds({
           rows={day.rows}
           cap={cap}
           thread={thread}
+          expanded={expanded.has(day.key)}
+          onExpand={() => {
+            setExpanded((current) => new Set([...current, day.key]));
+          }}
           open={open.has(day.key)}
           onOpenChange={(next) => {
             setOpen((current) => {

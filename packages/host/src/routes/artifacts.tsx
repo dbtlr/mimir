@@ -13,6 +13,11 @@ import { BrowserSearch } from '../components/browser-list';
 import { ArtifactLine } from '../components/patterns/feed/artifact-line';
 import { DayFolds, FinishedRow } from '../components/patterns/feed/day-fold';
 import type { WideArtifact } from '../components/patterns/feed/day-fold';
+import {
+  useFeedReturn,
+  useFoldReturn,
+  useRestoreFeedReturn,
+} from '../components/patterns/feed/inspection-return';
 import { Quiet } from '../components/patterns/feed/quiet';
 import { FilterChip, ListPage, ListShowMore, PresetChip } from '../components/patterns/list-page';
 import { ProjectFrame } from '../components/project-frame';
@@ -94,6 +99,11 @@ function artifactRow(
  * folded by the day they were frozen with only the newest day open. The list
  * loads by window, with Show N more at its foot. Every filter is in the URL
  * (`tag`, `q`, `atOrAfter`, `atOrBefore`), so a link opens the same list.
+ *
+ * Leaving by an artifact's row keeps the loaded windows, the open and
+ * expanded days, the scroll and focus in this list's history entry, which
+ * Back restores, as the Tasks list keeps its own (ADR 0050, MMR-973;
+ * MMR-1017). A fresh visit starts with the first window and the newest day.
  */
 export function ArtifactsPage() {
   const navigate = useNavigate();
@@ -106,11 +116,27 @@ export function ArtifactsPage() {
   const wide = useMediaQuery(SIDEBAR_BESIDE);
   const tree = useQuery({ ...treeQuery(project), enabled: wide, refetchInterval: false });
 
-  const { read, shown, hasMore, loadingMore, loadMoreFailed, loadMore } = useListWindow(
+  // What this list's history entry kept for Back.
+  const { kept, keep } = useFeedReturn();
+  const { read, shown, hasMore, loadingMore, loadMoreFailed, loadMore, windows } = useListWindow(
     filters,
-    (windows) => artifactsQuery(filters, windows),
+    (count) => artifactsQuery(filters, count),
+    kept?.windows,
   );
   const loaded = shown?.items;
+  useRestoreFeedReturn(kept, loaded !== undefined);
+  const { foldProps, snapshot } = useFoldReturn(kept);
+  const leave = (from: Element) => {
+    keep(
+      {
+        open: false,
+        selected: null,
+        windows,
+        ...snapshot(),
+      },
+      from,
+    );
+  };
   const searchRef = useRef<HTMLDivElement>(null);
   const filterChip = useRef<HTMLButtonElement>(null);
   const [filtering, setFiltering] = useState(false);
@@ -213,7 +239,15 @@ export function ArtifactsPage() {
         {loaded !== undefined && loaded.length === 0 && (
           <Quiet>{narrowed ? 'No artifacts match.' : 'No artifacts yet.'}</Quiet>
         )}
-        {days.length > 0 && <DayFolds days={days} cap={DAY_CAP} />}
+        {days.length > 0 && (
+          <DayFolds
+            key={JSON.stringify(filters)}
+            days={days}
+            cap={DAY_CAP}
+            {...foldProps}
+            onLeave={leave}
+          />
+        )}
         {hasMore && shown !== undefined && (
           <ListShowMore
             count={Math.min(ARTIFACT_PAGE_SIZE, shown.total - shown.items.length)}

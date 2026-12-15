@@ -1,13 +1,15 @@
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
+import type { FoldsView } from './day-fold';
+
 /*
  * Back to a desktop feed (ADR 0050, MMR-973 refinement). When a row's or the
  * inspector's own control leaves the list for a record, the list keeps its
  * view in its own history entry's state, as a walkthrough's opener keeps its
  * mark (`lib/walkthrough-mark.ts`): the selected key, whether the inspector
- * was open, the page's scroll, the Show more windows and the control focus
- * goes back to. It is written once, as the list is left, by replacing the
+ * was open, the page's scroll, the Show more windows, the day folds it had
+ * opened and expanded (MMR-1017) and the control focus goes back to. It is written once, as the list is left, by replacing the
  * current entry, so moving the selection adds no history. Back to that entry
  * restores the view once the rows show; any other visit to the list, even at
  * the same address, is a fresh entry and starts clean. A filter, a sort or a
@@ -31,11 +33,13 @@ export type FeedReturn = {
   windows: number;
   /** The page scroller's offset. */
   scrollTop: number;
+  /** Which day folds were open and which had shown all their rows. */
+  folds?: FoldsView;
   focus?: ReturnFocus;
 };
 
 /** What the list knows of its own view when it is left; the scroll and focus are read from the page. */
-export type FeedReturnView = Pick<FeedReturn, 'selected' | 'open' | 'windows'>;
+export type FeedReturnView = Pick<FeedReturn, 'selected' | 'open' | 'windows' | 'folds'>;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -53,6 +57,16 @@ function readFocus(value: unknown): ReturnFocus | undefined {
   return value.within === 'inspector' ? { index: value.index, within: 'inspector' } : undefined;
 }
 
+const isKeys = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((key) => typeof key === 'string');
+
+function readFolds(value: unknown): FoldsView | undefined {
+  if (!isRecord(value) || !isKeys(value.open) || !isKeys(value.expanded)) {
+    return undefined;
+  }
+  return { expanded: [...value.expanded], open: [...value.open] };
+}
+
 /** The view a history entry's state kept, or undefined when it kept none or the state is not one. */
 export function readFeedReturn(state: unknown): FeedReturn | undefined {
   const kept: unknown = isRecord(state) ? state[STATE_KEY] : undefined;
@@ -67,8 +81,10 @@ export function readFeedReturn(state: unknown): FeedReturn | undefined {
     return undefined;
   }
   const focus = readFocus(kept.focus);
+  const folds = readFolds(kept.folds);
   return {
     open: kept.open,
+    ...(folds === undefined ? {} : { folds }),
     scrollTop: kept.scrollTop,
     selected: kept.selected,
     windows: Math.floor(kept.windows),
@@ -79,7 +95,8 @@ export function readFeedReturn(state: unknown): FeedReturn | undefined {
 /** The controls focus can go back to, in document order. */
 const CONTROLS = 'a[href], button';
 
-const ROW = '[data-slot="feed-table-row"]';
+/** A row focus can go back to: a table's, or a day fold's (`DayFold`), each carrying its record's key. */
+const ROW = '[data-slot="feed-table-row"], [data-slot="fold-row"]';
 const INSPECTOR = '[data-slot="feed-inspector"]';
 
 /** Where focus goes back to for a control that leaves the list: its row's or the inspector's. */
@@ -159,6 +176,24 @@ export function useFeedReturn(): {
   );
 
   return { keep, kept };
+}
+
+/**
+ * A saved fold view belongs only to the first list shown on Back. Once the
+ * folds report their own view, a later mount starts fresh. Only the mounted
+ * folds supply a view when leaving the list.
+ */
+export function useFoldReturn(kept: FeedReturn | undefined) {
+  const [initial, setInitial] = useState(kept?.folds);
+  const viewRef = useRef<FoldsView>(undefined);
+  const onViewChange = useCallback((view: FoldsView | undefined) => {
+    viewRef.current = view;
+    setInitial(undefined);
+  }, []);
+  return {
+    foldProps: { onViewChange, ...(initial === undefined ? {} : { kept: initial }) },
+    snapshot: () => (viewRef.current === undefined ? {} : { folds: viewRef.current }),
+  };
 }
 
 /** Restore a kept scroll and focus, once, as soon as `ready` (the list's rows show). */
