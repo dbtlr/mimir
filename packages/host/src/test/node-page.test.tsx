@@ -1018,6 +1018,24 @@ describe('desktop task actions (ADR 0050, MMR-974 refinement)', () => {
     expect(returnTask).toHaveBeenCalledTimes(1);
   });
 
+  it('Send back…’s reason keeps its visible label, and the name it gives, while you type (MMR-1023)', async () => {
+    stubViewport('desktop');
+    await openTask(review);
+    await userEvent.click(within(await header()).getByRole('button', { name: 'Send back…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Send back' });
+    const field = within(dialog).getByRole('textbox', { name: 'Reason optional' });
+    // The label carries the field (DESIGN.md, Color roles): no placeholder stands in for it.
+    expect(field).not.toHaveAttribute('placeholder');
+
+    await userEvent.type(field, 'Cover the empty case');
+
+    const label = within(dialog).getByText('Reason');
+    expect(label).toBeVisible();
+    expect(label).not.toHaveClass('sr-only');
+    expect(within(dialog).getByText('optional')).toBeVisible();
+    expect(within(dialog).getByRole('textbox', { name: 'Reason optional' })).toBe(field);
+  });
+
   it('More keeps the record’s groups and repeats no direct action', async () => {
     stubViewport('desktop');
     await openTask(review);

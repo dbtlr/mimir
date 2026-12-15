@@ -124,8 +124,7 @@ export function DecisionActions({
         onClose={() => setOpen(false)}
         title={`Answer ${decision.id}`}
         description={<span className="wrap-anywhere">{decision.question}</span>}
-        label="Note (required)"
-        placeholder=""
+        label="Note"
         required
         pending={pending}
         commitDisabled={offline}

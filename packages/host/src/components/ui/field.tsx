@@ -33,9 +33,18 @@ export const FIELD_LABEL_CLASS =
 /** The prose measure of a form: help and a group's explanation wrap at 440 (DESIGN.md, Type). */
 export const FORM_PROSE_CLASS = 'max-w-[440px] text-meta leading-5 text-ink-dim text-pretty';
 
-/** The "optional" beside a label, 8 after it on the label's baseline, in the help's voice. */
+/**
+ * The "optional" beside a label, 8 after it on the label's baseline, in the help's voice.
+ * The space before it keeps the label's name two words ("Reason optional", not
+ * "Reasonoptional"); the label is a flex row, so the space takes no room (MMR-1023).
+ */
 export function FieldOptional() {
-  return <span className="ml-2 text-meta font-normal text-ink-dim">optional</span>;
+  return (
+    <>
+      {' '}
+      <span className="ml-2 text-meta font-normal text-ink-dim">optional</span>
+    </>
+  );
 }
 
 /** Names the control. */

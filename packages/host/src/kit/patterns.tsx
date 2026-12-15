@@ -135,8 +135,7 @@ function TwoCommitSample() {
         onClose={() => setOpen(false)}
         title="Answer MMR-q1"
         description="Keep the rail, or drop it?"
-        label="Note (required)"
-        placeholder=""
+        label="Note"
         required
         commits={[
           { label: 'Confirm with note', onCommit: () => undefined, variant: 'outline' },

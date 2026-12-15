@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 
-import { recordPath, shot } from './helpers';
+import { contrast, paintedAt, recordPath, shot } from './helpers';
 import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
@@ -14,43 +14,6 @@ import { test } from './pwa-worker';
  */
 
 const SHOTS = process.env.MEASURE_SHOTS;
-
-type Rgb = readonly [number, number, number];
-
-const channel = (value: number) => {
-  const c = value / 255;
-  return c <= 0.040_45 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-};
-const luminance = ([r, g, b]: Rgb) =>
-  0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-const contrast = (a: Rgb, b: Rgb) => {
-  const hi = Math.max(luminance(a), luminance(b));
-  const lo = Math.min(luminance(a), luminance(b));
-  return (hi + 0.05) / (lo + 0.05);
-};
-
-/** The opaque colour the page paints at one point of `target`, read back from a screenshot. */
-async function paintedAt(page: Page, target: Locator, dx: number, dy: number): Promise<Rgb> {
-  const box = await target.boundingBox();
-  if (box === null) {
-    throw new Error('the target has no box');
-  }
-  const pixel = await page.screenshot({
-    clip: { height: 1, width: 1, x: Math.round(box.x + dx), y: Math.round(box.y + dy) },
-  });
-  return page.evaluate(async (png) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${png}`;
-    await image.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = 1;
-    canvas.height = 1;
-    const context = canvas.getContext('2d');
-    context?.drawImage(image, 0, 0);
-    const [r = 0, g = 0, b = 0] = context?.getImageData(0, 0, 1, 1).data ?? [];
-    return [r, g, b] as const;
-  }, pixel.toString('base64'));
-}
 
 /** The computed label colour; the test fails if it is not opaque sRGB. */
 const labelColour = (target: Locator) =>
