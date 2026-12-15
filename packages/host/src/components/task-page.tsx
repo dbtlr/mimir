@@ -216,7 +216,7 @@ function HoldBanner({ node, hold }: { node: EngineNode; hold: 'blocked' | 'parke
       {reason !== '' && (
         <BannerText>
           <p>
-            <LinkifiedText>{reason}</LinkifiedText>
+            <LinkifiedText block>{reason}</LinkifiedText>
           </p>
         </BannerText>
       )}

@@ -1408,6 +1408,7 @@ record's Artifacts tab lists its other artifacts.
 | Sidebar's Jump to | 44 tall in the drawer, which holds it to 1023 as it does the drawer rows | from `lg` (1024), beside the page: 36 tall | **adopted (MMR-729)** |
 | Sidebar's Inbox row | 44 tall in the drawer, which holds it to 1023 | from `lg` (1024), beside the page: 36 tall | **adopted (MMR-869)** |
 | A brief's strip count | a 20 line link; its hit area 44 tall | 36 tall | **adopted (MMR-868)** |
+| A standalone link in rendered prose (the whole of its paragraph, list item, or table cell, or a reason that is only a URL) | padded above and below its line to 44 tall, and at least 44 wide; its block grows to hold it, so adjacent targets never overlap, and a long one wraps inside its box. A link inside a sentence keeps its inline text box | its text box | **adopted (MMR-1007)**: it kept its text box, about 18 tall |
 | A Settings sub-page's "← Settings" | a 16 line link; its hit area 44 tall, running 14 into the column's padding above and the gap below | 16, no hit area past it (to 1023; from `lg` the sidebar holds Settings and the link is gone) | **adopted (MMR-912)**: it took a 56 × 16 tap |
 | Settings › Devices' _Enter a code_ | 44 tall | 32 | **adopted (MMR-912)**: it was 32 on a phone |
 | A brief's citation row | 44 min, a row under the piece | 52 with a one-line title, in the margin | **adopted (MMR-868)** |

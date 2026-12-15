@@ -119,7 +119,7 @@ function OutcomeBanner({
       {outcome.reason !== null && (
         <BannerText>
           <p>
-            <LinkifiedText>{outcome.reason}</LinkifiedText>
+            <LinkifiedText block>{outcome.reason}</LinkifiedText>
           </p>
         </BannerText>
       )}
