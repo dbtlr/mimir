@@ -16,6 +16,36 @@ afterAll(async () => {
   await board.close();
 });
 
+test.each([
+  ['MMR', '1 project'],
+  ['MMR-1', '1 initiative'],
+  ['MMR-2', '1 phase'],
+  ['MMR-3', '1 task'],
+])('get %s names the returned node type above its table', async (id, count) => {
+  const run = await runArgv(board.app(), ['get', id, '-f', 'table']);
+  expect(run.exitCode, run.stderr).toBe(0);
+  expect(run.stdout).toStartWith(`${count}\n\n${id} `);
+});
+
+test('list counts all matching tasks above a limited table', async () => {
+  const run = await runArgv(board.app(), [
+    'list',
+    '-s',
+    'MMR',
+    '--status',
+    'all',
+    '--eq',
+    'type:task',
+    '--limit',
+    '2',
+    '-f',
+    'table',
+  ]);
+  expect(run.exitCode, run.stderr).toBe(0);
+  expect(run.stdout).toStartWith('6 tasks\n\n');
+  expect(run.stdout.match(/^MMR-\d+ /gmu)).toHaveLength(2);
+});
+
 const readCommands = [
   ['get', 'MMR-4'],
   ['list', '-s', 'MMR', '-q', 'Render views'],
