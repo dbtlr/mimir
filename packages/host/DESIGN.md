@@ -1598,6 +1598,15 @@ phone, full screen                      desktop, 640 panel
   it refuses offline and reports the partial create. Both stay open with the
   dependencies and offer Retry deps, which writes them against the task
   already saved; Promote seed never promotes the seed again (MMR-946).
+  Their posture follows the partly-failed rule: the footer note names and
+  links the task that saved ("Created `MMR-12`. Its dependencies didn't
+  attach.", "Promoted `MMR-s3` to `MMR-12`. …"), Depends on takes the
+  invalid edge with its error ("Not added: …" and the host's reason), and
+  Cancel reads Close. A dependency write whose answer never arrived may have
+  landed, so it is not called a failure: the note says the dependencies
+  "aren't confirmed", the error says they may have been added, and Retry
+  deps reads the task's dependencies back and sends only the missing ones
+  (MMR-1009).
 
 ### Examples
 

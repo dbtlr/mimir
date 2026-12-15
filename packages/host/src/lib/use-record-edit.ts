@@ -2,7 +2,7 @@ import { hashKey, onlineManager, useQueryClient } from '@tanstack/react-query';
 import type { Query, QueryClient, QueryKey } from '@tanstack/react-query';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 
-import { isEngineRefusal } from '../api/errors';
+import { refusedByHost } from '../api/errors';
 import { invalidateWrites } from '../api/mutations';
 import { useMoveNode, useTag, useUntag, useUpdateNode } from '../api/node-mutations';
 import type { UpdateNodeInput } from '../api/node-mutations';
@@ -177,15 +177,6 @@ export function useRecordEdit<Draft extends object, Write, Field extends string,
       onCommit: save,
     },
   };
-}
-
-/**
- * Whether a failed write's error is the host's definite refusal, so the write
- * did not land. A transport failure or a host fault (an Engine invariant fault
- * included) leaves it unknown whether the write landed.
- */
-function refusedByHost(reason: unknown): boolean {
-  return isEngineRefusal(reason) && reason.code !== 'invariant';
 }
 
 /**

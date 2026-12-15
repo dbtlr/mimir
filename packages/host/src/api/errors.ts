@@ -29,6 +29,15 @@ export function isEngineRefusal(error: unknown): error is MimirError {
 }
 
 /**
+ * Whether a failed write's error is the host's definite refusal, so the write
+ * did not land. A transport failure or a host fault (an Engine invariant fault
+ * included) leaves it unknown whether the write landed.
+ */
+export function refusedByHost(reason: unknown): reason is MimirError {
+  return isEngineRefusal(reason) && reason.code !== 'invariant';
+}
+
+/**
  * A server function that faulted inside the host, as the console receives it:
  * the same house-voice refusal `/trpc` gives an internal fault. The
  * cause stays in the host's log; nothing of it crosses the wire.
