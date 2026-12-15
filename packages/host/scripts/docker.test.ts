@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 
 import type { DockerChild } from './docker';
-import { runDocker } from './docker';
+import { runContainerWithImage, runDocker } from './docker';
 
 /** A docker child that never exits until it is killed, then exits 137, having written `stderr`. */
 function hungChild(stderr = ''): DockerChild & { killed: string[] } {
@@ -109,4 +109,94 @@ test('a docker command that fails before its bound keeps its exit code and stder
     (error: unknown) => error,
   );
   expect((failure as Error).message).toBe('docker run failed (1): no such image');
+});
+
+const image = `registry.example.test/postgres@sha256:${'a'.repeat(64)}`;
+const runOptions = ['--detach', '--name', 'postgres-fixture'];
+const inspectImage = ['image', 'inspect', image];
+const pullImage = ['pull', image];
+const runContainer = ['run', '--pull=never', ...runOptions, image];
+
+function exitedChild(code: number, stdout: string, stderr = ''): DockerChild {
+  return {
+    exited: Promise.resolve(code),
+    kill: () => undefined,
+    stderr: new Response(stderr).body!,
+    stdout: new Response(stdout).body!,
+  };
+}
+
+function dockerFixture(children: DockerChild[]) {
+  const calls: { args: string[]; timeout: number }[] = [];
+  function command(args: string[], timeout = 20_000) {
+    calls.push({ args, timeout });
+    // Exercise the real timeout handling with a shorter bound.
+    return runDocker(
+      () => {
+        const child = children.shift();
+        if (child === undefined) {
+          throw new Error(`Unexpected docker command: ${args.join(' ')}`);
+        }
+        return child;
+      },
+      args,
+      25,
+    );
+  }
+  return { calls, command };
+}
+
+test('an uncached image pull that hangs fails before any container runs', async () => {
+  const pull = hungChild('waiting for the registry');
+  const { calls, command } = dockerFixture([exitedChild(1, '', 'no such image'), pull]);
+
+  const failure = await runContainerWithImage(image, runOptions, command).catch(
+    (error: unknown) => error,
+  );
+
+  expect((failure as Error).message).toBe(
+    `docker pull ${image} timed out after 25 ms and was killed: waiting for the registry`,
+  );
+  expect(pull.killed).toEqual(['SIGKILL']);
+  expect(calls).toEqual([
+    { args: inspectImage, timeout: 20_000 },
+    { args: pullImage, timeout: 120_000 },
+  ]);
+});
+
+test('a cached image runs without contacting the registry', async () => {
+  const { calls, command } = dockerFixture([
+    exitedChild(0, 'cached image'),
+    exitedChild(0, 'container id'),
+  ]);
+
+  expect(await runContainerWithImage(image, runOptions, command)).toBe('container id');
+  expect(calls).toEqual([
+    { args: inspectImage, timeout: 20_000 },
+    { args: runContainer, timeout: 20_000 },
+  ]);
+});
+
+test('container startup keeps its usual bound after a successful pull', async () => {
+  const startup = hungChild('waiting for the runtime');
+  const { calls, command } = dockerFixture([
+    exitedChild(1, '', 'no such image'),
+    exitedChild(0, 'image downloaded'),
+    startup,
+  ]);
+
+  const failure = await runContainerWithImage(image, runOptions, command).catch(
+    (error: unknown) => error,
+  );
+
+  expect((failure as Error).message).toStartWith('docker run --pull=never');
+  expect((failure as Error).message).toEndWith(
+    'timed out after 25 ms and was killed: waiting for the runtime',
+  );
+  expect(startup.killed).toEqual(['SIGKILL']);
+  expect(calls).toEqual([
+    { args: inspectImage, timeout: 20_000 },
+    { args: pullImage, timeout: 120_000 },
+    { args: runContainer, timeout: 20_000 },
+  ]);
 });
