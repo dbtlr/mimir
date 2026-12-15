@@ -327,3 +327,52 @@ describe('artifactsPage (the Artifacts list, MMR-725)', () => {
     });
   });
 });
+
+describe('artifactsPage Back (MMR-1017)', () => {
+  it('Back from an artifact past the loaded window and a day’s Show more restores the windows, the fold and focus', async () => {
+    serveRows(
+      Array.from({ length: 60 }, (_, i) =>
+        frozen(i + 1, i / 60, { tags: ['marked'], title: `Artifact ${String(i + 1)}` }),
+      ),
+    );
+    const user = userEvent.setup();
+    const { router } = await renderArtifacts('/p/MMR/artifacts?tag=marked');
+    await screen.findByRole('button', { name: /^Today/ });
+    await user.click(showMore() as HTMLElement);
+    await waitFor(() => {
+      expect(countText()).toBe('60 artifacts');
+    });
+    await user.click(screen.getByRole('button', { name: 'Show 55 more' }));
+    await user.click(screen.getByRole('link', { name: /Artifact 60/ }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/p/MMR/a60');
+    });
+
+    router.history.back();
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: /Artifact 60/ })).toHaveFocus();
+    });
+    expect(router.state.location.search).toEqual({ tag: 'marked' });
+    expect(countText()).toBe('60 artifacts');
+    expect(screen.queryByRole('button', { name: /^Show \d+ more/ })).toBeNull();
+
+    // Changing filters must also discard the restored folds, even on this same route.
+    await act(() => router.navigate({ href: '/p/MMR/artifacts?tag=nothing', replace: true }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Today/ })).toBeNull());
+    await act(() => router.navigate({ href: '/p/MMR/artifacts?tag=marked', replace: true }));
+    await waitFor(() => expect(countText()).toBe('50 of 60 artifacts'));
+    expect(screen.queryByRole('button', { name: 'Show 45 more' })).not.toBeNull();
+
+    // The entry consumed what it kept: leaving another way and coming Back starts from the
+    // first window, with the day capped again.
+    await act(() => router.navigate({ href: '/p/MMR/settings' }));
+    await waitFor(() => {
+      expect(countText()).toBeUndefined();
+    });
+    router.history.back();
+    await waitFor(() => {
+      expect(countText()).toBe('50 of 60 artifacts');
+    });
+    expect(screen.getByRole('button', { name: 'Show 45 more' })).toBeVisible();
+  });
+});
