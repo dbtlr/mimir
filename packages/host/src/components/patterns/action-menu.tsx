@@ -79,10 +79,16 @@ const SHEET_ROW_CLASS = cn(
   'min-h-11 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-accent',
 );
 
-/** The hairline row of an action that ends or removes something (ADR 0019, MMR-635). */
+/**
+ * The hairline row of an action that ends or removes something (ADR 0019, MMR-635).
+ * Highlighted in dark, the `line/50` wash over the menu's `well-800` measured
+ * 4.31:1 under the red label (MMR-1021), so there the row keeps the menu's fill
+ * (5.0:1) and its hairline takes full `state-red` instead.
+ */
 const DESTRUCTIVE_ROW = cn(
   DESTRUCTIVE_OUTLINE,
   'data-[highlighted]:bg-line/50 data-[highlighted]:text-state-red',
+  'dark:data-[highlighted]:bg-transparent dark:data-[highlighted]:inset-ring-state-red',
 );
 
 export type ActionMenuAction = {
@@ -341,7 +347,10 @@ function MenuEntry({
       disabled={entry.disabled}
       destructive={entry.destructive}
       closeOnSelect={entry.keepOpen === true ? false : undefined}
-      className={cn(entry.destructive === true && DESTRUCTIVE_ROW, entry.className)}
+      className={cn(
+        entry.destructive === true && [DESTRUCTIVE_ROW, 'dark:hover:bg-transparent'],
+        entry.className,
+      )}
       onClick={(event) => {
         // A disabled link row stays where it is.
         if (entry.disabled === true) {
