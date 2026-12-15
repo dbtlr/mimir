@@ -1,6 +1,14 @@
 import { describe, expect } from 'vitest';
 
-import { kindName, kindTagLabel, kindTagOptions, onColumn, splitKindTags } from '../lib/artifacts';
+import {
+  idsThatFit,
+  kindName,
+  kindTagLabel,
+  kindTagOptions,
+  onColumn,
+  recordsTotal,
+  splitKindTags,
+} from '../lib/artifacts';
 
 describe('an artifact’s kind (MMR-725)', () => {
   it('reads a kind: tag first, before a bare kind tag earlier in the list', () => {
@@ -103,5 +111,27 @@ describe('a wide Artifacts row’s On column (MMR-979)', () => {
   it('names two and counts the rest from four on', () => {
     expect(onColumn(['a', 'b', 'c', 'd'])).toStrictEqual({ more: 2, named: ['a', 'b'] });
     expect(onColumn(['a', 'b', 'c', 'd', 'e'])).toStrictEqual({ more: 3, named: ['a', 'b'] });
+  });
+});
+
+describe('an Artifact row’s records (MMR-1011)', () => {
+  it('gives the total in words, singular at one', () => {
+    expect(recordsTotal(5)).toBe('On 5 records');
+    expect(recordsTotal(1)).toBe('On 1 record');
+    expect(recordsTotal(1200)).toBe('On 1,200 records');
+  });
+
+  it('names the most IDs whose records fit the room', () => {
+    const widths = [80, 130, 180];
+    expect(idsThatFit(widths, 200)).toBe(3);
+    expect(idsThatFit(widths, 180)).toBe(3);
+    expect(idsThatFit(widths, 179.5)).toBe(2);
+    expect(idsThatFit(widths, 80)).toBe(1);
+  });
+
+  it('names none when not even one ID fits, so the line gives the total', () => {
+    expect(idsThatFit([80, 130, 180], 79)).toBe(0);
+    expect(idsThatFit([80], -8)).toBe(0);
+    expect(idsThatFit([], 500)).toBe(0);
   });
 });

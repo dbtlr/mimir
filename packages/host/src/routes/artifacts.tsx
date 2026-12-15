@@ -10,6 +10,7 @@ import { browserTimeZone } from '../api/queries';
 import { treeQuery } from '../api/shell-queries';
 import { ArtifactFilterSheet } from '../components/artifact-filter-sheet';
 import { BrowserSearch } from '../components/browser-list';
+import { ArtifactLine } from '../components/patterns/feed/artifact-line';
 import { DayFolds, FinishedRow } from '../components/patterns/feed/day-fold';
 import type { WideArtifact } from '../components/patterns/feed/day-fold';
 import { Quiet } from '../components/patterns/feed/quiet';
@@ -24,7 +25,6 @@ import {
 } from '../lib/artifact-list';
 import type { ArtifactListSearch } from '../lib/artifact-list';
 import { attachedRefs, kindName, splitKindTags } from '../lib/artifacts';
-import { cn } from '../lib/cn';
 import { foldByDay } from '../lib/day-folds';
 import { SIDEBAR_BESIDE } from '../lib/project-sidebar';
 import { artifactLink } from '../lib/record-url';
@@ -37,52 +37,18 @@ import { artifactsRoute } from '../router';
 /** Rows a day shows before its Show N more (DESIGN.md, List page). */
 const DAY_CAP = 5;
 
-/** How many attached records a row names before folding the rest into `+N`. */
-const MAX_LINKS = 3;
-
 /**
  * An artifact row's one meta line: the kind as a word, then the records it is
- * attached to ("On MMR-717, MMR-724"), three at most and the rest as "+2", so
- * the line keeps to one; the records' list gives way first when it runs out of
- * room, and the count stays. The records start from no width and grow into
- * what the kind leaves, so a kind wider than the line (MMR-910) truncates only
- * once they have collapsed.
+ * attached to, as many IDs as fit or the total (MMR-1011); none when it has
+ * neither.
  */
 function artifactMeta(artifact: ArtifactSummary): ReactElement | undefined {
   const { kind } = splitKindTags(artifact.tags);
-  const shown = artifact.links.slice(0, MAX_LINKS);
-  const more = artifact.links.length - shown.length;
-  if (kind === undefined && shown.length === 0) {
+  if (kind === undefined && artifact.links.length === 0) {
     return undefined;
   }
   return (
-    <>
-      {kind !== undefined && <span className="min-w-0 truncate text-ink">{kindName(kind)}</span>}{' '}
-      {shown.length > 0 && (
-        // After a kind, the gap before the records is the records' own (a
-        // margin taken back, a padding inside), so once they collapse the +N
-        // stands one gap after the kind, not two.
-        <span
-          className={cn('max-w-max min-w-0 grow basis-0 truncate', kind !== undefined && '-ml-2')}
-        >
-          <span className={cn(kind !== undefined && 'pl-2')}>
-            On{' '}
-            {shown.map((id, i) => (
-              <span key={id}>
-                {i > 0 && ', '}
-                <span className="font-mono">{id}</span>
-              </span>
-            ))}
-          </span>
-        </span>
-      )}
-      {more > 0 && (
-        <>
-          {' '}
-          <span className="shrink-0">+{more}</span>
-        </>
-      )}
-    </>
+    <ArtifactLine kind={kind === undefined ? undefined : kindName(kind)} ids={artifact.links} />
   );
 }
 

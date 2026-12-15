@@ -53,7 +53,8 @@ function abandonedLine(status: Status, reason: ReactNode): ReactNode {
  *
  * The `artifact` option (MMR-725) is a record frozen that day rather than work
  * that finished: no dot, its title in ink-bright, wrapping, and `meta` as a
- * second line that keeps to one (the kind, then the records it is on).
+ * second line that keeps to one (the kind, then the records it is on; see
+ * `ArtifactLine`).
  */
 export function FinishedRow(
   props: FinishedRowBase &
@@ -101,6 +102,7 @@ export function FinishedRow(
           </>
         )}
         <span
+          data-slot="finished-title"
           className={cn(
             'block text-title font-medium wrap-anywhere',
             artifact
@@ -129,7 +131,12 @@ export function FinishedRow(
           </>
         )}
       </span>{' '}
-      <span className="shrink-0 font-mono text-meta leading-[22px] text-ink-dim">{props.time}</span>
+      <span
+        data-slot="finished-time"
+        className="shrink-0 font-mono text-meta leading-[22px] text-ink-dim"
+      >
+        {props.time}
+      </span>
     </Link>
   );
 }
