@@ -83,6 +83,20 @@ export function docker(args: string[], timeout = 20_000, input?: string): Promis
   return runDocker(spawnDocker, args, timeout, input);
 }
 
+/** Give an uncached image pull its own bound before starting the container. */
+export async function runContainerWithImage(
+  image: string,
+  options: string[],
+  command = docker,
+): Promise<string> {
+  try {
+    await command(['image', 'inspect', image]);
+  } catch {
+    await command(['pull', image], 120_000);
+  }
+  return command(['run', '--pull=never', ...options, image]);
+}
+
 /** Run the image's own `mimir-host` inside `container`, with `input` on its stdin. */
 export function hostCli(container: string, args: string[], input?: string): Promise<string> {
   const exec = input === undefined ? ['exec'] : ['exec', '-i'];

@@ -14,7 +14,7 @@ import { z } from 'zod';
 
 import { MIGRATIONS } from '../../core/src/store-sql/migrations';
 import { POSTGRES_IMAGE } from '../../sandbox/src/workflow';
-import { docker, FIRST_RUN_AFTER_BUILD, hostCli, ready } from './docker';
+import { docker, FIRST_RUN_AFTER_BUILD, hostCli, ready, runContainerWithImage } from './docker';
 import { pairFixtureDevice } from './pairing-client';
 
 // The images build without MIMIR_BUILD_VERSION, so the host reports the CLI's
@@ -339,8 +339,7 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
 
     // This lane owns its database and network; no external URL is accepted.
     await docker(['network', 'create', network]);
-    await docker([
-      'run',
+    await runContainerWithImage(POSTGRES_IMAGE, [
       '--detach',
       '--name',
       postgres,
@@ -354,7 +353,6 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
       'POSTGRES_USER=mimir_sandbox',
       '--env',
       'POSTGRES_DB=mimir_sandbox',
-      POSTGRES_IMAGE,
     ]);
     for (let attempt = 0; attempt < 100; attempt++) {
       if (
@@ -475,8 +473,7 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
     await docker(['volume', 'rm', volume]).catch(() => undefined);
     await docker(['image', 'rm', '--force', image]).catch(() => undefined);
   }
-  // Longer than the docker bounds that can pass before the first assertion
-  // (the build's 120 s, a volume step's 20 s, the first run's 90 s, the port
-  // lookup's 20 s: 250 s) with room for the steps after it, so a docker
-  // command that passes its own bound fails naming itself.
-}, 300_000);
+  // Allow for the 120 s build, 20 s volume step, 90 s first run, 20 s port
+  // lookup, and the Postgres image check and pull (20 s and 120 s). Leave
+  // room for the other steps so a timed-out Docker command reports its own bound.
+}, 440_000);
