@@ -6,7 +6,7 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
-import { mcpCommand, mcpInput } from '@loomcli/plugins/mcp/extension';
+import { mcpArgument, mcpCommand, mcpInput } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders, MimirError } from '@mimir/contract';
 import type { ArtifactDetail, Engine, Scratchpad } from '@mimir/contract';
 
@@ -231,10 +231,24 @@ function scratchWriteCommands(ports: Ports) {
 
   const checkpoint = new Command('checkpoint', {
     description: "Append a checkpoint to a scratchpad's journal, inline or from a file.",
-    extensions: [mcpCommand({ annotations: writeHints })],
+    extensions: [
+      helpCommand({
+        examples: [
+          {
+            command: 'scratch checkpoint "$id" - --expected-updated-at "$stamp" < notes.md',
+            note: 'read the checkpoint from stdin using the last-read timestamp',
+          },
+        ],
+      }),
+      mcpCommand({ annotations: writeHints }),
+    ],
   })
     .argument('id', { description: 'The scratchpad UUID.', required: true })
-    .argument('text', { description: 'The checkpoint text, the rest of the line.', variadic: true })
+    .argument('text', {
+      description: 'The checkpoint text. A lone - selects piped stdin.',
+      extensions: [mcpArgument({ description: 'The checkpoint text, the rest of the line.' })],
+      variadic: true,
+    })
     .option('expected-updated-at', expectedOption)
     .option('file', {
       description: 'Read the checkpoint from this file instead, or from piped stdin.',
@@ -248,15 +262,17 @@ function scratchWriteCommands(ports: Ports) {
     .views({ records: scratchEchoViews.records }, { default: 'records' })
     .action(async ({ args, host, options, out, supplied }) => {
       const inline = reasonWords(args.text) || undefined;
-      // Piped stdin only stands in for a checkpoint when no text was typed; --file, a path or -, is explicit.
+      // An explicit --file conflicts with any positional text, including the stdin selector.
       if (inline !== undefined && supplied.options.file !== undefined) {
         throw new MimirUsageError(
           'scratch checkpoint accepts either inline content or --file, not both',
         );
       }
       const expectedUpdatedAt = guard(options['expected-updated-at']);
+      // Named invocations (including MCP) have no argv, so their dash stays literal text.
+      const fromStdin = args.text.length === 1 && inline === '-' && host.argv.length > 0;
       const content = required(
-        inline ?? (await options.file?.text()),
+        (fromStdin ? undefined : inline) ?? (await options.file?.text()),
         'scratch checkpoint requires content or --file',
       );
       const engine = await ports.engine();
