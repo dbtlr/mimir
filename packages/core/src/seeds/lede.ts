@@ -1,3 +1,4 @@
+import { markdownExcess } from '@mimir/helpers';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 
 /**
@@ -245,6 +246,11 @@ const TASK_MARKER = /^\[[ xX]\]\s+/;
  * such as `<id>` in prose as inline html.
  */
 export function markdownToPlainText(markdown: string): string {
+  // A text over the Markdown budget (MMR-993), stored before writes checked it,
+  // would take the parser seconds: its source is the plain text instead.
+  if (markdownExcess(markdown) !== undefined) {
+    return markdown;
+  }
   const root = fromMarkdown(markdown);
   return childrenText(root, ' ');
 }

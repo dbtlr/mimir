@@ -1,3 +1,4 @@
+import { markdownExcess } from '@mimir/helpers';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { gfm } from 'micromark-extension-gfm';
@@ -106,8 +107,9 @@ export function trimBlankLines(markdown: string): string {
  * all opening, since the renderer resolves, numbers, and anchors those across
  * the whole text (MMR-914); one of definitions alone, top-level or in quotes
  * and lists that hold nothing else, renders nothing but empty marks, so it has
- * no opening. A description of headings alone is all opening. Empty when
- * there is no description.
+ * no opening. A description of headings alone is all opening. A description
+ * over the Markdown budget (MMR-993) is all opening too, unparsed, and
+ * `MarkdownBody` shows it as plain text. Empty when there is no description.
  */
 export function splitDescription(description: string | null | undefined): {
   opening?: string;
@@ -115,6 +117,9 @@ export function splitDescription(description: string | null | undefined): {
 } {
   if (description == null || description.trim() === '') {
     return {};
+  }
+  if (markdownExcess(description) !== undefined) {
+    return { opening: trimBlankLines(description) };
   }
   const root = parseGfm(description, { blocksOnly: true });
   if (definitionsAlone(root)) {
@@ -178,12 +183,15 @@ function textOf(node: MarkdownNode): string {
 /**
  * A note's text on one line, for its update row: the text it renders as GFM,
  * whitespace collapsed. A task item's checkbox, a footnote reference, and a
- * strikethrough's tildes are markup, so none is text.
+ * strikethrough's tildes are markup, so none is text. A note over the
+ * Markdown budget (MMR-993) is not parsed: its source is the text.
  */
 export function plainText(markdown: string): string {
-  return textOf(parseGfm(markdown, { blocksOnly: false }))
-    .replaceAll(/\s+/gu, ' ')
-    .trim();
+  const text =
+    markdownExcess(markdown) === undefined
+      ? textOf(parseGfm(markdown, { blocksOnly: false }))
+      : markdown;
+  return text.replaceAll(/\s+/gu, ' ').trim();
 }
 
 /** A note on the record's timeline. */

@@ -136,6 +136,15 @@ Rules:
   scrolls its target into view in the nearest scroller and moves focus to
   it, with no history move, so following one inside the preview panel or a
   drawer leaves it open (**adopted (MMR-914)**, `followInPage`).
+- **Prose over the Markdown budget shows as plain text.** A description,
+  note, or draft nested more than 32 deep or holding more than 1,000
+  definitions skips Markdown parsing. The Engine refuses over-limit
+  descriptions on save. The console shows the source in the body’s type with
+  its line breaks kept, under one line in 13 / 20 `ink-dim` that names what
+  is over and where: "Shown as plain text: it nests quotes, lists, or
+  footnotes more than 32 levels deep on line 3." A refused save shows the
+  Engine's reason as any refused field does, and the sheet keeps the draft
+  (**adopted (MMR-993)**, `MarkdownBody`).
 - **Help that quotes the value being typed follows it.** The Key help shows
   `KEY-1, KEY-2, …` while the key is empty and the real key (`CRD-1`) once
   one exists.

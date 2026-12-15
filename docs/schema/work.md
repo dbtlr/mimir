@@ -12,7 +12,7 @@ to group projects ([ADR 0005](../decisions/0005-grouping-axis-is-tags.md)).
 | ------------------- | ------- | -------- | ----------------------------------------------------------------------------------------- |
 | `key`               | text    | primary  | `[A-Z]{2,4}`, immutable                                                                   |
 | `name`              | text    | required | display name                                                                              |
-| `description`       | text    | optional | free text                                                                                 |
+| `description`       | text    | optional | Markdown prose, within the [Markdown budget](#the-markdown-budget)                        |
 | `archived_at`       | text    | optional | set = archived, null = active ([ADR 0015](../decisions/0015-project-archive-frozen-and-hidden.md)) |
 | `last_seq`          | integer | required | node sequence counter, default 0                                                          |
 | `last_artifact_seq` | integer | required | artifact sequence counter, default 0                                                      |
@@ -44,7 +44,7 @@ One table absorbs the semi-regular hierarchy (a monorepo sub-project, a phaseles
 | `parent_id`    | text    | all, optional                 | foreign key to `node.id`, deferred; **null = top-level root**                                       |
 | `seq`          | integer | all, required                 | the node's per-project sequence                                                                     |
 | `title`        | text    | all, required                 | free text                                                                                           |
-| `description`  | text    | all, optional                 | the node's prose; uncapped. Only the short `summary` lede has a length limit                         |
+| `description`  | text    | all, optional                 | the node's Markdown prose; no length cap. The write verbs reject blocks nested more than 32 deep or more than 1,000 link and footnote definitions ([Markdown budget](#the-markdown-budget)) |
 | `summary`      | text    | all, optional                 | the short list lede; the write verbs reject over 256 chars                                          |
 | `lifecycle`    | text    | **task**; set by the writer   | `todo` \| `queued` \| `in_progress` \| `under_review` \| `staged` \| `done` \| `abandoned`                     |
 | `hold`         | text    | **task**, optional            | `none` \| `blocked` \| `parked`; null reads as `none`                                               |
@@ -100,6 +100,27 @@ filled from its shell; worker identity always comes from explicit inputs.
 Queue requires a nonblank main session. Start preserves established main identity and accepts explicit worker identity; matching session IDs collapse to the single-session form unless both harnesses explicitly differ. Worker harness requires a worker session, and a worker session requires a main session. Supplying a worker session without a worker harness clears any previous worker harness; omitting both preserves the assignment. Clearing the worker session clears its harness too. A queued main session cannot be cleared. Explicit reassignment through update is logged; ordinary scalar edits are not. Session IDs are compared exactly. Import preserves stored IDs and does not infer that whitespace-different IDs denote the same session; provider labels are compared with normalized whitespace.
 
 `done`, `abandon`, `unqueue`, `park`, and `block` clear all handles and echo what they cleared. Submit and return retain the assignment through review. Reopen, unpark, and unblock restore nothing; a new session re-establishes ownership on resume. CLI environment fallback establishes absent main identity at a direct start without worker flags. Worker identity is fully explicit. It never infers handoff or overwrites established main identity. MCP and updates do not infer shell identity. PR linkage rides `external_ref`.
+
+### The Markdown budget
+
+A description is Markdown, and the console renders it with a GFM parser whose
+time grows with the square of nesting depth. Every write that sets a
+description checks the limits before saving. This covers project and node
+creation and edits, seed filing and edits, and promotion into a new task.
+Promotion checks the supplied description or, when omitted, the description
+inherited from the seed.
+
+- **Nesting:** at most 32 levels of quotes, list items, and footnote
+  definitions on any line, whether marked on the line or continued by
+  indentation. The refusal names the first line past the limit.
+- **Definitions:** at most 1,000 link-reference and footnote definitions in
+  one description.
+
+The check scans the trimmed description without parsing it. It does not cap
+the length of ordinary text. Imports preserve existing descriptions. If a
+stored description exceeds either limit, the console shows its source as
+plain text and explains why. Seed ledes and search excerpts use the source
+text too.
 
 ## `dependency`
 

@@ -1,3 +1,4 @@
+import { MimirError } from '@mimir/contract';
 import type { EngineNode } from '@mimir/contract';
 import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -268,5 +269,46 @@ describe('task edit sheet: a Save that partly fails', () => {
     });
     expect(sent(move)).toStrictEqual([{ id: 'MMR-417', to: 'MMR-3' }]);
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe('task edit sheet: a description over the Markdown budget', () => {
+  /*
+   * MMR-993: the Engine refuses a description nested too deep before writing
+   * anything. Preview shows the draft as plain text instead of parsing it,
+   * and the refusal stands under Description with the draft kept to correct.
+   */
+  it('previews the draft as text, shows the refusal under Description, and keeps the draft', async () => {
+    stubViewport('desktop');
+    const sheet = await openSheet(todo());
+    const nested = `Old prose.\n\n${'> '.repeat(33)}deep`;
+    const description = within(sheet).getByRole('textbox', { name: /Description/ });
+    await userEvent.clear(description);
+    await userEvent.click(description);
+    await userEvent.paste(nested);
+    await userEvent.click(within(sheet).getByRole('tab', { name: 'Preview' }));
+    await expect(
+      within(sheet).findByText(/^Shown as plain text: it nests quotes, lists, or footnotes/),
+    ).resolves.toBeVisible();
+    expect(within(sheet).getByRole('tabpanel').querySelector('blockquote')).toBeNull();
+    await userEvent.click(within(sheet).getByRole('tab', { name: 'Write' }));
+
+    vi.mocked(update).mockRejectedValueOnce(
+      new MimirError(
+        'validation',
+        'description nests quotes, lists, or footnotes more than 32 levels deep on line 3',
+        'flatten the quotes or lists on line 3; nothing was saved',
+      ),
+    );
+    await save(sheet);
+
+    await waitFor(() => {
+      expect(description).toHaveAccessibleDescription(
+        'Not saved: description nests quotes, lists, or footnotes more than 32 levels deep on line 3.',
+      );
+    });
+    expect(screen.getByRole('dialog', { name: 'Edit task' })).toBe(sheet);
+    expect(description).toHaveValue(nested);
+    expect(sent(update)).toStrictEqual([{ description: nested, id: 'MMR-417' }]);
   });
 });

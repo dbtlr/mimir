@@ -19,7 +19,7 @@ import { deriveSet, findNodeInSet, findProjectInSet, isNodeSettled } from '../de
 import { invariant, notFound, projectNotFound, validation } from '../errors';
 import { parseId, parseSeedRef, renderId, renderSeedRef } from '../ids';
 import type { Node, Project } from '../model';
-import { blankProseField, refuseBlankProse } from '../mutations/data';
+import { blankProseField, refuseBlankProse, refuseExcessMarkdown } from '../mutations/data';
 import type { Store } from '../store';
 import { isCanonicalInstant } from '../time';
 import { assertTitleWithinCap, splitCapture } from './capture';
@@ -394,6 +394,7 @@ export async function fileSeed(store: Store, input: FileSeedInput): Promise<Seed
     throw validation('a seed requires a title');
   }
   assertTitleWithinCap(title);
+  refuseExcessMarkdown(description);
   // Project-scoped guard (MMR-251): the lightweight all-projects read is all the
   // target/requester active-checks need — a fresh seed spawns nothing.
   const projects = await store.loadProjects();
@@ -661,6 +662,7 @@ export async function updateSeed(
     ref.key,
   );
   await refuseBlankProseOnLiveSeed(store, ref, fields);
+  refuseExcessMarkdown(fields.description);
   await store.seeds.patch(ref.key, ref.seq, fields, expected);
   return echoSeed(store, ref, projects, { content: true });
 }

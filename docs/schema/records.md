@@ -36,7 +36,7 @@ The grooming-queue record ([ADR 0020](../decisions/0020-seeds-grooming-queue-ent
 | `kind`        | text      | required | `idea` \| `bug` \| `feature`                                              |
 | `lifecycle`   | text      | required | `new` \| `parked` \| `promoted` \| `resolved` \| `rejected`; starts `new` |
 | `requester`   | text      | optional | `KEY` of a requesting project. No foreign key                             |
-| `description` | text      | optional | the prose body (the lede is derived from it, ADR 0021)               |
+| `description` | text      | optional | the Markdown prose body (the lede is derived from it, ADR 0021), within the [Markdown budget](work.md#the-markdown-budget) |
 | `spawned`     | text list | required | `KEY-seq` work nodes germinated from this seed; default empty             |
 | `created_at`  | text      | required | ISO-8601 UTC                                                              |
 | `updated_at`  | text      | required | ISO-8601 UTC, every write                                                 |
