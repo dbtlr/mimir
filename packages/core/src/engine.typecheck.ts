@@ -61,7 +61,12 @@ export type EngineOptionChecks = [
   Assert<SameKeys<keyof EngineInput<'search'> | 'projectOnly', keyof SearchOptions>>,
   Assert<SameKeys<keyof EngineInput<'seedCreate'>, keyof FileSeedInput>>,
   Assert<SameKeys<Exclude<keyof EngineInput<'seedPromote'>, 'id'>, keyof PromoteSeedInput>>,
-  Assert<SameKeys<Exclude<keyof EngineInput<'seedUpdate'>, 'id'>, keyof UpdateSeedFields>>,
+  Assert<
+    SameKeys<Exclude<keyof EngineInput<'seedUpdate'>, 'id' | 'expected'>, keyof UpdateSeedFields>
+  >,
+  Assert<
+    SameKeys<keyof NonNullable<EngineInput<'seedUpdate'>['expected']>, keyof UpdateSeedFields>
+  >,
   Assert<SameKeys<keyof EngineInput<'triage'>, keyof TriageOptions>>,
   Assert<
     SameKeys<keyof EngineInput<'scratchCreate'>, keyof Parameters<ScratchpadService['create']>[0]>

@@ -788,6 +788,42 @@ lane('two concurrent settles of one item leave one settled and one refused', asy
   });
 });
 
+lane('of guarded seed saves racing on one field from the same opening, one lands', async () => {
+  await onFreshSchema(async (url) => {
+    const handle = openPostgres(url);
+    try {
+      await upgradeSchema(handle.db);
+      const store = createPostgresStore(handle.db);
+      const engine = new LocalEngine(store);
+      await createProject(store, { key: 'SDG', name: 'Seed guard' });
+      const seed = await engine.seedCreate({
+        description: 'Old description.',
+        kind: 'bug',
+        project: 'SDG',
+        title: 'Scroll snaps to top',
+      });
+      const drafts = Array.from({ length: 6 }, (_, i) => `Session ${String(i)}.`);
+      const results = await Promise.allSettled(
+        drafts.map((description) =>
+          engine.seedUpdate({
+            description,
+            expected: { description: 'Old description.' },
+            id: seed.id,
+          }),
+        ),
+      );
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      for (const refused of results.filter((r) => r.status === 'rejected')) {
+        expect(refused.reason).toMatchObject({ code: 'conflict' });
+      }
+      const read = await engine.getSeed({ content: true, id: seed.id });
+      expect(drafts).toContain(read.description ?? '');
+    } finally {
+      await handle.close();
+    }
+  });
+});
+
 lane('concurrent limitation and decline appends on one delivery get distinct numbers', async () => {
   await onFreshSchema(async (url) => {
     const handle = openPostgres(url);

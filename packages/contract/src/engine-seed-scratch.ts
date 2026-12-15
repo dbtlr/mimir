@@ -15,6 +15,12 @@ export function seedScratchSchemas<P extends z.ZodType<string>>(project: P) {
   const id = z.string();
   const guard = { expectedUpdatedAt: z.date(), id };
   const agendaNumber = z.number().int().positive();
+  /** A live seed's editable fields, each optional; `null` is a cleared description. */
+  const seedFields = {
+    description: z.string().nullable().optional(),
+    kind: z.enum(SEED_KIND_VALUES).optional(),
+    title: z.string().optional(),
+  };
 
   return {
     scratchAgendaAdd: {
@@ -120,10 +126,14 @@ export function seedScratchSchemas<P extends z.ZodType<string>>(project: P) {
     },
     seedUpdate: {
       input: z.strictObject({
-        description: z.string().nullable().optional(),
+        ...seedFields,
+        /**
+         * What the saved fields held when the edit began. The write refuses
+         * as a conflict, changing nothing, when one of them holds something
+         * else now; it names only fields this update saves (MMR-990).
+         */
+        expected: z.strictObject(seedFields).optional(),
         id,
-        kind: z.enum(SEED_KIND_VALUES).optional(),
-        title: z.string().optional(),
       }),
       kind: 'mutation',
       output: engineViews.seed,

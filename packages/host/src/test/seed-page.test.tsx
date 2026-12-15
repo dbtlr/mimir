@@ -1,3 +1,4 @@
+import { MimirError } from '@mimir/contract';
 import type { EngineNode } from '@mimir/contract';
 import { QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -14,6 +15,7 @@ import {
   seedUnpark,
   seedUpdate,
 } from '../api/fns/browse';
+import { toast } from '../components/patterns/notice';
 import { consoleRoutes } from '../router';
 import { seedIn } from './browse-fixtures';
 import { serveBrowse } from './browse-fns';
@@ -300,7 +302,12 @@ describe('seed page (MMR-451, MMR-814)', () => {
 
       await waitFor(() =>
         expect(seedUpdate).toHaveBeenCalledWith({
-          data: { id: 'NRN-s30', kind: 'feature', title: 'norn mcp drops large responses' },
+          data: {
+            expected: { kind: 'bug', title: crossBoardBug.title },
+            id: 'NRN-s30',
+            kind: 'feature',
+            title: 'norn mcp drops large responses',
+          },
         }),
       );
       await waitFor(() =>
@@ -317,7 +324,13 @@ describe('seed page (MMR-451, MMR-814)', () => {
       await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
 
       await waitFor(() =>
-        expect(seedUpdate).toHaveBeenCalledWith({ data: { description: null, id: 'NRN-s30' } }),
+        expect(seedUpdate).toHaveBeenCalledWith({
+          data: {
+            description: null,
+            expected: { description: crossBoardBug.description },
+            id: 'NRN-s30',
+          },
+        }),
       );
     });
 
@@ -351,9 +364,98 @@ describe('seed page (MMR-451, MMR-814)', () => {
         await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
 
         await waitFor(() => expect(seedUpdate).toHaveBeenCalledTimes(1));
-        expect(seedUpdate).toHaveBeenCalledWith({ data: { id: 'NRN-s30', kind: 'idea' } });
+        expect(seedUpdate).toHaveBeenCalledWith({
+          data: { expected: { kind: 'bug' }, id: 'NRN-s30', kind: 'idea' },
+        });
       },
     );
+
+    it('guards a description that was empty when Edit opened with null', async () => {
+      serve({ ...crossBoardBug, description: null });
+      await open('/p/NRN/s30');
+
+      const sheet = await openEdit();
+      await userEvent.type(within(sheet).getByRole('textbox', { name: /Description/ }), 'A body.');
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+
+      await waitFor(() =>
+        expect(seedUpdate).toHaveBeenCalledWith({
+          data: { description: 'A body.', expected: { description: null }, id: 'NRN-s30' },
+        }),
+      );
+    });
+
+    it('guards the description Edit opened on, not the newer one a refresh brings in', async () => {
+      serve(crossBoardBug);
+      const client = quietClient();
+      await renderRoute(consoleRoutes, '/p/NRN/s30', client);
+
+      const sheet = await openEdit();
+      serve({ ...crossBoardBug, description: 'New description saved from another session.' });
+      await client.invalidateQueries({ queryKey: ['seeds', 'detail', 'NRN-s30'] });
+      await screen.findByText('New description saved from another session.');
+      const description = within(sheet).getByRole('textbox', { name: /Description/ });
+      await userEvent.type(description, ' My note.');
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+
+      await waitFor(() =>
+        expect(seedUpdate).toHaveBeenCalledWith({
+          data: {
+            description: `${crossBoardBug.description ?? ''} My note.`,
+            expected: { description: crossBoardBug.description },
+            id: 'NRN-s30',
+          },
+        }),
+      );
+    });
+
+    it('keeps the sheet on the draft and says why when the Engine refuses a changed field', async () => {
+      serve(crossBoardBug);
+      await open('/p/NRN/s30');
+      const refusal = new MimirError(
+        'conflict',
+        "NRN-s30's title and description changed after this edit began, so nothing was saved",
+        'read the seed again, then make the edit over its current text',
+      );
+      vi.mocked(seedUpdate).mockRejectedValueOnce(refusal);
+
+      const sheet = await openEdit();
+      const title = within(sheet).getByRole('textbox', { name: 'Title' });
+      await userEvent.clear(title);
+      await userEvent.type(title, 'norn mcp drops large responses');
+      const description = within(sheet).getByRole('textbox', { name: /Description/ });
+      await userEvent.type(description, ' My note.');
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(refusal.message));
+      expect(screen.getByRole('dialog', { name: 'Edit seed' })).toBe(sheet);
+      expect(title).toHaveValue('norn mcp drops large responses');
+      expect(description).toHaveValue(`${crossBoardBug.description ?? ''} My note.`);
+      expect(within(sheet).getByRole('button', { name: 'Save' })).toBeEnabled();
+    });
+
+    it('keeps the draft when the refresh after a conflict finds the seed rejected', async () => {
+      serve(crossBoardBug);
+      await open('/p/NRN/s30');
+      const sheet = await openEdit();
+      const draft = within(sheet).getByRole('textbox', { name: /Description/ });
+      await userEvent.type(draft, ' My draft.');
+      vi.mocked(getSeed).mockResolvedValue({
+        ...crossBoardBug,
+        description: 'Saved elsewhere.',
+        lifecycle: 'rejected',
+      });
+      vi.mocked(seedUpdate).mockRejectedValueOnce(
+        new MimirError('conflict', 'Description changed.'),
+      );
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+      await screen.findByText('Saved elsewhere.', { selector: 'article p' });
+      expect(screen.getByRole('dialog', { name: 'Edit seed' })).toBe(sheet);
+      expect(draft).toHaveValue(`${crossBoardBug.description ?? ''} My draft.`);
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+      await openMore();
+      expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
+    });
 
     it('holds Save while the title is blank', async () => {
       serve(crossBoardBug);
@@ -389,7 +491,11 @@ describe('seed page (MMR-451, MMR-814)', () => {
       await userEvent.click(save);
       await waitFor(() =>
         expect(seedUpdate).toHaveBeenCalledWith({
-          data: { id: 'NRN-s30', title: 'norn mcp drops large responses' },
+          data: {
+            expected: { title: crossBoardBug.title },
+            id: 'NRN-s30',
+            title: 'norn mcp drops large responses',
+          },
         }),
       );
     });

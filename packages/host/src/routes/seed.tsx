@@ -369,7 +369,8 @@ function SeedRecord({ seedId }: { seedId: string }) {
           {tab === 'timeline' && <TimelineTab rows={timeline} />}
         </RecordTabs>
       </RecordColumn>
-      {isLive(data) && (
+      {/* Settling the seed removes Edit from More, but an open draft stays until closed. */}
+      {(isLive(data) || editing) && (
         <SeedEditSheet
           seed={data}
           open={editing}

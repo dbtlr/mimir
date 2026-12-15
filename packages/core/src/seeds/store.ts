@@ -1,7 +1,7 @@
 import { SEED_LIFECYCLE_VALUES } from '@mimir/contract';
 import type { HistoryEntry, SeedCounts, SeedKind, SeedLifecycle } from '@mimir/contract';
 
-import { validation } from '../errors';
+import { conflict, validation } from '../errors';
 import type { StoreWriter } from '../store';
 
 /**
@@ -96,8 +96,10 @@ export type SeedStore = {
     refs: readonly { key: string; seq: number }[],
   ) => Promise<Map<string, string | null>>;
   /** Edit a LIVE seed's title/kind/description; refuses when the seed is terminal
-   * or absent — a terminal seed is frozen (the reason string carries the nuance). */
-  patch: (key: string, seq: number, patch: SeedPatch) => Promise<void>;
+   * or absent — a terminal seed is frozen (the reason string carries the nuance).
+   * With `expected`, it also refuses, inside the same write, when a guarded field
+   * holds something else now ({@link assertSeedFieldsUnchanged}). */
+  patch: (key: string, seq: number, patch: SeedPatch, expected?: SeedPatch) => Promise<void>;
   /** Move a seed along the lifecycle machine, recording the transition in
    * `## History` with its reason (`null` only where the verb makes the reason
    * optional — park and unpark). Refuses an illegal edge or an absent seed. */
@@ -171,6 +173,42 @@ export function assertLiveSeed(stem: string, lifecycle: SeedLifecycle, hint: str
   if (isTerminalSeed(lifecycle)) {
     throw validation(`seed ${stem} is ${lifecycle} — a terminal seed is frozen`, hint);
   }
+}
+
+/** The patchable fields in the order a refusal names them. */
+const SEED_PATCH_FIELDS = ['title', 'kind', 'description'] as const;
+
+/**
+ * Refuse a guarded patch (MMR-990) when a field it guards no longer holds the
+ * value the caller's edit began from: another writer changed it since, and
+ * the patch would overwrite that change unseen. Only the guarded fields are
+ * compared, so a change to a field the patch leaves alone never refuses it.
+ * The store calls this inside its write, after the terminal check, over the
+ * row the write read: `current` and `expected` hold prose as every read
+ * yields it, so a stored trailing newline is no change.
+ */
+export function assertSeedFieldsUnchanged(
+  stem: string,
+  current: Required<SeedPatch>,
+  expected: SeedPatch,
+): void {
+  const changed = SEED_PATCH_FIELDS.filter(
+    (field) => expected[field] !== undefined && expected[field] !== current[field],
+  );
+  if (changed.length > 0) {
+    throw conflict(
+      `${stem}'s ${fieldsInWords(changed)} changed after this edit began, so nothing was saved`,
+      'read the seed again, then make the edit over its current text',
+    );
+  }
+}
+
+/** "title", "title and kind", "title, kind, and description". */
+function fieldsInWords(fields: readonly string[]): string {
+  if (fields.length <= 2) {
+    return fields.join(' and ');
+  }
+  return `${fields.slice(0, -1).join(', ')}, and ${fields.at(-1) ?? ''}`;
 }
 
 /** Every legal edge rendered for a refusal hint, derived from {@link SEED_TRANSITIONS}

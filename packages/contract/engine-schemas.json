@@ -3094,17 +3094,31 @@
                 "type": "object",
                 "properties": {
                   "description": {
-                    "type": ["string", "null"]
+                    "$ref": "#/$defs/__schema34"
+                  },
+                  "kind": {
+                    "$ref": "#/$defs/__schema35"
+                  },
+                  "title": {
+                    "$ref": "#/$defs/__schema36"
+                  },
+                  "expected": {
+                    "type": "object",
+                    "properties": {
+                      "description": {
+                        "$ref": "#/$defs/__schema34"
+                      },
+                      "kind": {
+                        "$ref": "#/$defs/__schema35"
+                      },
+                      "title": {
+                        "$ref": "#/$defs/__schema36"
+                      }
+                    },
+                    "additionalProperties": false
                   },
                   "id": {
                     "$ref": "#/$defs/__schema32"
-                  },
-                  "kind": {
-                    "type": "string",
-                    "enum": ["idea", "bug", "feature"]
-                  },
-                  "title": {
-                    "type": "string"
                   }
                 },
                 "required": ["id"],
@@ -3459,6 +3473,16 @@
         "type": "integer",
         "exclusiveMinimum": 0,
         "maximum": 9007199254740991
+      },
+      "__schema34": {
+        "type": ["string", "null"]
+      },
+      "__schema35": {
+        "type": "string",
+        "enum": ["idea", "bug", "feature"]
+      },
+      "__schema36": {
+        "type": "string"
       }
     }
   },

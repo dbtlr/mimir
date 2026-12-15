@@ -248,6 +248,17 @@ export class PwaFixture {
     return promoted.spawnedId;
   }
 
+  /** Edit a seed through the host's Engine, as another session does. */
+  async seedUpdate(input: EngineInput<'seedUpdate'>): Promise<void> {
+    await this.engine().seedUpdate(input);
+  }
+
+  /** A seed's title and description, as the host's Engine reads them now. */
+  async seedText(id: string): Promise<{ description: string | null; title: string }> {
+    const { description, title } = await this.engine().getSeed({ content: true, id });
+    return { description: description ?? null, title };
+  }
+
   /** Freeze a document on the host as an artifact, and answer its id. */
   async attach(input: EngineInput<'attach'>): Promise<{ id: string }> {
     const attached = await this.engine().attach(input);
