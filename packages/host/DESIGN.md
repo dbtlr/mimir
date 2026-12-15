@@ -138,6 +138,10 @@ Rules:
   scrolls its target into view in the nearest scroller and moves focus to
   it, with no history move, so following one inside the preview panel or a
   drawer leaves it open (**adopted (MMR-914)**, `followInPage`).
+  Each Markdown body anchors its own footnotes, so two bodies on one page,
+  such as a preview's leading note and its description, each numbering from
+  1, never share an id: a reference, its "↑", and its "Footnotes" label stay
+  inside their body (**adopted (MMR-1008)**, `lib/footnote-ids.ts`).
 - **Prose over the Markdown budget shows as plain text.** A description,
   note, or draft nested more than 32 deep or holding more than 1,000
   definitions skips Markdown parsing. The Engine refuses over-limit
