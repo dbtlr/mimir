@@ -16,7 +16,6 @@ import {
   needsYouTasks,
   partsOf,
   quietSentence,
-  scopeCards,
   scopedMinuteRows,
   shippedSplit,
   tasksUnder,
@@ -33,7 +32,8 @@ import { MinuteSection, NowSection, ShippedSection } from './home-sections';
 import type { NowAgent, NowHandle } from './home-sections';
 import { settle } from './needs-you-cards';
 import { NeedsYouDeck } from './needs-you-deck';
-import { needsYouCards } from './needs-you-deck-model';
+import { deckCardsOf } from './needs-you-deck-view';
+import type { KnownNeedsYou } from './needs-you-deck-view';
 import type { CardAction } from './patterns/feed/card-actions';
 import { FeedCardList } from './patterns/feed/card-list';
 import type { ListCard } from './patterns/feed/card-list';
@@ -360,8 +360,14 @@ export type ScopedReads = {
   tree: EngineTree | undefined;
   /** The review report: the needs-you cards and the project's untriaged seeds. */
   review: ReviewReport | undefined;
-  /** The review read failed with nothing cached. */
+  /** The review read failed: with nothing cached, or on its latest read over a cached report. */
   reviewFailed: boolean;
+  /** The review read is reading again, after a Try again or a poll, or a failed work read is. */
+  reviewFetching: boolean;
+  /** Reads the review again, and a failed work read: the Try again over the known cards. */
+  retryReview: () => void;
+  /** The work read's latest refresh failed; the page shows its cached report. */
+  workFailed: boolean;
   /** The project's Record health findings. */
   findings: number;
   /** The running agent run in this scope, if any. */
@@ -381,16 +387,35 @@ export function ScopedWork({
   offline: boolean;
   reads: ScopedReads;
 }) {
-  const { tree, review, reviewFailed, findings, agentRun } = reads;
+  const {
+    tree,
+    review,
+    reviewFailed,
+    reviewFetching,
+    retryReview,
+    workFailed,
+    findings,
+    agentRun,
+  } = reads;
   const { scope } = work;
   const isProject = scope.kind === 'project';
   // Desktop Work shows each task once (ADR 0050, MMR-977 refinement); a phone keeps every section whole.
   const desktop = useMediaQuery(SIDEBAR_BESIDE);
   const needsYou = useMemo(() => work.needsYou.map(needsYouId), [work.needsYou]);
-  const deck = useMemo(
-    () => (review === undefined ? undefined : scopeCards(needsYouCards(review), needsYou)),
-    [review, needsYou],
-  );
+  // A task the work read lists as needing you keeps a card while the review read has none for it,
+  // pending, failed, or behind the work read (MMR-992); it is claimed like any card. A report that
+  // landed without it while the work read failed to refresh will not bring its details.
+  const known: KnownNeedsYou = {
+    failed: reviewFailed || (workFailed && review !== undefined),
+    retry: retryReview,
+    retrying: reviewFetching,
+    rows: work.needsYou,
+  };
+  const deck = useMemo(() => {
+    const shown = deckCardsOf({ known: work.needsYou, report: review, scope: needsYou });
+    // With no report and no task it knows, the deck waits on the review read whole.
+    return review === undefined && shown.length === 0 ? undefined : shown;
+  }, [review, needsYou, work.needsYou]);
   // Until the review lands, the work read's own needs-you rows say whether the deck will hold any.
   const cards = deck === undefined ? needsYou.length : deck.length;
   const ordered = latestMoveFirst(work.now);
@@ -447,12 +472,13 @@ export function ScopedWork({
         </Quiet>
       ) : (
         <div ref={busy} className="flex flex-col">
-          {review === undefined ? (
+          {deck === undefined ? (
             <NeedsYouUnread failed={reviewFailed} />
           ) : (
             <NeedsYouDeck
               report={review}
               scope={needsYou}
+              known={known}
               quiet="Nothing here needs you."
               offline={offline}
               run={

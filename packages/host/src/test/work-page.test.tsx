@@ -14,7 +14,7 @@ import { nodeRoute, projectRoute } from '../router';
 import { recordHealth } from './browse-fixtures';
 import { serveBrowse } from './browse-fns';
 import { engineProject, engineTree } from './engine-fixtures';
-import { blocked, question, report as reviewOf } from './needs-you-fixtures';
+import { blocked, decision, question, report as reviewOf } from './needs-you-fixtures';
 import { engineContainer } from './node-fixtures';
 import { failNotes, serveNodes } from './node-fns';
 import { renderRoute } from './router';
@@ -317,8 +317,9 @@ describe('the scoped Work tab (MMR-727)', () => {
     expect(within(needs).queryByRole('link', { name: /See all/ })).toBeNull();
   });
 
-  it('says so in one line when the review read fails with nothing cached', async () => {
-    serve(PROJECT_SCOPE, engineWork({ needsYou: [answersRow], now: [nowRow] }));
+  it('says so in one line when the review read fails with nothing cached and no task it knows', async () => {
+    // A task the work read lists keeps its card through a failure (MMR-992); a decision has none without the review read.
+    serve(PROJECT_SCOPE, engineWork({ needsYou: [decision('MMR-q1', {})], now: [nowRow] }));
     vi.mocked(review).mockRejectedValue(new TypeError('fetch failed'));
     await renderRoute(routes, PROJECT_SCOPE.url, quietClient());
 

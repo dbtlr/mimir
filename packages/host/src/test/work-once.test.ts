@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { needsYouCards } from '../components/needs-you-deck-model';
+import { needsYouCards, withKnownTasks } from '../components/needs-you-deck-model';
 import { needsYouTasks, upNext, workOnce } from '../lib/scoped-work';
 import { blocked, decision, question, report, stopped } from './needs-you-fixtures';
 import { engineWork, frontierRow, nowRow } from './views-fixtures';
@@ -30,6 +30,42 @@ describe('the tasks Needs you claims', () => {
     );
 
     expect([...needsYouTasks(cards)]).toStrictEqual(['MMR-7', 'MMR-8']);
+  });
+});
+
+describe('the tasks Work knows need you (MMR-992)', () => {
+  it('adds a card for each task the work read lists that no review card holds, after them, in its order', () => {
+    const cards = needsYouCards(report([question('MMR-7')]));
+    const known = withKnownTasks(cards, [
+      blocked('MMR-9'),
+      question('MMR-7'),
+      decision('MMR-q1', { tasks: ['MMR-10'] }),
+      question('MMR-8'),
+    ]);
+
+    expect(known.map((card) => [card.key, card.unread === true])).toStrictEqual([
+      ['MMR-7', false],
+      ['MMR-9', true],
+      ['MMR-8', true],
+    ]);
+    expect([...needsYouTasks(known)]).toStrictEqual(['MMR-7', 'MMR-9', 'MMR-8']);
+  });
+
+  it('gives a known card what its row says and leaves its detail and action to the review read', () => {
+    const [card] = withKnownTasks([], [question('MMR-8')]);
+
+    expect(card).toMatchObject({
+      id: 'MMR-8',
+      lead: { kind: 'attention', word: 'Question' },
+      preview: {
+        open: { id: 'MMR-8', kind: 'task' },
+        reason: { strong: 'Needs an answer before it can start.' },
+      },
+      projectKey: 'MMR',
+      title: 'Task MMR-8',
+    });
+    expect(card?.detail).toBeUndefined();
+    expect(card?.action).toBeUndefined();
   });
 });
 

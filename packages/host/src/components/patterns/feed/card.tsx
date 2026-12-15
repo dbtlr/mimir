@@ -8,6 +8,7 @@ import { SIDEBAR_BESIDE } from '../../../lib/project-sidebar';
 import { useMediaQuery } from '../../../lib/use-media-query';
 import { cardVariants } from '../../ui/card';
 import { useDrawerSide } from '../../ui/drawer';
+import { Skeleton } from '../../ui/skeleton';
 import { useCardPreview } from './feed-preview';
 import { isNewTabPress } from './inspector';
 import type { FeedLink } from './link';
@@ -155,6 +156,7 @@ export function FeedCard({
   age,
   title,
   detail,
+  detailLoading = false,
   chips,
   action,
   cold = false,
@@ -174,6 +176,11 @@ export function FeedCard({
   title: string;
   /** One line of context, two lines at most. */
   detail?: ReactNode;
+  /**
+   * The detail line is still loading (MMR-992): a line Skeleton 12 tall in its
+   * 20 line, in place of `detail`.
+   */
+  detailLoading?: boolean;
   /** The row chips (size, grooming, stale), in their own row under the title. */
   chips?: ReactNode;
   /**
@@ -237,8 +244,15 @@ export function FeedCard({
           {title}
         </button>
       </h3>
-      {detail !== undefined && (
-        <p className="mt-1 mb-0 line-clamp-2 text-meta text-ink-dim wrap-anywhere">{detail}</p>
+      {detailLoading ? (
+        <div data-slot="feed-card-detail-loading" className="mt-1 flex h-5 items-center">
+          <Skeleton variant="line" className="h-3 w-[70%]" />
+          <span className="sr-only">Loading details</span>
+        </div>
+      ) : (
+        detail !== undefined && (
+          <p className="mt-1 mb-0 line-clamp-2 text-meta text-ink-dim wrap-anywhere">{detail}</p>
+        )
       )}
       {hasChips && (
         <div id={chipsId} className="flex flex-wrap gap-1 pt-2">

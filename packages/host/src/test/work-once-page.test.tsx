@@ -1,15 +1,15 @@
-import { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
-import { review } from '../api/fns/views';
+import { projectWork, review } from '../api/fns/views';
 import { consoleRoutes } from '../router';
 import { runningActivity } from './agent-fixtures';
 import { serveAgent } from './agent-fns';
 import { serveBrowse } from './browse-fns';
 import { engineProject, engineTree } from './engine-fixtures';
-import { decision, question, report } from './needs-you-fixtures';
+import { blocked, decision, question, report, stopped } from './needs-you-fixtures';
 import { engineContainer, engineTask } from './node-fixtures';
 import { serveNodes } from './node-fns';
 import { renderRoute } from './router';
@@ -122,6 +122,24 @@ async function open(
 
 const region = (panel: HTMLElement, name: string) =>
   within(panel).findByRole('region', { name: new RegExp(`^${name}`) });
+
+/** The feed card a control or title sits in. */
+const cardOf = (inside: HTMLElement): HTMLElement => {
+  const card = inside.closest<HTMLElement>('[data-slot="feed-card"]');
+  if (card === null) {
+    throw new Error('not inside a feed card');
+  }
+  return card;
+};
+
+/** A card's own controls, after its title: its action, or Open, and a run's Stop. */
+const actionsOf = (card: HTMLElement): HTMLElement => {
+  const row = card.querySelector<HTMLElement>('[data-slot="feed-card-action"]');
+  if (row === null) {
+    throw new Error('the card has no controls');
+  }
+  return row;
+};
 
 /** Every place the page names MMR-640's title: a card's target or a row's link. */
 const mentions = (panel: HTMLElement) => [
@@ -256,27 +274,33 @@ describe('desktop Work shows each task once', () => {
     ).resolves.toBeVisible();
   });
 
-  it('keeps the run in Now while the Needs you read is still on its way', async () => {
+  it('rides the run on the task’s known card while the Needs you read is still on its way', async () => {
     const { work } = answering();
     const pending = open('/p/MMR', { work });
     vi.mocked(review).mockReturnValue(Promise.withResolvers<never>().promise);
     const { panel } = await pending;
 
-    const now = await region(panel, 'Now');
-    await expect(within(now).findByRole('link', { name: TITLE })).resolves.toBeVisible();
-    expect(within(now).getByRole('button', { name: 'Stop run on MMR-640' })).toBeVisible();
+    const needs = await region(panel, 'Needs you');
+    const card = cardOf(await within(needs).findByRole('button', { name: TITLE }));
+    const controls = actionsOf(card);
+    expect(within(controls).getByRole('link', { name: 'Open MMR-640' })).toBeVisible();
+    expect(within(controls).getByRole('button', { name: 'Stop run on MMR-640' })).toBeVisible();
+    expect(card).toHaveTextContent('Agent grooming');
+    expect(mentions(panel)).toHaveLength(1);
+    expect(within(panel).getAllByRole('button', { name: /^Stop run on / })).toHaveLength(1);
   });
 
-  it('keeps the run in Now when the Needs you read failed', async () => {
+  it('keeps the run and its Stop on the task’s known card when the Needs you read failed', async () => {
     const { work } = answering();
     const pending = open('/p/MMR', { work });
     vi.mocked(review).mockRejectedValue(new TypeError('fetch failed'));
     const { panel } = await pending;
 
     const needs = await region(panel, 'Needs you');
-    await expect(within(needs).findByText('Couldn’t load what needs you.')).resolves.toBeVisible();
-    const now = await region(panel, 'Now');
-    expect(within(now).getByRole('link', { name: TITLE })).toBeVisible();
+    await expect(within(needs).findByText('Couldn’t load task details.')).resolves.toBeVisible();
+    const card = cardOf(within(needs).getByRole('button', { name: TITLE }));
+    expect(within(card).getByRole('button', { name: 'Stop run on MMR-640' })).toBeVisible();
+    expect(mentions(panel)).toHaveLength(1);
   });
 
   it('keeps a bundle of decisions apart: work built on them stays in its own section', async () => {
@@ -319,7 +343,422 @@ describe('desktop Work shows each task once', () => {
   });
 });
 
+/*
+ * Work keeps a task its own read lists as needing you on a card while the
+ * review read, which carries the card's details, is pending, failed, or
+ * disagrees (MMR-992): its card holds the line Skeleton, or after a failure a
+ * line that says where the details are, and Open MMR-N; one Try again above
+ * the cards reads the review again for all of them.
+ */
+describe('Work keeps the tasks it knows need you while their details are unread', () => {
+  const BLOCKED_A = 'Integrate App Store receipts';
+  const BLOCKED_B = 'Rotate the signing key';
+  const blockedA = () => ({
+    ...blocked('MMR-641'),
+    task: { ...blocked('MMR-641').task, title: BLOCKED_A },
+  });
+  const blockedRows = () => [
+    blockedA(),
+    { ...blocked('MMR-642'), task: { ...blocked('MMR-642').task, title: BLOCKED_B } },
+  ];
+  /** MMR-641 blocked beside a decision and a stopped delivery, in the work read's needs-you rows. */
+  const mixed = () => [blockedA(), decision('MMR-q1', {}), stopped('MMR-d1')];
+
+  beforeEach(() => {
+    stubViewport('desktop');
+  });
+
+  it('shows a known blocked task’s card with a loading line and Open while the review read is on its way', async () => {
+    const rows = blockedRows();
+    const pending = open('/p/MMR', { work: engineWork({ needsYou: rows }) });
+    vi.mocked(review).mockReturnValue(Promise.withResolvers<never>().promise);
+    const { panel } = await pending;
+
+    const needs = await region(panel, 'Needs you');
+    expect(within(needs).getByRole('heading', { level: 2 })).toHaveTextContent(/^Needs you\s*2$/u);
+    const card = cardOf(await within(needs).findByRole('button', { name: BLOCKED_A }));
+    expect(card).toHaveTextContent('Blocked');
+    expect(card).toHaveTextContent('Loading details');
+    const loading = within(needs).getByText('Loading task details.');
+    expect(loading.closest('[aria-live="polite"]')).not.toBeNull();
+    expect(within(actionsOf(card)).getByRole('link', { name: 'Open MMR-641' })).toHaveAttribute(
+      'href',
+      '/p/MMR/641',
+    );
+    expect(within(needs).queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('keeps the known cards after a failure, under one line with one Try again for them all', async () => {
+    const rows = blockedRows();
+    const pending = open('/p/MMR', { work: engineWork({ needsYou: rows }) });
+    vi.mocked(review).mockRejectedValue(new TypeError('fetch failed'));
+    const { panel } = await pending;
+
+    const needs = await region(panel, 'Needs you');
+    await expect(within(needs).findByText('Couldn’t load task details.')).resolves.toBeVisible();
+    expect(within(needs).getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
+    for (const [id, title] of [
+      ['MMR-641', BLOCKED_A],
+      ['MMR-642', BLOCKED_B],
+    ] as const) {
+      const card = cardOf(within(needs).getByRole('button', { name: title }));
+      expect(card).toHaveTextContent('Open the task to see why it’s blocked.');
+      expect(within(actionsOf(card)).getByRole('link', { name: `Open ${id}` })).toBeVisible();
+    }
+    expect(within(panel).queryByText('Couldn’t load what needs you.')).toBeNull();
+  });
+
+  it('holds Try again while it reads, then fills the cards in and hands its focus to the card', async () => {
+    const rows = blockedRows();
+    const pending = open('/p/MMR', { work: engineWork({ needsYou: rows }) });
+    vi.mocked(review).mockRejectedValue(new TypeError('fetch failed'));
+    const { panel } = await pending;
+    const needs = await region(panel, 'Needs you');
+    const retry = await within(needs).findByRole('button', { name: 'Try again' });
+
+    const again = Promise.withResolvers<ReturnType<typeof report>>();
+    vi.mocked(review).mockReturnValueOnce(again.promise);
+    await userEvent.click(retry);
+    // With nothing cached, reading again is loading again: the line goes, its focus to the current card.
+    await waitFor(() => {
+      expect(within(needs).queryByText('Couldn’t load task details.')).toBeNull();
+    });
+    const first = cardOf(within(needs).getByRole('button', { name: BLOCKED_A }));
+    expect(first).toHaveTextContent('Loading details');
+    expect(within(actionsOf(first)).getByRole('link', { name: 'Open MMR-641' })).toBeVisible();
+    await waitFor(() => {
+      expect(within(needs).getByRole('button', { name: BLOCKED_A })).toHaveFocus();
+    });
+
+    await act(async () => {
+      again.resolve(report(rows));
+      await again.promise;
+    });
+
+    await waitFor(() => {
+      expect(within(needs).queryByText('Couldn’t load task details.')).toBeNull();
+    });
+    const card = cardOf(within(needs).getByRole('button', { name: BLOCKED_A }));
+    expect(card).toHaveTextContent('Approve the account.');
+    // A blocked task's card has no button of its own once its details are read.
+    expect(card.querySelector('[data-slot="feed-card-action"]')).toBeNull();
+    await waitFor(() => {
+      expect(within(needs).getByRole('button', { name: BLOCKED_A })).toHaveFocus();
+    });
+  });
+
+  it('holds Try again while it reads over a cached report that failed to refresh', async () => {
+    // The cached report is from before the task came to need you; its refresh fails.
+    const rows = blockedRows();
+    const { client, panel, views } = await open('/p/MMR', {
+      reviewed: report([]),
+      work: engineWork({ needsYou: [] }),
+    });
+    views.projects.MMR = engineWork({ needsYou: rows });
+    vi.mocked(review).mockRejectedValueOnce(new TypeError('fetch failed'));
+    await client.invalidateQueries();
+
+    const needs = await region(panel, 'Needs you');
+    const retry = await within(needs).findByRole('button', { name: 'Try again' });
+    expect(within(needs).getByRole('heading', { level: 2 })).toHaveTextContent(/^Needs you\s*2$/u);
+
+    const again = Promise.withResolvers<ReturnType<typeof report>>();
+    vi.mocked(review).mockReturnValueOnce(again.promise);
+    await userEvent.click(retry);
+    await waitFor(() => {
+      expect(retry).toHaveAttribute('aria-disabled', 'true');
+    });
+    expect(retry).toHaveFocus();
+    await userEvent.click(retry);
+    expect(review).toHaveBeenCalledTimes(3);
+
+    await act(async () => {
+      again.resolve(report(rows));
+      await again.promise;
+    });
+    await waitFor(() => {
+      expect(within(needs).queryByRole('button', { name: 'Try again' })).toBeNull();
+    });
+    await waitFor(() => {
+      expect(within(needs).getByRole('button', { name: BLOCKED_A })).toHaveFocus();
+    });
+  });
+
+  it('announces a retry and its failure even when the same cards stay on screen', async () => {
+    const { client, panel, views } = await open('/p/MMR', {
+      reviewed: report([]),
+      work: engineWork({ needsYou: [] }),
+    });
+    views.projects.MMR = engineWork({ needsYou: blockedRows() });
+    vi.mocked(review).mockRejectedValueOnce(new TypeError('fetch failed'));
+    await client.invalidateQueries();
+    const needs = await region(panel, 'Needs you');
+    const retry = await within(needs).findByRole('button', { name: 'Try again' });
+    const status = within(needs).getByText('Couldn’t load task details.');
+    const live = status.closest('[aria-live="polite"]');
+    expect(live).not.toBeNull();
+    const again = Promise.withResolvers<ReturnType<typeof report>>();
+    vi.mocked(review).mockReturnValueOnce(again.promise);
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(live).toHaveTextContent('Loading details'));
+    again.reject(new TypeError('fetch failed'));
+    await waitFor(() => expect(live).toHaveTextContent('Couldn’t load task details.'));
+    expect(retry).toHaveFocus();
+  });
+
+  it('keeps Open live and holds Try again while the browser is offline', async () => {
+    const rows = blockedRows();
+    const pending = open('/p/MMR', { work: engineWork({ needsYou: rows }) });
+    vi.mocked(review).mockRejectedValue(new TypeError('fetch failed'));
+    const { panel } = await pending;
+    const needs = await region(panel, 'Needs you');
+    const retry = await within(needs).findByRole('button', { name: 'Try again' });
+
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    onTestFinished(() => {
+      onlineManager.setOnline(true);
+    });
+
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    const link = within(
+      actionsOf(cardOf(within(needs).getByRole('button', { name: BLOCKED_A }))),
+    ).getByRole('link', { name: 'Open MMR-641' });
+    expect(link).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('keeps a task that just came to need you while the review read has not caught up', async () => {
+    const work = engineWork({
+      frontier: { ...engineWork().frontier, runnable: [startable('MMR-640', TITLE)] },
+    });
+    const { client, panel, views } = await open('/p/MMR', { reviewed: report([]), work });
+    await region(panel, 'Now');
+
+    // The work read lands first: the task now asks a question. The review read is still on its way.
+    const { work: asked } = answering();
+    views.projects.MMR = asked;
+    vi.mocked(review).mockReturnValueOnce(Promise.withResolvers<never>().promise);
+    // The held read never settles, so the invalidation is not awaited.
+    void client.invalidateQueries();
+
+    const needs = await region(panel, 'Needs you');
+    const card = cardOf(await within(needs).findByRole('button', { name: TITLE }));
+    expect(card).toHaveTextContent('Question');
+    expect(within(actionsOf(card)).getByRole('link', { name: 'Open MMR-640' })).toBeVisible();
+    // The run rides on the card, and the task shows once.
+    expect(within(card).getByRole('button', { name: 'Stop run on MMR-640' })).toBeVisible();
+    expect(mentions(panel)).toHaveLength(1);
+  });
+
+  it('keeps an answered task on its card while a fresh review read waits on a stale work read', async () => {
+    const { review: reviewed, work } = answering();
+    const { client, panel, views } = await open('/p/MMR', { reviewed, work });
+    const needs = await region(panel, 'Needs you');
+    const stop = await within(needs).findByRole('button', { name: 'Stop run on MMR-640' });
+    stop.focus();
+
+    // The review read lands first with the question answered; the work read still lists it.
+    views.review = report([]);
+    const fresh = Promise.withResolvers<ReturnType<typeof engineWork>>();
+    vi.mocked(projectWork).mockReturnValueOnce(fresh.promise);
+    // The held read never settles, so the invalidation is not awaited.
+    void client.invalidateQueries();
+
+    await waitFor(() => {
+      expect(
+        within(actionsOf(cardOf(within(needs).getByRole('button', { name: TITLE })))).getByRole(
+          'link',
+          { name: 'Open MMR-640' },
+        ),
+      ).toBeVisible();
+    });
+    expect(mentions(panel)).toHaveLength(1);
+    expect(within(needs).getByRole('button', { name: 'Stop run on MMR-640' })).toHaveFocus();
+
+    // The work read catches up: the task can start, and the run is Now's again.
+    await act(async () => {
+      fresh.resolve(
+        engineWork({
+          frontier: { ...engineWork().frontier, runnable: [startable('MMR-640', TITLE)] },
+        }),
+      );
+      await fresh.promise;
+    });
+    const now = await region(panel, 'Now');
+    await expect(within(now).findByRole('link', { name: TITLE })).resolves.toBeVisible();
+    expect(within(panel).queryByRole('region', { name: /^Needs you/ })).toBeNull();
+    expect(mentions(panel)).toHaveLength(1);
+  });
+
+  it('shows the task in Now while a fresh work read waits on a stale review read', async () => {
+    const { review: reviewed, work } = answering();
+    const { client, panel, views } = await open('/p/MMR', { reviewed, work });
+    await within(panel).findByRole('button', { name: 'Stop run on MMR-640' });
+
+    // The work read lands first with the question answered; the review read still holds the card.
+    views.projects.MMR = engineWork({
+      frontier: { ...engineWork().frontier, runnable: [startable('MMR-640', TITLE)] },
+    });
+    vi.mocked(review).mockReturnValueOnce(Promise.withResolvers<never>().promise);
+    // The held read never settles, so the invalidation is not awaited.
+    void client.invalidateQueries();
+
+    const now = await region(panel, 'Now');
+    await expect(within(now).findByRole('link', { name: TITLE })).resolves.toBeVisible();
+    expect(mentions(panel)).toHaveLength(1);
+  });
+
+  it('says a known card’s details are unavailable once the review read lacks it and the work read failed to refresh', async () => {
+    const row = blockedA();
+    const { client, panel, views } = await open('/p/MMR', {
+      reviewed: report([row]),
+      work: engineWork({ needsYou: [row] }),
+    });
+    const needs = await region(panel, 'Needs you');
+    await within(needs).findByText('Approve the account.');
+
+    // The task leaves Needs you: the review read lands without it, the work read's refresh fails.
+    views.review = report([]);
+    vi.mocked(projectWork).mockRejectedValueOnce(new TypeError('fetch failed'));
+    await client.invalidateQueries();
+
+    const card = cardOf(await within(needs).findByRole('button', { name: BLOCKED_A }));
+    await waitFor(() => {
+      expect(card).toHaveTextContent('Open the task to see why it’s blocked.');
+    });
+    expect(card).not.toHaveTextContent('Loading details');
+    expect(within(needs).getByText('Couldn’t load task details.')).toBeVisible();
+
+    // Try again reads the work read too: the task has left, so its card goes.
+    views.projects.MMR = engineWork();
+    await userEvent.click(within(needs).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => {
+      expect(within(panel).queryByRole('button', { name: BLOCKED_A })).toBeNull();
+    });
+  });
+
+  it('says the known cards’ details are unavailable while the review read waits offline', async () => {
+    const rows = blockedRows();
+    const pending = open('/p/MMR', { work: engineWork({ needsYou: rows }) });
+    vi.mocked(review).mockReturnValue(Promise.withResolvers<never>().promise);
+    const { client, panel } = await pending;
+    const needs = await region(panel, 'Needs you');
+    await within(needs).findAllByText('Loading details');
+
+    // The connection drops mid-read: the read waits for the network, paused, with nothing in flight.
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    onTestFinished(() => {
+      onlineManager.setOnline(true);
+    });
+    await act(async () => {
+      await client.cancelQueries({ queryKey: ['review'] });
+    });
+    void client.refetchQueries({ queryKey: ['review'] });
+    await waitFor(() => {
+      expect(client.getQueryState(['review', 'America/New_York'])?.fetchStatus).toBe('paused');
+    });
+
+    await expect(within(needs).findByText('Couldn’t load task details.')).resolves.toBeVisible();
+    expect(within(needs).getByRole('button', { name: 'Try again' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    const card = cardOf(within(needs).getByRole('button', { name: BLOCKED_A }));
+    expect(card).toHaveTextContent('Open the task to see why it’s blocked.');
+    expect(card).not.toHaveTextContent('Loading details');
+    expect(within(actionsOf(card)).getByRole('link', { name: 'Open MMR-641' })).toBeVisible();
+  });
+
+  it('says the known cards’ details are unavailable offline over a cached report that lacks them', async () => {
+    const rows = blockedRows();
+    const { panel } = await open('/p/MMR', {
+      reviewed: report([]),
+      work: engineWork({ needsYou: rows }),
+    });
+    const needs = await region(panel, 'Needs you');
+    await within(needs).findByRole('button', { name: BLOCKED_A });
+
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    onTestFinished(() => {
+      onlineManager.setOnline(true);
+    });
+
+    await expect(within(needs).findByText('Couldn’t load task details.')).resolves.toBeVisible();
+    const card = cardOf(within(needs).getByRole('button', { name: BLOCKED_A }));
+    expect(card).toHaveTextContent('Open the task to see why it’s blocked.');
+    expect(card).not.toHaveTextContent('Loading details');
+  });
+
+  describe('beside a decision or a stopped delivery the review read has not brought', () => {
+    it('counts every record the work read lists while the review read is on its way', async () => {
+      const pending = open('/p/MMR', { work: engineWork({ needsYou: mixed() }) });
+      vi.mocked(review).mockReturnValue(Promise.withResolvers<never>().promise);
+      const { panel } = await pending;
+
+      const needs = await region(panel, 'Needs you');
+      const card = cardOf(await within(needs).findByRole('button', { name: BLOCKED_A }));
+      expect(within(actionsOf(card)).getByRole('link', { name: 'Open MMR-641' })).toBeVisible();
+      expect(within(needs).getByRole('heading', { level: 2 })).toHaveTextContent(
+        /^Needs you\s*1 card, 3 items$/u,
+      );
+    });
+
+    it('says what needs you failed to load, not just the task’s details', async () => {
+      const pending = open('/p/MMR', { work: engineWork({ needsYou: mixed() }) });
+      vi.mocked(review).mockRejectedValue(new TypeError('fetch failed'));
+      const { panel } = await pending;
+
+      const needs = await region(panel, 'Needs you');
+      await expect(
+        within(needs).findByText('Couldn’t load what needs you.'),
+      ).resolves.toBeVisible();
+      expect(within(needs).queryByText('Couldn’t load task details.')).toBeNull();
+      expect(within(needs).getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
+      expect(within(needs).getByRole('heading', { level: 2 })).toHaveTextContent(
+        /^Needs you\s*1 card, 3 items$/u,
+      );
+      const card = cardOf(within(needs).getByRole('button', { name: BLOCKED_A }));
+      expect(within(actionsOf(card)).getByRole('link', { name: 'Open MMR-641' })).toBeVisible();
+    });
+
+    it('says the same over a cached report that failed to refresh', async () => {
+      const { client, panel, views } = await open('/p/MMR', {
+        reviewed: report([]),
+        work: engineWork({ needsYou: [] }),
+      });
+      views.projects.MMR = engineWork({ needsYou: mixed() });
+      vi.mocked(review).mockRejectedValueOnce(new TypeError('fetch failed'));
+      await client.invalidateQueries();
+
+      const needs = await region(panel, 'Needs you');
+      await expect(
+        within(needs).findByText('Couldn’t load what needs you.'),
+      ).resolves.toBeVisible();
+      expect(within(needs).getByRole('heading', { level: 2 })).toHaveTextContent(
+        /^Needs you\s*1 card, 3 items$/u,
+      );
+    });
+  });
+});
+
 describe('a phone keeps the page as it was', () => {
+  it('shows a known blocked task’s card while the review read is on its way', async () => {
+    stubViewport('phone');
+    const pending = open('/p/MMR', { work: engineWork({ needsYou: [blocked('MMR-641')] }) });
+    vi.mocked(review).mockReturnValue(Promise.withResolvers<never>().promise);
+    const { panel } = await pending;
+
+    const needs = await region(panel, 'Needs you');
+    const card = cardOf(await within(needs).findByRole('button', { name: 'Task MMR-641' }));
+    expect(within(actionsOf(card)).getByRole('link', { name: 'Open MMR-641' })).toBeVisible();
+  });
+
   it('shows the run’s row in Now beside the task’s card in Needs you', async () => {
     stubViewport('phone');
     const { review: reviewed, work } = answering();

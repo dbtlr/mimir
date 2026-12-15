@@ -62,9 +62,10 @@ export type DeckCard = {
   card: DeckCardContent;
   action?: DeckAction;
   /**
-   * A control the feature owns, after the action: a running agent's Stop on
-   * desktop Work, where the run rides on its task's card (ADR 0050, MMR-977
-   * refinement). The card's preview never carries it.
+   * Controls the feature owns, after the action: Open on a card whose
+   * details have not loaded (MMR-992), and a running agent's Stop on desktop
+   * Work, where the run rides on its task's card (ADR 0050, MMR-977
+   * refinement), after any Open. The card's preview never carries them.
    */
   control?: ReactNode;
 };
@@ -102,6 +103,12 @@ export type FeedDeckProps = {
   items?: number;
   /** Offline, a card's writes are `aria-disabled` (ADR 0013 §5). */
   offline?: boolean;
+  /**
+   * One line between the head and the cards that speaks for all of them, as
+   * a failed read's message and its Try again (MMR-992); 16 to the cards on a
+   * phone, 12 from 768. Focus it held moves to the current card when it goes.
+   */
+  notice?: ReactNode;
   className?: string;
   ref?: Ref<FeedDeckHandle>;
 };
@@ -204,6 +211,7 @@ function DeckBody({
   items,
   cards: incoming,
   quiet,
+  notice,
   className,
   actionOf,
   dialogCard,
@@ -598,6 +606,18 @@ function DeckBody({
           ) : undefined
         }
       />
+      {/* Keep the live region mounted through retries. Announce loading once for the whole deck. */}
+      <div aria-live="polite">
+        {notice !== undefined && notice !== null ? (
+          <div data-slot="deck-notice" className="mb-4 md:mb-3">
+            {notice}
+          </div>
+        ) : (
+          cards.some(({ card }) => card.detailLoading) && (
+            <span className="sr-only">Loading task details.</span>
+          )
+        )}
+      </div>
       {shownCards()}
       <p role="status" className="sr-only">
         {announcement.text}
