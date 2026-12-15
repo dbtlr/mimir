@@ -1,6 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 
 import { seedCreate } from '../api/fns/browse';
@@ -12,6 +11,7 @@ import { engineProject } from './engine-fixtures';
 import { serveBareRecords } from './node-fns';
 import { renderShell } from './router';
 import { serveShell } from './shell-fns';
+import { setupUser } from './user-session';
 import { serveViews } from './views-fns';
 
 vi.mock('../api/fns/nodes');
@@ -56,7 +56,7 @@ describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
     mockApi();
     vi.mocked(seedCreate).mockResolvedValue(engineSeed({ id: 'MMR-s7' }));
     await renderApp();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await user.click(await screen.findByRole('button', { name: 'File a seed' }));
     // the form is up
@@ -86,7 +86,7 @@ describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
   it('a picked kind takes the selection wash, never a status hue', async () => {
     mockApi();
     await renderApp();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await user.click(await screen.findByRole('button', { name: 'File a seed' }));
     await screen.findByLabelText('Seed');
@@ -104,7 +104,7 @@ describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
   it('enter files; Shift+Enter adds a body line — the whole blob rides `title` (MMR-263)', async () => {
     mockApi();
     await renderApp();
-    const user = userEvent.setup();
+    const user = setupUser();
 
     await user.click(await screen.findByRole('button', { name: 'File a seed' }));
     const field = await screen.findByLabelText('Seed');
@@ -128,7 +128,7 @@ describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
   it('enter on an empty seed field files nothing', async () => {
     mockApi();
     await renderApp();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(await screen.findByRole('button', { name: 'File a seed' }));
     const field = await screen.findByLabelText('Seed');
     await user.click(field);
@@ -142,7 +142,7 @@ describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
     const held = Promise.withResolvers<Awaited<ReturnType<typeof seedCreate>>>();
     vi.mocked(seedCreate).mockReturnValueOnce(held.promise);
     await renderApp();
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(await screen.findByRole('button', { name: 'File a seed' }));
     const field = await screen.findByLabelText('Seed');
     const bug = screen.getByRole('radio', { name: 'Bug' });
@@ -178,7 +178,7 @@ describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
     });
     serveBrowse();
     await renderApp('/p/OLD');
-    const user = userEvent.setup();
+    const user = setupUser();
     await screen.findByText(/Old project/);
     await user.keyboard('s');
     const field = await screen.findByLabelText('Seed');
@@ -198,7 +198,7 @@ describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
     vi.mocked(seedCreate).mockResolvedValue(engineSeed({ id: 'MMR-s7' }));
     const client = new QueryClient({ defaultOptions: { queries: { refetchInterval: false } } });
     await renderShell('/p/MMR/seeds', client);
-    const user = userEvent.setup();
+    const user = setupUser();
     await user.click(await screen.findByRole('button', { name: 'File a seed' }));
     const field = await screen.findByLabelText('Seed');
     await user.type(field, 'Keep this draft');
@@ -249,7 +249,7 @@ describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
       serveBrowse();
       const client = new QueryClient({ defaultOptions: { queries: { refetchInterval: false } } });
       await renderShell('/', client);
-      const user = userEvent.setup();
+      const user = setupUser();
       await user.keyboard('s');
       await user.type(await screen.findByLabelText('Seed'), 'Keep my destination');
       const refresh = async (projects: (typeof mimir)[]) => {
@@ -291,7 +291,7 @@ describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
   it('reopens fresh after Escape abandons its edits: Idea and an empty seed', async () => {
     mockApi();
     await renderApp();
-    const user = userEvent.setup();
+    const user = setupUser();
     const opener = await screen.findByRole('button', { name: 'File a seed' });
 
     await user.click(opener);
@@ -311,7 +311,7 @@ describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
   it('opens on the global `s` hotkey', async () => {
     mockApi();
     await renderApp();
-    const user = userEvent.setup();
+    const user = setupUser();
     await screen.findByRole('region', { name: 'Seeds' });
 
     await user.keyboard('s');
