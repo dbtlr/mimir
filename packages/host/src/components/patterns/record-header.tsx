@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import { flushSync } from 'react-dom';
 
 import { cn } from '../../lib/cn';
 import { useMediaQuery } from '../../lib/use-media-query';
@@ -51,7 +52,9 @@ const TRAIL_LINK = cn(
 /**
  * Whether a desktop trail's middle ancestors have given way past their floor,
  * so the trail folds them. It folds at the width it overflowed at and unfolds
- * once the trail is wider than that again.
+ * once the trail is wider than that again. A web font that swaps in after a
+ * measurement resizes every step but not the trail, so the trail unfolds and
+ * measures again in the same task, before the next paint (MMR-1010).
  */
 function useTrailOverflow(trail: RefObject<HTMLElement | null>, measured: boolean) {
   const [foldedAt, setFoldedAt] = useState<number | null>(null);
@@ -76,13 +79,25 @@ function useTrailOverflow(trail: RefObject<HTMLElement | null>, measured: boolea
       });
     };
     measure();
-    if (typeof ResizeObserver === 'undefined') {
-      return undefined;
-    }
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
+    const fonts = typeof document === 'undefined' ? undefined : document.fonts;
+    const remeasure = () => {
+      // Measuring briefly removes the fold button, even when the trail still overflows.
+      const hadFocus = element.querySelector('button:focus') !== null;
+      flushSync(() => {
+        setFoldedAt(null);
+      });
+      flushSync(measure);
+      if (hadFocus) {
+        element.querySelector('button')?.focus({ preventScroll: true });
+      }
+    };
+    fonts?.addEventListener('loadingdone', remeasure);
+    const observer =
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+    observer?.observe(element);
     return () => {
-      observer.disconnect();
+      fonts?.removeEventListener('loadingdone', remeasure);
+      observer?.disconnect();
     };
   }, [trail, measured]);
   return measured && foldedAt !== null;
