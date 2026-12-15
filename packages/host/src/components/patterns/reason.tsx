@@ -12,17 +12,11 @@ import {
   DialogFooter,
   DialogTitle,
 } from '../ui/dialog';
-import { Field, FieldLabel } from '../ui/field';
+import { Field, FieldLabel, FieldOptional } from '../ui/field';
 import { Textarea } from '../ui/textarea';
 import { useFinalFocus } from './opener';
 import type { FinalFocus } from './opener';
 import { useOpening } from './opening';
-
-function defaultPlaceholder(required: boolean): string {
-  return required
-    ? 'Reason (required) — the triage record'
-    : 'Reason (optional) — context for the next agent';
-}
 
 /** One answer a Reason dialog offers. */
 export type ReasonCommit = {
@@ -44,10 +38,12 @@ export type ReasonProps = {
   description?: ReactNode;
   /** Content between the title and the description, such as the question being answered. */
   lead?: ReactNode;
-  /** Names the text box for assistive technology; the box has no visible label. Defaults to "Reason". */
+  /**
+   * The text box's visible label, which also names it. Defaults to "Reason". An
+   * optional reason adds the form's optional marker beside it; the box has no
+   * placeholder, since the label carries the field (DESIGN.md, Color roles).
+   */
   label?: string;
-  /** Defaults to the console's reason copy for an optional or a required reason. */
-  placeholder?: string;
   /** A required reason keeps every commit disabled until it holds non-blank text. */
   required?: boolean;
   /** One commit, or two where the dialog offers two answers. */
@@ -93,7 +89,6 @@ export function Reason({
   description,
   lead,
   label = 'Reason',
-  placeholder,
   required = false,
   commits,
   children,
@@ -129,7 +124,6 @@ export function Reason({
           description={description}
           lead={lead}
           label={label}
-          placeholder={placeholder}
           required={required}
           commits={commits}
           commitDisabled={commitDisabled}
@@ -152,7 +146,6 @@ function ReasonBody({
   description,
   lead,
   label,
-  placeholder,
   required,
   commits,
   children,
@@ -162,7 +155,7 @@ function ReasonBody({
   busy,
   commit,
   onClose,
-}: Pick<ReasonProps, 'title' | 'description' | 'lead' | 'label' | 'placeholder' | 'children'> & {
+}: Pick<ReasonProps, 'title' | 'description' | 'lead' | 'label' | 'children'> & {
   required: boolean;
   commits: ReasonCommit[];
   commitDisabled: boolean;
@@ -180,13 +173,16 @@ function ReasonBody({
       {lead}
       {description !== undefined && <DialogDescription>{description}</DialogDescription>}
       <Field>
-        <FieldLabel className="sr-only">{label}</FieldLabel>
+        {/* Visible while you type, as a placeholder was not (MMR-1023). */}
+        <FieldLabel className="flex items-baseline">
+          {label}
+          {!required && <FieldOptional />}
+        </FieldLabel>
         <Textarea
           // oxlint-disable-next-line jsx-a11y/no-autofocus -- a Reason dialog opens on its text box
           autoFocus
           value={text}
           readOnly={busy}
-          placeholder={placeholder ?? defaultPlaceholder(required)}
           onChange={(event) => setText(event.target.value)}
         />
       </Field>
