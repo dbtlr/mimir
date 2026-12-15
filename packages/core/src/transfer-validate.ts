@@ -6,7 +6,8 @@ import {
   DELIVERY_MEMBER_EVENT_VALUES,
   FIELD_FACTS,
   canonicalIdOf,
-  commaInTagRefusal,
+  storedTags,
+  tagRefusal,
 } from '@mimir/contract';
 import { isMember } from '@mimir/helpers';
 
@@ -21,7 +22,7 @@ import { isTerminalDelivery } from './deliveries/store';
 import { deliveryFindingFaults, journalFaults } from './deliveries/validate';
 import { validation } from './errors';
 import type { StoreExport } from './export';
-import { READABLE_STORE_EXPORT_SCHEMA_VERSIONS } from './export';
+import { READABLE_STORE_EXPORT_SCHEMA_VERSIONS, canonicalSetOrder } from './export';
 import {
   isSeedRef,
   parseId,
@@ -183,7 +184,31 @@ export function parseTransferDocument(input: unknown): StoreExport {
   assertSingleValuedIdentities(document);
   assertReferences(document);
   assertAcyclic(document);
-  return document;
+  return withStoredTags(document);
+}
+
+/**
+ * Every tag as a write stores it (MMR-995): trimmed, and spellings on one
+ * record that trim to one tag kept once, so a backup an earlier release wrote
+ * with padded tags restores as the tags the `in` filter matches. An artifact's
+ * tags are a set, read back in canonical order, so a resume compares them so.
+ */
+function withStoredTags(document: StoreExport): StoreExport {
+  const seen = new Set<string>();
+  const tags = document.tags.flatMap((row) => {
+    const tag = row.tag.trim();
+    const key = `${row.entity_type}|${row.entity_id}|${tag}`;
+    if (seen.has(key)) {
+      return [];
+    }
+    seen.add(key);
+    return [{ ...row, tag }];
+  });
+  const artifacts = document.artifacts.map((artifact) => ({
+    ...artifact,
+    tags: canonicalSetOrder(storedTags(artifact.tags)),
+  }));
+  return { ...document, artifacts, tags };
 }
 
 /**
@@ -404,8 +429,9 @@ function assertReferences(document: StoreExport): void {
     }
   }
   for (const row of document.tags) {
-    if (row.tag.includes(',')) {
-      faults.push(`tag on ${row.entity_id}: ${commaInTagRefusal(row.tag)}`);
+    const refusal = tagRefusal(row.tag);
+    if (refusal !== undefined) {
+      faults.push(`tag on ${row.entity_id}: ${refusal}`);
     }
     if (row.entity_type === 'node') {
       nodeRef(row.entity_id, 'tag.entity_id');
@@ -418,8 +444,11 @@ function assertReferences(document: StoreExport): void {
     }
   }
   for (const artifact of document.artifacts) {
-    for (const tag of artifact.tags.filter((t) => t.includes(','))) {
-      faults.push(`artifact ${renderArtifactRef(artifact)} tag: ${commaInTagRefusal(tag)}`);
+    for (const tag of artifact.tags) {
+      const refusal = tagRefusal(tag);
+      if (refusal !== undefined) {
+        faults.push(`artifact ${renderArtifactRef(artifact)} tag: ${refusal}`);
+      }
     }
   }
   const sections = new Set<string>();

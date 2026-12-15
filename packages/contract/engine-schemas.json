@@ -3441,7 +3441,7 @@
       },
       "__schema24": {
         "type": "string",
-        "pattern": "^[^,]*$"
+        "pattern": "^\\s*[^,\\s][^,]*$"
       },
       "__schema25": {
         "type": "string"

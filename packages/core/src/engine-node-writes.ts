@@ -6,6 +6,7 @@ import {
   UNIFORM_VERBS,
   intentViews,
   parseEngineInput,
+  storedTags,
   WRITE_ECHO_FACETS,
 } from '@mimir/contract';
 import type {
@@ -88,7 +89,8 @@ function refuseProjectKey(id: string, instead: string) {
 
 export async function createEngine(store: Store, input: EngineInput<'create'>) {
   refuseDecisionOrBriefInput(input);
-  const parsed = parseEngineInput(engineSchemas.create.input, input);
+  const raw = parseEngineInput(engineSchemas.create.input, input);
+  const parsed = raw.tags === undefined ? raw : { ...raw, tags: storedTags(raw.tags) };
   if (parsed.type === 'task') {
     requireSeedUpstream(parsed.upstream);
   }
@@ -149,7 +151,7 @@ export async function attachEngine(
     linkNodeIds: targets.linkNodeIds,
     projectId: targets.projectId,
     summary,
-    tags,
+    tags: tags === undefined ? undefined : storedTags(tags),
     title,
   });
   return intentViews.artifactDetail.parse(await getArtifact(store, renderedId, { content: true }));
@@ -225,7 +227,8 @@ async function tagTargets(store: Store, ids: string[]) {
 
 export async function tagEngine(store: Store, input: EngineInput<'tag'>) {
   refuseDecisionOrBriefInput(input);
-  const { ids, tags } = parseEngineInput(engineSchemas.tag.input, input);
+  const { ids, tags: given } = parseEngineInput(engineSchemas.tag.input, input);
+  const tags = storedTags(given);
   await tagEntities(store, await tagTargets(store, ids), tags);
   return { ids, tags };
 }

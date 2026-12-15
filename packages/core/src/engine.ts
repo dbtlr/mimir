@@ -8,6 +8,7 @@ import {
   engineSchemas,
   intentViews,
   parseEngineInput,
+  storedTags,
 } from '@mimir/contract';
 import type { ConsoleEngine, Engine, EngineInput, Scratchpad } from '@mimir/contract';
 
@@ -557,7 +558,7 @@ export class LocalEngine extends UniformEngineBase implements Engine {
     const artifact = await this.scratchpads.freeze(id, {
       expectedUpdatedAt: expectedUpdatedAt.toISOString(),
       summary,
-      tags,
+      tags: tags === undefined ? undefined : storedTags(tags),
     });
     // A recovered freeze (the pad is already gone) returns the existing artifact, so its
     // project is checked here: an archived project's artifacts read as absent.
@@ -596,8 +597,13 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async seedPromote(input: EngineInput<'seedPromote'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, ...opts } = parseEngineInput(engineSchemas.seedPromote.input, input);
-    return intentViews.seedPromotion.parse(await promoteSeed(this.store, id, opts));
+    const { id, tags, ...opts } = parseEngineInput(engineSchemas.seedPromote.input, input);
+    return intentViews.seedPromotion.parse(
+      await promoteSeed(this.store, id, {
+        ...opts,
+        tags: tags === undefined ? undefined : storedTags(tags),
+      }),
+    );
   }
 
   async seedReject(input: EngineInput<'seedReject'>) {
