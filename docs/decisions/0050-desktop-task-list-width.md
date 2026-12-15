@@ -31,6 +31,10 @@ first track even before results arrive or when there are no live cards.
 [The design guidelines](../../packages/host/DESIGN.md#feed-blocks) give
 the thresholds.
 
+> 2026-12-15, MMR-1013 — MMR-971 retired the third column and its
+> threshold. The guidelines now describe the table under
+> [Desktop Tasks](../../packages/host/DESIGN.md#desktop-tasks).
+
 This supersedes only the two-column ceiling for Tasks in
 [ADR 0019](0019-meridian-console-design-system.md) (the MMR-720 card grid
 used by the MMR-724 list). The phone stack, finished day folds and other
@@ -93,6 +97,11 @@ widths, record widths and modal preview are unchanged.
 
 ## Refinement (2026-12-13, MMR-971) — a table of tasks
 
+> 2026-12-15, MMR-1013 — [The design guidelines](../../packages/host/DESIGN.md#desktop-tasks)
+> now carry the desktop Tasks exception. The superseded List page rows
+> still apply on phones and to Seeds and Artifacts below 1024px. From
+> 1024px both use the compact toolbar, and Seeds also uses the table.
+
 The reviewed desktop layout replaces the Tasks card grid with a table. An
 operator scanning a project reads down a column of IDs, titles or
 statuses; cards scatter those across a grid. **From 768px, the Tasks tab
@@ -139,6 +148,9 @@ replaces it.
 
 > 2026-12-13, MMR-974 — The desktop inspector now has a pinned footer for
 > task actions. See the MMR-974 refinement below.
+>
+> 2026-12-15, MMR-1013 — [The design guidelines](../../packages/host/DESIGN.md#desktop-tasks)
+> now give the split, overlay and inspector numbers.
 
 The modal preview made the list inert, so moving to the next task meant
 closing it first. **From 768px, a press on a desktop Tasks row inspects the
