@@ -1,11 +1,12 @@
 import { describeMarkdownExcess, markdownExcess } from '@mimir/helpers';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ComponentProps, MouseEvent } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 
 import { cn } from '../lib/cn';
+import { footnoteIdPrefix, rehypeFootnoteLabel } from '../lib/footnote-ids';
 import { isExternalHref } from '../lib/links';
 import { clampFit } from '../lib/markdown-clamp';
 import type { ClampBox } from '../lib/markdown-clamp';
@@ -201,7 +202,7 @@ const REHYPE_OPTIONS = {
       : []),
   ],
   footnoteLabelProperties: { dataFootnoteLabel: '' },
-};
+} as const;
 
 /**
  * Bodies are user markdown: an unmapped `#`/`##` would render a literal h1/h2
@@ -343,8 +344,15 @@ const PREVIEW_COMPONENTS = {
   table: ClippedTable,
 };
 
-/** Rehype passes over every body: standalone links take a phone's 44 target. */
-const REHYPE_PLUGINS = [rehypeStandaloneLinks];
+type RehypePlugins = NonNullable<ComponentProps<typeof ReactMarkdown>['rehypePlugins']>;
+
+/**
+ * Rehype passes over every body: standalone links take a phone's 44 target,
+ * and the footnote label takes the body's own id (`rehypeFootnoteLabel`).
+ */
+function rehypePlugins(prefix: string): RehypePlugins {
+  return [rehypeStandaloneLinks, [rehypeFootnoteLabel, { prefix }]];
+}
 
 /** How a fenced block meets a line too wide for it: the body scrolls it, the preview clips it. */
 const BODY_CODE_PROSE = 'prose-pre:overflow-x-auto';
@@ -555,6 +563,13 @@ export function MarkdownBody({
   onClampMeasure?: (measure: ClampMeasure) => void;
 }) {
   const ref = useRef<HTMLElement>(null);
+  // Each body anchors its own footnotes, so two on one page never share an id (MMR-1008).
+  const footnotePrefix = footnoteIdPrefix(useId());
+  const remarkRehypeOptions = useMemo(
+    () => ({ ...REHYPE_OPTIONS, clobberPrefix: footnotePrefix }),
+    [footnotePrefix],
+  );
+  const rehype = useMemo(() => rehypePlugins(footnotePrefix), [footnotePrefix]);
   const excess = useMemo(() => markdownExcess(children), [children]);
   const bodyComponents = clamp === 3 ? PREVIEW_COMPONENTS : BODY_COMPONENTS;
   const [overflowing, setOverflowing] = useState(false);
@@ -620,8 +635,8 @@ export function MarkdownBody({
       {excess === undefined ? (
         <ReactMarkdown
           remarkPlugins={breaks ? [remarkGfm, remarkBreaks] : [remarkGfm]}
-          remarkRehypeOptions={REHYPE_OPTIONS}
-          rehypePlugins={REHYPE_PLUGINS}
+          remarkRehypeOptions={remarkRehypeOptions}
+          rehypePlugins={rehype}
           components={images ? DOCUMENT_COMPONENTS : bodyComponents}
         >
           {children}
