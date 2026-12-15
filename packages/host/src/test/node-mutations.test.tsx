@@ -2,6 +2,7 @@ import {
   MutationCache,
   QueryClient,
   QueryClientProvider,
+  dehydrate,
   onlineManager,
 } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -28,6 +29,7 @@ import {
   useCreateNode,
   useDepend,
   useGroom,
+  useStartTask,
   useTag,
   useTransition,
   useUndepend,
@@ -105,6 +107,26 @@ describe('mutation hooks', () => {
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith('already done');
     });
+  });
+
+  it('refuses an offline Up next Start without saving it or replaying on reconnect (MMR-1018)', async () => {
+    const client = new QueryClient();
+    const { result } = renderHook(useStartTask, { wrapper: wrapper(client) });
+    onlineManager.setOnline(false);
+    onTestFinished(() => {
+      onlineManager.setOnline(true);
+    });
+    result.current.mutate('MMR-9');
+    await waitFor(() => {
+      expect(client.isMutating()).toBe(0);
+    });
+    expect(toast.error).toHaveBeenCalledWith(TRANSITION_OFFLINE);
+    expect(dehydrate(client).mutations).toHaveLength(0);
+    await act(async () => {
+      onlineManager.setOnline(true);
+      await client.resumePausedMutations();
+    });
+    expect(start).not.toHaveBeenCalled();
   });
 
   it('useTransition sends nothing offline and replays nothing on reconnect (MMR-974)', async () => {
