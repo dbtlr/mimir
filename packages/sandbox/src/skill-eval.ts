@@ -10,6 +10,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
+import { application } from '../../cli/src/application';
 import { SandboxError, SandboxUsageError } from './failures';
 import { capture, command, hashFile, InterruptedError, privateJson } from './process';
 import {
@@ -20,14 +21,15 @@ import {
   settleCodexLogin,
 } from './skill-eval-sandbox';
 import type { EvalSandbox, Harness } from './skill-eval-sandbox';
-import { SCENARIOS, UNIVERSAL_CHECKS } from './skill-eval-scenarios';
+import { MCP_LANE_CHECKS, SCENARIOS, UNIVERSAL_CHECKS } from './skill-eval-scenarios';
 import type { Scenario } from './skill-eval-scenarios';
 import {
   binaryPaths,
-  mimirCalls,
+  MCP_SERVER,
   relativeCalls,
   parseClaudeStream,
   parseCodexStream,
+  transcriptCalls,
 } from './skill-eval-transcript';
 
 export const HARNESSES: readonly Harness[] = ['claude', 'codex'];
@@ -44,6 +46,11 @@ export type EvalOptions = {
   concurrency: number;
   /** Keep every run's sandbox, not only failed ones. */
   keep: boolean;
+  /**
+   * Register the sandbox binary's `mimir mcp` with each agent, and fail a run
+   * that uses the shell for a command the MCP tools cover.
+   */
+  mcp: boolean;
 };
 
 type CheckResult = { name: string; passed: boolean; error?: string };
@@ -86,7 +93,29 @@ export function skillDigest(skill: string): string {
   return hash.digest('hex');
 }
 
-function agentCommand(harness: Harness, prompt: string, model: string | undefined, root: string) {
+/** The agent's server registration: the sandbox binary's stdio MCP server, under one name. */
+function mcpServerArgs(harness: Harness, binary: string): string[] {
+  if (harness === 'claude') {
+    const config = { mcpServers: { [MCP_SERVER]: { args: ['mcp'], command: binary } } };
+    return ['--mcp-config', JSON.stringify(config)];
+  }
+  // JSON strings and arrays are valid TOML values.
+  return [
+    '-c',
+    `mcp_servers.${MCP_SERVER}.command=${JSON.stringify(binary)}`,
+    '-c',
+    `mcp_servers.${MCP_SERVER}.args=${JSON.stringify(['mcp'])}`,
+  ];
+}
+
+export function agentCommand(
+  harness: Harness,
+  prompt: string,
+  model: string | undefined,
+  root: string,
+  mcpBinary?: string,
+) {
+  const mcp = mcpBinary === undefined ? [] : mcpServerArgs(harness, mcpBinary);
   if (harness === 'claude') {
     return [
       Bun.which('claude') ?? 'claude',
@@ -96,8 +125,9 @@ function agentCommand(harness: Harness, prompt: string, model: string | undefine
       // operator's user-level skills, CLAUDE.md, or hooks.
       '--setting-sources',
       'project',
-      // No MCP servers: the operator's user-level `mimir` server reaches the
-      // live board, and the skill prefers MCP tools when a server is present.
+      // Only the sandbox's own server, when the run asks for one: the
+      // operator's user-level `mimir` server reaches the live board.
+      ...mcp,
       '--strict-mcp-config',
       '--permission-mode',
       'bypassPermissions',
@@ -118,6 +148,8 @@ function agentCommand(harness: Harness, prompt: string, model: string | undefine
     // The sandbox's store lives beside the working copy, not inside it.
     '--add-dir',
     root,
+    // CODEX_HOME lives in the sandbox, so no user-level server is configured.
+    ...mcp,
     ...(model === undefined ? [] : ['--model', model]),
     prompt,
   ];
@@ -250,7 +282,8 @@ async function runAgent(
   const started = Date.now();
   let run;
   try {
-    run = await capture(agentCommand(harness, scenario.prompt(ids), model, sandbox.root), {
+    const mcpBinary = options.mcp ? sandbox.binary : undefined;
+    run = await capture(agentCommand(harness, scenario.prompt(ids), model, root, mcpBinary), {
       cwd: sandbox.work,
       env: sandbox.env,
       group: true,
@@ -272,7 +305,7 @@ async function runAgent(
   if (escaped.length > 0) {
     throw new SafetyError(`${root} invoked a mimir outside its sandbox: ${escaped.join(', ')}`);
   }
-  const calls = mimirCalls(transcript.commands);
+  const calls = transcriptCalls(transcript, application.inspect().root);
   const after = await exportStore(sandbox, 'store-after');
   const evidence = {
     calls,
@@ -284,7 +317,8 @@ async function runAgent(
     work: sandbox.work,
   };
   const checks: CheckResult[] = [];
-  for (const check of [...scenario.checks, ...UNIVERSAL_CHECKS]) {
+  const lane = options.mcp ? MCP_LANE_CHECKS : [];
+  for (const check of [...scenario.checks, ...UNIVERSAL_CHECKS, ...lane]) {
     try {
       checks.push({ name: check.name, passed: await check.test(evidence) });
     } catch (error) {
@@ -297,7 +331,9 @@ async function runAgent(
     exit: run.exit,
     finalText: transcript.finalText.slice(0, 2000),
     mimirCalls: calls.map((c) =>
-      [c.verb, c.sub, c.help ? '--help' : undefined].filter((w) => w !== undefined).join(' '),
+      [c.via === 'mcp' ? 'tool:' : undefined, c.verb, c.sub, c.help ? '--help' : undefined]
+        .filter((w) => w !== undefined)
+        .join(' '),
     ),
     passed: run.exit === 0 && checks.every((c) => c.passed),
     skills: transcript.skills,
@@ -408,6 +444,7 @@ export class SkillEval {
         binarySha256: await hashFile(binary),
         createdAt: new Date().toISOString(),
         id,
+        mcp: options.mcp,
         results,
         skill,
         skillSha256: skillDigest(skill),

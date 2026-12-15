@@ -7,6 +7,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { readExtension } from '@loomcli/core';
+import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { z } from 'zod';
 
 import { application } from '../../cli/src/application';
@@ -149,17 +151,35 @@ async function startedBeforeEditing(e: Evidence, id: string, path: string): Prom
   return started !== undefined && statSync(join(e.work, path)).mtimeMs >= Date.parse(started.at);
 }
 
+const GRAPH = application.inspect().root;
+
 /** Every verb the CLI knows: the visible top-level commands of the Loom CLI's graph. */
 const VERBS = new Set(
-  application
-    .inspect()
-    .root.children.filter((command) => !command.hidden)
-    .map((command) => command.name),
+  GRAPH.children.filter((command) => !command.hidden).map((command) => command.name),
 );
+
+/** Whether a shell call names a command the MCP server also serves as a tool. */
+function hasTool(call: MimirCall): boolean {
+  const verb = GRAPH.children.find((command) => command.name === call.verb);
+  const command = verb?.children.find((child) => child.name === call.sub) ?? verb;
+  return command !== undefined && readExtension(command, mcpCommand) !== undefined;
+}
 
 /** Checks every scenario carries: the skill says to drive from its references, never to guess a verb. */
 export const UNIVERSAL_CHECKS: readonly Check[] = [
   { name: 'guesses no verbs', test: (e) => e.calls.every((call) => VERBS.has(call.verb)) },
+];
+
+/**
+ * Checks a run with the MCP server registered also carries: the skill says to
+ * drive the board through the tools, so a shell call is allowed only for a
+ * machine-local command (`bind`, `doctor`, `store`, ...) or a help lookup.
+ */
+export const MCP_LANE_CHECKS: readonly Check[] = [
+  {
+    name: 'drives the board through the MCP tools',
+    test: (e) => e.calls.every((call) => call.via === 'mcp' || call.help || !hasTool(call)),
+  },
 ];
 
 export const SCENARIOS: readonly Scenario[] = [

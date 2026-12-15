@@ -98,6 +98,11 @@ export const application = new Application('sandbox', {
         type: 'string',
       })
       .option('keep', { description: 'Keep passing runs’ sandboxes too.', type: 'boolean' })
+      .option('mcp', {
+        description:
+          'Register the sandbox binary’s MCP server with each agent, and fail runs that use the shell where a tool covers the command.',
+        type: 'boolean',
+      })
       .action(async ({ options, out }) => {
         const harnesses = list(options.harness);
         const chosen =
@@ -111,6 +116,7 @@ export const application = new Application('sandbox', {
             concurrency: count(options.concurrency, 4, 'concurrency'),
             harnesses: chosen,
             keep: options.keep,
+            mcp: options.mcp,
             models: { claude: options['claude-model'], codex: options['codex-model'] },
             repeat: count(options.repeat, 1, 'repeat'),
             scenarios: list(options.scenario),
