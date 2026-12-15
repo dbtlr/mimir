@@ -620,8 +620,8 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async seedUpdate(input: EngineInput<'seedUpdate'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, ...fields } = parseEngineInput(engineSchemas.seedUpdate.input, input);
-    return intentViews.seed.parse(await updateSeed(this.store, id, fields));
+    const { id, expected, ...fields } = parseEngineInput(engineSchemas.seedUpdate.input, input);
+    return intentViews.seed.parse(await updateSeed(this.store, id, fields, expected));
   }
 
   async triage(input: EngineInput<'triage'>) {

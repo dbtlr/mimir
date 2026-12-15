@@ -8,6 +8,7 @@ import type { SeedRecord, SeedStore } from '../seeds/store';
 import {
   TERMINAL_SEED_LIFECYCLES,
   assertLiveSeed,
+  assertSeedFieldsUnchanged,
   canTransitionSeed,
   seedEdgesHint,
 } from '../seeds/store';
@@ -338,7 +339,7 @@ export function createSqlSeedStore(db: Kysely<DB>, dialect: StoreDialect): SeedS
       return row === undefined ? undefined : historyOf(db, row.id);
     },
 
-    async patch(key, seq, patch) {
+    async patch(key, seq, patch, expected) {
       await dialect.write(db, async (tx) => {
         await lockActiveBoard(tx, key);
         const row = await mutableRow(tx, key, seq);
@@ -347,6 +348,21 @@ export function createSqlSeedStore(db: Kysely<DB>, dialect: StoreDialect): SeedS
           row.lifecycle,
           'patches (title/kind/description) apply only to a new, parked, or promoted seed',
         );
+        // Checked over the row this write read, so no other write lands between
+        // the check and the update: SQLite's write lock keeps it out, and a
+        // Postgres write that slips in fails serialization and replays (MMR-990).
+        if (expected !== undefined) {
+          assertSeedFieldsUnchanged(
+            row.id,
+            { description: storedProse(row.description), kind: row.kind, title: row.title },
+            {
+              ...expected,
+              ...(expected.description === undefined
+                ? {}
+                : { description: storedProse(expected.description) }),
+            },
+          );
+        }
         const changes = {
           ...(patch.title === undefined ? {} : { title: patch.title }),
           ...(patch.kind === undefined ? {} : { kind: patch.kind }),

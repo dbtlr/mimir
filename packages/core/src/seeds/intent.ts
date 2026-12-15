@@ -634,14 +634,18 @@ export type UpdateSeedFields = {
 /**
  * `update KEY-sN` — patch a LIVE seed's title/kind/description (MMR-245). The
  * store refuses a terminal (frozen) seed and an absent one; `requester`/`spawned`
- * are verb-owned and never hand-patched here.
+ * are verb-owned and never hand-patched here. With `expected`, the values the
+ * saved fields held when the edit began, the store refuses the whole patch as a
+ * conflict when one of them has changed since (MMR-990).
  */
 export async function updateSeed(
   store: Store,
   id: string,
   fields: UpdateSeedFields,
+  expected?: UpdateSeedFields,
 ): Promise<SeedView> {
   const ref = requireSeedRef(id);
+  refuseGuardOnUnsavedField(fields, expected);
   // `update --title` inherits the capture title cap (MMR-263) — the same forcing
   // function, so a title can never grow past the cap after the fact.
   if (fields.title !== undefined) {
@@ -657,8 +661,25 @@ export async function updateSeed(
     ref.key,
   );
   await refuseBlankProseOnLiveSeed(store, ref, fields);
-  await store.seeds.patch(ref.key, ref.seq, fields);
+  await store.seeds.patch(ref.key, ref.seq, fields, expected);
   return echoSeed(store, ref, projects, { content: true });
+}
+
+/**
+ * A guard (MMR-990) names the value a saved field held when its edit began, so
+ * it names only fields the update saves: a guard on a field left alone would
+ * refuse the save over a change it never overwrites.
+ */
+function refuseGuardOnUnsavedField(fields: UpdateSeedFields, expected?: UpdateSeedFields): void {
+  if (expected === undefined) {
+    return;
+  }
+  const unsaved = (['title', 'kind', 'description'] as const).filter(
+    (field) => expected[field] !== undefined && fields[field] === undefined,
+  );
+  if (unsaved.length > 0) {
+    throw validation(`a seed update guards only the fields it saves: ${unsaved.join(', ')}`);
+  }
 }
 
 /**

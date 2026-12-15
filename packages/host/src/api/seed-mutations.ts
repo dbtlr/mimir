@@ -151,6 +151,11 @@ export type UpdateSeedInput = {
   kind?: SeedKind;
   /** Clears with `null`; blank text is refused (see `proseEdit`). */
   description?: string | null;
+  /**
+   * What the saved fields held when the edit began: the Engine refuses the
+   * whole update as a conflict when one of them has changed since (MMR-990).
+   */
+  expected?: Omit<UpdateSeedInput, 'expected'>;
 };
 
 /**

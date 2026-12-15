@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
 import { seedQuery } from '../api/browse-queries';
@@ -241,6 +241,16 @@ export function SeedInspectorActions({
     ...(sent === undefined ? {} : { sent }),
   });
   const live = laneOf(seed) !== 'settled';
+  const editOpen = editing && detail.data !== undefined;
+  // While Edit is open the inspector holds its seed, as it does a write's, so a refresh
+  // that drops the row from the view keeps the draft (MMR-990); its close lets the row go.
+  useEffect(() => {
+    if (!editOpen) {
+      return undefined;
+    }
+    const settle = sent?.(seed.id);
+    return () => settle?.(false);
+  }, [editOpen, seed.id, sent]);
   return (
     <>
       {verbs.map((verb, index) => (
@@ -287,12 +297,13 @@ export function SeedInspectorActions({
           {...(sent === undefined ? {} : { sent })}
         />
       )}
-      {live && detail.data !== undefined && (
+      {(live || editing) && detail.data !== undefined && (
         <SeedEditSheet
           seed={detail.data}
           open={editing}
           offline={offline}
-          finalFocus={() => moreRef.current}
+          // More, or the toggle once the row left the view and the panel with it.
+          finalFocus={() => focusable(moreRef.current) ?? focusable(leaveTo.current)}
           onClose={() => {
             setEditing(false);
           }}

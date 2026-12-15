@@ -41,6 +41,20 @@ function changedFields(
   return fields;
 }
 
+/**
+ * What each field Save sends held when the sheet opened (MMR-990). The Engine
+ * refuses the whole save when one of them has changed since, so an edit made
+ * over a cached or since-replaced value never overwrites the newer one, while
+ * a change to a field this save leaves alone never stands in its way.
+ */
+function openedValues(seed: EditedSeed, fields: UpdateSeedInput): UpdateSeedInput {
+  return {
+    ...(fields.title === undefined ? {} : { title: seed.title }),
+    ...(fields.kind === undefined ? {} : { kind: seed.kind }),
+    ...(fields.description === undefined ? {} : { description: seed.description ?? null }),
+  };
+}
+
 export type SeedEditSheetProps = {
   seed: EditedSeed;
   open: boolean;
@@ -54,9 +68,11 @@ export type SeedEditSheetProps = {
 /**
  * A live seed's title, kind, and description, edited in a Form sheet opened
  * from More › Edit (MMR-814). Each opening starts on the saved values; Save
- * sends only what changed since it opened, and an edit that changed nothing closes without a
- * write. A refused write toasts its cause and keeps the sheet on the draft,
- * and Save holds on the draft while the page reads offline.
+ * sends only what changed since it opened, with what those fields held then,
+ * and an edit that changed nothing closes without a write. A refused write,
+ * such as one whose field changed elsewhere since the sheet opened, toasts its
+ * cause and keeps the sheet on the draft, and Save holds on the draft while
+ * the page reads offline.
  */
 export function SeedEditSheet(props: SeedEditSheetProps) {
   const opening = useOpeningKey(props.open);
@@ -92,7 +108,7 @@ function SeedEditForm({ seed, open, onClose, finalFocus, offline }: SeedEditShee
           title: title.trim(),
         });
         if (Object.keys(fields).length > 0) {
-          await update.mutateAsync(fields);
+          await update.mutateAsync({ ...fields, expected: openedValues(baseline, fields) });
         }
       }}
       finalFocus={finalFocus}

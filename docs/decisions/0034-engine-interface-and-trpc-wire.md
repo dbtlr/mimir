@@ -402,3 +402,28 @@ upload route checks a paired device's version header and token as the tRPC
 middleware does, and the read route is as open as the console, as ADR 0049
 states. Point 4's derived router covers every other method, and the byte
 routes cover these two. Every other media operation is an ordinary flat method.
+
+## Refinement (2026-12-15, MMR-990): a seed update can guard the fields it saves
+
+`seedUpdate` takes an optional `expected`: for each field the update saves
+(`title`, `kind`, `description`), the value that field held when the caller's
+edit began, with `null` for a description that was empty. The store compares
+them inside the write transaction, over the row the write reads, after the
+archived-board and terminal-seed refusals. When a guarded field holds
+something else now, the whole update is refused as a `conflict` that names
+the changed fields, and nothing is written. Descriptions compare as every read
+yields them, trimmed and blank as `null`.
+
+The guard is per field, not the Scratchpads' `expectedUpdatedAt`: a change
+elsewhere to a field the update leaves alone does not refuse it. A guard on a
+field the update does not save is a `validation` refusal, since it would block
+a save over a change the save never overwrites. A read before the write cannot
+stand in for the guard: two editors could both read the old text and both
+save. SQLite's write lock and the Postgres write's serializable replay keep
+the check and the update together.
+
+The console's seed Edit sends the guard (on the seed page and in the desktop
+inspector), so an edit made over a cached or since-replaced value refuses
+rather than overwrites the newer one. A caller that sends no `expected`,
+including the CLI and MCP, keeps the unguarded behavior. `MIN_CLIENT` does not
+rise: an older client sends no guard.
