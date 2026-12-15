@@ -211,6 +211,10 @@ output of the command's first `application/json` view. MCP parity means equal
 capability and equal structured content, not identical schemas. The old MCP
 server runs until cutover.
 
+> 2026-12-16: A tool now answers its command's piped view as text, and a
+> successful call carries no structured content. See the MMR-1026 refinement
+> below.
+
 This supersedes ADR 0025 Decision 4 for the CLI and MCP: help text and tool
 descriptions are each command's own declaration, not per-transport templates
 over registry facts. The operation facts remain the source of each uniform
@@ -292,6 +296,42 @@ points to updating the host, no longer applies: in remote mode the machine-local
 `store upgrade` is an unknown command. The host migrates its own store when it
 starts.
 
+## Refinement (2026-12-16, MMR-1026, MMR-826): a tool answers its command's piped view
+
+From Loom 0.21, an MCP tool call renders the view its command prints when
+stdout is not a terminal, its piped view, and carries `structuredContent` only
+when that view is JSON. This replaces the rule above that a tool's structured
+content is its command's first `application/json` view.
+
+- **A tool answers text.** A command's piped view is its declared default
+  unless it names another, so most tools answer what a terminal shows:
+  `records` for one record or a write's echo, and `table` for a set. Loom
+  renders both without color off a terminal, and a table prints every column
+  whole, with no cut to a terminal width.
+- **A command whose pipe gets JSON names a text view for its tool.** `overview`,
+  `triage`, and `status` print JSON in a pipe for scripts, and their tools
+  answer `records` through `mcpCommand({ view: 'records' })`. No tool answers a
+  JSON view, so a successful call carries no `structuredContent`. A failed call
+  still carries `structuredContent.failure`, as
+  [the diagnostics contract](../output/diagnostics.md) says.
+- **Why.** Claude Code shows the model a result's `structuredContent` in place
+  of its text, so a JSON view reached an agent as one compact line with every
+  null field. Records and tables are the views written for reading. They carry
+  each value a next call needs, such as a written record's id and the exact
+  `updated_at` a Scratchpad write expects.
+- **The destination default is Loom's.** A command that prints records on a
+  terminal and JSON in a pipe declares `.views(…, { default: 'records', piped:
+  'json' })`: `overview`, `triage`, `doctor`, `store export`, and `store
+  import`. Mimir's own `defaultFormat` extension is removed, and Loom's
+  `--format` help names both defaults (MMR-826).
+- **Pins.** The MMR-665 note's rule that each command's `-f json` CLI pin owns a
+  tool's content no longer holds. A tool's text is its command's piped render,
+  so a CLI pin of the piped default owns it where the command has one.
+  `mcp-parity.test.ts` keeps its argument-spelling cases, which now read what
+  arrived from the text, and the views it pinned whole stay pinned as text. A
+  test holds every MCP tool to a text view, so a new command whose piped view
+  is JSON fails until its tool names a text view.
+
 ## Changelog
 
 - 2026-10-21: Added the remote-doctor refinement. MMR-588 implements the client checks separately from MMR-579's pairing command.
@@ -300,3 +340,4 @@ starts.
 - 2026-11-10: Noted that a shared renderer, parser, or validator is pinned once, and each command keeps one case per distinct input (MMR-663).
 - 2026-11-10: Noted that a write pin holds only the records the store keeps, and that `doctor` runs as read cases (MMR-650).
 - 2026-11-10: Noted that the MCP structured-content pins and the retired-tool ledger are retired, and that the CLI's `-f json` pins own a tool's content (MMR-665).
+- 2026-12-16: A tool answers its command's piped view as text, the destination default moves onto Loom's piped view, and a test holds every tool to a text view (MMR-1026, MMR-826).
