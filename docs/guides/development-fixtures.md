@@ -23,12 +23,79 @@ nothing.
 ## Check transfer memory on a large board
 
 `bun run fixtures:large` writes a transfer document many times the size of a
-real board, for checking that `store export` and `store import` stay inside the
-host container's memory limit. It builds one template project through the core
-verbs and clones it under fresh project keys, streaming the result to
-`.dev/fixtures/large/board.json`. The defaults write about 360 MiB: 40 projects
-of 150 tasks, 40 artifacts of 200 KiB, and 10 seeds each. Pass a target path,
-`--projects N`, and `--artifact-kb N` to change it. The target must not exist.
+real board. Use it to measure SQLite import memory and check that Postgres
+imports and exports fit within the host container's memory limit. The generator
+builds one template project through the core verbs and clones it under fresh
+project keys, streaming the result to `.dev/fixtures/large/board.json`. The
+defaults write about 360 MiB with 40 projects of 150 tasks, 40 artifacts of
+200 KiB, and 10 seeds each. Pass a target path, `--projects N`, and
+`--artifact-kb N` to change it. The target must not exist.
+
+### Measure SQLite import peak RSS
+
+From the repository root on Linux, use GNU `time` to measure the source CLI.
+If you installed it elsewhere, replace `/usr/bin/time` with its path.
+Generate the default board and a second board with `--artifact-kb 800`. Apply
+each board to its own empty SQLite store. The local sandbox authority gives each
+run its own data, configuration, and cache paths under the scratch directory.
+
+```sh
+(
+  set -eu
+  mkdir -p .scratch
+  scratch=$(mktemp -d .scratch/transfer-sqlite.XXXXXXXX)
+  scratch=$(cd "$scratch" && pwd -P)
+  bun_path=$(bun -p 'process.execPath')
+  # Keep the fixture script on the same Bun when HOME changes.
+  export PATH="${bun_path%/*}:$PATH"
+  mkdir "$scratch/home"
+  printf 'SQLite check directory %s\n' "$scratch"
+
+  env HOME="$scratch/home" "$bun_path" run fixtures:large "$scratch/default.json"
+  env HOME="$scratch/home" "$bun_path" run fixtures:large "$scratch/artifact-800.json" --artifact-kb 800
+
+  for fixture in default artifact-800; do
+    sandbox="$scratch/$fixture"
+    env HOME="$scratch/home" "$bun_path" -e '
+      import { mkdirSync, writeFileSync } from "node:fs";
+      const root = process.argv[1];
+      const paths = {
+        cache: `${root}/cache/mimir`,
+        config: `${root}/config/mimir`,
+        data: `${root}/data/mimir`,
+      };
+      for (const path of Object.values(paths)) mkdirSync(path, { recursive: true });
+      writeFileSync(`${root}/authority.json`, JSON.stringify({
+        id: crypto.randomUUID(), kind: "local", paths, root, version: 1,
+      }));
+    ' "$sandbox"
+
+    timeout --kill-after=10s 10m env HOME="$scratch/home" \
+      MIMIR_SANDBOX_AUTHORITY="$sandbox/authority.json" SQLITE_TMPDIR="$sandbox/data/mimir" \
+      /usr/bin/time -f "$fixture peak RSS %M KiB" \
+      "$bun_path" packages/cli/src/main.ts store import - --apply < "$scratch/$fixture.json"
+  done
+)
+```
+
+Confirm both imports exit successfully and report `"applied":true` before
+comparing the two peaks. GNU `time` reports the CLI process's maximum resident
+set size (RSS) in KiB at exit. This is the high-water mark that Linux reports as
+`VmHWM` while the process runs.
+
+The container's cgroup `memory.peak` covers all processes in the container
+and file cache charged to the cgroup. For example, writing a file inside
+the container can raise that peak. The export command below redirects
+standard output on the host, so the cache for `export.json` falls outside
+the container's peak. The kernel can reclaim cached pages under memory
+pressure. Compare the two SQLite RSS values with each other and use the
+cgroup peak to check the host's container limit. Remove the printed scratch
+directory when done.
+
+### Measure Postgres container memory
+
+If `.dev/fixtures/large/board.json` is missing, create it with
+`bun run fixtures:large`.
 
 Run the check against a host image built from the checkout, on a Postgres
 container and Docker network of the check's own. The host creates its schema
@@ -80,6 +147,5 @@ docker run --rm --memory=1g --memory-swap=1g <network and URL options> \
   > export.json
 ```
 
-An exit status of 137 means the container ran out of memory. A file export's
-peak includes the written file's page cache, which the kernel reclaims under the
-limit. Remove the containers, the network, and the fixture files when done.
+An exit status of 137 means the container ran out of memory. Remove the
+containers, the network, and the fixture files when done.
