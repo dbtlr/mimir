@@ -18,6 +18,8 @@ Every value is marked:
   project page, MMR-870 a brief piece's action and its drawer, MMR-871
   Refresh on the Brief tab). The reason
   given beside one says what the code did before.
+- **approved (MMR-…)**: ruled with that task's mock but not built yet. The
+  reason beside it says what the code does until that task lands.
 - **proposed**: missing from or different in the code. Each carries a one-line
   reason and needs the operator's ruling before a primitive adopts it.
 
@@ -855,7 +857,7 @@ column says otherwise.
 | | Chip row | the row chips (size, grooming, stale), 4 apart, wrapping; 8 below the title or detail, staying with the content they describe. The size chip shows one uppercase mono letter, S, M, or L, the same width as a lowercase one and never mistaken for a pipe or a 1; its accessible name is the size in words ("Size large"). The grooming and stale chips read in sentence case: Not groomed, Needs answers, Groomed, and Stale. They describe the record, not where it stands, so none takes a state mark or a hue: Not groomed draws in `ink-dim`, Groomed in `ink`, and Needs answers in `ink-bright` on a 1px `line-bright` edge, with no wash (**adopted (MMR-940)**: Needs answers drew in the amber wash, edge, and text of record damage). Groomed leads with a drawn check and Stale with a drawn clock, each a 12 icon from the icon set (`ui/icons.tsx`, its 24 grid) in the chip's ink, centred on the label's x-height, its stroke heavier than the set's so it stays crisp at 12, and hidden from assistive technology. No text glyph stands in for either. Every surface that draws these chips follows this row (Tasks rows and cards, Work rows, the task page, the record header, the preview, feed cards, the node record), and a filter choice that names one of these states uses the same words | **adopted (MMR-719)**; the uppercase size letter **adopted (MMR-778)**; sentence case and the drawn icons **adopted (MMR-919)**: the chips read lowercase, Groomed led with the text glyph U+2713, and Stale with U+29D7, which is outside the bundled fonts' ranges and drew as a missing-glyph box |
 | | Button | one at most; at least 44 tall on a phone and 36 on desktop, which the card holds whatever the caller's button sets; at least 12 below the content above it, held to the card's bottom so buttons line up across a grid row | **adopted (MMR-719)** |
 | | Between cards | 8 in a stack; 12 in a desktop grid, where the cards of a row share its height, so a card without a button keeps room at its foot | **adopted (MMR-719)** |
-| Card grid | Columns | a stack below `md`. From `md` up, two columns only when the grid itself is at least 612 wide (two cards of 300 and the 12 gap), a container query on the grid, not the viewport's `md` alone. With the column's 20 gutters that is 652 of room. Only the project Tasks tab adds a third column at 924 of grid (three cards of 300 and two 12 gaps, ADR 0050). Tracks are equal across all groups regardless of card count. An open preview drawer changes neither the grid's width nor its columns | **adopted (MMR-720)**: `CardGrid` turned two columns at `md` (`md:grid-cols-2`), whatever the room; the open drawer's no change **adopted (MMR-873)**: beside the open panel a feed was one column from 768 to 1091; the third Tasks column **adopted (MMR-969)** |
+| Card grid | Columns | a stack below `md`. From `md` up, two columns only when the grid itself is at least 612 wide (two cards of 300 and the 12 gap), a container query on the grid, not the viewport's `md` alone. With the column's 20 gutters that is 652 of room. No grid takes a third column: from 768 the project Tasks tab lists its live tasks in a table instead (Desktop Tasks). Tracks are equal across all groups regardless of card count. An open preview drawer changes neither the grid's width nor its columns | **adopted (MMR-720)**: `CardGrid` turned two columns at `md` (`md:grid-cols-2`), whatever the room; the open drawer's no change **adopted (MMR-873)**: beside the open panel a feed was one column from 768 to 1091; the third Tasks column **adopted (MMR-969)**, then retired with the Tasks cards (ADR 0050, MMR-971) |
 | Row group | Row | a link, at least 44 tall on a phone and 36 on desktop, a `line` hairline between rows; its text at the section head's left edge, its hover fill 4 past it | **adopted (MMR-719)** |
 | | Key | `text-mono-id` ink-dim, in a column at least 48 wide, for a row that names one project (Shipped by project, the Projects list, a door on Home's When you have a minute); two rows may share a key. In a group where any row shows a key, a row with none (a row that spans projects, Doctor findings) keeps the 48 slot empty, so every name starts on one edge. A group where no row has a key draws no key column, as a group with no doors draws no chevron slot (Plain row) | **adopted (MMR-719)**; the empty slot and Home's doors **adopted (MMR-941)**: a Home door did not say which project it opened |
 | | Name | `text-title` in ink, a step under a card title's ink-bright, so a door does not read as a work item; two lines at most | **adopted (MMR-719)** |
@@ -888,7 +890,10 @@ The card's preview (ADR 0019's MMR-720 and MMR-873 refinements), in
 width: a bottom sheet over the overlay scrim below 768, and from 768 a 520
 drawer from the right, under the top bar, over a lighter scrim of its own.
 Its sides and body padding follow Sheets, panels, dialogs; the rest is its
-own.
+own. The one exception is a table row: on desktop Tasks from 768 and desktop
+Seeds from 1024, a row is read in the inspector beside the list, which is
+not modal (Desktop Tasks, Desktop Seeds). The phone, the feed cards and the
+other lists keep this panel.
 
 | Where | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |
@@ -1091,14 +1096,19 @@ One layout for every kind of record's list (ADR 0019's MMR-724 and MMR-725
 refinements), in `src/components/patterns/list-page.tsx`, with the Filter
 sheet in `filter-sheet.tsx` beside it. The Tasks tab was the first; Seeds and
 Artifacts followed (MMR-725), then Projects (MMR-790). Its cards are the Card block's in the Card grid, its
-finished rows the Day fold's, and its preview the Preview panel's.
+finished rows the Day fold's, and its preview the Preview panel's. From 768
+the Tasks tab replaces the search, chip row, groups and preview with the
+table, compact toolbar and inspector under Desktop Tasks; its count line,
+finished day folds, Show N more and phone layout stay as below. From 1024,
+Seeds also uses the table, compact toolbar and inspector. Artifacts keeps its day folds
+and takes only the page width and compact toolbar, with the Wide artifact row.
 
 | Part | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |
 | Count line | 13 / 20 `ink-dim`, in words ("9 tasks in flight", "42 shipped in the last 7 days"; "50 of 120 …" while a window hides some), 20 below the tabs; its line keeps its height while the read is on its way | 24 below the tabs | **adopted (MMR-724)** |
 | Count line, Seeds | leads with the open seeds, the Seeds tab's number, and breaks down every open lane that holds any, so the parts sum: "43 open seeds: 11 to triage, 2 ready to resolve, 15 promoted, 15 parked"; a view counts its lane ("11 seeds to triage", "15 parked seeds"); "No seeds" with none | same | **adopted (MMR-725)** |
 | Count-line action | one text action at the line's right (Seeds' _File a seed_): a 16 glyph, then its words, 6 apart, `text-meta`, 500, `accent-foreground`, underlined on hover, as See all; a 44 tap target, pulled back above and below so the line keeps its 20. A list page that has its own page title and no tabs (Projects) sets its one action beside the title instead, as an outline button (Projects) | a 36 target | **adopted (MMR-725)**; beside the title **adopted (MMR-790)** |
-| Search | 16 below the count line, on its own row: 44 tall, 6 radius, `well-950`, a 1px `ink-dim` edge on the page ground (accent while focused), a 16 search glyph in `ink-dim`, 15 / 22 text, the placeholder names what the read matches ("Search titles and IDs"; "Search titles" on Artifacts, whose read matches titles only) in `ink-dim`; full width | the width of the Card grid's first track, including for three columns on Tasks, even while loading or without results; full width wherever the grid stacks | **adopted (MMR-724)**: `BrowserSearch`, the list page's one search box; alignment with the third-column grid on Tasks **adopted (MMR-969)** |
+| Search | 16 below the count line, on its own row: 44 tall, 6 radius, `well-950`, a 1px `ink-dim` edge on the page ground (accent while focused), a 16 search glyph in `ink-dim`, 15 / 22 text, the placeholder names what the read matches ("Search titles and IDs"; "Search titles" on Artifacts, whose read matches titles only) in `ink-dim`; full width | the width of the Card grid's first track, even while loading or without results; full width wherever the grid stacks. Desktop Tasks from 768, and Seeds and Artifacts from 1024, set a 36 search in the compact toolbar instead (Desktop Tasks) | **adopted (MMR-724)**: `BrowserSearch`, the list page's one search box; alignment with the third-column grid on Tasks **adopted (MMR-969)**, then replaced by the compact toolbar (MMR-971) |
 | Chip row | 8 below the search, measured to the pills; chips 8 apart, wrapping. The preset as one chip, then Filter. The row pulls back the 4 each 44 tap area adds above and below its pill, so the tap areas add no height | 8 below the search; wrapped rows 8 apart | **adopted (MMR-724)** |
 | Chip | a 36 pill, 12 side padding, 14 / 20 at 500 `ink-bright` with a 1px `ink-dim` edge, in a 44 tap area that also reaches 4 past each side, half the 8 between chips, so no tap area is under 44 wide (MMR-725) | the 36 pill alone | **adopted (MMR-724)** |
 | Preset chip | the accent wash (`accent/12`, a 1px `accent` edge), its label 600 `accent-foreground`, then a 16 close glyph; the whole chip removes it, named "Remove In flight" | same | **adopted (MMR-724)** |
@@ -1167,6 +1177,60 @@ takes the sidebar ring (MMR-817).
 | Facts, margin option | — | from 1024, in a record's 240 margin: the label column 88, then the value, 16 apart, 14 between rows; the label 13 / 20 `ink-dim` 1 down, the value 14 / 20 `ink-bright`, a mono value at 14 with `--mono-adjust` (`FactMono`) | **adopted (MMR-979)** |
 | Progress (Work) | retired: the header's status line carries the rollup, and a project's Record health findings are a spare-minute row (Scoped Work tab) | same | **retired (MMR-727)**: was the rollup's 6 bar and its legend, and the Record health row under it |
 
+#### Desktop Tasks
+
+**Adopted (MMR-971, MMR-972).** From 768 the project Tasks tab is a table
+of live tasks with a non-modal inspector beside it or over its right edge
+([ADR 0050](../../docs/decisions/0050-desktop-task-list-width.md), MMR-971
+to MMR-976 refinements), in `src/components/patterns/list-page.tsx`,
+`feed/table.tsx`, `feed/inspector.tsx` and the desktop Tasks workspace in
+`src/styles.css`. It departs from the List page's search, chip row, groups
+and Card grid, and from the Preview panel's modal drawer; desktop Seeds and
+Artifacts follow parts of it from 1024. A phone
+keeps the card stack and the preview sheet. Home, Work, Needs you and the
+other feeds keep their cards and the modal preview drawer.
+
+The list's width (the `workspace` container) sets the tracks, insets,
+toolbar rows and switch between split and overlay. Opening the inspector
+therefore moves no row. These thresholds are in rem, so a larger text size
+reaches the narrower layouts sooner. The viewport sets the 768 and 1024
+breakpoints.
+
+| Part | List page rule | Desktop Tasks (≥ 768) | Mark |
+| --- | --- | --- | --- |
+| Width | the 900 column | the page's full width with its 20 gutters, header, count line, toolbar and list alike, while loading too; prose keeps its own measure. The task record keeps the column | **adopted (MMR-969)** |
+| Count line | 24 below the tabs, 16 above the search | 24 below the tabs, or from 1024 below the view heading (Project navigation from 1024px); 8 above the toolbar | **adopted (MMR-971)** |
+| Toolbar | the 44 search on its own row, then the chip row 8 below | one row at least 36 tall, its items 8 apart: the 36 search (`BrowserSearch` `compact`), which grows from 288 to 576 and never gives way past its whole prompt; Filter (the Filter chip, always whole); the removable chips in a strip that scrolls sideways, padded 4 inside its clip so a focus ring shows whole; then, at the row's end, Sort (a 36 `pageOutline` icon button with an 18 glyph, absent for finished-only views) and the inspector toggle (the same button, its pressed state `accent/12` with an `accent` ring and `accent-foreground` glyph; held, with the held outline, while no live task is listed). Below 62.5rem of list the removable chips take their own row under it; below 26rem the search takes the first row alone | **adopted (MMR-971, MMR-972)** |
+| List body | 32 below the chip row | 16 below the toolbar in every state: the table, the loading `Skeleton` (160 tall), the failed line, the quiet line "No tasks match." and a finished-only view's day folds | **adopted (MMR-971)** |
+| Live tasks | status groups under pinned heads, cards in the Card grid | one table in the status groups' order, each group in the active sort, with no group heads: the Status column says the group | **adopted (MMR-972)** |
+| Finished work | a "Finished" group of day folds, or the folds alone | the same, 32 under the table, or straight under the toolbar when only finished work is listed; Show N more stays | **adopted (MMR-971)** |
+| Table frame | (cards) | the Card surface (`well-850`, 1px `line` edge, 10 radius, `shadow-card` in light), clipping its rows, a `line` hairline between rows. A 36 caption row heads it on `well-800` with a `line` hairline under it, the captions in the microlabel role (Type) `ink-dim`; assistive technology skips it, since each row names its cells | **adopted (MMR-971)** |
+| Columns | (cards) | ID, Task, Parent, Status, Updated. Below 62.5rem of list: 80, the title, 136, 108, 72, 8 apart with 10 insets, rows 48. From 62.5rem: 80, the title, at least 160 or 22%, 120, 72, 12 apart with 16 insets, rows 52; the size, grooming and stale chips (Chip row) follow the title only here | **adopted (MMR-971)** |
+| Cells | (cards) | the ID in 12.5 mono `ink-dim` (`text-mono-id`), a link to the record; the title `text-title` 500 `ink-bright` (a going-cold task's `ink-dim`), one line ending in an ellipsis, the button that inspects the row, stretched over it; the parent 13 / 20 `ink-dim`, a link when it is a record, ending in an ellipsis; the status badge; the age 13 / 20 `ink-dim`, tabular, right-aligned. IDs, status words and ages always show whole | **adopted (MMR-971)** |
+| Row states | (cards) | hover `well-800`. The selected row, with the inspector open or closed: `accent` mixed 7% into `well-850` and a 3 `accent` bar inset at its leading edge, which moves nothing. Focus rings the whole row inside the frame with the 2px `accent` outline | **adopted (MMR-971, MMR-972)** |
+| Enlarged text | — | below 40rem of list five columns no longer fit: the captions hide and each row takes three lines, 8 above and below: the ID and status, then the title on its own line with an ellipsis if it overflows, then the parent and age | **adopted (MMR-971)** |
+| Inspecting | — | Parent and the chips give way. Updated stays only from 62.5rem. From 40rem a title may take two balanced lines in the row's fixed height. The tracks are 80 and the title under the overlay, 80, the title and 108 in the split from 44.5rem, and 80, the title, 120 and 72 from 62.5rem. Below 40rem a row keeps its three lines and its title one line. The cells beside the overlay hide in place | **adopted (MMR-972)** |
+| Split, from 44.5rem of list | — | the inspector sits beside the toolbar and table, level with the toolbar: 320 with a 16 gap, and 384 with a 24 gap from 62.5rem. It is the Card surface, its height its content's, sticking 16 below the scroller's top and capped at the room between its top and the scroller's bottom, less 16 | **adopted (MMR-972)** |
+| Overlay, below 44.5rem of list | — | the inspector lies over the list's right edge out to the page's edge, with no scrim and the list still live. It takes the preview drawer's edge: no radius, a 1px left edge in `ink-ghost` in dark and `line-bright` with `shadow-panel` in light, no shadow in dark. It is up to 340 wide (21.25rem) beside the sidebar and up to 320 (20rem) without it. From 40rem it starts level with the toolbar, leaving the toolbar at least 23rem, the toolbar stopping 16 before it. Below 40rem the toolbar takes the full width and the overlay starts under it. It leaves the list its IDs and about 9rem of title, but keeps at least 16rem where the list allows by covering more of it, up to all of it. It runs from its top to the bottom of the page's scroller, above the version footer, however short the list. Titles stop 8 before it and Status hides | **adopted (MMR-972)** |
+| Inspector content | the Preview panel | the preview's reads and blocks at compact insets. The header: 10 top, 10 right, 14 bottom, 16 left; the status line with the plain ID, then _Open task_ (14 / 20, 600, `accent-foreground`, a 36 target with 4 side padding) and Close (a 36 icon button, 18 glyph, named "Close inspector"), 8 apart, wrapping under the status line when there is no room beside it; the title `text-dossier` 4 below; where the task sits 13 / 20 `ink-dim` 2 below; a `line` hairline under it. The body: 16 top and sides, 20 bottom. Without actions the panel has no footer, and its overflow cue alone marks the edge. The actions' footer is under Desktop task actions | **adopted (MMR-972, MMR-974)** |
+| Short window | the Preview panel's Height rule | today the header unpins and scrolls with the body by the Preview panel's rule, and a panel too short for its header, some body and the footer scrolls as a whole. Under the approved rule the list stays where it is and the inspector scrolls on its own. When the space below the toolbar is too short, the overlay starts at the top of the visible scroller, even below 40rem of list. A 52 bar pinned at the top keeps the plain task ID (13 mono `ink-dim`, wrapping when long) at its left and _Open task_ and Close at its right, 8 apart, with 8 above and below, 8 at Close's edge and 16 at the ID's, and a `line` hairline under it. The status mark and word (without repeating the ID), title and context scroll with the body between that bar and the pinned actions, 16 inside on every side, the title 4 under the status line and the context 8 under the title; the body keeps its compact insets and the facts keep the Preview panel's 104 label track and hanging relation titles. Each pinned edge takes the scroll cue (Sheets, panels, dialogs) while content is hidden past it. The overlay's edge runs only the height of the visible scroller | **approved (MMR-1015)**: at 200% text in a short window the header unpins and scrolls away with Close and the task's ID, so the actions at the foot lose the task they act on |
+
+Rules:
+
+- **The list stays live.** A press on a row, its title or its ID selects
+  it and shows it in the inspector; a press on another row switches it in
+  place. Nothing goes inert and focus stays where the press left it. The
+  keys, double press, Back and the selection after a write are ADR 0050's
+  (MMR-972, MMR-973 and MMR-976).
+- **The anchors never move.** The sidebar, each row's top and height, and
+  each ID's and title's start stay put while the inspector opens, switches
+  and closes, in the split and the overlay alike, at every text size.
+- **The toolbar keeps its height.** The chips' row and the search's own row
+  key on the list's width, so opening the inspector reflows nothing above
+  the table.
+- **The URL, the reads and the stored board state are unchanged** by the
+  inspector, the table or the toolbar.
+
 #### Desktop task actions
 
 **Adopted (MMR-974).** The inspector previously had no actions, and the
@@ -1194,6 +1258,8 @@ and **More** in reading order. Only Stage takes the solid action fill.
   views name the menu trigger “More actions for `<ID>`”.
 - Keep the footer visible as content scrolls. Use the Preview panel's
   rule for letting the header scroll with the body when space runs short.
+  MMR-1015 is approved to replace that rule with a pinned bar for the ID,
+  Open task and Close (Desktop Tasks, Short window).
   While content continues below, the footer's top edge has the upward
   shadow and a 1px `ink-ghost` line in dark or `line-bright` in light.
   At the end, or when everything fits, only a 1px `line` remains.
@@ -1203,7 +1269,7 @@ and **More** in reading order. Only Stage takes the solid action fill.
 **Adopted (MMR-978).** Seeds was cards that each opened a modal preview, with
 File a seed as a text link at the count line's end and New task as the
 header's solid action. From 1024px, beside the sidebar, Seeds takes the
-Tasks table and inspector ([ADR 0050](../../docs/decisions/0050-desktop-task-list-width.md),
+Tasks table and inspector (Desktop Tasks; [ADR 0050](../../docs/decisions/0050-desktop-task-list-width.md),
 MMR-978 refinement), in `src/routes/seeds.tsx` and
 `src/components/seed-inspector.tsx`. Below 1024 the List page's seed rows
 apply as written.
