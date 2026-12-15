@@ -190,20 +190,42 @@ gates other work). A **seed** is a record on a board's grooming queue that
 commits to no work; the owning board's triage promotes it into tasks, resolves
 it, rejects it, or parks it.
 
+A seed title must fit on one line and be at most 120 characters. Put longer
+text in `--desc` or after the first newline in the same quoted argument.
+An explicit `--desc` takes precedence over that body. The same title limit
+applies when you change a seed with `update --title`.
+
 Only a board's owners create tasks on it: a board's tasks are the work its
 owners committed to. Mimir does not enforce this. Another board's work reaches
 it as a seed, however fully shaped the fix, and that board's triage decides
-what it commits. A seed is how one board asks another for work: `mimir seed
-"title" -k <kind> -p KEY` files it on the other board and records the bound
-board as the requester. Read the target board's key from `mimir projects`
-first: a key is not always the project name's initials. Over MCP the requester
-comes from `scope`, which defaults to the clone the server started in; pass
-the current board as `scope` when that may differ, and the target board as
-`project`. When a task waits on
-that seed,
+what it commits. A seed filed on another board records the bound board as the
+requester. Read the target board's key from `mimir projects` first.
+
+```sh
+mimir seed "Export drops links" -k bug -p KEY --desc "Links disappear after an export and restore."
+```
+
+Over MCP the requester comes from `scope`, which defaults to the clone the
+server started in. Pass the current board as `scope` when that may differ,
+and the target board as `project`. When a task waits on that seed,
 `mimir update <id> --upstream KEY-sN` records the edge, and a later `block`
-defaults to `others`; triage annotates the task when the seed settles.
+defaults to `others`. Triage annotates the task when the seed settles.
 `references/seeds.md` covers filing, triage, and `upstream`.
+
+## Scratchpad writes
+
+Every write to an existing Scratchpad requires its latest `updated_at`,
+including updates, checkpoints, Agenda changes, freeze, and discard. Read the
+value from `mimir scratch get <uuid> -f json` and pass it unchanged as
+`--expected-updated-at` on the CLI or `expected-updated-at` in MCP.
+
+```sh
+mimir scratch checkpoint <uuid> "Settled the API shape" --expected-updated-at <timestamp>
+```
+
+Creation and each write that leaves the Scratchpad active return a token for
+the next write. If Mimir refuses a stale token, reread the Scratchpad and
+review what changed before retrying with the fresh value.
 
 ## Finishing records
 
