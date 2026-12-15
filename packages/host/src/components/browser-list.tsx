@@ -4,6 +4,7 @@ import type { ReactNode, Ref } from 'react';
 
 import { cn } from '../lib/cn';
 import type { artifactLink, nodeLink, seedLink } from '../lib/record-url';
+import { useMediaQuery } from '../lib/use-media-query';
 import { CardGrid } from './patterns/feed/card-grid';
 import { SearchIcon } from './ui/icons';
 
@@ -15,8 +16,22 @@ import { SearchIcon } from './ui/icons';
  */
 
 /**
+ * Control text (DESIGN.md, Type), 15 / 22 in rem so it follows the browser's
+ * text size (MMR-1014). The input and the unseen prompt that sizes the compact
+ * field share it, so the field's least width always fits the prompt it shows.
+ */
+const SEARCH_TEXT = 'text-[0.9375rem] leading-[1.375rem]';
+
+// Below 14rem the page gutters, field insets and icon leave too little room
+// for the full prompt at the reader's text size. Keep the searchable fields.
+const SHORT_PROMPT = {
+  'Search titles': 'Title',
+  'Search titles and IDs': 'Title or ID',
+};
+
+/**
  * The list page's search box (MMR-724), controlled; debouncing is the
- * caller's concern. A 44-tall field on its own row, 15/22 text, an ink-dim
+ * caller's concern. A 44-tall field on its own row, Control text, an ink-dim
  * edge on the page ground, full width wherever the page's cards stack, and the
  * width of the first card track even when the list is empty. `compact` is the
  * desktop Tasks table's (ADR 0050, MMR-971 refinement): 36 tall, filling the
@@ -33,9 +48,10 @@ export function BrowserSearch({
   value: string;
   onChange: (value: string) => void;
   label: string;
-  placeholder: string;
+  placeholder: keyof typeof SHORT_PROMPT;
   compact?: boolean;
 }) {
+  const prompt = useMediaQuery('(width < 14rem)') ? SHORT_PROMPT[placeholder] : placeholder;
   const input = (className: string) => (
     <input
       type="search"
@@ -44,9 +60,10 @@ export function BrowserSearch({
         onChange(e.target.value);
       }}
       aria-label={label}
-      placeholder={placeholder}
+      placeholder={prompt}
       className={cn(
-        'min-w-0 bg-transparent text-[15px] leading-[22px] text-ink-bright caret-accent outline-none placeholder:text-ink-dim',
+        'min-w-0 bg-transparent text-ink-bright caret-accent outline-none placeholder:text-ink-dim',
+        SEARCH_TEXT,
         className,
       )}
     />
@@ -65,9 +82,9 @@ export function BrowserSearch({
         <span className="grid min-w-0 flex-1">
           <span
             aria-hidden="true"
-            className="invisible col-start-1 row-start-1 h-0 text-[15px] whitespace-pre"
+            className={cn('invisible col-start-1 row-start-1 h-0 whitespace-pre', SEARCH_TEXT)}
           >
-            {placeholder}
+            {prompt}
           </span>
           {input(
             'col-start-1 row-start-1 w-full [&:placeholder-shown::-webkit-search-cancel-button]:hidden',
