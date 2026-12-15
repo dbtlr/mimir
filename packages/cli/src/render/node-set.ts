@@ -3,7 +3,7 @@
  * five views. `unit` names one row: the table's count line, and the `json`
  * envelope's key (`task` becomes `tasks`).
  */
-import type { NodeView, SetResult } from '@mimir/contract';
+import type { ListFacetName, NodeView, SetResult } from '@mimir/contract';
 
 import type { Ports } from '../ports';
 import { renderRecords, renderTable } from './node';
@@ -21,6 +21,7 @@ export type NodeSetValue = {
   presentation: Presentation;
   /** What a terminal prints for an empty set. */
   emptyMessage: string;
+  tableColumns?: readonly ListFacetName[] | undefined;
 };
 
 /** Wrap an Engine set with its wire objects, ready for `out.results`. */
@@ -30,12 +31,14 @@ export function nodeSetValue(
   presentation: Presentation,
   unit: string,
   emptyMessage: string,
+  tableColumns?: readonly ListFacetName[],
 ): NodeSetValue {
   return {
     emptyMessage,
     presentation,
     result,
     rows: result.items.map((node) => ports.wire.node(node)),
+    tableColumns,
     unit,
     wire: ports.wire.set(result, `${unit}s`),
   };
@@ -53,5 +56,12 @@ export const nodeSetViews = recordViews<NodeSetValue>({
   json: (value) => value.wire,
   jsonl: (value) => value.rows,
   records: recordsOf,
-  table: (value) => renderTable(value.result, value.presentation, value.unit, value.emptyMessage),
+  table: (value) =>
+    renderTable(
+      value.result,
+      value.presentation,
+      value.unit,
+      value.emptyMessage,
+      value.tableColumns,
+    ),
 });

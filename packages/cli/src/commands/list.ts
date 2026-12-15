@@ -26,6 +26,8 @@ export function listCommand(ports: Ports) {
           { command: 'list --status done --after completed_at:2026-06-01' },
           { command: 'list --on created_at:2026-06-10 --tz UTC', note: 'a UTC calendar day' },
           { command: 'list --eq type:phase', note: 'filter to phases' },
+          { command: 'list --col deps,tags', note: 'show dependency ids and tags in the table' },
+          { command: 'list --col history -f records', note: 'show transition logs' },
           { command: 'list -s MMR --is stale', note: 'a named project, ignoring the binding' },
         ],
       }),

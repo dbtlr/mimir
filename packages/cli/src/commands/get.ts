@@ -17,7 +17,7 @@ import {
 import { MimirUsageError } from '../failures';
 import { DATE_QUERY_VERBS } from '../flag-owners';
 import { asciiOption, colOption, readHints, text } from '../options';
-import { parseFacets, parseSince } from '../parse';
+import { parseFacets, parseSince, splitColumns } from '../parse';
 import type { Ports } from '../ports';
 import { idOf, recordsOf, tableOf } from '../render/get';
 import type { GetValue } from '../render/get';
@@ -102,7 +102,7 @@ async function readRecord(
   // `items` is no Engine facet: a task's `get` always carries its checklist, and
   // the column only expands the records line. It is read off the list before the
   // facet parser, which would refuse it.
-  const columns = cols.flatMap((col) => col.split(',').map((one) => one.trim()));
+  const columns = splitColumns(cols);
   const expandItems = columns.includes('items');
   // Parsed before the store opens: a wrong invocation never opens it.
   const facets = parseFacets(
@@ -124,6 +124,7 @@ async function readRecord(
     kind: 'node',
     node,
     presentation,
+    tableColumns: facets,
     wire: ports.wire.node(node),
   };
 }
@@ -136,7 +137,11 @@ export function getCommand(ports: Ports) {
       helpCommand({
         examples: [
           { command: 'get MMR-16', note: 'the full record, cheap facets included' },
-          { command: 'get MMR-16 --col history', note: 'add the transition log' },
+          {
+            command: 'get MMR-16 -f table --col deps,tags',
+            note: 'dependency ids and tags in a compact row',
+          },
+          { command: 'get MMR-16 --col history', note: 'add the transition log in records format' },
           { command: 'get MMR-16 --col annotations', note: 'expand annotation bodies' },
           { command: 'get MMR-a1 --col content', note: "an artifact's frozen body" },
           { command: 'get MMR-s1', note: 'a seed, with its description' },

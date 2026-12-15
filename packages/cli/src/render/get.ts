@@ -2,7 +2,14 @@
  * The record `get` reads, and the text of its views, which the writes that
  * echo an artifact, a seed, or a delivery print as well.
  */
-import type { ArtifactDetail, BriefView, DecisionView, NodeView, SeedView } from '@mimir/contract';
+import type {
+  ArtifactDetail,
+  BriefView,
+  DecisionView,
+  FacetName,
+  NodeView,
+  SeedView,
+} from '@mimir/contract';
 
 import { renderBrief } from './briefs';
 import { renderDecision } from './decisions';
@@ -14,7 +21,13 @@ import { renderArtifactRecords, renderArtifactTable, renderSeedRecords } from '.
 
 /** The record `get` read, with its wire object and how the styled views render it. */
 export type GetValue = { presentation: Presentation; wire: Record<string, unknown> } & (
-  | { kind: 'node'; node: NodeView; expandAnnotations: boolean; expandItems: boolean }
+  | {
+      kind: 'node';
+      node: NodeView;
+      expandAnnotations: boolean;
+      expandItems: boolean;
+      tableColumns: readonly FacetName[];
+    }
   | { kind: 'artifact'; artifact: ArtifactDetail }
   | { kind: 'seed'; seed: SeedView }
   | { kind: 'decision'; decision: DecisionView }
@@ -67,7 +80,7 @@ export function tableOf(value: Readonly<GetValue>): string {
   }
   if (value.kind === 'node') {
     const one = { items: [value.node], returned: 1, startsAt: 0, total: 1 };
-    return renderTable(one, value.presentation, 'task');
+    return renderTable(one, value.presentation, 'task', undefined, value.tableColumns);
   }
   if (value.kind === 'artifact') {
     return renderArtifactTable(value.artifact, value.presentation);

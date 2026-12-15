@@ -138,6 +138,7 @@ import { failures, MimirUsageError } from './failures';
 import { STREAM } from './machine';
 import type { Diagnosis, DocumentStream, Machine } from './machine';
 import { documentExists, readDocumentFile, writeDocumentFile } from './machine-files';
+import { nodeTableColumns } from './node-table-columns';
 import type { Ports } from './ports';
 import { abortableSleep } from './sleep';
 import { refuseHttp, stdioMcp } from './stdio-mcp';
@@ -796,6 +797,7 @@ export function createApp(source: CliSource) {
         help(),
         defaultFormats(),
         format({ short: 'f' }),
+        nodeTableColumns(ports.grammar),
         // --no-input: a scripted run answers every question from its flags.
         interaction(),
         // `mimir mcp` serves the commands that opt in with mcpCommand (ADR 0037),
