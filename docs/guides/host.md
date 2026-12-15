@@ -220,7 +220,7 @@ can stay off with a warning.
 | ------------------------- | ---------------------------------------------------------------------------------------- |
 | `MIMIR_DATABASE_URL_FILE` | Read a Postgres connection URL from this file, such as a mounted secret.                 |
 | `MIMIR_DATABASE_URL`      | Use this Postgres connection URL.                                                        |
-| `MIMIR_DATA_DIR`          | The host's working directory, for every backend: the SQLite store when neither URL variable is set, and project clones. The image sets `/data`. |
+| `MIMIR_DATA_DIR`          | The host's working directory, for every backend: the SQLite store when neither URL variable is set, SQLite's temporary files, and project clones. The image sets `/data`. |
 | `MIMIR_URL`               | The console's public `http` or `https` origin, with no path.                             |
 | `MIMIR_HOSTS`             | Turn on the Host allowlist: comma-separated bare hostnames. An empty value is allowed.   |
 | `MIMIR_PORT`              | The port inside the container, `64647` by default.                                       |
@@ -253,6 +253,15 @@ A problem with the T3 or Web Push settings does not: the host starts, logs a
 warning that names the setting, and that integration stays off until you fix
 it. The host reads the key settings only when `MIMIR_T3_URL` or
 `MIMIR_PUSH_CONTACT` is set.
+
+The image's root file system is read-only in the Compose file, so SQLite has
+no writable temporary directory of its own. The image sets `SQLITE_TMPDIR` to
+`MIMIR_DATA_DIR` for the host and for `mimir-host`, unless you set
+`SQLITE_TMPDIR` yourself. A large import stages artifact bodies in a temporary
+table. Allow room for that table in addition to the restored store.
+SQLite deletes its temporary files when it closes them. If you set
+`SQLITE_TMPDIR`, name a writable directory on a volume, or a spilling query
+fails with `disk I/O error`.
 
 On Postgres, the host writes nothing to `MIMIR_DATA_DIR` at start. It creates
 the directory's `clones` and `git` folders the first time it syncs a project's
