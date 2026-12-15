@@ -6,6 +6,7 @@ import { cn } from '../../../lib/cn';
 import { isPlainClick } from '../../../lib/plain-click';
 import { cardVariants } from '../../ui/card';
 import { useDrawerSide } from '../../ui/drawer';
+import { awaitSecondClick, pressedControl } from './double-press';
 import { isNewTabPress, useInspectedRow, useInspectionLeave } from './inspector';
 import type { FeedLink } from './link';
 import { RecordIdLink } from './status-line';
@@ -31,6 +32,9 @@ import type { RecordLink } from './status-line';
 export function useFeedTable(): boolean {
   return useDrawerSide() === 'right';
 }
+
+/** The inspector's panel (`FeedInspectorPanel`), which a row's first press can open over the spot it pressed. */
+const INSPECTOR = '[data-slot="feed-inspector"]';
 
 /** The columns every row and the caption row share (`styles.css`): fixed tracks, the title taking the rest. */
 const TRACKS = 'feed-table-tracks';
@@ -144,7 +148,9 @@ export type FeedTableParent = { title: string; to?: FeedLink };
  * row, then the parent, the status, and the age. A single pointer press on
  * the ID inspects too; a modified press, or a key, leaves it to the link.
  * ↑ and ↓ on the title or ID move the selection; a double press on either,
- * or Enter on the title, opens the record; Ctrl or Cmd on the title passes
+ * or Enter on the title, opens the record, and so does a double press whose
+ * second press lands on the inspector its first press opened over the spot
+ * (MMR-1016); Ctrl or Cmd on the title passes
  * the press to the ID's link, which opens a new tab (MMR-973). The
  * title and parent keep one line and end in an ellipsis; the ID, status word,
  * and age always show whole. The selected row takes the selected marker,
@@ -211,6 +217,25 @@ export function FeedTableRow({
       open(event.currentTarget, true);
     }
   };
+  // A pointer's first press inspects at once, and the inspector it opens can cover the spot it
+  // pressed, so a double click's second press there that misses the row is its double press, even
+  // on one of the inspector's controls, which appeared under the pointer mid-gesture; a control
+  // elsewhere keeps its press. One that stays on the row is the row's own dblclick (MMR-1016).
+  const pressed = (event: ReactMouseEvent<HTMLElement>) => {
+    select();
+    const from = event.currentTarget;
+    const row = rowRef.current;
+    awaitSecondClick(
+      { item: from, x: event.clientX, y: event.clientY },
+      (target) =>
+        row !== null &&
+        !row.contains(target) &&
+        (pressedControl(target) === null || target?.closest(INSPECTOR) !== null),
+      () => {
+        open(from, true);
+      },
+    );
+  };
   return (
     <li
       ref={rowRef}
@@ -243,7 +268,7 @@ export function FeedTableRow({
               event.preventDefault();
               // A double press's second press leaves the selection to its first.
               if (event.detail === 1) {
-                select();
+                pressed(event);
               }
             } else {
               leave(event.currentTarget);
@@ -275,7 +300,9 @@ export function FeedTableRow({
               return;
             }
             // A double press's second press leaves the selection to its first; a key press (detail 0) selects.
-            if (event.detail <= 1) {
+            if (event.detail === 1) {
+              pressed(event);
+            } else if (event.detail === 0) {
               select();
             }
           }}
