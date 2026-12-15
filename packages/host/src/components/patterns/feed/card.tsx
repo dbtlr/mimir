@@ -9,50 +9,17 @@ import { useMediaQuery } from '../../../lib/use-media-query';
 import { cardVariants } from '../../ui/card';
 import { useDrawerSide } from '../../ui/drawer';
 import { Skeleton } from '../../ui/skeleton';
+import { awaitDoublePress, pressedControl } from './double-press';
 import { useCardPreview } from './feed-preview';
 import { isNewTabPress } from './inspector';
 import type { FeedLink } from './link';
 import { FeedStatusLine } from './status-line';
 import type { RecordLinkHandlers } from './status-line';
 
-/** How long after a card's press its double press may follow: the longest usual system setting. */
-const DOUBLE_PRESS_MS = 500;
-
-/** How far, in CSS pixels, a double press's second press may land from its first. */
-const DOUBLE_PRESS_SLOP = 8;
-
-/** A control whose press is its own: a second press on one outside the card is not a double press. */
-const OTHER_CONTROL = 'a, button, input, select, textarea, [role="menuitem"], [role="option"]';
-
-/**
- * Wait for the double press a card's press may start, and open `to` on it.
- * The first press opens the modal preview, so the second lands on its
- * backdrop rather than the card. The backdrop takes that press's pointerdown
- * and the browser sends no mouse events, click or dblclick after it (Needs
- * you, MMR-980 review), so the listener on the document counts a plain
- * pointerdown at the first press's place, within the window, as the second
- * press. Any other press, or the window passing, stands it down.
- */
-function awaitDoublePress(first: { x: number; y: number }, open: () => void) {
-  const stand = () => {
-    document.removeEventListener('pointerdown', onDown, true);
-    clearTimeout(timer);
-  };
-  const onDown = (event: PointerEvent) => {
-    stand();
-    const near =
-      Math.abs(event.clientX - first.x) <= DOUBLE_PRESS_SLOP &&
-      Math.abs(event.clientY - first.y) <= DOUBLE_PRESS_SLOP;
-    // A press on another control (the preview's Start, its Close) is that control's, never the second press.
-    const control = event.target instanceof Element ? event.target.closest(OTHER_CONTROL) : null;
-    const onCard = control === null || control.closest('[data-slot="feed-card"]') !== null;
-    if (near && onCard && isPlainClick(event)) {
-      event.preventDefault();
-      open();
-    }
-  };
-  document.addEventListener('pointerdown', onDown, true);
-  const timer = setTimeout(stand, DOUBLE_PRESS_MS);
+/** A press on a control is the card's second press only when the control is the card's own. */
+function onCard(target: Element | null): boolean {
+  const control = pressedControl(target);
+  return control === null || control.closest('[data-slot="feed-card"]') !== null;
 }
 
 /**
@@ -78,7 +45,7 @@ function useDeliberateOpen(to: FeedLink | undefined, preview: (opener: HTMLEleme
       preview(opener);
     }
     if (desktop && event.detail === 1) {
-      awaitDoublePress({ x: event.clientX, y: event.clientY }, openRecord);
+      awaitDoublePress({ item: opener, x: event.clientX, y: event.clientY }, onCard, openRecord);
     }
   };
   const handleTargetClick = (event: ReactMouseEvent<HTMLButtonElement>) => {

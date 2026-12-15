@@ -227,6 +227,10 @@ there.
 ## Refinement (2026-12-13, MMR-973) — open a task deliberately and come back
 
 > 2026-12-13, MMR-980 — From 1024px a feed card (Work, Home and Needs you) takes these gestures, its modal preview standing where the table's inspector would. See [ADR 0019](0019-meridian-console-design-system.md)'s MMR-980 refinement.
+>
+> 2026-12-15, MMR-1016 — A double press anywhere on a row opens the record
+> once, even where the inspector its first press opened now lies under the
+> pointer. See the double press below.
 
 A single press inspects, so opening the full record needs a gesture of its
 own, and coming back must not cost the operator their place. **From 768px,
@@ -243,6 +247,14 @@ preview sheet, which nothing here changes.
   and Escape there stays theirs.
 - A double press on a row, its title or its ID opens the record once. Its
   first press inspects as usual and its second leaves the selection alone.
+  The first press can open the inspector over the spot it pressed (Status,
+  Updated or the row's right edge), so the second lands on the inspector.
+  The row then listens on the document for its next press, and when the
+  browser counts that press as the double click's second, by the system's
+  own interval and distance, it opens the record. That press never acts on
+  what it landed on, even a control of the inspector, since the control
+  appeared under the pointer mid-gesture. A control outside the inspector,
+  or any press the browser counts as a new click, keeps its own behavior.
   Enter on a row's title opens it; Space still inspects. Enter on the ID
   follows its link. Open task in the inspector stays a real link. Each
   gesture pushes one history entry. Ctrl- or Cmd-press on the row or its
