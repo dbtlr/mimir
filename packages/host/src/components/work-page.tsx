@@ -390,6 +390,18 @@ function WorkBody({
   // reads the same entry. It is the whole board, so it is read once, not polled.
   const tree = useQuery({ ...treeQuery(projectKey), refetchInterval: false });
   const review = useQuery(reviewQuery());
+  // A quick rejection can skip the query's fetching render. Give the live
+  // status a loading state even when the failure message will be identical.
+  const [retrying, setRetrying] = useState(false);
+  const retryReview = async () => {
+    setRetrying(true);
+    try {
+      // A work read that failed to refresh may list a task the review read no longer has.
+      await Promise.all([review.refetch(), work.isError && work.refetch()]);
+    } finally {
+      setRetrying(false);
+    }
+  };
   const activity = useQuery(agentActivityQuery);
   if (work.data === undefined) {
     return work.isError ? (
@@ -421,9 +433,14 @@ function WorkBody({
           isProject ? undefined : { id: record.id, tree: tree.data },
         ),
         findings,
+        retryReview: () => {
+          void retryReview();
+        },
         review: review.data,
         reviewFailed: review.isError,
+        reviewFetching: retrying || review.isFetching || (work.isError && work.isFetching),
         tree: tree.data,
+        workFailed: work.isError,
       }}
     />
   );

@@ -67,6 +67,12 @@ export type NeedsYouCard = {
   /** The instant the card's age counts from. */
   at: Instant;
   action?: NeedsYouAction;
+  /**
+   * A task the page's own read lists as needing you, held as a card while the
+   * review read has no card for it (MMR-992): its detail and action wait on
+   * that read, so the surface shows a loading or failed line and Open.
+   */
+  unread?: true;
   preview: {
     /** The reason the item is here: an optional lead sentence set in 600, then plain text. */
     reason: { strong?: string; text?: string };
@@ -250,6 +256,20 @@ function factsOfTask(task: TaskRow['task']): NeedsYouFact[] {
   ];
 }
 
+/** A task card's lead: _Question_ for a question, else the task's status. */
+function taskLead(row: TaskRow): NeedsYouLead {
+  return row.reason === 'needs_answers'
+    ? { kind: 'attention', word: 'Question' }
+    : { kind: 'status', status: row.task.status };
+}
+
+/** Why a task's card is here, the preview reason's lead sentence. */
+function taskWhy(row: TaskRow): string {
+  return row.reason === 'needs_answers'
+    ? 'Needs an answer before it can start.'
+    : 'Blocked on you.';
+}
+
 function taskCard(
   row: TaskRow,
   { project, projectKey }: { project: string; projectKey: string },
@@ -273,13 +293,13 @@ function taskCard(
     detail,
     id: task.id,
     key: task.id,
-    lead: asks ? { kind: 'attention', word: 'Question' } : { kind: 'status', status: task.status },
+    lead: taskLead(row),
     members: [task.id],
     preview: {
       facts: factsOfTask(task),
       open: { id: task.id, kind: 'task' },
       reason: {
-        strong: asks ? 'Needs an answer before it can start.' : 'Blocked on you.',
+        strong: taskWhy(row),
         ...(detail === undefined ? {} : { text: detail }),
       },
     },
@@ -287,6 +307,60 @@ function taskCard(
     projectKey,
     records: 1,
     title: task.title,
+  };
+}
+
+/**
+ * The cards with the tasks a page's own read lists as needing you that none of
+ * them holds (MMR-992), each after them in that read's order: while the review
+ * read is pending, has failed, or lags the page's read, a task Work knows
+ * needs you keeps a card. Such a card has what the row says without the
+ * review read, its lead, ID, title, age, and why it is here, and no detail
+ * and no action, which the review read brings.
+ */
+export function withKnownTasks(
+  cards: readonly NeedsYouCard[],
+  rows: readonly NeedsYouRow[],
+): NeedsYouCard[] {
+  const held = new Set(cards.flatMap((card) => card.members));
+  const known = rows.filter((row): row is TaskRow => row.kind === 'task' && !held.has(row.task.id));
+  return [...cards, ...known.map(unreadTaskCard)];
+}
+
+/**
+ * The records the cards and a page's own needs-you rows hold together, once
+ * a row the cards cannot show waits beside a known task (MMR-992): a decision
+ * or a stopped delivery no card holds, which only the review read brings.
+ * Undefined while every row has a card or no known task shows.
+ */
+export function unshownItems(
+  cards: readonly NeedsYouCard[],
+  rows: readonly NeedsYouRow[],
+): number | undefined {
+  const held = new Set(cards.flatMap((card) => card.members));
+  const waiting =
+    cards.some((card) => card.unread === true) &&
+    rows.some((row) => row.kind !== 'task' && !held.has(rowId(row)));
+  return waiting ? new Set([...held, ...rows.map(rowId)]).size : undefined;
+}
+
+function unreadTaskCard(row: TaskRow): NeedsYouCard {
+  const { task } = row;
+  return {
+    at: task.updatedAt,
+    id: task.id,
+    key: task.id,
+    lead: taskLead(row),
+    members: [task.id],
+    preview: {
+      facts: factsOfTask(task),
+      open: { id: task.id, kind: 'task' },
+      reason: { strong: taskWhy(row) },
+    },
+    projectKey: task.id.slice(0, task.id.indexOf('-')),
+    records: 1,
+    title: task.title,
+    unread: true,
   };
 }
 
