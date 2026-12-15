@@ -48,6 +48,8 @@ export type CardAction = {
    * MMR-714), so a walkthrough's return finds it in the document.
    */
   returnTarget?: string;
+  /** Held by a write on the card's record sent elsewhere, as one in flight from the card holds it. */
+  held?: boolean;
   run: (press: CardPress) => void;
 };
 
@@ -105,7 +107,7 @@ export function useCardActions<Card extends ActionCard>({
     (card: Card) =>
       card.action !== undefined &&
       card.action.kind !== 'navigate' &&
-      (offline || pending.has(card.key)),
+      (offline || card.action.held === true || pending.has(card.key)),
     [offline, pending],
   );
 

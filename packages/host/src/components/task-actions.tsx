@@ -3,7 +3,7 @@ import { onlineManager, useIsMutating, useQuery, useQueryClient } from '@tanstac
 import { useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
-import { transitionKey, useTransition } from '../api/node-mutations';
+import { taskWrites, useTransition } from '../api/node-mutations';
 import { nodeQuery } from '../api/node-queries';
 import { treeQuery } from '../api/shell-queries';
 import { cn } from '../lib/cn';
@@ -116,7 +116,7 @@ function useTaskActions({
       // The transition's own error handler has shown it.
     }
   };
-  const pending = useIsMutating({ mutationKey: transitionKey(id) }) > 0;
+  const pending = useIsMutating(taskWrites(id)) > 0;
   // The reason asked for, kept through its close so the dialog can hand focus back to its opener.
   const [reason, setReason] = useState<{
     id: string;
@@ -137,9 +137,7 @@ function useTaskActions({
 
   // Read at the press, not the render: a second press can land before the hold renders.
   const sendable = () =>
-    !hostOffline &&
-    onlineManager.isOnline() &&
-    qc.isMutating({ mutationKey: transitionKey(id) }) === 0;
+    !hostOffline && onlineManager.isOnline() && qc.isMutating(taskWrites(id)) === 0;
 
   const fire = (v: VerbSpec) => {
     if (!sendable()) {

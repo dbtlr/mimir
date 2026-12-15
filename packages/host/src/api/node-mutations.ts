@@ -1,6 +1,7 @@
 import { PRIORITY_VALUES, SIZE_VALUES } from '@mimir/contract';
 import type { EngineInput, EngineNode, Grooming, Priority, Size } from '@mimir/contract';
-import { onlineManager, useMutation } from '@tanstack/react-query';
+import { onlineManager, useMutation, useMutationState } from '@tanstack/react-query';
+import type { Mutation, MutationFilters } from '@tanstack/react-query';
 
 import { toast } from '../components/patterns/notice';
 import type { TransitionVerb } from '../lib/transitions';
@@ -59,12 +60,47 @@ export type TransitionInput = {
 /** Why a verb was not sent: the browser is offline (ADR 0013 §5, no offline write queue). */
 export const TRANSITION_OFFLINE = "You're offline, so nothing changed.";
 
-/** The mutation key of a task's verbs, which `useIsMutating` reads to hold its other verbs. */
+/** Refuse before sending, including when the browser went offline between polls. */
+function requireOnlineTransition() {
+  if (!onlineManager.isOnline()) {
+    throw new Error(TRANSITION_OFFLINE);
+  }
+}
+
+/** The mutation key of a task's verbs. */
 export const transitionKey = (id: string) => ['transition', id] as const;
+
+/** The mutation key of a Start pressed on a list's card, which names its task at the press. */
+const cardStartKey = ['card-start'] as const;
+
+/** The task a write acts on: a verb's from its key, a card's Start from its variables. */
+function writtenTask(mutation: Mutation): string | undefined {
+  const [kind, id] = mutation.options.mutationKey ?? [];
+  if (kind === 'transition' && typeof id === 'string') {
+    return id;
+  }
+  const variables = mutation.state.variables;
+  return kind === 'card-start' && typeof variables === 'string' ? variables : undefined;
+}
+
+/**
+ * The writes in flight on the task `id`, wherever they were sent (MMR-1018):
+ * a control holds while `useIsMutating` or `isMutating` counts any, so Up
+ * next's Start and the task's own verbs never both send.
+ */
+export const taskWrites = (id: string): MutationFilters => ({
+  predicate: (mutation) => writtenTask(mutation) === id,
+});
+
+/** The tasks with a write in flight, from any control, for a list that holds each card's action. */
+export function useTasksWriting(): ReadonlySet<string> {
+  const ids = useMutationState({ filters: { status: 'pending' }, select: writtenTask });
+  return new Set(ids.filter((id) => id !== undefined));
+}
 
 /**
  * Fire a lifecycle or hold verb on the task `id`. It stays pending until the
- * refetches land, so a control that holds while `transitionKey(id)` is
+ * refetches land, so a control that holds while `taskWrites(id)` is
  * mutating stays off until its row has moved and cannot send the verb twice,
  * even once it has remounted. Offline it sends nothing and nothing waits for
  * reconnect: with `networkMode: 'always'` the verb is refused rather than
@@ -74,9 +110,7 @@ export function useTransition(id: string) {
   const invalidate = useInvalidateOnWrite();
   return useMutation({
     mutationFn: async ({ verb, reason }: TransitionInput) => {
-      if (!onlineManager.isOnline()) {
-        throw new Error(TRANSITION_OFFLINE);
-      }
+      requireOnlineTransition();
       return verb === 'unqueue'
         ? unqueue({ data: { id, reason: reason ?? '' } })
         : VERB_FNS[verb]({ data: { id, ...reasonBody(reason) } });
@@ -93,12 +127,18 @@ export function useTransition(id: string) {
 /**
  * Start a task named at the press rather than at the hook, for a list of
  * cards that each offer Start (Up next, MMR-727). It stays pending until the
- * refetches land, so the card leaves before its write reads as landed.
+ * refetches land, so the card leaves before its write reads as landed, and
+ * `taskWrites(id)` counts it, so the task's own controls hold meanwhile.
  */
 export function useStartTask() {
   const invalidate = useInvalidateOnWrite();
   return useMutation({
-    mutationFn: (id: string) => start({ data: { id } }),
+    mutationFn: async (id: string) => {
+      requireOnlineTransition();
+      return start({ data: { id } });
+    },
+    mutationKey: cardStartKey,
+    networkMode: 'always',
     onError: (err: Error) => {
       toast.error(err.message);
     },

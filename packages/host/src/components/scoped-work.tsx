@@ -1,8 +1,9 @@
 import type { EngineTree } from '@mimir/contract';
+import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
-import { useStartTask } from '../api/node-mutations';
+import { taskWrites, useStartTask, useTasksWriting } from '../api/node-mutations';
 import { needsYouId } from '../api/view-queries';
 import type { FrontierTask, ReviewReport, ShippedTask, WorkReport } from '../api/view-queries';
 import type { AgentRun } from '../lib/agent-card';
@@ -151,16 +152,23 @@ function UpNextCards({
   quiet: RefObject<HTMLParagraphElement | null>;
 }) {
   const { mutateAsync: start } = useStartTask();
+  const qc = useQueryClient();
+  const writing = useTasksWriting();
   const block = useRef<HTMLDivElement>(null);
   useFocusHandoff({ block, to: quiet });
   const byId = new Map(next.cards.map((row) => [row.task.id, row]));
   const cards: ListCard[] = next.cards.map((row) => {
     const action: CardAction = {
+      // A write on the task from its own controls holds Start too (MMR-1018).
+      held: writing.has(row.task.id),
       kind: 'write',
       label: 'Start',
       name: `Start ${row.task.id}`,
       run: ({ write }) => {
-        void settle(start(row.task.id), write);
+        // Read at the press, not the render: a write sent elsewhere can begin before the hold renders.
+        if (qc.isMutating(taskWrites(row.task.id)) === 0) {
+          void settle(start(row.task.id), write);
+        }
       },
     };
     return {
