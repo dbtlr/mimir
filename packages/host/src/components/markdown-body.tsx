@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { describeMarkdownExcess, markdownExcess } from '@mimir/helpers';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ComponentProps, MouseEvent } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
@@ -508,6 +509,10 @@ function contentBottom(el: HTMLElement): number {
  * `previewDescription` sets a description as the preview panel and the desktop
  * inspectors show it (PREVIEW_DESCRIPTION_PROSE), with no ladder; the record
  * pages keep the ladder.
+ *
+ * A text over the Markdown budget (MMR-993), which writes now refuse but an
+ * earlier build stored or a draft may hold, is never parsed: its source shows
+ * whole as plain text, its line breaks kept, under a line saying why.
  */
 export function MarkdownBody({
   children,
@@ -531,6 +536,7 @@ export function MarkdownBody({
   onClampMeasure?: (measure: ClampMeasure) => void;
 }) {
   const ref = useRef<HTMLElement>(null);
+  const excess = useMemo(() => markdownExcess(children), [children]);
   const bodyComponents = clamp === 3 ? PREVIEW_COMPONENTS : BODY_COMPONENTS;
   const [overflowing, setOverflowing] = useState(false);
   const [clampHeight, setClampHeight] = useState<number | 'none' | undefined>(undefined);
@@ -592,13 +598,22 @@ export function MarkdownBody({
       )}
       style={clamp === undefined ? undefined : clampStyle(clampHeight)}
     >
-      <ReactMarkdown
-        remarkPlugins={breaks ? [remarkGfm, remarkBreaks] : [remarkGfm]}
-        remarkRehypeOptions={REHYPE_OPTIONS}
-        components={images ? DOCUMENT_COMPONENTS : bodyComponents}
-      >
-        {children}
-      </ReactMarkdown>
+      {excess === undefined ? (
+        <ReactMarkdown
+          remarkPlugins={breaks ? [remarkGfm, remarkBreaks] : [remarkGfm]}
+          remarkRehypeOptions={REHYPE_OPTIONS}
+          components={images ? DOCUMENT_COMPONENTS : bodyComponents}
+        >
+          {children}
+        </ReactMarkdown>
+      ) : (
+        <>
+          <p className="text-meta text-ink-dim">
+            Shown as plain text: it {describeMarkdownExcess(excess)}.
+          </p>
+          <p className="whitespace-pre-wrap break-words">{children}</p>
+        </>
+      )}
     </article>
   );
 }

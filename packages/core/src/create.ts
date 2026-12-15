@@ -7,7 +7,7 @@ import { parsePriorityValue, parseSizeValue, parseUpstreamValue } from './field-
 import { parseIdentity } from './ids';
 import type { Node, Project } from './model';
 import { assertProjectActive } from './mutations/common';
-import { normalizeSummary } from './mutations/data';
+import { normalizeSummary, refuseExcessMarkdown } from './mutations/data';
 import { applyHandlePatch } from './mutations/handles';
 import type { MainHandleFields } from './mutations/handles';
 import { appendRank } from './rank';
@@ -38,6 +38,7 @@ export async function createProject(store: Store, input: CreateProjectInput): Pr
   if (!isValidKey(input.key)) {
     throw validation(`project key must match [A-Z]{2,4}: ${input.key}`);
   }
+  refuseExcessMarkdown(input.description);
   // A blank remote means none, as it does on update.
   const remote =
     input.remote === undefined || input.remote === null || input.remote.trim() === ''
@@ -71,6 +72,7 @@ export type CreateInitiativeInput = {
 };
 
 export async function createInitiative(store: Store, input: CreateInitiativeInput): Promise<Node> {
+  refuseExcessMarkdown(input.description);
   return store.transact(async (w) => {
     const project = await w.loadProject(input.projectId);
     if (project === undefined) {
@@ -104,6 +106,7 @@ export type CreatePhaseInput = {
 };
 
 export async function createPhase(store: Store, input: CreatePhaseInput): Promise<Node> {
+  refuseExcessMarkdown(input.description);
   return store.transact(async (w) => {
     const parent = await w.loadNode(input.parentId);
     if (parent === undefined) {
@@ -161,6 +164,7 @@ export async function createTask(store: Store, input: CreateTaskInput): Promise<
  * creates its task inside the seed's germinate (MMR-952).
  */
 export async function insertTask(w: StoreWriter, input: CreateTaskInput): Promise<Node> {
+  refuseExcessMarkdown(input.description);
   const parent = await w.loadNode(input.parentId);
   if (parent === undefined) {
     throw notFound(`${input.parentId} doesn't exist`);

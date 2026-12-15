@@ -14,6 +14,13 @@
 export { detectHarness, fillFromShell, t3HostFromShell } from './harness-env';
 export { describeFault, formatDiagnostic } from './diagnostics';
 export { DEV_PORT, parsePort } from './ports';
+export {
+  MARKDOWN_DEFINITION_LIMIT,
+  MARKDOWN_NESTING_LIMIT,
+  describeMarkdownExcess,
+  markdownExcess,
+} from './markdown-budget';
+export type { MarkdownExcess } from './markdown-budget';
 export { codePointLength, hasHiddenCharacters, isBlankText } from './text';
 export { UNREADABLE, ago, formatDay, formatInstant, relativeTime } from './time';
 

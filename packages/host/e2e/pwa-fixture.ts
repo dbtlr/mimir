@@ -305,12 +305,15 @@ export class PwaFixture {
     return (await this.engine().getNode({ id })).status;
   }
 
-  /** A record's parent, title and grooming state (null for a container), as the host's Engine reads them now. */
-  async record(
-    id: string,
-  ): Promise<{ grooming: string | null; parent: string | null; title: string }> {
-    const { grooming, parent, title } = await this.engine().getNode({ id });
-    return { grooming: grooming ?? null, parent, title };
+  /** A record's parent, title, description and grooming state (null for a container), as the host's Engine reads them now. */
+  async record(id: string): Promise<{
+    description: string | null;
+    grooming: string | null;
+    parent: string | null;
+    title: string;
+  }> {
+    const { description, grooming, parent, title } = await this.engine().getNode({ id });
+    return { description: description ?? null, grooming: grooming ?? null, parent, title };
   }
 
   /**

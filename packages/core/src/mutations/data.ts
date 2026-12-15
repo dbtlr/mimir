@@ -1,4 +1,5 @@
 import type { Priority, Size } from '@mimir/contract';
+import { describeMarkdownExcess, markdownExcess } from '@mimir/helpers';
 
 import type { ArtifactMetadataPatch, ArtifactRecord } from '../artifacts/store';
 import { changeMembership } from '../deliveries/membership';
@@ -93,6 +94,33 @@ export function refuseBlankProse(fields: ProseFields): void {
 }
 
 type ProseFields = { description?: string | null; next?: string | null };
+
+/**
+ * Refuse a description over the Markdown budget (MMR-993): blocks nested
+ * deeper, or more link and footnote definitions, than the console's renderer
+ * can parse in reasonable time (MMR-s215). The check reads the text once
+ * without parsing it. Runs in the Engine's domain layer on every description
+ * write, after the blank refusal and BEFORE any patch or write is built, so a
+ * refused create leaves no record and a refused edit leaves the stored text.
+ * Stored descriptions are not checked: they read back unchanged, and the
+ * readers that parse them fall back to the source text.
+ */
+export function refuseExcessMarkdown(description: string | null | undefined): void {
+  if (typeof description !== 'string') {
+    return;
+  }
+  // Match the text returned by the store. Leading spaces can turn a quote into code.
+  const excess = markdownExcess(description.trim());
+  if (excess === undefined) {
+    return;
+  }
+  throw validation(
+    `description ${describeMarkdownExcess(excess)}`,
+    excess.kind === 'nesting'
+      ? `flatten the quotes or lists on line ${excess.line}; nothing was saved`
+      : 'define each link or footnote once; nothing was saved',
+  );
+}
 
 /** The first of `description`/`next` that is a blank string, if any. */
 export function blankProseField(fields: ProseFields): 'description' | 'next' | undefined {
@@ -277,6 +305,7 @@ export async function updateNode(store: Store, id: string, fields: UpdateFields)
       throw validation('next applies only to phases and initiatives');
     }
     refuseBlankProse(fields);
+    refuseExcessMarkdown(fields.description);
 
     const patch: NodePatch = {};
     // Membership stamps the task itself, so a delivery-only update writes once.
@@ -381,6 +410,7 @@ export async function updateProject(
       throw validation('project name cannot be blank');
     }
     refuseBlankProse(fields);
+    refuseExcessMarkdown(fields.description);
     const patch: ProjectPatch = {};
     if (fields.name !== undefined) {
       patch.name = fields.name;
