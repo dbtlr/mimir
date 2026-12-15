@@ -8,6 +8,7 @@
 bun run sandbox skill-eval
 bun run sandbox skill-eval --skill path/to/candidate-skill --repeat 3
 bun run sandbox skill-eval --harness codex --scenario cross-board,reopen
+bun run sandbox skill-eval --mcp --claude-model claude-sonnet-5-5 --repeat 2
 ```
 
 `skill-eval` gives real Claude Code and Codex agents one request each and grades
@@ -18,6 +19,15 @@ and checks the result. The checks read the store, the working copy, and the
 work. Every scenario also fails a run that guesses a verb the CLI does not have.
 `--skill` takes the skill directory under test, so a revision can be measured
 before it is embedded in a binary.
+
+By default no MCP server is registered, so the agents drive the board through
+the CLI. `--mcp` registers the sandbox binary's `mimir mcp` with each agent as
+its only MCP server, the `mimir` server. A tool call counts as a `mimir` call,
+read as the CLI words it stands for, so every scenario check grades it like a
+shell call. The lane also fails a run that uses the shell for a command a tool
+covers. Machine-local commands such as `bind` and `doctor`, and `--help`
+lookups, are allowed in the shell. The report records `mcp: true`, and its
+`mimirCalls` mark tool calls with `tool:`. Compare revisions within one lane.
 
 Each run is a sandbox with no database in a temporary directory outside the checkout, so
 no git clone above it binds the unbound scenarios. It has its own
@@ -37,8 +47,8 @@ started, if a run fails that check or its transcript could have reached any
 other `mimir`: a named executable, one in a directory a `PATH=` assignment
 adds, or any call through a relative path.
 
-Claude runs with `--setting-sources project`, so user-level skills, `CLAUDE.md`,
-and hooks stay out of the run. It keeps your home directory, which it needs for
+Claude runs with `--setting-sources project` and `--strict-mcp-config`, so
+user-level skills, `CLAUDE.md`, hooks, and MCP servers stay out of the run. It keeps your home directory, which it needs for
 its login. Codex runs with its home directory and `CODEX_HOME` inside the
 sandbox, so user skills and the global `AGENTS.md` stay out. Only `auth.json`
 is linked in. If Codex refreshes its login during a run, the new file moves

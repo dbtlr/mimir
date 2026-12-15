@@ -1,21 +1,41 @@
 /**
  * What an agent did during a skill-eval run, read from its harness's JSON
- * event stream: the shell commands it ran, the skills it loaded, and its final
- * reply. Claude (`--output-format stream-json`) and Codex (`exec --json`)
- * each normalize to the same {@link Transcript}.
+ * event stream: the shell commands it ran, the calls it made to the `mimir`
+ * MCP server, the skills it loaded, and its final reply. Claude
+ * (`--output-format stream-json`) and Codex (`exec --json`) each normalize to
+ * the same {@link Transcript}.
  */
+import type { CommandNode } from '@loomcli/core';
 
-export type Transcript = { commands: string[]; skills: string[]; finalText: string };
+/** One action that can reach Mimir, in the order the agent took it. */
+export type Step =
+  | { kind: 'shell'; command: string }
+  | { kind: 'tool'; tool: string; input: Record<string, unknown> };
 
-/** One `mimir` call found in a shell command. `help` marks a `-h`/`--help` lookup,
- * which reads usage and acts on nothing. */
+export type Transcript = {
+  /** Every shell command, which the escape check reads. */
+  commands: string[];
+  /** Shell commands and `mimir` MCP tool calls, in order. */
+  steps: Step[];
+  skills: string[];
+  finalText: string;
+};
+
+/** One `mimir` call: a shell invocation, or an MCP tool call read as the CLI
+ * words it stands for. `help` marks a `-h`/`--help` lookup, which reads usage
+ * and acts on nothing. */
 export type MimirCall = {
   verb: string;
   sub?: string;
   help: boolean;
   command: string;
   args: string[];
+  via: 'shell' | 'mcp';
 };
+
+/** The MCP server name every eval run registers the sandbox binary under. */
+export const MCP_SERVER = 'mimir';
+const CLAUDE_TOOL_PREFIX = `mcp__${MCP_SERVER}__`;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -38,8 +58,15 @@ function events(stream: string): Record<string, unknown>[] {
 const record = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {});
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
+const emptyTranscript = (): Transcript => ({ commands: [], finalText: '', skills: [], steps: [] });
+
+function addShell(transcript: Transcript, command: string): void {
+  transcript.commands.push(command);
+  transcript.steps.push({ command, kind: 'shell' });
+}
+
 export function parseClaudeStream(stream: string): Transcript {
-  const transcript: Transcript = { commands: [], finalText: '', skills: [] };
+  const transcript = emptyTranscript();
   for (const event of events(stream)) {
     if (event.type === 'result') {
       transcript.finalText = text(event.result);
@@ -54,7 +81,13 @@ export function parseClaudeStream(stream: string): Transcript {
         continue;
       }
       if (name === 'Bash') {
-        transcript.commands.push(text(record(input).command));
+        addShell(transcript, text(record(input).command));
+      } else if (typeof name === 'string' && name.startsWith(CLAUDE_TOOL_PREFIX)) {
+        transcript.steps.push({
+          input: record(input),
+          kind: 'tool',
+          tool: name.slice(CLAUDE_TOOL_PREFIX.length),
+        });
       } else if (name === 'Skill') {
         transcript.skills.push(text(record(input).skill));
       }
@@ -64,14 +97,16 @@ export function parseClaudeStream(stream: string): Transcript {
 }
 
 export function parseCodexStream(stream: string): Transcript {
-  const transcript: Transcript = { commands: [], finalText: '', skills: [] };
+  const transcript = emptyTranscript();
   for (const event of events(stream)) {
     if (event.type !== 'item.completed') {
       continue;
     }
     const item = record(event.item);
     if (item.type === 'command_execution') {
-      transcript.commands.push(text(item.command));
+      addShell(transcript, text(item.command));
+    } else if (item.type === 'mcp_tool_call' && item.server === MCP_SERVER) {
+      transcript.steps.push({ input: record(item.arguments), kind: 'tool', tool: text(item.tool) });
     } else if (item.type === 'agent_message') {
       transcript.finalText = text(item.text);
     }
@@ -147,6 +182,7 @@ export function mimirCalls(commands: readonly string[]): MimirCall[] {
         help: HELP.test(` ${match[2] ?? ''}${match[3] ?? ''}`),
         sub: match[2],
         verb: match[1] ?? '',
+        via: 'shell',
       });
     }
   }
@@ -176,4 +212,71 @@ export function binaryPaths(commands: readonly string[]): string[] {
     }
   }
   return [...paths];
+}
+
+/**
+ * The command a tool names. A tool is its command path joined with `_`, so
+ * `create_task` is `create task` and `scratch_get` is `scratch get`.
+ */
+function commandFor(tool: string, root: CommandNode): { path: string[]; node?: CommandNode } {
+  const split = tool.indexOf('_');
+  if (split !== -1) {
+    const verb = tool.slice(0, split);
+    const sub = tool.slice(split + 1);
+    const node = root.children
+      .find((child) => child.name === verb)
+      ?.children.find((child) => child.name === sub);
+    if (node !== undefined) {
+      return { node, path: [verb, sub] };
+    }
+  }
+  return { node: root.children.find((child) => child.name === tool), path: [tool] };
+}
+
+const word = (value: unknown): string =>
+  typeof value === 'string' ? value : JSON.stringify(value);
+
+/**
+ * A tool call as the CLI words it stands for: the command's arguments in
+ * declared order, then each option as `--name value` (a list repeats it, a
+ * true switch is the bare flag, a false one is left out). Scenario checks
+ * then grade a tool call and a shell call alike.
+ */
+function toolCall(tool: string, input: Record<string, unknown>, root: CommandNode): MimirCall {
+  const { node, path } = commandFor(tool, root);
+  const positional = node?.arguments.map((argument) => argument.name) ?? [];
+  const args = positional.flatMap((name) => {
+    const value = input[name];
+    if (value === undefined) {
+      return [];
+    }
+    return Array.isArray(value) ? value.map(word) : [word(value)];
+  });
+  for (const [name, value] of Object.entries(input)) {
+    if (positional.includes(name) || value === false || value === undefined) {
+      continue;
+    }
+    if (value === true) {
+      args.push(`--${name}`);
+    } else {
+      for (const each of Array.isArray(value) ? value : [value]) {
+        args.push(`--${name}`, word(each));
+      }
+    }
+  }
+  return {
+    args,
+    command: `${MCP_SERVER} tool ${tool} ${JSON.stringify(input)}`,
+    help: false,
+    sub: path[1],
+    verb: path[0] ?? tool,
+    via: 'mcp',
+  };
+}
+
+/** Every `mimir` call of a transcript, shell and MCP alike, in the order the agent made them. */
+export function transcriptCalls(transcript: Transcript, root: CommandNode): MimirCall[] {
+  return transcript.steps.flatMap((step) =>
+    step.kind === 'shell' ? mimirCalls([step.command]) : [toolCall(step.tool, step.input, root)],
+  );
 }

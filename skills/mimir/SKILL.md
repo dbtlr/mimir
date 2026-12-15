@@ -7,33 +7,39 @@ description: Drives Mimir, the work-state store for tasks, their hierarchy, stat
 
 Mimir holds a project's work state: the task board, the project → initiative →
 phase → task hierarchy, statuses, seeds, and frozen artifacts. The board is the
-record that outlives a conversation. Every example in this skill is a real
-`mimir` CLI invocation.
+record that outlives a conversation.
 
 This skill describes how Mimir works: its records, what each status and verb
 claims, and the exact command surface. Which work to take, how follow-ups are
 routed, and how a session is organized belong to the user's and the project's
 own process.
 
-## MCP tools or the CLI
+## MCP tools first
 
-When the Mimir MCP tools are available (Claude Code lists them as
-`mcp__mimir__*`), drive the board through them instead of shell calls. When
-they are not, because no server is configured or the server has disconnected,
-use the CLI: the two reach the same board with the same verbs. A tool is
-named for its command path joined with `_` (`create_task`,
+When the Mimir MCP tools are listed, every board read and write goes through
+them. Claude Code lists them as `mcp__mimir__*` and defers their schemas: load
+the tools a step needs with ToolSearch (`select:mcp__mimir__overview,mcp__mimir__get`)
+before the first call. Codex lists them under the `mimir` server. When no tools
+are listed, because no server is configured or it has disconnected, drive the
+board with the CLI: both reach the same board with the same verbs.
+
+The examples in this skill are written as CLI commands, and each board command
+in them maps to one tool call. A tool is named for its command path joined with `_` (`create_task`,
 `scratch_checkpoint`), and its inputs are the command's arguments and options
-by their declared names (`worker-session`, `at-or-before`), so every CLI
-example here maps to one tool call. Options that read a file or stdin have no tool input; pass the text
+by their declared names (`id`, `worker-session`, `at-or-before`), so
+`mimir start KEY-4 --harness claude` is the `start` tool with `id` and
+`harness`. Options that read a file or stdin have no tool input; pass the text
 instead: `content` (with `title`) for `attach`, and `text` for
-`scratch_checkpoint`. A tool call returns the affected record, so its result
-carries the id the CLI would echo. A board read takes its project from
-`scope` or from the clone the server started in (`seeds` also takes
-`project`, which wins); there is no `all`.
+`scratch_checkpoint`. The output options (`-f`, `--fields`, `--ascii`) are the
+CLI's; a tool returns the record as JSON. A write returns the affected record,
+so its result carries the id the next call needs. A board read takes its
+project from `scope` or from the clone the server started in (`seeds` also
+takes `project`, which wins); there is no `all`.
 
-Use the CLI when a later command needs the id an earlier one echoes, as in
-`ID=$(mimir create task "…" --parent KEY-2 -f ids)`, or when one step writes
-many records; otherwise prefer the tools.
+One job goes to the CLI while the tools are listed: a single step that files
+many records whose ids feed each other, such as a phase with its tasks and
+their dependency edges. Chain it in a few shell calls, capturing each id with
+`-f ids` (`references/authoring.md`).
 
 The machine-local commands have no tool and always run through the CLI:
 `bind`, `pair`, `doctor`, `store`, `version`, `skills`, `self-update`, and
@@ -46,24 +52,24 @@ The machine-local commands have no tool and always run through the CLI:
 2. `mimir bind` prints the project this clone is bound to, which is the default
    scope. A clone with no binding binds itself when its `origin` matches exactly
    one project's remote. A non-zero exit means this clone is unbound: the
-   project may already exist (`mimir projects` lists them, and `mimir bind
+   project may already exist (the `projects` tool lists them, and `mimir bind
    KEY` binds one), or the repo may be untracked. Setting up tracking is the
    user's call (`references/setup.md`).
-3. `mimir overview -f records` shows a bound project's rollup, direction,
-   in-flight work, active Scratchpads, the ready queue, recent sessions, and
-   hygiene (`references/querying.md`). Read a board with `-f records`: it is
-   the view written for reading and fits one tool read, while piped output
-   defaults to JSON, which is for scripts that pick out fields. An overview is a snapshot of the board when it
-   ran. An active Scratchpad is a live episode's memory, kept so the next
-   session can resume from it: read it before planning work it may already
-   cover, and settle your own at its episode's boundary, while the
-   conversation still remembers it (`references/scratchpad.md`).
-4. `mimir triage -f records` reports a board's untriaged seeds and seeds ready
-   to resolve.
-   It also writes: it annotates the board's unsettled tasks whose upstream seed
-   went terminal (resolved or rejected). It changes no status and is safe to
-   repeat; `mimir triage --dry-run` reports the same and writes nothing
-   (`references/seeds.md`).
+3. `overview` shows a bound project's rollup, direction, in-flight work, active
+   Scratchpads, the ready queue, recent sessions, and hygiene
+   (`references/querying.md`). On the CLI, read it as `mimir overview -f
+   records`: records is the view written for reading, while piped output
+   defaults to JSON, which is for scripts that pick out fields. An overview is
+   a snapshot of the board when it ran. An active Scratchpad is a live
+   episode's memory, kept so the next session can resume from it: read it
+   before planning work it may already cover, and settle your own at its
+   episode's boundary, while the conversation still remembers it
+   (`references/scratchpad.md`).
+4. `triage` (`mimir triage -f records`) reports a board's untriaged seeds and
+   seeds ready to resolve. It also writes: it annotates the board's unsettled
+   tasks whose upstream seed went terminal (resolved or rejected). It changes
+   no status and is safe to repeat; `dry-run` reports the same and writes
+   nothing (`references/seeds.md`).
 
 ## Statuses and verbs
 
@@ -250,8 +256,9 @@ boundary that produced none skips it rather than inventing one.
   `mimir item`, and installation commands
   (`store`, `skills`) group under their noun. `self-update` replaces the binary.
 - Every create and mutation echoes the affected id. Capture it and compose with
-  it: `ID=$(mimir create task "…" --parent MMR-2 -f ids)`. Sequence numbers are
-  never reused, so a guessed id writes to the wrong row.
+  it: a tool's result carries it, and on the CLI
+  `ID=$(mimir create task "…" --parent MMR-2 -f ids)` captures it. Sequence
+  numbers are never reused, so a guessed id writes to the wrong row.
 - Inside a bound repo, commands default to the bound project. `-s KEY` targets
   another project; a board read names exactly one project, and there is no
   `-s all`. `mimir projects` lists the active project keys whatever the
@@ -261,8 +268,8 @@ boundary that produced none skips it rather than inventing one.
 - Use the verbs and flags the references show. The surface is exact, and a
   guessed flag can write the wrong field without an error. Before your first
   create, update, or restructure, open the matching reference below.
-  `mimir <cmd> --help` reminds you of a verb's flags; the reference teaches
-  the workflow around it. Renamed verbs keep no alias; the unknown-command
+  A tool's schema lists a verb's inputs, as `mimir <cmd> --help` lists its
+  flags; the reference teaches the workflow around it. Renamed verbs keep no alias; the unknown-command
   error names the replacement when there is one.
 
 ## Routing

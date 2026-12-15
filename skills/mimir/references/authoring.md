@@ -1,6 +1,6 @@
 # Authoring: create, structure, record
 
-Contents: [Creating work](#creating-work) · [A task vs. a step](#a-task-vs-a-step) ·
+Contents: [Creating work](#creating-work) · [Filing a linked batch](#filing-a-linked-batch) · [A task vs. a step](#a-task-vs-a-step) ·
 [Grooming tasks](#grooming-tasks) ·
 [Dependencies and structure](#dependencies-and-structure) ·
 [Patching vs annotating](#patching-vs-annotating) ·
@@ -29,6 +29,24 @@ mimir create task "A discrete, verifiable outcome" --parent KEY-4 \
   `mimir create task --parent KEY-4 -- "--flag-name is misparsed"`.
 - `create <type>` creates every tree node. Seeds (`mimir seed`,
   `references/seeds.md`) and artifacts (`mimir attach`, below) have their own verbs.
+
+### Filing a linked batch
+
+A batch is one step that files many records whose ids feed each other: a phase,
+its tasks in rank order, and their dependency edges. Each create needs an id an
+earlier one returned, so tool calls would run one per turn. File a batch on the
+CLI, even when the MCP tools are listed, capturing each id with `-f ids`:
+
+```sh
+PHASE=$(mimir create phase "Import streams large boards" --parent KEY-3 -f ids)
+PARSE=$(mimir create task "Stream-parse the document" --parent "$PHASE" --groomed -f ids)
+STAGE=$(mimir create task "Stage artifact bodies in the import transaction" --parent "$PHASE" --groomed -f ids)
+mimir depend "$STAGE" --on "$PARSE"
+```
+
+Tasks rank in the order they are created, so create them in the order the work
+runs. A single create, or creates whose ids nothing else needs, go through the
+tools.
 
 ## A task vs. a step
 
