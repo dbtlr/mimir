@@ -250,6 +250,52 @@ test('a running task that needs an answer shows once on Work, on its Needs you c
   }
 });
 
+test('focus on a run’s Stop follows it from its Needs you card back to Now when the question is answered elsewhere', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const title = 'Pin the clone’s sync source';
+  await fixture.create({ key: 'DWS', name: 'Stop handoff', type: 'project' });
+  const initiative = await fixture.create({ parent: 'DWS', title: 'Clones', type: 'initiative' });
+  const asking = (await fixture.create({ parent: initiative.id, title, type: 'task' })).id;
+  const other = (
+    await fixture.create({ parent: initiative.id, title: 'Wire the dialect', type: 'task' })
+  ).id;
+  await fixture.move('start', other);
+  await fixture.groom(asking, 'needs_answers', '- Where does the pin live?');
+  await page.setViewportSize({ height: 768, width: 1024 });
+  const url = await agentActivityUrl(page, () => page.goto(`${fixture.origin}/p/DWS`));
+  const agent = await serveRunningAgent(page, url, {
+    project: 'DWS',
+    task: asking,
+    taskTitle: title,
+  });
+  try {
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      if (scheme === 'dark') {
+        await fixture.groom(asking, 'needs_answers', '- Where does the pin live?');
+      }
+      await page.reload();
+      const main = page.getByRole('main');
+      const needs = main.getByRole('region', { name: /^Needs you/ });
+      const now = main.getByRole('region', { name: /^Now/ });
+      await needs.getByRole('button', { name: `Stop run on ${asking}` }).focus();
+
+      // Answered from outside the page while the run keeps going: the next poll moves the run to Now.
+      await fixture.groom(asking, 'groomed');
+      const stop = now.getByRole('button', { name: `Stop run on ${asking}` });
+      await expect(stop).toBeVisible({ timeout: 30_000 });
+      await expect(stop).toBeFocused();
+      await expect(main.getByRole('button', { name: /^Stop run on / })).toHaveCount(1);
+      await shot(page, SHOTS, `stop-back-to-now-1024-${scheme}`);
+    }
+  } finally {
+    await agent.end();
+    await fixture.groom(asking, 'groomed');
+  }
+});
+
 test('a write the connection drops changes nothing and says so, and the second try lands on the same task', async ({
   page,
   pwaFixture: fixture,

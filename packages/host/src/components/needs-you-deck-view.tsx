@@ -124,6 +124,22 @@ function DetailsFailed({
   );
 }
 
+/**
+ * Where focus on a run's Stop goes once the Stop has left with its card: the
+ * same run's Stop wherever it now shows, as in Now once the question is
+ * answered elsewhere (MMR-1019), or null when that run shows no Stop.
+ */
+function movedRunStop(lost: Element): HTMLElement | null {
+  const task = lost.getAttribute('data-run-stop');
+  const run = lost.getAttribute('data-run-id');
+  if (task === null || run === null) {
+    return null;
+  }
+  return document.querySelector<HTMLElement>(
+    `[data-run-stop="${CSS.escape(task)}"][data-run-id="${CSS.escape(run)}"]`,
+  );
+}
+
 /** A known card's content: its detail loading, or once the read failed, where to find it. */
 function unreadContent(card: NeedsYouCard, failed: boolean): DeckCardContent {
   const content = needsYouContent(card);
@@ -243,6 +259,7 @@ export function NeedsYouDeckView({
       quiet={quiet}
       offline={offline}
       notice={notice}
+      landing={movedRunStop}
       className={className}
     />
   );

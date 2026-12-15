@@ -62,6 +62,7 @@ export function useRowStop(
         variant="destructiveOutline"
         aria-label={`Stop run on ${run.task}`}
         data-run-stop={run.task}
+        data-run-id={run.id}
         title="Stop run"
         className={cn('min-w-8 px-2', PHONE_TOUCH_TARGET, 'max-md:min-w-11')}
         onClick={() => {

@@ -109,6 +109,12 @@ export type FeedDeckProps = {
    * phone, 12 from 768. Focus it held moves to the current card when it goes.
    */
   notice?: ReactNode;
+  /**
+   * Where focus goes when a card's control that held it leaves with its card
+   * and the same control shows elsewhere on the page, as a run's Stop does
+   * back to Now (MMR-1019); null keeps the deck's own move.
+   */
+  landing?: (lost: Element) => HTMLElement | null;
   className?: string;
   ref?: Ref<FeedDeckHandle>;
 };
@@ -212,6 +218,7 @@ function DeckBody({
   cards: incoming,
   quiet,
   notice,
+  landing,
   className,
   actionOf,
   dialogCard,
@@ -287,8 +294,7 @@ function DeckBody({
   // Who holds focus: a card (which makes it current), a deck control, the
   // open preview, or a dialog opened from a card. Anything else lets go.
   useEffect(() => {
-    const onFocusIn = (event: FocusEvent) => {
-      const { target } = event;
+    const trackFocus = (target: EventTarget | null) => {
       if (!(target instanceof Element)) {
         return;
       }
@@ -342,13 +348,29 @@ function DeckBody({
         }
       });
     };
+    // A sibling can hand focus to a newly mounted card during layout, before we listen.
+    const onFocusIn = (event: FocusEvent) => trackFocus(event.target);
+    if (root.current?.contains(document.activeElement) === true) {
+      trackFocus(document.activeElement);
+    }
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', onFocusOut);
     return () => {
       document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('focusout', onFocusOut);
+      // The last known card can take the entire deck with it. Its control's
+      // new home is mounted by the time this cleanup runs.
+      const held = owner.current;
+      const active = document.activeElement;
+      if (
+        held?.kind === 'card' &&
+        !held.element.isConnected &&
+        (active === null || active === document.body)
+      ) {
+        landing?.(held.element)?.focus();
+      }
     };
-  }, [root]);
+  }, [landing, root]);
 
   const focusIn = (key: string, part: 'button' | 'target') => {
     const card = deckCard(root.current, key);
@@ -357,8 +379,9 @@ function DeckBody({
   };
 
   // Focus whose element went (a card that left, a pager that unmounted, a
-  // page that hid) moves to the current card's target, or with no card left
-  // to the quiet line. A dialog's focus is resolved after it closes (`restoreFocus`).
+  // page that hid) moves to where the feature's `landing` shows that control
+  // now, else to the current card's target, or with no card left to the quiet
+  // line. A dialog's focus is resolved after it closes (`restoreFocus`).
   useLayoutEffect(() => {
     const held = owner.current;
     if (held === null || held.kind === 'dialog') {
@@ -371,7 +394,10 @@ function DeckBody({
     if (!gone) {
       return;
     }
-    if (current === null) {
+    const moved = held.kind === 'card' ? (landing?.(held.element) ?? null) : null;
+    if (moved !== null) {
+      moved.focus();
+    } else if (current === null) {
       quietLine.current?.focus();
     } else {
       focusIn(current, 'target');
