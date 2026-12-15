@@ -347,14 +347,8 @@ function RowText({
   } else if (row.setBack === true) {
     ink = 'text-ink-dim';
   }
-  return (
+  const head = (
     <>
-      {row.lead !== undefined && (
-        <>
-          {/* Centred on the name's first line, as the Day fold's dot column is. */}
-          <span className="flex w-4 shrink-0 justify-center self-start pt-2">{row.lead}</span>{' '}
-        </>
-      )}
       {(keyed || columns !== undefined) && (
         <>
           <span
@@ -363,7 +357,7 @@ function RowText({
             className={cn(
               'min-w-12 shrink-0 font-mono text-mono-id text-ink-dim',
               // On the name's first line, whose 22 line box sits 2 lower than the key's 20.
-              row.detail !== undefined && 'pt-0.5',
+              (row.detail !== undefined || row.lead !== undefined) && 'pt-0.5',
             )}
           >
             {row.key}
@@ -379,6 +373,20 @@ function RowText({
           <span data-slot="row-detail" className="text-meta leading-5 text-pretty text-ink-dim">
             {row.detail}
           </span>
+        </span>
+      )}
+    </>
+  );
+  return (
+    <>
+      {row.lead === undefined ? (
+        head
+      ) : (
+        // The lead shares the name's box, so its top is the name's text top
+        // however the row centres a one-line name or grows for a wrapped one;
+        // 6 below it, a 10 mark centres on the first 22 line (DESIGN.md, Lead mark).
+        <span data-slot="row-lead-head" className="flex min-w-0 flex-1 items-start gap-3">
+          <span className="flex w-4 shrink-0 justify-center pt-1.5">{row.lead}</span> {head}
         </span>
       )}
       {row.shows?.kind !== 'none' && ' '}
