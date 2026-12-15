@@ -1,0 +1,256 @@
+import { expect } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+
+import { boxOf, recordPath, shot } from './helpers';
+import { test } from './pwa-worker';
+
+/*
+ * The focus queue in the console's type and target rules (DESIGN.md, Type and
+ * Sizes; MMR-1012): a status word bright in sentence case with only its mark
+ * hued, names in sans, button labels at 14 / 20, and every phone tap target
+ * at least 44 × 44, while a long card keeps its actions in reach of the keyboard.
+ */
+
+test.use({ actionTimeout: 15_000 });
+
+const SHOTS = process.env.FOCUS_QUEUE_SHOTS;
+
+const LONG = Array.from(
+  { length: 30 },
+  (_, i) => `Paragraph ${String(i + 1)} of the context this decision turns on.`,
+).join('\n\n');
+const REASON = 'https://example.com/hold';
+
+/**
+ * Whether a press 21 past the middle of `link`'s box, above, below, left, and
+ * right, lands on the link: a 44 × 44 target centred on it.
+ */
+const hitsAround = (link: Locator) =>
+  link.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const hits = (px: number, py: number) => {
+      const target = el.ownerDocument.elementFromPoint(px, py);
+      return target !== null && el.contains(target);
+    };
+    return {
+      above: hits(x, y - 21),
+      below: hits(x, y + 21),
+      left: hits(x - 21, y),
+      right: hits(x + 21, y),
+    };
+  });
+
+/** A text's computed voice: size, weight, case, family, and ink. */
+const voiceOf = (text: Locator) =>
+  text.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return {
+      color: style.color,
+      family: style.fontFamily,
+      size: style.fontSize,
+      transform: style.textTransform,
+      weight: style.fontWeight,
+    };
+  });
+
+/** Whether `target` lies wholly inside the queue's scroller's visible box. */
+const inView = (page: Page, target: Locator) =>
+  target.evaluate((el) => {
+    const main = el.closest('main');
+    if (main === null) {
+      return false;
+    }
+    const box = el.getBoundingClientRect();
+    const view = main.getBoundingClientRect();
+    return box.top >= view.top && box.bottom <= view.bottom;
+  });
+
+const card = (page: Page, title: string) => page.getByRole('region', { exact: true, name: title });
+
+test('the focus queue reads in the console type and keeps 44 phone targets', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'FQT', name: 'Q', type: 'project' });
+  const initiative = await fixture.create({ parent: 'FQT', title: 'A', type: 'initiative' });
+  const blocked = await fixture.create({
+    description: LONG,
+    groomed: true,
+    parent: initiative.id,
+    title: 'Approve the long account review',
+    type: 'task',
+  });
+  const asked = await fixture.create({
+    description: LONG,
+    parent: initiative.id,
+    title: 'Name the long plugin',
+    type: 'task',
+  });
+  await fixture.blockOnYou(blocked.id, REASON);
+  await fixture.groom(asked.id, 'needs_answers', 'Which name?');
+  try {
+    for (const scheme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ height: 844, width: 390 });
+      await page.goto(`${fixture.origin}/?mode=focus`);
+      const shown = card(page, 'Approve the long account review');
+      await expect(shown).toBeVisible();
+      const title = shown.getByRole('heading', { name: 'Approve the long account review' });
+
+      await test.step(`${scheme}, 390: the status word is bright sentence case, its mark hued`, async () => {
+        const word = shown.getByText('Blocked', { exact: true });
+        const voice = await voiceOf(word);
+        expect(voice).toMatchObject({ size: '13px', transform: 'none', weight: '600' });
+        expect(voice.color).toBe((await voiceOf(title)).color);
+        await expect(shown.locator('[data-slot="state-mark"]').first()).toHaveAttribute(
+          'data-family',
+          'red',
+        );
+        await expect(page.locator('main .microlabel')).toHaveCount(0);
+      });
+
+      await test.step(`${scheme}, 390: the trail names in sans, each a 44 target`, async () => {
+        const path = shown.getByRole('navigation', { name: 'Path' });
+        await expect(path.getByRole('link')).toHaveCount(2);
+        for (const link of await path.getByRole('link').all()) {
+          const voice = await voiceOf(link);
+          await link.hover();
+          expect((await voiceOf(link)).color).toBe(voice.color);
+          expect(voice.family).not.toMatch(/mono/iu);
+          expect(voice.size).toBe('13px');
+          expect(await hitsAround(link)).toStrictEqual({
+            above: true,
+            below: true,
+            left: true,
+            right: true,
+          });
+        }
+      });
+
+      await test.step(`${scheme}, 390: Skip, Open task page, and Back are 44 tall`, async () => {
+        const actions = shown.getByRole('group', { name: `Actions for ${blocked.id}` });
+        for (const control of [
+          actions.getByRole('button', { name: 'Skip' }),
+          actions.getByRole('link', { name: 'Open task page' }),
+        ]) {
+          expect((await boxOf(control)).height).toBeGreaterThanOrEqual(44);
+          expect(await voiceOf(control)).toMatchObject({ size: '14px', weight: '600' });
+        }
+        const back = page.getByRole('link', { name: '← Back to the list' });
+        expect(await hitsAround(back)).toMatchObject({ above: true, below: true });
+      });
+
+      await test.step(`${scheme}, 390: a reason that is only a URL stays a 44 target`, async () => {
+        const reason = shown.getByRole('link', { name: REASON });
+        const box = await boxOf(reason);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.width).toBeGreaterThanOrEqual(44);
+      });
+
+      await test.step(`${scheme}, 390: Up next leads with the question's mark and word`, async () => {
+        const next = page.getByRole('region', { name: 'Up next' });
+        const word = next.getByText('Question', { exact: true });
+        expect((await voiceOf(word)).transform).toBe('none');
+        await expect(next.getByText(asked.id, { exact: true })).toBeVisible();
+      });
+      await shot(page, SHOTS, `focus-queue-390-${scheme}`);
+      await page.locator('main').evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      await shot(page, SHOTS, `focus-queue-390-${scheme}-end`);
+      await page.locator('main').evaluate((el) => {
+        el.scrollTop = 0;
+      });
+
+      await page.setViewportSize({ height: 900, width: 1280 });
+      await test.step(`${scheme}, 1280: buttons 36 tall with 14 labels; links keep their text boxes`, async () => {
+        const actions = shown.getByRole('group', { name: `Actions for ${blocked.id}` });
+        for (const control of [
+          actions.getByRole('button', { name: 'Skip' }),
+          actions.getByRole('link', { name: 'Open task page' }),
+        ]) {
+          expect((await boxOf(control)).height).toBe(36);
+          expect((await voiceOf(control)).size).toBe('14px');
+        }
+        const project = shown.getByRole('navigation', { name: 'Path' }).getByRole('link').first();
+        expect((await boxOf(project)).height).toBe(20);
+        expect((await hitsAround(project)).above).toBe(false);
+      });
+      await shot(page, SHOTS, `focus-queue-1280-${scheme}`);
+      await page.locator('main').evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      await shot(page, SHOTS, `focus-queue-1280-${scheme}-end`);
+      await page.locator('main').evaluate((el) => {
+        el.scrollTop = 0;
+      });
+    }
+  } finally {
+    await fixture.unblock(blocked.id);
+    await fixture.groom(asked.id, 'groomed');
+  }
+});
+
+test('the keyboard skips a long task and opens the next, its actions in reach', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'FQK', name: 'Focus queue keys', type: 'project' });
+  const initiative = await fixture.create({ parent: 'FQK', title: 'Plan', type: 'initiative' });
+  const first = await fixture.create({
+    description: LONG,
+    groomed: true,
+    parent: initiative.id,
+    title: 'Skip this long block',
+    type: 'task',
+  });
+  const second = await fixture.create({
+    description: LONG,
+    groomed: true,
+    parent: initiative.id,
+    title: 'Open this long block',
+    type: 'task',
+  });
+  await fixture.blockOnYou(first.id, 'Approve the first account');
+  await fixture.blockOnYou(second.id, 'Approve the second account');
+  try {
+    await page.setViewportSize({ height: 844, width: 390 });
+    await page.goto(`${fixture.origin}/?mode=focus`);
+    // The queue's order is the Engine's; the test follows whichever block leads.
+    const lead = page.getByRole('heading', { level: 2, name: /^(Skip|Open) this long block$/u });
+    await expect(lead).toBeVisible();
+    const leadTitle = (await lead.textContent()) ?? '';
+    const otherTitle =
+      leadTitle === 'Skip this long block' ? 'Open this long block' : 'Skip this long block';
+    const other = leadTitle === 'Skip this long block' ? second : first;
+    const shown = card(page, leadTitle);
+    const skip = shown.getByRole('button', { name: 'Skip' });
+    const open = shown.getByRole('link', { name: 'Open task page' });
+    await expect(skip).toBeFocused();
+
+    // Below thirty paragraphs, each action comes into view as focus reaches it.
+    await page.keyboard.press('Tab');
+    await expect(open).toBeFocused();
+    expect(await inView(page, open)).toBe(true);
+    await page.keyboard.press('Shift+Tab');
+    await expect(skip).toBeFocused();
+    expect(await inView(page, skip)).toBe(true);
+    await page.keyboard.press('Enter');
+
+    const next = card(page, otherTitle);
+    await expect(next).toBeVisible();
+    const nextSkip = next.getByRole('button', { name: 'Skip' });
+    await expect(nextSkip).toBeFocused();
+    await page.keyboard.press('Tab');
+    const nextOpen = next.getByRole('link', { name: 'Open task page' });
+    await expect(nextOpen).toBeFocused();
+    expect(await inView(page, nextOpen)).toBe(true);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(`${fixture.origin}${recordPath(other.id)}`);
+  } finally {
+    await fixture.unblock(first.id);
+    await fixture.unblock(second.id);
+  }
+});

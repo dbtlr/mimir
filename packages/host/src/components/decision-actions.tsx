@@ -2,7 +2,6 @@ import type { EngineDecision } from '@mimir/contract';
 import { useEffect, useRef, useState } from 'react';
 
 import { useConfirm, useOverturn } from '../api/delivery-mutations';
-import { PHONE_TOUCH_TARGET } from '../lib/touch-target';
 import { useDisarmWhenSettled } from '../lib/use-row-focus-handoff';
 import type { RowFocusHandoff } from '../lib/use-row-focus-handoff';
 import { Reason } from './patterns/reason';
@@ -97,9 +96,8 @@ export function DecisionActions({
           return (
             <ActionButton
               key={number}
-              size="sm"
+              size="header"
               variant="attentionOutline"
-              className={PHONE_TOUCH_TARGET}
               disabled={disabled}
               aria-label={`${taken ? 'Confirm' : 'Take'} option ${number} for ${decision.id}: ${option}`}
               onClick={(event) =>
@@ -112,9 +110,8 @@ export function DecisionActions({
         })}
         <ActionButton
           ref={opener}
-          size="sm"
+          size="header"
           variant="attentionOutline"
-          className={PHONE_TOUCH_TARGET}
           disabled={disabled}
           aria-label={`Note for ${decision.id}: ${decision.question}`}
           onClick={() => setOpen(true)}
