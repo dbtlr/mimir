@@ -565,7 +565,8 @@ body {
   .feed-inspector-slot {
     position: absolute;
     grid-area: 2 / 1;
-    top: 0;
+    /* A short window lifts the slot to the scroller's top (`overlayFit`, MMR-1015). */
+    top: calc(-1 * var(--inspector-lift, 0px));
     right: calc(-1 * var(--page-gutter));
     bottom: 0;
     z-index: 20;

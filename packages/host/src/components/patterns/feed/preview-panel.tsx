@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, ReactNode, RefObject } from 'react';
+import type { FocusEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
 
 import { cn } from '../../../lib/cn';
 import { ActionButton, actionButtonVariants } from '../../ui/action-button';
@@ -454,11 +454,60 @@ function PreviewContent({
 }
 
 /**
+ * What the inspector shows in place of its header when the header would crowd
+ * the body (ADR 0050, MMR-1015 refinement): a bar pinned above the scroller,
+ * and the rest of the header, which scrolls with the body under it.
+ */
+export type CrowdedHeader = {
+  /** The pinned bar's contents: the plain ID, Open task and Close. */
+  bar: ReactNode;
+  /** What scrolls above the body: the status, the title and where it sits. */
+  header: ReactNode;
+  /** The scrolling header's insets. */
+  className: string;
+};
+
+/**
+ * Keeps focus on a control that moves between the header and the crowded bar
+ * as they swap (MMR-1015). The swap remounts it in its other place, which
+ * drops focus to the page; the control in the new place with the same
+ * `data-bar-control` takes it back. Returns the focus handler for both places.
+ */
+function useFocusAcrossSwap(
+  bar: boolean,
+  scroller: RefObject<HTMLElement | null>,
+): (event: FocusEvent<HTMLElement>) => void {
+  const focused = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const was = focused.current;
+    const name = was?.dataset.barControl;
+    const active = document.activeElement;
+    if (was === null || was.isConnected || name === undefined) {
+      return;
+    }
+    if (active !== null && active !== document.body) {
+      return;
+    }
+    // The bar and the scroller share the panel; the control is in one or the other.
+    scroller.current?.parentElement
+      ?.querySelector<HTMLElement>(`[data-bar-control="${name}"]`)
+      ?.focus({ preventScroll: true });
+    // The swap is what remounts the control, so it runs after each one.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
+  }, [bar, scroller]);
+  return (event) => {
+    focused.current = event.target instanceof HTMLElement ? event.target : null;
+  };
+}
+
+/**
  * A preview's scroller, which holds its header and its body, and the footer
  * under them: the frame the drawer and the desktop inspector share (ADR 0050,
  * MMR-972 refinement). Pinned (`headerPins`), the scroller clips and only the
  * body scrolls under the header; unpinned, it scrolls itself, header and body
- * together. The scroll cue and the resting rules follow whichever one
+ * together. With `crowded`, unpinned keeps a bar pinned above the scroller
+ * instead (MMR-1015), so the record and its controls stay in view at both
+ * ends. The scroll cue and the resting rules follow whichever one
  * scrolls. The caller draws the header's contents and the footer; `compact`
  * sets the inspector's tighter body insets.
  */
@@ -469,6 +518,7 @@ export function PreviewFrame({
   renderFooter,
   compact = false,
   scrollerClassName,
+  crowded,
 }: {
   preview: Preview;
   header: ReactNode;
@@ -479,6 +529,8 @@ export function PreviewFrame({
   compact?: boolean;
   /** The scroller's own size rules, as the room it keeps beside a footer. */
   scrollerClassName?: string;
+  /** The pinned bar and scrolling header that replace the header when it would crowd the body. */
+  crowded?: CrowdedHeader;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -493,8 +545,24 @@ export function PreviewFrame({
     attach(scrolls.current);
   }, [attach, scrolls]);
 
+  const bar = !pinned && crowded !== undefined;
+  const rememberFocus = useFocusAcrossSwap(bar, scroller);
+
   return (
     <>
+      {bar && (
+        <div
+          data-slot="inspector-bar"
+          data-scrolled={scrolled ? '' : undefined}
+          onFocus={rememberFocus}
+          className={cn(
+            'relative z-10 flex shrink-0 items-center gap-2 border-b border-line bg-well-850 py-2 pr-2 pl-4',
+            SCROLLED_HEAD,
+          )}
+        >
+          {crowded.bar}
+        </div>
+      )}
       <div
         ref={scroller}
         data-slot="preview-scroller"
@@ -508,17 +576,18 @@ export function PreviewFrame({
         <div className={pinned ? 'flex min-h-0 flex-1 flex-col' : undefined}>
           <header
             ref={headerRef}
+            onFocus={rememberFocus}
             // Unpinned, the header scrolls away itself: it casts no shadow on the body.
             data-scrolled={pinned && scrolled ? '' : undefined}
             className={cn(
               'relative z-10 shrink-0 bg-well-850',
               SCROLLED_HEAD,
-              headerClassName,
+              bar ? crowded.className : headerClassName,
               // With no body, the footer's hairline is the only one under the header.
               blocks && 'border-b border-line',
             )}
           >
-            {header}
+            {bar ? crowded.header : header}
           </header>
           {blocks && (
             <PreviewBody bodyRef={body} pinned={pinned} overflows={overflows} compact={compact}>

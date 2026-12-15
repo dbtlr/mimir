@@ -423,10 +423,21 @@ test('larger browser text keeps every column, the whole toolbar and a usable ins
           expect(panelBox.left - openToolbar.right, at).toBeCloseTo(standard, 0);
         } else {
           expect(openToolbar.width, at).toBe(closedToolbar.width);
-          expect(panelBox.top, at).toBeGreaterThanOrEqual(openToolbar.bottom);
+        }
+        // Below the toolbar when the room there holds the panel's least view; otherwise from the
+        // visible scroller's top, over the toolbar's end (MMR-1015).
+        const lifted = panelBox.top < openToolbar.bottom && closedToolbar.width < 40 * standard;
+        if (lifted) {
+          const scrollerBox = await boxOf(page.getByTestId('record-scroll'));
+          expect(Math.abs(panelBox.top - scrollerBox.top), at).toBeLessThanOrEqual(1);
+          expect(Math.abs(panelBox.bottom - scrollerBox.bottom), at).toBeLessThanOrEqual(1);
+        }
+        for (const control of toolbarControls(page)) {
+          if (!lifted || (await boxOf(control)).right <= panelBox.left) {
+            expect(await shownWhole(control), `${at}: ${String(control)}`).toBe(true);
+          }
         }
         for (const control of [
-          ...toolbarControls(page),
           panel.getByRole('link', { name: /^Open task / }),
           panel.getByRole('button', { name: 'Close inspector' }),
         ]) {
@@ -1590,87 +1601,217 @@ test('the inspector footer keeps its two columns, spacing and edge at 1024, 1280
   await page.emulateMedia({ colorScheme: 'dark' });
 });
 
-test('200% text in a short window keeps Close, the content and every action reachable, by keyboard too', async ({
+/** The page scroller's scroll and every row's anchors: what opening, switching and closing the inspector must not move. */
+const listPlace = async (page: Page, list: Locator) => ({
+  anchors: await anchors(list),
+  scrollTop: await page.getByTestId('record-scroll').evaluate((el) => el.scrollTop),
+});
+
+/** The inspector's content under its pinned bar (the scroller, which holds the scrolling header and body): its scroll, and whether it reached its end. */
+const bodyScroll = (panel: Locator) =>
+  panel.locator('[data-slot="preview-scroller"]').evaluate((el) => ({
+    atEnd: el.scrollTop + el.clientHeight >= el.scrollHeight - 1,
+    overflows: el.scrollHeight > el.clientHeight + 1,
+    top: el.scrollTop,
+  }));
+
+test('200% text in a short window fits the inspector to the visible list, pins its task ID, Open task, Close and actions, and moves no row', async ({
   page,
   pwaFixture: fixture,
 }) => {
   const { long } = await seedReviews(fixture, 'ACZ');
-  await page.setViewportSize({ height: 768, width: 1024 });
+  const parent = await fixture.create({ parent: 'ACZ', title: 'Media', type: 'initiative' });
+  for (let n = 1; n <= 10; n += 1) {
+    const { id } = await fixture.create({
+      parent: parent.id,
+      title: `Running task ${String(n)}`,
+      type: 'task',
+    });
+    await fixture.move('start', id);
+  }
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Page.enable');
   await cdp.send('Page.setFontSizes', { fontSizes: { fixed: 26, standard: 32 } });
+  const actionNames = ['Stage', 'Mark done', 'Send back…', `More actions for ${long}`];
   try {
-    await page.goto(`${fixture.origin}/p/ACZ/tasks`);
-    await expect(page.locator('html')).toHaveCSS('font-size', '32px');
-    const list = page.getByRole('region', { name: 'Tasks' });
-    await list.getByRole('link', { exact: true, name: `Open ${long}` }).click();
-    const panel = list.getByRole('complementary', { name: /^Guard the upload session/ });
-    await expect(panel).toBeVisible();
-    if (SHOTS !== undefined) {
-      await page.screenshot({ path: join(SHOTS, 'actions-inspector-1024x768-text-200.png') });
-    }
-    // Close shows, or scrolls into view within the panel.
-    const close = panel.getByRole('button', { name: 'Close inspector' });
-    await close.scrollIntoViewIfNeeded();
-    expect(await shownWhole(close)).toBe(true);
-    // However short the panel, its content keeps 6rem of reading room beside the footer.
-    const room = await panel
-      .locator('[data-slot="preview-scroller"]')
-      .evaluate((el) => el.getBoundingClientRect().height);
-    expect(room).toBeGreaterThanOrEqual(6 * 32 - 0.5);
-    // Scrolling the page lets the sticky panel grow, and the note's end can then be read above the actions.
-    await page.getByTestId('record-scroll').evaluate((el) => {
-      el.scrollTop = el.scrollHeight;
-    });
-    await expect.poll(async () => (await boxOf(panel)).height).toBeGreaterThan(400);
-    const end = await panel.evaluate((el) => {
-      const scrollers = [el, ...el.querySelectorAll<HTMLElement>('*')].filter(
-        (box) =>
-          ['auto', 'scroll'].includes(getComputedStyle(box).overflowY) &&
-          box.scrollHeight > box.clientHeight,
-      );
-      for (const box of scrollers) {
-        box.scrollTop = box.scrollHeight;
-      }
-      const body = el.querySelector('[data-slot="preview-body"]') as HTMLElement;
-      const actions = el.querySelector('[data-slot="inspector-actions"]') as HTMLElement;
-      return {
-        actionsTop: actions.getBoundingClientRect().top,
-        bodyBottom: body.getBoundingClientRect().bottom,
-        scrolled: scrollers.length,
+    for (const [width, theme] of [
+      [1024, 'dark'],
+      [800, 'light'],
+    ] as const) {
+      const at = `at ${String(width)} × 768, ${theme}`;
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ height: 768, width });
+      await page.goto(`${fixture.origin}/p/ACZ/tasks?show=in-flight`);
+      await expect(page.locator('html'), at).toHaveCSS('font-size', '32px');
+      const list = page.getByRole('region', { name: 'Tasks' });
+      const scroller = page.getByTestId('record-scroll');
+      const id = list.getByRole('link', { exact: true, name: `Open ${long}` });
+      await expect(id, at).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      // The row low in the window, the list scrolled part-way, as MMR-s246 found it.
+      await id.scrollIntoViewIfNeeded();
+      expect(await scroller.evaluate((el) => el.scrollTop), at).toBeGreaterThan(0);
+      const before = await listPlace(page, list);
+
+      await id.click();
+      const panel = list.getByRole('complementary', { name: /^Guard the upload session/ });
+      await expect(panel, at).toBeVisible();
+      await expect(panel.getByText(/^A long paragraph/), at).toBeVisible();
+      expect(await listPlace(page, list), `${at}: open`).toStrictEqual(before);
+
+      // The panel fills the visible scroller, from its top to its bottom, and never scrolls as a whole.
+      const [panelBox, scrollerBox] = [await boxOf(panel), await boxOf(scroller)];
+      expect(Math.abs(panelBox.top - scrollerBox.top), at).toBeLessThanOrEqual(1);
+      expect(Math.abs(panelBox.bottom - scrollerBox.bottom), at).toBeLessThanOrEqual(1);
+      expect(await panel.evaluate((el) => el.scrollHeight <= el.clientHeight + 1), at).toBe(true);
+
+      // The bar holds the plain task ID, Open task and Close; the status word scrolls with the title.
+      const bar = panel.locator('[data-slot="inspector-bar"]');
+      await expect(bar, at).toHaveText(new RegExp(`^${long}\\s*Open task$`));
+      await expect(bar.getByText('Under review'), at).toHaveCount(0);
+      await expect(
+        panel.locator('[data-slot="preview-scroller"]').getByText('Under review'),
+        at,
+      ).toBeVisible();
+      // 52 at the default size, with its hairline under it.
+      expect(Math.round((await boxOf(bar)).height), at).toBe(52 * 2 + 1);
+      const open = panel.getByRole('link', { name: `Open task ${long}` });
+      const close = panel.getByRole('button', { name: 'Close inspector' });
+      const pinned = [bar.getByText(long, { exact: true }), open, close];
+      const reachable = async (when: string) => {
+        for (const control of pinned) {
+          expect(await shownWhole(control), `${at}, ${when}: ${String(control)}`).toBe(true);
+        }
+        for (const name of actionNames) {
+          expect(
+            await shownWhole(panel.getByRole('button', { name })),
+            `${at}, ${when}: ${name}`,
+          ).toBe(true);
+        }
       };
-    });
-    expect(end.scrolled).toBeGreaterThan(0);
-    expect(end.bodyBottom).toBeLessThanOrEqual(end.actionsTop + 0.5);
-    for (const name of ['Stage', 'Mark done', 'Send back…', `More actions for ${long}`]) {
-      expect(await shownWhole(panel.getByRole('button', { name })), name).toBe(true);
-    }
-    await page.getByTestId('record-scroll').evaluate((el) => {
-      el.scrollTop = 0;
-    });
-    // Tab from Close reaches each action whole, in reading order, then leaves the panel.
-    await close.focus();
-    const reached: string[] = [];
-    for (let n = 0; n < 12 && reached.length < 4; n += 1) {
-      await page.keyboard.press('Tab');
-      const focused = page.locator(':focus');
-      const name = await focused.evaluate((el) =>
-        el.closest('[data-slot="inspector-actions"]') === null
-          ? null
-          : (el.getAttribute('aria-label') ?? el.textContent),
-      );
-      if (name !== null) {
-        expect(await shownWhole(focused), name).toBe(true);
-        reached.push(name);
+      await reachable('on open');
+      if (SHOTS !== undefined) {
+        await page.screenshot({ path: join(SHOTS, `short-${String(width)}-${theme}-open.png`) });
       }
+
+      // The wheel scrolls the body alone to its end, the list staying where it was.
+      expect((await bodyScroll(panel)).overflows, at).toBe(true);
+      const body = panel.locator('[data-slot="preview-body"]');
+      await body.hover();
+      for (let n = 0; n < 40 && !(await bodyScroll(panel)).atEnd; n += 1) {
+        await page.mouse.wheel(0, 400);
+      }
+      await expect.poll(async () => (await bodyScroll(panel)).atEnd, at).toBe(true);
+      await expect(bar, at).toHaveAttribute('data-scrolled', '');
+      await expect(panel.locator('[data-slot="inspector-actions"]'), at).not.toHaveAttribute(
+        'data-continues',
+      );
+      await reachable('at the end');
+      expect(await listPlace(page, list), `${at}: wheel`).toStrictEqual(before);
+      if (SHOTS !== undefined) {
+        await page.screenshot({ path: join(SHOTS, `short-${String(width)}-${theme}-end.png`) });
+      }
+
+      // By keyboard: Open task, Close, the Details region, then each action, then out.
+      await open.focus();
+      await page.keyboard.press('Tab');
+      await expect(close, at).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(body, at).toBeFocused();
+      await page.keyboard.press('Home');
+      await expect.poll(async () => (await bodyScroll(panel)).top, at).toBe(0);
+      await expect(panel.locator('[data-slot="inspector-actions"]'), at).toHaveAttribute(
+        'data-continues',
+        '',
+      );
+      await reachable('back at the top');
+      await page.keyboard.press('End');
+      await expect.poll(async () => (await bodyScroll(panel)).atEnd, at).toBe(true);
+      const reached: string[] = [];
+      for (let n = 0; n < 4; n += 1) {
+        await page.keyboard.press('Tab');
+        const focused = page.locator(':focus');
+        reached.push(
+          await focused.evaluate((el) => el.getAttribute('aria-label') ?? el.textContent ?? ''),
+        );
+        expect(await shownWhole(focused), `${at}: ${reached.at(-1) ?? ''}`).toBe(true);
+      }
+      expect(reached, at).toStrictEqual(actionNames);
+      await page.keyboard.press('Tab');
+      expect(await panel.evaluate((el) => el.contains(document.activeElement)), at).toBe(false);
+      expect(await listPlace(page, list), `${at}: keyboard`).toStrictEqual(before);
+
+      // Switching rows keeps the list in place. At 1024 the panel covers the whole list, so ↑
+      // from the inspected row switches it, as at 800 a press on another row's ID does.
+      const keys = await rowKeys(list);
+      const above = keys[keys.indexOf(long) - 1] ?? '';
+      const aboveTitle = (await rowTitle(list, above).textContent()) ?? '';
+      if (width === 1024) {
+        await rowTitle(list, long).focus();
+        await page.keyboard.press('ArrowUp');
+      } else {
+        await list.getByRole('link', { exact: true, name: `Open ${above}` }).click();
+      }
+      const switched = list.getByRole('complementary', { name: aboveTitle });
+      await expect(switched, at).toBeVisible();
+      // A task whose header leaves the body room keeps the full header; either way its ID shows.
+      await expect(switched.getByText(above, { exact: true }), at).toBeVisible();
+      expect(await listPlace(page, list), `${at}: switch`).toStrictEqual(before);
+
+      for (const control of [
+        switched.getByRole('link', { name: `Open task ${above}` }),
+        switched.getByRole('button', { name: 'Close inspector' }),
+      ]) {
+        expect(await shownWhole(control), `${at}, switched: ${String(control)}`).toBe(true);
+      }
+      expect(await listPlace(page, list), `${at}: switch`).toStrictEqual(before);
+
+      // Back to the long task: a long ID wraps in the bar, and Open task and Close stay whole beside it.
+      await rowTitle(list, above).focus();
+      await page.keyboard.press('ArrowDown');
+      await expect(panel, at).toBeVisible();
+      const barId = panel.locator('[data-slot="inspector-id"]');
+      await barId.evaluate((el) => {
+        el.textContent = 'ACZW-1234567890123456789012';
+      });
+      expect(await barId.evaluate((el) => el.scrollWidth <= el.clientWidth), at).toBe(true);
+      for (const control of [open, close]) {
+        expect(await shownWhole(control), `${at}, long ID: ${String(control)}`).toBe(true);
+      }
+      expect(await sideways(page), at).toBe(0);
+
+      // Escape closes it, focus back on the row, and nothing in the list moved.
+      await close.focus();
+      await page.keyboard.press('Escape');
+      await expect(panel, at).toHaveCount(0);
+      await expect(rowTitle(list, long), at).toBeFocused();
+      expect(await listPlace(page, list), `${at}: close`).toStrictEqual(before);
     }
-    expect(reached).toStrictEqual(['Stage', 'Mark done', 'Send back…', `More actions for ${long}`]);
-    await page.keyboard.press('Tab');
-    expect(await panel.evaluate((el) => el.contains(document.activeElement))).toBe(false);
-    expect(await sideways(page)).toBe(0);
   } finally {
     await cdp.send('Page.setFontSizes', { fontSizes: { fixed: 13, standard: 16 } });
+    await page.emulateMedia({ colorScheme: 'dark' });
   }
+});
+
+test('a window with room keeps the inspector’s full header level with the toolbar at 200% text and at the default size', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const { long } = await seedReviews(fixture, 'ACY');
+  await page.setViewportSize({ height: 1400, width: 1024 });
+  await page.goto(`${fixture.origin}/p/ACY/tasks?show=in-flight`);
+  const list = page.getByRole('region', { name: 'Tasks' });
+  await list.getByRole('link', { exact: true, name: `Open ${long}` }).click();
+  const panel = list.getByRole('complementary', { name: /^Guard the upload session/ });
+  await expect(panel).toBeVisible();
+  // The ordinary header: the status line with the ID beside Open task and Close, no bar.
+  await expect(panel.locator('[data-slot="inspector-bar"]')).toHaveCount(0);
+  const header = panel.locator('header');
+  await expect(header.getByText('Under review')).toBeVisible();
+  await expect(header.getByText(long, { exact: true })).toBeVisible();
+  expect((await boxOf(panel)).top).toBe(
+    (await boxOf(list.locator('[data-slot="list-toolbar"]'))).top,
+  );
 });
 
 test('the record header offers Stage, Mark done, Send back… and More on every tab, centred on the title’s first line', async ({
