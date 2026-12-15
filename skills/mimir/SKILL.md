@@ -23,8 +23,8 @@ before the first call. Codex lists them under the `mimir` server. When no tools
 are listed, because no server is configured or it has disconnected, drive the
 board with the CLI: both reach the same board with the same verbs.
 
-The examples in this skill are written as CLI commands, and each one is one
-tool call. A tool is named for its command path joined with `_` (`create_task`,
+The examples in this skill are written as CLI commands, and each board command
+in them maps to one tool call. A tool is named for its command path joined with `_` (`create_task`,
 `scratch_checkpoint`), and its inputs are the command's arguments and options
 by their declared names (`id`, `worker-session`, `at-or-before`), so
 `mimir start KEY-4 --harness claude` is the `start` tool with `id` and
@@ -52,7 +52,7 @@ The machine-local commands have no tool and always run through the CLI:
 2. `mimir bind` prints the project this clone is bound to, which is the default
    scope. A clone with no binding binds itself when its `origin` matches exactly
    one project's remote. A non-zero exit means this clone is unbound: the
-   project may already exist (`mimir projects` lists them, and `mimir bind
+   project may already exist (the `projects` tool lists them, and `mimir bind
    KEY` binds one), or the repo may be untracked. Setting up tracking is the
    user's call (`references/setup.md`).
 3. `overview` shows a bound project's rollup, direction, in-flight work, active

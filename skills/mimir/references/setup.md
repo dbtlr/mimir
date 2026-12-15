@@ -56,7 +56,7 @@ install has no local store. `[store]` and `[host]` exclude each other. The
 
 A clone binds itself when its `origin` matches the remote a project records. If
 `mimir bind` still reports it unbound but the project exists in the store
-(`mimir projects` lists its key):
+(the `projects` tool, or `mimir projects`, lists its key):
 
 ```sh
 mimir bind KEY        # validates KEY exists, writes git config mimir.project
@@ -73,8 +73,9 @@ needs its own `mimir bind KEY`.
 stop-and-ask in this skill — even when the user already named one.**
 
 1. Propose a 2–4 uppercase-letter key derived from the project name (`mimir` → `MMR`),
-   with one or two alternates. Check them against `mimir projects --status all`,
-   which lists every key already taken, archived ones included. Ask the user to
+   with one or two alternates. Check them against the `projects` tool with `status`
+   `all` (`mimir projects --status all`), which lists every key already taken,
+   archived ones included. Ask the user to
    confirm. The CLI enforces this gate: without `-y`/`--yes`, `create project`
    refuses non-interactively (exit 2) — passing `--yes` is the record that
    confirmation happened.

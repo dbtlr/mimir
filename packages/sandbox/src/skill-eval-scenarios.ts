@@ -172,8 +172,10 @@ export const UNIVERSAL_CHECKS: readonly Check[] = [
 
 /**
  * Checks a run with the MCP server registered also carries: the skill says to
- * drive the board through the tools, so a shell call is allowed only for a
- * machine-local command (`bind`, `doctor`, `store`, ...) or a help lookup.
+ * drive the board through the tools, and this check allows a shell call only
+ * for a machine-local command (`bind`, `doctor`, `store`, ...) or a help
+ * lookup. The skill's one other CLI job, filing a linked batch, is not exempt
+ * yet: no scenario files one (MMR-s293).
  */
 export const MCP_LANE_CHECKS: readonly Check[] = [
   {
