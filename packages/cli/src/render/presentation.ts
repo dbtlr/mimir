@@ -101,9 +101,9 @@ export function countLine(n: number, unit: string): string {
 }
 
 /**
- * `text` on one line, for a cell in a table row: runs of whitespace, newlines
- * and tabs among them, collapse to one space, so a title can never start a
- * stray row. `records` keeps a value's own lines.
+ * `text` on one line, for a compact row. Runs of whitespace, including
+ * newlines and tabs, collapse to one space. The styled view escapes stored
+ * Unicode line and paragraph separators before the renderer lays out rows.
  */
 export function oneLine(text: string): string {
   return text.replaceAll(/\s+/gu, ' ').trim();

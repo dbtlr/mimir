@@ -1,25 +1,25 @@
 /**
- * The one escape for stored text in the styled views (MMR-950). Stored text
- * is written by agents and treated as hostile: a control character in it
- * prints as visible text, so it can never move the cursor, clear the screen,
- * recolor, or ring the operator's terminal. Newline and tab are layout and stay.
+ * Stored terminal controls, Unicode directional controls, and Unicode line
+ * and paragraph separators print visibly in styled views. Newline and tab
+ * remain available for prose layout.
  *
  * The visible form is a backslash escape: `\xHH` for a C0 control and DEL
- * (`\x1b`, `\x07`, `\x7f`), and `\uHHHH` for a C1 control (`\u009b`), in
- * lowercase hex. So that stored text which spells such an escape cannot pass
- * for an escaped control, a backslash doubles when the run of backslashes it
- * starts ends in an escaped control or in text that spells one (`x00` to
- * `x1f`, `x7f`, or `u0080` to `u009f`, any case) (MMR-q19). Every other
+ * (`\x1b`, `\x07`, `\x7f`), and `\uHHHH` for the rest (such as `\u009b` or
+ * `\u202e`), in lowercase hex. A run of backslashes doubles before an
+ * escaped character or text spelling its escape (with hex digits in either
+ * case). This includes the literal spellings `\x09` and `\x0a`, even though
+ * tab and newline keep their layout. The number of backslashes distinguishes
+ * literal escape spellings (even) from characters rendered as escapes (odd). Every other
  * backslash, as in `\s+`, `\\d`, `"\u00e9"`, or `C:\Users\xavier`, prints as
  * written. The escape is one-to-one, so two different texts never print the
  * same.
  */
 
-/** A C0 control but tab and newline, DEL, or a C1 control. */
-const CONTROL = String.raw`[\u0000-\u0008\u000B-\u001F\u007F-\u009F]`;
+/** Terminal controls except tab and newline, plus directional controls and Unicode separators. */
+const CONTROL = String.raw`[\u0000-\u0008\u000B-\u001F\u007F-\u009F\p{Bidi_Control}\p{Zl}\p{Zp}]`;
 
 /** Text after a backslash run that reads as an escape: a control, or the spelling of an escaped one. */
-const ESCAPE_TAIL = String.raw`x(?:[01][0-9a-fA-F]|7[fF])|u00[89][0-9a-fA-F]|${CONTROL}`;
+const ESCAPE_TAIL = String.raw`x(?:[01][0-9a-fA-F]|7[fF])|u(?:00[89][0-9a-fA-F]|061[cC]|200[eEfF]|202[89a-eA-E]|206[6-9])|${CONTROL}`;
 
 /** A control to escape, or a backslash whose run would read as the start of an escape. */
 const ESCAPED = new RegExp(String.raw`\\(?=\\*(?:${ESCAPE_TAIL}))|${CONTROL}`, 'gu');
@@ -35,7 +35,7 @@ function escapeOne(character: string): string {
   return code < 0x80 ? String.raw`\x${hex(code, 2)}` : String.raw`\u${hex(code, 4)}`;
 }
 
-/** `text` with every control but newline and tab in its visible form. */
+/** `text` with terminal controls, directional controls, and Unicode separators in visible form. */
 export function visibleControls(text: string): string {
   return text.replaceAll(ESCAPED, escapeOne);
 }

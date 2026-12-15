@@ -140,6 +140,12 @@ mimir list -s AUR -f records --col tags,history
 | `jsonl` | One JSON object per line. A composite report occupies a single line. |
 
 The styled formats can change. Structured formats omit ANSI decoration.
+Styled views show stored Unicode directional controls and line and paragraph
+separators as visible escapes such as `\u202e`, `\u2028`, and `\u2029`.
+The escape preserves ordinary text in every script. Literal backslashes
+double where they would otherwise be read as part of a control escape.
+JSON and JSONL decode to the original values.
+
 For `list` and `next`, `returned < total` indicates a partial result.
 A task table shows the ID, status, priority, grooming, parent, and title.
 Grooming appears on `todo` rows only. Structured task results retain
