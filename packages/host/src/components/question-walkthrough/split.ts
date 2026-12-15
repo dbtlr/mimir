@@ -3,18 +3,24 @@
  * refinement: The steps). Each top-level item of a Markdown list, numbered or
  * bulleted and outside a block quote, is one step; a line that continues an
  * item, and a list nested under it, belong to it. The rest of the note is its
- * context. Pure, so the split is tested without rendering.
+ * context. As in Markdown, only a bullet or a list numbered from 1 interrupts a
+ * paragraph, and a tab after a marker widens to the next tab stop. Pure, so
+ * the split is tested without rendering.
  */
 
 /** A question note's steps, in order, and its context; null when it has none worth showing. */
 export type SplitQuestion = { steps: [string, ...string[]]; context: string | null };
 
-/** A list item's marker at the start of a line: up to three spaces, a bullet or a number, then a space or the line's end. */
+/** A list item's marker at the start of a tab-expanded line: up to three spaces, a bullet or a number, then spaces or the line's end. */
 const MARKER = /^( {0,3})([-*+]|\d{1,9}[.)])( +|$)/u;
+/** A line's leading whitespace, and a possible marker with the whitespace after it: the part whose tabs widen to tab stops. */
+const PREFIX = /^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?/u;
 /** A thematic break, which a bullet's characters can also spell. */
-const BREAK = /^ {0,3}([-*_])(?: *\1){2,} *$/u;
+const BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/u;
 /** An ATX heading. */
 const HEADING = /^ {0,3}#{1,6}(\s|$)/u;
+/** The `=` underline that turns the paragraph above it into a heading. BREAK handles three or more dashes. */
+const SETEXT_UNDERLINE = /^ {0,3}=+[ \t]*$/u;
 /** A fence that opens or closes a code block; a backtick fence's info string holds no backtick. */
 export const FENCE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/u;
 
@@ -27,10 +33,18 @@ export function closesFence(line: string, opener: string): boolean {
   return run !== undefined && run.startsWith(opener.charAt(0)) && run.length >= opener.length;
 }
 
-/** Leading tabs as four columns each, so a line's indent is a count of spaces. */
+/**
+ * A line with each tab in its indent, and in the gap after a list marker,
+ * widened to the next tab stop of four columns, so a line's indent and an
+ * item's text column are counts of spaces.
+ */
 function expandIndent(line: string): string {
-  const indent = /^[ \t]*/u.exec(line)?.[0] ?? '';
-  return indent.replaceAll('\t', '    ') + line.slice(indent.length);
+  const prefix = PREFIX.exec(line)?.[0] ?? '';
+  let expanded = '';
+  for (const char of prefix) {
+    expanded += char === '\t' ? ' '.repeat(4 - (expanded.length % 4)) : char;
+  }
+  return expanded + line.slice(prefix.length);
 }
 
 function indentOf(line: string): number {
@@ -39,8 +53,16 @@ function indentOf(line: string): number {
 
 const isBlank = (line: string) => line.trim() === '';
 
-/** The item a line opens: where its text starts, and that text; undefined when the line opens none. */
-function openedItem(line: string): { column: number; text: string } | undefined {
+/**
+ * The item a line opens: where its text starts, and that text; undefined when
+ * the line opens none. A line that would otherwise continue an open paragraph
+ * opens only a bullet or a list numbered from 1, and never an empty item.
+ */
+function openedItem(
+  raw: string,
+  interruptsParagraph = false,
+): { column: number; text: string } | undefined {
+  const line = expandIndent(raw);
   if (BREAK.test(line)) {
     return undefined;
   }
@@ -51,7 +73,28 @@ function openedItem(line: string): { column: number; text: string } | undefined 
   const [whole, indent = '', marker = '', gap = ''] = match;
   // Five or more spaces after the marker start indented code: the item's text is one space in.
   const column = indent.length + marker.length + (gap.length > 4 ? 1 : Math.max(gap.length, 1));
-  return { column, text: line.slice(Math.min(whole.length, column)) };
+  const text = line.slice(Math.min(whole.length, column));
+  const ordered = /^\d/u.test(marker);
+  if (interruptsParagraph && (isBlank(text) || (ordered && Number.parseInt(marker, 10) !== 1))) {
+    return undefined;
+  }
+  return { column, text };
+}
+
+/**
+ * Whether a context line leaves an ordinary paragraph open, which a later
+ * line may continue: text outside a code block, not a heading or the
+ * underline that makes one, a thematic break, a block quote, or indented code.
+ */
+function leavesParagraphOpen(line: string, paragraphOpen: boolean): boolean {
+  return !(
+    isBlank(line) ||
+    HEADING.test(line) ||
+    (paragraphOpen && SETEXT_UNDERLINE.test(line)) ||
+    BREAK.test(line) ||
+    line.trimStart().startsWith('>') ||
+    (!paragraphOpen && indentOf(line) >= 4)
+  );
 }
 
 /** Blank lines at either end dropped. */
@@ -76,7 +119,22 @@ function shownContext(lines: readonly string[]): string | null {
   return text;
 }
 
-type OpenItem = { column: number; lines: string[]; blanks: number };
+type OpenItem = { column: number; lines: string[]; blanks: number; fence: string | null };
+
+function startItem({ column, text }: { column: number; text: string }): OpenItem {
+  return { blanks: 0, column, fence: FENCE.exec(text)?.[1] ?? null, lines: [text] };
+}
+
+/** Strip the item's columns, preserving literal code tabs beyond that boundary. */
+function codeLine(raw: string, columns: number): string {
+  let at = 0;
+  let width = 0;
+  while (width < columns) {
+    width += raw[at] === '\t' ? 4 - (width % 4) : 1;
+    at += 1;
+  }
+  return ' '.repeat(width - columns) + raw.slice(at);
+}
 
 /**
  * Splits a question note into steps and context. A note with no list item is
@@ -88,6 +146,8 @@ export function splitQuestion(note: string): SplitQuestion {
   let item: OpenItem | null = null;
   // The run of the fence that opened the code block the line is in; null outside one.
   let fence: string | null = null;
+  // Whether the context's last line is in an ordinary paragraph, which only some items may interrupt.
+  let paragraphOpen = false;
 
   const close = () => {
     if (item !== null) {
@@ -116,14 +176,23 @@ export function splitQuestion(note: string): SplitQuestion {
         for (let blank = 0; blank < open.blanks; blank += 1) {
           open.lines.push('');
         }
-        open.lines.push(line.slice(open.column));
+        const rest = line.slice(open.column);
+        if (open.fence !== null) {
+          open.lines.push(codeLine(raw, open.column));
+          if (closesFence(rest, open.fence)) {
+            open.fence = null;
+          }
+        } else {
+          open.fence = FENCE.exec(rest)?.[1] ?? null;
+          open.lines.push(indent >= open.column + 4 ? codeLine(raw, open.column) : rest);
+        }
         open.blanks = 0;
         continue;
       }
       const next = openedItem(line);
       if (next !== undefined) {
         close();
-        item = { blanks: 0, column: next.column, lines: [next.text] };
+        item = startItem(next);
         continue;
       }
       // A lazy line, straight after the item's text, continues it too, unless it opens another block.
@@ -139,16 +208,21 @@ export function splitQuestion(note: string): SplitQuestion {
       }
       close();
     }
+    // Whether the line is in a code block, or opens or closes one.
+    let code = fence !== null;
     if (fence === null) {
       fence = FENCE.exec(line)?.[1] ?? null;
+      code = fence !== null;
     } else if (closesFence(line, fence)) {
       fence = null;
     }
-    const opened = fence === null ? openedItem(line) : undefined;
+    const opened = code ? undefined : openedItem(line, paragraphOpen);
     if (opened === undefined) {
       context.push(raw);
+      paragraphOpen = !code && leavesParagraphOpen(line, paragraphOpen);
     } else {
-      item = { blanks: 0, column: opened.column, lines: [opened.text] };
+      item = startItem(opened);
+      paragraphOpen = false;
     }
   }
   close();
@@ -168,7 +242,7 @@ export function stepHeading(step: string): { heading: string; detail: string | n
   const lines = step.split('\n');
   const end = lines.findIndex(
     (line, index) =>
-      index > 0 && (isBlank(line) || openedItem(line) !== undefined || FENCE.test(line)),
+      index > 0 && (isBlank(line) || openedItem(line, true) !== undefined || FENCE.test(line)),
   );
   if (end === -1) {
     return { detail: null, heading: step };
