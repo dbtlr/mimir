@@ -110,3 +110,25 @@ export function onColumn<T>(records: readonly T[]): { named: T[]; more: number }
   }
   return { more: records.length - ON_NAMED, named: records.slice(0, ON_NAMED) };
 }
+
+/** How many records an Artifact row's line names before "+N" (DESIGN.md, Day fold). */
+export const LINE_NAMED = 3;
+
+/** The line's records once no ID fits (MMR-1011): "On 5 records", "On 1 record". */
+export function recordsTotal(count: number): string {
+  return `On ${count.toLocaleString('en-US')} ${count === 1 ? 'record' : 'records'}`;
+}
+
+/**
+ * How many IDs an Artifact row's line names (MMR-1011): `widths` holds the
+ * records' width naming one ID, then two, and so on; the most that fit in
+ * `room`, or 0 when not even one does and the line gives the total instead.
+ */
+export function idsThatFit(widths: readonly number[], room: number): number {
+  for (let named = widths.length; named > 0; named -= 1) {
+    if ((widths[named - 1] ?? Number.POSITIVE_INFINITY) <= room) {
+      return named;
+    }
+  }
+  return 0;
+}
