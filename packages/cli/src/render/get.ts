@@ -80,7 +80,7 @@ export function tableOf(value: Readonly<GetValue>): string {
   }
   if (value.kind === 'node') {
     const one = { items: [value.node], returned: 1, startsAt: 0, total: 1 };
-    return renderTable(one, value.presentation, 'task', undefined, value.tableColumns);
+    return renderTable(one, value.presentation, value.node.type, undefined, value.tableColumns);
   }
   if (value.kind === 'artifact') {
     return renderArtifactTable(value.artifact, value.presentation);
