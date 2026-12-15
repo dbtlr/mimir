@@ -43,7 +43,7 @@ export function statusCommand(ports: Ports) {
       helpCommand({
         examples: [{ command: 'status MMR-3', note: 'the rollup of an initiative or phase' }],
       }),
-      mcpCommand({ annotations: readHints }),
+      mcpCommand({ annotations: readHints, view: 'records' }),
     ],
   })
     .argument('id', { description: 'KEY-seq or KEY.', required: true })

@@ -198,7 +198,8 @@ ID=$(mimir create task "…" --parent KEY-2 -f ids)           # compose with the
 ```
 
 Formats: `table`/`records` (human, never parse) · `ids`/`json`/`jsonl` (stable
-machine contract, no color). Piped output defaults to `ids`. Exit codes: 0 ok
+machine contract, no color). `overview`, `triage`, `doctor`, and `store` print `json` when piped;
+other commands print their terminal view. Exit codes: 0 ok
 (including empty sets), 1 operational (missing id, invariant), 2 bad invocation.
 Rank is never a field — **array order is the order**.
 

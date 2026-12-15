@@ -54,3 +54,29 @@ test('help never opens the store', async () => {
   expect(run.exitCode).toBe(0);
   expect(opened).toBe(false);
 });
+
+// Loom's piped view picks these commands' output by destination, and its
+// --format help names both defaults (MMR-826).
+test.each(['overview', 'triage', 'doctor', 'store export', 'store import'])(
+  '%s --help names records on a terminal and json otherwise',
+  async (command) => {
+    const run = await runArgv(board.app(), [...command.split(' '), '--help']);
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout.replaceAll(/\s+/g, ' ')).toContain(
+      'Select the output format, records on a terminal and json otherwise.',
+    );
+  },
+);
+
+test('overview prints records on a terminal, json in a pipe, and --format wins on either', async () => {
+  const terminal = await runArgv(board.app(), ['overview', '-s', 'MMR'], { tty: true });
+  const piped = await runArgv(board.app(), ['overview', '-s', 'MMR']);
+  const pipedRecords = await runArgv(board.app(), ['overview', '-s', 'MMR', '-f', 'records']);
+  const terminalJson = await runArgv(board.app(), ['overview', '-s', 'MMR', '-f', 'json'], {
+    tty: true,
+  });
+  expect(terminal.stdout.trimStart().startsWith('{')).toBe(false);
+  expect(pipedRecords.stdout.trimStart().startsWith('{')).toBe(false);
+  expect(() => JSON.parse(piped.stdout) as unknown).not.toThrow();
+  expect(() => JSON.parse(terminalJson.stdout) as unknown).not.toThrow();
+});

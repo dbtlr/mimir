@@ -23,10 +23,12 @@ afterAll(async () => {
   await board.close();
 });
 
-const pinnedOf = async (): Promise<unknown> => {
-  const got = await server.call('get', { id: 'MMR' });
-  return (got.structured as { pinned?: unknown }).pinned;
-};
+/** The project's switches as the Engine reads them, apart from what a tool answered. */
+const switchesOf = async (): Promise<{ briefed?: unknown; pinned?: unknown }> =>
+  board.engine.getNode({ id: 'MMR' });
+
+const pinnedOf = async (): Promise<unknown> => (await switchesOf()).pinned;
+const briefedOf = async (): Promise<unknown> => (await switchesOf()).briefed;
 
 test('update with pinned true pins a project and pinned false unpins it, as the old tool did', async () => {
   expect((await server.call('update', { id: 'MMR', pinned: true })).isError).toBe(false);
@@ -37,14 +39,12 @@ test('update with pinned true pins a project and pinned false unpins it, as the 
 });
 
 test('update with briefed true turns a project brief on and briefed false turns it off', async () => {
-  const brief = async (): Promise<unknown> =>
-    ((await server.call('get', { id: 'MMR' })).structured as { briefed?: unknown }).briefed;
-  expect(await brief()).toBe(false);
+  expect(await briefedOf()).toBe(false);
   expect((await server.call('update', { briefed: true, id: 'MMR' })).isError).toBe(false);
-  expect(await brief()).toBe(true);
+  expect(await briefedOf()).toBe(true);
   const off = await server.call('update', { briefed: false, id: 'MMR' });
   expect(off.isError, off.text).toBe(false);
-  expect(await brief()).toBe(false);
+  expect(await briefedOf()).toBe(false);
 });
 
 test.each([
@@ -56,10 +56,7 @@ test.each([
   await board.engine.updateProject({ briefed: true, id: 'MMR', pinned: true });
   const updated = await server.call('update', { [field]: value, id: 'MMR' });
   expect(updated.isError, updated.text).toBe(false);
-  const got = (await server.call('get', { id: 'MMR' })).structured as {
-    briefed?: unknown;
-    pinned?: unknown;
-  };
+  const got = await switchesOf();
   expect({ briefed: got.briefed, pinned: got.pinned }).toEqual({ briefed: true, pinned: true });
 });
 
@@ -69,7 +66,7 @@ test('update with briefed true alone keeps the pin, and pinned true alone keeps 
   expect(await pinnedOf()).toBe(true);
   await board.engine.updateProject({ briefed: true, id: 'MMR', pinned: false });
   expect((await server.call('update', { id: 'MMR', pinned: true })).isError).toBe(false);
-  const got = (await server.call('get', { id: 'MMR' })).structured as { briefed?: unknown };
+  const got = await switchesOf();
   expect(got.briefed).toBe(true);
 });
 
@@ -98,7 +95,8 @@ test('attach naming a file is refused and stores nothing', async () => {
   expect(refused.isError).toBe(true);
   expect(refused.text).toContain('file');
   const artifacts = await server.call('artifacts', { scope: 'MMR' });
-  expect(JSON.stringify(artifacts.structured)).not.toContain('hosts');
+  expect(artifacts.isError, artifacts.text).toBe(false);
+  expect(artifacts.text).not.toContain('hosts');
   expect(before.isError).toBe(false);
 });
 
@@ -123,7 +121,9 @@ test('scratch_checkpoint records a dash in MCP text', async () => {
   expect(written.isError, written.text).toBe(false);
   const read = await server.call('scratch_get', { id: pad.id });
   expect(read.isError, read.text).toBe(false);
-  expect(read.structured).toMatchObject({ journal: [{ content: '-', number: 1 }] });
+  expect((await board.engine.scratchGet({ id: pad.id })).journal).toMatchObject([
+    { content: '-', number: 1 },
+  ]);
 });
 
 const directionOf = async (id: string): Promise<string | undefined> =>

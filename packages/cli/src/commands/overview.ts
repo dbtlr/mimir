@@ -11,7 +11,6 @@ import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders } from '@mimir/contract';
 import type { OverviewReport } from '@mimir/contract';
 
-import { defaultFormat } from '../default-format';
 import { asciiOption, readHints, scopeOption } from '../options';
 import type { Ports } from '../ports';
 import { leadDirection } from '../render/direction-lead';
@@ -41,7 +40,6 @@ export function overviewCommand(ports: Ports) {
     description:
       'Orient in one project: direction, in flight, next, awaiting, recent sessions, and hygiene.',
     extensions: [
-      defaultFormat({ piped: 'json', terminal: 'records' }),
       helpCommand({
         examples: [
           { command: 'overview', note: 'orient in the bound project' },
@@ -49,13 +47,13 @@ export function overviewCommand(ports: Ports) {
           { command: 'overview -f json', note: 'the composite envelope for scripts' },
         ],
       }),
-      mcpCommand({ annotations: readHints }),
+      mcpCommand({ annotations: readHints, view: 'records' }),
     ],
   })
     .option('scope', scopeOption)
     .option('ascii', asciiOption)
     .result<OverviewValue>({ views })
-    .views({ json: views.json }, { default: 'json' })
+    .views({ records: views.records }, { default: 'records', piped: 'json' })
     .action(async ({ host, options, out }) => {
       const notify = (line: string): void => {
         void out.print(line);

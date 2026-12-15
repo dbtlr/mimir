@@ -133,7 +133,6 @@ import { treeCommand } from './commands/tree';
 import { triageCommand } from './commands/triage';
 import { updateCommand } from './commands/update';
 import { versionCommand } from './commands/version';
-import { defaultFormats } from './default-format';
 import { failures, MimirUsageError } from './failures';
 import { STREAM } from './machine';
 import type { Diagnosis, DocumentStream, Machine } from './machine';
@@ -795,7 +794,6 @@ export function createApp(source: CliSource) {
       plugins: [
         failures(source.argv),
         help(),
-        defaultFormats(),
         format({ short: 'f' }),
         nodeTableColumns(ports.grammar),
         // --no-input: a scripted run answers every question from its flags.

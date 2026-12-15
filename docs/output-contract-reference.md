@@ -55,6 +55,7 @@ when the command requires another type.
 
 Use `records` and `table` to read results. For scripts, request `-f ids`,
 `-f json`, or `-f jsonl` explicitly when the command supports it. Some
-reports change their default when piped. MCP uses named inputs and
-structured tool results. For the language of messages, see the
+reports change their default when piped. MCP uses named inputs, and each
+tool answers its command's piped view as text
+([ADR 0037](decisions/0037-the-cli-and-mcp-on-loom.md), MMR-1026 refinement). For the language of messages, see the
 [output voice guide](output-voice.md).

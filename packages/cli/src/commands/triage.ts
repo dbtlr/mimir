@@ -7,7 +7,6 @@ import { helpCommand } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders } from '@mimir/contract';
 
-import { defaultFormat } from '../default-format';
 import { MimirUsageError } from '../failures';
 import { asciiOption, scopeOption, writeHints } from '../options';
 import type { Ports } from '../ports';
@@ -31,8 +30,7 @@ export function triageCommand(ports: Ports) {
         ],
       }),
       // A pass without --dry-run writes annotations, so it is not read-only.
-      mcpCommand({ annotations: writeHints }),
-      defaultFormat({ piped: 'json', terminal: 'records' }),
+      mcpCommand({ annotations: writeHints, view: 'records' }),
     ],
   })
     .argument('board', { description: 'The project to reconcile. Defaults to the clone binding.' })
@@ -46,7 +44,7 @@ export function triageCommand(ports: Ports) {
     })
     .option('ascii', asciiOption)
     .result<TriageValue>({ views: triageViews })
-    .views({ records: triageViews.records }, { default: 'records' })
+    .views({ records: triageViews.records }, { default: 'records', piped: 'json' })
     .action(async ({ args, host, options, out }) => {
       const notify = (line: string): void => {
         void out.print(line);

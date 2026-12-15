@@ -7,7 +7,6 @@
  */
 import { Command, FatalError } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { defaultFormat } from '@mimir/cli/src/default-format';
 import { proseViews } from '@mimir/cli/src/render/machine';
 import { okLine, presentationOf } from '@mimir/cli/src/render/presentation';
 import type { Presentation } from '@mimir/cli/src/render/presentation';
@@ -134,7 +133,6 @@ export function briefCommand(ports: AdminPorts) {
       description:
         "Write one project's daily brief now, as a brief run of the host's agent runtime, and wait for it. The project's brief switch must be on. A run that fails, runs out of time, or returns a brief the host's checks refuse saves nothing, and exits 1 with the reason. Ctrl-C stops the run and waits while it closes on the tokens it used; a second Ctrl-C quits at once.",
       extensions: [
-        defaultFormat({ piped: 'json', terminal: 'records' }),
         helpCommand({
           examples: [{ command: 'brief run MMR', note: "write MMR's brief now" }],
         }),
@@ -142,7 +140,7 @@ export function briefCommand(ports: AdminPorts) {
     })
       .argument('project', { description: 'The project key.', required: true })
       .result<BriefRunValue>({ views })
-      .views({ records: views.records }, { default: 'records' })
+      .views({ records: views.records }, { default: 'records', piped: 'json' })
       .action(async ({ args, host, out, signal }) => {
         const project = args.project.toUpperCase();
         const start = await ports.briefRun(project);
