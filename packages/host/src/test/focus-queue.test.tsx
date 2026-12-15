@@ -12,6 +12,7 @@ import type { NeedsYouTask, ReviewReport } from '../api/view-queries';
 import { readMark } from '../lib/walkthrough-mark';
 import { consoleRoutes } from '../router';
 import { engineTree } from './engine-fixtures';
+import { decision, report as queueReport, stopped } from './needs-you-fixtures';
 import { engineTask } from './node-fixtures';
 import { serveNodes } from './node-fns';
 import { renderRoute, renderShell } from './router';
@@ -140,6 +141,10 @@ function reviewClient(cached?: ReviewReport) {
   return client;
 }
 
+/** The queue's place, "1 of 2", whose index is its own span. */
+const positionOf = (text: string) =>
+  screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === text);
+
 /** The focus card, named by the title of the one member the queue shows. */
 const cardFor = (row: NeedsYouTask) => screen.findByRole('region', { name: row.task.title });
 
@@ -156,7 +161,7 @@ describe('the focus queue at /?mode=focus (ADR 0013, MMR-476 refinement)', () =>
     expect(screen.getByRole('heading', { level: 1, name: 'Work through these' })).toBeDefined();
     expect(within(shown).getByRole('heading', { name: 'Pick the skip behavior' })).toBeDefined();
     expect(shown).toHaveTextContent('MMR-480');
-    expect(shown).toHaveTextContent('Needs answers');
+    expect(shown).toHaveTextContent('Question');
     expect(shown).toHaveTextContent('Skip, or drop it?');
     await waitFor(() => {
       expect(within(shown).getByText('needsYou').tagName).toBe('STRONG');
@@ -165,7 +170,7 @@ describe('the focus queue at /?mode=focus (ADR 0013, MMR-476 refinement)', () =>
     await waitFor(() => {
       expect(path).toHaveTextContent('Mimir›Review page');
     });
-    expect(screen.getByText('1 of 2')).toBeDefined();
+    expect(positionOf('1 of 2')).toBeDefined();
     const next = screen.getByRole('region', { name: 'Up next' });
     expect(next).toHaveTextContent('MMR-52');
     expect(next).toHaveTextContent('Screenshot a signed-in page');
@@ -233,7 +238,7 @@ describe('the focus queue at /?mode=focus (ADR 0013, MMR-476 refinement)', () =>
       expect(router.state.location.search).toEqual({ mode: 'focus' });
     });
     await expect(cardFor(question)).resolves.toBeDefined();
-    expect(screen.getByText('1 of 1')).toBeDefined();
+    expect(positionOf('1 of 1')).toBeDefined();
   });
 
   it('shows a block on you with what it waits on, a link to its task, and no action', async () => {
@@ -241,7 +246,7 @@ describe('the focus queue at /?mode=focus (ADR 0013, MMR-476 refinement)', () =>
     await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
 
     const shown = await cardFor(block);
-    expect(shown).toHaveTextContent('Blocked · yours');
+    expect(shown).toHaveTextContent('Blocked');
     expect(shown).toHaveTextContent('Needs an API token');
     const actions = within(shown).getByRole('group', { name: 'Actions for MMR-52' });
     expect(
@@ -283,7 +288,7 @@ describe('the focus queue at /?mode=focus (ADR 0013, MMR-476 refinement)', () =>
     await client.invalidateQueries({ queryKey: ['review'] });
 
     const shown = await cardFor(block);
-    expect(screen.getByText('2 of 2')).toBeDefined();
+    expect(positionOf('2 of 2')).toBeDefined();
     expect(screen.queryByRole('region', { name: 'Up next' })).toBeNull();
     fireEvent.click(within(shown).getByRole('button', { name: 'Skip' }));
     await screen.findByText('2 cards, 2 items in 1 project.');
@@ -338,7 +343,7 @@ describe('the focus queue at /?mode=focus (ADR 0013, MMR-476 refinement)', () =>
 
     await expect(cardFor(block)).resolves.toBeDefined();
     expect(screen.queryByRole('region', { name: loomQuestion.task.title })).toBeNull();
-    expect(screen.getByText('2 of 3')).toBeDefined();
+    expect(positionOf('2 of 3')).toBeDefined();
   });
 
   it('fixes its list from a fresh read, not a cached one', async () => {
@@ -400,5 +405,127 @@ describe('the focus queue’s return to the Needs you page (ADR 0013, MMR-723 re
 
     await screen.findByText('1 card, 1 item in 1 project.');
     expect(testRouter.history).toHaveLength(1);
+  });
+});
+
+describe('the focus queue’s type (DESIGN.md, Type; MMR-1012)', () => {
+  it('leads a block with the status badge: its mark, then the word in bright sentence case', async () => {
+    serve(needsYou(block, question));
+    await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
+
+    const shown = await cardFor(block);
+    const word = within(shown).getByText('Blocked', { exact: true });
+    expect(word).toHaveClass('text-meta', 'font-semibold', 'text-ink-bright');
+    expect(word.previousElementSibling?.getAttribute('data-slot')).toBe('state-mark');
+    expect(within(shown).getByText('MMR-52')).toHaveClass('font-mono');
+    // The uppercase microlabel is for column captions, never a status or a label.
+    expect(document.querySelector('main .microlabel')).toBeNull();
+  });
+
+  it('leads a question with the Needs you mark and Question', async () => {
+    serve(needsYou(question));
+    await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
+
+    const shown = await cardFor(question);
+    const word = within(shown).getByText('Question', { exact: true });
+    expect(word).toHaveClass('text-meta', 'font-semibold', 'text-ink-bright');
+    const mark = word.previousElementSibling;
+    expect(mark?.getAttribute('data-slot')).toBe('state-mark');
+    expect(mark?.getAttribute('data-family')).toBe('violet');
+    const label = within(shown).getByText('Latest question');
+    expect(label).toHaveClass('text-meta', 'font-semibold', 'text-ink-dim');
+  });
+
+  it('names the trail’s project and containers in sans, at the meta size', async () => {
+    serve(needsYou(block));
+    await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
+
+    const path = within(await cardFor(block)).getByRole('navigation', { name: 'Path' });
+    await waitFor(() => {
+      expect(within(path).getAllByRole('link')).toHaveLength(2);
+    });
+    for (const link of within(path).getAllByRole('link')) {
+      expect(link).not.toHaveClass('font-mono');
+      expect(link).toHaveClass('text-meta');
+    }
+  });
+
+  it('matches the question’s Answer link to the other queue actions', async () => {
+    serve(needsYou(question));
+    await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
+    const answer = within(await cardFor(question)).getByRole('link', { name: 'Answer…' });
+    expect(answer).toHaveClass('text-label', 'min-h-11', 'md:min-h-9');
+  });
+
+  it('gives decision actions the queue label size and uses sentence case for the state', async () => {
+    serve(queueReport([decision('MMR-q1', { delivery: 'MMR-d1', tasks: ['MMR-3'] })]));
+    await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
+    const answers = await screen.findByRole('group', { name: 'Answers for MMR-q1' });
+    for (const id of ['MMR-d1', 'MMR-3']) {
+      expect(screen.getByRole('link', { name: id })).toHaveClass(
+        'font-mono',
+        'max-md:min-w-11',
+        'max-md:min-h-11',
+      );
+    }
+    expect(screen.getByText('Product')).toBeVisible();
+    for (const button of within(answers).getAllByRole('button')) {
+      expect(button).toHaveClass('text-label', 'min-h-11', 'md:min-h-9');
+    }
+    expect(document.querySelector('main .microlabel')).toBeNull();
+  });
+
+  it('uses a marked, sentence-case status on a stopped delivery', async () => {
+    serve(queueReport([stopped('MMR-d1')]));
+    await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
+    const word = await screen.findByText('Stopped', { exact: true });
+    expect(screen.getByText('Running')).toBeVisible();
+    expect(word).toHaveClass('text-meta', 'font-semibold', 'text-ink-bright');
+    expect(word.previousElementSibling?.getAttribute('data-slot')).toBe('state-mark');
+  });
+
+  it('labels Skip and Open task page at the button label size', async () => {
+    serve(needsYou(block));
+    await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
+
+    const actions = within(await cardFor(block)).getByRole('group', { name: 'Actions for MMR-52' });
+    for (const control of [
+      within(actions).getByRole('button', { name: 'Skip' }),
+      within(actions).getByRole('link', { name: 'Open task page' }),
+    ]) {
+      expect(control).toHaveClass('text-label', 'min-h-11', 'md:min-h-9');
+      expect(control).not.toHaveClass('text-xs');
+    }
+    expect(within(await cardFor(block)).getByText('Waiting on')).toHaveClass(
+      'text-meta',
+      'font-semibold',
+    );
+  });
+
+  it('heads Up next in sentence case and names the next member by its status and ID', async () => {
+    serve(needsYou(question, block));
+    await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
+    await cardFor(question);
+
+    const next = screen.getByRole('region', { name: 'Up next' });
+    expect(within(next).getByRole('heading', { name: 'Up next' })).toHaveClass(
+      'text-meta',
+      'font-semibold',
+      'text-ink-dim',
+    );
+    expect(within(next).getByText('Blocked', { exact: true })).toHaveClass('text-ink-bright');
+    expect(within(next).getByText('MMR-52')).toHaveClass('font-mono');
+    expect(within(next).getByText('Screenshot a signed-in page')).not.toHaveClass('font-mono');
+  });
+
+  it('counts its place as the deck does: the index bright, in sans', async () => {
+    serve(needsYou(question, block));
+    await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
+    await cardFor(question);
+
+    const position = positionOf('1 of 2');
+    expect(position).not.toHaveClass('font-mono');
+    expect(position).toHaveClass('text-meta', 'text-ink-dim', 'tabular-nums');
+    expect(within(position).getByText('1')).toHaveClass('font-semibold', 'text-ink-bright');
   });
 });

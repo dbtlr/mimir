@@ -4,7 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { nodeQuery } from '../api/node-queries';
 import { treeQuery } from '../api/shell-queries';
-import { reviewQuery, needsYouId, needsYouTitle, needsYouLabel } from '../api/view-queries';
+import { reviewQuery, needsYouId, needsYouTitle } from '../api/view-queries';
 import type { NeedsYouMember, NeedsYouTask, ReviewReport } from '../api/view-queries';
 import { cn } from '../lib/cn';
 import { isPlainClick } from '../lib/plain-click';
@@ -16,8 +16,11 @@ import { linkBackAction, useBackToOpener, useOpenerMark } from '../lib/walkthrou
 import { Crumbs } from './crumbs';
 import { LinkifiedText } from './linkified-text';
 import { MarkdownBody } from './markdown-body';
+import { AttentionLead } from './needs-you-cards';
+import { FeedStatusLine } from './patterns/feed/status-line';
 import { RecordPending } from './patterns/record-pending';
 import { ActionButton, actionButtonVariants } from './ui/action-button';
+import { StatusBadge } from './ui/status-badge';
 import { NeedsYouRow, needsYouActions } from './work-rows';
 
 /*
@@ -55,11 +58,39 @@ function useReturnToList(): () => boolean {
   };
 }
 
-/** Why a task needs the operator, in the card's words. */
-const REASON: Record<NeedsYouTask['reason'], string> = {
-  blocked: 'Blocked · yours',
-  needs_answers: 'Needs answers',
-};
+/**
+ * What a member leads with, as its Needs you card does: a block its status
+ * badge, a question _Question_ after the Needs you mark, a decision _Decision_
+ * after it, a stopped delivery _Stopped_ after its violet bars. The word is
+ * bright and only the mark is hued (DESIGN.md, Type: Status word).
+ */
+function MemberLead({ row }: { row: NeedsYouMember }) {
+  switch (row.kind) {
+    case 'task': {
+      return row.reason === 'needs_answers' ? (
+        <AttentionLead word="Question" />
+      ) : (
+        <StatusBadge status={row.task.status} />
+      );
+    }
+    case 'decision': {
+      return <AttentionLead word="Decision" />;
+    }
+    case 'delivery': {
+      return <AttentionLead word="Stopped" />;
+    }
+    default: {
+      const unexpected: never = row;
+      return unexpected;
+    }
+  }
+}
+
+/** A block heading inside the queue: the Preview block heading's voice, never the uppercase microlabel. */
+const BLOCK_HEADING = 'text-meta font-semibold text-ink-dim';
+
+/** Skip and Open task page: button labels, 44 tall on a phone and 36 from md. */
+const QUEUE_BUTTON = { size: 'header', variant: 'outline' } as const;
 
 /** The card's actions settle the member itself, so there is no row to hand focus on from. */
 const NO_HANDOFF: RowFocusHandoff = { arm: () => {}, disarm: () => {} };
@@ -140,8 +171,9 @@ export function FocusQueue({ offline }: { offline: boolean }) {
           >
             ← Back to the list
           </Link>
-          <span className="ml-auto font-mono text-mono-id font-semibold text-ink-dim">
-            {position} of {fixed.length}
+          {/* The deck's position: the index bright, in tabular sans. */}
+          <span className="ml-auto text-meta text-ink-dim tabular-nums">
+            <span className="font-semibold text-ink-bright">{position}</span> of {fixed.length}
           </span>
           <span aria-hidden className="h-1 w-24 rounded-sm bg-well-800 md:w-36">
             <span
@@ -167,14 +199,13 @@ export function FocusQueue({ offline }: { offline: boolean }) {
         )}
         {next !== undefined && (
           <section aria-label="Up next" className="flex flex-col gap-1">
-            <h2 className="microlabel text-ink-dim">Up next</h2>
-            <p className="flex flex-wrap items-baseline gap-x-2 text-meta text-ink-dim">
-              <span className="font-mono text-accent-foreground">
-                {projectKeyOf(needsYouId(next))}
-              </span>
-              <span className="microlabel text-attention-foreground">{needsYouLabel(next)}</span>
-              <span className="font-mono">{needsYouId(next)}</span>
-              <span className="min-w-0 truncate">{needsYouTitle(next)}</span>
+            <h2 className={BLOCK_HEADING}>Up next</h2>
+            <p className="flex min-w-0 items-center gap-x-2 text-meta text-ink-dim">
+              <span className="shrink-0">
+                <MemberLead row={next} />
+              </span>{' '}
+              <span className="font-mono whitespace-nowrap">{needsYouId(next)}</span>{' '}
+              <span className="min-w-0 truncate text-ink">{needsYouTitle(next)}</span>
             </p>
           </section>
         )}
@@ -212,13 +243,7 @@ function RecordCard({
     >
       <NeedsYouRow row={row} actions={needsYouActions(row, offline, NO_HANDOFF)} />
       <div className="flex flex-wrap gap-2">
-        <ActionButton
-          ref={skipRef}
-          size="sm"
-          variant="outline"
-          className="max-md:min-h-11"
-          onClick={onSkip}
-        >
+        <ActionButton ref={skipRef} {...QUEUE_BUTTON} onClick={onSkip}>
           Skip
         </ActionButton>
       </div>
@@ -264,11 +289,7 @@ function FocusCard({
       aria-labelledby={titleId}
       className="flex flex-col gap-3 rounded-lg border border-line-bright border-l-3 border-l-attention bg-well-850 px-5 py-4 max-md:px-3.5"
     >
-      <p className="flex flex-wrap items-baseline gap-x-2 text-meta">
-        <span className="font-mono text-accent-foreground">{projectKey}</span>
-        <span className="microlabel text-attention-foreground">{REASON[row.reason]}</span>
-        <span className="font-mono text-ink-dim">{row.task.id}</span>
-      </p>
+      <FeedStatusLine lead={<MemberLead row={row} />} recordId={row.task.id} />
       <h2 id={titleId} className="text-dossier font-semibold text-ink-bright">
         {row.task.title}
       </h2>
@@ -297,16 +318,10 @@ function FocusCard({
         className="flex flex-wrap gap-2"
       >
         {needsYouActions(row, offline, NO_HANDOFF)}
-        <ActionButton size="sm" variant="outline" className="max-md:min-h-11" onClick={onSkip}>
+        <ActionButton {...QUEUE_BUTTON} onClick={onSkip}>
           Skip
         </ActionButton>
-        <Link
-          {...nodeLink(row.task.id)}
-          className={cn(
-            actionButtonVariants({ size: 'sm', variant: 'outline' }),
-            'max-md:min-h-11',
-          )}
-        >
+        <Link {...nodeLink(row.task.id)} className={actionButtonVariants(QUEUE_BUTTON)}>
           Open task page
         </Link>
       </div>
@@ -318,7 +333,7 @@ function FocusCard({
 function Context({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="rounded-sm border-l-2 border-attention bg-well-800 px-3 py-2 text-meta">
-      <span className="microlabel block text-ink-dim">{label}</span>
+      <span className={cn(BLOCK_HEADING, 'block')}>{label}</span>
       {children}
     </div>
   );

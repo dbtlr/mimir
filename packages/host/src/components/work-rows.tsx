@@ -3,17 +3,18 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
 import type { NeedsYouMember, NeedsYouTask } from '../api/view-queries';
-import { cn } from '../lib/cn';
 import { visibleGrooming } from '../lib/grooming';
 import type { Groomable } from '../lib/grooming';
 import { deliveryLink, nodeLink } from '../lib/record-url';
 import { RETURN_TARGET_ATTRIBUTE } from '../lib/return-target';
+import { capitalized } from '../lib/sentence-case';
 import { PHONE_TOUCH_TARGET } from '../lib/touch-target';
 import type { RowFocusHandoff } from '../lib/use-row-focus-handoff';
 import { markState, useOpenerPath } from '../lib/walkthrough-mark';
 import { BrowserRow } from './browser-list';
 import { DecisionActions } from './decision-actions';
 import { GroomingBadge } from './grooming-chip';
+import { AttentionLead } from './needs-you-cards';
 import { SizeBadge, StaleBadge } from './signal-badges';
 import { actionButtonVariants } from './ui/action-button';
 import { StatusMark } from './ui/state-mark';
@@ -28,6 +29,8 @@ import { StatusMark } from './ui/state-mark';
  * to the next row in its list (MMR-474). Offline disables the chips (ADR 0013
  * §5); Answer… is navigation and stays live.
  */
+
+const DECISION_LINK = `inline-flex items-center justify-center font-mono text-meta text-accent-foreground underline max-md:min-w-11 ${PHONE_TOUCH_TARGET}`;
 
 /** The attention violet belongs to the rows that need the operator (ADR 0019). */
 const ATTENTION_RULE = 'border-l-2 border-attention pl-2';
@@ -143,8 +146,8 @@ export function NeedsYouRow({
         title={d.title}
         beforeTitle={
           <>
-            <span className="microlabel text-attention-foreground">Stopped</span>
-            <span className="text-tag text-ink-dim">{d.lifecycle}</span>
+            <AttentionLead word="Stopped" />
+            <span className="text-tag text-ink-dim">{capitalized(d.lifecycle)}</span>
             {current && <span className="microlabel text-ink-dim">This page</span>}
           </>
         }
@@ -176,16 +179,18 @@ export function DecisionRow({
       tabIndex={-1}
       className={`${ATTENTION_RULE} flex flex-col gap-1.5 py-1.5 wrap-anywhere`}
     >
-      <span className="text-tag text-attention-foreground">
-        {decision.id} · {decision.class}
-      </span>
+      <div className="flex flex-wrap items-center gap-2 text-meta text-ink-dim">
+        <AttentionLead word="Decision" />
+        <span className="font-mono">{decision.id}</span>
+        {capitalized(decision.class)}
+      </div>
       <h3 className="text-title font-medium text-ink-bright">{decision.question}</h3>
       <ol className="list-inside list-decimal text-meta text-ink">
         {decision.options.map((option, index) => (
           <li key={option} className={index + 1 === decision.taken ? 'font-semibold' : undefined}>
             <span>{option}</span>
             {index + 1 === decision.taken && (
-              <span className="microlabel ml-2 text-attention-foreground">taken</span>
+              <span className="ml-2 text-meta font-semibold text-ink-bright">Taken</span>
             )}
           </li>
         ))}
@@ -193,19 +198,12 @@ export function DecisionRow({
       {actions}
       <div className="flex flex-wrap gap-2 text-tag">
         {decision.delivery !== null && decision.delivery !== currentDelivery && (
-          <Link
-            {...deliveryLink(decision.delivery)}
-            className={`text-accent-foreground underline ${PHONE_TOUCH_TARGET}`}
-          >
+          <Link {...deliveryLink(decision.delivery)} className={DECISION_LINK}>
             {decision.delivery}
           </Link>
         )}
         {decision.tasks.map((task) => (
-          <Link
-            key={task}
-            {...nodeLink(task)}
-            className={`text-accent-foreground underline ${PHONE_TOUCH_TARGET}`}
-          >
+          <Link key={task} {...nodeLink(task)} className={DECISION_LINK}>
             {task}
           </Link>
         ))}
@@ -226,10 +224,7 @@ function AnswerAction({ id }: { id: string }) {
       {...nodeLink(id)}
       search={{ mode: 'questions' }}
       state={state}
-      className={cn(
-        actionButtonVariants({ size: 'sm', variant: 'attentionOutline' }),
-        PHONE_TOUCH_TARGET,
-      )}
+      className={actionButtonVariants({ size: 'header', variant: 'attentionOutline' })}
       {...{ [RETURN_TARGET_ATTRIBUTE]: id }}
     >
       Answer…

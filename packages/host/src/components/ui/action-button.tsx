@@ -90,7 +90,7 @@ export const actionButtonVariants = cva(
       size: {
         default: 'rounded-lg px-3 py-1.5 text-label',
         form: 'h-11 rounded-lg px-5 text-label',
-        /** A record header's labelled actions (its main action, Send back…): 44 tall on a phone, 36 from md. */
+        /** Labelled record header and focus queue actions, 44 tall on a phone and 36 from md. */
         header: 'min-h-11 rounded-lg px-4 text-label md:min-h-9 md:px-3.5',
         /** The desktop inspector footer's actions (ADR 0050, MMR-974): 36 at least, labels wrap centred. */
         panel: 'min-h-9 min-w-0 rounded-lg px-3 py-2 text-center text-label whitespace-normal',
