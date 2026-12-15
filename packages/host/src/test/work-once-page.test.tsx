@@ -85,6 +85,13 @@ const answering = () => {
 const startable = (id: string, title: string) =>
   frontierRow({ grooming: 'groomed', id, parent: 'MMR-2', status: 'ready', title });
 
+/** MMR-640 answered and groomed: it can start while the run still grooms it. */
+const answered = () =>
+  engineWork({
+    frontier: { ...engineWork().frontier, runnable: [startable('MMR-640', TITLE)] },
+    now: [nowRow({ id: 'MMR-11', title: 'Wire the dialect' })],
+  });
+
 const quietClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 /** Serve the world and open `url`; the run grooms MMR-640 and can be stopped. */
@@ -227,6 +234,137 @@ describe('desktop Work shows each task once', () => {
     const needs = await region(panel, 'Needs you');
     await waitFor(() => {
       expect(within(needs).getByRole('button', { name: 'Stop run on MMR-640' })).toHaveFocus();
+    });
+  });
+
+  describe('when the question is answered elsewhere while focus is on the card’s Stop', () => {
+    const ROTATE = 'Rotate the signing key';
+    const rotate = () => ({
+      ...blocked('MMR-642'),
+      task: { ...blocked('MMR-642').task, title: ROTATE },
+    });
+
+    it('follows the run’s Stop back to Now', async () => {
+      const { review: reviewed, work } = answering();
+      const { client, panel, views } = await open('/p/MMR', { reviewed, work });
+      const needs = await region(panel, 'Needs you');
+      (await within(needs).findByRole('button', { name: 'Stop run on MMR-640' })).focus();
+
+      views.projects.MMR = answered();
+      views.review = report([]);
+      await client.invalidateQueries();
+
+      const now = await region(panel, 'Now');
+      await waitFor(() => {
+        expect(within(now).getByRole('button', { name: 'Stop run on MMR-640' })).toHaveFocus();
+      });
+    });
+
+    it('follows Stop when the last known card leaves before review succeeds', async () => {
+      const pending = open('/p/MMR', { work: answering().work });
+      vi.mocked(review).mockRejectedValue(new TypeError('fetch failed'));
+      const { client, panel, views } = await pending;
+      const needs = await region(panel, 'Needs you');
+      await within(needs).findByText('Couldn’t load task details.');
+      (await within(needs).findByRole('button', { name: 'Stop run on MMR-640' })).focus();
+
+      views.projects.MMR = answered();
+      await client.invalidateQueries();
+
+      const now = await region(panel, 'Now');
+      await expect(
+        within(now).findByRole('button', { name: 'Stop run on MMR-640' }),
+      ).resolves.toHaveFocus();
+    });
+
+    it('follows Stop back after the forward handoff mounted a new deck', async () => {
+      const pending = open('/p/MMR', { work: answered() });
+      vi.mocked(review).mockRejectedValueOnce(new TypeError('fetch failed'));
+      const { client, panel, views } = await pending;
+      await within(panel).findByText('Couldn’t load what needs you.');
+      const now = await region(panel, 'Now');
+      (await within(now).findByRole('button', { name: 'Stop run on MMR-640' })).focus();
+
+      const asked = answering();
+      views.projects.MMR = asked.work;
+      views.review = asked.review;
+      await client.invalidateQueries();
+      const needs = await region(panel, String.raw`Needs you\s+1`);
+      await expect(
+        within(needs).findByRole('button', { name: 'Stop run on MMR-640' }),
+      ).resolves.toHaveFocus();
+
+      views.projects.MMR = answered();
+      views.review = report([]);
+      await client.invalidateQueries();
+      await expect(
+        within(now).findByRole('button', { name: 'Stop run on MMR-640' }),
+      ).resolves.toHaveFocus();
+    });
+
+    it('follows it to Now past the cards that stay in Needs you', async () => {
+      const { row } = asking();
+      const { client, panel, views } = await open('/p/MMR', {
+        reviewed: report([row, rotate()]),
+        work: engineWork({
+          needsYou: [row, rotate()],
+          now: [nowRow({ id: 'MMR-11', title: 'Wire the dialect' })],
+        }),
+      });
+      const needs = await region(panel, 'Needs you');
+      (await within(needs).findByRole('button', { name: 'Stop run on MMR-640' })).focus();
+
+      views.projects.MMR = { ...answered(), needsYou: [rotate()] };
+      views.review = report([rotate()]);
+      await client.invalidateQueries();
+
+      const now = await region(panel, 'Now');
+      await waitFor(() => {
+        expect(within(now).getByRole('button', { name: 'Stop run on MMR-640' })).toHaveFocus();
+      });
+      expect(within(needs).getByRole('button', { name: ROTATE })).toBeVisible();
+    });
+
+    it('leaves focus on another card where it is', async () => {
+      const { row } = asking();
+      const { client, panel, views } = await open('/p/MMR', {
+        reviewed: report([row, rotate()]),
+        work: engineWork({
+          needsYou: [row, rotate()],
+          now: [nowRow({ id: 'MMR-11', title: 'Wire the dialect' })],
+        }),
+      });
+      const needs = await region(panel, 'Needs you');
+      const other = await within(needs).findByRole('button', { name: ROTATE });
+      other.focus();
+
+      views.projects.MMR = { ...answered(), needsYou: [rotate()] };
+      views.review = report([rotate()]);
+      await client.invalidateQueries();
+
+      const now = await region(panel, 'Now');
+      await within(now).findByRole('button', { name: 'Stop run on MMR-640' });
+      expect(other).toHaveFocus();
+    });
+
+    it('does not hand focus to another run’s Stop on the same task', async () => {
+      const { review: reviewed, work } = answering();
+      const { agent, client, panel, views } = await open('/p/MMR', { reviewed, work });
+      const needs = await region(panel, 'Needs you');
+      (await within(needs).findByRole('button', { name: 'Stop run on MMR-640' })).focus();
+
+      // The run ended as the question was answered, and a new run took up the task.
+      agent.activity = runningActivity({ cancellable: true, id: 'run-2' }, TITLE);
+      views.projects.MMR = answered();
+      views.review = report([]);
+      await client.invalidateQueries();
+
+      const now = await region(panel, 'Now');
+      const stop = await within(now).findByRole('button', { name: 'Stop run on MMR-640' });
+      await waitFor(() => {
+        expect(screen.getByText('Nothing here needs you.')).toHaveFocus();
+      });
+      expect(stop).not.toHaveFocus();
     });
   });
 
