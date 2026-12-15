@@ -21,7 +21,7 @@ import {
   statusCell,
   taskRows,
 } from './node';
-import { arrow, bold, countLine, dimmed } from './presentation';
+import { arrow, bold, countLine, dimmed, oneLine } from './presentation';
 import type { Presentation } from './presentation';
 
 /** A container's status suffix, ` (rollup over N direct children)`. */
@@ -57,7 +57,7 @@ export function renderStatus(status: StatusView, p: Presentation): string {
 export function renderTree(tree: TreeView, p: Presentation, depth = 0): string {
   const indent = '  '.repeat(depth);
   const statusGlyph = statusCell(tree.status, tree.status.length, p.plain);
-  const line = `${indent}${tree.id} · ${statusGlyph} · ${tree.title}`;
+  const line = `${indent}${tree.id} · ${statusGlyph} · ${oneLine(tree.title)}`;
   return [line, ...tree.children.map((child) => renderTree(child, p, depth + 1))].join('\n');
 }
 
@@ -74,7 +74,7 @@ function handleClause(task: NodeView): string {
   const parts = [where, task.branch, task.session, worker].filter(
     (part): part is string => part != null && part !== '',
   );
-  return parts.length === 0 ? '' : ` · ${parts.join(' · ')}`;
+  return parts.length === 0 ? '' : ` · ${oneLine(parts.join(' · '))}`;
 }
 
 /**
@@ -122,7 +122,7 @@ export function renderOverview(report: OverviewReport, p: Presentation): string 
       out.push(...projectNext.split('\n').map((line) => `  ${line}`));
     }
     for (const container of containers) {
-      out.push(`  ${bold(container.id, p.plain)} · ${container.title}`);
+      out.push(`  ${bold(container.id, p.plain)} · ${oneLine(container.title)}`);
       out.push(...container.next.split('\n').map((line) => `    ${line}`));
     }
     // The list caps at 5 though the count is true: name the remainder.
@@ -160,7 +160,7 @@ export function renderOverview(report: OverviewReport, p: Presentation): string 
     const links =
       scratchpad.linkedWork.length === 0 ? '' : ` · linked ${scratchpad.linkedWork.join(', ')}`;
     out.push(
-      `  ${state}${scratchpad.id} · ${scratchpad.project} · ${scratchpad.title} · ${String(scratchpad.openAgenda)} open Agenda · ${relativeTime(scratchpad.updatedAt, now)}${links}`,
+      `  ${state}${scratchpad.id} · ${scratchpad.project} · ${oneLine(scratchpad.title)} · ${String(scratchpad.openAgenda)} open Agenda · ${relativeTime(scratchpad.updatedAt, now)}${links}`,
     );
   }
 
@@ -181,7 +181,7 @@ export function renderOverview(report: OverviewReport, p: Presentation): string 
   // `shown`, not a bare count: this section is composed from bounded reads.
   out.push('', `recent sessions (${String(report.sessions.shown)} shown)`);
   for (const entry of report.sessions.entries) {
-    const parts = [entry.id ?? '(no session)', sessionWindow(entry.from, entry.to, p)];
+    const parts = [oneLine(entry.id ?? '(no session)'), sessionWindow(entry.from, entry.to, p)];
     if (entry.transitions > 0) {
       parts.push(countLine(entry.transitions, 'transition'));
     }
@@ -191,7 +191,7 @@ export function renderOverview(report: OverviewReport, p: Presentation): string 
     out.push(`  ${parts.join(' · ')}`);
     if (entry.artifact !== undefined) {
       const lede = entry.artifact.summary ?? entry.artifact.title;
-      out.push(dimmed(`    ${entry.artifact.id} · ${lede}`, p.plain));
+      out.push(dimmed(`    ${entry.artifact.id} · ${oneLine(lede)}`, p.plain));
     }
   }
 
@@ -211,15 +211,15 @@ export function renderOverview(report: OverviewReport, p: Presentation): string 
         return;
       }
       const cold = entry.stale ? ' · going cold' : '';
-      const reason = entry.task.holdReason == null ? '' : ` · ${entry.task.holdReason}`;
+      const reason = entry.task.holdReason == null ? '' : ` · ${oneLine(entry.task.holdReason)}`;
       hygiene.push(`  ${line}${reason}${cold}`);
     });
   };
   if (untriaged > 0) {
     hygiene.push(`${countLine(untriaged, 'untriaged seed')} — run 'mimir triage ${id}'`);
     for (const seed of listings.untriaged) {
-      const lede = seed.lede == null || seed.lede === '' ? '' : ` · ${seed.lede}`;
-      hygiene.push(`  ${seed.id}   ${seed.title}${lede}`);
+      const lede = oneLine(seed.lede ?? '');
+      hygiene.push(`  ${seed.id}   ${oneLine(seed.title)}${lede === '' ? '' : ` · ${lede}`}`);
     }
   }
   if (blocked > 0) {

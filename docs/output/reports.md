@@ -14,6 +14,9 @@ The report is one object. `in_flight` lists all active work. `next`,
 full count. Awaiting tasks include `awaiting_on`. Recent sessions are
 bounded and report only the number shown.
 
+The styled `tree` and `overview` views collapse whitespace in compact rows
+so each title fits on one line. Overview direction prose keeps its line breaks.
+
 `hygiene` counts untriaged Seeds, blocked tasks, and stale tasks, with
 short lists under `listings`. Parked Seeds have a count only.
 `direction` includes the project and up to five containers. Each entry
