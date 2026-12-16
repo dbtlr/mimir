@@ -160,4 +160,28 @@ describe('the Markdown budget scanner against the GFM parser', () => {
     const deep = [`>   ${quotes(OVER - 2)}x`, `>     ${quotes(OVER - 2)}x`, ...DEEP];
     expect(missed(prefixes, deep)).toEqual([]);
   });
+
+  // GFM closes an item that starts empty at its first line with content once a
+  // blank line has come between, however far that line is indented, so a fence
+  // the item would have held is indented code the parser never opens (MMR-1065).
+  it('refuses nesting after an item that started empty and was closed by a blank line', () => {
+    const prefixes = ['-', '1.', '*', '> -', '> 1.'].flatMap((empty) => {
+      const inQuote = empty.startsWith('>');
+      const blank = inQuote ? '>' : '';
+      const pad = inQuote ? '> ' : '';
+      return [
+        [empty, blank, `${pad}    \`\`\``],
+        [empty, blank, blank, `${pad}     \`\`\``],
+        [empty, blank, `${pad}    ~~~`],
+      ];
+    });
+    const deep = [
+      ...DEEP,
+      `  ${quotes(OVER)}x`,
+      `   ${quotes(OVER)}x`,
+      `>   ${quotes(OVER - 1)}x`,
+      `>    ${quotes(OVER - 1)}x`,
+    ];
+    expect(missed(prefixes, deep)).toEqual([]);
+  });
 });
