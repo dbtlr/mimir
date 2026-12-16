@@ -4155,7 +4155,9 @@ With two or more questions, the reply bar of a question step:
   - **Still needs answers**: "The questions still open become the task's
     next question." It opens a "Questions still open" box. While it is
     empty, it fills with the questions left open as a numbered list as soon
-    as it is open and a question is left open, whichever comes first; the
+    as it is open and a question is left open, whichever comes first. Each
+    question reads in the list as it did in the note: a question indented
+    with tabs has its number padded so each tab keeps its width (MMR-1028). The
     operator may edit it, and text in it is never replaced. Its help reads "Filled from the N questions you left
     open." when it was filled.
 - The call is **complete** when Groomed or Not groomed is selected, or Still
@@ -4425,9 +4427,11 @@ inspector would:**
 - A press on the card or on its ID previews it.
 - A double press on the card or its ID opens the record once, where its
   preview's Open leads. The first press opens the modal preview, so the
-  second lands on its backdrop; the card listens on the document for that
-  double press, for half a second after its own press, and opens the
-  record from there.
+  second lands on its backdrop, or on one of its controls once the preview
+  has come to rest under the pointer; the card listens on the document for
+  that double press, for half a second after its own press, and opens the
+  record from there. A second press on a preview control is still the
+  double press and never works the control, such as Start (MMR-1028).
 - Enter on the card opens the record; Space still previews. Enter on the ID
   follows its link, and Ctrl or Cmd on the card passes the press to the
   ID's link, which opens one new tab.

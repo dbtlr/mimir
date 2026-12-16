@@ -166,6 +166,9 @@ export function PreviewRelation({ id, title }: { id: string; title?: string }) {
   );
 }
 
+/** The open preview panel, which a card's first press can open under the pointer (MMR-1028). */
+export const PREVIEW_PANEL = '[data-feed-preview-panel]';
+
 export type PreviewPanelProps = {
   open: boolean;
   onClose: () => void;
@@ -212,6 +215,7 @@ export function PreviewPanel({ open, onClose, preview, shownKey, finalFocus }: P
       <DrawerBackdrop size="preview" />
       <DrawerContent
         size="preview"
+        data-feed-preview-panel=""
         initialFocus={() => title.current}
         finalFocus={finalFocus}
         className="gap-0 overflow-hidden p-0 data-[side=bottom]:pb-0"

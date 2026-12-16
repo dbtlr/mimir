@@ -140,17 +140,28 @@ export function answersRecord(
  * The questions left open, not those answered or not yet chosen, as a
  * numbered list, which fills the "Questions still open" box: each question's
  * later lines sit under its number, so the list splits back into the same
- * questions.
+ * questions. A tab reaches the next multiple of four columns, so a question
+ * whose later lines indent with one is set where its text starts at its
+ * `columns` entry modulo four, its number padded with spaces,
+ * and each tab keeps the width it had in the note (MMR-1028). Any other
+ * question takes the plain `N. `.
  */
 export function openQuestions(
   steps: readonly string[],
   choices: readonly QuestionChoice[],
+  columns: readonly number[],
 ): string {
   return steps
+    .map((question, index) => ({ column: columns[index] ?? 0, question }))
     .filter((_, index) => choices[index]?.choice === 'open')
-    .map((question, index) => {
-      const marker = `${String(index + 1)}. `;
-      const under = ' '.repeat(marker.length);
+    .map(({ column, question }, index) => {
+      const number = `${String(index + 1)}.`;
+      let width = number.length + 1;
+      if (/\n *\t/u.test(question)) {
+        width += (((column - width) % 4) + 4) % 4;
+      }
+      const marker = number.padEnd(width);
+      const under = ' '.repeat(width);
       return question
         .split('\n')
         .map((line, at) => {
@@ -189,7 +200,8 @@ export function groomWrite(
       return { note: asked, state };
     }
     // Ahead of the answers record the open questions must be a list, or the record would join them as one question.
-    const listed = splitQuestion(asked).steps[0] === asked ? openQuestions([asked], [OPEN]) : asked;
+    const listed =
+      splitQuestion(asked).steps[0] === asked ? openQuestions([asked], [OPEN], [0]) : asked;
     return { note: `${listed}\n\n${record}`, state };
   }
   return record === null ? { state } : { note: record, state };

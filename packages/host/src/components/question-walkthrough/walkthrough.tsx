@@ -45,7 +45,12 @@ export type QuestionRead = {
 };
 
 /** The question the walkthrough opened with, split once. */
-type Fixed = { question: string; steps: [string, ...string[]]; context: string | null };
+type Fixed = {
+  question: string;
+  steps: [string, ...string[]];
+  columns: number[];
+  context: string | null;
+};
 
 /** A Send that was recorded: the choices it sent and the call it set. */
 type Sent = { choices: readonly QuestionChoice[]; state: Grooming };
@@ -113,9 +118,9 @@ export function QuestionWalkthrough({
       }
       setFixed('none');
     } else {
-      const { steps, context } = splitQuestion(read.question);
+      const { steps, columns, context } = splitQuestion(read.question);
       const draft = openQuestionDraft(task, read.question);
-      setFixed({ context, question: read.question, steps });
+      setFixed({ columns, context, question: read.question, steps });
       setAskedAt(read.at);
       setChoices(steps.map((_, index) => draft?.choices[index] ?? NO_CHOICE));
       setCall(draft?.call ?? NO_CALL);
@@ -152,7 +157,7 @@ export function QuestionWalkthrough({
     if (current.state !== 'needs_answers' || current.filled !== null || current.open !== '') {
       return current;
     }
-    const open = openQuestions(steps, next);
+    const open = openQuestions(steps, next, ready ? fixed.columns : []);
     if (open === '') {
       return current;
     }

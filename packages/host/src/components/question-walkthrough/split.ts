@@ -8,8 +8,18 @@
  * the split is tested without rendering.
  */
 
-/** A question note's steps, in order, and its context; null when it has none worth showing. */
-export type SplitQuestion = { steps: [string, ...string[]]; context: string | null };
+/**
+ * A question note's steps, in order, and its context; null when it has none
+ * worth showing. `columns` holds each step's text column in the note: a tab a
+ * step keeps was read from there, so it keeps its width only where the step's
+ * text starts at that column modulo four. A note with no list item is its own
+ * step, at column 0.
+ */
+export type SplitQuestion = {
+  steps: [string, ...string[]];
+  columns: number[];
+  context: string | null;
+};
 
 /** A list item's marker at the start of a tab-expanded line: up to three spaces, a bullet or a number, then spaces or the line's end. */
 const MARKER = /^( {0,3})([-*+]|\d{1,9}[.)])( +|$)/u;
@@ -142,6 +152,7 @@ function codeLine(raw: string, columns: number): string {
  */
 export function splitQuestion(note: string): SplitQuestion {
   const steps: string[] = [];
+  const columns: number[] = [];
   const context: string[] = [];
   let item: OpenItem | null = null;
   // The run of the fence that opened the code block the line is in; null outside one.
@@ -152,6 +163,7 @@ export function splitQuestion(note: string): SplitQuestion {
   const close = () => {
     if (item !== null) {
       steps.push(trimBlankEnds(item.lines).join('\n'));
+      columns.push(item.column);
       // The list leaves one blank line in the context it parted, not one per line it held.
       const last = context.at(-1);
       if (item.blanks > 0 && last !== undefined && !isBlank(last)) {
@@ -229,9 +241,9 @@ export function splitQuestion(note: string): SplitQuestion {
 
   const [first, ...rest] = steps;
   if (first === undefined) {
-    return { context: null, steps: [note.trim()] };
+    return { columns: [0], context: null, steps: [note.trim()] };
   }
-  return { context: shownContext(context), steps: [first, ...rest] };
+  return { columns, context: shownContext(context), steps: [first, ...rest] };
 }
 
 /**

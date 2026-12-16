@@ -376,7 +376,12 @@ describe('the scoped Work tab (MMR-727)', () => {
       const next = await section('Up next');
       await userEvent.click(within(next).getByRole('button', { name: 'Add the SQLite dialect' }));
       const panel = await screen.findByRole('dialog');
-      await userEvent.click(within(panel).getByRole('button', { name: 'Start MMR-20' }));
+      // A deliberate press away from the card's: one in its place moments later is a double press (MMR-1028).
+      await userEvent.pointer({
+        coords: { clientX: 40, clientY: 40 },
+        keys: '[MouseLeft]',
+        target: within(panel).getByRole('button', { name: 'Start MMR-20' }),
+      });
 
       await section('Now');
       await waitFor(() => {
