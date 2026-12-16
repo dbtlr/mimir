@@ -32,7 +32,7 @@ by their declared names (`id`, `worker-session`, `at-or-before`), so
 instead: `content` (with `title`) for `attach`, and `text` for
 `scratch_checkpoint`. The output options (`-f`, `--fields`, `--ascii`) are the
 CLI's; a tool answers the text a terminal shows: the record's fields for one
-record, a table for a list. A write returns the affected record, so its result
+record or a list of tasks, a table for other lists. A write returns the affected record, so its result
 carries the id the next call needs. A board read takes its
 project from `scope` or from the clone the server started in (`seeds` also
 takes `project`, which wins); there is no `all`.

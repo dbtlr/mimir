@@ -16,6 +16,7 @@ import { renderDecision } from './decisions';
 import { renderDelivery, renderDeliverySince } from './deliveries';
 import type { DeliveryFeed, DeliveryShown } from './deliveries';
 import { renderRecords, renderTable } from './node';
+import type { ExpandedRow } from './node';
 import type { Presentation } from './presentation';
 import { renderArtifactRecords, renderArtifactTable, renderSeedRecords } from './records';
 
@@ -24,8 +25,8 @@ export type GetValue = { presentation: Presentation; wire: Record<string, unknow
   | {
       kind: 'node';
       node: NodeView;
-      expandAnnotations: boolean;
-      expandItems: boolean;
+      /** The rows `--col` expands from a count into one line per entry. */
+      expand: ReadonlySet<ExpandedRow>;
       tableColumns: readonly FacetName[];
     }
   | { kind: 'artifact'; artifact: ArtifactDetail }
@@ -54,12 +55,7 @@ export function recordsOf(value: Readonly<GetValue>): string {
     return deliveryText(value);
   }
   if (value.kind === 'node') {
-    return renderRecords(
-      value.node,
-      value.presentation,
-      value.expandAnnotations,
-      value.expandItems,
-    );
+    return renderRecords(value.node, value.presentation, value.expand);
   }
   if (value.kind === 'artifact') {
     return renderArtifactRecords(value.artifact, value.presentation);

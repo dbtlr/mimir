@@ -11,7 +11,7 @@ in JSONL. Records and table formats show the record fields. The object carries
 `agreement`, `external_ref`, `branch`, `host`, `harness`, `session`,
 `time_cap_minutes`, `created_at`, `updated_at`, `elapsed_minutes`, and `history`.
 Nullable fields are explicit nulls. Engine timestamps are `Date` values; CLI
-and MCP timestamps are ISO strings. History entries carry `kind`, `from_value`,
+`json` timestamps are ISO strings, and MCP prints them in the caller's zone. History entries carry `kind`, `from_value`,
 `to_value`, `reason`, `task`, and `at`.
 
 - **Every surface carries the whole history.** `create delivery`, `get KEY-dN`,
@@ -133,7 +133,8 @@ frozen journal names, or `null`. The `scratch freeze` receipt carries it too.
 MMR-692 refinement) answers the delivery's change feed. `--since` takes a zoned
 ISO 8601 timestamp (`Z` or an offset) and is accepted only on a delivery id. The
 Engine method is `deliverySince({ id, since })` and returns `Date` instants; the
-`get` MCP tool takes `since` and answers the `records` view. The `json` view:
+`get` MCP tool takes `since` and answers the `records` view, which ends each
+event line with the event's `id` in brackets. The `json` view:
 
 ```json
 { "delivery": { "id": "MMR-d3", "...": "the delivery as plain get reads it" },

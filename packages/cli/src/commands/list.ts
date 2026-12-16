@@ -31,7 +31,7 @@ export function listCommand(ports: Ports) {
           { command: 'list -s MMR --is stale', note: 'a named project, ignoring the binding' },
         ],
       }),
-      mcpCommand({ annotations: readHints }),
+      mcpCommand({ annotations: readHints, view: 'records' }),
     ],
   })
     .option('status', {

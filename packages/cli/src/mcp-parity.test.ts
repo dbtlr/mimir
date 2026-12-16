@@ -63,8 +63,7 @@ test('MCP read tools answer the text a terminal shows, with no structured conten
 
   const list = await session.call('list', { scope: 'MMR' });
   expect(list.isError, list.text).toBe(false);
-  expect(list.text).toMatch(/^\d+ tasks\n/);
-  expect(list.text).toContain('MMR-3 ');
+  expect(list.text).toMatch(/^MMR-3\n {2}type +task\n/m);
 
   const projects = await session.call('projects', {});
   expect(projects.isError, projects.text).toBe(false);
@@ -128,4 +127,38 @@ test('MCP surfaces domain refusals as tool errors without crashing the session',
   // Session stays healthy after an error.
   const ok = await session.call('get', { id: 'MMR-3' });
   expect(ok.isError).toBe(false);
+});
+
+// A tool has no -f, so its one view carries every column a caller can ask for.
+test('list and next carry the records-only columns their col input offers', async () => {
+  const listed = await session.call('list', { col: ['description'], scope: 'MMR' });
+  expect(listed.isError, listed.text).toBe(false);
+  expect(listed.text).toContain('Open the store once.');
+
+  const next = await session.call('next', { col: ['deps', 'description'], scope: 'MMR' });
+  expect(next.isError, next.text).toBe(false);
+  expect(next.text).toMatch(/^ {2}blocking +MMR-4/m);
+  expect(next.text).toContain('Open the store once.');
+});
+
+test('get with col artifacts lists each linked artifact id, which opens its body', async () => {
+  const counted = await session.call('get', { id: 'MMR-3' });
+  expect(counted.text).toMatch(/^ {2}artifacts +1$/m);
+
+  const listed = await session.call('get', { col: ['artifacts'], id: 'MMR-3' });
+  expect(listed.isError, listed.text).toBe(false);
+  const artifact = /^ {2}artifacts +(MMR-a\d+) · Store notes$/m.exec(listed.text)?.[1] ?? '';
+  const body = await session.call('get', { col: ['content'], id: artifact });
+  expect(body.isError, body.text).toBe(false);
+  expect(body.text).toContain('The body.');
+});
+
+test('a since read prints each event id, so a heartbeat can drop repeats', async () => {
+  const delivery = await board.engine.deliveryCreate({ phase: 'MMR-2', title: 'Attempt' });
+  await board.engine.deliveryLimitation({ id: delivery.id, text: 'Known edge' });
+  const read = await session.call('get', { id: delivery.id, since: '2020-01-01T00:00:00Z' });
+  expect(read.isError, read.text).toBe(false);
+  const ids = [...read.text.matchAll(/ \[([^\]\s]+)\]$/gm)].map((match) => match[1]);
+  expect(ids.length).toBeGreaterThan(0);
+  expect(new Set(ids).size).toBe(ids.length);
 });

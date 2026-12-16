@@ -21,6 +21,7 @@ import { parseFacets, parseSince, splitColumns } from '../parse';
 import type { Ports } from '../ports';
 import { idOf, recordsOf, tableOf } from '../render/get';
 import type { GetValue } from '../render/get';
+import type { ExpandedRow } from '../render/node';
 import { presentationOf } from '../render/presentation';
 import type { Presentation } from '../render/presentation';
 import { recordViews } from '../render/views';
@@ -116,11 +117,15 @@ async function readRecord(
       id,
     }),
   );
-  // `annotations` is always read, so only the raw `--col` list says to expand it.
-  const expandAnnotations = facets.includes('annotations');
+  // `annotations` and `artifacts` are always read, so only the raw `--col` list
+  // says to expand them.
+  const expand = new Set<ExpandedRow>([
+    ...(facets.includes('annotations') ? (['annotations'] as const) : []),
+    ...(facets.includes('artifacts') ? (['artifacts'] as const) : []),
+    ...(expandItems ? (['items'] as const) : []),
+  ]);
   return {
-    expandAnnotations,
-    expandItems,
+    expand,
     kind: 'node',
     node,
     presentation,

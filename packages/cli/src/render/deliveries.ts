@@ -74,7 +74,8 @@ export type DeliveryFeed = Pick<DeliverySinceView, 'as_of' | 'events' | 'since'>
 
 /**
  * One event of a since read: its time, the record it happened on, its kind, and
- * the fields it carries. A continuation line hangs under the first.
+ * the fields it carries, then its id in brackets, which a reader compares to drop
+ * the settle window's repeats. A continuation line hangs under the first.
  */
 function eventLine(event: DeliveryFeed['events'][number], p: Presentation): string {
   const dash = p.plain ? '-' : '—';
@@ -85,7 +86,7 @@ function eventLine(event: DeliveryFeed['events'][number], p: Presentation): stri
   const detail = [move, event.task, event.text].filter((part) => part !== null).join(' ');
   const number = event.number === null ? '' : ` #${String(event.number)}`;
   const head = `${formatInstant(event.at, p.zone)} ${event.record} ${event.kind}${number}`;
-  const line = `${head}${detail === '' ? '' : `: ${detail}`}${event.reason === null ? '' : ` ${dash} ${event.reason}`}`;
+  const line = `${head}${detail === '' ? '' : `: ${detail}`}${event.reason === null ? '' : ` ${dash} ${event.reason}`} [${event.id}]`;
   return line.replaceAll('\n', '\n  ');
 }
 
