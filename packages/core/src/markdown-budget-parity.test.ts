@@ -184,4 +184,49 @@ describe('the Markdown budget scanner against the GFM parser', () => {
     ];
     expect(missed(prefixes, deep)).toEqual([]);
   });
+
+  // micromark lets a lone tag (kind 7) interrupt a paragraph on a lazy line,
+  // and puts the HTML block inside the containers the line did not continue,
+  // so a later line outside them no longer continues the paragraph (MMR-1069).
+  test('refuses nesting after a lone tag on a lazy line ends the paragraph', () => {
+    const starts = ['> a', '> > a', '- > a', '> - a', '- a', '[^a]: b', '> [a]: b', '> a|b'];
+    const tags = ['<n>', '<span>', '<x y="1">', '</n>', '<n/>', '<div>', '<!-- -->', '<pre>'];
+    const after = [undefined, '    x', 'b', '', '>', '  b'];
+    const prefixes = starts.flatMap((start) =>
+      tags.flatMap((tag) =>
+        after.map((line) => (line === undefined ? [start, tag] : [start, tag, line])),
+      ),
+    );
+    const deep = [
+      ...DEEP,
+      `> 2) ${quotes(OVER - 2)}x`,
+      `> > 2) ${quotes(OVER - 3)}x`,
+      `  2) ${quotes(OVER - 2)}x`,
+      `>   2) ${quotes(OVER - 3)}x`,
+    ];
+    expect(missed(prefixes, deep)).toEqual([]);
+  });
+
+  // GFM tries a table at each line a paragraph or link definition holds, so a
+  // delimiter row matching the line before ends the definition there and the
+  // table lets any block start after it (MMR-1069).
+  test('refuses nesting after a table taken from a link definition', () => {
+    const prefixes = [
+      ['[a]:', '-|'],
+      ['[a]:', '|-|'],
+      ['[a]:', ':-'],
+      ['[a]:', '   -|'],
+      ['[a]: | b', '-|-'],
+      ['> [a]:', '> -|'],
+      ['- [a]:', '  -|'],
+      ['[x]: y', '[a]:', '-|'],
+      ['[a]:', 'b', '-|'],
+      ['[a]:', '"t', '-|'],
+      ['[a]: b "x', '-|'],
+      ['[a]: b', '"x', '-|'],
+      ['[a]: <b>', '"t"', '-|'],
+    ];
+    const deep = [...DEEP, `2) ${quotes(OVER - 1)}x`, `-   ${quotes(OVER - 1)}x`];
+    expect(missed(prefixes, deep)).toEqual([]);
+  });
 });
