@@ -114,9 +114,13 @@ fails the gate, and a test over 1 s or a file over 10 s is reported in the log. 
 `beforeEach` and `afterEach` in a test's time but `beforeAll` and `afterAll`
 only in its file's, so a slow shared setup shows as a slow file. A test file that opens a PGlite store runs `beforeAll(bootPglite)` first
 (`bootEmptyPglite` when it opens only unmigrated databases), so any cold-cache
-snapshot build counts in that file's time and in no test's. Snapshots are cached
+snapshot build counts in that file's time and in no test's. `bootPglite` also
+readies the empty snapshot, from the same `initdb`, so a file that opens both
+kinds calls it alone. Snapshots are cached
 on disk under `$TMPDIR/mimir-pglite-cache`, keyed by PGlite version and
-migration source hash, and `createPgliteTestStore()` pools migrated instances
+migration source hash. CI warms that cache with `bun run fixtures:pglite`
+before the parallel lane, so no file builds a snapshot while the lane loads the
+runner, and `createPgliteTestStore()` pools migrated instances
 per file by resetting session state and truncating data tables (keeping
 `schema_version`) between checkouts. A test that alters DDL or `schema_version`
 must pass `{ fresh: true }` so it boots an unpooled instance. A file that

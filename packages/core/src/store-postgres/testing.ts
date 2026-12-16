@@ -174,6 +174,29 @@ function emptyDataDir(): Promise<Blob> {
   return emptySnapshot;
 }
 
+/**
+ * An empty instance to migrate, and the empty snapshot it starts as. An empty
+ * snapshot this process already holds (a file that booted empty first) loads
+ * in a fraction of `initdb`'s time; otherwise `initdb` runs once, and its dump
+ * becomes the empty snapshot, so neither boot pays it twice.
+ */
+async function emptyInstance(): Promise<{ emptyBlob: Blob; pg: PGlite }> {
+  if (emptySnapshot !== undefined) {
+    const emptyBlob = await emptySnapshot;
+    return { emptyBlob, pg: new PGlite({ loadDataDir: emptyBlob }) };
+  }
+  const pg = new PGlite();
+  try {
+    await pg.exec('checkpoint');
+    const emptyBlob = await pg.dumpDataDir('none');
+    emptySnapshot ??= Promise.resolve(emptyBlob);
+    return { emptyBlob, pg };
+  } catch (error) {
+    await pg.close();
+    throw error;
+  }
+}
+
 function migratedDataDir(): Promise<Blob> {
   migratedSnapshot ??= (async () => {
     const cachedMigrated = readCachedBlob(migratedCachePath());
@@ -184,14 +207,8 @@ function migratedDataDir(): Promise<Blob> {
       await emptySnapshot;
       return cachedMigrated;
     }
-    // Reuse the initialized database for migration instead of booting a second
-    // instance from the empty dump.
-    const pg = new PGlite();
-    let emptyBlob: Blob;
+    const { emptyBlob, pg } = await emptyInstance();
     try {
-      await pg.exec('checkpoint');
-      emptyBlob = await pg.dumpDataDir('none');
-      emptySnapshot ??= Promise.resolve(emptyBlob);
       // Not destroyed: destroying the Kysely handle would close `pg` before the dump.
       await upgradeSchema(new Kysely<DB>({ dialect: createPgliteDialect(pg) }));
     } catch (error) {

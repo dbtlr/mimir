@@ -9,12 +9,10 @@ import { assertSchemaCurrent, readSchemaVersion, SCHEMA_VERSION, upgradeSchema }
 import type { DB } from './index';
 import { statements as initStatements } from './migrations/0001-init';
 import { createPgliteDialect } from './pglite';
-import { bootEmptyPglite, bootPglite, createEmptyPglite, createPgliteTestStore } from './testing';
+import { bootPglite, createEmptyPglite, createPgliteTestStore } from './testing';
 
-beforeAll(async () => {
-  await bootEmptyPglite();
-  await bootPglite();
-});
+// The migrated snapshot's boot readies the empty one too, from one `initdb`.
+beforeAll(bootPglite);
 
 async function freshDb(): Promise<Kysely<DB>> {
   return new Kysely<DB>({ dialect: createPgliteDialect(await createEmptyPglite()) });

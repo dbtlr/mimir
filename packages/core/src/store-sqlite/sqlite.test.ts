@@ -211,7 +211,7 @@ test('a failure SQLite rolls back itself surfaces as itself, not as a failed rol
   }
 });
 
-test("a writer waits out another process's lock without stalling the event loop", async () => {
+test("a writer waits out another process's lock and writes once it is released", async () => {
   const handle = await openSqlite(path);
   // Another connection to the file stands in for another process: its lock is
   // the database's, not this driver's.
@@ -219,33 +219,44 @@ test("a writer waits out another process's lock without stalling the event loop"
   try {
     const store = createSqliteStore(handle.db);
     other.run('begin immediate');
-    // The longest the event loop went without running a timer while the write
-    // waited. A synchronous wait would hold it for the whole busy timeout —
-    // and, here, past the release, which only the event loop can run.
-    let last = performance.now();
-    let longest = 0;
-    const timer = setInterval(() => {
-      const now = performance.now();
-      longest = Math.max(longest, now - last);
-      last = now;
-    }, 5);
-    const write = store.transact((writer) =>
-      writer.insertProject({ description: null, key: 'MMR', name: 'Mimir', tags: [] }),
-    );
-    // The gaps include scheduling delay: idle they run 16-19 ms, and across 120
-    // runs on four CPUs with six busy loops they peaked at 56 ms. The 120 ms
-    // limit leaves twice that, and still fails a stall that blocks most of the
-    // 180 ms hold, as a synchronous wait does (it blocks the whole busy timeout).
-    const held = 180;
-    await Bun.sleep(held);
+    let settled = false;
+    const write = (async () => {
+      try {
+        await store.transact((writer) =>
+          writer.insertProject({ description: null, key: 'MMR', name: 'Mimir', tags: [] }),
+        );
+      } finally {
+        settled = true;
+      }
+    })();
+    // The release runs on the event loop, so the write waits for the lock
+    // without holding the loop until it gives up.
+    await Bun.sleep(50);
+    expect(settled).toBe(false);
     other.run('commit');
     await write;
-    clearInterval(timer);
-    expect(longest).toBeLessThan(120);
     expect((await store.loadProjects()).map((project) => project.key)).toEqual(['MMR']);
   } finally {
     other.close();
     await handle.close();
+  }
+});
+
+test("an open store's only synchronous lock wait is SQLite's token busy timeout", async () => {
+  // SQLite's busy timeout is the one wait that blocks the thread: every longer
+  // wait for the write lock is the driver's asynchronous retry, which the next
+  // test proves. A wall-clock gap check cannot tell the two apart under CPU
+  // load, so the bound is read from the connection itself.
+  const opened = await openSqlite(path);
+  const existing = await openExistingSqlite(path);
+  try {
+    for (const handle of [opened, existing]) {
+      const [row] = (await sql<{ timeout: number }>`pragma busy_timeout`.execute(handle.db)).rows;
+      expect(row?.timeout).toBeLessThanOrEqual(10);
+    }
+  } finally {
+    await existing.close();
+    await opened.close();
   }
 });
 
