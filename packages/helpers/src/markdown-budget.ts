@@ -11,9 +11,14 @@
  * it, so it is cheap to run on input of any size before anything expensive
  * does. It reads the block structure as CommonMark does closely enough to
  * count containers: quotes, list items, and footnote definitions, whether
- * marked on one line or continued by indentation, with fenced and indented
- * code left alone. Where it approximates, it may count a container the parser
- * would not open, never the reverse for the reported shapes.
+ * marked on one line or continued by indentation. It also tracks the leaf
+ * block each line leaves open, because that decides how the next line reads:
+ * fenced code and HTML blocks hide markers, and an open paragraph keeps a
+ * later-numbered or empty list item, a lone tag, or indented text from
+ * starting a block, and carries lazy continuation lines (MMR-1029, MMR-1034).
+ * Where it approximates, it may count a container the parser would not open,
+ * never the reverse for the reported shapes; a parity test against the
+ * renderer's parser in the console's tests holds it to that.
  */
 
 /** The deepest a line's blocks may nest: quotes, list items, and footnote definitions together. */
@@ -30,8 +35,26 @@ export type MarkdownExcess =
 /** An open container: a quote, or a list item or footnote definition whose content starts at `content`. */
 type Container = { kind: 'quote' } | { kind: 'item'; content: number };
 
-/** An open code fence: its marker, its length, and how many containers hold it. */
-type Fence = { marker: string; length: number; depth: number };
+/**
+ * The leaf block the innermost container holds open after a line, as far as
+ * it decides how the next line reads:
+ * - a paragraph, with the cells its latest line would give a table header;
+ * - indented code, which like a paragraph keeps some blocks from starting
+ *   after it, even across blank lines;
+ * - a GFM table, whose rows let any block start after them;
+ * - a code fence (its marker and length) or an HTML block with the condition
+ *   that ends it, which hold raw lines until they end or a container around
+ *   them closes.
+ */
+type Leaf =
+  | { cells: number | undefined; kind: 'paragraph' }
+  | { kind: 'indented' }
+  | { kind: 'table' }
+  | { kind: 'fence'; length: number; marker: string }
+  | { end: RegExp | 'blank'; kind: 'html' };
+
+/** A leaf that takes lines raw. */
+type RawLeaf = Extract<Leaf, { kind: 'fence' | 'html' }>;
 
 /**
  * A definition's label and colon at a block's start. A label holds no
@@ -39,9 +62,37 @@ type Fence = { marker: string; length: number; depth: number };
  */
 const DEFINITION = /\[((?:[^[\]\\]|\\[\s\S]){1,999})\]:/y;
 
-const ORDERED_MARKER = /\d{1,9}[.)]/y;
+const ORDERED_MARKER = /(\d{1,9})[.)]/y;
 
 const FENCE_OPEN = /(`{3,}|~{3,})/y;
+
+const ATX_HEADING = /^#{1,6}(?:[ \t]|$)/;
+
+const SETEXT_UNDERLINE = /^(?:=+|-+)[ \t]*$/;
+
+/** HTML blocks of CommonMark kinds 1 to 5: a start and what a later or the same line must contain to end it. */
+const RAW_HTML_BLOCKS: { end: RegExp; start: RegExp }[] = [
+  {
+    end: /<\/(?:pre|script|style|textarea)>/i,
+    start: /^<(?:pre|script|style|textarea)(?:[ \t>]|$)/i,
+  },
+  { end: /-->/, start: /^<!--/ },
+  { end: /\]\]>/, start: /^<!\[CDATA\[/ },
+  { end: />/, start: /^<![A-Za-z]/ },
+  { end: /\?>/, start: /^<\?/ },
+];
+
+/** Kind 6: a block-level tag name, opened or closed, which ends at a blank line. */
+const BLOCK_TAG_HTML =
+  /^<\/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:[ \t>]|\/>|$)/i;
+
+/**
+ * Kind 7: one complete open or closing tag, other than the raw-text names, and
+ * nothing else on the line. It ends at a blank line and cannot interrupt a
+ * paragraph.
+ */
+const LONE_TAG_HTML =
+  /^(?:<(?!(?:pre|script|style|textarea)\b)[A-Za-z][A-Za-z0-9-]*(?:[ \t]+[A-Za-z_:][A-Za-z0-9_.:-]*(?:[ \t]*=[ \t]*(?:[^ \t"'=<>`]+|'[^']*'|"[^"]*"))?)*[ \t]*\/?>|<\/(?!(?:pre|script|style|textarea)\b)[A-Za-z][A-Za-z0-9-]*[ \t]*>)[ \t]*$/i;
 
 /** Where a scan of one line stands: the index, its column, and the column the containers have consumed. */
 type Cursor = { index: number; column: number; base: number };
@@ -89,9 +140,121 @@ function thematicBreakStarts(line: string): { first: number; last: number } | un
 }
 
 /** Whether a fence's closing line ends it: the same marker, at least as long, and nothing after. */
-function closesFence(rest: string, fence: Fence): boolean {
+function closesFence(rest: string, fence: { length: number; marker: string }): boolean {
   const run = /^(`+|~+)[ \t]*$/.exec(rest)?.[1];
   return run !== undefined && run.startsWith(fence.marker) && run.length >= fence.length;
+}
+
+/**
+ * Continue the containers a line keeps open, from the outermost: a quote by
+ * its marker, a list item or footnote definition by indentation or a blank
+ * line. Returns how many continue and the cursor after their markers.
+ */
+function continueContainers(
+  line: string,
+  stack: Container[],
+  blank: boolean,
+): { cursor: Cursor; kept: number } {
+  let cursor: Cursor = { base: 0, column: 0, index: 0 };
+  let kept = 0;
+  for (const container of stack) {
+    const next = skipSpaces(line, cursor);
+    if (container.kind === 'item') {
+      if (!blank && next.column < container.content) {
+        break;
+      }
+      cursor.base = container.content;
+    } else {
+      if (next.column - cursor.base > 3 || line[next.index] !== '>') {
+        break;
+      }
+      cursor = afterQuote(line, { ...next, column: next.column + 1, index: next.index + 1 });
+    }
+    kept += 1;
+  }
+  return { cursor, kept };
+}
+
+/**
+ * The leaf an open fence or HTML block holds after one more raw line, every
+ * container around it continued: the same block, or none when the line ends it.
+ */
+function continueRawLeaf(leaf: RawLeaf, line: string, cursor: Cursor): Leaf | undefined {
+  const next = skipSpaces(line, cursor);
+  const rest = line.slice(next.index);
+  if (leaf.kind === 'fence') {
+    return next.column - cursor.base <= 3 && closesFence(rest, leaf) ? undefined : leaf;
+  }
+  if (leaf.end === 'blank') {
+    return rest === '' ? undefined : leaf;
+  }
+  return leaf.end.test(rest) ? undefined : leaf;
+}
+
+/**
+ * The cells a line would give a GFM table header: the segments between
+ * unescaped pipes, without an outer pipe's empty edge. A pipe inside a code
+ * span still divides cells. `undefined` when the line cannot head a table.
+ */
+function tableHeadCells(text: string): number | undefined {
+  if (text.trim() === '|') {
+    return undefined;
+  }
+  let cells = 1;
+  let lastHasContent = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (char === '\\' && (text[index + 1] === '|' || text[index + 1] === '\\')) {
+      lastHasContent = true;
+      index += 1;
+    } else if (char === '|') {
+      cells += 1;
+      lastHasContent = false;
+    } else if (!isSpace(char)) {
+      lastHasContent = true;
+    }
+  }
+  // An outer pipe opens or closes the row rather than dividing two cells.
+  if (text.startsWith('|')) {
+    cells -= 1;
+  }
+  if (cells > 1 && !lastHasContent) {
+    cells -= 1;
+  }
+  return cells;
+}
+
+const DELIMITER_ROW = /^\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
+
+/** The cells of a GFM table delimiter row, which needs a pipe or a colon, or `undefined` when the line is not one. */
+function delimiterRowCells(text: string): number | undefined {
+  if (!DELIMITER_ROW.test(text) || !/[|:]/.test(text)) {
+    return undefined;
+  }
+  return text.match(/-+/g)?.length;
+}
+
+/**
+ * The HTML block a line's content starts, or `undefined`. A lone tag (kind 7)
+ * starts none where a paragraph or indented code would keep it. A kind that
+ * ends on its own start line leaves no block open, reported as `null`.
+ */
+function htmlBlockStart(
+  rest: string,
+  loneTagKept: boolean,
+): { end: RegExp | 'blank'; kind: 'html' } | null | undefined {
+  if (!rest.startsWith('<')) {
+    return undefined;
+  }
+  for (const block of RAW_HTML_BLOCKS) {
+    if (block.start.test(rest)) {
+      return block.end.test(rest.slice(1)) ? null : { end: block.end, kind: 'html' };
+    }
+  }
+  if (BLOCK_TAG_HTML.test(rest) || (!loneTagKept && LONE_TAG_HTML.test(rest))) {
+    return { end: 'blank', kind: 'html' };
+  }
+  return undefined;
 }
 
 /**
@@ -103,7 +266,7 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
   // CommonMark recognizes CR, LF and CRLF. Keep definition offsets on the same text.
   const markdown = source.replace(/\r\n?/g, '\n');
   const stack: Container[] = [];
-  let fence: Fence | undefined;
+  let leaf: Leaf | undefined;
   let definitions = 0;
   let lineNumber = 0;
   let lineStart = 0;
@@ -111,45 +274,36 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
     const newline = markdown.indexOf('\n', lineStart);
     const lineEnd = newline === -1 ? markdown.length : newline;
     const line = markdown.slice(lineStart, lineEnd);
+    const at = lineStart;
     lineNumber += 1;
+    lineStart = lineEnd + 1;
     const blank = line.trim() === '';
-    const thematicBreak = thematicBreakStarts(line);
-    let cursor: Cursor = { base: 0, column: 0, index: 0 };
+    const { cursor: continued, kept } = continueContainers(line, stack, blank);
 
-    // Continue the containers the line keeps open.
-    let kept = 0;
-    for (const container of stack) {
-      const next = skipSpaces(line, cursor);
-      if (container.kind === 'item') {
-        if (!blank && next.column < container.content) {
-          break;
-        }
-        cursor.base = container.content;
-      } else {
-        if (next.column - cursor.base > 3 || line[next.index] !== '>') {
-          break;
-        }
-        cursor = afterQuote(line, { ...next, column: next.column + 1, index: next.index + 1 });
-      }
-      kept += 1;
-    }
-    stack.length = kept;
-
-    if (fence !== undefined) {
-      if (kept < fence.depth) {
-        fence = undefined;
-      } else {
-        const next = skipSpaces(line, cursor);
-        if (next.column - cursor.base <= 3 && closesFence(line.slice(next.index), fence)) {
-          fence = undefined;
-        }
-        lineStart = lineEnd + 1;
+    // A fence or HTML block takes the line raw while every container around it continues.
+    if (leaf?.kind === 'fence' || leaf?.kind === 'html') {
+      if (kept === stack.length) {
+        leaf = continueRawLeaf(leaf, line, continued);
         continue;
       }
+      leaf = undefined;
     }
 
-    // Open the containers the line starts, then a fence or a definition. One
-    // past the limit settles the line, so no line costs more than that many steps.
+    // A paragraph or indented code that every container continues keeps some
+    // blocks from starting; a paragraph a container dropped may take the line lazily.
+    const dropped = stack.splice(kept);
+    const paragraphOpen = leaf?.kind === 'paragraph';
+    const interrupting =
+      dropped.length === 0 && (leaf?.kind === 'paragraph' || leaf?.kind === 'indented');
+    const tableOpen = leaf?.kind === 'table' && dropped.length === 0;
+    const leafBefore = leaf;
+    const thematicBreak = thematicBreakStarts(line);
+    let cursor = continued;
+    let codeInItem = false;
+    let paragraphText = false;
+
+    // Open the containers the line starts. One past the limit settles the
+    // line, so no line costs more than that many steps.
     while (stack.length <= MARKDOWN_NESTING_LIMIT) {
       const next = skipSpaces(line, cursor);
       if (next.index >= line.length || next.column - cursor.base > 3) {
@@ -168,30 +322,33 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
       ) {
         break;
       }
-      const markerLength = listMarkerLength(line, next.index);
-      if (markerLength > 0) {
+      const marker = listMarker(line, next.index);
+      if (marker !== undefined) {
         const after = skipSpaces(line, {
           base: 0,
-          column: next.column + markerLength,
-          index: next.index + markerLength,
+          column: next.column + marker.length,
+          index: next.index + marker.length,
         });
-        const gap = after.column - (next.column + markerLength);
         const empty = after.index >= line.length;
-        const content = empty || gap > 4 ? next.column + markerLength + 1 : after.column;
+        // An empty item, or a numbered one not starting at 1, cannot interrupt a paragraph.
+        if (interrupting && stack.length === kept && (empty || (marker.start ?? 1) !== 1)) {
+          paragraphText = true;
+          break;
+        }
+        const gap = after.column - (next.column + marker.length);
+        const content = empty || gap > 4 ? next.column + marker.length + 1 : after.column;
         stack.push({ content, kind: 'item' });
         if (!empty && gap > 4) {
+          codeInItem = true;
           break;
         }
         cursor = { ...after, base: content };
         continue;
       }
-      DEFINITION.lastIndex = lineStart + next.index;
+      DEFINITION.lastIndex = at + next.index;
       const definition = DEFINITION.exec(markdown);
-      if (definition !== null) {
+      if (definition?.[1]?.startsWith('^') === true && !definition[0].includes('\n')) {
         definitions += 1;
-        if (definition[1]?.startsWith('^') !== true || definition[0].includes('\n')) {
-          break;
-        }
         // A footnote definition holds blocks; its continuation lines are indented four.
         stack.push({ content: next.column + 4, kind: 'item' });
         // GFM consumes all separator whitespace after the opening colon.
@@ -203,19 +360,83 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
         cursor = { ...after, base: after.column };
         continue;
       }
-      FENCE_OPEN.lastIndex = next.index;
-      const opened = FENCE_OPEN.exec(line)?.[1];
-      const info = opened === undefined ? '' : line.slice(next.index + opened.length);
-      if (opened !== undefined && !(opened.startsWith('`') && info.includes('`'))) {
-        fence = { depth: stack.length, length: opened.length, marker: opened[0] ?? '`' };
-      }
       break;
     }
 
     if (stack.length > MARKDOWN_NESTING_LIMIT) {
       return { kind: 'nesting', limit: MARKDOWN_NESTING_LIMIT, line: lineNumber };
     }
-    lineStart = lineEnd + 1;
+    // What the rest of the line starts, or continues, inside the containers.
+    const opensNone = stack.length === kept;
+    const continuable = paragraphOpen && opensNone;
+    const next = skipSpaces(line, cursor);
+    const rest = line.slice(next.index);
+    const indented = codeInItem || next.column - cursor.base > 3;
+    leaf = undefined;
+    if (rest === '') {
+      // Indented code may go on after blank lines, and still holds its place until it ends.
+      if (interrupting && opensNone && leafBefore?.kind === 'indented') {
+        leaf = leafBefore;
+      }
+      continue;
+    }
+    if (interrupting && continuable && !indented) {
+      // A setext underline closes the paragraph; a delimiter row matching its
+      // latest line's cells turns that line into a table header.
+      if (SETEXT_UNDERLINE.test(rest)) {
+        continue;
+      }
+      if (leafBefore?.kind === 'paragraph' && delimiterRowCells(rest) === leafBefore.cells) {
+        leaf = { kind: 'table' };
+        continue;
+      }
+    }
+    if (paragraphText || (indented && continuable)) {
+      stack.push(...dropped);
+      leaf = { cells: tableHeadCells(rest), kind: 'paragraph' };
+      continue;
+    }
+    if (indented) {
+      // Indented code starting on a line that closed a container, and opened
+      // none, ends with that line in the parser, keeping nothing from starting.
+      leaf = dropped.length > 0 && opensNone ? undefined : { kind: 'indented' };
+      continue;
+    }
+    const breaks =
+      thematicBreak !== undefined &&
+      next.index >= thematicBreak.first &&
+      next.index <= thematicBreak.last;
+    if (breaks || ATX_HEADING.test(rest)) {
+      continue;
+    }
+    FENCE_OPEN.lastIndex = next.index;
+    const opened = FENCE_OPEN.exec(line)?.[1];
+    if (
+      opened !== undefined &&
+      !(opened.startsWith('`') && rest.slice(opened.length).includes('`'))
+    ) {
+      leaf = { kind: 'fence', length: opened.length, marker: opened[0] ?? '`' };
+      continue;
+    }
+    const html = htmlBlockStart(rest, continuable || (interrupting && opensNone));
+    if (html !== undefined) {
+      leaf = html ?? undefined;
+      continue;
+    }
+    DEFINITION.lastIndex = at + next.index;
+    if (DEFINITION.test(markdown)) {
+      definitions += 1;
+    }
+    // Text: a table row, or a line that continues the open paragraph (lazily
+    // keeping any container this line did not continue), or starts one.
+    if (tableOpen && opensNone) {
+      leaf = { kind: 'table' };
+      continue;
+    }
+    if (continuable) {
+      stack.push(...dropped);
+    }
+    leaf = { cells: tableHeadCells(rest), kind: 'paragraph' };
   }
   if (definitions > MARKDOWN_DEFINITION_LIMIT) {
     return { count: definitions, kind: 'definitions', limit: MARKDOWN_DEFINITION_LIMIT };
@@ -235,21 +456,27 @@ function afterQuote(line: string, at: Cursor): Cursor {
   return { base, column, index: at.index + step };
 }
 
-/** The length of the list marker at `index`, followed by a space or the line's end, or 0. */
-function listMarkerLength(line: string, index: number): number {
-  let length = 0;
+/**
+ * The list marker at `index`, followed by a space or the line's end: its
+ * length and, for an ordered marker, the number it starts at.
+ */
+function listMarker(line: string, index: number): { length: number; start?: number } | undefined {
   const char = line[index];
+  let marker: { length: number; start?: number } | undefined;
   if (char === '-' || char === '*' || char === '+') {
-    length = 1;
+    marker = { length: 1 };
   } else {
     ORDERED_MARKER.lastIndex = index;
-    length = ORDERED_MARKER.exec(line)?.[0].length ?? 0;
+    const ordered = ORDERED_MARKER.exec(line);
+    if (ordered !== null) {
+      marker = { length: ordered[0].length, start: Number(ordered[1]) };
+    }
   }
-  if (length === 0) {
-    return 0;
+  if (marker === undefined) {
+    return undefined;
   }
-  const after = line[index + length];
-  return after === undefined || isSpace(after) ? length : 0;
+  const after = line[index + marker.length];
+  return after === undefined || isSpace(after) ? marker : undefined;
 }
 
 /**

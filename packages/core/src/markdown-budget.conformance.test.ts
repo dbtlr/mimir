@@ -176,6 +176,33 @@ describe.each(backends)('the Markdown budget on description writes ($name)', (ba
     }
   });
 
+  test('refuses nesting behind a fence marker the parser reads as text or HTML (MMR-1029, MMR-1034)', async () => {
+    const f = await fixture(backend);
+    try {
+      const deep = `${'> '.repeat(MARKDOWN_NESTING_LIMIT + 1)}Body.`;
+      const refusals = [
+        // A later-numbered line continues the paragraph instead of opening a list and a fence.
+        [`Intro paragraph.\n2. \`\`\`\n   ${deep}`, 3],
+        [`[docs]: https://example.com\n2. \`\`\`\n   ${deep}`, 3],
+        // A fence marker inside an HTML comment or block is part of the HTML.
+        [`<!--\n\`\`\`\n-->\n${deep}`, 4],
+        [`<div>\n\`\`\`\n\n${deep}`, 4],
+        // A lazy continuation line keeps the list item open around the nesting after it.
+        [`- para\nlazy\n  ${'> '.repeat(MARKDOWN_NESTING_LIMIT)}Body.`, 3],
+      ] as const;
+      for (const [description, line] of refusals) {
+        const error = await errorOf(f.engine.update({ description, id: f.task }));
+        expect(error.code).toBe('validation');
+        expect(error.message).toBe(
+          `description nests quotes, lists, or footnotes more than ${MARKDOWN_NESTING_LIMIT} levels deep on line ${line}`,
+        );
+      }
+      expect((await f.engine.getNode({ id: f.task })).description).toBe('Old description.');
+    } finally {
+      await f.instance.close();
+    }
+  });
+
   test('a description stored over the budget before it was checked still reads and lists', async () => {
     const f = await fixture(backend);
     try {

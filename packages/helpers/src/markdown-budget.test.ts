@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import type { MarkdownExcess } from './markdown-budget';
 import {
   MARKDOWN_DEFINITION_LIMIT,
   MARKDOWN_NESTING_LIMIT,
@@ -131,6 +132,64 @@ describe('markdownExcess', () => {
     expect(
       markdownExcess('[a\nb]: c\n\n[^n]: note\n\n'.repeat(MARKDOWN_DEFINITION_LIMIT)),
     ).toMatchObject({ count: MARKDOWN_DEFINITION_LIMIT * 2, kind: 'definitions' });
+  });
+});
+
+const deep = `${'> '.repeat(MARKDOWN_NESTING_LIMIT + 1)}deep`;
+const deepItem = `2. ${'> '.repeat(MARKDOWN_NESTING_LIMIT)}deep`;
+const nestingOn = (line: number): MarkdownExcess => ({
+  kind: 'nesting',
+  limit: MARKDOWN_NESTING_LIMIT,
+  line,
+});
+
+/**
+ * The leaf block a line leaves open decides how the next line reads
+ * (MMR-1029, MMR-1034). Each case reads a line the parser nests too deep
+ * after lines that a reader without that state takes for an open fence.
+ */
+describe('markdownExcess after paragraphs, tables, and HTML blocks', () => {
+  test('a later-numbered or empty item cannot interrupt a paragraph, so its fence is text', () => {
+    expect(markdownExcess(`Intro paragraph.\n2. \`\`\`\n   ${deep}`)).toEqual(nestingOn(3));
+    expect(markdownExcess(`Intro paragraph.\n-\n  ${deep}`)).toEqual(nestingOn(3));
+  });
+
+  test('a line after a link definition continues its paragraph', () => {
+    expect(markdownExcess(`[a]: https://example.com\n2. \`\`\`\n   ${deep}`)).toEqual(nestingOn(3));
+  });
+
+  test('indented code keeps a later-numbered item from starting, even past a blank line', () => {
+    expect(markdownExcess(`    code\n\n2. \`\`\`\n   ${deep}`)).toEqual(nestingOn(4));
+  });
+
+  test('a lazy continuation line keeps the containers it did not mark', () => {
+    const inner = `  ${'> '.repeat(MARKDOWN_NESTING_LIMIT)}deep`;
+    expect(markdownExcess(`- para\nlazy\n${inner}`)).toEqual(nestingOn(3));
+  });
+
+  test('a table lets a later-numbered item start after it', () => {
+    expect(markdownExcess(`a | b\n--|:-\n${deepItem}`)).toEqual(nestingOn(3));
+    expect(markdownExcess(`para\na|b\n-|-\nrow\n${deepItem}`)).toEqual(nestingOn(5));
+  });
+
+  test('a fence marker inside an HTML block is not a fence', () => {
+    expect(markdownExcess(`<!--\n\`\`\`\n-->\n${deep}`)).toEqual(nestingOn(4));
+    expect(markdownExcess(`<!-- \`\`\` -->\n${deep}`)).toEqual(nestingOn(2));
+    expect(markdownExcess(`<div>\n\`\`\`\n\n${deep}`)).toEqual(nestingOn(4));
+    // The block ends with the quote that holds it.
+    expect(markdownExcess(`> <pre>\n> \`\`\`\n\n${deep}`)).toEqual(nestingOn(4));
+  });
+
+  test('markers inside an HTML block, or a fence a numbered item opens, are not nesting', () => {
+    expect(markdownExcess(`<div>\n${deep}\n</div>`)).toBeUndefined();
+    expect(markdownExcess(`<a href="x">\n${deep}`)).toBeUndefined();
+    // A container the line did not continue lets the item open, and its fence holds the rest.
+    expect(markdownExcess(`> para\n2. \`\`\`\n   ${deep}`)).toBeUndefined();
+  });
+
+  test('a lone tag cannot interrupt a paragraph, so a fence after it still opens', () => {
+    expect(markdownExcess(`para\n<span>\n\`\`\`\n${deep}`)).toBeUndefined();
+    expect(markdownExcess(`para\n<span>\n${deep}`)).toEqual(nestingOn(3));
   });
 });
 
