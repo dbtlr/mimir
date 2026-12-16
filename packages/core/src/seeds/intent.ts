@@ -20,6 +20,7 @@ import { invariant, notFound, projectNotFound, validation } from '../errors';
 import { parseId, parseSeedRef, renderId, renderSeedRef } from '../ids';
 import type { Node, Project } from '../model';
 import { blankProseField, refuseBlankProse, refuseExcessMarkdown } from '../mutations/data';
+import { refuseWrongKind } from '../record-refusal';
 import type { Store } from '../store';
 import { isCanonicalInstant } from '../time';
 import { assertTitleWithinCap, splitCapture } from './capture';
@@ -497,6 +498,7 @@ export async function promoteSeed(
     // already promoted is a no-op, so a retried `--link` cannot double-record (B2).
     await store.seeds.germinate(ref.key, ref.seq, createdStem);
   } else if (input.parent !== undefined) {
+    refuseWrongKind(input.parent, 'node', 'phase or initiative');
     const parent = findNodeInSet(set, input.parent);
     if (parent === undefined || set.archivedProjects.has(parent.project_id)) {
       throw notFound(`${input.parent} doesn't exist`, 'a task parent is a phase or initiative');
@@ -586,8 +588,10 @@ export async function unparkSeed(store: Store, id: string): Promise<SeedView> {
   return moveSeed(store, id, 'new', null, 'parked');
 }
 
-/** Parse a seed id or refuse it with the one `not_found` every seed verb gives. */
+/** Parse a seed id. An id of another kind is refused as `validation` naming its
+ * kind (ADR 0042); a string that parses as no id gets the one `not_found`. */
 function requireSeedRef(id: string): { key: string; seq: number } {
+  refuseWrongKind(id, 'seed');
   const ref = parseSeedRef(id);
   if (ref === null) {
     throw notFound(`${id} is not a seed id`, 'seed ids look like KEY-sN');
