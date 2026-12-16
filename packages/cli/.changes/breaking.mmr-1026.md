@@ -1,4 +1,4 @@
-- Change every MCP tool to answer the text its command prints in a pipe, with no `structuredContent` on success: the record's fields for one record or a write's echo, and a table for most lists. `list`, `next`, `overview`, `triage`, and `status` answer their `records` view, so every column `col` offers arrives (MMR-1026). A failed call still carries `structuredContent.failure`. Coding agents read the text in place of one compact JSON line with every null field.
+- Change every MCP tool to answer text, with no `structuredContent` on success: the record's fields for one record or a write's echo, and a table for most lists. `list`, `next`, `overview`, `triage`, and `status` answer their `records` view, so every column `col` offers arrives (MMR-1026). A failed call still carries `structuredContent.failure`. Coding agents read the text in place of one compact JSON line with every null field.
 
 ### Migration
 

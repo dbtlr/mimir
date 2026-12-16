@@ -92,6 +92,6 @@ exit code and the error details to decide whether to retry.
 
 - **Machine (`json` / `jsonl`):** Loom's failure envelope, `{"error":{"code","exitCode","message","hints"}}` — `code` is a kebab-case string, `exitCode` the process exit code (1 or 2), `message` one sentence, and `hints` an array of strings (empty when no remediation is offered).
 - **Human (`records` / `table` / `ids`):** `mimir: <message>` on stderr, then each hint on its own line.
-- **A piped default:** `overview`, `triage`, `doctor`, `store export`, and `store import` print `json` in a pipe, but a failure keeps their terminal default's form, so without `-f` it prints the human form. A script that reads failures passes `-f json` or `-f jsonl`.
+- **A piped default:** `overview`, `triage`, `doctor`, `store export`, and `store import`, and the `mimir-host` commands ADR 0037's MMR-1026 refinement lists, print `json` in a pipe, but a failure keeps their terminal default's form, so without `-f` it prints the human form. A script that reads failures passes `-f json` or `-f jsonl`.
 - **MCP:** a failed tool call sets `isError`, carries the message as text content, and carries the failure as `structuredContent.failure` (`code`, `exitCode`, `message`, `hints`).
 - **Envelope `code` vocabulary:** `usage · not-found · validation · conflict · invariant` — Mimir's own usage code plus the four core `MimirError` codes in kebab case — and Loom's parser codes (`unknown-option`, and the like) for a fault the parser raises. `usage` and the parser codes exit 2; the domain codes exit 1.

@@ -334,8 +334,9 @@ content is its command's first `application/json` view.
   `.views(…, { default, piped: 'json' })`. In the CLI these are `overview`,
   `triage`, `doctor`, `store export`, and `store import`, each with
   `default: 'records'`. In the host's admin CLI they are `doctor`, `brief run`,
-  `approve`, `deny`, and `unpair` with `default: 'records'`, and `pending` and
-  `tokens` with `default: 'table'`. Mimir's own `defaultFormat` extension is
+  `approve`, `deny`, `unpair`, and the shared `store export` and `store
+  import` with `default: 'records'`, and `pending` and `tokens` with
+  `default: 'table'`. Mimir's own `defaultFormat` extension is
   removed, and Loom's `--format` help names both defaults (MMR-826). A failure
   keeps the declared default's form, so a piped run of these commands that
   fails without `-f` writes its sentence and hints to stderr, where the
