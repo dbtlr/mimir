@@ -6,7 +6,7 @@
  * the Engine. Questions are answered through the prompts library on a terminal
  * whose keys the case types.
  */
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:test';
 import {
   chmodSync,
   existsSync,
@@ -32,7 +32,7 @@ import {
   textSource,
   writeCredentials,
 } from '@mimir/core';
-import { createTestStore, pairingHost } from '@mimir/core/testing';
+import { createTestStore, pairingHost, writeMigratedSqliteFile } from '@mimir/core/testing';
 import type { TestStore } from '@mimir/core/testing';
 import { formatInstant } from '@mimir/helpers';
 
@@ -83,13 +83,24 @@ let host: HostState;
 let clock: number;
 let sleeps: number;
 let hostName: string;
+let sharedPairApp: ReturnType<typeof createApp>;
 
-beforeEach(async () => {
-  fixture = await createTestStore();
+beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), 'mimir-pair-'));
   configFile = join(dir, 'config', 'config.toml');
   credentialsFile = join(dir, 'config', 'credentials.toml');
   sqliteFile = join(dir, 'data', 'store.sqlite');
+  sharedPairApp = createApp({ git: boundClone('MMR'), machine: machineEdges(), store: opensStore });
+});
+
+beforeEach(async () => {
+  rmSync(join(dir, 'config'), { force: true, recursive: true });
+  rmSync(join(dir, 'data'), { force: true, recursive: true });
+  rmSync(join(dir, 'locked'), { force: true, recursive: true });
+  configFile = join(dir, 'config', 'config.toml');
+  credentialsFile = join(dir, 'config', 'credentials.toml');
+  sqliteFile = join(dir, 'data', 'store.sqlite');
+  fixture = await createTestStore();
   host = {
     afterPoll: undefined,
     approveAt: 1,
@@ -110,6 +121,9 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await fixture.close();
+});
+
+afterAll(() => {
   rmSync(dir, { force: true, recursive: true });
 });
 
@@ -186,13 +200,9 @@ const machineEdges = () => ({
   readStdin: () => textSource(''),
 });
 
-/** The CLI with a store that must stay closed. */
-const pairApp = () =>
-  createApp({ git: boundClone('MMR'), machine: machineEdges(), store: opensStore });
-
 type RunOptions = Parameters<typeof runArgv>[2];
 
-const pair = (argv: string[], opts?: RunOptions) => runArgv(pairApp(), ['pair', ...argv], opts);
+const pair = (argv: string[], opts?: RunOptions) => runArgv(sharedPairApp, ['pair', ...argv], opts);
 
 /** Put a config file in place, creating its directory. */
 async function seedConfig(text: string): Promise<void> {
@@ -214,6 +224,7 @@ function expectUntouched(config?: string): void {
 /** Put a local SQLite board in place with one project, archived when asked. */
 async function seedLocalBoard(archived = false): Promise<void> {
   mkdirSync(join(dir, 'data'), { recursive: true });
+  await writeMigratedSqliteFile(sqliteFile);
   const built = await buildSqliteStore(sqliteFile);
   try {
     await createProject(built.store, { description: null, key: 'LOC', name: 'Local' });
@@ -1017,7 +1028,12 @@ test.skipIf(asRoot)(
     try {
       configFile = join(locked, 'deeper', 'config.toml');
       credentialsFile = join(locked, 'deeper', 'credentials.toml');
-      const run = await pair([ORIGIN, '--device', 'laptop']);
+      const customApp = createApp({
+        git: boundClone('MMR'),
+        machine: machineEdges(),
+        store: opensStore,
+      });
+      const run = await runArgv(customApp, ['pair', ORIGIN, '--device', 'laptop']);
       expect(run.exitCode).toBe(1);
       expect(run.stderr).toContain(`${locked} is not writable`);
       expect(host.paths).toEqual([]);

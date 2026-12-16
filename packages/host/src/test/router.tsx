@@ -61,14 +61,29 @@ export async function renderInRouter(ui: ReactElement, client = new QueryClient(
  * passes `consoleRoutes`, the real table. Tests of the shell itself use
  * `renderShell`.
  */
+/**
+ * Route trees whose shared route singletons already had their `.id` and
+ * `.fullPath` computed by TanStack Router in this VM context.
+ */
+const initializedTrees = new WeakSet<object>();
+
+async function ensureRouteIds(): Promise<void> {
+  // Imported lazily, so renderInRouter's tests never load the route tree.
+  const { routeTree } = await import('../router');
+  if (initializedTrees.has(routeTree)) {
+    return;
+  }
+  createRouter({ history: createMemoryHistory(), routeTree });
+  initializedTrees.add(routeTree);
+}
+
 export async function renderRoute(
   routes: readonly AnyRoute[],
   initial: string,
   client = new QueryClient(),
   Wrapper?: ComponentType<{ children: ReactNode }>,
 ) {
-  // Imported lazily, so renderInRouter's tests never load the route tree.
-  (await import('../router')).createConsoleRouter();
+  await ensureRouteIds();
   const router = createRouter({
     history: createMemoryHistory({ initialEntries: [initial] }),
     routeTree: createRootRoute({

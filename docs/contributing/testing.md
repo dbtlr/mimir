@@ -63,13 +63,23 @@ test file's own code. `tasksListCode` in
 `packages/host/src/server/console-views.test.ts` is the example. Test the real
 module this way instead of copying its logic into the test.
 
-The host Vitest lane, `bun run test:ui`, runs in Vitest's `vmThreads` pool
-(`packages/host/vite.config.ts`). A worker loads jsdom and external modules
-once, and each file still gets a fresh jsdom window in its own VM context. The
-setup file `src/test/vm-globals.ts` fills the web-stream globals the VM context
-lacks, and `src/test/setup.ts` holds the shared mocks and matchers. The suite's
-time zone is pinned in `src/test/global-setup.ts`, in the main process before
-any worker starts, so a test cannot change it by assigning `process.env.TZ`.
+The host Vitest lane, `bun run test:ui`, splits tests into two Vitest projects
+(`packages/host/vite.config.ts`), with CI passing `--maxWorkers=4` to use all
+four vCPUs on the Linux gate:
+
+- **`unit`** runs pure Node `src/test/*.test.ts` files (those not listed in
+  `VITEST_DOM_TS_TESTS`) in Vitest's `threads` pool with `isolate: false` and
+  `src/test/node-setup.ts`. Files in this project share a module registry and do
+  not load jsdom or `src/test/setup.ts`.
+- **`dom`** runs `src/test/**/*.test.tsx` and the DOM-dependent `.test.ts` files
+  in `vmThreads`. A worker loads jsdom and external modules once, and each file
+  still gets a fresh jsdom window in its own VM context. The setup file
+  `src/test/vm-globals.ts` fills the web-stream globals the VM context lacks,
+  and `src/test/setup.ts` holds the shared mocks and matchers.
+
+The suite's time zone is pinned in `src/test/global-setup.ts`, in the main
+process before any worker starts, so a test cannot change it by assigning
+`process.env.TZ`.
 `process.env` and the Node stream classes belong to the worker, not the file:
 setup restores `process.env` after each file, and a test that patches a stream
 class restores it. Objects Node creates, such as a real `fetch` failure or a
@@ -100,12 +110,16 @@ CI's gate checks the timings of both default lanes, `bun run test` and
 (`packages/cli/scripts/test-budget.ts`). A test over 3 s fails the gate, and a
 test over 1 s or a file over 15 s is reported in the log. Bun counts
 `beforeEach` and `afterEach` in a test's time but `beforeAll` and `afterAll`
-only in its file's, so a slow shared setup shows as a slow file. A test file
-that opens a PGlite store runs `beforeAll(bootPglite)` first
-(`bootEmptyPglite` when it opens only unmigrated databases), so each file's
-snapshot build, about 1.8 s on the gate, counts in that file's time and in no
-test's. A file that forgets the hook fails both alone and in the default lane,
-because each file gets a fresh module registry. Vitest times a file by its tests
+only in its file's, so a slow shared setup shows as a slow file. A test file that opens a PGlite store runs `beforeAll(bootPglite)` first
+(`bootEmptyPglite` when it opens only unmigrated databases), so any cold-cache
+snapshot build counts in that file's time and in no test's. Snapshots are cached
+on disk under `$TMPDIR/mimir-pglite-cache`, keyed by PGlite version and
+migration source hash, and `createPgliteTestStore()` pools migrated instances
+per file by resetting session state and truncating data tables (keeping
+`schema_version`) between checkouts. A test that alters DDL or `schema_version`
+must pass `{ fresh: true }` so it boots an unpooled instance. A file that
+forgets the boot hook fails both alone and in the default lane, because each
+file gets a fresh module registry. Vitest times a file by its tests
 and hooks, without its imports, setup files, or jsdom window, so a host file's
 time reads lower than its share of the run. A test over the limit may be exempted
 only against the task that will make it fast; remove the exemption in that

@@ -1,34 +1,47 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { WINDOW_VERSION } from '@mimir/core/testing';
+import { SQLITE_FILE } from '@mimir/core';
+import { WINDOW_VERSION, writeMigratedSqliteFile } from '@mimir/core/testing';
 import { RemoteEngine } from '@mimir/wire/client';
 import { z } from 'zod';
 
 import { readHostConfig } from './config';
 import { openHost } from './host';
 
-let root: string;
-let host: Awaited<ReturnType<typeof openHost>>;
-let lines: string[];
-beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 'mimir-auth-'));
-  lines = [];
-  host = await openHost(await readHostConfig({ MIMIR_DATA_DIR: root }), WINDOW_VERSION, (line) =>
-    lines.push(line),
+type OpenedHost = Awaited<ReturnType<typeof openHost>>;
+
+async function openSeededHost(onLog?: (line: string) => void) {
+  const root = await mkdtemp(join(tmpdir(), 'mimir-auth-'));
+  await writeMigratedSqliteFile(join(root, SQLITE_FILE));
+  const opened = await openHost(
+    await readHostConfig({ MIMIR_DATA_DIR: root }),
+    WINDOW_VERSION,
+    onLog,
   );
+  return {
+    close: async () => {
+      await opened.close();
+      await rm(root, { force: true, recursive: true });
+    },
+    host: opened,
+  };
+}
+
+let shared: Awaited<ReturnType<typeof openSeededHost>>;
+beforeAll(async () => {
+  shared = await openSeededHost();
 });
-afterEach(async () => {
-  await host.close();
-  await rm(root, { force: true, recursive: true });
+afterAll(async () => {
+  await shared.close();
 });
 
-function remote(authorization?: string, version = WINDOW_VERSION) {
+function remote(target: OpenedHost, authorization?: string, version = WINDOW_VERSION) {
   return new RemoteEngine({
     fetch: async (input, init) => {
-      const response = await host.handleTrpc(new Request(input, init));
+      const response = await target.handleTrpc(new Request(input, init));
       return { json: () => response.json(), ok: response.ok };
     },
     headers: authorization === undefined ? {} : { authorization },
@@ -44,23 +57,23 @@ function post(path: string, body: unknown) {
   });
 }
 
-async function poll(secret: string) {
-  return host.handlePairingPoll(post('poll', { poll_secret: secret }));
+async function poll(target: OpenedHost, secret: string) {
+  return target.handlePairingPoll(post('poll', { poll_secret: secret }));
 }
 
 // File a request over HTTP and approve its code on the host, as an operator would.
-async function approvedRequest(device: string) {
-  const response = await host.handlePairingRequest(post('requests', { device }));
+async function approvedRequest(target: OpenedHost, device: string) {
+  const response = await target.handlePairingRequest(post('requests', { device }));
   expect(response.status).toBe(200);
   const request = z
     .object({ poll_secret: z.string(), user_code: z.string() })
     .parse(await response.json());
-  expect(await host.tokens.approve(request.user_code)).toMatchObject({ device });
+  expect(await target.tokens.approve(request.user_code)).toMatchObject({ device });
   return request;
 }
 
-async function pair(device: string) {
-  const response = await poll((await approvedRequest(device)).poll_secret);
+async function pair(target: OpenedHost, device: string) {
+  const response = await poll(target, (await approvedRequest(target, device)).poll_secret);
   expect(response.status).toBe(200);
   return z.object({ status: z.literal('approved'), token: z.string() }).parse(await response.json())
     .token;
@@ -77,7 +90,7 @@ test.each([
 ])(
   'missing, malformed, and unknown credentials (%s) receive the same unauthorized refusal',
   async (authorization) => {
-    const failure: unknown = await remote(authorization)
+    const failure: unknown = await remote(shared.host, authorization)
       .projects({})
       .catch((error: unknown) => error);
     expect(failure).toMatchObject({
@@ -88,43 +101,49 @@ test.each([
 );
 
 test('pairing again rotates a device token and revocation takes effect on the next RemoteEngine call', async () => {
-  const first = remote(`Bearer ${await pair('laptop')}`);
-  await first.create({ key: 'AUTH', name: 'Paired device', type: 'project' });
-  const token = await pair('laptop');
-  // The host hands its own log to the pairing routes.
-  expect(
-    lines
-      .filter((line) => line.startsWith('{"event":"pairing_'))
-      .map((line) => (JSON.parse(line) as { event: string }).event),
-  ).toEqual(['pairing_requested', 'pairing_completed', 'pairing_requested', 'pairing_completed']);
-  const second = remote(`bearer ${token}`);
-  expect(await second.projects({})).toMatchObject([{ id: 'AUTH' }]);
-  expect(await first.projects({}).catch((error: unknown) => error)).toMatchObject({
-    data: { httpStatus: 401 },
-    message: 'unauthorized',
-  });
-  await host.tokens.revoke('laptop');
-  expect(await second.projects({}).catch((error: unknown) => error)).toMatchObject({
-    data: { httpStatus: 401 },
-    message: 'unauthorized',
-  });
-  // The console's store-owning Engine is independent of transport credentials.
-  expect(await host.engine.console.openTasks({ q: '' })).toBeDefined();
+  const lines: string[] = [];
+  const isolated = await openSeededHost((line) => lines.push(line));
+  try {
+    const first = remote(isolated.host, `Bearer ${await pair(isolated.host, 'laptop')}`);
+    await first.create({ key: 'AUTH', name: 'Paired device', type: 'project' });
+    const token = await pair(isolated.host, 'laptop');
+    // The host hands its own log to the pairing routes.
+    expect(
+      lines
+        .filter((line) => line.startsWith('{"event":"pairing_'))
+        .map((line) => (JSON.parse(line) as { event: string }).event),
+    ).toEqual(['pairing_requested', 'pairing_completed', 'pairing_requested', 'pairing_completed']);
+    const second = remote(isolated.host, `bearer ${token}`);
+    expect(await second.projects({})).toMatchObject([{ id: 'AUTH' }]);
+    expect(await first.projects({}).catch((error: unknown) => error)).toMatchObject({
+      data: { httpStatus: 401 },
+      message: 'unauthorized',
+    });
+    await isolated.host.tokens.revoke('laptop');
+    expect(await second.projects({}).catch((error: unknown) => error)).toMatchObject({
+      data: { httpStatus: 401 },
+      message: 'unauthorized',
+    });
+    // The console's store-owning Engine is independent of transport credentials.
+    expect(await isolated.host.engine.console.openTasks({ q: '' })).toBeDefined();
+  } finally {
+    await isolated.close();
+  }
 });
 
 test('tokenless writes and console procedures are refused before Engine work or input parsing', async () => {
-  const client = remote();
+  const client = remote(shared.host);
   expect(
     await client
       .create({ key: 'NO', name: 'Refused', type: 'project' })
       .catch((error: unknown) => error),
   ).toMatchObject({ message: 'unauthorized' });
-  expect(await host.engine.projects({})).toEqual([]);
+  expect(await shared.host.engine.projects({})).toEqual([]);
   expect(
     await client.console.overview({ project: '' }).catch((error: unknown) => error),
   ).toMatchObject({ message: 'unauthorized' });
   expect(
-    await remote(undefined, '0.25.0')
+    await remote(shared.host, undefined, '0.25.0')
       .projects({})
       .catch((error: unknown) => error),
   ).toMatchObject({ code: 'validation', hint: 'update this CLI' });
@@ -133,7 +152,7 @@ test('tokenless writes and console procedures are refused before Engine work or 
 test.each(['projects,removed', 'projects%2Cremoved'])(
   'a tokenless batch (%s) refuses every procedure with unauthorized',
   async (path) => {
-    const response = await host.handleTrpc(
+    const response = await shared.host.handleTrpc(
       new Request(`http://host.test/trpc/${path}?batch=1`, {
         headers: { 'x-mimir-version': WINDOW_VERSION },
       }),

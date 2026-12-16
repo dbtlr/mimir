@@ -13,6 +13,7 @@ import { engineTag, engineTask } from './node-fixtures';
 import { failNotes, serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
+import { fillField } from './user-session';
 import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
 
@@ -144,9 +145,9 @@ describe('task edit sheet: Save sends only what changed', () => {
     const sheet = await openSheet(todo({ priority: 'p2', size: 'small' }));
     const title = within(sheet).getByRole('textbox', { name: 'Title' });
     await userEvent.clear(title);
-    await userEvent.type(title, 'Add the SQLite store');
+    await fillField(title, 'Add the SQLite store');
     await userEvent.click(within(sheet).getByRole('radio', { name: 'Large' }));
-    await userEvent.type(within(sheet).getByRole('textbox', { name: /External ref/ }), 'GH-7');
+    await fillField(within(sheet).getByRole('textbox', { name: /External ref/ }), 'GH-7');
     await save(sheet);
 
     await waitFor(() => {
@@ -225,7 +226,7 @@ describe('task edit sheet: Save sends only what changed', () => {
     const sheet = await openEdit();
     const title = within(sheet).getByRole('textbox', { name: 'Title' });
     await userEvent.clear(title);
-    await userEvent.type(title, 'SQLite store');
+    await fillField(title, 'SQLite store');
     // An errored read over loaded data is the console's offline signal.
     failNotes();
     await client.invalidateQueries({ queryKey: ['node', 'MMR-417', 'annotations'] });

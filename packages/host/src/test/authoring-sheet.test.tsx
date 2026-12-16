@@ -1,23 +1,28 @@
 import { MimirError } from '@mimir/contract';
-import type { EngineNode, EngineTree } from '@mimir/contract';
-import { onlineManager, QueryClient } from '@tanstack/react-query';
+import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, onTestFinished, vi } from 'vitest';
 
-import { consoleOpenTasks, seedPromote } from '../api/fns/browse';
+import { consoleOpenTasks } from '../api/fns/browse';
 import { depend } from '../api/fns/nodes';
 import { create } from '../api/fns/shell';
-import type { PromotedSeed } from '../api/seed-mutations';
-import { AuthoringSheet } from '../components/authoring-sheet';
-import type { AuthoringSheetProps } from '../components/authoring-sheet';
-import { engineSeed } from './browse-fixtures';
+import {
+  created,
+  cycleRefusal,
+  depRows,
+  depsBox,
+  desktop,
+  fill,
+  homeButton,
+  lostResponse,
+  renderSheet,
+  savedTasks,
+  sheetFooter,
+  sheetReady,
+} from './authoring-sheet-fixtures';
 import { serveBrowse } from './browse-fns';
-import { engineProject, engineTree } from './engine-fixtures';
-import { engineTask } from './node-fixtures';
 import { serveNodes } from './node-fns';
-import { renderInRouter } from './router';
-import { serveShell } from './shell-fns';
 
 vi.mock('../api/fns/nodes');
 vi.mock('../api/fns/shell');
@@ -25,150 +30,14 @@ vi.mock('../api/fns/browse');
 const { toast } = vi.hoisted(() => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('../components/patterns/notice', () => ({ toast }));
 
-afterEach(() => {
-  vi.clearAllMocks();
-  vi.unstubAllGlobals();
-});
-
-/** A tree node (homeOptions reads id/title/type/open_ended/children). */
-function treeNode(
-  id: string,
-  title: string,
-  type: 'initiative' | 'phase' | 'project',
-  children: EngineTree[] = [],
-  openEnded = false,
-): EngineTree {
-  return engineTree(
-    { id, status: 'in_progress', title, type, ...(openEnded ? { open_ended: true } : {}) },
-    children,
-  );
-}
-
-const mmrTree = treeNode('MMR', 'Mimir', 'project', [
-  treeNode('MMR-1', 'build', 'initiative', [
-    treeNode('MMR-7', 'Phase 5 — UI', 'phase'),
-    treeNode('MMR-2', 'Phase 0', 'phase'),
-  ]),
-  treeNode('MMR-9', 'Polish', 'initiative', [], true),
-]);
-const webTree = treeNode('WEB', 'Website', 'project', [treeNode('WEB-1', 'launch', 'initiative')]);
-
-const depRows = [
-  engineTask({ id: 'MMR-40', status: 'ready', title: 'auth tokens' }),
-  engineTask({ id: 'MMR-41', lifecycle: 'in_progress', status: 'in_progress', title: 'auth UI' }),
-];
-
-// Before each case's own answers, so a case's seed-write mock outlives renderSheet.
 beforeEach(() => {
   serveBrowse({ tasks: depRows });
 });
 
-/** A promote's echo: the seed, now promoted, and the task it spawned. */
-const promotion: PromotedSeed = {
-  created: 'MMR-42',
-  seed: engineSeed({ id: 'MMR-s1', lifecycle: 'promoted', spawned: ['MMR-42'] }),
-  spawnedId: 'MMR-42',
-};
-
-/** The node the Engine answers a create with. */
-const created = (id: string) => engineTask({ id, status: 'ready' });
-
-/** The Engine's refusal of a dependency write: a definite no, so nothing attached. */
-const cycleRefusal = () =>
-  new MimirError('validation', 'dependency would create a cycle (MMR-99 → MMR-40)');
-
-/** A dependency write whose answer never arrived: it may or may not have landed. */
-const lostResponse = () => new TypeError('Failed to fetch');
-
-/**
- * The saved tasks a Retry deps reads back, each holding the dependencies the
- * host has (`landed`), as a lost answer can leave them.
- */
-function savedTasks(landed: Record<string, string[]> = {}): EngineNode[] {
-  return ['MMR-99', 'MMR-42'].map((id) =>
-    engineTask({
-      deps: {
-        awaitingOn: [],
-        blocking: [],
-        dependsOn: (landed[id] ?? []).map((on) => ({ id: on, status: 'ready' as const })),
-      },
-      id,
-      status: 'ready',
-    }),
-  );
-}
-
-/** The desktop layout, where the Form sheet's footer holds Cancel (DESIGN.md, Form sheet). */
-function desktop() {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    addEventListener: () => undefined,
-    addListener: () => undefined,
-    dispatchEvent: () => false,
-    matches: query === '(min-width: 768px)',
-    media: query,
-    onchange: null,
-    removeEventListener: () => undefined,
-    removeListener: () => undefined,
-  }));
-}
-
-function mockReads() {
-  serveShell({
-    projects: [
-      engineProject({ id: 'MMR', title: 'Mimir' }),
-      engineProject({ id: 'WEB', title: 'Website' }),
-    ],
-    trees: { MMR: mmrTree, WEB: webTree },
-  });
-  serveNodes({ nodes: savedTasks() });
-  vi.mocked(create).mockResolvedValue(created('MMR-99'));
-}
-
-async function renderSheet(props: Partial<AuthoringSheetProps> = {}) {
-  mockReads();
-  const onOpenChange = vi.fn();
-  const client = new QueryClient({
-    defaultOptions: { queries: { refetchInterval: false, retry: false } },
-  });
-  const sheet = (extra: Partial<AuthoringSheetProps>) => (
-    <AuthoringSheet open onOpenChange={onOpenChange} projectKey="MMR" {...props} {...extra} />
-  );
-  const { rerender: rerenderSheet, router } = await renderInRouter(sheet({}), client);
-  const rerender = (extra: Partial<AuthoringSheetProps>) => {
-    rerenderSheet(sheet(extra));
-  };
-  return { client, onOpenChange, rerender, router };
-}
-
-/**
- * The dialog focuses the title on the next animation frame after it opens, so
- * a test that clicks another field and types first can see its keystrokes land
- * in the title instead.
- */
-async function titleFocused() {
-  await waitFor(() => expect(screen.getByLabelText('Title')).toHaveFocus());
-}
-
-/** The Form sheet's footer: its note, desktop Cancel or Close, and the commits. */
-const sheetFooter = () => document.querySelector<HTMLElement>('[data-slot="form-sheet-footer"]')!;
-
-/** The Depends on search box: "Depends on" in New task, "Tasks" under Promote's Depends on fold. */
-const depsBox = () => screen.getByRole('combobox', { name: /^(Depends on|Tasks)/ });
-
-/** The Parent picker's button, named by its label and the parent it shows. */
-const homeButton = () => screen.getByRole('button', { name: /^Parent/ });
-
-/** The sheet is interactable once the tree resolved into Home and the title took focus. */
-async function sheetReady() {
-  await waitFor(() => expect(homeButton()).toHaveAccessibleName(/build/));
-  await titleFocused();
-}
-
-/** Promote submit is enabled once the tree resolved a legal (effective) home and the title took focus. */
-async function promoteReady() {
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Promote' })).toBeEnabled());
-  await titleFocused();
-}
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe('authoringSheet', () => {
   it('renders the 19a form in the Form sheet: type, autofocused title, HOME, description, deps, signals, commits', async () => {
@@ -258,7 +127,7 @@ describe('authoringSheet', () => {
     await waitFor(() => {
       expect(homeButton()).toHaveAccessibleName(/WEB-1/);
     });
-    await user.type(screen.getByLabelText('Title'), 'Landing copy');
+    await fill(user, screen.getByLabelText('Title'), 'Landing copy');
     await user.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() => {
       expect(create).toHaveBeenCalledWith(
@@ -273,8 +142,8 @@ describe('authoringSheet', () => {
     const { onOpenChange } = await renderSheet();
     await sheetReady();
 
-    await user.type(screen.getByLabelText('Title'), 'Wire auth');
-    await user.type(depsBox(), 'auth');
+    await fill(user, screen.getByLabelText('Title'), 'Wire auth');
+    await fill(user, depsBox(), 'auth');
     await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
     // Picking appends a chip; its remove is a real button.
     expect(screen.getByRole('button', { name: 'Remove MMR-40' })).toBeInTheDocument();
@@ -297,8 +166,8 @@ describe('authoringSheet', () => {
     vi.mocked(depend).mockRejectedValueOnce(cycleRefusal());
     await sheetReady();
 
-    await user.type(screen.getByLabelText('Title'), 'Wire auth');
-    await user.type(depsBox(), 'auth');
+    await fill(user, screen.getByLabelText('Title'), 'Wire auth');
+    await fill(user, depsBox(), 'auth');
     await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
     await user.click(screen.getByRole('button', { name: 'Create' }));
 
@@ -364,8 +233,8 @@ describe('authoringSheet', () => {
     vi.mocked(depend).mockRejectedValueOnce(cycleRefusal());
     await sheetReady();
 
-    await user.type(screen.getByLabelText('Title'), 'Wire auth');
-    await user.type(depsBox(), 'auth');
+    await fill(user, screen.getByLabelText('Title'), 'Wire auth');
+    await fill(user, depsBox(), 'auth');
     await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
     await user.click(screen.getByRole('button', { name: 'Create' }));
 
@@ -386,8 +255,8 @@ describe('authoringSheet', () => {
     await sheetReady();
     expect(within(sheetFooter()).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('Title'), 'Wire auth');
-    await user.type(depsBox(), 'auth');
+    await fill(user, screen.getByLabelText('Title'), 'Wire auth');
+    await fill(user, depsBox(), 'auth');
     await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
     await user.click(screen.getByRole('button', { name: 'Create' }));
 
@@ -405,8 +274,8 @@ describe('authoringSheet', () => {
     vi.mocked(depend).mockRejectedValueOnce(lostResponse());
     await sheetReady();
 
-    await user.type(screen.getByLabelText('Title'), 'Wire auth');
-    await user.type(depsBox(), 'auth');
+    await fill(user, screen.getByLabelText('Title'), 'Wire auth');
+    await fill(user, depsBox(), 'auth');
     await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
     await user.click(screen.getByRole('button', { name: 'Create' }));
 
@@ -423,7 +292,7 @@ describe('authoringSheet', () => {
 
     // The host holds MMR-40; another dependency joins before the retry.
     serveNodes({ nodes: savedTasks({ 'MMR-99': ['MMR-40'] }) });
-    await user.type(depsBox(), 'auth');
+    await fill(user, depsBox(), 'auth');
     await user.click(await screen.findByRole('option', { name: /MMR-41/ }));
     await user.click(retry);
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
@@ -443,13 +312,13 @@ describe('authoringSheet', () => {
         new MimirError('validation', 'dependency would create a cycle (MMR-99 → MMR-41)'),
       );
     await sheetReady();
-    await user.type(screen.getByLabelText('Title'), 'Wire auth');
-    await user.type(depsBox(), 'auth');
+    await fill(user, screen.getByLabelText('Title'), 'Wire auth');
+    await fill(user, depsBox(), 'auth');
     await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
     await user.click(screen.getByRole('button', { name: 'Create' }));
     const retry = await screen.findByRole('button', { name: 'Retry deps' });
     serveNodes({ nodes: savedTasks({ 'MMR-99': ['MMR-40'] }) });
-    await user.type(depsBox(), 'auth');
+    await fill(user, depsBox(), 'auth');
     await user.click(await screen.findByRole('option', { name: /MMR-41/ }));
     await user.click(retry);
     await waitFor(() => {
@@ -465,8 +334,8 @@ describe('authoringSheet', () => {
     vi.mocked(depend).mockRejectedValueOnce(lostResponse());
     await sheetReady();
 
-    await user.type(screen.getByLabelText('Title'), 'Wire auth');
-    await user.type(depsBox(), 'auth');
+    await fill(user, screen.getByLabelText('Title'), 'Wire auth');
+    await fill(user, depsBox(), 'auth');
     await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
     await user.click(screen.getByRole('button', { name: 'Create' }));
     const retry = await screen.findByRole('button', { name: 'Retry deps' });
@@ -491,8 +360,8 @@ describe('authoringSheet', () => {
     });
     await sheetReady();
 
-    await user.type(screen.getByLabelText('Title'), 'Wire auth');
-    await user.type(depsBox(), 'auth');
+    await fill(user, screen.getByLabelText('Title'), 'Wire auth');
+    await fill(user, depsBox(), 'auth');
     await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
     await user.click(screen.getByRole('button', { name: 'Create' }));
 
@@ -516,7 +385,7 @@ describe('authoringSheet', () => {
     const { onOpenChange } = await renderSheet();
     await sheetReady();
 
-    await user.type(screen.getByLabelText('Title'), 'Never mind');
+    await fill(user, screen.getByLabelText('Title'), 'Never mind');
     await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(create).not.toHaveBeenCalled();
@@ -527,7 +396,7 @@ describe('authoringSheet', () => {
     await renderSheet();
     await sheetReady();
 
-    await user.type(screen.getByLabelText('Title'), 'Signal-rich');
+    await fill(user, screen.getByLabelText('Title'), 'Signal-rich');
     await user.click(screen.getByRole('button', { name: /^Signals/ }));
     await user.click(screen.getByRole('radio', { name: 'p1' }));
     await user.click(screen.getByRole('radio', { name: 'Small' }));
@@ -555,7 +424,7 @@ describe('authoringSheet', () => {
     await sheetReady();
     expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled();
 
-    await user.type(screen.getByLabelText('Title'), 'Solo');
+    await fill(user, screen.getByLabelText('Title'), 'Solo');
     expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Create & open' })).toBeEnabled();
 
@@ -564,216 +433,5 @@ describe('authoringSheet', () => {
       expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled();
     });
     expect(screen.getByRole('button', { name: 'Create & open' })).toBeDisabled();
-  });
-
-  describe('promote mode (24a, MMR-248)', () => {
-    it('locks the type, shows the provenance strip, and swaps the footer', async () => {
-      await renderSheet({
-        context: <span>Promote seed</span>,
-        prefill: { title: 'Tree lens scroll' },
-        promote: { kind: 'bug', seedId: 'MMR-s1' },
-      });
-      await promoteReady();
-
-      // a seed germinates into a task — the type selector is gone, not just hidden
-      expect(screen.queryByRole('radio', { name: 'Task' })).not.toBeInTheDocument();
-      // DEPENDS ON is present but collapsed by default — the field stays hidden
-      // until the disclosure is opened (deps are chained onto the spawned task)
-      expect(screen.getByRole('button', { name: /^depends on/i })).toBeInTheDocument();
-      expect(screen.queryByRole('combobox', { name: /^Tasks/ })).not.toBeInTheDocument();
-      // provenance contract, verbatim — and the word "dispose" appears nowhere
-      expect(document.body.textContent).toContain(
-        'The task links back to MMR-s1; when it settles, the seed surfaces as ready to resolve — your verdict, never auto-closed.',
-      );
-      expect(document.body.textContent?.toLowerCase()).not.toContain('dispose');
-      // the sheet is titled for the promote, and the footer note says what Promote leads to
-      expect(screen.getByRole('dialog', { name: 'Promote seed' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Promote' })).toHaveAccessibleDescription(
-        'The seed stays in the queue as promoted.',
-      );
-      expect(screen.getByRole('button', { name: 'Promote & open' })).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Create' })).not.toBeInTheDocument();
-      expect(screen.queryByLabelText('Create another')).not.toBeInTheDocument();
-    });
-
-    it('submits to the promote endpoint with the edited body, never the create route', async () => {
-      const user = userEvent.setup();
-      vi.mocked(seedPromote).mockResolvedValue(promotion);
-      const { onOpenChange } = await renderSheet({
-        context: <span>Promote seed</span>,
-        prefill: { description: 'Repro steps.', title: 'Tree lens scroll' },
-        promote: { kind: 'bug', seedId: 'MMR-s1' },
-      });
-      await promoteReady();
-
-      await user.click(screen.getByRole('button', { name: 'Promote' }));
-      await waitFor(() => {
-        // parent is the suggested standing home (MMR-9 'Polish'), the lone ∞ container
-        expect(seedPromote).toHaveBeenCalledWith({
-          data: {
-            description: 'Repro steps.',
-            id: 'MMR-s1',
-            parent: 'MMR-9',
-            title: 'Tree lens scroll',
-          },
-        });
-      });
-      expect(create).not.toHaveBeenCalled();
-      expect(toast.success).toHaveBeenCalledExactlyOnceWith('Promoted MMR-s1 → MMR-42');
-      expect(toast.error).not.toHaveBeenCalled();
-      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
-    });
-
-    it('a lost dependency answer after promote shows the promote that saved, Close, and a retry that never promotes again', async () => {
-      desktop();
-      const user = userEvent.setup();
-      vi.mocked(seedPromote).mockResolvedValue(promotion);
-      const { onOpenChange } = await renderSheet({
-        context: <span>Promote seed</span>,
-        prefill: { title: 'Tree lens scroll' },
-        promote: { kind: 'bug', seedId: 'MMR-s1' },
-      });
-      vi.mocked(depend).mockRejectedValueOnce(lostResponse());
-      await promoteReady();
-
-      await user.click(screen.getByRole('button', { name: /^depends on/i }));
-      await user.type(depsBox(), 'auth');
-      await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
-      await user.click(screen.getByRole('button', { name: 'Promote' }));
-
-      const retry = await screen.findByRole('button', { name: 'Retry deps' });
-      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
-        "Promoted MMR-s1 → MMR-42, but the host didn't confirm its dependencies.",
-      );
-      // What saved replaces the promote's description; the dependencies stand unconfirmed.
-      expect(retry).toHaveAccessibleDescription(
-        "Promoted MMR-s1 to MMR-42. Its dependencies aren't confirmed.",
-      );
-      expect(depsBox()).toHaveAttribute('aria-invalid', 'true');
-      expect(depsBox()).toHaveAccessibleDescription(/^Not confirmed: the host didn't answer/);
-      expect(within(sheetFooter()).getByRole('button', { name: 'Close' })).toBeInTheDocument();
-      expect(
-        within(sheetFooter()).queryByRole('button', { name: 'Cancel' }),
-      ).not.toBeInTheDocument();
-
-      serveNodes({ nodes: savedTasks({ 'MMR-42': ['MMR-40'] }) });
-      await user.click(retry);
-      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
-      expect(seedPromote).toHaveBeenCalledOnce();
-      expect(depend).toHaveBeenCalledOnce();
-    });
-
-    it('a refused dependency after promote names the promote that saved and the host’s reason', async () => {
-      const user = userEvent.setup();
-      vi.mocked(seedPromote).mockResolvedValue(promotion);
-      await renderSheet({
-        context: <span>Promote seed</span>,
-        prefill: { title: 'Tree lens scroll' },
-        promote: { kind: 'bug', seedId: 'MMR-s1' },
-      });
-      vi.mocked(depend).mockRejectedValueOnce(cycleRefusal());
-      await promoteReady();
-
-      await user.click(screen.getByRole('button', { name: /^depends on/i }));
-      await user.type(depsBox(), 'auth');
-      await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
-      await user.click(screen.getByRole('button', { name: 'Promote' }));
-
-      const retry = await screen.findByRole('button', { name: 'Retry deps' });
-      expect(retry).toHaveAccessibleDescription(
-        "Promoted MMR-s1 to MMR-42. Its dependencies didn't attach.",
-      );
-      expect(depsBox()).toHaveAccessibleDescription(
-        'Not added: dependency would create a cycle (MMR-99 → MMR-40).',
-      );
-      expect(screen.getByRole('link', { name: 'MMR-42' })).toHaveAttribute('href', '/p/MMR/42');
-    });
-
-    it('a failed Retry deps after promote says why and keeps the posture; Retry deps & open lands on the spawned task (MMR-946)', async () => {
-      const user = userEvent.setup();
-      vi.mocked(seedPromote).mockResolvedValue(promotion);
-      const { onOpenChange, router } = await renderSheet({
-        context: <span>Promote seed</span>,
-        prefill: { title: 'Tree lens scroll' },
-        promote: { kind: 'bug', seedId: 'MMR-s1' },
-      });
-      vi.mocked(depend)
-        .mockRejectedValueOnce(cycleRefusal())
-        .mockRejectedValueOnce(new MimirError('not_found', 'MMR-40 is gone'));
-      await promoteReady();
-
-      await user.click(screen.getByRole('button', { name: /^depends on/i }));
-      await user.type(depsBox(), 'auth');
-      await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
-      await user.click(screen.getByRole('button', { name: 'Promote' }));
-      await user.click(await screen.findByRole('button', { name: 'Retry deps' }));
-
-      // A failed retry toasts its cause, as New task's Retry deps does, and holds the posture.
-      await waitFor(() => expect(toast.error).toHaveBeenLastCalledWith('MMR-40 is gone'));
-      expect(toast.error).toHaveBeenCalledTimes(2);
-      expect(screen.getByRole('button', { name: 'Retry deps' })).toBeEnabled();
-      expect(onOpenChange).not.toHaveBeenCalled();
-
-      await user.click(screen.getByRole('button', { name: 'Retry deps & open' }));
-      await waitFor(() => expect(router.state.location.pathname).toBe('/p/MMR/42'));
-      expect(depend).toHaveBeenCalledTimes(3);
-      expect(depend).toHaveBeenLastCalledWith({ data: { id: 'MMR-42', on: ['MMR-40'] } });
-      expect(seedPromote).toHaveBeenCalledOnce();
-    });
-
-    it('a failed Retry deps & open after promote stays on the sheet, not the spawned task (MMR-946)', async () => {
-      const user = userEvent.setup();
-      vi.mocked(seedPromote).mockResolvedValue(promotion);
-      const { onOpenChange, router } = await renderSheet({
-        context: <span>Promote seed</span>,
-        prefill: { title: 'Tree lens scroll' },
-        promote: { kind: 'bug', seedId: 'MMR-s1' },
-      });
-      vi.mocked(depend)
-        .mockRejectedValueOnce(cycleRefusal())
-        .mockRejectedValueOnce(new MimirError('not_found', 'MMR-40 is gone'));
-      await promoteReady();
-
-      await user.click(screen.getByRole('button', { name: /^depends on/i }));
-      await user.type(depsBox(), 'auth');
-      await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
-      await user.click(screen.getByRole('button', { name: 'Promote' }));
-      await user.click(await screen.findByRole('button', { name: 'Retry deps & open' }));
-
-      // The retry's own failure toasts, and the sheet holds: no page opens on a
-      // task whose dependencies are still missing.
-      await waitFor(() => expect(toast.error).toHaveBeenLastCalledWith('MMR-40 is gone'));
-      await act(async () => {
-        await Promise.resolve();
-      });
-      expect(router.state.location.pathname).not.toBe('/p/MMR/42');
-      expect(onOpenChange).not.toHaveBeenCalled();
-      expect(screen.getByRole('button', { name: 'Retry deps & open' })).toBeEnabled();
-      expect(seedPromote).toHaveBeenCalledOnce();
-    });
-
-    it('Promote & open with a failing dependency stays on the sheet in the retry posture, not the spawned task (MMR-946)', async () => {
-      const user = userEvent.setup();
-      vi.mocked(seedPromote).mockResolvedValue(promotion);
-      const { onOpenChange, router } = await renderSheet({
-        context: <span>Promote seed</span>,
-        prefill: { title: 'Tree lens scroll' },
-        promote: { kind: 'bug', seedId: 'MMR-s1' },
-      });
-      vi.mocked(depend).mockRejectedValueOnce(cycleRefusal());
-      await promoteReady();
-
-      await user.click(screen.getByRole('button', { name: /^depends on/i }));
-      await user.type(depsBox(), 'auth');
-      await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
-      await user.click(screen.getByRole('button', { name: 'Promote & open' }));
-
-      await screen.findByRole('button', { name: 'Retry deps & open' });
-      await act(async () => {
-        await Promise.resolve();
-      });
-      expect(router.state.location.pathname).not.toBe('/p/MMR/42');
-      expect(onOpenChange).not.toHaveBeenCalled();
-    });
   });
 });

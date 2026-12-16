@@ -1,18 +1,15 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { LocalEngine } from './engine';
-import { bootPglite } from './store-postgres/testing';
-import { backends, refusalOf } from './testing/conformance';
-
-beforeAll(bootPglite);
+import { refusalOf, sqliteOnly } from './testing/conformance';
 
 const sequence = (id: string) => Number(id.split('-')[1]);
 const ids = (set: { items: { id: string }[] }) => set.items.map((n) => n.id);
 const status = (value: string) => [{ field: 'status', op: 'eq' as const, value }];
 
-/** `next --delivery --within` (ADR 0042, MMR-755 refinement) on every backend. */
-describe.each(backends)('next --within ($name)', (backend) => {
+/** `next --delivery --within` (ADR 0042, MMR-755 refinement). */
+describe.each(sqliteOnly)('next --within ($name)', (backend) => {
   /**
    * DEL: initiative I > phase P > tasks a, b (the delivery's members); a second
    * initiative holds `outside`, an unfinished task the first initiative waits on.

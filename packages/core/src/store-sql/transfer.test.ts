@@ -8,10 +8,10 @@ import { createProject } from '../create';
 import type { StoreExport } from '../export';
 import { STORE_EXPORT_SCHEMA_VERSION } from '../export';
 import type { Node } from '../model';
-import { postgresDialect, upgradeSchema as upgradePostgresSchema } from '../store-postgres/dialect';
+import { postgresDialect } from '../store-postgres/dialect';
 import { createPgliteDialect } from '../store-postgres/pglite';
 import { withSerializableRetry } from '../store-postgres/retry';
-import { bootPglite, createEmptyPglite, createPgliteTestStore } from '../store-postgres/testing';
+import { bootPglite, createMigratedPglite, createPgliteTestStore } from '../store-postgres/testing';
 import { sqliteDialect, upgradeSchema } from '../store-sqlite/dialect';
 import { createBunSqliteDialect } from '../store-sqlite/driver';
 import { createSqliteTestStore } from '../store-sqlite/testing';
@@ -42,22 +42,17 @@ test('every Postgres import and export statement binds under the dialect ceiling
   // The low-ceiling technique of the SQLite case below, on PGlite: a full-size
   // chunk at PostgreSQL's real 65535 would take thousands of nodes, so the
   // ceiling is set low and the statements are counted instead.
-  const ceiling = 500;
+  const ceiling = 120;
   const bound: number[] = [];
-  let recording = false;
   const db = new Kysely<DB>({
-    dialect: createPgliteDialect(await createEmptyPglite()),
+    dialect: createPgliteDialect(await createMigratedPglite()),
     log: (event) => {
-      if (recording) {
-        bound.push(event.query.parameters.length);
-      }
+      bound.push(event.query.parameters.length);
     },
   });
   try {
-    await upgradePostgresSchema(db);
-    recording = true;
     const store = createSqlStore(db, { ...postgresDialect, maxParameters: ceiling });
-    const count = 600;
+    const count = 150;
     await store.import(documentSource(wideDocument(count)), { dryRun: false, mode: 'fresh' });
     const exported = await store.export();
 
@@ -67,8 +62,9 @@ test('every Postgres import and export statement binds under the dialect ceiling
     expect(exported.nodes.at(-1)?.title).toBe(`Task ${String(count)}`);
     expect(exported.projects.at(0)?.counters.node).toBe(count);
     expect(Math.max(...bound)).toBeLessThanOrEqual(ceiling);
-    // As below: 600 node rows of 27 columns could never fit one statement
-    // under 500, so the cap held because the work was split.
+    // 150 node rows of 27 columns, and the export's IN list of 151 owner stems,
+    // could never fit one statement under 120, so the cap held because the work
+    // was split.
     expect(Math.max(...bound)).toBeGreaterThan(ceiling / 4);
   } finally {
     await db.destroy();
@@ -497,12 +493,11 @@ test('the artifact export reads in pages, in key-then-sequence order, on both ba
   };
   const sqlite = new Kysely<DB>({ dialect: createBunSqliteDialect(new Database(':memory:')), log });
   const pglite = new Kysely<DB>({
-    dialect: createPgliteDialect(await createEmptyPglite()),
+    dialect: createPgliteDialect(await createMigratedPglite()),
     log,
   });
   try {
     await upgradeSchema(sqlite);
-    await upgradePostgresSchema(pglite);
     for (const [db, dialect] of [
       [sqlite, sqliteDialect],
       [pglite, postgresDialect],

@@ -17,6 +17,7 @@ import { engineTask } from './node-fixtures';
 import { serveBareRecords, serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
+import { fill } from './user-session';
 import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
 
@@ -130,7 +131,7 @@ describe('the desktop Seeds inspector’s writes', () => {
     await u.click(within(await inspector('One')).getByRole('button', { name: 'Promote' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Promote seed' }));
     await u.click(dialog.getByRole('button', { name: /^Depends on/iu }));
-    await u.type(dialog.getByRole('combobox', { name: /^Tasks/iu }), 'auth');
+    await fill(u, dialog.getByRole('combobox', { name: /^Tasks/iu }), 'auth');
     await u.click(await screen.findByRole('option', { name: /MMR-40/iu }));
     await u.click(dialog.getByRole('button', { name: 'Promote' }));
     await waitFor(() =>
@@ -174,7 +175,7 @@ describe('the desktop Seeds inspector’s writes', () => {
       );
       vi.mocked(seedUpdate).mockRejectedValueOnce(refusal);
       const description = within(sheet).getByRole('textbox', { name: /Description/ });
-      await u.type(description, ' My note.');
+      await fill(u, description, ' My note.');
       await u.click(within(sheet).getByRole('button', { name: 'Save' }));
 
       await waitFor(() =>
@@ -240,7 +241,7 @@ describe('the desktop Seeds inspector’s writes', () => {
         );
         vi.mocked(seedUpdate).mockRejectedValueOnce(refusal);
         const description = within(sheet).getByRole('textbox', { name: /Description/ });
-        await u.type(description, ' My draft.');
+        await fill(u, description, ' My draft.');
         await u.click(within(sheet).getByRole('button', { name: 'Save' }));
 
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith(refusal.message));
@@ -270,7 +271,7 @@ describe('the desktop Seeds inspector’s writes', () => {
       await u.click(screen.getByRole('menuitem', { name: 'Edit' }));
       const sheet = await screen.findByRole('dialog', { name: 'Edit seed' });
       const field = within(sheet).getByRole('textbox', { name: /Description/ });
-      await u.type(field, ' My draft.');
+      await fill(u, field, ' My draft.');
 
       world.seeds = [seed(1, 'One', 'settled')];
       await client.invalidateQueries({ queryKey: ['seeds'] });
@@ -301,7 +302,7 @@ describe('the desktop Seeds inspector’s writes', () => {
       expect(client.getQueryData(['seeds', 'detail', 'MMR-s1'])).toMatchObject({
         title: 'Renamed elsewhere',
       });
-      await u.type(within(sheet).getByRole('textbox', { name: /Description/ }), ' My note.');
+      await fill(u, within(sheet).getByRole('textbox', { name: /Description/ }), ' My note.');
       await u.click(within(sheet).getByRole('button', { name: 'Save' }));
 
       await waitFor(() =>

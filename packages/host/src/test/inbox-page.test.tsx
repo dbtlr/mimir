@@ -4,13 +4,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { markBriefRead } from '../api/fns/briefs';
+import { inboxRoute } from '../router';
 import { inboxBrief } from './brief-fixtures';
 import { serveBriefs } from './briefs-fns';
 import { serveBrowse } from './browse-fns';
 import { engineProject } from './engine-fixtures';
 import { blocked, question, report } from './needs-you-fixtures';
 import { serveNodes } from './node-fns';
-import { renderShell } from './router';
+import { renderRoute, renderShell } from './router';
 import { serveShell } from './shell-fns';
 import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
@@ -67,6 +68,13 @@ afterEach(() => {
 });
 
 async function openInbox() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = await renderRoute([inboxRoute], '/inbox', client);
+  await screen.findByRole('heading', { level: 1, name: 'Inbox' });
+  return view;
+}
+
+async function openInboxInShell() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = await renderShell('/inbox', client);
   await screen.findByRole('heading', { level: 1, name: 'Inbox' });
@@ -169,7 +177,7 @@ describe('an unread brief is not a needs-you entry (ADR 0048)', () => {
 
   it('leaves the top-bar alert and the app badge at the needs-you count', async () => {
     serveBriefs({ inbox: UNREAD });
-    await openInbox();
+    await openInboxInShell();
     await expect(screen.findByRole('link', { name: '2 need you' })).resolves.toBeVisible();
     await waitFor(() => {
       expect(setAppBadge).toHaveBeenCalledWith(2);

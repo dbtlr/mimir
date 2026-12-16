@@ -1,7 +1,8 @@
 /**
- * The `mimir-host` test fixture: a host data directory whose SQLite store the
- * host's own open created and migrated, and a runner that drives the admin
- * Application over it exactly as the image does, through the host
+ * The `mimir-host` test fixture: a host data directory whose SQLite store file
+ * is pre-seeded from the migrated template (`writeMigratedSqliteFile`) before
+ * `buildStore` switches it to WAL and verifies it is current, plus a runner
+ * that drives the admin Application over it as the image does through the host
  * configuration. Test-only.
  */
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -12,6 +13,7 @@ import { runArgv } from '@mimir/cli/src/testing/run';
 import type { ArgvRun } from '@mimir/cli/src/testing/run';
 import { buildStore, SQLITE_FILE, textSource } from '@mimir/core';
 import type { BuiltStore } from '@mimir/core';
+import { writeMigratedSqliteFile } from '@mimir/core/testing';
 
 import type { AgentRunner } from '../server/agent-runner';
 import { createAdminApp, hostStoreOpener } from './app';
@@ -48,6 +50,9 @@ export async function adminFixture({ create = true } = {}): Promise<AdminFixture
   const dataDirectory = await mkdtemp(join(tmpdir(), 'mimir-host-admin-'));
   const env = { MIMIR_DATA_DIR: dataDirectory };
   const file = join(dataDirectory, SQLITE_FILE);
+  if (create) {
+    await writeMigratedSqliteFile(file);
+  }
   const host = create
     ? await buildStore({ store: { backend: 'sqlite' } }, { sqliteFile: file, upgrade: true })
     : undefined;

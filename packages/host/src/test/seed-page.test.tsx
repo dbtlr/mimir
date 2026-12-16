@@ -24,6 +24,7 @@ import { engineTask } from './node-fixtures';
 import { serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
+import { fillField } from './user-session';
 import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
 
@@ -202,7 +203,7 @@ describe('seed page (MMR-451, MMR-814)', () => {
       const dialog = await screen.findByRole('dialog', { name: 'Reject seed' });
       const commit = within(dialog).getByRole('button', { name: 'Reject' });
       expect(commit).toBeDisabled();
-      await userEvent.type(within(dialog).getByRole('textbox'), 'Fixed upstream in norn 0.49');
+      await fillField(within(dialog).getByRole('textbox'), 'Fixed upstream in norn 0.49');
       await userEvent.click(commit);
       expect(seedReject).toHaveBeenCalledWith({
         data: { id: 'NRN-s30', reason: 'Fixed upstream in norn 0.49' },
@@ -225,7 +226,7 @@ describe('seed page (MMR-451, MMR-814)', () => {
         const dialog = await screen.findByRole('dialog', { name: `${verb} seed` });
         const reason = within(dialog).getByRole('textbox');
         const commit = within(dialog).getByRole('button', { name: verb });
-        await userEvent.type(reason, 'Reviewed the seed');
+        await fillField(reason, 'Reviewed the seed');
 
         act(() => {
           globalThis.dispatchEvent(new Event('offline'));
@@ -266,7 +267,7 @@ describe('seed page (MMR-451, MMR-814)', () => {
       const card = await screen.findByRole('region', { name: 'Your call' });
       await userEvent.click(within(card).getByRole('button', { name: 'Resolve…' }));
       const dialog = await screen.findByRole('dialog', { name: 'Resolve seed' });
-      await userEvent.type(within(dialog).getByRole('textbox'), 'Folded into MMR-380');
+      await fillField(within(dialog).getByRole('textbox'), 'Folded into MMR-380');
       await userEvent.click(within(dialog).getByRole('button', { name: 'Resolve' }));
       expect(seedResolve).toHaveBeenCalledWith({
         data: { id: 'MMR-s23', reason: 'Folded into MMR-380' },
@@ -296,7 +297,7 @@ describe('seed page (MMR-451, MMR-814)', () => {
       const sheet = await openEdit();
       const title = within(sheet).getByRole('textbox', { name: 'Title' });
       await userEvent.clear(title);
-      await userEvent.type(title, 'norn mcp drops large responses');
+      await fillField(title, 'norn mcp drops large responses');
       await userEvent.click(within(sheet).getByRole('radio', { name: 'Feature' }));
       await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
 
@@ -375,7 +376,7 @@ describe('seed page (MMR-451, MMR-814)', () => {
       await open('/p/NRN/s30');
 
       const sheet = await openEdit();
-      await userEvent.type(within(sheet).getByRole('textbox', { name: /Description/ }), 'A body.');
+      await fillField(within(sheet).getByRole('textbox', { name: /Description/ }), 'A body.');
       await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
 
       await waitFor(() =>
@@ -395,7 +396,7 @@ describe('seed page (MMR-451, MMR-814)', () => {
       await client.invalidateQueries({ queryKey: ['seeds', 'detail', 'NRN-s30'] });
       await screen.findByText('New description saved from another session.');
       const description = within(sheet).getByRole('textbox', { name: /Description/ });
-      await userEvent.type(description, ' My note.');
+      await fillField(description, ' My note.');
       await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
 
       await waitFor(() =>
@@ -422,9 +423,9 @@ describe('seed page (MMR-451, MMR-814)', () => {
       const sheet = await openEdit();
       const title = within(sheet).getByRole('textbox', { name: 'Title' });
       await userEvent.clear(title);
-      await userEvent.type(title, 'norn mcp drops large responses');
+      await fillField(title, 'norn mcp drops large responses');
       const description = within(sheet).getByRole('textbox', { name: /Description/ });
-      await userEvent.type(description, ' My note.');
+      await fillField(description, ' My note.');
       await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
 
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(refusal.message));
@@ -439,7 +440,7 @@ describe('seed page (MMR-451, MMR-814)', () => {
       await open('/p/NRN/s30');
       const sheet = await openEdit();
       const draft = within(sheet).getByRole('textbox', { name: /Description/ });
-      await userEvent.type(draft, ' My draft.');
+      await fillField(draft, ' My draft.');
       vi.mocked(getSeed).mockResolvedValue({
         ...crossBoardBug,
         description: 'Saved elsewhere.',
@@ -474,7 +475,7 @@ describe('seed page (MMR-451, MMR-814)', () => {
       const sheet = await openEdit();
       const title = within(sheet).getByRole('textbox', { name: 'Title' });
       await userEvent.clear(title);
-      await userEvent.type(title, 'norn mcp drops large responses');
+      await fillField(title, 'norn mcp drops large responses');
       // An errored read over loaded data is the console's offline signal.
       vi.mocked(getSeed).mockRejectedValue(new ApiError('unreachable', 500));
       await client.invalidateQueries({ queryKey: ['seeds', 'detail', 'NRN-s30'] });

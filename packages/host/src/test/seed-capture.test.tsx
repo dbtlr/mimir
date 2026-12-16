@@ -5,13 +5,15 @@ import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 import { seedCreate } from '../api/fns/browse';
 import { projects as fetchProjects } from '../api/fns/shell';
 import { projectsQuery } from '../api/shell-queries';
+import { SeedCaptureProvider } from '../components/seed-capture';
+import { projectRoute, reviewRoute, seedsRoute } from '../router';
 import { engineSeed } from './browse-fixtures';
 import { serveBrowse } from './browse-fns';
 import { engineProject } from './engine-fixtures';
 import { serveBareRecords } from './node-fns';
-import { renderShell } from './router';
+import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
-import { setupUser } from './user-session';
+import { fill, setupUser } from './user-session';
 import { serveViews } from './views-fns';
 
 vi.mock('../api/fns/nodes');
@@ -43,13 +45,14 @@ function mockApi() {
   serveBrowse();
 }
 
-const renderApp = async (initial = '/p/MMR/seeds') =>
-  (
-    await renderShell(
-      initial,
-      new QueryClient({ defaultOptions: { queries: { refetchInterval: false, retry: false } } }),
-    )
-  ).router;
+const SEED_ROUTES = [seedsRoute, projectRoute, reviewRoute] as const;
+
+const renderApp = async (
+  initial = '/p/MMR/seeds',
+  client = new QueryClient({
+    defaultOptions: { queries: { refetchInterval: false, retry: false } },
+  }),
+) => (await renderRoute(SEED_ROUTES, initial, client, SeedCaptureProvider)).router;
 
 describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
   it('files the right body (project/title/kind, no requester) and resets on success', async () => {
@@ -63,7 +66,7 @@ describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
     await screen.findByLabelText('Seed');
 
     await user.click(screen.getByRole('radio', { name: 'Bug' }));
-    await user.type(screen.getByLabelText('Seed'), 'Tree lens loses scroll');
+    await fill(user, screen.getByLabelText('Seed'), 'Tree lens loses scroll');
     await user.click(screen.getByRole('button', { name: 'File seed' }));
 
     await waitFor(() => {
@@ -164,7 +167,7 @@ describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
     expect(field).not.toHaveAttribute('readonly');
     expect(bug).not.toHaveAttribute('aria-disabled', 'true');
     expect(project).toBeEnabled();
-    await user.type(field, ' and revise it');
+    await fill(user, field, ' and revise it');
     expect(field).toHaveValue('Keep this seed and revise it');
   });
 
@@ -182,7 +185,7 @@ describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
     await screen.findByText(/Old project/);
     await user.keyboard('s');
     const field = await screen.findByLabelText('Seed');
-    await user.type(field, 'Filed where it shows');
+    await fill(user, field, 'Filed where it shows');
     // The picker shows no project, so the form files to none rather than one it hides.
     expect(screen.getByRole('button', { name: 'Project Choose a project…' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'File seed' })).toBeDisabled();
@@ -197,11 +200,11 @@ describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
     serveBrowse();
     vi.mocked(seedCreate).mockResolvedValue(engineSeed({ id: 'MMR-s7' }));
     const client = new QueryClient({ defaultOptions: { queries: { refetchInterval: false } } });
-    await renderShell('/p/MMR/seeds', client);
+    await renderApp('/p/MMR/seeds', client);
     const user = setupUser();
     await user.click(await screen.findByRole('button', { name: 'File a seed' }));
     const field = await screen.findByLabelText('Seed');
-    await user.type(field, 'Keep this draft');
+    await fill(user, field, 'Keep this draft');
     const choose = async (name: RegExp) => {
       await user.click(screen.getByRole('button', { name: /^Project / }));
       await user.click(await screen.findByRole('option', { name }));
@@ -248,10 +251,10 @@ describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
       serveShell({ projects: availableAtOpening ? [mimir] : [] });
       serveBrowse();
       const client = new QueryClient({ defaultOptions: { queries: { refetchInterval: false } } });
-      await renderShell('/', client);
+      await renderApp('/', client);
       const user = setupUser();
       await user.keyboard('s');
-      await user.type(await screen.findByLabelText('Seed'), 'Keep my destination');
+      await fill(user, await screen.findByLabelText('Seed'), 'Keep my destination');
       const refresh = async (projects: (typeof mimir)[]) => {
         vi.mocked(fetchProjects).mockResolvedValue(projects);
         await act(async () => {
@@ -296,7 +299,7 @@ describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
 
     await user.click(opener);
     await user.click(await screen.findByRole('radio', { name: 'Bug' }));
-    await user.type(screen.getByLabelText('Seed'), 'Abandoned thought');
+    await fill(user, screen.getByLabelText('Seed'), 'Abandoned thought');
     await user.keyboard('{Escape}');
     await waitFor(() => {
       expect(screen.queryByLabelText('Seed')).toBeNull();

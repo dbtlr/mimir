@@ -179,14 +179,31 @@ export async function parityBoard(image?: Uint8Array): Promise<ParityBoard> {
     ...edges,
     doctor: () => Promise.resolve(doctor),
   };
+  let currentBound: string | undefined;
+  let currentOrigin: string | undefined;
+  let currentArgv: readonly string[] = [];
+  const git: GitPort = {
+    originUrl: () => Promise.resolve(currentOrigin),
+    readConfig: () => Promise.resolve(currentBound),
+    writeConfig: (_key, value) => {
+      currentBound = value;
+      return Promise.resolve(true);
+    },
+  };
+  let cachedApp: ReturnType<typeof createApp> | undefined;
   return {
-    app: (bound, argv, origin) =>
-      createApp({
-        git: writableClone(bound, origin),
+    app: (bound, argv, origin) => {
+      currentBound = bound;
+      currentOrigin = origin;
+      currentArgv = argv ?? [];
+      cachedApp ??= createApp({
+        argv: () => currentArgv,
+        git,
         machine,
         store: () => Promise.resolve(store),
-        ...(argv === undefined ? {} : { argv: () => argv }),
-      }),
+      });
+      return cachedApp;
+    },
     close: () => {
       rmSync(dir, { force: true, recursive: true });
       return close();

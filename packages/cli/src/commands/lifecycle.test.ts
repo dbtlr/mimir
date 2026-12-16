@@ -66,7 +66,7 @@ test('a blank subject is a usage error that never opens the store', async () => 
 
 /** Run argv on a fresh board, since a queue or start writes. */
 async function onFreshBoard(argv: string[], env: Record<string, string>) {
-  const fresh = await parityBoard();
+  const fresh = await parityBoard(board.image());
   try {
     return await runArgv(fresh.app(), argv, { env: { TERM: 'xterm-256color', ...env } });
   } finally {
@@ -84,7 +84,7 @@ test('queue fills its harness and session from a shell naming one harness', asyn
 });
 
 test('a queued handoff preserves main identity and leaves an omitted worker harness unknown', async () => {
-  const fresh = await parityBoard();
+  const fresh = await parityBoard(board.image());
   try {
     await fresh.engine.queue({ harness: 'codex', id: 'MMR-3', session: 'main-session' });
     const run = await runArgv(
@@ -158,7 +158,7 @@ test('start inside T3 keeps a passed host', async () => {
 });
 
 test('starting a task queued elsewhere inside T3 records no T3 host', async () => {
-  const fresh = await parityBoard();
+  const fresh = await parityBoard(board.image());
   try {
     await fresh.engine.queue({ harness: 'codex', id: 'MMR-3', session: 'main-session' });
     const run = await runArgv(fresh.app(), ['start', 'MMR-3', '-f', 'json'], { env: t3Shell });
@@ -192,7 +192,7 @@ test('an explicit harness and session resolve nested harnesses without a note', 
 });
 
 test('an ordinary update does not infer handles from the shell', async () => {
-  const fresh = await parityBoard();
+  const fresh = await parityBoard(board.image());
   try {
     const run = await runArgv(fresh.app('MMR'), ['update', 'MMR-3', '--title', 'renamed'], {
       env: { CODEX_THREAD_ID: 'thread', TERM: 'xterm-256color' },

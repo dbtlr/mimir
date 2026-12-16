@@ -119,7 +119,7 @@ jobs:
         env:
           MIMIR_SANDBOX_LIFECYCLE_TEST: '1'
           MIMIR_TEST_BINARY: ${{ github.workspace }}/dist/${{ matrix.asset }}
-        run: bun test packages/sandbox/src/mcp-binding.integration.test.ts
+        run: bun test packages/sandbox/src/mcp-binding.integration.test.ts packages/sandbox/src/installation-runtime.integration.test.ts
 
       - name: Upload binary
         uses: actions/upload-artifact@v7

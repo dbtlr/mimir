@@ -46,8 +46,8 @@ test('single-record get emits the same JSON document in jsonl mode', async () =>
 });
 
 test('writes emit valid JSON matching json mode in jsonl mode', async () => {
-  const a = await parityBoard();
-  const b = await parityBoard();
+  const a = await parityBoard(board.image());
+  const b = await parityBoard(board.image());
   try {
     const json = await runArgv(a.app(), ['annotate', 'MMR-3', 'a note', '-f', 'json']);
     const jsonl = await runArgv(b.app(), ['annotate', 'MMR-3', 'a note', '-f', 'jsonl']);
