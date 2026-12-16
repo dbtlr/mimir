@@ -252,21 +252,27 @@ describe('the Markdown budget scanner against the GFM parser', () => {
       ['> - ', '>   '],
       ['- > ', '  > '],
     ];
-    const heads = ['<b>', '<span>', '</n>', '<x y="1">', '<n/>'].flatMap((tag) =>
-      ['-|', '|-|', ':-'].map((row) => [tag, row]),
+    const heads = ['<b>', '<span>', '</n>', '<x y="1">', '<n/>', '<pre/>', '<script/>'].flatMap(
+      (tag) => ['-|', '|-|', ':-'].map((row) => [tag, row]),
     );
     heads.push(['<x y="|">', '-|-']);
     const prefixes = containers.flatMap(([open = '', inside = '']) =>
       ['c', '[a]:'].flatMap((start) =>
-        heads.map(([tag = '', row = '']) => [
-          `${open}${start}`,
-          `${inside}${tag}`,
-          `${inside}${row}`,
-          `${inside}>x`,
-          '    y',
+        heads.flatMap(([tag = '', row = '']) => [
+          [`${open}${start}`, `${inside}${tag}`, `${inside}${row}`, `${inside}>x`, '    y'],
+          // The HTML block takes a fence marker raw, so no fence hides the lines after it.
+          [
+            `${open}${start}`,
+            `${inside}${tag}`,
+            `${inside}${row}`,
+            `${inside}\`\`\``,
+            inside.trimEnd(),
+          ],
         ]),
       ),
     );
+    // A raw-text name closed with `/` is a lone tag (kind 7), not kind 1 (MMR-1073 review).
+    prefixes.push(['<pre/>', '```', ''], ['<script/>', '~~~', '']);
     const deep = [
       `${quotes(OVER)}x`,
       `> > 2) ${quotes(OVER - 2)}x`,
