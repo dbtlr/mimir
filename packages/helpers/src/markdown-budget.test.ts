@@ -212,7 +212,15 @@ describe('markdownExcess where a container, table, tag, or footnote reads as the
 
   test('an underline after only link definitions is text, and a heading after text', () => {
     expect(markdownExcess(`[a]: b\n===\n<span>\n${deep}`)).toEqual(nestingOn(4));
+    // A title on the next line belongs to the definition before it.
+    expect(markdownExcess(`[a]: b\n't'\n===\n<span>\n${deep}`)).toEqual(nestingOn(5));
     expect(markdownExcess(`Title\n===\n${deepItem}`)).toEqual(nestingOn(3));
+  });
+
+  test('a label with no destination, or text after one, is a paragraph a setext underline closes', () => {
+    for (const malformed of ['[a]:', '[a]: <', '[a]: b c', "[a]: b 't' x"]) {
+      expect(markdownExcess(`${malformed}\n===\n${deepItem}`)).toEqual(nestingOn(3));
+    }
   });
 
   test('a line of U+00A0 or other Unicode spaces is not blank', () => {

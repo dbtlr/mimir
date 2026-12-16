@@ -300,6 +300,8 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
   const stack: Container[] = [];
   let leaf: Leaf | undefined;
   let definitions = 0;
+  // Later lines that a link definition's destination or title takes.
+  let definitionLines = 0;
   let lineNumber = 0;
   let lineStart = 0;
   while (lineStart <= markdown.length) {
@@ -320,6 +322,13 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
         continue;
       }
       leaf = undefined;
+    }
+    if (definitionLines > 0) {
+      if (kept === stack.length && !blank) {
+        definitionLines -= 1;
+        continue;
+      }
+      definitionLines = 0;
     }
 
     // A paragraph or indented code that every container continues keeps some
@@ -477,13 +486,196 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
     if (continuable) {
       stack.push(...dropped);
     }
-    const definitionsOnly = isDefinition && (!continuable || paragraph?.definitionsOnly === true);
-    leaf = { cells: tableHeadCells(rest), definitionsOnly, kind: 'paragraph' };
+    // A definition starts a paragraph or follows only definitions. Only a
+    // complete one keeps a setext underline from closing the paragraph.
+    const span =
+      isDefinition && (!continuable || paragraph?.definitionsOnly === true)
+        ? linkDefinitionSpan(rest, followingContent(markdown, lineStart, stack))
+        : undefined;
+    definitionLines = span ?? 0;
+    leaf = { cells: tableHeadCells(rest), definitionsOnly: span !== undefined, kind: 'paragraph' };
   }
   if (definitions > MARKDOWN_DEFINITION_LIMIT) {
     return { count: definitions, kind: 'definitions', limit: MARKDOWN_DEFINITION_LIMIT };
   }
   return undefined;
+}
+
+/**
+ * The content of each line from `from` on, inside the containers on `stack`,
+ * read only as far as a caller asks. It stops where a paragraph's content
+ * would end: at a blank line, a line that leaves one of the containers, or a
+ * line that starts a block able to interrupt a paragraph.
+ */
+function* followingContent(markdown: string, from: number, stack: Container[]): Generator<string> {
+  let lineStart = from;
+  while (lineStart <= markdown.length) {
+    const newline = markdown.indexOf('\n', lineStart);
+    const lineEnd = newline === -1 ? markdown.length : newline;
+    const line = markdown.slice(lineStart, lineEnd);
+    const { cursor, kept } = continueContainers(line, stack, false);
+    const content = line.slice(cursor.index);
+    if (kept < stack.length || SPACES.test(content) || interruptsParagraph(line, cursor)) {
+      return;
+    }
+    yield content;
+    lineStart = lineEnd + 1;
+  }
+}
+
+/**
+ * Whether the rest of a line from `cursor` starts a block that can interrupt
+ * a paragraph: a setext underline, thematic break, heading, fence, quote,
+ * footnote definition, HTML block of kinds 1 to 6, or a list item that is not
+ * empty and, when numbered, starts at 1.
+ */
+function interruptsParagraph(line: string, cursor: Cursor): boolean {
+  const next = skipSpaces(line, cursor);
+  if (next.column - cursor.base > 3) {
+    return false;
+  }
+  const rest = line.slice(next.index);
+  const marker = listMarker(line, next.index);
+  const thematicBreak = thematicBreakStarts(line);
+  FENCE_OPEN.lastIndex = next.index;
+  const fence = FENCE_OPEN.exec(line)?.[1];
+  return (
+    SETEXT_UNDERLINE.test(rest) ||
+    (thematicBreak !== undefined && next.index >= thematicBreak.first) ||
+    ATX_HEADING.test(rest) ||
+    rest.startsWith('>') ||
+    (fence !== undefined && !(fence.startsWith('`') && rest.slice(fence.length).includes('`'))) ||
+    /^\[\^[^ \t\]]+\]:/.test(rest) ||
+    htmlBlockStart(rest, true) !== undefined ||
+    (marker !== undefined &&
+      !SPACES.test(line.slice(next.index + marker.length)) &&
+      (marker.start ?? 1) === 1)
+  );
+}
+
+const TITLE_CLOSE: Record<string, string> = { '"': '"', "'": "'", '(': ')' };
+
+/** An ASCII control character, or the end of the text. */
+function isControl(char: string | undefined): boolean {
+  return char === undefined || char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127;
+}
+
+/**
+ * How many lines after the first a complete link definition takes, or
+ * `undefined` when `first` does not start one, read as micromark reads one: a
+ * label holding more than whitespace, a colon, a destination, then an
+ * optional title, each of which may start on a later line of `more`, and
+ * nothing but spaces and tabs after the last. A title that does not close, or
+ * has text after it, leaves the definition ending at its destination.
+ */
+function linkDefinitionSpan(first: string, more: Iterator<string>): number | undefined {
+  // Lines are read one at a time, so a title left open costs one pass over them.
+  const lines = [first];
+  const lineAt = (number: number): string | undefined => {
+    while (lines.length <= number) {
+      const next = more.next();
+      if (next.done === true) {
+        return undefined;
+      }
+      lines.push(next.value);
+    }
+    return lines[number];
+  };
+  // The next character past spaces, tabs, and line endings, as [line, column].
+  const skipWhitespace = (line: number, column: number): [number, number] | undefined => {
+    let start = column;
+    for (let number = line, text = lineAt(number); text !== undefined; text = lineAt(++number)) {
+      let index = start;
+      while (isSpace(text[index])) {
+        index += 1;
+      }
+      if (index < text.length) {
+        return [number, index];
+      }
+      start = 0;
+    }
+    return undefined;
+  };
+  const endsLine = (text: string, column: number) => SPACES.test(text.slice(column));
+
+  const label = /^\[((?:[^[\]\\]|\\[\s\S]){1,999})\]:/.exec(first);
+  if (label === null || SPACES.test(label[1] ?? '')) {
+    return undefined;
+  }
+  const [destinationLine, destinationStart] = skipWhitespace(0, label[0].length) ?? [];
+  const destinationText = destinationLine === undefined ? undefined : lines[destinationLine];
+  if (destinationLine === undefined || destinationText === undefined) {
+    return undefined;
+  }
+  const destinationEnd = linkDestinationEnd(destinationText, destinationStart ?? 0);
+  if (destinationEnd === undefined) {
+    return undefined;
+  }
+
+  // A title needs whitespace before it, on its line or across a line ending.
+  if (isSpace(destinationText[destinationEnd]) || endsLine(destinationText, destinationEnd)) {
+    const [titleLine, titleStart] = skipWhitespace(destinationLine, destinationEnd) ?? [];
+    const titleText = titleLine === undefined ? undefined : lines[titleLine];
+    const close = TITLE_CLOSE[titleText?.[titleStart ?? 0] ?? ''];
+    if (titleLine !== undefined && titleText !== undefined && close !== undefined) {
+      let index = (titleStart ?? 0) + 1;
+      for (let number = titleLine, text: string | undefined = titleText; text !== undefined;) {
+        const char = text[index];
+        if (char === undefined) {
+          text = lineAt(++number);
+          index = 0;
+        } else if (char === close) {
+          if (endsLine(text, index + 1)) {
+            return number;
+          }
+          break;
+        } else {
+          index += char === '\\' && (text[index + 1] === close || text[index + 1] === '\\') ? 2 : 1;
+        }
+      }
+    }
+  }
+  return endsLine(destinationText, destinationEnd) ? destinationLine : undefined;
+}
+
+/**
+ * Where a link destination starting at `start` ends: after `<…>` on one line,
+ * or after raw text with balanced parentheses and no space or control
+ * character. `undefined` when there is none.
+ */
+function linkDestinationEnd(text: string, start: number): number | undefined {
+  let index = start;
+  if (text[index] === '<') {
+    index += 1;
+    for (;;) {
+      const char = text[index];
+      if (char === '>') {
+        return index + 1;
+      }
+      if (char === undefined || char === '<' || char === '\n') {
+        return undefined;
+      }
+      index += char === '\\' && '<>\\'.includes(text[index + 1] ?? 'x') ? 2 : 1;
+    }
+  }
+  if (text[index] === ' ' || text[index] === ')' || isControl(text[index])) {
+    return undefined;
+  }
+  let balance = 0;
+  for (;;) {
+    const char = text[index];
+    if (balance === 0 && (char === undefined || char === ')' || char === ' ' || isControl(char))) {
+      return index;
+    }
+    if (char === '(') {
+      balance += 1;
+    } else if (char === ')') {
+      balance -= 1;
+    } else if (char === undefined || char === ' ' || isControl(char)) {
+      return undefined;
+    }
+    index += char === '\\' && '()\\'.includes(text[index + 1] ?? 'x') ? 2 : 1;
+  }
 }
 
 /**
