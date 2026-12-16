@@ -30,3 +30,22 @@ export function setupUser() {
     },
   });
 }
+
+/**
+ * Fill a text field in one paste event instead of firing a full synchronous
+ * React render per character. Use for ordinary text entry; keep `user.type`
+ * when per-keystroke behavior (`{Enter}`, `{Backspace}`, shortcuts) is under test.
+ */
+export async function fill(
+  user: ReturnType<typeof userEvent.setup>,
+  element: Element,
+  text: string,
+) {
+  await user.click(element);
+  await user.paste(text);
+}
+
+/** Convenience wrapper around {@link fill} for tests without a pre-created user session. */
+export async function fillField(element: Element, text: string) {
+  await fill(userEvent.setup(), element, text);
+}

@@ -79,6 +79,29 @@ function setConnectionPragmas(database: Database): void {
 }
 
 /**
+ * Bind Kysely to an already-migrated SQLite connection (such as a deserialized
+ * test snapshot) with the same connection-level pragmas {@link readySqlite}
+ * leaves in place once migrations finish.
+ */
+export function attachMigratedSqlite(
+  database: Database,
+  options: BunSqliteOptions = {},
+): Pick<SqliteHandle, 'close' | 'db'> {
+  setConnectionPragmas(database);
+  database.run(`pragma busy_timeout = ${String(OPEN_STORE_BUSY_TIMEOUT_MS)}`);
+  const db = new Kysely<DB>({ dialect: createBunSqliteDialect(database, options) });
+  return {
+    close: async () => {
+      await db.destroy();
+      // Kysely's destroy is a no-op when the handle never ran a query, so close
+      // the underlying database directly too.
+      database.close();
+    },
+    db,
+  };
+}
+
+/**
  * Ready `database`, opened from `path`, as the store: set its connection,
  * refuse a foreign file, and migrate it, as {@link openSqlite} does. Closing
  * the handle closes `database`; a failure closes it before it rethrows.

@@ -12,6 +12,7 @@ import { runArgv } from '@mimir/cli/src/testing/run';
 import type { ArgvRun } from '@mimir/cli/src/testing/run';
 import { buildStore, SQLITE_FILE, textSource } from '@mimir/core';
 import type { BuiltStore } from '@mimir/core';
+import { writeMigratedSqliteFile } from '@mimir/core/testing';
 
 import type { AgentRunner } from '../server/agent-runner';
 import { createAdminApp, hostStoreOpener } from './app';
@@ -48,6 +49,9 @@ export async function adminFixture({ create = true } = {}): Promise<AdminFixture
   const dataDirectory = await mkdtemp(join(tmpdir(), 'mimir-host-admin-'));
   const env = { MIMIR_DATA_DIR: dataDirectory };
   const file = join(dataDirectory, SQLITE_FILE);
+  if (create) {
+    await writeMigratedSqliteFile(file);
+  }
   const host = create
     ? await buildStore({ store: { backend: 'sqlite' } }, { sqliteFile: file, upgrade: true })
     : undefined;

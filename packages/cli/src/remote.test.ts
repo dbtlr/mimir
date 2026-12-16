@@ -4,12 +4,13 @@
  * runs the real composition against an in-process host: the wire handler over
  * a test store, with its version window and bearer check.
  */
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { MIN_CLIENT } from '@mimir/contract';
+import type { Engine } from '@mimir/contract';
 import {
   createInitiative,
   createProject,
@@ -24,13 +25,14 @@ import type { TestStore } from '@mimir/core/testing';
 import { createEngineHandler } from '@mimir/wire/server';
 
 import { createApp, remoteSource, workStateSource } from './app';
-import type { HostSend } from './app';
+import type { HostSend, RemoteSource } from './app';
 import { boundClone } from './testing/fixture';
 import { runArgv } from './testing/run';
 import { VERSION } from './version';
 
 const ORIGIN = 'http://mimir.example.test:64647';
 
+let seedImage: Uint8Array;
 let fixture: TestStore;
 let dir: string;
 let credentialsFile: string;
@@ -40,15 +42,57 @@ let taskId: string;
 let requests: Request[];
 /** The host's own version, which its window is computed from. */
 let hostVersion: string;
+let activeRemote: RemoteSource;
+let sharedRemoteApp: ReturnType<typeof createApp>;
 
-beforeEach(async () => {
-  fixture = await createTestStore();
-  token = await pairTestDevice(fixture.tokens, 'valhalla');
-  await createProject(fixture.store, { key: 'MMR', name: 'Mimir' });
-  const parent = await createInitiative(fixture.store, { projectId: 'MMR', title: 'Remote' });
-  taskId = (await createTask(fixture.store, { parentId: parent.id, title: 'Over the wire' })).id;
+const delegatedEngine: Engine = new Proxy({} as Engine, {
+  get(_target, key) {
+    if (key === 'then') {
+      return undefined;
+    }
+    return async (...args: unknown[]) => {
+      const real = await activeRemote.engine();
+      const value: unknown = Reflect.get(real, key, real);
+      if (typeof value !== 'function') {
+        return value;
+      }
+      return Reflect.apply(value, real, args);
+    };
+  },
+});
+
+beforeAll(async () => {
+  const seed = await createTestStore();
+  try {
+    token = await pairTestDevice(seed.tokens, 'valhalla');
+    await createProject(seed.store, { key: 'MMR', name: 'Mimir' });
+    const parent = await createInitiative(seed.store, { projectId: 'MMR', title: 'Remote' });
+    taskId = (await createTask(seed.store, { parentId: parent.id, title: 'Over the wire' })).id;
+    seedImage = seed.image();
+  } finally {
+    await seed.close();
+  }
   dir = mkdtempSync(join(tmpdir(), 'mimir-remote-'));
   credentialsFile = join(dir, 'credentials.toml');
+  sharedRemoteApp = createApp({
+    git: boundClone('MMR'),
+    machine: {
+      cwd: dir,
+      doctor: opensStore,
+      readStdin: () => textSource(''),
+    },
+    remote: {
+      diagnose: () => activeRemote.diagnose(),
+      engine: () => Promise.resolve(delegatedEngine),
+      origin: () => activeRemote.origin(),
+    },
+  });
+});
+
+beforeEach(async () => {
+  fixture = await createTestStore(seedImage);
+  rmSync(credentialsFile, { force: true });
+  rmSync(join(dir, 'config.toml'), { force: true });
   writeCredentials(
     { device: 'valhalla', issuedAt: '2026-10-20T12:00:00.000Z', origin: ORIGIN, token },
     credentialsFile,
@@ -59,6 +103,9 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await fixture.close();
+});
+
+afterAll(() => {
   rmSync(dir, { force: true, recursive: true });
 });
 
@@ -95,15 +142,13 @@ function remoteApp(
   config: GlobalConfig = { host: { url: `${ORIGIN}/` }, store: {} },
   fetch: HostSend = hostFetch,
 ) {
-  return createApp({
-    git: boundClone('MMR'),
-    machine: {
-      cwd: dir,
-      doctor: opensStore,
-      readStdin: () => textSource(''),
-    },
-    remote: remoteSource({ config, configFile: join(dir, 'config.toml'), credentialsFile, fetch }),
+  activeRemote = remoteSource({
+    config,
+    configFile: join(dir, 'config.toml'),
+    credentialsFile,
+    fetch,
   });
+  return sharedRemoteApp;
 }
 
 test('reads cross the wire with the bearer token and this CLI version', async () => {

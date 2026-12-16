@@ -15,6 +15,7 @@ import { engineTag } from './node-fixtures';
 import { serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
+import { fillField } from './user-session';
 import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
 
@@ -151,13 +152,13 @@ describe('project edit sheet: Save', () => {
     const sheet = await openSheet();
     const title = within(sheet).getByRole('textbox', { name: 'Title' });
     await userEvent.clear(title);
-    await userEvent.type(title, 'Mimir 2');
+    await fillField(title, 'Mimir 2');
     const description = within(sheet).getByRole('textbox', { name: /Description/ });
     await userEvent.clear(description);
-    await userEvent.type(description, 'New prose.');
+    await fillField(description, 'New prose.');
     const remote = within(sheet).getByRole('textbox', { name: /Remote/ });
     await userEvent.clear(remote);
-    await userEvent.type(remote, 'git@github.com:owner/norn.git');
+    await fillField(remote, 'git@github.com:owner/norn.git');
     await save(sheet);
 
     await closed();
@@ -169,7 +170,7 @@ describe('project edit sheet: Save', () => {
 
   it('saves the shown host/path remote edited in place, with no refusal', async () => {
     const sheet = await openSheet();
-    await userEvent.type(within(sheet).getByRole('textbox', { name: /Remote/ }), '2');
+    await fillField(within(sheet).getByRole('textbox', { name: /Remote/ }), '2');
     await save(sheet);
 
     await closed();
@@ -192,10 +193,10 @@ describe('project edit sheet: Save', () => {
     });
     const title = within(sheet).getByRole('textbox', { name: 'Title' });
     await userEvent.clear(title);
-    await userEvent.type(title, 'Mimir 2');
+    await fillField(title, 'Mimir 2');
     const typed = within(sheet).getByRole('textbox', { name: /Remote/ });
     await userEvent.clear(typed);
-    await userEvent.type(typed, '../upstream/repo');
+    await fillField(typed, '../upstream/repo');
     await save(sheet);
 
     await within(sheet).findByText("Title saved. The remote didn't.");
@@ -250,7 +251,7 @@ describe('project edit sheet: Save', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Edit project' });
     const title = within(sheet).getByRole('textbox', { name: 'Title' });
     await userEvent.clear(title);
-    await userEvent.type(title, 'Mimir engine');
+    await fillField(title, 'Mimir engine');
     // An errored read over loaded data is the console's offline signal.
     vi.mocked(getNode).mockRejectedValue(new TypeError('fetch failed'));
     await client.invalidateQueries({ queryKey: ['project', 'MMR'] });
@@ -269,7 +270,7 @@ describe('project edit sheet: Save', () => {
     stubViewport('desktop');
     const sheet = await openSheet();
     vi.mocked(updateProject).mockRejectedValueOnce(new Error("the host didn't answer"));
-    await userEvent.type(within(sheet).getByRole('textbox', { name: /Remote/ }), '2');
+    await fillField(within(sheet).getByRole('textbox', { name: /Remote/ }), '2');
     await userEvent.click(sheet.querySelector('[aria-label="Remove core"]')!);
     await save(sheet);
 

@@ -1,11 +1,10 @@
-import { beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
+import { describe, expect, setSystemTime, test } from 'bun:test';
 
 import { consoleSchemas } from '@mimir/contract';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { LocalEngine } from './engine';
-import { bootPglite } from './store-postgres/testing';
-import { backends, sqliteOnly } from './testing/conformance';
+import { sqliteOnly } from './testing/conformance';
 import { documentSource } from './transfer-source';
 
 const BASE = Date.UTC(2026, 10, 16, 9, 0, 0);
@@ -551,11 +550,10 @@ describe.each(sqliteOnly)('delivery console page ($name)', (backend) => {
   });
 });
 
-// The instant projection is each dialect's own, so its offset bounds run on both backends.
-describe.each(backends)('delivery console page instants ($name)', (backend) => {
-  beforeAll(bootPglite);
-
-  test('an imported offset reads up to 14:00 and no further', async () => {
+// Consumer wiring for imported non-canonical timestamps (dual-dialect `dialect.instant`
+// boundaries and snapshot isolation live in `store-sql/delivery-sql.conformance.test.ts`).
+describe.each(sqliteOnly)('delivery console page instants ($name)', (backend) => {
+  test('an imported offset reads up to 14:00 and no further in deliveryJournal and deliveryPage', async () => {
     step(0);
     const f = await backend.make();
     const g = await backend.make();
@@ -634,51 +632,36 @@ describe.each(backends)('delivery console page instants ($name)', (backend) => {
       await f.close();
     }
   });
-});
 
-// One snapshot: a member leaving while the page reads must not split its parts (MMR-844).
-describe.each(backends)('delivery console page snapshot ($name)', (backend) => {
-  beforeAll(bootPglite);
-
-  test('a member who leaves mid-read is listed with no leave in the history, or unlisted beside its leave', async () => {
+  test('an offset-spelled member transition reads at its instant in deliverySince, and one with no instant stays out', async () => {
     step(0);
     const f = await backend.make();
+    const g = await backend.make();
     try {
       const { delivery, engine, task } = await seeded(f.store);
-      const { promise: resumed, resolve } = Promise.withResolvers<void>();
-      const { promise: paused, resolve: pause } = Promise.withResolvers<void>();
-      // Every read of the delivery pauses once it has read, until the leave has committed.
-      const afterRead =
-        <A extends unknown[], R>(read: (...args: A) => Promise<R>) =>
-        async (...args: A) => {
-          const result = await read(...args);
-          pause();
-          await resumed;
-          return result;
-        };
-      const { deliveries } = f.store;
-      const slow = {
-        ...f.store,
-        deliveries: {
-          ...deliveries,
-          load: afterRead(deliveries.load),
-          pageRead: afterRead(deliveries.pageRead),
-        },
-      };
-      step(10);
-      const reading = new LocalEngine(slow).console.deliveryPage({ id: delivery.id });
-      await paused;
       step(20);
-      await engine.update({ delivery: null, id: task.id });
-      resolve();
-      const page = await reading;
-      const left = page.delivery.history.some(
-        (row) => row.kind === 'member' && row.to_value === 'left',
-      );
-      expect(page.members.some((row) => row.id === task.id)).toBe(!left);
+      await engine.park({ id: task.id, reason: 'waiting' });
+      step(30);
+      await engine.unpark({ id: task.id });
+      const document = await f.store.export();
+      const [parked, unparked] = document.transitions.filter((row) => row.node_id === task.id);
+      if (parked === undefined || unparked === undefined) {
+        throw new Error('the fixture logged no hold');
+      }
+      parked.at = '2026-11-16T04:00:20.000-05:00';
+      unparked.at = 'unknown';
+      await g.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
+      const read = await new LocalEngine(g.store).deliverySince({
+        id: delivery.id,
+        since: new Date('2000-01-01T00:00:00.000Z'),
+      });
+      expect(
+        read.events.filter((e) => e.kind === 'hold').map((e) => [e.to, e.at.toISOString()]),
+      ).toEqual([['parked', '2026-11-16T09:00:20.000Z']]);
     } finally {
       setSystemTime();
       await f.close();
+      await g.close();
     }
   });
 });

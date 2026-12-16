@@ -7,6 +7,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import react from '@vitejs/plugin-react';
 import { nitro } from 'nitro/vite';
 import { searchForWorkspaceRoot } from 'vite';
+import type { Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 import { buildPushWorker } from './scripts/push-worker.ts';
@@ -71,6 +72,51 @@ for (const plugin of pwaPlugins) {
   }
 }
 
+const VITEST_DOM_TS_TESTS = [
+  'src/test/agent-queries.test.ts',
+  'src/test/current-project.test.ts',
+  'src/test/decision-drafts.test.ts',
+  'src/test/jump.test.ts',
+  'src/test/push-browser.test.ts',
+  'src/test/pwa-update.test.ts',
+  'src/test/question-drafts.test.ts',
+  'src/test/recent-records.test.ts',
+  'src/test/theme.test.ts',
+];
+
+/** Minimal virtual module stub so Vitest never boots VitePWA / Workbox. */
+const vitestPwaStub: Plugin = {
+  load(id: string) {
+    if (id === '\0virtual:pwa-register') {
+      return 'export function registerSW() { return async () => {}; }';
+    }
+    return undefined;
+  },
+  name: 'vitest-pwa-stub',
+  resolveId(id: string) {
+    return id === 'virtual:pwa-register' ? '\0virtual:pwa-register' : undefined;
+  },
+};
+
+const pwaAfterStartShell: Plugin = {
+  buildApp: {
+    async handler(builder) {
+      pushWorkerFile = await buildPushWorker({ root: HOST_ROOT });
+      await pwaPlugins[0]?.api?.generateSW();
+      // Nitro indexes public files while bundling. Refresh that index after
+      // Start's shell and Workbox's worker have been written.
+      const server = builder.environments.nitro;
+      if (server === undefined) {
+        throw new Error('Nitro build environment is missing');
+      }
+      await builder.build(server);
+    },
+    order: 'post',
+  },
+  enforce: 'post',
+  name: 'pwa-after-start-shell',
+};
+
 export default defineConfig({
   define: {
     // The bundle-side twin of the binary's release version (MMR-57): the host
@@ -106,27 +152,9 @@ export default defineConfig({
           }),
         ]),
     react(),
-    tailwindcss(),
-    domSetup(),
-    ...pwaPlugins,
-    {
-      buildApp: {
-        async handler(builder) {
-          pushWorkerFile = await buildPushWorker({ root: HOST_ROOT });
-          await pwaPlugins[0]?.api?.generateSW();
-          // Nitro indexes public files while bundling. Refresh that index after
-          // Start's shell and Workbox's worker have been written.
-          const server = builder.environments.nitro;
-          if (server === undefined) {
-            throw new Error('Nitro build environment is missing');
-          }
-          await builder.build(server);
-        },
-        order: 'post',
-      },
-      enforce: 'post',
-      name: 'pwa-after-start-shell',
-    },
+    ...(process.env.VITEST === 'true'
+      ? [vitestPwaStub]
+      : [tailwindcss(), domSetup(), ...pwaPlugins, pwaAfterStartShell]),
   ],
   server: {
     cors: false,
@@ -145,16 +173,49 @@ export default defineConfig({
   // context. vm-globals.ts fills the web-stream globals that context lacks, and
   // global-setup.ts pins the time zone in the main process (CONTRIBUTING.md).
   test: {
-    ...testReact({ setupFiles: ['./src/test/vm-globals.ts', './src/test/setup.ts'] }),
-    exclude: [
-      '**/node_modules/**',
-      '**/e2e/**',
-      '**/scripts/**',
-      '**/src/server/**',
-      '**/src/admin/**',
-      '**/.output/**',
-    ],
     globalSetup: ['./src/test/global-setup.ts'],
-    pool: 'vmThreads',
+    projects: [
+      {
+        extends: true,
+        test: {
+          environment: 'node',
+          exclude: [
+            '**/node_modules/**',
+            '**/e2e/**',
+            '**/scripts/**',
+            '**/src/server/**',
+            '**/src/admin/**',
+            '**/.output/**',
+            ...VITEST_DOM_TS_TESTS,
+          ],
+          globals: true,
+          include: ['src/test/**/*.test.ts'],
+          isolate: false,
+          maxWorkers: 1,
+          name: 'unit',
+          pool: 'threads',
+          sequence: { groupOrder: 0 },
+          setupFiles: ['./src/test/node-setup.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          ...testReact({ setupFiles: ['./src/test/vm-globals.ts', './src/test/setup.ts'] }),
+          exclude: [
+            '**/node_modules/**',
+            '**/e2e/**',
+            '**/scripts/**',
+            '**/src/server/**',
+            '**/src/admin/**',
+            '**/.output/**',
+          ],
+          include: ['src/test/**/*.test.tsx', ...VITEST_DOM_TS_TESTS],
+          name: 'dom',
+          pool: 'vmThreads',
+          sequence: { groupOrder: 1 },
+        },
+      },
+    ],
   },
 });

@@ -1,10 +1,11 @@
 import { Database } from 'bun:sqlite';
+import { writeFile } from 'node:fs/promises';
 
 import type { Kysely } from 'kysely';
 
 import type { Store } from '../store';
 import type { DB } from '../store-sql/schema';
-import { readySqlite } from './client';
+import { attachMigratedSqlite, readySqlite } from './client';
 import { createSqliteStore } from './dialect';
 
 /**
@@ -22,16 +23,39 @@ export type SqliteTestStore = {
 };
 
 /**
+ * One migrated, empty SQLite image built once per worker process and copied
+ * into every fresh test store via `Database.deserialize`.
+ */
+let blankMigratedImage: Promise<Uint8Array> | undefined;
+
+/** The bytes of an empty, current-schema SQLite store, built once per worker. */
+export function migratedSqliteImage(): Promise<Uint8Array> {
+  blankMigratedImage ??= (async () => {
+    const database = new Database(':memory:', { create: true, readwrite: true, strict: true });
+    const handle = await readySqlite(database, ':memory:');
+    try {
+      return database.serialize();
+    } finally {
+      await handle.close();
+    }
+  })();
+  return blankMigratedImage;
+}
+
+/** Write a pre-migrated empty SQLite store file to `path` so on-disk fixtures skip migrations. */
+export async function writeMigratedSqliteFile(path: string): Promise<void> {
+  await writeFile(path, await migratedSqliteImage());
+}
+
+/**
  * A fresh store, or with `image` a copy of the store whose `image` it is: a
  * fixture seeded once can be copied per case instead of seeded again, and a
  * write to one copy reaches no other.
  */
 export async function createSqliteTestStore(image?: Uint8Array): Promise<SqliteTestStore> {
-  const database =
-    image === undefined
-      ? new Database(':memory:', { create: true, readwrite: true, strict: true })
-      : Database.deserialize(image, { strict: true });
-  const handle = await readySqlite(database, ':memory:');
+  const bytes = image ?? (await migratedSqliteImage());
+  const database = Database.deserialize(bytes, { strict: true });
+  const handle = attachMigratedSqlite(database);
   return {
     close: handle.close,
     db: handle.db,

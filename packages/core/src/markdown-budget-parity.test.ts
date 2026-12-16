@@ -1,8 +1,9 @@
+import { describe, expect, test } from 'bun:test';
+
 import { MARKDOWN_NESTING_LIMIT, markdownExcess } from '@mimir/helpers';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { gfm } from 'micromark-extension-gfm';
-import { describe, expect, it } from 'vitest';
 
 /*
  * The Markdown budget's scanner against the parser it guards (MMR-993,
@@ -123,15 +124,15 @@ function missed(prefixes: string[][], deep: string[]): string[] {
 }
 
 describe('the Markdown budget scanner against the GFM parser', () => {
-  it('refuses every pair of shaping lines followed by a line the parser nests too deep', () => {
+  test('refuses every pair of shaping lines followed by a line the parser nests too deep', () => {
     expect(missed(combinations(SHAPERS, 2), DEEP)).toEqual([]);
   });
 
-  it('refuses every triple of paragraph, fence, and HTML lines followed by one nested too deep', () => {
+  test('refuses every triple of paragraph, fence, and HTML lines followed by one nested too deep', () => {
     expect(missed(combinations(TRIPLE_SHAPERS, 3), DEEP.slice(0, 2))).toEqual([]);
   });
 
-  it('refuses nesting after each HTML block kind ends, on its own line, its start line, or with its container', () => {
+  test('refuses nesting after each HTML block kind ends, on its own line, its start line, or with its container', () => {
     const prefixes = HTML_EDGES.flatMap(([open = '', close = '']) => [
       [open, close],
       [open, '```', close],

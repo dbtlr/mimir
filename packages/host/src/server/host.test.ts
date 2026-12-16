@@ -13,7 +13,7 @@ import {
   SQLITE_FILE,
   warnConfigPermissions,
 } from '@mimir/core';
-import { WINDOW_VERSION } from '@mimir/core/testing';
+import { WINDOW_VERSION, writeMigratedSqliteFile } from '@mimir/core/testing';
 import { RemoteEngine } from '@mimir/wire/client';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -35,9 +35,16 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 
-test('the host shares Engine reads and completions over tRPC', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mimir-host-engine-'));
+/** A disposable host data directory pre-seeded with a migrated empty SQLite store. */
+async function seededHostDir(prefix: string): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), prefix));
   roots.push(root);
+  await writeMigratedSqliteFile(join(root, SQLITE_FILE));
+  return root;
+}
+
+test('the host shares Engine reads and completions over tRPC', async () => {
+  const root = await seededHostDir('mimir-host-engine-');
   const host = await openHost(await readHostConfig({ MIMIR_DATA_DIR: root }), WINDOW_VERSION);
   const server = Bun.serve({
     fetch: (request) => host.handleTrpc(request),
@@ -155,6 +162,7 @@ test('host doctor excludes findings from an unsafe CLI configuration', async () 
     data: join(root, 'data', 'mimir'),
   };
   await Promise.all(Object.values(paths).map((path) => mkdir(path, { recursive: true })));
+  await writeMigratedSqliteFile(join(paths.data, SQLITE_FILE));
   const authority = join(root, 'authority.json');
   await writeFile(
     authority,
@@ -222,8 +230,7 @@ const total = (projects: { findings: number }[]) =>
   projects.reduce((sum, project) => sum + project.findings, 0);
 
 test('the host Engine counts stored record findings in console.review', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mimir-host-review-findings-'));
-  roots.push(root);
+  const root = await seededHostDir('mimir-host-review-findings-');
   const host = await openHost(await readHostConfig({ MIMIR_DATA_DIR: root }), WINDOW_VERSION);
   try {
     await host.engine.create({ key: 'TST', name: 'Findings fixture', type: 'project' });
@@ -241,8 +248,7 @@ test('the host Engine counts stored record findings in console.review', async ()
 });
 
 test('Host guard, version window, and bearer check run in order while local Engine calls stay outside them', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mimir-host-window-'));
-  roots.push(root);
+  const root = await seededHostDir('mimir-host-window-');
   const host = await openHost(await readHostConfig({ MIMIR_DATA_DIR: root }), WINDOW_VERSION);
   const log = spyOn(console, 'error').mockReturnValue(undefined);
   try {
@@ -278,8 +284,7 @@ test('Host guard, version window, and bearer check run in order while local Engi
 });
 
 test('a host with T3 misconfigured boots, warns by setting name, and reports the problem', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mimir-host-t3-'));
-  roots.push(root);
+  const root = await seededHostDir('mimir-host-t3-');
   const lines: string[] = [];
   const host = await openHost(
     await readHostConfig({
@@ -316,8 +321,7 @@ test('a host with T3 misconfigured boots, warns by setting name, and reports the
 });
 
 test('a host without MIMIR_T3_URL logs nothing about T3', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mimir-host-no-t3-'));
-  roots.push(root);
+  const root = await seededHostDir('mimir-host-no-t3-');
   const lines: string[] = [];
   const host = await openHost(
     await readHostConfig({ MIMIR_DATA_DIR: root, MIMIR_SECRET_KEY: 'not a key' }),
@@ -333,8 +337,7 @@ test('a host without MIMIR_T3_URL logs nothing about T3', async () => {
 });
 
 test('an unreadable git credentials file warns by setting name at boot, and nothing is cloned', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mimir-host-git-credentials-'));
-  roots.push(root);
+  const root = await seededHostDir('mimir-host-git-credentials-');
   const lines: string[] = [];
   const host = await openHost(
     await readHostConfig({
@@ -357,8 +360,7 @@ test('an unreadable git credentials file warns by setting name at boot, and noth
 });
 
 test('a misconfigured agent runtime warns by setting name at boot and still opens', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mimir-host-agent-'));
-  roots.push(root);
+  const root = await seededHostDir('mimir-host-agent-');
   const lines: string[] = [];
   const host = await openHost(
     await readHostConfig({
@@ -384,8 +386,7 @@ test('a misconfigured agent runtime warns by setting name at boot and still open
 });
 
 test('the host interrupts a stale run at boot and exposes the runs, the agent runner, and its console', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mimir-host-runs-'));
-  roots.push(root);
+  const root = await seededHostDir('mimir-host-runs-');
   const config = await readHostConfig({ MIMIR_DATA_DIR: root });
   const first = await openHost(config, WINDOW_VERSION, () => {});
   await first.runs.admit({
@@ -438,8 +439,7 @@ test('the host interrupts a stale run at boot and exposes the runs, the agent ru
 });
 
 test('a fresh run of another host survives boot and keeps the slot', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mimir-host-runs-'));
-  roots.push(root);
+  const root = await seededHostDir('mimir-host-runs-');
   const config = await readHostConfig({ MIMIR_DATA_DIR: root });
   const first = await openHost(config, WINDOW_VERSION, () => {});
   await first.runs.admit({
@@ -546,8 +546,7 @@ function timedHost() {
 async function openTimedHost(
   options: { env?: Record<string, string>; remote?: string; dependencies?: HostDependencies } = {},
 ) {
-  const root = await mkdtemp(join(tmpdir(), 'mimir-host-notifier-'));
-  roots.push(root);
+  const root = await seededHostDir('mimir-host-notifier-');
   const rig = timedHost();
   const host = await openHost(
     await readHostConfig({ MIMIR_DATA_DIR: root, ...options.env }),
@@ -645,8 +644,7 @@ const groomingQuery: RunQuery = ({ options }) =>
   })();
 
 test('an agent run that grooms a task to needs answers is another actor, so the operator is told', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mimir-host-agent-notifier-'));
-  roots.push(root);
+  const root = await seededHostDir('mimir-host-agent-notifier-');
   const tokenFile = join(root, 'token');
   await writeFile(tokenFile, 'sk-ant-oat01-test\n');
   const { host, rig } = await openTimedHost({
@@ -698,8 +696,7 @@ async function* silentRun(): AsyncGenerator<SDKMessage> {}
 const silentQuery: RunQuery = () => silentRun();
 
 test('a host with agent runs set up runs the morning brief pass it missed when it starts', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mimir-host-brief-schedule-'));
-  roots.push(root);
+  const root = await seededHostDir('mimir-host-brief-schedule-');
   const tokenFile = join(root, 'token');
   await writeFile(tokenFile, 'sk-ant-oat01-test\n');
   const setup = await openHost(await readHostConfig({ MIMIR_DATA_DIR: root }), WINDOW_VERSION);
@@ -822,8 +819,7 @@ test('a block made through the console engine is the operator, so it is withheld
 });
 
 test('the host boots the notifier: an entry already in the set is no news, a new one is', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mimir-host-notifier-boot-'));
-  roots.push(root);
+  const root = await seededHostDir('mimir-host-notifier-boot-');
   const config = await readHostConfig({ MIMIR_DATA_DIR: root });
   const first = await openHost(config, WINDOW_VERSION, () => {});
   await first.engine.create({ key: 'NTF', name: 'Notifier', type: 'project' });
@@ -883,8 +879,7 @@ const PUSH_ENV = {
 };
 
 test('a host with Web Push set up sends a block by another actor to a subscribed device', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mimir-host-push-'));
-  roots.push(root);
+  const root = await seededHostDir('mimir-host-push-');
   const rig = timedHost();
   const service = stubPushService();
   const host = await openHost(
@@ -954,8 +949,7 @@ const briefQuery: RunQuery = scriptedQuery(async function* writer() {
 }).query;
 
 test("the morning pass sends one push that opens the inbox to every browser that doesn't mute briefs, and a Refresh sends none", async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mimir-host-briefs-push-'));
-  roots.push(root);
+  const root = await seededHostDir('mimir-host-briefs-push-');
   const tokenFile = join(root, 'token');
   await writeFile(tokenFile, 'sk-ant-oat01-test\n');
   const env = { ...PUSH_ENV, MIMIR_DATA_DIR: root };
@@ -1026,8 +1020,7 @@ test("the morning pass sends one push that opens the inbox to every browser that
 });
 
 test('a host with Web Push misconfigured boots, warns by setting name, and writes nothing', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mimir-host-push-'));
-  roots.push(root);
+  const root = await seededHostDir('mimir-host-push-');
   const lines: string[] = [];
   const host = await openHost(
     await readHostConfig({
@@ -1061,8 +1054,7 @@ test('a host with Web Push misconfigured boots, warns by setting name, and write
 });
 
 test('a host without MIMIR_PUSH_CONTACT logs nothing about Web Push and answers unconfigured', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mimir-host-no-push-'));
-  roots.push(root);
+  const root = await seededHostDir('mimir-host-no-push-');
   const lines: string[] = [];
   const host = await openHost(
     await readHostConfig({ MIMIR_DATA_DIR: root }),

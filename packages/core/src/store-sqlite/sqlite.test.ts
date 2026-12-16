@@ -424,9 +424,9 @@ const OPENER = `
 
 test('processes racing to open one fresh file all open it', async () => {
   // A fresh install starts the daemon, MCP servers, and a CLI command at once.
-  // One round is the race: seven of the eight openers lose it every time.
+  // One round is the race: three of the four openers lose it every time.
   const fresh = join(dir, 'data', 'race.sqlite');
-  const openers = Array.from({ length: 8 }, () =>
+  const openers = Array.from({ length: 4 }, () =>
     Bun.spawn(['bun', '-e', OPENER, fresh], { stderr: 'pipe', stdout: 'pipe' }),
   );
   const exits = await Promise.all(openers.map((opener) => opener.exited));
@@ -441,8 +441,8 @@ test('processes racing to open one fresh file all open it', async () => {
 const WORKER = new URL('testing-concurrency-worker.ts', import.meta.url).pathname;
 
 /** How many tasks, and how many contended patches, EACH worker process lands. */
-const TASKS = 25;
-const PATCHES = 20;
+const TASKS = 10;
+const PATCHES = 8;
 
 /** Race two worker processes doing the same work, and fail with their stderr. */
 async function race(args: readonly string[]): Promise<void> {

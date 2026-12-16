@@ -17,6 +17,7 @@ import { Shell } from '../routes/shell';
 import { engineProject, engineTree, searchHit } from './engine-fixtures';
 import { serveNodes } from './node-fns';
 import { serveShell } from './shell-fns';
+import { fill } from './user-session';
 import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
 
@@ -101,7 +102,8 @@ describe('the shell on server functions (MMR-537)', () => {
 
     // The palette searches across every project, the current one ranked first.
     await user.click(screen.getByRole('button', { name: 'Jump to…' }));
-    await user.type(
+    await fill(
+      user,
       await screen.findByRole('combobox', { name: 'Jump to a record or action' }),
       'outline',
     );

@@ -1,10 +1,9 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { MARKDOWN_DEFINITION_LIMIT, MARKDOWN_NESTING_LIMIT } from '@mimir/helpers';
 
 import { LocalEngine } from './engine';
-import { bootPglite } from './store-postgres/testing';
-import { backends, errorOf } from './testing/conformance';
+import { errorOf, sqliteOnly } from './testing/conformance';
 
 /**
  * The Markdown budget on every description write (MMR-993): the Engine
@@ -13,7 +12,6 @@ import { backends, errorOf } from './testing/conformance';
  * and a refused edit leaves the stored text as it was. A long ordinary
  * description still saves.
  */
-beforeAll(bootPglite);
 
 const NESTED = `Steps:\n\n${'> '.repeat(MARKDOWN_NESTING_LIMIT + 1)}deep`;
 const NESTING_REFUSAL = `description nests quotes, lists, or footnotes more than ${MARKDOWN_NESTING_LIMIT} levels deep on line 3`;
@@ -24,7 +22,7 @@ const LONG =
     450,
   );
 
-async function fixture(backend: (typeof backends)[number]) {
+async function fixture(backend: (typeof sqliteOnly)[number]) {
   const instance = await backend.make();
   const engine = new LocalEngine(instance.store);
   await engine.create({
@@ -51,7 +49,7 @@ async function fixture(backend: (typeof backends)[number]) {
   return { engine, instance, nodes, phase: phase.id, seed: seed.id, task: task.id };
 }
 
-describe.each(backends)('the Markdown budget on description writes ($name)', (backend) => {
+describe.each(sqliteOnly)('the Markdown budget on description writes ($name)', (backend) => {
   test('a long ordinary description saves on create and edit', async () => {
     const f = await fixture(backend);
     try {

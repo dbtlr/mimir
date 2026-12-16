@@ -14,6 +14,7 @@ import { engineContainer, engineTag } from './node-fixtures';
 import { failNotes, serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
+import { fillField } from './user-session';
 import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
 
@@ -196,7 +197,7 @@ describe('container edit sheet: Save', () => {
     const sheet = await openSheet(initiative());
     const title = within(sheet).getByRole('textbox', { name: 'Title' });
     await userEvent.clear(title);
-    await userEvent.type(title, 'Stores');
+    await fillField(title, 'Stores');
     await userEvent.click(within(sheet).getByRole('radio', { name: 'Open-ended' }));
     await save(sheet);
 
@@ -210,7 +211,7 @@ describe('container edit sheet: Save', () => {
     const sheet = await openSheet(phase(), client);
     const title = within(sheet).getByRole('textbox', { name: 'Title' });
     await userEvent.clear(title);
-    await userEvent.type(title, 'Postgres');
+    await fillField(title, 'Postgres');
     // An errored read over loaded data is the console's offline signal.
     failNotes();
     await client.invalidateQueries({ queryKey: ['node', 'MMR-2', 'annotations'] });

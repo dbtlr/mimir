@@ -77,7 +77,7 @@ test('read commands surface domain and usage refusals with nonzero exit codes', 
 });
 
 test('write commands create, mutate, tag, depend, groom, attach, annotate, and transition records', async () => {
-  const board = await parityBoard();
+  const board = await parityBoard(readBoard.image());
   try {
     const proj = await runJson<{ project: { key: string } }>(board, [
       'create',
@@ -155,7 +155,7 @@ test('write commands create, mutate, tag, depend, groom, attach, annotate, and t
 });
 
 test('seed, scratchpad, checklist item, and bind commands wire cleanly', async () => {
-  const board = await parityBoard();
+  const board = await parityBoard(readBoard.image());
   try {
     const seed = await runJson<{ id: string }>(board, [
       'seed',

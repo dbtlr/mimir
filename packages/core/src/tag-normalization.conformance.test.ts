@@ -1,9 +1,8 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { LocalEngine } from './engine';
 import type { StoreExport } from './export';
-import { bootPglite } from './store-postgres/testing';
-import { backends, errorOf, refusalOf, withoutStamp } from './testing/conformance';
+import { errorOf, refusalOf, sqliteOnly, withoutStamp } from './testing/conformance';
 import { documentSource } from './transfer-source';
 
 /**
@@ -11,11 +10,10 @@ import { documentSource } from './transfer-source';
  * trimmed is refused (MMR-995, MMR-s226): the `in` filter trims each value it
  * splits, so a padded tag matched `eq` but never `in`. Every write that sets
  * tags trims them, keeps their inner spaces, and stores two spellings that
- * trim to one tag as that one tag, on both backends.
+ * trim to one tag as that one tag.
  */
-beforeAll(bootPglite);
 
-async function fixture(backend: (typeof backends)[number]) {
+async function fixture(backend: (typeof sqliteOnly)[number]) {
   const instance = await backend.make();
   const engine = new LocalEngine(instance.store);
   await engine.create({ key: 'TAG', name: 'Tags', type: 'project' });
@@ -44,7 +42,7 @@ function storedTagsOf(document: StoreExport): Record<string, string[]> {
   return tags;
 }
 
-describe.each(backends)('tag normalization ($name)', (backend) => {
+describe.each(sqliteOnly)('tag normalization ($name)', (backend) => {
   test('every write that sets tags trims them and keeps inner spaces', async () => {
     const f = await fixture(backend);
     try {

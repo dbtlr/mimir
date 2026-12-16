@@ -26,6 +26,7 @@ import type { ScratchpadRow } from './node-fixtures';
 import { failNotes, serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
+import { fillField } from './user-session';
 import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
 
@@ -164,7 +165,7 @@ describe('task page (MMR-449)', () => {
     });
 
     fireEvent.click(screen.getByRole('tab', { name: /Timeline/ }));
-    await userEvent.type(await screen.findByRole('textbox', { name: /note/i }), 'next steps');
+    await fillField(await screen.findByRole('textbox', { name: /note/i }), 'next steps');
     await userEvent.click(screen.getByRole('button', { name: 'Add note' }));
     await waitFor(() => {
       expect(annotate).toHaveBeenCalledWith({ data: { content: 'next steps', id: 'MMR-417' } });
@@ -831,7 +832,7 @@ describe('task page verbs (MMR-453)', () => {
     await chooseMore('Park for later…');
     expect(park).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('dialog');
-    await userEvent.type(within(dialog).getByRole('textbox'), 'later');
+    await fillField(within(dialog).getByRole('textbox'), 'later');
     await userEvent.click(screen.getByRole('button', { name: /confirm/i }));
 
     expect(park).toHaveBeenCalledWith({ data: { id: 'MMR-51', reason: 'later' } });
@@ -844,7 +845,7 @@ describe('task page verbs (MMR-453)', () => {
     const dialog = await screen.findByRole('dialog');
     const confirm = within(dialog).getByRole('button', { name: 'Confirm' });
     expect(confirm).toBeDisabled();
-    await userEvent.type(within(dialog).getByRole('textbox'), 'run cancelled');
+    await fillField(within(dialog).getByRole('textbox'), 'run cancelled');
     await userEvent.click(confirm);
 
     await waitFor(() => {
@@ -895,7 +896,7 @@ describe('task page verbs (MMR-453)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Send back…' }));
     expect(returnTask).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('dialog', { name: 'Send back' });
-    await userEvent.type(within(dialog).getByRole('textbox'), 'Cover the empty case');
+    await fillField(within(dialog).getByRole('textbox'), 'Cover the empty case');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => {
@@ -998,7 +999,7 @@ describe('desktop task actions (ADR 0050, MMR-974 refinement)', () => {
 
     await userEvent.click(sendBack);
     let dialog = await screen.findByRole('dialog', { name: 'Send back' });
-    await userEvent.type(within(dialog).getByRole('textbox'), 'Not this');
+    await fillField(within(dialog).getByRole('textbox'), 'Not this');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
@@ -1008,7 +1009,7 @@ describe('desktop task actions (ADR 0050, MMR-974 refinement)', () => {
     await userEvent.click(sendBack);
     dialog = await screen.findByRole('dialog', { name: 'Send back' });
     expect(within(dialog).getByRole('textbox')).toHaveValue('');
-    await userEvent.type(within(dialog).getByRole('textbox'), 'Cover the empty case');
+    await fillField(within(dialog).getByRole('textbox'), 'Cover the empty case');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => {
       expect(returnTask).toHaveBeenCalledWith({
@@ -1027,7 +1028,7 @@ describe('desktop task actions (ADR 0050, MMR-974 refinement)', () => {
     // The label carries the field (DESIGN.md, Color roles): no placeholder stands in for it.
     expect(field).not.toHaveAttribute('placeholder');
 
-    await userEvent.type(field, 'Cover the empty case');
+    await fillField(field, 'Cover the empty case');
 
     const label = within(dialog).getByText('Reason');
     expect(label).toBeVisible();
@@ -1145,7 +1146,7 @@ describe('desktop task actions (ADR 0050, MMR-974 refinement)', () => {
 
     await userEvent.click(within(await header()).getByRole('button', { name: 'Send back…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Send back' });
-    await userEvent.type(within(dialog).getByRole('textbox'), 'Cover the empty case');
+    await fillField(within(dialog).getByRole('textbox'), 'Cover the empty case');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => {

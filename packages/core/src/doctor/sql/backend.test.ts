@@ -47,7 +47,7 @@ type Arm = {
   name: string;
   dialect: StoreDialect;
   /** A fresh, migrated store with the doctor built over it. */
-  make: () => Promise<Fixture>;
+  make: (options?: { fresh?: boolean }) => Promise<Fixture>;
   /** A database with no schema at all — nothing has migrated it. */
   empty: () => Promise<{ db: Kysely<DB>; close: () => Promise<void> }>;
   /** Run raw DDL/DML with foreign-key enforcement suspended. */
@@ -69,8 +69,8 @@ const arms: Arm[] = [
       return { close: () => db.destroy(), db };
     },
     falseLiteral: 'false',
-    make: async () => {
-      const t = await createPgliteTestStore();
+    make: async (options) => {
+      const t = await createPgliteTestStore(options);
       return {
         close: t.close,
         db: t.db,
@@ -487,7 +487,7 @@ describe.each(arms)('$name', (arm) => {
   testOnSqlite(
     `${arm.name}: migration 0022 preserves existing decisions without details`,
     async () => {
-      const f = await arm.make();
+      const f = await arm.make({ fresh: true });
       try {
         await seedWorkingSet(f.store);
         const engine = new LocalEngine(f.store);
@@ -1212,7 +1212,7 @@ describe.each(arms)('$name', (arm) => {
   testOnSqlite(
     `${arm.name}: a stored schema version other than this binary reports schema-version`,
     async () => {
-      const f = await arm.make();
+      const f = await arm.make({ fresh: true });
       try {
         await sql
           .raw("INSERT INTO schema_version (version, applied_at) VALUES (99, 'x')")
@@ -1239,7 +1239,7 @@ describe.each(arms)('$name', (arm) => {
   );
 
   test(`${arm.name}: a stored schema version behind this binary names the dialect's remedy`, async () => {
-    const f = await arm.make();
+    const f = await arm.make({ fresh: true });
     try {
       await sql.raw('DELETE FROM schema_version').execute(f.db);
       await sql
@@ -1328,7 +1328,7 @@ describe.each(arms)('$name', (arm) => {
   testOnSqlite(
     `${arm.name}: a schema mismatch dominates scoping: even a project scope sees only the schema-version finding`,
     async () => {
-      const f = await arm.make();
+      const f = await arm.make({ fresh: true });
       try {
         await seedWorkingSet(f.store);
         await sql.raw("UPDATE project SET last_seq = 0 WHERE key = 'MMR'").execute(f.db);

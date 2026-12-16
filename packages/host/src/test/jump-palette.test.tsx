@@ -11,6 +11,7 @@ import { engineTask } from './node-fixtures';
 import { serveNodes } from './node-fns';
 import { renderShell } from './router';
 import { serveShell } from './shell-fns';
+import { fill } from './user-session';
 import { serveViews } from './views-fns';
 
 vi.mock('../api/fns/nodes');
@@ -90,7 +91,7 @@ async function jump(user: ReturnType<typeof userEvent.setup>, query: string) {
   await screen.findByRole('button', { name: 'Jump to…' });
   await user.keyboard('{Control>}k{/Control}');
   const input = await screen.findByRole('combobox', { name: 'Jump to a record or action' });
-  await user.type(input, query);
+  await fill(user, input, query);
   return input;
 }
 

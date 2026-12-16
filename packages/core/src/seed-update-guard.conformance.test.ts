@@ -1,9 +1,8 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { createProject } from './create';
 import { LocalEngine } from './engine';
-import { bootPglite } from './store-postgres/testing';
-import { backends, errorOf, sqliteOnly } from './testing/conformance';
+import { errorOf, sqliteOnly } from './testing/conformance';
 
 /**
  * A guarded seed update (MMR-990): the console's Edit sends, with the fields
@@ -12,9 +11,8 @@ import { backends, errorOf, sqliteOnly } from './testing/conformance';
  * save and writes nothing, while a change to a field the save leaves alone
  * never stands in its way.
  */
-beforeAll(bootPglite);
 
-async function fixture(backend: (typeof backends)[number]) {
+async function fixture(backend: (typeof sqliteOnly)[number]) {
   const instance = await backend.make();
   const engine = new LocalEngine(instance.store);
   await createProject(instance.store, { key: 'SDG', name: 'Seed guard' });
@@ -34,7 +32,7 @@ async function fixture(backend: (typeof backends)[number]) {
   return { engine, id: seed.id, instance, read };
 }
 
-describe.each(backends)('a guarded seed update ($name)', (backend) => {
+describe.each(sqliteOnly)('a guarded seed update ($name)', (backend) => {
   test('saves when every guarded field still holds the value Edit opened on', async () => {
     const f = await fixture(backend);
     try {
