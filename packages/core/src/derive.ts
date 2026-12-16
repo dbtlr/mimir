@@ -294,18 +294,18 @@ export function lineageIds(set: DerivationSet, nodeId: string): string[] {
 }
 
 /**
- * The unsettled **effective** prerequisites of a task — its own edges *and any
- * inherited from an ancestor* (ADR 0001 Refinement) — each once, in project-key
- * then numeric-sequence order. A dependency declared on a container gates every
- * descendant, so the actionable set is computed over the lineage's edges, not
- * just the node's own.
+ * Walk a task's unsettled **effective** prerequisites — its own edges *and any
+ * inherited from an ancestor* (ADR 0001 Refinement) — lazily, in lineage order,
+ * possibly repeating one reached through two ancestors. A dependency declared
+ * on a container gates every descendant, so the actionable set is computed over
+ * the lineage's edges, not just the node's own. Lazy so that
+ * {@link hasUnsettledPrereq}, on every status derivation, stops at the first.
  */
-export function unsettledPrereqs(set: DerivationSet, taskId: string): Node[] {
-  const found = new Map<string, Node>();
+function* walkUnsettledPrereqs(set: DerivationSet, taskId: string): Generator<Node> {
   for (const ancestorId of lineageIds(set, taskId)) {
     for (const prereqId of set.prereqsByNode.get(ancestorId) ?? []) {
       const prereq = set.nodeById.get(prereqId);
-      if (prereq === undefined || found.has(prereqId)) {
+      if (prereq === undefined) {
         continue;
       }
       // A prereq in an archived project counts as settled — archiving is a
@@ -316,16 +316,27 @@ export function unsettledPrereqs(set: DerivationSet, taskId: string): Node[] {
         continue;
       }
       if (!isPrereqSettled(set, prereq, ancestorId)) {
-        found.set(prereqId, prereq);
+        yield prereq;
       }
     }
+  }
+}
+
+/**
+ * A task's unsettled effective prerequisites, each once, in project-key then
+ * numeric-sequence order (ADR 0042, MMR-755).
+ */
+export function unsettledPrereqs(set: DerivationSet, taskId: string): Node[] {
+  const found = new Map<string, Node>();
+  for (const prereq of walkUnsettledPrereqs(set, taskId)) {
+    found.set(prereq.id, prereq);
   }
   return [...found.values()].toSorted((a, b) => compareNodeIds(a.id, b.id));
 }
 
-/** Does this task have ≥1 unsettled effective prerequisite? See {@link unsettledPrereqs}. */
+/** Does this task have ≥1 unsettled effective prerequisite? Stops at the first. */
 export function hasUnsettledPrereq(set: DerivationSet, taskId: string): boolean {
-  return unsettledPrereqs(set, taskId).length > 0;
+  return !walkUnsettledPrereqs(set, taskId).next().done;
 }
 
 /** Project any node to its Status word (ADR 0008): a task via its axes + readiness, a non-leaf via `interpret`. */

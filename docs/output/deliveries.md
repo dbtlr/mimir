@@ -106,7 +106,8 @@ ignored. Each row then carries `ignored_waits`, the ids of the prerequisites
 it ignored in project-key, then numeric-sequence order (`MMR-2` before
 `MMR-10`), `[]` when none; the field is absent from every row without
 `--within`. `records` prints an `ignores` line naming them on each row that
-ignored one, and `table` adds an `ignores` column. `--within` without
+ignored one, and `table` adds an `ignores` detail under each such row, as it
+shows a `--col` facet. `--within` without
 `--delivery` is a `usage` error (exit 2) in the CLI and MCP, raised before the
 store opens, so nothing is written; the Engine refuses it as `validation`.
 
