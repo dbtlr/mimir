@@ -50,7 +50,9 @@ type Container =
  * The leaf block the innermost container holds open after a line, as far as
  * it decides how the next line reads:
  * - a paragraph, with the cells its latest line would give a table header,
- *   and whether it holds only link definitions, which no setext underline closes;
+ *   whether that line is a lone tag, which starts an HTML block where a table
+ *   would end the paragraph before it (MMR-1073), and whether it holds only
+ *   link definitions, which no setext underline closes;
  * - indented code, which like a paragraph keeps some blocks from starting
  *   after it, even across blank lines;
  * - a GFM table, whose rows let any block start after them;
@@ -59,7 +61,7 @@ type Container =
  *   them closes.
  */
 type Leaf =
-  | { cells: number | undefined; definitionsOnly: boolean; kind: 'paragraph' }
+  | { cells: number | undefined; definitionsOnly: boolean; kind: 'paragraph'; loneTag: boolean }
   | { kind: 'indented' }
   | { kind: 'table' }
   | { kind: 'fence'; length: number; marker: string }
@@ -103,11 +105,14 @@ const BLOCK_TAG_HTML =
 
 /**
  * Kind 7: one complete open or closing tag and nothing else on the line. An
- * open tag with a raw-text name is kind 1 instead; a closing one is kind 7.
+ * open tag with a raw-text name followed by a space, tab, `>`, or the line end
+ * is kind 1 instead; followed by `/`, or closing, it is kind 7. As in
+ * micromark, an unquoted attribute value ends at `/` and may be empty only
+ * before one (`<x y=/>`), so `<a href=http://x>` is no tag (MMR-1073).
  * It ends at a blank line and interrupts a paragraph only on a lazy line.
  */
 const LONE_TAG_HTML =
-  /^(?:<(?!(?:pre|script|style|textarea)(?:[ \t/>]|$))[A-Za-z][A-Za-z0-9-]*(?:[ \t]+[A-Za-z_:][A-Za-z0-9_.:-]*(?:[ \t]*=[ \t]*(?:[^ \t"'=<>`]+|'[^']*'|"[^"]*"))?)*[ \t]*\/?>|<\/[A-Za-z][A-Za-z0-9-]*[ \t]*>)[ \t]*$/i;
+  /^(?:<(?!(?:pre|script|style|textarea)(?:[ \t>]|$))[A-Za-z][A-Za-z0-9-]*(?:[ \t]+[A-Za-z_:][A-Za-z0-9_.:-]*(?:[ \t]*=[ \t]*(?:[^ \t"'=<>`/]+|'[^']*'|"[^"]*"|(?=\/)))?)*[ \t]*\/?>|<\/[A-Za-z][A-Za-z0-9-]*[ \t]*>)[ \t]*$/i;
 
 /** Where a scan of one line stands: the index, its column, and the column the containers have consumed. */
 type Cursor = { index: number; column: number; base: number };
@@ -347,17 +352,26 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
       // GFM tries a table at each line a definition holds, so a delimiter row
       // matching the line before ends the definition with a table (MMR-1069).
       const next = skipSpaces(line, continued);
+      const rest = line.slice(next.index);
+      const lazy = kept < stack.length;
       const delimiter =
+        !lazy &&
         next.column - continued.base <= 3 &&
         leaf?.kind === 'paragraph' &&
         leaf.cells !== undefined &&
-        delimiterRowCells(line.slice(next.index)) === leaf.cells;
-      if (kept === stack.length && !blank && !delimiter) {
+        delimiterRowCells(rest) === leaf.cells;
+      // A definition goes on across a lazy line that starts nothing (MMR-1073).
+      const goesOn = !lazy || !interruptsParagraph(line, continued, true);
+      if (goesOn && !blank && !delimiter) {
         definitionLines -= 1;
         if (leaf?.kind === 'paragraph') {
           // A line indented four past its container heads no table.
           const indented = next.column - continued.base > 3;
-          leaf = { ...leaf, cells: indented ? undefined : tableHeadCells(line.slice(next.index)) };
+          leaf = {
+            ...leaf,
+            cells: indented ? undefined : tableHeadCells(rest),
+            loneTag: !indented && LONE_TAG_HTML.test(rest),
+          };
         }
         continue;
       }
@@ -472,7 +486,9 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
         continue;
       }
       if (paragraph.cells !== undefined && delimiterRowCells(rest) === paragraph.cells) {
-        leaf = { kind: 'table' };
+        // The table ends the paragraph before that line, where a lone tag then
+        // starts an HTML block that takes this row raw (MMR-1073).
+        leaf = paragraph.loneTag ? { end: 'blank', kind: 'html' } : { kind: 'table' };
         continue;
       }
     }
@@ -480,7 +496,7 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
       stack.push(...dropped);
       // An indented line continues the paragraph but cannot head a table.
       const cells = indented ? undefined : tableHeadCells(rest);
-      leaf = { cells, definitionsOnly: false, kind: 'paragraph' };
+      leaf = { cells, definitionsOnly: false, kind: 'paragraph', loneTag: false };
       continue;
     }
     if (indented) {
@@ -537,7 +553,12 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
         ? linkDefinitionSpan(rest, followingContent(markdown, lineStart, stack))
         : undefined;
     definitionLines = span ?? 0;
-    leaf = { cells: tableHeadCells(rest), definitionsOnly: span !== undefined, kind: 'paragraph' };
+    leaf = {
+      cells: tableHeadCells(rest),
+      definitionsOnly: span !== undefined,
+      kind: 'paragraph',
+      loneTag: LONE_TAG_HTML.test(rest),
+    };
   }
   if (definitions > MARKDOWN_DEFINITION_LIMIT) {
     return { count: definitions, kind: 'definitions', limit: MARKDOWN_DEFINITION_LIMIT };
@@ -548,8 +569,9 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
 /**
  * The content of each line from `from` on, inside the containers on `stack`,
  * read only as far as a caller asks. It stops where a paragraph's content
- * would end: at a blank line, a line that leaves one of the containers, or a
- * line that starts a block able to interrupt a paragraph.
+ * would end: at a blank line, or a line that starts a block able to interrupt
+ * a paragraph. A line that leaves one of the containers goes on lazily unless
+ * it starts a block or container there (MMR-1073).
  */
 function* followingContent(markdown: string, from: number, stack: Container[]): Generator<string> {
   let lineStart = from;
@@ -559,7 +581,7 @@ function* followingContent(markdown: string, from: number, stack: Container[]): 
     const line = markdown.slice(lineStart, lineEnd);
     const { cursor, kept } = continueContainers(line, stack);
     const content = line.slice(cursor.index);
-    if (kept < stack.length || SPACES.test(content) || interruptsParagraph(line, cursor)) {
+    if (SPACES.test(content) || interruptsParagraph(line, cursor, kept < stack.length)) {
       return;
     }
     yield content;
@@ -571,9 +593,10 @@ function* followingContent(markdown: string, from: number, stack: Container[]): 
  * Whether the rest of a line from `cursor` starts a block that can interrupt
  * a paragraph: a setext underline, thematic break, heading, fence, quote,
  * footnote definition, HTML block of kinds 1 to 6, or a list item that is not
- * empty and, when numbered, starts at 1.
+ * empty and, when numbered, starts at 1. On a lazy line micromark reads no
+ * setext underline, and lets a lone tag and any list item start (MMR-1073).
  */
-function interruptsParagraph(line: string, cursor: Cursor): boolean {
+function interruptsParagraph(line: string, cursor: Cursor, lazy: boolean): boolean {
   const next = skipSpaces(line, cursor);
   if (next.column - cursor.base > 3) {
     return false;
@@ -584,16 +607,15 @@ function interruptsParagraph(line: string, cursor: Cursor): boolean {
   FENCE_OPEN.lastIndex = next.index;
   const fence = FENCE_OPEN.exec(line)?.[1];
   return (
-    SETEXT_UNDERLINE.test(rest) ||
+    (!lazy && SETEXT_UNDERLINE.test(rest)) ||
     (thematicBreak !== undefined && next.index >= thematicBreak.first) ||
     ATX_HEADING.test(rest) ||
     rest.startsWith('>') ||
     (fence !== undefined && !(fence.startsWith('`') && rest.slice(fence.length).includes('`'))) ||
     /^\[\^[^ \t\]]+\]:/.test(rest) ||
-    htmlBlockStart(rest, true) !== undefined ||
+    htmlBlockStart(rest, !lazy) !== undefined ||
     (marker !== undefined &&
-      !SPACES.test(line.slice(next.index + marker.length)) &&
-      (marker.start ?? 1) === 1)
+      (lazy || (!SPACES.test(line.slice(next.index + marker.length)) && (marker.start ?? 1) === 1)))
   );
 }
 
