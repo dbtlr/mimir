@@ -64,7 +64,7 @@ export function checkEffect(verdict: Verdict, tasks: readonly string[]): CopyPar
 export function sendLine(delivery: string | null): string {
   return delivery === null
     ? 'Sending records every answer.'
-    : `Sending records every answer and wakes the agent on ${delivery} once if any answer overturns.`;
+    : `Sending records every answer and wakes the agent on ${delivery} once if any answer overturns or the delivery is stopped.`;
 }
 
 /** "Send 3 answers", "Send 1 answer". */

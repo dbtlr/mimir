@@ -88,13 +88,15 @@ export type T3AdapterOptions = {
  * What the decisions walkthrough's wake takes (ADR 0040, MMR-703 refinement):
  * the Send's attempt, the delivery it names (null for a project's decisions
  * with no delivery), the since read before the first answer's read, and
- * whether any answer's outcome is `overturned`.
+ * whether any answer's outcome is `overturned` and whether any is `confirmed`
+ * (MMR-756 refinement).
  */
 export type T3AnswersWake = {
   attempt: string;
   delivery: string | null;
   since: string;
   overturned: boolean;
+  confirmed: boolean;
 };
 
 const sealedSchema = z.strictObject({
@@ -828,6 +830,8 @@ export function createT3Adapter(options: T3AdapterOptions) {
     decision: string | null;
     attempt: string;
     since: string;
+    /** Skip `not_stopped` unless the delivery is stopped: a confirm always, a Send of confirms by this flag. */
+    requireStopped?: boolean;
   };
 
   /** Log a wake's outcome: the delivery id and never the message. */
@@ -871,9 +875,14 @@ export function createT3Adapter(options: T3AdapterOptions) {
    * first check that fails ends it; a skip never reads the host secret.
    */
   const runWake = async (wake: Wake & { delivery: string }): Promise<T3WakeState> => {
-    const retry: T3WakeInput = { ...wake };
+    const { requireStopped, ...resend } = wake;
+    const retry: T3WakeInput = resend;
     const delivery = await engine.getDelivery({ id: wake.delivery });
     const { harness, host, session: thread } = delivery;
+    // Check 3 of a confirm's wake: only a stopped agent is waiting on it.
+    if ((wake.action === 'confirm' || requireStopped === true) && delivery.hold !== 'stopped') {
+      return { reason: 'not_stopped', state: 'skipped' };
+    }
     if (harness !== 't3' || !host?.trim() || !thread?.trim()) {
       return { reason: 'no_thread', state: 'skipped' };
     }
@@ -906,7 +915,8 @@ export function createT3Adapter(options: T3AdapterOptions) {
     } catch {
       // Whatever failed, the write stands; the error's text may hold T3's words.
       logEvent(http, 't3_wake_fault', { delivery });
-      return { retry: { ...request, delivery }, state: 'failed' };
+      const { requireStopped: _checked, ...resend } = request;
+      return { retry: { ...resend, delivery }, state: 'failed' };
     }
   };
 
@@ -1062,7 +1072,8 @@ export function createT3Adapter(options: T3AdapterOptions) {
      * The decisions walkthrough's one wake (ADR 0040, MMR-703 refinement),
      * once the console function has written its answers: skipped
      * `unconfigured`, then `no_delivery`, then `no_overturn` when no answer
-     * overturned, then the wake's own checks on the delivery read now. Every
+     * overturned or confirmed, then (for confirms alone) `not_stopped` unless
+     * the delivery read now is stopped, then the wake's own checks. Every
      * failure is a state, never a throw.
      */
     wakeAfterAnswers: async (request: T3AnswersWake): Promise<T3WakeState> => {
@@ -1073,16 +1084,24 @@ export function createT3Adapter(options: T3AdapterOptions) {
       if (delivery === null) {
         return { reason: 'no_delivery', state: 'skipped' };
       }
-      if (!request.overturned) {
+      if (!request.overturned && !request.confirmed) {
         return { reason: 'no_overturn', state: 'skipped' };
       }
-      return wake({ action: 'answerDecisions', attempt, decision: null, delivery, since });
+      // A Send of confirms alone wakes only a stopped delivery, read after the writes.
+      return wake({
+        action: 'answerDecisions',
+        attempt,
+        decision: null,
+        delivery,
+        requireStopped: !request.overturned,
+        since,
+      });
     },
 
     /**
      * Resend one wake from its `retry` input (ADR 0040, Retry): the checks run
      * again on the delivery read now, and nothing is written. A field that
-     * fails its check reads `invalid`, and an overturn naming another
+     * fails its check reads `invalid`, and an overturn or confirm naming another
      * delivery's decision reads `invalid` naming `decision`.
      */
     wakeT3: async (input: unknown): Promise<T3WakeState> => {
@@ -1094,7 +1113,10 @@ export function createT3Adapter(options: T3AdapterOptions) {
       if (!settings.enabled) {
         return { reason: 'unconfigured', state: 'skipped' };
       }
-      if (parsed.action === 'overturn' && parsed.decision !== null) {
+      if (
+        (parsed.action === 'overturn' || parsed.action === 'confirm') &&
+        parsed.decision !== null
+      ) {
         let named: string | null;
         try {
           named = (await engine.getDecision({ id: parsed.decision })).delivery;

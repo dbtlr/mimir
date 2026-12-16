@@ -22,6 +22,7 @@ const SINCE_MAX = Date.parse('9999-12-31T23:59:59.999Z');
 /** The phrase of each action: fixed text that carries only ids. */
 const PHRASES: Record<T3WakeAction, (delivery: string, decision: string | null) => string> = {
   answerDecisions: (delivery) => `answered decisions on delivery ${delivery}`,
+  confirm: (delivery, decision) => `confirmed decision ${decision ?? ''} on delivery ${delivery}`,
   deliveryAbandon: (delivery) => `abandoned delivery ${delivery}`,
   deliveryPark: (delivery) => `paused delivery ${delivery}`,
   deliveryReturn: (delivery) => `sent back the milestone of delivery ${delivery}`,
@@ -87,7 +88,7 @@ export function parseWakeInput(input: unknown): T3WakeRequest | { field: T3WakeF
   if (typeof delivery !== 'string' || !DELIVERY_ID.test(delivery)) {
     return { field: 'delivery' };
   }
-  if (action === 'overturn') {
+  if (action === 'overturn' || action === 'confirm') {
     if (typeof decision !== 'string' || !DECISION_ID.test(decision)) {
       return { field: 'decision' };
     }
@@ -112,7 +113,7 @@ export const deliveryTarget = (record: { id: string }) => ({
   delivery: record.id,
 });
 
-/** The wake target of an overturn: the decision, and the delivery it names (null when none). */
+/** The wake target of an overturn or confirm: the decision, and the delivery it names (null when none). */
 export const decisionTarget = (record: { id: string; delivery: string | null }) => ({
   decision: record.id,
   delivery: record.delivery,

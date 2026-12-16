@@ -369,7 +369,7 @@ test('Send writes every answer once, in order, for the delivery', async () => {
   await heading(layer, 'Question 1?');
   await toCheck(layer);
   expect(layer).toHaveTextContent(
-    'Sending records every answer and wakes the agent on MMR-d3 once if any answer overturns.',
+    'Sending records every answer and wakes the agent on MMR-d3 once if any answer overturns or the delivery is stopped.',
   );
   fireEvent.click(button(layer, 'Send 3 answers'));
   await heading(layer, 'Answers sent');
