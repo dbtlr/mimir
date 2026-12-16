@@ -36,7 +36,9 @@ that holds a task in `under_review` until merge.
 3. **CHANGELOG** — the gate that gets skipped. See below.
 4. **Review** — an adversarial whole-branch review (`/code-review` or a fresh
    reviewer subagent). Every finding settles before merge, with its evidence
-   kept: see [Settling review findings](#settling-review-findings).
+   kept: see [Settling review findings](#settling-review-findings). When the
+   change adds or edits tests, the review checks each one against "Which
+   tests to write" in `docs/contributing/testing.md`.
 5. **Submit** — `mimir submit <id>` (→ `under_review`) and open the PR. Who
    merges follows the task's merge disposition: an annotation line reading
    `Merge disposition: operator merges` or `Merge disposition: agent merges
