@@ -7,7 +7,7 @@ import {
 } from '@mimir/contract';
 
 import { decisions } from '../decisions/intent';
-import { getDelivery, listDeliveries } from '../deliveries';
+import { getDelivery, getDeliveryWithJournalSize, listDeliveries } from '../deliveries';
 import { deriveSet, findNodeInSet } from '../derive';
 import type { DerivationSet } from '../derive';
 import { notFound, validation } from '../errors';
@@ -77,12 +77,11 @@ export function liveDeliveriesOf<T extends { phase: string; lifecycle: string }>
 /** The read-only delivery dossier: one snapshot for member and follow-up status words. */
 export async function deliveryPageOf(store: Store, id: string) {
   const set = deriveSet(await store.loadWorkingSet());
-  const view = await getDelivery(store, id, set);
-  // The history the page shows and the Journal's size, read in one snapshot so
-  // the tab's count is of the history beside it. It runs alone: PGlite's one
-  // session cannot hold two transactions at once.
-  const journalRead = await store.deliveries.journalSize(view.project_key, view.seq);
-  const delivery = decodeDelivery({ ...view, history: journalRead.history });
+  // The delivery, its members and history, and the Journal's size, read in one
+  // snapshot so the page never lists a member beside a history that has seen it
+  // leave. It runs alone: PGlite's one session cannot hold two transactions at once.
+  const read = await getDeliveryWithJournalSize(store, id, set);
+  const delivery = decodeDelivery(read.delivery);
   const followUpTasks = delivery.follow_ups
     .map((row) => row.id)
     .filter((followUp) => findNodeInSet(set, followUp)?.type === 'task');
@@ -123,7 +122,7 @@ export async function deliveryPageOf(store: Store, id: string) {
     delivery,
     followUps,
     journal: recentJournal(journal),
-    journalSize: { ...journalRead.size, decisions: decisionCount, notes: journal.length },
+    journalSize: { ...read.size, decisions: decisionCount, notes: journal.length },
     members,
     now: nowRows.filter(
       (row) => row.task.status === 'in_progress' || row.task.status === 'under_review',
@@ -141,7 +140,7 @@ export async function deliveryPageOf(store: Store, id: string) {
 export async function deliveryJournalOf(store: Store, id: string) {
   const set = deriveSet(await store.loadWorkingSet());
   const delivery = decodeDelivery(await getDelivery(store, id, set));
-  // In a snapshot of its own, alone, as the page's count is.
+  // In a snapshot of its own, read alone, as the page's `pageRead` is.
   const transitions = await store.deliveries.memberTransitions(delivery.project_key, delivery.seq);
   const [decided, journal] = await Promise.all([
     runDecisions(store, delivery),
