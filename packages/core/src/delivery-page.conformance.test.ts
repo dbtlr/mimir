@@ -1,10 +1,11 @@
-import { describe, expect, setSystemTime, test } from 'bun:test';
+import { beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
 
 import { consoleSchemas } from '@mimir/contract';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { LocalEngine } from './engine';
-import { sqliteOnly } from './testing/conformance';
+import { bootPglite } from './store-postgres/testing';
+import { backends, sqliteOnly } from './testing/conformance';
 import { documentSource } from './transfer-source';
 
 const BASE = Date.UTC(2026, 10, 16, 9, 0, 0);
@@ -546,6 +547,46 @@ describe.each(sqliteOnly)('delivery console page ($name)', (backend) => {
       expect(page.members.map((member) => member.id)).toEqual([task.id]);
     } finally {
       await f.close();
+    }
+  });
+});
+
+// The instant projection is each dialect's own, so its offset bounds run on both backends.
+describe.each(backends)('delivery console page instants ($name)', (backend) => {
+  beforeAll(bootPglite);
+
+  test('an imported offset reads up to 14:00 and no further', async () => {
+    step(0);
+    const f = await backend.make();
+    const g = await backend.make();
+    try {
+      const { delivery, engine, task } = await seeded(f.store);
+      step(20);
+      await engine.park({ id: task.id, reason: 'waiting' });
+      step(30);
+      await engine.unpark({ id: task.id });
+      const document = await f.store.export();
+      const [parked, unparked] = document.transitions.filter((row) => row.node_id === task.id);
+      if (parked === undefined || unparked === undefined) {
+        throw new Error('the fixture logged no hold');
+      }
+      // at(20) at the widest real offset; at(30) and at(40) one minute and more past it.
+      parked.at = '2026-11-16T23:00:20.000+14:00';
+      unparked.at = '2026-11-16T23:01:30.000+14:01';
+      const transitions = [...document.transitions, park(task.id, '2026-11-15T18:01:40.000-14:59')];
+      await g.store.import(documentSource({ ...document, transitions }), {
+        dryRun: false,
+        mode: 'fresh',
+      });
+      const imported = new LocalEngine(g.store);
+      const journal = await imported.console.deliveryJournal({ id: delivery.id });
+      expect(journal.transitions.map((row) => [row.to, row.at])).toEqual([['parked', at(20)]]);
+      const page = await imported.console.deliveryPage({ id: delivery.id });
+      expect(page.journalSize.transitions).toBe(1);
+    } finally {
+      setSystemTime();
+      await f.close();
+      await g.close();
     }
   });
 });

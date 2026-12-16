@@ -101,10 +101,11 @@ const ISO_PREFIX = '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][
  * `StoreDialect.instant` in SQLite, which has no regular expression: GLOB
  * fixes the shape, the date and time must survive strftime unchanged (it
  * would carry February 30 on to March 2), the hour must be below 24, which
- * strftime keeps as written, and strftime applies the offset.
+ * strftime keeps as written, the offset must lie within 14:00, and strftime
+ * applies the offset.
  */
 function instantKey(value: Expression<string>): RawBuilder<string | null> {
-  const zoned = sql`(${value} glob ${`${ISO_PREFIX}*Z`} or (${value} glob ${`${ISO_PREFIX}*[+-][01][0-9]:[0-5][0-9]`} and substr(${value}, -5, 2) <= '14'))`;
+  const zoned = sql`(${value} glob ${`${ISO_PREFIX}*Z`} or (${value} glob ${`${ISO_PREFIX}*[+-][01][0-9]:[0-5][0-9]`} and (substr(${value}, -5, 2) < '14' or substr(${value}, -5) = '14:00')))`;
   const zone = sql`(case when ${value} glob '*Z' then 1 else 6 end)`;
   // What lies between the seconds and the zone: nothing, or a point and 1 to 9 digits.
   const fraction = sql`substr(${value}, 20, length(${value}) - 19 - ${zone})`;
