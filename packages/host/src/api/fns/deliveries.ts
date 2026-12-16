@@ -149,10 +149,11 @@ export const confirm = createServerFn({ method: 'POST' })
   );
 
 /**
- * The decisions walkthrough's Send (ADR 0040, MMR-703 refinement): write each
- * answer in order as its own Engine write, then have the T3 adapter wake the
- * delivery's thread once when an overturn landed. A refused answer does not
- * stop the rest.
+ * The decisions walkthrough's Send (ADR 0040, MMR-703 and MMR-756 refinements):
+ * write each answer in order as its own Engine write, then have the T3 adapter
+ * wake the delivery's thread once when an overturn landed, or when an answer
+ * was confirmed and the delivery read after the writes is stopped. A refused
+ * answer does not stop the rest.
  */
 export const answerDecisions = createServerFn({ method: 'POST' })
   .validator((input: AnswerDecisionsInput) => parseAnswerDecisions(input))

@@ -825,7 +825,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
 
   type Wake = {
     action: T3WakeAction;
-    /** The delivery the write names; null for an overturn of a decision with none. */
+    /** The delivery the write names; null for an overturn or confirm of a decision with none. */
     delivery: string | null;
     decision: string | null;
     attempt: string;
