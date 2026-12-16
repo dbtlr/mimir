@@ -28,8 +28,8 @@ A skill's home depends on who receives it:
 or review a test. The ones that cost the most when missed:
 
 - A store case runs on `sqliteOnly`. A test opens PGlite only when its rule
-  depends on SQL (Rule 3), and the lint allowlist in `vite.config.ts` names
-  every file that does.
+  depends on SQL (Rule 3); lint refuses a static PGlite import in any test
+  outside the allowlist in `vite.config.ts`.
 - Prove a rule once, at the layer that owns it, against the real boundary.
   Each caller keeps one case for its wiring.
 - Build shared setup once (`beforeAll`, a copied image, `sharedSeededStore`)

@@ -31,9 +31,9 @@ against its base under the same load, or on Linux CI.
 
 ## 2. Find the cause
 
-Match the cost to a cause in testing.md's list: a real process, setup rebuilt
-per case, a real wait, a query over a large DOM, or a PGlite store a SQLite one
-would serve. Time the suspect part on its own (the render apart from the
+Match the cost to a cause: a real process, setup rebuilt per case, a real
+wait, or a query over a large DOM (testing.md's list), or a PGlite store a
+SQLite one would serve (Rule 3). Time the suspect part on its own (the render apart from the
 query, the setup apart from the assertions). Done when one change is predicted
 to remove the cost.
 

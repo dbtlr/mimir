@@ -114,10 +114,13 @@ const serverFnBoundary = (closeRuntime: boolean) => ({
 /**
  * PGlite boots real Postgres in the test process, which costs seconds per file,
  * so a test opens it only when its rule depends on SQL (docs/contributing/
- * testing.md, Rule 3). A test file's import rule closes every route to it: the
- * helpers that boot or open a PGlite store, the conformance table's Postgres
- * arm, the PGlite dialect module, and the package itself. `./testing` and
- * `./pglite` are the same modules as imported from inside `store-postgres`.
+ * testing.md, Rule 3). A test file's import rule refuses each static import
+ * route to it: the helpers that boot or open a PGlite store (by name, from any
+ * `testing` module, including core's barrel), the conformance table's Postgres
+ * arm, the PGlite dialect module, and the package itself. `./pglite` is the
+ * dialect module as imported from inside `store-postgres`. A dynamic
+ * `import()` or `require()` of a helper module is not checked, and contract
+ * tests keep their own rule, which already refuses every core import.
  */
 const pgliteMessage =
   'Test cost: a test opens PGlite only when its rule depends on SQL. Use sqliteOnly or a SQLite test store, or add the file to pgliteAllowlist in vite.config.ts (docs/contributing/testing.md, Rule 3).';
@@ -138,9 +141,9 @@ const noPglitePatterns = [
   {
     group: [
       '**/store-postgres/testing',
+      '**/testing',
       '**/testing/conformance',
-      './testing',
-      './testing/conformance',
+      '**/testing/index',
     ],
     importNames: pgliteNames,
     message: pgliteMessage,

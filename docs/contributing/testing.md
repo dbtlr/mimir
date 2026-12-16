@@ -180,8 +180,10 @@ Apply these rules when you add a test and when you review one.
    as the check that rejects a malformed transfer document before
    `importSqlStore` writes a record, is a pure table: test it without a store.
    A lint rule holds this line: a test file outside `pgliteAllowlist` in
-   `vite.config.ts` cannot import PGlite or a helper that opens it, so a new
-   dialect suite joins that list with a comment naming its SQL rule.
+   `vite.config.ts` fails `bun run check` when it statically imports PGlite
+   or a helper that opens it, so a new dialect suite joins that list with a
+   comment naming its SQL rule. The rule reads static imports only; a dynamic
+   `import()` or `require()` of a helper module gets past it.
 4. **Unit-test a step that neutralizes many inputs.** Keep two end-to-end
    representatives. `emptyWorkTree` in `packages/host/src/server/clones.ts` clears
    the work tree before git runs, so test it directly instead of driving real git
