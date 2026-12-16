@@ -308,7 +308,7 @@ export default defineConfig({
       fmt: {
         // Machine-written route trees and build output, and the UI SDK skill,
         // a byte-for-byte copy of the package's (ADR 0046).
-        ignores: ['**/routeTree.gen.ts', '**/.output/**', 'skills/ui-sdk/**'],
+        ignores: ['**/routeTree.gen.ts', '**/.output/**', '.agents/skills/ui-sdk/**'],
       },
       lint: {
         ignores: ['dist/**', '**/routeTree.gen.ts', '**/.output/**'],

@@ -31,7 +31,7 @@ prerelease stream. An official cut also prunes old prereleases lag-by-one,
 keeping the previous official's cycle trail one release longer.
 
 The full operational runbook — exact commands and the post-publish verify gate —
-lives in the `release-cut` skill (`.claude/skills/release-cut/`).
+lives in the `release-cut` skill (`.agents/skills/release-cut/`).
 
 ## Build a staging image for one main commit
 

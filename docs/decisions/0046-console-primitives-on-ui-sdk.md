@@ -73,10 +73,12 @@ with the console's tests and `/kit` as its check.
 ### Agents read the installed docs
 
 UI SDK ships Markdown docs and an agent skill inside its packages, matched to
-the installed version. The skill is committed at `skills/ui-sdk/`, copied
-from `@ui-sdk/core` at the pinned version, with `.claude/skills/ui-sdk` and
-`.agents/skills/ui-sdk` as symlinks to it. A check fails `verify` when the
-committed copy differs from the installed package's copy. `packages/host/AGENTS.md`
+the installed version. The skill is committed at `.agents/skills/ui-sdk/`,
+copied from `@ui-sdk/core` at the pinned version, with `.claude/skills/ui-sdk`
+as a symlink to it. It lives outside `skills/`, which holds only the skills
+the `mimir` binary ships and installs on every user's machine (MMR-1068). A
+check fails `verify` when the committed copy differs from the installed
+package's copy. `packages/host/AGENTS.md`
 (with `packages/host/CLAUDE.md` as a symlink to it) points agents at
 `node_modules/@ui-sdk/react/docs/llms.txt`, the skill, and the import rule
 above.
