@@ -48,8 +48,11 @@ function compareText(a: string, b: string): number {
  * Each task's windows with the ones that overlap or touch merged, so one
  * task's windows are disjoint and a row falls in at most one of them. A task
  * that leaves and rejoins in one instant has one window, not one per rejoin.
- * A window an `abandon` ended is never merged into: its end runs on to the
- * abandon, which only the database knows.
+ * A window an `abandon` ended is neither merged into another nor another into
+ * it: its end runs on to the abandon, which only the database knows, so by text
+ * it may be shorter than a window it must outlast, and merging would drop the
+ * abandon. It may overlap other windows of its task, so a row can be reached by
+ * two windows; the readers count a row once.
  */
 function mergedWindows(windows: readonly MemberWindow[]): MemberWindow[] {
   const merged: MemberWindow[] = [];
@@ -57,15 +60,13 @@ function mergedWindows(windows: readonly MemberWindow[]): MemberWindow[] {
     const ordered = mine.toSorted((a, b) => compareText(a.start, b.start));
     let current: MemberWindow | undefined;
     for (const window of ordered) {
-      if (
-        current !== undefined &&
-        !current.untilAbandon &&
-        current.end !== null &&
-        window.start <= current.end
-      ) {
+      if (window.untilAbandon) {
+        merged.push({ ...window });
+        continue;
+      }
+      if (current !== undefined && current.end !== null && window.start <= current.end) {
         if (window.end === null || window.end >= current.end) {
           current.end = window.end;
-          current.untilAbandon = window.untilAbandon;
         }
         continue;
       }
@@ -78,9 +79,9 @@ function mergedWindows(windows: readonly MemberWindow[]): MemberWindow[] {
 
 /**
  * `windows` cut into the sets one statement may bind, each task's windows kept
- * together while they fit. Only a task with more disjoint windows than one
- * statement binds is split, and its windows are disjoint, so no row is read
- * or counted by two statements.
+ * together while they fit. Only a task with more windows than one statement
+ * binds is split; a row two statements reach (an abandon-ended window overlaps
+ * its task's others) is read and counted once by its id.
  */
 function windowChunks(windows: readonly MemberWindow[], maxParameters: number): MemberWindow[][] {
   const budget = rowsPerStatement(PARAMETERS_PER_WINDOW, maxParameters);
