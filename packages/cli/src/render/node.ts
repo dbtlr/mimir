@@ -69,6 +69,7 @@ export function taskRows(
     const head = `${n.id.padEnd(idW)}   ${statusCell(n.status, stW, p.plain)}   ${(n.priority ?? '').padEnd(2)}   ${grooming}${(n.parent ?? '').padEnd(parentW)}   ${oneLine(n.title)}`;
     const details = [
       // A parent's title in `home` may span lines in records.
+      ...ignoredWaitsPairs(n).map(([label, value]) => `${label} ${value}`),
       ...tallyPairs(n, p.plain).map(([label, value]) => `${label} ${oneLine(value)}`),
       ...tableFacetPairs(n, projected).map(([label, value]) => `${label} ${value}`),
     ].join(' · ');
@@ -294,6 +295,17 @@ const onwardHint = (node: NodeView, p: Presentation): string =>
 const refLine = (r: { id: string; title?: string | undefined }): string =>
   r.title ? `${r.id} · ${r.title}` : r.id;
 
+/** The outside waits a `next --within` row ignored (MMR-755), comma-joined; undefined when none. */
+const ignoredWaitsText = (node: NodeView): string | undefined =>
+  node.ignoredWaits !== undefined && node.ignoredWaits.length > 0
+    ? node.ignoredWaits.join(', ')
+    : undefined;
+
+const ignoredWaitsPairs = (node: NodeView): [string, string][] => {
+  const text = ignoredWaitsText(node);
+  return text === undefined ? [] : [['ignores', text]];
+};
+
 /** The bare fields a node shows when set, in display order. */
 function fieldPairs(node: NodeView, p: Presentation): [string, string][] {
   const isContainer = node.type !== 'task';
@@ -327,6 +339,7 @@ function fieldPairs(node: NodeView, p: Presentation): [string, string][] {
     ['remote', node.remote],
     ['external ref', node.externalRef],
     ['delivery', node.delivery],
+    ['ignores', ignoredWaitsText(node)],
     [
       'decisions',
       node.decisions?.length

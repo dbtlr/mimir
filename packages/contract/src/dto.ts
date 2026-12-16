@@ -407,6 +407,8 @@ export type NodeView = {
   /** Who can clear the block (ADR 0001, MMR-438) — set only while `hold` is `blocked`. */
   blockOwner?: BlockOwner | null;
   externalRef?: string | null;
+  /** `next --within` only: the outside prerequisite ids the row ignored (ADR 0042, MMR-755). */
+  ignoredWaits?: string[];
   /** A task's checklist in number order (ADR 0044); a task `get` carries it. */
   items?: ChecklistItem[];
   decisions?: { id: string; lifecycle: 'provisional' | 'confirmed' | 'overturned' }[];

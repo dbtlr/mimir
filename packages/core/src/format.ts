@@ -218,6 +218,9 @@ export function nodeToWire(node: NodeView): Record<string, unknown> {
   if (node.artifactCount !== undefined) {
     wire.artifact_count = node.artifactCount;
   }
+  if (node.ignoredWaits !== undefined) {
+    wire.ignored_waits = node.ignoredWaits;
+  }
   if (node.seedCounts !== undefined) {
     wire.seed_counts = node.seedCounts;
   }

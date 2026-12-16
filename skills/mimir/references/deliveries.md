@@ -109,6 +109,17 @@ Board-wide `mimir next` omits all members. Use `mimir next --delivery KEY-dN`
 for that attempt's ready members, in rank order. A terminal delivery returns
 none; a non-delivery id or an archived project refuses the read.
 
+`mimir next --delivery KEY-dN --within` counts only waits between the
+delivery's members. A prerequisite or inherited container wait outside the
+delivery (the phase's initiative depending on unfinished work, another task, or
+another container) does not hold a member back, and each row names the outside
+waits it ignored (`ignores` in records and table, `ignored_waits` in JSON, in
+project-key then numeric order). A wait between two members still holds the
+later one. `--within` without `--delivery` is a usage error (exit 2). An
+orchestrator uses `--within` only when its run agreement lets the delivery go
+ahead of its outside waits; otherwise plain `next --delivery` is the read, and
+an empty answer means the run waits.
+
 A prerequisite under review or staged counts as settled only for a direct
 dependent that is also a member of the same non-terminal delivery. This reads
 lifecycle, so even a held prerequisite counts. Other dependents still await

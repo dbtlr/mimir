@@ -115,6 +115,8 @@ mimir next -p p0                   # only the urgent ready work
 mimir next -q vault                # ready titles containing vault (case-insensitive)
 mimir next --eq size:small         # quick wins
 mimir next --eq grooming:groomed   # ready work that is understood well enough to run
+mimir next --delivery KEY-dN       # a delivery's ready members, in rank order
+mimir next --delivery KEY-dN --within  # count only waits inside the delivery; rows name the outside waits ignored (use only when the run agreement lets the delivery go ahead of them; see deliveries.md)
 mimir list --query health          # live titles containing health
 mimir list -t release:v0.3 --status all     # everything in a release tag
 mimir list --eq priority:p1 --missing size  # grooming: p1 tasks nobody sized

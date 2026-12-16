@@ -46,6 +46,7 @@ import {
   isAwaiting,
   isBlocking,
   isNextCandidate,
+  withinIgnoredWaits,
   isOrphaned,
   isReady,
   isStale,
@@ -293,6 +294,8 @@ const emptyResult = (warnings: ValueWarning[]): SetResult<NodeView> => ({
 
 export type NextOptions = {
   delivery?: string;
+  /** With `delivery`: count only waits inside it and name the ignored ones (ADR 0042, MMR-755). */
+  within?: boolean;
   /** Case-insensitive substring over the title or the rendered id (MMR-78, MMR-454; LIKE, FTS5 deferred). */
   q?: string;
   scope?: string;
@@ -320,6 +323,9 @@ export async function nextTasks(
   if (compiled.warnings.length > 0) {
     return emptyResult(compiled.warnings);
   }
+  if (opts.within === true && opts.delivery === undefined) {
+    throw validation('within needs a delivery', 'pass delivery KEY-dN with within');
+  }
   const set = deriveSet(await store.loadWorkingSet());
   const scopeId = opts.scope === undefined ? undefined : resolveScope(set, opts.scope);
   let delivery: string | undefined;
@@ -338,6 +344,19 @@ export async function nextTasks(
     delivery = deliveryId;
   }
   const matchesQ = nodeQueryMatcher(opts.q);
+  const ignoredById = new Map<string, string[]>();
+  const withinDelivery = opts.within === true ? delivery : undefined;
+  const isCandidate = (n: Node): boolean => {
+    if (withinDelivery === undefined) {
+      return isNextCandidate(set, n, delivery);
+    }
+    const ignored = withinIgnoredWaits(set, n, withinDelivery);
+    if (ignored === undefined) {
+      return false;
+    }
+    ignoredById.set(n.id, ignored);
+    return true;
+  };
   const candidates = set.ws.nodes
     .filter(
       (n) =>
@@ -347,7 +366,7 @@ export async function nextTasks(
         (matchesQ === undefined || matchesQ(n)) &&
         (opts.priority === undefined || n.priority === opts.priority) &&
         (opts.size === undefined || n.size === opts.size) &&
-        isNextCandidate(set, n, delivery),
+        isCandidate(n),
     )
     .toSorted(byProjectRank(set));
 
@@ -365,7 +384,13 @@ export async function nextTasks(
   const limited = opts.limit !== undefined ? ready.slice(0, opts.limit) : ready;
   const facets = new Set(opts.facets);
   const items = await Promise.all(
-    limited.map((node) => buildNodeView(store.bodySections, store.artifacts, set, node, facets)),
+    limited.map(async (node) => {
+      const view = await buildNodeView(store.bodySections, store.artifacts, set, node, facets);
+      if (withinDelivery !== undefined) {
+        view.ignoredWaits = ignoredById.get(node.id) ?? [];
+      }
+      return view;
+    }),
   );
   if (facets.has('lede')) {
     await attachNodeLedes(store, items);

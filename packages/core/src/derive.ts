@@ -294,16 +294,18 @@ export function lineageIds(set: DerivationSet, nodeId: string): string[] {
 }
 
 /**
- * Does this task have ≥1 unsettled **effective** prerequisite — its own edges
- * *or any inherited from an ancestor* (ADR 0001 Refinement)? A dependency
- * declared on a container gates every descendant, so the dependent's actionable
- * set is computed over the lineage's edges, not just the node's own.
+ * The unsettled **effective** prerequisites of a task — its own edges *and any
+ * inherited from an ancestor* (ADR 0001 Refinement) — each once, in project-key
+ * then numeric-sequence order. A dependency declared on a container gates every
+ * descendant, so the actionable set is computed over the lineage's edges, not
+ * just the node's own.
  */
-export function hasUnsettledPrereq(set: DerivationSet, taskId: string): boolean {
+export function unsettledPrereqs(set: DerivationSet, taskId: string): Node[] {
+  const found = new Map<string, Node>();
   for (const ancestorId of lineageIds(set, taskId)) {
     for (const prereqId of set.prereqsByNode.get(ancestorId) ?? []) {
       const prereq = set.nodeById.get(prereqId);
-      if (prereq === undefined) {
+      if (prereq === undefined || found.has(prereqId)) {
         continue;
       }
       // A prereq in an archived project counts as settled — archiving is a
@@ -314,11 +316,16 @@ export function hasUnsettledPrereq(set: DerivationSet, taskId: string): boolean 
         continue;
       }
       if (!isPrereqSettled(set, prereq, ancestorId)) {
-        return true;
+        found.set(prereqId, prereq);
       }
     }
   }
-  return false;
+  return [...found.values()].toSorted((a, b) => compareNodeIds(a.id, b.id));
+}
+
+/** Does this task have ≥1 unsettled effective prerequisite? See {@link unsettledPrereqs}. */
+export function hasUnsettledPrereq(set: DerivationSet, taskId: string): boolean {
+  return unsettledPrereqs(set, taskId).length > 0;
 }
 
 /** Project any node to its Status word (ADR 0008): a task via its axes + readiness, a non-leaf via `interpret`. */
@@ -409,7 +416,8 @@ export function statusOfProject(
   return { distribution, status: interpret(distribution) };
 }
 
-function compareNodeIds(a: string, b: string): number {
+/** Project-key, then numeric-sequence order (`MMR-2` before `MMR-10`). */
+export function compareNodeIds(a: string, b: string): number {
   const left = parseId(a);
   const right = parseId(b);
   if (left === null || right === null || left.key !== right.key) {
