@@ -115,7 +115,7 @@ describe.each(backends)('list abandonReason facet ($name)', (backend) => {
     expect(Object.values(await reasons())).toEqual([undefined, undefined, undefined, undefined]);
   });
 
-  test('a windowed read asks for, and carries, the reasons of its own rows only', async () => {
+  test('a windowed finished read asks once for every abandoned candidate, and carries its own rows', async () => {
     const spied = recording(h.store);
     const page = await new LocalEngine(spied.store).list({
       facets: ['abandonReason'],
@@ -126,7 +126,11 @@ describe.each(backends)('list abandonReason facet ($name)', (backend) => {
     });
     expect(page.items).toHaveLength(1);
     const [row] = page.items;
-    expect(spied.asked).toEqual([[row?.id ?? '']]);
+    // One batched read, before the window: the finished order needs every candidate's abandon time.
+    expect(spied.asked).toHaveLength(1);
+    expect(spied.asked[0]?.toSorted()).toEqual(
+      [ids.Reasoned, ids['Abandoned twice'], ids['Reasonless last']].map(String).toSorted(),
+    );
     const expected: Record<string, string | null> = {
       'Abandoned twice': 'Second reason',
       Reasoned: 'Superseded by the rewrite',

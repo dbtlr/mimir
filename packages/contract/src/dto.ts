@@ -477,6 +477,13 @@ export type NodeView = {
    * `abandonReason` facet, which a bulk `list` reads for its window alone.
    */
   abandonReason?: string | null;
+  /**
+   * When a finished task finished: `completed_at` for a done task, the abandon
+   * transition's time for an abandoned one (its `updated_at` when the log is
+   * silent). Set by a bulk `list` on the finished rows it orders or window-reads
+   * history for; absent on every other read.
+   */
+  finishedAt?: string;
   deps?: DepsFacet;
   annotations?: AnnotationView[];
   artifacts?: ArtifactView[];

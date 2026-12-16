@@ -69,6 +69,18 @@ export function abandonedOf(
     : { at: task.updated_at, reason: null };
 }
 
+/**
+ * When a finished task finished: a done task at `completed_at`, an abandoned
+ * one at its abandon ({@link abandonedOf} over `latest`), falling back to the
+ * row's `updated_at` when no stamp says. The one rule behind the finished-list
+ * order, the `finishedAt` view field, and the shipped window.
+ */
+export function finishedAtOf(task: Node, latest: LatestLifecycle | undefined): string {
+  return task.lifecycle === 'abandoned'
+    ? abandonedOf(task, latest).at
+    : (task.completed_at ?? task.updated_at);
+}
+
 export async function buildNodeView(
   bodySections: BodySectionStore,
   artifacts: ArtifactStore,

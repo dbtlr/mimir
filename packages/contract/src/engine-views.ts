@@ -106,6 +106,7 @@ export function nodeSchema<T extends z.ZodType>(instant: T) {
     description: z.string().nullable().optional(),
     distribution: distributionSchema.optional(),
     externalRef: z.string().nullable().optional(),
+    finishedAt: instant.optional(),
     grooming: z.enum(GROOMING_VALUES).optional(),
     harness: z.string().nullable().optional(),
     history: z

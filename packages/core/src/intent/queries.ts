@@ -55,10 +55,12 @@ import { compileFilters } from '../query';
 import type { QueryRow } from '../query';
 import { deriveLede } from '../seeds/lede';
 import type { Store } from '../store';
+import type { LatestLifecycle } from '../transitions/store';
 import type { SessionRow } from './sessions';
 import { SESSION_SUMMARY_TAG, groupSessionRows, joinSessionSummaries } from './sessions';
 import {
   abandonedOf,
+  finishedAtOf,
   buildArtifactDetail,
   buildAwaitingOn,
   buildNodeView,
@@ -140,21 +142,6 @@ export function byRankOrder(set: DerivationSet) {
     (a.rank ?? 0) - (b.rank ?? 0) ||
     cmpStr(projectKey(set, a), projectKey(set, b)) ||
     a.seq - b.seq;
-}
-
-/** Terminal order: completed_at (nulls last) descending, then (project KEY, seq). */
-function byCompletedOrder(set: DerivationSet) {
-  return (a: Node, b: Node): number => {
-    const aNull = a.completed_at === null ? 1 : 0;
-    const bNull = b.completed_at === null ? 1 : 0;
-    if (aNull !== bNull) {
-      return aNull - bNull;
-    }
-    if (a.completed_at !== null && b.completed_at !== null && a.completed_at !== b.completed_at) {
-      return a.completed_at < b.completed_at ? 1 : -1;
-    }
-    return cmpStr(projectKey(set, a), projectKey(set, b)) || a.seq - b.seq;
-  };
 }
 
 /** `next` order: project KEY, then rank, then numeric seq. */
@@ -428,8 +415,8 @@ export type ListOptions = {
  * closed status words + `live`/`terminal`/`all` unions), `--is`/`--not-is`
  * verdicts and field operators filter within it, all AND-composed. Tasks
  * only, unless a `type` filter widens the selection to containers. Live
- * universes order by rank (nulls last); `terminal` orders by `completed_at`
- * descending (no rank outside the rankable set).
+ * universes order by rank (nulls last); `terminal` orders by when each task
+ * finished, newest first (no rank outside the rankable set).
  */
 export async function listNodes(
   store: Store,
@@ -488,7 +475,7 @@ export async function listNodes(
       // listed only by `projects`, never by listNodes.
       return !set.archivedProjects.has(n.project_id);
     })
-    .toSorted(terminalOrder ? byCompletedOrder(set) : byRankOrder(set));
+    .toSorted(byRankOrder(set));
 
   const verdicts = opts.verdicts ?? [];
   const matched: { node: Node; word: StatusWord }[] = [];
@@ -505,11 +492,31 @@ export async function listNodes(
     }
     matched.push({ node: row, word });
   }
+  // Finished rows order by when each task finished, which an abandoned task's
+  // log alone knows: ONE batched read over every matched abandoned candidate,
+  // before the sort and the window, never a history read per row. A list that
+  // is not finished-ordered reads only its window's abandoned rows, below.
+  const facets = new Set(opts.facets);
+  let latest: ReadonlyMap<string, LatestLifecycle> | undefined;
+  let lifecycleFault: string | undefined;
+  if (terminalOrder) {
+    try {
+      latest = await latestLifecycleOf(
+        store,
+        matched.map(({ node }) => node),
+      );
+    } catch (error) {
+      // The order needs the read: with no log, an abandoned row files at its
+      // `updated_at` and the reasons degrade (ADR 0017: degraded, never silent).
+      lifecycleFault = error instanceof Error ? error.message : String(error);
+      latest = new Map();
+    }
+    matched.sort(byFinishedOrder(set, latest));
+  }
   // The window is cut before views and ledes are built, so those cost only the
   // returned rows; `total` stays the whole matched count.
   const start = opts.offset ?? 0;
   const windowed = matched.slice(start, opts.limit === undefined ? undefined : start + opts.limit);
-  const facets = new Set(opts.facets);
   const items = await Promise.all(
     windowed.map(({ node }) =>
       buildNodeView(store.bodySections, store.artifacts, set, node, facets),
@@ -518,8 +525,24 @@ export async function listNodes(
   if (facets.has('lede')) {
     await attachNodeLedes(store, items);
   }
-  if (facets.has('abandonReason')) {
-    await attachAbandonReasons(store, set, items);
+  const wantReasons = facets.has('abandonReason');
+  if (latest === undefined && (wantReasons || items.some(isFinishedItem))) {
+    // Not finished-ordered: one batched read over the window's abandoned rows.
+    try {
+      latest = await latestLifecycleOf(
+        store,
+        windowed.map(({ node }) => node),
+      );
+    } catch (error) {
+      lifecycleFault = error instanceof Error ? error.message : String(error);
+      latest = new Map();
+    }
+  }
+  if (latest !== undefined) {
+    attachFinishedAts(set, items, latest);
+    if (wantReasons) {
+      attachAbandonReasons(set, items, latest, lifecycleFault);
+    }
   }
   return setResult(items, matched.length, start);
 }
@@ -562,38 +585,77 @@ async function attachNodeLedes(store: Store, items: NodeView[]): Promise<void> {
   }
 }
 
+/** A finished task's list item. */
+const isFinishedItem = (item: NodeView): boolean =>
+  item.lifecycle === 'done' || item.lifecycle === 'abandoned';
+
+/**
+ * The latest lifecycle transition of every abandoned task in `nodes`, in ONE
+ * batched store read; no abandoned task, no read.
+ */
+async function latestLifecycleOf(
+  store: Store,
+  nodes: readonly Node[],
+): Promise<ReadonlyMap<string, LatestLifecycle>> {
+  const abandoned = nodes.filter((n) => n.lifecycle === 'abandoned').map((n) => n.id);
+  return abandoned.length === 0 ? new Map() : store.transitions.latestLifecycle(abandoned);
+}
+
+/**
+ * Finished order, newest finish first ({@link finishedAtOf}); ties break by
+ * (project KEY, seq), so a page boundary is stable.
+ */
+function byFinishedOrder(set: DerivationSet, latest: ReadonlyMap<string, LatestLifecycle>) {
+  return (a: { node: Node }, b: { node: Node }): number =>
+    cmpStr(
+      finishedAtOf(b.node, latest.get(b.node.id)),
+      finishedAtOf(a.node, latest.get(a.node.id)),
+    ) ||
+    cmpStr(projectKey(set, a.node), projectKey(set, b.node)) ||
+    a.node.seq - b.node.seq;
+}
+
+/** Set `finishedAt` on the finished `items`, in place, from the batched read. */
+function attachFinishedAts(
+  set: DerivationSet,
+  items: NodeView[],
+  latest: ReadonlyMap<string, LatestLifecycle>,
+): void {
+  for (const item of items) {
+    const node = set.nodeById.get(item.id);
+    if (node !== undefined && isFinishedItem(item)) {
+      item.finishedAt = finishedAtOf(node, latest.get(node.id));
+    }
+  }
+}
+
 /**
  * Attach the `abandonReason` facet to the abandoned `items`, in place: the
  * reason on each one's latest lifecycle transition when that transition is the
- * abandon, else null. One batched store read over the returned window picks
- * just that row per task, never a whole history.
+ * abandon, else null. It shares the one batched read the list already made
+ * (`latest`), which picks just that row per task, never a whole history.
  *
  * The reason is decorative like the lede, so a rejected read never fails the
  * list: the abandoned rows degrade to `abandonReason: null` and the fault is
  * noted on stderr (ADR 0017's diagnosability rule — degraded, never silent).
  */
-async function attachAbandonReasons(
-  store: Store,
+function attachAbandonReasons(
   set: DerivationSet,
   items: NodeView[],
-): Promise<void> {
+  latest: ReadonlyMap<string, LatestLifecycle>,
+  fault: string | undefined,
+): void {
   const abandoned = items.filter((item) => item.lifecycle === 'abandoned');
-  if (abandoned.length === 0) {
-    return;
-  }
-  try {
-    const latest = await store.transitions.latestLifecycle(abandoned.map((item) => item.id));
-    for (const item of abandoned) {
-      const node = set.nodeById.get(item.id);
-      item.abandonReason =
-        node === undefined ? null : abandonedOf(node, latest.get(item.id)).reason;
-    }
-  } catch (error) {
+  if (fault !== undefined) {
     for (const item of abandoned) {
       item.abandonReason = null;
     }
-    const message = error instanceof Error ? error.message : String(error);
-    console.error(`mimir: abandon reason read failed — listing without reasons (${message})`);
+    console.error(`mimir: abandon reason read failed — listing without reasons (${fault})`);
+    return;
+  }
+  for (const item of abandoned) {
+    const node = set.nodeById.get(item.id);
+    item.abandonReason = node === undefined ? null : abandonedOf(node, latest.get(item.id)).reason;
   }
 }
 
