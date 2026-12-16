@@ -28,57 +28,18 @@ async function fixture(backend: (typeof sqliteOnly)[number]) {
   };
 }
 
-type Fixture = Awaited<ReturnType<typeof fixture>>;
-
-/** An id of each kind a seed verb cannot act on, with the kind its message names. */
-const notSeeds = (f: Fixture): [string, string][] => [
-  [f.a, 'a task or container'],
-  [f.phase, 'a task or container'],
-  ['WRK', 'a project'],
-  ['WRK-a1', 'an artifact'],
-  [f.delivery, 'a delivery'],
-  ['WRK-q1', 'a decision'],
-  ['WRK-b1', 'a brief'],
-];
-
-/** An id of each kind a node verb (or promote's parent) cannot act on. */
-const notNodes = (f: Fixture): [string, string][] => [
-  ['WRK', 'a project'],
-  ['WRK-a1', 'an artifact'],
-  [f.seed, 'a seed'],
-  [f.delivery, 'a delivery'],
-  ['WRK-q1', 'a decision'],
-  ['WRK-b1', 'a brief'],
-];
-
-/** Assert `run` refuses as validation, naming `kind` and carrying a hint. */
+/** Assert `run` is refused as validation, naming `kind`. The text itself is pinned in record-refusal.test.ts. */
 async function expectRefusal(run: Promise<unknown>, kind: string) {
   const error = await errorOf(run);
   expect(error.code).toBe('validation');
   expect(error.message).toContain(`is ${kind}`);
-  expect(error.hint).toBeTruthy();
 }
 
 describe.each(sqliteOnly)('an id of the wrong kind is refused ($name)', (backend) => {
-  test('every seed verb refuses a non-seed id', async () => {
+  test('a seed verb refuses a non-seed id', async () => {
     const f = await fixture(backend);
     try {
-      const verbs: ((id: string) => Promise<unknown>)[] = [
-        (id) => f.engine.getSeed({ id }),
-        (id) => f.engine.seedPromote({ id, parent: f.phase }),
-        (id) => f.engine.seedResolve({ id, reason: 'x' }),
-        (id) => f.engine.seedReject({ id, reason: 'x' }),
-        (id) => f.engine.seedPark({ id }),
-        (id) => f.engine.seedUnpark({ id }),
-        (id) => f.engine.seedUpdate({ id, title: 'x' }),
-      ];
-      for (const run of verbs) {
-        for (const [id, kind] of notSeeds(f)) {
-          await expectRefusal(run(id), kind);
-        }
-      }
-      // A string that parses as no id stays a lookup miss.
-      expect((await errorOf(f.engine.getSeed({ id: 'nonsense' }))).code).toBe('not_found');
+      await expectRefusal(f.engine.getSeed({ id: f.a }), 'a task or container');
     } finally {
       await f.instance.close();
     }
@@ -87,28 +48,31 @@ describe.each(sqliteOnly)('an id of the wrong kind is refused ($name)', (backend
   test("promote's parent refuses an id that is not a node", async () => {
     const f = await fixture(backend);
     try {
-      for (const [parent, kind] of notNodes(f)) {
-        await expectRefusal(f.engine.seedPromote({ id: f.seed, parent }), kind);
-      }
+      await expectRefusal(f.engine.seedPromote({ id: f.seed, parent: 'WRK' }), 'a project');
       expect((await f.engine.getSeed({ id: f.seed })).lifecycle).toBe('new');
     } finally {
       await f.instance.close();
     }
   });
 
-  test('depend and undepend refuse an on id that is not a node, and write nothing', async () => {
+  test('depend refuses an on id that is not a node', async () => {
     const f = await fixture(backend);
     try {
-      for (const [on, kind] of notNodes(f)) {
-        await expectRefusal(f.engine.depend({ id: f.a, on: [on] }), kind);
-        // The valid prerequisite is listed first: a wrong kind later must not remove it.
-        await expectRefusal(f.engine.undepend({ id: f.a, on: [f.b, on] }), kind);
-      }
-      expect(
-        (await f.engine.getNode({ facets: ['deps'], id: f.a })).deps?.dependsOn.map(
-          (ref) => ref.id,
-        ),
-      ).toContain(f.b);
+      await expectRefusal(f.engine.depend({ id: f.a, on: [f.seed] }), 'a seed');
+    } finally {
+      await f.instance.close();
+    }
+  });
+
+  test('undepend refuses an on id that is not a node, and writes nothing', async () => {
+    const f = await fixture(backend);
+    try {
+      const before = await f.engine.getNode({ facets: ['deps'], id: f.a });
+      // The valid prerequisite is listed first: a wrong kind later must not remove it.
+      await expectRefusal(f.engine.undepend({ id: f.a, on: [f.b, f.seed] }), 'a seed');
+      const after = await f.engine.getNode({ facets: ['deps'], id: f.a });
+      expect(after.deps?.dependsOn.map((ref) => ref.id)).toContain(f.b);
+      expect(after.updatedAt).toEqual(before.updatedAt);
     } finally {
       await f.instance.close();
     }

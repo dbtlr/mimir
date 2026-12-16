@@ -8,9 +8,10 @@ import type { Identity } from './ids';
 export const DELIVERY_HINT = 'read it with get KEY-dN and change its terms with update KEY-dN';
 
 const DECISION_HINT = 'use get, update, confirm, or overturn; decide records a new decision';
-const ARTIFACT_HINT = 'an artifact takes get; attach adds one to a task';
+const ARTIFACT_HINT = 'an artifact takes get and update; attach adds one';
 const SEED_NODE_HINT = 'act on a seed with promote / reject / resolve';
-const NODE_ID_HINT = 'name a task, phase, or initiative (KEY-seq)';
+/** The hint for a project key given where a node id belongs; `noun` names what the caller accepts. */
+const nodeIdHint = (noun = 'task, phase, or initiative') => `name a ${noun} (KEY-seq)`;
 const SEED_ID_HINT = 'seed ids look like KEY-sN; list them with seeds';
 
 /** What a verb acts on: a task or container node, or a seed. */
@@ -33,9 +34,17 @@ const NODE_VERB_HINTS: Record<Identity['kind'], string | undefined> = {
   decision: DECISION_HINT,
   delivery: DELIVERY_HINT,
   node: undefined,
-  project: NODE_ID_HINT,
+  project: undefined,
   seed: SEED_NODE_HINT,
 };
+
+/** The hint for a refused id of `kind`: seed verbs point at seed ids, node verbs at the verbs that fit. */
+function wrongKindHint(kind: Identity['kind'], expected: ExpectedKind, noun?: string) {
+  if (expected === 'seed') {
+    return SEED_ID_HINT;
+  }
+  return kind === 'project' ? nodeIdHint(noun) : NODE_VERB_HINTS[kind];
+}
 
 /**
  * Refuse a well-formed id of a kind the verb cannot act on (ADR 0042): a
@@ -52,7 +61,7 @@ export function refuseWrongKind(id: string, expected: ExpectedKind, noun?: strin
   const target = noun ?? (expected === 'node' ? 'task or container' : 'seed');
   throw validation(
     `${id} is ${KIND_PHRASE[kind]}, not a ${target}`,
-    expected === 'seed' ? SEED_ID_HINT : NODE_VERB_HINTS[kind],
+    wrongKindHint(kind, expected, noun),
   );
 }
 
