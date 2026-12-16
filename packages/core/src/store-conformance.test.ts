@@ -3,6 +3,7 @@ import { afterEach, beforeAll, expect, test } from 'bun:test';
 import { sql } from 'kysely';
 
 import { createProject, createTask } from './create';
+import { LocalEngine } from './engine';
 import type { StoreExport } from './export';
 import { canonicalJson } from './export';
 import { postgresDialect } from './store-postgres/dialect';
@@ -10,6 +11,7 @@ import { bootPglite, createPgliteTestStore } from './store-postgres/testing';
 import type { Backend, Instance, SharedStore } from './testing/conformance';
 import {
   backends,
+  errorOf,
   observe,
   refusalOf,
   seedWorkingSet,
@@ -17,7 +19,7 @@ import {
   sqliteInstance,
   withoutStamp,
 } from './testing/conformance';
-import { documentSource } from './transfer-source';
+import { documentSource, textSource } from './transfer-source';
 
 /**
  * The `Store`-seam conformance oracle (MMR-378, ADR 0030) — the contract suite
@@ -188,6 +190,88 @@ for (const backend of backends) {
       ),
     ).toContain('MMR');
     // Refused BEFORE writing anything.
+    expect(await observe(target.store)).toEqual(before);
+  });
+
+  // PostgreSQL text and jsonb cannot store a NUL and SQLite can (MMR-831): the
+  // shared stored-text rule refuses it as a validation error on both, rather
+  // than a raw database error on this one, and writes nothing.
+  test(`${backend.name}: a write holding a NUL is refused as validation and writes nothing`, async () => {
+    const target = await fresh();
+    const engine = new LocalEngine(target.store);
+    await engine.create({ key: 'NUL', name: 'Nul', type: 'project' });
+    const before = await observe(target.store);
+
+    const named = await errorOf(engine.create({ key: 'ZZZ', name: 'a\u0000b', type: 'project' }));
+    const described = await errorOf(engine.updateProject({ description: 'a\u0000b', id: 'NUL' }));
+
+    expect([named.code, described.code]).toEqual(['validation', 'validation']);
+    expect(named.message).toContain('name contains a NUL character');
+    expect(described.message).toContain('description contains a NUL character');
+    expect(await observe(target.store)).toEqual(before);
+  });
+
+  test(`${backend.name}: a document holding a NUL is refused before any write, naming the record and field`, async () => {
+    const { document } = source;
+    const task = document.nodes.find((node) => node.type === 'task');
+    if (task === undefined) {
+      throw new Error('the fixture must export a task');
+    }
+    const poisoned: StoreExport = structuredClone(document);
+    for (const node of poisoned.nodes) {
+      if (node.id === task.id) {
+        Object.assign(node, { title: 'a\u0000b' });
+      }
+    }
+
+    const target = await fresh();
+    const before = await observe(target.store);
+    const refusal = await errorOf(
+      target.store.import(documentSource(poisoned), { dryRun: false, mode: 'fresh' }),
+    );
+
+    expect(refusal.code).toBe('validation');
+    expect(refusal.message).toContain(`nodes ${task.id} title contains a NUL character`);
+    expect(await observe(target.store)).toEqual(before);
+  });
+
+  // A file carries a NUL as the JSON escape \u0000, and an artifact body is
+  // streamed out of the document before it is validated.
+  test(`${backend.name}: a JSON file holding an escaped NUL is refused, in a record and in an artifact body`, async () => {
+    const { document } = source;
+    const task = document.nodes.find((node) => node.type === 'task');
+    const artifact = document.artifacts.at(0);
+    if (task === undefined || artifact === undefined) {
+      throw new Error('the fixture must export a task and an artifact');
+    }
+    // JSON.stringify writes the NUL as the escape \\u0000, as a file carries it.
+    const titledDocument = structuredClone(document);
+    for (const node of titledDocument.nodes) {
+      if (node.id === task.id) {
+        Object.assign(node, { title: 'a\u0000b' });
+      }
+    }
+    const bodiedDocument = structuredClone(document);
+    Object.assign(bodiedDocument.artifacts[0] ?? {}, { content: 'a\u0000b' });
+    const titled = JSON.stringify(titledDocument);
+    const bodied = JSON.stringify(bodiedDocument);
+    expect(titled).toContain(String.raw`\u0000`);
+    expect(bodied).toContain(String.raw`\u0000`);
+
+    const target = await fresh();
+    const before = await observe(target.store);
+    const record = await errorOf(
+      target.store.import(textSource(titled), { dryRun: false, mode: 'fresh' }),
+    );
+    const body = await errorOf(
+      target.store.import(textSource(bodied), { dryRun: false, mode: 'fresh' }),
+    );
+
+    expect([record.code, body.code]).toEqual(['validation', 'validation']);
+    expect(record.message).toContain(`nodes ${task.id} title contains a NUL character`);
+    expect(body.message).toContain(
+      `artifacts ${artifact.key}-a${String(artifact.seq)} content contains a NUL character`,
+    );
     expect(await observe(target.store)).toEqual(before);
   });
 

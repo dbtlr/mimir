@@ -1,4 +1,5 @@
 import { validation } from './errors';
+import { refuseNul } from './mutations/stored-text';
 
 /**
  * `git@host:path` — the scp-like form Git accepts for ssh remotes. The host must
@@ -57,12 +58,13 @@ const NOT_A_HOST_START = /^[.~$-]/;
  * path such as `../repo` or `~/repo` does, and every one is a remote
  * `normalizeRemoteInput` keeps unchanged (MMR-827). A `file:` URL is a local
  * path, even with a host, and is refused. A NUL, which no remote holds and a
- * PostgreSQL text column cannot store, is refused. The ssh and https forms of one
+ * PostgreSQL text column cannot store, is refused by the shared stored-text rule (MMR-831). The ssh and https forms of one
  * repository compare equal.
  * The path keeps its case, since hosting paths can be case-sensitive. Anything
  * that is not a recognizable remote is refused.
  */
 export function normalizeRemote(raw: string): string {
+  refuseNul(raw, 'remote');
   const text = raw.trim();
   const url = URL_LIKE.exec(text);
   const scp = url === null ? SCP_LIKE.exec(text) : null;
@@ -73,7 +75,6 @@ export function normalizeRemote(raw: string): string {
     host === undefined ||
     NOT_A_HOST_START.test(host) ||
     /^file:/i.test(text) ||
-    text.includes('\u0000') ||
     path === undefined ||
     path === '' ||
     /[?#]/.test(path)

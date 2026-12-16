@@ -31,6 +31,7 @@ import {
   renderId,
   renderSeedRef,
 } from './ids';
+import { findNul } from './mutations/stored-text';
 import { isRankable, MAX_RANK, RANK_STEP } from './rank';
 import {
   lintScratchpadValue,
@@ -181,11 +182,53 @@ export function parseTransferDocument(input: unknown): StoreExport {
       'repair the document before importing it',
     );
   }
+  assertNoNul(parsed.data);
   const document = withRankableRanks(withCanonicalUpstreams(parsed.data));
   assertSingleValuedIdentities(document);
   assertReferences(document);
   assertAcyclic(document);
   return withStoredTags(document);
+}
+
+/**
+ * Refuse a document holding a NUL in any stored text (MMR-831), the same rule
+ * every write applies. PostgreSQL cannot store one, so a document a SQLite
+ * store wrote would otherwise fail mid-import and roll back the whole run. Each
+ * fault names the record and the field, such as `nodes ACME-t1 title`.
+ */
+function assertNoNul(document: StoreExport): void {
+  const faults: string[] = [];
+  for (const [table, rows] of Object.entries(document)) {
+    if (!Array.isArray(rows)) {
+      continue;
+    }
+    for (const [index, row] of rows.entries()) {
+      const field = findNul(row);
+      if (field !== undefined) {
+        faults.push(`${table} ${recordNameOf(row, index)} ${field}`);
+      }
+    }
+  }
+  if (faults.length > 0) {
+    throw validation(
+      `invalid transfer document: ${namedSample(faults.map((fault) => `${fault} contains a NUL character (U+0000)`))}`,
+      'remove the NUL character from each field named before importing it; nothing was written',
+    );
+  }
+}
+
+/** A row's own id, key, or stem when it carries one, else its position in its table. */
+function recordNameOf(row: unknown, index: number): string {
+  if (typeof row === 'object' && row !== null) {
+    const fields = new Map(Object.entries(row));
+    for (const name of ['id', 'key', 'stem', 'entity_id', 'node_id']) {
+      const value = fields.get(name);
+      if (typeof value === 'string' && !value.includes('\u0000')) {
+        return value;
+      }
+    }
+  }
+  return `row ${String(index)}`;
 }
 
 /**
