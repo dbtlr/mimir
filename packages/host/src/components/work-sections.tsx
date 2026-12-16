@@ -122,7 +122,9 @@ export function NowRow({
             {row.task.status === 'under_review' || row.task.status === 'staged' ? (
               <>
                 <StatusWord>{STATUS_META[row.task.status].label}</StatusWord>
-                <MetaPart>submitted {ago(row.submittedAt ?? row.startedAt)}</MetaPart>
+                {row.submittedAt === null ? null : (
+                  <MetaPart>submitted {ago(row.submittedAt)}</MetaPart>
+                )}
               </>
             ) : (
               <span>

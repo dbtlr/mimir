@@ -30,9 +30,14 @@ export function scopeCards(cards: readonly NeedsYouCard[], ids: readonly string[
   return cards.filter((card) => card.members.some((id) => inScope.has(id)));
 }
 
-/** Now's rows most recent move first, as Home orders them; the work read lists them by rank. */
+/**
+ * Now's rows most recent move first, as Home orders them, a row with no time last;
+ * the work read lists them by rank. Home's own order, from the review report, still
+ * ranks a submitted row with no readable submit time by its start (MMR-s299).
+ */
 export function latestMoveFirst<Row extends NowTask>(rows: readonly Row[]): Row[] {
-  return rows.toSorted((a, b) => statusSince(b).getTime() - statusSince(a).getTime());
+  const movedAt = (row: Row) => statusSince(row)?.getTime() ?? 0;
+  return rows.toSorted((a, b) => movedAt(b) - movedAt(a));
 }
 
 /** How many tasks that can start Up next shows as cards. */

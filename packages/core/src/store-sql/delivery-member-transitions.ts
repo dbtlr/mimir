@@ -8,6 +8,7 @@ import type { MemberWindow } from '../deliveries/since';
 import type { JournalSize, MemberTransition } from '../deliveries/store';
 import { rowsPerStatement } from './batch';
 import type { StoreDialect } from './dialect';
+import { shownInstant } from './dialect';
 import type { DB, Executor } from './schema';
 import { toRowId } from './schema';
 
@@ -170,11 +171,6 @@ function statusRows(
     : rows
         .where('transition_log.kind', '=', 'lifecycle')
         .where('transition_log.to_value', '=', 'abandoned');
-}
-
-/** An instant key (`StoreDialect.instant`) as the instant it shows: to the millisecond, in UTC. */
-export function shownInstant(key: string): string {
-  return `${key.slice(0, 23)}Z`;
 }
 
 /** The rows of `kinds` inside `windows`, in the log's order, each read once however many statements read it. */

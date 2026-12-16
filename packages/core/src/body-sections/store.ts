@@ -19,6 +19,14 @@ export type BodySectionFacets = {
   annotations?: boolean;
   history?: boolean;
   /**
+   * The history with each time read through `StoreDialect.instant` (MMR-841):
+   * a time as the log stores it, however an import spelled it, shows as the
+   * millisecond UTC instant it names, or null when it is no instant. Read by
+   * the Now rows (`nowRowsOf`); `history` serves the raw log to task `get`
+   * and the session scan.
+   */
+  shownHistory?: boolean;
+  /**
    * The run handles the latest handle-clearing transition recorded (MMR-945).
    * The database picks that one row per node, so the rest of the log never
    * enters the process.
@@ -42,12 +50,16 @@ export type NextFacet = {
   text: string | null;
 };
 
+/** A history row whose time is read as an instant: null when the stored time is no instant. */
+export type ShownHistoryEntry = Omit<HistoryEntry, 'at'> & { at: string | null };
+
 /** A batched body-section read — only the facets named in the request are set. */
 export type BodySections = {
   description?: string | null;
   next?: NextFacet;
   annotations?: AnnotationView[];
   history?: HistoryEntry[];
+  shownHistory?: ShownHistoryEntry[];
   /** `null` when no transition cleared any handle. */
   lastRun?: ExecutionHandles | null;
 };

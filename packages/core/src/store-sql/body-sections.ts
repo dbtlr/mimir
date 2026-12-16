@@ -1,7 +1,14 @@
 import type { AnnotationView, ExecutionHandles, HistoryEntry } from '@mimir/contract';
+import { sql } from 'kysely';
 
-import type { BodySections, BodySectionStore, NextFacet } from '../body-sections/store';
+import type {
+  BodySections,
+  BodySectionStore,
+  NextFacet,
+  ShownHistoryEntry,
+} from '../body-sections/store';
 import { inLists } from './batch';
+import { shownInstant } from './dialect';
 import type { StoreDialect } from './dialect';
 import { storedProse } from './prose';
 import type { Executor, Stored } from './schema';
@@ -161,29 +168,44 @@ async function lastRunByStem(
   return out;
 }
 
-/** The `## History` rows of many nodes and projects, keyed by stem, in log order. */
-async function historyByStem(
+/** A stored time's instant key as the instant it shows, null when it held no instant. */
+function shownAt(key: string | null | undefined): string | null {
+  return key === null || key === undefined ? null : shownInstant(key);
+}
+
+/**
+ * The `## History` rows of many nodes and projects, keyed by stem, in log order.
+ * `shown` reads each row's time through `StoreDialect.instant` (MMR-841), so an
+ * imported time shows as the millisecond UTC instant it names, or null when it
+ * is no instant; otherwise a time is the text the log holds.
+ */
+async function historyByStem<At extends string | null>(
   ex: Executor,
   dialect: StoreDialect,
   stems: readonly string[],
-): Promise<Map<string, HistoryEntry[]>> {
-  const out = new Map<string, HistoryEntry[]>();
+  shown: boolean,
+  timeOf: (row: { at: string; at_key?: string | null }) => At,
+): Promise<Map<string, (Omit<HistoryEntry, 'at'> & { at: At })[]>> {
+  const out = new Map<string, (Omit<HistoryEntry, 'at'> & { at: At })[]>();
   // Two parameters per stem: it is matched against both owner columns.
   for (const chunk of inLists(stems, dialect.maxParameters, 2)) {
-    await historyInto(out, ex, dialect, chunk);
+    await historyInto(out, ex, dialect, chunk, shown, timeOf);
   }
   return out;
 }
 
-async function historyInto(
-  out: Map<string, HistoryEntry[]>,
+async function historyInto<At extends string | null>(
+  out: Map<string, (Omit<HistoryEntry, 'at'> & { at: At })[]>,
   ex: Executor,
   dialect: StoreDialect,
   stems: string[],
+  shown: boolean,
+  timeOf: (row: { at: string; at_key?: string | null }) => At,
 ): Promise<void> {
   const rows = await ex
     .selectFrom('transition_log')
     .selectAll()
+    .$if(shown, (qb) => qb.select(dialect.instant(sql.ref('at')).as('at_key')))
     .where((eb) => eb.or([eb('node_id', 'in', stems), eb('project_key', 'in', stems)]))
     .orderBy('id')
     .execute();
@@ -192,8 +214,8 @@ async function historyInto(
     if (stem === null) {
       continue;
     }
-    const entry: HistoryEntry = {
-      at: row.at,
+    const entry: Omit<HistoryEntry, 'at'> & { at: At } = {
+      at: timeOf(row),
       from: row.from_value,
       kind: row.kind,
       reason: row.reason,
@@ -225,9 +247,13 @@ export function createSqlBodySectionStore(ex: Executor, dialect: StoreDialect): 
             present.filter((stem) => owners.nodes.has(stem)),
           )
         : new Map<string, AnnotationView[]>();
+    const shownHistory =
+      want.shownHistory === true
+        ? await historyByStem(ex, dialect, present, true, (row) => shownAt(row.at_key))
+        : new Map<string, ShownHistoryEntry[]>();
     const history =
       want.history === true
-        ? await historyByStem(ex, dialect, present)
+        ? await historyByStem(ex, dialect, present, false, (row) => row.at)
         : new Map<string, HistoryEntry[]>();
     const lastRuns =
       want.lastRun === true
@@ -254,6 +280,9 @@ export function createSqlBodySectionStore(ex: Executor, dialect: StoreDialect): 
       }
       if (want.history === true) {
         sections.history = history.get(stem) ?? [];
+      }
+      if (want.shownHistory === true) {
+        sections.shownHistory = shownHistory.get(stem) ?? [];
       }
       if (want.lastRun === true) {
         sections.lastRun = lastRuns.get(stem) ?? null;

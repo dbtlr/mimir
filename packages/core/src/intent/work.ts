@@ -1,6 +1,5 @@
 import type {
   AnnotationView,
-  HistoryEntry,
   NodeRef,
   NodeView,
   WorkFrontierTask,
@@ -14,6 +13,7 @@ import type {
   WorkWaitingTask,
 } from '@mimir/contract';
 
+import type { ShownHistoryEntry } from '../body-sections/store';
 import type { InstantWindow } from '../dates';
 import { recentDaysWindow, withinWindow } from '../dates';
 import type { DerivationSet } from '../derive';
@@ -184,7 +184,7 @@ export const latestOf = <T>(items: readonly T[] | undefined): T | undefined => i
  * back from review or staging. A queue, start, and reopen count; a return continues the same
  * run of work.
  */
-function startedAtOf(task: Node, history: readonly HistoryEntry[]): string {
+function startedAtOf(task: Node, history: readonly ShownHistoryEntry[]): string {
   const start = latestOf(
     history.filter(
       (h) =>
@@ -194,6 +194,7 @@ function startedAtOf(task: Node, history: readonly HistoryEntry[]): string {
           : h.to === 'in_progress' && h.from !== 'under_review' && h.from !== 'staged'),
     ),
   );
+  // The field is required: a start the log holds as no instant falls back to the row's stamp.
   return start?.at ?? task.updated_at;
 }
 
@@ -201,12 +202,13 @@ function startedAtOf(task: Node, history: readonly HistoryEntry[]): string {
  * When an under-review or staged task last entered review, so a resubmit counts from the latest
  * submit; null for any other status. Falls back to the row's stamp when the log is silent.
  */
-function submittedAtOf(task: Node, history: readonly HistoryEntry[]): string | null {
+function submittedAtOf(task: Node, history: readonly ShownHistoryEntry[]): string | null {
   if (task.lifecycle !== 'under_review' && task.lifecycle !== 'staged') {
     return null;
   }
   const submit = latestOf(history.filter((h) => h.kind === 'lifecycle' && h.to === 'under_review'));
-  return submit?.at ?? task.updated_at;
+  // A submit the log holds as no instant shows no time, not the row's stamp.
+  return submit === undefined ? task.updated_at : submit.at;
 }
 
 /**
@@ -435,7 +437,7 @@ export async function nowRowsOf(
   const [sections, scratchpads] = await Promise.all([
     store.bodySections.readSectionsMany(
       buckets.now.map((n) => n.id),
-      { annotations: true, history: true },
+      { annotations: true, shownHistory: true },
     ),
     buckets.now.length === 0 ? Promise.resolve([]) : store.scratchpads.list(scratchpadProject),
   ]);
@@ -449,8 +451,8 @@ export async function nowRowsOf(
           .filter((pad) => pad.anchors.includes(node.id))
           .map((pad) => ({ id: pad.id, title: pad.title })),
         stale: buckets.staleIds.has(node.id),
-        startedAt: startedAtOf(node, nodeSections?.history ?? []),
-        submittedAt: submittedAtOf(node, nodeSections?.history ?? []),
+        startedAt: startedAtOf(node, nodeSections?.shownHistory ?? []),
+        submittedAt: submittedAtOf(node, nodeSections?.shownHistory ?? []),
         task: await source.viewOf(node),
       };
     }),
