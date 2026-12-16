@@ -128,9 +128,43 @@ jobs:
           path: dist/${{ matrix.asset }}
           if-no-files-found: error
 
+  # On pull requests the image is never pushed or promoted, so validate it in
+  # parallel with the CLI build matrix rather than waiting on `build`.
+  host-image-pr:
+    name: host image (pr)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .tool-versions
+
+      - name: Determine development image version
+        id: metadata
+        run: |
+          set -euo pipefail
+          version=$(bun -e 'import { VERSION } from "./packages/cli/src/version.ts"; console.log(VERSION)')
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Build host image
+        uses: ./.github/actions/host-image
+        with:
+          version: ${{ steps.metadata.outputs.version }}
+          revision: ${{ github.sha }}
+          platforms: linux/amd64,linux/arm64
+          push: 'false'
+          tags: ghcr.io/dbtlr/mimir-host:${{ steps.metadata.outputs.version }}
+
+  # Tagged and dispatched runs wait on `build` so a failing platform test or
+  # binary compile never pushes or promotes a release image to GHCR.
   host-image:
     name: host image
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # Serialize registry writes, including reruns. Version comparison below also

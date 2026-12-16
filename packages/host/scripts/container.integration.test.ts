@@ -14,7 +14,14 @@ import { z } from 'zod';
 
 import { MIGRATIONS } from '../../core/src/store-sql/migrations';
 import { POSTGRES_IMAGE } from '../../sandbox/src/workflow';
-import { docker, FIRST_RUN_AFTER_BUILD, hostCli, ready, runContainerWithImage } from './docker';
+import {
+  docker,
+  FIRST_RUN_AFTER_BUILD,
+  hostCli,
+  ready,
+  resolveHostImage,
+  runContainerWithImage,
+} from './docker';
 import { pairFixtureDevice } from './pairing-client';
 
 // The images build without MIMIR_BUILD_VERSION, so the host reports the CLI's
@@ -66,7 +73,8 @@ async function healthy(container: string) {
 
 test('the host image persists SQLite and migrates Postgres before serving', async () => {
   const name = `mimir-host-test-${randomUUID()}`;
-  const image = `${name}:test`;
+  let image = `${name}:test`;
+  let ownsImage = false;
   const volume = `${name}-data`;
   const rootContainer = `${name}-root`;
   const postgres = `${name}-postgres`;
@@ -76,7 +84,9 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
   const password = randomUUID();
   const refusedContainers = [`${name}-unwritable`, `${name}-invalid`];
   try {
-    await docker(['build', '--quiet', '--tag', image, '.'], 120_000);
+    const resolved = await resolveHostImage(image);
+    image = resolved.image;
+    ownsImage = resolved.owned;
     await docker(['volume', 'create', volume]);
     const run = async (container: string, user: string[] = [], bound?: number) => {
       await docker(
@@ -84,6 +94,8 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
           'run',
           '--detach',
           '--read-only',
+          '--health-interval=1s',
+          '--health-start-interval=1s',
           '--name',
           container,
           '--publish',
@@ -380,6 +392,8 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
         'run',
         '--detach',
         '--read-only',
+        '--health-interval=1s',
+        '--health-start-interval=1s',
         '--name',
         postgresHost,
         '--network',
@@ -471,7 +485,9 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
     await docker(['network', 'rm', network]).catch(() => undefined);
     await rm(secretDirectory, { force: true, recursive: true });
     await docker(['volume', 'rm', volume]).catch(() => undefined);
-    await docker(['image', 'rm', '--force', image]).catch(() => undefined);
+    if (ownsImage) {
+      await docker(['image', 'rm', '--force', image]).catch(() => undefined);
+    }
   }
   // Allow for the 120 s build, 20 s volume step, 90 s first run, 20 s port
   // lookup, and the Postgres image check and pull (20 s and 120 s). Leave

@@ -15,8 +15,8 @@ permissions:
   contents: read
 
 jobs:
-  gate:
-    name: gate
+  check:
+    name: check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -34,22 +34,43 @@ jobs:
       - name: Check (format · lint · typecheck)
         run: bun run check
 
+  test-bun:
+    name: test (bun)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .tool-versions
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Use all four vCPUs on the Linux gate; package.json keeps --parallel=3
+      # for the three-core macOS release runner.
       - name: Test
-        run: bun run test --reporter=junit --reporter-outfile="$RUNNER_TEMP/bun-junit.xml"
+        run: bun run test --parallel=4 --reporter=junit --reporter-outfile="$RUNNER_TEMP/bun-junit.xml"
 
       # The default lane's time budget (CONTRIBUTING.md, "Tests that run slow
       # or time out"), calibrated on this runner: a test over the limit fails.
       - name: Check the test budget
         run: bun run test:budget bun "$RUNNER_TEMP/bun-junit.xml"
 
-      - name: Test disposable Postgres
-        run: bun run test:postgres
+  test-ui:
+    name: test (ui)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
 
-      - name: Test sandbox installer lifecycle
-        run: bun run test:sandbox
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .tool-versions
 
-      - name: Test host
-        run: bun run test:host
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
 
       # Reporters named here replace Vitest's defaults, so this keeps both of
       # them (the log and the PR annotations) and adds the junit report the
@@ -60,3 +81,70 @@ jobs:
       # The host Vitest lane's time budget, the same as the default bun lane's.
       - name: Check the UI test budget
         run: bun run test:budget ui "$RUNNER_TEMP/ui-junit.xml"
+
+  test-postgres:
+    name: test (postgres)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .tool-versions
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Test disposable Postgres
+        run: bun run test:postgres
+
+  test-sandbox:
+    name: test (sandbox)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .tool-versions
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Test sandbox installer lifecycle
+        run: bun run test:sandbox
+
+  test-host:
+    name: test (host)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .tool-versions
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Test host
+        run: bun run test:host
+
+  # Single required check name (`gate`) for branch protection: fails if any
+  # parallel lane failed, was cancelled, or was skipped.
+  gate:
+    name: gate
+    needs: [check, test-bun, test-ui, test-postgres, test-sandbox, test-host]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all gate jobs succeeded
+        env:
+          RESULTS: ${{ toJson(needs.*.result) }}
+        run: |
+          set -euo pipefail
+          echo "Gate results: $RESULTS"
+          jq -e 'length > 0 and all(. == "success")' <<< "$RESULTS" > /dev/null

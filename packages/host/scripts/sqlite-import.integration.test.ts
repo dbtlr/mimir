@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 import { z } from 'zod';
 
-import { docker, FIRST_RUN_AFTER_BUILD, hostCli, ready } from './docker';
+import { docker, FIRST_RUN_AFTER_BUILD, hostCli, ready, resolveHostImage } from './docker';
 
 const generator = fileURLToPath(
   new URL('../../cli/scripts/generate-large-board.ts', import.meta.url),
@@ -47,13 +47,16 @@ async function storeImport(container: string, document: string, flags: string[] 
 
 test('the default read-only SQLite host imports a board whose temporary files spill to disk', async () => {
   const name = `mimir-sqlite-import-test-${randomUUID()}`;
-  const image = `${name}:test`;
+  let image = `${name}:test`;
+  let ownsImage = false;
   const volume = `${name}-data`;
   const configuredVolume = `${name}-configured`;
   const configured = `${name}-configured`;
   const scratch = await mkdtemp(join(tmpdir(), 'mimir-sqlite-import-'));
   try {
-    await docker(['build', '--quiet', '--tag', image, '.'], 120_000);
+    const resolved = await resolveHostImage(image);
+    image = resolved.image;
+    ownsImage = resolved.owned;
     const boardFile = join(scratch, 'board.json');
     const generated = Bun.spawn(
       ['bun', generator, boardFile, '--projects', '1', '--artifact-kb', SPILLING_ARTIFACT_KB],
@@ -148,7 +151,9 @@ test('the default read-only SQLite host imports a board whose temporary files sp
     await rm(scratch, { force: true, recursive: true });
     await docker(['volume', 'rm', volume]).catch(() => undefined);
     await docker(['volume', 'rm', configuredVolume]).catch(() => undefined);
-    await docker(['image', 'rm', '--force', image]).catch(() => undefined);
+    if (ownsImage) {
+      await docker(['image', 'rm', '--force', image]).catch(() => undefined);
+    }
   }
   // The build's 120 s and the first run's 90 s bound the slow steps; each
   // import and export of the 3 MiB board takes seconds.
