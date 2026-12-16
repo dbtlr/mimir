@@ -203,8 +203,16 @@ describe('markdownExcess where a container, table, tag, or footnote reads as the
   });
 
   test('only a line with cells heads a table, and not one indented as paragraph text', () => {
+    // The same delimiter row makes a table of a one-cell header, never of a lone pipe.
+    expect(markdownExcess(`a\n-|\n<span>\n${deep}`)).toBeUndefined();
+    expect(markdownExcess(`|\n-|\n<span>\n${deep}`)).toEqual(nestingOn(4));
     expect(markdownExcess(`|\nsome text\n<span>\n${deep}`)).toEqual(nestingOn(4));
     expect(markdownExcess(`text\n    a|b\n-|-\n<span>\n${deep}`)).toEqual(nestingOn(5));
+  });
+
+  test('U+00A0 is cell content in a table row, as the table tokenizer reads it', () => {
+    expect(markdownExcess(`|\u00a0\n|-|\n${deepItem}`)).toEqual(nestingOn(3));
+    expect(markdownExcess(`a|b\n-|-|\u00a0\n2. \`\`\`\n   ${deep}`)).toEqual(nestingOn(4));
   });
 
   test('a closing tag with a raw-text name, or a lone tag after indented code, opens an HTML block', () => {

@@ -213,7 +213,7 @@ function continueRawLeaf(leaf: RawLeaf, line: string, cursor: Cursor): Leaf | un
  * span still divides cells. `undefined` when the line cannot head a table.
  */
 function tableHeadCells(text: string): number | undefined {
-  if (text.trim() === '|') {
+  if (/^\|[ \t]*$/.test(text)) {
     return undefined;
   }
   let cells = 1;
@@ -242,6 +242,8 @@ function tableHeadCells(text: string): number | undefined {
 
 const DELIMITER_CELL = /^[ \t]*:?-+:?[ \t]*$/;
 
+const SPACES = /^[ \t]*$/;
+
 /**
  * The cells of a GFM table delimiter row, which needs a pipe or a colon, or
  * `undefined` when the line is not one. Each cell is checked on its own, so
@@ -252,11 +254,12 @@ function delimiterRowCells(text: string): number | undefined {
     return undefined;
   }
   const cells = text.split('|');
-  // An outer pipe opens or closes the row rather than dividing two cells.
-  if (cells.length > 1 && cells[0]?.trim() === '') {
+  // An outer pipe opens or closes the row rather than dividing two cells. As
+  // in the table tokenizer, only spaces and tabs are blank; U+00A0 is content.
+  if (cells.length > 1 && SPACES.test(cells[0] ?? '')) {
     cells.shift();
   }
-  if (cells.length > 1 && cells.at(-1)?.trim() === '') {
+  if (cells.length > 1 && SPACES.test(cells.at(-1) ?? '')) {
     cells.pop();
   }
   return cells.every((cell) => DELIMITER_CELL.test(cell)) ? cells.length : undefined;
