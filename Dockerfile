@@ -1,8 +1,18 @@
 # The build output is platform-independent JavaScript, so build natively rather than under QEMU emulation.
 FROM --platform=$BUILDPLATFORM oven/bun:1.4.5 AS build
 WORKDIR /app
-COPY . .
+# Copy workspace manifests before source so dependency installation stays cached across code edits.
+COPY package.json bun.lock ./
+COPY patches ./patches
+COPY packages/cli/package.json ./packages/cli/package.json
+COPY packages/contract/package.json ./packages/contract/package.json
+COPY packages/core/package.json ./packages/core/package.json
+COPY packages/helpers/package.json ./packages/helpers/package.json
+COPY packages/host/package.json ./packages/host/package.json
+COPY packages/sandbox/package.json ./packages/sandbox/package.json
+COPY packages/wire/package.json ./packages/wire/package.json
 RUN bun install --frozen-lockfile
+COPY . .
 # Only this isolated build context enables the host authority module.
 RUN printf 'export const MIMIR_HOST_AUTHORITY = true;\n' > packages/core/src/host-authority.ts
 ARG MIMIR_BUILD_VERSION

@@ -97,6 +97,30 @@ export async function runContainerWithImage(
   return command(['run', '--pull=never', ...options, image]);
 }
 
+/** A host image ready to run: `owned` is true when the caller built it and must remove it. */
+export type ResolvedHostImage = {
+  image: string;
+  owned: boolean;
+};
+
+/**
+ * Reuse `MIMIR_TEST_IMAGE` when supplied (e.g. a shared image built once for the
+ * whole host suite or CI job), or build a disposable image tagged `fallbackTag`.
+ */
+export async function resolveHostImage(
+  fallbackTag: string,
+  env: Record<string, string | undefined> = process.env,
+  command = docker,
+): Promise<ResolvedHostImage> {
+  const prebuilt = env.MIMIR_TEST_IMAGE?.trim();
+  if (prebuilt !== undefined && prebuilt !== '') {
+    await command(['image', 'inspect', prebuilt]);
+    return { image: prebuilt, owned: false };
+  }
+  await command(['build', '--quiet', '--tag', fallbackTag, '.'], 120_000);
+  return { image: fallbackTag, owned: true };
+}
+
 /** Run the image's own `mimir-host` inside `container`, with `input` on its stdin. */
 export function hostCli(container: string, args: string[], input?: string): Promise<string> {
   const exec = input === undefined ? ['exec'] : ['exec', '-i'];

@@ -46,9 +46,10 @@ changes order between runs. Give each row a distinct time or sort by a stable
 key, and run a new pin or parity test with `bun test <file> --rerun-each 10`
 before pushing.
 
-The default Bun lane runs files across three worker processes. Each file gets
-a fresh global and module registry. The worker limit caps contention on the
-three-core macOS release runner and leaves capacity on the four-vCPU Linux gate.
+The default Bun lane runs files across three worker processes (`--parallel=3`),
+which caps contention on the three-core macOS release runner. The four-vCPU
+Linux CI gate overrides this to `--parallel=4`. Each file gets a fresh global
+and module registry.
 Tests must use unique temporary directories and ephemeral ports (`port: 0`); a
 child process must receive its fixture's paths instead of opening the checkout's
 shared `.dev` store.

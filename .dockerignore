@@ -4,6 +4,7 @@
 **/.output
 **/.tanstack
 **/.dev
+.scratch
 **/test-results
 **/playwright-report
 .claude

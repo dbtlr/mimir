@@ -4,7 +4,7 @@ import { expect, test } from 'bun:test';
 
 import hostPackage from '../package.json' with { type: 'json' };
 import type { DockerChild } from './docker';
-import { runContainerWithImage, runDocker } from './docker';
+import { resolveHostImage, runContainerWithImage, runDocker } from './docker';
 
 test('Dockerfile AGENT_SDK_VERSION matches the host package pin for @anthropic-ai/claude-agent-sdk', async () => {
   const dockerfile = await Bun.file(new URL('../../../Dockerfile', import.meta.url)).text();
@@ -207,4 +207,44 @@ test('container startup keeps its usual bound after a successful pull', async ()
     { args: pullImage, timeout: 120_000 },
     { args: runContainer, timeout: 20_000 },
   ]);
+});
+
+test('resolveHostImage reuses MIMIR_TEST_IMAGE after inspecting it without taking ownership', async () => {
+  const { calls, command } = dockerFixture([exitedChild(0, 'prebuilt image')]);
+
+  expect(
+    await resolveHostImage(
+      'fallback:test',
+      { MIMIR_TEST_IMAGE: '  mimir-host:ci-test  ' },
+      command,
+    ),
+  ).toEqual({
+    image: 'mimir-host:ci-test',
+    owned: false,
+  });
+  expect(calls).toEqual([{ args: ['image', 'inspect', 'mimir-host:ci-test'], timeout: 20_000 }]);
+});
+
+test('resolveHostImage builds and owns the fallback tag when MIMIR_TEST_IMAGE is unset or blank', async () => {
+  const { calls, command } = dockerFixture([exitedChild(0, 'sha256:built')]);
+
+  expect(await resolveHostImage('fallback:test', { MIMIR_TEST_IMAGE: '   ' }, command)).toEqual({
+    image: 'fallback:test',
+    owned: true,
+  });
+  expect(calls).toEqual([
+    { args: ['build', '--quiet', '--tag', 'fallback:test', '.'], timeout: 120_000 },
+  ]);
+});
+
+test('resolveHostImage fails fast when MIMIR_TEST_IMAGE is missing from the local daemon', async () => {
+  const { calls, command } = dockerFixture([exitedChild(1, '', 'No such image')]);
+
+  const failure = await resolveHostImage(
+    'fallback:test',
+    { MIMIR_TEST_IMAGE: 'mimir-host:missing' },
+    command,
+  ).catch((error: unknown) => error);
+  expect((failure as Error).message).toBe('docker image failed (1): No such image');
+  expect(calls).toEqual([{ args: ['image', 'inspect', 'mimir-host:missing'], timeout: 20_000 }]);
 });
