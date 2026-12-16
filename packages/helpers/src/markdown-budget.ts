@@ -104,7 +104,7 @@ const BLOCK_TAG_HTML =
 /**
  * Kind 7: one complete open or closing tag and nothing else on the line. An
  * open tag with a raw-text name is kind 1 instead; a closing one is kind 7.
- * It ends at a blank line and cannot interrupt a paragraph.
+ * It ends at a blank line and interrupts a paragraph only on a lazy line.
  */
 const LONE_TAG_HTML =
   /^(?:<(?!(?:pre|script|style|textarea)(?:[ \t/>]|$))[A-Za-z][A-Za-z0-9-]*(?:[ \t]+[A-Za-z_:][A-Za-z0-9_.:-]*(?:[ \t]*=[ \t]*(?:[^ \t"'=<>`]+|'[^']*'|"[^"]*"))?)*[ \t]*\/?>|<\/[A-Za-z][A-Za-z0-9-]*[ \t]*>)[ \t]*$/i;
@@ -344,8 +344,21 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
       leaf = undefined;
     }
     if (definitionLines > 0) {
-      if (kept === stack.length && !blank) {
+      // GFM tries a table at each line a definition holds, so a delimiter row
+      // matching the line before ends the definition with a table (MMR-1069).
+      const next = skipSpaces(line, continued);
+      const delimiter =
+        next.column - continued.base <= 3 &&
+        leaf?.kind === 'paragraph' &&
+        leaf.cells !== undefined &&
+        delimiterRowCells(line.slice(next.index)) === leaf.cells;
+      if (kept === stack.length && !blank && !delimiter) {
         definitionLines -= 1;
+        if (leaf?.kind === 'paragraph') {
+          // A line indented four past its container heads no table.
+          const indented = next.column - continued.base > 3;
+          leaf = { ...leaf, cells: indented ? undefined : tableHeadCells(line.slice(next.index)) };
+        }
         continue;
       }
       definitionLines = 0;
@@ -492,8 +505,14 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
       leaf = { kind: 'fence', length: opened.length, marker: opened[0] ?? '`' };
       continue;
     }
-    const html = htmlBlockStart(rest, continuable);
+    // On a lazy line micromark lets a lone tag interrupt the paragraph, and
+    // keeps its HTML block in the containers the line left (MMR-1069).
+    const lazy = continuable && dropped.length > 0;
+    const html = htmlBlockStart(rest, continuable && !lazy);
     if (html !== undefined) {
+      if (lazy && htmlBlockStart(rest, true) === undefined) {
+        stack.push(...dropped);
+      }
       leaf = html ?? undefined;
       continue;
     }
