@@ -514,7 +514,7 @@ method only and answers the bare decision record.
 | `deliveryAbandon` | `deliveryAbandon` | `abandoned delivery <d>`                    |
 | `deliveryUpdate`  | `deliveryUpdate`  | `edited delivery <d>`                       |
 | `overturn`        | `overturn`        | `overturned decision <q> on delivery <d>`   |
-| `confirm`         | `confirm`         | none: a confirm never wakes                 |
+| `confirm`         | `confirm`         | none: a confirm never wakes (see MMR-756)   |
 
 - **Only these console functions wake.** The Engine, the contract, the wire,
   the CLI, and MCP gain nothing. A write through `/trpc` never wakes, whoever
@@ -524,6 +524,8 @@ method only and answers the bare decision record.
   console write is the operator's. A change the operator makes from the CLI
   reaches the agent through its since read.
 - **A confirm never wakes,** because it changes nothing the agent built on.
+  (2026-12-16, MMR-756: a confirm wakes a delivery that is stopped; see that
+  refinement.)
 - **An overturn wakes only when the decision names a delivery.** It wakes
   whatever that delivery's lifecycle, because a terminal delivery keeps its
   handles ([ADR 0042](0042-the-delivery-record.md), *Handles*) and an overturn
@@ -747,7 +749,8 @@ The checks run in this order, and the first that fails ends the wake:
 2. `delivery` is not null; otherwise `skipped`, `no_delivery`.
 3. At least one answer's outcome is `overturned`; otherwise `skipped`, the
    new reason `no_overturn`. A _Send_ of confirms wakes nothing, as a single
-   confirm does.
+   confirm does. (2026-12-16, MMR-756: a _Send_ of confirms wakes a stopped
+   delivery, and skips as `not_stopped` otherwise; see that refinement.)
 4. Checks 3 to 5 of _Who receives it_, on the delivery read after the
    writes: `no_thread`, `misconfigured`, `disconnected`.
 
@@ -791,6 +794,9 @@ shows the wake state as it does for every waking function.
   start or steer the agent's turn three times for one operator action.
 - **Waking for confirms with notes.** A confirm changes nothing the agent
   built on; the agent reads a confirm's note through its since read.
+  (2026-12-16, MMR-756: a confirm on a stopped delivery now wakes, because
+  the confirm may clear the stop; the note still reaches the agent only
+  through the since read.)
 
 ## Refinement (2026-11-19, MMR-733): the callback lands on Connections
 
@@ -892,3 +898,77 @@ has one more segment.
   is retried from its toast with the same input. The piece's drawer stays
   open after a failure so the operator keeps the edited text, so its retry is
   the next press of _Start thread_, and the attempt has to follow the text.
+
+## Refinement (2026-12-16, MMR-756): a confirm wakes a stopped delivery
+
+A delivery stops when its provisional product and architecture decisions
+reach the run's cap ([ADR 0042](0042-the-delivery-record.md),
+[ADR 0043](0043-the-decision-record.md)). Confirming those decisions in the
+console is the natural way to clear that stop, and it was the one operator
+action that did not reach the agent: a confirm sent no wake, so the agent
+learned of it only at its next heartbeat and the delivery stayed stopped
+until then. This refinement makes `confirm` a waking function for a stopped
+delivery. The Engine, the contract, the wire, the CLI, and MCP still gain
+nothing, and a `/trpc` confirm still never wakes.
+
+### The single confirm
+
+`confirm` takes the Engine method's input plus `attempt` and answers
+`{ record, wake }`, as every waking function does. Its row in _What wakes_
+becomes:
+
+| Console function | Engine method | Phrase in the message                     |
+| ---------------- | ------------- | ----------------------------------------- |
+| `confirm`        | `confirm`     | `confirmed decision <q> on delivery <d>`  |
+
+The checks run in this order, and the first that fails ends the wake:
+
+1. The T3 feature is enabled; otherwise `skipped`, `unconfigured`.
+2. The decision names a delivery; otherwise `skipped`, `no_delivery`.
+3. The delivery, read after the write, has the hold `stopped`; otherwise
+   `skipped`, the new reason `not_stopped`.
+4. Checks 3 to 5 of _Who receives it_: `no_thread`, `misconfigured`,
+   `disconnected`.
+
+- **Only a stop makes a confirm news.** A running agent reads the confirm at
+  its next heartbeat and was not waiting on it, so waking it would steer its
+  turn for nothing; a paused delivery is paused by the operator. A stopped
+  agent is waiting, and the confirm may be what clears its stop. Check 3 is
+  therefore the one wake check that reads the delivery's hold. Every other
+  action still reads the handles alone, and an overturn still wakes whatever
+  the delivery's lifecycle or hold.
+- **Every confirm on a stopped delivery wakes,** whatever its stop reason
+  names. The host does not count provisional decisions against the cap: the
+  agent reads the delivery and decides whether to `unblock`.
+- **Retry.** `retry` is `{ delivery, action: 'confirm', decision, attempt,
+  since }`, with the confirmed decision's id. `wakeT3` checks `decision` as it
+  does for an overturn: a `KEY-qN` that names `delivery`, else `invalid`
+  naming `decision`. A Retry of a confirm runs check 3 again on the delivery
+  read now, so a delivery the agent has already unblocked skips as
+  `not_stopped` and sends nothing.
+- **The answer** keeps _The answer_'s table, with `skipped` gaining the
+  reason `not_stopped`. The console shows the wake state as for every waking
+  function: a sent or skipped wake says nothing more, and a failed one shows
+  its warning toast.
+
+### A Send of the decisions walkthrough
+
+Check 3 of the MMR-703 refinement's _The wake_ becomes:
+
+3. At least one answer's outcome is `overturned`, or at least one is
+   `confirmed` and the delivery, read after the writes, has the hold
+   `stopped`. Otherwise `skipped`: `not_stopped` when an answer was confirmed,
+   else `no_overturn`.
+
+The action, phrase, `since`, and `retry` of a _Send_ are unchanged. A Retry
+of `answerDecisions` still does not re-check what the _Send_ answered.
+
+### Considered and rejected
+
+- **Waking only when a confirm brings the count below the cap.** The host
+  would have to know the cap and count provisional decisions by kind, which
+  is the agent's reading of its own agreement. A wake that turns out not to
+  clear the stop costs one since read.
+- **Waking on every confirm.** A running agent would be steered mid-turn by
+  news it reads at its next heartbeat anyway; the original reason for not
+  waking still holds while a delivery runs.
