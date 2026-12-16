@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { start } from '../api/fns/nodes';
 import { consoleRoutes } from '../router';
 import { serveAgent } from './agent-fns';
 import { serveBrowse } from './browse-fns';
@@ -112,6 +113,23 @@ describe('a desktop Work card (MMR-980)', () => {
     await waitFor(() => {
       expect(path(router)).toBe('/p/MMR/640');
     });
+  });
+
+  it('opens the record, and starts nothing, when the second press lands on the preview’s Start', async () => {
+    const { router, target } = await openWork();
+
+    await userEvent.click(target);
+    const preview = await screen.findByRole('dialog');
+    const startButton = await within(preview).findByRole('button', { name: /^Start/u });
+    // The preview opened under the pointer, so the double click's second press lands on its
+    // Start, which hears the pointerdown, then its click (MMR-1028).
+    fireEvent.pointerDown(startButton, { button: 0, clientX: 0, clientY: 0 });
+    fireEvent.click(startButton, { button: 0, detail: 2 });
+
+    await waitFor(() => {
+      expect(path(router)).toBe('/p/MMR/640');
+    });
+    expect(vi.mocked(start)).not.toHaveBeenCalled();
   });
 
   it('previews on a plain press on the ID, which stays a link for a key', async () => {

@@ -1,4 +1,5 @@
 import { render } from '@testing-library/react';
+import { fromMarkdown } from 'mdast-util-from-markdown';
 import { describe, expect, it, test } from 'vitest';
 
 import { MarkdownBody } from '../components/markdown-body';
@@ -16,6 +17,22 @@ import { splitQuestion } from '../components/question-walkthrough/split';
 const open: QuestionChoice = { answer: '', choice: 'open' };
 const answer = (text: string): QuestionChoice => ({ answer: text, choice: 'answer' });
 const none: QuestionChoice = { answer: '', choice: null };
+/** Each code block in `markdown`, with the path of node types that holds it. */
+function codeBlocks(markdown: string): { path: string; value: string }[] {
+  type Node = { type: string; value?: string; children?: Node[] };
+  const found: { path: string; value: string }[] = [];
+  const walk = (node: Node, path: string) => {
+    if (node.type === 'code') {
+      found.push({ path, value: node.value ?? '' });
+    }
+    for (const child of node.children ?? []) {
+      walk(child, `${path}/${child.type}`);
+    }
+  };
+  walk(fromMarkdown(markdown), 'root');
+  return found;
+}
+
 const call = (state: GroomingCall['state'], box = ''): GroomingCall => ({
   filled: null,
   open: box,
@@ -73,7 +90,7 @@ describe('the answers record', () => {
 });
 
 describe('a question that holds a fenced code block', () => {
-  const { steps } = splitQuestion(
+  const { steps, columns } = splitQuestion(
     '1. Which shape?\n   ```ts\n   - a\n   type A = { b: string }\n   ```\n2. Who signs?\n3. When?',
   );
   const choices = [answer('The first.'), answer('Ana.'), open];
@@ -122,7 +139,11 @@ describe('a question that holds a fenced code block', () => {
 
   it('a Still needs answers note splits back into exactly the open questions', () => {
     const left = [open, answer('Ana.'), open];
-    const write = groomWrite(steps, left, call('needs_answers', openQuestions(steps, left)));
+    const write = groomWrite(
+      steps,
+      left,
+      call('needs_answers', openQuestions(steps, left, columns)),
+    );
     const next = splitQuestion(write!.note!);
     expect(next.steps).toStrictEqual([steps[0], steps[2]]);
     expect(next.context).toBe(answersRecord(steps, left));
@@ -168,16 +189,57 @@ describe('the open questions box', () => {
       openQuestions(
         ['Which store?', 'Where does the pin live?\n- in the URL\n- in storage', 'Who signs?'],
         [answer('SQLite.'), open, open],
+        [0, 0, 0],
       ),
     ).toBe('1. Where does the pin live?\n   - in the URL\n   - in storage\n2. Who signs?');
+  });
+
+  // A tab reaches the next multiple of four columns, so the indent under a new number must not move one (MMR-1028).
+  it('keeps a question’s tab-indented code where it was when its number changes', () => {
+    const note =
+      '10. Keep this patch?\n\t-   Example:\n\t\t```diff\n        -\told()\n        +\tnew()\n\t\t```\n11. Ship today?';
+    const { steps, columns } = splitQuestion(note);
+    const box = openQuestions(steps, [open, answer('Yes.')], columns);
+    expect(codeBlocks(box)).toStrictEqual(codeBlocks(note));
+    expect(codeBlocks(note)).toStrictEqual([
+      { path: 'root/list/listItem/list/listItem/code', value: '-\told()\n+\tnew()' },
+    ]);
+    expect(splitQuestion(box).steps).toStrictEqual([steps[0]]);
+  });
+
+  it('keeps tabs at every number width, and a space-indented question under a plain marker', () => {
+    const tabbed = 'Pick one?\n\n\tcode()';
+    for (const count of [1, 12, 123]) {
+      const steps = Array.from({ length: count }, () => tabbed);
+      const box = openQuestions(
+        steps,
+        steps.map(() => open),
+        steps.map(() => 0),
+      );
+      const last = box.slice(box.lastIndexOf(`${String(count)}.`));
+      // The question's code, as it reads alone, now one list item deeper.
+      expect(codeBlocks(tabbed)).toStrictEqual([{ path: 'root/code', value: 'code()' }]);
+      expect(codeBlocks(last)).toStrictEqual(
+        codeBlocks(tabbed).map(({ path, value }) => ({
+          path: path.replace(/^root/u, 'root/list/listItem'),
+          value,
+        })),
+      );
+      expect(splitQuestion(box).steps).toStrictEqual(steps);
+    }
+    expect(openQuestions(['Who?\n  - Ana'], [open], [4])).toBe('1. Who?\n     - Ana');
   });
 
   it('a Still needs answers note splits back into exactly the open questions', () => {
     const note =
       '1. Which store?\n2. Where does the pin live?\n   - in the URL\n   - in storage\n3. Who\n   signs?\n\n   Truly?\n4. Last?';
-    const { steps } = splitQuestion(note);
+    const { steps, columns } = splitQuestion(note);
     const choices = [answer('SQLite.\n- one file'), open, open, answer('Nobody.')];
-    const write = groomWrite(steps, choices, call('needs_answers', openQuestions(steps, choices)));
+    const write = groomWrite(
+      steps,
+      choices,
+      call('needs_answers', openQuestions(steps, choices, columns)),
+    );
     expect(write?.state).toBe('needs_answers');
     const next = splitQuestion(write!.note!);
     expect(next.steps).toStrictEqual([steps[1], steps[2]]);

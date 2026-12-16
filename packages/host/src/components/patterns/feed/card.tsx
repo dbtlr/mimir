@@ -13,13 +13,24 @@ import { awaitDoublePress, pressedControl } from './double-press';
 import { useCardPreview } from './feed-preview';
 import { isNewTabPress } from './inspector';
 import type { FeedLink } from './link';
+import { PREVIEW_PANEL } from './preview-panel';
 import { FeedStatusLine } from './status-line';
 import type { RecordLinkHandlers } from './status-line';
 
-/** A press on a control is the card's second press only when the control is the card's own. */
+/**
+ * A press on a control is the card's second press when the control is the
+ * card's own, or sits in the preview its first press opened, which can land
+ * under the pointer mid-gesture: a press meant to open the record must never
+ * work a preview control such as Start (MMR-1028). A control elsewhere keeps
+ * its press.
+ */
 function onCard(target: Element | null): boolean {
   const control = pressedControl(target);
-  return control === null || control.closest('[data-slot="feed-card"]') !== null;
+  return (
+    control === null ||
+    control.closest('[data-slot="feed-card"]') !== null ||
+    control.closest(PREVIEW_PANEL) !== null
+  );
 }
 
 /**
