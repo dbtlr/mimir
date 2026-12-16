@@ -210,6 +210,16 @@ describe('markdownExcess where a container, table, tag, or footnote reads as the
     expect(markdownExcess(`text\n    a|b\n-|-\n<span>\n${deep}`)).toEqual(nestingOn(5));
   });
 
+  test('an underline after only link definitions is text, and a heading after text', () => {
+    expect(markdownExcess(`[a]: b\n===\n<span>\n${deep}`)).toEqual(nestingOn(4));
+    expect(markdownExcess(`Title\n===\n${deepItem}`)).toEqual(nestingOn(3));
+  });
+
+  test('a line of U+00A0 or other Unicode spaces is not blank', () => {
+    expect(markdownExcess(`- <div>\n\u00a0\n  ${deep}`)).toEqual(nestingOn(3));
+    expect(markdownExcess(`- <!--\n\u2003\n  ${deep}`)).toEqual(nestingOn(3));
+  });
+
   test('U+00A0 is cell content in a table row, as the table tokenizer reads it', () => {
     expect(markdownExcess(`|\u00a0\n|-|\n${deepItem}`)).toEqual(nestingOn(3));
     expect(markdownExcess(`a|b\n-|-|\u00a0\n2. \`\`\`\n   ${deep}`)).toEqual(nestingOn(4));

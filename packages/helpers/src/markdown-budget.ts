@@ -43,7 +43,8 @@ type Container = { kind: 'quote' } | { footnote: boolean; kind: 'item'; offset: 
 /**
  * The leaf block the innermost container holds open after a line, as far as
  * it decides how the next line reads:
- * - a paragraph, with the cells its latest line would give a table header;
+ * - a paragraph, with the cells its latest line would give a table header,
+ *   and whether it holds only link definitions, which no setext underline closes;
  * - indented code, which like a paragraph keeps some blocks from starting
  *   after it, even across blank lines;
  * - a GFM table, whose rows let any block start after them;
@@ -52,7 +53,7 @@ type Container = { kind: 'quote' } | { footnote: boolean; kind: 'item'; offset: 
  *   them closes.
  */
 type Leaf =
-  | { cells: number | undefined; kind: 'paragraph' }
+  | { cells: number | undefined; definitionsOnly: boolean; kind: 'paragraph' }
   | { kind: 'indented' }
   | { kind: 'table' }
   | { kind: 'fence'; length: number; marker: string }
@@ -308,7 +309,8 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
     const at = lineStart;
     lineNumber += 1;
     lineStart = lineEnd + 1;
-    const blank = line.trim() === '';
+    // Only spaces and tabs make a blank line; U+00A0 and other Unicode spaces are text.
+    const blank = SPACES.test(line);
     const { cursor: continued, kept } = continueContainers(line, stack, blank);
 
     // A fence or HTML block takes the line raw while every container around it continues.
@@ -415,14 +417,14 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
       }
       continue;
     }
-    if (interrupting && continuable && !indented) {
-      // A setext underline closes the paragraph; a delimiter row matching its
-      // latest line's cells turns that line into a table header.
-      if (SETEXT_UNDERLINE.test(rest)) {
+    const paragraph = leafBefore?.kind === 'paragraph' ? leafBefore : undefined;
+    if (interrupting && continuable && !indented && paragraph !== undefined) {
+      // A setext underline closes a paragraph with text in it; a delimiter row
+      // matching its latest line's cells turns that line into a table header.
+      if (!paragraph.definitionsOnly && SETEXT_UNDERLINE.test(rest)) {
         continue;
       }
-      const header = leafBefore?.kind === 'paragraph' ? leafBefore.cells : undefined;
-      if (header !== undefined && delimiterRowCells(rest) === header) {
+      if (paragraph.cells !== undefined && delimiterRowCells(rest) === paragraph.cells) {
         leaf = { kind: 'table' };
         continue;
       }
@@ -430,7 +432,8 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
     if (paragraphText || (indented && continuable)) {
       stack.push(...dropped);
       // An indented line continues the paragraph but cannot head a table.
-      leaf = { cells: indented ? undefined : tableHeadCells(rest), kind: 'paragraph' };
+      const cells = indented ? undefined : tableHeadCells(rest);
+      leaf = { cells, definitionsOnly: false, kind: 'paragraph' };
       continue;
     }
     if (indented) {
@@ -461,7 +464,8 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
       continue;
     }
     DEFINITION.lastIndex = at + next.index;
-    if (DEFINITION.test(markdown)) {
+    const isDefinition = DEFINITION.test(markdown);
+    if (isDefinition) {
       definitions += 1;
     }
     // Text: a table row, or a line that continues the open paragraph (lazily
@@ -473,7 +477,8 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
     if (continuable) {
       stack.push(...dropped);
     }
-    leaf = { cells: tableHeadCells(rest), kind: 'paragraph' };
+    const definitionsOnly = isDefinition && (!continuable || paragraph?.definitionsOnly === true);
+    leaf = { cells: tableHeadCells(rest), definitionsOnly, kind: 'paragraph' };
   }
   if (definitions > MARKDOWN_DEFINITION_LIMIT) {
     return { count: definitions, kind: 'definitions', limit: MARKDOWN_DEFINITION_LIMIT };
