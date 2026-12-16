@@ -59,11 +59,15 @@ too long, so a `TMPDIR` override for `test:pwa` must be short, besides meeting
 ## Temporary directories
 
 If you override `TMPDIR` for any lane (`bun run test`, `test:ui`, `verify`,
-`test:postgres`, `test:sandbox`, or `test:pwa`), point it at a directory
-outside any Git checkout with mode 0700. Some tests read what surrounds
+`test:native`, `test:postgres`, `test:sandbox`, or `test:pwa`), point it at a
+directory outside any Git checkout with mode 0700. Every directory above it
+must be owned by you or root, and none may be writable by group or others
+unless it has the sticky bit, as `/tmp` does. Some tests read what surrounds
 their temporary directory: inside a checkout, the git-port tests that run
-"outside a git clone" find the enclosing repository, and a group-writable
-directory fails the config-permissions suite with `config-dir-writable`.
+"outside a git clone" find the enclosing repository, and the config-permissions
+suite checks each directory above the config file, so a writable one fails
+with `config-dir-writable` and one owned by another user with
+`config-foreign-owner`.
 
 ## Store migrations
 
