@@ -31,6 +31,7 @@ import {
   renderId,
   renderSeedRef,
 } from './ids';
+import { isRankable, MAX_RANK, RANK_STEP } from './rank';
 import {
   lintScratchpadValue,
   decodeScratchpadBody,
@@ -180,7 +181,7 @@ export function parseTransferDocument(input: unknown): StoreExport {
       'repair the document before importing it',
     );
   }
-  const document = withCanonicalUpstreams(parsed.data);
+  const document = withRankableRanks(withCanonicalUpstreams(parsed.data));
   assertSingleValuedIdentities(document);
   assertReferences(document);
   assertAcyclic(document);
@@ -220,6 +221,53 @@ function withCanonicalUpstreams(document: StoreExport): StoreExport {
   return {
     ...document,
     nodes: document.nodes.map((node) => ({ ...node, upstream: canonicalUpstream(node.upstream) })),
+  };
+}
+
+/**
+ * Every rankable task holds a rank (ADR 0007, MMR-837). A document a person
+ * wrote can leave one out, and an unranked ready task drops out of `next` and
+ * Home's counts while the Tasks list still shows it. Each such task is appended
+ * at the bottom of its project's order, in sequence order, as create would
+ * place it. The parse has already cleared the rank of every task outside the set
+ * (MMR-700), so the highest rank left is the project's. The ranks come from the
+ * document alone: a fresh import owns its projects, and a resume derives the
+ * same ranks the run it finishes stored.
+ */
+function withRankableRanks(document: StoreExport): StoreExport {
+  const unranked = document.nodes
+    .filter(
+      (node) => node.type === 'task' && node.rank === null && isRankable(node.lifecycle, node.hold),
+    )
+    .toSorted((a, b) => a.seq - b.seq);
+  if (unranked.length === 0) {
+    return document;
+  }
+  const bottom = new Map<string, number>();
+  for (const node of document.nodes) {
+    if (node.rank !== null) {
+      bottom.set(node.project_id, Math.max(bottom.get(node.project_id) ?? 0, node.rank));
+    }
+  }
+  const appended = new Map<string, number>();
+  for (const node of unranked) {
+    const rank = (bottom.get(node.project_id) ?? 0) + RANK_STEP;
+    // Stored past the largest rank, the board's own export would no longer import.
+    if (rank > MAX_RANK) {
+      throw validation(
+        `cannot rank the unranked rankable tasks of project ${node.project_id}: appending them after its highest rank passes the largest rank, ${String(MAX_RANK)}`,
+        `give those tasks ranks in the document, or lower project ${node.project_id}'s ranks, before importing it`,
+      );
+    }
+    bottom.set(node.project_id, rank);
+    appended.set(node.id, rank);
+  }
+  return {
+    ...document,
+    nodes: document.nodes.map((node) => {
+      const rank = appended.get(node.id);
+      return rank === undefined ? node : { ...node, rank };
+    }),
   };
 }
 

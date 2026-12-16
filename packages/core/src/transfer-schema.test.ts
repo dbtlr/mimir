@@ -2,6 +2,7 @@ import { beforeAll, expect, test } from 'bun:test';
 
 import { MimirError } from './errors';
 import type { StoreExport } from './export';
+import { MAX_RANK, RANK_STEP } from './rank';
 import { createSqliteTestStore } from './store-sqlite/testing';
 import { seedWorkingSet } from './testing/conformance';
 import { parseTransferDocument } from './transfer-validate';
@@ -268,4 +269,93 @@ test('a rankable task keeps its rank', () => {
   const { id, input } = rankedTask('todo', 'none');
   const parsed = parseTransferDocument(input).nodes.find((node) => node.id === id);
   expect(parsed).toMatchObject({ lifecycle: 'todo', rank: 4096 });
+});
+
+// A rankable task with no rank imports ranked (MMR-837), appended below its
+// project's lowest rank in sequence order as create would place it, so `next`
+// and Ready to start count it. The rank comes from the document alone, so a
+// resume derives the same one.
+function withTasks(
+  rows: readonly { lifecycle: 'in_progress' | 'queued' | 'todo'; rank: number | null }[],
+): { ids: string[]; input: StoreExport } {
+  const base = structuredClone(document);
+  const template = base.nodes.find((node) => node.type === 'task' && node.hold === 'blocked');
+  const project = base.projects.find((p) => p.key === template?.project_id);
+  if (template === undefined || project === undefined) {
+    throw new Error('the fixture has no blocked task');
+  }
+  const added = rows.map((row, index) => {
+    const seq = project.counters.node + index + 1;
+    const queued = row.lifecycle === 'queued';
+    return {
+      ...template,
+      block_owner: null,
+      harness: queued ? 'claude' : template.harness,
+      hold: 'none' as const,
+      hold_reason: null,
+      id: `${project.key}-${String(seq)}`,
+      lifecycle: row.lifecycle,
+      rank: row.rank,
+      seq,
+      session: queued ? 'session-1' : template.session,
+    };
+  });
+  project.counters.node += rows.length;
+  return {
+    ids: added.map((node) => node.id),
+    input: { ...base, nodes: [...base.nodes, ...added] },
+  };
+}
+
+test('rankable tasks with no rank are appended below their project, in sequence order', () => {
+  const { ids, input } = withTasks([
+    { lifecycle: 'todo', rank: 4096 },
+    { lifecycle: 'todo', rank: null },
+    { lifecycle: 'queued', rank: null },
+    { lifecycle: 'in_progress', rank: null },
+  ]);
+  const parsed = parseTransferDocument(input);
+  const rankOf = (id: string | undefined) => parsed.nodes.find((node) => node.id === id)?.rank;
+  expect(ids.map(rankOf)).toEqual([
+    4096,
+    4096 + RANK_STEP,
+    4096 + 2 * RANK_STEP,
+    4096 + 3 * RANK_STEP,
+  ]);
+  // The fixture's own tasks sit outside the rankable set and stay unranked.
+  for (const node of document.nodes.filter((n) => n.type === 'task')) {
+    expect(rankOf(node.id)).toBeNull();
+  }
+  // The same document always gives the same ranks, so a resume agrees.
+  expect(parseTransferDocument(input)).toEqual(parsed);
+});
+
+test('the first unranked task in a project with no rank at all takes one step', () => {
+  const { ids, input } = withTasks([{ lifecycle: 'todo', rank: null }]);
+  expect(parseTransferDocument(input).nodes.find((node) => node.id === ids[0])).toMatchObject({
+    rank: RANK_STEP,
+  });
+});
+
+test('a task outside the rankable set stays unranked', () => {
+  const { id, input } = rankedTask('todo', 'parked');
+  const task = input.nodes.find((node) => node.id === id);
+  Object.assign(task ?? {}, { rank: null });
+  expect(parseTransferDocument(input).nodes.find((node) => node.id === id)).toMatchObject({
+    rank: null,
+  });
+});
+
+// A rank the import would derive past the largest one the stores hold is refused
+// before anything is written, naming the project (MMR-837 review): stored, it
+// would leave a board whose own export no longer imports.
+test('an import refuses unranked tasks it cannot rank within the largest rank', () => {
+  const { ids, input } = withTasks([
+    { lifecycle: 'todo', rank: MAX_RANK },
+    { lifecycle: 'todo', rank: null },
+  ]);
+  const project = ids[0]?.replace(/-\d+$/, '') ?? '';
+  expect(() => parseTransferDocument(input)).toThrow(
+    `cannot rank the unranked rankable tasks of project ${project}`,
+  );
 });

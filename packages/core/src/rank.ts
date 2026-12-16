@@ -17,6 +17,9 @@ import type { StoreWriter } from './store';
  */
 export const RANK_STEP = 65536;
 
+/** The largest rank the stores hold: the column and the transfer schema are int32. */
+export const MAX_RANK = 2147483647;
+
 /** Where to place a task relative to the rankable set. */
 export type RankPosition = 'top' | 'bottom' | 'before' | 'after';
 
