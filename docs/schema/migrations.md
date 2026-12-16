@@ -88,3 +88,5 @@ every real instant.
 - `0028_split_comma_tags` creates no schema object: it splits each existing comma tag on its commas, trims each part (space, tab, CR, LF), drops empty parts and parts the entity already holds, deletes the comma tag, and leaves `updated_at` alone.
 
 - `0029_canonical_upstream` creates no schema object: it rewrites each `node.upstream` that an earlier release stored as a seed id with a leading zero in its sequence (`XYZ-s01`) to its canonical form (`XYZ-s1`), keeps the key, leaves every other value and `updated_at` alone, and import reads such an upstream in a transfer document the same way.
+
+- `0030_rankable_rank` creates no schema object: it clears `node.rank` on every task outside the rankable set (a lifecycle other than `todo`, `queued`, or `in_progress`, or a hold other than `none`), keeps every other rank, and leaves `updated_at` alone.

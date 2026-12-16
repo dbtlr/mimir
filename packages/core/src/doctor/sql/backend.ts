@@ -59,6 +59,7 @@ type SqlCheck =
   | 'dangling-parent'
   | 'malformed-timestamp'
   | 'orphan-link'
+  | 'rank-mismatch'
   | 'schema-version';
 
 /**
@@ -73,6 +74,7 @@ function finding(input: {
   evidence: Readonly<Record<string, unknown>>;
   locator: string;
   message: string;
+  remedy?: string;
   scopeKey?: string;
   severity?: 'error' | 'warn';
   stem: string;
@@ -85,6 +87,7 @@ function finding(input: {
     locator: input.locator,
     message: input.message,
     node: input.stem,
+    ...(input.remedy === undefined ? {} : { remedy: input.remedy }),
     scopeKey: input.scopeKey ?? parseIdentity(input.stem)?.key ?? input.stem,
     severity: input.severity ?? 'error',
     stem: input.stem,
@@ -766,6 +769,82 @@ async function checkRunJournals(db: Kysely<DB>): Promise<DoctorFinding[]> {
   );
 }
 
+/**
+ * Unpark appends a rank, and reorder refuses an unranked task, so a park and an
+ * unpark give one back. Park refuses a queued task, which is unqueued first.
+ * Unqueue and park both clear the task's resume handles (ADR 0026), so the
+ * remedy says to set them again.
+ */
+function unrankedRemedy(id: string, lifecycle: string | null): string {
+  const cycle = `'mimir park ${id}' then 'mimir unpark ${id}'`;
+  const restore = `'mimir update ${id}' and the flags it had (--harness, --session, --host, --branch, --worker-harness, --worker-session)`;
+  return lifecycle === 'queued'
+    ? `note its resume handles, run 'mimir unqueue ${id} "<reason>"', then ${cycle}, then 'mimir queue ${id} --harness <harness> --session <session>'; unqueue and park clear every handle, so set the rest again with ${restore}`
+    : `note its resume handles, then run ${cycle} to give it a rank; park clears every handle, so set them again with ${restore}`;
+}
+
+/** Why an unranked rankable task matters: only a todo task is ever ready. */
+function unrankedEffect(lifecycle: string | null): string {
+  return lifecycle === 'todo'
+    ? 'so next and the ready counts skip it'
+    : 'so reorder refuses it and the board lists it last';
+}
+
+/**
+ * A rank that disagrees with the rankable set (ADR 0007: a task has a rank
+ * exactly when it is `todo`, `queued`, or `in_progress` with no hold). Both
+ * directions are queried in SQL. A task outside the set that holds a rank is an
+ * error: `reorder` would move it and an import resume would refuse it. A
+ * rankable task with no rank is a warning: a todo task drops out of `next` and
+ * Home's counts, and any of them is refused by `reorder`. The words are
+ * literals here, as in migration 0030: a check that reads stored rows reads
+ * them as the rows spell them.
+ */
+async function checkRankMismatch(db: Kysely<DB>): Promise<DoctorFinding[]> {
+  const rankable = sql<boolean>`(n.lifecycle in ('todo', 'queued', 'in_progress') and n.hold = 'none')`;
+  const ranked = await db
+    .selectFrom('node as n')
+    .where('n.type', '=', 'task')
+    .where('n.rank', 'is not', null)
+    .where(sql<boolean>`not ${rankable}`)
+    .select(['n.id as id', 'n.lifecycle as lifecycle', 'n.hold as hold', 'n.rank as rank'])
+    .orderBy('n.id')
+    .execute();
+  const unranked = await db
+    .selectFrom('node as n')
+    .where('n.type', '=', 'task')
+    .where('n.rank', 'is', null)
+    .where(rankable)
+    .select(['n.id as id', 'n.lifecycle as lifecycle', 'n.hold as hold'])
+    .orderBy('n.id')
+    .execute();
+  return [
+    ...ranked.map((row) =>
+      finding({
+        check: 'rank-mismatch',
+        evidence: { hold: row.hold, lifecycle: row.lifecycle, rank: row.rank },
+        locator: `node/${row.id}`,
+        message: `${row.id} is ${String(row.lifecycle)}/${String(row.hold)} but still holds a rank`,
+        remedy: `set the rank of ${row.id} to NULL at the database`,
+        stem: row.id,
+        where: 'node · rank',
+      }),
+    ),
+    ...unranked.map((row) =>
+      finding({
+        check: 'rank-mismatch',
+        evidence: { hold: row.hold, lifecycle: row.lifecycle, rank: null },
+        locator: `node/${row.id}`,
+        message: `${row.id} is ${String(row.lifecycle)} with no hold but has no rank, ${unrankedEffect(row.lifecycle)}`,
+        remedy: unrankedRemedy(row.id, row.lifecycle),
+        severity: 'warn',
+        stem: row.id,
+        where: 'node · rank',
+      }),
+    ),
+  ];
+}
+
 /** Findings for `scope`, or all of them when the run is unscoped. */
 async function diagnose(
   db: Kysely<DB>,
@@ -793,6 +872,7 @@ async function diagnose(
       checkCounterBehind(db),
       checkOrphanLink(db, dialect),
       checkMalformedTimestamp(db),
+      checkRankMismatch(db),
     ])
   ).flat();
   if (isUnscoped(scope)) {
@@ -818,6 +898,7 @@ const CAUSES: Readonly<Record<string, string>> = {
   'invalid-run-journal': 'invalid run journal',
   'malformed-timestamp': 'malformed timestamp',
   'orphan-link': 'orphan link',
+  'rank-mismatch': 'rank disagrees with the rankable set',
   'schema-version': 'schema version mismatch',
 } satisfies Record<SqlCheck, string>;
 
