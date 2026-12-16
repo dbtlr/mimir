@@ -18,8 +18,10 @@ project. For a cross-project report, iterate over `mimir projects -f ids`.
   only the delivery's own waits, and their status may read `awaiting`.
 - `list` defaults to live tasks. `--status` accepts `live`, `terminal`,
   `all`, or a [status word](../schema-reference.md#closed-vocabularies).
-  Terminal selections order by descending `completed_at`. To include a
-  container type, use e.g. `mimir list --status all --eq type:initiative`.
+  Terminal selections order by when each task finished, newest first:
+  `completed_at` for a done task; for an abandoned task, its abandon
+  transition's time, or `updated_at` when the log holds no abandon as its
+  latest lifecycle transition. To include a container type, use e.g. `mimir list --status all --eq type:initiative`.
 
 ## Filters
 

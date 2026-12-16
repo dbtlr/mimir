@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test';
 
 import { createInitiative, createPhase, createProject, createTask } from '../create';
 import type { Node } from '../model';
@@ -41,8 +41,8 @@ afterEach(async () => {
 const idOf = (n: { seq: number }) => `${key}-${n.seq}`;
 
 test('list orders within a project by numeric seq, not the lexical stem', async () => {
-  // Enough tasks to reach a two-digit seq; abandon a low- and a high-seq one so
-  // both share completed_at=null and fall to the seq tiebreak — the exact path a
+  // Enough tasks to reach a two-digit seq; abandon a low- and a high-seq one at
+  // the same instant so both fall to the seq tiebreak — the exact path a
   // lexical KEY-seq compare mis-ordered ("MMR-10" < "MMR-2").
   const tasks: Node[] = [];
   for (let i = 0; i < 10; i += 1) {
@@ -57,8 +57,13 @@ test('list orders within a project by numeric seq, not the lexical stem', async 
   expect(high.seq).toBeGreaterThanOrEqual(10); // ensure the lexical/numeric divergence is in play
   const lowId = await nodeIdOf(store, idOf(low));
   const highId = await nodeIdOf(store, idOf(high));
-  await abandonTask(store, lowId);
-  await abandonTask(store, highId);
+  setSystemTime(new Date('2099-01-01T00:00:00.000Z'));
+  try {
+    await abandonTask(store, lowId);
+    await abandonTask(store, highId);
+  } finally {
+    setSystemTime();
+  }
 
   const res = await listNodes(store, { facets: [], scope: key, status: 'abandoned' });
   const ids = res.items.map((v) => v.id);

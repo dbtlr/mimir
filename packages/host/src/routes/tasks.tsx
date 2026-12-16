@@ -51,8 +51,8 @@ import { Skeleton } from '../components/ui/skeleton';
 import { StatusBadge } from '../components/ui/status-badge';
 import { dateBoundChips } from '../lib/date-bound-chips';
 import { foldByDay } from '../lib/day-folds';
+import { byFinishedOrder, finishedAtOf } from '../lib/finished-order';
 import { visibleGrooming } from '../lib/grooming';
-import { projectKeyOf } from '../lib/project-key';
 import { nodeLink } from '../lib/record-url';
 import { STATUS_META, TASK_STATUS_ORDER } from '../lib/status';
 import {
@@ -117,35 +117,6 @@ function statusFilterLabel(status: string): string {
 
 const isFinished = (n: EngineNode) => n.status === 'done' || n.status === 'abandoned';
 
-const projectKeyOfNode = (n: EngineNode) => n.home?.projectKey ?? projectKeyOf(n.id);
-
-const seqOf = (id: string) => Number(id.slice(id.lastIndexOf('-') + 1));
-
-/** When a finished task finished: `done` stamps `completed_at`; an abandoned task settled when it last changed. */
-const finishedAt = (n: EngineNode) => n.completedAt ?? n.updatedAt;
-
-/**
- * The finished rows' order: the server's own paging order (MMR-460) —
- * `completedAt` descending, unset last, ties by project key then seq — so a
- * Show more window appends and never lands among shown rows.
- */
-const byCompletion = (a: EngineNode, b: EngineNode) => {
-  const aDone = a.completedAt?.getTime();
-  const bDone = b.completedAt?.getTime();
-  if (aDone !== bDone) {
-    if (aDone === undefined || bDone === undefined) {
-      return aDone === undefined ? 1 : -1;
-    }
-    return bDone - aDone;
-  }
-  const aKey = projectKeyOfNode(a);
-  const bKey = projectKeyOfNode(b);
-  if (aKey !== bKey) {
-    return aKey < bKey ? -1 : 1;
-  }
-  return seqOf(a.id) - seqOf(b.id);
-};
-
 type TaskGroup = { key: string; label: string; items: EngineNode[] };
 
 /** Live tasks in the list's groups: one per status present, in display order. */
@@ -174,7 +145,7 @@ function finishedRow(node: EngineNode, zone: string): ReactElement {
       to={nodeLink(node.id)}
       status={node.status}
       title={node.title}
-      time={shippedTime(finishedAt(node), zone)}
+      time={shippedTime(finishedAtOf(node), zone)}
       reason={shownReason(node)}
     />
   );
@@ -182,12 +153,12 @@ function finishedRow(node: EngineNode, zone: string): ReactElement {
 
 /**
  * Finished tasks folded by the day they finished in `zone`, newest day first,
- * rows within a day by completion. An abandoned task's day (its last change)
+ * rows within a day by finish time. An abandoned task's day
  * can be newer than a done one's, which `foldByDay` sorts out.
  */
 function foldDays(items: readonly EngineNode[], zone: string): FoldDay[] {
-  return foldByDay(items.toSorted(byCompletion), {
-    at: finishedAt,
+  return foldByDay(items.toSorted(byFinishedOrder), {
+    at: finishedAtOf,
     row: (node) => finishedRow(node, zone),
     zone,
   });

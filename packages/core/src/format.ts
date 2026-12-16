@@ -270,6 +270,9 @@ export function nodeToWire(node: NodeView): Record<string, unknown> {
   if (node.abandonReason !== undefined) {
     wire.abandon_reason = node.abandonReason;
   }
+  if (node.finishedAt !== undefined) {
+    wire.finished_at = node.finishedAt;
+  }
   if (node.home !== undefined) {
     wire.home = {
       parent_id: node.home.parentId,

@@ -33,7 +33,7 @@ import { now } from '../time';
 import type { LatestLifecycle } from '../transitions/store';
 import { recordNeedsYou, byNeedsYouRowOrder } from './needs-you';
 import { byRankOrder } from './queries';
-import { abandonedOf, buildAwaitingOn, buildNodeView } from './view';
+import { abandonedOf, buildAwaitingOn, buildNodeView, finishedAtOf } from './view';
 
 /**
  * The work page (MMR-469): the console's per-scope derivation. A scope is a
@@ -501,7 +501,7 @@ export function finishesIn(
   for (const node of candidates) {
     const abandoned =
       node.lifecycle === 'abandoned' ? abandonedOf(node, latest.get(node.id)) : undefined;
-    const finishedAt = abandoned?.at ?? node.completed_at ?? node.updated_at;
+    const finishedAt = finishedAtOf(node, latest.get(node.id));
     if (withinWindow(window, finishedAt)) {
       finishes.push({ abandonReason: abandoned?.reason ?? null, finishedAt, node });
     }
