@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
 
+import type { ListFacetName } from '@mimir/contract';
+
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { LocalEngine } from './engine';
 import type { Store } from './store';
@@ -99,6 +101,27 @@ describe('finished list order', () => {
       status: 'terminal',
     });
     expect(spied.asked).toEqual([[String(ids.B)]]);
+  });
+
+  test('a refused abandon-time read fails the list, with or without the reason facet', async () => {
+    const refusing: Store = {
+      ...h.store,
+      transitions: {
+        ...h.store.transitions,
+        latestLifecycle: () => Promise.reject(new Error('lifecycle read refused')),
+      },
+    };
+    const engine = new LocalEngine(refusing);
+    const refusal = async (facets: ListFacetName[]) => {
+      try {
+        await engine.list({ facets, project: 'FIN', status: 'terminal' });
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error);
+      }
+      return 'the list resolved';
+    };
+    expect(await refusal([])).toBe('lifecycle read refused');
+    expect(await refusal(['abandonReason'])).toBe('lifecycle read refused');
   });
 
   test('a live list reads no history', async () => {

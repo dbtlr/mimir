@@ -45,6 +45,7 @@ option. The MCP tools take neither `-f` nor `--fields`.
 | `remote` | project | Normalized Git remote (`host/path`) or null. A blank update clears it. |
 | `created_at`, `updated_at` | all | UTC timestamps with milliseconds |
 | `completed_at` | task | Completion timestamp or null |
+| `finished_at` | task | When a finished task finished; `list` rows only. See [Finished tasks](#finished-tasks) |
 | `last_activity_at` | project | [Latest project activity](../schema/work.md#project), always at least `updated_at` |
 
 The status word summarizes the task. Check `lifecycle` and `hold` separately
@@ -90,8 +91,12 @@ to the row adds nothing. Tables print these values beneath the row.
 
 - `--col abandonReason` applies to `list` only. An abandoned task gets
   `abandon_reason` from its latest lifecycle transition if it was an
-  abandonment. Missing reasons and failed reads yield null. A failed
-  batch read also warns on stderr.
+  abandonment. A missing reason yields null. A refused batch read fails
+  the list.
+- `finished_at` appears on the finished rows (done or abandoned) of a
+  `list`: `completed_at` for a done task; for an abandoned task, its
+  abandon transition's time, or `updated_at` when the log holds no abandon
+  as its latest lifecycle transition. `get` and trees omit it.
 - `--col lastRun` on `get` and `list` returns `last_run` for done or
   abandoned tasks. This is the most recent set of cleared work handles,
   distinct from a host agent run. Completion, abandonment, holds, and

@@ -433,8 +433,9 @@ export async function listNodes(
   const widened = (opts.filters ?? []).some((f) => f.field === 'type');
   const anyLive = selectors.some(coversLive);
   const anyTerminal = selectors.some(coversTerminal);
-  // A purely terminal selection orders by completion; anything touching the
-  // live universe keeps rank order (mixed unions included — rank nulls sort last).
+  // A purely terminal selection orders by when each task finished, abandoned
+  // included; anything touching the live universe keeps rank order (mixed
+  // unions included — rank nulls sort last).
   const terminalOrder = anyTerminal && !anyLive;
 
   const set = deriveSet(await store.loadWorkingSet());
@@ -498,19 +499,12 @@ export async function listNodes(
   // is not finished-ordered reads only its window's abandoned rows, below.
   const facets = new Set(opts.facets);
   let latest: ReadonlyMap<string, LatestLifecycle> | undefined;
-  let lifecycleFault: string | undefined;
   if (terminalOrder) {
-    try {
-      latest = await latestLifecycleOf(
-        store,
-        matched.map(({ node }) => node),
-      );
-    } catch (error) {
-      // The order needs the read: with no log, an abandoned row files at its
-      // `updated_at` and the reasons degrade (ADR 0017: degraded, never silent).
-      lifecycleFault = error instanceof Error ? error.message : String(error);
-      latest = new Map();
-    }
+    // The order needs the read, so a refused read fails the list.
+    latest = await latestLifecycleOf(
+      store,
+      matched.map(({ node }) => node),
+    );
     matched.sort(byFinishedOrder(set, latest));
   }
   // The window is cut before views and ledes are built, so those cost only the
@@ -528,20 +522,15 @@ export async function listNodes(
   const wantReasons = facets.has('abandonReason');
   if (latest === undefined && (wantReasons || items.some(isFinishedItem))) {
     // Not finished-ordered: one batched read over the window's abandoned rows.
-    try {
-      latest = await latestLifecycleOf(
-        store,
-        windowed.map(({ node }) => node),
-      );
-    } catch (error) {
-      lifecycleFault = error instanceof Error ? error.message : String(error);
-      latest = new Map();
-    }
+    latest = await latestLifecycleOf(
+      store,
+      windowed.map(({ node }) => node),
+    );
   }
   if (latest !== undefined) {
     attachFinishedAts(set, items, latest);
     if (wantReasons) {
-      attachAbandonReasons(set, items, latest, lifecycleFault);
+      attachAbandonReasons(set, items, latest);
     }
   }
   return setResult(items, matched.length, start);
@@ -634,25 +623,13 @@ function attachFinishedAts(
  * reason on each one's latest lifecycle transition when that transition is the
  * abandon, else null. It shares the one batched read the list already made
  * (`latest`), which picks just that row per task, never a whole history.
- *
- * The reason is decorative like the lede, so a rejected read never fails the
- * list: the abandoned rows degrade to `abandonReason: null` and the fault is
- * noted on stderr (ADR 0017's diagnosability rule — degraded, never silent).
  */
 function attachAbandonReasons(
   set: DerivationSet,
   items: NodeView[],
   latest: ReadonlyMap<string, LatestLifecycle>,
-  fault: string | undefined,
 ): void {
   const abandoned = items.filter((item) => item.lifecycle === 'abandoned');
-  if (fault !== undefined) {
-    for (const item of abandoned) {
-      item.abandonReason = null;
-    }
-    console.error(`mimir: abandon reason read failed — listing without reasons (${fault})`);
-    return;
-  }
   for (const item of abandoned) {
     const node = set.nodeById.get(item.id);
     item.abandonReason = node === undefined ? null : abandonedOf(node, latest.get(item.id)).reason;

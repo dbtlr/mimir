@@ -474,7 +474,9 @@ export type NodeView = {
   /**
    * Why an abandoned task was abandoned: the reason on its latest abandon
    * transition, null when none was given. Set on abandoned tasks only, by the
-   * `abandonReason` facet, which a bulk `list` reads for its window alone.
+   * `abandonReason` facet. A finished-ordered bulk `list` reads it once for every
+   * matched abandoned candidate before the window is cut; any other `list`
+   * reads it for the window's abandoned rows.
    */
   abandonReason?: string | null;
   /**
