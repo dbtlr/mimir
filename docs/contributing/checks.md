@@ -52,10 +52,22 @@ against a real host. CI and `verify` skip this suite. Before opening a PR,
 run `bun run test:pwa <file name>` for each affected file, or run the full
 suite in about four minutes.
 
-If you override `TMPDIR` for `verify` or `test:pwa`, use a short, owner-only
-directory outside any Git checkout. Some tests check writable ancestors
-or need to run outside Git. Chromium in the push suite cannot start if
-the path to its profile socket is too long.
+Chromium in the push suite cannot start if the path to its profile socket is
+too long, so a `TMPDIR` override for `test:pwa` must be short, besides meeting
+[Temporary directories](#temporary-directories).
+
+## Temporary directories
+
+If you override `TMPDIR` for any lane (`bun run test`, `test:ui`, `verify`,
+`test:native`, `test:postgres`, `test:sandbox`, or `test:pwa`), point it at a
+directory outside any Git checkout with mode 0700. Every directory above it
+must be owned by you or root, and none may be writable by group or others
+unless it has the sticky bit, as `/tmp` does. Some tests read what surrounds
+their temporary directory: inside a checkout, the git-port tests that run
+"outside a git clone" find the enclosing repository, and the config-permissions
+suite checks each directory above the config file, so a writable one fails
+with `config-dir-writable` and one owned by another user with
+`config-foreign-owner`.
 
 ## Store migrations
 

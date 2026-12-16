@@ -32,6 +32,10 @@ bun run test:postgres
 bun run test:sandbox
 ```
 
+To run these with a `TMPDIR` override, point it at a directory outside any Git
+checkout with mode 0700, as [Temporary directories](../contributing/checks.md#temporary-directories)
+explains.
+
 The ordinary suite includes PGlite tests without a server. `test:postgres` provisions
 an owned server and runs the real-Postgres conformance and concurrency cases.
 `test:sandbox` builds the candidate and exercises the installer, self-update, and
