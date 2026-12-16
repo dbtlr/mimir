@@ -16,8 +16,8 @@ color roles, spacing, control sizes, radii, and layout widths.
   ship.
 - UI SDK is pinned to one exact version in `package.json`. An upgrade is its
   own change, confined to `src/components/ui`, and refreshes the committed
-  skill by replacing `skills/ui-sdk/` with `node_modules/@ui-sdk/core/skills/ui-sdk`
-  (`rm -rf skills/ui-sdk && cp -R packages/host/node_modules/@ui-sdk/core/skills/ui-sdk skills/`
+  skill by replacing `.agents/skills/ui-sdk/` with `node_modules/@ui-sdk/core/skills/ui-sdk`
+  (`rm -rf .agents/skills/ui-sdk && cp -R packages/host/node_modules/@ui-sdk/core/skills/ui-sdk .agents/skills/`
   from the repository root), so a file the package dropped goes too.
 - The patterns rely on behaviors of the pinned version (`0.1.0-beta.25`), each
   handled where its code comment says. Recheck them on an upgrade:

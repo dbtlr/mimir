@@ -5,14 +5,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * The committed UI SDK skill (`skills/ui-sdk/`) is a copy of the one
+ * The committed UI SDK skill (`.agents/skills/ui-sdk/`) is a copy of the one
  * `@ui-sdk/core` ships at the pinned version (ADR 0046), so agents read
  * guidance matched to the installed code. An upgrade that leaves the copy
  * behind fails here; refresh it with
- * `rm -rf skills/ui-sdk && cp -R packages/host/node_modules/@ui-sdk/core/skills/ui-sdk skills/`,
+ * `rm -rf .agents/skills/ui-sdk && cp -R packages/host/node_modules/@ui-sdk/core/skills/ui-sdk .agents/skills/`,
  * which replaces the copy so a file the package dropped goes too.
  */
-const COMMITTED = fileURLToPath(new URL('../../../skills/ui-sdk', import.meta.url));
+const COMMITTED = fileURLToPath(new URL('../../../.agents/skills/ui-sdk', import.meta.url));
 const INSTALLED = fileURLToPath(
   new URL('../node_modules/@ui-sdk/core/skills/ui-sdk', import.meta.url),
 );
