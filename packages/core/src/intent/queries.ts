@@ -313,18 +313,20 @@ export type NextOptions = {
  * `next` — the headline "what's next": **ready** tasks (todo, un-held, every
  * dependency settled) in **rank** order. Scoped to a project if given; ordered
  * (project, rank) otherwise. `priority`/`size`/operators filter, never sort
- * (ADR 0007); the universe is fixed (ready *is* next's selection).
+ * (ADR 0007). With `delivery` and `within` (ADR 0042, MMR-755) it selects the
+ * delivery's members that are ready counting only the delivery's own waits; such
+ * a row may read `awaiting`, so filters test each row's displayed status word.
  */
 export async function nextTasks(
   store: Store,
   opts: NextOptions = {},
 ): Promise<SetResult<NodeView>> {
+  if (opts.within === true && opts.delivery === undefined) {
+    throw validation('within needs a delivery', 'pass delivery KEY-dN with within');
+  }
   const compiled = compileFilters(opts.filters ?? [], opts.timeZone);
   if (compiled.warnings.length > 0) {
     return emptyResult(compiled.warnings);
-  }
-  if (opts.within === true && opts.delivery === undefined) {
-    throw validation('within needs a delivery', 'pass delivery KEY-dN with within');
   }
   const set = deriveSet(await store.loadWorkingSet());
   const scopeId = opts.scope === undefined ? undefined : resolveScope(set, opts.scope);
@@ -376,7 +378,8 @@ export async function nextTasks(
     if (!passesVerdicts(set, row, verdicts)) {
       continue;
     }
-    if (!compiled.test(toQueryRow(set, row, 'ready', compiled.needed))) {
+    const word = withinDelivery === undefined ? 'ready' : nodeStatusWord(set, row);
+    if (!compiled.test(toQueryRow(set, row, word, compiled.needed))) {
       continue;
     }
     ready.push(row);

@@ -9,6 +9,7 @@ beforeAll(bootPglite);
 
 const sequence = (id: string) => Number(id.split('-')[1]);
 const ids = (set: { items: { id: string }[] }) => set.items.map((n) => n.id);
+const status = (value: string) => [{ field: 'status', op: 'eq' as const, value }];
 
 /** `next --delivery --within` (ADR 0042, MMR-755 refinement) on every backend. */
 describe.each(backends)('next --within ($name)', (backend) => {
@@ -145,6 +146,39 @@ describe.each(backends)('next --within ($name)', (backend) => {
       expect(await refusalOf(f.engine.next({ project: 'DEL', within: true }))).toContain(
         'within needs a delivery',
       );
+    } finally {
+      await f.close();
+    }
+  });
+
+  test('within without delivery refuses before a filter value warns', async () => {
+    const f = await fixture();
+    try {
+      const filters = [{ field: 'priority', op: 'eq' as const, value: 'p9' }];
+      expect(await refusalOf(f.engine.next({ filters, project: 'DEL', within: true }))).toContain(
+        'within needs a delivery',
+      );
+    } finally {
+      await f.close();
+    }
+  });
+
+  test('a status filter under within tests the status word each row shows', async () => {
+    const f = await fixture();
+    try {
+      const query = { delivery: f.delivery.id, project: 'DEL' };
+      expect(
+        ids(await f.engine.next({ ...query, filters: status('ready'), within: true })),
+      ).toEqual([f.a.id, f.b.id]);
+      await f.engine.depend({ id: f.initiative.id, on: [f.outside.id] });
+      const within = await f.engine.next({ ...query, within: true });
+      expect(within.items.map((n) => n.status)).toEqual(['awaiting', 'awaiting']);
+      expect(
+        ids(await f.engine.next({ ...query, filters: status('awaiting'), within: true })),
+      ).toEqual([f.a.id, f.b.id]);
+      expect(
+        ids(await f.engine.next({ ...query, filters: status('ready'), within: true })),
+      ).toEqual([]);
     } finally {
       await f.close();
     }

@@ -68,8 +68,8 @@ export function taskRows(
     const grooming = groomW === 0 ? '' : `${groomingCell(n).padEnd(groomW)}   `;
     const head = `${n.id.padEnd(idW)}   ${statusCell(n.status, stW, p.plain)}   ${(n.priority ?? '').padEnd(2)}   ${grooming}${(n.parent ?? '').padEnd(parentW)}   ${oneLine(n.title)}`;
     const details = [
-      // A parent's title in `home` may span lines in records.
       ...ignoredWaitsPairs(n).map(([label, value]) => `${label} ${value}`),
+      // A parent's title in `home` may span lines in records.
       ...tallyPairs(n, p.plain).map(([label, value]) => `${label} ${oneLine(value)}`),
       ...tableFacetPairs(n, projected).map(([label, value]) => `${label} ${value}`),
     ].join(' · ');
