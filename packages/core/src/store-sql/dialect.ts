@@ -147,3 +147,8 @@ export type ValueCodecs = {
     decode: <T>(stored: Stored<T>) => T;
   };
 };
+
+/** An instant key (`StoreDialect.instant`) as the instant it shows: to the millisecond, in UTC. */
+export function shownInstant(key: string): string {
+  return `${key.slice(0, 23)}Z`;
+}

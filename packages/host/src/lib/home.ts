@@ -10,10 +10,14 @@ import { dayBefore, dayOf } from './work-page';
  * Shipped week and its counts by project, and the spare-minute rows.
  */
 
-/** When a Now card's status began: a review's or a stage's submit, else the start. */
-export function statusSince(row: NowTask): Date {
+/**
+ * When a Now card's status began: a review's or a stage's submit, else the
+ * start. Null when the submit's logged time could not be read as an instant
+ * (an imported board, MMR-841): the card shows no time rather than the start's.
+ */
+export function statusSince(row: NowTask): Date | null {
   const submitted = row.task.status === 'under_review' || row.task.status === 'staged';
-  return submitted ? (row.submittedAt ?? row.startedAt) : row.startedAt;
+  return submitted ? row.submittedAt : row.startedAt;
 }
 
 /** How many Now cards Home shows: four on a phone, six from 768 up. */

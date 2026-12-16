@@ -4,8 +4,8 @@ import { sql } from 'kysely';
 import type { SinceSources } from '../deliveries/since';
 import { inLists } from './batch';
 import { visibleFollowUps } from './delivery-follow-ups';
-import { shownInstant } from './delivery-member-transitions';
 import type { StoreDialect } from './dialect';
+import { shownInstant } from './dialect';
 import type { DB, Executor } from './schema';
 import { toRowId } from './schema';
 

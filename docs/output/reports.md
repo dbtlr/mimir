@@ -85,7 +85,8 @@ never stale, so it is always false on `shipped` rows).
 
 - `scope`: `{ kind, id, title }`, where `kind` is `project`, `initiative`, or `phase`.
 - `now`: queued, in-progress, and under-review tasks. Adds `started_at` (the latest queue, start, or reopen),
-  `submitted_at` (the latest submit for a task under review, otherwise `null`),
+  `submitted_at` (the latest submit for a task under review or staged, otherwise `null`; also `null`
+  when that submit's logged time is no instant, as an imported board can hold),
   `latest_note` (`{ content, created_at }` or `null`), and `scratchpads`
   (`[{ id, title }]`, the active Scratchpads anchored to the task). The agent
   context (`harness`, `session`, optional `worker_harness`/`worker_session`, `branch`, `host`, `external_ref`) is on the

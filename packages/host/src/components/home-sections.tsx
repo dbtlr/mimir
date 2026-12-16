@@ -61,6 +61,12 @@ export type NowHandle = { stopLanding: StopLanding };
 /** A run's Stop carries its task in this attribute (`useRowStop`). */
 const RUN_STOP = 'data-run-stop';
 
+/** How long a Now card's status has stood; none when its submit time is unknown (`statusSince`). */
+function ageOf(row: NowRow): string | undefined {
+  const since = statusSince(row);
+  return since === null ? undefined : relativeTime(since);
+}
+
 /**
  * A Now card's preview: its status line, its record, and where its agent
  * works. It has no reason, since the card waits on nobody and the status line
@@ -75,7 +81,7 @@ function nowPreview(row: NowRow, project: string | undefined): Preview {
       : [{ label: 'Branch', value: <span className="font-mono">{task.branch}</span> }]),
   ];
   return {
-    age: relativeTime(statusSince(row)),
+    age: ageOf(row),
     facts,
     id: task.id,
     lead: <StatusBadge status={task.status} />,
@@ -155,7 +161,7 @@ export function NowSection({
                   lead={<StatusBadge status={row.task.status} />}
                   id={row.task.id}
                   project={projectName(row, names)}
-                  age={relativeTime(statusSince(row))}
+                  age={ageOf(row)}
                   title={row.task.title}
                   detail={carried?.detail}
                   action={carried?.action}

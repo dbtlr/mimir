@@ -589,4 +589,49 @@ describe.each(backends)('delivery console page instants ($name)', (backend) => {
       await g.close();
     }
   });
+
+  test('a member’s start and submit time read as instants, and one that is none shows no time', async () => {
+    step(0);
+    const f = await backend.make();
+    try {
+      const { delivery, engine, task } = await seeded(f.store);
+      step(10);
+      await engine.start({ harness: 'codex', id: task.id, session: 's' });
+      step(20);
+      await engine.submit({ id: task.id });
+      const document = await f.store.export();
+      const start = document.transitions.findLast(
+        (row) => row.node_id === task.id && row.to_value === 'in_progress',
+      );
+      const submit = document.transitions.findLast(
+        (row) => row.node_id === task.id && row.to_value === 'under_review',
+      );
+      if (start === undefined || submit === undefined) {
+        throw new Error('the fixture logged no start and submit');
+      }
+      const load = async (startAt: string, submitAt: string) => {
+        const h = await backend.make();
+        try {
+          start.at = startAt;
+          submit.at = submitAt;
+          await h.store.import(documentSource({ ...document }), { dryRun: false, mode: 'fresh' });
+          const page = await new LocalEngine(h.store).console.deliveryPage({ id: delivery.id });
+          return page.now.map((row) => [row.startedAt, row.submittedAt]);
+        } finally {
+          await h.close();
+        }
+      };
+      // The offset spelling is the instant at(10) and at(20) in another zone.
+      expect(await load('2026-11-16T14:00:10.000+05:00', '2026-11-16T04:00:20.000-05:00')).toEqual([
+        [at(10), at(20)],
+      ]);
+      // A submit that is no instant shows no time; the page still loads.
+      const [row] = await load('2026-11-16T14:00:10.000+05:00', 'not a time');
+      expect(row?.[0]).toEqual(at(10));
+      expect(row?.[1]).toBeNull();
+    } finally {
+      setSystemTime();
+      await f.close();
+    }
+  });
 });
