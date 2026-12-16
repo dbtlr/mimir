@@ -150,7 +150,7 @@ describe('the Markdown budget scanner against the GFM parser', () => {
   // A line holding only `>` is blank inside its quote, so a list item or
   // footnote in the quote goes on past it (MMR-1065), and so does a fence the
   // item holds.
-  it('refuses nesting in a quoted item that goes on past a line holding only its quote marker', () => {
+  test('refuses nesting in a quoted item that goes on past a line holding only its quote marker', () => {
     const prefixes = [
       ['> - para', '>'],
       ['> - para', '> '],
@@ -164,7 +164,7 @@ describe('the Markdown budget scanner against the GFM parser', () => {
   // GFM closes an item that starts empty at its first line with content once a
   // blank line has come between, however far that line is indented, so a fence
   // the item would have held is indented code the parser never opens (MMR-1065).
-  it('refuses nesting after an item that started empty and was closed by a blank line', () => {
+  test('refuses nesting after an item that started empty and was closed by a blank line', () => {
     const prefixes = ['-', '1.', '*', '> -', '> 1.'].flatMap((empty) => {
       const inQuote = empty.startsWith('>');
       const blank = inQuote ? '>' : '';
