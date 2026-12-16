@@ -70,6 +70,20 @@ color roles, spacing, control sizes, radii, and layout widths.
 
 ## Testing
 
+The Vitest lane (`bun run test:ui`) runs under the same per-test and per-file
+budget as the Bun lane. Keep a file fast:
+
+- A page test renders its route with `renderRoute`. `renderShell` mounts the
+  whole console and is for tests of the shell itself.
+- Split a file before it passes about 40 tests or 10 s; the budget warns from
+  10 s and fails at 15 s.
+- Inside `waitFor`, wait on one narrow query, then make the full-document
+  `ByRole` queries once it passes. A named role query walks the accessibility
+  tree on every retry.
+- A test that needs no DOM goes in the Bun lane
+  ([testing.md](../../docs/contributing/testing.md) shows how it imports
+  host client code).
+
 jsdom has no layout and settles focus and closing differently from a browser,
 so wrapping, size, hit-area, and focus-after-unmount claims are proved in
 `e2e/` (Chromium, `bun run test:pwa`). CI does not run `test:pwa`.

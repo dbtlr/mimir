@@ -95,7 +95,9 @@ runs the full host suite, not only the touched files.
 
 [`test-timings.json`](../../test-timings.json) records per-file durations in milliseconds.
 Bun uses it only to start slower files first, not to select tests or enforce the
-budget. Missing files or entries and entries for removed tests do not fail a run.
+budget. Missing files or entries and entries for removed tests do not fail a run,
+but the bun lane's budget check warns about a file that ran over 2 s and is
+missing from the file or recorded there at under half its time.
 After a substantial change to test costs, refresh and commit it:
 
 ```sh
@@ -107,8 +109,8 @@ Delete `test-timings.json` before refreshing to prune those entries.
 
 CI's gate checks the timings of both default lanes, `bun run test` and
 `bun run test:ui`, with `bun run test:budget`
-(`packages/cli/scripts/test-budget.ts`). A test over 3 s fails the gate, and a
-test over 1 s or a file over 15 s is reported in the log. Bun counts
+(`packages/cli/scripts/test-budget.ts`). A test over 3 s or a file over 15 s
+fails the gate, and a test over 1 s or a file over 10 s is reported in the log. Bun counts
 `beforeEach` and `afterEach` in a test's time but `beforeAll` and `afterAll`
 only in its file's, so a slow shared setup shows as a slow file. A test file that opens a PGlite store runs `beforeAll(bootPglite)` first
 (`bootEmptyPglite` when it opens only unmigrated databases), so any cold-cache
@@ -121,13 +123,14 @@ must pass `{ fresh: true }` so it boots an unpooled instance. A file that
 forgets the boot hook fails both alone and in the default lane, because each
 file gets a fresh module registry. Vitest times a file by its tests
 and hooks, without its imports, setup files, or jsdom window, so a host file's
-time reads lower than its share of the run. A test over the limit may be exempted
-only against the task that will make it fast; remove the exemption in that
-task. An exemption goes in its lane's list, `bun` or `ui`, and names its file as
-the report does: from the repository root for the bun lane, and from
-`packages/host` for the Vitest lane. Each check reads only its own lane's list.
-An exemption that names a test the run did not include, as after a rename,
-fails the gate. To check a local run, write a report and pass it with its lane:
+time reads lower than its share of the run. A test or a file over its limit may
+be exempted only against the task that will make it fast; remove the exemption
+in that task. An exemption goes in its lane's list, `bun` or `ui`, and names its
+file as the report does: from the repository root for the bun lane, and from
+`packages/host` for the Vitest lane. A test exemption also names the test; a
+file exemption leaves the name out and covers the file's time, not its tests.
+Each check reads only its own lane's list. An exemption that names a test or a
+file the run did not include, as after a rename, fails the gate. To check a local run, write a report and pass it with its lane:
 
 ```sh
 bun run test --reporter=junit --reporter-outfile=.scratch/bun-junit.xml
@@ -176,6 +179,9 @@ Apply these rules when you add a test and when you review one.
    JavaScript decides runs on SQLite. A validator that runs before the store, such
    as the check that rejects a malformed transfer document before
    `importSqlStore` writes a record, is a pure table: test it without a store.
+   A lint rule holds this line: a test file outside `pgliteAllowlist` in
+   `vite.config.ts` cannot import PGlite or a helper that opens it, so a new
+   dialect suite joins that list with a comment naming its SQL rule.
 4. **Unit-test a step that neutralizes many inputs.** Keep two end-to-end
    representatives. `emptyWorkTree` in `packages/host/src/server/clones.ts` clears
    the work tree before git runs, so test it directly instead of driving real git

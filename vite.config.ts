@@ -111,10 +111,98 @@ const serverFnBoundary = (closeRuntime: boolean) => ({
     'Layer boundary: server functions call Engine methods through fns/engine.ts, never core or the host runtime (ADR 0034 decision 7).',
 });
 
+/**
+ * PGlite boots real Postgres in the test process, which costs seconds per file,
+ * so a test opens it only when its rule depends on SQL (docs/contributing/
+ * testing.md, Rule 3). A test file's import rule closes every route to it: the
+ * helpers that boot or open a PGlite store, the conformance table's Postgres
+ * arm, the PGlite dialect module, and the package itself. `./testing` and
+ * `./pglite` are the same modules as imported from inside `store-postgres`.
+ */
+const pgliteMessage =
+  'Test cost: a test opens PGlite only when its rule depends on SQL. Use sqliteOnly or a SQLite test store, or add the file to pgliteAllowlist in vite.config.ts (docs/contributing/testing.md, Rule 3).';
+
+const pgliteNames = [
+  'backends',
+  'bootEmptyPglite',
+  'bootPglite',
+  'createEmptyPglite',
+  'createEmptyPostgresDb',
+  'createMigratedPglite',
+  'createPgliteDialect',
+  'createPgliteTestStore',
+  'postgresInstance',
+];
+
+const noPglitePatterns = [
+  {
+    group: [
+      '**/store-postgres/testing',
+      '**/testing/conformance',
+      './testing',
+      './testing/conformance',
+    ],
+    importNames: pgliteNames,
+    message: pgliteMessage,
+  },
+  {
+    group: [
+      '**/store-postgres/pglite',
+      './pglite',
+      '@electric-sql/pglite',
+      '@electric-sql/pglite/**',
+    ],
+    message: pgliteMessage,
+  },
+];
+
+/**
+ * `@mimir/core/testing` is restricted by path, not by pattern: `coreEntryOnly`
+ * re-includes it with a negated pattern, and a negation in one pattern
+ * un-restricts the specifier for every pattern of the same rule.
+ */
+const noPglitePath = {
+  importNames: pgliteNames,
+  message: pgliteMessage,
+  name: '@mimir/core/testing',
+};
+
+/**
+ * The test files whose rules depend on SQL dialect, so they run on PGlite as
+ * well as SQLite (docs/contributing/testing.md, Rule 3). Add a file here only
+ * for a case that a constraint, codec, collation, isolation level, or SQLSTATE
+ * mapping decides.
+ */
+const pgliteAllowlist = [
+  // The Store-seam conformance suite over both backends.
+  'packages/core/src/store-conformance.test.ts',
+  // Search matching, ranking, and limits, which each database decides.
+  'packages/core/src/search/search.conformance.test.ts',
+  // Delivery instants, imported windows, change counts, and snapshot isolation.
+  'packages/core/src/store-sql/delivery-sql.conformance.test.ts',
+  // Export paging and import resume on each backend's comparison rules.
+  'packages/core/src/store-sql/transfer.test.ts',
+  // The SQL doctor's checks, staged per dialect with foreign keys suspended.
+  'packages/core/src/doctor/sql/backend.test.ts',
+  // The Postgres migrator.
+  'packages/core/src/store-postgres/migrator.test.ts',
+];
+
 /** Restrict `files` to the given import `patterns`. */
 const restrict = (files: string[], patterns: object[]): Override => ({
   files,
   rules: { 'no-restricted-imports': ['error', { patterns }] },
+});
+
+/** Restrict test `files` to the given import `patterns`, and keep them off PGlite. */
+const restrictTests = (files: string[], patterns: object[]): Override => ({
+  files,
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      { paths: [noPglitePath], patterns: [...patterns, ...noPglitePatterns] },
+    ],
+  },
 });
 
 /**
@@ -227,27 +315,26 @@ const layerOverrides: Override[] = [
   restrict(['packages/cli/src/app.ts'], [cliNoTesting, coreEntryOnly]),
   // Tests legitimately wire layers together (the store fixture from
   // `testing/store`, cross-layer assertions); the boundary constrains shipped
-  // code, not tests.
-  { files: ['**/*.test.ts'], rules: { 'no-restricted-imports': 'off' } },
+  // code, not tests. Every test still opens PGlite only from the allowlist.
+  restrictTests(['**/*.test.ts'], []),
   // The console's tests still reach UI SDK only through its primitives (ADR 0046).
-  restrict(['packages/host/**/*.test.ts'], [noUiSdk]),
-  {
-    files: ['packages/host/src/components/ui/**/*.test.ts'],
-    rules: { 'no-restricted-imports': 'off' },
-  },
+  restrictTests(['packages/host/**/*.test.ts'], [noUiSdk]),
+  restrictTests(['packages/host/**/*.test.tsx'], [coreEntryOnly, noUiSdk]),
+  restrictTests(['packages/host/src/components/ui/**/*.test.ts'], []),
   // The core/cli direction holds for tests too: core tests may not import the
   // CLI, and CLI tests still reach core only through its entries.
   restrict(['packages/core/**'], [noCliImports, noWireImports]),
+  restrictTests(['packages/core/**/*.test.ts'], [noCliImports, noWireImports]),
   restrict(['packages/contract/**'], [noCliImports, noCoreImports, noWireImports]),
-  restrict(['packages/wire/**/*.test.ts'], [coreEntryOnly, noCliImports]),
+  restrictTests(['packages/wire/**/*.test.ts'], [coreEntryOnly, noCliImports]),
   // The CLI's tests, test-support modules, and developer scripts build stores
   // (the parity cases, the sandbox board, the docs fixture); they still reach
   // core only through its entries. Shipped CLI modules may not import them
   // (cliNoTesting above).
-  restrict(
-    ['packages/cli/**/*.test.ts', 'packages/cli/src/testing/**', 'packages/cli/scripts/**'],
-    [coreEntryOnly],
-  ),
+  restrict(['packages/cli/src/testing/**', 'packages/cli/scripts/**'], [coreEntryOnly]),
+  restrictTests(['packages/cli/**/*.test.ts'], [coreEntryOnly]),
+  // The SQL-dialect suites keep core's test boundary without the PGlite rule.
+  restrict(pgliteAllowlist, [noCliImports, noWireImports]),
   // Tests legitimately force bad/loose types — to drive error paths, assert over
   // untyped HTTP responses, narrow DOM queries — so unsafe assertions are allowed
   // in test files (they own both ends; the safety bar is for shipped code).

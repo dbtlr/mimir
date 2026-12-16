@@ -21,3 +21,26 @@ A skill's home depends on who receives it:
   pinned version (ADR 0046). Refresh it with the command in
   `packages/host/AGENTS.md`; `packages/host/scripts/ui-sdk-skill.test.ts`
   fails when the copy drifts.
+
+## Testing
+
+`docs/contributing/testing.md` holds the rules; read it before you add, move,
+or review a test. The ones that cost the most when missed:
+
+- A store case runs on `sqliteOnly`. A test opens PGlite only when its rule
+  depends on SQL (Rule 3), and the lint allowlist in `vite.config.ts` names
+  every file that does.
+- Prove a rule once, at the layer that owns it, against the real boundary.
+  Each caller keeps one case for its wiring.
+- Build shared setup once (`beforeAll`, a copied image, `sharedSeededStore`)
+  instead of rebuilding it per case.
+- Pure logic is tested in the Bun lane, which can import host client code
+  (testing.md shows how). The Vitest lane is for what needs a DOM.
+- After a change that moves test costs, refresh `test-timings.json` with
+  `bun run test --update-timings`.
+- A slow test gets faster setup, never a longer timeout. `bun run test:budget`
+  fails a test over 3 s or a file over 15 s on the CI gate.
+
+A review of a change that adds or edits tests checks each one against
+`testing.md`'s "Which tests to write". To profile a slow suite, or before you
+narrow or delete a test, follow the `test-hygiene` skill.
