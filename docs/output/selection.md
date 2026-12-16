@@ -13,7 +13,9 @@ project. For a cross-project report, iterate over `mimir projects -f ids`.
   `--status active` is the default. `archived` selects archived projects
   and `all` includes both. JSON wraps rows under `projects`.
 - `next` lists ready tasks in rank order. It omits delivery members unless
-  [a delivery is selected](deliveries.md#delivery-selection-in-next).
+  [a delivery is selected](deliveries.md#delivery-selection-in-next). Under
+  `--delivery KEY-dN --within`, it lists the members that are ready counting
+  only the delivery's own waits, and their status may read `awaiting`.
 - `list` defaults to live tasks. `--status` accepts `live`, `terminal`,
   `all`, or a [status word](../schema-reference.md#closed-vocabularies).
   Terminal selections order by descending `completed_at`. To include a

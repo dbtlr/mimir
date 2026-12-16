@@ -705,14 +705,18 @@ counts. Mimir cannot read an agreement's text, so the choice to go ahead
 belongs to the caller.
 
 - **`next --delivery KEY-dN --within`** lists the delivery's members that are
-  ready counting only waits inside the delivery. A member is held only by an
-  unsettled effective prerequisite (ADR 0001: its own edges and those its
-  ancestors declare) that is a member task of the same delivery, or a
-  container with an unsettled descendant task that is one. The same-delivery
+  ready counting only waits inside the delivery. A member is listed when it
+  would read `ready` if only prerequisites that are member tasks of the same
+  delivery counted. It still needs lifecycle `todo`, hold `none`, and a rank;
+  `--within` changes only which prerequisites count. Every container
+  prerequisite, its own or inherited (ADR 0001), lies outside the delivery: a
+  member's only containing ancestors are its phase and initiative, and
+  `depend` refuses an edge between a node and its ancestor. The same-delivery
   rule still settles a member prerequisite under review or staged. Every
   other unsettled prerequisite is ignored.
 - **Each row names what it ignored** in `ignored_waits`, the prerequisite ids
-  in id order, so an outside wait is never hidden. The field appears only
+  in project-key, then numeric-sequence order (`MMR-2` before `MMR-10`), so an
+  outside wait is never hidden. The field appears only
   under `--within` (`docs/output/deliveries.md`, _Delivery selection in next_).
 - **`--within` changes one read and nothing else.** Status words, `ready`,
   `awaiting`, `blocking`, rollups, the board-wide `next`, and `start` are
