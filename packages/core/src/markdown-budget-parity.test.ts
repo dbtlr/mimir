@@ -41,6 +41,7 @@ const SHAPERS = [
   'para',
   'lazy 2. ```',
   '> para',
+  '> - para',
   '- para',
   '[^a]: note',
   '[a]: b',
@@ -102,6 +103,7 @@ const DEEP = [
   `   ${quotes(OVER)}x`,
   `  ${quotes(OVER - 1)}x`,
   `> ${quotes(OVER - 1)}x`,
+  `>   ${quotes(OVER - 2)}x`,
   `2. ${quotes(OVER - 1)}x`,
 ];
 
@@ -143,5 +145,19 @@ describe('the Markdown budget scanner against the GFM parser', () => {
       [`- ${open}`, '  ```', close],
     ]);
     expect(missed(prefixes, DEEP)).toEqual([]);
+  });
+
+  // A line holding only `>` is blank inside its quote, so a list item or
+  // footnote in the quote goes on past it (MMR-1065), and so does a fence the
+  // item holds.
+  it('refuses nesting in a quoted item that goes on past a line holding only its quote marker', () => {
+    const prefixes = [
+      ['> - para', '>'],
+      ['> - para', '> '],
+      ['> - ```', '>   code', '>', '>   ```'],
+      ['> [^a]: note', '>'],
+    ];
+    const deep = [`>   ${quotes(OVER - 2)}x`, `>     ${quotes(OVER - 2)}x`, ...DEEP];
+    expect(missed(prefixes, deep)).toEqual([]);
   });
 });

@@ -157,19 +157,17 @@ function closesFence(rest: string, fence: { length: number; marker: string }): b
 /**
  * Continue the containers a line keeps open, from the outermost: a quote by
  * its marker, a list item or footnote definition by indentation past the
- * container around it, or a blank line. Returns how many continue and the
- * cursor after their markers.
+ * container around it, or a line that is blank after the containers around it
+ * (a line holding only `>` is blank inside its quote, MMR-1065). Returns how
+ * many continue and the cursor after their markers.
  */
-function continueContainers(
-  line: string,
-  stack: Container[],
-  blank: boolean,
-): { cursor: Cursor; kept: number } {
+function continueContainers(line: string, stack: Container[]): { cursor: Cursor; kept: number } {
   let cursor: Cursor = { base: 0, column: 0, index: 0 };
   let kept = 0;
   let footnoteIndented = false;
   for (const container of stack) {
     const next = skipSpaces(line, cursor);
+    const blank = next.index >= line.length;
     if (container.kind === 'item') {
       const content = cursor.base + container.offset;
       // GFM continues a footnote nested in one that took its indent from this
@@ -311,9 +309,10 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
     const at = lineStart;
     lineNumber += 1;
     lineStart = lineEnd + 1;
-    // Only spaces and tabs make a blank line; U+00A0 and other Unicode spaces are text.
-    const blank = SPACES.test(line);
-    const { cursor: continued, kept } = continueContainers(line, stack, blank);
+    const { cursor: continued, kept } = continueContainers(line, stack);
+    // A line is blank when only spaces and tabs follow the containers it
+    // continues; U+00A0 and other Unicode spaces are text.
+    const blank = skipSpaces(line, continued).index >= line.length;
 
     // A fence or HTML block takes the line raw while every container around it continues.
     if (leaf?.kind === 'fence' || leaf?.kind === 'html') {
@@ -513,7 +512,7 @@ function* followingContent(markdown: string, from: number, stack: Container[]): 
     const newline = markdown.indexOf('\n', lineStart);
     const lineEnd = newline === -1 ? markdown.length : newline;
     const line = markdown.slice(lineStart, lineEnd);
-    const { cursor, kept } = continueContainers(line, stack, false);
+    const { cursor, kept } = continueContainers(line, stack);
     const content = line.slice(cursor.index);
     if (kept < stack.length || SPACES.test(content) || interruptsParagraph(line, cursor)) {
       return;
