@@ -7,11 +7,13 @@ import { describe, expect, it } from 'vitest';
 /*
  * The Markdown budget's scanner against the parser it guards (MMR-993,
  * MMR-1029, MMR-1034). The scanner reads block structure line by line without
- * parsing; it may count a container the parser would not open, but never
- * misses one. Every short combination of lines that change how later lines
- * are read (paragraphs, fences, HTML blocks, definitions, lazy continuation)
- * is followed by a line nested past the limit, and whatever the parser nests
- * past the limit, the scanner refuses.
+ * parsing; it may count a container the parser would not open, but must not
+ * miss one. Each pair from one fixed list of lines that change how later
+ * lines read (paragraphs, tables, fences, HTML blocks, definitions, lazy
+ * continuation), each triple from a shorter list, and each HTML kind's edges
+ * are followed by a line nested past the limit, and whatever the parser nests
+ * past the limit, the scanner must refuse. The lists are samples, not every
+ * shape Markdown allows.
  */
 
 const PARSE = { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] };

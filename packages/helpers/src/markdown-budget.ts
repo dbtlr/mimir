@@ -13,12 +13,14 @@
  * count containers: quotes, list items, and footnote definitions, whether
  * marked on one line or continued by indentation. It also tracks the leaf
  * block each line leaves open, because that decides how the next line reads:
- * fenced code and HTML blocks hide markers, and an open paragraph keeps a
+ * fenced code and HTML blocks hide markers; an open paragraph keeps a
  * later-numbered or empty list item, a lone tag, or indented text from
- * starting a block, and carries lazy continuation lines (MMR-1029, MMR-1034).
+ * starting a block, and carries lazy continuation lines; and indented code
+ * keeps the same list items from starting (MMR-1029, MMR-1034).
  * Where it approximates, it may count a container the parser would not open,
- * never the reverse for the reported shapes; a parity test against the
- * renderer's parser in the console's tests holds it to that.
+ * never the reverse for the reported shapes. A parity test in the console's
+ * tests checks that against the renderer's parser over fixed combinations of
+ * the lines that change how later lines read.
  */
 
 /** The deepest a line's blocks may nest: quotes, list items, and footnote definitions together. */
@@ -32,8 +34,11 @@ export type MarkdownExcess =
   | { kind: 'nesting'; limit: number; line: number }
   | { kind: 'definitions'; count: number; limit: number };
 
-/** An open container: a quote, or a list item or footnote definition whose content starts at `content`. */
-type Container = { kind: 'quote' } | { kind: 'item'; content: number };
+/**
+ * An open container: a quote, or a list item or footnote definition whose
+ * content starts `offset` columns past the content of the container around it.
+ */
+type Container = { kind: 'quote' } | { footnote: boolean; kind: 'item'; offset: number };
 
 /**
  * The leaf block the innermost container holds open after a line, as far as
@@ -62,6 +67,9 @@ type RawLeaf = Extract<Leaf, { kind: 'fence' | 'html' }>;
  */
 const DEFINITION = /\[((?:[^[\]\\]|\\[\s\S]){1,999})\]:/y;
 
+/** A footnote's label: a caret, then at least one character and no whitespace. */
+const FOOTNOTE_LABEL = /^\^[^ \t\n]+$/;
+
 const ORDERED_MARKER = /(\d{1,9})[.)]/y;
 
 const FENCE_OPEN = /(`{3,}|~{3,})/y;
@@ -87,12 +95,12 @@ const BLOCK_TAG_HTML =
   /^<\/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:[ \t>]|\/>|$)/i;
 
 /**
- * Kind 7: one complete open or closing tag, other than the raw-text names, and
- * nothing else on the line. It ends at a blank line and cannot interrupt a
- * paragraph.
+ * Kind 7: one complete open or closing tag and nothing else on the line. An
+ * open tag with a raw-text name is kind 1 instead; a closing one is kind 7.
+ * It ends at a blank line and cannot interrupt a paragraph.
  */
 const LONE_TAG_HTML =
-  /^(?:<(?!(?:pre|script|style|textarea)\b)[A-Za-z][A-Za-z0-9-]*(?:[ \t]+[A-Za-z_:][A-Za-z0-9_.:-]*(?:[ \t]*=[ \t]*(?:[^ \t"'=<>`]+|'[^']*'|"[^"]*"))?)*[ \t]*\/?>|<\/(?!(?:pre|script|style|textarea)\b)[A-Za-z][A-Za-z0-9-]*[ \t]*>)[ \t]*$/i;
+  /^(?:<(?!(?:pre|script|style|textarea)(?:[ \t/>]|$))[A-Za-z][A-Za-z0-9-]*(?:[ \t]+[A-Za-z_:][A-Za-z0-9_.:-]*(?:[ \t]*=[ \t]*(?:[^ \t"'=<>`]+|'[^']*'|"[^"]*"))?)*[ \t]*\/?>|<\/[A-Za-z][A-Za-z0-9-]*[ \t]*>)[ \t]*$/i;
 
 /** Where a scan of one line stands: the index, its column, and the column the containers have consumed. */
 type Cursor = { index: number; column: number; base: number };
@@ -147,8 +155,9 @@ function closesFence(rest: string, fence: { length: number; marker: string }): b
 
 /**
  * Continue the containers a line keeps open, from the outermost: a quote by
- * its marker, a list item or footnote definition by indentation or a blank
- * line. Returns how many continue and the cursor after their markers.
+ * its marker, a list item or footnote definition by indentation past the
+ * container around it, or a blank line. Returns how many continue and the
+ * cursor after their markers.
  */
 function continueContainers(
   line: string,
@@ -157,14 +166,21 @@ function continueContainers(
 ): { cursor: Cursor; kept: number } {
   let cursor: Cursor = { base: 0, column: 0, index: 0 };
   let kept = 0;
+  let footnoteIndented = false;
   for (const container of stack) {
     const next = skipSpaces(line, cursor);
     if (container.kind === 'item') {
-      if (!blank && next.column < container.content) {
+      const content = cursor.base + container.offset;
+      // GFM continues a footnote nested in one that took its indent from this
+      // line with no further indent, reading the outer indent as its own.
+      const sharesIndent = container.footnote && footnoteIndented && next.column === cursor.base;
+      if (!blank && next.column < content && !sharesIndent) {
         break;
       }
-      cursor.base = container.content;
+      footnoteIndented = container.footnote && !blank;
+      cursor.base = sharesIndent ? cursor.base : content;
     } else {
+      footnoteIndented = false;
       if (next.column - cursor.base > 3 || line[next.index] !== '>') {
         break;
       }
@@ -224,20 +240,32 @@ function tableHeadCells(text: string): number | undefined {
   return cells;
 }
 
-const DELIMITER_ROW = /^\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
+const DELIMITER_CELL = /^[ \t]*:?-+:?[ \t]*$/;
 
-/** The cells of a GFM table delimiter row, which needs a pipe or a colon, or `undefined` when the line is not one. */
+/**
+ * The cells of a GFM table delimiter row, which needs a pipe or a colon, or
+ * `undefined` when the line is not one. Each cell is checked on its own, so
+ * the time stays linear in the line's length.
+ */
 function delimiterRowCells(text: string): number | undefined {
-  if (!DELIMITER_ROW.test(text) || !/[|:]/.test(text)) {
+  if (!text.includes('|') && !text.includes(':')) {
     return undefined;
   }
-  return text.match(/-+/g)?.length;
+  const cells = text.split('|');
+  // An outer pipe opens or closes the row rather than dividing two cells.
+  if (cells.length > 1 && cells[0]?.trim() === '') {
+    cells.shift();
+  }
+  if (cells.length > 1 && cells.at(-1)?.trim() === '') {
+    cells.pop();
+  }
+  return cells.every((cell) => DELIMITER_CELL.test(cell)) ? cells.length : undefined;
 }
 
 /**
  * The HTML block a line's content starts, or `undefined`. A lone tag (kind 7)
- * starts none where a paragraph or indented code would keep it. A kind that
- * ends on its own start line leaves no block open, reported as `null`.
+ * starts none where an open paragraph would take the line instead. A kind
+ * that ends on its own start line leaves no block open, reported as `null`.
  */
 function htmlBlockStart(
   rest: string,
@@ -330,14 +358,15 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
           index: next.index + marker.length,
         });
         const empty = after.index >= line.length;
-        // An empty item, or a numbered one not starting at 1, cannot interrupt a paragraph.
-        if (interrupting && stack.length === kept && (empty || (marker.start ?? 1) !== 1)) {
+        // An empty item, or a numbered one not starting at 1, cannot interrupt a
+        // paragraph, even behind a container this line opens first.
+        if (interrupting && (empty || (marker.start ?? 1) !== 1)) {
           paragraphText = true;
           break;
         }
         const gap = after.column - (next.column + marker.length);
         const content = empty || gap > 4 ? next.column + marker.length + 1 : after.column;
-        stack.push({ content, kind: 'item' });
+        stack.push({ footnote: false, kind: 'item', offset: content - cursor.base });
         if (!empty && gap > 4) {
           codeInItem = true;
           break;
@@ -346,16 +375,19 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
         continue;
       }
       DEFINITION.lastIndex = at + next.index;
-      const definition = DEFINITION.exec(markdown);
-      if (definition?.[1]?.startsWith('^') === true && !definition[0].includes('\n')) {
+      // A footnote label is not empty and holds no whitespace; GFM reads any
+      // other `[^…]:` as a link definition.
+      const [footnote, label] = DEFINITION.exec(markdown) ?? [];
+      if (footnote !== undefined && label !== undefined && FOOTNOTE_LABEL.test(label)) {
         definitions += 1;
-        // A footnote definition holds blocks; its continuation lines are indented four.
-        stack.push({ content: next.column + 4, kind: 'item' });
+        // A footnote definition holds blocks; its continuation lines are indented
+        // four past the container around it, however far its marker was indented.
+        stack.push({ footnote: true, kind: 'item', offset: 4 });
         // GFM consumes all separator whitespace after the opening colon.
         const after = skipSpaces(line, {
           base: 0,
-          column: next.column + definition[0].length,
-          index: next.index + definition[0].length,
+          column: next.column + footnote.length,
+          index: next.index + footnote.length,
         });
         cursor = { ...after, base: after.column };
         continue;
@@ -386,14 +418,16 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
       if (SETEXT_UNDERLINE.test(rest)) {
         continue;
       }
-      if (leafBefore?.kind === 'paragraph' && delimiterRowCells(rest) === leafBefore.cells) {
+      const header = leafBefore?.kind === 'paragraph' ? leafBefore.cells : undefined;
+      if (header !== undefined && delimiterRowCells(rest) === header) {
         leaf = { kind: 'table' };
         continue;
       }
     }
     if (paragraphText || (indented && continuable)) {
       stack.push(...dropped);
-      leaf = { cells: tableHeadCells(rest), kind: 'paragraph' };
+      // An indented line continues the paragraph but cannot head a table.
+      leaf = { cells: indented ? undefined : tableHeadCells(rest), kind: 'paragraph' };
       continue;
     }
     if (indented) {
@@ -418,7 +452,7 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
       leaf = { kind: 'fence', length: opened.length, marker: opened[0] ?? '`' };
       continue;
     }
-    const html = htmlBlockStart(rest, continuable || (interrupting && opensNone));
+    const html = htmlBlockStart(rest, continuable);
     if (html !== undefined) {
       leaf = html ?? undefined;
       continue;

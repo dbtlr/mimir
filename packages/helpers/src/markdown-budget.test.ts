@@ -193,6 +193,50 @@ describe('markdownExcess after paragraphs, tables, and HTML blocks', () => {
   });
 });
 
+/** Shapes the PR #730 review found reading differently from the parser. */
+describe('markdownExcess where a container, table, tag, or footnote reads as the parser reads it', () => {
+  const inner = `${'> '.repeat(MARKDOWN_NESTING_LIMIT)}deep`;
+
+  test('a numbered item behind a container the line opens cannot interrupt a paragraph either', () => {
+    expect(markdownExcess(`para\n> 2. \`\`\`\n>    ${inner}`)).toEqual(nestingOn(3));
+    expect(markdownExcess(`text\n> -\nmore\n${deepItem}`)).toEqual(nestingOn(4));
+  });
+
+  test('only a line with cells heads a table, and not one indented as paragraph text', () => {
+    expect(markdownExcess(`|\nsome text\n<span>\n${deep}`)).toEqual(nestingOn(4));
+    expect(markdownExcess(`text\n    a|b\n-|-\n<span>\n${deep}`)).toEqual(nestingOn(5));
+  });
+
+  test('a closing tag with a raw-text name, or a lone tag after indented code, opens an HTML block', () => {
+    expect(markdownExcess(`</pre>\n<?\n\n${deep}`)).toEqual(nestingOn(4));
+    expect(markdownExcess(`    code\n<span>\n\`\`\`\n\n${deep}`)).toEqual(nestingOn(5));
+  });
+
+  test("a list item's indent counts from its quote's content on each line", () => {
+    expect(markdownExcess(`>- <div>\n  ${deep}`)).toEqual(nestingOn(2));
+    expect(markdownExcess(`> - <div>\n >  ${deep}`)).toEqual(nestingOn(2));
+  });
+
+  test('a footnote label that is empty or holds a space makes a link definition', () => {
+    expect(markdownExcess(`[^a b]:\n<span>\n${deep}`)).toEqual(nestingOn(3));
+    expect(markdownExcess(`[^]:[^]:\n<l>\n${deep}`)).toEqual(nestingOn(3));
+  });
+
+  test('a footnote indented one to three spaces continues four past its container, not its marker', () => {
+    expect(markdownExcess(`  [^b]:\n    ${inner}`)).toEqual(nestingOn(2));
+    expect(markdownExcess(`- a\n\n   [^b]: a\n      ${inner}`)).toEqual(nestingOn(4));
+  });
+
+  test('a footnote nested in a footnote continues on its outer indent alone', () => {
+    expect(markdownExcess(`[^a]:[^a]:\n    <!A\n     ${deep}`)).toEqual(nestingOn(3));
+  });
+
+  test('a long line after a paragraph is checked for a delimiter row in linear time', () => {
+    // A backtracking check took tens of seconds on this line (PR #730 review).
+    expect(markdownExcess(`a|b\n-|-${' '.repeat(200_000)}x`)).toBeUndefined();
+  });
+});
+
 describe('describeMarkdownExcess', () => {
   test('names what to change and where', () => {
     expect(describeMarkdownExcess({ kind: 'nesting', limit: 32, line: 3 })).toBe(
