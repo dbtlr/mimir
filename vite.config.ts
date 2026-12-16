@@ -187,6 +187,8 @@ const pgliteAllowlist = [
   'packages/core/src/store-sql/transfer.test.ts',
   // The SQL doctor's checks, staged per dialect with foreign keys suspended.
   'packages/core/src/doctor/sql/backend.test.ts',
+  // An exhausted id counter, which Postgres refuses with SQLSTATE 22003 where SQLite stores it.
+  'packages/core/src/store-sql/id-counter-exhausted.conformance.test.ts',
   // The Postgres migrator.
   'packages/core/src/store-postgres/migrator.test.ts',
 ];

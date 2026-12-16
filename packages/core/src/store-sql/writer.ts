@@ -8,6 +8,7 @@ import { now } from '../time';
 import { insertChecklistItem, loadChecklist, settleChecklistItem } from './checklist';
 import { appendMemberEvent } from './delivery-history';
 import type { StoreDialect } from './dialect';
+import { nextSeq } from './next-seq';
 import { storedProse } from './prose';
 import type { DB, NodeUpdate, ProjectUpdate } from './schema';
 import { loadWorkingSet, toNode, toProject } from './working-set';
@@ -150,17 +151,21 @@ export function createSqlWriter(tx: Transaction<DB>, dialect: StoreDialect): Sto
     },
     async insertNode(row: NewNodeRecord): Promise<Node> {
       // The counter bump IS the allocation (ADR 0006), inside this transaction:
-      // two concurrent creates serialize on the project row rather than racing.
-      const allocated = await tx
-        .updateTable('project')
-        .set((eb) => ({ last_seq: eb('last_seq', '+', 1) }))
+      // read, refuse past int32, then write the next value.
+      const project = await tx
+        .selectFrom('project')
+        .select('last_seq')
         .where('key', '=', row.project_id)
-        .returning('last_seq')
         .executeTakeFirst();
-      if (allocated === undefined) {
+      if (project === undefined) {
         throw invariant('the project vanished mid-transaction');
       }
-      const seq = allocated.last_seq;
+      const seq = nextSeq(project.last_seq, row.project_id, 'node');
+      await tx
+        .updateTable('project')
+        .set({ last_seq: seq })
+        .where('key', '=', row.project_id)
+        .execute();
       const id = renderId({ key: row.project_id, seq });
       const values = newNodeRow(row, id, seq, now(), dialect);
       await tx.insertInto('node').values(values).execute();
