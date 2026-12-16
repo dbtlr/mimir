@@ -15,6 +15,7 @@ import { appendDeliveryHistory } from './delivery-history';
 import { journalSizeOf, readMemberTransitions } from './delivery-member-transitions';
 import { readSinceSources } from './delivery-since';
 import type { StoreDialect } from './dialect';
+import { MAX_SEQ, nextSeq } from './next-seq';
 import type { DB, DeliveryRow, Executor } from './schema';
 import { createSqlWriter } from './writer';
 
@@ -107,9 +108,6 @@ async function storedOf(
   return rows.map((row) => toStored(row, histories.get(row.id) ?? [], members.get(row.id) ?? []));
 }
 
-/** The largest seq both stores can hold: the columns and the transfer schema are int32. */
-const MAX_DELIVERY_SEQ = 2_147_483_647;
-
 /** A delivery's entries in number order. */
 async function loadFindings(ex: Executor, id: string): Promise<DeliveryFindingRecord[]> {
   return ex
@@ -142,7 +140,7 @@ export function createSqlDeliveryStore(db: Kysely<DB>, dialect: StoreDialect): D
           .where('delivery_id', '=', id)
           .executeTakeFirst();
         const number = (highest?.highest ?? 0) + 1;
-        if (number > MAX_DELIVERY_SEQ) {
+        if (number > MAX_SEQ) {
           throw validation(`${id} has used every entry number it can hold`);
         }
         await tx
@@ -155,10 +153,7 @@ export function createSqlDeliveryStore(db: Kysely<DB>, dialect: StoreDialect): D
     create(input) {
       return dialect.write(db, async (tx) => {
         const last = (await lockActiveBoard(tx, input.key)).last_delivery_seq;
-        if (last >= MAX_DELIVERY_SEQ) {
-          throw validation(`project ${input.key} has used every delivery id it can hold`);
-        }
-        const seq = last + 1;
+        const seq = nextSeq(last, input.key, 'delivery');
         await tx
           .updateTable('project')
           .set({ last_delivery_seq: seq })

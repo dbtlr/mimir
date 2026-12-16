@@ -16,6 +16,7 @@ import { now } from '../time';
 import { lockActiveBoard } from './archive-lock';
 import { inLists, insertBatched } from './batch';
 import type { StoreDialect } from './dialect';
+import { nextSeq } from './next-seq';
 import { storedProse } from './prose';
 import type { DB, Executor, SeedRow } from './schema';
 import { createSqlWriter } from './writer';
@@ -196,14 +197,13 @@ export function createSqlSeedStore(db: Kysely<DB>, dialect: StoreDialect): SeedS
 
     async create(input) {
       return dialect.write(db, async (tx) => {
-        await lockActiveBoard(tx, input.key);
-        const allocated = await tx
+        const last = (await lockActiveBoard(tx, input.key)).last_seed_seq;
+        const seq = nextSeq(last, input.key, 'seed');
+        await tx
           .updateTable('project')
-          .set((eb) => ({ last_seed_seq: eb('last_seed_seq', '+', 1) }))
+          .set({ last_seed_seq: seq })
           .where('key', '=', input.key)
-          .returning('last_seed_seq')
-          .executeTakeFirstOrThrow();
-        const seq = allocated.last_seed_seq;
+          .execute();
         const timestamp = now();
         const description = storedProse(input.description);
         await tx

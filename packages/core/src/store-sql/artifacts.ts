@@ -10,6 +10,7 @@ import { renderArtifactRef } from '../ids';
 import { now } from '../time';
 import { inLists, insertBatched, pairKey } from './batch';
 import type { StoreDialect } from './dialect';
+import { nextSeq } from './next-seq';
 import type { ArtifactRow, DB, Executor } from './schema';
 
 /**
@@ -369,19 +370,23 @@ export function createSqlArtifactStore(db: Kysely<DB>, dialect: StoreDialect): A
 
     async create(input) {
       return dialect.write(db, async (tx) => {
-        // The counter bump IS the allocation (ADR 0006): one atomic UPDATE …
-        // RETURNING inside the write transaction, so two concurrent creates
-        // cannot be handed the same sequence.
-        const allocated = await tx
-          .updateTable('project')
-          .set((eb) => ({ last_artifact_seq: eb('last_artifact_seq', '+', 1) }))
+        // The counter bump IS the allocation (ADR 0006): read, refuse past
+        // int32, and write the next value inside the write transaction, so two
+        // concurrent creates cannot be handed the same sequence.
+        const project = await tx
+          .selectFrom('project')
+          .select('last_artifact_seq')
           .where('key', '=', input.key)
-          .returning('last_artifact_seq')
           .executeTakeFirst();
-        if (allocated === undefined) {
+        if (project === undefined) {
           throw projectNotFound(input.key);
         }
-        const seq = allocated.last_artifact_seq;
+        const seq = nextSeq(project.last_artifact_seq, input.key, 'artifact');
+        await tx
+          .updateTable('project')
+          .set({ last_artifact_seq: seq })
+          .where('key', '=', input.key)
+          .execute();
         const id = stemOf(input.key, seq);
         const timestamp = now();
         const content = stripTrailingNewline(input.content);
