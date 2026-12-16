@@ -5,7 +5,6 @@ import {
   HANDLE_FIELD_ARGS,
   UNIFORM_VERBS,
   intentViews,
-  parseEngineInput,
   storedTags,
   WRITE_ECHO_FACETS,
 } from '@mimir/contract';
@@ -20,6 +19,7 @@ import type {
 
 import { createNode } from './create';
 import { deriveSet } from './derive';
+import { parseStoredInput } from './engine-input';
 import { notFound, validation } from './errors';
 import { isSeedRef, parseIdentity } from './ids';
 import { buildNodeView, getArtifact, nodeViewById, projectViewOf } from './intent';
@@ -89,7 +89,7 @@ function refuseProjectKey(id: string, instead: string) {
 
 export async function createEngine(store: Store, input: EngineInput<'create'>) {
   refuseDecisionOrBriefInput(input);
-  const raw = parseEngineInput(engineSchemas.create.input, input);
+  const raw = parseStoredInput(engineSchemas.create.input, input);
   const parsed = raw.tags === undefined ? raw : { ...raw, tags: storedTags(raw.tags) };
   if (parsed.type === 'task') {
     requireSeedUpstream(parsed.upstream);
@@ -105,7 +105,7 @@ export async function createEngine(store: Store, input: EngineInput<'create'>) {
 
 export async function updateEngine(store: Store, input: EngineInput<'update'>) {
   refuseDecisionOrBriefInput(input);
-  const { id, ...fields } = parseEngineInput(engineSchemas.update.input, input);
+  const { id, ...fields } = parseStoredInput(engineSchemas.update.input, input);
   refuseProjectKey(id, 'updateProject');
   requireSeedUpstream(fields.upstream);
   if (fields.title !== undefined) {
@@ -117,13 +117,13 @@ export async function updateEngine(store: Store, input: EngineInput<'update'>) {
 
 export async function updateProjectEngine(store: Store, input: EngineInput<'updateProject'>) {
   refuseDecisionOrBriefInput(input);
-  const { id, ...fields } = parseEngineInput(engineSchemas.updateProject.input, input);
+  const { id, ...fields } = parseStoredInput(engineSchemas.updateProject.input, input);
   return projectEcho(store, await updateProject(store, id, fields));
 }
 
 export async function annotateEngine(store: Store, input: EngineInput<'annotate'>) {
   refuseDecisionOrBriefInput(input);
-  const { id, content } = parseEngineInput(engineSchemas.annotate.input, input);
+  const { id, content } = parseStoredInput(engineSchemas.annotate.input, input);
   requireText(content, 'annotate content');
   await annotate(store, id, content);
   return nodeEcho(store, id);
@@ -140,7 +140,7 @@ export async function attachEngine(
     summary,
     tags,
     title,
-  } = parseEngineInput(engineSchemas.attach.input, input);
+  } = parseStoredInput(engineSchemas.attach.input, input);
   if (links.length === 0 && project === undefined) {
     throw validation('attach needs a link or a project');
   }
@@ -162,7 +162,7 @@ export async function updateArtifactEngine(
   store: Store,
   input: EngineInput<'updateArtifact'>,
 ): Promise<EngineOutput<'updateArtifact'>> {
-  const { id, ...fields } = parseEngineInput(engineSchemas.updateArtifact.input, input);
+  const { id, ...fields } = parseStoredInput(engineSchemas.updateArtifact.input, input);
   const identity = parseIdentity(id);
   if (identity?.kind !== 'artifact') {
     throw notFound(`${id} doesn't exist`);
@@ -175,28 +175,28 @@ export async function updateArtifactEngine(
 
 export async function dependEngine(store: Store, input: EngineInput<'depend'>) {
   refuseDecisionOrBriefInput(input);
-  const { id, on } = parseEngineInput(engineSchemas.depend.input, input);
+  const { id, on } = parseStoredInput(engineSchemas.depend.input, input);
   await depend(store, id, on);
   return nodeEcho(store, id);
 }
 
 export async function undependEngine(store: Store, input: EngineInput<'undepend'>) {
   refuseDecisionOrBriefInput(input);
-  const { id, on } = parseEngineInput(engineSchemas.undepend.input, input);
+  const { id, on } = parseStoredInput(engineSchemas.undepend.input, input);
   await undepend(store, id, on);
   return nodeEcho(store, id);
 }
 
 export async function moveEngine(store: Store, input: EngineInput<'move'>) {
   refuseDecisionOrBriefInput(input);
-  const { id, to } = parseEngineInput(engineSchemas.move.input, input);
+  const { id, to } = parseStoredInput(engineSchemas.move.input, input);
   await moveNode(store, id, to);
   return nodeEcho(store, id);
 }
 
 export async function reorderEngine(store: Store, input: EngineInput<'reorder'>) {
   refuseDecisionOrBriefInput(input);
-  const parsed = parseEngineInput(engineSchemas.reorder.input, input);
+  const parsed = parseStoredInput(engineSchemas.reorder.input, input);
   const ref = 'ref' in parsed ? parsed.ref : null;
   await reorder(store, parsed.id, parsed.position, ref);
   return nodeEcho(store, parsed.id);
@@ -204,7 +204,7 @@ export async function reorderEngine(store: Store, input: EngineInput<'reorder'>)
 
 export async function groomEngine(store: Store, input: EngineInput<'groom'>) {
   refuseDecisionOrBriefInput(input);
-  const { ids, state, note } = parseEngineInput(engineSchemas.groom.input, input);
+  const { ids, state, note } = parseStoredInput(engineSchemas.groom.input, input);
   const nodes = await groomTasks(store, ids, state, note);
   // One snapshot and one derivation serve every echoed node.
   const set = deriveSet(await store.loadWorkingSet());
@@ -227,7 +227,7 @@ async function tagTargets(store: Store, ids: string[]) {
 
 export async function tagEngine(store: Store, input: EngineInput<'tag'>) {
   refuseDecisionOrBriefInput(input);
-  const { ids, tags: given } = parseEngineInput(engineSchemas.tag.input, input);
+  const { ids, tags: given } = parseStoredInput(engineSchemas.tag.input, input);
   const tags = storedTags(given);
   await tagEntities(store, await tagTargets(store, ids), tags);
   return { ids, tags };
@@ -235,7 +235,7 @@ export async function tagEngine(store: Store, input: EngineInput<'tag'>) {
 
 export async function untagEngine(store: Store, input: EngineInput<'untag'>) {
   refuseDecisionOrBriefInput(input);
-  const { ids, tags } = parseEngineInput(engineSchemas.untag.input, input);
+  const { ids, tags } = parseStoredInput(engineSchemas.untag.input, input, ['tags']);
   const removed = await untagEntities(store, await tagTargets(store, ids), tags);
   return { ids, removed, tags };
 }
@@ -261,7 +261,7 @@ function handleArgs(args: UniformArgs, declared: readonly DataFieldKey[]): Handl
 async function uniformEngine(store: Store, verb: UniformVerb, input: unknown) {
   const spec = OPS[verb];
   refuseDecisionOrBriefInput(input);
-  const args: UniformArgs = parseEngineInput(engineSchemas[verb].input, input);
+  const args: UniformArgs = parseStoredInput(engineSchemas[verb].input, input);
   if (parseIdentity(args.id)?.kind === 'delivery') {
     throw validation(`${args.id} is a delivery — use get or update`);
   }

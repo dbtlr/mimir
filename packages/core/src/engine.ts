@@ -27,6 +27,7 @@ import {
   updateDelivery,
   transitionDelivery,
 } from './deliveries';
+import { parseStoredInput } from './engine-input';
 import {
   annotateEngine,
   attachEngine,
@@ -114,22 +115,22 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async decisions(input: EngineInput<'decisions'>) {
     return (
-      await decisions(this.store, parseEngineInput(engineSchemas.decisions.input, input))
+      await decisions(this.store, parseStoredInput(engineSchemas.decisions.input, input))
     ).map(decodeDecision);
   }
   async decide(input: EngineInput<'decide'>) {
     return decodeDecision(
-      await decide(this.store, parseEngineInput(engineSchemas.decide.input, input)),
+      await decide(this.store, parseStoredInput(engineSchemas.decide.input, input)),
     );
   }
   async getDecision(input: EngineInput<'getDecision'>) {
     return decodeDecision(
-      await getDecision(this.store, parseEngineInput(engineSchemas.getDecision.input, input).id),
+      await getDecision(this.store, parseStoredInput(engineSchemas.getDecision.input, input).id),
     );
   }
   async decisionUpdate(input: EngineInput<'decisionUpdate'>) {
     return decodeDecision(
-      await updateDecision(this.store, parseEngineInput(engineSchemas.decisionUpdate.input, input)),
+      await updateDecision(this.store, parseStoredInput(engineSchemas.decisionUpdate.input, input)),
     );
   }
   async confirm(input: EngineInput<'confirm'>) {
@@ -137,7 +138,7 @@ export class LocalEngine extends UniformEngineBase implements Engine {
       await answerDecision(
         this.store,
         'confirm',
-        parseEngineInput(engineSchemas.confirm.input, input),
+        parseStoredInput(engineSchemas.confirm.input, input),
       ),
     );
   }
@@ -146,20 +147,20 @@ export class LocalEngine extends UniformEngineBase implements Engine {
       await answerDecision(
         this.store,
         'overturn',
-        parseEngineInput(engineSchemas.overturn.input, input),
+        parseStoredInput(engineSchemas.overturn.input, input),
       ),
     );
   }
 
   async getBrief(input: EngineInput<'getBrief'>) {
     return decodeBrief(
-      await getBrief(this.store, parseEngineInput(engineSchemas.getBrief.input, input).id),
+      await getBrief(this.store, parseStoredInput(engineSchemas.getBrief.input, input).id),
     );
   }
   async latestBrief(input: EngineInput<'latestBrief'>) {
     const brief = await latestBrief(
       this.store,
-      parseEngineInput(engineSchemas.latestBrief.input, input).project,
+      parseStoredInput(engineSchemas.latestBrief.input, input).project,
     );
     return brief === null ? null : decodeBrief(brief);
   }
@@ -167,10 +168,12 @@ export class LocalEngine extends UniformEngineBase implements Engine {
     return decodeBrief(
       await markBriefRead(
         this.store,
-        parseEngineInput(engineSchemas.markBriefRead.input, input).id,
+        parseStoredInput(engineSchemas.markBriefRead.input, input).id,
       ),
     );
   }
+  // Unscanned up front: a NUL in the model or the brief joins the combined failure list in
+  // `saveBrief`, so the contract's refusal order (unknown project first) holds.
   async saveBrief(input: EngineInput<'saveBrief'>) {
     return decodeBrief(
       await saveBrief(this.store, parseEngineInput(engineSchemas.saveBrief.input, input)),
@@ -178,120 +181,120 @@ export class LocalEngine extends UniformEngineBase implements Engine {
   }
 
   async itemAdd(input: EngineInput<'itemAdd'>) {
-    const { task, content } = parseEngineInput(engineSchemas.itemAdd.input, input);
+    const { task, content } = parseStoredInput(engineSchemas.itemAdd.input, input);
     return addItem(this.store, task, content);
   }
   async itemCheck(input: EngineInput<'itemCheck'>) {
-    const { task, number } = parseEngineInput(engineSchemas.itemCheck.input, input);
+    const { task, number } = parseStoredInput(engineSchemas.itemCheck.input, input);
     return checkItem(this.store, task, number);
   }
   async itemDrop(input: EngineInput<'itemDrop'>) {
-    const { task, number, reason } = parseEngineInput(engineSchemas.itemDrop.input, input);
+    const { task, number, reason } = parseStoredInput(engineSchemas.itemDrop.input, input);
     return dropItem(this.store, task, number, reason);
   }
 
   async deliveryStart(input: EngineInput<'deliveryStart'>) {
     refuseDecisionOrBriefInput(input);
-    const args = parseEngineInput(engineSchemas.deliveryStart.input, input);
+    const args = parseStoredInput(engineSchemas.deliveryStart.input, input);
     return decodeDelivery(await transitionDelivery(this.store, 'start', args));
   }
 
   async deliveryBlock(input: EngineInput<'deliveryBlock'>) {
     refuseDecisionOrBriefInput(input);
-    const args = parseEngineInput(engineSchemas.deliveryBlock.input, input);
+    const args = parseStoredInput(engineSchemas.deliveryBlock.input, input);
     return decodeDelivery(await transitionDelivery(this.store, 'block', args));
   }
 
   async deliveryUnblock(input: EngineInput<'deliveryUnblock'>) {
     refuseDecisionOrBriefInput(input);
-    const args = parseEngineInput(engineSchemas.deliveryUnblock.input, input);
+    const args = parseStoredInput(engineSchemas.deliveryUnblock.input, input);
     return decodeDelivery(await transitionDelivery(this.store, 'unblock', args));
   }
 
   async deliveryPark(input: EngineInput<'deliveryPark'>) {
     refuseDecisionOrBriefInput(input);
-    const args = parseEngineInput(engineSchemas.deliveryPark.input, input);
+    const args = parseStoredInput(engineSchemas.deliveryPark.input, input);
     return decodeDelivery(await transitionDelivery(this.store, 'park', args));
   }
 
   async deliveryUnpark(input: EngineInput<'deliveryUnpark'>) {
     refuseDecisionOrBriefInput(input);
-    const args = parseEngineInput(engineSchemas.deliveryUnpark.input, input);
+    const args = parseStoredInput(engineSchemas.deliveryUnpark.input, input);
     return decodeDelivery(await transitionDelivery(this.store, 'unpark', args));
   }
 
   async deliverySubmit(input: EngineInput<'deliverySubmit'>) {
     refuseDecisionOrBriefInput(input);
-    const args = parseEngineInput(engineSchemas.deliverySubmit.input, input);
+    const args = parseStoredInput(engineSchemas.deliverySubmit.input, input);
     return decodeDelivery(await transitionDelivery(this.store, 'submit', args));
   }
 
   async deliveryReturn(input: EngineInput<'deliveryReturn'>) {
     refuseDecisionOrBriefInput(input);
-    const args = parseEngineInput(engineSchemas.deliveryReturn.input, input);
+    const args = parseStoredInput(engineSchemas.deliveryReturn.input, input);
     return decodeDelivery(await transitionDelivery(this.store, 'return', args));
   }
 
   async deliveryLand(input: EngineInput<'deliveryLand'>) {
     refuseDecisionOrBriefInput(input);
-    const args = parseEngineInput(engineSchemas.deliveryLand.input, input);
+    const args = parseStoredInput(engineSchemas.deliveryLand.input, input);
     return decodeDelivery(await transitionDelivery(this.store, 'land', args));
   }
 
   async deliveryAbandon(input: EngineInput<'deliveryAbandon'>) {
     refuseDecisionOrBriefInput(input);
-    const args = parseEngineInput(engineSchemas.deliveryAbandon.input, input);
+    const args = parseStoredInput(engineSchemas.deliveryAbandon.input, input);
     return decodeDelivery(await transitionDelivery(this.store, 'abandon', args));
   }
 
   async deliveryLimitation(input: EngineInput<'deliveryLimitation'>) {
     refuseDecisionOrBriefInput(input);
-    const args = parseEngineInput(engineSchemas.deliveryLimitation.input, input);
+    const args = parseStoredInput(engineSchemas.deliveryLimitation.input, input);
     return decodeDelivery(await addLimitation(this.store, args));
   }
 
   async deliveryDecline(input: EngineInput<'deliveryDecline'>) {
     refuseDecisionOrBriefInput(input);
-    const args = parseEngineInput(engineSchemas.deliveryDecline.input, input);
+    const args = parseStoredInput(engineSchemas.deliveryDecline.input, input);
     return decodeDelivery(await declineFinding(this.store, args));
   }
 
   async deliveryCreate(input: EngineInput<'deliveryCreate'>) {
     refuseDecisionOrBriefInput(input);
     return decodeDelivery(
-      await createDelivery(this.store, parseEngineInput(engineSchemas.deliveryCreate.input, input)),
+      await createDelivery(this.store, parseStoredInput(engineSchemas.deliveryCreate.input, input)),
     );
   }
 
   async deliveryUpdate(input: EngineInput<'deliveryUpdate'>) {
     refuseDecisionOrBriefInput(input);
     return decodeDelivery(
-      await updateDelivery(this.store, parseEngineInput(engineSchemas.deliveryUpdate.input, input)),
+      await updateDelivery(this.store, parseStoredInput(engineSchemas.deliveryUpdate.input, input)),
     );
   }
 
   async getDelivery(input: EngineInput<'getDelivery'>) {
     refuseDecisionOrBriefInput(input);
-    const { id } = parseEngineInput(engineSchemas.getDelivery.input, input);
+    const { id } = parseStoredInput(engineSchemas.getDelivery.input, input);
     return decodeDelivery(await getDelivery(this.store, id));
   }
 
   async deliverySince(input: EngineInput<'deliverySince'>) {
     refuseDecisionOrBriefInput(input);
     return decodeDeliverySince(
-      await sinceDelivery(this.store, parseEngineInput(engineSchemas.deliverySince.input, input)),
+      await sinceDelivery(this.store, parseStoredInput(engineSchemas.deliverySince.input, input)),
     );
   }
 
   async deliveries(input: EngineInput<'deliveries'>) {
     refuseDecisionOrBriefInput(input);
-    const { project } = parseEngineInput(engineSchemas.deliveries.input, input);
+    const { project } = parseStoredInput(engineSchemas.deliveries.input, input);
     return (await listDeliveries(this.store, project)).map(decodeDelivery);
   }
 
   async artifacts(input: EngineInput<'artifacts'>) {
     refuseDecisionOrBriefInput(input);
-    const { project, ...opts } = parseEngineInput(engineSchemas.artifacts.input, input);
+    const { project, ...opts } = parseStoredInput(engineSchemas.artifacts.input, input);
     return intentViews.artifactSet.parse(
       await listArtifacts(this.store, { ...opts, scope: project }),
     );
@@ -299,13 +302,13 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async getArtifact(input: EngineInput<'getArtifact'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, content } = parseEngineInput(engineSchemas.getArtifact.input, input);
+    const { id, content } = parseStoredInput(engineSchemas.getArtifact.input, input);
     return intentViews.artifactDetail.parse(await getArtifact(this.store, id, { content }));
   }
 
   async getNode(input: EngineInput<'getNode'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, facets } = parseEngineInput(engineSchemas.getNode.input, input);
+    const { id, facets } = parseStoredInput(engineSchemas.getNode.input, input);
     const node = await getNode(this.store, id, { facets });
     if (node.type === 'task') {
       node.decisions = await this.store.decisions.forTask(node.id);
@@ -316,25 +319,25 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async getSeed(input: EngineInput<'getSeed'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, content, history } = parseEngineInput(engineSchemas.getSeed.input, input);
+    const { id, content, history } = parseStoredInput(engineSchemas.getSeed.input, input);
     return intentViews.seedDetail.parse(await getSeed(this.store, id, { content, history }));
   }
 
   async list(input: EngineInput<'list'>) {
     refuseDecisionOrBriefInput(input);
-    const { project, ...opts } = parseEngineInput(engineSchemas.list.input, input);
+    const { project, ...opts } = parseStoredInput(engineSchemas.list.input, input);
     return intentViews.nodeSet.parse(await listNodes(this.store, { ...opts, scope: project }));
   }
 
   async next(input: EngineInput<'next'>) {
     refuseDecisionOrBriefInput(input);
-    const { project, ...opts } = parseEngineInput(engineSchemas.next.input, input);
+    const { project, ...opts } = parseStoredInput(engineSchemas.next.input, input);
     return intentViews.nodeSet.parse(await nextTasks(this.store, { ...opts, scope: project }));
   }
 
   async overview(input: EngineInput<'overview'>) {
     refuseDecisionOrBriefInput(input);
-    const { project, asOf } = parseEngineInput(engineSchemas.overview.input, input);
+    const { project, asOf } = parseStoredInput(engineSchemas.overview.input, input);
     return intentViews.overview.parse(
       await overviewOf(this.store, project, { asOf: asOf?.toISOString() }),
     );
@@ -342,20 +345,20 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async projects(input: EngineInput<'projects'>) {
     refuseDecisionOrBriefInput(input);
-    const { facets, status } = parseEngineInput(engineSchemas.projects.input, input);
+    const { facets, status } = parseStoredInput(engineSchemas.projects.input, input);
     return intentViews.nodes.parse(await listProjects(this.store, facets, status));
   }
 
   /** Every active project whose Git remote is the same repository as `remote`, key-ordered. */
   async projectsByRemote(input: EngineInput<'projectsByRemote'>) {
     refuseDecisionOrBriefInput(input);
-    const { facets, remote } = parseEngineInput(engineSchemas.projectsByRemote.input, input);
+    const { facets, remote } = parseStoredInput(engineSchemas.projectsByRemote.input, input);
     return intentViews.nodes.parse(await listProjectsByRemote(this.store, remote, facets));
   }
 
   async scratchGet(input: EngineInput<'scratchGet'>) {
     refuseDecisionOrBriefInput(input);
-    const { id } = parseEngineInput(engineSchemas.scratchGet.input, input);
+    const { id } = parseStoredInput(engineSchemas.scratchGet.input, input);
     const scratchpad = await this.scratchpads.get(id);
     if (!(await this.isActiveProject(scratchpad.project))) {
       throw notFound(`${id} doesn't exist`);
@@ -365,7 +368,7 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async scratchList(input: EngineInput<'scratchList'>) {
     refuseDecisionOrBriefInput(input);
-    const { project } = parseEngineInput(engineSchemas.scratchList.input, input);
+    const { project } = parseStoredInput(engineSchemas.scratchList.input, input);
     if (!(await this.isActiveProject(project))) {
       throw projectNotFound(project);
     }
@@ -375,13 +378,13 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async packedPage(input: EngineInput<'packedPage'>) {
     refuseDecisionOrBriefInput(input);
-    const { project, timeZone } = parseEngineInput(engineSchemas.packedPage.input, input);
+    const { project, timeZone } = parseStoredInput(engineSchemas.packedPage.input, input);
     return intentViews.packedPage.parse(await packedPageOf(this.store, project, { timeZone }));
   }
 
   async search(input: EngineInput<'search'>) {
     refuseDecisionOrBriefInput(input);
-    const opts = parseEngineInput(engineSchemas.search.input, input);
+    const opts = parseStoredInput(engineSchemas.search.input, input);
     return intentViews.searchSet.parse(
       await searchRecords(this.store, { ...opts, projectOnly: true }),
     );
@@ -389,19 +392,19 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async seeds(input: EngineInput<'seeds'>) {
     refuseDecisionOrBriefInput(input);
-    const opts = parseEngineInput(engineSchemas.seeds.input, input);
+    const opts = parseStoredInput(engineSchemas.seeds.input, input);
     return intentViews.seeds.parse(await listSeeds(this.store, opts));
   }
 
   async status(input: EngineInput<'status'>) {
     refuseDecisionOrBriefInput(input);
-    const { id } = parseEngineInput(engineSchemas.status.input, input);
+    const { id } = parseStoredInput(engineSchemas.status.input, input);
     return intentViews.status.parse(await statusOfNode(this.store, id));
   }
 
   async tree(input: EngineInput<'tree'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, facets } = parseEngineInput(engineSchemas.tree.input, input);
+    const { id, facets } = parseStoredInput(engineSchemas.tree.input, input);
     return intentViews.tree.parse(await nodeTree(this.store, id, facets));
   }
 
@@ -481,7 +484,7 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async scratchAgendaAdd(input: EngineInput<'scratchAgendaAdd'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, expectedUpdatedAt, content } = parseEngineInput(
+    const { id, expectedUpdatedAt, content } = parseStoredInput(
       engineSchemas.scratchAgendaAdd.input,
       input,
     );
@@ -492,7 +495,7 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async scratchAgendaComplete(input: EngineInput<'scratchAgendaComplete'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, expectedUpdatedAt, number } = parseEngineInput(
+    const { id, expectedUpdatedAt, number } = parseStoredInput(
       engineSchemas.scratchAgendaComplete.input,
       input,
     );
@@ -503,7 +506,7 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async scratchAgendaSupersede(input: EngineInput<'scratchAgendaSupersede'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, expectedUpdatedAt, number, reason } = parseEngineInput(
+    const { id, expectedUpdatedAt, number, reason } = parseStoredInput(
       engineSchemas.scratchAgendaSupersede.input,
       input,
     );
@@ -518,7 +521,7 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async scratchCheckpoint(input: EngineInput<'scratchCheckpoint'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, expectedUpdatedAt, content } = parseEngineInput(
+    const { id, expectedUpdatedAt, content } = parseStoredInput(
       engineSchemas.scratchCheckpoint.input,
       input,
     );
@@ -529,13 +532,13 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async scratchCreate(input: EngineInput<'scratchCreate'>) {
     refuseDecisionOrBriefInput(input);
-    const opts = parseEngineInput(engineSchemas.scratchCreate.input, input);
+    const opts = parseStoredInput(engineSchemas.scratchCreate.input, input);
     return intentViews.scratchpad.parse(await this.scratchpads.create(opts));
   }
 
   async scratchDiscard(input: EngineInput<'scratchDiscard'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, expectedUpdatedAt, force, reason } = parseEngineInput(
+    const { id, expectedUpdatedAt, force, reason } = parseStoredInput(
       engineSchemas.scratchDiscard.input,
       input,
     );
@@ -550,7 +553,7 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async scratchFreeze(input: EngineInput<'scratchFreeze'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, expectedUpdatedAt, summary, tags } = parseEngineInput(
+    const { id, expectedUpdatedAt, summary, tags } = parseStoredInput(
       engineSchemas.scratchFreeze.input,
       input,
     );
@@ -570,7 +573,7 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async scratchUpdate(input: EngineInput<'scratchUpdate'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, expectedUpdatedAt, anchors, title } = parseEngineInput(
+    const { id, expectedUpdatedAt, anchors, title } = parseStoredInput(
       engineSchemas.scratchUpdate.input,
       input,
     );
@@ -585,19 +588,19 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async seedCreate(input: EngineInput<'seedCreate'>) {
     refuseDecisionOrBriefInput(input);
-    const opts = parseEngineInput(engineSchemas.seedCreate.input, input);
+    const opts = parseStoredInput(engineSchemas.seedCreate.input, input);
     return intentViews.seed.parse(await fileSeed(this.store, opts));
   }
 
   async seedPark(input: EngineInput<'seedPark'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, reason } = parseEngineInput(engineSchemas.seedPark.input, input);
+    const { id, reason } = parseStoredInput(engineSchemas.seedPark.input, input);
     return intentViews.seed.parse(await parkSeed(this.store, id, reason));
   }
 
   async seedPromote(input: EngineInput<'seedPromote'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, tags, ...opts } = parseEngineInput(engineSchemas.seedPromote.input, input);
+    const { id, tags, ...opts } = parseStoredInput(engineSchemas.seedPromote.input, input);
     return intentViews.seedPromotion.parse(
       await promoteSeed(this.store, id, {
         ...opts,
@@ -608,31 +611,33 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async seedReject(input: EngineInput<'seedReject'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, reason } = parseEngineInput(engineSchemas.seedReject.input, input);
+    const { id, reason } = parseStoredInput(engineSchemas.seedReject.input, input);
     return intentViews.seed.parse(await transitionSeed(this.store, id, 'rejected', reason));
   }
 
   async seedResolve(input: EngineInput<'seedResolve'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, reason } = parseEngineInput(engineSchemas.seedResolve.input, input);
+    const { id, reason } = parseStoredInput(engineSchemas.seedResolve.input, input);
     return intentViews.seed.parse(await transitionSeed(this.store, id, 'resolved', reason));
   }
 
   async seedUnpark(input: EngineInput<'seedUnpark'>) {
     refuseDecisionOrBriefInput(input);
-    const { id } = parseEngineInput(engineSchemas.seedUnpark.input, input);
+    const { id } = parseStoredInput(engineSchemas.seedUnpark.input, input);
     return intentViews.seed.parse(await unparkSeed(this.store, id));
   }
 
   async seedUpdate(input: EngineInput<'seedUpdate'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, expected, ...fields } = parseEngineInput(engineSchemas.seedUpdate.input, input);
+    const { id, expected, ...fields } = parseStoredInput(engineSchemas.seedUpdate.input, input, [
+      'expected',
+    ]);
     return intentViews.seed.parse(await updateSeed(this.store, id, fields, expected));
   }
 
   async triage(input: EngineInput<'triage'>) {
     refuseDecisionOrBriefInput(input);
-    const opts = parseEngineInput(engineSchemas.triage.input, input);
+    const opts = parseStoredInput(engineSchemas.triage.input, input);
     return intentViews.triageReport.parse(await triage(this.store, opts));
   }
 }
@@ -644,38 +649,38 @@ const isoOf = (instant: Date | undefined) => instant?.toISOString();
 function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngine {
   return {
     briefChanges(input) {
-      const { id } = parseEngineInput(consoleSchemas.briefChanges.input, input);
+      const { id } = parseStoredInput(consoleSchemas.briefChanges.input, input);
       return briefChangesOf(store, id);
     },
     async briefInbox(input) {
-      parseEngineInput(consoleSchemas.briefInbox.input, input);
+      parseStoredInput(consoleSchemas.briefInbox.input, input);
       return (await briefInbox(store)).map(decodeBrief);
     },
     briefRecords(input) {
-      const { id } = parseEngineInput(consoleSchemas.briefRecords.input, input);
+      const { id } = parseStoredInput(consoleSchemas.briefRecords.input, input);
       return briefRecordsOf(store, id);
     },
     async deliveryJournal(input) {
       return deliveryJournalOf(
         store,
-        parseEngineInput(consoleSchemas.deliveryJournal.input, input).id,
+        parseStoredInput(consoleSchemas.deliveryJournal.input, input).id,
       );
     },
     async deliveryPage(input) {
-      return deliveryPageOf(store, parseEngineInput(consoleSchemas.deliveryPage.input, input).id);
+      return deliveryPageOf(store, parseStoredInput(consoleSchemas.deliveryPage.input, input).id);
     },
     async nodeWork(input) {
-      const { asOf, id, timeZone } = parseEngineInput(consoleSchemas.nodeWork.input, input);
+      const { asOf, id, timeZone } = parseStoredInput(consoleSchemas.nodeWork.input, input);
       return consoleIntentViews.work.parse(
         await nodeWorkOf(store, id, { asOf: isoOf(asOf), timeZone }),
       );
     },
     async openTasks(input) {
-      const { q } = parseEngineInput(consoleSchemas.openTasks.input, input);
+      const { q } = parseStoredInput(consoleSchemas.openTasks.input, input);
       return intentViews.nodeSet.parse(await openTasksOf(store, q));
     },
     async overview(input) {
-      const { asOf, project } = parseEngineInput(consoleSchemas.overview.input, input);
+      const { asOf, project } = parseStoredInput(consoleSchemas.overview.input, input);
       return intentViews.overview.parse(
         await projectOverviewOf(store, project, { asOf: isoOf(asOf) }),
       );
@@ -683,27 +688,27 @@ function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngin
     async phaseDeliveries(input) {
       return phaseDeliveriesOf(
         store,
-        parseEngineInput(consoleSchemas.phaseDeliveries.input, input).id,
+        parseStoredInput(consoleSchemas.phaseDeliveries.input, input).id,
       );
     },
     async projectWork(input) {
-      const { asOf, project, timeZone } = parseEngineInput(consoleSchemas.projectWork.input, input);
+      const { asOf, project, timeZone } = parseStoredInput(consoleSchemas.projectWork.input, input);
       return consoleIntentViews.work.parse(
         await projectWorkOf(store, project, { asOf: isoOf(asOf), timeZone }),
       );
     },
     async review(input) {
-      const { asOf, timeZone } = parseEngineInput(consoleSchemas.review.input, input);
+      const { asOf, timeZone } = parseStoredInput(consoleSchemas.review.input, input);
       return consoleIntentViews.review.parse(
         await reviewPageOf(store, options.findings, { asOf: isoOf(asOf), timeZone }),
       );
     },
     async search(input) {
-      const opts = parseEngineInput(consoleSchemas.search.input, input);
+      const opts = parseStoredInput(consoleSchemas.search.input, input);
       return intentViews.searchSet.parse(await searchRecords(store, opts));
     },
     async upstreamTasks(input) {
-      const { seed } = parseEngineInput(consoleSchemas.upstreamTasks.input, input);
+      const { seed } = parseStoredInput(consoleSchemas.upstreamTasks.input, input);
       return intentViews.nodeSet.parse(await upstreamTasksOf(store, seed));
     },
   };

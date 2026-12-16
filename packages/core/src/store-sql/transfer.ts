@@ -23,11 +23,12 @@ import {
 } from '../export';
 import { renderArtifactRef, renderSeedRef } from '../ids';
 import type { Node } from '../model';
+import { nulRefusal } from '../mutations/stored-text';
 import { normalizeStoredRemote } from '../remote';
 import type { NewAnnotationRecord, NewTransitionRecord } from '../store';
 import { now } from '../time';
 import { readTransferSource } from '../transfer-source';
-import type { TransferSource } from '../transfer-source';
+import type { StageBodies, TransferSource } from '../transfer-source';
 import { parseTransferDocument } from '../transfer-validate';
 import { exportArtifactFacts, exportArtifacts, insertExportedArtifacts } from './artifacts';
 import { inLists, insertBatched, pairKey } from './batch';
@@ -576,8 +577,18 @@ export async function importSqlStore(
       }
       read = true;
       const staging = await openBodyStaging(tx, dialect);
+      // A streamed body leaves the document, so the stored-text rule (MMR-831)
+      // is applied to it here, before PostgreSQL meets the NUL in the staging table.
+      const stage: StageBodies = async (bodies) => {
+        for (const body of bodies) {
+          if (body.content.includes('\u0000')) {
+            throw nulRefusal('content', `artifacts ${body.id}`);
+          }
+        }
+        await staging.stage(bodies);
+      };
       const document = withoutBodies(
-        parseTransferDocument(await readTransferSource(source, staging.stage)),
+        parseTransferDocument(await readTransferSource(source, stage)),
       );
       const report = await applyImport(tx, dialect, document, opts, staging);
       await staging.close();

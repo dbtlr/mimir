@@ -299,11 +299,11 @@ test.each([
 });
 
 // No remote holds a NUL, and a text column in PostgreSQL cannot store one, so
-// it is refused as not a remote rather than failing at the store (MMR-827).
+// the shared stored-text rule refuses it rather than failing at the store (MMR-827, MMR-831).
 test.each(['https://\u0000github.com/o/r', 'git@github.com:o/\u0000r', '\u0000github.com/o/r'])(
   '%j is refused for holding a NUL',
   (raw) => {
-    expect(() => normalizeRemoteInput(raw)).toThrow(/git remote/i);
+    expect(() => normalizeRemoteInput(raw)).toThrow(/remote contains a NUL/);
     expect(tryNormalizeRemote(raw)).toBeUndefined();
   },
 );
