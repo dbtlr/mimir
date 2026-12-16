@@ -53,7 +53,8 @@ run `bun run test:pwa <file name>` for each affected file, or run the full
 suite in about four minutes.
 
 Chromium in the push suite cannot start if the path to its profile socket is
-too long, so a `TMPDIR` override for `test:pwa` must also be short.
+too long, so a `TMPDIR` override for `test:pwa` must be short, besides meeting
+[Temporary directories](#temporary-directories).
 
 ## Temporary directories
 
