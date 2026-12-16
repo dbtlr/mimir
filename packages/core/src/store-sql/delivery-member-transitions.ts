@@ -173,7 +173,7 @@ function statusRows(
 }
 
 /** An instant key (`StoreDialect.instant`) as the instant it shows: to the millisecond, in UTC. */
-function shownInstant(key: string): string {
+export function shownInstant(key: string): string {
   return `${key.slice(0, 23)}Z`;
 }
 
