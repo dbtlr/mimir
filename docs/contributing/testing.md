@@ -118,7 +118,9 @@ snapshot build counts in that file's time and in no test's. `bootPglite` also
 readies the empty snapshot, from the same `initdb`, so a file that opens both
 kinds calls it alone. Snapshots are cached
 on disk under `$TMPDIR/mimir-pglite-cache`, keyed by PGlite version and
-migration source hash. CI warms that cache with `bun run fixtures:pglite`
+migration source hash. To measure a cold cache, point `TMPDIR` at a fresh
+directory outside any Git checkout with mode 0700
+([Temporary directories](checks.md#temporary-directories)). CI warms that cache with `bun run fixtures:pglite`
 before the parallel lane, so no file builds a snapshot while the lane loads the
 runner, and `createPgliteTestStore()` pools migrated instances
 per file by resetting session state and truncating data tables (keeping
