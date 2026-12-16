@@ -130,25 +130,7 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      # Build the host image once with BuildKit GHA cache (without
-      # MIMIR_BUILD_VERSION, matching local docker builds) so both container
-      # suites reuse it in parallel.
-      - name: Build host test image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: ./Dockerfile
-          load: true
-          tags: mimir-host:ci-test
-          cache-from: type=gha,scope=host-ci-amd64
-          cache-to: type=gha,mode=max,scope=host-ci-amd64
-
       - name: Test host
-        env:
-          MIMIR_TEST_IMAGE: mimir-host:ci-test
         run: bun run test:host
 
   # Single required check name (`gate`) for branch protection: fails if any

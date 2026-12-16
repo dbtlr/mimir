@@ -158,7 +158,6 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: 'false'
           tags: ghcr.io/dbtlr/mimir-host:${{ steps.metadata.outputs.version }}
-          cache-scope: host-image-multiarch
 
   # Tagged and dispatched runs wait on `build` so a failing platform test or
   # binary compile never pushes or promotes a release image to GHCR.
@@ -220,7 +219,6 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: ${{ startsWith(github.ref, 'refs/tags/v') }}
           tags: ghcr.io/dbtlr/mimir-host:${{ steps.metadata.outputs.version }}
-          cache-scope: host-image-multiarch
 
       # No registry credentials: fleet must be able to pull the package publicly.
       # A newly created private GHCR package keeps the release unpublished until

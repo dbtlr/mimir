@@ -40,9 +40,10 @@ bun run test:host      # dev browser and disposable SQLite container checks
 bun run test:pwa       # Chromium lane for every packages/host/e2e suite
 ```
 
-CI runs `test:host`. It checks the development server and uses Docker
-for both SQLite and PostgreSQL image checks. It removes the temporary
-volume, containers, network, and image when it finishes.
+CI runs `test:host`. It checks the development server and builds one shared
+host image (or reuses a local image named by `MIMIR_TEST_IMAGE`) for both
+SQLite and PostgreSQL container checks. It removes the temporary volume,
+containers, network, and any image it built itself when it finishes.
 
 Run `bun run --cwd packages/host playwright install chromium` before your
 first browser check. `test:pwa` exercises updates, push notifications,

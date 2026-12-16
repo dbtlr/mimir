@@ -27,10 +27,6 @@ inputs:
     description: Push the image to the registry ('true' or 'false').
     required: false
     default: 'false'
-  cache-scope:
-    description: GitHub Actions BuildKit cache scope name.
-    required: false
-    default: host-image
 
 outputs:
   digest:
@@ -59,8 +55,6 @@ runs:
         push: ${{ inputs.push }}
         tags: ${{ inputs.tags }}
         build-args: MIMIR_BUILD_VERSION=${{ inputs.version }}
-        cache-from: type=gha,scope=${{ inputs.cache-scope }}
-        cache-to: type=gha,mode=max,scope=${{ inputs.cache-scope }}
         labels: |
           org.opencontainers.image.source=https://github.com/${{ github.repository }}
           org.opencontainers.image.version=${{ inputs.version }}
