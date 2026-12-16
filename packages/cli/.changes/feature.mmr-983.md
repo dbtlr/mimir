@@ -1,1 +1,0 @@
-- Recognize Mimir by the eye above an open book in the console header, browser tabs, notifications, and installed app.
