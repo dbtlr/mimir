@@ -41,6 +41,7 @@ const SHAPERS = [
   'para',
   'lazy 2. ```',
   '> para',
+  '> - para',
   '- para',
   '[^a]: note',
   '[a]: b',
@@ -102,6 +103,7 @@ const DEEP = [
   `   ${quotes(OVER)}x`,
   `  ${quotes(OVER - 1)}x`,
   `> ${quotes(OVER - 1)}x`,
+  `>   ${quotes(OVER - 2)}x`,
   `2. ${quotes(OVER - 1)}x`,
 ];
 
@@ -143,5 +145,43 @@ describe('the Markdown budget scanner against the GFM parser', () => {
       [`- ${open}`, '  ```', close],
     ]);
     expect(missed(prefixes, DEEP)).toEqual([]);
+  });
+
+  // A line holding only `>` is blank inside its quote, so a list item or
+  // footnote in the quote goes on past it (MMR-1065), and so does a fence the
+  // item holds.
+  test('refuses nesting in a quoted item that goes on past a line holding only its quote marker', () => {
+    const prefixes = [
+      ['> - para', '>'],
+      ['> - para', '> '],
+      ['> - ```', '>   code', '>', '>   ```'],
+      ['> [^a]: note', '>'],
+    ];
+    const deep = [`>   ${quotes(OVER - 2)}x`, `>     ${quotes(OVER - 2)}x`, ...DEEP];
+    expect(missed(prefixes, deep)).toEqual([]);
+  });
+
+  // GFM closes an item that starts empty at its first line with content once a
+  // blank line has come between, however far that line is indented, so a fence
+  // the item would have held is indented code the parser never opens (MMR-1065).
+  test('refuses nesting after an item that started empty and was closed by a blank line', () => {
+    const prefixes = ['-', '1.', '*', '> -', '> 1.'].flatMap((empty) => {
+      const inQuote = empty.startsWith('>');
+      const blank = inQuote ? '>' : '';
+      const pad = inQuote ? '> ' : '';
+      return [
+        [empty, blank, `${pad}    \`\`\``],
+        [empty, blank, blank, `${pad}     \`\`\``],
+        [empty, blank, `${pad}    ~~~`],
+      ];
+    });
+    const deep = [
+      ...DEEP,
+      `  ${quotes(OVER)}x`,
+      `   ${quotes(OVER)}x`,
+      `>   ${quotes(OVER - 1)}x`,
+      `>    ${quotes(OVER - 1)}x`,
+    ];
+    expect(missed(prefixes, deep)).toEqual([]);
   });
 });

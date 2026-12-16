@@ -37,8 +37,14 @@ export type MarkdownExcess =
 /**
  * An open container: a quote, or a list item or footnote definition whose
  * content starts `offset` columns past the content of the container around it.
+ * `start` follows GFM's rule for a list item whose first line is empty: once a
+ * blank line follows it, the item ends at the next line with content, however
+ * far that line is indented (`blank`); content before any blank line keeps it
+ * open as usual (`content`).
  */
-type Container = { kind: 'quote' } | { footnote: boolean; kind: 'item'; offset: number };
+type Container =
+  | { kind: 'quote' }
+  | { footnote: boolean; kind: 'item'; offset: number; start: 'blank' | 'content' | 'empty' };
 
 /**
  * The leaf block the innermost container holds open after a line, as far as
@@ -157,20 +163,25 @@ function closesFence(rest: string, fence: { length: number; marker: string }): b
 /**
  * Continue the containers a line keeps open, from the outermost: a quote by
  * its marker, a list item or footnote definition by indentation past the
- * container around it, or a blank line. Returns how many continue and the
- * cursor after their markers.
+ * container around it, or a line that is blank after the containers around it
+ * (a line holding only `>` is blank inside its quote, MMR-1065). Returns how
+ * many continue and the cursor after their markers.
  */
 function continueContainers(
   line: string,
   stack: Container[],
-  blank: boolean,
-): { cursor: Cursor; kept: number } {
+): { blanks: boolean[]; cursor: Cursor; kept: number } {
   let cursor: Cursor = { base: 0, column: 0, index: 0 };
   let kept = 0;
+  const blanks: boolean[] = [];
   let footnoteIndented = false;
   for (const container of stack) {
     const next = skipSpaces(line, cursor);
+    const blank = next.index >= line.length;
     if (container.kind === 'item') {
+      if (!blank && container.start === 'blank') {
+        break;
+      }
       const content = cursor.base + container.offset;
       // GFM continues a footnote nested in one that took its indent from this
       // line with no further indent, reading the outer indent as its own.
@@ -187,9 +198,10 @@ function continueContainers(
       }
       cursor = afterQuote(line, { ...next, column: next.column + 1, index: next.index + 1 });
     }
+    blanks.push(blank);
     kept += 1;
   }
-  return { cursor, kept };
+  return { blanks, cursor, kept };
 }
 
 /**
@@ -311,9 +323,17 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
     const at = lineStart;
     lineNumber += 1;
     lineStart = lineEnd + 1;
-    // Only spaces and tabs make a blank line; U+00A0 and other Unicode spaces are text.
-    const blank = SPACES.test(line);
-    const { cursor: continued, kept } = continueContainers(line, stack, blank);
+    const { blanks, cursor: continued, kept } = continueContainers(line, stack);
+    // Only this loop moves an item past its empty start: followingContent reads
+    // the same containers ahead without moving them.
+    for (const [depth, container] of stack.slice(0, kept).entries()) {
+      if (container.kind === 'item' && container.start !== 'content') {
+        container.start = blanks[depth] === true ? 'blank' : 'content';
+      }
+    }
+    // A line is blank when only spaces and tabs follow the containers it
+    // continues; U+00A0 and other Unicode spaces are text.
+    const blank = skipSpaces(line, continued).index >= line.length;
 
     // A fence or HTML block takes the line raw while every container around it continues.
     if (leaf?.kind === 'fence' || leaf?.kind === 'html') {
@@ -380,7 +400,12 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
         }
         const gap = after.column - (next.column + marker.length);
         const content = empty || gap > 4 ? next.column + marker.length + 1 : after.column;
-        stack.push({ footnote: false, kind: 'item', offset: content - cursor.base });
+        stack.push({
+          footnote: false,
+          kind: 'item',
+          offset: content - cursor.base,
+          start: empty ? 'empty' : 'content',
+        });
         if (!empty && gap > 4) {
           codeInItem = true;
           break;
@@ -396,7 +421,7 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
         definitions += 1;
         // A footnote definition holds blocks; its continuation lines are indented
         // four past the container around it, however far its marker was indented.
-        stack.push({ footnote: true, kind: 'item', offset: 4 });
+        stack.push({ footnote: true, kind: 'item', offset: 4, start: 'content' });
         // GFM consumes all separator whitespace after the opening colon.
         const after = skipSpaces(line, {
           base: 0,
@@ -513,7 +538,7 @@ function* followingContent(markdown: string, from: number, stack: Container[]): 
     const newline = markdown.indexOf('\n', lineStart);
     const lineEnd = newline === -1 ? markdown.length : newline;
     const line = markdown.slice(lineStart, lineEnd);
-    const { cursor, kept } = continueContainers(line, stack, false);
+    const { cursor, kept } = continueContainers(line, stack);
     const content = line.slice(cursor.index);
     if (kept < stack.length || SPACES.test(content) || interruptsParagraph(line, cursor)) {
       return;
