@@ -4,8 +4,8 @@
  * state, so they run together in one sequential lane while the two Docker
  * suites run concurrently alongside them.
  *
- * When `MIMIR_TEST_IMAGE` is set (for example, pre-built with BuildKit cache in
- * CI), that image is reused and left intact; otherwise this script builds one
+ * When `MIMIR_TEST_IMAGE` is set (for example, a pre-built local host image),
+ * that image is reused and left intact; otherwise this script builds one
  * disposable image and removes it on exit.
  */
 import { randomUUID } from 'node:crypto';
