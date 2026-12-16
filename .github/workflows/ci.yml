@@ -48,6 +48,11 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # Build the PGlite snapshots once, so no Postgres test file's beforeAll
+      # builds them on a cold cache while the parallel lane loads the runner.
+      - name: Warm the PGlite snapshot cache
+        run: bun run fixtures:pglite
+
       # Use all four vCPUs on the Linux gate; package.json keeps --parallel=3
       # for the three-core macOS release runner.
       - name: Test

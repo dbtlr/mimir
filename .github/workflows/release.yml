@@ -72,6 +72,8 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             bun run test:native
           else
+            # Warm the PGlite snapshots first, as the Linux gate does.
+            bun run fixtures:pglite
             bun run test --reporter=junit --reporter-outfile="$RUNNER_TEMP/bun-junit.xml"
           fi
 
