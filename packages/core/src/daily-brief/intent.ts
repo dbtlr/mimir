@@ -76,6 +76,9 @@ export async function saveBrief(store: Store, input: EngineInput<'saveBrief'>): 
   if (input.model.trim() === '') {
     failures.push('the model is blank (model_blank)');
   }
+  if (input.model.includes('\u0000')) {
+    failures.push('the model contains a NUL character (U+0000) (model_nul)');
+  }
   if (!isCanonicalInstant(pageReadAt) || pageReadAt > now()) {
     failures.push(
       `the page time ${pageReadAt} is not an instant at or before the save (page_time_invalid)`,

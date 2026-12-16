@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { LocalEngine } from './engine';
+import { tagEntities, updateProject } from './mutations';
 import { errorOf, sharedSeededStore, sqliteOnly } from './testing/conformance';
 import { documentSource } from './transfer-source';
 
@@ -242,22 +243,6 @@ describe.each(sqliteOnly)('stored text ($name)', (backend) => {
       'content',
       (e) => e.scratchCheckpoint({ content: NUL, expectedUpdatedAt: new Date(), id: ids.pad }),
     ],
-    [
-      'daily brief model',
-      'model',
-      (e) => e.saveBrief({ brief: {}, model: NUL, page_read_at: new Date(), project: 'NUL' }),
-    ],
-    [
-      'daily brief content',
-      'brief.pieces[0].title',
-      (e) =>
-        e.saveBrief({
-          brief: { pieces: [{ title: NUL }], project: 'NUL' },
-          model: 'm',
-          page_read_at: new Date(),
-          project: 'NUL',
-        }),
-    ],
   ];
 
   test.each(writes)('%s refuses a NUL and writes nothing', async (_name, field, write) => {
@@ -265,6 +250,90 @@ describe.each(sqliteOnly)('stored text ($name)', (backend) => {
     expect(error.code).toBe('validation');
     expect(error.message).toContain(field);
     expect(error.message).toContain('contains a NUL character (U+0000)');
+  });
+
+  /** A store an earlier build left holding a NUL, written below the Engine. */
+  async function storeHoldingNul() {
+    const target = await backend.make();
+    const e = new LocalEngine(target.store);
+    await e.create({ key: 'OLD', name: 'Old', type: 'project' });
+    const seed = await e.seedCreate({ kind: 'idea', project: 'OLD', title: 'Idea' });
+    await target.store.seeds.patch('OLD', 1, { description: NUL });
+    await tagEntities(target.store, [{ entityId: 'OLD', entityType: 'project' }], [NUL]);
+    return { e, seed, target };
+  }
+
+  test('a stored NUL in a seed is removed by an edit whose guard echoes it', async () => {
+    const { e, seed, target } = await storeHoldingNul();
+    try {
+      const updated = await e.seedUpdate({
+        description: 'clean',
+        expected: { description: NUL },
+        id: seed.id,
+      });
+      expect(JSON.stringify(updated)).not.toContain('\u0000');
+      const refused = await errorOf(e.seedUpdate({ description: NUL, id: seed.id }));
+      expect(refused.code).toBe('validation');
+    } finally {
+      await target.close();
+    }
+  });
+
+  test('a stored NUL tag is removed by untag', async () => {
+    const { e, target } = await storeHoldingNul();
+    try {
+      expect((await e.untag({ ids: ['OLD'], tags: [NUL] })).removed).toBe(1);
+      const refused = await errorOf(e.tag({ ids: ['OLD'], tags: [NUL] }));
+      expect(refused.code).toBe('validation');
+    } finally {
+      await target.close();
+    }
+  });
+
+  test('saveBrief answers an unknown project before a NUL in the brief or the model', async () => {
+    const error = await errorOf(
+      new LocalEngine(shared.store).saveBrief({
+        brief: { pieces: [{ title: NUL }], project: 'NOPE' },
+        model: NUL,
+        page_read_at: new Date(),
+        project: 'NOPE',
+      }),
+    );
+    expect(error.code).toBe('not_found');
+  });
+
+  test('saveBrief lists a NUL in the brief among its combined failures, the model too', async () => {
+    const target = await backend.make();
+    try {
+      const e = new LocalEngine(target.store);
+      await e.create({ key: 'BR', name: 'Brief', type: 'project' });
+      await updateProject(target.store, 'BR', { briefed: true });
+      const error = await errorOf(
+        e.saveBrief({
+          brief: {
+            pieces: [
+              {
+                action_prompt: null,
+                action_statement: null,
+                brief: 'Ready.',
+                related_records: ['BR-1'],
+                theme: 'momentum',
+                title: NUL,
+              },
+            ],
+            project: 'BR',
+          },
+          model: NUL,
+          page_read_at: new Date(),
+          project: 'BR',
+        }),
+      );
+      expect(error.code).toBe('validation');
+      expect(error.message).toContain('title_invisible');
+      expect(error.message).toContain('model_nul');
+    } finally {
+      await target.close();
+    }
   });
 
   test('a read holding a NUL is refused too', async () => {

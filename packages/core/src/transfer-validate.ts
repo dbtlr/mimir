@@ -205,7 +205,7 @@ function assertNoNul(document: StoreExport): void {
     for (const [index, row] of rows.entries()) {
       const field = findNul(row);
       if (field !== undefined) {
-        faults.push(`${table} ${recordNameOf(row, index)} ${field}`);
+        faults.push(`${table} ${recordNameOf(table, row, index)} ${field}`);
       }
     }
   }
@@ -217,10 +217,25 @@ function assertNoNul(document: StoreExport): void {
   }
 }
 
+/** The id of a table whose rows carry a project `key` and a `seq` and no `id`. */
+const REF_RENDERERS: Record<string, (ref: { key: string; seq: number }) => string> = {
+  artifacts: renderArtifactRef,
+  seeds: renderSeedRef,
+};
+
 /** A row's own id, key, or stem when it carries one, else its position in its table. */
-function recordNameOf(row: unknown, index: number): string {
+function recordNameOf(table: string, row: unknown, index: number): string {
   if (typeof row === 'object' && row !== null) {
     const fields = new Map(Object.entries(row));
+    const key = fields.get('key');
+    const seq = fields.get('seq');
+    const render = REF_RENDERERS[table];
+    if (render !== undefined && typeof key === 'string' && typeof seq === 'number') {
+      const id = render({ key, seq });
+      if (!id.includes('\u0000')) {
+        return id;
+      }
+    }
     for (const name of ['id', 'key', 'stem', 'entity_id', 'node_id']) {
       const value = fields.get(name);
       if (typeof value === 'string' && !value.includes('\u0000')) {

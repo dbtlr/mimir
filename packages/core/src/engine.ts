@@ -7,6 +7,7 @@ import {
   decodeDecision,
   engineSchemas,
   intentViews,
+  parseEngineInput,
   storedTags,
 } from '@mimir/contract';
 import type { ConsoleEngine, Engine, EngineInput, Scratchpad } from '@mimir/contract';
@@ -171,9 +172,11 @@ export class LocalEngine extends UniformEngineBase implements Engine {
       ),
     );
   }
+  // Unscanned up front: a NUL in the model or the brief joins the combined failure list in
+  // `saveBrief`, so the contract's refusal order (unknown project first) holds.
   async saveBrief(input: EngineInput<'saveBrief'>) {
     return decodeBrief(
-      await saveBrief(this.store, parseStoredInput(engineSchemas.saveBrief.input, input)),
+      await saveBrief(this.store, parseEngineInput(engineSchemas.saveBrief.input, input)),
     );
   }
 
@@ -626,7 +629,9 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async seedUpdate(input: EngineInput<'seedUpdate'>) {
     refuseDecisionOrBriefInput(input);
-    const { id, expected, ...fields } = parseStoredInput(engineSchemas.seedUpdate.input, input);
+    const { id, expected, ...fields } = parseStoredInput(engineSchemas.seedUpdate.input, input, [
+      'expected',
+    ]);
     return intentViews.seed.parse(await updateSeed(this.store, id, fields, expected));
   }
 

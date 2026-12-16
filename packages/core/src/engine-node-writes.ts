@@ -235,7 +235,7 @@ export async function tagEngine(store: Store, input: EngineInput<'tag'>) {
 
 export async function untagEngine(store: Store, input: EngineInput<'untag'>) {
   refuseDecisionOrBriefInput(input);
-  const { ids, tags } = parseStoredInput(engineSchemas.untag.input, input);
+  const { ids, tags } = parseStoredInput(engineSchemas.untag.input, input, ['tags']);
   const removed = await untagEntities(store, await tagTargets(store, ids), tags);
   return { ids, removed, tags };
 }

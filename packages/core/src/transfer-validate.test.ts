@@ -2,6 +2,7 @@ import { beforeAll, expect, test } from 'bun:test';
 
 import { MimirError } from './errors';
 import type { StoreExport } from './export';
+import { renderArtifactRef, renderSeedRef } from './ids';
 import { createSqliteTestStore } from './store-sqlite/testing';
 import { seedWorkingSet } from './testing/conformance';
 import { parseTransferDocument } from './transfer-validate';
@@ -679,3 +680,20 @@ test('a padded tag reads as the tag a write stores, kept once per record (MMR-99
   expect(parsed.tags.map((row) => row.tag)).toEqual(['core', 'two words']);
   expect(parsed.artifacts[0]?.tags).toEqual(['Draft', 'api', 'spec', 'zeta']);
 });
+
+test.each([
+  ['seeds', 'seed', renderSeedRef],
+  ['artifacts', 'artifact', renderArtifactRef],
+] as const)(
+  'a NUL in a %s title names the record id, not its project key',
+  (table, _kind, render) => {
+    const rows = structuredClone([...exported[table]]);
+    const [first] = rows;
+    if (first === undefined) {
+      throw new Error(`the fixture holds no ${table}`);
+    }
+    rows[0] = { ...first, title: 'bad\u0000title' };
+    const refusal = parseRefusal({ ...structuredClone(exported), [table]: rows });
+    expect(refusal).toContain(`${table} ${render(first)} title contains a NUL character`);
+  },
+);
