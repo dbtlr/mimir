@@ -1,8 +1,10 @@
 import type { Kysely } from 'kysely';
+import { sql } from 'kysely';
 
 import type { SinceSources } from '../deliveries/since';
 import { inLists } from './batch';
 import { visibleFollowUps } from './delivery-follow-ups';
+import { shownInstant } from './delivery-member-transitions';
 import type { StoreDialect } from './dialect';
 import type { DB, Executor } from './schema';
 import { toRowId } from './schema';
@@ -39,12 +41,26 @@ async function taskRows(
   for (const chunk of inLists(tasks, dialect.maxParameters)) {
     for (const row of await ex
       .selectFrom('transition_log')
-      .select(['id', 'node_id', 'kind', 'from_value', 'to_value', 'reason', 'at'])
+      .select(['id', 'node_id', 'kind', 'from_value', 'to_value', 'reason'])
+      .select(dialect.instant(sql.ref('transition_log.at')).as('key'))
       .where('node_id', 'in', chunk)
       .where('kind', 'in', TASK_TRANSITION_KINDS)
       .execute()) {
-      if (row.node_id !== null && row.kind !== 'move' && row.kind !== 'archive') {
-        out.transitions.push({ ...row, id: toRowId(row.id), kind: row.kind, node_id: row.node_id });
+      // A time that is no instant stays out, as in the Journal read.
+      if (
+        row.node_id !== null &&
+        row.key !== null &&
+        row.kind !== 'move' &&
+        row.kind !== 'archive'
+      ) {
+        const { key, ...rest } = row;
+        out.transitions.push({
+          ...rest,
+          at: shownInstant(key),
+          id: toRowId(row.id),
+          kind: row.kind,
+          node_id: row.node_id,
+        });
       }
     }
     for (const row of await ex
@@ -153,11 +169,15 @@ export function readSinceSources(
     const history: SinceSources['history'] = [];
     for (const row of await tx
       .selectFrom('delivery_history')
-      .select(['id', 'at', 'kind', 'from_value', 'to_value', 'reason', 'task'])
+      .select(['id', 'kind', 'from_value', 'to_value', 'reason', 'task'])
+      .select(dialect.instant(sql.ref('delivery_history.at')).as('key'))
       .where('delivery_id', '=', delivery)
       .orderBy('id')
       .execute()) {
-      history.push({ ...row, id: toRowId(row.id) });
+      const { key, ...rest } = row;
+      if (key !== null) {
+        history.push({ ...rest, at: shownInstant(key), id: toRowId(row.id) });
+      }
     }
     const findings = await tx
       .selectFrom('delivery_finding')
