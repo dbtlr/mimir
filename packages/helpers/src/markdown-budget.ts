@@ -355,7 +355,9 @@ export function markdownExcess(source: string): MarkdownExcess | undefined {
       if (kept === stack.length && !blank && !delimiter) {
         definitionLines -= 1;
         if (leaf?.kind === 'paragraph') {
-          leaf = { ...leaf, cells: tableHeadCells(line.slice(next.index)) };
+          // A line indented four past its container heads no table.
+          const indented = next.column - continued.base > 3;
+          leaf = { ...leaf, cells: indented ? undefined : tableHeadCells(line.slice(next.index)) };
         }
         continue;
       }

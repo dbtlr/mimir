@@ -228,5 +228,15 @@ describe('the Markdown budget scanner against the GFM parser', () => {
     ];
     const deep = [...DEEP, `2) ${quotes(OVER - 1)}x`, `-   ${quotes(OVER - 1)}x`];
     expect(missed(prefixes, deep)).toEqual([]);
+    // A later line indented four past its container heads no table.
+    expect(
+      missed(
+        [
+          ['- [a]:', '      b', '  -|', 'c'],
+          ['1. [a]:', '       b', '   -:', '|'],
+        ],
+        [`- 2) ${quotes(OVER - 1)}x`, `- >>2) ${quotes(OVER - 2)}x`],
+      ),
+    ).toEqual([]);
   });
 });
