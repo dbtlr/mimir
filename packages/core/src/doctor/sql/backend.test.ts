@@ -245,7 +245,7 @@ describe.each(arms)('$name', (arm) => {
         evidence: { hold: 'none', lifecycle: 'todo', rank: null },
         locator: `node/${task.id}`,
         message: `${task.id} is todo with no hold but has no rank, so next and the ready counts skip it`,
-        remedy: `run 'mimir park ${task.id}' then 'mimir unpark ${task.id}' to give it a rank; park clears its resume handles, so set them again with 'mimir update ${task.id} --harness <harness> --session <session>'`,
+        remedy: `note its resume handles, then run 'mimir park ${task.id}' then 'mimir unpark ${task.id}' to give it a rank; park clears every handle, so set them again with 'mimir update ${task.id}' and the flags it had (--harness, --session, --host, --branch, --worker-harness, --worker-session)`,
         scopeKey: 'MMR',
         severity: 'warn',
         stem: task.id,
@@ -274,7 +274,7 @@ describe.each(arms)('$name', (arm) => {
         `${task.id} is queued with no hold but has no rank, so reorder refuses it and the board lists it last`,
       );
       expect(item?.remedy).toBe(
-        `run 'mimir unqueue ${task.id} "<reason>"', then 'mimir park ${task.id}' then 'mimir unpark ${task.id}', then 'mimir queue ${task.id} --harness <harness> --session <session>'; unqueue and park clear its resume handles`,
+        `note its resume handles, run 'mimir unqueue ${task.id} "<reason>"', then 'mimir park ${task.id}' then 'mimir unpark ${task.id}', then 'mimir queue ${task.id} --harness <harness> --session <session>'; unqueue and park clear every handle, so set the rest again with 'mimir update ${task.id}' and the flags it had (--harness, --session, --host, --branch, --worker-harness, --worker-session)`,
       );
     } finally {
       await f.close();

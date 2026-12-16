@@ -777,9 +777,10 @@ async function checkRunJournals(db: Kysely<DB>): Promise<DoctorFinding[]> {
  */
 function unrankedRemedy(id: string, lifecycle: string | null): string {
   const cycle = `'mimir park ${id}' then 'mimir unpark ${id}'`;
+  const restore = `'mimir update ${id}' and the flags it had (--harness, --session, --host, --branch, --worker-harness, --worker-session)`;
   return lifecycle === 'queued'
-    ? `run 'mimir unqueue ${id} "<reason>"', then ${cycle}, then 'mimir queue ${id} --harness <harness> --session <session>'; unqueue and park clear its resume handles`
-    : `run ${cycle} to give it a rank; park clears its resume handles, so set them again with 'mimir update ${id} --harness <harness> --session <session>'`;
+    ? `note its resume handles, run 'mimir unqueue ${id} "<reason>"', then ${cycle}, then 'mimir queue ${id} --harness <harness> --session <session>'; unqueue and park clear every handle, so set the rest again with ${restore}`
+    : `note its resume handles, then run ${cycle} to give it a rank; park clears every handle, so set them again with ${restore}`;
 }
 
 /** Why an unranked rankable task matters: only a todo task is ever ready. */
