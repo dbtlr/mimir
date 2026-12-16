@@ -1,6 +1,7 @@
 import { deriveSet, lineageIds, writeIntroducesDerivationCycle } from '../derive';
 import { validation } from '../errors';
 import type { Node } from '../model';
+import { refuseWrongKind } from '../record-refusal';
 import type { Store, StoreWriter } from '../store';
 import { logTransition, reloadNode, renderNodeRef, requireNode, stamp } from './common';
 
@@ -102,6 +103,10 @@ export async function depend(store: Store, id: string, onIds: string[]): Promise
 export async function undepend(store: Store, id: string, onIds: string[]): Promise<Node> {
   return store.transact(async (w) => {
     await requireNode(w, id);
+    // Every kind is checked before the first delete, so a wrong kind writes nothing.
+    for (const onId of onIds) {
+      refuseWrongKind(onId, 'node');
+    }
     for (const onId of onIds) {
       const deleted = await w.deleteDependency({ depends_on_node_id: onId, node_id: id });
       if (deleted) {
