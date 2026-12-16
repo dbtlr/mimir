@@ -106,11 +106,13 @@ const BLOCK_TAG_HTML =
 /**
  * Kind 7: one complete open or closing tag and nothing else on the line. An
  * open tag with a raw-text name followed by a space, tab, `>`, or the line end
- * is kind 1 instead; followed by `/`, or closing, it is kind 7.
+ * is kind 1 instead; followed by `/`, or closing, it is kind 7. As in
+ * micromark, an unquoted attribute value ends at `/` and may be empty only
+ * before one (`<x y=/>`), so `<a href=http://x>` is no tag (MMR-1073).
  * It ends at a blank line and interrupts a paragraph only on a lazy line.
  */
 const LONE_TAG_HTML =
-  /^(?:<(?!(?:pre|script|style|textarea)(?:[ \t>]|$))[A-Za-z][A-Za-z0-9-]*(?:[ \t]+[A-Za-z_:][A-Za-z0-9_.:-]*(?:[ \t]*=[ \t]*(?:[^ \t"'=<>`]+|'[^']*'|"[^"]*"))?)*[ \t]*\/?>|<\/[A-Za-z][A-Za-z0-9-]*[ \t]*>)[ \t]*$/i;
+  /^(?:<(?!(?:pre|script|style|textarea)(?:[ \t>]|$))[A-Za-z][A-Za-z0-9-]*(?:[ \t]+[A-Za-z_:][A-Za-z0-9_.:-]*(?:[ \t]*=[ \t]*(?:[^ \t"'=<>`/]+|'[^']*'|"[^"]*"|(?=\/)))?)*[ \t]*\/?>|<\/[A-Za-z][A-Za-z0-9-]*[ \t]*>)[ \t]*$/i;
 
 /** Where a scan of one line stands: the index, its column, and the column the containers have consumed. */
 type Cursor = { index: number; column: number; base: number };

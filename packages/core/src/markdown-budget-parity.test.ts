@@ -273,6 +273,11 @@ describe('the Markdown budget scanner against the GFM parser', () => {
     );
     // A raw-text name closed with `/` is a lone tag (kind 7), not kind 1 (MMR-1073 review).
     prefixes.push(['<pre/>', '```', ''], ['<script/>', '~~~', '']);
+    // An unquoted attribute value ends at `/`, so a tag with one there is
+    // paragraph text, and no HTML block takes the rows after it (MMR-1073 review).
+    for (const tag of ['<x y=a/b>', '<a href=http://x.com>', '<img src=a/b.png>', '<x y=/a>']) {
+      prefixes.push(['c', tag, '-|'], ['c', tag, '-|', '```'], [tag, '```', '']);
+    }
     const deep = [
       `${quotes(OVER)}x`,
       `> > 2) ${quotes(OVER - 2)}x`,
