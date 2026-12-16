@@ -2,7 +2,7 @@ import { beforeAll, expect, test } from 'bun:test';
 
 import { MimirError } from './errors';
 import type { StoreExport } from './export';
-import { RANK_STEP } from './rank';
+import { MAX_RANK, RANK_STEP } from './rank';
 import { createSqliteTestStore } from './store-sqlite/testing';
 import { seedWorkingSet } from './testing/conformance';
 import { parseTransferDocument } from './transfer-validate';
@@ -344,4 +344,18 @@ test('a task outside the rankable set stays unranked', () => {
   expect(parseTransferDocument(input).nodes.find((node) => node.id === id)).toMatchObject({
     rank: null,
   });
+});
+
+// A rank the import would derive past the largest one the stores hold is refused
+// before anything is written, naming the project (MMR-837 review): stored, it
+// would leave a board whose own export no longer imports.
+test('an import refuses unranked tasks it cannot rank within the largest rank', () => {
+  const { ids, input } = withTasks([
+    { lifecycle: 'todo', rank: MAX_RANK },
+    { lifecycle: 'todo', rank: null },
+  ]);
+  const project = ids[0]?.replace(/-\d+$/, '') ?? '';
+  expect(() => parseTransferDocument(input)).toThrow(
+    `cannot rank the unranked rankable tasks of project ${project}`,
+  );
 });

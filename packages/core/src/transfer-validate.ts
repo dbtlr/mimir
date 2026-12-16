@@ -31,7 +31,7 @@ import {
   renderId,
   renderSeedRef,
 } from './ids';
-import { isRankable, RANK_STEP } from './rank';
+import { isRankable, MAX_RANK, RANK_STEP } from './rank';
 import {
   lintScratchpadValue,
   decodeScratchpadBody,
@@ -252,6 +252,13 @@ function withRankableRanks(document: StoreExport): StoreExport {
   const appended = new Map<string, number>();
   for (const node of unranked) {
     const rank = (bottom.get(node.project_id) ?? 0) + RANK_STEP;
+    // Stored past the largest rank, the board's own export would no longer import.
+    if (rank > MAX_RANK) {
+      throw validation(
+        `cannot rank the unranked rankable tasks of project ${node.project_id}: appending them after its highest rank passes the largest rank, ${String(MAX_RANK)}`,
+        `give those tasks ranks in the document, or lower project ${node.project_id}'s ranks, before importing it`,
+      );
+    }
     bottom.set(node.project_id, rank);
     appended.set(node.id, rank);
   }
