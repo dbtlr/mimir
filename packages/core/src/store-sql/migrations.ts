@@ -42,6 +42,7 @@ export const MIGRATIONS = [
   { name: '0027_brief_schedule', version: 27 },
   { name: '0028_split_comma_tags', version: 28 },
   { name: '0029_canonical_upstream', version: 29 },
+  { name: '0030_rankable_rank', version: 30 },
 ] as const;
 
 export type Migration = (typeof MIGRATIONS)[number];

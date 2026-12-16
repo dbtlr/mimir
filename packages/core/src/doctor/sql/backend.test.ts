@@ -197,6 +197,108 @@ describe.each(arms)('$name', (arm) => {
     }
   });
 
+  test(`${arm.name}: a task outside the rankable set that holds a rank reports rank-mismatch`, async () => {
+    const f = await arm.make();
+    try {
+      await seedWorkingSet(f.store);
+      await sql
+        .raw("UPDATE node SET rank = 4096 WHERE id = 'MMR-3' AND lifecycle = 'under_review'")
+        .execute(f.db);
+
+      const [item, ...rest] = byCode(
+        (await f.doctor.diagnose(undefined)).findings,
+        'rank-mismatch',
+      );
+      expect(rest).toEqual([]);
+      expect(item).toEqual({
+        check: 'rank-mismatch',
+        code: 'rank-mismatch',
+        evidence: { hold: 'none', lifecycle: 'under_review', rank: 4096 },
+        locator: 'node/MMR-3',
+        message: 'MMR-3 is under_review/none but still holds a rank',
+        node: 'MMR-3',
+        remedy: 'set the rank of MMR-3 to NULL at the database',
+        scopeKey: 'MMR',
+        severity: 'error',
+        stem: 'MMR-3',
+        where: 'node · rank',
+      });
+    } finally {
+      await f.close();
+    }
+  });
+
+  test(`${arm.name}: a rankable task with no rank reports rank-mismatch as a warning`, async () => {
+    const f = await arm.make();
+    try {
+      await seedWorkingSet(f.store);
+      const task = await createTask(f.store, { parentId: 'MMR-2', title: 'Ready' });
+      await sql.raw(`UPDATE node SET rank = NULL WHERE id = '${task.id}'`).execute(f.db);
+
+      const [item, ...rest] = byCode(
+        (await f.doctor.diagnose(undefined)).findings,
+        'rank-mismatch',
+      );
+      expect(rest).toEqual([]);
+      expect(item).toMatchObject({
+        check: 'rank-mismatch',
+        evidence: { hold: 'none', lifecycle: 'todo', rank: null },
+        locator: `node/${task.id}`,
+        message: `${task.id} is todo with no hold but has no rank, so next and the ready counts skip it`,
+        remedy: `run 'mimir park ${task.id}' then 'mimir unpark ${task.id}' to give it a rank`,
+        scopeKey: 'MMR',
+        severity: 'warn',
+        stem: task.id,
+        where: 'node · rank',
+      });
+    } finally {
+      await f.close();
+    }
+  });
+
+  test(`${arm.name}: a queued task with no rank is told to unqueue before the park and unpark`, async () => {
+    const f = await arm.make();
+    try {
+      await seedWorkingSet(f.store);
+      const task = await createTask(f.store, { parentId: 'MMR-2', title: 'Queued' });
+      await sql
+        .raw(`UPDATE node SET rank = NULL, lifecycle = 'queued' WHERE id = '${task.id}'`)
+        .execute(f.db);
+
+      const [item, ...rest] = byCode(
+        (await f.doctor.diagnose(undefined)).findings,
+        'rank-mismatch',
+      );
+      expect(rest).toEqual([]);
+      expect(item?.remedy).toBe(
+        `run 'mimir unqueue ${task.id} "<reason>"', then 'mimir park ${task.id}' then 'mimir unpark ${task.id}', then queue it again`,
+      );
+    } finally {
+      await f.close();
+    }
+  });
+
+  test(`${arm.name}: ranked ready tasks beside unranked done and held tasks report no rank finding`, async () => {
+    const f = await arm.make();
+    try {
+      await seedWorkingSet(f.store);
+      const ready = await createTask(f.store, { parentId: 'MMR-2', title: 'Ready' });
+      const rows = (
+        await sql<{ id: string; lifecycle: string; hold: string; rank: number | null }>`
+          select id, lifecycle, hold, rank from node where type = 'task' order by id`.execute(f.db)
+      ).rows;
+      // The seeded store already mixes ranked ready work with unranked held and
+      // reviewed tasks; the fixture is only worth asserting on if it does.
+      expect(rows.some((r) => r.id === ready.id && r.rank !== null)).toBe(true);
+      expect(
+        rows.some((r) => r.rank === null && (r.hold !== 'none' || r.lifecycle !== 'todo')),
+      ).toBe(true);
+      expect(byCode((await f.doctor.diagnose(undefined)).findings, 'rank-mismatch')).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  });
+
   testOnSqlite(
     `${arm.name}: a node whose parent_id names no row reports dangling-parent`,
     async () => {
@@ -417,6 +519,7 @@ describe.each(arms)('$name', (arm) => {
             '0027_brief_schedule',
             '0028_split_comma_tags',
             '0029_canonical_upstream',
+            '0030_rankable_rank',
           ],
           from: 21,
           to: SCHEMA_VERSION,

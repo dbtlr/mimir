@@ -9,6 +9,7 @@ import { setImmediate as nextMacrotask } from 'node:timers/promises';
 import { sql } from 'kysely';
 
 import { createInitiative, createPhase, createProject, createTask } from '../create';
+import { MIGRATIONS } from '../store-sql/migrations';
 import { SCHEMA_VERSION } from '../store-sql/migrator';
 import { pairTestDevice } from '../testing/store';
 import { createTokenStore } from '../tokens';
@@ -98,6 +99,7 @@ test('opening a new file creates it, migrates it, and puts it in WAL mode', asyn
         '0027_brief_schedule',
         '0028_split_comma_tags',
         '0029_canonical_upstream',
+        '0030_rankable_rank',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -725,6 +727,72 @@ test('0029_canonical_upstream rewrites a padded seed upstream to its canonical i
       'Xyz-s01',
       'ABCDE-s01',
       'XYZ-s01x',
+      null,
+    ]);
+    expect(rows.every((r) => r.updated_at === 'u')).toBe(true);
+  } finally {
+    await handle.close();
+  }
+});
+
+test('0030_rankable_rank clears the rank of every task outside the rankable set and keeps the rest', async () => {
+  const old = new Database(path, { create: true });
+  for (const migration of MIGRATIONS.filter((m) => m.version <= 29)) {
+    for (const statement of sqliteDialect.migrations[migration.name]) {
+      old.run(statement);
+    }
+    old.run(
+      `INSERT INTO schema_version (version, applied_at) VALUES (${String(migration.version)}, 't')`,
+    );
+  }
+  old.run(
+    `INSERT INTO project (key, name, created_at, updated_at) VALUES ('MMR', 'Mimir', 't', 't')`,
+  );
+  // [seq, type, lifecycle, hold, rank]: the rows an older binary could leave.
+  const seeded = [
+    [1, 'task', 'todo', 'none', 10],
+    [2, 'task', 'queued', 'none', 20],
+    [3, 'task', 'in_progress', 'none', 30],
+    [4, 'task', 'done', 'none', 40],
+    [5, 'task', 'abandoned', 'none', 50],
+    [6, 'task', 'under_review', 'none', 60],
+    [7, 'task', 'staged', 'none', 70],
+    [8, 'task', 'todo', 'blocked', 80],
+    [9, 'task', 'todo', 'parked', 90],
+    [10, 'task', 'in_progress', 'blocked', 100],
+    [11, 'task', 'queued', 'parked', 110],
+    [12, 'phase', 'todo', 'none', null],
+    [13, 'task', 'todo', 'none', null],
+  ] as const;
+  for (const [seq, type, lifecycle, hold, rank] of seeded) {
+    old.run(
+      `INSERT INTO node (id, project_key, type, seq, title, lifecycle, hold, rank, created_at, updated_at)
+       VALUES ('MMR-${String(seq)}', 'MMR', '${type}', ${String(seq)}, 't', '${lifecycle}', '${hold}', ${rank === null ? 'NULL' : String(rank)}, 't', 'u')`,
+    );
+  }
+  old.close();
+
+  const handle = await openSqlite(path);
+  try {
+    const rows = (
+      await sql<{
+        rank: number | null;
+        updated_at: string;
+      }>`SELECT rank, updated_at FROM node ORDER BY seq`.execute(handle.db)
+    ).rows;
+    expect(rows.map((r) => r.rank)).toEqual([
+      10,
+      20,
+      30,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
       null,
     ]);
     expect(rows.every((r) => r.updated_at === 'u')).toBe(true);

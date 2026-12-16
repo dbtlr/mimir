@@ -3,21 +3,11 @@ import { beforeAll, expect, test } from 'bun:test';
 import { Kysely, sql } from 'kysely';
 
 import { MimirError } from '../errors';
+import { MIGRATIONS } from '../store-sql/migrations';
+import { postgresDialect } from './dialect';
 import { assertSchemaCurrent, readSchemaVersion, SCHEMA_VERSION, upgradeSchema } from './index';
 import type { DB } from './index';
 import { statements as initStatements } from './migrations/0001-init';
-import { statements as groomingStatements } from './migrations/0002-grooming';
-import { statements as blockOwnerStatements } from './migrations/0003-block-owner';
-import { statements as seedParkedStatements } from './migrations/0004-seed-parked';
-import { statements as projectPinnedStatements } from './migrations/0005-project-pinned';
-import { statements as projectRemoteStatements } from './migrations/0006-project-remote';
-import { statements as taskQueuedStatements } from './migrations/0007-task-queued';
-import { statements as mainWorkerStatements } from './migrations/0008-main-worker';
-import { statements as deviceTokensStatements } from './migrations/0009-device-tokens';
-import { statements as pairingRequestsStatements } from './migrations/0010-pairing-requests';
-import { statements as terminalHoldStatements } from './migrations/0011-terminal-hold';
-import { statements as hostSecretsStatements } from './migrations/0012-host-secrets';
-import { statements as runsStatements } from './migrations/0013-runs';
 import { createPgliteDialect } from './pglite';
 import { bootEmptyPglite, createEmptyPglite } from './testing';
 
@@ -83,6 +73,7 @@ test('an upgrade names the migrations it applied and lands the current version',
         '0027_brief_schedule',
         '0028_split_comma_tags',
         '0029_canonical_upstream',
+        '0030_rankable_rank',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -226,47 +217,38 @@ test('migration progress reports committed steps even when a later migration fai
   }
 });
 
-test('0029_canonical_upstream rewrites a padded seed upstream to its canonical id and leaves every other value', async () => {
+test('0030_rankable_rank clears the rank of every task outside the rankable set and keeps the rest', async () => {
   const db = await freshDb();
   try {
-    for (const statement of [
-      ...initStatements,
-      ...groomingStatements,
-      ...blockOwnerStatements,
-      ...seedParkedStatements,
-      ...projectPinnedStatements,
-      ...projectRemoteStatements,
-      ...taskQueuedStatements,
-      ...mainWorkerStatements,
-      ...deviceTokensStatements,
-      ...pairingRequestsStatements,
-      ...terminalHoldStatements,
-      ...hostSecretsStatements,
-      ...runsStatements,
-    ]) {
-      await sql.raw(statement).execute(db);
+    for (const migration of MIGRATIONS.filter((m) => m.version <= 29)) {
+      for (const statement of postgresDialect.migrations[migration.name]) {
+        await sql.raw(statement).execute(db);
+      }
+      await sql`insert into schema_version (version, applied_at) values (${migration.version}, 't')`.execute(
+        db,
+      );
     }
-    await sql`insert into schema_version (version, applied_at) values (1, 't'), (2, 't'), (3, 't'), (4, 't'), (5, 't'), (6, 't'), (7, 't'), (8, 't'), (9, 't'), (10, 't'), (11, 't'), (12, 't'), (13, 't')`.execute(
-      db,
-    );
     await sql`insert into project (key, name, created_at, updated_at) values ('MMR', 'Mimir', 't', 't')`.execute(
       db,
     );
-    const upstreams = [
-      'XYZ-s01',
-      'XYZ-s00',
-      'ABCD-s007',
-      'XYZ-s0',
-      'XYZ-s10',
-      'XYZ-01',
-      'Xyz-s01',
-      'ABCDE-s01',
-      'XYZ-s01x',
-      null,
-    ];
-    for (const [index, upstream] of upstreams.entries()) {
-      const seq = index + 1;
-      await sql`insert into node (id, project_key, type, seq, title, lifecycle, hold, upstream, created_at, updated_at) values (${`MMR-${String(seq)}`}, 'MMR', 'task', ${seq}, 't', 'todo', 'none', ${upstream}, 't', 'u')`.execute(
+    // [seq, type, lifecycle, hold, rank]: the rows an older binary could leave.
+    const seeded = [
+      [1, 'task', 'todo', 'none', 10],
+      [2, 'task', 'queued', 'none', 20],
+      [3, 'task', 'in_progress', 'none', 30],
+      [4, 'task', 'done', 'none', 40],
+      [5, 'task', 'abandoned', 'none', 50],
+      [6, 'task', 'under_review', 'none', 60],
+      [7, 'task', 'staged', 'none', 70],
+      [8, 'task', 'todo', 'blocked', 80],
+      [9, 'task', 'todo', 'parked', 90],
+      [10, 'task', 'in_progress', 'blocked', 100],
+      [11, 'task', 'queued', 'parked', 110],
+      [12, 'phase', 'todo', 'none', null],
+      [13, 'task', 'todo', 'none', null],
+    ] as const;
+    for (const [seq, type, lifecycle, hold, rank] of seeded) {
+      await sql`insert into node (id, project_key, type, seq, title, lifecycle, hold, rank, created_at, updated_at) values (${`MMR-${String(seq)}`}, 'MMR', ${type}, ${seq}, 't', ${lifecycle}, ${hold}, ${rank}, 't', 'u')`.execute(
         db,
       );
     }
@@ -275,20 +257,23 @@ test('0029_canonical_upstream rewrites a padded seed upstream to its canonical i
 
     const rows = (
       await sql<{
-        upstream: string | null;
+        rank: number | null;
         updated_at: string;
-      }>`select upstream, updated_at from node order by seq`.execute(db)
+      }>`select rank, updated_at from node order by seq`.execute(db)
     ).rows;
-    expect(rows.map((r) => r.upstream)).toEqual([
-      'XYZ-s1',
-      'XYZ-s0',
-      'ABCD-s7',
-      'XYZ-s0',
-      'XYZ-s10',
-      'XYZ-01',
-      'Xyz-s01',
-      'ABCDE-s01',
-      'XYZ-s01x',
+    expect(rows.map((r) => r.rank)).toEqual([
+      10,
+      20,
+      30,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
       null,
     ]);
     expect(rows.every((r) => r.updated_at === 'u')).toBe(true);

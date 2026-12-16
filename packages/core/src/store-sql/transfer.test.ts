@@ -14,6 +14,8 @@ import { withSerializableRetry } from '../store-postgres/retry';
 import { bootPglite, createEmptyPglite, createPgliteTestStore } from '../store-postgres/testing';
 import { sqliteDialect, upgradeSchema } from '../store-sqlite/dialect';
 import { createBunSqliteDialect } from '../store-sqlite/driver';
+import { createSqliteTestStore } from '../store-sqlite/testing';
+import { refusalOf, seedWorkingSet } from '../testing/conformance';
 import { documentSource } from '../transfer-source';
 import { exportArtifacts, insertExportedArtifacts } from './artifacts';
 import { inLists, insertBatched, rowsPerStatement } from './batch';
@@ -353,6 +355,52 @@ test('a resume reads a store holding a legacy remote the stored form refuses (MM
     await db.destroy();
   }
 });
+
+// An older binary left a rank on a task outside the rankable set (MMR-750, ADR
+// 0007), while a document normalizes that rank to null, so a resume compared the
+// task as differing and refused it. Migration 0030 clears the rank, so the same
+// resume completes. The rank is planted in SQL because no verb can write it now.
+test.each([
+  {
+    dialect: postgresDialect,
+    make: async () => await createPgliteTestStore(),
+  },
+  {
+    dialect: sqliteDialect,
+    make: async () => await createSqliteTestStore(),
+  },
+] as const)(
+  'a resume over a $dialect.label store holding a stale rank completes once migration 0030 has run (MMR-750)',
+  async ({ dialect, make }) => {
+    const target = await make();
+    try {
+      await seedWorkingSet(target.store);
+      const exported = await target.store.export();
+      const stale = exported.nodes.find((node) => node.lifecycle === 'under_review');
+      if (stale === undefined) {
+        throw new Error('the fixture has no task under review');
+      }
+      await target.db.updateTable('node').set({ rank: 4096 }).where('id', '=', stale.id).execute();
+
+      const refusal = await refusalOf(
+        target.store.import(documentSource(exported), { dryRun: false, mode: 'resume' }),
+      );
+      expect(refusal).toContain(stale.id);
+
+      for (const statement of dialect.migrations['0030_rankable_rank']) {
+        await sql.raw(statement).execute(target.db);
+      }
+      const resumed = await target.store.import(documentSource(exported), {
+        dryRun: false,
+        mode: 'resume',
+      });
+      expect(resumed.created).toBe(0);
+      expect((await target.store.export()).nodes.find((n) => n.id === stale.id)?.rank).toBeNull();
+    } finally {
+      await target.close();
+    }
+  },
+);
 
 /** One project holding `count` root tasks — the smallest document that crosses
  * the node chunk boundary. */
