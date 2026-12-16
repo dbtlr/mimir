@@ -132,6 +132,7 @@ export function nodeSchema<T extends z.ZodType>(instant: T) {
       .optional(),
     host: z.string().nullable().optional(),
     id: z.string(),
+    ignoredWaits: z.array(z.string()).optional(),
     items: z
       .array(checklistItemSchema.extend({ created_at: instant, settled_at: instant.nullable() }))
       .optional(),

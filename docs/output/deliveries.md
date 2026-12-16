@@ -95,6 +95,22 @@ selected project refuses. Without the flag, `next` excludes every member.
 A terminal delivery lists no members; a non-delivery id or an archived
 project refuses. The set output shape is unchanged.
 
+`next --delivery KEY-dN --within` (Engine `next.within`, optional boolean; MCP
+`next.within`) counts only waits inside the delivery
+([ADR 0042](../decisions/0042-the-delivery-record.md), MMR-755 refinement). A
+member is listed when it is `todo` with hold `none` and a rank, and every
+effective prerequisite (its own or one an ancestor declares) that is a member
+task of the same delivery is settled, the same-delivery rule included. Every
+other unsettled prerequisite, every container prerequisite included, is
+ignored. Each row then carries `ignored_waits`, the ids of the prerequisites
+it ignored in project-key, then numeric-sequence order (`MMR-2` before
+`MMR-10`), `[]` when none; the field is absent from every row without
+`--within`. `records` prints an `ignores` line naming them on each row that
+ignored one, and `table` adds an `ignores` detail under each such row, as it
+shows a `--col` facet. `--within` without
+`--delivery` is a `usage` error (exit 2) in the CLI and MCP, raised before the
+store opens, so nothing is written; the Engine refuses it as `validation`.
+
 ## Delivery limitations, declined findings, and the run journal
 
 `limitation KEY-dN <text>` and `decline KEY-dN <finding> <reason>`

@@ -110,7 +110,7 @@ export const engineSchemas = {
     output: engineViews.nodeSet,
   },
   next: {
-    input: nextInput.extend({ delivery: z.string().optional() }),
+    input: nextInput.extend({ delivery: z.string().optional(), within: z.boolean().optional() }),
     kind: 'query',
     output: engineViews.nodeSet,
   },

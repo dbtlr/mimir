@@ -691,3 +691,48 @@ mimir update MMR-d3 --unfollow-up MMR-55
 - **Tasks in any project.** A task filed from the attempt is committed work,
   and only a board's owners commit work on it; another board's work reaches it
   as a seed.
+
+## Refinement (2026-12-16, MMR-755): `next --within` reads only the delivery's own waits
+
+A run's agreement can let a delivery go ahead of work outside it: Fleet's
+delivery LM-d1 ran phase LM-542 while its initiative still depended on an
+uncut release. Every member inherited that wait, so every member read
+`awaiting` and `next --delivery` listed none for the whole run, and the
+orchestrator picked members by hand from their member-to-member edges. The
+same-delivery rule settles only a prerequisite that is a member; a wait
+inherited from a phase or initiative lies outside the delivery and still
+counts. Mimir cannot read an agreement's text, so the choice to go ahead
+belongs to the caller.
+
+- **`next --delivery KEY-dN --within`** lists the delivery's members that are
+  ready counting only waits inside the delivery. A member is listed when it
+  would read `ready` if only prerequisites that are member tasks of the same
+  delivery counted. It still needs lifecycle `todo`, hold `none`, and a rank;
+  `--within` changes only which prerequisites count. Every container
+  prerequisite, its own or inherited (ADR 0001), lies outside the delivery: a
+  member's only containing ancestors are its phase and initiative, and
+  `depend` refuses an edge between a node and its ancestor. The same-delivery
+  rule still settles a member prerequisite under review or staged. Every
+  other unsettled prerequisite is ignored.
+- **Each row names what it ignored** in `ignored_waits`, the prerequisite ids
+  in project-key, then numeric-sequence order (`MMR-2` before `MMR-10`), so an
+  outside wait is never hidden. The field appears only
+  under `--within` (`docs/output/deliveries.md`, _Delivery selection in next_).
+- **`--within` changes one read and nothing else.** Status words, `ready`,
+  `awaiting`, `blocking`, rollups, the board-wide `next`, and `start` are
+  unchanged; the flag gates nothing. `--within` without `--delivery` refuses.
+- **An orchestrator uses it only when its run agreement lets the delivery go
+  ahead of its outside waits.** Without that agreement, plain `next
+  --delivery` is the read, and an empty answer means the run waits.
+
+### Considered and rejected
+
+- **Listing members held only by an outside wait, marked as such, under
+  plain `next --delivery`.** `next` would then return tasks that are not
+  ready, and every caller would have to filter them.
+- **Ignoring outside waits by default inside a delivery.** A delivery whose
+  agreement did not allow it would start work ahead of its prerequisites
+  without anyone choosing to.
+- **Recording the override on the delivery.** It would be a second place to
+  state what the agreement already states, and Mimir would still not read the
+  agreement.

@@ -4,6 +4,7 @@ import { isDeliveryMember } from './deliveries/membership';
 import type { DerivationSet } from './derive';
 import {
   hasUnsettledPrereq,
+  unsettledPrereqs,
   isNodeSettled,
   countsBySameDelivery,
   isTerminalWord,
@@ -37,6 +38,42 @@ export function isNextCandidate(set: DerivationSet, task: Node, delivery?: strin
   }
   const member = isDeliveryMember(task, set.ws.deliveries.get(task.delivery ?? ''));
   return delivery === undefined ? !member : member && task.delivery === delivery;
+}
+
+/**
+ * `next --within` (ADR 0042, MMR-755): only waits inside the delivery hold a
+ * member. Returns the ids of the prerequisites it ignores (project-key, then
+ * numeric order), or `undefined` when the task is not a candidate: not a ranked,
+ * un-held `todo` member task of `delivery`, or held by a member-task
+ * prerequisite of that delivery the same-delivery rule has not settled.
+ */
+export function withinIgnoredWaits(
+  set: DerivationSet,
+  task: Node,
+  delivery: string,
+): string[] | undefined {
+  if (
+    task.type !== 'task' ||
+    task.lifecycle !== 'todo' ||
+    task.hold !== 'none' ||
+    task.rank === null ||
+    task.delivery !== delivery ||
+    !isDeliveryMember(task, set.ws.deliveries.get(delivery))
+  ) {
+    return undefined;
+  }
+  const ignored: string[] = [];
+  for (const prereq of unsettledPrereqs(set, task.id)) {
+    const insideDelivery =
+      prereq.type === 'task' &&
+      prereq.delivery === delivery &&
+      isDeliveryMember(prereq, set.ws.deliveries.get(delivery));
+    if (insideDelivery) {
+      return undefined;
+    }
+    ignored.push(prereq.id);
+  }
+  return ignored;
 }
 
 /** `awaiting` — `ready`'s involuntary sibling: todo + un-held but with ≥1 unsettled prerequisite. */
