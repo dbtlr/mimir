@@ -3,7 +3,9 @@ import { describe, expect, test } from 'bun:test';
 import { createProject } from './create';
 import type { ExportedBodySections, StoreExport } from './export';
 import { canonicalJson, writeExportedDocument } from './export';
+import { nextTasks } from './intent/queries';
 import { reorder } from './mutations/data';
+import { RANK_STEP } from './rank';
 import {
   sqliteOnly,
   refusalOf,
@@ -203,6 +205,47 @@ describe.each(sqliteOnly)('$name', (backend) => {
       await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const imported = (await target.store.export()).nodes.find((n) => n.id === task.id);
       expect(imported).toMatchObject({ lifecycle: 'todo', rank: 4096 });
+    } finally {
+      await target.close();
+    }
+  });
+  // A document a person wrote can leave a ready task unranked (MMR-837): the
+  // import appends it at the bottom of its project, so `next` lists it, and a
+  // resume of the same document derives the same rank and completes.
+  test('an import ranks a ready task that has no rank, and a resume agrees', async () => {
+    const base = structuredClone(source.document);
+    const template = base.nodes.find((node) => node.type === 'task' && node.hold === 'blocked');
+    const project = base.projects.find((p) => p.key === template?.project_id);
+    if (template === undefined || project === undefined) {
+      throw new Error('the fixture has no blocked task');
+    }
+    const seq = project.counters.node + 1;
+    const id = `${project.key}-${String(seq)}`;
+    project.counters.node = seq;
+    const ready = {
+      ...template,
+      block_owner: null,
+      grooming: 'groomed' as const,
+      hold: 'none' as const,
+      hold_reason: null,
+      id,
+      lifecycle: 'todo' as const,
+      rank: null,
+      seq,
+    };
+    const document = { ...base, nodes: [...base.nodes, ready] };
+    const target = await backend.make();
+    try {
+      await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
+      const imported = (await target.store.export()).nodes.find((n) => n.id === id);
+      expect(imported?.rank).toBe(RANK_STEP);
+      const { items } = await nextTasks(target.store, { scope: project.key });
+      expect(items.map((item) => item.id)).toContain(id);
+      const resumed = await target.store.import(documentSource(document), {
+        dryRun: false,
+        mode: 'resume',
+      });
+      expect(resumed).toMatchObject({ created: 0 });
     } finally {
       await target.close();
     }
