@@ -1,0 +1,146 @@
+import { MARKDOWN_NESTING_LIMIT, markdownExcess } from '@mimir/helpers';
+import { fromMarkdown } from 'mdast-util-from-markdown';
+import { gfmFromMarkdown } from 'mdast-util-gfm';
+import { gfm } from 'micromark-extension-gfm';
+import { describe, expect, it } from 'vitest';
+
+/*
+ * The Markdown budget's scanner against the parser it guards (MMR-993,
+ * MMR-1029, MMR-1034). The scanner reads block structure line by line without
+ * parsing; it may count a container the parser would not open, but must not
+ * miss one. Each pair from one fixed list of lines that change how later
+ * lines read (paragraphs, tables, fences, HTML blocks, definitions, lazy
+ * continuation), each triple from a shorter list, and each HTML kind's edges
+ * are followed by a line nested past the limit, and whatever the parser nests
+ * past the limit, the scanner must refuse. The lists are samples, not every
+ * shape Markdown allows.
+ */
+
+const PARSE = { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] };
+const CONTAINERS = new Set(['blockquote', 'listItem', 'footnoteDefinition']);
+
+/** The part of a syntax tree node the depth reads. */
+type ParsedNode = { children?: ParsedNode[]; type: string };
+
+/** The deepest quote, list item, or footnote definition nesting in a text, as the renderer's parser reads it. */
+function parsedDepth(node: ParsedNode, depth = 0): number {
+  const here = CONTAINERS.has(node.type) ? depth + 1 : depth;
+  return (node.children ?? []).reduce(
+    (deepest, child) => Math.max(deepest, parsedDepth(child, here)),
+    here,
+  );
+}
+
+const quotes = (count: number) => '> '.repeat(count);
+const OVER = MARKDOWN_NESTING_LIMIT + 1;
+
+/** Lines that open, continue, or close a leaf block, or change which containers a later line continues. */
+const SHAPERS = [
+  '',
+  'para',
+  'lazy 2. ```',
+  '> para',
+  '- para',
+  '[^a]: note',
+  '[a]: b',
+  '1. ```',
+  '2. ```',
+  '-',
+  '2.',
+  '```',
+  '~~~',
+  '    ```',
+  '    code',
+  '===',
+  '# heading',
+  'a|b',
+  '-|-',
+  '<!--',
+  '-->',
+  '<div>',
+  '<span>',
+  '>',
+];
+
+/**
+ * Each HTML block kind that ends on a marker, as its opening and closing
+ * lines. An opening alone hides every later line from both readers, so these
+ * are combined in order rather than in every pair.
+ */
+const HTML_EDGES = [
+  ['<pre>', '</pre>'],
+  ['<script type="x">', '</SCRIPT>'],
+  ['<!--', '-->'],
+  ['<?', '?>'],
+  ['<!X', '>'],
+  ['<![CDATA[', ']]>'],
+];
+
+/** The lines whose readings depend most on the ones before: paragraph starts, tables, fences, and HTML block edges. */
+const TRIPLE_SHAPERS = [
+  '',
+  'a|b',
+  '-|-',
+  '> para',
+  '- para',
+  '    code',
+  '2. ```',
+  '```',
+  '<!--',
+  '-->',
+  '<div>',
+  '<span>',
+];
+
+/**
+ * A line nested past the limit: at the columns that continue nothing, a list
+ * item, or a quote, and behind a numbered item that may or may not start.
+ */
+const DEEP = [
+  `${quotes(OVER)}x`,
+  `   ${quotes(OVER)}x`,
+  `  ${quotes(OVER - 1)}x`,
+  `> ${quotes(OVER - 1)}x`,
+  `2. ${quotes(OVER - 1)}x`,
+];
+
+function combinations(lines: string[], length: number): string[][] {
+  if (length === 0) {
+    return [[]];
+  }
+  return combinations(lines, length - 1).flatMap((head) => lines.map((line) => [...head, line]));
+}
+
+/** The texts the parser nests past the limit that the scanner lets through. */
+function missed(prefixes: string[][], deep: string[]): string[] {
+  const texts = prefixes.flatMap((prefix) => deep.map((line) => [...prefix, line].join('\n')));
+  // The scan is cheap and the parse is not, so only what the scanner accepts is parsed.
+  return texts.filter(
+    (text) =>
+      markdownExcess(text) === undefined &&
+      parsedDepth(fromMarkdown(text, PARSE)) > MARKDOWN_NESTING_LIMIT,
+  );
+}
+
+describe('the Markdown budget scanner against the GFM parser', () => {
+  it('refuses every pair of shaping lines followed by a line the parser nests too deep', () => {
+    expect(missed(combinations(SHAPERS, 2), DEEP)).toEqual([]);
+  });
+
+  it('refuses every triple of paragraph, fence, and HTML lines followed by one nested too deep', () => {
+    expect(missed(combinations(TRIPLE_SHAPERS, 3), DEEP.slice(0, 2))).toEqual([]);
+  });
+
+  it('refuses nesting after each HTML block kind ends, on its own line, its start line, or with its container', () => {
+    const prefixes = HTML_EDGES.flatMap(([open = '', close = '']) => [
+      [open, close],
+      [open, '```', close],
+      [`${open} \`\`\` ${close}`],
+      [`para`, open, close],
+      [`> ${open}`, `> ${close}`],
+      [`> ${open}`, '```'],
+      [`- ${open}`, '  ```', close],
+    ]);
+    expect(missed(prefixes, DEEP)).toEqual([]);
+  });
+});

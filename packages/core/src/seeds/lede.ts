@@ -1,5 +1,7 @@
 import { markdownExcess } from '@mimir/helpers';
 import { fromMarkdown } from 'mdast-util-from-markdown';
+import { gfmFromMarkdown } from 'mdast-util-gfm';
+import { gfm } from 'micromark-extension-gfm';
 
 /**
  * The seed lede (MMR-263) — a bounded, read-time projection of a seed's
@@ -214,44 +216,55 @@ type MdNode = {
   readonly children?: readonly MdNode[];
 };
 
-/** Containers whose children are blocks: their text is joined with a space so
- * words from adjacent blocks never glue together. */
+/** Containers whose children are blocks, or a table's rows and cells: their
+ * text is joined with a space so words from adjacent blocks never glue together. */
 const BLOCK_CONTAINERS: ReadonlySet<string> = new Set([
   'root',
   'blockquote',
   'list',
   'listItem',
-  'footnoteDefinition',
+  'table',
+  'tableRow',
 ]);
 
 /** Nodes that contribute no text: code is dropped whole (see
- * {@link markdownToPlainText}); rules and link definitions carry no prose. (Raw
- * html is context-dependent — see {@link htmlText}.) */
-const DROPPED_NODES: ReadonlySet<string> = new Set(['code', 'thematicBreak', 'definition', 'yaml']);
+ * {@link markdownToPlainText}); rules, link definitions, and footnote
+ * definitions carry no prose. (Raw html is context-dependent — see {@link htmlText}.) */
+const DROPPED_NODES: ReadonlySet<string> = new Set([
+  'code',
+  'thematicBreak',
+  'definition',
+  'footnoteDefinition',
+  'yaml',
+]);
 
-/** A leading GFM task-list marker (`[ ]`, `[x]`, `[X]`) — CommonMark parses it as text. */
-const TASK_MARKER = /^\[[ xX]\]\s+/;
+/** The parser the console renders with and the Markdown budget models (MMR-1029). */
+const GFM = { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] };
 
 /**
- * Project markdown (CommonMark) to plain prose: the text a reader sees, minus the
- * markup. Blocks are separated by a space; emphasis, strong and links give their
- * text, inline code its text without backticks, images their alt text, hard
- * breaks a space, and leading task-list markers are stripped.
+ * Project markdown (GFM, the dialect the console renders and the Markdown
+ * budget checks) to plain prose: the text a reader sees, minus the markup.
+ * Blocks and table cells are separated by a space; emphasis, strong,
+ * strikethrough and links give their text, inline code its text without
+ * backticks, images their alt text, and hard breaks a space. A task-list
+ * item's checkbox is markup, not text.
  *
  * Fenced and indented code blocks, block-level html, html comments and thematic
  * breaks are DROPPED entirely: a preview should not show code, and dropping it
  * keeps it from eating the budget. Consequently a body that is only a code block
  * has no prose and yields an empty string (so `deriveLede` returns `null`).
- * Inline html keeps its literal text, because CommonMark reads bare placeholders
+ * Inline html keeps its literal text, because the parser reads bare placeholders
  * such as `<id>` in prose as inline html.
  */
 export function markdownToPlainText(markdown: string): string {
   // A text over the Markdown budget (MMR-993), stored before writes checked it,
-  // would take the parser seconds: its source is the plain text instead.
+  // would take the parser seconds: its source is the plain text instead. The
+  // budget reads GFM, so this parse must too, or text the budget lets through
+  // could nest deeper here (MMR-1029).
   if (markdownExcess(markdown) !== undefined) {
     return markdown;
   }
-  const root = fromMarkdown(markdown);
+  const root = fromMarkdown(markdown, GFM);
   return childrenText(root, ' ');
 }
 
@@ -285,7 +298,7 @@ function nodeText(node: MdNode, parent: MdNode): string {
     return ' ';
   }
   if (node.type === 'listItem') {
-    return childrenText(node, ' ').trimStart().replace(TASK_MARKER, '');
+    return childrenText(node, ' ').trimStart();
   }
   return childrenText(node, BLOCK_CONTAINERS.has(node.type) ? ' ' : '');
 }
