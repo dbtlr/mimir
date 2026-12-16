@@ -73,10 +73,12 @@ describe.each(backends)('imported member history out of order ($name)', (backend
       expect(read.map((change) => [change.to, change.reason])).toEqual([
         ['abandoned', 'actual abandon'],
       ]);
-      const { history, size } = await f.store.deliveries.journalSize('DEL', delivery.seq);
-      expect(size.transitions).toBe(read.length);
+      const page = await f.store.deliveries.pageRead('DEL', delivery.seq);
+      const history = page?.delivery.history ?? [];
+      const size = page?.size;
+      expect(size?.transitions).toBe(read.length);
       // The abandon stands in for the history's abandoned row, so the Journal shows one fewer.
-      expect(size.history).toBe(history.length - 1);
+      expect(size?.history).toBe(history.length - 1);
     } finally {
       setSystemTime();
       await f.close();

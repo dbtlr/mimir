@@ -12,7 +12,7 @@ import { lockActiveBoard } from './archive-lock';
 import { inLists, insertBatched } from './batch';
 import { visibleFollowUps, writeFollowUps } from './delivery-follow-ups';
 import { appendDeliveryHistory } from './delivery-history';
-import { readJournalSize, readMemberTransitions } from './delivery-member-transitions';
+import { journalSizeOf, readMemberTransitions } from './delivery-member-transitions';
 import { readSinceSources } from './delivery-since';
 import type { StoreDialect } from './dialect';
 import type { DB, DeliveryRow, Executor } from './schema';
@@ -213,7 +213,6 @@ export function createSqlDeliveryStore(db: Kysely<DB>, dialect: StoreDialect): D
       (await visibleFollowUps(db, stemOf(key, seq)))
         .filter((row) => row.unlinked_at === null)
         .map((row) => ({ id: row.record, linked_at: row.linked_at, seed: row.seed })),
-    journalSize: (key, seq) => readJournalSize(db, dialect, stemOf(key, seq)),
     // A read is the row, its history, and its members: one snapshot, so a join
     // committing mid-read never shows a member without its history row.
     listForProject(key) {
@@ -251,6 +250,20 @@ export function createSqlDeliveryStore(db: Kysely<DB>, dialect: StoreDialect): D
     },
 
     memberTransitions: (key, seq) => readMemberTransitions(db, dialect, stemOf(key, seq)),
+    pageRead(key, seq) {
+      return dialect.snapshot(db, async (tx) => {
+        const row = await tx
+          .selectFrom('delivery')
+          .selectAll()
+          .where('id', '=', stemOf(key, seq))
+          .executeTakeFirst();
+        const delivery = row === undefined ? undefined : (await storedOf(tx, dialect, [row]))[0];
+        return delivery === undefined
+          ? undefined
+          : { delivery, size: await journalSizeOf(tx, dialect, delivery.history) };
+      });
+    },
+
     async patch(key, seq, patch, history = [], links = { follow: [], unfollow: [] }) {
       await dialect.write(db, async (tx) => {
         await lockActiveBoard(tx, key);

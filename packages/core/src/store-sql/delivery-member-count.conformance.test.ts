@@ -9,9 +9,10 @@ import { postgresDialect } from '../store-postgres/dialect';
 import { bootPglite, createPgliteTestStore } from '../store-postgres/testing';
 import { sqliteDialect } from '../store-sqlite/dialect';
 import { createSqliteTestStore } from '../store-sqlite/testing';
-import { readJournalSize, readMemberTransitions } from './delivery-member-transitions';
+import { readMemberTransitions } from './delivery-member-transitions';
 import type { StoreDialect } from './dialect';
 import type { DB } from './schema';
+import { createSqlStore } from './store';
 
 beforeAll(bootPglite);
 
@@ -92,12 +93,13 @@ describe.each(backends)('member status changes across statements ($name)', (back
 
       const narrow: StoreDialect = { ...backend.dialect, maxParameters: TWO_WINDOWS };
       const read = await readMemberTransitions(f.db, narrow, delivery.id);
-      const { size } = await readJournalSize(f.db, narrow, delivery.id);
-      expect(size.transitions).toBe(read.length);
+      const sizeOf = async (dialect: StoreDialect) =>
+        (await createSqlStore(f.db, dialect).deliveries.pageRead('DEL', delivery.seq))?.size;
+      const size = await sizeOf(narrow);
+      expect(size?.transitions).toBe(read.length);
       // Per task the run [0, 300] holds 12 holds (5, 30, ..., 280), the imported one, and the
       // abandon; the plain windows lie inside it, and the holds past 300 fall in no window.
-      const wide = await readJournalSize(f.db, backend.dialect, delivery.id);
-      expect(size.transitions).toBe(wide.size.transitions);
+      expect(size?.transitions).toBe((await sizeOf(backend.dialect))?.transitions);
       expect(read.length).toBe(TASKS * 14);
     } finally {
       setSystemTime();

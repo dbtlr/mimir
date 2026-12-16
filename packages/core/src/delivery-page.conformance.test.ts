@@ -635,3 +635,50 @@ describe.each(backends)('delivery console page instants ($name)', (backend) => {
     }
   });
 });
+
+// One snapshot: a member leaving while the page reads must not split its parts (MMR-844).
+describe.each(backends)('delivery console page snapshot ($name)', (backend) => {
+  beforeAll(bootPglite);
+
+  test('a member who leaves mid-read is listed with no leave in the history, or unlisted beside its leave', async () => {
+    step(0);
+    const f = await backend.make();
+    try {
+      const { delivery, engine, task } = await seeded(f.store);
+      const { promise: resumed, resolve } = Promise.withResolvers<void>();
+      const { promise: paused, resolve: pause } = Promise.withResolvers<void>();
+      // Every read of the delivery pauses once it has read, until the leave has committed.
+      const afterRead =
+        <A extends unknown[], R>(read: (...args: A) => Promise<R>) =>
+        async (...args: A) => {
+          const result = await read(...args);
+          pause();
+          await resumed;
+          return result;
+        };
+      const { deliveries } = f.store;
+      const slow = {
+        ...f.store,
+        deliveries: {
+          ...deliveries,
+          load: afterRead(deliveries.load),
+          pageRead: afterRead(deliveries.pageRead),
+        },
+      };
+      step(10);
+      const reading = new LocalEngine(slow).console.deliveryPage({ id: delivery.id });
+      await paused;
+      step(20);
+      await engine.update({ delivery: null, id: task.id });
+      resolve();
+      const page = await reading;
+      const left = page.delivery.history.some(
+        (row) => row.kind === 'member' && row.to_value === 'left',
+      );
+      expect(page.members.some((row) => row.id === task.id)).toBe(!left);
+    } finally {
+      setSystemTime();
+      await f.close();
+    }
+  });
+});

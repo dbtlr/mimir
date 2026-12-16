@@ -135,7 +135,7 @@ describe.each(backends)('member status changes at scale ($name)', (backend) => {
         expect(read).toHaveLength(2002);
         expect(new Set(read.map((change) => change.task)).size).toBe(1001);
         expect(read.map((change) => change.at)).toEqual(read.map((change) => change.at).toSorted());
-        expect((await store.deliveries.journalSize('DEL', delivery.seq)).size).toEqual({
+        expect((await store.deliveries.pageRead('DEL', delivery.seq))?.size).toEqual({
           history: 1001,
           transitions: 2002,
         });
@@ -179,7 +179,7 @@ describe.each(backends)('member status changes at scale ($name)', (backend) => {
       for (const store of [f.store, split]) {
         expect(await store.deliveries.memberTransitions('DEL', delivery.seq)).toHaveLength(1);
         // The abandon stands in for both abandoned rows: the Journal shows the two joins.
-        expect((await store.deliveries.journalSize('DEL', delivery.seq)).size).toEqual({
+        expect((await store.deliveries.pageRead('DEL', delivery.seq))?.size).toEqual({
           history: 2,
           transitions: 1,
         });

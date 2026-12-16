@@ -20,15 +20,14 @@ export type MemberTransition = {
 };
 
 /**
- * A delivery's history and the size of its Journal from one snapshot: how
- * many history rows the Journal shows (each member `abandoned` row the task's
- * own abandon stands in for left out, `abandonStandsIn`) and how many member
- * status changes it holds.
+ * How big a delivery's Journal is: how many history rows it shows (each member
+ * `abandoned` row the task's own abandon stands in for left out,
+ * `abandonStandsIn`) and how many member status changes it holds.
  */
-export type JournalSize = {
-  history: DeliveryHistory[];
-  size: { history: number; transitions: number };
-};
+export type JournalSize = { history: number; transitions: number };
+
+/** A delivery with its history and members, and the size of its Journal, all from one snapshot. */
+export type PageRead = { delivery: StoredDelivery; size: JournalSize };
 
 /**
  * The delivery storage seam (MMR-676, ADR 0042): one attempt to deliver a
@@ -130,8 +129,13 @@ export type DeliveryStore = {
    * a member's history from outside it.
    */
   memberTransitions: (key: string, seq: number) => Promise<MemberTransition[]>;
-  /** The delivery's history and how many of its rows and member status changes its Journal shows, in one snapshot. */
-  journalSize: (key: string, seq: number) => Promise<JournalSize>;
+  /**
+   * The delivery page's read (MMR-844): the delivery row, its members, its
+   * history, and the size of its Journal in one snapshot, so the page never
+   * shows a member beside a history that has already seen it leave. Absent
+   * when the delivery is.
+   */
+  pageRead: (key: string, seq: number) => Promise<PageRead | undefined>;
   /** Run rules and member writes against one consistent write transaction. */
   transact: (
     key: string,

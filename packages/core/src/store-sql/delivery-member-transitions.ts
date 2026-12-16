@@ -274,31 +274,25 @@ export function readMemberTransitions(
 }
 
 /**
- * `delivery`'s history and how many rows its Journal shows from that history
- * and from its members' status changes, read in one snapshot. The status
- * changes are counted in the database, one `count` per chunk of disjoint
- * windows, summed. A member's `abandoned` history row the
- * task's own abandon stands in for is not counted: the task's abandons inside
- * its spans are read, which are few, and matched by the rule the console
- * renders with (`abandonStandsIn`).
+ * How many rows a delivery's Journal shows from `history` and from its
+ * members' status changes. Read through `ex`, which the caller holds in one
+ * snapshot with the history. The status changes are counted in the database,
+ * one `count` per chunk of disjoint windows, summed. A member's `abandoned`
+ * history row the task's own abandon stands in for is not counted: the task's
+ * abandons inside its spans are read, which are few, and matched by the rule
+ * the console renders with (`abandonStandsIn`).
  */
-export function readJournalSize(
-  db: Kysely<DB>,
+export async function journalSizeOf(
+  ex: Executor,
   dialect: StoreDialect,
-  delivery: string,
+  history: readonly DeliveryHistory[],
 ): Promise<JournalSize> {
-  return dialect.snapshot(db, async (tx) => {
-    const history = await historyOf(tx, delivery);
-    const windows = await disjointWindows(tx, dialect, memberWindows(history));
-    const abandons = (await readRows(tx, dialect, windows, 'abandons')).map(
-      ({ at, kind, task, to }) => ({ at: new Date(at), kind, task, to }),
-    );
-    const shown = history.filter(
-      (row) => !abandonStandsIn({ ...row, at: new Date(row.at) }, abandons),
-    );
-    return {
-      history,
-      size: { history: shown.length, transitions: await countRows(tx, dialect, windows) },
-    };
-  });
+  const windows = await disjointWindows(ex, dialect, memberWindows(history));
+  const abandons = (await readRows(ex, dialect, windows, 'abandons')).map(
+    ({ at, kind, task, to }) => ({ at: new Date(at), kind, task, to }),
+  );
+  const shown = history.filter(
+    (row) => !abandonStandsIn({ ...row, at: new Date(row.at) }, abandons),
+  );
+  return { history: shown.length, transitions: await countRows(ex, dialect, windows) };
 }

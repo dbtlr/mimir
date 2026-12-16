@@ -234,22 +234,46 @@ async function detailOf(
   };
 }
 
+/** What `read` finds for delivery `id`; an archived board or an absent delivery is `not_found`. */
+async function readLive<T>(
+  store: Store,
+  id: string,
+  read: (ref: Ref) => Promise<T | undefined>,
+): Promise<T> {
+  const ref = requireDeliveryRef(id);
+  const projects = await store.loadProjects();
+  const found = activeProject(projects, ref.key) === undefined ? undefined : await read(ref);
+  if (found === undefined) {
+    throw notFound(`${id} doesn't exist`);
+  }
+  return found;
+}
+
 /** `get KEY-dN` — one delivery with its whole history. An archived board reads as absent. */
 export async function getDelivery(
   store: Store,
   id: string,
   snapshot?: DerivationSet,
 ): Promise<DeliveryDetailView> {
-  const ref = requireDeliveryRef(id);
-  const projects = await store.loadProjects();
-  const stored =
-    activeProject(projects, ref.key) === undefined
-      ? undefined
-      : await store.deliveries.load(ref.key, ref.seq);
-  if (stored === undefined) {
-    throw notFound(`${id} doesn't exist`);
-  }
+  const stored = await readLive(store, id, ({ key, seq }) => store.deliveries.load(key, seq));
   return detailOf(store, stored, snapshot);
+}
+
+/**
+ * The delivery as `get` reads it, with the size of its Journal: the delivery's
+ * row, members, history, and the size come from one store snapshot (MMR-844),
+ * so the page's tab count is of the history beside it. Read alone: PGlite's one
+ * session cannot hold two transactions at once.
+ */
+export async function getDeliveryWithJournalSize(
+  store: Store,
+  id: string,
+  snapshot?: DerivationSet,
+) {
+  const { delivery, size } = await readLive(store, id, ({ key, seq }) =>
+    store.deliveries.pageRead(key, seq),
+  );
+  return { delivery: await detailOf(store, delivery, snapshot), size };
 }
 
 /**
