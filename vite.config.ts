@@ -324,6 +324,7 @@ const layerOverrides: Override[] = [
   restrictTests(['packages/host/**/*.test.ts'], [noUiSdk]),
   restrictTests(['packages/host/**/*.test.tsx'], [coreEntryOnly, noUiSdk]),
   restrictTests(['packages/host/src/components/ui/**/*.test.ts'], []),
+  restrictTests(['packages/host/src/components/ui/**/*.test.tsx'], [coreEntryOnly]),
   // The core/cli direction holds for tests too: core tests may not import the
   // CLI, and CLI tests still reach core only through its entries.
   restrict(['packages/core/**'], [noCliImports, noWireImports]),
