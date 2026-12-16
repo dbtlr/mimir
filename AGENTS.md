@@ -6,8 +6,8 @@ A skill's home depends on who receives it:
 
 - `skills/` holds only the skills the `mimir` binary ships. `loom build`
   carries every folder in it into the binary, and `mimir skills install`
-  writes each one into the global skills directory of every machine that
-  installs Mimir. Add a skill here only when every Mimir user's agents
+  writes each one into the global skills directory of any machine where it
+  runs. Add a skill here only when every Mimir user's agents
   should have it.
 - `.agents/skills/<name>/` holds repo-local skills: guidance for agents
   working on this repository, such as `finishing-work` and `release-cut`.
