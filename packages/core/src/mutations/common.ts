@@ -59,8 +59,9 @@ export async function renderNodeRef(w: StoreWriter, nodeId: string): Promise<str
  * bypassed per-verb.
  */
 export async function requireNode(w: StoreWriter, id: string): Promise<Node> {
-  // An id of another kind names a record beside the tree, so a node verb
-  // refuses its kind (ADR 0042) rather than calling it missing.
+  // An id of another kind (a project key, or a record beside the tree) is not
+  // a node, so a node verb refuses its kind (ADR 0042) rather than calling it
+  // missing.
   refuseWrongKind(id, 'node');
   const node = await w.loadNode(id);
   if (node === undefined) {
