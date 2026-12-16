@@ -23,7 +23,7 @@ export type { T3WakeField, T3WakeInput, T3WakeState, T3Woken } from '../../serve
  * T3 thread the operator acted: it validates its Engine input and the browser's
  * `attempt`, runs the write (which throws as it would alone when the Engine
  * refuses it), then sends the wake and answers `{ record, wake }`. Nothing
- * after the write throws. `confirm` never wakes and answers the bare record;
+ * after the write throws. `confirm` wakes only a stopped delivery;
  * `wakeT3` resends one wake from a state's `retry` and answers a wake state.
  * Only these console functions wake: a write through `/trpc` never does.
  *
@@ -134,18 +134,26 @@ export const overturn = createServerFn({ method: 'POST' })
     ),
   );
 
-/** Confirm a decision. A confirm changes nothing the agent built on, so it never wakes. */
+/** Confirm a decision, then wake the thread of the delivery it names when that delivery is stopped. */
 export const confirm = createServerFn({ method: 'POST' })
-  .validator((input: EngineInput<'confirm'>) =>
-    parseEngineInput(engineSchemas.confirm.input, input),
+  .validator((input: EngineInput<'confirm'> & { attempt: string }) =>
+    parseEngineInput(engineSchemas.confirm.input.extend(attemptField), input),
   )
-  .handler(async ({ data }) => (await engine()).confirm(data));
+  .handler(async ({ data: { attempt, ...input } }) =>
+    (await t3Integration()).writeAndWake(
+      'confirm',
+      attempt,
+      async () => (await engine()).confirm(input),
+      decisionTarget,
+    ),
+  );
 
 /**
- * The decisions walkthrough's Send (ADR 0040, MMR-703 refinement): write each
- * answer in order as its own Engine write, then have the T3 adapter wake the
- * delivery's thread once when an overturn landed. A refused answer does not
- * stop the rest.
+ * The decisions walkthrough's Send (ADR 0040, MMR-703 and MMR-756 refinements):
+ * write each answer in order as its own Engine write, then have the T3 adapter
+ * wake the delivery's thread once when an overturn landed, or when an answer
+ * was confirmed and the delivery read after the writes is stopped. A refused
+ * answer does not stop the rest.
  */
 export const answerDecisions = createServerFn({ method: 'POST' })
   .validator((input: AnswerDecisionsInput) => parseAnswerDecisions(input))

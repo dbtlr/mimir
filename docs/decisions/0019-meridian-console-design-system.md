@@ -786,7 +786,8 @@ The MMR-680 and MMR-694 refinements show decisions and stopped deliveries
 read-only. This refinement adds their controls. Every write goes through the
 console's waking functions, so a write that wakes the delivery's thread shows
 its wake state as the state table of [ADR 0040](0040-outbound-integrations-and-host-secrets.md)'s
-wake gives it. `confirm` never wakes.
+wake gives it. `confirm` never wakes. (2026-12-16, MMR-756: a confirm wakes a
+stopped delivery; see ADR 0040's MMR-756 refinement.)
 
 ### Answering a decision
 
@@ -1009,7 +1010,9 @@ the browser lacks `field-sizing`.
   with the answer, the note, and its effect (`Nothing to redo` or
   `Redoes <ids>`), with a _Change_ link that returns to that step.
 - A line under the list says what _Send_ does:
-  `Sending records every answer and wakes the agent on <delivery> once if any answer overturns.`
+  `Sending records every answer and wakes the agent on <delivery> once if any answer overturns or the delivery is stopped.`
+  (2026-12-16, MMR-756: the line names the stop, since a _Send_ of confirms
+  wakes a stopped delivery.)
   A project's walkthrough says `Sending records every answer.`
 - **Send N answers** writes them with `answerDecisions` ([ADR 0040](0040-outbound-integrations-and-host-secrets.md),
   MMR-703 refinement), in the set's order. N counts the decisions that still

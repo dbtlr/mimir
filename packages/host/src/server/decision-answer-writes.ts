@@ -73,7 +73,7 @@ async function answerOne(
 
 /**
  * Write each answer in the order given as its own Engine write, then wake the
- * delivery's thread at most once. `input` is checked first
+ * delivery's thread at most once (an overturn wakes; a confirm wakes a stopped delivery). `input` is checked first
  * ({@link parseAnswerDecisions}), and its refusal throws; after it, nothing
  * throws. `since` is the clock read just before the first answer's read, less
  * a millisecond, so the since read shows every answer of the Send.
@@ -95,5 +95,9 @@ export async function writeDecisionAnswers(
     results.push(await answerOne(options, answer, delivery));
   }
   const overturned = results.some((result) => result.outcome === 'overturned');
-  return { results, wake: await options.wake({ attempt, delivery, overturned, since }) };
+  const confirmed = results.some((result) => result.outcome === 'confirmed');
+  return {
+    results,
+    wake: await options.wake({ attempt, confirmed, delivery, overturned, since }),
+  };
 }

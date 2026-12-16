@@ -62,7 +62,10 @@ function change(n: number, from: string, to: string) {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(DELIVERY_AT);
-  vi.mocked(confirm).mockResolvedValue(deliveryPageFixture().decisions[0]!);
+  vi.mocked(confirm).mockResolvedValue({
+    record: deliveryPageFixture().decisions[0]!,
+    wake: { state: 'sent' },
+  });
   vi.mocked(overturn).mockResolvedValue({
     record: deliveryPageFixture().decisions[0]!,
     wake: { state: 'sent' },

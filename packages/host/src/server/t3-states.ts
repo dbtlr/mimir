@@ -188,11 +188,12 @@ export type T3Origin = { origin: string | null };
  * The operator actions that wake a delivery's T3 thread (ADR 0040, the wake),
  * named for the console function that wakes. Most share the name of the one
  * Engine method they call; `answerDecisions` has no single Engine method (it
- * writes several answers, then wakes once). `confirm` is not one: a confirm
- * never wakes.
+ * writes several answers, then wakes once). A `confirm` wakes only a stopped
+ * delivery (MMR-756 refinement).
  */
 export const T3_WAKE_ACTIONS = [
   'answerDecisions',
+  'confirm',
   'deliveryAbandon',
   'deliveryPark',
   'deliveryReturn',
@@ -205,7 +206,7 @@ export type T3WakeAction = (typeof T3_WAKE_ACTIONS)[number];
 
 /**
  * What `wakeT3` takes: the input that resends one wake. `decision` is a
- * decision id for an overturn and null for every other action; `since` is
+ * decision id for an overturn or a confirm and null for every other action; `since` is
  * the cursor the message used, ISO 8601 with milliseconds.
  */
 export type T3WakeInput = {
@@ -221,9 +222,15 @@ export type T3WakeField = 'action' | 'attempt' | 'decision' | 'delivery' | 'sinc
 
 /**
  * Why a wake was skipped: no feature, no delivery to read, a Send that
- * overturned nothing, or a delivery not running in T3.
+ * overturned nothing, a confirm of a delivery that is not stopped, or a
+ * delivery not running in T3.
  */
-export type T3WakeSkip = 'no_delivery' | 'no_overturn' | 'no_thread' | 'unconfigured';
+export type T3WakeSkip =
+  | 'no_delivery'
+  | 'no_overturn'
+  | 'no_thread'
+  | 'not_stopped'
+  | 'unconfigured';
 
 /** The T3 thread a delivery's handles name, as Open in T3 builds its link. */
 export type T3WakeThread = { host: string; session: string };

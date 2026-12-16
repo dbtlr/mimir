@@ -183,7 +183,10 @@ that do stop it keep their meanings:
 
 A decision changes no task's grooming state, hold, or readiness, and a
 provisional decision gates no verb. A cap on provisional decisions is a term
-of a delivery's agreement text. Mimir stores no cap; the agent applies its cap
+of a delivery's agreement text. (2026-12-16, MMR-756: when the agent stops its
+delivery because its provisional decisions reach its cap, it may `unblock`
+that stop itself once the operator's confirms bring the count under the cap.
+A decision still changes no hold; the agent's `unblock` does.) Mimir stores no cap; the agent applies its cap
 from the reads below.
 
 ### Reads

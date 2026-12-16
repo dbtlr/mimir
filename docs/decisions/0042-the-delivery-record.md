@@ -34,7 +34,11 @@ their phase, and each one holds a reference to its delivery.
   terminal. A terminal delivery has no hold, as a terminal task has none
   (ADR 0001, MMR-616 refinement), and it refuses every write.
 - `stopped` means the agent cannot continue without the operator. It is always
-  the operator's to clear, so a delivery stores no block owner. `paused` is the
+  the operator's to clear, so a delivery stores no block owner. (2026-12-16,
+  MMR-756: the agent may clear a stop it set because its provisional
+  decisions reached its agreement's cap, once the operator's confirms bring
+  the count under the cap; every other stop stays the operator's. A delivery
+  still stores no block owner.) `paused` is the
   operator's deliberate pause.
 - **The hold words are a deliberate exception** to ADR 0020's "one word across
   tasks and seeds". `block` writes `stopped` and `park` writes `paused` on a

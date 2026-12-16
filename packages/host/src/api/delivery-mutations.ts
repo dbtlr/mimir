@@ -125,15 +125,9 @@ export const useDeliveryUpdate = () =>
 export const useOverturn = () =>
   useWakingWrite<EngineInput<'overturn'>, Awaited<ReturnType<typeof overturn>>>(overturn);
 
-/** Confirm a decision. A confirm never wakes. */
-export function useConfirm() {
-  const invalidate = useInvalidateOnWrite();
-  return useMutation({
-    mutationFn: (input: EngineInput<'confirm'>) => confirm({ data: input }),
-    onError: (err: Error) => toast.error(err.message),
-    onSettled: invalidate,
-  });
-}
+/** Confirm a decision and wake the thread of its delivery when that delivery is stopped. */
+export const useConfirm = () =>
+  useWakingWrite<EngineInput<'confirm'>, Awaited<ReturnType<typeof confirm>>>(confirm);
 
 /**
  * The decisions walkthrough's Send: the answers written in order and the one
