@@ -109,8 +109,8 @@ const codecs: ValueCodecs = {
   list: { decode: fromStored, encode: toStored },
 };
 
-/** An instant as `StoreDialect.instant` reads one: date, time, a fraction of 1 to 9 digits, and `Z` or an offset up to 14 hours. */
-const ISO_INSTANT = String.raw`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-](0\d|1[0-4]):[0-5]\d)$`;
+/** An instant as `StoreDialect.instant` reads one: date, time, a fraction of 1 to 9 digits, and `Z` or an offset from -14:00 to +14:00. */
+const ISO_INSTANT = String.raw`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]((0\d|1[0-3]):[0-5]\d|14:00))$`;
 
 /** The digits after an instant's decimal point. */
 const FRACTION = String.raw`\.(\d+)`;
