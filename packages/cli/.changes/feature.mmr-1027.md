@@ -1,2 +1,0 @@
-- Add `--col artifacts` to `get`'s records, which lists each linked artifact as `KEY-aN · title` in place of a count, so a reader can open each one with `get KEY-aN --col content` (MMR-1027).
-- Add each event's id to the records of a since read, `get KEY-dN --since <instant>`, at the end of its line in brackets, so a heartbeat reading records can drop the settle window's repeats (MMR-1027).

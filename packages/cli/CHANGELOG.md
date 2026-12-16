@@ -16,6 +16,221 @@ cuts them into a new release section at each release
 Sections before v0.26.0 follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 later sections group entries as Breaking Changes, Features, and Fixes.
 
+## v0.33.0 - 2026-12-16
+
+### Breaking Changes
+
+- **Guard a seed edit against a change made elsewhere (MMR-990).** The Engine's `seedUpdate` takes an optional `expected`: what each saved field (`title`, `kind`, `description`) held when the edit began. When a guarded field has changed since, the update is refused as a `conflict` that names the changed fields, and nothing is saved. The check runs inside the write on SQLite and Postgres. A guard on a field the update does not save is refused as a validation error.
+- **Keep a newer seed description when a console edit started from older text.** Edit on a seed's page and in the desktop Seeds inspector sends the guard, so a save made over a cached or since-replaced value is refused rather than overwriting the newer text. The sheet stays open on the draft and says which fields changed. If another session settles the seed, an open draft stays available to copy. A change to a field the edit leaves alone still lets the save through.
+
+### Migration
+
+**Affected surface.** Engine clients that call `seedUpdate`, locally or over the remote wire. The CLI's `update KEY-sN` and the MCP seed update send no guard and behave as before.
+
+**Why.** An edit that began from cached or older text could silently overwrite a description another session had just saved.
+
+**Before and after.** Before, `seedUpdate({ id, description })` always replaced the stored text. After, `seedUpdate({ id, description, expected: { description: 'Text the edit began from.' } })` replaces it only while the stored text is still that, and otherwise refuses with a `conflict`. A call without `expected` is unchanged.
+
+**Steps.**
+
+1. Update the host before a paired client that sends `expected`: an older host refuses the unknown input.
+2. To guard an edit, pass in `expected` the value each saved field held when the edit began, and only for fields the update saves.
+3. On a `conflict`, read the seed again and make the edit over its current values.
+
+**Validation.** Call `seedUpdate` with `expected.description` set to text other than the stored description, and check that it fails with a `conflict` and the stored description is unchanged. Call it again with the stored text as `expected.description`, and check that it saves.
+
+- Reject descriptions with more than 32 nested levels of quotes, lists or footnotes, or more than 1,000 link and footnote definitions (MMR-993). The console keeps a refused draft open for correction and displays existing descriptions beyond the limits as plain text.
+
+### Migration
+
+**Affected surface.** Creating or changing a project, initiative, phase, task or seed description through the CLI, MCP, console or Engine. Promoting a seed into a new task checks the description that task will receive.
+
+**Why.** Deeply nested blocks and large sets of definitions could freeze the console when opening a record.
+
+**Before and after.** Previously, these descriptions could be saved. The write now reports the line or count that exceeds the limit and leaves the record unchanged. Ordinary long descriptions have no new length limit. Existing boards and backup imports retain their text.
+
+**Steps.** Flatten deeply nested blocks or reduce the number of definitions before retrying. If a seed already exceeds the limits, supply a shorter description when promoting it.
+
+**Validation.** Retry the write and open the saved record. Check that its description renders and contains the revised text.
+
+- Change every write that sets tags to trim each tag and refuse a tag that is empty or only whitespace (MMR-995). This covers `create`, `tag`, `attach`, `promote`, and `scratch freeze`, and the same calls over MCP and the Engine. A tag keeps its inner spaces, and two spellings that trim to the same tag are stored as one tag. A trimmed tag is now found by both `--eq tag:<tag>` and `--in tag:<tag>`.
+- Change transfer import, preview included, to trim tags and store spellings on one record that trim to the same tag as one tag. Import refuses a document that holds an empty or whitespace-only tag, names the record, and writes nothing.
+
+### Migration
+
+**Affected surface.** Scripts, agents, and integrations that write a tag with leading or trailing whitespace, or an empty tag, such as `mimir tag MMR-1 ' a '`, `mimir tag MMR-1 ''`, or an MCP agent that splits `a, b` into `a` and ` b`. Transfer documents that hold such tags. Existing boards keep their stored tags unchanged.
+
+**Why.** The `in` filter trims each value and drops empty values. It silently missed records with padded or empty tags.
+
+**Before and after.** Before, `mimir tag MMR-1 ' a '` stored ` a `, which `mimir list --in 'tag:a'` did not find, and `mimir tag MMR-1 ''` stored an empty tag. After, the first command stores `a`, which `--in 'tag:a'` finds, and the second fails with `a tag can't be empty or only whitespace`. A transfer document with a tag ` a ` imports it as `a`. A document with an empty tag is refused and names the record that holds it.
+
+**Steps.**
+
+1. Update the host first, then the paired CLIs. The host enforces the rule for every client.
+2. Remove empty tags from scripts and agent prompts. Use the stored spelling for `untag` and `--eq`. For example, after tagging a task with ` a `, pass `a` to remove or find the new tag.
+3. To find a padded tag that an earlier release stored, use `--eq` with its exact spelling, such as `mimir list -s MMR --eq 'tag: a '`. To replace it, run `mimir tag <id> a`, then `mimir untag <id> ' a '`. `untag` matches the exact spelling.
+4. To import a transfer document that holds an empty or whitespace-only tag, remove that tag from the document's `tags` list or from the artifact's `tags` array, then import it again. A `resume` that finishes an import an earlier release started refuses a record that holds a padded tag, because the earlier release stored the padded spelling and the import now compares the trimmed one. Finish a partial import before upgrading, or import the original document into a clean target. Editing tags on the partial target can also change timestamps and leave the conflict unresolved.
+
+**Validation.** Run `mimir tag <id> ' a '` and check that `mimir get <id> --col tags` shows `a` and `mimir list -s <KEY> --in tag:a` lists the record. Run `mimir tag <id> ' '` and check that it fails with `a tag can't be empty or only whitespace`.
+
+- Change every MCP tool to answer text, with no `structuredContent` on success: the record's fields for one record or a write's echo, and a table for most lists. `list`, `next`, `overview`, `triage`, and `status` answer their `records` view, so every column `col` offers arrives (MMR-1026). A failed call still carries `structuredContent.failure`. Coding agents read the text in place of one compact JSON line with every null field.
+
+### Migration
+
+**Affected surface.** An MCP client program that reads a successful tool call's `structuredContent`. Coding agents that read tool results need no change.
+
+**Why.** Claude Code shows the model a result's `structuredContent` in place of its text, so every Mimir tool result reached agents as raw JSON.
+
+**Before and after.**
+
+```sh
+# Before: the get tool answered structuredContent {"id":"MMR-3","type":"task",…}
+# After: the get tool answers the records text; a program takes JSON from the CLI
+mimir get MMR-3 -f json
+```
+
+**Steps.**
+
+1. Find each program that calls a Mimir MCP tool and reads `structuredContent` from a successful result.
+2. Move that read to the CLI with `-f json` or `-f jsonl`, which keep the versioned machine contract.
+
+**Validation.** Run the program against the new release and check that it reads its values from the CLI's JSON.
+
+- Fix the `--format` help of `overview`, `triage`, `doctor`, `store export`, and `store import`, which named one default although each prints records on a terminal and JSON in a pipe. It now reads `records on a terminal and json otherwise` (MMR-826).
+- Change a piped run of those commands, and of `mimir-host`'s `doctor`, `brief run`, `approve`, `deny`, `unpair`, `pending`, `tokens`, `store export`, and `store import`, that fails without `-f` to write its sentence and hints to stderr, as a terminal run does, in place of the JSON error envelope. `-f json` and `-f jsonl` still write the envelope (MMR-826).
+
+### Migration
+
+**Affected surface.** A script that pipes `overview`, `triage`, `doctor`, `store export`, or `store import`, or one of `mimir-host`'s `doctor`, `brief run`, `approve`, `deny`, `unpair`, `pending`, `tokens`, `store export`, and `store import`, without `-f` and parses the JSON error envelope on stderr when the command fails. The exit code is unchanged.
+
+**Why.** Loom 0.21 picks the piped view natively, and a failure keeps the form of the command's terminal default.
+
+**Before and after.**
+
+```sh
+mimir overview >out.json 2>err.json          # before: a failure wrote {"error":{…}} to err.json
+mimir overview -f json >out.json 2>err.json  # after: pass -f json to keep the envelope
+```
+
+**Steps.**
+
+1. Find each script that pipes one of these commands and reads stderr as JSON.
+2. Add `-f json` or `-f jsonl` to its command line.
+
+**Validation.** Run the script against a failing call, such as `mimir overview -s NOPE -f json`, and check that stderr holds the envelope.
+
+### Features
+
+- Keep project navigation visible on desktop while you open records. Use the sidebar to switch views or expand an initiative and open a phase. The project’s status and description are on Details.
+
+- Scan desktop tasks in a table with aligned ID, Task, Parent, Status and Updated columns. Search and filter the list from a compact toolbar. Phones keep the card list.
+
+- Inspect tasks beside the console's desktop Tasks table without leaving the list. Select a row to read the task in a side panel, and select another row to switch. Escape, Close or the toolbar's inspector button put the panel away and keep your place, selection, filters and sort. The table is now one list in status order, and the toolbar adds a Sort menu. Phones keep the preview sheet.
+
+- Open tasks deliberately from the console's desktop Tasks table, and come back to the same place. The arrow keys move the selection and update an open inspector. Double-click a row or press Enter to open the full task, or Ctrl- or Cmd-click to open it in a new tab. Back restores the filters, scroll, selection and inspector as you left them. Moving the selection adds nothing to your browser history. Phones keep the preview sheet.
+
+- Review tasks directly in the desktop Tasks inspector or on the full task page. Stage accepts work on its branch, Mark done requests completion, and Send back… returns the task to work with an optional reason. The inspector keeps these actions below the task. New task becomes an outline while the inspector offers Stage, Start, or Unblock. Both views disable transitions for the same task while a transition from either view is pending. Phones keep Approve and Send back…, with Stage in More.
+
+- Work through a filtered desktop Tasks list from the inspector without losing your place. When Stage, Mark done, Send back… or another transition from the inspector takes the task out of the list, the inspector moves to the task that followed it, or the one above when it was last, and closes when none is left. A task that stays keeps its selection, and a failed or cancelled write moves nothing. Focus moves to the next task's row only when it would otherwise be lost, so a repeated key press writes nothing to the next task.
+
+- Show each task once on the console's desktop Work tab. When an agent grooms a task that is waiting for your answer, the task's Needs you card shows the run's progress and its Stop button beside Answer…, and Now no longer repeats it. After you answer, the running task returns to Now, and Up next shows only tasks that no section above already shows. While Up next shows a card, its count and See all still cover every task that can start, and the Tasks list still lists every task. Until the Needs you section loads, or if it fails to load, each task stays in its usual section. Phones and narrower windows are unchanged.
+
+- Triage seeds beside the list on the console's desktop Seeds tab. In a window 1024 pixels or wider, seeds show as a table with their ID, title, kind, lane, what came of them and when they were filed. Press a seed to read it in a panel beside the list, then promote, reject, park, unpark or resolve it there without leaving the list. When a seed leaves the list, the next one is selected. Enter or a double-click opens the seed's page, and Back returns you to the same place. File a seed is now the Seeds page's main button, and New task moves into its More menu. Narrower windows and phones are unchanged.
+
+- Browse a project's artifacts across the whole desktop window. From 1024 pixels wide, the Artifacts list uses the page's full width, with the search, Filter and a link's tag or date chips on one row. Each row shows the artifact's kind, its tags when the window is wide enough, and the records it is attached to with their titles: two, then "and N more", or all three when there are three. New task is an outline button there. Opening an artifact shows one reading page with no tabs: the text is set in larger reading type no wider than 600 pixels, and a margin beside it holds Attached to, with four records before "N more records", and the artifact's details. Download .md is a button beside More. A wide table or a long code line scrolls inside the text column. Back returns you to the same filtered list. Phones and narrower windows are unchanged.
+
+- Read a task or a seed on the desktop console with its details beside it. From 1024 pixels wide, a task's or seed's page has no Details tab: what it held sits in a margin beside the text on every tab. A task's margin groups its status facts, its record (parent, dates) and its run (harness, worker, branch, then Open in T3), and a seed's holds its kind, who asked, and when it was filed and updated. The breadcrumb trail above a task, seed or artifact goes, since the sidebar already names the project and marks the container, and the summary stops at the reading column. The review banner no longer repeats the summary, and the Agent at work banner leaves the run's details and Open in T3 to the margin. On Work, Home and Needs you, a card behaves like a row in the Tasks table: a click on the card or its ID shows the preview, and a double-click or Enter opens the full record. Phones and narrower windows are unchanged.
+
+- Recognize Mimir by the eye above an open book in the console header, browser tabs, notifications, and installed app.
+
+- Give the console warm paper and deep indigo themes, teal links and a larger Home target with the Mimir wordmark.
+
+- **Show that a pinned header has rows above it in the dark theme (MMR-938).** Once you scroll the console's preview panel, the desktop inspector, a form sheet, a walkthrough, or the project switcher's list, the line under the fixed header turns brighter beside its shadow, as the footer's line does when more follows below. In the switcher the line appears 8 pixels below the search box only while the list is scrolled. Nothing changes until you scroll.
+
+- **Draw every state the console shows as one family of marks (MMR-940).** A task's status, a seed's lane, a delivery's lifecycle and hold, a decision's or a question's outcome, and the error, warning, and success signals now lead with a 10-pixel mark whose shape says where the state stands and whose colour says what it means. A ring is not started, a ring with a centre is lined up, a half is moving, a solid circle has arrived, two bars are held, a dash is dropped, and a diamond is trouble. Six colours carry one meaning each: grey set aside, blue work ahead, amber being done, green accepted, red wrong, and violet waiting on you. The marks read apart in greyscale and under colour blindness, and every mark keeps at least 3:1 contrast in both themes. A seed to triage no longer borrows the link teal, a delivery's member bar draws each task's shape as a pattern, Doctor and record health findings lead with a red outline diamond instead of amber, decision and question outcome words draw in plain ink beside their marks, and the Needs answers chip takes no mark and stays ink.
+
+- **Name the project a Home spare-minute row opens (MMR-941).** On Home's When you have a minute, a row that opens one project's list now shows that project's key before its name, as Shipped by project does. A row that counts work across several projects leaves the key space empty, so every name starts on the same edge, and when no row opens a single project the rows show no key space at all. A project's own Work tab is unchanged, since the page already names the project.
+
+- **Title a project's decisions card by what it holds (MMR-942).** The Needs you card for a project's provisional decisions without a delivery now reads "2 open decisions" ("1 open decision") in place of "Mimir decisions without a delivery", which the sidebar cut to "Decisions  Mimir decisions with…". Its detail leads with the missing delivery: "No delivery yet. Across 2 tasks.", or "No delivery yet. No tasks linked." when the decisions link no task that is not abandoned. Home, the Needs you page, the Work tab, and the sidebar's Needs you list show the new title; the Review button and the preview keep their words.
+
+- **Keep a description's headings quieter than the preview's title (MMR-943).** In the preview panel and the desktop Tasks and Seeds inspectors, a description's headings, at every level, now read at the size and color of the text they head, in semibold with space above, and everything after the first paragraph is body text. Task and seed pages keep their larger heading sizes.
+
+- **Sort the Tasks list in queue order (MMR-944).** Sort gains Up next, ahead of Recent, Priority, and Oldest: tasks in the order Up next shows them, then the tasks that hold no place in the queue, newest activity first. Ready to start now opens on Up next, so Up next's See all and Home's Ready to start keep the order you just saw; every other view still opens on Recent. A link can still ask for either, such as `?show=ready&sort=recent` or `?sort=next`. On a phone all four sorts show whole at 320 pixels wide, and on desktop the Sort menu opens with the current sort highlighted.
+
+- Add `--col artifacts` to `get`'s records, which lists each linked artifact as `KEY-aN · title` in place of a count, so a reader can open each one with `get KEY-aN --col content` (MMR-1027).
+- Add each event's id to the records of a since read, `get KEY-dN --since <instant>`, at the end of its line in brackets, so a heartbeat reading records can drop the settle window's repeats (MMR-1027).
+
+### Fixes
+
+- Use the full workspace for desktop Tasks while keeping task descriptions at a comfortable reading width.
+
+- Create a task in the phase or initiative you are viewing. When the console's Tasks list is narrowed to one, such as through a phase's See all, New task suggests it as the parent, and you can still choose another. An unnarrowed list keeps its usual default.
+
+- Fix the console's grooming and stale chips, which read in lowercase and drew Stale's mark as an empty box on many systems. They now read Not groomed, Needs answers, Groomed and Stale, with a drawn check on Groomed and a drawn clock on Stale.
+
+- Fix the console's drawers, dialogs and menus casting a heavy grey shadow in both themes. In light they take the console's own softer shadows, in dark they cast none, and a floating menu keeps a visible edge so it still stands clear of the card under it.
+
+- **Updated dependencies to their current patch and minor releases** (MMR-987). The CLI, MCP server, and host move to tRPC 11.36.15. The console builds on Vite 8.4.3, and its tests run on Playwright 1.66.0 and jsdom 31.3. oxlint stays on 1.97, the version vite-plus 1.10 runs. UI SDK, the Claude Agent SDK, and nitro move in their own updates.
+
+- Update the host to the current Nitro release candidate, 3.0.261211-rc (MMR-963). A request for a missing `/assets` chunk still answers 404, without the console's HTML fallback or an immutable cache header.
+
+- Update the host's Claude Agent SDK to 0.3.346 (MMR-962). Agent runs, such as Groom with agent and the daily brief, now start Claude Code 2.1.346 instead of 2.1.318, and the host image installs that release's executable for amd64 and arm64.
+
+- Update the console to UI SDK 0.1.0-beta.25 (MMR-961). The console's dialogs, sheets, menus, and pickers run on the newer UI SDK beta, which fixes focus, Back gesture, and drawer handling inside them. On a phone, a sheet opened by touch, such as New task or Edit task, now puts focus in its first field, so the keyboard comes up at once.
+
+- Fix `mimir-host store import` on the default read-only SQLite host image. Imports could fail with `disk I/O error` when SQLite needed temporary files. The host and `mimir-host` now use `MIMIR_DATA_DIR` for these files unless you set `SQLITE_TMPDIR` (MMR-991).
+
+- Keep a task that needs you on a Work tab while the details of Needs you load or fail to load (MMR-992). A blocked task, or one with an open question, that the Work tab knows about keeps its card in Needs you with an Open button for the task. The card shows a loading line while the details load. If they fail to load, one line above the cards says so and offers Try again for all of them. Work announces loading and failed retries to screen readers. Before, such a task could appear in no section, for example when a question was answered while the Work tab was still refreshing.
+
+- Fix `get` and `list` tables to show requested compact columns such as dependency IDs and tags, and report a usage error pointing to `-f records` for long columns such as history or an artifact’s content (MMR-996).
+
+- Fix `mimir scratch checkpoint <id> -` to read piped text into the journal and refuse empty input (MMR-997).
+
+- Fix `get -f table` to name the returned project, initiative, phase, or task in the count above its row (MMR-999).
+
+- Fix the stdin examples in `mimir annotate --help` and `mimir attach --help` so they can be run as printed (MMR-998).
+
+- Keep compact `tree` and `overview` entries on one line and display stored directional controls and Unicode line and paragraph separators as visible escapes in styled output (MMR-1001).
+
+- Keep keyboard focus on an agent run's Stop when the run moves back from a Needs you card to Now on a desktop Work tab (MMR-1019). When a question is answered elsewhere while the run keeps going, focus now follows that run's Stop into Now. Before, focus fell to "Nothing here needs you." or to another card. Focus anywhere else stays where it is.
+
+- Fix the console on a phone so a link that is the whole of its paragraph, list item, or table cell, or a reason that is only a URL, is a 44 by 44 tap target, while a link inside a sentence stays inline (MMR-1007).
+
+- Fix the console record trail on desktop, which could hide a middle step behind "…" on first load although the whole trail fit. The trail now shows every step whenever the line has room and folds a middle step only once it runs out (MMR-1010).
+
+- Keep the desktop task inspector usable at large text sizes in a short window (MMR-1015). When the inspector's header would leave its content too little room, a bar at the top keeps the task ID, Open task and Close in view, the task's actions stay at the bottom, and the status, title and details scroll between them. When the space below the toolbar is too short, the inspector fills the visible list area instead. Opening, switching and closing the inspector no longer scroll the list. Before, Close could be clipped and the task's content was below the fold.
+
+- Fix the console's New task and Promote seed sheets after a task saves but its dependencies don't attach: the footer names the saved task in the error ink, Depends on shows why, and Cancel reads Close. When the host's answer is lost, the sheet says the dependencies aren't confirmed instead of claiming they failed, and Retry deps adds only the ones the task is missing (MMR-1009). If the host refuses the remaining dependencies, the footer shows how many already attached.
+
+- Fix the console's Artifacts list below 1024 pixels, where a row whose kind left no room for its linked records showed only a count such as "+2", which read as two records. The row now names as many linked IDs as fit and counts only the hidden ones, or gives the total, such as "On 5 records", when no ID fits (MMR-1011).
+
+- Let the console's list search follow the browser's text size (MMR-1014). On Tasks, Seeds and Artifacts, the search query and its prompt now grow with a larger default font, like the Filter chip and the rest of the page, and the desktop search field still widens enough to show its whole prompt. Before, the search text stayed at 15 pixels at every text size.
+
+- Fix the console so a task preview's leading note and its description each follow their own footnotes: a footnote reference, its back-reference, and its Footnotes label no longer reach the other text when both number from 1 (MMR-1008).
+
+- Make the focus queue easier to scan with marked statuses, sentence-case headings and full-size action labels. Each project and container link has a separate tap target of at least 44 by 44 pixels on phones (MMR-1012).
+
+- Keep the console's highlighted destructive menu row readable in dark (MMR-1021). In the anchored Action menu, a highlighted Abandon… or other destructive row drew its red label at 4.31:1 on a light wash; it now keeps the menu's fill at 5.0:1 and shows the highlight with a full-strength red hairline. Light is unchanged. A part's status mark on a project or initiative page also now centres on the first line of the part's name. Before, it sat 1 pixel low beside a one-line name and 2 pixels low beside a wrapped one.
+
+- Fix question walkthrough steps so a hard-wrapped line that starts with a year, such as `2025.`, stays in its sentence, and a tab after a list marker opens a step whose continuation lines follow tab stops; as in Markdown, only a bullet or a list numbered from 1 interrupts a paragraph (MMR-1024).
+
+- Open a task or seed on a double press anywhere on its row in the desktop Tasks and Seeds tables (MMR-1016). The first press still opens the inspector at once. When the inspector opens under the pointer, at the row's status, its age or its right edge, the second press now opens the record once instead of landing on the inspector, and it never acts on an inspector button that appeared there. Back returns to the list with the inspector closed, as before the double press. Before, a double press there only opened the inspector.
+
+- Keep the Reason and Note labels visible while you type in console dialogs. Screen readers now announce “optional” as a separate word after the field name (MMR-1023).
+
+- Bring four console screens in line with the design rules (MMR-1022). A task's Created, Updated and Completed dates in its Details are now set in the mono face used for timestamps. Settings titles use the page title size. The Jump palette's rows are 44 pixels tall on a phone, up from 40, and its desktop panel uses the 8-pixel dialog corner instead of 16.
+
+- Prevent a second Start while a task is starting (MMR-1018). Starting from Up next holds the same task’s actions in the inspector and on its page. An action there also holds Start in Up next. Other tasks stay available. If the host refuses Start, you can retry. If it accepts, the task moves to In progress and leaves Up next. An offline Start sends nothing, even after you reconnect.
+
+- Keep your place when you go Back from a finished task on desktop or from an artifact at any screen width (MMR-1017). The list restores the pages you loaded, days you opened or expanded, scroll position and focus on the row. On desktop, Tasks also restores the task you were inspecting. Switching projects or changing filters starts a fresh list.
+
+- **Drive the board through the MCP tools whenever the mimir skill finds them listed (MMR-1025).** The skill used to prefer the tools in one paragraph while its examples, its reading steps, and a broad exception for creates that need an earlier id all led agents to the shell. It now puts the tools first: each CLI example is one tool call, Claude Code agents load the deferred `mcp__mimir__*` tools with ToolSearch, and the CLI keeps the machine-local commands and one job, filing a linked batch such as a phase with its tasks and dependencies (`skills/mimir/references/authoring.md`). The skill evaluation gains `--mcp`, which registers the sandbox binary's MCP server with Claude Code and Codex and fails a run that uses the shell where a tool covers the command ([development agents guide](../../docs/guides/development-agents.md)).
+
+- Fix `install.sh --unmanaged --dir <directory>` replacing the binary that `install.json` records. When the directory holds the recorded installation, the installer now exits 2 before it downloads anything and leaves the binary and its record as they were (MMR-1027).
+
+- Fix a double press on a desktop Work, Home or Needs you card whose second press landed on the preview its first press opened. When the preview opened under the pointer, the second press could press its Start, which moved the task to In progress and kept you on Work. It now opens the task's page and never acts on a preview control (MMR-1028).
+- Fix the questions that Still needs answers carries forward, so a question whose lines are indented with tabs keeps its nested lists and code exactly as asked. Before, renumbering such a question could move its code out of a nested list and add spaces to each code line (MMR-1028).
+
 ## v0.32.0 - 2026-12-09
 
 ### Breaking Changes

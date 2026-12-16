@@ -1,1 +1,0 @@
-- Keep project navigation visible on desktop while you open records. Use the sidebar to switch views or expand an initiative and open a phase. The project’s status and description are on Details.
