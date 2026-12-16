@@ -141,6 +141,15 @@ test('list and next carry the records-only columns their col input offers', asyn
   expect(next.text).toContain('Open the store once.');
 });
 
+test('list and next expand the annotations and artifacts their col input names', async () => {
+  for (const tool of ['list', 'next']) {
+    const answer = await session.call(tool, { col: ['annotations', 'artifacts'], scope: 'MMR' });
+    expect(answer.isError, answer.text).toBe(false);
+    expect(answer.text, tool).toContain('Settled; one; store.');
+    expect(answer.text, tool).toMatch(/^ {2}artifacts +MMR-a\d+ · Store notes$/m);
+  }
+});
+
 test('get with col artifacts lists each linked artifact id, which opens its body', async () => {
   const counted = await session.call('get', { id: 'MMR-3' });
   expect(counted.text).toMatch(/^ {2}artifacts +1$/m);
@@ -161,4 +170,14 @@ test('a since read prints each event id, so a heartbeat can drop repeats', async
   const ids = [...read.text.matchAll(/ \[([^\]\s]+)\]$/gm)].map((match) => match[1]);
   expect(ids.length).toBeGreaterThan(0);
   expect(new Set(ids).size).toBe(ids.length);
+});
+
+test('get with col history gives each transition its time and reason', async () => {
+  const blocked = await session.call('block', { id: 'MMR-8', reason: 'waiting on the vendor' });
+  expect(blocked.isError, blocked.text).toBe(false);
+  const read = await session.call('get', { col: ['history'], id: 'MMR-8' });
+  expect(read.isError, read.text).toBe(false);
+  expect(read.text).toMatch(
+    /\d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+ hold none \S+ blocked \S+ waiting on the vendor$/m,
+  );
 });

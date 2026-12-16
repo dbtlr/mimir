@@ -400,11 +400,17 @@ function facetPairs(
     ]);
   }
   if (node.history !== undefined && node.history.length > 0) {
+    // One transition per line: when it happened, what moved, and why, as a
+    // delivery's history prints it.
+    const dash = p.plain ? '-' : '—';
     pairs.push([
       'history',
       node.history
-        .map((h) => `${h.kind} ${h.from ?? '-'} ${arrow(p.plain)} ${h.to ?? '-'}`)
-        .join('; '),
+        .map((h) => {
+          const move = `${formatInstant(h.at, p.zone)} ${h.kind} ${h.from ?? '-'} ${arrow(p.plain)} ${h.to ?? '-'}`;
+          return h.reason === null ? move : `${move} ${dash} ${h.reason}`;
+        })
+        .join('\n'),
     ]);
   }
   // A finished task's last run (MMR-945), as its `## History` row spells the handles.

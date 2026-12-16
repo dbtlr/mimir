@@ -70,8 +70,8 @@ From Loom 0.21 an MCP tool answers its command's piped view, and Mimir's tools
 answer `records` or `table` text ([ADR 0037](0037-the-cli-and-mcp-on-loom.md),
 MMR-1026 refinement). An agent now reads that layout as a person does. The
 layout stays evolvable, and scripts still take `ids`, `json`, or `jsonl` from
-the CLI. What an agent's next call takes stays printed whole in the text and
-held by tests: record ids, event ids, a since read's `since` and `as_of`, and a
-Scratchpad's `updated_at`. The pipe default above is stale: no command pipes
+the CLI. What an agent's next call takes stays printed whole in the text:
+record ids and event ids, which tests hold, and a since read's `since` and
+`as_of` and a Scratchpad's `updated_at`, which print as canonical instants. The pipe default above is stale: no command pipes
 `ids` by default. A command pipes its terminal view unless it names a piped
 view, and `overview`, `triage`, `doctor`, and `store` pipe `json`.

@@ -7,6 +7,7 @@ import type { ListFacetName, NodeView, SetResult } from '@mimir/contract';
 
 import type { Ports } from '../ports';
 import { renderRecords, renderTable } from './node';
+import type { ExpandedRow } from './node';
 import type { Presentation } from './presentation';
 import { recordViews } from './views';
 
@@ -22,6 +23,8 @@ export type NodeSetValue = {
   /** What a terminal prints for an empty set. */
   emptyMessage: string;
   tableColumns?: readonly ListFacetName[] | undefined;
+  /** The rows `--col` expands in `records` from a count into one line per entry. */
+  expand?: ReadonlySet<ExpandedRow> | undefined;
 };
 
 /** Wrap an Engine set with its wire objects, ready for `out.results`. */
@@ -32,9 +35,11 @@ export function nodeSetValue(
   unit: string,
   emptyMessage: string,
   tableColumns?: readonly ListFacetName[],
+  expand?: ReadonlySet<ExpandedRow>,
 ): NodeSetValue {
   return {
     emptyMessage,
+    expand,
     presentation,
     result,
     rows: result.items.map((node) => ports.wire.node(node)),
@@ -48,7 +53,9 @@ function recordsOf(value: Readonly<NodeSetValue>): string {
   if (value.result.items.length === 0 && value.presentation.isTTY) {
     return value.emptyMessage;
   }
-  return value.result.items.map((n) => renderRecords(n, value.presentation)).join('\n\n');
+  return value.result.items
+    .map((n) => renderRecords(n, value.presentation, value.expand))
+    .join('\n\n');
 }
 
 export const nodeSetViews = recordViews<NodeSetValue>({

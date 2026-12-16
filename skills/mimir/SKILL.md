@@ -30,9 +30,10 @@ by their declared names (`id`, `worker-session`, `at-or-before`), so
 `mimir start KEY-4 --harness claude` is the `start` tool with `id` and
 `harness`. Options that read a file or stdin have no tool input; pass the text
 instead: `content` (with `title`) for `attach`, and `text` for
-`scratch_checkpoint`. The output options (`-f`, `--fields`, `--ascii`) are the
-CLI's; a tool answers the text a terminal shows: the record's fields for one
-record or a list of tasks, a table for other lists. A write returns the affected record, so its result
+`scratch_checkpoint`. The output options (`-f`, `--ascii`) are the CLI's; a
+tool answers text: the record's fields for one record or a list of tasks, and a
+table for other lists. `overview`, `triage`, and `status` answer their records
+although a pipe gets JSON from them. A write returns the affected record, so its result
 carries the id the next call needs. A board read takes its
 project from `scope` or from the clone the server started in (`seeds` also
 takes `project`, which wins); there is no `all`.
