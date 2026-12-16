@@ -503,7 +503,9 @@ the write commits.
 
 The console gains one server function per operator action. Each waking
 function calls its Engine method, then the wake. `confirm` calls its Engine
-method only and answers the bare decision record.
+method only and answers the bare decision record. (2026-12-16, MMR-756:
+`confirm` wakes a stopped delivery and answers `{ record, wake }`; see that
+refinement.)
 
 | Console function  | Engine method     | Phrase in the message                       |
 | ----------------- | ----------------- | ------------------------------------------- |
@@ -620,7 +622,8 @@ output, and `wake` is a tagged state.
 - **Only `unreachable` and `failed` offer Retry, and they carry it** as
   `retry`: the `wakeT3` input that resends this wake,
   `{ delivery, action, decision, attempt, since }`, with `since` as the
-  message used it and `decision` null except for an overturn. The delivery id
+  message used it and `decision` null except for an overturn (from MMR-756,
+  also a confirm, which carries the confirmed decision). The delivery id
   is always known after the write (an overturn's record names it). The other
   failures need the operator to act first: Reconnect T3 leaves the page, and
   a refused send fails on every try until the connection or the thread
@@ -648,7 +651,8 @@ output, and `wake` is a tagged state.
   action's fixed phrase and the given `since`, and sends with the same
   `clientRequestId`. Its input reads `invalid`, naming the field, when
   `action` is not a waking action; `delivery` does not parse as `KEY-dN`;
-  `decision` is not a `KEY-qN` for an overturn or is not null otherwise;
+  `decision` is not a `KEY-qN` for an overturn or is not null otherwise
+  (from MMR-756, a confirm also takes a `KEY-qN` that names `delivery`);
   `attempt` breaks its grammar; or `since` is outside the since read's range.
   For an overturn, a decision that names another delivery reads `invalid`,
   naming `decision`, so a Retry cannot wake an unrelated thread. Retry does
@@ -901,11 +905,13 @@ has one more segment.
 
 ## Refinement (2026-12-16, MMR-756): a confirm wakes a stopped delivery
 
-A delivery stops when its provisional product and architecture decisions
-reach the run's cap ([ADR 0042](0042-the-delivery-record.md),
-[ADR 0043](0043-the-decision-record.md)). Confirming those decisions in the
-console is the natural way to clear that stop, and it was the one operator
-action that did not reach the agent: a confirm sent no wake, so the agent
+An agent stops its delivery with `block` when its provisional product and
+architecture decisions reach the cap its agreement sets
+([ADR 0043](0043-the-decision-record.md): Mimir stores no cap). The
+operator's confirms are what let it go on: once they bring the count under
+the cap, the agent may clear the stop itself
+([ADR 0042](0042-the-delivery-record.md), MMR-756 amendment). A confirm was
+the one operator action that did not reach the agent: a confirm sent no wake, so the agent
 learned of it only at its next heartbeat and the delivery stayed stopped
 until then. This refinement makes `confirm` a waking function for a stopped
 delivery. The Engine, the contract, the wire, the CLI, and MCP still gain

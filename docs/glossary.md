@@ -89,7 +89,10 @@ it out and `queue` refuses it.
 merges, moving every staged member to `done` in one transaction.
 
 **Stopped**: A delivery's hold, set by `block`, that says the agent cannot
-continue without the operator. Only the operator clears it.
+continue without the operator. The operator clears it, with one exception:
+when the agent stopped because its provisional decisions reached its
+agreement's cap, the agent may clear the stop once the operator's confirms
+bring the count under the cap.
 
 **Paused**: A delivery's hold, set by `park`, that says the operator paused the
 attempt on purpose.
