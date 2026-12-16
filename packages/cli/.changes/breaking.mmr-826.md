@@ -1,5 +1,5 @@
-- Fix the `--format` help of `overview`, `triage`, `doctor`, `store export`, and `store import`, which named one default although each prints records on a terminal and JSON in a pipe. It now reads `records on a terminal and json otherwise`.
-- Change a piped run of those commands that fails without `-f` to write its sentence and hints to stderr, as a terminal run does, in place of the JSON error envelope. `-f json` and `-f jsonl` still write the envelope.
+- Fix the `--format` help of `overview`, `triage`, `doctor`, `store export`, and `store import`, which named one default although each prints records on a terminal and JSON in a pipe. It now reads `records on a terminal and json otherwise` (MMR-826).
+- Change a piped run of those commands that fails without `-f` to write its sentence and hints to stderr, as a terminal run does, in place of the JSON error envelope. `-f json` and `-f jsonl` still write the envelope (MMR-826).
 
 ### Migration
 
