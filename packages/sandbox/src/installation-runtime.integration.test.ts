@@ -9,8 +9,9 @@ import { installBinary, registerInstallation } from '../../core/src/installation
 /**
  * Compiled-binary runtime path checks: proves `bun build --compile` with
  * `MIMIR_BUILD_PROFILE="production"` still routes through installation receipts
- * and `$bunfs` fallback. Runs in `test:sandbox` rather than the default Bun
- * lane because compiling a standalone binary costs ~2.3 s on every run.
+ * and `$bunfs` fallback. Runs in `test:sandbox` and the release matrix's
+ * compiled-binary check rather than the default Bun lane because compiling a
+ * standalone binary costs ~2.3 s on every run.
  */
 const enabled = process.env.MIMIR_SANDBOX_LIFECYCLE_TEST === '1';
 

@@ -155,8 +155,16 @@ describe.each(backends)('member status changes at scale ($name)', (backend) => {
         expect(read).toHaveLength(20);
         expect(new Set(read.map((change) => change.task)).size).toBe(10);
         expect(read.map((change) => change.at)).toEqual(read.map((change) => change.at).toSorted());
-        // Guard SQLITE_MAX_EXPR_DEPTH (1,000): window matching must stay a flat `(values ...)`
-        // relation whose `or` count is constant rather than growing with the number of windows.
+        // Guard SQLITE_MAX_EXPR_DEPTH (1,000) and SQLITE_MAX_COMPOUND_SELECT (500):
+        // both `resolveWindows` (`from (values ...) as w`) and `inWindows`
+        // (`exists (select 1 from (values ...))`) must stay flat `(values ...)`
+        // relations whose `or` count stays constant rather than growing with
+        // the number of windows.
+        const windowQueries = queries.filter((text) => text.includes('transition_log as abandon'));
+        expect(windowQueries.length).toBe(label === 'single' ? 1 : 4);
+        for (const text of windowQueries) {
+          expect(text).toContain('from (values ');
+        }
         const transitionQueries = queries.filter((text) => text.includes('"transition_log"'));
         expect(transitionQueries.length).toBe(label === 'single' ? 1 : 4);
         for (const text of transitionQueries) {

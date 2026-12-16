@@ -243,6 +243,11 @@ export async function createEmptyPglite(): Promise<PGlite> {
   return new PGlite({ loadDataDir: await booted(emptySnapshot, 'bootEmptyPglite') });
 }
 
+/** A fresh, already-migrated Postgres database in this process, for tests that build their own Kysely handle. */
+export async function createMigratedPglite(): Promise<PGlite> {
+  return new PGlite({ loadDataDir: await booted(migratedSnapshot, 'bootPglite') });
+}
+
 /** A Kysely handle over a fresh, unmigrated database, for tests of the migrator's own callers. */
 export async function createEmptyPostgresDb(): Promise<Pick<PostgresTestStore, 'close' | 'db'>> {
   const pg = await createEmptyPglite();

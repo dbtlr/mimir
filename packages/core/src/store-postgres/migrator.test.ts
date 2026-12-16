@@ -9,9 +9,12 @@ import { assertSchemaCurrent, readSchemaVersion, SCHEMA_VERSION, upgradeSchema }
 import type { DB } from './index';
 import { statements as initStatements } from './migrations/0001-init';
 import { createPgliteDialect } from './pglite';
-import { bootEmptyPglite, createEmptyPglite } from './testing';
+import { bootEmptyPglite, bootPglite, createEmptyPglite, createPgliteTestStore } from './testing';
 
-beforeAll(bootEmptyPglite);
+beforeAll(async () => {
+  await bootEmptyPglite();
+  await bootPglite();
+});
 
 async function freshDb(): Promise<Kysely<DB>> {
   return new Kysely<DB>({ dialect: createPgliteDialect(await createEmptyPglite()) });
@@ -92,9 +95,8 @@ test('an upgrade names the migrations it applied and lands the current version',
 });
 
 test('a schema newer than the binary is refused, and never downgraded', async () => {
-  const db = await freshDb();
+  const { close, db } = await createPgliteTestStore({ fresh: true });
   try {
-    await upgradeSchema(db);
     await db
       .insertInto('schema_version')
       .values({ applied_at: '2026-09-01T00:00:00.000Z', version: SCHEMA_VERSION + 1 })
@@ -106,14 +108,13 @@ test('a schema newer than the binary is refused, and never downgraded', async ()
       'upgrade the binary; a newer schema is never downgraded',
     );
   } finally {
-    await db.destroy();
+    await close();
   }
 });
 
 test('a schema older than the binary is refused, and points at the explicit upgrade', async () => {
-  const db = await freshDb();
+  const { close, db } = await createPgliteTestStore({ fresh: true });
   try {
-    await upgradeSchema(db);
     await db.deleteFrom('schema_version').execute();
     await db
       .insertInto('schema_version')
@@ -123,7 +124,7 @@ test('a schema older than the binary is refused, and points at the explicit upgr
     expect(refusal.message).toContain(`this binary needs version ${String(SCHEMA_VERSION)}`);
     expect(refusal.hint).toContain('restart the host');
   } finally {
-    await db.destroy();
+    await close();
   }
 });
 
@@ -157,9 +158,8 @@ test('an upgrade skips a migration whose version is already recorded', async () 
 });
 
 test('seed_history.kind is constrained to the transition-kind vocabulary', async () => {
-  const db = await freshDb();
+  const { close, db } = await createPgliteTestStore();
   try {
-    await upgradeSchema(db);
     await db
       .insertInto('project')
       .values({
@@ -190,7 +190,7 @@ test('seed_history.kind is constrained to the transition-kind vocabulary', async
       ),
     ).rejects.toThrow(/violates check constraint/);
   } finally {
-    await db.destroy();
+    await close();
   }
 });
 

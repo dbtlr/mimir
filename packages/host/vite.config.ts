@@ -167,11 +167,14 @@ export default defineConfig({
     optimizeDeps: { include: ['pg-connection-string'] },
   },
   // Lint/fmt are centralized in the root vite.config; this member carries only
-  // build + test. The jsdom test env comes from @dbtlr/tooling's testReact().
-  // vmThreads reuses each worker, so jsdom and external modules load once per
-  // worker, while each file still gets a fresh jsdom window in its own VM
-  // context. vm-globals.ts fills the web-stream globals that context lacks, and
-  // global-setup.ts pins the time zone in the main process (CONTRIBUTING.md).
+  // build + test. Tests split across two Vitest projects: `unit` runs pure
+  // Node `.test.ts` files in `threads` with `isolate: false` and `node-setup.ts`
+  // (shared module registry, no jsdom); `dom` runs `.test.tsx` and the
+  // DOM-dependent `.test.ts` files in `vmThreads` using `@dbtlr/tooling`'s
+  // `testReact()`, reusing jsdom/external modules per worker while giving each
+  // file its own VM context. `vm-globals.ts` fills the web-stream globals that
+  // context lacks, and `global-setup.ts` pins the time zone in the main process
+  // (CONTRIBUTING.md).
   test: {
     globalSetup: ['./src/test/global-setup.ts'],
     projects: [
@@ -191,10 +194,8 @@ export default defineConfig({
           globals: true,
           include: ['src/test/**/*.test.ts'],
           isolate: false,
-          maxWorkers: 1,
           name: 'unit',
           pool: 'threads',
-          sequence: { groupOrder: 0 },
           setupFiles: ['./src/test/node-setup.ts'],
         },
       },
@@ -213,7 +214,6 @@ export default defineConfig({
           include: ['src/test/**/*.test.tsx', ...VITEST_DOM_TS_TESTS],
           name: 'dom',
           pool: 'vmThreads',
-          sequence: { groupOrder: 1 },
         },
       },
     ],

@@ -1,7 +1,8 @@
 /**
- * The `mimir-host` test fixture: a host data directory whose SQLite store the
- * host's own open created and migrated, and a runner that drives the admin
- * Application over it exactly as the image does, through the host
+ * The `mimir-host` test fixture: a host data directory whose SQLite store file
+ * is pre-seeded from the migrated template (`writeMigratedSqliteFile`) before
+ * `buildStore` switches it to WAL and verifies it is current, plus a runner
+ * that drives the admin Application over it as the image does through the host
  * configuration. Test-only.
  */
 import { mkdtemp, rm } from 'node:fs/promises';
