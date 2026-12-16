@@ -239,4 +239,65 @@ describe('the Markdown budget scanner against the GFM parser', () => {
       ),
     ).toEqual([]);
   });
+
+  // A table ends the paragraph before its header line, and a lone tag there
+  // then starts an HTML block, which takes the delimiter row and the lines
+  // after it raw until a blank or lazy line (MMR-1073).
+  test('refuses nesting after a lone tag over a matching delimiter row opens an HTML block', () => {
+    const containers = [
+      ['', ''],
+      ['>', '>'],
+      ['> ', '> '],
+      ['> > ', '> > '],
+      ['> - ', '>   '],
+      ['- > ', '  > '],
+    ];
+    const heads = ['<b>', '<span>', '</n>', '<x y="1">', '<n/>'].flatMap((tag) =>
+      ['-|', '|-|', ':-'].map((row) => [tag, row]),
+    );
+    heads.push(['<x y="|">', '-|-']);
+    const prefixes = containers.flatMap(([open = '', inside = '']) =>
+      ['c', '[a]:'].flatMap((start) =>
+        heads.map(([tag = '', row = '']) => [
+          `${open}${start}`,
+          `${inside}${tag}`,
+          `${inside}${row}`,
+          `${inside}>x`,
+          '    y',
+        ]),
+      ),
+    );
+    const deep = [
+      `${quotes(OVER)}x`,
+      `> > 2) ${quotes(OVER - 2)}x`,
+      `>   > 2) ${quotes(OVER - 2)}x`,
+    ];
+    expect(missed(prefixes, deep)).toEqual([]);
+  });
+
+  // A link definition's content goes on across lazy lines, so its destination
+  // or title may sit on one; a setext underline after it is then text, and a
+  // lazy lone tag after that stays in the item (MMR-1073).
+  test('refuses nesting after a link definition completed on a lazy line', () => {
+    const prefixes = [
+      ['- [a]:', 'b', '  -', '<e>'],
+      ['- [a]:', 'b "t"', '  -', '<e>'],
+      ['- [a]:', 'b', '"t"', '  -', '<e>'],
+      ['- [a]:', 'b', '"t', 'u"', '  -', '<e>'],
+      ['- [a]: b', '"t"', '  -', '<e>'],
+      ['- [a]:', '<b.c>', '  -', '<e>'],
+      ['- [a]:', '<>', '  -', '<e>'],
+      ['- [a]:', '===', '  -', '<e>'],
+      ['- [a]:', 'b', '  ===', '<e>'],
+      ['- [a]:', '-', '  -', '<e>'],
+      ['- [a]:', '<e>', '  -', '<f>'],
+      ['1. [a]:', 'b', '   -', '<e>'],
+      ['- - [a]:', 'b', '    -', '<e>'],
+      ['- - [a]:', '  b', '    -', '  <e>'],
+      ['> [a]:', 'b', '> -', '<e>'],
+      ['> - [a]:', '> b', '>   -', '> <e>'],
+      ['[^n]: [a]:', 'b', '    -', '<e>'],
+    ];
+    expect(missed(prefixes, DEEP)).toEqual([]);
+  });
 });
