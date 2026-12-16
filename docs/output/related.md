@@ -28,9 +28,9 @@ narrowed with `--delivery` for a delivery cap. Unknown and archived projects
 refuse as `not_found`.
 
 Engine `decisions` accepts strict input with `project`, optional `status`,
-`classes`, `delivery`, and `linked: true`. Omit `linked` to leave links unfiltered; `false` refuses validation. Engine dates remain `Date` values; CLI and
-MCP dates are ISO instants. Overview adds `provisionalDecisions` in Engine and
-`provisional_decisions` in CLI and MCP JSON: the count of every provisional
+`classes`, `delivery`, and `linked: true`. Omit `linked` to leave links unfiltered; `false` refuses validation. Engine dates remain `Date` values; CLI
+`json` dates are ISO instants, and MCP prints them in the caller's zone. Overview adds `provisionalDecisions` in Engine and
+`provisional_decisions` in CLI JSON: the count of every provisional
 decision in the project, without cap filters. Records render the count with a
 `mimir decisions` follow-up command.
 
@@ -52,7 +52,8 @@ The CLI and MCP expose `getBrief` through `get`. The host also uses
 `latestBrief`, `markBriefRead`, and `saveBrief`. The console's inbox is `console.briefInbox`, a
 brief's strip is `console.briefChanges`, and the records it cites are
 `console.briefRecords`. Engine
-dates are `Date` values; CLI and MCP dates are ISO instants.
+dates are `Date` values; CLI `json` dates are ISO instants, and MCP prints them
+in the caller's zone.
 
 The host also reads `packedPage` with `project` and `timeZone`. Its
 result contains `project`, `markdown`, `bytes`, and `shortened`. The packed
@@ -78,7 +79,7 @@ when the record has none. `json` and `jsonl` print that object, `ids` prints the
 task id, and `records` and `table` show the one item the subcommand changed as
 `MMR-12 item 3. open: …`. The Engine methods `itemAdd`, `itemCheck`, and
 `itemDrop` return the same object with `Date` instants, and the MCP tools
-`item_add`, `item_check`, and `item_drop` return the `json` view. The item
+`item_add`, `item_check`, and `item_drop` answer the `records` view. The item
 number is a positive whole number; the CLI refuses any other as a usage error
 before the store opens, and the Engine refuses it as `validation`.
 

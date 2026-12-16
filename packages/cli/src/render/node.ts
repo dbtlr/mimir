@@ -354,12 +354,19 @@ function fieldPairs(node: NodeView, p: Presentation): [string, string][] {
   return pairs;
 }
 
+/** The facet rows `--col` expands from a count into one line per entry. */
+export type ExpandedRow = 'annotations' | 'artifacts' | 'items';
+
+/** The `--col artifacts` expansion: each linked artifact's id and title, one per line. */
+function artifactsExpanded(artifacts: NonNullable<NodeView['artifacts']>): string {
+  return artifacts.map((a) => `${a.id} · ${a.title}`).join('\n');
+}
+
 /** The facets a node shows when requested and non-empty, in display order. */
 function facetPairs(
   node: NodeView,
   p: Presentation,
-  expandAnnotations: boolean,
-  expandItems: boolean,
+  expand: ReadonlySet<ExpandedRow>,
 ): [string, string][] {
   const pairs: [string, string][] = [];
   if (node.deps !== undefined) {
@@ -378,23 +385,32 @@ function facetPairs(
   if (node.annotations !== undefined && node.annotations.length > 0) {
     pairs.push([
       'annotations',
-      expandAnnotations
+      expand.has('annotations')
         ? annotationsExpanded(node.annotations, p.zone)
         : String(node.annotations.length),
     ]);
   }
   if (node.items !== undefined && node.items.length > 0) {
-    pairs.push(['items', expandItems ? itemsExpanded(node.items) : itemCounts(node.items)]);
+    pairs.push(['items', expand.has('items') ? itemsExpanded(node.items) : itemCounts(node.items)]);
   }
   if (node.artifacts !== undefined && node.artifacts.length > 0) {
-    pairs.push(['artifacts', String(node.artifacts.length)]);
+    pairs.push([
+      'artifacts',
+      expand.has('artifacts') ? artifactsExpanded(node.artifacts) : String(node.artifacts.length),
+    ]);
   }
   if (node.history !== undefined && node.history.length > 0) {
+    // One transition per line: when it happened, what moved, and why, as a
+    // delivery's history prints it.
+    const dash = p.plain ? '-' : '—';
     pairs.push([
       'history',
       node.history
-        .map((h) => `${h.kind} ${h.from ?? '-'} ${arrow(p.plain)} ${h.to ?? '-'}`)
-        .join('; '),
+        .map((h) => {
+          const move = `${formatInstant(h.at, p.zone)} ${h.kind} ${h.from ?? '-'} ${arrow(p.plain)} ${h.to ?? '-'}`;
+          return h.reason === null ? move : `${move} ${dash} ${h.reason}`;
+        })
+        .join('\n'),
     ]);
   }
   // A finished task's last run (MMR-945), as its `## History` row spells the handles.
@@ -415,17 +431,16 @@ function facetPairs(
 
 /**
  * `records`: a bold id header and aligned `label  value` rows, bare fields then
- * facets, and a container's onward hint on a terminal. `expandAnnotations` is
- * the `--col annotations` opt-in; by default the annotations row is a count.
- * `expandItems` is `--col items`, which lists each checklist item instead of counting them.
+ * facets, and a container's onward hint on a terminal. `expand` holds the rows
+ * `--col` named: by default the annotations, items, and artifacts rows are
+ * counts, and an expanded row lists each entry on its own line.
  */
 export function renderRecords(
   node: NodeView,
   p: Presentation,
-  expandAnnotations = false,
-  expandItems = false,
+  expand: ReadonlySet<ExpandedRow> = new Set(),
 ): string {
-  const pairs = [...fieldPairs(node, p), ...facetPairs(node, p, expandAnnotations, expandItems)];
+  const pairs = [...fieldPairs(node, p), ...facetPairs(node, p, expand)];
   const labelW = Math.max(...pairs.map(([label]) => label.length));
   const lines = [bold(node.id, p.plain), ...pairs.map(([l, v]) => recordRow(l, v, labelW))];
   const hint = onwardHint(node, p);

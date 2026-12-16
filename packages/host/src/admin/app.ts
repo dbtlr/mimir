@@ -12,7 +12,6 @@ import { Application, Command, FatalError, processHandle } from '@loomcli/core';
 import { format } from '@loomcli/plugins/format';
 import { help } from '@loomcli/plugins/help';
 import { exportCommand, importCommand } from '@mimir/cli/src/commands/store';
-import { defaultFormats } from '@mimir/cli/src/default-format';
 import { failures } from '@mimir/cli/src/failures';
 import { STREAM } from '@mimir/cli/src/machine';
 import type { DocumentStream } from '@mimir/cli/src/machine';
@@ -150,7 +149,7 @@ export function createAdminApp(source: AdminSource, shutdownTimeout?: number) {
   return new Application('mimir-host', {
     description:
       "Administer the Mimir host: approve pairing, list and revoke device tokens, report record health, move the transfer document, and write a project's daily brief.",
-    plugins: [failures(), help(), defaultFormats(), format({ short: 'f' })],
+    plugins: [failures(), help(), format({ short: 'f' })],
     ...(shutdownTimeout === undefined ? {} : { shutdown: { timeout: shutdownTimeout } }),
     version: VERSION,
   })

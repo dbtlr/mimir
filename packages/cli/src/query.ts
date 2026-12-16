@@ -30,11 +30,15 @@ import {
 } from './parse';
 import type { ColumnFacet } from './parse';
 import type { Ports } from './ports';
+import type { ExpandedRow } from './render/node';
 import { nodeSetValue } from './render/node-set';
 import type { NodeSetValue } from './render/node-set';
 import { noteLabel, presentationOf, warnGlyph } from './render/presentation';
 import type { PresentationHost } from './render/presentation';
 import { boardProject } from './scope';
+
+/** The rows a set's `records` expand when `--col` names them; `items` is `get`'s alone. */
+const SET_EXPANDED_ROWS: readonly ExpandedRow[] = ['annotations', 'artifacts'];
 
 /** The plain selectors and the cap of a node-set read, declared once for `next` and `list`. */
 export const nodeQueryOptions = {
@@ -214,6 +218,8 @@ export async function readNodeSet<V extends 'next' | 'list'>(
       'task',
       empty(project),
       verb === 'list' ? query.facets : undefined,
+      // A set's records expand what `--col` named, on `list` and `next` alike.
+      new Set(SET_EXPANDED_ROWS.filter((row) => (query.facets as readonly string[]).includes(row))),
     ),
   );
 }

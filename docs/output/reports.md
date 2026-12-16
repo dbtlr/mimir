@@ -59,7 +59,7 @@ This example omits some fields and rows.
 }
 ```
 
-The MCP `overview` tool returns the identical envelope; the Engine's `console.overview`
+The MCP `overview` tool answers the `records` view; the Engine's `console.overview`
 returns the same report with camelCase fields and `Date` instants, except that
 its `direction` carries each narrative whole.
 

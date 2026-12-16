@@ -11,7 +11,7 @@ in JSONL. Records and table formats show the record fields. The object carries
 `agreement`, `external_ref`, `branch`, `host`, `harness`, `session`,
 `time_cap_minutes`, `created_at`, `updated_at`, `elapsed_minutes`, and `history`.
 Nullable fields are explicit nulls. Engine timestamps are `Date` values; CLI
-and MCP timestamps are ISO strings. History entries carry `kind`, `from_value`,
+`json` timestamps are ISO strings, and MCP prints them in the caller's zone. History entries carry `kind`, `from_value`,
 `to_value`, `reason`, `task`, and `at`.
 
 - **Every surface carries the whole history.** `create delivery`, `get KEY-dN`,
@@ -57,8 +57,9 @@ finish the task alone.
 dispatch a `KEY-dN` to the corresponding `deliveryStart`, `deliveryBlock`,
 `deliveryUnblock`, `deliveryPark`, `deliveryUnpark`, `deliverySubmit`,
 `deliveryReturn`, or `deliveryAbandon` Engine method. `land KEY-dN` calls
-`deliveryLand`. CLI and MCP echo the complete delivery object in JSON, as
-`get KEY-dN` does, including members and history. Block, park, and abandon
+`deliveryLand`. The CLI's `json` view echoes the complete delivery object, as
+`get KEY-dN` does, including members and history, and MCP answers the
+`records` view. Block, park, and abandon
 require a nonblank reason; return accepts an optional reason. The other
 methods accept only the id. A blank optional reason is stored as null. Delivery
 start refuses task handle flags and skips shell identity fill; block refuses
@@ -100,7 +101,7 @@ project refuses. The set output shape is unchanged.
 ([ADR 0042](../decisions/0042-the-delivery-record.md), MMR-691 refinement) each
 return the delivery as `get KEY-dN` reads it. The Engine methods
 `deliveryLimitation` and `deliveryDecline` return it with `Date` instants, and
-the MCP tools `limitation` and `decline` return the `json` view. `decline` takes
+the MCP tools `limitation` and `decline` answer the `records` view. `decline` takes
 the reason as trailing words or `--reason`; a blank text, a blank finding, and a
 missing or blank reason are `validation` on every transport.
 
@@ -132,7 +133,8 @@ frozen journal names, or `null`. The `scratch freeze` receipt carries it too.
 MMR-692 refinement) answers the delivery's change feed. `--since` takes a zoned
 ISO 8601 timestamp (`Z` or an offset) and is accepted only on a delivery id. The
 Engine method is `deliverySince({ id, since })` and returns `Date` instants; the
-`get` MCP tool takes `since` and returns the `json` view:
+`get` MCP tool takes `since` and answers the `records` view, which ends each
+event line with the event's `id` in brackets. The `json` view:
 
 ```json
 { "delivery": { "id": "MMR-d3", "...": "the delivery as plain get reads it" },

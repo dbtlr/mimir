@@ -11,9 +11,10 @@ Artifact’s body. Repeat `--col` or separate names with commas.
 
 ## Projection vocabulary (`--col`)
 
-`--col` is the projection flag. Help also lists Loom's `--fields` on every
-command with `--format`, but Mimir's `json` and `jsonl` views are its own, and
-Loom refuses `--fields` on them with exit 2. The MCP tools do not take it.
+`--col` is the projection flag. Loom offers its `--fields` only on a command
+whose `json` view Loom appends, such as `status` and `skills`; Mimir's own
+`json` and `jsonl` views take `--col`, and `--fields` on them is an unknown
+option. The MCP tools take neither `-f` nor `--fields`.
 
 ### Bare fields
 
@@ -59,7 +60,7 @@ integer is never returned.
   in JSON and JSONL. `get` includes them by default in structured output.
   Records show the count, and `get --col annotations` expands the notes
   in that format. On `list` and `next`, request the column explicitly.
-- `artifacts` lists linked documents with ID, title, tags, and creation time.
+- `artifacts` lists linked documents with ID, title, tags, and creation time. In `records`, `get` counts them unless `--col artifacts` names the column, which lists each one as `KEY-aN · title`.
   Use `get KEY-aN --col content -f records` for the frozen body.
   Artifact tables include tags. Requesting `content` or a node-only column
   such as `history` in an artifact table exits 2 and prints no rows.

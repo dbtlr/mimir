@@ -3,7 +3,6 @@ import { Command } from '@loomcli/core';
 import type { View } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
 import { table } from '@loomcli/plugins/table';
-import { defaultFormat } from '@mimir/cli/src/default-format';
 import { presentationOf } from '@mimir/cli/src/render/presentation';
 import type { Presentation } from '@mimir/cli/src/render/presentation';
 import { jsonViews } from '@mimir/cli/src/render/views';
@@ -69,7 +68,6 @@ export function tokensCommand(ports: AdminPorts) {
     description:
       'List the device tokens: device, user, last use, and pairing date, plus the revoked date under --all. Active tokens only unless --all. Prints a table on a terminal and json when piped.',
     extensions: [
-      defaultFormat({ piped: 'json', terminal: 'table' }),
       helpCommand({
         examples: [
           { command: 'tokens', note: 'the paired devices' },
@@ -80,7 +78,7 @@ export function tokensCommand(ports: AdminPorts) {
   })
     .option('all', { description: 'Include revoked tokens.', type: 'boolean' })
     .result<TokensValue>({ views })
-    .views({ table: views.table }, { default: 'table' })
+    .views({ table: views.table }, { default: 'table', piped: 'json' })
     .action(async ({ host, options, out }) => {
       const tokens = await (await ports.tokens()).list({ all: options.all });
       await out.results({

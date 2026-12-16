@@ -9,7 +9,6 @@
 import { Command } from '@loomcli/core';
 import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
 
-import { defaultFormat } from '../default-format';
 import type { Diagnosis } from '../machine';
 import type { Ports } from '../ports';
 import { proseViews } from '../render/machine';
@@ -34,7 +33,6 @@ export function doctorCommand(ports: Ports) {
     description:
       'Run read-only diagnostics: local store health, or remote config, credentials, host reachability, version, and token checks. Remote record health is checked with mimir-host doctor. Non-gating: findings exit 0. Prints prose on a terminal and json when piped.',
     extensions: [
-      defaultFormat({ piped: 'json', terminal: 'records' }),
       helpCommand({
         examples: [
           {
@@ -54,7 +52,7 @@ export function doctorCommand(ports: Ports) {
       type: 'string',
     })
     .result<DoctorValue>({ views })
-    .views({ records: views.records }, { default: 'records' })
+    .views({ records: views.records }, { default: 'records', piped: 'json' })
     .action(async ({ host, options, out }) => {
       // Git config only: resolving from the origin would open the store outside
       // the backend's error handling, which doctor relies on to report a down store.

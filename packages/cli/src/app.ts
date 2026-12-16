@@ -133,7 +133,6 @@ import { treeCommand } from './commands/tree';
 import { triageCommand } from './commands/triage';
 import { updateCommand } from './commands/update';
 import { versionCommand } from './commands/version';
-import { defaultFormats } from './default-format';
 import { failures, MimirUsageError } from './failures';
 import { STREAM } from './machine';
 import type { Diagnosis, DocumentStream, Machine } from './machine';
@@ -781,8 +780,7 @@ export function corePorts(source: CliSource): Ports {
 
 /**
  * The Loom Application over one source. Mimir's failures come first, so a
- * refusal's own hint leads help's pointer; the destination defaults run ahead
- * of the formatter, so an explicit `-f` wins. Loom's self-update replaces a
+ * refusal's own hint leads help's pointer. Loom's self-update replaces a
  * binary its `install.sh` placed (MMR-554); the old CLI printed no update
  * notices, so neither does this one. Mimir's own receipt follows the
  * replacement through core's installation record (ADR 0031).
@@ -795,7 +793,6 @@ export function createApp(source: CliSource) {
       plugins: [
         failures(source.argv),
         help(),
-        defaultFormats(),
         format({ short: 'f' }),
         nodeTableColumns(ports.grammar),
         // --no-input: a scripted run answers every question from its flags.

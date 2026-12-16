@@ -5,7 +5,6 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
-import { defaultFormat } from '@mimir/cli/src/default-format';
 import { proseViews } from '@mimir/cli/src/render/machine';
 import { countLine, okLine, presentationOf, warnGlyph } from '@mimir/cli/src/render/presentation';
 import type { Presentation } from '@mimir/cli/src/render/presentation';
@@ -39,7 +38,6 @@ export function doctorCommand(ports: AdminPorts) {
     description:
       "Report the host store's record health, the findings the console's Record-health panel shows. Non-gating: exits 0 after a successful scan. Prints prose on a terminal and json when piped.",
     extensions: [
-      defaultFormat({ piped: 'json', terminal: 'records' }),
       helpCommand({
         examples: [
           { command: 'doctor', note: 'every project' },
@@ -55,7 +53,7 @@ export function doctorCommand(ports: AdminPorts) {
       type: 'string',
     })
     .result<DoctorValue>({ views })
-    .views({ records: views.records }, { default: 'records' })
+    .views({ records: views.records }, { default: 'records', piped: 'json' })
     .action(async ({ host, options, out }) => {
       const facet = await ports.doctor(options.scope);
       const presentation = presentationOf(host, false);

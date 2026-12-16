@@ -26,7 +26,7 @@ export function nextCommand(ports: Ports) {
           { command: 'next --format json', note: 'structured output for scripts' },
         ],
       }),
-      mcpCommand({ annotations: readHints }),
+      mcpCommand({ annotations: readHints, view: 'records' }),
     ],
   })
     .option('scope', scopeOption)

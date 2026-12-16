@@ -11,7 +11,6 @@ import { Command } from '@loomcli/core';
 import type { RowView } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
 
-import { defaultFormat } from '../default-format';
 import { MimirUsageError } from '../failures';
 import { STREAM } from '../machine';
 import type {
@@ -124,7 +123,6 @@ export function exportCommand(transfer: StoreTransfer) {
     description:
       'Write the whole store as a transfer document. Refuses to overwrite an existing file. Prints prose on a terminal and json when piped.',
     extensions: [
-      defaultFormat({ piped: 'json', terminal: 'records' }),
       helpCommand({
         examples: [
           { command: 'store export backup.json', note: 'write a backup file' },
@@ -135,7 +133,7 @@ export function exportCommand(transfer: StoreTransfer) {
   })
     .argument('file', { description: 'The file to write, or - for stdout.', required: true })
     .rows<ExportRow>({ views: exportViews })
-    .views({ records: exportViews.records }, { default: 'records' })
+    .views({ records: exportViews.records }, { default: 'records', piped: 'json' })
     .action(async ({ args, host, out, signal }) => {
       const file = args.file;
       if (file === STREAM) {
@@ -237,7 +235,6 @@ export function importCommand(transfer: StoreTransfer, program = 'mimir') {
     description:
       'Read a transfer document into the store. A preview unless --apply is given. Prints prose on a terminal and json when piped.',
     extensions: [
-      defaultFormat({ piped: 'json', terminal: 'records' }),
       helpCommand({
         examples: [
           { command: 'store import backup.json', note: 'preview what an import would do' },
@@ -254,7 +251,7 @@ export function importCommand(transfer: StoreTransfer, program = 'mimir') {
       type: 'boolean',
     })
     .result<Reported<ImportReport>>({ views: importViews })
-    .views({ records: importViews.records }, { default: 'records' })
+    .views({ records: importViews.records }, { default: 'records', piped: 'json' })
     .action(async ({ args, host, options, out }) => {
       const report = await importDocument(
         transfer,

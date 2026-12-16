@@ -72,3 +72,13 @@ values for computation rather than presentation.
 - **Preserving input offsets** — an offset is neither an IANA timezone nor useful
   identity once the instant is known; retaining it creates representational
   variance without retaining daylight-saving intent.
+
+## Refinement (2026-12-16, MMR-1026): MCP answers human-format dates
+
+From Loom 0.21 Mimir's MCP tools answer the `records` or `table` text
+([ADR 0037](0037-the-cli-and-mcp-on-loom.md), MMR-1026 refinement), so MCP
+moves to the human side of this decision: its dates print in the caller's zone
+to the minute. The instants a next call passes back stay canonical in that
+text: a since read's `since` and `as_of`, and a Scratchpad's `updated_at`. The
+CLI's `json` and `jsonl` keep the canonical UTC contract, and MCP inputs still
+take the date grammar above.

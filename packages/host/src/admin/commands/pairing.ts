@@ -9,7 +9,6 @@ import { Command } from '@loomcli/core';
 import type { View } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
 import { table } from '@loomcli/plugins/table';
-import { defaultFormat } from '@mimir/cli/src/default-format';
 import { MimirUsageError } from '@mimir/cli/src/failures';
 import { proseViews } from '@mimir/cli/src/render/machine';
 import {
@@ -78,12 +77,11 @@ export function pendingCommand(ports: AdminPorts) {
     description:
       'List the live pairing requests awaiting a decision: device, age, and expiry. Prints a table on a terminal and json when piped.',
     extensions: [
-      defaultFormat({ piped: 'json', terminal: 'table' }),
       helpCommand({ examples: [{ command: 'pending', note: 'who is asking to pair' }] }),
     ],
   })
     .result<PendingValue>({ views })
-    .views({ table: views.table }, { default: 'table' })
+    .views({ table: views.table }, { default: 'table', piped: 'json' })
     .action(async ({ host, out }) => {
       const requests = await (await ports.tokens()).listPending();
       await out.results({ now: ports.now(), presentation: presentationOf(host, false), requests });
@@ -137,13 +135,12 @@ export function approveCommand(ports: AdminPorts) {
     description:
       'Approve a pairing request by the code its device shows. The device collects its token on its next poll, which replaces any token it holds.',
     extensions: [
-      defaultFormat({ piped: 'json', terminal: 'records' }),
       helpCommand({ examples: [{ command: 'approve K7QM-2P9D', note: 'let the device pair' }] }),
     ],
   })
     .argument('code', codeArgument)
     .result<DecisionValue>({ views: decisionViews })
-    .views({ records: decisionViews.records }, { default: 'records' })
+    .views({ records: decisionViews.records }, { default: 'records', piped: 'json' })
     .action(async ({ args, host, out }) => {
       const code = codeOf(args.code);
       const decision = await (await ports.tokens()).approve(code);
@@ -159,13 +156,12 @@ export function denyCommand(ports: AdminPorts) {
     description:
       'Deny a pairing request by the code its device shows, or withdraw an approval the device has not collected.',
     extensions: [
-      defaultFormat({ piped: 'json', terminal: 'records' }),
       helpCommand({ examples: [{ command: 'deny K7QM-2P9D', note: 'refuse the request' }] }),
     ],
   })
     .argument('code', codeArgument)
     .result<DecisionValue>({ views: decisionViews })
-    .views({ records: decisionViews.records }, { default: 'records' })
+    .views({ records: decisionViews.records }, { default: 'records', piped: 'json' })
     .action(async ({ args, host, out }) => {
       const code = codeOf(args.code);
       const decision = await (await ports.tokens()).deny(code);
@@ -199,13 +195,12 @@ export function unpairCommand(ports: AdminPorts) {
     description:
       "Revoke a device's token and discard its pairing requests. The token's row stays, marked revoked.",
     extensions: [
-      defaultFormat({ piped: 'json', terminal: 'records' }),
       helpCommand({ examples: [{ command: 'unpair laptop', note: 'the device must pair again' }] }),
     ],
   })
     .argument('device', { description: 'The device name it paired with.', required: true })
     .result<UnpairValue>({ views: unpairViews })
-    .views({ records: unpairViews.records }, { default: 'records' })
+    .views({ records: unpairViews.records }, { default: 'records', piped: 'json' })
     .action(async ({ args, host, out }) => {
       const removed = await (await ports.tokens()).revoke(args.device);
       if (removed.tokens === 0 && removed.requests === 0) {
