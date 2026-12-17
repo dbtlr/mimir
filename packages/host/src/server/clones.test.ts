@@ -124,8 +124,8 @@ function fastImportData(content: string) {
 
 /**
  * Each branch tip `publish` wrote, keyed by bare repository and branch, so the
- * next commit on that branch is its child. Every fixture root is fresh, so a
- * key never outlives its test.
+ * next commit on that branch is its child. Every root comes from `mkdtemp`, so
+ * no two roots share a key.
  */
 const publishedTips = new Map<string, string>();
 
@@ -137,7 +137,8 @@ const publishedTips = new Map<string, string>();
  * from one working copy would be.
  *
  * One `git fast-import` writes the commit straight into the bare repository,
- * so a publish spawns two git processes, or one more to move the default.
+ * so a publish spawns at most two git processes: `fast-import`, plus `init`
+ * for a new repository or `symbolic-ref` to move an existing one's default.
  */
 async function publish(
   remotes: string,
