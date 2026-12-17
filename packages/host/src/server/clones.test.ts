@@ -14,7 +14,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
 
 import { gitDetail, gitEnvironment, syncClone } from './clones';
@@ -23,21 +23,23 @@ import { gitCredentialsWarnings, readGitCredentials } from './git-credentials';
 
 const run = promisify(execFile);
 
+/** The environment fixture git runs in, isolated from the operator's own git configuration. */
+function fixtureGitEnv(env: Record<string, string> = {}) {
+  return {
+    GIT_AUTHOR_EMAIL: 'fixture@example.test',
+    GIT_AUTHOR_NAME: 'Fixture',
+    GIT_COMMITTER_EMAIL: 'fixture@example.test',
+    GIT_COMMITTER_NAME: 'Fixture',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_NOSYSTEM: '1',
+    PATH: process.env.PATH,
+    ...env,
+  };
+}
+
 /** Fixture git, isolated from the operator's own git configuration. */
 async function git(cwd: string, args: string[], env: Record<string, string> = {}) {
-  const { stdout } = await run('git', args, {
-    cwd,
-    env: {
-      GIT_AUTHOR_EMAIL: 'fixture@example.test',
-      GIT_AUTHOR_NAME: 'Fixture',
-      GIT_COMMITTER_EMAIL: 'fixture@example.test',
-      GIT_COMMITTER_NAME: 'Fixture',
-      GIT_CONFIG_GLOBAL: '/dev/null',
-      GIT_CONFIG_NOSYSTEM: '1',
-      PATH: process.env.PATH,
-      ...env,
-    },
-  });
+  const { stdout } = await run('git', args, { cwd, env: fixtureGitEnv(env) });
   return stdout.trim();
 }
 
@@ -107,9 +109,35 @@ async function fixture(fetchFrom?: string) {
   };
 }
 
+/** Fixture git fed `input` on stdin; its trimmed stdout. */
+async function gitWithInput(cwd: string, args: string[], input: string) {
+  const pending = run('git', args, { cwd, env: fixtureGitEnv() });
+  pending.child.stdin?.end(input);
+  const { stdout } = await pending;
+  return stdout.trim();
+}
+
+/** One `git fast-import` inline data block. */
+function fastImportData(content: string) {
+  return `data ${String(Buffer.byteLength(content))}\n${content}\n`;
+}
+
+/**
+ * Each branch tip `publish` wrote, keyed by bare repository and branch, so the
+ * next commit on that branch is its child. Every fixture root is fresh, so a
+ * key never outlives its test.
+ */
+const publishedTips = new Map<string, string>();
+
 /**
  * Publish `files` as a commit on `branch` of the bare repository for `remote`,
- * made its default. `gitlinks` maps a path to the commit a submodule there names.
+ * made its default. `links` maps a path to a symlink target, and `gitlinks`
+ * maps a path to the commit a submodule there names. A later publish on the
+ * same branch is a child commit whose tree keeps the earlier paths, as a push
+ * from one working copy would be.
+ *
+ * One `git fast-import` writes the commit straight into the bare repository,
+ * so a publish spawns two git processes, or one more to move the default.
  */
 async function publish(
   remotes: string,
@@ -128,30 +156,36 @@ async function publish(
   } = {},
 ) {
   const bare = join(remotes, `${remote}.git`);
-  const work = `${bare}.work-${branch}`;
-  await mkdir(bare, { recursive: true });
-  await git(bare, ['init', '--quiet', '--bare', '--initial-branch', branch]);
-  await mkdir(work, { recursive: true });
-  await git(work, ['init', '--quiet', '--initial-branch', branch]);
-  await git(work, ['checkout', '--quiet', '-B', branch]);
-  for (const [path, content] of Object.entries(files)) {
-    await mkdir(dirname(join(work, path)), { recursive: true });
-    await writeFile(join(work, path), content);
+  // A fresh repository's HEAD already names `branch` through --initial-branch.
+  const created = !(await exists(bare));
+  if (created) {
+    await mkdir(bare, { recursive: true });
+    await git(bare, ['init', '--quiet', '--bare', '--initial-branch', branch]);
   }
-  for (const [path, target] of Object.entries(links)) {
-    await mkdir(dirname(join(work, path)), { recursive: true });
-    await symlink(target, join(work, path));
-  }
-  await git(work, ['add', '--all']);
-  for (const [path, commit] of Object.entries(gitlinks)) {
-    await git(work, ['update-index', '--add', '--cacheinfo', `160000,${commit},${path}`]);
-  }
-  await git(work, ['commit', '--quiet', '--allow-empty', '-m', `publish ${branch}`]);
-  await git(work, ['push', '--quiet', '--force', bare, `${branch}:${branch}`]);
-  if (makeDefault) {
+  const tipKey = `${bare}\0${branch}`;
+  const parent = publishedTips.get(tipKey);
+  const when = `${String(Math.floor(Date.now() / 1000))} +0000`;
+  const stream = [
+    `commit refs/heads/${branch}\n`,
+    'mark :1\n',
+    `committer Fixture <fixture@example.test> ${when}\n`,
+    fastImportData(`publish ${branch}`),
+    parent === undefined ? '' : `from ${parent}\n`,
+    ...Object.entries(files).map(
+      ([path, content]) => `M 100644 inline ${path}\n${fastImportData(content)}`,
+    ),
+    ...Object.entries(links).map(
+      ([path, target]) => `M 120000 inline ${path}\n${fastImportData(target)}`,
+    ),
+    ...Object.entries(gitlinks).map(([path, commit]) => `M 160000 ${commit} ${path}\n`),
+    '\nget-mark :1\n',
+  ].join('');
+  const commit = await gitWithInput(bare, ['fast-import', '--quiet'], stream);
+  publishedTips.set(tipKey, commit);
+  if (makeDefault && !created) {
     await git(bare, ['symbolic-ref', 'HEAD', `refs/heads/${branch}`]);
   }
-  return git(work, ['rev-parse', 'HEAD']);
+  return commit;
 }
 
 async function exists(path: string) {
@@ -777,8 +811,8 @@ test('a sync reports the clone by its real path', async () => {
 });
 
 test('production git refuses every protocol but https', async () => {
-  const { remotes, root } = await fixture();
-  await publish(remotes, 'github.test/owner/repo', { 'README.md': 'hello\n' });
+  // The file:// URL names a repository that exists, so only the transport refuses it.
+  const { remotes, root } = await fixture(shared.remotes);
   const env = gitEnvironment(undefined, undefined);
   for (const url of [
     `file://${remotes}/github.test/owner/repo.git`,
