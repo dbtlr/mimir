@@ -1,15 +1,7 @@
-import { cloneElement, useId, useLayoutEffect, useRef, useState } from 'react';
-import type {
-  ComponentProps,
-  KeyboardEvent,
-  MouseEvent,
-  ReactElement,
-  ReactNode,
-  RefObject,
-} from 'react';
+import { cloneElement, useId, useRef, useState } from 'react';
+import type { ComponentProps, KeyboardEvent, MouseEvent, ReactElement, ReactNode } from 'react';
 
 import { cn } from '../../lib/cn';
-import { focusMain } from '../../lib/focus-main';
 import { useMediaQuery } from '../../lib/use-media-query';
 import { DESTRUCTIVE_OUTLINE } from '../ui/action-button';
 import {
@@ -38,7 +30,7 @@ import {
 } from '../ui/menu';
 import { Radio, RadioGroup } from '../ui/radio';
 import { Separator } from '../ui/separator';
-import { reachable, tabSequence } from './tab-sequence';
+import { useLeaveFocus } from './leave-focus';
 
 /*
  * Action menu (ADR 0019, MMR-736): use it for a list of actions, including a
@@ -48,10 +40,11 @@ import { reachable, tabSequence } from './tab-sequence';
  * its top edge the sheet seam. The pattern makes that switch, so no
  * feature builds both. A plain action closes it; a radio item keeps it open.
  * Focus returns to the trigger on close. When the row holding the menu leaves,
- * at once or after a refetch, and the caller passed no `finalFocus`, focus
- * moves on to the next control on the page, else the page's `<main>`, never
- * body (MMR-767); an action that opens a confirm needs
- * nothing more, as the confirm takes focus from the trigger and gives it back.
+ * at once or after a refetch, focus moves on by the console's one rule for a
+ * control that leaves (`useLeaveFocus`, MMR-788): the caller's `finalFocus`
+ * while its target is there, else the next row, the list's heading, the next
+ * control, or the page's `<main>`, never body. An action that opens a confirm
+ * needs nothing more, as the confirm takes focus from the trigger and gives it back.
  * The rest of a key that chose a row (its repeats, keypress, and keyup) is held
  * until it comes up, so it never presses what took focus.
  * A destructive action wears the MMR-635 red hairline in both shapes.
@@ -165,7 +158,7 @@ export function ActionMenu({
   const finalFocus = given ?? 'trigger';
   const triggerRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  useFocusOnWhenRemoved(triggerRef, contentRef, given === undefined);
+  useLeaveFocus(triggerRef, { finalFocus: given, within: contentRef });
   const choose = (action: ActionMenuAction) => {
     action.onSelect?.();
     if (action.keepOpen !== true) {
@@ -236,50 +229,6 @@ export function ActionMenu({
         </DrawerClose>
       </DrawerContent>
     </Drawer>
-  );
-}
-
-/**
- * When the menu unmounts holding focus, on its trigger or inside it (its row
- * left), and focus then sits on body, moves focus to the next control Tab
- * would have reached that is still on the page and can still take focus,
- * else `<main>` (MMR-767).
- * Off (`active` false) when the caller passes its own `finalFocus`.
- */
-function useFocusOnWhenRemoved(
-  trigger: RefObject<HTMLElement | null>,
-  content: RefObject<HTMLElement | null>,
-  active: boolean,
-): void {
-  useLayoutEffect(
-    () => () => {
-      const from = trigger.current;
-      if (!active) {
-        return;
-      }
-      const focused = document.activeElement;
-      if (from === null || (focused !== from && content.current?.contains(focused) !== true)) {
-        return;
-      }
-      // Read now, while the leaving row is still in the document to say where it was.
-      const after = tabSequence(document).filter(
-        (element) =>
-          (from.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
-      );
-      queueMicrotask(() => {
-        if (document.activeElement !== null && document.activeElement !== document.body) {
-          return;
-        }
-        // A control can be disabled or hidden after the read; it must still take focus now.
-        const next = after.find((element) => element.isConnected && reachable(element));
-        if (next === undefined) {
-          focusMain();
-        } else {
-          next.focus();
-        }
-      });
-    },
-    [trigger, content, active],
   );
 }
 

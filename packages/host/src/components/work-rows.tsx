@@ -9,7 +9,6 @@ import { deliveryLink, nodeLink } from '../lib/record-url';
 import { RETURN_TARGET_ATTRIBUTE } from '../lib/return-target';
 import { capitalized } from '../lib/sentence-case';
 import { PHONE_TOUCH_TARGET } from '../lib/touch-target';
-import type { RowFocusHandoff } from '../lib/use-row-focus-handoff';
 import { markState, useOpenerPath } from '../lib/walkthrough-mark';
 import { BrowserRow } from './browser-list';
 import { DecisionActions } from './decision-actions';
@@ -25,9 +24,11 @@ import { StatusMark } from './ui/state-mark';
  * both: Answer… on a task that needs answers, which opens its question
  * walkthrough, and the answer chips on a provisional decision. The work
  * sections end their rows with `RowTail`. Each chip's write refetches the
- * page, so the row moves to where it now belongs, and keyboard focus moves on
- * to the next row in its list (MMR-474). Offline disables the chips (ADR 0013
- * §5); Answer… is navigation and stays live.
+ * page, so the row moves to where it now belongs; where focus goes then is the
+ * page's own (the focus queue's card, the delivery page's title). A decision
+ * row carries a row id and a tab stop so a list that adopts the console's rule
+ * for a row that leaves (ADR 0019, MMR-788) lands on it. Offline disables the
+ * chips (ADR 0013 §5); Answer… is navigation and stays live.
  */
 
 const DECISION_LINK = `inline-flex items-center justify-center font-mono text-meta text-accent-foreground underline max-md:min-w-11 ${PHONE_TOUCH_TARGET}`;
@@ -172,7 +173,7 @@ export function DecisionRow({
   actions?: ReactNode;
 }) {
   return (
-    // A row id and a tab stop let the needs-you focus handoff land here (MMR-474).
+    // A row id and a tab stop let focus moving on from a row that left land here (ADR 0019, MMR-788).
     <div
       data-row-kind="decision"
       data-row-id={decision.id}
@@ -233,13 +234,9 @@ function AnswerAction({ id }: { id: string }) {
 }
 
 /** What a needs-you row offers: answer chips for a provisional decision, an answer for a question, or nothing for a block. */
-export function needsYouActions(
-  row: NeedsYouMember,
-  offline: boolean,
-  handoff: RowFocusHandoff,
-): ReactNode {
+export function needsYouActions(row: NeedsYouMember, offline: boolean): ReactNode {
   if (row.kind === 'decision' && row.decision.lifecycle === 'provisional') {
-    return <DecisionActions decision={row.decision} offline={offline} handoff={handoff} />;
+    return <DecisionActions decision={row.decision} offline={offline} />;
   }
   if (row.kind === 'task' && row.reason === 'needs_answers') {
     return <AnswerAction id={row.task.id} />;

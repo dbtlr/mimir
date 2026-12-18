@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
-import { useId, useMemo } from 'react';
+import { useId, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 
 import { reviewQuery } from '../api/view-queries';
@@ -13,6 +13,7 @@ import { attentionMark, openLink } from './needs-you-cards';
 import { needsYouCards } from './needs-you-deck-model';
 import type { NeedsYouCard, NeedsYouLead, NeedsYouOpen } from './needs-you-deck-model';
 import { FEED_LINK_TEXT } from './patterns/feed/link';
+import { ROW_LIST, ROW_LIST_HEADING, useLeaveFocus } from './patterns/leave-focus';
 import { WayLink } from './patterns/way-link';
 import { useProjectStructure } from './sidebar-containers';
 import { SIDEBAR_ROW } from './sidebar-selection';
@@ -106,6 +107,9 @@ function CardRow({
   onNavigate?: (() => void) | undefined;
 }) {
   const { open } = card.preview;
+  const row = useRef<HTMLDivElement>(null);
+  // A poll that drops this card takes focus on to the next row, else the head (ADR 0019, MMR-788).
+  useLeaveFocus(row);
   const content = (
     <>
       <Lead lead={card.lead} />
@@ -113,12 +117,16 @@ function CardRow({
       <span className="min-w-0 flex-1 truncate">{card.title}</span>
     </>
   );
-  return opensHere(open, here) ? (
-    <div className={PLAIN_ROW}>{content}</div>
-  ) : (
-    <WayLink link={openLink(open)} className={SIDEBAR_ROW} onClick={onNavigate}>
-      {content}
-    </WayLink>
+  return (
+    <div ref={row} data-row-id={card.key} className="contents">
+      {opensHere(open, here) ? (
+        <div className={PLAIN_ROW}>{content}</div>
+      ) : (
+        <WayLink link={openLink(open)} className={SIDEBAR_ROW} onClick={onNavigate}>
+          {content}
+        </WayLink>
+      )}
+    </div>
   );
 }
 
@@ -138,22 +146,29 @@ function SeeAll({
   here: Here;
   onNavigate?: (() => void) | undefined;
 }) {
+  const kept = useRef<HTMLDivElement>(null);
+  // Once the cards fit, See all leaves, and focus on it moves to the slot's head.
+  useLeaveFocus(kept);
   const content = (
     <>
       <span aria-hidden="true" className="w-2.5 shrink-0" />
       See all {count.toLocaleString('en-US')}
     </>
   );
-  return here.onWorkTab ? (
-    <div className={cn(PLAIN_ROW, 'font-medium text-ink-bright')}>{content}</div>
-  ) : (
-    <WayLink
-      link={{ params: { key: projectKey }, to: '/p/$key' }}
-      className={cn(SIDEBAR_ROW, FEED_LINK_TEXT, 'font-medium')}
-      onClick={onNavigate}
-    >
-      {content}
-    </WayLink>
+  return (
+    <div ref={kept} className="contents">
+      {here.onWorkTab ? (
+        <div className={cn(PLAIN_ROW, 'font-medium text-ink-bright')}>{content}</div>
+      ) : (
+        <WayLink
+          link={{ params: { key: projectKey }, to: '/p/$key' }}
+          className={cn(SIDEBAR_ROW, FEED_LINK_TEXT, 'font-medium')}
+          onClick={onNavigate}
+        >
+          {content}
+        </WayLink>
+      )}
+    </div>
   );
 }
 
@@ -164,7 +179,8 @@ function Hairline() {
 
 /**
  * The slot's head over its body: "Needs you" and, once the report has
- * answered, the count of the project's cards. The head names the group.
+ * answered, the count of the project's cards. The head names the group, and
+ * takes focus when the row or See all that held it leaves with none after it.
  */
 function Headed({
   count,
@@ -176,16 +192,22 @@ function Headed({
   children: ReactNode;
 }) {
   const head = useId();
+  const heading = useRef<HTMLParagraphElement>(null);
+  // The head is a landing; when the last card leaves, the slot goes with it, and focus moves on.
+  useLeaveFocus(heading);
   return (
     <div
       role="group"
       aria-labelledby={head}
       aria-busy={busy ? 'true' : undefined}
       className={SLOT_END}
+      {...{ [ROW_LIST]: '' }}
     >
       <p
+        ref={heading}
         id={head}
-        className="mb-1 flex items-baseline gap-2 px-2 text-label font-semibold text-ink-bright"
+        className="mb-1 flex items-baseline gap-2 px-2 text-label font-semibold text-ink-bright rounded-sm focus-visible:outline-2 focus-visible:outline-accent"
+        {...{ [ROW_LIST_HEADING]: '' }}
       >
         Needs you
         {count !== undefined && (

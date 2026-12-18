@@ -7,14 +7,16 @@ import type { RefObject } from 'react';
  * and as the last fallback when a control that should take focus is gone.
  */
 export function focusMain(): void {
+  focusableMain()?.focus();
+}
+
+/** The page's `<main>`, made focusable if it was not, or null when the page has none. */
+export function focusableMain(): HTMLElement | null {
   const main = document.querySelector('main');
-  if (main === null) {
-    return;
-  }
-  if (!main.hasAttribute('tabindex')) {
+  if (main !== null && !main.hasAttribute('tabindex')) {
     main.tabIndex = -1;
   }
-  main.focus();
+  return main;
 }
 
 /**

@@ -2,20 +2,16 @@ import type { EngineDecision } from '@mimir/contract';
 import { useEffect, useRef, useState } from 'react';
 
 import { useConfirm, useOverturn } from '../api/delivery-mutations';
-import { useDisarmWhenSettled } from '../lib/use-row-focus-handoff';
-import type { RowFocusHandoff } from '../lib/use-row-focus-handoff';
 import { Reason } from './patterns/reason';
 import { ActionButton } from './ui/action-button';
 
-/** Terminal answers stay outside data-row-actions: handoff must never commit another answer. */
+/** Terminal answers stay outside data-row-actions: focus moving on from a row that left must never land on another answer (ADR 0019, MMR-788). */
 export function DecisionActions({
   decision,
   offline,
-  handoff,
 }: {
   decision: Omit<EngineDecision, 'history'>;
   offline: boolean;
-  handoff: RowFocusHandoff;
 }) {
   const confirm = useConfirm();
   const overturn = useOverturn();
@@ -27,14 +23,6 @@ export function DecisionActions({
   const refocused = useRef(refusal);
   const pending = confirm.isPending || overturn.isPending;
   const disabled = offline || pending;
-  // Successful answers are terminal; keep the handoff armed until the refreshed row leaves.
-  useDisarmWhenSettled(
-    handoff,
-    decision.id,
-    pending || open || confirm.isSuccess || overturn.isSuccess
-      ? null
-      : Math.max(confirm.submittedAt, overturn.submittedAt),
-  );
   // A refused chip takes focus back once it is enabled again: the write settled, and the console
   // is online. A refusal that lands offline waits for the connection, not just the settle.
   useEffect(() => {
@@ -57,7 +45,6 @@ export function DecisionActions({
       throw new Error('an answer is already in flight');
     }
     inFlight.current = true;
-    handoff.arm(decision.id);
     try {
       if (confirming) {
         await confirm.mutateAsync({

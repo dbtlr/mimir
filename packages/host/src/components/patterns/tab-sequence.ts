@@ -46,6 +46,22 @@ export function reachable(element: HTMLElement): boolean {
   );
 }
 
+/**
+ * Whether `element` can take focus from a script now: what Tab can land on, or
+ * an element a negative `tabindex` keeps out of the sequence, such as a row.
+ */
+export function focusable(element: HTMLElement): boolean {
+  if (reachable(element)) {
+    return true;
+  }
+  return (
+    element.hasAttribute('tabindex') &&
+    !element.matches(':disabled') &&
+    element.closest('[inert]') === null &&
+    shown(element)
+  );
+}
+
 /** A radio in a named group, which takes one tab stop. */
 function isGroupedRadio(element: Element): element is HTMLInputElement {
   return element instanceof HTMLInputElement && element.type === 'radio' && element.name !== '';

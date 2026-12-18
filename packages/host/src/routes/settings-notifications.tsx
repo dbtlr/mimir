@@ -8,13 +8,14 @@ import { ACTION_MENU_ANCHORED_QUERY, ActionMenu } from '../components/patterns/a
 import type { ActionMenuEntry } from '../components/patterns/action-menu';
 import { ContentSheet } from '../components/patterns/content-sheet';
 import { DestructiveConfirm } from '../components/patterns/destructive-confirm';
+import { leaveLanding } from '../components/patterns/leave-focus';
 import { KindSwitches } from '../components/push-kind-switches';
 import type { KindSwitchesProps } from '../components/push-kind-switches';
 import { SETTINGS_CARD, SettingsGroup, SettingsPage } from '../components/settings-page';
 import { ActionButton } from '../components/ui/action-button';
 import { Skeleton } from '../components/ui/skeleton';
 import { StateMark } from '../components/ui/state-mark';
-import { focusMain, focusPage } from '../lib/focus-main';
+import { focusMain } from '../lib/focus-main';
 import {
   healSettled,
   healThisBrowser,
@@ -264,19 +265,25 @@ const rowOf = (target: EventTarget | null) =>
     ? target.closest<HTMLElement>('[data-push-row]')?.dataset.pushRow
     : undefined;
 
-/** Where focus goes when another browser's menu or its Remove confirm closes: its row, or the page once the row is gone. */
-const afterRemoveFocus = (endpoint: string) => () => {
-  const row = rowOpener(endpoint);
-  return row ?? focusPage();
-};
+/**
+ * Where focus goes when another browser's menu or its Remove confirm closes:
+ * its row while it is there. Once the row is gone, the console's rule for a
+ * control that leaves takes focus on (ADR 0019, MMR-788): `landing`, read from
+ * the row as the confirm opened, or the menu's own handoff.
+ */
+const afterRemoveFocus =
+  (endpoint: string, landing?: () => HTMLElement | null) => (): HTMLElement | null =>
+    rowOpener(endpoint) ?? landing?.() ?? null;
 
 /** The Destructive confirm for removing another browser (ADR 0019, rule 5): its subscription cannot be restored from here. */
 function RemoveConfirm({
   device,
+  landing,
   onClose,
   onConfirm,
 }: {
   device: PushDevice | undefined;
+  landing: RefObject<(() => HTMLElement | null) | undefined>;
   onClose: () => void;
   onConfirm: (device: PushDevice) => Promise<void>;
 }) {
@@ -291,7 +298,11 @@ function RemoveConfirm({
       onClose={onClose}
       title={`Remove ${shown?.label ?? 'this browser'}?`}
       commitLabel="Remove this browser"
-      finalFocus={shown === undefined ? undefined : afterRemoveFocus(shown.endpoint)}
+      finalFocus={
+        shown === undefined
+          ? undefined
+          : afterRemoveFocus(shown.endpoint, () => landing.current?.() ?? null)
+      }
       onConfirm={async () => {
         if (device !== undefined) {
           await onConfirm(device);
@@ -405,6 +416,13 @@ export function NotificationsPage() {
   // Read when the switches have closed, so it keeps the row they were for.
   const kindsOpener = useRef<KindsOpener | undefined>(undefined);
   const [removing, setRemoving] = useState<PushDevice | undefined>();
+  // Where focus goes if the row leaves while its Remove confirm is open, read from the row as it opens.
+  const removeLanding = useRef<(() => HTMLElement | null) | undefined>(undefined);
+  const openRemove = (device: PushDevice) => {
+    const row = rowOpener(device.endpoint);
+    removeLanding.current = row === null ? undefined : leaveLanding(row);
+    setRemoving(device);
+  };
   // Set from Confirm until the Remove confirm closes: its own reread must not close it as stale.
   const [removeRunning, setRemoveRunning] = useState(false);
   // The list redraws after a Send test or a failed Remove, which can take the row's trigger away (the row
@@ -698,7 +716,7 @@ export function NotificationsPage() {
       )}
 
       {listed !== undefined && (
-        <SettingsGroup title={`Subscribed browsers · ${String(listed.length)}`}>
+        <SettingsGroup title={`Subscribed browsers · ${String(listed.length)}`} rows>
           {listed.length === 0 ? (
             <p className="px-1 text-xs text-ink-dim">No browser is subscribed.</p>
           ) : (
@@ -719,7 +737,7 @@ export function NotificationsPage() {
                 );
                 if (mine) {
                   return (
-                    <li key={device.endpoint}>
+                    <li key={device.endpoint} data-row-id={device.endpoint}>
                       <div className="flex min-h-14 items-center gap-3 px-4 py-2.5">{text}</div>
                     </li>
                   );
@@ -739,11 +757,11 @@ export function NotificationsPage() {
                     }}
                     onChoose={onChoose}
                     onTest={(row) => void onTestRow(row)}
-                    onRemove={setRemoving}
+                    onRemove={openRemove}
                   />
                 );
                 return (
-                  <li key={device.endpoint}>
+                  <li key={device.endpoint} data-row-id={device.endpoint} data-row-actions="">
                     {desktop ? (
                       <div className="flex min-h-14 items-center gap-3 py-2.5 pr-3 pl-4">
                         {text}
@@ -814,6 +832,7 @@ export function NotificationsPage() {
 
       <RemoveConfirm
         device={removing}
+        landing={removeLanding}
         onClose={() => {
           setRemoving(undefined);
           setRemoveRunning(false);

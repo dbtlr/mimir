@@ -397,3 +397,22 @@ describe('Reset push key', () => {
     expect(unsubscribePush).toHaveBeenCalledWith({ data: { endpoint: SUBSCRIPTION.endpoint } });
   });
 });
+
+describe('a subscribed browser row that leaves (ADR 0019, MMR-788)', () => {
+  it('moves focus to the list heading once the last browser it removed leaves the list', async () => {
+    const first = device({ endpoint: 'https://push.example/first', label: 'Android · Chrome' });
+    const last = device({ endpoint: 'https://push.example/last', label: 'iPhone · Safari' });
+    await open('desktop', { world: { devices: [first, last] } });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Actions for iPhone · Safari' }),
+    );
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove this browser' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Remove iPhone · Safari?' });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Remove this browser' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Actions for iPhone · Safari' })).toBeNull();
+    });
+    await settle();
+    expect(screen.getByRole('heading', { name: 'Subscribed browsers · 1' })).toHaveFocus();
+  });
+});
