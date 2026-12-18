@@ -68,7 +68,7 @@ const TRAIL_LENGTH = 8;
  *
  * This stays with T3 rather than in `opener.ts`: the general rule there
  * (`useFinalFocus`) leaves focus to the page's own handoff once the opener is
- * gone (MMR-474). Only this host outlives the menu that held its row, so only
+ * gone (ADR 0019's rule for a control that leaves, MMR-788). Only this host outlives the menu that held its row, so only
  * it knows a chain of openers to walk back through; another overlay's opener
  * names its own fallback, as Settings › Notifications names a row.
  */

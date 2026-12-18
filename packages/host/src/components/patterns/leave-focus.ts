@@ -40,8 +40,9 @@ export type LeaveFocusOptions = {
 
 /**
  * Hands focus on by the rule above when `control` unmounts while it, a control
- * inside it, or `within` holds focus, or when it was the last to hold focus
- * before focus fell to the page body (its own pending write disabled it). The
+ * inside it, or `within` holds focus, or when focus fell to the page body
+ * because the control that last held it is now disabled (its own pending
+ * write). Focus the operator dropped on the page itself stays there. The
  * hook must sit in a component that is an ancestor of the control's element,
  * or the element itself's owner, so its cleanup runs while the leaving row is
  * still in the document.
@@ -55,15 +56,18 @@ export function useLeaveFocus(
   useLayoutEffect(() => {
     named.current = finalFocus;
   });
-  // Whether this control, or `within`, took focus last: focus that falls to the body takes no focusin.
-  const heldLast = useRef(false);
+  // The element of this control, or of `within`, that took focus last, if the last focusin was
+  // one of them: focus that falls to the body takes no focusin.
+  const heldLast = useRef<Element | null>(null);
   useLayoutEffect(() => {
-    const holds = (target: EventTarget | null) =>
-      target instanceof Node &&
-      (control.current?.contains(target) === true || within?.current?.contains(target) === true);
-    heldLast.current = holds(document.activeElement);
+    const held = (target: EventTarget | null) =>
+      target instanceof Element &&
+      (control.current?.contains(target) === true || within?.current?.contains(target) === true)
+        ? target
+        : null;
+    heldLast.current = held(document.activeElement);
     const onFocusIn = (event: FocusEvent) => {
-      heldLast.current = holds(event.target);
+      heldLast.current = held(event.target);
     };
     document.addEventListener('focusin', onFocusIn);
     return () => {
@@ -75,11 +79,12 @@ export function useLeaveFocus(
       const from = control.current;
       const focused = document.activeElement;
       const lost = focused === null || focused === document.body;
+      const disabledHolder = heldLast.current?.matches(':disabled') === true;
       const holds =
         from !== null &&
         (from.contains(focused) ||
           within?.current?.contains(focused) === true ||
-          (lost && heldLast.current));
+          (lost && disabledHolder));
       if (!holds) {
         return;
       }
@@ -107,36 +112,48 @@ export function useLeaveFocus(
 export function leaveLanding(from: HTMLElement): () => HTMLElement | null {
   const list = from.closest<HTMLElement>(`[${ROW_LIST}]`);
   const row = from.closest<HTMLElement>('[data-row-id]');
-  const rowsAfter =
+  // The rows above the one that left, and its own id: a row that follows them later, even one
+  // that moved up into the place left behind, is a following row.
+  const passed = new Set(
     list === null || row === null
       ? []
-      : [...list.querySelectorAll<HTMLElement>('[data-row-id]')]
+      : rowsOf(list)
           .filter(
             (other) =>
-              (row.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
-              !row.contains(other),
+              other === row ||
+              (row.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_PRECEDING) !== 0,
           )
-          .map((other) => other.dataset.rowId ?? '');
+          .map(rowId),
+  );
   const heading = list?.querySelector<HTMLElement>(`[${ROW_LIST_HEADING}]`) ?? null;
   const after = tabSequence(document).filter(
     (element) => (from.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
   );
   return () =>
-    nextRow(list, rowsAfter) ??
+    (row === null ? undefined : nextRow(list, passed)) ??
     headingLanding(heading) ??
     // A control can be disabled or hidden after the read; it must still take focus now.
     after.find((element) => element.isConnected && reachable(element)) ??
     focusableMain();
 }
 
-/** The first row named in `ids` still in `list`, as its landing. */
-function nextRow(list: HTMLElement | null, ids: readonly string[]): HTMLElement | undefined {
+/** A list's rows in document order. */
+const rowsOf = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>('[data-row-id]')];
+
+const rowId = (row: HTMLElement) => row.dataset.rowId ?? '';
+
+/**
+ * The landing of the first row in `list` now after every surviving row in
+ * `passed` (those above the one that left, and its own id) that can take focus.
+ */
+function nextRow(list: HTMLElement | null, passed: ReadonlySet<string>): HTMLElement | undefined {
   if (list?.isConnected !== true) {
     return undefined;
   }
-  for (const id of ids) {
-    const row = list.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(id)}"]`);
-    const target = row === null ? undefined : takesFocus(rowTarget(row));
+  const rows = rowsOf(list);
+  const start = rows.findLastIndex((row) => passed.has(rowId(row))) + 1;
+  for (const row of rows.slice(start)) {
+    const target = passed.has(rowId(row)) ? undefined : takesFocus(rowTarget(row));
     if (target !== undefined) {
       return target;
     }

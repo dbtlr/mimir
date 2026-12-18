@@ -185,6 +185,27 @@ describe('useLeaveFocus (MMR-788)', () => {
     expect(button('First b')).toHaveFocus();
   });
 
+  it('lands on a row that moved up into the place of the row that left', async () => {
+    // A list that shows only its first rows: a hidden one moves up when a shown one leaves.
+    const { rerender } = render(<Page rows={[{ id: 'a' }, { id: 'b' }, { id: 'c' }]} />);
+    button('First c').focus();
+    rerender(<Page rows={[{ id: 'a' }, { id: 'b' }, { id: 'd' }]} />);
+    await settle();
+    expect(button('First d')).toHaveFocus();
+  });
+
+  it('leaves focus that the operator dropped on the page itself where it is', async () => {
+    const { rerender } = render(<Page rows={[{ id: 'a' }, { id: 'b' }]} />);
+    // A click on plain page text drops focus to the body and fires no focusin.
+    button('First a').focus();
+    act(() => {
+      button('First a').blur();
+    });
+    rerender(<Page rows={[{ id: 'b' }]} />);
+    await settle();
+    expect(document.body).toHaveFocus();
+  });
+
   it('leaves focus the operator moved elsewhere where it is', async () => {
     const { rerender } = render(<Page rows={[{ id: 'a' }, { id: 'b' }]} />);
     button('First a').focus();

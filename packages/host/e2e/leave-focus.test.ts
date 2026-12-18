@@ -25,6 +25,7 @@ const TITLES = [
   'Choose the backup region',
   'Pick the retention window',
   'Sign off the migration plan',
+  'Unblock the release train',
 ];
 
 /** The slot in the navigation drawer, where it shows below 1024 (ADR 0013, MMR-804). */
@@ -68,8 +69,19 @@ test('focus on a Needs you row or See all that a poll drops moves on by the one 
     await page.keyboard.press('Enter');
     const slot = slotOf(page);
     const heading = slot.locator('[data-row-list-heading]');
+    await expect(slot.getByRole('link', { name: /^See all 5/ })).toBeVisible();
+
+    // The last shown row leaves and a hidden card moves up into its place: that row takes focus.
+    const before = await shownTitles(slot);
+    expect(before).toHaveLength(3);
+    const third = before[2] ?? '';
+    await rowLink(slot, third).focus();
+    await lift(third);
     const seeAll = slot.getByRole('link', { name: /^See all 4/ });
-    await expect(seeAll).toBeVisible();
+    await expect(seeAll).toBeVisible(AFTER_POLL);
+    const movedUp = (await shownTitles(slot))[2] ?? '';
+    expect(before).not.toContain(movedUp);
+    await expect(rowLink(slot, movedUp)).toBeFocused();
 
     // See all leaves once the cards fit: focus goes to the slot's head.
     const shown = await shownTitles(slot);

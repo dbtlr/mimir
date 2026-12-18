@@ -827,8 +827,8 @@ open the walkthrough.)
   nothing on Enter. It never lands on _Confirm N_, a _Take M_ chip, or a
   link. A key held down or pressed twice therefore writes nothing and goes
   nowhere. The mechanism: a decision's chip group is not a handoff target, so
-  it sits outside the row's `data-row-actions` group, and the shared
-  hook's doc (`components/patterns/leave-focus.ts`) says so. A test proves that a decision row arriving next takes focus
+  it sits outside the row's `data-row-actions` group, and
+  `DecisionActions`' doc (`components/decision-actions.tsx`) says so. A test proves that a decision row arriving next takes focus
   on the row and on no chip. (2026-12-18, MMR-788: the handoff is now the
   console's one rule for a control that leaves, under the Action menu in
   the MMR-736 refinement, and a decision row keeps this exception there.)

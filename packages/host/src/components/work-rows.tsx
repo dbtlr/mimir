@@ -24,9 +24,11 @@ import { StatusMark } from './ui/state-mark';
  * both: Answer… on a task that needs answers, which opens its question
  * walkthrough, and the answer chips on a provisional decision. The work
  * sections end their rows with `RowTail`. Each chip's write refetches the
- * page, so the row moves to where it now belongs, and keyboard focus moves on
- * to the next row in its list (MMR-474). Offline disables the chips (ADR 0013
- * §5); Answer… is navigation and stays live.
+ * page, so the row moves to where it now belongs; where focus goes then is the
+ * page's own (the focus queue's card, the delivery page's title). A decision
+ * row carries a row id and a tab stop so a list that adopts the console's rule
+ * for a row that leaves (ADR 0019, MMR-788) lands on it. Offline disables the
+ * chips (ADR 0013 §5); Answer… is navigation and stays live.
  */
 
 const DECISION_LINK = `inline-flex items-center justify-center font-mono text-meta text-accent-foreground underline max-md:min-w-11 ${PHONE_TOUCH_TARGET}`;

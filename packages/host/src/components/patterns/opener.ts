@@ -7,7 +7,8 @@ export type FinalFocus = HTMLElement | (() => HTMLElement | null);
  * The element that had focus when `open` last turned true, as `finalFocus` for
  * an overlay a caller mounts already open and no trigger belongs to, or one
  * that several controls open. Once that element is gone, or disabled, it finds
- * nothing, which leaves focus where the page's own handoff put it (MMR-474). A
+ * nothing, which leaves focus where the page's own handoff put it (ADR 0019's rule for a control
+ * that leaves, MMR-788). A
  * `finalFocus` the caller passes wins.
  */
 export function useFinalFocus(open: boolean, given: FinalFocus | undefined): FinalFocus {
