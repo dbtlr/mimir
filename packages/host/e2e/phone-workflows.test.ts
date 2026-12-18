@@ -184,6 +184,60 @@ test.describe('by touch', () => {
     await approve.tap();
     await expect.poll(() => fixture.status(review)).toBe('done');
   });
+
+  test('going offline with Edit focused in More’s sheet keeps focus on Edit, which announces disabled and runs nothing', async ({
+    context,
+    page,
+    pwaFixture: fixture,
+  }) => {
+    const { ready } = await seedProject(fixture, 'PHK', 'Phone held rows');
+    await page.setViewportSize({ height: 844, width: 390 });
+    await page.goto(`${fixture.origin}${recordPath(ready)}`);
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: `More actions for ${ready}` })
+      .tap();
+    const more = page.getByRole('dialog', { name: 'Remember the last email' });
+    await atRest(more);
+    const edit = more.getByRole('button', { exact: true, name: 'Edit' });
+    const editSheet = page
+      .getByRole('dialog')
+      .filter({ has: page.getByRole('textbox', { name: 'Title' }) });
+    await edit.focus();
+    await expect(edit).toBeFocused();
+
+    await context.setOffline(true);
+    try {
+      // The row turns unavailable where it stands: still focused, announced disabled, inert.
+      await expect(edit).toHaveAttribute('aria-disabled', 'true');
+      await expect(edit).toBeFocused();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press(' ');
+      await edit.tap({ force: true });
+      await expect(more).toBeVisible();
+      await expect(edit).toBeFocused();
+      await expect(editSheet).toHaveCount(0);
+
+      // Opened while offline, the unavailable row is still a Tab stop: the sheet's first.
+      await page.keyboard.press('Escape');
+      await layersGone(page);
+      await page
+        .getByRole('main')
+        .getByRole('button', { name: `More actions for ${ready}` })
+        .tap();
+      await atRest(more);
+      await expect(edit).toHaveAttribute('aria-disabled', 'true');
+      await page.keyboard.press('Tab');
+      await expect(edit).toBeFocused();
+    } finally {
+      await context.setOffline(false);
+    }
+    // Back online the same row runs again; the presses above ran nothing.
+    await expect(edit).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(editSheet).toHaveCount(0);
+    await edit.tap();
+    await atRest(editSheet);
+  });
 });
 
 test('the sidebar begins at 1024, and the table, its inspector and the three review outcomes at 768', async ({

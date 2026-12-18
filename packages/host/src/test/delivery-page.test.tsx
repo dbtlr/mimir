@@ -244,7 +244,7 @@ describe('the actions', () => {
     await moreRows();
     expect(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Abandon…' }),
-    ).toBeDisabled();
+    ).toHaveAttribute('aria-disabled', 'true');
   });
 });
 

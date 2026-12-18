@@ -6,6 +6,7 @@ import {
   dropWrites,
   followerOf,
   layersGone,
+  recordPath,
   rowKeys,
   rowTitle,
   serveRunningAgent,
@@ -427,4 +428,49 @@ test('a write the connection drops changes nothing and says so, and the second t
     ),
   ).toHaveText('Staged');
   expect(await sideways(page)).toBe(0);
+});
+
+test('going offline with Edit highlighted in More’s menu keeps focus on Edit, which announces disabled and runs nothing', async ({
+  context,
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'DWK', name: 'Held rows', type: 'project' });
+  const parent = await fixture.create({ parent: 'DWK', title: 'Sign in', type: 'initiative' });
+  const { id } = await fixture.create({
+    parent: parent.id,
+    title: 'Remember the last email',
+    type: 'task',
+  });
+  await page.setViewportSize({ height: 800, width: 1280 });
+  await page.goto(`${fixture.origin}${recordPath(id)}`);
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: `More actions for ${id}` })
+    .click();
+  const menu = page.getByRole('menu');
+  const edit = menu.getByRole('menuitem', { name: 'Edit' });
+  const editSheet = page
+    .getByRole('dialog')
+    .filter({ has: page.getByRole('textbox', { name: 'Title' }) });
+  await edit.focus();
+  await expect(edit).toBeFocused();
+
+  await context.setOffline(true);
+  try {
+    await expect(edit).toHaveAttribute('aria-disabled', 'true');
+    await expect(edit).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press(' ');
+    await edit.click({ force: true });
+    await expect(menu).toBeVisible();
+    await expect(edit).toBeFocused();
+    await expect(editSheet).toHaveCount(0);
+  } finally {
+    await context.setOffline(false);
+  }
+  await expect(edit).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(editSheet).toHaveCount(0);
+  await edit.click();
+  await expect(editSheet).toBeVisible();
 });

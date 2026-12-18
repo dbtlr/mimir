@@ -1314,7 +1314,11 @@ Cancel row) and as an anchored menu from `md` up. The pattern makes that
 switch, so no feature builds both shapes. A feature whose trigger changes
 shape with the width, such as a row that is a full-width button on a phone,
 switches it at the same `md`. An action that ends or removes something wears
-the MMR-635 red hairline in both shapes. When the row that holds the menu
+the MMR-635 red hairline in both shapes. A row that cannot run is
+`aria-disabled` in both shapes, never natively disabled: it stays a Tab
+stop, announces disabled, and does nothing when pressed, and a row that
+turns unavailable while focused, as when the browser goes offline, keeps
+the focus (2026-12-18, MMR-853). When the row that holds the menu
 leaves, at once or after a refetch, focus moves on by the console's one
 rule for a control that leaves, below.
 
