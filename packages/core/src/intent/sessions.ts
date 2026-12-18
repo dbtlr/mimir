@@ -1,7 +1,7 @@
 import type { NodeRef, OverviewSession } from '@mimir/contract';
 
 /**
- * The recent-sessions composition (MMR-322, ADR 0026 Decision 4) — pure over
+ * The recent-sessions composition — pure over
  * data the caller already read, so the join rule is unit-testable without a
  * store and replaceable wholesale when phase 4 gives sessions an explicit key.
  *
@@ -32,8 +32,8 @@ import type { NodeRef, OverviewSession } from '@mimir/contract';
  */
 
 /**
- * The tag that marks an artifact as a session retrospective (ADR 0026 Decision
- * 4). Deliberately NOT the legacy `session_log` convention: the artifact is a
+ * The tag that marks an artifact as a session retrospective. Deliberately NOT the legacy
+ * `session_log` convention: the artifact is a
  * retrospective, not a transcript — the raw log stays with the harness.
  */
 export const SESSION_SUMMARY_TAG = 'session_summary';

@@ -35,8 +35,8 @@ const textOrNull = (maxLength: number): JsonSchema => ({
 });
 
 /**
- * The brief writer's answer as a JSON Schema, for structured output (ADR 0048,
- * MMR-865). It states what a schema can: the shape, the project, the themes,
+ * The brief writer's answer as a JSON Schema, for structured output. It states what a
+ * schema can: the shape, the project, the themes,
  * the number of pieces and citations, each field's length in code points, and
  * that text is not blank. The host's checks stay the authority and judge the
  * rest when the brief is saved: zero-width and other hidden characters, action pairing,

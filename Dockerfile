@@ -21,7 +21,7 @@ RUN bun build packages/host/scripts/start.ts --target bun --external ../.output/
 # The operator CLI shares the host's authority build, so it opens the same store.
 RUN bun build packages/host/src/admin/main.ts --target bun --outfile /app/scripts/mimir-host.mjs
 
-# The Claude Code executable that agent runs spawn (ADR 0041, "The SDK is pinned"). It is the
+# The Claude Code executable that agent runs spawn. It is the
 # native binary Anthropic publishes as the platform package that @anthropic-ai/claude-agent-sdk
 # names in its optionalDependencies, fetched from the npm registry
 # (https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk-linux-<arch>). The version is the
@@ -48,7 +48,7 @@ RUN set -eu; \
 
 FROM oven/bun:1.4.5 AS runtime
 WORKDIR /app
-# The host syncs project clones with git before agent runs (ADR 0041).
+# The host syncs project clones with git before agent runs.
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends ca-certificates git \
     && rm -rf /var/lib/apt/lists/*

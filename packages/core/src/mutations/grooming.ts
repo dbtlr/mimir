@@ -7,7 +7,7 @@ import { now } from '../time';
 import { reloadNode, requireTask } from './common';
 
 /**
- * The `groom` verb (ADR 0033): set the stored grooming judgment on one or more
+ * The `groom` verb: set the stored grooming judgment on one or more
  * tasks in a single transaction. Every id is validated before anything is
  * written, so a bad id in the batch changes nothing.
  *

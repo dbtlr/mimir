@@ -24,8 +24,7 @@ import { ActionButton } from './ui/action-button';
 import type { ActionButtonProps } from './ui/action-button';
 
 /*
- * A task's actions (ADR 0019, MMR-726 and MMR-728 refinements; ADR 0050,
- * MMR-974 refinement): its main verbs, More's groups, and the reason dialog and
+ * A task's actions: its main verbs, More's groups, and the reason dialog and
  * edit sheet they open. The record header and the desktop Tasks inspector
  * share them. From 768 a review offers Stage, Mark done and Send back…; a
  * phone keeps Approve and Send back…, with Stage in More.
@@ -312,7 +311,7 @@ export function useTaskHeaderActions(
 }
 
 /**
- * The desktop Tasks inspector's actions (ADR 0050, MMR-974 refinement), for
+ * The desktop Tasks inspector's actions, for
  * its footer's two columns: the main actions, the first solid and the rest
  * form outlines, then More with its ellipsis and word. More alone takes the
  * second column. Launch in T3's form lives here, above More.

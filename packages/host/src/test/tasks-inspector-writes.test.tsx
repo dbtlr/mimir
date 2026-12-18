@@ -56,7 +56,7 @@ async function openDesktop(
   return userEvent.setup();
 }
 
-describe('tasksPage inspector actions (ADR 0050, MMR-974 refinement)', () => {
+describe('tasksPage inspector actions', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -358,7 +358,7 @@ async function openQueue(
   return { board, router, user };
 }
 
-describe('tasksPage keeps or advances the selection after an inspector write (ADR 0050, MMR-976 refinement)', () => {
+describe('tasksPage keeps or advances the selection after an inspector write', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });

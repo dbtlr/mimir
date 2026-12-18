@@ -1,5 +1,5 @@
 /**
- * The daily brief writer's prompt (ADR 0048) and its renderer. The writer
+ * The daily brief writer's prompt and its renderer. The writer
  * starts from the packed page in the prompt and may open records on its
  * project's board, read-only, with the tools its run grant gives it; the
  * prompt names no tool.

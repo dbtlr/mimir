@@ -4,7 +4,7 @@ import { clickTarget, mapPush } from '../lib/push-notification';
 import type { PushNotificationOptions } from '../lib/push-notification';
 
 /*
- * The service worker's push and notificationclick handlers (ADR 0045, MMR-710).
+ * The service worker's push and notificationclick handlers.
  * The generated Workbox worker imports this file's build (`sw-push-<hash>.js`), so
  * the precache and update flow stay Workbox's. The scope is a narrow
  * structural type so the handlers run under test without a worker.

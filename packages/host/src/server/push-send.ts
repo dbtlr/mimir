@@ -6,7 +6,7 @@ import type { PushRequest, VapidKeys } from './push-protocol';
 import type { PushFailure } from './push-states';
 
 /*
- * One push and its outcome (ADR 0045, the MMR-709 refinement, Sending): one
+ * One push and its outcome: one
  * `POST` that follows no redirect and has a time limit, and the row update
  * its answer calls for, made only while the row still holds the endpoint
  * and keys the push was encrypted for. Logs carry the endpoint's host and

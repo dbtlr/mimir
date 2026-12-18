@@ -19,7 +19,7 @@ import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
 
 /*
- * Desktop record pages (MMR-980; ADR 0019's MMR-980 refinement): from 1024,
+ * Desktop record pages: from 1024,
  * beside the sidebar, a task's and a seed's header loses its trail, the tabs
  * lose Details, and what Details held sits in the record margin beside every
  * tab. 768 to 1023 and the phone keep the trail and the tab.
@@ -135,7 +135,7 @@ describe('the desktop task record (MMR-980)', () => {
     });
     const margin = screen.getByRole('complementary', { name: 'About this task' });
     expect(within(margin).getByRole('link', { name: 'Push' })).toHaveAttribute('href', '/p/MMR/2');
-    // Tags as the mono Badge (ADR 0019, MMR-626).
+    // Tags as the mono Badge.
     expect(within(margin).getByText('push')).toHaveClass('font-mono');
   });
 

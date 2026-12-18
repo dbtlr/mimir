@@ -4,7 +4,7 @@ import { MimirError } from '@mimir/contract';
  * An HTTP-answered failure: the server was reachable and returned a non-2xx
  * status. Carrying the status lets callers separate "the server said no"
  * from "the server never answered" — e.g. a board whose project 404s under
- * archived-404 semantics (ADR 0015) renders a not-found notice instead of
+ * archived-404 semantics renders a not-found notice instead of
  * the false Offline banner. Lives apart from health.ts so components can
  * import the type guard without dragging in the fetch seam (which tests
  * routinely mock away).
@@ -20,7 +20,7 @@ export class ApiError extends Error {
 }
 
 /**
- * Whether `error` is an Engine refusal (`MimirError`, ADR 0034). By name, not
+ * Whether `error` is an Engine refusal (`MimirError`). By name, not
  * `instanceof`: the host may load core's copy of the class apart from the
  * console's, and either copy is the same refusal.
  */

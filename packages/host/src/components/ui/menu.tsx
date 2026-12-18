@@ -16,9 +16,9 @@ import { useKeptHandoff } from './final-focus';
 import { LIST_DIVIDER_CLASS } from './separator';
 
 /*
- * The Menu primitive (ADR 0046): the desktop Action menu, a list of commands
- * off a trigger. A destructive item reads in the blocked colour (ADR 0019,
- * MMR-635); the highlighted item is a filled row, so state reads without
+ * The Menu primitive: the desktop Action menu, a list of commands
+ * off a trigger. A destructive item reads in the blocked colour; the highlighted item is a
+ * filled row, so state reads without
  * colour alone. Use Popover for content that holds controls of its own.
  * Anchored, from md up, it is at least 240 wide with 36 rows in 15 / 22 type
  * (DESIGN.md, Sizes, MMR-933); below md its rows are the sheet's 44. Like every
@@ -235,7 +235,7 @@ function MenuCheck() {
   );
 }
 
-/** One choice in a MenuRadioGroup; the check shows which is chosen (ADR 0019 Choice in an Action menu). */
+/** One choice in a MenuRadioGroup; the check shows which is chosen. */
 export function MenuRadioItem({
   className,
   children,

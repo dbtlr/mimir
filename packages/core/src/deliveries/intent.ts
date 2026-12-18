@@ -33,7 +33,7 @@ import type {
 } from './store';
 
 /**
- * The delivery verbs (MMR-676, ADR 0042): the transport-agnostic rules above
+ * The delivery verbs: the transport-agnostic rules above
  * the {@link DeliveryStore} seam, as the seed verbs sit above theirs. The
  * archive lock, the phase checks, blank text, and the id-kind refusals live
  * here; elapsed time is derived here on every read and never stored.
@@ -42,7 +42,7 @@ import type {
 type Ref = { key: string; seq: number };
 
 /** The delivery an id names, or the refusal for one that names something else.
- * Another record's id is a behavioral kind error (ADR 0042), not a missing record. */
+ * Another record's id is a behavioral kind error, not a missing record. */
 export function requireDeliveryRef(id: string): Ref {
   const identity = parseIdentity(id);
   if (identity === null) {
@@ -58,7 +58,7 @@ export function requireDeliveryRef(id: string): Ref {
 }
 
 /** Minutes since the first `start` (the first lifecycle row into `running`),
- * never below zero, or `null` before it (ADR 0042: derived, never stored). */
+ * never below zero, or `null` before it (derived, never stored). */
 export function elapsedMinutes(history: readonly DeliveryHistory[], at: string): number | null {
   const started = history.find(
     (entry) => entry.kind === 'lifecycle' && entry.to_value === 'running',
@@ -178,7 +178,7 @@ export async function createDelivery(
 /**
  * A delivery as `get KEY-dN` reads it: the record, its two lists in number
  * order, and where its run journal is — the live pad's UUID and the frozen
- * journals' ids, oldest first (ADR 0042, MMR-691).
+ * journals' ids, oldest first.
  */
 async function detailOf(
   store: Store,
@@ -278,7 +278,7 @@ export async function getDeliveryWithJournalSize(
 
 /**
  * `get KEY-dN --since <instant>` — the delivery as `get` reads it, and every
- * event after `since` (ADR 0042, MMR-692). The events are read in one snapshot
+ * event after `since`. The events are read in one snapshot
  * and the delivery after them, so the snapshot is never older than the feed.
  * `as_of` is the reading process's clock, taken through `readAt`, less the
  * settle window. A missing or archived delivery is `not_found`, as `get` reads it.
@@ -406,7 +406,7 @@ function stagingFix(task: Pick<Node, 'id' | 'lifecycle'>): string {
 
 /**
  * A delivery verb's reason, normalized: blank text is no reason, so an
- * optional reason stores `null` and a required one refuses (ADR 0042 Verbs).
+ * optional reason stores `null` and a required one refuses.
  */
 function reasonOf(verb: DeliveryVerb, id: string, given: string | undefined): string | null {
   const reason = given === undefined || given.trim() === '' ? null : given;

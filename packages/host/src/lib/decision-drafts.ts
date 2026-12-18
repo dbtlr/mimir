@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 /**
- * The decisions walkthrough's unsent answers (ADR 0019, MMR-703 refinement:
- * Drafts). Each decision's selected answer, its own-answer text, and its note
+ * The decisions walkthrough's unsent answers. Each decision's selected answer, its
+ * own-answer text, and its note
  * are kept in localStorage under the decision's id, per browser, so closing
  * the walkthrough or losing the tab keeps them. A draft never sends by
  * itself: only Send writes. Storage that is missing or refuses a write is

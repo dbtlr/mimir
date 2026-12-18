@@ -9,7 +9,7 @@ import { createAgentGate, createBriefGate, STRUCTURED_OUTPUT_TOOL } from './agen
 import type { AgentGateOptions } from './agent-gate';
 
 /*
- * The gate is the run's whole tool policy (ADR 0041). Each test states an
+ * The gate is the run's whole tool policy. Each test states an
  * attack a model steered by repository content could try, and the decision
  * the gate must give.
  */

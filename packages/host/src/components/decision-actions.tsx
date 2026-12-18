@@ -5,7 +5,7 @@ import { useConfirm, useOverturn } from '../api/delivery-mutations';
 import { Reason } from './patterns/reason';
 import { ActionButton } from './ui/action-button';
 
-/** Terminal answers stay outside data-row-actions: focus moving on from a row that left must never land on another answer (ADR 0019, MMR-788). */
+/** Terminal answers stay outside data-row-actions: focus moving on from a row that left must never land on another answer. */
 export function DecisionActions({
   decision,
   offline,

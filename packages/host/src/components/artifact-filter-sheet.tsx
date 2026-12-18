@@ -26,7 +26,7 @@ function searchWithKind(search: ArtifactListSearch, kind: string): ArtifactListS
 }
 
 /**
- * The Artifacts list's Filter sheet (ADR 0013, MMR-725 refinement): Kind, one
+ * The Artifacts list's Filter sheet: Kind, one
  * choice, since an artifact's kind is a tag and the read takes one. Nothing
  * applies until "Show N artifacts", which counts with the list's own read;
  * Clear goes back to any kind.

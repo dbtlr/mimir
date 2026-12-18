@@ -122,7 +122,7 @@ export const transferSchema = z.object({
         delivery: nullableText.optional(),
         description: nullableText,
         external_ref: nullableText,
-        // Absent in a document written before the field existed (ADR 0033); the
+        // Absent in a document written before the field existed; the
         // transform below defaults it.
         grooming: z.enum(GROOMING_VALUES).nullable().optional(),
         harness: nullableText,

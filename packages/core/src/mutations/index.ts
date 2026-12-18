@@ -1,4 +1,4 @@
-/** The mutation surface — high-level verbs, each a single transaction (ADR 0003). */
+/** The mutation surface — high-level verbs, each a single transaction. */
 export { archiveProject, releasedByArchive, unarchiveProject } from './archive';
 export { assertProjectActive } from './common';
 export {

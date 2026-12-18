@@ -90,8 +90,7 @@ function usable(element: HTMLElement | null): element is HTMLElement {
 }
 
 /**
- * A feed whose cards open a preview (ADR 0019, MMR-720 and MMR-873
- * refinements). It holds which card is selected, and the preview drawer is
+ * A feed whose cards open a preview. It holds which card is selected, and the preview drawer is
  * modal: while it is open the page is inert, so a press outside it only closes
  * it and no other card can open. A navigation, or the selected card leaving,
  * closes it too, and closing returns focus to the card that opened it.

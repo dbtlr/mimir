@@ -166,7 +166,7 @@ export function recordHealthOf(facet: WireDoctorFacet): RecordHealth {
 
 /**
  * The record-health facet: `mimir doctor` findings, optionally scoped to one
- * project. A host read, not an Engine method (ADR 0034), served like /health.
+ * project. A host read, not an Engine method, served like /health.
  */
 export const doctor = createServerFn({ method: 'GET' })
   .validator((input: DoctorInput) => parseDoctorInput(input))

@@ -19,7 +19,7 @@ import type {
 import { SessionHandles, SessionReassignment } from './session-handle';
 
 /*
- * A task card's preview reads its record (ADR 0019, MMR-873 refinement) with
+ * A task card's preview reads its record with
  * the record page's own queries, so the preview and the page share one cache
  * entry and Open lands on a page already loaded. The preview panel reads no
  * data: this read hands it the record's blocks and the read's state.

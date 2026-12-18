@@ -4,7 +4,7 @@ import { HANDLE_FIELD_KEYS, MAIN_HANDLE_FIELD_KEYS } from './fields';
 import type { DataFieldKey } from './fields';
 
 /**
- * The operation facts (ADR 0025 Decision 3/4) — the pure-fact half of the
+ * The operation facts — the pure-fact half of the
  * operation registry, the verb analogue of {@link FIELD_FACTS}. The fifteen
  * **uniform verbs** (nine lifecycle, four hold, `archive`/`unarchive` — the
  * "subject id + optional reason" shape) declare their dispatch facts here once:
@@ -14,15 +14,12 @@ import type { DataFieldKey } from './fields';
  * registrations loop-generate — while each keeps its own
  * invocation grammar. This module is data only: the `run` binding that delegates
  * to the core mutation fns lives in the core (`core/ops.ts`), which composes
- * these facts with that binding. All rendered text (CLI help + echo lines, MCP
- * tool descriptions) is a per-transport view **template** over these facts, not a
- * per-transport prose field here (ADR 0025 Decision 4 — strict derivation, no
- * per-transport override fields; a fact knob must serve ≥2 consumers, else it
- * belongs in a view template).
+ * these facts with that binding. Keep facts shared across transports here. A
+ * label or hint specific to one transport belongs in its view template.
  *
  * The twenty-nine non-uniform verbs (create, depend, move, the seed verbs, …)
  * stay bespoke and never route through this registry — one way for the uniform
- * job, not one way forced onto every job (ADR 0025 Decision 3).
+ * job, not one way forced onto every job.
  */
 
 /** The fifteen uniform-verb names, in concern-grouped order (lifecycle → hold →
@@ -69,7 +66,7 @@ export type OpTransition =
   | { axis: 'archive'; from: ArchiveState; to: ArchiveState };
 
 /**
- * A uniform verb's optional **choice argument** (ADR 0025 Decision 3, MMR-465):
+ * A uniform verb's optional **choice argument**:
  * one enum-valued option the verb takes beyond its reason, such as `block --on
  * you|others`. `name` is the argument's one spelling on every surface (CLI flag
  * `--on`, MCP arg `on`, HTTP body key `on`), and `values` is the closed
@@ -83,7 +80,7 @@ export type OpChoice = {
   summary: string;
 };
 
-/** One uniform verb's pure dispatch facts (ADR 0025 Decision 3). */
+/** One uniform verb's pure dispatch facts. */
 export type OpFact = {
   /** The id-kind the verb resolves and acts on (drives the transport grammar). */
   subject: OpSubject;
@@ -96,7 +93,7 @@ export type OpFact = {
   summary: string;
   /**
    * Extra **data-plane fields** the verb records at its transition, beyond the
-   * uniform "subject id + optional reason" shape (ADR 0026 Decision 3).
+   * uniform "subject id + optional reason" shape.
    * `queue` records run handles; `start` records worker claim handles. Each
    * key names a {@link FIELD_FACTS} entry with an `update` marker, so every
    * transport derives the arg from the SAME field spec its `update` surface
@@ -106,7 +103,7 @@ export type OpFact = {
    * Absent for verbs without data-plane fields, whose surfaces render exactly
    * as before — the fact is a knob three consumers read (CLI flags, MCP zod,
    * HTTP body allow-list), which is why it lives here rather than as three
-   * per-transport `start` overrides (ADR 0025 Decision 4).
+   * per-transport `start` overrides.
    */
   fields?: readonly DataFieldKey[];
   /** Fields every caller must provide at this transition. */
@@ -115,7 +112,7 @@ export type OpFact = {
    * An optional enum-valued argument the verb takes beyond its reason (MMR-465 —
    * only `block --on`). Like {@link OpFact.fields} it is one fact three consumers
    * read (CLI flag, MCP zod enum, HTTP body allow-list), so it lives here rather
-   * than as per-transport `block` overrides (ADR 0025 Decision 4). Task subjects
+   * than as per-transport `block` overrides. Task subjects
    * only. Absent for the other verbs, whose surfaces render as before.
    */
   choice?: OpChoice;
@@ -133,7 +130,7 @@ export type OpFact = {
  * concern-grouped iteration order lives in {@link UNIFORM_VERBS}, which the
  * transports loop). The CLI dispatch/echo/help, the MCP registrations, and the
  * Engine verb methods all derive from this one table; adding a uniform verb is one entry
- * here plus one core mutation (ADR 0025). `as const` keeps each transition's
+ * here plus one core mutation. `as const` keeps each transition's
  * literal shape so the core can bind `run` against it and compile-check
  * completeness.
  */
@@ -155,7 +152,7 @@ export const OP_FACTS = {
     transition: { axis: 'archive', from: 'active', to: 'archived' },
   },
   block: {
-    // The block's owner (ADR 0001, MMR-438). Omitted, the mutation derives it:
+    // The block's owner. Omitted, the mutation derives it:
     // `others` when the task has an upstream seed, else `you`.
     choice: {
       name: 'on',
@@ -258,7 +255,7 @@ export function isUniformVerb(verb: string): verb is UniformVerb {
 }
 
 /** A lifecycle state a verb never moves *out* of — the terminal pair. A move
- * *to* one renders no echo/help arrow (the reopen/done asymmetry, ADR 0025). */
+ * *to* one renders no echo/help arrow (the reopen/done asymmetry). */
 export function isTerminalLifecycle(state: Lifecycle): boolean {
   return state === 'done' || state === 'abandoned';
 }

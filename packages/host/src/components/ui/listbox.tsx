@@ -11,10 +11,10 @@ import { cn } from '../../lib/cn';
 import { mergeClassName } from './class-name';
 
 /*
- * The Listbox primitive (ADR 0046): a standalone, selectable list in the
+ * The Listbox primitive: a standalone, selectable list in the
  * Meridian look. Its row, check, group label, and empty-state classes are the
  * single definition every picker shares: Combobox and Command import them, so
- * a Record picker (ADR 0019, MMR-736) looks the same wherever it opens.
+ * a Record picker looks the same wherever it opens.
  */
 
 export { ListboxGroup, ListboxSeparator } from '@ui-sdk/react/listbox';

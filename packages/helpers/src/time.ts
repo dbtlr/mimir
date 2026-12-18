@@ -1,5 +1,5 @@
 /**
- * Human-facing time rendering (ADR 0029). Machine formats stay canonical UTC
+ * Human-facing time rendering. Machine formats stay canonical UTC
  * ISO instants; every surface a person reads renders in a zone the caller names
  * and carries a visible zone label — an abbreviation where one exists, the GMT
  * offset where it doesn't. Intl and native `Date` only, like the rest of this
@@ -10,7 +10,7 @@
  * operators reading the same record read the same string.
  */
 
-/** What every formatter returns for an instant it cannot read (ADR 0017). */
+/** What every formatter returns for an instant it cannot read. */
 export const UNREADABLE = '—';
 
 /** One formatter per zone — construction is expensive and zone rules never

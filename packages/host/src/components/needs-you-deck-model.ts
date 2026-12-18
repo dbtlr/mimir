@@ -6,9 +6,8 @@ import { entryLabel, entryName, groupEntryLabel } from './decisions-entry';
 import type { EntrySet } from './decisions-entry';
 
 /*
- * The Needs you deck's cards from the review report (ADR 0019, MMR-721
- * refinement: "One order, bundled", "The cards", and "Where each field comes
- * from"), as plain data: the deck's view adds the leads, links, and actions.
+ * The Needs you deck's cards from the review report, as plain data: the deck's view adds
+ * the leads, links, and actions.
  * One ranked order across projects, from the report's `queue`; a delivery's
  * provisional decisions make one card, and a project's decisions without a
  * delivery make another, each at its first decision's place.
@@ -153,7 +152,7 @@ function deliveryBundle(
 }
 
 /**
- * A project's decisions with no delivery (ADR 0019, MMR-942 refinement): titled
+ * A project's decisions with no delivery: titled
  * by its count, since the status line already names the project, its detail
  * leading with the missing delivery.
  */
@@ -462,7 +461,7 @@ export type NeedsYouSection = {
 };
 
 /**
- * The Needs you page's sections (ADR 0019, MMR-723 refinement: The list):
+ * The Needs you page's sections:
  * one per project, placed at its first card's place in the set's one order,
  * its cards following in that order. A project with no card has no section.
  */

@@ -16,8 +16,8 @@ import { Quiet } from './quiet';
 import { FeedSection } from './section-head';
 
 /*
- * The grouped card list (ADR 0019, MMR-723 refinement; DESIGN.md, Needs you
- * page): every card of a set, one feed section per group, the cards stacked
+ * The grouped card list (DESIGN.md, Needs you page): every card of a set, one feed section
+ * per group, the cards stacked
  * on a phone and in the Card grid from `md`, and one shared preview. Nothing
  * pages or folds. Focus moves only when the element holding it goes: from a
  * card that left to its successor's target across sections, and with no card
@@ -77,7 +77,7 @@ export function FeedCardList({
    * for a list its caller removes once its last card leaves.
    */
   quiet?: string;
-  /** Offline, a card's writes are `aria-disabled` (ADR 0013 §5). */
+  /** Offline, a card's writes are `aria-disabled`. */
   offline?: boolean;
   ref?: Ref<FeedCardListHandle>;
 }) {

@@ -16,7 +16,7 @@ vi.mock('../api/fns/t3');
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 
 /*
- * A confirm is a waking write (ADR 0040, MMR-756 refinement): it sends an
+ * A confirm is a waking write: it sends an
  * attempt, a sent or skipped wake says nothing, and a failed one offers Retry.
  */
 

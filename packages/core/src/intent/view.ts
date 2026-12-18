@@ -35,7 +35,7 @@ import type { LatestLifecycle } from '../transitions';
  * requested facets. Bare fields are always populated (the row is in hand);
  * task-only / phase-only fields appear only for that type. Derivation-backed
  * facets (status, distribution, deps, verdicts, children, node and project tags)
- * serve from the working-set snapshot (ADR 0016 Phase 0/2b); artifacts route
+ * serve from the working-set snapshot; artifacts route
  * through the artifact seam; the body-section facets (annotations, history,
  * last run) read through the {@link BodySectionStore} seam (MMR-154).
  */
@@ -143,13 +143,13 @@ export async function buildNodeView(
   // The body-section facets ride one batched read — every requested section in
   // a single call (MMR-164, F6).
   const wantDescription = facets.has('description');
-  // The direction narrative is container-only (MMR-321, ADR 0026 Decision 2), so
+  // The direction narrative is container-only, so
   // a task never pays for the heading and never carries the key.
   const wantNext = facets.has('next') && node.type !== 'task';
   const wantAnnotations = facets.has('annotations');
   const wantHistory = facets.has('history');
   // A finished task's last run (MMR-945): done and abandon clear the live
-  // handles (ADR 0026 Decision 3), so the run is read from the transition that
+  // handles, so the run is read from the transition that
   // cleared them.
   const wantLastRun =
     facets.has('lastRun') && (node.lifecycle === 'done' || node.lifecycle === 'abandoned');
@@ -202,8 +202,8 @@ export async function buildNodeView(
 /**
  * Refs for a set of linked node ids, dropping any whose owning project is
  * archived — a cross-project edge must not leak an archived node's id/title/
- * status through the `deps` facet (ADR 0015; the facet is a read side-door that
- * bypasses the id-level not_found guards).
+ * status through the `deps` facet (the facet is a read side-door that bypasses the id-level
+ * not_found guards).
  */
 function visibleRefs(set: DerivationSet, nodeIds: readonly string[]): NodeRef[] {
   const refs: NodeRef[] = [];
@@ -228,8 +228,8 @@ function buildDeps(set: DerivationSet, nodeId: string): DepsFacet {
 /**
  * The still-unsettled **effective** prerequisites gating this node — its own
  * edges and any inherited from an ancestor — each tagged with the ancestor it
- * came `via` when inherited. The self-orienting answer to "what unblocks me?"
- * (ADR 0001 Refinement). Only unsettled prereqs appear; settled ones no longer
+ * came `via` when inherited. The self-orienting answer to "what unblocks me?". Only
+ * unsettled prereqs appear; settled ones no longer
  * gate.
  */
 export function buildAwaitingOn(set: DerivationSet, nodeId: string): AwaitingRef[] {
@@ -246,7 +246,7 @@ export function buildAwaitingOn(set: DerivationSet, nodeId: string): AwaitingRef
       if (prereq === undefined || isPrereqSettled(set, prereq, ancestorId)) {
         continue;
       }
-      // A prereq in an archived project reads as absent — don't surface it (ADR 0015).
+      // A prereq in an archived project reads as absent — don't surface it.
       if (set.archivedProjects.has(prereq.project_id)) {
         continue;
       }
@@ -339,7 +339,7 @@ export async function buildProjectView(
     type: 'project',
     updatedAt: project.updated_at,
   };
-  // The archived axis (ADR 0015) — non-null only when archived; the wire omits it otherwise.
+  // The archived axis — non-null only when archived; the wire omits it otherwise.
   if (project.archived_at !== null) {
     view.archivedAt = project.archived_at;
   }

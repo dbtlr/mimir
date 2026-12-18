@@ -43,8 +43,8 @@ export const seedKindWord = (kind: SeedKind): string =>
 
 /**
  * Hosts the global "File a seed" form (Meridian 12c, MMR-247) so it works from
- * any surface without leaving it: the seed form in the Form sheet (ADR 0019,
- * MMR-736). Lives in the Shell; the `s` hotkey and any `useSeedCapture()`
+ * any surface without leaving it: the seed form in the Form sheet. Lives in the Shell; the
+ * `s` hotkey and any `useSeedCapture()`
  * caller open it. There is no global "+" affordance in the Shell (the authoring
  * sheet's "+ New task" is scoped to the work page's head, MMR-227), so the
  * mobile long-press trigger is deliberately skipped — see the task notes.

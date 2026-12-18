@@ -28,10 +28,10 @@ import type { TransferSource } from './transfer-source';
 import type { TransitionsFeed } from './transitions/store';
 
 /**
- * The coarse storage seam (ADR 0016 Phase 0). The core reads work state as
+ * The coarse storage seam. The core reads work state as
  * bulk projections — O(views) store queries, never O(nodes) — and derives
  * everything else in memory; writes run inside `transact`, composing the
- * `StoreWriter` primitives. The shared SQL store (`core/store-sql`, ADR 0032)
+ * `StoreWriter` primitives. The shared SQL store (`core/store-sql`)
  * implements this interface over two dialects: SQLite (the default local file)
  * and Postgres (hosted).
  */
@@ -42,8 +42,7 @@ import type { TransitionsFeed } from './transitions/store';
  * dependency edge, and the node tag sets.
  *
  * Deliberately whole-store, not per-project: dependency edges cross project
- * boundaries (ADR 0015 Refinement settles archived prerequisites for exactly
- * that reason), so a project-scoped load would need the transitive dependency
+ * boundaries, so a project-scoped load would need the transitive dependency
  * closure — subtree, lineage, and edges of every out-of-scope prerequisite —
  * to derive correctly. At single-operator scale the whole store is a handful
  * of cheap queries; scope filtering happens in memory.
@@ -101,18 +100,18 @@ export type NewNodeRecord = {
   summary?: string | null;
   // task-only
   lifecycle?: Lifecycle;
-  /** Born `not_groomed` for a task when absent (ADR 0033); a container carries none. */
+  /** Born `not_groomed` for a task when absent; a container carries none. */
   grooming?: Grooming;
   hold?: Hold;
   priority?: Priority | null;
   size?: Size | null;
   rank?: number | null;
   external_ref?: string | null;
-  /** The task's delivery reservation (ADR 0042). */
+  /** The task's delivery reservation. */
   delivery?: string | null;
   /** The requester-side seed pointer (`KEY-sN`), nullable (MMR-244). */
   upstream?: string | null;
-  /** The in-flight resume handles (ADR 0026 Decision 3, MMR-320). */
+  /** The in-flight resume handles. */
   host?: string | null;
   harness?: string | null;
   session?: string | null;
@@ -142,11 +141,11 @@ export type NodePatch = {
   size?: Size | null;
   rank?: number | null;
   external_ref?: string | null;
-  /** The task's delivery reservation (ADR 0042). */
+  /** The task's delivery reservation. */
   delivery?: string | null;
   /** The requester-side seed pointer (`KEY-sN`), nullable (MMR-244). */
   upstream?: string | null;
-  /** The in-flight resume handles (ADR 0026 Decision 3, MMR-320) — `null` clears. */
+  /** The in-flight resume handles — `null` clears. */
   host?: string | null;
   harness?: string | null;
   session?: string | null;
@@ -161,7 +160,7 @@ export type NodePatch = {
 };
 
 /**
- * The `## Next` section write (MMR-321, ADR 0026 Decision 2) — replace-not-
+ * The `## Next` section write — replace-not-
  * append: `text` is the whole re-authored narrative, and `null` clears the
  * section (the heading is removed, not emptied).
  *
@@ -179,8 +178,8 @@ export type NewAnnotationRecord = {
   node_id: string;
   content: string;
   // Core-supplied (MMR-173): the mutation layer stamps this, not a store-side
-  // default, so every `Store` port implementor persists the identical value
-  // (ADR 0016 Refinement, MMR-279) — the `stamp` invariant (the core is the
+  // default, so every `Store` port implementor persists the identical value — the `stamp`
+  // invariant (the core is the
   // sole time-maintainer) now holds for annotations too.
   created_at: string;
 };
@@ -191,7 +190,7 @@ export type NewTagRecord = {
   tag: string;
 };
 
-// Entity-keyed (ADR 0015): exactly one of node_id / project_id is set.
+// Entity-keyed: exactly one of node_id / project_id is set.
 export type NewTransitionRecord = {
   kind: TransitionKind;
   node_id?: string | null;
@@ -199,7 +198,7 @@ export type NewTransitionRecord = {
   from_value: string | null;
   to_value: string | null;
   reason?: string | null;
-  /** The resume handles this transition set or cleared (ADR 0026 Decision 3) —
+  /** The resume handles this transition set or cleared —
    * echoed onto the `## History` row so claim succession survives in the log. */
   handles?: ExecutionHandles;
   // Core-supplied (MMR-173): stamped by `logTransition`, not the store, so the
@@ -271,7 +270,7 @@ export type StoreWriter = {
   /** Delete one edge; `true` iff a row was removed. */
   deleteDependency: (edge: Dependency) => Promise<boolean>;
   insertAnnotation: (row: NewAnnotationRecord) => Promise<void>;
-  /** A task's checklist items in number order, as this transaction sees them (ADR 0044). */
+  /** A task's checklist items in number order, as this transaction sees them. */
   loadChecklist: (task: string) => Promise<ChecklistItem[]>;
   /** Add an open item numbered one past the task's highest, and return it. */
   insertChecklistItem: (row: NewChecklistItem) => Promise<ChecklistItem>;
@@ -348,10 +347,10 @@ export type Store = {
   transact: <T>(fn: (w: StoreWriter) => Promise<T>) => Promise<T>;
 
   /**
-   * Read every stored fact into one backend-neutral document (ADR 0030
-   * Decision 4) — the migration and portable-backup surface. Facts only:
-   * status words, rollups, and predicates are recomputed on the target
-   * (ADR 0001). Two exports of the same unchanged store differ only in
+   * Read every stored fact into one backend-neutral document — the migration and
+   * portable-backup surface. Facts only:
+   * status words, rollups, and predicates are recomputed on the target. Two exports of the
+   * same unchanged store differ only in
    * `exported_at`.
    */
   export: () => Promise<StoreExport>;
@@ -371,13 +370,13 @@ export type Store = {
   readExport: <T>(read: (stream: StoreExportStream) => Promise<T>) => Promise<T>;
 
   /**
-   * Write a {@link StoreExport} into this store verbatim (ADR 0030 Decision 4) —
+   * Write a {@link StoreExport} into this store verbatim —
    * ids, sequences, and every `created_at`/`updated_at`/transition timestamp
    * preserved, so the round trip is invisible.
    *
    * Afterwards the target's allocation state is consistent with the imported
-   * identities for every per-project sequence kind (node, artifact, seed — ADR
-   * 0006): the next create never yields an identity present in the import.
+   * identities for every per-project sequence kind (node, artifact, seed): the next create
+   * never yields an identity present in the import.
    *
    * The document is read from `source` as a stream (MMR-953), so the import
    * never holds the document's text or its artifact bodies whole: each body is
@@ -406,26 +405,26 @@ export type Store = {
   import: (source: TransferSource, opts: ImportOptions) => Promise<ImportReport>;
 
   /**
-   * The artifact slice (MMR-143, ADR 0016 Phase 2a) — everything artifact-shaped
+   * The artifact slice — everything artifact-shaped
    * routes through here, keyed by canonical artifact stem (`KEY-aN`).
    */
   readonly artifacts: ArtifactStore;
 
   /**
    * The seed slice (MMR-244) — the grooming-queue entity, project-anchored like
-   * artifacts (ADR 0004 precedent), keyed by the `KEY-sN` external identity.
+   * artifacts, keyed by the `KEY-sN` external identity.
    */
   readonly seeds: SeedStore;
 
   /**
-   * The delivery slice (MMR-676, ADR 0042) — one attempt at a phase,
+   * The delivery slice — one attempt at a phase,
    * project-anchored like seeds, keyed by the `KEY-dN` external identity.
    */
   readonly deliveries: DeliveryStore;
   readonly decisions: DecisionStore;
-  /** The daily brief slice (MMR-864, ADR 0048) — project-anchored, keyed by `KEY-bN`. */
+  /** The daily brief slice — project-anchored, keyed by `KEY-bN`. */
   readonly briefs: BriefStore;
-  /** The read side of a task's checklist items (ADR 0044). */
+  /** The read side of a task's checklist items. */
   readonly checklist: ChecklistStore;
 
   /** UUID-addressed, project-owned temporary episode documents. */
@@ -440,14 +439,14 @@ export type Store = {
   readonly packedPage: PackedPageStore;
 
   /**
-   * The body-section read slice (MMR-154, ADR 0016 Phase 3) — a node's
+   * The body-section read slice — a node's
    * `## History` and `## Annotations` facets, backed by the store's
    * history and annotation tables.
    */
   readonly bodySections: BodySectionStore;
 
   /**
-   * The cross-node transition feed slice (MMR-160, ADR 0016 Phase 3) — the
+   * The cross-node transition feed slice — the
    * whole-portfolio transition log, backed by the store's one
    * append-only transition table.
    */

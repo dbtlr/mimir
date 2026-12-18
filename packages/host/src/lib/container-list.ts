@@ -5,8 +5,8 @@ import { isFinishedStatus, tallyOf } from './work-page';
 import type { ContainerTally } from './work-page';
 
 /*
- * The sidebar's container list inside a project (ADR 0013, MMR-730
- * refinement): the same three parts at every level, a link to the parent, the
+ * The sidebar's container list inside a project: the same three parts at every level, a
+ * link to the parent, the
  * current container, then its child containers. A task is never a row; its
  * page shows the container that holds it.
  */

@@ -7,7 +7,7 @@ import type { DeckTurn } from './feed/deck-pager';
 import { StepBar } from './walkthrough';
 
 /*
- * The paged reader (ADR 0019, MMR-868 refinement): a phone reads a short
+ * The paged reader: a phone reads a short
  * sequence (a brief's pieces) one page to a screen. A meta row names what is
  * read and where ("1 of 4"), the Walkthrough's segmented bar in its neutral
  * tone follows, then the page, then a bar pinned to the bottom of the record

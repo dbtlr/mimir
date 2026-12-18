@@ -43,7 +43,8 @@ Verify user-facing behavior against its owning surface before publishing:
 | Agent tools | the commands in `packages/cli/src/commands` that opt in to `mcp` |
 | Host routes | `packages/host/src/start-routes`, `packages/wire/src/server.ts`, and integration tests |
 | Console workflows | `packages/host/src/router.tsx`, components, and mutations |
-| Stored model and invariants | `docs/schema-reference.md` and accepted ADRs |
+| Stored model and invariants | [Schema reference](schema-reference.md), store schema, and core mutations |
+| Product intent | [Mimir’s six principles](principles.md) |
 | Installation and host behavior | `install.sh`, `packages/cli/loom.config.json`, and `docs/guides/` |
 
 Prefer workflow examples over exhaustive command listings. CLI help owns exact

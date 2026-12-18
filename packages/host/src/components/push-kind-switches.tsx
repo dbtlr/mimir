@@ -9,8 +9,8 @@ import { PUSH_EVENT_KINDS } from '../server/push-states';
 import { Switch } from './ui/switch';
 
 /*
- * The switches, one per push kind, that choose which kinds notify one browser
- * (ADR 0045, MMR-712): this browser's group on the Notifications page, and another
+ * The switches, one per push kind, that choose which kinds notify one browser: this
+ * browser's group on the Notifications page, and another
  * row's sheet or dialog. A switch saves its one kind when it flips; it shows
  * the new position and is disabled until the host answers, and returns with a
  * sentence when the save fails.
@@ -98,7 +98,7 @@ export function KindSwitches({
       <ul className={cn('divide-y divide-line', className)}>
         {PUSH_EVENT_KINDS.map((kind) => (
           <li key={kind}>
-            {/* The row is the switch's label, so tapping its text flips it (ADR 0019, MMR-712). */}
+            {/* The row is the switch's label, so tapping its text flips it. */}
             <label className="flex min-h-11 cursor-pointer items-center gap-3 px-4 py-2">
               <span id={`${nameId}-${kind}`} className="flex-1 text-label text-ink-bright">
                 {KIND_NAMES[kind]}

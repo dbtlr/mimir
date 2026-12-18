@@ -29,7 +29,7 @@ import { ActionButton } from './ui/action-button';
 import { StateBadge } from './ui/status-badge';
 
 /*
- * A seed in the desktop Seeds inspector (ADR 0050, MMR-978 refinement): the
+ * A seed in the desktop Seeds inspector: the
  * Tasks inspector's panel with a seed in it. Its header holds the lane, the
  * plain ID, Open seed and Close, the title and the seed's chips; its body the
  * description, read as the panel opens, and the facts the seed page's Details
@@ -211,8 +211,7 @@ function VerbButton({
  * The inspected seed's actions, for the footer's two columns: the lane's
  * verbs, the first solid and the rest form outlines, then More with its
  * ellipsis and word, alone in the second column when the seed has settled.
- * Each write is bound to this seed; `sent` hears each lifecycle write
- * (ADR 0050, MMR-976 refinement), Promote's included. Edit waits for the
+ * Each write is bound to this seed; `sent` hears each lifecycle write, Promote's included. Edit waits for the
  * seed's body, which the edit sheet saves.
  */
 export function SeedInspectorActions({

@@ -12,7 +12,7 @@ import { DescriptionField, TagsField, TitleField } from './record-edit-fields';
 import { ProjectKeyLine } from './record-head';
 
 /*
- * A project's edit sheet (ADR 0019, MMR-794 refinement): Edit in its More
+ * A project's edit sheet: Edit in its More
  * opens one Form sheet in the task sheet's layout: Title (the project's name)
  * and Description, then Links (tags and the Git remote). Its Save is the task
  * sheet's (useRecordEdit). Archive project is its own row in More, not here.

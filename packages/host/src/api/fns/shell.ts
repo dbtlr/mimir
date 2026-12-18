@@ -50,14 +50,14 @@ export const updateProject = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }) => (await engine()).updateProject(data));
 
-/** Archive a project: frozen and hidden, never deleted (ADR 0015). */
+/** Archive a project: frozen and hidden, never deleted. */
 export const archive = createServerFn({ method: 'POST' })
   .validator((input: EngineInput<'archive'>) =>
     parseEngineInput(engineSchemas.archive.input, input),
   )
   .handler(async ({ data }) => (await engine()).archive(data));
 
-/** Restore an archived project (ADR 0015). */
+/** Restore an archived project. */
 export const unarchive = createServerFn({ method: 'POST' })
   .validator((input: EngineInput<'unarchive'>) =>
     parseEngineInput(engineSchemas.unarchive.input, input),

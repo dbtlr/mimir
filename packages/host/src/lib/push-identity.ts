@@ -1,6 +1,6 @@
 /*
  * What this browser is, read from its user agent, and the label a push
- * subscription carries (ADR 0045, MMR-711). The label is generated, never
+ * subscription carries. The label is generated, never
  * typed: "<Platform> · <Browser>", so the operator can tell their devices
  * apart in the list without naming them.
  */

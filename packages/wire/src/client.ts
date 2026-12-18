@@ -42,7 +42,7 @@ for (const verb of UNIFORM_VERBS) {
 
 /**
  * The twelve uniform verbs as Engine methods, derived from the contract's
- * operation facts (ADR 0025) rather than written out.
+ * operation facts rather than written out.
  */
 // The loop above installs exactly the UNIFORM_VERBS methods this type names.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion

@@ -21,7 +21,7 @@ import { SeedKindChip } from './seed-kind-chip';
  * lands — so a cold or slow read never dead-clicks the promote verb. A read
  * that finds the seed gone toasts and resets the parent's promoting state
  * instead of hanging silent; any other failed read keeps the sheet on its
- * draft with the commit held until the read recovers (ADR 0013 §5).
+ * draft with the commit held until the read recovers.
  */
 export function SeedPromoteSheet({
   seed,

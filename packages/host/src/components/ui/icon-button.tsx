@@ -4,7 +4,7 @@ import { cn } from '../../lib/cn';
 
 /**
  * The console's one icon-only control (MMR-715): a ghost square that takes the
- * 44px phone touch target (ADR 0019) and 36px from `md` up, holding an icon
+ * 44px phone touch target and 36px from `md` up, holding an icon
  * from `./icons`. The shared class gives UI SDK triggers and close buttons
  * the same shape.
  */

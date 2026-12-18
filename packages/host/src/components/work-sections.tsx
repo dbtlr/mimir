@@ -23,9 +23,9 @@ import { RowTail } from './work-rows';
 /*
  * The rows for work in flight that the work page's old sections drew, kept for
  * the pages that still list with them: a Now row (a delivery's members), and a
- * running agent's row with its Stop (ADR 0041), which a scoped Work tab sets
- * above Now's cards when the run's task has no card of its own (ADR 0013,
- * MMR-727 refinement). Every row is a BrowserRow, one real link to its
+ * running agent's row with its Stop, which a scoped Work tab sets
+ * above Now's cards when the run's task has no card of its own. Every row is a BrowserRow,
+ * one real link to its
  * record's page.
  */
 
@@ -40,7 +40,7 @@ export function Empty({ lead, children }: { lead: string; children?: ReactNode }
 }
 
 /**
- * A Now row's stop (ADR 0041's cancel refinement): the icon button the row
+ * A Now row's stop: the icon button the row
  * offers while its agent run can be stopped, and the confirm it opens. The
  * confirm keeps the run it opened on, so a poll that swaps the running run
  * while it is open cannot redirect the stop. The confirm lives outside the

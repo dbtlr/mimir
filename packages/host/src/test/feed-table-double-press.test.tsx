@@ -10,8 +10,7 @@ import { renderInRouter } from './router';
 
 /*
  * A double press anywhere on a desktop table row opens its record once, even
- * where the inspector its first press opened now covers the pointer
- * (MMR-1016, after ADR 0050's MMR-973 refinement). The second press then
+ * where the inspector its first press opened now covers the pointer. The second press then
  * lands on the panel, not the row, so the row takes the next press the
  * browser counts as the double click's second (a mousedown whose `detail` is
  * 2) as its own, even on a control the panel put there. A press the browser

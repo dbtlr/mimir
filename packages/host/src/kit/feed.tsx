@@ -23,7 +23,7 @@ import { presetLink } from '../lib/task-list';
 import { Section } from './section';
 
 /*
- * The feed blocks (ADR 0019, MMR-719 refinement) at real volumes: a Home-like
+ * The feed blocks at real volumes: a Home-like
  * slice, finished work in day folds, a quiet page, and long data. Which blocks
  * a page takes is that page's task; this is the blocks' showcase.
  */

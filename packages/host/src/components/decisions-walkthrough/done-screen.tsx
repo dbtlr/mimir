@@ -78,7 +78,7 @@ function NextSet({ current }: { current: string }) {
 }
 
 /**
- * What a Send did (ADR 0019, MMR-703 refinement: After Send): what was
+ * What a Send did: what was
  * recorded and the tasks sent back, each refused or failed answer with its
  * reason, the next set waiting, and the way back to the page.
  */

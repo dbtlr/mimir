@@ -30,7 +30,7 @@ import {
 import type { RunGrantOptions } from './agent-grant';
 
 /*
- * The run grant is a run's whole board access (ADR 0041). Every call goes
+ * The run grant is a run's whole board access. Every call goes
  * through a real MCP client, so input validation runs as it does when the CLI
  * calls the grant. Each test names an attack and the refusal it must meet.
  */

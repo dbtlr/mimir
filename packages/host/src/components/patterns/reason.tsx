@@ -59,7 +59,7 @@ export type ReasonProps = {
   /**
    * Holds every commit while the console is offline: `aria-disabled`, still
    * focusable and doing nothing, so focus on a commit survives the drop and
-   * nothing queues for reconnect (ADR 0013 §5; ADR 0019, MMR-721 refinement).
+   * nothing queues for reconnect.
    */
   commitHeld?: boolean;
   /**
@@ -74,7 +74,7 @@ export type ReasonProps = {
 };
 
 /**
- * Reason (ADR 0019, MMR-736): use it for an action that takes words before it
+ * Reason: use it for an action that takes words before it
  * runs, and is its own confirm: parking, blocking, abandoning, returning,
  * rejecting, answering. The text is optional, or required to enable the
  * commit. A dialog offers one commit, or two where it has two answers. A

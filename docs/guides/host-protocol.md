@@ -122,8 +122,9 @@ driver details, codes, or secrets.
 Every `/trpc` procedure, including `console.*`, requires `Authorization: Bearer`
 with an active device token. The host guard runs first, then the version window,
 then the bearer check. Console server functions use the local Engine and require
-neither header. See [ADR 0038](../decisions/0038-device-pairing-and-the-version-window.md)
-for the credential lifecycle and compatibility window.
+neither header. The client must be at least as new as the host’s
+`minClient`. Its major and minor version pair cannot exceed the host’s.
+A newer patch on the same minor is allowed.
 
 ## Read an error from the Engine endpoint
 

@@ -1,6 +1,6 @@
 /**
  * `limitation` and `decline`: the flat verbs that append to a delivery's two
- * lists (ADR 0042, MMR-691 refinement). Each calls one Engine method and
+ * lists. Each calls one Engine method and
  * echoes the delivery as `get` reads it. Blank text and a missing or blank
  * reason reach the Engine, which refuses them as `validation`, so the CLI and
  * MCP refuse alike.

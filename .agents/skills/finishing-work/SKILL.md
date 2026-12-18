@@ -89,7 +89,7 @@ own project (`mimir attach --project <KEY> --file …`) and cite the artifact's
 ## The CHANGELOG gate
 
 A user-facing change needs a **changelog fragment** in `packages/cli/.changes/`,
-in Loom's grammar (the guide is `packages/cli/.changes/README.md`; ADR 0039). The
+in Loom's grammar (the guide is `packages/cli/.changes/README.md`). The
 file name is the kind, with the task id as the slug:
 
 - `breaking.mmr-267.md` — a change a user or script must adapt to: a removed or
@@ -97,7 +97,7 @@ file name is the kind, with the task id as the slug:
   additive included (its migration: update the host before its clients). When
   the change removes or renames a field the console reads, the migration's
   Steps also say to refresh every open console tab after the host update: an
-  open tab keeps its old bundle until its operator refreshes it (ADR 0013).
+  open tab keeps its old bundle until its operator refreshes it.
   The fragment ends with the `### Migration` section and its five labels.
   `changelog-guard` refuses an Engine schema snapshot or `MIN_CLIENT` change
   while no breaking fragment is pending.

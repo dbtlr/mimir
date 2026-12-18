@@ -59,7 +59,7 @@ function DeliveryTime({ delivery }: { delivery: EngineDelivery }) {
   );
 }
 /**
- * A phase's Deliveries tab (ADR 0013, MMR-727 refinement): its live attempts
+ * A phase's Deliveries tab: its live attempts
  * as link cards on the Card block's surface, stacked 8 apart, each with its
  * ID, title, lifecycle and hold, time, and the same member distribution as
  * its dossier. The tab names them, so the list has no heading of its own.

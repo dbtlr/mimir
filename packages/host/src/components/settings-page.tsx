@@ -7,7 +7,7 @@ import { ROW_LIST, ROW_LIST_HEADING, useLeaveFocus } from './patterns/leave-focu
 import { WayLink } from './patterns/way-link';
 
 /**
- * A Settings sub-page's frame (ADR 0013, MMR-733): a "← Settings" link back to
+ * A Settings sub-page's frame: a "← Settings" link back to
  * the index where the sidebar is not beside the page, the title, and one column
  * no wider than 900px. `subtitle` is a line of prose beside the title, in the
  * sans meta voice; `actions` sit at the title's right edge.
@@ -59,7 +59,7 @@ export const SETTINGS_CARD =
  * A titled group of a Settings page: the microlabel, then its card and any
  * lines under it. A group of rows that can leave marks itself a row list
  * (`rows`), so focus on a row that leaves moves to the next row, else this
- * heading (ADR 0019, MMR-788).
+ * heading.
  */
 export function SettingsGroup({
   title,

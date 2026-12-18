@@ -38,8 +38,7 @@ import { artifactRoute } from '../router';
 import { NotFoundPage } from './not-found';
 
 /**
- * `/p/$key/a$seq` — an artifact's own page (ADR 0013, v0.23 refinement;
- * MMR-452), on the record patterns (MMR-815): the record header over three
+ * `/p/$key/a$seq` — an artifact's own page, on the record patterns (MMR-815): the record header over three
  * tabs in the one page column. Content, the default, is the frozen body;
  * Attached to lists the records it is attached to, hidden with none; Details
  * holds its facts. From 1024 (MMR-979) the tabs give way to one reading

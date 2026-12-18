@@ -9,7 +9,7 @@ export const SEED_CHIP_CLASS =
 /**
  * The kind pill (MMR-247), shared by every seed surface. Kind is a category,
  * not a status, so every kind draws in the same neutral ink and the label
- * carries the meaning (ADR 0019 §1, MMR-626).
+ * carries the meaning.
  */
 export function SeedKindChip({ kind, className }: { kind: SeedKind; className?: string }) {
   return <span className={cn(SEED_CHIP_CLASS, className)}>{kind}</span>;

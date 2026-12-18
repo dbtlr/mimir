@@ -16,7 +16,7 @@ function keepDraft(nodeId: string, text: string) {
 }
 
 /**
- * A node's append-only note composer (ADR 0003), on the Composer pattern.
+ * A node's append-only note composer, on the Composer pattern.
  * Submitting only ever adds a new annotation, never edits or deletes a prior
  * one. Inert when offline; writes invalidate and refetch, never queue. A
  * refused write keeps the note and says why in a Notice. An unsent note stays

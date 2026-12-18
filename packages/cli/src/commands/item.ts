@@ -1,5 +1,5 @@
 /**
- * `item`: the checklist group (ADR 0044). `item add` adds an open item to a
+ * `item`: the checklist group. `item add` adds an open item to a
  * task; `item check` and `item drop` settle one for good, a drop with its
  * reason. Each subcommand calls one Engine method and prints the task's whole
  * checklist as `json`, the task id as `ids`, and the item it changed as

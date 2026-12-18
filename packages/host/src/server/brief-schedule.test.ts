@@ -29,7 +29,7 @@ import {
 import type { BriefSchedulerOptions, BriefSchedulerTimers } from './brief-schedule';
 
 /*
- * The daily brief's schedule (MMR-871, ADR 0048): once a day, at the hour in
+ * The daily brief's schedule: once a day, at the hour in
  * the operator's zone, one pass starts a brief run for each project that is
  * due, one at a time. Time is the database clock's, which the run store's
  * injected clock moves here; the day's claim is a row in the store.

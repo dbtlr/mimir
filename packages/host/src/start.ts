@@ -7,7 +7,7 @@ import { HostFaultError, isEngineRefusal } from './api/errors';
 import { refusalOf } from './server/fault-boundary';
 
 /**
- * An Engine refusal (`MimirError`, ADR 0034) crosses a server function as
+ * An Engine refusal (`MimirError`) crosses a server function as
  * itself: its code, message, and hint. Start's own error encoding keeps only
  * the message, which would leave the console unable to tell a not-found from
  * a validation refusal.

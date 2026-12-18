@@ -2,8 +2,7 @@ import type { ProjectPlace } from './container-list';
 import { nodeIdOf } from './record-url';
 
 /*
- * What the sidebar and the switcher read off the route (ADR 0013, MMR-492 and
- * MMR-730 refinements): the sidebar's context, where a project page sits in
+ * What the sidebar and the switcher read off the route: the sidebar's context, where a project page sits in
  * its project, and which of the project's sections a page is the route of.
  */
 
@@ -91,7 +90,7 @@ export function sidebarContextOf(pathname: string): SidebarContext {
 
 /**
  * Tailwind's `lg`: from here up the sidebar sits beside the page, and on a
- * project page it holds the project's views (ADR 0050, MMR-970); below it,
+ * project page it holds the project's views; below it,
  * a drawer, with the project's header and tabs on the page.
  */
 export const SIDEBAR_BESIDE = '(min-width: 1024px)';

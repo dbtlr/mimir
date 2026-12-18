@@ -9,7 +9,7 @@ export const DELIVERY_LIFECYCLE_VALUES = [
 ] as const;
 export const DELIVERY_HOLD_VALUES = ['none', 'stopped', 'paused'] as const;
 export const DELIVERY_HISTORY_KIND_VALUES = ['lifecycle', 'hold', 'member'] as const;
-/** What a `member` history row records happened to its task (ADR 0042). */
+/** What a `member` history row records happened to its task. */
 export const DELIVERY_MEMBER_EVENT_VALUES = ['joined', 'left', 'released', 'abandoned'] as const;
 export type DeliveryLifecycle = (typeof DELIVERY_LIFECYCLE_VALUES)[number];
 export type DeliveryHold = (typeof DELIVERY_HOLD_VALUES)[number];
@@ -65,7 +65,7 @@ export const deliveryEngineSchema = deliveryViewSchema.extend({
 });
 export type EngineDelivery = z.output<typeof deliveryEngineSchema>;
 
-/** The kinds of a delivery's finding entries (ADR 0042, MMR-691): one table, one numbering. */
+/** The kinds of a delivery's finding entries: one table, one numbering. */
 export const DELIVERY_FINDING_KIND_VALUES = ['limitation', 'declined'] as const;
 const findingNumber = z.number().int().positive().max(DELIVERY_INT_MAX);
 /** A known limitation as `get KEY-dN` carries it. */
@@ -190,7 +190,7 @@ export function encodeDelivery(
   }
   return encoded;
 }
-/** What a since-read event is: the log or row kind it reports (ADR 0042, MMR-692). */
+/** What a since-read event is: the log or row kind it reports. */
 export const DELIVERY_EVENT_KIND_VALUES = [
   'lifecycle',
   'hold',
@@ -230,8 +230,8 @@ export const deliverySinceViewSchema = z.strictObject({
 });
 /**
  * The since cursor: an instant whose UTC year is 0100 to 9999, the range of
- * Mimir's canonical instants (MIN_YEAR in core's time module; ADR 0042,
- * MMR-692). An instant outside it has no four-digit spelling the caller could
+ * Mimir's canonical instants (MIN_YEAR in core's time module). An instant outside it has no
+ * four-digit spelling the caller could
  * pass back.
  */
 export const sinceCursorSchema = z
@@ -400,7 +400,7 @@ export function deliverySchemas<P extends z.ZodType<string>>(project: P) {
   } as const;
 }
 
-/** Delivery claims shared by domain rules and transport descriptors (ADR 0025). */
+/** Delivery claims shared by domain rules and transport descriptors. */
 export const DELIVERY_OP_FACTS = {
   abandon: {
     axis: 'lifecycle',

@@ -25,7 +25,7 @@ import { SegmentedControl } from './ui/segmented-control';
 import type { SegmentedOption } from './ui/segmented-control';
 
 /*
- * A task's edit sheet (ADR 0019, MMR-731): Edit in its More opens one Form
+ * A task's edit sheet: Edit in its More opens one Form
  * sheet holding everything editable about it. The content fields come first,
  * then Planning (size, priority, grooming while it is todo, and parent) and
  * Links (tags and the external ref). One Save sends only what changed, each

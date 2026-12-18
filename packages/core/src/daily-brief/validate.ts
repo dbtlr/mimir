@@ -1,5 +1,5 @@
 /**
- * The host's checks on a daily brief (ADR 0048, "The host checks every brief").
+ * The host's checks on a daily brief.
  * Pure: the store-backed wrapper reads the brief once, collects which of the
  * ids it names resolve, and passes them in. Every failure is reported, not
  * only the first.

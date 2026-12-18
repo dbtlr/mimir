@@ -6,7 +6,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from '../../ui/icons';
 import { deckRange } from './deck-model';
 
 /*
- * The Needs you deck's pagers (ADR 0019, MMR-721; DESIGN.md, Needs you deck):
+ * The Needs you deck's pagers (DESIGN.md, Needs you deck):
  * the phone's Previous, position, and Next centred under the deck, and the
  * desktop's range and arrows in the section head. An arrow at an end is
  * `aria-disabled`, not disabled, so focus on it never drops to the page.

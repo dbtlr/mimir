@@ -3,7 +3,7 @@ import { validation } from '../errors';
 /**
  * The seed capture grammar (MMR-263) — one text blob with commit-message
  * semantics, single-sourced so the CLI, MCP, HTTP, and the console popover all
- * split and cap identically (ADR 0021).
+ * split and cap identically.
  *
  * The first line is the title (the lede); the rest, after the first newline, is
  * the `## Seed Description` body. An explicit description wins over the split

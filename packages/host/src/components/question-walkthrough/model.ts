@@ -3,7 +3,7 @@ import type { Grooming } from '@mimir/contract';
 import { FENCE, closesFence, splitQuestion } from './split';
 
 /*
- * The question walkthrough's data (ADR 0019, MMR-958 refinement): the
+ * The question walkthrough's data: the
  * operator's choice on each question, the grooming call, and the one `groom`
  * write they make together. Pure, so the write and its note are tested
  * without rendering.

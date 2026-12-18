@@ -87,5 +87,8 @@ mimir block AUR-8 "waiting for BCN-s3"
 Set the upstream first: a block with no `--on` is owned by `others` when the
 task has an upstream, so the wait stays out of your needs-you count.
 
-The explicit upstream pointer lets triage notice when the owning board settles
-the request.
+Back on the waiting project, run `mimir triage --dry-run` to check for
+an answer. When the other project resolves or rejects the Seed, the preview
+shows the outcome and the affected task. Run `mimir triage` to add the
+answer to the task’s notes. The task stays blocked until you decide the
+answer is enough and run `mimir unblock AUR-8`.

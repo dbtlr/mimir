@@ -54,8 +54,8 @@ import { StatusBadge } from './ui/status-badge';
 import { AgentFacts, AgentNowRow, useRowStop } from './work-sections';
 
 /*
- * A project's, initiative's, or phase's Work tab (ADR 0013, MMR-727
- * refinement): Home's page with the record as its scope. Needs you, Now, Up
+ * A project's, initiative's, or phase's Work tab: Home's page with the record as its scope.
+ * Needs you, Now, Up
  * next, and Shipped this week, each left out when empty, or one quiet sentence
  * in their place when all four are; then When you have a minute and the parts.
  * A link appears only where its destination shows the same set: a project's
@@ -407,7 +407,7 @@ export function ScopedWork({
   } = reads;
   const { scope } = work;
   const isProject = scope.kind === 'project';
-  // Desktop Work shows each task once (ADR 0050, MMR-977 refinement); a phone keeps every section whole.
+  // Desktop Work shows each task once; a phone keeps every section whole.
   const desktop = useMediaQuery(SIDEBAR_BESIDE);
   const needsYou = useMemo(() => work.needsYou.map(needsYouId), [work.needsYou]);
   // A task the work read lists as needing you keeps a card while the review read has none for it,
@@ -467,7 +467,7 @@ export function ScopedWork({
           row: <AgentNowRow run={agentRun} stopButton={stop.button} />,
           task: agentRun.task,
         };
-  // Focus held in a section the quiet sentence replaces goes to that sentence (ADR 0019).
+  // Focus held in a section the quiet sentence replaces goes to that sentence.
   const busy = useRef<HTMLDivElement>(null);
   const quietLine = useRef<HTMLParagraphElement>(null);
   useFocusHandoff({ block: busy, present: !quiet, to: quietLine });

@@ -22,7 +22,7 @@ import type {
 } from './record-edit';
 
 /*
- * The task edit sheet's model (ADR 0019, MMR-731): what the sheet holds for a
+ * The task edit sheet's model: what the sheet holds for a
  * task, and the writes one Save sends, on the shared model (record-edit.ts):
  * the content update, one tag or untag per changed tag, the move, and the
  * grooming change.

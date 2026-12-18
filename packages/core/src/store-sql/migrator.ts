@@ -9,7 +9,7 @@ import { MIGRATIONS } from './migrations';
 import type { DB, Executor } from './schema';
 
 /**
- * The schema gate (ADR 0030). A store shared by several machines runs one
+ * The schema gate. A store shared by several machines runs one
  * binary per machine, so "which schema is this?" is a question every
  * connection must answer before it reads a row.
  *
@@ -18,7 +18,7 @@ import type { DB, Executor } from './schema';
  * columns the other binaries cannot read). `upgradeSchema` is the one act that
  * moves the schema. WHEN it runs is the backend's posture, not this module's:
  * SQLite migrates on open, and the designated container host migrates before
- * serving (ADR 0035).
+ * serving.
  */
 
 /** The schema version this binary reads and writes. */
@@ -49,7 +49,7 @@ export async function readSchemaVersion(
 
 /**
  * The remedies for a caller that opens a store the container host owns and
- * never moves its schema itself (ADR 0035, ADR 0038): the host creates and
+ * never moves its schema itself: the host creates and
  * migrates its store when it starts.
  */
 export const OWNER_SCHEMA_REMEDY: SchemaRemedy = {

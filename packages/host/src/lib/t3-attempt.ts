@@ -1,4 +1,4 @@
-/** A fresh launch attempt id: 16 random bytes as 22 base64url characters (ADR 0040, Launch). */
+/** A fresh launch attempt id: 16 random bytes as 22 base64url characters. */
 export function newAttempt(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return btoa(String.fromCodePoint(...bytes))
@@ -11,7 +11,7 @@ export function newAttempt(): string {
 export type HeldAttempt = { attempt: string; sent: string };
 
 /**
- * The attempt for a send of `sent` (ADR 0040, Launch): the held one when it
+ * The attempt for a send of `sent`: the held one when it
  * sends the same thing, so a retry reaches the same thread, else a new one.
  */
 export function attemptFor(held: HeldAttempt | null, sent: string): HeldAttempt {

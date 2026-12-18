@@ -93,8 +93,7 @@ function artifactRow(
 }
 
 /**
- * `/p/KEY/artifacts`: the Artifacts list (ADR 0013, MMR-725 refinement; ADR
- * 0019's list page). The count line, the search, Filter (the kind) and the
+ * `/p/KEY/artifacts`: the Artifacts list. The count line, the search, Filter (the kind) and the
  * chips of a tag or dates a link carries, then the artifacts newest first,
  * folded by the day they were frozen with only the newest day open. The list
  * loads by window, with Show N more at its foot. Every filter is in the URL
@@ -102,8 +101,8 @@ function artifactRow(
  *
  * Leaving by an artifact's row keeps the loaded windows, the open and
  * expanded days, the scroll and focus in this list's history entry, which
- * Back restores, as the Tasks list keeps its own (ADR 0050, MMR-973;
- * MMR-1017). A fresh visit starts with the first window and the newest day.
+ * Back restores, as the Tasks list keeps its own. A fresh visit starts with the first
+ * window and the newest day.
  */
 export function ArtifactsPage() {
   const navigate = useNavigate();

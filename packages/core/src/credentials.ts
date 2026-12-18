@@ -1,6 +1,6 @@
 /**
- * A remote CLI's device credentials (ADR 0038): `credentials.toml` beside
- * `config.toml`, under the same installation authority (ADR 0031). Pairing
+ * A remote CLI's device credentials: `credentials.toml` beside
+ * `config.toml`, under the same installation authority. Pairing
  * writes it; every remote run reads it. The token is a bearer secret, so the
  * file is private to its owner and bound to the origin it was issued by.
  */

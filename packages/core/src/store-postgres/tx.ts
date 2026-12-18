@@ -11,7 +11,7 @@ import { withSerializableRetry } from './retry';
  * A WRITE is SERIALIZABLE and replayed on a serialization failure: the seam
  * promises that a `transact` closure either lands whole or not at all, and
  * under a shared store the only way to keep that promise without a lock
- * protocol is the strictest isolation plus a retry (ADR 0030).
+ * protocol is the strictest isolation plus a retry.
  *
  * A bulk READ is REPEATABLE READ, which is enough: the projection must be
  * self-consistent across its several queries, and it writes nothing that could

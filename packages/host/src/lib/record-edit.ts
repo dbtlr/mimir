@@ -5,7 +5,7 @@ import { proseEdit } from './prose';
 import { capitalized } from './sentence-case';
 
 /*
- * The edit sheets' shared model (ADR 0019, MMR-731, MMR-793, MMR-794): the
+ * The edit sheets' shared model: the
  * writes one Save sends and what is said when some fail. A task, container,
  * or project sheet holds a draft and the snapshot taken when it opened; its
  * Save sends only what changed, as separate Engine writes: one content update

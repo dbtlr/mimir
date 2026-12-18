@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * The committed UI SDK skill (`.agents/skills/ui-sdk/`) is a copy of the one
- * `@ui-sdk/core` ships at the pinned version (ADR 0046), so agents read
+ * `@ui-sdk/core` ships at the pinned version, so agents read
  * guidance matched to the installed code. An upgrade that leaves the copy
  * behind fails here; refresh it with
  * `rm -rf .agents/skills/ui-sdk && cp -R packages/host/node_modules/@ui-sdk/core/skills/ui-sdk .agents/skills/`,

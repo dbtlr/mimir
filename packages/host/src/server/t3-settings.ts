@@ -6,7 +6,7 @@ import { readSecretKey, refuseBothSecretKeySettings } from './secret-key-setting
 import type { T3Misconfiguration } from './t3-states';
 
 /**
- * The T3 integration's settings (ADR 0040, ADR 0035's 2026-11-03 addendum).
+ * The T3 integration's settings.
  * Disabled without `MIMIR_T3_URL`. Enabled, it carries every problem found;
  * none of them refuses startup, and the feature reads `misconfigured` until
  * each is fixed.

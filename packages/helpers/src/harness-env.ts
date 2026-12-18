@@ -71,7 +71,7 @@ export function fillFromShell(
 
 /**
  * Fill an omitted host from the T3 environment a T3 thread runs in, so Open in
- * T3 can link the thread (ADR 0040). Fleet sets `T3CODE_ENVIRONMENT_ID` on each
+ * T3 can link the thread. Fleet sets `T3CODE_ENVIRONMENT_ID` on each
  * T3 server. It fills only when the identity being recorded is this shell's
  * own T3 thread: another harness or session may run on another machine.
  * A passed host, blank included, always wins.

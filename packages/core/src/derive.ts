@@ -11,8 +11,8 @@ import type { WorkingSet } from './store';
 /**
  * The live-derivation layer: a node's Status word, the rollup distribution, and
  * the completeness notion the dependency predicates rest on. Everything here is
- * computed on read — never stored (the spine; ADR 0001/0008) — as **pure
- * functions over one working-set snapshot** (ADR 0016 Phase 0): callers load
+ * computed on read — never stored — as **pure
+ * functions over one working-set snapshot**: callers load
  * the set once per view and derive in memory, never per-node queries.
  */
 
@@ -35,7 +35,7 @@ export type DerivationSet = {
   readonly prereqsByNode: ReadonlyMap<string, readonly string[]>;
   /** node id → the node ids that depend on it. */
   readonly dependentsByNode: ReadonlyMap<string, readonly string[]>;
-  /** Archived project ids — their nodes read as absent / settled (ADR 0015). */
+  /** Archived project ids — their nodes read as absent / settled. */
   readonly archivedProjects: ReadonlySet<string>;
   /** Per-snapshot memo + recursion guard — internal to this module. */
   readonly memo: Map<string, StatusWord>;
@@ -106,7 +106,7 @@ export class DerivationCycleError extends MimirError {
 /**
  * Does deriving `nodeId`'s word over this snapshot hit a container-dependency
  * cycle? Archived projects are treated as **live** here: the read path skips an
- * archived prerequisite (ADR 0015 Refinement), so a loop threaded through an
+ * archived prerequisite, so a loop threaded through an
  * archived container would lie dormant and detonate on unarchive — prevention
  * counts it as real.
  */
@@ -153,7 +153,7 @@ export function writeIntroducesDerivationCycle(
 
 /**
  * Resolve an external `KEY-seq` id to its node against the working-set
- * snapshot (ADR 0016 Phase 2b). Returns `undefined` for a malformed id or an
+ * snapshot. Returns `undefined` for a malformed id or an
  * unknown key/seq; a node in an archived project still resolves (the caller
  * applies the hiding).
  */
@@ -174,8 +174,8 @@ export function isTerminalWord(word: StatusWord): boolean {
 }
 
 /**
- * In flight = reserved, under way, or at its review gate (ADR 0013, MMR-615
- * refinement), furthest along first. The overview's in-flight list and the
+ * In flight = reserved, under way, or at its review gate, furthest along first. The
+ * overview's in-flight list and the
  * work page's Now share this one rule, so their counts agree.
  */
 export const IN_FLIGHT_WORDS = [
@@ -230,11 +230,7 @@ function isTransparentOpenEnded(set: DerivationSet, node: Node): boolean {
  * non-leaf iff its **derived word** is terminal.
  *
  * A dependency is satisfied when its prerequisite is **terminal**, so an
- * *abandoned* prerequisite satisfies (it no longer blocks), consistent with
- * "abandoned never freezes." ADR 0001's original shorthand was "all deps done";
- * refined (2026-06-05) to "all deps settled" so an abandoned prerequisite does
- * not strand its dependent forever — see ADR 0001 § "Refinement — dependency
- * satisfaction is terminal, not done."
+ * abandoned prerequisite cannot strand a dependent forever.
  *
  * The container branch routes through {@link nodeStatusWord} (not the raw
  * `interpret`) so settledness tracks the *displayed* word: an **open-ended**
@@ -254,7 +250,7 @@ export function isNodeSettled(
   return full !== undefined && isTerminalWord(nodeStatusWord(set, full));
 }
 
-/** ADR 0042's narrow exception for a direct edge between members of one attempt. */
+/** A staged prerequisite counts only for a direct edge within one delivery. */
 export function countsBySameDelivery(
   set: DerivationSet,
   prerequisite: Node,
@@ -295,7 +291,7 @@ export function lineageIds(set: DerivationSet, nodeId: string): string[] {
 
 /**
  * Walk a task's unsettled **effective** prerequisites — its own edges *and any
- * inherited from an ancestor* (ADR 0001 Refinement) — lazily, in lineage order,
+ * inherited from an ancestor* — lazily, in lineage order,
  * possibly repeating one reached through two ancestors. A dependency declared
  * on a container gates every descendant, so the actionable set is computed over
  * the lineage's edges, not just the node's own. Lazy so that
@@ -310,7 +306,7 @@ function* walkUnsettledPrereqs(set: DerivationSet, taskId: string): Generator<No
       }
       // A prereq in an archived project counts as settled — archiving is a
       // stronger "this is over" than abandoning, so it no longer gates downstream
-      // work (ADR 0015 Refinement). Without this, a live task depending into a
+      // work. Without this, a live task depending into a
       // newly-archived project would await a frozen, hidden prerequisite forever.
       if (set.archivedProjects.has(prereq.project_id)) {
         continue;
@@ -324,7 +320,7 @@ function* walkUnsettledPrereqs(set: DerivationSet, taskId: string): Generator<No
 
 /**
  * A task's unsettled effective prerequisites, each once, in project-key then
- * numeric-sequence order (ADR 0042, MMR-755).
+ * numeric-sequence order.
  */
 export function unsettledPrereqs(set: DerivationSet, taskId: string): Node[] {
   const found = new Map<string, Node>();
@@ -339,7 +335,7 @@ export function hasUnsettledPrereq(set: DerivationSet, taskId: string): boolean 
   return !walkUnsettledPrereqs(set, taskId).next().done;
 }
 
-/** Project any node to its Status word (ADR 0008): a task via its axes + readiness, a non-leaf via `interpret`. */
+/** Project any node to its Status word: a task via its axes + readiness, a non-leaf via `interpret`. */
 export function nodeStatusWord(set: DerivationSet, node: Node): StatusWord {
   const cached = set.memo.get(node.id);
   if (cached !== undefined) {

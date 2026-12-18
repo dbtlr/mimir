@@ -1,5 +1,5 @@
 /**
- * One writer process in the two-process concurrency proof (ADR 0030 Decision 2).
+ * One writer process in the two-process concurrency proof.
  *
  * Two pools inside one process share a JavaScript event loop and can interleave
  * only where they await, so an in-process race proves far less than it looks

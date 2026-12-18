@@ -1,5 +1,5 @@
 /*
- * The origin checks every outbound integration's settings share (ADR 0040):
+ * The origin checks every outbound integration's settings share:
  * which names are loopback, and which origins are secure enough to send a
  * browser to. T3 and the Web Push channel both read them.
  */

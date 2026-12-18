@@ -5,7 +5,7 @@ import { NoticeBanner } from './patterns/notice-banner';
 import { StateMark } from './ui/state-mark';
 
 /**
- * The offline read, loudly marked (ADR 0013 §5): a persistent Notice banner
+ * The offline read, loudly marked: a persistent Notice banner
  * naming the one unreachable state and the last-sync time, after the Error
  * mark (the solid red diamond). Renders nothing
  * while the server answers. Its ground and hairline run past the routed page's

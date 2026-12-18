@@ -63,8 +63,8 @@ export function asSeedKind(value: unknown): SeedKind | null {
 /**
  * The shared read context: the active project keys (an unknown `requester`
  * nulls against this) plus the derived working set (spawned refs + settledness
- * resolve against its surviving nodes). Archived projects read as absent
- * (ADR 0015), so their keys and nodes are excluded from resolution.
+ * resolve against its surviving nodes). Archived projects read as absent, so their keys and
+ * nodes are excluded from resolution.
  *
  * **Project-scoped (MMR-251).** The single-seed reads and every write echo build
  * this from a lightweight all-projects read plus ONLY the nodes of the seed's
@@ -77,8 +77,7 @@ export function asSeedKind(value: unknown): SeedKind | null {
  */
 type SeedResolver = { projectKeys: ReadonlySet<string>; set: DerivationSet };
 
-/** The active (non-archived) project keys — an archived board reads as absent
- * (ADR 0015), so its key is not "known" for board/requester resolution. */
+/** The active (non-archived) project keys — an archived board reads as absent, so its key is not "known" for board/requester resolution. */
 function activeKeys(projects: readonly Project[]): Set<string> {
   return new Set(projects.filter((p) => p.archived_at === null).map((p) => p.key));
 }
@@ -165,14 +164,13 @@ function resolveSeedView(
   const resolved = rec.spawned
     .map((stem) => ({ node: findNodeInSet(r.set, stem), stem }))
     .filter((x): x is { node: NonNullable<typeof x.node>; stem: string } => x.node !== undefined);
-  // DISPLAY facet: a ref whose board is since-archived reads as absent (ADR 0015),
+  // DISPLAY facet: a ref whose board is since-archived reads as absent,
   // so it is hidden from `spawned[]` — but it still counts for readiness below.
   const spawned = resolved
     .filter((x) => !r.set.archivedProjects.has(x.node.project_id))
     .map((x) => x.stem);
   // READINESS is derived over the UNPRUNED survivors: an archived-board node is
-  // settled (archiving is a stronger "this is over" than done — ADR 0015
-  // Refinement, mirroring hasUnsettledPrereq), so spawned work in a since-archived
+  // settled (archiving is a stronger "this is over" than done), so spawned work in a since-archived
   // board never pins readyToResolve false forever, and readiness reverts on unarchive.
   const readyToResolve =
     rec.lifecycle === 'promoted' &&
@@ -209,7 +207,7 @@ export type ListSeedsOptions = {
   status?: SeedStatusSelector;
   /** Order by age (`created_at`): `asc` = oldest-first (FIFO, the default). */
   sort?: 'asc' | 'desc';
-  /** `created_at` date filters in the shared grammar (ADR 0029), AND-composed. */
+  /** `created_at` date filters in the shared grammar, AND-composed. */
   dates?: readonly DateFilter[];
   /** The caller's IANA timezone — how every bare date in `dates` resolves. */
   timeZone?: string;
@@ -255,7 +253,7 @@ export async function listSeedsResolved(
     throw projectNotFound(project);
   }
   // Bound: one project's inventory. Unbound: ONE whole-store find (E1), filtered to
-  // ACTIVE boards (archived-parity — an archived board's seeds read as absent, ADR 0015).
+  // ACTIVE boards (archived-parity — an archived board's seeds read as absent).
   const records: SeedRecord[] =
     project !== undefined
       ? await store.seeds.listForProject(project)
@@ -304,7 +302,7 @@ export async function listSeedsResolved(
  * must not abort the queue: the live rows degrade to `lede: null` and the fault is noted on stderr —
  * the one channel every transport shares (CLI terminal, host log, MCP
  * server stderr) without a wire change — so the degradation is diagnosable, not
- * silent (ADR 0017's diagnosability rule). */
+ * silent. */
 async function attachLede(store: Store, views: SeedView[]): Promise<void> {
   const live = views.filter((v) => !isTerminalSeed(v.lifecycle));
   const refs = live
@@ -477,7 +475,7 @@ export async function promoteSeed(
   const ws = await store.loadWorkingSet();
   const set = deriveSet(ws);
   // Assert the seed's OWN board is active up front, for its error — a promote on
-  // an archived board must create nothing and mutate nothing (ADR 0015, B1a).
+  // an archived board must create nothing and mutate nothing.
   // The seed write holds the board's lock again, for an archive that lands after
   // this check (MMR-685, MMR-952).
   assertBoardActive(findProjectInSet(set, ref.key), ref.key);
@@ -589,7 +587,7 @@ export async function unparkSeed(store: Store, id: string): Promise<SeedView> {
 }
 
 /** Parse a seed id. An id of another kind is refused as `validation` naming its
- * kind (ADR 0042); a string that parses as no id gets the one `not_found`. */
+ * kind; a string that parses as no id gets the one `not_found`. */
 function requireSeedRef(id: string): { key: string; seq: number } {
   refuseWrongKind(id, 'seed');
   const ref = parseSeedRef(id);

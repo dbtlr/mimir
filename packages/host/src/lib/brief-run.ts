@@ -4,7 +4,7 @@ import { ago } from './time';
 import { dayOf, shippedTime } from './work-page';
 
 /*
- * The Brief tab's run state (ADR 0048, MMR-871): whether Refresh can start a
+ * The Brief tab's run state: whether Refresh can start a
  * brief run now, the one line under the tab's header that says a brief is
  * being written or why Refresh is held, and the state banner of a run that
  * did not finish. Refresh and the banner's Try again are the same start.

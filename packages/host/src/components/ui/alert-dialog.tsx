@@ -16,8 +16,8 @@ import {
 import { useKeptHandoff } from './final-focus';
 
 /*
- * The Alert Dialog primitive (ADR 0046): the surface of the Destructive
- * confirm pattern (ADR 0019, MMR-635). Unlike a Dialog it ignores outside
+ * The Alert Dialog primitive: the surface of the Destructive
+ * confirm pattern. Unlike a Dialog it ignores outside
  * presses, so the answer is always an explicit button; the panel, title, and
  * footer share the Dialog look. The footer is `DialogFooter` from ./dialog:
  * Cancel as an outline ActionButton, the commit last as

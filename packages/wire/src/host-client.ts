@@ -1,5 +1,5 @@
 /**
- * The pre-credential client for a host (ADR 0038): `/health` and the pairing
+ * The pre-credential client for a host: `/health` and the pairing
  * routes, which take neither a bearer token nor a version header. Everything
  * after pairing goes through RemoteEngine. This module imports no store code.
  */

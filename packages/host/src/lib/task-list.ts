@@ -9,7 +9,7 @@ import { lastSevenDays } from './home';
 import { TASK_STATUS_ORDER } from './status';
 
 /*
- * The Tasks list's presets and filters (ADR 0013, MMR-724 refinement): what a
+ * The Tasks list's presets and filters: what a
  * `/p/KEY/tasks` URL asks for, the read each one sends, and the Filter
  * sheet's draft of them. Pure, so the page, the sheet, and Home's See all
  * links agree on one spelling.
@@ -28,7 +28,7 @@ export type TaskPreset = (typeof TASK_PRESETS)[number];
 
 /**
  * The sorts, in the order the Filter sheet and the desktop Sort menu offer
- * them (ADR 0013, MMR-944 refinement). `next` is queue order, the order Up
+ * them. `next` is queue order, the order Up
  * next shows.
  */
 export const TASK_SORTS = ['next', 'recent', 'priority', 'oldest'] as const;
@@ -132,8 +132,8 @@ export function allTasksLink(project: string, container: string) {
 export type TaskContainer = { id: string; title: string; parents: string[] };
 
 /**
- * The container `id` names in the project's `tree` (ADR 0013, MMR-801
- * refinement): an initiative with every phase under it, or a phase alone, so
+ * The container `id` names in the project's `tree`: an initiative with every phase under
+ * it, or a phase alone, so
  * a `parent in (…)` filter reaches its tasks at any depth. None for an id the
  * tree does not hold (unknown, or another project's), a task, the project
  * itself, or a tree not read yet.
@@ -221,7 +221,7 @@ const PRESET_SELECTOR: Record<TaskPreset, string> = {
 };
 
 /**
- * The list read a Tasks URL sends (ADR 0013, MMR-724 refinement). A preset
+ * The list read a Tasks URL sends. A preset
  * picks its universe: in flight is in progress, under review, staged, and
  * queued, core's in-flight words (`isInFlightWord`), which Home's Now counts;
  * ready to start is the ready tasks already groomed, which are exactly the
@@ -230,7 +230,7 @@ const PRESET_SELECTOR: Record<TaskPreset, string> = {
  * waiting on others is the blocked tasks whose block owner is others; going cold is the live tasks the stale verdict holds;
  * shipped in the last 7 days is the done tasks whose `completed_at`
  * falls in the seven days ending today in `zone`, bare dates bounded at both
- * ends (ADR 0029), the window Home's Shipped counts. With no preset, `status` is any selector a link carries, and the
+ * ends, the window Home's Shipped counts. With no preset, `status` is any selector a link carries, and the
  * default is every live task. Priority, size, and tag narrow it as any-of
  * field filters, and the `container` a readable `in` names narrows it to the
  * tasks under it (MMR-801); an `in` with no container narrows nothing.

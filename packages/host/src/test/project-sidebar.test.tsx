@@ -34,7 +34,7 @@ vi.mock('../api/fns/t3');
 vi.mock('../api/fns/push');
 
 /*
- * The shell's sidebar (ADR 0013, MMR-730 and MMR-804 refinements): Jump to,
+ * The shell's sidebar: Jump to,
  * the switcher, on a project's pages what needs you there, then one container
  * list at every level, a link to the parent, the current container, and its
  * child containers. On a phone it is a drawer behind a top-bar button.
@@ -524,8 +524,8 @@ const viewLink = async (name: string) =>
   within(await sidebar()).findByRole('link', { name: new RegExp(`^${name}\\b`) });
 
 /*
- * From 1024 the sidebar beside a project page is its navigation (ADR 0050,
- * MMR-970 refinement): the global links, the switcher, the project's six
+ * From 1024 the sidebar beside a project page is its navigation: the global links, the
+ * switcher, the project's six
  * views, the initiative outline, and Settings.
  */
 describe('desktop project navigation (MMR-970)', () => {

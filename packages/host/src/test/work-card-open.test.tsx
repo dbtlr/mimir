@@ -23,8 +23,7 @@ vi.mock('../api/fns/browse');
 vi.mock('../api/fns/views');
 
 /*
- * A feed card's ways to its record from 1024 (ADR 0019, MMR-980 refinement,
- * after ADR 0050's MMR-972 and MMR-973 for a table row): a press on the card
+ * A feed card's ways to its record from 1024: a press on the card
  * or its ID previews; a double press, or Enter on the card, opens the record;
  * Space previews; Enter on the ID follows its link. Below 1024 the card keeps
  * its press to preview and the ID its link.

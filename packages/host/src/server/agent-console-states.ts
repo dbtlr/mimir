@@ -1,8 +1,8 @@
 import type { AgentDisconnection, AgentMisconfiguration } from './agent-states';
 
 /*
- * What the console reads from and gets back from the agent runtime (ADR 0041,
- * MMR-633), in the T3 integration's pattern: tagged states, never a thrown
+ * What the console reads from and gets back from the agent runtime, in the T3 integration's
+ * pattern: tagged states, never a thrown
  * failure for something the operator can fix. The console's client bundle
  * loads this file, so it imports types only.
  */
@@ -203,7 +203,7 @@ export type GroomTarget = { project: string; task: string };
 export type GroomCancelTarget = { runId: string };
 
 /**
- * What Cancel answers (ADR 0041's 2026-11-09 refinement). Only `cancelling`
+ * What Cancel answers. Only `cancelling`
  * recorded a cancel; every other answer changed nothing.
  */
 export type GroomCancelResult =
@@ -231,7 +231,7 @@ export type AgentConsole = {
   activity: () => Promise<AgentActivity>;
   startGroom: (target: GroomTarget) => Promise<GroomStartResult>;
   cancelGroom: (target: GroomCancelTarget) => Promise<GroomCancelResult>;
-  /** Start one project's brief run (ADR 0048): started, or why not. */
+  /** Start one project's brief run: started, or why not. */
   startBrief: (target: BriefTarget) => Promise<BriefStartResult>;
   /** A project's Brief tab: whether runs can start, its latest brief run, and another run holding the slot. */
   briefRun: (target: BriefTarget) => Promise<BriefRunCard>;

@@ -16,7 +16,7 @@ const KEYS: Record<string, RegExp[]> = {
 };
 
 /**
- * The since read must not scan whole tables (ADR 0042, MMR-692). Run the real
+ * The since read must not scan whole tables. Run the real
  * read, capture each statement it prepares, and ask SQLite how it would run the
  * three that name a delivery in a table with no key of its own: every one must
  * search an index.

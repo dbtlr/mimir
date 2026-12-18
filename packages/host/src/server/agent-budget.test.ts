@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { budgetDay, remainingTokens } from './agent-budget';
 
 /*
- * The budget day (ADR 0041): it starts at midnight in
+ * The budget day: it starts at midnight in
  * MIMIR_AGENT_BUDGET_TIMEZONE and resets at the next one.
  */
 

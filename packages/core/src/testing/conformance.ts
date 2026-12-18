@@ -24,8 +24,8 @@ import { createPgliteTestStore } from '../store-postgres/testing';
 import { createSqliteTestStore } from '../store-sqlite/testing';
 
 /**
- * The shared harness behind the `Store`-seam conformance suites (MMR-378/379,
- * ADR 0030) — the backend table, the fixture, and the seam-level observation
+ * The shared harness behind the `Store`-seam conformance suites — the backend table, the
+ * fixture, and the seam-level observation
  * every conformance case reads through. It lives outside the test files so the
  * export/import oracle and the write-surface sweep run over ONE backend table:
  * a new backend joins both suites by adding a single row here.
@@ -223,11 +223,11 @@ export async function seedWorkingSet(store: Store): Promise<void> {
     title: 'Import',
   });
 
-  // Grooming states (ADR 0033) ride the existing tasks, so the fixture keeps
+  // Grooming states ride the existing tasks, so the fixture keeps
   // its shape: `prereq` is born `groomed`, `dependent` is set `needs_answers`.
   await groomTasks(store, [dependent.id], 'needs_answers', 'which backend owns the retry?');
 
-  // The block owner (ADR 0001, MMR-438) rides `dependent` too: blocked with the
+  // The block owner rides `dependent` too: blocked with the
   // owner stated as `others`, which differs from the `you` its lack of an
   // upstream would default to, so a round trip that re-derived it would show.
   await blockTask(store, dependent.id, 'waiting on the vendor', 'others');
@@ -294,7 +294,7 @@ export async function seedWorkingSet(store: Store): Promise<void> {
   // An archived project keeps its brief switch (MMR-863).
   await updateProject(store, 'OPS', { briefed: true });
 
-  // Briefs (ADR 0048, MMR-864): MMR holds an unread brief with pieces (one with
+  // Briefs: MMR holds an unread brief with pieces (one with
   // an action pair, one without), a read empty one, and a read one; OPS holds one
   // unread brief. Saved before OPS is archived, which refuses further writes.
   const briefPiece: BriefPiece = {
@@ -375,7 +375,7 @@ export async function observe(store: Store): Promise<unknown> {
   for (const project of projects) {
     for (const record of await store.artifacts.listForProject(project.key)) {
       const loaded = await store.artifacts.load(record.key, record.seq, { content: true });
-      // Tags and links are sets (ADR 0005): each database reads them under its
+      // Tags and links are sets: each database reads them under its
       // own collation, and the export emits them in `canonicalSetOrder`, so an
       // imported store holds them ordered where the grown one did not. Normalized here through that same one comparator.
       artifacts.push(

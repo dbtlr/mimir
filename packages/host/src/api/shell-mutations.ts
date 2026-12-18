@@ -36,7 +36,7 @@ export function useCreateProject() {
 const archiveMutation = (key: string) => ['archive-project', key] as const;
 
 /**
- * Archive a project (ADR 0015): frozen and hidden, never deleted. There is no
+ * Archive a project: frozen and hidden, never deleted. There is no
  * confirm — the caller raises an undo toast whose Unarchive is the recovery.
  */
 export function useArchiveProject(key: string) {
@@ -64,7 +64,7 @@ export type UpdateProjectInput = {
   title?: string;
   /** Long prose clears with `null`; blank text is refused (see `proseEdit`). */
   description?: string | null;
-  /** Owned direction prose (ADR 0026) — replace-whole, re-authored per session. */
+  /** Owned direction prose — replace-whole, re-authored per session. */
   next?: string | null;
   /** The project's Git remote; `null` clears it. */
   remote?: string | null;
@@ -129,7 +129,7 @@ export function usePendingPins(): ReadonlyMap<string, boolean> {
 }
 
 /**
- * Restore an archived project (ADR 0015, MMR-125) — fired from the shelf's
+ * Restore an archived project — fired from the shelf's
  * frozen card and the archive undo toast alike. Deliberately no confirmation
  * either way: unarchive IS the undo. Errors toast verbatim and the card stays
  * on the shelf (no optimistic removal — writes invalidate + refetch).

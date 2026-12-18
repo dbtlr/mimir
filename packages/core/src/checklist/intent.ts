@@ -8,7 +8,7 @@ import type { Store, StoreWriter } from '../store';
 import { isCanonicalInstant, now } from '../time';
 
 /**
- * The checklist verbs (ADR 0044). Each runs in one transaction: it stamps the
+ * The checklist verbs. Each runs in one transaction: it stamps the
  * task's `updated_at`, allocates the number or checks the item, writes, and
  * reads the whole checklist back. The store's write transaction serializes
  * concurrent writers, so allocation and the state check cannot race.

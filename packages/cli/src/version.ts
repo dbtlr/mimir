@@ -15,7 +15,7 @@ declare const __LOOM_RELEASE__: { readonly release?: { readonly version: string 
  * The version an untagged build reports. Between cuts package.json holds the
  * last release (`loom changelog write` sets it), so a source build names the
  * next minor's `-next` prerelease instead. That is the floor a cycle sets
- * when it raises `MIN_CLIENT` (ADR 0038), so a source CLI stays inside a
+ * when it raises `MIN_CLIENT`, so a source CLI stays inside a
  * source host's window all cycle. A prerelease the release workflow stamped
  * into package.json is already the build's version and passes unchanged.
  */

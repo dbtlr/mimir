@@ -8,7 +8,7 @@ import { now } from '../time';
 import { isTerminalDelivery } from './store';
 
 /**
- * Delivery membership (ADR 0042): the one member predicate, the one join
+ * Delivery membership: the one member predicate, the one join
  * rule, the one rule for which stored references are valid, and the writes
  * that change membership. Every write here runs through the writer, inside the
  * transaction it guards.
@@ -171,7 +171,7 @@ export async function leaveOnAbandon(w: StoreWriter, task: Node): Promise<void> 
 }
 
 /**
- * `abandon` on a delivery releases one live member (ADR 0042). A member past
+ * `abandon` on a delivery releases one live member. A member past
  * `todo` returns to it, clearing and recording its handles with the delivery's
  * reason, and gets an appended rank only when it is unheld and has none; a
  * `todo` member changes only its membership. Either way the task keeps its

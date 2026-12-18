@@ -5,8 +5,8 @@ import { treeQuery } from '../api/shell-queries';
 import { taskContainer } from './task-list';
 
 /**
- * The container a Tasks URL's `in` names, read from the project tree (ADR
- * 0013, MMR-801 refinement). The tree is read, and polled, only when `in` is set. Until it
+ * The container a Tasks URL's `in` names, read from the project tree. The tree is read, and
+ * polled, only when `in` is set. Until it
  * has landed the list and the Filter sheet's reads `wait`, rather than read
  * every task and then narrow; `failed` says the tree read failed with nothing
  * cached. Once it has landed, an `in` the tree cannot read as an initiative or

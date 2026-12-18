@@ -1,6 +1,6 @@
 /**
  * The row a feed's selection moves to once a write removed `acted` from its
- * rows (ADR 0050, MMR-976 refinement). `sent` is the rows' order when the
+ * rows. `sent` is the rows' order when the
  * write was sent and `keys` the rows now. The answer is the first row that
  * followed `acted` then and is still listed, else the nearest one that
  * preceded it then, else nothing. A row that arrived after the send is never

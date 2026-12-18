@@ -6,8 +6,7 @@ import type { Locator, Page } from '@playwright/test';
 import { test } from './pwa-worker';
 
 /*
- * A double press anywhere on a desktop table row opens its record once
- * (ADR 0050, MMR-973 refinement; MMR-1016). With the inspector closed, the
+ * A double press anywhere on a desktop table row opens its record once. With the inspector closed, the
  * first press inspects at once, and the inspector it opens covers the right
  * of the row, in the split from 44.5rem of list and as the overlay below it.
  * The second press then lands on the panel, so it must still open the row's

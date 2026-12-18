@@ -25,7 +25,7 @@ import { sqliteOnly, errorOf, scratchpad } from './testing/conformance';
 import { now } from './time';
 
 /**
- * The `Store`-seam write-surface sweep (MMR-379, ADR 0030) — the second half of
+ * The `Store`-seam write-surface sweep — the second half of
  * the conformance oracle. The export/import suite proves a whole store survives
  * a round trip; this proves each individual write behaves the same on every
  * backend: what it allocates, what it stamps, what it echoes, and exactly which

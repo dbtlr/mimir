@@ -10,8 +10,7 @@ import type { DB, Executor } from './schema';
 import { toRowId } from './schema';
 
 /**
- * The raw rows of every source of one delivery's since read (ADR 0042,
- * MMR-692), read inside one snapshot by {@link readSinceSources}. This module
+ * The raw rows of every source of one delivery's since read, read inside one snapshot by {@link readSinceSources}. This module
  * only reads: which rows are events, which spans they fall in, and their order
  * are the pure functions of `../deliveries/since`.
  */

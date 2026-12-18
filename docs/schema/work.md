@@ -6,14 +6,14 @@
 
 A project owns a work tree and allocates its IDs. It has no parent or
 rank. Project status comes from the tree. Use tags such as `workspace:mobile`
-to group projects ([ADR 0005](../decisions/0005-grouping-axis-is-tags.md)).
+to group projects.
 
 | Column              | Type    | Null     | Allowed / default                                                                         |
 | ------------------- | ------- | -------- | ----------------------------------------------------------------------------------------- |
 | `key`               | text    | primary  | `[A-Z]{2,4}`, immutable                                                                   |
 | `name`              | text    | required | display name                                                                              |
 | `description`       | text    | optional | Markdown prose, within the [Markdown budget](#the-markdown-budget)                        |
-| `archived_at`       | text    | optional | set = archived, null = active ([ADR 0015](../decisions/0015-project-archive-frozen-and-hidden.md)) |
+| `archived_at`       | text    | optional | set = archived, null = active |
 | `last_seq`          | integer | required | node sequence counter, default 0                                                          |
 | `last_artifact_seq` | integer | required | artifact sequence counter, default 0                                                      |
 | `last_seed_seq`     | integer | required | seed sequence counter, default 0                                                          |
@@ -23,14 +23,14 @@ to group projects ([ADR 0005](../decisions/0005-grouping-axis-is-tags.md)).
 | `next_present`      | boolean | required | whether the `## Next` narrative is set, default false                                     |
 | `next_text`         | text    | optional | the narrative prose                                                                       |
 | `pinned`            | boolean | required | the operator's "keep at hand" mark, default false; the console lists pinned projects first |
-| `briefed`           | boolean | required | the brief switch ([ADR 0048](../decisions/0048-the-daily-brief.md)), default false: whether the host writes daily briefs for the project |
-| `remote`            | text    | optional | the normalized Git remote (`host/path`, ssh and https forms equal); not unique ([ADR 0036](../decisions/0036-project-binding-through-git-config.md)) |
+| `briefed`           | boolean | required | the brief switch, default false: whether the host writes daily briefs for the project |
+| `remote`            | text    | optional | the normalized Git remote (`host/path`, ssh and https forms equal); not unique |
 | `created_at`        | text    | required | ISO-8601 UTC                                                                              |
 | `updated_at`        | text    | required | ISO-8601 UTC, every write except a brief's id allocation, which writes only `last_brief_seq` |
 
-**`last_activity_at` is derived, not stored.** A project read reports the newest of these stamps as `last_activity_at`: the project's own `updated_at`, its nodes' `updated_at`, its `transition_log` entries (node-owned and project-keyed), its nodes' annotations, its seeds' `updated_at`, its artifacts' `updated_at`, and its scratchpads' `updated_at`. A brief is not a source, and allocating a brief id writes only `last_brief_seq`, never the project's `updated_at`, so saving a brief or marking it read does not move the project's last activity ([ADR 0048](../decisions/0048-the-daily-brief.md)). Seed history adds no source of its own, because each history row carries the same instant as the seed's `updated_at`. One aggregate query computes it for every project at once, or for a named few when a single project is read; it needs no column and no index beyond the existing `project_key` and foreign-key ones.
+**`last_activity_at` is derived, not stored.** A project read reports the newest of these stamps as `last_activity_at`: the project's own `updated_at`, its nodes' `updated_at`, its `transition_log` entries (node-owned and project-keyed), its nodes' annotations, its seeds' `updated_at`, its artifacts' `updated_at`, and its scratchpads' `updated_at`. A brief is not a source, and allocating a brief id writes only `last_brief_seq`, never the project's `updated_at`, so saving a brief or marking it read does not move the project's last activity. Seed history adds no source of its own, because each history row carries the same instant as the seed's `updated_at`. One aggregate query computes it for every project at once, or for a named few when a single project is read; it needs no column and no index beyond the existing `project_key` and foreign-key ones.
 
-Project-keyed `archive`/`unarchive` transitions ([ADR 0015](../decisions/0015-project-archive-frozen-and-hidden.md)) append to `transition_log` with `project_key` set. Projects carry no annotations.
+Project-keyed `archive`/`unarchive` transitions append to `transition_log` with `project_key` set. Projects carry no annotations.
 
 ## `node` (initiative | phase | task)
 
@@ -49,13 +49,13 @@ One table absorbs the semi-regular hierarchy (a monorepo sub-project, a phaseles
 | `lifecycle`    | text    | **task**; set by the writer   | `todo` \| `queued` \| `in_progress` \| `under_review` \| `staged` \| `done` \| `abandoned`                     |
 | `hold`         | text    | **task**, optional            | `none` \| `blocked` \| `parked`; null reads as `none`                                               |
 | `hold_reason`  | text    | **task**, optional            | context for the current hold; every verb that releases a hold clears it, and an import refuses an open task that has a reason with no hold (the transition reason itself rides `transition_log`)                  |
-| `grooming`     | text    | **task**; set by the writer | `not_groomed` on create, then `needs_answers` \| `groomed`; null on a container ([ADR 0033](../decisions/0033-task-grooming-state.md)) |
-| `block_owner`  | text    | **task**, optional            | `you` \| `others`; who can clear a `blocked` hold, set by `block` and null whenever `hold` is not `blocked` ([ADR 0001](../decisions/0001-task-status-two-axes-derived-rollup.md)) |
+| `grooming`     | text    | **task**; set by the writer | `not_groomed` on create, then `needs_answers` \| `groomed`; null on a container |
+| `block_owner`  | text    | **task**, optional            | `you` \| `others`; who can clear a `blocked` hold, set by `block` and null whenever `hold` is not `blocked` |
 | `priority`     | text    | **task**, optional            | `p0` \| `p1` \| `p2` \| `p3`; null = **untriaged**                                                  |
 | `size`         | text    | **task**, optional            | `small` \| `medium` \| `large`; null = **unsized**                                                  |
 | `rank`         | integer | **task**, optional            | relative order, core-owned & never surfaced; null outside the rankable set                          |
 | `external_ref` | text    | **task**, optional            | outward GitHub issue/PR ref                                                                         |
-| `upstream`     | text    | **task**, optional            | `KEY-sN` seed pointer, reference-only ([ADR 0020](../decisions/0020-seeds-grooming-queue-entity.md))   |
+| `upstream`     | text    | **task**, optional            | `KEY-sN` seed pointer, reference-only   |
 | `host`         | text    | **task**, optional            | resume handle — the machine the work is happening on                                                |
 | `harness`      | text    | **task**, optional            | main conversation or workflow harness                                                        |
 | `session`      | text    | **task**, optional            | main conversation or workflow session                                                       |
@@ -75,22 +75,21 @@ Indexes cover `parent_id` and `project_key`.
 ### Task status and order
 
 Tasks store `lifecycle` for progress and `hold` for interruptions.
-Initiatives and phases derive their status from their children
-([ADR 0001](../decisions/0001-task-status-two-axes-derived-rollup.md)).
+Initiatives and phases derive their status from their children.
 
-**A terminal task has no hold** ([ADR 0001](../decisions/0001-task-status-two-axes-derived-rollup.md), MMR-616). `done` and `abandon` write `hold` back to `none` and clear `hold_reason` and `block_owner` in the same write, so a finished task never reads as held and `reopen` yields an unheld `in_progress` task. The release appends its own hold row to `transition_log` just before the lifecycle row. Migration `0011_terminal_hold` repaired rows written before this rule, an import applies the rule to a document that carries such a row, and the read path reads a terminal row as unheld for rows written by a process that started before migration 0011 ran.
+**A terminal task has no hold**. `done` and `abandon` write `hold` back to `none` and clear `hold_reason` and `block_owner` in the same write, so a finished task never reads as held and `reopen` yields an unheld `in_progress` task. The release appends its own hold row to `transition_log` just before the lifecycle row. Migration `0011_terminal_hold` repaired rows written before this rule, an import applies the rule to a document that carries such a row, and the read path reads a terminal row as unheld for rows written by a process that started before migration 0011 ran.
 
-**`grooming` is a stored judgment beside the status axes, not part of them** ([ADR 0033](../decisions/0033-task-grooming-state.md)). It records whether a task is understood well enough to run, set only by `mimir groom` (or `create --groomed`), never inferred from the description and never a gate on `start`. It is not derived into the status word, a change writes no `transition_log` row (the verb's optional note is an ordinary annotation), and task table rows show it only for `todo` tasks; `get` and JSON carry it at any lifecycle.
+**`grooming` is a stored judgment beside the status axes, not part of them**. It records whether a task is understood well enough to run, set only by `mimir groom` (or `create --groomed`), never inferred from the description and never a gate on `start`. It is not derived into the status word, a change writes no `transition_log` row (the verb's optional note is an ordinary annotation), and task table rows show it only for `todo` tasks; `get` and JSON carry it at any lifecycle.
 
 **`block_owner` is meaningful only while `hold = blocked`.** `block` records it (`--on you|others`, defaulting to `others` when the task has an `upstream` and `you` otherwise), and `unblock`, `park`, `unpark`, `done`, and `abandon` write it back to null. The read path enforces the same rule for rows written by a process that started before migration 0003 ran (the schema gate is checked once per process): the owner reads as null unless the hold is `blocked`, and a blocked row with a null owner reads as the default. The `transition_log` row does not carry the owner, so history shows that a task was blocked, not who owned each past block.
 
-**`rank`** is the relative order ([ADR 0007](../decisions/0007-rank-is-primary-order-priority-is-signal.md)), an integer-with-gaps that is **never returned to consumers** — re-spreading preserves order while changing integers. It is set only for a task in the **rankable set** (`lifecycle ∈ {todo, queued, in_progress} ∧ hold = none`); the lifecycle/hold verbs set it on entry (append-to-bottom) and clear it on exit, and `reorder` moves it.
+**`rank`** is the relative order, an integer-with-gaps that is **never returned to consumers** — re-spreading preserves order while changing integers. It is set only for a task in the **rankable set** (`lifecycle ∈ {todo, queued, in_progress} ∧ hold = none`); the lifecycle/hold verbs set it on entry (append-to-bottom) and clear it on exit, and `reorder` moves it.
 
 **`priority` / `size` are nullable signals, by design** — null means _untriaged / unsized_, a real surfaceable state. The core forces no default; a consumer may impose one. Both are coarse: they filter and advise `rank`, never order it.
 
 ### Session ownership
 
-**Resume handles** ([ADR 0026](../decisions/0026-work-state-composition.md)): `harness` and `session` identify the main conversation or workflow. Optional `worker_harness` and `worker_session` identify a distinct agent entrusted with the whole task lifecycle, including its Mimir updates and helper agents. Helper sessions are not stored. Same-agent tasks leave worker fields unset. `host` and `branch` describe execution context.
+**Resume handles**: `harness` and `session` identify the main conversation or workflow. Optional `worker_harness` and `worker_session` identify a distinct agent entrusted with the whole task lifecycle, including its Mimir updates and helper agents. Helper sessions are not stored. Same-agent tasks leave worker fields unset. `host` and `branch` describe execution context.
 
 Engine `start` optionally takes `startExpectation: { lifecycle, harness, session }`.
 The transaction refuses a changed lifecycle or main identity before writing.
@@ -135,7 +134,7 @@ with a missing endpoint appears in `doctor` findings.
 
 ## Checklist items
 
-A `checklist_item` is a numbered item on a task ([ADR 0044](../decisions/0044-checklist-items.md)),
+A `checklist_item` is a numbered item on a task,
 added open and then checked or dropped for good. Migration 0018 creates it,
 keyed by `(node_id, number)`; `node_id` is a foreign key to `node.id` and
 carries only tasks. `number` starts at 1 per task and is never reused, so the

@@ -36,7 +36,7 @@ decision in the project, without cap filters. Records render the count with a
 
 ## Briefs
 
-`get KEY-bN` ([ADR 0048](../decisions/0048-the-daily-brief.md)) returns one saved
+`get KEY-bN` returns one saved
 daily brief: id, project_key, seq, model, page_read_at, saved_at, read_at, and
 pieces. `read_at` is null while the brief is unread. Each piece carries title,
 theme, brief, action_statement, action_prompt, and related_records; both action
@@ -63,7 +63,7 @@ See [development fixtures](../guides/development-fixtures.md) for local checks.
 
 ## Checklist items
 
-`item add`, `item check`, and `item drop` ([ADR 0044](../decisions/0044-checklist-items.md))
+`item add`, `item check`, and `item drop`
 each return the task's whole checklist in number order, in the same shape:
 
 ```json

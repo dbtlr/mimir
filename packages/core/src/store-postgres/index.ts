@@ -1,7 +1,7 @@
 /**
- * The Postgres store backend (ADR 0030) — the public surface the composition
+ * The Postgres store backend — the public surface the composition
  * root builds a `Store` from. The query code is the shared SQL store under
- * `core/store-sql` (ADR 0032); this directory is its Postgres dialect and
+ * `core/store-sql`; this directory is its Postgres dialect and
  * connection, and a caller outside it names only what this barrel exports.
  *
  * The test fixtures are deliberately NOT here. `./testing` and `./pglite` pull

@@ -15,8 +15,7 @@ import { engineReview, stripRow } from './views-fixtures';
 import { serveViews } from './views-fns';
 
 /*
- * The Projects list at `/projects` (ADR 0013 and ADR 0019, MMR-790
- * refinements): every active project as a row of counts, need you first, the
+ * The Projects list at `/projects`: every active project as a row of counts, need you first, the
  * archived ones folded after them, and New project beside the title. The
  * order and the words are swept in project-list.test.ts and the row options
  * in feed-blocks.test.tsx; this proves the page puts them together.

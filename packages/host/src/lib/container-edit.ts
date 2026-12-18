@@ -14,7 +14,7 @@ import {
 import type { ContentWrite, EditModel, MoveWrite, TagWrite, WriteField } from './record-edit';
 
 /*
- * The container edit sheet's model (ADR 0019, MMR-793): what the sheet holds
+ * The container edit sheet's model: what the sheet holds
  * for an initiative or phase, and the writes one Save sends, on the shared
  * model (record-edit.ts): the content update, one tag or untag per changed
  * tag, and a phase's move. A container has no size, priority, grooming, or

@@ -26,12 +26,11 @@ function PillFace({ count, words }: { count: number; words: string }) {
   );
 }
 
-/** The Needs you page, which the alert opens (ADR 0013, MMR-723 refinement). */
+/** The Needs you page, which the alert opens. */
 const NEEDS_YOU_PAGE = '/needs-you';
 
 /**
- * The top-bar alert (ADR 0019, MMR-476 refinement; ADR 0013, MMR-723
- * refinement): the count of members of the needs-you set waiting on the
+ * The top-bar alert: the count of members of the needs-you set waiting on the
  * operator across projects, as a violet pill that links to the Needs you page
  * at every width. It reads Home's own review query, so its count is the items
  * count Home's Needs you head shows. Triage (seeds, going cold, findings)

@@ -22,7 +22,7 @@ import {
 import { documentSource, textSource } from './transfer-source';
 
 /**
- * The `Store`-seam conformance oracle (MMR-378, ADR 0030) — the contract suite
+ * The `Store`-seam conformance oracle — the contract suite
  * every backend must satisfy, starting with export/import (Decision 4). It is
  * the thing that holds two backends behaviorally identical, so it is written
  * against the seam alone: the harness (backend table, fixture, observation)
@@ -76,7 +76,7 @@ for (const backend of backends) {
     expect(withoutStamp(second)).toEqual(withoutStamp(document));
     expect(second.exported_at).not.toBe('');
 
-    // The counters state the allocation high-water mark per kind (ADR 0006).
+    // The counters state the allocation high-water mark per kind.
     const mmr = document.projects.find((project) => project.key === 'MMR');
     expect(mmr?.counters).toEqual({
       artifact: 2,
@@ -396,7 +396,7 @@ for (const backend of backends) {
   test(`${backend.name}: a dry-run resume previews the resume that finishes a half-written target`, async () => {
     const { document } = source;
 
-    // The half-written target a failed import leaves (ADR 0023), staged
+    // The half-written target a failed import leaves, staged
     // through the seam rather than through one backend's substrate: the
     // projects and nodes landed and the artifacts, seeds, and pads did not.
     const target = await fresh();
@@ -470,7 +470,7 @@ for (const backend of backends) {
 // ── Across backends ─────────────────────────────────────────────────────────
 //
 // The per-backend cases above prove each backend round-trips ITSELF. The
-// migration (ADR 0030 Decision 4) crosses backends, and a collection order or
+// migration crosses backends, and a collection order or
 // a set order one backend emits and the other does not is invisible to a
 // self round trip: it surfaced only on a real vault imported into Postgres
 // (MMR-380), where the re-export differed and a resume then refused on a

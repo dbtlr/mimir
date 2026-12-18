@@ -1,7 +1,7 @@
 import type { ReviewReport } from '../api/view-queries';
 
 /*
- * The Projects list (ADR 0013, MMR-790 refinement): the order of its rows and
+ * The Projects list: the order of its rows and
  * the words they and the count line say. It reads the review report's
  * projects, the active projects with their counts, so the list, Home, and the
  * sidebar never disagree.

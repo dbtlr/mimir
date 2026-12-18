@@ -30,7 +30,7 @@ export type JournalSize = { history: number; transitions: number };
 export type PageRead = { delivery: StoredDelivery; size: JournalSize };
 
 /**
- * The delivery storage seam (MMR-676, ADR 0042): one attempt to deliver a
+ * The delivery storage seam: one attempt to deliver a
  * phase, a project-anchored record beside the work tree with its own `KEY-dN`
  * grammar, shaped like a seed.
  *
@@ -106,7 +106,7 @@ export type DeliveryStore = {
     { id: string; linked_at: string; seed: { title: string; lifecycle: string } | null }[]
   >;
   /**
-   * Append a known limitation or declined finding (ADR 0042, MMR-691). In one
+   * Append a known limitation or declined finding. In one
    * write it stamps the delivery's `updated_at`, allocates the next number
    * across both kinds, and inserts. It accepts a delivery in any lifecycle,
    * the one exception to {@link assertLiveDelivery}, and refuses an archived
@@ -116,7 +116,7 @@ export type DeliveryStore = {
   /** A delivery's entries in number order. */
   findings: (key: string, seq: number) => Promise<DeliveryFindingRecord[]>;
   /**
-   * Every source of a delivery's since read (ADR 0042, MMR-692), read in one
+   * Every source of a delivery's since read, read in one
    * snapshot and unfiltered: the pure functions of `./since` pick the events.
    */
   sinceSources: (key: string, seq: number) => Promise<SinceSources>;
@@ -176,7 +176,7 @@ export function isTerminalDelivery(lifecycle: DeliveryLifecycle): boolean {
 }
 
 /** Refuse a write to a terminal delivery, in the one wording every backend gives
- * (ADR 0042: a terminal delivery "refuses every write"). */
+ * (a terminal delivery "refuses every write"). */
 export function assertLiveDelivery(id: string, lifecycle: DeliveryLifecycle): void {
   if (isTerminalDelivery(lifecycle)) {
     throw validation(

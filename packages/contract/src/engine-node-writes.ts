@@ -15,7 +15,7 @@ import { tagList } from './tag';
  * flag text and resolving shorthand stays in the client. Every echo is a `Date`
  * view, like the reads.
  *
- * The uniform verbs are derived from {@link OP_FACTS} (ADR 0025). A verb's
+ * The uniform verbs are derived from {@link OP_FACTS}. A verb's
  * data fields follow its fact; start also admits an ownership precondition
  * checked inside the transaction.
  */

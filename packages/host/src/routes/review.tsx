@@ -29,7 +29,7 @@ import { presetLink } from '../lib/task-list';
 import { reviewRoute } from '../router';
 
 /*
- * `/` — Home (ADR 0013, MMR-722 refinement): one feed column. The page title
+ * `/` — Home: one feed column. The page title
  * names the day and one sentence under it says what needs you, what runs,
  * and what shipped this week. Then the one-time notifications card when it
  * applies (MMR-734), Needs you as the ranked deck with See all to the Needs

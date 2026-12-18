@@ -3,7 +3,7 @@ import { T3_RUNTIME_MODES } from '../server/t3-states';
 import type { T3OptionChoice, T3Provider, T3RuntimeMode } from '../server/t3-states';
 
 /*
- * The launch's defaults (ADR 0040, Defaults). The browser picks them from the
+ * The launch's defaults. The browser picks them from the
  * catalog and the last choice for this Mimir project; the server keeps none.
  */
 

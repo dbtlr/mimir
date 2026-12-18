@@ -28,8 +28,7 @@ import { StatusBadge } from './ui/status-badge';
 import { DetailsSection, RelationRow } from './work-page';
 
 /*
- * A task's Work and Details tabs (ADR 0013 and ADR 0019, MMR-728
- * refinements). Work leads with one state banner when the state asks for
+ * A task's Work and Details tabs. Work leads with one state banner when the state asks for
  * one, then the description at reading width, then what the task depends on
  * and what it blocks. Details holds the facts in three sections: Status,
  * Record, and Run; from 1024 (MMR-980) they are the record margin's groups
@@ -612,7 +611,7 @@ export function TaskDetails({
 }
 
 /**
- * A task's record margin, from 1024 (ADR 0019, MMR-980 refinement): what
+ * A task's record margin, from 1024: what
  * Details holds, as margin groups, beside every tab.
  */
 export function TaskMargin({

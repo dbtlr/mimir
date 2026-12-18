@@ -4,7 +4,7 @@ import { connectT3, launchT3, t3Catalog, t3Origin, t3Status } from '../api/fns/t
 import type { T3Catalog, T3ConnectResult, T3LaunchResult, T3Status } from '../api/fns/t3';
 
 /*
- * The T3 server functions served from one state (ADR 0040). A test file that
+ * The T3 server functions served from one state. A test file that
  * renders the Connections page mocks the module first — `vi.mock('../api/fns/t3')`
  * — then calls `serveT3`. Connect answers `connect`, by default an
  * authorization URL.

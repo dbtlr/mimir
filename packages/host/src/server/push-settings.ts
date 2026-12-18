@@ -5,7 +5,7 @@ import type { PushMisconfiguration } from './push-states';
 import { readSecretKey, refuseBothSecretKeySettings } from './secret-key-settings';
 
 /**
- * The Web Push channel's settings (ADR 0045, the MMR-709 refinement). Absent
+ * The Web Push channel's settings. Absent
  * without `MIMIR_PUSH_CONTACT`. Set, it carries every problem found, in the
  * refinement's order; none of them refuses startup, and the channel reads
  * `misconfigured` with the first until each is fixed.

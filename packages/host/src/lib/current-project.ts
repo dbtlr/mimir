@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import { projectsQuery } from '../api/shell-queries';
 
 /**
- * The current project (ADR 0013, MMR-492 refinement): the one in the URL, else
+ * The current project: the one in the URL, else
  * the last one visited on this device, else the first in the switcher's order.
  * The remembered key lives in localStorage like the theme pick, so it is
  * per device and never follows the operator elsewhere.

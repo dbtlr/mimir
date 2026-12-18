@@ -27,13 +27,13 @@ import { StatusMark } from './ui/state-mark';
  * page, so the row moves to where it now belongs; where focus goes then is the
  * page's own (the focus queue's card, the delivery page's title). A decision
  * row carries a row id and a tab stop so a list that adopts the console's rule
- * for a row that leaves (ADR 0019, MMR-788) lands on it. Offline disables the
- * chips (ADR 0013 §5); Answer… is navigation and stays live.
+ * for a row that leaves lands on it. Offline disables the
+ * chips; Answer… is navigation and stays live.
  */
 
 const DECISION_LINK = `inline-flex items-center justify-center font-mono text-meta text-accent-foreground underline max-md:min-w-11 ${PHONE_TOUCH_TARGET}`;
 
-/** The attention violet belongs to the rows that need the operator (ADR 0019). */
+/** The attention violet belongs to the rows that need the operator. */
 const ATTENTION_RULE = 'border-l-2 border-attention pl-2';
 
 /** A row's trailing chips: grooming (while it still reads one), size, and stale. */
@@ -159,7 +159,7 @@ export function NeedsYouRow({
 }
 
 /**
- * A decision record that needs the operator (ADR 0043): its question and
+ * A decision record that needs the operator: its question and
  * class, the numbered options with the taken one marked, and the tasks it
  * touches. The delivery page shows it now; the needs-you groups reuse it.
  */
@@ -173,7 +173,7 @@ export function DecisionRow({
   actions?: ReactNode;
 }) {
   return (
-    // A row id and a tab stop let focus moving on from a row that left land here (ADR 0019, MMR-788).
+    // A row id and a tab stop let focus moving on from a row that left land here.
     <div
       data-row-kind="decision"
       data-row-id={decision.id}
@@ -214,8 +214,7 @@ export function DecisionRow({
 }
 
 /**
- * Answer… opens the task's question walkthrough (ADR 0019, MMR-958
- * refinement). It is navigation, so it stays live offline; it carries the
+ * Answer… opens the task's question walkthrough. It is navigation, so it stays live offline; it carries the
  * walkthrough mark, named by the task's ID, so Close returns focus to it.
  */
 function AnswerAction({ id }: { id: string }) {

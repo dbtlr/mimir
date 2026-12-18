@@ -11,9 +11,9 @@ import { mergeClassName } from './class-name';
 import { useKeptHandoff } from './final-focus';
 
 /*
- * The Dialog primitive (ADR 0046): UI SDK's dialog behavior (focus trap,
+ * The Dialog primitive: UI SDK's dialog behavior (focus trap,
  * Escape, outside press, focus return) in the Meridian look. A Dialog asks a
- * question and is centred at every width (ADR 0019, MMR-736); `size="full"`
+ * question and is centred at every width; `size="full"`
  * covers the whole console for the Walkthrough. Patterns compose it; features
  * never import it directly.
  */

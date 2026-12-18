@@ -14,7 +14,7 @@ import { RecordPending } from './patterns/record-pending';
 import { ActionButton } from './ui/action-button';
 
 /*
- * What a project address shows when the server answered 404 for it (ADR 0015).
+ * What a project address shows when the server answered 404 for it.
  * An archived project is frozen, not gone: its page names it and offers
  * Unarchive, the one way back in. A key that names no project keeps the plain
  * unavailable notice.

@@ -1,5 +1,5 @@
 /**
- * The forward-only migration list (ADR 0030). Static and ordered: a binary
+ * The forward-only migration list. Static and ordered: a binary
  * carries its migrations in its own code, so there is no filesystem scan, no
  * ordering by filename, and no way for two binaries to disagree about what
  * version N means.

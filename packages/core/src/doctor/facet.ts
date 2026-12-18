@@ -5,7 +5,7 @@
  * chip the Record-health panel shows. Read-only: it names the row a human fixes
  * at the database; it never writes.
  *
- * The backend builds it (ADR 0030 Decision 6) from the diagnosis it also hands
+ * The backend builds it from the diagnosis it also hands
  * the CLI. CLI installations add configuration findings with `withConfigDoctor`
  * through {@link withFindings}; the container host uses the store facet directly.
  */
@@ -18,7 +18,7 @@ export type DoctorRecord = {
   id: string;
   /** The plain-language cause chip: `dangling parent`, `orphan link`, … */
   cause: string;
-  /** The finding's informational triage label (ADR 0017) — never a gate. */
+  /** The finding's informational triage label — never a gate. */
   severity: DoctorFinding['severity'];
   /** Where the row lives, `<table>/<key>` — the CLI finding's own `locator`. */
   locator: string;

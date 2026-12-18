@@ -8,8 +8,7 @@ import {
 } from '../components/patterns/feed/deck-model';
 
 /*
- * The Needs you deck's current card through a refetch (ADR 0019, MMR-721
- * refinement, "The deck's state"): one pure rule set, swept here once; the
+ * The Needs you deck's current card through a refetch: one pure rule set, swept here once; the
  * component tests prove the deck calls it and moves focus by its result.
  */
 

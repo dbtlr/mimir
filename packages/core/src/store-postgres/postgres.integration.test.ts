@@ -24,7 +24,7 @@ import {
 import { createThrowawaySchema } from './testing';
 
 /**
- * The real-Postgres lane (ADR 0030). The ordinary suite runs the backend on
+ * The real-Postgres lane. The ordinary suite runs the backend on
  * PGlite, which is real PostgreSQL but not the real client: `pg` over a socket
  * parses types, pools connections, and reports SQLSTATEs through its own path,
  * and only a server can be written to by two operating-system processes at

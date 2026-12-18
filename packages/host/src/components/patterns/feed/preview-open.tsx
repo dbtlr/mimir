@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
 /*
- * Whether a desktop preview drawer is open (ADR 0019, MMR-873 refinement), for
+ * Whether a desktop preview drawer is open, for
  * the shell's Notice host alone: while it is, a toast ends clear of the
  * drawer. The page makes no room for the drawer, which lies over it.
  */

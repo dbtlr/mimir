@@ -4,7 +4,7 @@
 
 ## `delivery`
 
-One attempt to deliver a phase, or part of one, on one integration branch through one milestone pull request ([ADR 0042](../decisions/0042-the-delivery-record.md)). Project-anchored like a seed, its own `KEY-dN` id, **not** a node: it stores no status on any node and never overrides a rollup.
+One attempt to deliver a phase, or part of one, on one integration branch through one milestone pull request. Project-anchored like a seed, its own `KEY-dN` id, **not** a node: it stores no status on any node and never overrides a rollup.
 
 | Column             | Type    | Null     | Allowed / default                                                                 |
 | ------------------ | ------- | -------- | --------------------------------------------------------------------------------- |
@@ -30,7 +30,7 @@ One attempt to deliver a phase, or part of one, on one integration branch throug
 
 ## `delivery_history`
 
-A delivery's append-only log ([ADR 0003](../decisions/0003-append-only-transition-log.md)), with its own closed kind set rather than the task log's: `id` (append order), `delivery_id` (foreign key), `kind` (`lifecycle` \| `hold` \| `member`), `from_value`, `to_value`, `reason`, `task`, and `at`. A `lifecycle` row moves between two lifecycle values and a `hold` row between two hold values; neither names a task. A `member` row is an event: its `from_value` is null, its `task` (foreign key to `node.id`) is set, and its `to_value` is `joined`, `left`, `released`, or `abandoned`. Creation writes no birth row, as for seeds. Delivery history is **not** in `transition_log`.
+A delivery's append-only log, with its own closed kind set rather than the task log's: `id` (append order), `delivery_id` (foreign key), `kind` (`lifecycle` \| `hold` \| `member`), `from_value`, `to_value`, `reason`, `task`, and `at`. A `lifecycle` row moves between two lifecycle values and a `hold` row between two hold values; neither names a task. A `member` row is an event: its `from_value` is null, its `task` (foreign key to `node.id`) is set, and its `to_value` is `joined`, `left`, `released`, or `abandoned`. Creation writes no birth row, as for seeds. Delivery history is **not** in `transition_log`.
 
 `delivery_history` is indexed on `(delivery_id, id)`.
 
@@ -73,8 +73,7 @@ project counter; older documents default to empty decisions and a zero counter.
 ## Delivery findings and run journals
 
 A `delivery_finding` is one entry of a delivery's two append-only lists, a known
-limitation or a declined finding ([ADR 0042](../decisions/0042-the-delivery-record.md),
-MMR-691 refinement). Migration 0019 creates it, keyed by `(delivery_id, number)`;
+limitation or a declined finding. Migration 0019 creates it, keyed by `(delivery_id, number)`;
 `delivery_id` is a foreign key to `delivery.id`. `number` starts at 1 per
 delivery across both kinds and is never reused, so the next number is one more
 than the delivery's highest; no counter is stored.
@@ -92,8 +91,7 @@ The row is its own log, so no `delivery_history` row is written. `limitation` an
 `decline` stamp the delivery's `updated_at` first, in the same transaction, and
 accept a delivery in any lifecycle. Migration 0019 also adds the nullable
 `scratchpad.delivery` and `artifact.delivery` columns that anchor a delivery's
-run journal ([ADR 0027](../decisions/0027-scratchpads-are-temporary-episode-state.md),
-MMR-691 refinement). Import refuses and `doctor` reports
+run journal. Import refuses and `doctor` reports
 (`invalid-delivery-finding`) an entry whose delivery is missing, a number below 1
 or used twice on one delivery, blank text, a kind outside the set, a `declined`
 entry without a reason or a `limitation` with one, and a `created_at` that is not
@@ -101,8 +99,7 @@ a canonical UTC instant. They also refuse and report (`invalid-run-journal`) a
 pad or artifact whose `delivery` is missing or in another project, and two live
 pads on one delivery.
 
-Migration 0020 adds the indexes the since read of a delivery
-([ADR 0042](../decisions/0042-the-delivery-record.md), MMR-692) searches by, so no
+Migration 0020 adds the indexes the since read of a delivery searches by, so no
 read scans a table whole: `artifact(delivery)`, `decision(delivery)`,
 `decision_history(kind, from_value)`, and `decision_history(kind, to_value)`. It
 changes no column and no row, and the transfer document is unchanged.

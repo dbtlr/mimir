@@ -5,7 +5,7 @@ import type { StoreDialect } from './dialect';
 import type { DB, Executor } from './schema';
 
 /*
- * The records a brief cites (ADR 0048): each kind read by its ids in one
+ * The records a brief cites: each kind read by its ids in one
  * statement, joined to its project so a record whose project is archived reads
  * as absent. A cited record may sit on any active project.
  */

@@ -26,7 +26,7 @@ vi.mock('../api/fns/push');
 vi.mock('../api/health');
 
 /*
- * The Settings area (ADR 0013, MMR-733): the index's row values, the old
+ * The Settings area: the index's row values, the old
  * /devices path, Appearance, and About. The Devices and Connections pages keep
  * their own files; the sidebar and the "…" menu are proved with the shell in
  * project-sidebar.test.tsx.

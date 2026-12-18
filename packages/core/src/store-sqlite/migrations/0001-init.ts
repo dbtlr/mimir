@@ -8,7 +8,7 @@ import {
 } from '@mimir/contract';
 
 /**
- * The initial SQLite schema (ADR 0032) — the same tables, keys, and checks as
+ * The initial SQLite schema — the same tables, keys, and checks as
  * the Postgres `0001_init`, in SQLite's terms. Literal DDL for the reason the
  * Postgres migration gives: a migration is a historical fact.
  *

@@ -15,7 +15,7 @@ import { useTheme } from '../lib/use-theme';
 import { useThisDevice } from '../lib/use-this-device';
 
 /**
- * `/settings` — the index (ADR 0013, MMR-733): one row per settings page, in
+ * `/settings` — the index: one row per settings page, in
  * "This device" and "Host", each showing how that page is set now. A pairing
  * request waiting on the operator shows in the attention color. On a desktop
  * the sidebar lists the same pages beside it.

@@ -16,8 +16,7 @@ import { PAGE_COLUMN } from '../lib/page-column';
 import { briefLink } from '../lib/record-url';
 
 /*
- * `/inbox` — the unread briefs (ADR 0048; ADR 0013 and ADR 0019, MMR-869
- * refinements): each active project's latest unread brief, newest first,
+ * `/inbox` — the unread briefs: each active project's latest unread brief, newest first,
  * under Home's page head, as one framed Row group. A row names its project and
  * how many pieces wait, never a piece, so the inbox marks nothing read; a row
  * opens its brief's page (`/p/KEY/bN`), whose reader marks it. An unread

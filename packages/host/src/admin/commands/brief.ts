@@ -1,5 +1,5 @@
 /**
- * `brief run <KEY>`: write one project's daily brief now (ADR 0048), as a brief
+ * `brief run <KEY>`: write one project's daily brief now, as a brief
  * run of the host's agent runtime. The command runs the brief run in its own
  * process against the host's store and waits for it; the runs table's one
  * running slot holds across this process and the serving host. It is the

@@ -12,7 +12,7 @@ import { createThrowawaySchema } from './store-postgres/testing';
 import { buildSqliteStore } from './store-sqlite-backend';
 
 /**
- * The store composition root (ADR 0030, ADR 0032): `[store] backend` fences which backend
+ * The store composition root: `[store] backend` fences which backend
  * an install runs on, and the built store exposes that backend's doctor facet
  * rather than any backend-typed member.
  */
@@ -24,7 +24,7 @@ afterEach(() => {
   rmSync(dir, { force: true, recursive: true });
 });
 
-// The per-install backend fence (ADR 0030 Decision 1). A Postgres install needs
+// The per-install backend fence. A Postgres install needs
 // a connection URL: the fence alone names no database, and falling back to the
 // local store would silently open the wrong one.
 test('the postgres backend refuses without a connection URL', async () => {
@@ -41,7 +41,7 @@ test('the postgres backend refuses without a connection URL', async () => {
 });
 
 /**
- * The schema gate at the composition root (ADR 0030 Decision 5). Needs a real
+ * The schema gate at the composition root. Needs a real
  * server, because the point is a database a previous run never touched: PGlite
  * would be a fresh store either way, and the gate's whole job is to tell a
  * fresh store from one an older binary already wrote.
@@ -85,7 +85,7 @@ test.skipIf(POSTGRES_URL === undefined)(
   },
 );
 
-// The default arm (ADR 0032): no vault, no norn, nothing but a file the open
+// The default arm: no vault, no norn, nothing but a file the open
 // creates. Built over a temporary path — the composition root's own path is
 // the installation's data directory.
 test('the sqlite arm creates its database on first build and reads it back', async () => {
@@ -161,7 +161,7 @@ test('an unusable [store] section is fatal, never a fallback to another store', 
   }
 });
 
-// Each store has one owner (ADR 0038): an install that names a host keeps no
+// Each store has one owner: an install that names a host keeps no
 // local store, so a CLI that cannot reach the host opens none in its place.
 test('a config with a usable [host] builds no local store', async () => {
   const refusal: unknown = await buildLocalStore({

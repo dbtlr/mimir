@@ -4,7 +4,7 @@ import { parseSecretKey } from '@mimir/core';
 import type { SecretKey } from '@mimir/core';
 
 /*
- * The host secret key's settings (ADR 0040), read by whichever enabled
+ * The host secret key's settings, read by whichever enabled
  * integration seals a host secret: T3 and the Web Push channel. The setting
  * and problem types are structural subsets of each integration's own
  * browser-importable misconfiguration type, so a problem found here joins

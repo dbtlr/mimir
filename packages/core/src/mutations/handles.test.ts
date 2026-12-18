@@ -22,7 +22,7 @@ import {
 } from './index';
 
 /**
- * The resume-handle lifecycle (ADR 0026 Decision 3, MMR-320): `start` stamps the
+ * The resume-handle lifecycle: `start` stamps the
  * claim, a plain `update` overwrites it (there is no claim verb — resume and
  * takeover are the same ordinary patch), the terminal transitions and the holds
  * clear it, and `submit`/`return` keep it because the branch and session stay

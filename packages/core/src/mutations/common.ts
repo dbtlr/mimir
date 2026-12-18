@@ -10,7 +10,7 @@ import { now } from '../time';
  * Shared machinery for the mutation verbs. Every status-bearing verb is one
  * `transact` scope: load → validate the behavioral invariant → write the
  * column(s) → append a `transition_log` row → adjust rank → stamp `updated_at`
- * → echo the affected node (ADR 0003). These helpers are the reusable steps,
+ * → echo the affected node. These helpers are the reusable steps,
  * composed over the writer so they see in-tx state.
  */
 
@@ -24,7 +24,7 @@ export async function reloadNode(w: StoreWriter, id: string): Promise<Node> {
 }
 
 /**
- * The archive write-lock (ADR 0015): reject a mutation whose owning project is
+ * The archive write-lock: reject a mutation whose owning project is
  * archived. This is the core-side guarantee that a frozen project accepts no
  * changes through *any* transport. `requireNode` bakes it in for every
  * node-targeting verb; the handful of project-level / create / attach / tag
@@ -54,13 +54,13 @@ export async function renderNodeRef(w: StoreWriter, nodeId: string): Promise<str
 
 /**
  * Load a node by id, asserting it exists — and that its owning project is not
- * archived (the write-lock choke point, ADR 0015). Every node mutation loads
+ * archived (the write-lock choke point). Every node mutation loads
  * its target (and any reference node) through here, so the freeze can't be
  * bypassed per-verb.
  */
 export async function requireNode(w: StoreWriter, id: string): Promise<Node> {
   // An id of another kind (a project key, or a record beside the tree) is not
-  // a node, so a node verb refuses its kind (ADR 0042) rather than calling it
+  // a node, so a node verb refuses its kind rather than calling it
   // missing.
   refuseWrongKind(id, 'node');
   const node = await w.loadNode(id);
@@ -108,7 +108,7 @@ const startContainerHint: ContainerHint = (rendered, readyIds) =>
     : `containers aren't started directly — no ready tasks under it; see its shape with 'mimir tree ${rendered}'`;
 
 /**
- * Rank is task-only by design (ADR 0007): one flat rank per project over tasks,
+ * Rank is task-only by design: one flat rank per project over tasks,
  * so phases and initiatives carry none. Phase order comes from dependencies
  * (`depend PHASE-2 --on PHASE-1` holds PHASE-2's tasks out of `next`), not
  * from a container rank.
@@ -147,7 +147,7 @@ export async function stamp(w: StoreWriter, id: string): Promise<void> {
  * can't drift). The transition `at` is stamped here — the single choke point
  * every status-bearing verb funnels through — so the core, not a store-side
  * default, owns the time (MMR-173); every `Store` port implementor persists
- * the value verbatim (ADR 0016 Refinement, MMR-279).
+ * the value verbatim.
  */
 export async function logTransition(
   w: StoreWriter,

@@ -15,7 +15,7 @@ import { STATUS_META } from '../lib/status';
 import { Section } from './section';
 
 /*
- * The run strip (ADR 0019, MMR-816 refinement) in a delivery's record header,
+ * The run strip in a delivery's record header,
  * in the states its build notes name: running, paused, stopped, past its
  * budget, with no budget, landed, and with no members.
  */

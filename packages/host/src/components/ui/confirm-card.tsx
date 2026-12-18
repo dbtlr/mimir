@@ -77,7 +77,7 @@ function ActionOf({
 }
 
 /**
- * A yes-or-no ask (ADR 0019's MMR-734 refinement): a title, what the choice
+ * A yes-or-no ask: a title, what the choice
  * means, an optional answer line, and a confirm beside its way out. One shape
  * for a suggestion on a page and for a confirmation in a sheet, dialog, or
  * popover, so a new ask picks a surface rather than a new layout. A confirm of

@@ -1,4 +1,4 @@
-// Every human-facing timestamp renders in the reader's zone (ADR 0029), so the
+// Every human-facing timestamp renders in the reader's zone, so the
 // suite pins one: a date assertion means the same thing on any machine.
 //
 // The zone is process-wide, and it is set here, in the main process before any

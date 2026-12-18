@@ -9,7 +9,7 @@ import type {
 } from '@mimir/contract';
 
 /**
- * The backend-neutral domain model (ADR 0016 Phase 0) — the record shapes the
+ * The backend-neutral domain model — the record shapes the
  * core reads and derives over, owned by the core rather than the storage layer.
  * The SQL store projects its rows into these shapes; the model owns the
  * contract, not the store.
@@ -22,7 +22,7 @@ export type Project = {
   key: string;
   name: string;
   description: string | null;
-  /** The archived operator axis (ADR 0015): NULL = active, set = archived (doubles as "when"). */
+  /** The archived operator axis: NULL = active, set = archived (doubles as "when"). */
   archived_at: string | null;
   /** The operator's "keep at hand" mark (MMR-493): the console lists pinned projects first. */
   pinned: boolean;
@@ -47,11 +47,11 @@ export type Node = {
 
   // task-only (NULL for initiative/phase)
   lifecycle: Lifecycle | null;
-  /** The stored grooming judgment (ADR 0033) — task-only, set by `groom`, never inferred. */
+  /** The stored grooming judgment — task-only, set by `groom`, never inferred. */
   grooming: Grooming | null;
   hold: Hold | null;
   hold_reason: string | null;
-  /** Who can clear the block (ADR 0001, MMR-438) — set only while `hold` is `blocked`, else null. */
+  /** Who can clear the block — set only while `hold` is `blocked`, else null. */
   block_owner: BlockOwner | null;
   priority: Priority | null;
   size: Size | null;
@@ -63,8 +63,8 @@ export type Node = {
   delivery: string | null;
   upstream: string | null;
   /**
-   * The in-flight execution metadata — the **resume handles** (ADR 0026
-   * Decision 3, MMR-320): where the work is happening (`host`), under which agent
+   * The in-flight execution metadata — the **resume handles**: where the work is happening
+   * (`host`), under which agent
    * harness, in which main session, on which branch. Optional worker handles
    * identify an agent entrusted with the whole task. Free strings, never telemetry.
    * `start` stamps them, a plain `update` overwrites them (resume/takeover), and

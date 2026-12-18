@@ -14,7 +14,7 @@ export const AGENT_TOKEN_SETTING = 'MIMIR_AGENT_TOKEN_FILE';
 export const AGENT_DEFAULTS = {
   /** When the daily brief's schedule runs, in its time zone (MMR-871). */
   briefHour: '07:00',
-  /** The daily brief's writer (ADR 0048). */
+  /** The daily brief's writer. */
   briefModel: 'claude-fable-5-2',
   dailyTokens: 10_000_000,
   maxTurns: 50,
@@ -55,7 +55,7 @@ export type AgentBudget = {
 export type BriefSchedule = { at: string; minuteOfDay: number; timezone: string };
 
 /**
- * The agent runtime's settings (ADR 0041). Disabled without
+ * The agent runtime's settings. Disabled without
  * `MIMIR_AGENT_TOKEN_FILE`. Enabled, it carries every problem found at boot;
  * none of them refuses startup, and the runtime reads `misconfigured` until
  * each is fixed.

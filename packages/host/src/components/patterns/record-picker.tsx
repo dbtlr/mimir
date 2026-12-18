@@ -38,7 +38,7 @@ import type { FinalFocus } from './opener';
 import { CONTINUES_FOOT, SCROLLED_HEAD, useScrollCue } from './scroll-cue';
 
 /*
- * Record picker (ADR 0019, MMR-736): use it to pick a record found by search,
+ * Record picker: use it to pick a record found by search,
  * never a Choice. Three shapes share the one look (Listbox's rows):
  *
  * - `RecordPicker`, a form's field: a 44px control showing the chosen record's

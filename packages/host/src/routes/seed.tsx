@@ -50,8 +50,8 @@ import { seedRoute } from '../router';
 import { NotFoundPage } from './not-found';
 
 /**
- * `/p/$key/s$seq` — a seed's own page (ADR 0013, v0.23 refinement; MMR-451),
- * on the record patterns (ADR 0019, MMR-814 refinement): the record header
+ * `/p/$key/s$seq` — a seed's own page,
+ * on the record patterns: the record header
  * over Work, Details, and Timeline in the one page column; from 1024
  * (MMR-980) no trail, and Details' facts in the record margin beside Work and
  * Timeline rather than a tab. Work leads with

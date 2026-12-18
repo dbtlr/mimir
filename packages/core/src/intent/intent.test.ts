@@ -528,7 +528,7 @@ test('a value fault returns an empty set with warnings, not an error', async () 
   expect(res.warnings?.[0]?.expected).toEqual(['p0', 'p1', 'p2', 'p3']);
 });
 
-test('grooming filters list and next, and the node view carries it for tasks only (ADR 0033)', async () => {
+test('grooming filters list and next, and the node view carries it for tasks only', async () => {
   const born = await createTask(store, { groomed: true, parentId: phaseId, title: 'born groomed' });
   const plain = await createTask(store, { parentId: phaseId, title: 'plain' });
 

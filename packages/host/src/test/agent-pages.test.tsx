@@ -299,7 +299,7 @@ describe('Now on the work page', () => {
     ).resolves.toBeInTheDocument();
   });
 
-  // ADR 0019: focus never falls to the page body. Chromium proves the landing (e2e/now-stop-focus.test.ts).
+  // Focus never falls to the page body. Chromium proves the landing (e2e/now-stop-focus.test.ts).
   it('returns the confirm’s focus to the run’s card when the run ended under it', async () => {
     serveShell({ trees: { MMR: TREE } });
     serveNodes({ nodes: [PROJECT] });

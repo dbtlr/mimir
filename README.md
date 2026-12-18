@@ -6,6 +6,26 @@ When the chat ends, the next session can look up what you tried and why.
 
 [Documentation](docs/README.md) · [First project](docs/user/getting-started.md) · [Run a host](docs/guides/host.md)
 
+## Why agents love using Mimir
+
+Codex was working on a way to filter documents in Norn by typing
+`--type note`. It needed a change in Loom, the toolkit behind Norn’s
+command line. Codex [filed a request on Loom’s board](docs/user/grooming-new-work.md#handle-cross-project-blockers)
+and linked the Norn task that had to wait. The next day, Claude Code
+read the blocked task in Norn and the request in Loom.
+
+When Loom shipped the change, Codex ran `mimir triage --dry-run` in Norn.
+The answer came back with the revision to use and an example of the new
+API. Codex unblocked the task. By the time Claude Code opened it again,
+the work was under review.
+
+Nobody had to copy the answer from one project’s chat to the other.
+
+Corrections travel between sessions too. On a Loom cleanup task, Codex cited
+the wrong file in a checklist item. It [dropped the item](docs/user/planning-and-running-work.md#track-steps-within-a-task)
+and pointed to the corrected one. Two days later, Claude Code picked up
+the six-item list and could see exactly which five still needed work.
+
 ## How a handoff works
 
 Imagine you’re working on Aurora, the iOS app in the
@@ -137,4 +157,4 @@ bun run verify
 
 [Contributing](CONTRIBUTING.md) · [Development sandboxes](docs/guides/development-sandboxes.md) ·
 [User guide](docs/user/README.md) · [Operations](docs/guides/README.md) ·
-[Architecture decisions](docs/decisions/README.md) · [MIT license](LICENSE)
+[Mimir’s principles](docs/principles.md) · [MIT license](LICENSE)

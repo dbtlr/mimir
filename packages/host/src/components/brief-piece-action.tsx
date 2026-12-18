@@ -28,8 +28,7 @@ import { T3LaunchForm } from './t3-launch-form';
 import { ActionButton, HELD_OUTLINE } from './ui/action-button';
 
 /*
- * A daily brief piece's action (ADR 0048; ADR 0040 and ADR 0019, MMR-870
- * refinements). The button, labelled with the action statement, opens the
+ * A daily brief piece's action. The button, labelled with the action statement, opens the
  * action drawer: Launch in T3's Form sheet titled with the statement, the
  * action prompt shown whole in an editable field before the launch settings.
  * Start thread sends exactly the text in the field as a new T3 thread's first
@@ -359,7 +358,7 @@ export function PieceAction({
   }
   const state = pieceStartState(origin, catalog, online);
   // Offline, the button holds with its reason even over a cached catalog; an open
-  // drawer keeps its draft and refuses at Start (ADR 0013 §5).
+  // drawer keeps its draft and refuses at Start.
   const shown: PieceStartState =
     !online && state.kind === 'ready' ? { kind: 'missing', reason: OFFLINE_REASON } : state;
   const attemptKey = `${brief.id}#${index}`;

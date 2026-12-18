@@ -5,7 +5,7 @@ import { projectSegments } from './project-sidebar';
 import { nodeIdOf } from './record-url';
 
 /*
- * Desktop project navigation (ADR 0050, MMR-970 refinement): from 1024 the
+ * Desktop project navigation: from 1024 the
  * sidebar beside a project page lists the project's six views and an outline
  * of its initiatives and their phases. This module reads, from the route and
  * the project's tree, which view is selected and which outline row is the page

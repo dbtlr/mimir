@@ -70,7 +70,7 @@ export type TaskFilters = {
   filters?: NonNullable<EngineInput<'list'>['filters']>;
   /** Verdicts the rows must hold: going cold's `stale` (MMR-724). */
   verdicts?: NonNullable<EngineInput<'list'>['verdicts']>;
-  /** The browser's zone, sent with a date filter so its bare dates are the browser's days (ADR 0029). */
+  /** The browser's zone, sent with a date filter so its bare dates are the browser's days. */
   timeZone?: string;
 };
 

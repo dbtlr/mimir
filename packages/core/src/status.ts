@@ -6,7 +6,7 @@ import type { Distribution, Hold, Lifecycle, StatusWord, TaskStatusWord } from '
 export type { Distribution };
 
 /**
- * The Status word machinery (ADR 0008): every node reduces to one canonical word
+ * The Status word machinery: every node reduces to one canonical word
  * from a closed vocabulary, so rollup recurses (a phase tallies task words, an
  * initiative tallies phase words). Two pure functions:
  *
@@ -31,7 +31,7 @@ export type TaskStatusInput = {
  * positions, so their relative order is moot; both sit below the holds, so a held review or staged task
  * reads as the hold word (the same started-but-held judgment, below).
  *
- * The one judgment call (ADR 0008): a started-but-held task reads as the *hold*
+ * The one judgment call: a started-but-held task reads as the *hold*
  * word, not `in_progress` — "set aside" is the salient glance-fact; the
  * in_progress position survives in the stored axis underneath.
  */
@@ -83,7 +83,7 @@ export function distributionTotal(dist: Distribution): number {
 }
 
 /**
- * Reduce a child distribution to the parent's Status word (ADR 0008). A
+ * Reduce a child distribution to the parent's Status word. A
  * precedence cascade — first non-empty bucket wins:
  *
  *   no children → new (never vacuously done)

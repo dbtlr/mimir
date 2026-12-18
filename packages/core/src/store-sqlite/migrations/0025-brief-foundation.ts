@@ -2,8 +2,8 @@
  * Migration `0025_brief_foundation` (MMR-862) — the daily brief's store
  * changes.
  *
- * 1. `runs` takes another kind and may belong to no task (ADR 0041, MMR-862
- *    refinement). `kind` admits `brief` beside `groom`; `task` drops its NOT
+ * 1. `runs` takes another kind and may belong to no task. `kind` admits `brief` beside
+ * `groom`; `task` drops its NOT
  *    NULL, so a brief run names only its project; and a `groom` run still
  *    requires a task. SQLite cannot alter a `CHECK` or drop `NOT NULL`, so the
  *    table is rebuilt the way `0004_seed_parked` rebuilds `seed`: a `_next`

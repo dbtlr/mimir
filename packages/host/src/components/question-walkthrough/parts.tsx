@@ -16,8 +16,8 @@ import type { GroomingCall, Outcome, QuestionChoice } from './model';
 import { stepHeading } from './split';
 
 /*
- * The pieces the question walkthrough's screens share (ADR 0019, MMR-958
- * refinement): a question with its meta line, About this task, its context,
+ * The pieces the question walkthrough's screens share: a question with its meta line, About
+ * this task, its context,
  * and its two choices; the grooming call; the box that says what Send does;
  * and the outcome word. The layer, headings, bars, and commits are the
  * Walkthrough pattern's.

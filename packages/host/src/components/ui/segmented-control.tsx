@@ -13,7 +13,7 @@ import { cn } from '../../lib/cn';
  * The active segment is an accent wash + inset ring; the rest are dim ink that
  * warms on hover. The class helpers are exported so routed variants (e.g. a
  * Link-based lens toggle) can wear the same skin without a fixed element type.
- * Built on UI SDK's Segmented Control (ADR 0046), which owns the radio-group
+ * Built on UI SDK's Segmented Control, which owns the radio-group
  * behavior: one tab stop, arrows move and announce the selection. Two gaps in
  * the SDK are closed here: Enter on a segment must not submit the surrounding
  * form (the SDK's hidden radios would), and Home/End jump to the first/last.

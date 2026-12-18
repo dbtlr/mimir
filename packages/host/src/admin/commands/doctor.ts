@@ -1,6 +1,6 @@
 /**
  * `doctor`: the record-health facet the console's Record-health panel reads,
- * from the host's own store. Like `mimir doctor` it is non-gating (ADR 0017):
+ * from the host's own store. Like `mimir doctor` it is non-gating:
  * a finished scan exits 0 whatever it found.
  */
 import { Command } from '@loomcli/core';

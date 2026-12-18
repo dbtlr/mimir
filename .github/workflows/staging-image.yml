@@ -1,7 +1,6 @@
 name: Staging image
 
-# Build the host image for one main commit on request (MMR-905; ADR 0035's
-# staging addendum). A staging deployment dispatches this with a full SHA when
+# Build the host image for one main commit on request. A staging deployment dispatches this with a full SHA when
 # no published image carries that revision, which happens for any merge the
 # prerelease tagger skips. It publishes ghcr.io/dbtlr/mimir-host:sha-<sha> for
 # linux/amd64 and nothing else: no channel or version tag, no GitHub Release,

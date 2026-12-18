@@ -18,7 +18,7 @@ import { configDeclaresStore, planHostUrl, setHostUrl, writeHostUrlPlan } from '
 import { MimirError } from './errors';
 
 /**
- * Pairing records the host it paired with in `config.toml` (ADR 0038). The
+ * Pairing records the host it paired with in `config.toml`. The
  * edit is in place: comments, other keys, and other sections survive byte for
  * byte, and the candidate is re-parsed before anything is written.
  */

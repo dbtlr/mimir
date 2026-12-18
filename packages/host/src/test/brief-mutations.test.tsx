@@ -14,8 +14,7 @@ vi.mock('../components/patterns/notice', () => ({ toast }));
 vi.mock('../api/fns/shell');
 
 /*
- * The brief's read mark (ADR 0048) and ADR 0013 §5: no offline write queue,
- * ever. Offline, the mark is skipped, not held for reconnect.
+ * Skip the read mark offline. A reconnect must never replay it.
  */
 
 beforeEach(() => {
@@ -101,7 +100,7 @@ describe('the read mark', () => {
 });
 
 describe('the brief switch', () => {
-  // ADR 0013 §5: a flip made as the browser drops is refused before it is
+  // A flip made as the browser drops is refused before it is
   // sent, never paused to apply on reconnect without another click.
   it('refuses a flip made offline, and nothing sends on reconnect', async () => {
     const client = new QueryClient();

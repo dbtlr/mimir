@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { listSuccessor } from '../components/patterns/feed/card-list-model';
 
 /*
- * Where focus goes when a card of the grouped card list leaves (ADR 0019,
- * MMR-723 refinement: The list's state), over the cards' one order across
+ * Where focus goes when a card of the grouped card list leaves, over the cards' one order across
  * sections. The component tests prove the list moves focus by it.
  */
 

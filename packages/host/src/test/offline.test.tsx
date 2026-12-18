@@ -51,7 +51,7 @@ describe('shouldPersistQuery', () => {
     }
   });
 
-  it("T3 Code's answers are never persisted (ADR 0040)", () => {
+  it("T3 Code's answers are never persisted", () => {
     for (const key of [
       ['t3', 'status'],
       ['t3', 'catalog', 'MMR'],

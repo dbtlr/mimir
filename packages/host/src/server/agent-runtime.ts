@@ -21,7 +21,7 @@ export type HostAgentRunnerInput = {
 };
 
 /**
- * The agent runner of one host process (ADR 0041): the serving host builds
+ * The agent runner of one host process: the serving host builds
  * one at boot, and `mimir-host brief run` builds its own. Each has its own
  * runner id, so the rows it admits are its own, and the runs table's one
  * running slot holds across both.

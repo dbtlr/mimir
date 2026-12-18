@@ -1,5 +1,5 @@
 /**
- * `mimir pair` (ADR 0038, MMR-579). Each case runs the real composition
+ * `mimir pair`. Each case runs the real composition
  * against an in-process host: `/health` and the pairing routes over a real
  * token store, with the clock and the poll sleep injected so a wait costs no
  * time. The store edge refuses, so every case also proves pair never builds

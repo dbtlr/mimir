@@ -75,7 +75,7 @@ function screenOf(state: {
 }
 
 /**
- * The question walkthrough (ADR 0019, MMR-958 refinement): a layer over the
+ * The question walkthrough: a layer over the
  * whole console that answers one task's question, one listed question per
  * screen, then makes the grooming call and records both with one `groom`
  * write. It owns the place, the choices, the call, and the drafts; `groom`

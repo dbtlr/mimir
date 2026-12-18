@@ -28,7 +28,7 @@ import { NO_USAGE, PER_TURN_OUTPUT_ALLOWANCE, SPAWN_ALLOWANCE } from './agent-us
 import type { CloneSyncOptions, CloneSyncResult } from './clones';
 
 /*
- * One run's lifecycle (ADR 0041), from admission to settlement, against a
+ * One run's lifecycle, from admission to settlement, against a
  * real runs table, the real gate and grant, and a scripted SDK stream in
  * place of Claude Code.
  */

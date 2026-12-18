@@ -107,7 +107,7 @@ export class LocalEngine extends UniformEngineBase implements Engine {
     return createScratchpadService(this.store.scratchpads, this.store.artifacts, this.store);
   }
 
-  /** An archived or unknown project reads as absent (ADR 0015), as overview refuses it. */
+  /** An archived or unknown project reads as absent, as overview refuses it. */
   private async isActiveProject(key: string) {
     const found = (await this.store.loadProjects()).find((candidate) => candidate.key === key);
     return found !== undefined && found.archived_at === null;

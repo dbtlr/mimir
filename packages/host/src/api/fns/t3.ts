@@ -23,7 +23,7 @@ export type {
 } from '../../server/t3-states';
 
 /*
- * The T3 Code integration's server functions (ADR 0040). They act on the
+ * The T3 Code integration's server functions. They act on the
  * host's T3 adapter, not the Engine; each body is a method of server/t3.ts.
  * Each answers a tagged state rather than throwing for a T3 failure. They call
  * a fixed list of T3 operations with arguments the server builds; nothing the

@@ -36,7 +36,7 @@ export function NotFoundPage({
 }
 
 /**
- * A project address the server answered 404 for: archived or gone (ADR 0015).
+ * A project address the server answered 404 for: archived or gone.
  * Not "offline" — the server answered — so it gets a notice and a way home
  * instead of a sticky false Offline banner.
  */

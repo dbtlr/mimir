@@ -49,8 +49,8 @@ export const projectsQuery = queryOptions({
 const ARCHIVED_LIST_FACETS: FacetName[] = [...PROJECT_LIST_FACETS, 'leafCounts', 'artifactCount'];
 
 /**
- * The archived projects (MMR-125): frozen projects behind the archived door
- * (ADR 0015), which the switcher folds away and an archived project's page
+ * The archived projects (MMR-125): frozen projects behind the archived door, which the
+ * switcher folds away and an archived project's page
  * reads to offer Unarchive. Keyed under `['projects']` so every write's
  * invalidation refreshes them.
  */

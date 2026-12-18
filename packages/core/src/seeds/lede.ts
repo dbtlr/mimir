@@ -8,7 +8,7 @@ import { gfm } from 'micromark-extension-gfm';
  * `## Seed Description` prose. Nothing is stored: the list path batch-reads the
  * body section for live seeds and derives the lede here, single-sourced so every
  * transport (CLI queue, triage report, HTTP list wire → console preview) shows
- * the same preview (the derive-don't-store spine, ADR 0021). Seed bodies are
+ * the same preview (the derive-don't-store spine). Seed bodies are
  * markdown, so the lede is the body projected to plain prose (MMR-457) — never
  * raw markup — before it is flattened and cut.
  */
@@ -49,8 +49,8 @@ export function deriveLede(description: string | null): string | null {
   if (flattened.length <= SEED_LEDE_BUDGET) {
     return flattened;
   }
-  // A cut lede ends at its last whole sentence within the budget (MMR-935; ADR
-  // 0019's MMR-935 refinement), with no ellipsis: it ends at the sentence's end.
+  // A cut lede ends at its last whole sentence within the budget, with no ellipsis: it ends
+  // at the sentence's end.
   const sentenceEnd = lastSentenceEnd(flattened, SEED_LEDE_BUDGET);
   if (sentenceEnd >= SEED_LEDE_SENTENCE_FLOOR) {
     return flattened.slice(0, sentenceEnd);

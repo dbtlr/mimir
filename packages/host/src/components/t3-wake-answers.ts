@@ -38,7 +38,7 @@ function invalidMessage(field: T3WakeField): string {
 const NOT_TOLD = 'Saved. The T3 thread was not told';
 
 /**
- * Say what a wake answered (ADR 0040, the wake). A sent or skipped wake says
+ * Say what a wake answered. A sent or skipped wake says
  * nothing. The others say the write was saved and the thread was not told, and
  * why; only `unreachable` and `failed` offer Retry, with the state's `retry`.
  */

@@ -6,7 +6,7 @@ import { csv } from './comma-list';
 import { laneOf, seedMatchesQuery } from './seed-lanes';
 
 /*
- * The Seeds list's views and filters (ADR 0013, MMR-725 refinement): what a
+ * The Seeds list's views and filters: what a
  * `/p/KEY/seeds` URL asks for, the seeds it shows, and its count line. The
  * list reads a project's every seed once and filters here, so the page, the
  * Filter sheet's count, and Home's door agree on one spelling.

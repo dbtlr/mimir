@@ -323,7 +323,7 @@ test('createNode enforces the open_ended container-only rule (MMR-204)', async (
   expect(phase.open_ended).toBe(true);
 });
 
-test('a task is born not_groomed, and a container carries no grooming state (ADR 0033)', async () => {
+test('a task is born not_groomed, and a container carries no grooming state', async () => {
   const { initRef, phaseRef } = await scaffold(store);
   const task = await createNode(store, { parent: phaseRef, title: 'x', type: 'task' });
   expect(task.grooming).toBe('not_groomed');

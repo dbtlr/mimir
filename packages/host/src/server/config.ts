@@ -51,7 +51,7 @@ export async function readHostConfig(env: NodeJS.ProcessEnv = process.env) {
   ) {
     throw new Error('MIMIR_PORT must be an integer from 1 to 65535');
   }
-  // The host's working directory for every backend (ADR 0041): the SQLite store's
+  // The host's working directory for every backend: the SQLite store's
   // directory, and where the host keeps project clones. Nothing writes here at boot on Postgres.
   const dataDirectory = env.MIMIR_DATA_DIR ?? resolve('.dev/host');
   if (dataDirectory.trim() === '' || dataDirectory.includes('\0')) {
@@ -73,12 +73,12 @@ export async function readHostConfig(env: NodeJS.ProcessEnv = process.env) {
     }
     serve.url = origin;
   }
-  // The optional T3 integration (ADR 0040) degrades instead of refusing startup.
+  // The optional T3 integration degrades instead of refusing startup.
   const t3 = await readT3Settings(env, serve);
-  // The Web Push channel (ADR 0045) is an outbound integration that degrades the same way.
+  // The Web Push channel is an outbound integration that degrades the same way.
   const push = await readPushSettings(env, serve);
   const gitCredentials = await readGitCredentials(env);
-  // The optional agent runtime (ADR 0041) degrades the same way.
+  // The optional agent runtime degrades the same way.
   const agent = await readAgentSettings(env, serve, dataDirectory);
   return { agent, dataDirectory, gitCredentials, port, push, serve, store, t3 };
 }

@@ -102,8 +102,7 @@ export type AuthoringPromote = {
   kind: SeedKind;
   /**
    * Told as the promotion is sent; what it returns is told whether it
-   * landed, so the desktop Seeds inspector can keep or move its selection
-   * (ADR 0050, MMR-976 and MMR-978 refinements).
+   * landed, so the desktop Seeds inspector can keep or move its selection.
    */
   sent?: (seedId: string) => (succeeded: boolean) => void;
 };
@@ -133,9 +132,8 @@ export type AuthoringSheetProps = {
  * The authoring sheet (Meridian 19a, MMR-227) — one create surface for
  * task / phase / initiative behind a type selector, with Parent (and Project only with no project scope)
  * Record pickers, always-visible markdown description, and Depends on as a
- * Record picker of several tasks, in the Form sheet (ADR 0019, MMR-736;
- * MMR-819; MMR-846). Every field holds while a commit runs. Nodes are born
- * `new`; no status control exists here (ADR 0019 §5). "Create & open", the
+ * Record picker of several tasks, in the Form sheet. Every field holds while a commit runs. Nodes are born
+ * `new`; no status control exists here. "Create & open", the
  * sheet's second commit, lands on the new node's page.
  * Deps apply post-create (`/depend`) — accepted non-atomicity: on a depend
  * failure the node survives, the error toasts, and the sheet holds a
@@ -737,7 +735,7 @@ function AuthoringForm({
 /**
  * Depends on's error after the dependency write failed: a refusal gives the
  * host's reason; offline says so while it lasts and drops it once Retry deps
- * can run (ADR 0013 §5, MMR-845); a lost answer says the dependencies may have
+ * can run; a lost answer says the dependencies may have
  * been added, which the retry checks before sending any.
  */
 function depFailureText(failure: DepFailure, online: boolean): string {

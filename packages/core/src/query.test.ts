@@ -81,7 +81,7 @@ describe('compileFilters (value faults → warnings)', () => {
     expect(run(row({ priority: 'p1' }))).toBe(false);
   });
 
-  // A date fault is NOT a value warning (ADR 0029): an unreadable bound is a
+  // A date fault is NOT a value warning: an unreadable bound is a
   // question that cannot be answered, not a selection that matches nothing —
   // see the refusal cases under filter evaluation.
   test('an unparseable date is refused, not warned', async () => {

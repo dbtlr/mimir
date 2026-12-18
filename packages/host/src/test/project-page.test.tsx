@@ -412,8 +412,8 @@ describe('a project change closes what its header opened (MMR-726)', () => {
 });
 
 /*
- * From 1024 the sidebar holds the project's views (ADR 0050, MMR-970
- * refinement), so a view opens under a heading that names it, with New task
+ * From 1024 the sidebar holds the project's views, so a view opens under a heading that
+ * names it, with New task
  * and More, in place of the project's header and tab strip.
  */
 describe('desktop project views (MMR-970)', () => {

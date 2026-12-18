@@ -1,7 +1,7 @@
 import type { NodeType } from './enums';
 
 /**
- * The data-plane field facts (ADR 0025) — the pure-fact half of the field spec,
+ * The data-plane field facts — the pure-fact half of the field spec,
  * lifted here so every consumer (the binary transports today, the UI tomorrow)
  * reads one declaration. This module is data only: field keys, the **kind**
  * *name* each field declares, node applicability, `update` participation, and
@@ -12,7 +12,7 @@ import type { NodeType } from './enums';
  * The identity/topology plane — id, type, parent, rank, tags, the timestamps,
  * transition history, body sections, and the always-present `title` — is NOT a
  * fact here: those are what make a node a node in the graph, they have their own
- * verbs, and their handling is inherent structural work (ADR 0025 Decision 1).
+ * verbs, and their handling is inherent structural work.
  */
 
 /** The data-plane field keys — the external snake_case names, which double as the
@@ -38,7 +38,7 @@ export type DataFieldKey =
   | 'worker_session';
 
 /**
- * The in-flight execution-metadata field keys (ADR 0026 Decision 3) — the
+ * The in-flight execution-metadata field keys — the
  * **resume handles** a task carries while it is being worked: what is happening,
  * what did happen, how do I continue. Free strings, never telemetry: anything
  * recoverable *from* the session (model, durations, token counts) stays out.
@@ -70,7 +70,7 @@ export type HandleFieldKey = (typeof HANDLE_FIELD_KEYS)[number];
  */
 export type ExecutionHandles = Partial<Record<HandleFieldKey, string>>;
 
-/** A field **kind** *name* — the pure-fact half of a kind (ADR 0025 Decision 2).
+/** A field **kind** *name* — the pure-fact half of a kind.
  * The name selects the wire parser, wire schema fragment, and query
  * semantics, all of which live as code bindings in the core kind registry. */
 export type FieldKindName =
@@ -111,7 +111,7 @@ const ALL_TYPES = ['task', 'phase', 'initiative'] as const;
  * transfer import's checks, the update gates, the query registry, and the three
  * transport surfaces all derive from this one table. `as const` keeps each
  * entry's `update` literal so the core can extract the precise `UpdateFieldKey`
- * union it compile-checks its `UpdateFields` vocabulary against (ADR 0025).
+ * union it compile-checks its `UpdateFields` vocabulary against.
  */
 export const FIELD_FACTS = {
   block_owner: { appliesTo: TASK, key: 'block_owner', kind: 'enum:block_owner' },

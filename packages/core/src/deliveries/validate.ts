@@ -5,8 +5,8 @@ import { isMember } from '@mimir/helpers';
 import { isCanonicalInstant } from '../time';
 
 /**
- * The rules the findings verbs and the run journal keep (ADR 0042 and ADR
- * 0027, MMR-691), checked on stored or imported rows. Import and doctor share
+ * The rules the findings verbs and the run journal keep, checked on stored or imported
+ * rows. Import and doctor share
  * them, so a row one refuses the other reports.
  */
 

@@ -81,7 +81,7 @@ export async function insertScratchpads(
 }
 
 /**
- * Refuse a second live pad on a delivery (ADR 0027, MMR-691), naming the pad
+ * Refuse a second live pad on a delivery, naming the pad
  * that holds it. Runs inside the write that would break it.
  */
 async function assertDeliveryFree(tx: Executor, pad: Scratchpad): Promise<void> {

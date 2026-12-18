@@ -25,7 +25,7 @@ vi.mock('../api/fns/browse');
 vi.mock('../api/fns/views');
 
 /*
- * Desktop Work shows each task once (ADR 0050, MMR-977 refinement). The case
+ * Desktop Work shows each task once. The case
  * that repeated one: an agent grooming a task that asks a question. Needs you
  * holds its card, and the run rides on it, with its facts and Stop beside
  * Answer…; Now leaves the run out. Once answered, the run is Now's again, and

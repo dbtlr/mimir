@@ -4,7 +4,7 @@ import { cn } from '../../lib/cn';
 import { ActionButton } from '../ui/action-button';
 
 /*
- * Notice, the banner half (ADR 0019, MMR-736): use it for a standing state the
+ * Notice, the banner half: use it for a standing state the
  * operator should see until it ends, such as "Offline" or "Update ready". It
  * renders in place, so the page decides where it sits, and says its text to a
  * screen reader as a polite status. An outcome that has passed is a toast.

@@ -1,5 +1,5 @@
 /*
- * The Web Push channel's tagged states (ADR 0045, the MMR-709 refinement),
+ * The Web Push channel's tagged states,
  * shared by the console server and the console's device control: types, and
  * the plain constant lists they are built from. The console's server-function
  * module and the browser both read this file, so it imports nothing.
@@ -61,9 +61,7 @@ export type PushSendTestResult =
   | { state: 'key_unusable' };
 
 /**
- * The kinds a push has, in the order ADR 0045 lists them: the four needs-you
- * event kinds of its event table, then `briefs`, the one push a morning brief
- * pass sends (the MMR-872 refinement). A device may mute any of them.
+ * The four needs-you event kinds followed by the morning brief push. A device may mute any of them.
  */
 export const PUSH_EVENT_KINDS = [
   'delivery_stopped',

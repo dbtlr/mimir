@@ -33,7 +33,7 @@ export type EngineSearchHit = z.output<typeof engineViews.searchSet>['items'][nu
 const facets = z.array(z.enum(FACET_NAMES)).optional();
 const listFacets = z.array(z.enum(LIST_FACET_NAMES)).optional();
 const count = z.number().int().nonnegative().optional();
-/** A bare project key (ADR 0006), the grammar every rendered id starts with. */
+/** A bare project key, the grammar every rendered id starts with. */
 export const PROJECT_KEY_PATTERN = /^[A-Z]{2,4}$/;
 /** Board reads name one project; only `projects` spans boards, and no key means "all". */
 const project = z.string().regex(PROJECT_KEY_PATTERN, 'project must be a project key, such as MMR');

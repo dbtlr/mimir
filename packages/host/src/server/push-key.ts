@@ -6,7 +6,7 @@ import { generateVapidKeys, readVapidKeys } from './push-protocol';
 import type { VapidKeys } from './push-protocol';
 
 /*
- * The Web Push channel's VAPID key (ADR 0045, the MMR-709 refinement): one
+ * The Web Push channel's VAPID key: one
  * pair, sealed as the host secret `push.vapid`. Every use reads and opens the
  * row again; nothing is cached between uses, so a host always signs with the
  * key the store holds.

@@ -39,8 +39,7 @@ function goneLabel(target: StepTarget): string {
 }
 
 /**
- * A question step of a walkthrough with two or more questions (ADR 0019,
- * MMR-958 refinement: A question step): the question, then the reply bar,
+ * A question step of a walkthrough with two or more questions: the question, then the reply bar,
  * whose button writes nothing and moves on once the choice is complete.
  */
 export function QuestionStep({
@@ -124,8 +123,7 @@ export function CommitLine({
 }
 
 /**
- * A task whose question is one step (ADR 0019, MMR-958 refinement: One
- * question): the question step's parts, then the grooming call, on one
+ * A task whose question is one step: the question step's parts, then the grooming call, on one
  * screen whose commit makes the write.
  */
 export function OneQuestion({

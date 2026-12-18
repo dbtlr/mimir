@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { PUSH_EVENT_KINDS } from './push-states';
 
 /*
- * The Web Push server functions' inputs (ADR 0045, the MMR-709 refinement).
+ * The Web Push server functions' inputs.
  * The structure is checked here; what the channel judges (the origin, the
  * key, the endpoint's allowlist, the browser keys, and the label's form) is
  * left well-formed so it answers a refusal rather than a thrown error.
@@ -22,8 +22,7 @@ const LABEL_MAX = 1000;
 
 /*
  * Subscribe's muted kinds are names the channel filters to the kinds it knows,
- * so a console build that knows another kind never fails a heal (ADR 0045,
- * the MMR-712 refinement). Only their size is bounded here.
+ * so a console build that knows another kind never fails a heal. Only their size is bounded here.
  */
 const MUTED_MAX = 16;
 const KIND_NAME_MAX = 64;
@@ -33,7 +32,7 @@ const subscribeSchema = z.strictObject({
   auth: z.string().max(KEY_MAX),
   endpoint: z.string().max(ENDPOINT_MAX),
   label: z.string().max(LABEL_MAX),
-  /** The kinds to mute; absent keeps a known row's own (ADR 0045, MMR-712 refinement). */
+  /** The kinds to mute; absent keeps a known row's own. */
   muted: mutedSchema.optional(),
   p256dh: z.string().max(KEY_MAX),
   /** The `applicationServerKey` the browser subscribed with, base64url. */

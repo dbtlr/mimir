@@ -3,7 +3,7 @@ import { BODY_LIMIT, plainText } from './notification-events';
 import type { NotificationEvent } from './notification-events';
 
 /*
- * The Web Push payload (ADR 0045, the MMR-709 refinement): a Declarative Web
+ * The Web Push payload: a Declarative Web
  * Push message, which iOS shows and opens without the service worker, and
  * which the service worker's `push` handler parses for other browsers.
  */
@@ -52,8 +52,7 @@ export function eventPayload(event: NotificationEvent, consoleUrl: string): Push
 const PROJECT_LIST = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
 
 /**
- * The payload of a morning pass's briefs push (ADR 0045, the MMR-872
- * refinement): how many projects have a new brief, their keys, and the inbox.
+ * The payload of a morning pass's briefs push: how many projects have a new brief, their keys, and the inbox.
  * A new brief is not a needs-you entry, so it sets no badge.
  */
 export function briefsPayload(projects: readonly string[], consoleUrl: string): PushPayload {

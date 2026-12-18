@@ -8,7 +8,7 @@ import { FEED_FOCUS_RING } from './feed/link';
 import { ShowMoreButton } from './feed/show-more';
 
 /*
- * The margin citation list (ADR 0019, MMR-868 refinement): the records a piece
+ * The margin citation list: the records a piece
  * of prose rests on, each by its ID and its title. From 768 up it is a 240
  * margin beside the prose, behind a hairline; on a phone it follows the prose
  * as rows. An ID opens its record in the preview drawer, so the list sits

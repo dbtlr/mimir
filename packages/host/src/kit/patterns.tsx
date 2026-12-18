@@ -46,7 +46,7 @@ import { Sample, Section } from './section';
 /** The offline example's last sync, so the console's own banner reads "3m ago". */
 const THREE_MINUTES_AGO = Date.now() - 3 * 60_000;
 
-/** The input patterns built on the overlay primitives (ADR 0019, MMR-736). */
+/** The input patterns built on the overlay primitives. */
 export function PatternsKit() {
   return (
     <Section title="Patterns">

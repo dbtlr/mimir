@@ -40,7 +40,7 @@ const wantsContent = (cols: readonly string[]): boolean =>
 
 /**
  * The `--since` cursor, checked before the store opens: only a delivery id
- * takes one, and the value must be a zoned instant (ADR 0042, MMR-692).
+ * takes one, and the value must be a zoned instant.
  */
 function sinceOf(ports: Ports, id: string, since: string | undefined): Date | undefined {
   if (since === undefined) {

@@ -4,7 +4,7 @@ import { Badge } from './ui/badge';
 import { ChipClockIcon } from './ui/icons';
 
 /**
- * Priority ink (ADR 0019 §1, MMR-626): priority is ordinal, so it steps down
+ * Priority ink: priority is ordinal, so it steps down
  * the ink ramp instead of borrowing a status hue. p0 alone adds weight and the
  * bright hairline. p3 shares p2's ink because the ramp's faint step falls
  * below AA contrast on the chip ground; their labels tell them apart.
@@ -16,7 +16,7 @@ const PRIORITY_INK: Record<Priority, string> = {
   p3: 'text-ink-dim',
 };
 
-/** Priority signal chip — p0 brightest; a signal, never a sort (ADR 0007). */
+/** Priority signal chip — p0 brightest; a signal, never a sort. */
 export function PriorityBadge({ priority }: { priority: Priority }) {
   return (
     <Badge variant="mono" className={PRIORITY_INK[priority]}>
@@ -53,8 +53,8 @@ export function OpenEndedBadge() {
 
 /**
  * The stale verdict marker — an open task nobody has touched in a while. Going
- * cold is a modifier in a drawn clock plus demoted ink, never a status hue
- * (ADR 0019 §3, MMR-620, MMR-919): it rides ready, queued, and blocked rows
+ * cold is a modifier in a drawn clock plus demoted ink, never a status hue: it rides ready,
+ * queued, and blocked rows
  * too, where an in_progress hue would misread.
  */
 export function StaleBadge() {

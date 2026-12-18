@@ -12,8 +12,7 @@ import { briefRoute } from '../router';
 import { NotFoundPage } from './not-found';
 
 /*
- * `/p/$key/b$seq` — a daily brief's own page (ADR 0048; ADR 0013, MMR-868
- * refinement): the brief its id names, read as the project's Brief tab reads
+ * `/p/$key/b$seq` — a daily brief's own page: the brief its id names, read as the project's Brief tab reads
  * the latest, under the project's frame with Brief selected. Showing its
  * pieces marks that brief read, by its own id, so a link to one brief marks
  * the brief it shows. A suffix off the grammar, or an unknown id, is not found.

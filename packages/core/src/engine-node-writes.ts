@@ -254,7 +254,7 @@ function handleArgs(args: UniformArgs, declared: readonly DataFieldKey[]): Handl
 }
 
 /**
- * One uniform verb (ADR 0025), driven by its registry entry: the fact names the
+ * One uniform verb, driven by its registry entry: the fact names the
  * arguments it takes and the binding runs the core mutation. A seed id on a
  * verb that accepts seeds moves the seed and echoes it.
  */
@@ -316,7 +316,7 @@ for (const verb of UNIFORM_VERBS) {
 
 /**
  * The fifteen uniform verbs as Engine methods, derived from the operation
- * registry (ADR 0025) rather than written out. `LocalEngine` extends it.
+ * registry rather than written out. `LocalEngine` extends it.
  */
 // The loop above installs exactly the UNIFORM_VERBS methods this type names.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion

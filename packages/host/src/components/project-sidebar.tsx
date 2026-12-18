@@ -17,15 +17,15 @@ import { HomeContainers } from './sidebar-projects';
 import { ROW_CURRENT, ROW_HOLDS } from './sidebar-selection';
 
 /*
- * The shell's sidebar (ADR 0013; the MMR-730, MMR-804, and MMR-869
- * refinements): Jump to (MMR-729), the Inbox row, the switcher, on a project's pages what needs you there, then
+ * The shell's sidebar: Jump to (MMR-729), the Inbox row, the switcher, on a project's pages
+ * what needs you there, then
  * one container list, a link to the parent, the current container, and its
  * child containers. Outside a project its context is All
  * projects (MMR-505), where the list is Home and the projects. On Settings'
  * pages and `/pair` it lists Settings' pages instead (MMR-733). From `lg` up
  * it sits beside the page; below that it folds into a drawer behind a top-bar
- * button. Beside a project page it is the project's navigation instead
- * (ADR 0050, MMR-970 refinement): Home, Needs you, and Inbox, the switcher,
+ * button. Beside a project page it is the project's navigation instead: Home, Needs you,
+ * and Inbox, the switcher,
  * the project's views and initiative outline, and Settings.
  */
 
@@ -139,8 +139,7 @@ function landmarkLabel(context: SidebarContext): string {
 }
 
 /**
- * A project's sidebar beside the page, from 1024 (ADR 0050, MMR-970
- * refinement): Jump to, then Home, Needs you, and Inbox, the switcher, the
+ * A project's sidebar beside the page, from 1024: Jump to, then Home, Needs you, and Inbox, the switcher, the
  * project's views and outline, and Settings last. The drawer keeps
  * `SidebarBody`'s container list.
  */

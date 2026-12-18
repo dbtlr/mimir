@@ -8,7 +8,7 @@ import { ChipCheckIcon } from './ui/icons';
 
 /**
  * Grooming describes the record, not where it stands, so no chip takes a
- * state mark or a hue (ADR 0019, MMR-940): Not groomed draws in `ink-dim`,
+ * state mark or a hue: Not groomed draws in `ink-dim`,
  * Groomed in `ink` with a drawn check, and Needs answers in `ink-bright` on a
  * `line-bright` edge, so the three part by ink in greyscale too.
  */

@@ -14,8 +14,7 @@ import { BellIcon, HomeIcon, InboxIcon } from './ui/icons';
 type DoorPath = '/' | '/needs-you' | typeof INBOX_PATH;
 
 /**
- * A door to one of the console's own pages (ADR 0013, MMR-869 refinement;
- * ADR 0050, MMR-970 refinement): a 16 glyph in `ink-dim`, the label in
+ * A door to one of the console's own pages: a 16 glyph in `ink-dim`, the label in
  * `text-label` 600 `ink-bright`, and a count at the right. 36 tall beside the
  * page and 44 in the drawer. On its own page it takes the selection treatment.
  * `name` is the whole accessible name, so the count's own text is decoration.
@@ -71,8 +70,8 @@ const DOOR_ICON = 'size-4 text-ink-dim';
 
 /**
  * Inbox follows Home and Needs you beside a desktop project page (MMR-970).
- * Elsewhere it follows Jump to. Its count of unread briefs stays neutral
- * (ADR 0048) and disappears at zero or while the read is pending.
+ * Elsewhere it follows Jump to. Its count of unread briefs stays neutral and disappears at
+ * zero or while the read is pending.
  */
 export function SidebarInbox({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
   const unread = useQuery(briefInboxQuery).data?.length ?? 0;

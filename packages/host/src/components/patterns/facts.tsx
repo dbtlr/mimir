@@ -3,8 +3,7 @@ import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 
 /*
- * Facts (ADR 0019, MMR-726 and MMR-728 refinements; DESIGN.md, Record
- * header): a record's label and value pairs, in two columns, 104 then the
+ * Facts (DESIGN.md, Record header): a record's label and value pairs, in two columns, 104 then the
  * rest, 16 apart and 14 between rows. A record page's Details sections and a
  * state banner on a task's Work hold them; the `margin` layout sets them in a
  * record's 240 margin (MMR-979).
@@ -14,8 +13,8 @@ import { cn } from '../../lib/cn';
 export type FactsLayout = 'column' | 'margin';
 
 /**
- * The label column: 104 in a page's column, 88 in a record's margin (ADR
- * 0019, MMR-979 refinement), so a value keeps about 136 of the margin's 240.
+ * The label column: 104 in a page's column, 88 in a record's margin, so a value keeps about
+ * 136 of the margin's 240.
  */
 const LABEL_COLUMN: Record<FactsLayout, string> = {
   column: 'grid-cols-[104px_minmax(0,1fr)]',

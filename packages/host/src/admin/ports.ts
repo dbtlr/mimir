@@ -1,7 +1,7 @@
 /**
  * What `mimir-host` commands act through: the host's credential store, its
  * record-health facet, its transfer document, and a brief run. Host administration stays
- * off the Engine (ADR 0038), so none of these is an Engine method; `app.ts`
+ * off the Engine, so none of these is an Engine method; `app.ts`
  * opens the host's store once and hands commands only these.
  */
 import type { StoreTransfer } from '@mimir/cli/src/machine';
@@ -23,6 +23,6 @@ export type AdminPorts = {
   transfer: StoreTransfer;
   /** The current instant, which ages are read from. */
   now: () => Date;
-  /** Start one project's brief run with this process's agent runner (ADR 0048). */
+  /** Start one project's brief run with this process's agent runner. */
   briefRun: (project: string) => Promise<AdminBriefRun>;
 };

@@ -12,10 +12,10 @@ import { cn } from '../../lib/cn';
 import { TEXT_FIELD_CLASS } from './input';
 
 /*
- * The Token Input primitive (ADR 0046): a text box whose finished words become
+ * The Token Input primitive: a text box whose finished words become
  * chips. A task's edit sheet takes its tags in it (`size="field"`): type a
  * word, then press comma or Enter or leave the box, and it becomes a removable
- * chip (ADR 0019, MMR-736 and MMR-731). Its value
+ * chip. Its value
  * is the list of tag strings. Tags are labels, so "Bug" and "bug" are one tag,
  * spelled as first entered.
  */
@@ -148,7 +148,7 @@ export const CHIP_REMOVE_CLASS =
   'inline-flex size-4 cursor-pointer items-center justify-center rounded-sm text-ink-dim hover:bg-line/50 hover:text-ink-bright data-[disabled]:cursor-not-allowed';
 
 /*
- * A form field's chip (`size="field"`, ADR 0019, MMR-731): a 32 pill in the
+ * A form field's chip (`size="field"`): a 32 pill in the
  * control's 14 / 20 ink-bright, its remove a 32 square that takes a 44 tap
  * area on a phone. A phone's rows are at least 44 apart, so the tap areas of
  * wrapped rows never overlap; the field is about 47 tall with one row of chips.

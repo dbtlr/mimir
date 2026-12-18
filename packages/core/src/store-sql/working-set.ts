@@ -7,7 +7,7 @@ import { storedProse } from './prose';
 import type { Executor, NodeRow, ProjectRow } from './schema';
 
 /**
- * The bulk read path (ADR 0016 Phase 0) — the projections every derivation view
+ * The bulk read path — the projections every derivation view
  * starts from, as SQL.
  *
  * The read is the rows: the relational schema forbids an orphan, a dangling
@@ -26,7 +26,7 @@ export function toNode(row: NodeRow, dialect: StoreDialect): Node {
     // Empty unless the hold is `blocked`. A blocked row with NULL here comes
     // from a process that started before migration 0003 ran (the schema gate
     // runs once per process), so the owner derives by the same rule the
-    // migration backfilled with (ADR 0001, MMR-438).
+    // migration backfilled with.
     block_owner: readBlockOwner(hold, row.block_owner, row.upstream),
     branch: row.branch,
     completed_at: row.completed_at,
@@ -112,7 +112,7 @@ export async function loadNodesForProjects(
 
 /**
  * A tag set as the seam's tag records. A tag application carries no timestamp
- * of its own (ADR 0005): the seam synthesizes one from the OWNING entity's
+ * of its own: the seam synthesizes one from the OWNING entity's
  * `created_at`, which is the fact the transfer document preserves.
  */
 function tagRecords(tags: readonly string[], createdAt: string): NodeTag[] {

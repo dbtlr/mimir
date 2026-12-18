@@ -217,8 +217,7 @@ brief switch included, does not count, and neither does the brief itself.
 ## Clone private repositories
 
 The image carries git, and the host can keep a clone of each project's
-repository in `MIMIR_DATA_DIR`
-([ADR 0041](../decisions/0041-agent-runtime-on-the-host.md#the-host-syncs-clones-the-agent-never-runs-git)).
+repository in `MIMIR_DATA_DIR`.
 Each clone has two directories:
 
 - `clones/<PROJECT_KEY>` holds the checked-out files that agent runs

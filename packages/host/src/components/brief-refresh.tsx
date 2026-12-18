@@ -10,7 +10,7 @@ import { RefreshIcon } from './ui/icons';
 import { StatusMark } from './ui/state-mark';
 
 /*
- * Refresh on a project's Brief tab (ADR 0048, MMR-871): it starts a brief run
+ * Refresh on a project's Brief tab: it starts a brief run
  * now, whatever the morning's change check would say. Beside the Daily brief
  * Switch in the tab's header, an outline on the page; under the header, one
  * line that says a brief is being written, why Refresh waits, or why a start

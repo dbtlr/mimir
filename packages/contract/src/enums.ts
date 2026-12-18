@@ -14,7 +14,7 @@ export const NODE_TYPE_VALUES = ['initiative', 'phase', 'task'] as const;
 export type NodeType = (typeof NODE_TYPE_VALUES)[number];
 
 /**
- * Lifecycle axis (ADR 0001) — pure progress, mutually exclusive, verb-driven.
+ * Lifecycle axis — pure progress, mutually exclusive, verb-driven.
  * `under_review` is an optional ship-readiness gate between `in_progress` and
  * `done` (MMR-84): the doer submits, and the review gate clears (→done)
  * or sends the work back (→in_progress). Optional — `in_progress → done` directly stays legal.
@@ -30,12 +30,12 @@ export const LIFECYCLE_VALUES = [
 ] as const;
 export type Lifecycle = (typeof LIFECYCLE_VALUES)[number];
 
-/** Hold overlay (ADR 0001) — why a task is set aside, orthogonal to lifecycle. */
+/** Hold overlay — why a task is set aside, orthogonal to lifecycle. */
 export const HOLD_VALUES = ['none', 'blocked', 'parked'] as const;
 export type Hold = (typeof HOLD_VALUES)[number];
 
 /**
- * Who can clear a `blocked` hold (ADR 0001, MMR-438): `you` (the operator must
+ * Who can clear a `blocked` hold: `you` (the operator must
  * answer or act) or `others` (someone outside the board must). Stored on the
  * task while the hold is `blocked` and empty otherwise — `parked` has no owner,
  * and another task is never one (a dependency stays the derived `awaiting`).
@@ -44,14 +44,14 @@ export const BLOCK_OWNER_VALUES = ['you', 'others'] as const;
 export type BlockOwner = (typeof BLOCK_OWNER_VALUES)[number];
 
 /**
- * Grooming state (ADR 0033) — a stored, task-only judgment of whether a task is
+ * Grooming state — a stored, task-only judgment of whether a task is
  * understood well enough to run. Set only by the `groom` verb (or `create
  * --groomed`), never inferred and never a gate on `start`.
  */
 export const GROOMING_VALUES = ['not_groomed', 'needs_answers', 'groomed'] as const;
 export type Grooming = (typeof GROOMING_VALUES)[number];
 
-/** Priority signal (ADR 0007) — filters/advises, never the sort. Null = untriaged. */
+/** Priority signal — filters/advises, never the sort. Null = untriaged. */
 export const PRIORITY_VALUES = ['p0', 'p1', 'p2', 'p3'] as const;
 export type Priority = (typeof PRIORITY_VALUES)[number];
 
@@ -60,7 +60,7 @@ export const SIZE_VALUES = ['small', 'medium', 'large'] as const;
 export type Size = (typeof SIZE_VALUES)[number];
 
 /**
- * The closed **Status word** vocabulary (ADR 0008) — one canonical label per
+ * The closed **Status word** vocabulary — one canonical label per
  * node, the unit both the per-task projection and the rollup distribution use.
  *
  * `new` is non-leaf-only (an empty container); a task never projects to it.
@@ -104,7 +104,7 @@ export type TagEntityType = (typeof TAG_ENTITY_TYPE_VALUES)[number];
  * Seed kind (MMR-244) — the grooming-queue record's intrinsic classification, a
  * REQUIRED closed field, not a tag. The feature interprets it (capture pills,
  * promote home-suggestion, queue chips), so it is intrinsic, not a cross-cutting
- * grouping — ADR 0005 does not apply. Closed enum gives the validator real coverage.
+ * grouping. A closed enum lets the validator check each input.
  */
 export const SEED_KIND_VALUES = ['idea', 'bug', 'feature'] as const;
 export type SeedKind = (typeof SEED_KIND_VALUES)[number];
@@ -147,7 +147,7 @@ export type SeedStatusSelector = (typeof SEED_STATUS_SELECTOR_VALUES)[number];
 export const AGENDA_ITEM_STATE_VALUES = ['open', 'done', 'superseded'] as const;
 export type AgendaItemState = (typeof AGENDA_ITEM_STATE_VALUES)[number];
 
-/** Transition-log row kinds (ADR 0003) — which axis/edge changed. `archive` is project-keyed (ADR 0015); the rest are node-keyed. */
+/** Transition-log row kinds — which axis/edge changed. `archive` is project-keyed; the rest are node-keyed. */
 export const TRANSITION_KIND_VALUES = [
   'lifecycle',
   'hold',

@@ -57,7 +57,7 @@ export function createScratchpadService(
 
   /**
    * Split `--link` tokens into node anchors and the one delivery they may
-   * name (ADR 0027, MMR-691). Two delivery ids, a delivery of another
+   * name. Two delivery ids, a delivery of another
    * project, and a delivery that does not exist are refused.
    */
   const resolveLinks = async (

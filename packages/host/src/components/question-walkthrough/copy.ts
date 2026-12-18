@@ -5,8 +5,8 @@ import { answeredCount, isAnswered, isCallComplete, isChoiceComplete } from './m
 import type { GroomingCall, Outcome, QuestionChoice } from './model';
 
 /*
- * The question walkthrough's words that follow the operator's choices (ADR
- * 0019, MMR-958 refinement): each reply bar's line, the buttons' labels, the
+ * The question walkthrough's words that follow the operator's choices: each reply bar's
+ * line, the buttons' labels, the
  * grooming call's rows, and the done screen's heading. Pure, so each wording
  * is tested without rendering.
  */

@@ -15,7 +15,7 @@ import { ExternalIcon } from './ui/icons';
 export type OpenInT3Look = 'link' | 'card' | 'page';
 
 /**
- * The Open in T3 link (ADR 0040): T3's app link to the task's thread, which
+ * The Open in T3 link: T3's app link to the task's thread, which
  * hands off to the T3 app, so it opens in place rather than in a new tab.
  * Nothing renders without an origin or when the handles make no safe link. As
  * a link it sits above a row's stretched link so a tap reaches it on a phone;

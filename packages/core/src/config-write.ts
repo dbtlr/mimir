@@ -1,5 +1,5 @@
 /**
- * The one writer of `config.toml` (ADR 0038): pairing records the host it
+ * The one writer of `config.toml`: pairing records the host it
  * paired with as `[host] url`. The file is operator-edited, so the edit is
  * textual and in place: comments, other keys, and other sections stay byte
  * for byte. A candidate is re-parsed before it is written, and any form this

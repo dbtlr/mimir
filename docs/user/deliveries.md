@@ -2,7 +2,7 @@
 
 Use a delivery when several tasks in a phase will land together. You can
 review each task separately and keep it staged until the pull request merges.
-For one task with its own pull request, use the [task lifecycle](planning-and-running-work.md#keep-lifecycle-true).
+For one task with its own pull request, use the [task lifecycle](planning-and-running-work.md#submit-and-finish-a-task).
 
 ## Choose the tasks
 

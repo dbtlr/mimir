@@ -230,7 +230,7 @@ export function KitPage() {
       <header className="flex flex-col gap-1 border-t border-line pt-8">
         <h2 className="text-header font-bold text-ink-bright">UI SDK primitives</h2>
         <p className="text-meta text-ink-dim">
-          components/ui over @ui-sdk/react · patterns build from these (ADR 0046)
+          components/ui over @ui-sdk/react · patterns build from these
         </p>
       </header>
       <OverlaysKit />

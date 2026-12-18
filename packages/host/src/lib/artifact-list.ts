@@ -3,7 +3,7 @@ import { kindTagLabel } from './artifacts';
 import { dateBoundChips } from './date-bound-chips';
 
 /*
- * The Artifacts list's filters (ADR 0013, MMR-725 refinement): what an
+ * The Artifacts list's filters: what an
  * `/p/KEY/artifacts` URL asks for, the read it sends, and the chips it shows.
  * The Filter sheet holds the kind, which is a tag; a plain tag and the date
  * bounds a link carries each keep a removable chip of their own.

@@ -79,7 +79,7 @@ function stepTarget(hasCheck: boolean, last: boolean): StepTarget {
 type Place = number;
 
 /**
- * The decisions walkthrough (ADR 0019, MMR-703 refinement): a layer over the
+ * The decisions walkthrough: a layer over the
  * whole console that takes the operator through a fixed set of provisional
  * decisions, one per screen, then sends every answer together. It owns the
  * steps' place, the selections, and the one write; `onClose` leaves the mode.

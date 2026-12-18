@@ -5,7 +5,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { engine } from './engine';
 
 /*
- * The daily brief's server functions (ADR 0048): the inbox, a project's latest
+ * The daily brief's server functions: the inbox, a project's latest
  * brief, one brief by its id, the read mark, the records a brief's pieces
  * cite, and the strip's counts. Each is one Engine method on the host's shared Engine, named after the method and validated by its contract input schema
  * through `parseEngineInput`. Reads are GETs and writes are POSTs; the cache

@@ -36,14 +36,14 @@ import {
 
 /**
  * The review page (MMR-477): the console's cross-project derivation of what
- * needs the operator. Ordering rules are ADR 0019's MMR-476 refinement.
+ * needs the operator.
  */
 
 export type ReviewOptions = {
   /** Reference time (ISO-ms-Z) for staleness; defaults to now. */
   asOf?: string;
   /**
-   * The caller's IANA zone, which places the `shipped` window (ADR 0029). Without
+   * The caller's IANA zone, which places the `shipped` window. Without
    * it the window cannot be placed and `shipped` is empty.
    */
   timeZone?: string;

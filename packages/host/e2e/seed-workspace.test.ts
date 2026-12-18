@@ -8,7 +8,7 @@ import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
 /*
- * Desktop Seeds (ADR 0050, MMR-978 refinement): from 1024, beside the
+ * Desktop Seeds: from 1024, beside the
  * sidebar, the seeds are the Tasks table with a seed's columns under the
  * compact toolbar, inspected beside the list, and File a seed heads the view.
  * 768 to 1023 and a phone keep the lane groups of cards.

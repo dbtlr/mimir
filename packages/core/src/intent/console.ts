@@ -41,7 +41,7 @@ export function findingsProviderOf(
 
 /**
  * The work and review pages need the caller's IANA zone: it decides where the
- * shipped days begin, and there is no fallback zone (ADR 0029).
+ * shipped days begin, and there is no fallback zone.
  */
 export function requireWorkTimeZone(timeZone: string | undefined): string {
   const zone = requireTimeZone(timeZone);

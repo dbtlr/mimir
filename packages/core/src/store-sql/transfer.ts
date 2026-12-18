@@ -61,12 +61,12 @@ import { exportSeeds, insertExportedSeeds } from './seeds';
 import { loadWorkingSet } from './working-set';
 
 /**
- * The SQL store's export and import (ADR 0030 Decision 4) — the whole
+ * The SQL store's export and import — the whole
  * store's work-state facts out to one backend-neutral document, and such a document
  * back in with every id, sequence, and timestamp preserved.
  *
  * Host pairing requests, device tokens, and host secrets are deliberately
- * absent from both directions (ADR 0038, ADR 0040). Import leaves the target
+ * absent from both directions. Import leaves the target
  * host's credentials and secrets intact.
  *
  * **The export never refuses.** A backup holding a damaged row can be repaired
@@ -256,7 +256,7 @@ async function* readWhenReached<Row>(read: () => Promise<readonly Row[]>): Async
 /**
  * The transition log in the seam's canonical order (see
  * `canonicalTransitionOrder`): rows are read in insert order, which is this
- * backend's document order per entity — the stored fact ADR 0015 names — and
+ * backend's document order per entity and
  * then grouped by entity the way every backend groups them, so a SQLite export
  * and a Postgres export of the same facts are equal as values (the file writer
  * fixes key order, so the files are byte-identical too — `canonicalJson`). The
@@ -283,7 +283,7 @@ async function exportTransitions(
       kind: row.kind,
       reason: row.reason,
       to_value: row.to_value,
-      // Entity-keyed (ADR 0015): exactly one of the two is set, so the record
+      // Entity-keyed: exactly one of the two is set, so the record
       // carries exactly the one key rather than a null under the other.
       ...(row.node_id === null ? { project_id: row.project_key } : { node_id: row.node_id }),
       ...(row.handles === null ? {} : { handles: dialect.codecs.json.decode(row.handles) }),
@@ -505,7 +505,7 @@ function bundlesOf(
 
 /**
  * A `## Next` facet as the target reads it back (MMR-609): the text trimmed and
- * blank as none, while presence stays its own fact (ADR 0034). An absent facet
+ * blank as none, while presence stays its own fact. An absent facet
  * is a not-present one, because the export omits a stem with no prose at all.
  */
 function comparableNext(facet: NextFacet | undefined): NextFacet {
@@ -608,8 +608,8 @@ export async function importSqlStore(
 }
 
 /**
- * Refuse an inserted live pad on a delivery whose live pad is already stored
- * (ADR 0027, MMR-691): the document check sees only the document, so a resume
+ * Refuse an inserted live pad on a delivery whose live pad is already stored: the document
+ * check sees only the document, so a resume
  * could otherwise add a second journal beside the stored one.
  */
 async function assertNoRivalPads(
@@ -743,7 +743,7 @@ async function applyImport(
       });
     } else {
       // The allocator never moves backwards: after the import the next create
-      // must miss every identity the document brought (ADR 0006), and must not
+      // must miss every identity the document brought, and must not
       // fall back below what a prior run of this import already set.
       stale.push({ counters, key: project.key });
     }
@@ -962,7 +962,7 @@ function carriedSequences(document: BodilessExport): CarriedSequences {
  * foreign-backend document can state a counter BELOW the sequences it also
  * carries, and a store that wrote it verbatim would re-hand an identity the
  * same import just wrote — the next create would then die on a raw primary-key
- * violation. The allocator never moves backwards (ADR 0006), so the written
+ * violation. The allocator never moves backwards, so the written
  * value is the greatest of what the document claims and what it contains.
  */
 function importedCounters(

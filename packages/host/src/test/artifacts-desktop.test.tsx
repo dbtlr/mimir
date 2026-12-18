@@ -17,7 +17,7 @@ import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
 
 /*
- * Desktop Artifacts (MMR-979; ADR 0019's MMR-979 refinement): from 1024 the
+ * Desktop Artifacts: from 1024 the
  * list's rows spend the width on the records an artifact is on and its tags,
  * and an opened artifact reads as one page, its markdown in reading prose
  * beside a margin that holds Attached to and Details, with no tabs.

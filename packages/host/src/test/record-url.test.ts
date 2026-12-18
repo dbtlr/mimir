@@ -13,7 +13,7 @@ import {
 import { recordStanding } from '../lib/status';
 import { engineNode } from './engine-fixtures';
 
-describe('nodeLink (ADR 0013 v0.23)', () => {
+describe('nodeLink', () => {
   it('splits a node id at its hyphen into the project and the record suffix', () => {
     expect(nodeLink('MMR-417')).toStrictEqual({
       params: { key: 'MMR', seq: '417' },

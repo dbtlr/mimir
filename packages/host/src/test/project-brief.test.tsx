@@ -37,7 +37,7 @@ vi.mock('../api/fns/views');
 vi.mock('../lib/brief-shown', () => ({ claimShown: vi.fn(() => true) }));
 
 /*
- * A project's Brief tab (ADR 0019 and ADR 0013, MMR-868 refinements): each
+ * A project's Brief tab: each
  * state of the tab, the margin citation list and its preview, the strip, the
  * switch, the read mark, and the phone's paged reader.
  */

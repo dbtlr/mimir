@@ -8,10 +8,10 @@ import { cn } from '../../lib/cn';
 import { mergeClassName } from './class-name';
 
 /*
- * The Collapsible primitive (ADR 0046): UI SDK's disclosure behavior in the
+ * The Collapsible primitive: UI SDK's disclosure behavior in the
  * Meridian look: a trigger row with a chevron, over a panel that animates its
  * height. `animated={false}` drops the height animation and the chevron's
- * turn, for the feed's day fold, which opens at once (ADR 0019, MMR-719).
+ * turn, for the feed's day fold, which opens at once.
  */
 export { Collapsible } from '@ui-sdk/react/collapsible';
 

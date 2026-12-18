@@ -1,6 +1,6 @@
 import { ago as agoIn, formatDay, relativeTime as relativeTimeIn } from '@mimir/helpers';
 
-/** The reader's own zone — the console renders every timestamp in it (ADR 0029). */
+/** The reader's own zone — the console renders every timestamp in it. */
 const localZone = (): string => new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /**

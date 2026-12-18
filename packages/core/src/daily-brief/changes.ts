@@ -6,7 +6,7 @@ import { getBrief } from './intent';
 import type { ChangeWindow } from './store';
 
 /**
- * The strip's window (ADR 0048): just after the predecessor's page time through
+ * The strip's window: just after the predecessor's page time through
  * this brief's, as the inclusive millisecond bounds the lists' date filters
  * take, so a record on the shared edge belongs to one brief only. Equal or
  * out-of-order page times leave the start after the end, an empty window.

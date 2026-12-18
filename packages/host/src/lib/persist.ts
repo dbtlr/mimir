@@ -30,7 +30,7 @@ export const PERSIST_BUSTER = [
 ].join('.');
 
 /**
- * The query cache persisted to IndexedDB (ADR 0013 §5) — the substrate of the
+ * The query cache persisted to IndexedDB — the substrate of the
  * offline read. localStorage is too small for board payloads; idb-keyval is
  * the no-schema adapter.
  */

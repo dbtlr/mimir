@@ -112,7 +112,7 @@ describe('bare dates resolve through the caller zone', () => {
   });
 
   // An unknown zone is the caller's mistake, so it is a validation error and never a raw
-  // RangeError from Intl (MMR-923). A numeric offset is not an IANA name (ADR 0029), and an
+  // RangeError from Intl (MMR-923). A numeric offset is not an IANA name, and an
   // empty zone reads as no zone at all.
   test('a bare date with an unknown, offset, or empty caller zone is a validation error', async () => {
     expect(() => dateFilterWindow('on', '2026-06-10', 'Invalid/Zone')).toThrow(

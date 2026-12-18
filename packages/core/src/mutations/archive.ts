@@ -7,7 +7,7 @@ import { now } from '../time';
 import { logTransition } from './common';
 
 /**
- * Project archive (ADR 0015). Archiving sets `project.archived_at` and freezes
+ * Project archive. Archiving sets `project.archived_at` and freezes
  * the whole subtree (the write-lock lives in `requireNode` /
  * `assertProjectActive`); unarchiving clears it. Both are reversible,
  * reason-bearing transitions logged against the **project** (the entity-keyed
@@ -42,8 +42,8 @@ export async function archiveProject(store: Store, id: string, reason?: string):
 }
 
 /**
- * The out-of-project leaf tasks actually **released** by archiving `projectId`
- * (ADR 0015 Refinement) — call it *after* the archive has landed. A task counts
+ * The out-of-project leaf tasks actually **released** by archiving `projectId` — call it
+ * *after* the archive has landed. A task counts
  * as released iff it is now `ready` **and** an effective prerequisite (its own
  * edge or an ancestor's) is a node in this project that was *not* already
  * settled — i.e. it was gating (the task was `awaiting`) and the archive is what

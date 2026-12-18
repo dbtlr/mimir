@@ -1,7 +1,7 @@
 /**
  * The sandbox tooling's process and file edges, shared by every workflow:
- * bounded subprocesses with explicit environments and checked exit status
- * (ADR 0031), and private, atomically written records.
+ * bounded subprocesses with explicit environments and checked exit status, and private,
+ * atomically written records.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { rename, writeFile } from 'node:fs/promises';

@@ -18,8 +18,7 @@ import { RETURN_TARGET_ATTRIBUTE } from '../lib/return-target';
 import { markState } from '../lib/walkthrough-mark';
 
 /*
- * `/needs-you` — the Needs you page (ADR 0013 and ADR 0019, MMR-723
- * refinements): the whole needs-you set, the deck's cards grouped by project,
+ * `/needs-you` — the Needs you page: the whole needs-you set, the deck's cards grouped by project,
  * under Home's page head, and a bar at the bottom for Work through all. It
  * reads the review entry Home and the alert read, so the three never disagree.
  * The page's area is its scroller with the bar under it, so nothing scrolls

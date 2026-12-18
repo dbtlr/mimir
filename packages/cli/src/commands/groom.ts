@@ -1,6 +1,6 @@
 /**
- * `groom <ids> <state> [note…]`: record how ready tasks are to start (ADR
- * 0033). A note is required for `needs_answers`; the Engine enforces that.
+ * `groom <ids> <state> [note…]`: record how ready tasks are to start. A note is required
+ * for `needs_answers`; the Engine enforces that.
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';

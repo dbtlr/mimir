@@ -39,7 +39,7 @@ export function ContentSheetClose({
 }
 
 /**
- * The Sheet surface for content (ADR 0019, MMR-736 and MMR-743): a sheet from
+ * The Sheet surface for content: a sheet from
  * the bottom below `md`, a 440 panel from the right from `md` up, that shows a
  * record's or a row's content and settings. Its settings apply as they
  * change, so by default one Done closes it; a caller may give its own footer

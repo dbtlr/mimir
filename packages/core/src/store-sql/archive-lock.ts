@@ -4,7 +4,7 @@ import { assertBoardActive } from '../archive-lock';
 import type { DB, ProjectRow } from './schema';
 
 /**
- * Hold a board's archive lock inside the write it guards (ADR 0015). The verbs
+ * Hold a board's archive lock inside the write it guards. The verbs
  * check the board first for their error; this read sits in the same transaction
  * as the write, so an archive that commits between that check and the write is
  * seen and refused. An archive that commits while the write runs is ordered

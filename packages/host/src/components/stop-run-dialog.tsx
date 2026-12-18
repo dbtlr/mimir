@@ -7,9 +7,9 @@ import { DestructiveConfirm } from './patterns/destructive-confirm';
 import type { FinalFocus } from './patterns/opener';
 
 /*
- * Stopping an agent run (ADR 0041's cancel refinement, MMR-635): the confirm
+ * Stopping an agent run: the confirm
  * both the task page's card and the work page's Now row open, as a Destructive
- * confirm (ADR 0019, MMR-736). The dialog opens on Keep running, the safe
+ * confirm. The dialog opens on Keep running, the safe
  * choice; Escape closes it and focus returns to the control that opened it. A
  * recorded cancel closes it. Any other answer replaces the question with one
  * sentence saying why nothing changed.

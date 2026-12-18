@@ -13,7 +13,7 @@ vi.mock('../api/fns/t3');
 vi.mock('../lib/leave-for');
 
 /*
- * ADR 0013 §5, no offline write queue, ever: a T3 start (a task's Launch in
+ * Never queue an offline write. A T3 start (a task's Launch in
  * T3, a brief piece's Start thread) made offline is refused before it is
  * sent, never paused to send on reconnect without a click.
  */

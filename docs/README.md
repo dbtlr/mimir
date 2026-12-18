@@ -26,10 +26,14 @@ before pairing. Pairing alone does not copy data.
 - [Glossary](glossary.md) defines the terms used across Mimir.
 - [Output contract](output-contract-reference.md) describes filters, fields, reports, and errors.
 - [Schema reference](schema-reference.md) covers stored records, migrations, and the transfer document.
-- [Architecture decisions](decisions/README.md) explain why the contracts work this way.
+- [Mimir’s six principles](principles.md) explain the choices behind the board.
+- [Architecture constraints](architecture.md) describe the boundaries that keep those promises.
 
 ## Contribute
 
 [Set up a checkout and run the checks](../CONTRIBUTING.md).
+See [how the packages fit together](contributing/architecture.md) for the
+client and host boundaries and the [console design guide](../packages/host/DESIGN.md)
+for interaction patterns.
 For prose changes, see the [documentation guide](writing-style.md) and
 [CLI output voice](output-voice.md).

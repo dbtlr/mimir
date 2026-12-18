@@ -17,7 +17,7 @@ through `@mimir/core/testing`.
 
 ## CLI and MCP
 
-The CLI, host admin CLI, and sandbox use Loom 0.20. Keep every `@loomcli`
+The CLI, host admin CLI, and sandbox use Loom. Keep every `@loomcli`
 dependency, the `@loomcli/loom` toolchain in `packages/cli` included, pinned to the
 same exact version. `vp check` loads Loom's lint
 rules, and `bun test` checks that each application assembles with
@@ -25,12 +25,12 @@ rules, and `bun test` checks that each application assembles with
 same call; re-supply the default view to preserve the existing format order.
 
 `packages/cli` (`@mimir/cli`) is the `mimir` binary: the CLI and the MCP
-server, both on Loom (ADR 0037). Its commands are Loom declarations that call
+server, both on Loom. Its commands are Loom declarations that call
 only the Engine; `src/app.ts` is the composition root and the only module that
 imports `@mimir/core`, which the lint rule enforces, and `src/main.ts` is the
 entry. The layering `contract ← core ← cli` is enforced by an oxlint rule:
 `@mimir/core` may not import `@mimir/cli`, and the CLI reaches core only through
-its two entries. `scripts/` holds the release and developer tooling
+its composition root. `scripts/` holds the release and developer tooling
 (changelog compiler, release publisher, docs fixture). `bun run
 build` compiles the binary into `dist/mimir` with `loom build`; the skill's
 `mimir …` invocations are checked against the command graph by the drift guard
@@ -51,8 +51,7 @@ never `@mimir/cli`. One host runtime shares a store and `LocalEngine` across the
 server bundles; `hostRuntime()` exposes the operator's view of the Engine for
 console server functions. Each host consumer that writes takes a named view
 from `createEngineViews` (`src/server/engine-view.ts`), never the raw Engine,
-because the view marks each mutation with its actor for the notifier
-(ADR 0045).
+because the view marks each mutation with its actor for the notifier.
 
 `bun run build:ui` builds the host and prerenders a data-free `_shell.html`.
 Prerendering ignores deployment configuration and uses a loopback-only request
@@ -93,7 +92,8 @@ store. Docker probes its JSON response with Bun. The console's `doctor` server f
 store's diagnostic facet without CLI configuration findings.
 `/trpc` serves the Engine through the same host guards. Every tRPC call requires
 `x-mimir-version` inside the host's version window:
-no older than `MIN_CLIENT` and no newer than the host by minor version.
+no older than `MIN_CLIENT` and no newer than the host when comparing
+major and minor versions.
 `RemoteEngine` takes the client build version and an optional headers hook.
 Version refusals carry a `MimirError` and the CLI or host update remedy.
 After the version check, every tRPC procedure requires `Authorization: Bearer`
@@ -109,7 +109,7 @@ domain errors retain their codes, messages, and hints.
 The console remains unauthenticated: every reachable client can read and mutate
 the store through server functions. Publish local test ports on loopback
 (`-p 127.0.0.1:64647:64647`). Hosted port publishing must restrict access to
-the single-user tailnet, as ADR 0035 requires.
+the single-user tailnet.
 
 ## Engine and wire
 
@@ -131,7 +131,12 @@ input and output JSON Schema snapshot at `packages/contract/engine-schemas.json`
 After changing a schema, run `bun run contract:snapshot` and include its diff.
 Review the diff for compatibility and raise `MIN_CLIENT` in `@mimir/contract`
 when the change breaks older clients. Contract changes belong in minor releases;
-patch releases leave the schemas unchanged (ADR 0038).
+patch releases leave the schemas unchanged.
+Check new values in an existing output enum too. An older client that
+handles every status it knows can still fail on a new status. The snapshot
+shows what changed, but only a compatibility review can tell whether those
+clients need an upgrade.
+
 The generator labels Superjson Dates explicitly and admits only supported
 schema types, checks, and options. New behavior needs an explicit snapshot
 representation before the Engine can use it. Checks are admitted only on the

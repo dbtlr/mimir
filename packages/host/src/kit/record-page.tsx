@@ -18,7 +18,7 @@ import { statusMark } from '../lib/state-marks';
 import { Section } from './section';
 
 /*
- * A task page's own pieces (ADR 0019, MMR-728 refinement): the state banners
+ * A task page's own pieces: the state banners
  * Work leads with, the Facts that Details and a banner hold, and the record
  * timeline's threaded day folds with its composer, on the page surface.
  */

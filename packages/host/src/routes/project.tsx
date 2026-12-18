@@ -16,8 +16,7 @@ import { useMediaQuery } from '../lib/use-media-query';
 import { projectRoute } from '../router';
 
 /**
- * `/p/$key` — the project's Work, Brief, and Details tabs (ADR 0013, MMR-467,
- * MMR-726, MMR-727, and MMR-868 refinements) inside the project's frame, which
+ * `/p/$key` — the project's Work, Brief, and Details tabs inside the project's frame, which
  * owns the header, the tab row, and the unavailable and offline states. Work
  * is Home's page scoped to the project, its Record health findings one of the
  * spare-minute rows; `?tab=brief` the latest daily brief and its switch;
@@ -27,7 +26,7 @@ export function ProjectPage() {
   const { key } = projectRoute.useParams();
   const { mode, tab } = projectRoute.useSearch();
   // The frame reads the same record; an archived project's record 404s, so
-  // once the archived list names the key, neither asks for it (ADR 0015).
+  // once the archived list names the key, neither asks for it.
   const archived = useArchivedProject(key);
   const project = useQuery({ ...projectQuery(key), enabled: archived === undefined });
   // The doctor read counts findings; a miss only thins the page, so it does not
@@ -44,7 +43,7 @@ export function ProjectPage() {
     enabled: archived === undefined && tab === 'brief',
   });
   const offline = project.isError;
-  // From 1024 the view heading carries no rollup, so Details shows it (ADR 0050, MMR-970).
+  // From 1024 the view heading carries no rollup, so Details shows it.
   const beside = useMediaQuery(SIDEBAR_BESIDE);
 
   let content: ReactNode;

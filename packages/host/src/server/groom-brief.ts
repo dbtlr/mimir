@@ -7,7 +7,7 @@ import type { RunBrief } from './agent-runner';
 import { SPAWN_ALLOWANCE } from './agent-usage';
 
 /*
- * The grooming brief (ADR 0041, MMR-633): what a Groom with agent run is told.
+ * The grooming brief: what a Groom with agent run is told.
  * It carries the target's two ids and nothing else from the board; the agent
  * reads the task itself through the run grant, so a task's text reaches the
  * run only as tool output, which the brief tells it to treat as data.

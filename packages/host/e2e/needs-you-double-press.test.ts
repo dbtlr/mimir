@@ -4,8 +4,8 @@ import { recordPath } from './helpers';
 import { test } from './pwa-worker';
 
 /*
- * A double press on a Needs you card opens its record from 1024 (ADR 0019,
- * MMR-980 refinement). The first press opens the modal preview, whose backdrop
+ * A double press on a Needs you card opens its record from 1024. The first press opens the
+ * modal preview, whose backdrop
  * takes the second press's pointerdown and sends no click or dblclick after it,
  * so the card must count that pointerdown as the second press (MMR-980 review).
  */

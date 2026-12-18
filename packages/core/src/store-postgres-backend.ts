@@ -5,7 +5,7 @@ import { createPushSubscriptionStore } from './push-subscriptions';
 import { createRunStore } from './runs';
 import type { BuiltStore, StoreOverride } from './store-backend';
 /**
- * The Postgres backend arm of the store composition root (ADR 0016, ADR 0030).
+ * The Postgres backend arm of the store composition root.
  * The one place outside `core/store-postgres` that opens
  * a connection: it reads `[store] url`, opens the pool, passes the schema gate,
  * and pairs the write store with the backend's own doctor facet. `close`

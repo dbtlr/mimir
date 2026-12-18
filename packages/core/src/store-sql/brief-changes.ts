@@ -7,7 +7,7 @@ import type { StoreDialect } from './dialect';
 import type { DB } from './schema';
 
 /**
- * The strip's counts over a window the caller sets (ADR 0048): finished tasks by
+ * The strip's counts over a window the caller sets: finished tasks by
  * `completed_at`, session summaries and seeds by `created_at`, counted in SQL.
  */
 export async function countBriefChanges(

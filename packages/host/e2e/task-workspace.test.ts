@@ -8,7 +8,7 @@ import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
 /*
- * Desktop Tasks (ADR 0050 and its MMR-971 and MMR-972 refinements): the list
+ * Desktop Tasks: the list
  * fills the workspace as one table of aligned columns under a compact
  * toolbar, with no room set aside beside it until a row is inspected. A
  * phone keeps the card stack.
@@ -1025,8 +1025,8 @@ test('a slow, failed or out-of-order read never shows another task, and the list
 });
 
 /*
- * Opening a full record from desktop Tasks and coming back (ADR 0050, MMR-973
- * refinement): ↑ and ↓ move the selection, a double press, Enter or Open task
+ * Opening a full record from desktop Tasks and coming back: ↑ and ↓ move the selection, a
+ * double press, Enter or Open task
  * opens one record, and Back restores the list as it was left.
  */
 
@@ -1286,7 +1286,7 @@ test('the parent link, the search, Sort and the Filter sheet act on their own, a
 });
 
 /*
- * Acting on the inspected task (ADR 0050, MMR-974 refinement): the inspector
+ * Acting on the inspected task: the inspector
  * pins the task's actions in a two-column footer below its content, and the
  * record header offers the same ones on every tab.
  */

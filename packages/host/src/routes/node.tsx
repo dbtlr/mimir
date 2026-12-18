@@ -40,7 +40,7 @@ import { nodeRoute } from '../router';
 import { NotFoundPage } from './not-found';
 
 /**
- * `/p/$key/$seq` — a work node's own page (ADR 0013, v0.23 refinement). The
+ * `/p/$key/$seq` — a work node's own page. The
  * path is the node id split at its hyphen; a suffix that is not a node's shows
  * the not-found state without a lookup. Every node opens under the record
  * header (MMR-726) with its tabs in the one page column: an initiative or
@@ -156,7 +156,7 @@ function NodeRecord({ nodeId }: { nodeId: string }) {
 }
 
 /**
- * A task's page (ADR 0013, MMR-726 and MMR-728 refinements): the record
+ * A task's page: the record
  * header, with the state's main action and More, over its tabs in the one
  * page column. Work is the default; Details holds the facts, Timeline the
  * record timeline, and Artifacts shows once one is attached. More's Edit opens

@@ -2,7 +2,7 @@
  * The styled views of the scratchpad reads and writes, ported from the old CLI. A pad
  * renders as its wire object, one `key  value` line per field with instants
  * in the reader's zone; the list is one dense row per pad. Layout is evolvable
- * and never parsed (ADR 0009).
+ * and never parsed.
  */
 import { formatInstant, relativeTime } from '@mimir/helpers';
 

@@ -1,7 +1,7 @@
 /**
  * The styled views of the non-node sets: the artifact feed, cross-record
  * search, the seed queue, and the scratchpad list, ported from the old CLI's
- * renderer. Layout is evolvable and never parsed (ADR 0009); the parity
+ * renderer. Layout is evolvable and never parsed; the parity
  * harness holds it to the old CLI's bytes.
  */
 import { seedLane } from '@mimir/contract';

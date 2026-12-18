@@ -1,5 +1,5 @@
 /**
- * `bind [KEY]`: the clone's project binding (ADR 0036). With a KEY it writes
+ * `bind [KEY]`: the clone's project binding. With a KEY it writes
  * git config `mimir.project`, which is the default `-s` from then on, and
  * records the clone's origin on the project when the project has none. Bare,
  * it prints the clone's project, resolving it from the origin remote when git
@@ -15,7 +15,7 @@ import { okLine, presentationOf, warnGlyph } from '../render/presentation';
 import type { Presentation } from '../render/presentation';
 import { recordViews } from '../render/views';
 
-/** The retired checked-in binding file (ADR 0011); `bind` only notes that it is ignored. */
+/** The retired checked-in binding file; `bind` only notes that it is ignored. */
 export const LEGACY_BINDING_FILE = '.mimir.toml';
 
 /** The clone is bound to no project. Exit 1. */

@@ -54,7 +54,7 @@ export function suggestionNotice(outcome: TurnOnOutcome | undefined): PushNotice
 }
 
 /**
- * This browser's notification control (ADR 0045, MMR-711) for any surface
+ * This browser's notification control for any surface
  * that offers it: its state, Turn on and Turn off with their answers, and a
  * busy flag. Every action ends idle and rereads the host and the browser, even
  * when it throws.

@@ -21,7 +21,7 @@ const HOST_ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
  * The two builds' versions, prereleases of the source build's own version so
- * they stay inside the host's version window (ADR 0038) as the cycle moves.
+ * they stay inside the host's version window as the cycle moves.
  */
 export const BUILD_A_VERSION = `${VERSION}.1`;
 export const BUILD_B_VERSION = `${VERSION}.2`;

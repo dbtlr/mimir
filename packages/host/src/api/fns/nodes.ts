@@ -56,7 +56,7 @@ export const undepend = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }) => (await engine()).undepend(data));
 
-/** Set the grooming state of tasks (ADR 0033); `needs_answers` carries a note. */
+/** Set the grooming state of tasks; `needs_answers` carries a note. */
 export const groom = createServerFn({ method: 'POST' })
   .validator((input: EngineInput<'groom'>) => parseEngineInput(engineSchemas.groom.input, input))
   .handler(async ({ data }) => (await engine()).groom(data));

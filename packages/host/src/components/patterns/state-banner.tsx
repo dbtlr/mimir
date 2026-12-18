@@ -5,7 +5,7 @@ import { cn } from '../../lib/cn';
 import { cardVariants } from '../ui/card';
 
 /*
- * The state banner (ADR 0019, MMR-728 refinement): the one card at the top of
+ * The state banner: the one card at the top of
  * a task's Work that says what its state asks of the reader, such as an
  * agent at work, a review waiting, or a hold. It is the Card block's surface
  * (10 radius, 12 top, 16 sides and bottom), 24 above what follows. Its head

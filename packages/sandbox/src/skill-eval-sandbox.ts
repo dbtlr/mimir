@@ -1,7 +1,7 @@
 /**
  * One skill-eval run's disposable world: a local-sandbox installation of the
- * candidate binary (ADR 0031 — its receipt binds it to owned directories, so
- * it can never reach a live store), a git working copy for the agent, and an
+ * candidate binary (its receipt binds it to owned directories, so it can never reach a live
+ * store), a git working copy for the agent, and an
  * agent environment whose PATH resolves `mimir` to that installation alone.
  */
 import { randomUUID } from 'node:crypto';

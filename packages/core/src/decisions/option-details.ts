@@ -1,4 +1,4 @@
-/** What makes a value fail as a decision's `option_details` (ADR 0043, MMR-705 refinement). */
+/** What makes a value fail as a decision's `option_details`. */
 export type OptionDetailsFault = 'not-a-list' | 'length' | 'entry' | 'no-detail';
 
 /** Whether a details list carries no detail at all, which the store keeps as null. */

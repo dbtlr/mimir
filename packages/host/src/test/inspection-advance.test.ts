@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { nextAfterRemoval } from '../components/patterns/feed/inspection-advance';
 
-describe('nextAfterRemoval (ADR 0050, MMR-976 refinement)', () => {
+describe('nextAfterRemoval', () => {
   it('moves to the row that followed the task when the write was sent', () => {
     expect(nextAfterRemoval(['A', 'B', 'C'], 'B', ['A', 'C'])).toBe('C');
   });

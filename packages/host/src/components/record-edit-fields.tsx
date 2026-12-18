@@ -12,7 +12,7 @@ import {
 import { TaskDescription } from './task-page';
 
 /*
- * The fields every edit sheet shares (ADR 0019, MMR-731, MMR-793, MMR-794):
+ * The fields every edit sheet shares:
  * Title, Summary, Description, and Tags, each drawn and behaving the same on
  * the task, container, and project sheets. A task's Size and Priority live in
  * signal-fields.tsx, which the authoring sheet shares (MMR-795).

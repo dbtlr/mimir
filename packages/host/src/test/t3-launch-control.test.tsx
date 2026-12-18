@@ -103,7 +103,7 @@ describe('who is offered the launch', () => {
   });
 });
 
-describe('the Start in T3… row (ADR 0040, MMR-726)', () => {
+describe('the Start in T3… row', () => {
   it('is absent, and the catalog never read, while T3 is unconfigured', async () => {
     serveT3Launch(connectedCatalog([reachableSystem()]), undefined, null);
     await renderMenu();
@@ -255,7 +255,7 @@ async function moreRows() {
   return screen.getAllByRole('menuitem');
 }
 
-describe('the one-click Start on <System> rows (ADR 0040, MMR-726)', () => {
+describe('the one-click Start on <System> rows', () => {
   it('lists each system, the default first, then Start in T3…; an unreachable one is disabled', async () => {
     await show(connectedCatalog([peerWithDefaults(), unreachableSystem(), reachableSystem()]));
     const rows = await moreRows();

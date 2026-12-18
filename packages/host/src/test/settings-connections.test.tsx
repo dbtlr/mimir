@@ -36,7 +36,7 @@ async function card() {
   return screen.findByRole('region', { name: 'T3 Code' });
 }
 
-describe('the Connections page and its T3 Code card (ADR 0040, MMR-733)', () => {
+describe('the Connections page and its T3 Code card', () => {
   it('says no connections are set up while T3 is unconfigured', async () => {
     serveT3({ state: 'unconfigured' });
     const { router } = await renderRoute(consoleRoutes, '/settings/connections?t3=connected');

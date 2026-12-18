@@ -23,7 +23,7 @@ function journalLine(journal: DeliveryDetailView['journal']): string | null {
  * A delivery's complete record and its history; plain output keeps to ASCII glyphs.
  * A multi-line value or reason hangs under where it began, as a task record's does.
  * A read that carries the lists prints each non-empty one a line per entry, then
- * the `journal` line when it has a pad or a frozen journal (ADR 0042, MMR-691).
+ * the `journal` line when it has a pad or a frozen journal.
  */
 export function renderDelivery(delivery: DeliveryShown, p: Presentation): string {
   const {
@@ -46,7 +46,7 @@ export function renderDelivery(delivery: DeliveryShown, p: Presentation): string
   return [
     Object.entries(fields)
       .filter(([, v]) => v !== null)
-      // Instants read in the caller's zone (ADR 0029); structured output keeps ISO.
+      // Instants read in the caller's zone; structured output keeps ISO.
       .map(([k, v]) =>
         hangingIndent(`${k}: `, k.endsWith('_at') ? formatInstant(String(v), p.zone) : String(v)),
       )

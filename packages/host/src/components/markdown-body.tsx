@@ -14,8 +14,7 @@ import { isPlainClick } from '../lib/plain-click';
 import { STANDALONE_LINK_CLASS, rehypeStandaloneLinks } from '../lib/standalone-link';
 
 /**
- * Two code treatments, one rule (ADR 0019 §7 rule 4 and its MMR-445
- * refinement). Fenced blocks are machine ground: the dark well stays dark in
+ * Two code treatments, one rule. Fenced blocks are machine ground: the dark well stays dark in
  * BOTH themes (the inversion marks the boundary between UI and record), so
  * they use the fixed machine tokens. Inline code is not a readout: it
  * is coloured monospace text in the dedicated `--color-code` token, so it

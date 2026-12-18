@@ -117,7 +117,7 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
     };
     let base = await run(name, [], FIRST_RUN_AFTER_BUILD);
     expect(await docker(['logs', name])).toContain(appliedLatestMigration);
-    // The host syncs project clones with the image's own git (ADR 0041).
+    // The host syncs project clones with the image's own git.
     expect(await docker(['exec', name, 'git', '--version'])).toMatch(/^git version \d/);
     for (const path of [
       '/',

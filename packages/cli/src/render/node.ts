@@ -1,6 +1,6 @@
 /**
  * The styled node views, `table` (compact rows) and `records` (labeled
- * fields). Their layout is presentation under ADR 0009.
+ * fields).
  */
 import { HANDLE_FIELD_KEYS } from '@mimir/contract';
 import type {
@@ -43,7 +43,7 @@ export function statusCell(status: StatusWord, width: number, plain: boolean): s
   return color(`${plain ? style.ascii : style.icon} ${status.padEnd(width)}`, style.color, plain);
 }
 
-/** The grooming word a row shows (ADR 0033): only a `todo` task reads it. */
+/** The grooming word a row shows: only a `todo` task reads it. */
 const groomingCell = (n: NodeView): string =>
   n.lifecycle === 'todo' && n.grooming !== undefined ? n.grooming : '';
 

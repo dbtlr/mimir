@@ -20,8 +20,8 @@ import { serveShell } from './shell-fns';
 import { serveViews } from './views-fns';
 
 /*
- * The question walkthrough at `/p/KEY/SEQ?mode=questions` (ADR 0019, MMR-958
- * refinement): the steps its question note splits into, the closing step's
+ * The question walkthrough at `/p/KEY/SEQ?mode=questions`: the steps its question note
+ * splits into, the closing step's
  * grooming call, the one-question screen, the one `groom` write, offline, a
  * question that changes while open, the done screen, and drafts. The split,
  * the write's note, and the wording are swept in the pure tests beside this.

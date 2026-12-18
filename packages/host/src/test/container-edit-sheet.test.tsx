@@ -29,7 +29,7 @@ vi.mock('../components/patterns/notice', async (orig) => ({
 }));
 
 /*
- * The container edit sheet (ADR 0019, MMR-793), driven from an initiative's or
+ * The container edit sheet, driven from an initiative's or
  * phase's More: the task sheet's layout and Save, with Completion, and a
  * phase's Target and Parent, in Planning.
  */

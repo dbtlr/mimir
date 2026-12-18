@@ -14,7 +14,7 @@ export function useBrowserOnline() {
 }
 
 /**
- * The offline read (ADR 0013 §5): unreachable-for-any-reason is ONE state,
+ * The offline read: unreachable-for-any-reason is ONE state,
  * derived from the queries on screen — any errored query means the server
  * didn't answer; the freshest `dataUpdatedAt` is the last-sync time. Queries
  * keep polling, so reconnection heals without ceremony.

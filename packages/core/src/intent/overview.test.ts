@@ -168,12 +168,12 @@ test('an unknown scope key throws not_found', async () => {
   await expectMimirError('not_found', () => overviewOf(store, 'ZZZ'));
 });
 
-test('an archived project 404s like status/get (ADR 0015 hiding)', async () => {
+test('an archived project 404s like status/get', async () => {
   await archiveProject(store, 'MMR');
   await expectMimirError('not_found', () => overviewOf(store, 'MMR'));
 });
 
-// ─── Recent sessions (MMR-322, ADR 0026 Decision 4) ─────────────────────────
+// ─── Recent sessions ─────────────────────────
 
 test('sessions group the transition rows a session handle stamped', async () => {
   const one = await createTask(store, { parentId: phaseId, title: 'one' });
@@ -355,7 +355,7 @@ test('a parked seed is counted as parked, never as untriaged (MMR-473)', async (
   expect(report.hygiene.parkedSeeds).toBe(1);
 });
 
-// ─── Direction prose (MMR-322, ADR 0026 Decision 2) ──────────────────────────
+// ─── Direction prose ──────────────────────────
 
 test('direction carries the project prose and live containers only', async () => {
   await updateProject(store, projectId, { next: 'finish the composition arc' });

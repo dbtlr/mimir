@@ -32,7 +32,7 @@ export type {
 } from '../../server/agent-console-states';
 
 /*
- * The agent runtime's server functions (ADR 0041, MMR-633). They act on the
+ * The agent runtime's server functions. They act on the
  * host's agent console, not the Engine; each body is a method of
  * server/agent-console.ts and answers a tagged state rather than throwing for
  * a refusal. The start and the cancel are POSTs, so the host's guards refuse it cross-origin.
@@ -60,7 +60,7 @@ export const cancelGroom = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => (await agentConsole()).cancelGroom(data));
 
 /**
- * Start one project's brief run (ADR 0048): started, or why not. The run
+ * Start one project's brief run: started, or why not. The run
  * settles in the background, and its outcome goes to the host's log and the
  * run's row. The Brief tab's Refresh and Try again call it.
  */

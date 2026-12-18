@@ -4,7 +4,7 @@ import type { AgentRunner, BriefRunRefusal } from './agent-runner';
 import type { BriefSchedule } from './agent-settings';
 
 /*
- * The daily brief's schedule (ADR 0048, ADR 0041's MMR-871 refinement). Once
+ * The daily brief's schedule. Once
  * a day, from the set hour in the operator's time zone, one pass starts a
  * brief run, trigger `schedule`, for each project the store says is due, one
  * at a time. The time is the database clock's, as run liveness reads it, and
@@ -12,7 +12,7 @@ import type { BriefSchedule } from './agent-settings';
  * restarts later that day, or a second host, runs no second pass. A host that
  * was down at the hour finds the day unclaimed when it starts, and runs it.
  * A pass that saved a brief with pieces announces those projects once, when
- * it ends (ADR 0045's MMR-872 refinement); a request (Refresh) never does,
+ * it ends; a request (Refresh) never does,
  * since it starts its run without the schedule.
  */
 

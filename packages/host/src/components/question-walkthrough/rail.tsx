@@ -8,8 +8,7 @@ import { OutcomeWord } from './parts';
 import { stepHeading } from './split';
 
 /**
- * The rail of a question walkthrough (ADR 0019, MMR-958 refinement: Phone and
- * desktop): the questions, then the closing step when there is one. A question
+ * The rail of a question walkthrough: the questions, then the closing step when there is one. A question
  * moved past shows a check, "Answered", and its answer clamped to two lines,
  * or a dash and "Left open", which reads "Dropped" while the call drops it.
  */

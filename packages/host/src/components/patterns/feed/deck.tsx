@@ -36,8 +36,8 @@ import { Quiet } from './quiet';
 import { SectionHead } from './section-head';
 
 /*
- * The Needs you deck (ADR 0019, MMR-721 refinement; DESIGN.md, Needs you
- * deck): a ranked list of feed cards, one at a time below `md` with the next
+ * The Needs you deck (DESIGN.md, Needs you deck): a ranked list of feed cards, one at a
+ * time below `md` with the next
  * card peeking, and pages of four in the Card grid from `md`. It holds one
  * current card by identity through turns, refetches, previews, and a
  * crossing of 768, and moves focus only when the element holding it goes.
@@ -64,8 +64,7 @@ export type DeckCard = {
   /**
    * Controls the feature owns, after the action: Open on a card whose
    * details have not loaded (MMR-992), and a running agent's Stop on desktop
-   * Work, where the run rides on its task's card (ADR 0050, MMR-977
-   * refinement), after any Open. The card's preview never carries them.
+   * Work, where the run rides on its task's card, after any Open. The card's preview never carries them.
    */
   control?: ReactNode;
 };
@@ -101,7 +100,7 @@ export type FeedDeckProps = {
    * ("10 cards, 26 items", MMR-722); without it the head counts cards alone.
    */
   items?: number;
-  /** Offline, a card's writes are `aria-disabled` (ADR 0013 §5). */
+  /** Offline, a card's writes are `aria-disabled`. */
   offline?: boolean;
   /**
    * One line between the head and the cards that speaks for all of them, as

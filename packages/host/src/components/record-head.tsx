@@ -11,7 +11,7 @@ import { IconButton } from './ui/icon-button';
 import { MoreIcon } from './ui/icons';
 
 /*
- * What every record page hands the record header (ADR 0019, MMR-726): its
+ * What every record page hands the record header: its
  * trail, its type in words, and More.
  */
 
@@ -63,7 +63,7 @@ export function moreEntries(groups: readonly (readonly ActionMenuAction[])[]): A
  * A record's More: every action but its main one, as a menu from md and a sheet
  * below it. Its trigger is the ⋯ icon button on the page surface's outline,
  * named for the record (MMR-812). `labelled` is the desktop inspector's: the
- * ellipsis and the word More on the form outline (ADR 0050, MMR-974).
+ * ellipsis and the word More on the form outline.
  */
 export function RecordMore({
   title,

@@ -21,7 +21,7 @@ import { loadNodesForProjects, loadProjects, loadWorkingSet } from './working-se
 import { createSqlWriter } from './writer';
 
 /**
- * The shared SQL `Store` (ADR 0030, ADR 0032) — the seam assembled over one
+ * The shared SQL `Store` — the seam assembled over one
  * Kysely handle and the dialect that handle speaks.
  *
  * The bulk read runs in its own snapshot transaction: `loadWorkingSet` is

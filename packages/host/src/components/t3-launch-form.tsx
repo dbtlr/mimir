@@ -199,7 +199,7 @@ export type T3LaunchFormProps = {
 );
 
 /**
- * The T3 launch form (ADR 0040, Defaults; MMR-743): every choice a launch
+ * The T3 launch form: every choice a launch
  * takes, started from the chosen system's defaults, in the Form sheet. The
  * common fields fit above the commit; Workspace, Branch (for a new worktree
  * only), and plan mode sit under Advanced, folded at first. It hands back a

@@ -389,7 +389,7 @@ function mockDesktop(items: EngineSeedDetail[] = list) {
   });
 }
 
-describe('seedsPage desktop table and inspector (ADR 0050, MMR-978 refinement)', () => {
+describe('seedsPage desktop table and inspector', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });

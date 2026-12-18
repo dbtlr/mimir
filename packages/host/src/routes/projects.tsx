@@ -26,8 +26,7 @@ import {
 import type { ListedProject } from '../lib/project-list';
 
 /*
- * `/projects` — the Projects list (ADR 0013 and ADR 0019, MMR-790
- * refinements): every active project as a row of counts on the list page,
+ * `/projects` — the Projects list: every active project as a row of counts on the list page,
  * the ones that need you first, then the most live work, then by name; the
  * archived projects folded after them; New project beside the title. A phone
  * row says one count, a desktop row five under captions. It reads the review

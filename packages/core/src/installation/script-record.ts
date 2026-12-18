@@ -1,6 +1,6 @@
 /**
- * The adapter between Loom's installation record and Mimir's receipt (ADR 0031,
- * refinement MMR-554). Loom's managed `install.sh` and its self-update plugin
+ * The adapter between Loom's installation record and Mimir's receipt. Loom's managed
+ * `install.sh` and its self-update plugin
  * record a script installation in `install.json`, but that record holds no
  * install mode or directories, so Mimir keeps its own receipt beside the
  * binary and reads Loom's record only to learn that an installer placed the
@@ -26,7 +26,7 @@ function absoluteVariable(env: Env, name: string): string | undefined {
 
 /**
  * The directory of Mimir's Loom installation record, by Loom's rule (its
- * `applicationDirectory('installation', …)`, Loom ADR-0071): the platform's
+ * `applicationDirectory('installation', …)`): the platform's
  * state directory, `$HOME/Library/Application Support` on macOS and
  * `$XDG_STATE_HOME`, else `$HOME/.local/state`, elsewhere. `undefined` when
  * the environment cannot name it. A cli test holds this to Loom's resolver.

@@ -315,7 +315,7 @@ describe.each(sqliteOnly)('$name', (backend) => {
 
   // `## Next` text and a node description read trimmed, blank as none, too, so
   // a resume compares them by that read (MMR-609). Presence is its own stored
-  // fact (ADR 0034): a present `## Next` whose text is blank stays present.
+  // fact: a present `## Next` whose text is blank stays present.
   testOnSqlite(
     'a resume accepts its own fresh import when ## Next or a node description is blank or padded',
     async () => {
@@ -380,7 +380,7 @@ describe.each(sqliteOnly)('$name', (backend) => {
 
   // The other half of MMR-609: comparing prose as the target reads it must not
   // accept prose the target does not hold. A present `## Next` with blank text
-  // is not an absent one (ADR 0034).
+  // is not an absent one.
   testOnSqlite(
     'a resume refuses a document whose ## Next or node description differs from the target',
     async () => {

@@ -104,7 +104,7 @@ export function nodeToWire(node: NodeView): Record<string, unknown> {
   if (node.decisions !== undefined) {
     wire.decisions = node.decisions;
   }
-  // A task `get` carries its checklist (ADR 0044), in number order.
+  // A task `get` carries its checklist, in number order.
   if (node.items !== undefined) {
     wire.items = node.items.map(orderedItem);
   }

@@ -19,7 +19,7 @@ import { CopyText, Outcome, TextButton } from './parts';
 export type CheckEntry = { index: number; decision: WalkDecision; selection: Selection };
 
 /**
- * "Check your answers" (ADR 0019, MMR-703 refinement): each answer to be sent
+ * "Check your answers": each answer to be sent
  * with its outcome, note, and effect, a Change link back to its step, and the
  * one Send. A decision that left the live read is not listed and not sent,
  * and a blank "Something else" holds Send back.

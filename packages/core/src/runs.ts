@@ -6,7 +6,7 @@ import type { StoreDialect } from './store-sql/dialect';
 import type { DB, RunTable } from './store-sql/schema';
 import { now } from './time';
 
-/** One stored run (ADR 0041), with its token counts as numbers and `usage_settled` as a boolean. */
+/** One stored run, with its token counts as numbers and `usage_settled` as a boolean. */
 export type Run = Omit<Selectable<RunTable>, 'usage_settled'> & { usage_settled: boolean };
 
 /**
@@ -69,7 +69,7 @@ export type CloseRun = {
 };
 
 /**
- * The host-only run records (ADR 0041). Like host secrets, these rows stay
+ * The host-only run records. Like host secrets, these rows stay
  * outside the Engine and the Store transfer. Every write after admission is
  * one conditional UPDATE on id, runner, and state = 'running'.
  */
@@ -84,8 +84,8 @@ export type RunStore = {
   /** The run holding the single running slot, if any. */
   running: () => Promise<Run | undefined>;
   /**
-   * The database clock's current instant, the time run liveness is judged by
-   * (ADR 0041). A host compares a heartbeat with it, never with its own clock.
+   * The database clock's current instant, the time run liveness is judged by. A host
+   * compares a heartbeat with it, never with its own clock.
    */
   databaseNow: () => Promise<string>;
   /**
@@ -172,8 +172,7 @@ const usageTotal = (run: Run) =>
   run.input_tokens + run.cache_read_tokens + run.cache_write_tokens + run.output_tokens;
 
 /**
- * What a run charges against the daily budget (ADR 0041, "The budget is a
- * token count Mimir keeps"). A settled run counts its settled total, which
+ * What a run charges against the daily budget. A settled run counts its settled total, which
  * replaces the reservation. A running run, and a closed run whose usage never
  * settled (interrupted, or failed with no valid total), counts its
  * reservation or its streamed usage, whichever is larger.
@@ -204,7 +203,7 @@ export function createRunStore({
   const clockMs = () => new Date(clock()).getTime();
   const instant = (ms: number = clockMs()) => new Date(ms).toISOString();
   // Liveness time: the database's clock, `offsetMs` from now, so a host with a
-  // skewed clock cannot mark another host's live run stale (ADR 0041).
+  // skewed clock cannot mark another host's live run stale.
   const liveness = (offsetMs = 0): Expression<string> =>
     databaseClock === undefined
       ? dialect.databaseInstant(offsetMs)

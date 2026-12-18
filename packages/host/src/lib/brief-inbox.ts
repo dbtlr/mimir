@@ -1,7 +1,7 @@
 import { dayBefore, dayOf, shippedTime } from './work-page';
 
 /*
- * The inbox's words (ADR 0048; ADR 0013, MMR-869 refinement): a row's detail
+ * The inbox's words: a row's detail
  * line under its project's name, and the page head's summary sentence.
  */
 

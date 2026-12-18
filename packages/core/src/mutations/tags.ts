@@ -5,8 +5,8 @@ import { now } from '../time';
 import { assertProjectActive, stamp } from './common';
 
 /**
- * The tag write surface (MMR-31). Tags are a general-purpose primitive
- * (ADR 0002): free-text vocabulary, no namespace enforcement — naming
+ * The tag write surface (MMR-31). Tags are a general-purpose primitive: free-text
+ * vocabulary, no namespace enforcement — naming
  * conventions live in consumers. Tag membership is a **fact-about-now**
  * (the same class as priority/rank), so neither verb writes the transition
  * log; the tag row's own `created_at` is the only record, and `untag` is a
@@ -54,13 +54,13 @@ async function assertArtifactTargetsExist(store: Store, targets: EntityRef[]): P
 /**
  * Apply every tag to every target, idempotently: an existing (entity, tag)
  * row is kept (re-tagging never errors). A tag application carries no note on
- * any entity (ADR 0005 Refinement) — a tag set is a plain string
+ * any entity — a tag set is a plain string
  * set, so note-intent routes to `annotate` or a tagged artifact instead.
  *
  * Node/project tags write the tag table under one transaction; an
  * artifact's tags route through the seam (the backend owns where they live).
  * An artifact target that does not exist is refused `not_found` before any write.
- * The archive write-lock (ADR 0015) is asserted for every target either way.
+ * The archive write-lock is asserted for every target either way.
  *
  * A node/project target whose tag set actually changes is stamped `updated_at`
  * (MMR-303): a first tag on an untagged entity writes a previously-absent

@@ -6,7 +6,7 @@ import type { CalendarDate } from './time';
 import { BARE_DATE, MIN_YEAR, parseCalendarDate, parseZonedInstant, utcMillis } from './time';
 
 /**
- * The date-query core (ADR 0029). Every transport hands raw filter text plus the
+ * The date-query core. Every transport hands raw filter text plus the
  * caller's IANA timezone to this module and gets back an instant window; no
  * transport performs date arithmetic of its own.
  *
@@ -242,7 +242,7 @@ const bound = (epochMs: number, inclusive: boolean): InstantBound => ({
 });
 
 /**
- * Resolve one date filter to its instant window (ADR 0029). A bare date needs the
+ * Resolve one date filter to its instant window. A bare date needs the
  * caller's zone; a timestamp carries its own. `on` accepts a bare date only — an
  * instant is not a calendar day.
  */
@@ -288,7 +288,7 @@ const ZONED_SHAPE = /^(\d{4})-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[
  * read as that instant. Refused when it names no instant, as a bare date or a
  * time with no zone does, and when its UTC year is outside 0100 to 9999, the
  * range of Mimir's canonical instants, so the cursor spells the same in the
- * `as_of` it gets back (ADR 0042, MMR-692: the since read's cursor).
+ * `as_of` it gets back.
  */
 export function parseInstant(value: string): Date {
   const instant = parseZonedInstant(value);
@@ -377,7 +377,7 @@ export function intersectWindows(a: InstantWindow, b: InstantWindow): InstantWin
 
 /**
  * The window of the last `days` caller-local calendar days ending with the day
- * `asOf` falls on, today included (ADR 0029): it opens when day `today - (days -
+ * `asOf` falls on, today included: it opens when day `today - (days -
  * 1)` opens in `zone` and closes when today closes. A 23- or 25-hour day keeps
  * its real length.
  */

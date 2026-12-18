@@ -12,8 +12,7 @@ import { createTokenStore } from '../tokens';
 import type { TokenStore } from '../tokens';
 
 /**
- * The test substrate: a fresh, migrated SQLite {@link Store} in memory (ADR
- * 0032), with the seed and artifact facets and the doctor over the same handle.
+ * The test substrate: a fresh, migrated SQLite {@link Store} in memory, with the seed and artifact facets and the doctor over the same handle.
  * Mirrors `BuiltStore` — `close()` releases the database. In-process and
  * binary-free, so no suite skips for want of a store.
  */

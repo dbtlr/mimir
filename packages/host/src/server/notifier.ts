@@ -3,7 +3,7 @@ import { buildEvents, entryKey } from './notification-events';
 import type { NotificationEvent, QueueEntry, ReviewRead } from './notification-events';
 
 /*
- * The notifier (ADR 0045): compares the needs-you set across checks and
+ * The notifier: compares the needs-you set across checks and
  * turns the entries into events. It knows no verb. A caller's view tells it
  * when a mutation began, succeeded, or failed; it reaches work state only
  * through two Engine reads and writes nothing.

@@ -18,7 +18,7 @@ export type RecordTab<T extends string> = {
 export type RecordTabsMargin = { label: string; groups: ReactNode };
 
 /**
- * A record page's tabs under its header (ADR 0013 and ADR 0019, MMR-726): the
+ * A record page's tabs under its header: the
  * URL holds the selected one, so a tab's choice is a navigation and survives
  * a reload. Only the selected tab's panel renders. A page whose tabs lead to
  * other routes (a project's Tasks, Seeds, and Artifacts) activates a tab on

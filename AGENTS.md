@@ -1,5 +1,19 @@
 # Mimir
 
+## How to decide
+
+Read [Mimir’s six principles](docs/principles.md) before planning a change or
+judging a finding. Then check the [architecture constraints](docs/architecture.md).
+Use the [glossary](docs/glossary.md) for shared terms and
+the [documentation index](docs/README.md) to find the relevant contract.
+Check what the code and tests actually do. A review finding should explain
+which current promise is at risk and how someone would encounter the problem.
+
+The numbered architecture decisions are retired. Keep history with the work
+in Mimir. Explain current behavior in the relevant guide and update it in
+place. Change a principle or constraint only by agreement. If the code and
+the guidance disagree, surface the conflict instead of reviving an old rule.
+
 ## Skills
 
 A skill's home depends on who receives it:
@@ -18,7 +32,7 @@ A skill's home depends on who receives it:
   `.agents/skills/mimir` point to `../../skills/mimir`, so agents here read
   the copy that ships.
 - `.agents/skills/ui-sdk/` is the skill `@ui-sdk/core` ships, copied at the
-  pinned version (ADR 0046). Refresh it with the command in
+  pinned version. Refresh it with the command in
   `packages/host/AGENTS.md`; `packages/host/scripts/ui-sdk-skill.test.ts`
   fails when the copy drifts.
 

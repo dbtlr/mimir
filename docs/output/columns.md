@@ -23,15 +23,15 @@ option. The MCP tools take neither `-f` nor `--fields`.
 | `id` | all | [Record ID](../output-contract-reference.md#record-ids) |
 | `type`                                       | all   | `task` \| `phase` \| `initiative` \| `project`                                                                                                              |
 | `title`                                      | all   |                                                                                                                                                             |
-| `status` | all | Derived status word (ADR 0008) |
+| `status` | all | Derived status word |
 | `parent`                                     | all   | parent's `id`, or null                                                                                                                                      |
-| `priority`                                   | task  | `p0`–`p3` or null (signal, ADR 0007)                                                                                                                        |
+| `priority`                                   | task  | `p0`–`p3` or null (signal)                                                                                                                        |
 | `size`                                       | task  | `small` \| `medium` \| `large` or null                                                                                                                      |
 | `lifecycle`                                  | task  | raw axis — `todo` \| `queued` \| `in_progress` \| `under_review` \| `staged` \| `done` \| `abandoned`                                                                                    |
 | `hold`                                       | task  | raw axis — `none` \| `blocked` \| `parked`                                                                                                                  |
 | `hold_reason`                                | task  | or null                                                                                                                                                     |
-| `block_owner`                                | task  | who can clear a block (ADR 0001, `MMR-438`) — `you` \| `others` while `hold` is `blocked`, otherwise null; `--eq block_owner:you` filters; absent on a container |
-| `grooming`                                   | task  | the stored grooming judgment (ADR 0033) — `not_groomed` \| `needs_answers` \| `groomed`; `--eq grooming:groomed` filters; absent on a container          |
+| `block_owner`                                | task  | who can clear a block — `you` \| `others` while `hold` is `blocked`, otherwise null; `--eq block_owner:you` filters; absent on a container |
+| `grooming`                                   | task  | the stored grooming judgment — `not_groomed` \| `needs_answers` \| `groomed`; `--eq grooming:groomed` filters; absent on a container          |
 | `harness`, `session` | task | main conversation or coordinating workflow, or null |
 | `worker_harness`, `worker_session` | task | optional distinct agent entrusted with the whole task lifecycle |
 | `host`, `branch` | task | execution context, or null |
@@ -41,7 +41,7 @@ option. The MCP tools take neither `-f` nor `--fields`.
 | `summary` | task | Short summary, or null |
 | `delivery` | task | Delivery ID, or null |
 | `pinned` | project | Boolean pin. Records show `pinned yes` only when set. |
-| `briefed` | project | Boolean [brief switch](../decisions/0048-the-daily-brief.md). Records show `briefed yes` only when set. |
+| `briefed` | project | Boolean [brief switch](../guides/host-agents.md#write-a-projects-daily-brief). Records show `briefed yes` only when set. |
 | `remote` | project | Normalized Git remote (`host/path`) or null. A blank update clears it. |
 | `created_at`, `updated_at` | all | UTC timestamps with milliseconds |
 | `completed_at` | task | Completion timestamp or null |

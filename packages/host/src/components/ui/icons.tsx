@@ -396,7 +396,7 @@ function lensPath(lens: BriefTheme): ReactNode {
   }
 }
 
-/** A brief piece's lens glyph (ADR 0048), 16 square: its piece names the lens beside it. */
+/** A brief piece's lens glyph, 16 square: its piece names the lens beside it. */
 export function LensIcon({ lens, className }: IconProps & { lens: BriefTheme }) {
   return <Icon className={cn('size-4 md:size-4', className)}>{lensPath(lens)}</Icon>;
 }

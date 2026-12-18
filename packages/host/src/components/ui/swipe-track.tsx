@@ -8,7 +8,7 @@ import { cn } from '../../lib/cn';
 /*
  * The SwipeTrack primitive: a row of slides that shows one at a time with the
  * next one peeking at the right edge, turned by a swipe, a mouse or pen drag,
- * or a tap on the peek, for the phone Needs you deck (ADR 0019, MMR-721).
+ * or a tap on the peek, for the phone Needs you deck.
  * UI SDK's Carousel pages by native scroll snap, which settles with the
  * browser's own slide even under reduced motion, springs a drag back at the
  * ends, rests the last slide at the end of the content, and makes the peek
@@ -152,7 +152,7 @@ export function SwipeTrack({
         if (now.count < 2) {
           return false;
         }
-        // Past either end the row stays put: no stretch, so nothing springs back (ADR 0019 §8).
+        // Past either end the row stays put: no stretch, so nothing springs back.
         most = now.index < now.count - 1 ? step : 0;
         least = now.index > 0 ? -step : 0;
         started = true;

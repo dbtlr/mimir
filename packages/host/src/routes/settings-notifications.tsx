@@ -43,10 +43,10 @@ import { withKind } from '../server/push-states';
 
 /**
  * `/settings/notifications` — this browser's Web Push control and every
- * subscribed browser (ADR 0045, MMR-711). The row for this browser holds Turn
+ * subscribed browser. The row for this browser holds Turn
  * on or Turn off; its sentence, and the answer to each action, sit under the
  * group. While this browser is on, "Notify this device about" holds a switch
- * per push kind (ADR 0045, MMR-712, MMR-872). Another browser's row opens its Action
+ * per push kind. Another browser's row opens its Action
  * menu: below `md` the row is a full-width button and the menu a sheet; from
  * `md` up the row has a ••• button and the menu is anchored to it, switching
  * where the pattern does. On a current-key row, "Choose what notifies…" opens
@@ -109,7 +109,7 @@ function ResetConfirm({
 }
 
 /**
- * The Action menu of one other browser (ADR 0019, MMR-736): a bottom sheet on
+ * The Action menu of one other browser: a bottom sheet on
  * a phone, headed by the row's label and meta, and an anchored menu on a
  * desktop. `trigger` is the row on a phone and the ••• button on a desktop.
  * The menu returns focus to its trigger; Choose's switches and Remove's
@@ -268,14 +268,14 @@ const rowOf = (target: EventTarget | null) =>
 /**
  * Where focus goes when another browser's menu or its Remove confirm closes:
  * its row while it is there. Once the row is gone, the console's rule for a
- * control that leaves takes focus on (ADR 0019, MMR-788): `landing`, read from
+ * control that leaves takes focus on: `landing`, read from
  * the row as the confirm opened, or the menu's own handoff.
  */
 const afterRemoveFocus =
   (endpoint: string, landing?: () => HTMLElement | null) => (): HTMLElement | null =>
     rowOpener(endpoint) ?? landing?.() ?? null;
 
-/** The Destructive confirm for removing another browser (ADR 0019, rule 5): its subscription cannot be restored from here. */
+/** The Destructive confirm for removing another browser: its subscription cannot be restored from here. */
 function RemoveConfirm({
   device,
   landing,
@@ -314,7 +314,7 @@ function RemoveConfirm({
   );
 }
 
-// Hairline-separated rows on the sheet itself, never a card inside it (ADR 0019, MMR-743),
+// Hairline-separated rows on the sheet itself, never a card inside it,
 // their text on the sheet's own edge. The list scrolls on a short screen, so every switch
 // stays reachable above Done.
 const KINDS_BLOCK = 'min-h-0 overflow-y-auto pr-1 [&_label]:px-0';
@@ -327,9 +327,9 @@ const rowOpener = (endpoint: string) =>
 type KindsOpener = { id: number; endpoint: string; gone: boolean };
 
 /**
- * Another browser's switches (ADR 0045, MMR-712): a Sheet titled with the
+ * Another browser's switches: a Sheet titled with the
  * row's label, from the bottom on a phone and a panel from the right on a
- * desktop (ADR 0019's MMR-736 refinement). Done closes it and
+ * desktop. Done closes it and
  * returns focus to the row that opened it; after `not_found` focus goes to
  * the page's `<main>`. `opener` outlives the close, when `device` is gone.
  */
@@ -446,7 +446,7 @@ export function NotificationsPage() {
   if (removing !== undefined && !removeRunning && staleRow(removing)) {
     setRemoving(undefined);
   }
-  // Another row's kinds are offered only while it is on the current key (ADR 0045, MMR-712), so they close
+  // Another row's kinds are offered only while it is on the current key, so they close
   // when a read shows it on an old key, or the host no longer serves a usable key.
   const onOldKey = (row: PushDevice) =>
     status?.state !== 'ready' ||

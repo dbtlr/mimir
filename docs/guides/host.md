@@ -64,8 +64,7 @@ PostgreSQL 18.
 The host reads the Postgres URL from a mounted file, so the password stays out
 of the Compose file and the container's environment. Only an image built from
 the repository's `Dockerfile` can open a live Postgres URL. A development host
-refuses one
-([ADR 0035](../decisions/0035-tanstack-start-container-host.md#the-image-owns-live-store-authority)).
+refuses one.
 
 1. Create `deploy/secrets/` closed to other users, and write the password for
    the bundled Postgres service:

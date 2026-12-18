@@ -471,7 +471,7 @@ test('a fresh run of another host survives boot and keeps the slot', async () =>
 });
 
 /*
- * The notifier's wiring (ADR 0045), on the real `openHost`: which view each
+ * The notifier's wiring, on the real `openHost`: which view each
  * caller gets, that boot runs, that close reaches the notifier, and that its
  * timers are unref'd. The test drives the notifier's time through the
  * `notifierTiming` seam, so no test waits on a real timer.

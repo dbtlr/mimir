@@ -1,5 +1,5 @@
 /*
- * The Web Push wire protocol (ADR 0045, the MMR-709 refinement), on WebCrypto
+ * The Web Push wire protocol, on WebCrypto
  * alone: RFC 8291 `aes128gcm` message encryption and RFC 8292 VAPID (ES256).
  * It builds a request; the caller sends it. The VAPID private scalar never
  * leaves this module's callers' memory and appears in no error or log.

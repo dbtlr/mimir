@@ -8,12 +8,12 @@ import type { T3ConnectResult, T3LaunchInput, T3LaunchResult, T3PieceLaunchInput
 import { useInvalidateOnWrite } from './mutations';
 
 /*
- * The T3 Code integration's reads and its one write (ADR 0040). Their answers
+ * The T3 Code integration's reads and its one write. Their answers
  * come from another service, so they stay out of the offline snapshot
  * (UNPERSISTED_QUERY_KEY_ROOTS in queries.ts holds `t3`).
  */
 
-/** Why a T3 start refused offline did not send (ADR 0013 §5: no queued writes). */
+/** Why a T3 start refused offline did not send. */
 export const T3_START_OFFLINE = "You're offline, so the thread didn't start.";
 
 /**
@@ -53,7 +53,7 @@ export const t3OriginQuery = queryOptions({
 });
 
 /**
- * Launch a task in a new T3 thread (ADR 0040, Launch). Every answer is a
+ * Launch a task in a new T3 thread. Every answer is a
  * state, handed to `onAnswer`; only a thrown failure toasts here. The task's
  * reads and the catalog refresh after any answer, since the launch may have
  * queued the task or changed what T3 offers.
@@ -90,8 +90,8 @@ export function useLaunchT3(
 }
 
 /**
- * Start a daily brief piece's action in a new T3 thread (ADR 0040, MMR-870
- * refinement). The caller reads every answer from `mutateAsync`; the catalog
+ * Start a daily brief piece's action in a new T3 thread. The caller reads every answer from
+ * `mutateAsync`; the catalog
  * refreshes after any answer, since a refusal may mean T3's offer changed.
  * Nothing on the board changes, so no board read refreshes.
  */

@@ -9,7 +9,7 @@ import type {
 } from '../api/fns/agent';
 
 /*
- * The agent server functions served from one state (ADR 0041). A test file
+ * The agent server functions served from one state. A test file
  * that renders the card or a work page's Now mocks the module first —
  * `vi.mock('../api/fns/agent')` — then calls `serveAgent`. The start answers
  * `start`, by default a started run; the cancel answers `cancel`, by default

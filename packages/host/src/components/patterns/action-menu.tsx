@@ -33,7 +33,7 @@ import { Separator } from '../ui/separator';
 import { useLeaveFocus } from './leave-focus';
 
 /*
- * Action menu (ADR 0019, MMR-736): use it for a list of actions, including a
+ * Action menu: use it for a list of actions, including a
  * record's More, and for the one Choice a list may hold (the theme, as menu
  * radio items). From `md` up it is a menu anchored to its trigger; below `md`
  * it is a bottom Sheet with 44px rows and a Cancel row set apart by a separator,
@@ -76,7 +76,7 @@ const SHEET_ROW_CLASS = cn(
 );
 
 /**
- * The hairline row of an action that ends or removes something (ADR 0019, MMR-635).
+ * The hairline row of an action that ends or removes something.
  * Highlighted in dark, the `line/50` wash over the menu's `well-800` measured
  * 4.31:1 under the red label (MMR-1021), so there the row keeps the menu's fill
  * (5.0:1) and its hairline takes full `state-red` instead.

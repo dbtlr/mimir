@@ -42,7 +42,7 @@ export type BodySectionFacets = {
  * with null text, and only a store import produces that state (a write refuses
  * blank text and clears with `null`). The write path reads it to detect a
  * no-op rewrite (MMR-321), and the store export carries it, so presence
- * survives a round trip (ADR 0030 Decision 4).
+ * survives a round trip.
  */
 export type NextFacet = {
   /** The record carries a `## Next` section. */

@@ -5,8 +5,7 @@ import { focusMain } from './focus-main';
 import { RETURN_TARGET_ATTRIBUTE } from './return-target';
 
 /*
- * The in-app mark (ADR 0019, MMR-704 refinement: Leaving a walkthrough an
- * entry opened). An entry pushes the walkthrough with a mark in its history
+ * The in-app mark. An entry pushes the walkthrough with a mark in its history
  * entry's state: the path of the page the entry was on, the opener, and the
  * name of the control that takes focus back (MMR-714 refinement). History
  * state survives a reload. A marked walkthrough's Close goes back; the link
@@ -100,8 +99,7 @@ export function useBackToOpener(): (mark: Mark) => void {
 
 /**
  * Takes focus back for a named control the document query cannot reach, as
- * the Needs you deck does for a bundle on another page or behind the peek
- * (ADR 0019, MMR-721 refinement: A walkthrough's return). Answers whether it
+ * the Needs you deck does for a bundle on another page or behind the peek. Answers whether it
  * placed focus, at once or once it could act; `false` moves nothing, and the
  * return goes on to the next surface, then the control on the page.
  */

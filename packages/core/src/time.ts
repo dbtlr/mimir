@@ -1,5 +1,5 @@
 /**
- * The single clock and the canonical-instant contract (ADR 0029).
+ * The single clock and the canonical-instant contract.
  *
  * Every timestamp the core writes is ISO-8601, UTC, millisecond precision,
  * explicit `Z` — exactly what `Date#toISOString` produces and what the schema's
@@ -35,7 +35,7 @@ const UTC_MILLIS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 export const BARE_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
- * The QUERY-INPUT grammar (ADR 0029, MMR-349): `T`-separated, hours and minutes
+ * The QUERY-INPUT grammar: `T`-separated, hours and minutes
  * required, seconds and a fractional part optional, an explicit zone (`Z` or
  * `±HH:MM`) mandatory. It is what a caller may type, and it stays narrow on
  * purpose — one spelling per instant keeps the refusal messages teachable and

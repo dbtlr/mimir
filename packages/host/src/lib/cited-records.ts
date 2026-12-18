@@ -1,9 +1,9 @@
 import type { ConsoleOutput } from '@mimir/contract';
 
 /*
- * The records a brief's piece cites (ADR 0048), as the console's
- * `briefRecords` read resolves them for the margin citation list (ADR 0019,
- * MMR-868 refinement): a record's kind and title, or `missing` when no active
+ * The records a brief's piece cites, as the console's
+ * `briefRecords` read resolves them for the margin citation list: a record's kind and
+ * title, or `missing` when no active
  * project holds it now (its project was archived after the brief was saved).
  */
 

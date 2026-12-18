@@ -2,8 +2,7 @@ import type { ModelUsage, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { RunUsage } from '@mimir/core';
 
 /*
- * A run's token accounting (ADR 0041, "The budget is a token count Mimir
- * keeps"): the in-flight estimate the runner aborts on, and the settled total
+ * A run's token accounting: the in-flight estimate the runner aborts on, and the settled total
  * from the result message.
  */
 

@@ -8,8 +8,8 @@ import { FeedCardList } from './patterns/feed/card-list';
 import type { FeedCardListHandle, ListSection } from './patterns/feed/card-list';
 
 /*
- * The needs-you set as the Needs you page lists it (ADR 0019, MMR-723
- * refinement): the deck's cards in one feed section per project, each headed
+ * The needs-you set as the Needs you page lists it: the deck's cards in one feed section
+ * per project, each headed
  * by the project's name and "N cards, M items"; a card and its preview
  * leave that name out of their status line. The cards act through the
  * same mapping as the deck's (`needs-you-cards.tsx`); a bundle's button and

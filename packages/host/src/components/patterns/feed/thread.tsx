@@ -6,7 +6,7 @@ import { Card } from '../../ui/card';
 import { StateMark } from '../../ui/state-mark';
 
 /*
- * A record's timeline rows (ADR 0019, MMR-728 refinement), hung on the
+ * A record's timeline rows, hung on the
  * thread a `thread` day fold draws: each row keeps a 16 column whose dot sits
  * on the thread, as the Finished row's does, and its content 8 after it, so
  * an event's words and a note's card line up with the day label. An event is

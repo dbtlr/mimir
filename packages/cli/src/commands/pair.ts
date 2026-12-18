@@ -1,5 +1,5 @@
 /**
- * `pair [url]`: connect this machine to a host (ADR 0038). It files a pairing
+ * `pair [url]`: connect this machine to a host. It files a pairing
  * request, shows the code the operator approves on the host, waits for the
  * decision, and only then writes the device credentials and `[host] url`. A
  * denied, expired, cancelled, or failed run writes nothing. It is machine-local

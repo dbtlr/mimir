@@ -4,9 +4,9 @@ import type { ComponentProps } from 'react';
 import { mergeClassName } from './class-name';
 
 /*
- * The Input primitive (ADR 0046): a single-line text box in the Meridian look.
+ * The Input primitive: a single-line text box in the Meridian look.
  * Inside a Field it labels and describes itself; an invalid Field turns its
- * edge the blocked hue, which reads without the error text (ADR 0019, MMR-736).
+ * edge the blocked hue, which reads without the error text.
  */
 
 /**

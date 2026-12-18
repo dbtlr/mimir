@@ -1,5 +1,5 @@
 /**
- * The indexes the since read needs (ADR 0042, MMR-692): the artifacts and
+ * The indexes the since read needs: the artifacts and
  * decisions that name a delivery, and the decision history rows that name one
  * as the delivery moved from or to. Without them each read scans those tables
  * whole.

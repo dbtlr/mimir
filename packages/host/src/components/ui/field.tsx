@@ -9,10 +9,10 @@ import type { ComponentProps } from 'react';
 import { mergeClassName } from './class-name';
 
 /*
- * The Field primitive (ADR 0046): the label, control, hint, and error of one
+ * The Field primitive: the label, control, hint, and error of one
  * form value, wired together by UI SDK (`for`, `aria-describedby`, invalid
  * state). Reason dialogs, the Form sheet, and inline Composers put their
- * Input, Textarea, and Token Input inside one (ADR 0019, MMR-736).
+ * Input, Textarea, and Token Input inside one.
  */
 
 /**

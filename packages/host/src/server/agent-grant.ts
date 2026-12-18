@@ -70,7 +70,7 @@ export const grantToolNames: readonly string[] = GRANT_TOOLS.map(fullName);
 /** The full names of a brief run's grant tools: the project's reads, and nothing else. */
 export const briefGrantToolNames: readonly string[] = READ_TOOLS.map(fullName);
 
-/** The bounds on a run's planning artifacts (ADR 0041's 2026-11-08 refinement). */
+/** The bounds on a run's planning artifacts. */
 export const ATTACH_LIMITS = {
   contentCharacters: 100_000,
   perRun: 5,
@@ -376,7 +376,7 @@ function projectReads(options: ProjectReadOptions): SdkMcpToolDefinition[] {
 }
 
 /**
- * The run grant (ADR 0041): an in-process MCP server for one groom run. Reads
+ * The run grant: an in-process MCP server for one groom run. Reads
  * are forced to the run's project; `annotate`, `groom`, and `attach` write
  * only the run's own task or a new artifact linked only to it. No other Engine
  * verb is exposed.
@@ -455,8 +455,8 @@ export function createRunGrant(options: RunGrantOptions): McpSdkServerConfigWith
         countNote();
         await holdRow();
         // The read just before the write is the whole guard; the core's groom accepts any
-        // lifecycle. ADR 0041 accepts the remaining window: a state set on a task that has
-        // just left todo is read by no view.
+        // lifecycle. If the task leaves todo between the read and write, the resulting
+        // grooming state no longer affects the planning queue.
         const current = await engine.getNode({ facets: [], id: task });
         if (current.lifecycle !== 'todo') {
           refuse(`${task} is no longer todo; its grooming state was not changed`);
@@ -513,7 +513,7 @@ export function createRunGrant(options: RunGrantOptions): McpSdkServerConfigWith
 }
 
 /**
- * A brief run's grant (ADR 0048): the project's reads and nothing else, so the
+ * A brief run's grant: the project's reads and nothing else, so the
  * brief's writer can open records to check a claim and cannot change the board.
  */
 export function createBriefGrant(options: ProjectReadOptions): McpSdkServerConfigWithInstance {

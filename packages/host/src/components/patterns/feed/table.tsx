@@ -13,7 +13,7 @@ import { RecordIdLink } from './status-line';
 import type { RecordLink } from './status-line';
 
 /*
- * The desktop Tasks table (ADR 0050, MMR-971, MMR-972 and MMR-973 refinements): a
+ * The desktop Tasks table: a
  * feed's cards laid out as rows of aligned columns (ID, the item, Parent,
  * Status, Updated) in one framed panel. Desktop Seeds lays out a seed's
  * columns in it (ID, Seed, Kind, Lane, What came of it, Filed; MMR-978). It stays a list of items, not a data
@@ -112,7 +112,7 @@ const ROW_LINK =
 /**
  * A link in a row's cell to another record (a task's parent, the task a seed
  * became): it takes its own press above the row's stretched target, and a
- * plain press keeps the list for Back as it leaves (ADR 0050, MMR-973).
+ * plain press keeps the list for Back as it leaves.
  */
 export function FeedTableLink({
   to,
@@ -187,7 +187,7 @@ export function FeedTableRow({
   age: string;
   /** The row chips (size, grooming, stale) after the title, where the table has room for them. */
   chips?: ReactNode;
-  /** A row set back, its title demoted to ink-dim: a going-cold task (ADR 0019 §7). */
+  /** A row set back, its title demoted to ink-dim: a going-cold task. */
   cold?: boolean;
 }) {
   const idCell = useId();

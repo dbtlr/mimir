@@ -1,5 +1,5 @@
 /*
- * Push endpoints as the host keeps them (ADR 0045, MMR-711). The host stores
+ * Push endpoints as the host keeps them. The host stores
  * each endpoint as its parsed URL's `href`, so a browser's own spelling, such
  * as an uppercase host, is compared after the same step.
  */

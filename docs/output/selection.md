@@ -45,7 +45,7 @@ use `mimir get AUR-8 --col history`.
 A bare `YYYY-MM-DD` means a calendar day in the caller’s IANA time zone.
 The CLI defaults to the system zone and accepts `--tz`. The console uses
 the browser’s zone. MCP and Engine calls with bare dates require a valid
-zone ([ADR 0029](../decisions/0029-caller-zoned-date-semantics.md)).
+zone.
 
 `--on` accepts only a date. It includes local midnight and excludes the
 next midnight, including on 23- and 25-hour days. For a date, `--before`

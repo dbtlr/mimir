@@ -176,7 +176,7 @@ test.skipIf(!enabled)(
   30_000,
 );
 
-// A board read names one project (ADR 0037): from an unbound directory, the
+// A board read names one project: from an unbound directory, the
 // same scope-less calls are refused with the usage error that names both ways
 // to supply one, where the old `next` widened to the portfolio.
 test.skipIf(!enabled)(

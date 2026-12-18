@@ -28,8 +28,7 @@ export type PushSubscriptionMatch = {
 };
 
 /**
- * Web Push subscriptions, one row per endpoint (ADR 0045, MMR-709
- * refinement). The store keeps what it is given; validating endpoints, keys,
+ * Web Push subscriptions, one row per endpoint. The store keeps what it is given; validating endpoints, keys,
  * and labels belongs to the host. Like device tokens, these rows stay outside
  * the Engine and the Store transfer.
  */

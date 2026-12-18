@@ -2,12 +2,12 @@ import type { BriefView } from '@mimir/contract';
 
 import { isCanonicalInstant } from '../time';
 
-/** A brief holds at most this many pieces (ADR 0048). */
+/** A brief holds at most this many pieces. */
 const MAX_PIECES = 4;
 
 /**
  * The faults a transfer document's briefs can carry that the field schema
- * cannot state (ADR 0048, MMR-864): an id that disagrees with its project and
+ * cannot state: an id that disagrees with its project and
  * sequence, a duplicate, a project the document lacks, more than four pieces,
  * an action field set without its pair, a read mark missing on a brief with no
  * pieces, a blank model, an instant that is not canonical, and a page time after

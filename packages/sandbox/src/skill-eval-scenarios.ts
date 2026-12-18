@@ -27,7 +27,7 @@ export type Evidence = {
   ids: Record<string, string>;
 };
 
-/** Whether the working copy's git config binds a Mimir project (ADR 0036). */
+/** Whether the working copy's git config binds a Mimir project. */
 function isBound(work: string): boolean {
   try {
     return (

@@ -6,7 +6,7 @@ import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
 /*
- * A record's trail (ADR 0019, MMR-726, MMR-934, MMR-1010): below 1024 it is
+ * A record's trail: below 1024 it is
  * one line of ancestors. On desktop the whole trail shows whenever it fits,
  * whatever width the page loaded or resized at; a middle step folds into "…"
  * only once the line runs out of room. On a phone the middle steps always fold.

@@ -2,7 +2,7 @@
  * The composition root of the Loom CLI, and the only module that imports
  * `@mimir/core` or `@mimir/wire` (lint-enforced). It builds the Engine — a
  * LocalEngine over the configured store, or a RemoteEngine when `[host]` names
- * the host that owns it (ADR 0038) — the project binding over the clone's git
+ * the host that owns it — the project binding over the clone's git
  * config, and the Loom Application, and hands commands only the ports they
  * read through.
  */
@@ -143,7 +143,7 @@ import { abortableSleep } from './sleep';
 import { refuseHttp, stdioMcp } from './stdio-mcp';
 import { VERSION } from './version';
 
-/** A host that owns the store, reached over the wire (ADR 0038). */
+/** A host that owns the store, reached over the wire. */
 export type RemoteSource = {
   /** The Engine, built on first ask; a config or credentials refusal surfaces here. */
   engine: () => Promise<Engine>;
@@ -228,7 +228,7 @@ const refuse = (what: string) => (): never => {
 
 /**
  * `doctor` and `store` in remote mode, where the host owns the store and
- * mimir-host administers it (ADR 0038). Doctor checks the client, while store
+ * mimir-host administers it. Doctor checks the client, while store
  * refuses before it reads or writes anything.
  */
 function remoteMachineWork(remote: RemoteSource): Pick<Machine, 'doctor' | 'store'> {
@@ -783,7 +783,7 @@ export function corePorts(source: CliSource): Ports {
  * refusal's own hint leads help's pointer. Loom's self-update replaces a
  * binary its `install.sh` placed (MMR-554); the old CLI printed no update
  * notices, so neither does this one. Mimir's own receipt follows the
- * replacement through core's installation record (ADR 0031).
+ * replacement through core's installation record.
  */
 export function createApp(source: CliSource) {
   const ports = corePorts(source);
@@ -797,8 +797,8 @@ export function createApp(source: CliSource) {
         nodeTableColumns(ports.grammar),
         // --no-input: a scripted run answers every question from its flags.
         interaction(),
-        // `mimir mcp` serves the commands that opt in with mcpCommand (ADR 0037),
-        // over stdio only (ADR 0010): stdioMcp refuses --http, and refuseHttp
+        // `mimir mcp` serves the commands that opt in with mcpCommand,
+        // over stdio only: stdioMcp refuses --http, and refuseHttp
         // answers 401 to any HTTP request.
         mcp({ authorize: refuseHttp }),
         stdioMcp(),
@@ -854,7 +854,7 @@ export function createApp(source: CliSource) {
       .command(pairCommand(ports))
       .command(storeCommand(ports))
       .command(versionCommand(ports))
-      // ADR 0031: the installer's handshake, hidden from help and MCP.
+      // The installer's handshake, hidden from help and MCP.
       .command(installationProtocolCommand(ports))
       .command(installationInstallCommand(ports))
       // MMR-550: the fifteen uniform lifecycle verbs.

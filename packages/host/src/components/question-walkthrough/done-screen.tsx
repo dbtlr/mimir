@@ -65,7 +65,7 @@ function NextWaiting({ next }: { next: NextQuestion }) {
 }
 
 /**
- * What a Send did (ADR 0019, MMR-958 refinement: After Send): the answers
+ * What a Send did: the answers
  * saved and the call set, each question with its outcome, the next question
  * waiting, and the link back to the task.
  */

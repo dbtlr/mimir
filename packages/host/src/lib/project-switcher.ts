@@ -35,7 +35,7 @@ export function groupProjects<T extends Switchable>(
 const HOME_SHORTLIST = 6;
 
 /**
- * The projects Home's sidebar list holds (ADR 0013, MMR-730 refinement): the
+ * The projects Home's sidebar list holds: the
  * ones that need the operator, most first, then the pinned ones not yet
  * listed, then the most recently active, six in all. Ties keep the switcher's
  * order, which already puts pinned before the rest, each by activity.

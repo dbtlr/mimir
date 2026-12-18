@@ -2,7 +2,7 @@ import { conflict, projectNotFound } from './errors';
 import type { Project } from './model';
 
 /**
- * The write-lock of a project-anchored record (ADR 0015): a seed, a delivery,
+ * The write-lock of a project-anchored record: a seed, a delivery,
  * or a decision whose own board is archived refuses every mutation, with the vocabulary of
  * the node write-lock (`mutations/common.ts#assertProjectActive`). An absent
  * board refuses too, so a write never reaches a board every read treats as

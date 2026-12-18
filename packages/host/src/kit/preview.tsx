@@ -16,7 +16,7 @@ import { PreviewRecordKit } from './preview-record';
 import { Section } from './section';
 
 /*
- * The preview panel (ADR 0019, MMR-720 and MMR-873 refinements) over sample
+ * The preview panel over sample
  * data: a task waiting on an answer, a decision bundle, a seed, an in-flight
  * task with no button and no reason, a task whose facts reach the phone
  * sheet's 88% cap, and a bundle whose Tasks fact is taller than the capped
