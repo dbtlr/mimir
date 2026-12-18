@@ -96,8 +96,7 @@ A terminal delivery lists no members; a non-delivery id or an archived
 project refuses. The set output shape is unchanged.
 
 `next --delivery KEY-dN --within` (Engine `next.within`, optional boolean; MCP
-`next.within`) counts only waits inside the delivery
-([ADR 0042](../decisions/0042-the-delivery-record.md), MMR-755 refinement). A
+`next.within`) counts only waits inside the delivery. A
 member is listed when it is `todo` with hold `none` and a rank, and every
 effective prerequisite (its own or one an ancestor declares) that is a member
 task of the same delivery is settled, the same-delivery rule included. Every
@@ -113,8 +112,7 @@ store opens, so nothing is written; the Engine refuses it as `validation`.
 
 ## Delivery limitations, declined findings, and the run journal
 
-`limitation KEY-dN <text>` and `decline KEY-dN <finding> <reason>`
-([ADR 0042](../decisions/0042-the-delivery-record.md), MMR-691 refinement) each
+`limitation KEY-dN <text>` and `decline KEY-dN <finding> <reason>` each
 return the delivery as `get KEY-dN` reads it. The Engine methods
 `deliveryLimitation` and `deliveryDecline` return it with `Date` instants, and
 the MCP tools `limitation` and `decline` answer the `records` view. `decline` takes
@@ -145,8 +143,7 @@ frozen journal names, or `null`. The `scratch freeze` receipt carries it too.
 
 ## The since read on a delivery
 
-`get KEY-dN --since <instant>` ([ADR 0042](../decisions/0042-the-delivery-record.md),
-MMR-692 refinement) answers the delivery's change feed. `--since` takes a zoned
+`get KEY-dN --since <instant>` answers the delivery's change feed. `--since` takes a zoned
 ISO 8601 timestamp (`Z` or an offset) and is accepted only on a delivery id. The
 Engine method is `deliverySince({ id, since })` and returns `Date` instants; the
 `get` MCP tool takes `since` and answers the `records` view, which ends each
@@ -163,15 +160,18 @@ event line with the event's `id` in brackets. The `json` view:
       "text": null } ] }
 ```
 
-- `events` holds every event strictly after `since`, oldest first, in the
-  total order the ADR defines. Every event carries all ten fields; a field a
-  kind does not use is `null`. `kind` is one of `lifecycle`, `hold`, `member`,
+- `events` holds events strictly after `since`, oldest first. Ties use
+  [source order](../../packages/core/src/deliveries/since.ts), then record
+  ID, row number (absent first) and event ID. Every event carries all ten
+  fields. Unused fields are `null`. `kind` is one of `lifecycle`, `hold`, `member`,
   `limitation`, `declined`, `follow_up`, `dependency`, `assignment`, `note`,
   `item`, `decided`, `link`, `delivery`, or `journal`.
 - `as_of` is the reading process's clock minus 5 seconds, never earlier than
   `since`. Pass it as the next `--since` and drop events whose `id` you have
   seen: the overlap is the settle window. Event ids are opaque; compare them,
-  do not parse them.
+  do not parse them. The overlap is best effort. A late commit or clock skew
+  beyond five seconds can hide an event. Use the delivery snapshot to
+  check current state.
 - A `get` of any other id with `--since` is a `usage` error naming `list`,
   `next`, `artifacts`, and `seeds`, whose `--at-or-after` windows a list. A
   value that is not a zoned ISO 8601 instant whose UTC year is 0100 to 9999

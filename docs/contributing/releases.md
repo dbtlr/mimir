@@ -77,7 +77,7 @@ its proxy route, and Fleet's own sessions make those changes.
   when Fleet resolves the seed.
 - **Leave the live install alone.** Do not upgrade the live CLI or move the host
   to a prerelease because a task's done criteria say the live install runs the
-  new build. The host updates before its clients (ADR 0038), and Fleet deploys
+  new build. The host updates before its clients, and Fleet deploys
   it. Split the live upgrade into its own parked task tied to the next stable
   release, close the code task when its code merges, and ask before running
   anything against the live install.

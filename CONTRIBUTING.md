@@ -4,6 +4,15 @@ description: Repository structure, runtime setup, checks, and contribution workf
 
 # Contributing to Mimir
 
+Start with [Mimir’s six principles](docs/principles.md). They explain what
+the board promises people and agents. Use the [current references](docs/README.md#look-up-a-term-or-contract)
+for behavior and [the architecture constraints](docs/architecture.md)
+for package boundaries. When a choice changes, update its explanation in
+place so a new reader can find the current answer.
+
+The numbered architecture decisions in [the historical documentation](https://github.com/dbtlr/mimir/tree/f9ca9b55c2e35f5dc74e8ce81b60a573c0c994bc/docs)
+are retired. Use that snapshot to look up historical citations only.
+
 ## Getting started
 
 Install [Bun](https://bun.sh) 1.4.5. If you use mise, `mise install` reads
@@ -63,14 +72,12 @@ Include a breaking fragment even for an additive Engine contract change.
 - Run `bun run verify` locally before pushing. CI runs the same gate.
 - If the change affects CLI/MCP behavior, output format, the schema, or
   configuration, add a changelog fragment to `packages/cli/.changes/`, in
-  Loom's grammar ([the fragment guide](packages/cli/.changes/README.md),
-  [ADR 0039](docs/decisions/0039-changelog-and-versioning-on-loom.md)). The
+  [Loom's fragment format](packages/cli/.changes/README.md). The
   file name sets the kind: `breaking.<slug>.md` for a change a user must adapt
   to (it ends with a `### Migration` section), `feature.<slug>.md` for a
   feature, and `<slug>.md` for a fix; the task id is the conventional slug.
   The kinds decide the next version: below 1.0 a breaking or feature fragment
-  bumps the minor and a fix the patch
-  ([ADR 0047](docs/decisions/0047-below-1-0-a-feature-advances-the-minor.md)).
+  bumps the minor and a fix the patch.
   A cycle that changes the Engine
   contract, additively included, carries a breaking fragment; the guard
   refuses an Engine schema snapshot or `MIN_CLIENT` change without one. `packages/cli/CHANGELOG.md` itself is written only at the

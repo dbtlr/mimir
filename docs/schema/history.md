@@ -4,7 +4,7 @@
 
 ## `transition_log` — the transition log
 
-The append-only history ([ADR 0003](../decisions/0003-append-only-transition-log.md)), written **in the same transaction** as the state change, by the same verb, so the state and the log can't drift.
+The append-only history, written **in the same transaction** as the state change, by the same verb, so the state and the log can't drift.
 
 | Column        | Type    | Null     | Allowed / default                                                                 |
 | ------------- | ------- | -------- | --------------------------------------------------------------------------------- |
@@ -18,12 +18,12 @@ The append-only history ([ADR 0003](../decisions/0003-append-only-transition-log
 | `handles`     | JSON    | optional | the resume handles the transition moved, as an object                             |
 | `at`          | text    | required | ISO-8601 UTC                                                                      |
 
-A `CHECK` requires exactly one of `node_id` and `project_key`. `archive` is **project-keyed** ([ADR 0015](../decisions/0015-project-archive-frozen-and-hidden.md)); the other kinds are node-keyed.
+A `CHECK` requires exactly one of `node_id` and `project_key`. `archive` is **project-keyed**; the other kinds are node-keyed.
 
 - **Assignment changes** carry previous and resulting main/worker identity snapshots as JSON in `from_value` and `to_value`. Their `handles` echo the resulting assignment. Other scalar updates remain unlogged.
 - **The edge** is the sole change carrier. A two-sided change fills `from_value` and `to_value` (lifecycle/hold/move/archive). A one-sided edge change fills only `to_value` when an edge was added, or only `from_value` when one was removed (`dependency`). A change with neither side leaves both null.
 - **`reason`** is the home of transition **reasons** — an abandon/park/block reason rides its row, beside the state change it explains, not in an annotation.
-- **The resume-handle echo** ([ADR 0026](../decisions/0026-work-state-composition.md) Decision 3): a transition that _moves_ the handles records them in `handles`. `queue` and `start` record **the resulting handle state at the transition** (main identity and optional whole-task worker identity; start preserves established main identity); the clearing transitions (`done`/`abandon`, `unqueue`, `park`/`block`) record what they cleared. Claim succession therefore survives in the append-only log. `handles` is null when no handle moved.
+- **The resume-handle echo**: a transition that _moves_ the handles records them in `handles`. `queue` and `start` record **the resulting handle state at the transition** (main identity and optional whole-task worker identity; start preserves established main identity); the clearing transitions (`done`/`abandon`, `unqueue`, `park`/`block`) record what they cleared. Claim succession therefore survives in the append-only log. `handles` is null when no handle moved.
 
 Indexes cover `(node_id, id)`, `(at, id)`, and `(project_key, id)`. Derived flip-times (`became_ready_at`, `recently_completed`) are computed from this feed against a caller-supplied cursor, **never stored**.
 
@@ -38,7 +38,7 @@ transitions live in `transition_log.reason`.
 
 Projects, initiatives, and phases store direction in `next_present` and
 `next_text`. This text explains sequencing choices that rank and
-dependencies alone cannot express ([ADR 0026](../decisions/0026-work-state-composition.md)).
+dependencies alone cannot express.
 Tasks use descriptions and annotations.
 
 `next_present` is a stored fact the prose cannot carry. An absent narrative and an empty one are different stored states (`next_present` false versus true with null text), and the transfer document preserves the distinction. Only a store import produces the empty state; writes never do. Every projection omits the field when it is unset.

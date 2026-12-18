@@ -206,8 +206,8 @@ Apply these rules when you add a test and when you review one.
    helper, a constant, a class name, or a removed feature. A ledger kept to
    prove parity with a retired implementation, a list of migration names kept
    in sync by hand, and an assertion that a feature is absent all belong to
-   this group. Pins that an ADR commits to stay, such as the CLI's reviewed
-   output snapshots and the help pages (ADR 0037).
+   this group. Keep reviewed snapshots of public output, including CLI
+   results and help pages.
 7. **A fake keeps production's behavior.** When the real side deletes,
    replaces, or refuses, the fake does too; otherwise the cases it hides go
    untested.

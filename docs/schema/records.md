@@ -4,7 +4,7 @@
 
 ## `artifact` and `artifact_link`
 
-A frozen markdown document — not diffed or edited in place, only ever added to. **Anchored to exactly one project** (required); **linked to 0..N nodes** through `artifact_link` (optional context) ([ADR 0004](../decisions/0004-artifact-model-project-anchored-flexibly-linked.md)). No `type` classification enum and no `consolidated_at`: `spec`/`plan`/`session_log` and consolidation state are **tags** ([ADR 0002](../decisions/0002-general-purpose-primitives-not-baked-in-semantics.md)/0004). Correct a bad artifact by attaching a new one.
+A frozen markdown document — not diffed or edited in place, only ever added to. **Anchored to exactly one project** (required); **linked to 0..N nodes** through `artifact_link` (optional context). No `type` classification enum and no `consolidated_at`: `spec`/`plan`/`session_log` and consolidation state are **tags**. Correct a bad artifact by attaching a new one.
 
 | Column           | Type | Null     | Allowed / default                                                    |
 | ---------------- | ---- | -------- | -------------------------------------------------------------------- |
@@ -21,11 +21,11 @@ A frozen markdown document — not diffed or edited in place, only ever added to
 
 `artifact_link` holds `(artifact_id, node_id)`, both foreign keys, primary key over the pair, with an index on `node_id` for a node's artifacts. A link names a node in the artifact's own project; the write path enforces the **project-consistency rule** before any write.
 
-`summary` is the artifact's optional lede — the same field a node carries, with the same 256-character cap and the same core normalization (newlines collapse to spaces, a blank stores as null). With `title` it makes the artifact's two mutable fields; `content` stays frozen. `updated_at` tracks **metadata** mutations only (retitle, re-lede, tag/untag): it is the CAS drift guard those writes co-stamp, exactly like the node, project, and seed write paths. Like every entity, artifacts **carry no tag notes** (ADR 0005 Refinement).
+`summary` is the artifact's optional lede — the same field a node carries, with the same 256-character cap and the same core normalization (newlines collapse to spaces, a blank stores as null). With `title` it makes the artifact's two mutable fields; `content` stays frozen. `updated_at` tracks **metadata** mutations only (retitle, re-lede, tag/untag): it is the CAS drift guard those writes co-stamp, exactly like the node, project, and seed write paths. Like every entity, artifacts **carry no tag notes**.
 
 ## `seed` and `seed_history`
 
-The grooming-queue record ([ADR 0020](../decisions/0020-seeds-grooming-queue-entity.md)/[0021](../decisions/0021-seed-lede-derived-and-capture-grammar.md)): project-anchored, its own `KEY-sN` id, **not** a node. A seed's lifecycle is triage progress, and both `kind` and `lifecycle` are **required closed columns**, not tags (the feature interprets them, so [ADR 0005](../decisions/0005-grouping-axis-is-tags.md) does not apply).
+The grooming-queue record: project-anchored, its own `KEY-sN` id, **not** a node. A seed's lifecycle is triage progress, and both `kind` and `lifecycle` are **required closed columns**. Mimir uses both to decide which triage actions are available.
 
 | Column        | Type      | Null     | Allowed / default                                                         |
 | ------------- | --------- | -------- | ------------------------------------------------------------------------- |
@@ -36,12 +36,12 @@ The grooming-queue record ([ADR 0020](../decisions/0020-seeds-grooming-queue-ent
 | `kind`        | text      | required | `idea` \| `bug` \| `feature`                                              |
 | `lifecycle`   | text      | required | `new` \| `parked` \| `promoted` \| `resolved` \| `rejected`; starts `new` |
 | `requester`   | text      | optional | `KEY` of a requesting project. No foreign key                             |
-| `description` | text      | optional | the Markdown prose body (the lede is derived from it, ADR 0021), within the [Markdown budget](work.md#the-markdown-budget) |
+| `description` | text      | optional | the Markdown prose body (the lede is derived from it), within the [Markdown budget](work.md#the-markdown-budget) |
 | `spawned`     | text list | required | `KEY-seq` work nodes germinated from this seed; default empty             |
 | `created_at`  | text      | required | ISO-8601 UTC                                                              |
 | `updated_at`  | text      | required | ISO-8601 UTC, every write                                                 |
 
-`seed_history` holds a seed's lifecycle transitions: `id` (append order), `seed_id` (foreign key), `kind` (the transition vocabulary), `from_value`, `to_value`, `reason`, and `at`. Seed transitions are **not** in `transition_log`: that feed is keyed to nodes and projects (ADR 0015).
+`seed_history` holds a seed's lifecycle transitions: `id` (append order), `seed_id` (foreign key), `kind` (the transition vocabulary), `from_value`, `to_value`, `reason`, and `at`. Seed transitions are **not** in `transition_log`: that feed is keyed to nodes and projects.
 
 **Lifecycle machine:** `new → parked | promoted | resolved | rejected`, `parked → new | promoted | resolved | rejected`, and `promoted → resolved | rejected`. `parked` is a seed set aside on purpose: it is not untriaged, and `unpark` returns it to `new`. `resolved`/`rejected` are terminal (a terminal seed is frozen — `patch`/`transition` refuse it); the terminal states are set only by explicit triager verbs, never derived from spawned work. `promote`/germinate moves a `new` or `parked` seed to `promoted` and appends the spawned node to `spawned` in one transaction. A park's reason is optional, so a `seed_history` reason may be null.
 
@@ -51,7 +51,7 @@ The task-side `upstream` column (see the node table) is the requester-side point
 
 ## `scratchpad`
 
-A Scratchpad is temporary, project-anchored state for one unsettled work episode ([ADR 0027](../decisions/0027-scratchpads-are-temporary-episode-state.md)). Its id is a canonical lowercase UUID v4 generated by the runtime. The storage seam accepts exact UUIDs only; any human-facing prefix convenience belongs above it.
+A Scratchpad is temporary, project-anchored state for one unsettled work episode. Its id is a canonical lowercase UUID v4 generated by the runtime. The storage seam accepts exact UUIDs only; any human-facing prefix convenience belongs above it.
 
 | Column        | Type      | Null     | Allowed / default                                        |
 | ------------- | --------- | -------- | -------------------------------------------------------- |
@@ -87,15 +87,15 @@ Journal entries are append-only free Markdown. Agenda supports only add (`open`)
 
 ## `tag`
 
-The whole grouping axis and classification layer ([ADR 0005](../decisions/0005-grouping-axis-is-tags.md)/[0002](../decisions/0002-general-purpose-primitives-not-baked-in-semantics.md)) is one table of opaque strings on any project, node, or artifact — `workspace:*` on projects, `release:*` on tasks, `spec`/`consolidated` classification, all uniform. Seeds do **not** carry tags: their classification (`kind`) and triage state (`lifecycle`) are intrinsic closed columns. The core does set-membership filtering composed with structural scope (`project = X AND has(tag)`) and **never parses** the string. A tag never holds a comma, because the `in` filter splits its value on commas: every write refuses one, and import refuses a transfer document that holds one. A tag is stored without outer whitespace, because the `in` filter trims each value it splits: every write and import trims each tag, keeps its inner spaces, refuses a tag that is empty or only whitespace, and stores two spellings on one record that trim to the same text as one tag. A padded tag an earlier release stored stays as it was, and `untag` removes it by its exact spelling.
+The whole grouping axis and classification layer is one table of opaque strings on any project, node, or artifact — `workspace:*` on projects, `release:*` on tasks, `spec`/`consolidated` classification, all uniform. Seeds do **not** carry tags: their classification (`kind`) and triage state (`lifecycle`) are intrinsic closed columns. The core does set-membership filtering composed with structural scope (`project = X AND has(tag)`) and **never parses** the string. A tag never holds a comma, because the `in` filter splits its value on commas: every write refuses one, and import refuses a transfer document that holds one. A tag is stored without outer whitespace, because the `in` filter trims each value it splits: every write and import trims each tag, keeps its inner spaces, refuses a tag that is empty or only whitespace, and stores two spellings on one record that trim to the same text as one tag. A padded tag an earlier release stored stays as it was, and `untag` removes it by its exact spelling.
 
 A row is `(entity_type, entity_id, tag)` with the whole triple as the primary key. `entity_type` is `project`, `node`, or `artifact`, and `entity_id` is a project key or an artifact or node id. `entity_id` has no foreign key, because it points into three tables.
 
-The store keeps **only the string**: there is **no per-tag note and no per-tag timestamp**. **A tag application carries no note on any entity** ([ADR 0005](../decisions/0005-grouping-axis-is-tags.md) Refinement): membership is the whole signal, and note-intent routes to annotations (one-off rationale) or a tagged artifact (shared grouping metadata). The read path synthesizes a tag's `created_at` from the owning entity's own `created_at`. Removing a tag is a plain, unlogged delete (`untag`).
+The store keeps **only the string**: there is **no per-tag note and no per-tag timestamp**. **A tag application carries no note on any entity**: membership is the whole signal, and note-intent routes to annotations (one-off rationale) or a tagged artifact (shared grouping metadata). The read path synthesizes a tag's `created_at` from the owning entity's own `created_at`. Removing a tag is a plain, unlogged delete (`untag`).
 
 ## `brief`
 
-One daily brief about one project ([ADR 0048](../decisions/0048-the-daily-brief.md)). Project-anchored like a seed, its own `KEY-bN` id, **not** a node and not an artifact. Every brief is kept; a project's latest brief is its highest `seq`.
+One daily brief about one project. Project-anchored like a seed, its own `KEY-bN` id, **not** a node and not an artifact. Every brief is kept; a project's latest brief is its highest `seq`.
 
 | Column         | Type    | Null     | Allowed / default                                                                                   |
 | -------------- | ------- | -------- | --------------------------------------------------------------------------------------------------- |

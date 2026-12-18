@@ -8,7 +8,7 @@ date: 2026-06-04
 
 The CLI and MCP tools read the same board. **Selection** chooses records.
 **Projection** adds fields to those records. **Format** controls how the
-CLI prints the result ([ADR 0009](decisions/0009-adopt-norn-output-and-selection-contract.md)).
+CLI prints the result.
 
 ```sh
 mimir list --status blocked --eq block_owner:you --col deps -f json
@@ -56,6 +56,5 @@ when the command requires another type.
 Use `records` and `table` to read results. For scripts, request `-f ids`,
 `-f json`, or `-f jsonl` explicitly when the command supports it. Some
 reports change their default when piped. MCP uses named inputs, and each
-successful tool call answers a text view, never a JSON one
-([ADR 0037](decisions/0037-the-cli-and-mcp-on-loom.md), MMR-1026 refinement). For the language of messages, see the
+successful tool call answers a text view, never a JSON one. For the language of messages, see the
 [output voice guide](output-voice.md).

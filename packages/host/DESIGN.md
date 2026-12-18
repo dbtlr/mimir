@@ -1,9 +1,8 @@
 # Console design guidelines
 
-The measurable rules for building and reviewing console UI. [ADR 0019](../../docs/decisions/0019-meridian-console-design-system.md)
-holds Meridian's semantic rules (what each hue means, the motion budget, the
-pattern set); this file holds the numbers. Tokens live in
-[`src/styles.css`](src/styles.css); primitives in [`src/components/ui`](src/components/ui).
+Use this guide for interaction patterns, visual roles and measurements.
+Tokens live in [`src/styles.css`](src/styles.css) and primitives in
+[`src/components/ui`](src/components/ui).
 
 Every value is marked:
 
@@ -27,9 +26,53 @@ A screen that meets these numbers breathes. When in doubt, add space between
 groups, not inside them: the label, control, and help of one field sit close;
 fields and groups sit well apart.
 
+## Interaction patterns
+
+Choose the pattern by the job. Features compose the parts in
+[`components/patterns`](src/components/patterns) and use the plain parts
+listed in [the host instructions](AGENTS.md#three-layers).
+
+| Job | Pattern |
+| --- | --- |
+| Pick fixed values or search records | Choice or Record picker |
+| Create or edit several fields | Form sheet |
+| Add text in place or ask for a reason | Composer or Reason |
+| Read details or change settings that apply immediately | Content sheet |
+| Inspect a feed card or a desktop table row | Modal Preview panel or non-modal Inspector |
+| Offer actions or guide a series of answers | Action menu or Walkthrough |
+| Offer a one-time prompt or report a result | Suggestion or Notice |
+| Navigate below the sidebar breakpoint | Navigation drawer |
+
+### When to ask for confirmation
+
+Use the first rule that fits.
+
+1. A reversible setting applies immediately through its Choice.
+2. An answer button that spells out the commitment confirms it in one tap.
+3. An action that asks for words uses Reason as its confirmation.
+4. Run a reversible action immediately. Offer Undo in a Notice or the
+   reverse action in the same place.
+5. Use Destructive confirm when an irreversible action ends or removes
+   something, such as stopping a run or unpairing a device.
+6. Run other actions immediately.
+
+### Focus and motion
+
+Respect focus the operator has moved. When a control disappears and
+focus would be lost, use the caller’s designated target first. In a
+list, prefer the next eligible row and then the list heading. Outside a
+list, use the next control in tab order and then the main landmark.
+[The shared focus hook](src/components/patterns/leave-focus.ts) handles
+ordinary rows. For decisions, feed cards and desktop tables, land on a
+safe target such as a title so a held key cannot commit a second action.
+
+Limit motion to the live status halo, a panel or sheet sliding, a note
+expanding or collapsing, and the phone deck turning a card. Respect
+reduced motion and keep the page still underneath a moving drawer.
+
 ## Type
 
-Two voices, never mixed within a role (ADR 0019 §6). **Instrument Sans** for all
+Two voices, never mixed within a role. **Instrument Sans** for all
 UI text and prose; **JetBrains Mono** only for machine vocabulary: IDs, keys,
 branch names, timestamps-as-data. Both are self-hosted through Fontsource
 (existing, `styles.css` imports). Sizes are rem against a 16px root (existing,
@@ -78,7 +121,7 @@ Rules:
   never sits beside a help line (13) in the same ink and weight; the label
   is ink at 500, the help ink-dim at 400.
 - **Sentence case everywhere.** The uppercase microlabel is the one all-caps
-  idiom (ADR 0019 §6) and is for column and lane captions: on dense feeds,
+  idiom and is for column and lane captions: on dense feeds,
   and in the caption row of the Row group's Columns option (Feed blocks),
   over the key, the name, and each figure (Key, Project, Need you, and the
   rest on the Projects list, MMR-790). It is never in a form and never a
@@ -201,8 +244,7 @@ text and washes. Rules:
 - **Text that carries information is `ink-dim` or brighter**: 4.5:1 or better
   on every well in both themes. `ink-faint` and `ink-ghost` never carry it
   (MMR-718).
-- **A status word is `ink-bright`; only its mark carries the hue** (ADR 0019,
-  MMR-718; the mark is a state mark, MMR-940). The word is 13/20 semibold,
+- **A status word is `ink-bright`; only its mark carries the hue**. The word is 13/20 semibold,
   sentence case, with no wash or ring, so the grey statuses read as well as the bright ones (`abandoned` as text
   measured 1.8:1 on a dark card). On a record header the status leads the
   line, then a `line-bright` hairline, then the type in words and the ID,
@@ -348,7 +390,7 @@ text and washes. Rules:
   caller sets a Skeleton's fill (**adopted (MMR-912)**, `skeleton.tsx`;
   `e2e/skeleton-line.test.ts`).
 - **Danger is a hairline, never a fill**: `DESTRUCTIVE_OUTLINE` (existing,
-  `action-button.tsx`, ADR 0019 MMR-635). An action that removes nothing, such
+  `action-button.tsx`). An action that removes nothing, such
   as Archive, is a neutral outline.
 
 ## State marks
@@ -361,7 +403,7 @@ trouble. Its **hue says what the state means and who holds the work**: one
 of six families. Each shape means the same in every family, so a mark reads
 in greyscale and under colour blindness, and a new state joins by finding
 its cell in the grammar (**adopted (MMR-940)**: eleven solid dots, one hue
-per status, set one at a time; see ADR 0019's MMR-940 refinement).
+per status, set one at a time).
 
 The word beside a mark stays `ink-bright` (Color roles). Only the mark
 carries the hue.
@@ -383,8 +425,8 @@ delivery's member bar.
 | **Violet**: needs you | unused | unused | unused | Needs you, Ready to resolve (seed), Provisional (decision), a pairing request | Stopped (delivery), Left open (question) | unused | unused |
 | **Bar segment** in a delivery's member bar | edge only | edge, dashed centre line | diagonal hatch | solid fill | upright stripes | low strip, no edge | cross-hatch |
 
-The amber half is the one state mark that moves: it keeps ADR 0019 §8's
-pulse, on a live record only (a history row's mark stands still). Only its
+The amber half is the one state mark that moves: it pulses
+on a live record only (a history row's mark stands still). Only its
 halo pulses; the mark keeps its full colour, so light amber holds 3:1 at
 every point of the pulse. A settled seed shows its outcome's mark, Resolved
 or Rejected.
@@ -588,8 +630,7 @@ only inside compact chips and menus (existing, `gap-1.5`); forms do not use it.
 Help is not bound by a narrow control: it starts 8 below the control and
 wraps at the 440 help measure, not the control's edge.
 
-A form picks its Choice as ADR 0019's MMR-736 refinement does: a few one-word
-options that fit on one row are a Segmented Control, options whose labels run
+For a Choice, a few one-word options that fit on one row are a Segmented Control, options whose labels run
 past a word are a Radio, and a longer fixed list is a Select. One recorded
 exception: Launch in T3's Workspace stays a Segmented Control, as in the source
 mock, though "Project checkout" and "New worktree" run past a word; its two
@@ -740,8 +781,7 @@ Preview panel.
 The Walkthrough covers the whole console, so it has no sheet edges. Its fixed
 top (the offline notice when it shows, the header, and a phone's segmented
 bar) stays put while a screen's body scrolls, and so does the reply bar at
-the foot of a step or of the check step (ADR 0019, MMR-703 and MMR-875
-refinements).
+the foot of a step or of the check step.
 
 | Where | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |
@@ -755,8 +795,7 @@ refinements).
 Selecting an option changes no row's height: only its radio and its text's
 ink change in the answers, so no row moves under a thumb. The question
 walkthrough's rows that open a box (_Answer it_, _Still needs answers_) are
-last in their group, so the box opens below every row and none moves (ADR
-0019, MMR-958 refinement).
+last in their group, so the box opens below every row and none moves.
 
 ### Toast (the Notice)
 
@@ -766,7 +805,7 @@ last in their group, so the box opens below every row and none moves (ADR
 | Surface | `well-850`, 8 radius, and an edge brighter than a card's `line`: in dark a 1px `ink-ghost` edge (about 2.6:1), since tone and edge alone carry it; in light a 1px `line-bright` edge with the menu's drop (`0 8px 24px`, `#222039` at 12%) plus a 2px contact shadow (`0 2px 6px`, at 10%). The overlay ramp's 48px drop washed out the card under it, so the light shadow is the menu's | same | **adopted (MMR-743)**: today `well-900` (the page's own fill) with `shadow-2xl` |
 | Padding | 4 around the action, 16 before the text | same | **adopted (MMR-743)** |
 | Text | 14 / 20 ink; the record's name ink-bright 600 | same | **adopted (MMR-743)** |
-| Action | `accent-foreground` 600 text button, named for its effect ("Undo"); a Dismiss (×) follows it, so a keyboard can clear the Notice | same | ADR 0019 |
+| Action | `accent-foreground` 600 text button, named for its effect ("Undo"); a Dismiss (×) follows it, so a keyboard can clear the Notice | same | existing |
 
 A Toast floats; it is never mistaken for a card in the list below it. It
 takes a menu's surface but a deeper shadow than a menu, with a `line-bright`
@@ -797,27 +836,26 @@ A Notice that needs to stay longer than a banner would be a banner itself.
 | Margin citation list | from 768, the 240 margin behind a `line` rule, 16 inside it; "Rests on" (13 / 20 `ink-dim`, 6 above the rows); each row a button 6 above and below its ID (mono, `accent-foreground`, underlined) over its title (13 / 20 `ink`, clamped to two lines, `ink-bright` under the pointer): 52 tall with a one-line title, its title 40 at two lines. The row runs to the rule, so its ring and the selected wash with its 2 `accent` edge clear the ID by 16. Four rows show, the rest behind "N more records" (`ShowMoreButton`, `expanded`), aligned with the rows' IDs and running to the rule as the rows do, so its ring clears its words. On a phone it follows the support 20 below, as rows 44 tall at least with a `line` hairline over each, the ID in an 80 column, the ring 2 outside the row; three rows show. Opening or closing the rest keeps the focused disclosure in view, clear of a phone's pinned bar | **adopted (MMR-868)** |
 | Paged reader (a phone's brief) | the meta and position row (13 / 20 `ink-dim`, "1 of 4" with its index 600 `ink-bright`, tabular, a polite live region), the Walkthrough's segmented bar in its neutral tone 4 under it and 16 above the piece; the bottom bar, `well-850` with a `line` hairline over it, 12 inside, bleeds to the 14 gutter and rests on the scroller's bottom edge on every piece, short or long, once the reader's top is in view, at every viewport height (on a short landscape load it is below the fold with the reader, MMR-906): Previous and Next 44 square around the piece's action, which wraps its label in the slot. A control the page scrolls to (a focused citation) stops 7 above the bar's measured height (69 with a one-line action, taller when the action wraps), so it and its ring clear the bar | **adopted (MMR-868)** |
 | Brief tab's cues | "An earlier brief. Read the latest brief" on a brief's own page when it is not the latest, and "A newer brief was written. Read the new brief" on the tab when a brief was saved after the tab first showed one (the tab keeps the brief it showed): 13 / 20 `ink-dim` under the meta line, 16 under the switch row on a phone; the link `accent-foreground`, 500, underlined, a 44 target on a phone and 36 from 768, as a strip count is | **adopted (MMR-868)** |
-| Brief tab's unread dot | a 7 `accent` dot 6 after the tab's label, while the project's latest brief has pieces and is unread; it carries the word "unread" for assistive technology. The dot clears when the brief is marked read, once a piece's claim is wholly in view (or fills the view, when taller), clear of the phone's pinned bar (ADR 0019's MMR-868 refinement, MMR-906 note); pieces rendered below the fold do not mark it | **adopted (MMR-868, MMR-906)** |
+| Brief tab's unread dot | a 7 `accent` dot 6 after the tab's label, while the project's latest brief has pieces and is unread; it carries the word "unread" for assistive technology. The dot clears when the brief is marked read, once a piece's claim is wholly in view (or fills the view, when taller), clear of the phone's pinned bar; pieces rendered below the fold do not mark it | **adopted (MMR-868, MMR-906)** |
 | A piece's action | the piece's outline action (`pageOutline`), labelled with the action statement and wrapping it; from 768 it sits 20 under the support at the start of the column; on a phone it fills the paged reader's bar between Previous and Next, and a one-piece brief, which shows no bar, sets it 20 under the support. A piece with no action shows none. When T3 cannot start a thread the button is disabled and names a line under it (13 / 20 `ink-dim`, 8 under it from 768, 4 under it in the bar) that says what is missing, ending with _Reconnect T3_ or _Try again_ where the console can mend it: text buttons in `accent-foreground`, 500, underlined | **adopted (MMR-870)** |
 | Refresh on the Brief tab | shown only while agent runs are set up on the host: the page outline (`pageOutline`), the refresh glyph 16 at every width, 6 to "Refresh" (`text-label`, 600); 44 tall on a phone, at the switch row's right edge, and 36 from 768, 12 after the brief switch. Held (a run writing, another run holding the slot, the switch off, the page offline) it stays focusable with `aria-disabled` and takes the quiet disabled look at full opacity, as the Composer's held _Add note_ does (`QUIET_DISABLED`: `well-800`, `ink-dim` label, a 1px `ink-ghost` inset edge), so its 2px `accent` focus ring keeps its strength; no hover fill and the default cursor while held. Its status line sits 12 under the header, 13 / 20 in a polite live region that stays mounted: a brief being written after the pulsing In progress mark, in `ink-dim`; why Refresh waits, in `ink-dim`; a refused start in `state-red`, as an alert. A brief run that did not finish shows the State banner with the Error mark (the solid red diamond), and its _Try again_ is Refresh's start, a `formOutline` on the card, held the same way. With the switch on and no brief yet, the quiet line adds "Refresh writes one now." only while Refresh can act | **adopted (MMR-871)**: a held Refresh faded to 40%, its ring with it (1.56:1 in light) |
 | Scale under touch | fixed at 1, as an installed app's: neither a pinch, a double tap, nor a focused field zooms the page, and a pull past the page's top or bottom edge neither reloads it nor drags the frame. An element that takes a gesture for itself narrows what it pans (`touch-pan-y` on a swipe) and never adds `pinch-zoom`. Sizes stay rem (see Type), so text still follows the browser's text size, and a browser's keyboard, mouse, and trackpad zoom are untouched. The lock is on touch input, so a finger pinch on a touchscreen laptop holds too | **adopted (MMR-874)**: a 15px field zoomed the page on focus in iOS and left it zoomed, and a stray second finger zoomed it (the viewport tag in `document.tsx`; `touch-action` on every element and `overscroll-behavior-y` on the root in `styles.css`) |
 | Between page sections | 24–40 | existing range (`/kit` uses 40) |
 | Between feed sections | 32 | **adopted (MMR-719)** |
-| Page column | one centred column, 900 at most by default, including while the page loads. From `md` the project Tasks tab instead fills the available page width, with the usual gutters, from header through list ([ADR 0050](../../docs/decisions/0050-desktop-task-list-width.md)), and from 1024 the Seeds and Artifacts lists do too (MMR-978, Desktop Seeds; MMR-979, List page). The task record keeps the default column. A single-purpose page may be narrower (the focus queue 720, pairing 560). The dev-only `/kit` keeps its own width. The column scrolls inside the page's `<main>`, which fills the shell between the top bar and the version footer, so the frame stays put. The shell is positioned and clips what a page draws past it, so nothing in a page (screen-reader-only text deep in its scroller included) stretches the document past the viewport | **adopted (MMR-729)** across the console, with the task page joining in MMR-728, the seed in MMR-814, the artifact in MMR-815, and the delivery in MMR-816; the focus queue's scroller **adopted (MMR-907)**: its main did not scroll, so a long card's actions sat below the screen; the shell's clip **adopted (MMR-907)**: a Work tab's screen-reader-only status words laid out against the document, which grew to 1667 at 390 × 844, and a wheel over the top bar scrolled the frame; the Tasks exception **adopted (MMR-969)** |
+| Page column | one centred column, 900 at most by default, including while the page loads. From `md` the project Tasks tab instead fills the available page width, with the usual gutters, from header through list, and from 1024 the Seeds and Artifacts lists do too (MMR-978, Desktop Seeds; MMR-979, List page). The task record keeps the default column. A single-purpose page may be narrower (the focus queue 720, pairing 560). The dev-only `/kit` keeps its own width. The column scrolls inside the page's `<main>`, which fills the shell between the top bar and the version footer, so the frame stays put. The shell is positioned and clips what a page draws past it, so nothing in a page (screen-reader-only text deep in its scroller included) stretches the document past the viewport | **adopted (MMR-729)** across the console, with the task page joining in MMR-728, the seed in MMR-814, the artifact in MMR-815, and the delivery in MMR-816; the focus queue's scroller **adopted (MMR-907)**: its main did not scroll, so a long card's actions sat below the screen; the shell's clip **adopted (MMR-907)**: a Work tab's screen-reader-only status words laid out against the document, which grew to 1667 at 390 × 844, and a wheel over the top bar scrolled the frame; the Tasks exception **adopted (MMR-969)** |
 | Sidebar's Jump to | the first thing in the sidebar and the drawer, full width, 12 above the switcher (or Settings' "← Back to work"): `well-850`, a 1px `ink-dim` edge (matching the page outline), `well-800` on hover as a sidebar row is, 8 radius, 12 sides; a 16 search icon and "Jump to…" in `text-label` at 400, `ink-dim`, 8 apart; beside the page, the shortcut (⌘K or Ctrl K) at its right in 12 mono `ink-dim`; the drawer draws no shortcut, since a drawer is opened by touch. Focus takes the button's 2px `accent` outline at 2px offset | **adopted (MMR-729)**: it was the top bar's button, which stays below `lg` and on a page with no sidebar (Top bar's Jump to, below) |
 | Top bar's Jump to | below `lg`, and on a page with no sidebar, in the top bar before the alert: on a phone the 44 ghost icon button; from `md` a field 32 tall, `well-850`, a 1px `ink-dim` edge, the sidebar Jump to's (8.3:1 dark, 5.9:1 light on the bar's `well-950`), 6 radius, 10 sides; a 14 search icon, "Jump to…" in `text-meta` `ink-dim` (`ink-bright` on hover), and the shortcut in 12 mono `ink-dim`, 8 apart | **adopted (MMR-908)**: its edge was `line`, about 1.2:1, below the 3:1 a control edge meets |
-| Sidebar's Inbox row | the first row after Jump to, in the sidebar and the drawer, outside Settings: 12 below Jump to and 12 above the switcher; 8 radius, 12 sides, no edge; a 16 inbox glyph in `ink-dim`, 8 to "Inbox" in `text-label` 600 `ink-bright`, and the unread count at its right in 13 / 20 400 `ink-dim`, never the attention hue (ADR 0048: an unread brief is not a needs-you entry); no count at zero; `well-800` on hover as a sidebar row is. On `/inbox` the container list's selection treatment (`accent/10` wash, 1px `accent` inset ring, `aria-current="page"`), which keeps its wash under the pointer as a selected container row does, with Home's row neither washed nor ringed | **adopted (MMR-869)** |
+| Sidebar's Inbox row | the first row after Jump to, in the sidebar and the drawer, outside Settings: 12 below Jump to and 12 above the switcher; 8 radius, 12 sides, no edge; a 16 inbox glyph in `ink-dim`, 8 to "Inbox" in `text-label` 600 `ink-bright`, and the unread count at its right in 13 / 20 400 `ink-dim`, never the attention hue (unread briefs stay out of Needs you); no count at zero; `well-800` on hover as a sidebar row is. On `/inbox` the container list's selection treatment (`accent/10` wash, 1px `accent` inset ring, `aria-current="page"`), which keeps its wash under the pointer as a selected container row does, with Home's row neither washed nor ringed | **adopted (MMR-869)** |
 | Sidebar's switcher | 12 below Jump to: `well-850`, Jump to's 1px `ink-dim` edge, 8 radius, 12 sides; a project's state mark, key (13 mono 700 `ink-bright`), and name (`text-label` 600 `ink-bright`), or All projects with its four-tile glyph; a 12 chevron in `ink-dim` at its right, turned while open | **adopted (MMR-730)**: was a `line-bright` edge, 10 sides, and an 11 `ink-faint` chevron |
-| Sidebar's switcher popup | the Record picker's popup (ADR 0019's MMR-800 refinement): `well-800`, a 1px `ink-faint` edge, `shadow-menu` in light, 8 radius, 4 inset, 360 wide (less the page's 16 margins on a narrow phone), at most 480 tall (less on a short screen), opening at the button's start edge; where less than 480 is left below the button, the button first scrolls to the top of its sidebar or drawer, so on a short screen the popup opens below it rather than squeezed above. Its search box is the Record picker's (44 tall, `ink-dim` placeholder). Rows are the shared picker rows at 13 / 20: the accent-washed highlight, and the shared check at the right of the current project (or All projects outside a project); a project row is its state mark or snowflake (centred in a 12 column, where All projects sets its tiles), its key in a 40 column (13 mono 700), its name, its needs-you count, and its pin. Every row is 32 tall from `md` up and 44 on a phone, the pin (a 44 tap target on a phone) included, and keeps the check's slot, so the pins and counts line up. Groups head Pinned and Recent as a menu's group headings. After Recent, a row of the list: "Show archived · N" (or "Hide archived · N") with the icon set's chevron in the leading column, set as a group heading (13 / 20 500 `ink-dim`) at a row's height; the archived rows open below it, so it stays under the pointer that opened it, in a group whose "Archived" heading only a screen reader hears. Hiding them with the list scrolled further than the folded list can scroll (within the archived rows' height of its end) is the known exception: the list shortens, the browser pulls the scroll back, and the row moves. While a search is typed there is no such row: the archived matches list last, under an "Archived" heading everyone sees, whether the archive was shown or not, and clearing the search brings the row back as it was. Nothing in the list sticks; it all scrolls together. Below a `line` hairline, "+ New project" (13 / 20). The list takes the preview panel's scroll cue: once it has scrolled from its top, the search box gains the pinned header's scroll shadow and a 1px rule 8 below it, `ink-ghost` in dark and `line-bright` in light, that shows only while scrolled (MMR-938); while it runs on below its visible end, the foot's hairline steps from `line` to `ink-ghost` in dark and to `line-bright` in light, and its top edge gains the same shadow; all go at the list's ends | **adopted (MMR-800)**: was a `well-850` popover with a search icon in a `well-950` box, a `well-800` highlight, an accent-washed current row, and the archive in a second list under its fold |
-| Sidebar's Needs you | On the pages of a project the review report lists (not Home, `/projects`, `/needs-you`, `/doctor`, Settings, or an archived or unavailable project; until the report answers, the container list's archived and tree reads decide, per ADR 0013's MMR-804 refinement), 16 below the switcher. The head "Needs you" in 14 / 20 600 `ink-bright` and its count in 13 / 20 400 `ink-dim`, 8 apart, at the rows' 8 inset, 4 above the first row. The count is the project's cards, as its Work tab's deck counts them, where a bundle of decisions is one card; the switcher's "N elsewhere" and Home's project rows count the records instead, as the top-bar alert does. Then up to three rows, one per card the report's Needs you deck holds for the project, in the deck's order: the card's 10 state mark (the violet Needs you mark, Stopped's violet bars, or a blocked task's red diamond), its lead word (_Question_, _Stopped_, _Decisions_, or _Blocked_) in 13 / 20 600 `ink-bright`, then its title in 13 / 20 `ink`, truncated, 8 apart; each row a link to where the card's Open leads. When more cards wait, "See all N" to the project's Work tab, drawn as See all projects is, its words lined up with the lead words. A task's or delivery's row on that record's page, whatever `?tab=`, is plain text as drawn; on the Work tab (the project's page without `?tab=details`), "See all N" is plain text in 500 `ink-bright` and a bundle of the project's decisions with no delivery is plain text as drawn. On the Details tab both stay links. No part of the slot takes `aria-current`, so the container list keeps the one selection. A 1px `line` hairline closes the slot in every state, 12 below its last line and 12 above the container list. With no card, the quiet line "Nothing needs you in Mimir." (`text-body`, `ink`, the project's name, wrapping) takes the slot's place with no head, 16 below the switcher. While the read loads, the head without a count over three row-high skeletons; when it fails with nothing cached, the head over "Couldn't load what needs you." in `text-body` `state-red`; offline, the cached rows stay. Rows 32 tall beside the page, 44 in the drawer, which scrolls the slot with the list | **adopted (MMR-804)**: the head's 14 / 20 and 4 gap depart from the feed section head's 15 / 22 and 12 (Type; Section head), and the quiet line sits 16 below the switcher, not 32 (Quiet line), to keep the sidebar's rhythm. The lead word is the deck card's, so a set of decisions reads _Decisions_ in both places, and a project's bundle then reads its count title, "2 open decisions" (Needs you deck, A project's bundle; MMR-942) |
+| Sidebar's switcher popup | the Record picker's popup: `well-800`, a 1px `ink-faint` edge, `shadow-menu` in light, 8 radius, 4 inset, 360 wide (less the page's 16 margins on a narrow phone), at most 480 tall (less on a short screen), opening at the button's start edge; where less than 480 is left below the button, the button first scrolls to the top of its sidebar or drawer, so on a short screen the popup opens below it rather than squeezed above. Its search box is the Record picker's (44 tall, `ink-dim` placeholder). Rows are the shared picker rows at 13 / 20: the accent-washed highlight, and the shared check at the right of the current project (or All projects outside a project); a project row is its state mark or snowflake (centred in a 12 column, where All projects sets its tiles), its key in a 40 column (13 mono 700), its name, its needs-you count, and its pin. Every row is 32 tall from `md` up and 44 on a phone, the pin (a 44 tap target on a phone) included, and keeps the check's slot, so the pins and counts line up. Groups head Pinned and Recent as a menu's group headings. After Recent, a row of the list: "Show archived · N" (or "Hide archived · N") with the icon set's chevron in the leading column, set as a group heading (13 / 20 500 `ink-dim`) at a row's height; the archived rows open below it, so it stays under the pointer that opened it, in a group whose "Archived" heading only a screen reader hears. Hiding them with the list scrolled further than the folded list can scroll (within the archived rows' height of its end) is the known exception: the list shortens, the browser pulls the scroll back, and the row moves. While a search is typed there is no such row: the archived matches list last, under an "Archived" heading everyone sees, whether the archive was shown or not, and clearing the search brings the row back as it was. Nothing in the list sticks; it all scrolls together. Below a `line` hairline, "+ New project" (13 / 20). The list takes the preview panel's scroll cue: once it has scrolled from its top, the search box gains the pinned header's scroll shadow and a 1px rule 8 below it, `ink-ghost` in dark and `line-bright` in light, that shows only while scrolled (MMR-938); while it runs on below its visible end, the foot's hairline steps from `line` to `ink-ghost` in dark and to `line-bright` in light, and its top edge gains the same shadow; all go at the list's ends | **adopted (MMR-800)**: was a `well-850` popover with a search icon in a `well-950` box, a `well-800` highlight, an accent-washed current row, and the archive in a second list under its fold |
+| Sidebar's Needs you | On the pages of a project the review report lists (not Home, `/projects`, `/needs-you`, `/doctor`, Settings, or an archived or unavailable project; until the report answers, the container list's archived and tree reads decide), 16 below the switcher. The head "Needs you" in 14 / 20 600 `ink-bright` and its count in 13 / 20 400 `ink-dim`, 8 apart, at the rows' 8 inset, 4 above the first row. The count is the project's cards, as its Work tab's deck counts them, where a bundle of decisions is one card; the switcher's "N elsewhere" and Home's project rows count the records instead, as the top-bar alert does. Then up to three rows, one per card the report's Needs you deck holds for the project, in the deck's order: the card's 10 state mark (the violet Needs you mark, Stopped's violet bars, or a blocked task's red diamond), its lead word (_Question_, _Stopped_, _Decisions_, or _Blocked_) in 13 / 20 600 `ink-bright`, then its title in 13 / 20 `ink`, truncated, 8 apart; each row a link to where the card's Open leads. When more cards wait, "See all N" to the project's Work tab, drawn as See all projects is, its words lined up with the lead words. A task's or delivery's row on that record's page, whatever `?tab=`, is plain text as drawn; on the Work tab (the project's page without `?tab=details`), "See all N" is plain text in 500 `ink-bright` and a bundle of the project's decisions with no delivery is plain text as drawn. On the Details tab both stay links. No part of the slot takes `aria-current`, so the container list keeps the one selection. A 1px `line` hairline closes the slot in every state, 12 below its last line and 12 above the container list. With no card, the quiet line "Nothing needs you in Mimir." (`text-body`, `ink`, the project's name, wrapping) takes the slot's place with no head, 16 below the switcher. While the read loads, the head without a count over three row-high skeletons; when it fails with nothing cached, the head over "Couldn't load what needs you." in `text-body` `state-red`; offline, the cached rows stay. Rows 32 tall beside the page, 44 in the drawer, which scrolls the slot with the list | **adopted (MMR-804)**: the head's 14 / 20 and 4 gap depart from the feed section head's 15 / 22 and 12 (Type; Section head), and the quiet line sits 16 below the switcher, not 32 (Quiet line), to keep the sidebar's rhythm. The lead word is the deck card's, so a set of decisions reads _Decisions_ in both places, and a project's bundle then reads its count title, "2 open decisions" (Needs you deck, A project's bundle; MMR-942) |
 | Sidebar's container list | 16 below the switcher (12 below the Needs you slot's hairline where the slot shows), the same at every level: "←" and the parent's title in `ink-dim` (no dot or tally); the current container, its title 600; then its child containers, indented 16, 1 apart. A row is a 10 state mark, the title (a project's row its key in the switcher row's 40-wide key column, then its name, so Home's project rows and a project's own row line up) in `text-meta` `ink`, truncated, and the tally at its right in 12.5 mono `ink-dim` ("12/16", "∞", "parked", "Empty"). Home's row has no dot and counts the active projects; its children are the switcher's project rows with the needs-you count. The finished children close the list in one fold indented 16: a 12 chevron (2.5 stroke) and "3 finished initiatives" in `ink-dim`, closed again when you move to another page, holding their rows unindented under it. The row that is the page takes the selection wash (`accent/10`) with a full-strength 1px `accent` inset ring and `aria-current="page"`; a row that holds the page takes the ring alone, which reads at 3:1 without the wash, and ", contains this page" for a screen reader. Rows, the finished fold's included, 32 tall beside the page with their `text-meta` text, 44 in the drawer (Sizes) | **adopted (MMR-730)**: replaces the sections (Work, Tasks, Seeds, Artifacts), the full outline, and the per-initiative disclosure, whose rows were 25 tall and fold 24 |
 
 #### Project navigation from 1024px
 
 **Adopted (MMR-970)**. On project routes with the sidebar beside the page,
-[ADR 0050](../../docs/decisions/0050-desktop-task-list-width.md) replaces
-the project tab strip, repeated project heading, sidebar Needs you slot
-and single-level container list in the Pages table. It also replaces
+the following rules replace the project tab strip, repeated project heading, sidebar Needs you slot
+and single-level container list in the Pages table. They also replace
 the Inbox position, Jump to and switcher gaps and the project ring on
 seed and artifact pages. The drawer keeps the previous rules.
 
@@ -842,7 +880,7 @@ seed and artifact pages. The drawer keeps the previous rules.
 
 ### Feed blocks
 
-The blocks every feed is built from (ADR 0019's MMR-719 refinement), in
+The blocks every feed is built from, in
 `src/components/patterns/feed`. All values hold at every width unless a
 column says otherwise.
 
@@ -855,13 +893,13 @@ column says otherwise.
 | Card | Surface | `well-850`, 1px `line` edge (`line-bright` on hover), 10 radius, `shadow-card` in light; padding 12 top, 16 sides, 16 bottom | **adopted (MMR-719)**; surface existing (`Card`) |
 | | Status line | 13 / 20 ink-dim: the status badge, or for a set of decisions the word _Decisions_ after the Needs you mark, or _Stopped_ after its violet bars for a stopped delivery, or in the Needs you deck _Question_ after the Needs you mark for a task that needs answers (MMR-752), then the ID in 13px mono, 8 apart; the age right-aligned on line 1; 8 below it to the title | **adopted (MMR-719)** |
 | | ID link | from 768 up, on every device, the status line's ID is a link to the record's page, where the preview's Open leads, named as Open is ("Open LM-708", "Open FLT-d2" on a delivery's bundle, "Open MMR" on a project's), on every card kind that shows an ID. It reads as the plain ID until the card is under the pointer or holds keyboard focus; then `accent-foreground`, underlined, 3 offset. On a touch screen from 768 to 1023 a tap on the ID opens the record; from 1024 it previews, as a press does. Its target is 36 tall (8 above and below the 20 line, 4 past each end of the ID), inside the card's padding, stacked above the stretched target. In tab order it comes first in the card: the link, the stretched target, the card's button. On `:focus-visible`, the 2px `accent` outline at 2px offset around the ID, 4 radius, as the preview's title takes. While the preview drawer is open it is under the scrim, and a press on it only closes the drawer. Below 768, plain text; nothing else is added to the card, and the age stays. From 1024 a plain press on it previews, as the card's does; Enter, or a press with Ctrl or Cmd, follows the link | **adopted (MMR-873)**: the ID was plain text at every width; the press from 1024 **adopted (MMR-980)**: it opened the record |
-| | Open | below 1024, a press or a key on the card previews it, and the ID link opens the record. From 1024, beside the sidebar, the table row's gestures (ADR 0050, MMR-972 and MMR-973), with its modal preview standing where the table's inspector would: a press on the card or its ID previews; a double press on either, or Enter on the card, opens the record once, where the preview's Open leads, though the first press's preview lies over the page (the card hears the second press on the document for 500 ms); Space previews; Ctrl or Cmd on the card passes the press to the ID link, one new tab. The card's button and a link out of the console act on their own | **adopted (MMR-980)**: a press, Enter and Space all previewed |
+| | Open | below 1024, a press or a key on the card previews it, and the ID link opens the record. From 1024, beside the sidebar, the table row's gestures, with its modal preview standing where the table's inspector would: a press on the card or its ID previews; a double press on either, or Enter on the card, opens the record once, where the preview's Open leads, though the first press's preview lies over the page (the card hears the second press on the document for 500 ms); Space previews; Ctrl or Cmd on the card passes the press to the ID link, one new tab. The card's button and a link out of the console act on their own | **adopted (MMR-980)**: a press, Enter and Space all previewed |
 | | Title | `text-title`, wraps; a long word breaks rather than overflow | existing role (MMR-718) |
 | | Detail | 13 / 20 ink-dim, 4 below the title, two lines at most | **adopted (MMR-719)** |
 | | Chip row | the row chips (size, grooming, stale), 4 apart, wrapping; 8 below the title or detail, staying with the content they describe. The size chip shows one uppercase mono letter, S, M, or L, the same width as a lowercase one and never mistaken for a pipe or a 1; its accessible name is the size in words ("Size large"). The grooming and stale chips read in sentence case: Not groomed, Needs answers, Groomed, and Stale. They describe the record, not where it stands, so none takes a state mark or a hue: Not groomed draws in `ink-dim`, Groomed in `ink`, and Needs answers in `ink-bright` on a 1px `line-bright` edge, with no wash (**adopted (MMR-940)**: Needs answers drew in the amber wash, edge, and text of record damage). Groomed leads with a drawn check and Stale with a drawn clock, each a 12 icon from the icon set (`ui/icons.tsx`, its 24 grid) in the chip's ink, centred on the label's x-height, its stroke heavier than the set's so it stays crisp at 12, and hidden from assistive technology. No text glyph stands in for either. Every surface that draws these chips follows this row (Tasks rows and cards, Work rows, the task page, the record header, the preview, feed cards, the node record), and a filter choice that names one of these states uses the same words | **adopted (MMR-719)**; the uppercase size letter **adopted (MMR-778)**; sentence case and the drawn icons **adopted (MMR-919)**: the chips read lowercase, Groomed led with the text glyph U+2713, and Stale with U+29D7, which is outside the bundled fonts' ranges and drew as a missing-glyph box |
 | | Button | one at most; at least 44 tall on a phone and 36 on desktop, which the card holds whatever the caller's button sets; at least 12 below the content above it, held to the card's bottom so buttons line up across a grid row | **adopted (MMR-719)** |
 | | Between cards | 8 in a stack; 12 in a desktop grid, where the cards of a row share its height, so a card without a button keeps room at its foot | **adopted (MMR-719)** |
-| Card grid | Columns | a stack below `md`. From `md` up, two columns only when the grid itself is at least 612 wide (two cards of 300 and the 12 gap), a container query on the grid, not the viewport's `md` alone. With the column's 20 gutters that is 652 of room. No grid takes a third column: from 768 the project Tasks tab lists its live tasks in a table instead (Desktop Tasks). Tracks are equal across all groups regardless of card count. An open preview drawer changes neither the grid's width nor its columns | **adopted (MMR-720)**: `CardGrid` turned two columns at `md` (`md:grid-cols-2`), whatever the room; the open drawer's no change **adopted (MMR-873)**: beside the open panel a feed was one column from 768 to 1091; the third Tasks column **adopted (MMR-969)**, then retired with the Tasks cards (ADR 0050, MMR-971) |
+| Card grid | Columns | a stack below `md`. From `md` up, two columns only when the grid itself is at least 612 wide (two cards of 300 and the 12 gap), a container query on the grid, not the viewport's `md` alone. With the column's 20 gutters that is 652 of room. No grid takes a third column: from 768 the project Tasks tab lists its live tasks in a table instead (Desktop Tasks). Tracks are equal across all groups regardless of card count. An open preview drawer changes neither the grid's width nor its columns | **adopted (MMR-720)**: `CardGrid` turned two columns at `md` (`md:grid-cols-2`), whatever the room; the open drawer's no change **adopted (MMR-873)**: beside the open panel a feed was one column from 768 to 1091; the third Tasks column **adopted (MMR-969)**, then retired with the Tasks cards |
 | Row group | Row | a link, at least 44 tall on a phone and 36 on desktop, a `line` hairline between rows; its text at the section head's left edge, its hover fill 4 past it | **adopted (MMR-719)** |
 | | Key | `text-mono-id` ink-dim, in a column at least 48 wide, for a row that names one project (Shipped by project, the Projects list, a door on Home's When you have a minute); two rows may share a key. In a group where any row shows a key, a row with none (a row that spans projects, Doctor findings) keeps the 48 slot empty, so every name starts on one edge. A group where no row has a key draws no key column, as a group with no doors draws no chevron slot (Plain row) | **adopted (MMR-719)**; the empty slot and Home's doors **adopted (MMR-941)**: a Home door did not say which project it opened |
 | | Name | `text-title` in ink, a step under a card title's ink-bright, so a door does not read as a work item; two lines at most | **adopted (MMR-719)** |
@@ -874,7 +912,7 @@ column says otherwise.
 | | Lead mark | a row's optional mark before its name, from the feature, in a 16 column 8 before the name, its top 6 below the row's text top so a 10 state mark centres on the name's first line, as the Day fold's dot column does; a scoped page's Parts row leads with the part's state mark and its status in words for a screen reader | **adopted (MMR-727)** |
 | | Detail line | a row's optional line under its name, 13 / 20 `ink-dim`, `text-wrap: pretty` (the inbox's "4 pieces, written 07:02"). A row with one is 12 above and below its lines (66 with a one-line name), and its key (2 down) and chevron (4 down) sit on the name's first 22 line | **adopted (MMR-869)** |
 | | What follows | a block that closes the group under its last row, inside its frame, after a `line` hairline: a scoped page's Parts close with the Lane fold of the finished parts. With every row set apart into it, the group draws no empty list above it | **adopted (MMR-727)** |
-| Day fold | Trigger | a row 44 tall on a phone and 36 on desktop, its chevron at the section head's left edge: the Collapsible primitive's 16 chevron (right when closed, down when open), the day label, the count; it opens at once, with none of the Collapsible primitive's height animation or chevron turn (ADR 0019 §8) | **adopted (MMR-719)** |
+| Day fold | Trigger | a row 44 tall on a phone and 36 on desktop, its chevron at the section head's left edge: the Collapsible primitive's 16 chevron (right when closed, down when open), the day label, the count; it opens at once, with none of the Collapsible primitive's height animation or chevron turn | **adopted (MMR-719)** |
 | | Finished row | a link, at least 44 tall on a phone and 36 on desktop: the state mark centred in a 16 column (as the chevron above it), the title `text-title` in ink-dim, two lines at most on a phone and one line from `md`, truncated past that, 8 after it so it lines up with the day label, the time 13 mono ink-dim at the right | **adopted (MMR-719)**; two lines on a phone **adopted (MMR-779)** |
 | | Artifact row | the Finished row's `artifact` option: the 16 column stays empty, so the title still lines up with the day label; the title `text-title` in ink-bright, wrapping; a second line, 13 / 20 ink-dim and kept to one line, holds the kind as a word in ink, then "On" and the records it is attached to in 13 mono, three at most, the rest as "+N" that stays when the records' list truncates. The records' list gives way first, down to nothing; a kind wider than what is left then truncates, so the line keeps one 8 gap between the kind and the "+N" and stays inside the row; the time 13 mono ink-dim at the right | **adopted (MMR-725)**; the kind truncating **adopted (MMR-910)** |
 | | Wide artifact row | the Artifact row's `wide` option, on the Artifacts list from 1024 (List page): four tracks 8 apart, 10 above and below its lines, the hairline between rows. The empty 16 column, so the title stays on the day label's edge; the title `text-title` 500 `ink-bright`, wrapping pretty, a long word breaking; 2 under it the kind as a word in `ink` (wrapping) and the other tags as sans `Badge` chips, 8 apart, 6 between wrapped lines; the On column, 316 wide: "On" in 13 / 22 `ink-dim`, 6 to the records, one a line, each truncated, the ID in 13 mono `ink` and its title in `ink-dim`, two then "and N more", or all three when three are attached; a record the tree cannot place by its ID alone; the time 13 / 22 mono `ink-dim` right-aligned in 64. Below 47.5rem of row the On column is 212 and the time 52, and the tags step aside. Below 1024 the list keeps the Artifact row | **adopted (MMR-979)**: the row truncated its records to bare IDs and "+N" and showed no tags |
@@ -889,7 +927,7 @@ column says otherwise.
 
 #### Preview panel
 
-The card's preview (ADR 0019's MMR-720 and MMR-873 refinements), in
+The card's preview, in
 `src/components/patterns/feed`. The preview panel is a modal Drawer at every
 width: a bottom sheet over the overlay scrim below 768, and from 768 a 520
 drawer from the right, under the top bar, over a lighter scrim of its own.
@@ -938,8 +976,7 @@ Rules:
 - **Opening moves nothing on the page.** The sidebar stays, the feed column
   keeps its place, and the card grid keeps its columns (Card grid). The
   shell makes no room for the drawer.
-- **Only the drawer slides,** in on open and out on close, as ADR 0019 §8's sheet
-  slide. Under `prefers-reduced-motion` nothing slides. The phone sheet then
+- **Only the drawer slides,** in on open and out on close. Under `prefers-reduced-motion` nothing slides. The phone sheet then
   uses UI SDK's pointer driver: on a touch screen `driver="auto"` picks the
   scroll-snap driver, which slides even under reduced motion.
 - **Focus is the modal Drawer's, at every width.** Opening moves focus to
@@ -952,7 +989,7 @@ Rules:
   returns focus to the card's stretched
   target that opened it. When the card's action leaves the drawer for
   another surface (a bundle's or a question's walkthrough), that
-  surface's opener is the card's own button (ADR 0019, MMR-720 and MMR-721).
+  surface's opener is the card's own button.
 - **The page's keys wait.** The `s` seed capture and ⌘K or Ctrl K do nothing
   while the drawer is open, as while any dialog is (`lib/use-hotkey.ts`).
 - **A Notice shows above the scrim.** A toast raised while the drawer is
@@ -966,7 +1003,7 @@ Rules:
   page's own queries, `nodeQuery` and `annotationsQuery`
   (`api/node-queries.ts`), so Open lands on a page already loaded. The
   feature makes the read and hands the pattern its blocks and the read's
-  state; the pattern reads no data (ADR 0019, MMR-873). What the card
+  state; the pattern reads no data. What the card
   already shows (the status line, the title, the reason, the action, and
   Open) shows at once. Offline, a record read before shows from the persisted
   cache; a record with nothing cached shows the failed state, and reads again
@@ -1052,7 +1089,7 @@ Rules:
 
 #### Needs you deck
 
-The needs-you set as a deck of feed cards (ADR 0019's MMR-721 refinement),
+The needs-you set as a deck of feed cards,
 in `src/components/patterns/feed`. Its cards are the Card block's and its
 head the Section head's; the deck adds only what is below. It shows as one
 card at a time below 768 and as pages of four from 768, the breakpoint the
@@ -1069,15 +1106,14 @@ preview panel uses.
 | Arrow, at an end | the chevron in `ink-faint` (the disabled-glyph ink), the edge `line`; `aria-disabled`, still focusable, does nothing | same | **adopted (MMR-721)** |
 | Position | "1 of 10", 13 / 20 `ink-dim`, the index in `ink-bright` 600; tabular numerals; at least 64 wide and wide enough for the total's digits in the index, so the arrows never shift | "1–4 of 10" (an en dash), the same type, the range in `ink-bright` 600; it reserves the width of both numbers at the total's digit count before the head decides whether the pager wraps, so a page turn never makes it wrap | **adopted (MMR-721)** |
 | Card button | an outline, the Card block's (1px `ink-faint` edge, `ink-bright` label), for every kind; on the selected card its edge steps to `ink-dim` (Preview panel, The selected card); never solid, never the attention outline; the preview carries the solid (Preview panel, The card's action). A write button (_Clear stop_), offline or with its write in flight, and its preview's footer action are `aria-disabled`, still focusable and doing nothing, never natively disabled; the card's is drawn as a disabled outline (Color roles: its edge at 40%, its label `ink-dim` at full opacity) | same | **adopted (MMR-721)**; the disabled outline **adopted (MMR-936)**; _Answer…_ is navigation to the question walkthrough, live offline **adopted (MMR-958)** |
-| A project's bundle | the card for a project's decisions with no delivery: its status line _Decisions_, the key, and the project's name as before; its title counts what it holds, "2 open decisions" ("1 open decision"); its detail says the delivery is missing, then counts the tasks: "No delivery yet. Across 2 tasks." ("Across 1 task."), or "No delivery yet. No tasks linked." with none. The same title and detail show on Home's deck, the Needs you page, and the Work tab; the sidebar's Needs you slot shows the card's lead word and own title, never its detail (Pages, Sidebar's Needs you); the slot's row, the lead word _Decisions_ then "2 open decisions", repeats the kind word by that rule and stays | same | **adopted (MMR-942)**: the title read "Mimir decisions without a delivery", which the slot cut to "Decisions  Mimir decisions with…" (ADR 0019, MMR-942 refinement) |
+| A project's bundle | the card for a project's decisions with no delivery: its status line _Decisions_, the key, and the project's name as before; its title counts what it holds, "2 open decisions" ("1 open decision"); its detail says the delivery is missing, then counts the tasks: "No delivery yet. Across 2 tasks." ("Across 1 task."), or "No delivery yet. No tasks linked." with none. The same title and detail show on Home's deck, the Needs you page, and the Work tab; the sidebar's Needs you slot shows the card's lead word and own title, never its detail (Pages, Sidebar's Needs you); the slot's row, the lead word _Decisions_ then "2 open decisions", repeats the kind word by that rule and stays | same | **adopted (MMR-942)**: the title read "Mimir decisions without a delivery", which the slot cut to "Decisions  Mimir decisions with…" |
 | One card | fills the width between the gutters; no peek, no pager | one page: no range or arrows (likewise for four or fewer) | **adopted (MMR-721)** |
 | No cards | the quiet line "Nothing needs you." in the section's place, with no head (Quiet line) | same | **adopted (MMR-721)** |
-| Turn | slides to rest with no overshoot, and after a card leaves the successor slides into its place as a turn does; at once under `prefers-reduced-motion`, where a swipe may track the finger but its settle and the reflow after a card leaves happen at once. The deck moves by `SwipeTrack`, a transform over UI SDK's `bindDrag` with its transitions off under reduced motion, since a scroll-snap settle slides even then (ADR 0019 §8) | at once, no slide: a page turn, and a page refilling after a card leaves | **adopted (MMR-721)** |
+| Turn | slides to rest with no overshoot, and after a card leaves the successor slides into its place as a turn does; at once under `prefers-reduced-motion`, where a swipe may track the finger but its settle and the reflow after a card leaves happen at once. The deck moves by `SwipeTrack`, a transform over UI SDK's `bindDrag` with its transitions off under reduced motion, since a scroll-snap settle slides even then | at once, no slide: a page turn, and a page refilling after a card leaves | **adopted (MMR-721)** |
 
 #### Needs you page
 
-The needs-you set as a grouped card list on `/needs-you` (ADR 0019's
-MMR-723 refinement): the deck's cards, one feed section per project, and a
+The needs-you set as a grouped card list on `/needs-you`: the deck's cards, one feed section per project, and a
 bar at the bottom of the page for _Work through all_, under the page's
 scroller and above the shell's version footer strip, so nothing scrolls
 beneath it. Its cards are the
@@ -1096,8 +1132,7 @@ panel's; the page adds only what is below.
 
 #### List page
 
-One layout for every kind of record's list (ADR 0019's MMR-724 and MMR-725
-refinements), in `src/components/patterns/list-page.tsx`, with the Filter
+One layout for every kind of record's list, in `src/components/patterns/list-page.tsx`, with the Filter
 sheet in `filter-sheet.tsx` beside it. The Tasks tab was the first; Seeds and
 Artifacts followed (MMR-725), then Projects (MMR-790). Its cards are the Card block's in the Card grid, its
 finished rows the Day fold's, and its preview the Preview panel's. From 768
@@ -1153,8 +1188,7 @@ The Filter sheet:
 #### Record header
 
 The head of a project, initiative, phase, task, seed, artifact, or delivery
-page lives in `src/components/patterns/record-header.tsx` (ADR 0019's MMR-726,
-MMR-814, MMR-815, and MMR-816 refinements). The tabs under it live beside it
+page lives in `src/components/patterns/record-header.tsx`. The tabs under it live beside it
 in `record-tabs.tsx`, on the Tabs primitive. Once a delivery loads, its phase
 takes the sidebar ring (MMR-817).
 
@@ -1167,7 +1201,7 @@ takes the sidebar ring (MMR-817).
 | more | under the clamped summary, only when it runs past three lines: a text button, 14 / 20, 500, `accent-foreground`, underlined on hover, its tap target 44 × 44; "less" once open | its target 36 tall | **adopted (MMR-726)** |
 | Chip row | 8 below the summary, chips 4 apart, wrapping (a task's grooming chip, before it starts) | same | **adopted (MMR-726)** |
 | Status line, delivery | the lead is the hold when the delivery has one, _Paused_ after grey bars or _Stopped_ after violet bars; else the lifecycle, _Agreed_ (blue ring), _Running_ (amber half), _Milestone_ (green ring with centre), _Landed_ (green solid), or _Abandoned_ (grey dash), each after its own state mark (State marks); then the hairline, "Delivery", and the ID | same | **adopted (MMR-816)**; the marks **adopted (MMR-940)**: each lifecycle borrowed the dot of the status nearest it, and Paused the parked dot |
-| Run strip | a delivery's header part, on every tab, 12 below the status line, with no card surface; two blocks stacked 16 apart. The time: its line, 13 / 20 `ink-dim` with the figure 600 `ink-bright` ("**38 min** of 4 h"; held, "of 4 h, paused" or "of 4 h, stopped"; past the budget, "of 4 h, 20 min over"; with no budget, "elapsed, no time budget", or held with no budget, "elapsed, paused" or "elapsed, stopped"; before the run starts, "**Not started**"), counted from the run's first start so a return does not restart it (ADR 0042), and at its right when the run first started ("Started 13:02", a day before the time once it is not today), when it ended once it is over ("Landed 16:14", or "Abandoned 14:31" for a run abandoned before it started), or the budget before it starts ("4 h budget"); 8 below, a 6 bar on `well-800` filled to the share of the budget in the family hue of the state the status line leads with, a plain fill (grey under Paused, violet under Stopped; State marks), whole past the budget, and none with no budget. A run that is over keeps the time it took. The members: "**6 of 15** done", counting done alone so it agrees with the sidebar's done over total; 8 below, the distribution, the 10 member bar, 2 between segments, each segment its state's pattern (State marks), done first, then staged, under review, in progress, and the statuses still to run; 8 below that, its legend in words, 13 / 20 `ink-dim`, each status's 10 mark 6 before its count and word ("3 staged"), 12 apart, rows 4 apart, a zero count left out. A run that is over has no members left, so its line comes from its history: a landed run's tasks that stayed to the landing, all done ("6 of 6 done"); an abandoned run's released tasks ("4 tasks released to the board") over the empty track. A live run with no members reads "**No tasks** in this run yet" over the empty track. With no segment, no legend. The bars draw only what the words say, so a screen reader reads the words. The actions follow 16 below | side by side from 768, 24 apart, each block half the width | **adopted (MMR-816)** (`patterns/run-strip.tsx`, the record header's `strip`); the member bar, its patterns, and Stopped's violet **adopted (MMR-940)**: an 8 bar of plain fills, and the parked hue under either hold |
+| Run strip | a delivery's header part, on every tab, 12 below the status line, with no card surface; two blocks stacked 16 apart. The time: its line, 13 / 20 `ink-dim` with the figure 600 `ink-bright` ("**38 min** of 4 h"; held, "of 4 h, paused" or "of 4 h, stopped"; past the budget, "of 4 h, 20 min over"; with no budget, "elapsed, no time budget", or held with no budget, "elapsed, paused" or "elapsed, stopped"; before the run starts, "**Not started**"), counted from the run's first start so a return does not restart it, and at its right when the run first started ("Started 13:02", a day before the time once it is not today), when it ended once it is over ("Landed 16:14", or "Abandoned 14:31" for a run abandoned before it started), or the budget before it starts ("4 h budget"); 8 below, a 6 bar on `well-800` filled to the share of the budget in the family hue of the state the status line leads with, a plain fill (grey under Paused, violet under Stopped; State marks), whole past the budget, and none with no budget. A run that is over keeps the time it took. The members: "**6 of 15** done", counting done alone so it agrees with the sidebar's done over total; 8 below, the distribution, the 10 member bar, 2 between segments, each segment its state's pattern (State marks), done first, then staged, under review, in progress, and the statuses still to run; 8 below that, its legend in words, 13 / 20 `ink-dim`, each status's 10 mark 6 before its count and word ("3 staged"), 12 apart, rows 4 apart, a zero count left out. A run that is over has no members left, so its line comes from its history: a landed run's tasks that stayed to the landing, all done ("6 of 6 done"); an abandoned run's released tasks ("4 tasks released to the board") over the empty track. A live run with no members reads "**No tasks** in this run yet" over the empty track. With no segment, no legend. The bars draw only what the words say, so a screen reader reads the words. The actions follow 16 below | side by side from 768, 24 apart, each block half the width | **adopted (MMR-816)** (`patterns/run-strip.tsx`, the record header's `strip`); the member bar, its patterns, and Stopped's violet **adopted (MMR-940)**: an 8 bar of plain fills, and the parked hue under either hold |
 | Actions | 16 below the summary (or the chip row): the main action (the one solid button) then More, 12 apart, each 44 tall; a labelled button takes 16 side padding, 14 / 20 600 | 24 after the title, centred on its first line while the title keeps at least 440. Otherwise below the summary as on a phone. Each 36 tall with 14 side padding for a labelled button | **adopted (MMR-726)** |
 | More | the ⋯ icon button (`IconButton` `pageOutline`): a 44 square, 8 radius, the page surface's `ink-dim` edge, a 20 `MoreIcon` glyph in `ink-bright`, no visible label; its accessible name "More actions for <ID>". After the main action, or alone when the state calls for none. Opens the Action menu's bottom sheet, headed by the record's title and ID line (a project's reads "Project key <KEY>", as its edit sheet's context line does), the heading on the rows' 20 inset, its rows grouped Edit, status changes, holds, then Abandon… in the MMR-635 hairline, with separators between groups and one more before the Cancel row, which is last (MMR-911) | a 36 square with an 18 glyph, beside the title with the main action; opens the anchored Action menu, at least 240 wide with 36 rows in 15 / 22 type (Sizes, MMR-933) | **adopted (MMR-726)**; the icon **adopted (MMR-812)**: More was a labelled outline with a chevron from 768 |
 | Tabs | 20 below the header; the row runs to the screen's edges with the 14 gutter inside it and scrolls sideways when it does not fit, never clipping. Each tab is a 44 × 44 tap target with its label at the left of its box, 20 apart; the label 14 / 20, 500 `ink-dim`, the selected one 600 `ink-bright` over a 2px `accent` underline on the row's `line` hairline; a count 13 / 20 sans `ink-dim` 6 after it | 24 below the header, on the column's edges; each tab 36 tall, 20 apart. From 1024 a task's tabs are Work, Timeline and Artifacts, and a seed's Work and Timeline: Details is the record margin's, and `?tab=details` shows Work | **adopted (MMR-726)**: tabs were 36 tall with a 12.5 mono count; no Details from 1024 **adopted (MMR-980)** |
@@ -1184,9 +1218,7 @@ takes the sidebar ring (MMR-817).
 #### Desktop Tasks
 
 **Adopted (MMR-971, MMR-972).** From 768 the project Tasks tab is a table
-of live tasks with a non-modal inspector beside it or over its right edge
-([ADR 0050](../../docs/decisions/0050-desktop-task-list-width.md), MMR-971
-to MMR-976 refinements), in `src/components/patterns/list-page.tsx`,
+of live tasks with a non-modal inspector beside it or over its right edge, in `src/components/patterns/list-page.tsx`,
 `feed/table.tsx`, `feed/inspector.tsx` and the desktop Tasks workspace in
 `src/styles.css`. It departs from the List page's search, chip row, groups
 and Card grid, and from the Preview panel's modal drawer; desktop Seeds and
@@ -1223,9 +1255,19 @@ Rules:
 
 - **The list stays live.** A press on a row, its title or its ID selects
   it and shows it in the inspector; a press on another row switches it in
-  place. Nothing goes inert and focus stays where the press left it. The
-  keys, double press, Back and the selection after a write are ADR 0050's
-  (MMR-972, MMR-973 and MMR-976).
+  place. Nothing goes inert and focus stays where the press left it.
+  Up and Down on a title or ID move selection and focus one row. Space
+  on a title inspects. Enter, a double press or Open task opens the record
+  once, even if the inspector appears under the pointer between presses.
+  Modified clicks preserve the link’s native behavior. Back restores the
+  list, loaded pages, day folds, scroll, focus, selection and inspector.
+- **Keep actions on their original task.** When a lifecycle or hold write
+  from the inspector removes its task, select the next surviving row from
+  the order at submission, then the closest previous row if needed. If no
+  row survives, close the inspector. Move stranded focus to the new title
+  or the Inspector toggle so a repeated Enter cannot act on a second task.
+  A failed write keeps the task visible. Never advance after a change of
+  view or selection. Other removals close the inspector.
 - **The anchors never move.** The sidebar, each row's top and height, and
   each ID's and title's start stay put while the inspector opens, switches
   and closes, in the split and the overlay alike, at every text size.
@@ -1241,8 +1283,7 @@ Rules:
 record header called completion _Approve_ and kept _Stage_ in More.
 
 From 768px the task record and the desktop Tasks inspector share the
-actions in [ADR 0050](../../docs/decisions/0050-desktop-task-list-width.md)
-for desktop Tasks. Under review, show **Stage**, **Mark done**, **Send back…**
+same actions. Under review, show **Stage**, **Mark done**, **Send back…**
 and **More** in reading order. Only Stage takes the solid action fill.
 
 - While the inspector offers Stage, Start or Unblock, New task uses the
@@ -1273,8 +1314,7 @@ and **More** in reading order. Only Stage takes the solid action fill.
 **Adopted (MMR-978).** Seeds was cards that each opened a modal preview, with
 File a seed as a text link at the count line's end and New task as the
 header's solid action. From 1024px, beside the sidebar, Seeds takes the
-Tasks table and inspector (Desktop Tasks; [ADR 0050](../../docs/decisions/0050-desktop-task-list-width.md),
-MMR-978 refinement), in `src/routes/seeds.tsx` and
+Tasks table and inspector from [Desktop Tasks](#desktop-tasks), in `src/routes/seeds.tsx` and
 `src/components/seed-inspector.tsx`. Below 1024 the List page's seed rows
 apply as written.
 
@@ -1286,13 +1326,12 @@ apply as written.
 | Columns | (cards) | ID, Seed, Kind, Lane, What came of it, Filed. Tracks below 62.5rem of list: 80, the title, 84, 136, 176, 72, 8 apart with 10 insets; from 62.5rem: 80, the title, 84, 136, at least 176 or 22%, 72, 12 apart with 16 insets; below 56rem What came of it gives way. Rows 48 below 62.5rem of list and 52 from it (the Tasks table's) | **adopted (MMR-978)** |
 | Cells | (cards) | the ID in the table's 12.5 mono, unadjusted; the title `text-title` 500 `ink-bright` (a settled seed's `ink-dim`), one line ending in an ellipsis, then "From `KEY`" in the kind's pill when another board filed it, at every width; the kind chip (`SeedKindChip`); the lane's 10 state mark and its word in the seed page's status words (Untriaged, Ready to resolve, Promoted, Parked, Rejected, Resolved), whole on one line; What came of it 13 / 20 `ink-dim` on one line ("`MMR-699` is done", "Became `MMR-17`, `MMR-18` +1"), each task a link in mono, `accent-foreground` and underlined on hover; Filed `text-meta` `ink-dim`, right aligned | **adopted (MMR-978)** |
 | Lane folds | the List page's, holding cards | Parked and Settled 32 under the table, each holding a table of the seed columns with no captions; an open fold's rows join the selection's order, and Back reopens the fold that holds the kept seed | **adopted (MMR-978)** |
-| Inspector | the preview sheet | the Tasks inspector's geometry and behaviour (ADR 0050, MMR-972 to MMR-976): the lane's state mark and word and the plain ID, _Open seed_ and Close in the header; the title; the kind chip and "From `KEY`" 8 under it, 4 apart; the body, the description's first paragraph leading at 16 / 25 with _Show the full description_ for the rest, its headings as the Preview panel's Description headings (MMR-943), then Kind, Requested by ("You", or the key in mono with `--mono-adjust` and the project's title, a link), Filed (in the timeline's voice) and What came of it. Inspecting keeps ID, Seed and Lane, and Filed from 62.5rem of list | **adopted (MMR-978)** |
+| Inspector | the preview sheet | the Tasks inspector's geometry and behaviour: the lane's state mark and word and the plain ID, _Open seed_ and Close in the header; the title; the kind chip and "From `KEY`" 8 under it, 4 apart; the body, the description's first paragraph leading at 16 / 25 with _Show the full description_ for the rest, its headings as the Preview panel's Description headings (MMR-943), then Kind, Requested by ("You", or the key in mono with `--mono-adjust` and the project's title, a link), Filed (in the timeline's voice) and What came of it. Inspecting keeps ID, Seed and Lane, and Filed from 62.5rem of list | **adopted (MMR-978)** |
 | Inspector footer | (the Your call card on the seed's page) | the Desktop task actions footer with each lane's verbs from the Your call card, then More: Untriaged, Promote, Reject…, Park…, More (2 × 2); Promoted, Promote, Reject…, then More; Parked, Unpark, Promote, then More; Ready to resolve, Resolve…, Promote, then More; Settled, More alone in the second column. The first verb is the one solid action. More holds Edit (while live, once the body is read) and Copy link. Offline every verb is disabled; while a write runs they hold, `aria-disabled` | **adopted (MMR-978)** |
 
 #### Scoped Work tab
 
-A project's, initiative's, or phase's Work tab (ADR 0013's MMR-727
-refinement) is Home's feed with the record as its scope, in
+A project's, initiative's, or phase's Work tab is Home's feed with the record as its scope, in
 `src/components/scoped-work.tsx`. Its sections are Home's blocks with Home's
 numbers (Feed blocks, Needs you deck); the rows below are where it differs
 from Home. Sections sit 32 apart, the first on the panel's top.
@@ -1302,7 +1341,7 @@ from Home. Sections sit 32 apart, the first on the panel's top.
 | Needs you | the Needs you deck, its cards those holding a record in the scope; no See all; its head counts cards alone; with no card, the quiet line "Nothing here needs you." in its place; until the review read lands, a Skeleton in the deck's place, or once it failed with nothing cached, one 12 line in `state-red` ("Couldn’t load what needs you.") | same | **adopted (MMR-727)** |
 | Now's agent row | when the run's task has a card, the run rides on it: the card's detail line reads the run's facts ("Agent grooming, started 2m ago · 0.36M of 4M tokens") and its one button is Stop, the MMR-635 red-hairline icon button at the Card block's 44, and the head counts the card as usual. Otherwise a running agent's row (the work page's Now row: state mark, ID, title, Agent badge, its tokens on the meta line, Stop as a 44 icon button in the MMR-635 red hairline) above the cards, 12 over them, while the run is live; the head's count leaves it out | the card's Stop 36 tall, the row's 32 | **adopted (MMR-727)** |
 | Up next | the cards that can start, three at most, in the Card grid, each with the Card block's one button, _Start_, the deck's outline (named "Start MMR-20"), its preview's footer the solid _Start_; the head's worded count "4 can start" and See all, into the Tasks list on _Ready to start_, on an initiative or phase in that container (MMR-792) | same | **adopted (MMR-727)**; See all **adopted (MMR-792)** |
-| Each task once | each section shows its whole read: a run on a task that needs you keeps its row in Now beside the task's card | from 1024, beside the sidebar, a task shows once, claimed in page order before each cap ([ADR 0050](../../docs/decisions/0050-desktop-task-list-width.md), MMR-977 refinement): Needs you's own task cards (never a bundle's decisions or a stopped delivery), then Now and the run, then Up next. A run on a task Needs you holds rides on its card: the run's facts on the detail line and its Stop, the 36 red-hairline icon button, 8 after _Answer…_; Now drops the run's row. Up next's cards leave out what shows above, while it has a card its "N can start" still counts the _Ready to start_ list See all opens; with no card the count and See all go, leaving the unlocks row under a bare head, or with no unlocks row the section is left out. Until the review read lands, or when it fails, nothing is claimed. 768 to 1023 keeps the phone's rule | **adopted (MMR-977)**: the run's row in Now repeated its task's question card |
+| Each task once | each section shows its whole read: a run on a task that needs you keeps its row in Now beside the task's card | from 1024, beside the sidebar, a task shows once, claimed in page order before each cap: Needs you's own task cards (never a bundle's decisions or a stopped delivery), then Now and the run, then Up next. A run on a task Needs you holds rides on its card: the run's facts on the detail line and its Stop, the 36 red-hairline icon button, 8 after _Answer…_; Now drops the run's row. Up next's cards leave out what shows above, while it has a card its "N can start" still counts the _Ready to start_ list See all opens; with no card the count and See all go, leaving the unlocks row under a bare head, or with no unlocks row the section is left out. Until the review read lands, or when it fails, nothing is claimed. 768 to 1023 keeps the phone's rule | **adopted (MMR-977)**: the run's row in Now repeated its task's question card |
 | Unlocks row | one Row group row, "Unlocks when MMR-11 lands" and its count, a door to the prerequisite, unframed between `line` hairlines above and below, 12 under the cards; with no card it is the section's whole block, under a head with no count | same | **adopted (MMR-727)** |
 | Shipped split | the Shipped summary, its breakdown one level down (no key): by phase on a project, a task directly under an initiative counted under that initiative; by phase on an initiative, its direct tasks under its own title; most first, ties in tree order; a title two rows share adds what holds each below the scope ("Phase 1 · Console"). A phase's row is a door to the Tasks list on _Shipped this week_ in that phase; a row for an initiative's direct tasks, or the scope's own, stays plain | same | **adopted (MMR-727)**; the phase doors **adopted (MMR-801)** |
 | Shipped, a phase | the breakdown is the phase's done tasks, three at most, most recent first, each the Day fold's Finished row (a door to the task), its time the day it finished ("Today", "Wed"), `line` hairlines between | same | **adopted (MMR-727)** |
@@ -1310,12 +1349,12 @@ from Home. Sections sit 32 apart, the first on the panel's top.
 | Parts | the last section, headed "Initiatives" on a project or "Phases" on an initiative, with the count of every part: a framed Row group of the live parts in tree order, each a door with its Lead mark (the state mark), its title, and its progress in words at the right ("3 of 6 done", "Empty" with nothing under it) | same | **adopted (MMR-727)** |
 | Parts' Lane fold | the finished parts (done or abandoned) close the frame in one fold, the Lane folds' trigger ("Finished phases 6", "Finished initiatives 1"), closed until opened, holding their rows 4 below it, unframed | a 36 trigger | **adopted (MMR-727)** |
 | All tasks | an initiative's or phase's page ends, 32 below the last section, with one unframed Row group door, the capped group's last row: "All 12 tasks" (singular at one), every task under the container in the project tree, any status, opening the Tasks list `in` it with _All_; no count beside the name, which says it; left out with no task under it, and on a project, whose Tasks tab is that list | same | **adopted (MMR-801)** |
-| Quiet sentence | when Needs you, Now, Up next, and Shipped would all be empty: one Quiet sentence in their place, "Nothing is running, ready to start, or waiting on you. The last task finished 9 days ago." (the second sentence only once a task in scope was done); When you have a minute and the parts follow 32 below | same | **adopted (MMR-727)**; departs from the mock's titled card, which ADR 0019's Quiet rule rejects |
+| Quiet sentence | when Needs you, Now, Up next, and Shipped would all be empty: one Quiet sentence in their place, "Nothing is running, ready to start, or waiting on you. The last task finished 9 days ago." (the second sentence only once a task in scope was done); When you have a minute and the parts follow 32 below | same | **adopted (MMR-727)**; departs from the mock's titled card, which the Quiet line rule excludes |
 | Deliveries tab | a phase's live deliveries, after Work, its count beside the label; each a link card on the Card block's surface (12 top, 16 sides, 16 bottom), stacked 8 apart: the ID 13 mono `ink-dim`, the title `text-title` `ink-bright`, the lifecycle and hold chips, the time, and the member distribution bar, 8 apart; `line-bright` edge on hover | same | **adopted (MMR-727)**: was a "Live deliveries" microlabel over cards on `well-950` atop Work |
 
 #### Task page
 
-A task's tabs (ADR 0019's MMR-728 refinement): Work, Details, Timeline, and
+A task's tabs: Work, Details, Timeline, and
 Artifacts, under the Record header in the page column. From 1024 Details is
 no tab: its sections are the record margin's groups beside every tab (Record
 header, Record margin; MMR-980). The State banner is in
@@ -1354,7 +1393,7 @@ on the state banner, rather than in the header.
 | --- | --- | --- | --- |
 | Trail | the project, then Seeds (the project's Seeds list) | same; none from 1024, where the sidebar names the project and marks Seeds | **adopted (MMR-814)**; none from 1024 **adopted (MMR-980)** |
 | Status line | the lane's 10 state mark and word (Untriaged, Ready to resolve, Promoted, Parked, Rejected, Resolved), the hairline, "Seed", the ID | same | **adopted (MMR-814)**: was the ID first, then the type |
-| Chip row | the kind chip (mono, ADR 0019 MMR-626); "From `KEY`" in the same pill, its key in mono, when another board filed the seed | same | **adopted (MMR-814)** |
+| Chip row | the kind chip (mono); "From `KEY`" in the same pill, its key in mono, when another board filed the seed | same | **adopted (MMR-814)** |
 | Actions | More alone: Edit while the seed is live, then Copy link | same | **adopted (MMR-814)** |
 | Your call card | Work's first block while the seed waits on a decision, on the State banner's numbers: the lane's 10 state mark, "Your call", "Filed 2d ago" at the right; one sentence of prose; then the lane's verbs 16 below it, 12 apart and wrapping, each 44 tall: the first the solid `action`, the rest outlines with an `ink-faint` edge (on the card). Untriaged: Promote, Reject…, Park…. Promoted: Promote, Reject…. Parked: Unpark, Promote. Ready to resolve: Resolve…, Promote, the card in the attention tone (its violet solid mark, Ready to resolve, and its edge in `attention` at 35%) | the verbs 36 tall | **adopted (MMR-814)**: the one page whose verbs sit in a Work card rather than the header |
 | Outcome banner | the card's place once the seed settles: the lane's state mark and word, the date in the timeline's voice at the right, the reason from the seed's history as its prose; when it spawned tasks, a "Became" fact under the hairline ("6 tasks, all done", "1 task, abandoned") with each task's ID in mono `accent-foreground` below, each a 44 × 44 target, 12 apart. A park with a reason shows it titled Parked, with the parked verbs under it; a park with none shows the Your call card | each ID 36 tall | **adopted (MMR-814)** |
@@ -1398,14 +1437,14 @@ record's Artifacts tab lists its other artifacts.
 | Joined tabs (`TabsList joined`: Write and Preview on the Description editor) | a row on the editor's top edge: the control's 1px `ink-faint` edge on three sides, 6 top radius, `well-850`, 4 inside its sides, no hairline of its own; each tab 44 tall, its label 12 inside each side, 14 / 20 500 `ink-dim`, selected 600 `ink-bright` over a 2px `accent` underline. The editor under it has square top corners. Preview takes the editor's place: `well-850`, a 1px `line-bright` edge (`state-red` while the field is invalid), square top corners, 12 top and bottom, 16 sides, the prose `text-body`, at least 88 tall | each tab 36 tall | **adopted (MMR-731)** |
 | Token Input field (`FormTokenInput`, a form's tags) | the text field's edge and ground; chips 32 tall, full radius, `well-800` with a 1px `line-bright` inset ring, 12 left padding, 14 / 20 `ink-bright`; each chip's remove a 32 square with a 14 glyph in `ink-dim`, taking a 44 tap area; rows at least 44 apart (45 in Chromium, where the chip's middle alignment adds a pixel), so wrapped rows' tap areas never overlap, which makes the field about 47 tall with one row of chips | rows 38 apart, the field 44 with one row; the remove its 32 square | **adopted (MMR-731)** |
 | Segmented segment text | 14 / 20, 500, `text-label`, sentence case (a provider's values keep their own case) | same | **adopted (MMR-743)**: today the 10.5px uppercase microlabel |
-| Choice row (radio, checkbox, switch) | 44 min | 36 min | 44 existing for Switch rows (ADR 0019 MMR-712); 36 **adopted (MMR-743)** |
+| Choice row (radio, checkbox, switch) | 44 min | 36 min | 44 existing for Switch rows; 36 **adopted (MMR-743)** |
 | Pill choice (a filter sheet's radio or checkbox pill) | a 36 pill, at least 36 wide, in a 44 tap area that reaches 4 past each side | the 36 pill alone | **adopted (MMR-724)**; the tap area's sides **adopted (MMR-725)** |
 | Radio and checkbox box | 16 | 16 | existing (`size-4`) |
 | Switch | 40 × 24 | 40 × 24 | existing |
 | Footer button | 44, full width for the commit | 44, content width, 20 side padding, the height of the controls above it | **adopted (MMR-743)**: ActionButton `sm` renders about 28 tall in 12px |
 | Commit while the form cannot be sent | `disabled` until the required fields hold a value. Drawn as the quiet disabled button under Color roles, never faded | same | `disabled` condition existing; the look **adopted (MMR-743)** (today `disabled:opacity-40`) |
 | Close and icon buttons | 44 hit area, 20 glyph | 36 hit area, 18 glyph. A record header's More is an icon button on the page surface's outline (Record header, More) | **adopted (MMR-743)**; More **adopted (MMR-812)** |
-| Menu row in a Sheet | 44 | 36 | 44 existing (ADR 0019 MMR-736); 36 **adopted (MMR-743)** for 15px rows (Select item is `min-h-8`, 32, in 13px) |
+| Menu row in a Sheet | 44 | 36 | 44 existing; 36 **adopted (MMR-743)** for 15px rows (Select item is `min-h-8`, 32, in 13px) |
 | Menu row in the anchored Action menu (a record's More, the top bar's More, a browser's menu in Settings › Notifications) | (a phone gets the Action menu's Sheet, 44 rows) | 36 min, its label 15 / 22; the menu at least 240 wide, 4 inset. As a Select's menu, it opens below its trigger, flips above when only above has the room, and otherwise caps its height at the room below and scrolls, that room ending above the home indicator (a phone held sideways) | **adopted (MMR-933)**: rows were 28 in 12px and the menu 144 wide (`min-w-36`), and six rows opened at 141 on a phone held sideways ran into the home indicator's band, neither flipping nor capping |
 | Toast action (Undo) | 44 tall, 64 wide at least | 36 | **adopted (MMR-743)** |
 | A Notice banner's action (_Refresh now_) | drawn 28 tall (`sm`); its hit area 44 tall, running 8 into the banner's padding above and below, so the strip keeps its height | 28, no hit area past it | **adopted (MMR-947)**: it took a 94 × 28 tap on a phone |

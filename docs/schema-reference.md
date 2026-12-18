@@ -9,8 +9,7 @@ date: 2026-07-13
 Mimir stores board data in SQLite or PostgreSQL. The backends share a
 [logical schema](../packages/core/src/store-sql/schema.ts) and
 [migration order](../packages/core/src/store-sql/migrations.ts).
-Each supplies its own SQL statements and encodings. The
-[architecture decisions](decisions/README.md) govern the model.
+Each supplies its own SQL statements and encodings.
 
 ## Shape at a glance
 
@@ -28,7 +27,7 @@ Each supplies its own SQL statements and encodings. The
 
 Mimir uses the same record IDs in storage, the CLI, and the console.
 
-- **Record IDs** ([ADR 0006](decisions/0006-human-readable-node-ids.md)). The primary key of each entity table is the id every surface speaks. There is no surrogate integer id to translate at the boundary, and the primary key makes a duplicate id impossible.
+- **Record IDs**. The primary key of each entity table is the id every surface speaks. There is no surrogate integer id to translate at the boundary, and the primary key makes a duplicate id impossible.
 
   | Entity                            | Id form   | Table        |
   | --------------------------------- | --------- | ------------ |
@@ -45,13 +44,13 @@ Mimir uses the same record IDs in storage, the CLI, and the console.
 
 - **Sequences are counters on `project`.** `last_seq`, `last_artifact_seq`, `last_seed_seq`, `last_delivery_seq`, `last_decision_seq`, and `last_brief_seq` hold the highest sequence handed out per kind. Allocation increments the counter inside the writing transaction, so two writers never mint one identity twice. An import writes each counter to the highest imported sequence of its kind.
 
-- **Abandon, don't delete.** To retire a task, use its lifecycle (`mimir abandon`). The row and its `KEY-seq` stay, so every reference stays stable ([ADR 0006](decisions/0006-human-readable-node-ids.md)).
+- **Abandon, don't delete.** To retire a task, use its lifecycle (`mimir abandon`). The row and its `KEY-seq` stay, so every reference stays stable.
 
 - **Absent means unset.** Optional columns are nullable. A null column means "unset", and the reader supplies the documented default (a task's null `hold` reads as `none`). Presence is stored only where it is itself a fact (see [`## Next`](schema/history.md#direction)).
 
 - **Closed vocabularies are database constraints.** Every closed vocabulary carries a `CHECK`, so a value outside the set cannot be written (see [Closed vocabularies](#closed-vocabularies)). See [constraints and exceptions](schema/migrations.md#constraints-and-diagnostics). `node.parent_id` is a deferred foreign key, checked at commit, so an import can insert a hierarchy in any order.
 
-- **Timestamps are `text`, never a native timestamp type.** Every instant is a canonical ISO-8601 UTC string with millisecond precision and an explicit `Z` (`2026-08-05T09:30:00.000Z`). That form is an **invariant of the stored value** ([ADR 0029](decisions/0029-caller-zoned-date-semantics.md)): the query paths, the annotation sort, and the transition cursor all compare stored stamps as raw strings, and lexical order tracks chronology only while every value shares one width, one precision, and one zone. A native timestamp round trip would reformat the value and make two exports of the same facts differ. `created_at` is set once; `updated_at` is re-stamped by the core on every write. UTC always: local time is a UI-edge rendering, never stored.
+- **Timestamps are `text`, never a native timestamp type.** Every instant is a canonical ISO-8601 UTC string with millisecond precision and an explicit `Z` (`2026-08-05T09:30:00.000Z`). That form is an **invariant of the stored value**: the query paths, the annotation sort, and the transition cursor all compare stored stamps as raw strings, and lexical order tracks chronology only while every value shares one width, one precision, and one zone. A native timestamp round trip would reformat the value and make two exports of the same facts differ. `created_at` is set once; `updated_at` is re-stamped by the core on every write. UTC always: local time is a UI-edge rendering, never stored.
 
 - **Encodings differ by dialect, values do not.** A boolean, a list of text, and a JSON document are stored differently on each backend, and only the dialect's codec reads or writes them:
 
@@ -93,12 +92,11 @@ Each closed vocabulary has a `CHECK` on its column; values outside its set canno
 
 `node.open_ended` is a boolean, and the Agenda item state (`open`, `done`, `superseded`) lives inside the `agenda` JSON, so the application validates it rather than a `CHECK`.
 
-The **status word** vocabulary (`ready`, `awaiting`, `queued`, `blocked`, `parked`, `in_progress`, `under_review`, `staged`, `done`, `abandoned`, and `new` for empty containers — [ADR 0008](decisions/0008-state-word-projection-and-interpret-cascade.md)) is a **derived projection**, not a stored column.
+The **status word** vocabulary (`ready`, `awaiting`, `queued`, `blocked`, `parked`, `in_progress`, `under_review`, `staged`, `done`, `abandoned`, and `new` for empty containers) is a **derived projection**, not a stored column.
 
 ## Derived values
 
-Mimir calculates these values on read from the underlying records
-([ADR 0001](decisions/0001-task-status-two-axes-derived-rollup.md)).
+Mimir calculates these values on read from the underlying records.
 
 - **Predicates:** `ready`, `awaiting`, `blocked`, `blocking`, `stale`, `orphaned`.
 - **Rollup:** a non-leaf node's status **distribution** (`{done:3, ready:1}`) and its `interpret()` status word — computed live over direct children, never cached.

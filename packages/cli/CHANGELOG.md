@@ -6,13 +6,11 @@ description: Released Mimir changes and upgrade guidance, compiled from pending 
 
 All notable changes to this project are documented here. Mimir is
 **pre-release** (`0.x`): a minor release may include breaking changes and
-features, and a patch release holds only fixes
-([ADR 0047](../../docs/decisions/0047-below-1-0-a-feature-advances-the-minor.md)).
+features, and a patch release holds only fixes.
 
 This file holds released sections only. Pending entries accrue as per-PR
 fragments in [`.changes/`](.changes/README.md), and `loom changelog write`
-cuts them into a new release section at each release
-([ADR 0039](../../docs/decisions/0039-changelog-and-versioning-on-loom.md)).
+cuts them into a new release section at each release.
 Sections before v0.26.0 follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 later sections group entries as Breaking Changes, Features, and Fixes.
 
@@ -428,15 +426,15 @@ mimir overview -f json >out.json 2>err.json  # after: pass -f json to keep the e
 - **Add the `MIMIR_AGENT_BRIEF_MODEL` setting**, the brief writer's model. It defaults to `claude-fable-5-2`. An invalid value warns and falls back to the default.
 - **Change the console's Groom with agent card while a brief run holds the slot.** The card says that an agent is writing that project's daily brief, and the Groom button stays off until the brief run ends. A refused start names the brief run, where it used to say that the holder had just ended.
 
-- **Add a Brief tab to a project's page** (MMR-868). The tab, at `/p/KEY?tab=brief`, shows the project's latest daily brief and carries a dot while that brief is unread. From 768 pixels wide the brief reads as one column: each piece's lens, claim, and support, with the records it rests on in a margin by ID and title, and a closing strip whose counts of tasks finished, sessions, and new seeds since the previous brief open their lists. On a phone the brief reads one piece to a screen, with its position, a progress bar, and Previous and Next pinned at the bottom once the brief is in view, landscape included (MMR-906). A cited ID opens its record in the preview drawer, and a record whose project was archived since stays listed without a link. The tab's header holds the project's brief switch. A brief is marked read once one of its pieces' claims is wholly on screen, clear of the pinned bar, not when its pieces are only drawn below the fold (MMR-906). See the MMR-868 refinements of [ADR 0013](../../docs/decisions/0013-ui-embedded-spa.md) and [ADR 0019](../../docs/decisions/0019-meridian-console-design-system.md).
+- **Add a Brief tab to a project's page** (MMR-868). The tab, at `/p/KEY?tab=brief`, shows the project's latest daily brief and carries a dot while that brief is unread. From 768 pixels wide the brief reads as one column: each piece's lens, claim, and support, with the records it rests on in a margin by ID and title, and a closing strip whose counts of tasks finished, sessions, and new seeds since the previous brief open their lists. On a phone the brief reads one piece to a screen, with its position, a progress bar, and Previous and Next pinned at the bottom once the brief is in view, landscape included (MMR-906). A cited ID opens its record in the preview drawer, and a record whose project was archived since stays listed without a link. The tab's header holds the project's brief switch. A brief is marked read once one of its pieces' claims is wholly on screen, clear of the pinned bar, not when its pieces are only drawn below the fold (MMR-906).
 - **Add a page for each daily brief** (MMR-868). `/p/KEY/bN` reads that brief under its project, says when it is not the latest, and links to the latest. A bare `/KEY-bN` moves to it.
 
-- **Start a thread from a daily brief piece's action** (MMR-870). A piece with an action shows a button labelled with the action statement. It opens the action prompt, shown whole in an editable field, beside the launch settings Start in T3 has: system, project, model, runtime, and the advanced settings. _Start thread_ sends exactly the text in the field as the first message of a new T3 thread titled with the action statement. Nothing is filed on the board. A prompt holding hidden characters (zero-width or formatting characters, an emoji joined by a zero-width joiner included) is refused, so text the field cannot show never reaches the agent; the brief's checks refuse them in every piece's text too. A start T3 did not answer is retried with _Start thread_ and reaches the same thread; an edited prompt starts its own. Without a T3 connection the button is disabled and says what is missing. See the MMR-870 refinements of [ADR 0040](../../docs/decisions/0040-outbound-integrations-and-host-secrets.md) and [ADR 0019](../../docs/decisions/0019-meridian-console-design-system.md).
+- **Start a thread from a daily brief piece's action** (MMR-870). A piece with an action shows a button labelled with the action statement. It opens the action prompt, shown whole in an editable field, beside the launch settings Start in T3 has: system, project, model, runtime, and the advanced settings. _Start thread_ sends exactly the text in the field as the first message of a new T3 thread titled with the action statement. Nothing is filed on the board. A prompt holding hidden characters (zero-width or formatting characters, an emoji joined by a zero-width joiner included) is refused, so text the field cannot show never reaches the agent; the brief's checks refuse them in every piece's text too. A start T3 did not answer is retried with _Start thread_ and reaches the same thread; an edited prompt starts its own. Without a T3 connection the button is disabled and says what is missing.
 - **A Form sheet that opens on a text box puts the caret after its text** (MMR-870). It already did for a one-line field; a multi-line one opened with the caret before its first character.
 
 - **Add a notification for the morning's briefs (MMR-872).** When the morning pass writes a brief with pieces for one or more projects, the host sends one Web Push that says how many projects have a new brief and names them; a tap opens the inbox. The pass sends at most one, however many briefs it wrote. A pass that wrote no brief with pieces, and a Refresh, send nothing. The push leaves the app badge on the count of what needs you. Settings › Notifications gains a "New briefs each morning" switch, on by default, so each browser can turn it off.
 
-- **Answer a task's question in its own walkthrough** (MMR-958). _Answer…_ on a question's card, in its preview, on the Needs you page, and in the focus queue now opens the question walkthrough at `/p/KEY/SEQ?mode=questions`, in place of the small answer dialog. Each top-level item of a list in the question note is one screen, where you leave the question open or write an answer, with the rest of the note shown as its context and the task's summary and description a click away. A last screen checks your answers and takes the grooming call: Groomed, Not groomed, or Still needs answers, which fills a box with the questions you left open to become the task's next question. One _Send_ records the answers and the call together as one note, or nothing at all when it is refused. A note with no list is one screen that holds the call too. Choices are kept as a draft in the browser until you send. _Answer…_ now opens a page instead of writing, so it stays live offline, and the walkthrough's _Send_ waits for the connection. Closing returns focus to the _Answer…_ that opened it, and the done screen offers the next question waiting. A tap on a question's card still opens its preview. See the MMR-958 refinement of [ADR 0019](../../docs/decisions/0019-meridian-console-design-system.md).
+- **Answer a task's question in its own walkthrough** (MMR-958). _Answer…_ on a question's card, in its preview, on the Needs you page, and in the focus queue now opens the question walkthrough at `/p/KEY/SEQ?mode=questions`, in place of the small answer dialog. Each top-level item of a list in the question note is one screen, where you leave the question open or write an answer, with the rest of the note shown as its context and the task's summary and description a click away. A last screen checks your answers and takes the grooming call: Groomed, Not groomed, or Still needs answers, which fills a box with the questions you left open to become the task's next question. One _Send_ records the answers and the call together as one note, or nothing at all when it is refused. A note with no list is one screen that holds the call too. Choices are kept as a draft in the browser until you send. _Answer…_ now opens a page instead of writing, so it stays live offline, and the walkthrough's _Send_ waits for the connection. Closing returns focus to the _Answer…_ that opened it, and the done screen offers the next question waiting. A tap on a question's card still opens its preview.
 
 ### Fixes
 
@@ -452,7 +450,7 @@ mimir overview -f json >out.json 2>err.json  # after: pass -f json to keep the e
 
 - **An agent run's outcome counts its real turns** (MMR-865). Fix the turn count on a run's outcome line, which counted the agent's tool calls plus one: it now counts the agent's model requests, the turns `MIMIR_AGENT_MAX_TURNS` limits.
 
-- **A Launch in T3 made offline is refused, never sent later** (MMR-870). It waited for the browser to come back online and then launched the task with no click; it now says the browser is offline and sends nothing, as every other console write does ([ADR 0013](../../docs/decisions/0013-ui-embedded-spa.md) §5).
+- **A Launch in T3 made offline is refused, never sent later** (MMR-870). It waited for the browser to come back online and then launched the task with no click; it now says the browser is offline and sends nothing, as every other console write does.
 
 - **An agent run that faults before it starts is charged nothing** (MMR-871). Fix a run that hit a store or file error before its model query was created, which counted its full token reservation against the day's budget: it now closes as failed with no usage, as a clone that does not sync already did. A brief the store fails to save now keeps the run's settled usage and cost.
 
@@ -462,7 +460,7 @@ mimir overview -f json >out.json 2>err.json  # after: pass -f json to keep the e
 
 - **The bundled Mimir skill answers five questions it left open** (MMR-930). Change the skill: it says when to drive the board through the CLI although the MCP tools are available, to read a board's key from `mimir projects` before filing a seed on it, how to add a note to a seed, that a direction states work state and never a process rule, and how to read a direction from its `next` field before rewriting it.
 
-- **Fix a date filter with an unknown time zone failing as an internal error** (MMR-923). Through the Engine and the host, the artifacts, seeds, list, and next reads threw a raw `RangeError: invalid time zone` when a bare calendar date came with a zone such as `Invalid/Zone`, which the host reported as a request that did not complete. They now refuse it as the validation error `unknown timezone: Invalid/Zone`, as the packed page does. A numeric offset such as `+05:00` is not an IANA zone (ADR 0029) and is now refused on these reads the same way, where the Engine used to resolve it. The CLI's `--tz` and MCP's `tz` already refused both, and an IANA zone resolves as before.
+- **Fix a date filter with an unknown time zone failing as an internal error** (MMR-923). Through the Engine and the host, the artifacts, seeds, list, and next reads threw a raw `RangeError: invalid time zone` when a bare calendar date came with a zone such as `Invalid/Zone`, which the host reported as a request that did not complete. They now refuse it as the validation error `unknown timezone: Invalid/Zone`, as the packed page does. A numeric offset such as `+05:00` is not an IANA zone and is now refused on these reads the same way, where the Engine used to resolve it. The CLI's `--tz` and MCP's `tz` already refused both, and an IANA zone resolves as before.
 
 - **`mimir annotate KEY-N -` reads the note from stdin** (MMR-921). Fix `annotate` storing the note "-" and dropping piped text when the text was exactly "-": it now selects stdin, as `attach` does, and an empty pipe is refused with exit 2 and writes nothing. A "-" beside other words stays literal text. The MCP `annotate` tool has no stdin, so it now refuses the text "-" where it stored it, and its `text` description no longer mentions stdin.
 
@@ -682,7 +680,7 @@ engine.list({ facets: ['home', 'lede', 'abandonReason'], project: 'MMR', status:
 
 ### Features
 
-- **Send Web Push notifications from the host** (MMR-709). Set `MIMIR_PUSH_CONTACT` to a `mailto:` or `https:` contact, with `MIMIR_URL`, `MIMIR_HOSTS`, and the secret key, and the host sends each needs-you event as an encrypted Web Push to every subscribed browser, and opening a notification opens its record. Each browser subscribes from Settings › Notifications (MMR-711). The host signs with a VAPID key sealed under the secret key, keeps at most 20 subscriptions, and accepts endpoints only on the Apple, Google, Mozilla, and Microsoft push services. A push service's 404 or 410 removes the subscription. A missing or wrong setting warns at startup by name and leaves the channel off. The store schema advances to 23 with a `push_subscriptions` table, which export and import skip. See [Turn on Web Push notifications](../../docs/guides/host.md#turn-on-web-push-notifications).
+- **Send Web Push notifications from the host** (MMR-709). Set `MIMIR_PUSH_CONTACT` to a `mailto:` or `https:` contact, with `MIMIR_URL`, `MIMIR_HOSTS`, and the secret key, and the host sends each needs-you event as an encrypted Web Push to every subscribed browser, and opening a notification opens its record. Each browser subscribes from Settings › Notifications (MMR-711). The host signs with a VAPID key sealed under the secret key, keeps at most 20 subscriptions, and accepts endpoints only on the Apple, Google, Mozilla, and Microsoft push services. A push service's 404 or 410 removes the subscription. A missing or wrong setting warns at startup by name and leaves the channel off. The store schema advances to 23 with a `push_subscriptions` table, which export and import skip. See [Turn on Web Push notifications](../../docs/guides/host-integrations.md#turn-on-web-push-notifications).
 
 - **Show each Web Push in the installed console and open its record on a tap** (MMR-710). The console's service worker shows every push the host sends with its title, body, and tag, and alerts again for a push whose tag repeats. A push it cannot read still shows a generic notification, so no push arrives silently. A tap brings an open console window to the record and focuses it, or opens the console at the record; it follows only addresses on the console's own origin. The app icon's badge shows the needs-you count, set by each push and kept current by the open console. On an iPhone the browser shows and opens the declarative push itself, without the service worker.
 
@@ -709,12 +707,12 @@ engine.list({ facets: ['home', 'lede', 'abandonReason'], project: 'MMR', status:
 - **Another browser's notification kinds** open in the same sheet as the console's other content: from the bottom on a phone and as a 440px panel on a desktop.
 
 - **Install a side copy with `install.sh --unmanaged`** (MMR-746). `install.sh --unmanaged --dir <directory>` installs the binary into that directory with no installation record, no PATH advice, and no post-install command. A side copy has no receipt, so it runs on development directories, not your board. `--unmanaged` needs `--dir`.
-- **Release a feature as a minor version** (MMR-746). Below 1.0, a release with a new feature now bumps the minor, as a breaking change does, and a patch release holds only fixes. A CLI on a newer minor than its host is outside the version window, so update the host before its CLIs after a feature release. See [ADR 0047](../../docs/decisions/0047-below-1-0-a-feature-advances-the-minor.md).
+- **Release a feature as a minor version** (MMR-746). Below 1.0, a release with a new feature now bumps the minor, as a breaking change does, and a patch release holds only fixes. A CLI on a newer minor than its host is outside the version window, so update the host before its CLIs after a feature release.
 
 - **Notes and decision answers use one text box each, built to the console's design guidelines** (MMR-744). A task's note composer now starts one line tall and grows with its text to four lines, in the same 15px box as the console's forms, with _Append_ beside it at the same height. While a note saves, its text stays read-only and _Append_ holds. A saved note empties the box and returns focus to it for the next one. A refused note keeps its text and returns focus to _Append_.
 - **The decisions walkthrough answers with arrow-key choices.** Its answers are now a radio group in the console's accent, so the arrow keys move the selection and the whole row, its detail included, takes a tap. While a _Send_ writes, the answers and notes stay readable but cannot change. Its text, buttons, and spacing follow the console's type and spacing scale: 44px controls, the 13px meta voice, and IDs that keep to one line in the header.
 
-- **The console reads at a glance on a phone** (MMR-718). No text that carries information is smaller than 12px, and none draws in the faint inks: IDs, timestamps, captions, counts, hints, and placeholders now use the dim ink, at 4.5:1 or better in both themes. Feed row and card titles are 16px at medium weight, so they lead their 13px meta lines, on phones and desktops alike. A status reads as its coloured dot and a bright semibold word, so _Parked_ and _Abandoned_ are as legible as _In progress_. A record header now leads with its status, then its type and ID. The rules are in ADR 0019's MMR-718 refinement and the console's design guidelines ([DESIGN.md](../host/DESIGN.md)).
+- **The console reads at a glance on a phone** (MMR-718). No text that carries information is smaller than 12px, and none draws in the faint inks: IDs, timestamps, captions, counts, hints, and placeholders now use the dim ink, at 4.5:1 or better in both themes. Feed row and card titles are 16px at medium weight, so they lead their 13px meta lines, on phones and desktops alike. A status reads as its coloured dot and a bright semibold word, so _Parked_ and _Abandoned_ are as legible as _In progress_. A record header now leads with its status, then its type and ID. The rules are in the console's design guidelines ([DESIGN.md](../host/DESIGN.md)).
 
 - **The Needs you deck** (MMR-721). It shows what needs you as one ranked deck of cards across projects: a stopped delivery with _Clear stop_, a delivery's or a project's provisional decisions in one card with _Review N decisions_, a question, led by _Question_, with _Answer…_ (MMR-752), and a task blocked on you. A phone shows one card at a time with the next one peeking, and a desktop shows pages of four. Each card names its project after its ID. After a decisions walkthrough opened from the deck, Close turns the deck back to that card and focuses its button, even when the card is on another page. Home shows the deck (MMR-722), and the console's `/kit` page shows it over sample data.
 
@@ -741,16 +739,16 @@ engine.list({ facets: ['home', 'lede', 'abandonReason'], project: 'MMR', status:
 
 - **The console's sidebar lists containers** (MMR-730). On every page it shows a ← link up one level, the project, initiative, or phase you are in, and the initiatives or phases inside it, each with its status dot and done-over-total count (∞, _parked_, or _Empty_ where that fits). Finished ones fold into one line that closes again when you move on. On Home and other pages outside a project, the list is Home and up to six projects: those that need you first, then pinned, then recent, then **See all N projects**. A task's page outlines the phase or initiative that holds it. The Work, Tasks, Seeds, and Artifacts rows and the full outline are gone, since the project page's tabs reach those lists. The switcher's edge and chevron now match Jump to's.
 
-- **A project's sidebar shows what needs you there** (MMR-804). On every page of a project, the console's sidebar holds a _Needs you_ slot under the switcher. Its head counts the project's Needs you cards. Up to three rows follow in the deck's order, each the card's word (_Question_, _Stopped_, _Decisions_, or _Blocked_) and its title, and each opens where the card's Open leads. _See all N_ opens the project's Work tab when more cards wait. A project with nothing waiting says "Nothing needs you in" and its name. Home, Settings, and archived projects have no slot. See [ADR 0013](../../docs/decisions/0013-ui-embedded-spa.md).
+- **A project's sidebar shows what needs you there** (MMR-804). On every page of a project, the console's sidebar holds a _Needs you_ slot under the switcher. Its head counts the project's Needs you cards. Up to three rows follow in the deck's order, each the card's word (_Question_, _Stopped_, _Decisions_, or _Blocked_) and its title, and each opens where the card's Open leads. _See all N_ opens the project's Work tab when more cards wait. A project with nothing waiting says "Nothing needs you in" and its name. Home, Settings, and archived projects have no slot.
 - **The phone drawer clears the top inset** (MMR-804). On a phone with a notch or status bar, the sidebar drawer's first row no longer sits under it.
 
 - **The sidebar drawer closes with a swipe** (MMR-799). Below 1024 pixels wide, the sidebar's drawer now closes when you drag or flick it toward the left edge, as well as on Escape or a tap outside it. It also closes when you go Back between two tabs of one page or from an in-page link, where it used to stay open. It sits over the same dimmed, blurred backdrop as the console's other sheets. Its rows, its size, and Jump to behave as before.
 
 - **The project switcher works like every other picker** (MMR-800). It now uses the Record picker's search box and list, so it looks and behaves like the jump palette and a form's project field: the highlighted row takes the accent tint, and the current project (or _All projects_ outside a project) carries the picker's check. It still opens on where you are (unless that is an archived project, which stays folded away), and Alt+P still pins the highlighted project. Archived projects stay folded away behind _Show archived · N_, a row of the list after your recent projects: the arrow keys and Enter reach it like any other row, a click or Enter shows the archived projects just below it and keeps the list open, and pressing it again hides them. A search lists the archived projects it matches after the rest, under an _Archived_ heading, so Enter opens an archived project you typed the name of. A long list shows when it scrolls: a shadow under the search box once it has scrolled, and one over _+ New project_ while more rows sit below. Tab from the search box reaches _+ New project_ with the list still open. _All projects_ on the Doctor page still leads home.
 
-- **A record page's More is the ⋯ icon button** (MMR-812). On a project, initiative, phase, or task page, More is now an outlined ⋯ button in the place the labelled More held: after the main action, or alone when the record's state calls for none. It is a 44-pixel square on a phone and 36 from 768 wide, and a screen reader names it "More actions for" and the record's ID. It opens the same menu. See [ADR 0019](../../docs/decisions/0019-meridian-console-design-system.md).
+- **A record page's More is the ⋯ icon button** (MMR-812). On a project, initiative, phase, or task page, More is now an outlined ⋯ button in the place the labelled More held: after the main action, or alone when the record's state calls for none. It is a 44-pixel square on a phone and 36 from 768 wide, and a screen reader names it "More actions for" and the record's ID. It opens the same menu.
 
-- **An artifact's page reads like the other record pages** (MMR-815). It opens under the record header in the one page column, with no right rail: the trail runs through the work the artifact is attached to, the status line reads "Frozen", the kind sits in the chip row, and More holds _Copy link_ and _Download .md_. Three tabs follow. _Content_, the default, holds the whole body, its headings stepped down on a phone so none outranks the title. _Attached to_ lists the records the artifact is attached to and is hidden when there are none. _Details_ holds the kind, the project, when it froze, and its tags. The rail's list of the host record's other artifacts is gone; that record's _Artifacts_ tab lists them. The sidebar rings the container that ends the trail, not only the project. See [ADR 0013](../../docs/decisions/0013-ui-embedded-spa.md).
+- **An artifact's page reads like the other record pages** (MMR-815). It opens under the record header in the one page column, with no right rail: the trail runs through the work the artifact is attached to, the status line reads "Frozen", the kind sits in the chip row, and More holds _Copy link_ and _Download .md_. Three tabs follow. _Content_, the default, holds the whole body, its headings stepped down on a phone so none outranks the title. _Attached to_ lists the records the artifact is attached to and is hidden when there are none. _Details_ holds the kind, the project, when it froze, and its tags. The rail's list of the host record's other artifacts is gone; that record's _Artifacts_ tab lists them. The sidebar rings the container that ends the trail, not only the project.
 
 - **Edit direction… opens the console's form sheet** (MMR-818). A project's, initiative's, or phase's More opens the direction in the same sheet as the other edit forms: full screen on a phone and a panel from the right on a desktop, titled "Edit direction" with the record's ID and title, and the direction in the Write and Preview editor, whose Preview renders it as the Details tab does. Save still replaces the whole text, a refused write still keeps the draft, and closing returns focus to More. Save waits while the browser is offline.
 
@@ -758,7 +756,7 @@ engine.list({ facets: ['home', 'lede', 'abandonReason'], project: 'MMR', status:
 
 - **New task and a seed's Promote open in the console's form sheet** (MMR-819). The sheet now has a visible title for what it creates ("New task", "New phase", "New initiative", or "Promote seed"), a close button, and a footer with Cancel, Create & open, and Create. It fills the phone screen like the console's other forms, and opens as a 640-wide panel from the right on a wider screen. Create another is now a checkbox row at the end of the form, and Promote names the seed under the title. The fields, the home picker, the dependency chips, and the create and promote flows behave as before. The commit buttons no longer show ↵; Enter in a field still creates.
 
-- **A seed's page reads like the other record pages, and a Your call card holds its triage** (MMR-814). It opens under the record header in the one page column, with no right rail: the trail is the project, then its Seeds list; the status line leads with the seed's lane; the chips show its kind and, for a seed another board filed, where it came from; and More holds _Copy link_, with _Edit_ before it while the seed is live. Work opens on a _Your call_ card: one sentence on what each choice does, then the lane's verbs, such as _Promote_, _Reject…_, and _Park…_ on an untriaged seed, with the card in the attention tone when the seed is ready to resolve. Once the seed settles, an outcome banner takes the card's place with the reason its history recorded and links to the tasks it became. _What came of it_ lists those tasks and any task that names the seed upstream. _Details_ holds the kind, who asked, the project, and the dates, and _Timeline_ shows the seed's filing and each lane change with its reason. _Edit_ opens the console's form sheet, with the kind as Idea, Bug, or Feature and the description in the Write and Preview editor. See [ADR 0019](../../docs/decisions/0019-meridian-console-design-system.md).
+- **A seed's page reads like the other record pages, and a Your call card holds its triage** (MMR-814). It opens under the record header in the one page column, with no right rail: the trail is the project, then its Seeds list; the status line leads with the seed's lane; the chips show its kind and, for a seed another board filed, where it came from; and More holds _Copy link_, with _Edit_ before it while the seed is live. Work opens on a _Your call_ card: one sentence on what each choice does, then the lane's verbs, such as _Promote_, _Reject…_, and _Park…_ on an untriaged seed, with the card in the attention tone when the seed is ready to resolve. Once the seed settles, an outcome banner takes the card's place with the reason its history recorded and links to the tasks it became. _What came of it_ lists those tasks and any task that names the seed upstream. _Details_ holds the kind, who asked, the project, and the dates, and _Timeline_ shows the seed's filing and each lane change with its reason. _Edit_ opens the console's form sheet, with the kind as Idea, Bug, or Feature and the description in the Write and Preview editor.
 
 - **The Tasks list narrows to an initiative or phase, and their pages open it** (MMR-801). `/p/KEY/tasks?in=ID` lists only the tasks under that initiative or phase, at any depth, and shows an _In_ chip with the container's title after _Filter_; removing the chip lists the whole project again. The filter combines with the presets, the search, and the Filter sheet, whose count and tags cover only the narrowed tasks and which keeps `in` through Apply and Clear. An `in` that names no initiative or phase of the project is ignored. On an initiative's or phase's page, Now's and Shipped this week's _See all_ and the Going cold row open the list in that container, a phase's row under Shipped this week opens that phase's week, and the page ends with an "All N tasks" link to every task under it.
 
@@ -782,7 +780,7 @@ engine.list({ facets: ['home', 'lede', 'abandonReason'], project: 'MMR', status:
 
 - **Fix a host started by its launcher refusing its own secret key** (MMR-710). On a host started with `bun scripts/start.ts` or from the container image, every seal or open of a host secret failed: the Web Push channel could not make its VAPID key, so no push was sent, and T3 could not save or read its sign-in. A key the launcher reads now works everywhere in the host.
 
-- **Return focus to the entry that opened the decisions walkthrough when it closes** (MMR-714). Closing a walkthrough that an entry opened, or following the done screen's link back to the page you came from, now puts keyboard focus on the entry you activated, on the review page or the delivery page, instead of losing it. An entry in the _Needs you_ popover or sheet returns focus to the _Needs you_ alert, because the popover is closed. When the entry is gone, because you answered the whole set, focus lands on the page's main region. See [ADR 0019's MMR-714 refinement](../../docs/decisions/0019-meridian-console-design-system.md).
+- **Return focus to the entry that opened the decisions walkthrough when it closes** (MMR-714). Closing a walkthrough that an entry opened, or following the done screen's link back to the page you came from, now puts keyboard focus on the entry you activated, on the review page or the delivery page, instead of losing it. An entry in the _Needs you_ popover or sheet returns focus to the _Needs you_ alert, because the popover is closed. When the entry is gone, because you answered the whole set, focus lands on the page's main region.
 
 - **Read words after `--` as arguments, and refuse the ones no argument takes** (MMR-746). Mimir now builds on Loom 0.20.0, where words after `--` fill a command's arguments. A title, note, reason, tag, or query that leads with a dash still works, as in `mimir park MMR-3 -- -1 day` or `mimir create task --parent MMR-2 -- --two words`, and now works on `decide`, `confirm`, `overturn`, `decline`, and `create project` too, which refused it before. `mimir bind -- KEY` now binds `KEY`, as `mimir bind KEY` does; it used to ignore the word and print the current binding. A word that no argument takes now fails with exit 2 on every command. Commands that never read words after `--`, such as `get`, `list`, `update`, `seed`, `promote`, and `item check`, used to ignore them and run. The lifecycle verbs and `land` now say `Command "start" accepts 1 argument.` with code `unexpected-argument`, where they said `unexpected argument: <word>` with code `usage`. `item check MMR-3 -- -1` now reads `-1` as the item number and refuses it as not positive. Help lists Loom's `--fields` on every command with `--format`, but Mimir's own `json` and `jsonl` views refuse it with exit 2, and the MCP tools do not take it.
 - **Refuse words beside the flag that replaces them** (MMR-746). `create` with a title and words after `--`, `decline` and `item drop` with `--reason` and reason words, `scratch create` with `--title` and title words, `scratch agenda supersede` with `--reason` and reason words, and `scratch agenda complete` with words after the item number each kept one and dropped the other in silence. Each now fails with `unexpected argument: <words>` and exit 2, and writes nothing. These also refuse, with exit 2 and a message that names the conflict, and write nothing: `create project` refuses a name given both as the argument and as `--name`, `triage` refuses a board given both as the argument and as `--scope`, `scratch agenda add` and `complete` refuse `--reason`, which only `supersede` takes, and `scratch checkpoint` refuses inline text beside `--file -`.
@@ -853,7 +851,7 @@ engine.list({ facets: ['home', 'lede', 'abandonReason'], project: 'MMR', status:
 
 - Fix a delivery's since read (`mimir get KEY-dN --since`) so a second join recorded while the task is already a member keeps the first membership span, instead of leaving it open with no end (MMR-822). Only an imported delivery history can hold such a join; the verbs refuse it.
 
-- **Set a new task's size and priority with the same control the edit sheet uses** (MMR-795). Under _Signals_ in the console's _New task_ and _Promote seed_ sheets, Size (None, Small, Medium, Large) and Priority (None, then `p0` to `p3`) are now full-width segmented controls that select with the accent, as _Edit task_ draws them, instead of small pills that showed sizes as S, M, and L. Choose None to clear a value you picked. _Signals_ itself now opens from a group heading marked optional, as _Advanced_ does in _Launch in T3_. See [ADR 0019's MMR-626 refinement](../../docs/decisions/0019-meridian-console-design-system.md).
+- **Set a new task's size and priority with the same control the edit sheet uses** (MMR-795). Under _Signals_ in the console's _New task_ and _Promote seed_ sheets, Size (None, Small, Medium, Large) and Priority (None, then `p0` to `p3`) are now full-width segmented controls that select with the accent, as _Edit task_ draws them, instead of small pills that showed sizes as S, M, and L. Choose None to clear a value you picked. _Signals_ itself now opens from a group heading marked optional, as _Advanced_ does in _Launch in T3_.
 
 - **Return focus to the button that ran a refused _Clear stop_, after a click in Safari** (MMR-789). In the console's _Needs you_ deck and list, a click in macOS Safari does not focus the button it presses. A refused _Clear stop_ then sent focus to whatever held it before the click, when the operator had moved focus into the same card while the write was in flight. Focus now returns to the card's _Clear stop_ or its preview's footer action, whichever ran the write, while focus is still in that card or its preview.
 
@@ -1190,17 +1188,17 @@ snapshot. MIN_CLIENT stays at the current minor’s floor.
 
 - **Schema version 13 stores the host's agent runs** (MMR-630). A SQLite store, a local CLI's included, migrates to schema 13 when it is opened, and the host's Postgres store migrates at host startup. Older binaries then refuse the store, so rolling back past this release needs a restore from a backup taken before the upgrade. The new `runs` table holds one record per agent run and allows only one running run at a time. Export and import skip the table, and no command or tool reads it yet.
 
-- Add `git` to the host image, and add the optional `MIMIR_GIT_CREDENTIALS_FILE` setting, which names a git credential-store file for cloning private project repositories. You can set it now: at startup the host checks the file and, when it is missing or unreadable, logs a warning that names the setting and keeps running. The host also gains the clone sync that agent runs use, which keeps one clone per project in `MIMIR_DATA_DIR`, with its files at `clones/<KEY>` and its git directory at `git/<KEY>`, fetched over HTTPS from the project's remote; the host syncs a project's clone before each agent run and creates none otherwise. Each credential is sent only to its own repository and is never copied into a clone, a URL, or the log. See [Clone private repositories](../../docs/guides/host.md#clone-private-repositories).
+- Add `git` to the host image, and add the optional `MIMIR_GIT_CREDENTIALS_FILE` setting, which names a git credential-store file for cloning private project repositories. You can set it now: at startup the host checks the file and, when it is missing or unreadable, logs a warning that names the setting and keeps running. The host also gains the clone sync that agent runs use, which keeps one clone per project in `MIMIR_DATA_DIR`, with its files at `clones/<KEY>` and its git directory at `git/<KEY>`, fetched over HTTPS from the project's remote; the host syncs a project's clone before each agent run and creates none otherwise. Each credential is sent only to its own repository and is never copied into a clone, a URL, or the log. See [Clone private repositories](../../docs/guides/host-agents.md#clone-private-repositories).
 - Change `MIMIR_DATA_DIR` to be the host's working directory for every backend, not only SQLite's. A Postgres host still writes nothing there at startup.
 
 - Add Claude Code to the host image (MMR-632). The image installs the Claude Code 2.1.318 executable for amd64 and arm64, checked against its published checksum, and sets `MIMIR_AGENT_CLAUDE_PATH` to it. A `MIMIR_AGENT_CLAUDE_PATH` that is not an executable file turns agent runs off with a warning that names the setting.
-- Add agent-run setup to the host (MMR-632). Set `MIMIR_AGENT_TOKEN_FILE` to a file holding a `claude setup-token` token to turn on agent runs. With it, `MIMIR_HOSTS` and a writable `MIMIR_DATA_DIR` are required. A missing or empty token file or a missing prerequisite logs a warning that names the setting and keeps the host running. See [Set up agent runs](../../docs/guides/host.md#set-up-agent-runs).
+- Add agent-run setup to the host (MMR-632). Set `MIMIR_AGENT_TOKEN_FILE` to a file holding a `claude setup-token` token to turn on agent runs. With it, `MIMIR_HOSTS` and a writable `MIMIR_DATA_DIR` are required. A missing or empty token file or a missing prerequisite logs a warning that names the setting and keeps the host running. See [Set up agent runs](../../docs/guides/host-agents.md#set-up-agent-runs).
 - Add the agent-run tuning settings (MMR-632). `MIMIR_AGENT_DAILY_TOKENS`, `MIMIR_AGENT_RUN_TOKENS`, `MIMIR_AGENT_MAX_TURNS`, `MIMIR_AGENT_BUDGET_TIMEZONE`, and `MIMIR_AGENT_MODEL` set the daily token budget, a run's ceiling, its turns, the budget day's time zone, and the model. A bad value, a UTC offset as the time zone included, warns and falls back to its default.
-- Add the agent runner and its daily token budget to the host (MMR-632). The host runs one agent run at a time against a `todo` task in a project with a remote, after it syncs the project's clone. Each run reserves `MIMIR_AGENT_RUN_TOKENS`, and the host refuses a run when the day's usage plus that reservation exceeds `MIMIR_AGENT_DAILY_TOKENS`, even when two runs start at once; the refusal names when the budget day resets. A run counts the tokens it processed on every model, is stopped when its estimate reaches its reservation, and leaves no transcript. See [Know what the token budget counts](../../docs/guides/host.md#know-what-the-token-budget-counts).
+- Add the agent runner and its daily token budget to the host (MMR-632). The host runs one agent run at a time against a `todo` task in a project with a remote, after it syncs the project's clone. Each run reserves `MIMIR_AGENT_RUN_TOKENS`, and the host refuses a run when the day's usage plus that reservation exceeds `MIMIR_AGENT_DAILY_TOKENS`, even when two runs start at once; the refusal names when the budget day resets. A run counts the tokens it processed on every model, is stopped when its estimate reaches its reservation, and leaves no transcript. See [Know what the token budget counts](../../docs/guides/host-agents.md#know-what-the-token-budget-counts).
 
-- **Groom a task with an agent from the console** (MMR-633). With agent runs set up, a `todo` task's page shows a **Groom with agent** card above its description. One click starts an agent on the host that reads the task and the project's code, writes its findings as notes with evidence, and sets the task's grooming: groomed, or needs answers with each question and a recommended answer. It never changes a task's status or touches another task. The card shows the model, the day's token budget with the run's reservation, and the token file's age. While the run works, the card and the work page's Now show it with its token use. When a run cannot start, the card says why: the budget, with when it resets and the budget day's time zone; another run, with its task; a refused token, with the token file's age; a missing setting; a project with no remote; or Claude Code managed settings on the host, which the card names before any click. A run that fails, including a clone that does not sync, shows its outcome on the task. A run whose host stopped reporting blocks no start: the next start marks it interrupted. See [Set up agent runs](../../docs/guides/host.md#set-up-agent-runs).
+- **Groom a task with an agent from the console** (MMR-633). With agent runs set up, a `todo` task's page shows a **Groom with agent** card above its description. One click starts an agent on the host that reads the task and the project's code, writes its findings as notes with evidence, and sets the task's grooming: groomed, or needs answers with each question and a recommended answer. It never changes a task's status or touches another task. The card shows the model, the day's token budget with the run's reservation, and the token file's age. While the run works, the card and the work page's Now show it with its token use. When a run cannot start, the card says why: the budget, with when it resets and the budget day's time zone; another run, with its task; a refused token, with the token file's age; a missing setting; a project with no remote; or Claude Code managed settings on the host, which the card names before any click. A run that fails, including a clone that does not sync, shows its outcome on the task. A run whose host stopped reporting blocks no start: the next start marks it interrupted. See [Set up agent runs](../../docs/guides/host-agents.md#set-up-agent-runs).
 
-- **Stop a running agent run from the console** (MMR-635). The running Groom with agent card has a **Stop** button in its header, and the work page's Now row has a stop icon. Each opens a confirm that names the task and opens on **Keep running**. A stopped run finishes the step it is on and then stops, usually within seconds. The card reads **Stopping the agent** until the run closes, and then **You stopped this run**, with the tokens the run used. A stopped run is charged what it really used, not its reservation. If it has not stopped after 5 minutes, the host aborts it, and it counts its reservation or its streamed usage, whichever is larger. A run stopped before it reached the agent is charged nothing. Notes the agent already wrote stay on the task. **Stop** is offered only on a run this host is running and that is still reporting. If the run finishes or changes before the stop lands, the confirm says what happened instead. See [Set up agent runs](../../docs/guides/host.md#set-up-agent-runs).
+- **Stop a running agent run from the console** (MMR-635). The running Groom with agent card has a **Stop** button in its header, and the work page's Now row has a stop icon. Each opens a confirm that names the task and opens on **Keep running**. A stopped run finishes the step it is on and then stops, usually within seconds. The card reads **Stopping the agent** until the run closes, and then **You stopped this run**, with the tokens the run used. A stopped run is charged what it really used, not its reservation. If it has not stopped after 5 minutes, the host aborts it, and it counts its reservation or its streamed usage, whichever is larger. A run stopped before it reached the agent is charged nothing. Notes the agent already wrote stay on the task. **Stop** is offered only on a run this host is running and that is still reporting. If the run finishes or changes before the stop lands, the confirm says what happened instead. See [Set up agent runs](../../docs/guides/host-agents.md#set-up-agent-runs).
 
 ### Fixes
 
@@ -1354,7 +1352,7 @@ docker run ghcr.io/dbtlr/mimir-host
 
 **Validation.** Run each script and check that no command fails as unknown; check that the host container serves the console.
 
-- **The `/api` HTTP envelope** (MMR-541). The host no longer serves the resource-shaped `/api` routes, and the `@mimir/api` package, the console's `/api` client, and the `/api` entries in the PWA navigation denylist are gone. The console runs on server functions over the Engine, and remote clients use `/trpc`; every method on `/api` now answers `410` with a JSON `gone` refusal that names `/trpc`, so a stale probe fails instead of passing on the console's HTML. A store-backed health probe reads the Engine instead: `curl --fail --get <host>/trpc/projects --data-urlencode 'input={"json":{}}'` answers `200` with the project list. `/health` is unchanged and still does not query the store. See the [host guide](../../docs/guides/host.md#check-health) and the [refinement to ADR 0012](../../docs/decisions/0012-http-api-true-resource-envelope.md).
+- **The `/api` HTTP envelope** (MMR-541). The host no longer serves the resource-shaped `/api` routes, and the `@mimir/api` package, the console's `/api` client, and the `/api` entries in the PWA navigation denylist are gone. The console runs on server functions over the Engine, and remote clients use `/trpc`; every method on `/api` now answers `410` with a JSON `gone` refusal that names `/trpc`, so a stale probe fails instead of passing on the console's HTML. A store-backed health probe reads the Engine instead: `curl --fail --get <host>/trpc/projects --data-urlencode 'input={"json":{}}'` answers `200` with the project list. `/health` is unchanged and still does not query the store. See the [host guide](../../docs/guides/host.md#check-health).
 
 ### Migration
 
@@ -1376,7 +1374,7 @@ curl --fail --get <host>/trpc/projects --data-urlencode 'input={"json":{}}'
 
 **Validation.** The `/trpc/projects` probe answers `200` with the project list, and a stale `/api` call answers `410` naming `/trpc`.
 
-- **Clones bind through git config** (MMR-544). A command that needs a default project now reads `mimir.project` from the clone's git config; an unbound clone matches its `origin` remote against project remotes and, on exactly one match, writes the binding to git config and prints one line naming the key and source. Several matches leave the clone unbound and say to run `mimir bind KEY`. Linked worktrees share the binding, and the MCP server resolves it from the directory it starts in. `mimir bind KEY` writes git config and records the clone's origin on a project with no remote; a bare `mimir bind` prints the bound key or exits non-zero with `unbound: run mimir bind KEY`. `.mimir.toml` is no longer read; `bind` notes when one is present and ignored. See [ADR 0036](../../docs/decisions/0036-project-binding-through-git-config.md).
+- **Clones bind through git config** (MMR-544). A command that needs a default project now reads `mimir.project` from the clone's git config; an unbound clone matches its `origin` remote against project remotes and, on exactly one match, writes the binding to git config and prints one line naming the key and source. Several matches leave the clone unbound and say to run `mimir bind KEY`. Linked worktrees share the binding, and the MCP server resolves it from the directory it starts in. `mimir bind KEY` writes git config and records the clone's origin on a project with no remote; a bare `mimir bind` prints the bound key or exits non-zero with `unbound: run mimir bind KEY`. `.mimir.toml` is no longer read; `bind` notes when one is present and ignored.
 
 ### Migration
 
@@ -1539,9 +1537,9 @@ mimir skills install
 
 - **The console's browsers, seed and artifact pages, and record health read the Engine** (MMR-540). The task, seed, and artifact browsers, the seed and artifact pages, the seed writes, and the record-health panel now run on the host's server functions instead of `/api`. A seed's page finds the tasks that name it as upstream on every board through the new `console.upstreamTasks` Engine method, and the dependency picker finds open tasks on every board through the new `console.openTasks`. The CLI and MCP expose neither.
 
-- **Projects store a Git remote** (MMR-543). `create project --remote` and `update KEY --remote` (and the MCP `create` and `update` tools) set a project's Git remote, stored normalized so the ssh and https forms of one repository compare equal; a blank value clears it on update. `get KEY` shows it, store export and import carry it (transfer document version 5, with a store migration), and the Engine gains `projectsByRemote`, which finds projects by remote locally and over tRPC. Remotes are not unique, and nothing binds from them yet. [ADR 0036](../../docs/decisions/0036-project-binding-through-git-config.md) supersedes ADR 0011.
+- **Projects store a Git remote** (MMR-543). `create project --remote` and `update KEY --remote` (and the MCP `create` and `update` tools) set a project's Git remote, stored normalized so the ssh and https forms of one repository compare equal; a blank value clears it on update. `get KEY` shows it, store export and import carry it (transfer document version 5, with a store migration), and the Engine gains `projectsByRemote`, which finds projects by remote locally and over tRPC. Remotes are not unique, and nothing binds from them yet.
 
-- **The Mimir skill checks the binding with `mimir bind`** (MMR-545). Orientation runs a bare `mimir bind` to find the clone's project instead of looking for `.mimir.toml`, and the setup reference binds a clone through git config, with the first bind recording the origin so other clones bind themselves. See [ADR 0036](../../docs/decisions/0036-project-binding-through-git-config.md).
+- **The Mimir skill checks the binding with `mimir bind`** (MMR-545). Orientation runs a bare `mimir bind` to find the clone's project instead of looking for `.mimir.toml`, and the setup reference binds a clone through git config, with the first bind recording the origin so other clones bind themselves.
 
 - **A new installer at the same URL** (MMR-555). The root `install.sh` is now
   Loom's installer, a copy of `packages/cli/install.sh`, and installs Loom-built
@@ -1576,8 +1574,7 @@ mimir skills install
   sections from v0.26.0 group entries as Breaking Changes, Features, and Fixes,
   and each breaking change carries its migration steps. The pending changes
   decide each release's version, and prereleases are tagged for the version
-  the next release will carry
-  ([ADR 0039](../../docs/decisions/0039-changelog-and-versioning-on-loom.md)).
+  the next release will carry.
 
 - **The Engine's `archive` lists the tasks it released** (MMR-561). `archive`, local and over the host's `/trpc`, now answers with the project record plus `released`, the ids of the out-of-project tasks the archive freed. The CLI names them from that answer instead of reading the store, so its archive output is unchanged.
 
@@ -1599,11 +1596,11 @@ mimir skills install
 
 - Every Engine procedure under `/trpc` requires an active bearer device token after the version check. Console server functions remain tokenless.
 
-- **`mimir-host` administers the host from inside its container** (MMR-577). `pending`, `approve`, and `deny` decide pairing requests by the code the device shows; `unpair` revokes a device; `tokens` lists device tokens; `doctor` reports record health; and `store export` and `store import` carry the transfer document, including through standard streams. It opens the host's store without creating or migrating it and refuses a schema other than the image's. See [Run the Mimir host](../../docs/guides/host.md#administer-the-host-with-mimir-host).
+- **`mimir-host` administers the host from inside its container** (MMR-577). `pending`, `approve`, and `deny` decide pairing requests by the code the device shows; `unpair` revokes a device; `tokens` lists device tokens; `doctor` reports record health; and `store export` and `store import` carry the transfer document, including through standard streams. It opens the host's store without creating or migrating it and refuses a schema other than the image's. See [Run the Mimir host](../../docs/guides/host-maintenance.md#administer-the-host-with-mimir-host).
 - **The host guide backs up both backends with `mimir-host store export`** (MMR-577). A SQLite volume copy remains the backup that keeps device tokens.
 
 - **The Loom CLI reaches a host in remote mode** (MMR-578). When `config.toml` names a host with `[host] url`, the Loom CLI sends every work-state command through `RemoteEngine` to that host's `/trpc`, using the device token from `credentials.toml` beside the config, and opens no store of its own. It refuses with the fix when the config holds both `[host]` and `[store]`, when the credentials are missing, not private to their owner, or recorded for another host, and when the host rejects the token, redirects, fails inside, answers without a Mimir response, or cannot be reached. In remote mode `mimir store` refuses (export and import point to `mimir-host`; `store upgrade` points to updating the host), and `mimir doctor` refuses and points to `mimir-host doctor` until its remote checks arrive with pairing. Pairing with a host follows in MMR-579.
-- **A config that names a host opens no local store** (MMR-578). Each store has one owner ([ADR 0038](../../docs/decisions/0038-device-pairing-and-the-version-window.md)), so a CLI without remote mode refuses a `config.toml` with a `[host]` section instead of opening a local SQLite store in the host's place.
+- **A config that names a host opens no local store** (MMR-578). Each store has one owner, so a CLI without remote mode refuses a `config.toml` with a `[host]` section instead of opening a local SQLite store in the host's place.
 
 - **`mimir pair` connects the Loom CLI to a host** (MMR-579). `mimir pair <url>` files a pairing request, prints the code to approve with `mimir-host approve` or at the console's `/pair` page, waits for the operator, and then saves the device credentials and `[host] url`. It asks questions only in a terminal (`--yes` and the new global `--no-input` answer them), refuses a config that declares `[store]` with the migration steps, and writes nothing when the request is denied, expires, or is cancelled.
 
@@ -1616,10 +1613,10 @@ mimir skills install
 
 - **The console's first load parses about 30% less JavaScript** (MMR-583). Each console page now loads as its own chunk, and the New task and New project sheets load the first time they open, so the initial script drops from 1,187 kB (355 kB gzip) to 831 kB (264 kB gzip) and the build no longer warns about a chunk over 500 kB. Once the console is idle it loads every remaining chunk, so a tab still holds its whole build when another tab applies an update.
 
-- **Clients request pairing and the host approves it** (MMR-584). `POST /auth/pairing/requests` files a pairing request for a named device and returns a display code and a private poll secret. The operator approves or denies the code on the host, and `POST /auth/pairing/poll` collects the device token once. New requests are limited host-wide to ten in a rolling ten minutes, and a request cannot displace an approval its client has not collected. Unknown `/auth` paths answer a JSON `404`. See [ADR 0038](../../docs/decisions/0038-device-pairing-and-the-version-window.md).
+- **Clients request pairing and the host approves it** (MMR-584). `POST /auth/pairing/requests` files a pairing request for a named device and returns a display code and a private poll secret. The operator approves or denies the code on the host, and `POST /auth/pairing/poll` collects the device token once. New requests are limited host-wide to ten in a rolling ten minutes, and a request cannot displace an approval its client has not collected. Unknown `/auth` paths answer a JSON `404`.
 - **Store schema 10 adds `pairing_requests`** (MMR-584). Prerelease hosts on schema 9 drop the `pairing_codes` table and any pending code when they upgrade.
 
-- **Console pairing and unpairing of devices** (MMR-585). The console's `/pair` page checks a pairing code and approves or denies the waiting request, and `/devices` lists waiting requests and paired devices with a confirmed Unpair, beside `mimir-host approve`, `deny`, and `unpair`. See [ADR 0038](../../docs/decisions/0038-device-pairing-and-the-version-window.md).
+- **Console pairing and unpairing of devices** (MMR-585). The console's `/pair` page checks a pairing code and approves or denies the waiting request, and `/devices` lists waiting requests and paired devices with a confirmed Unpair, beside `mimir-host approve`, `deny`, and `unpair`.
 
 - **Remote doctor checks with remedies** (MMR-588). The Loom CLI checks host configuration, credential permissions and origin, health, version compatibility, and token acceptance in order. It stops at the first error, reports a remedy with exit 0, and points to `mimir-host doctor` for record health. Terminal output includes passed checks; JSON and JSONL remain findings only.
 - Doctor findings can carry a separate `remedy` field, rendered as an indented `fix:` line. Config-permission findings use this field for their existing fixes.
@@ -1737,7 +1734,7 @@ mimir skills install
 ### Removed
 
 - **The console's tree view is gone** (MMR-472). The work page's Structure outline replaces it. The board at `/p/KEY/board` stays as an optional view linked from the work page's rail, and it no longer has a Board | Tree toggle; an old `?view=tree` link opens the board.
-- **The `attention` facet** (MMR-478). Project Lanes are retired ([ADR 0019](../../docs/decisions/0019-meridian-console-design-system.md)), so `GET /api/projects` no longer sends `attention`, and `mimir get --col attention` is refused as an unknown column.
+- **The `attention` facet** (MMR-478). Project Lanes are retired, so `GET /api/projects` no longer sends `attention`, and `mimir get --col attention` is refused as an unknown column.
 - **`leaf_counts` on the active project list** (MMR-478). Only the archived shelf reads it, so `GET /api/projects` sends it on `?status=archived` rows alone.
 
 ### Fixed
@@ -1756,7 +1753,7 @@ mimir skills install
 - **A jump palette finds any record from any page** (MMR-455). ⌘K (Ctrl-K off a Mac), or the top-bar search button, opens a search across every project. Typing an ID opens that record and lists the records linked to it; other text finds records by title, then by whole words in their descriptions, grouped so the reason each record appears is visible. The arrow keys move, Enter opens, and ⌘Enter opens in a new tab. With nothing typed, it lists recently opened records and two actions: New task and File a seed. On a phone it opens full screen.
 - **Seeds open as their own pages** (MMR-451). A seed lives at `/p/KEY/s<seq>`, and a bare seed ID such as `/MMR-s41` redirects there. The page reads as a request, then asks for a decision: which board asks which, the description, what came of it (the tasks promoted from the seed and the tasks on any board that name it as upstream, each linked to its page with its state), and a decision block with the verbs the seed's lane offers. The rail holds Edit (title, kind, and description, while the seed is open), Copy link, and details; on a phone it folds into chips. The jump palette opens seeds at their pages, and the seeds browser links each seed and its spawned tasks to their pages.
 - **Artifacts open as their own pages** (MMR-452). An artifact lives at `/p/KEY/a<seq>`, and a bare artifact ID such as `/MMR-a219` redirects there. The page reads under the work the artifact is attached to: the path runs through that task, a card for the task sits above the frozen body, and the rail lists the task's other artifacts. An artifact attached to several records lists each in the card, and its path stops at the nearest container that holds them all. The rail holds Copy link, Download .md, and details; on a phone it folds into chips. Task pages, the jump palette, and the artifacts browser open artifacts at their pages.
-- **Task list rows can carry a one-line preview** (MMR-454). `mimir list --col lede` and `col=lede` on `GET /api/nodes` add each task's stored summary, or, when it has none, the first 240 characters of its description as plain text. Seeds already derive their preview this way ([ADR 0021](../../docs/decisions/0021-seed-lede-derived-and-capture-grammar.md)).
+- **Task list rows can carry a one-line preview** (MMR-454). `mimir list --col lede` and `col=lede` on `GET /api/nodes` add each task's stored summary, or, when it has none, the first 240 characters of its description as plain text. Seeds already derive their preview this way.
 - **Artifact lists name the records each artifact is attached to** (MMR-454). Every artifact list item now carries `links`, the sorted IDs of its records.
 
 ### Changed
@@ -1873,8 +1870,7 @@ mimir skills install
   open. A database file that holds unrelated tables is refused.
   `[store] backend` accepts `sqlite` (the default) and `postgres`, and
   `mimir doctor` runs one shared check over both. Back up SQLite with
-  `mimir store export`, not by copying the live database file. See
-  `docs/decisions/0032-sqlite-local-tier-shared-sql-store.md`.
+  `mimir store export`, not by copying the live database file.
 - **`mimir serve --store <file>` serves a named SQLite store** (MMR-421). The
   run opens that file instead of the installation's store. The file must be a
   Mimir store at this binary's schema version; it is never migrated. A Postgres
@@ -1919,8 +1915,7 @@ mimir skills install
   export it with mimir v0.20 (`mimir store export <file>`), upgrade, remove any
   `backend = "norn"` line, then run `mimir store import <file> --apply`. A
   snapshot timer a v0.20 setup installed is no longer managed and must be
-  removed by hand; `docs/guides/postgres-store.md` lists the commands. See
-  `docs/decisions/0032-sqlite-local-tier-shared-sql-store.md`.
+  removed by hand; `docs/guides/postgres-store.md` lists the commands.
 - **`mimir doctor --fix` and `--dry-run`** (MMR-420). Doctor only reports;
   each finding is fixed by hand at the database. `--fix` is now an unknown
   flag, and `--dry-run` belongs to `mimir triage` alone: any other command
@@ -1958,7 +1953,7 @@ mimir skills install
 
 ### Added
 
-- **Project and container direction in the console** (MMR-390). The owned direction prose (the `## Next` narrative, ADR 0026) now shows as a folded line under the project header and in the initiative and phase dossier. Expanding it opens a dialog that renders the prose as markdown, and Edit lets the operator rewrite the whole text in place.
+- **Project and container direction in the console** (MMR-390). The owned direction prose (the `## Next` narrative) now shows as a folded line under the project header and in the initiative and phase dossier. Expanding it opens a dialog that renders the prose as markdown, and Edit lets the operator rewrite the whole text in place.
 - **`mimir service` on Linux** (MMR-54). `service` and `setup` now manage systemd
   user units (`com.dbtlr.mimir.serve.service`, and a `com.dbtlr.mimir.snapshot.timer`
   that runs a oneshot snapshot service), with the same verbs, output, and event log
@@ -1978,8 +1973,7 @@ mimir skills install
   the `.mimir.toml` binding because projects are the scope dimension itself.
   `--status active|archived|all` picks the shelf (default `active`); any other
   argument or selection flag is refused rather than ignored. MCP gains
-  a matching `projects` tool. See the amendment in
-  [ADR 0024](../../docs/decisions/0024-cli-command-taxonomy.md).
+  a matching `projects` tool.
 
 ### Changed
 
@@ -1999,8 +1993,6 @@ mimir skills install
   only those; only a live installation may drive the live names, which are
   unchanged, so existing installs need no migration. `service install` also
   creates a missing unit or log directory instead of failing to start the unit.
-  See the refinement in
-  `docs/decisions/0031-installation-authority-and-disposable-development.md`.
 - **The Mimir agent skill reads as stated reasons, not pressure** (MMR-405).
   The skill was revised against current Anthropic and OpenAI skill guidance.
   Emphatic gate blocks and rationalization tables are replaced by the reason
@@ -2024,8 +2016,7 @@ mimir skills install
 - **The archived-project opt-in moved to `projects --status archived`**
   (MMR-406). `list --status archived` (and the MCP `list` tool's
   `status: archived`) is now an invalid status; the CLI error points at the new
-  verb. `GET /api/projects?status=archived` is unchanged. See the refinement in
-  [ADR 0015](../../docs/decisions/0015-project-archive-frozen-and-hidden.md).
+  verb. `GET /api/projects?status=archived` is unchanged.
 
 ### Fixed
 
@@ -2065,9 +2056,9 @@ mimir skills install
 
 ### Added
 
-- **Store backend fence and seam export/import** (MMR-378). The `[store] backend` config key returns as a per-install fence (`norn` by default, or `postgres` for a shared database). The `Store` seam gains `export` and `import`: export produces a backend-neutral document of stored facts with its schema version, and import writes it verbatim with ids, sequences, and timestamps preserved, so a vault can be moved or backed up on the seam. Export is fail-closed: it refuses, naming the documents and pointing at `mimir doctor`, when the store holds a record the document cannot carry, so a backup is never quietly narrower than the store it came from. The Norn backend implements both, proven by a new Store-level conformance suite ([ADR 0030](../../docs/decisions/0030-postgres-store-backend-shared-store-bridge.md)).
-- **Postgres store backend** (MMR-379). `[store] backend = "postgres"` with a `[store] url` now runs the whole binary against a shared Postgres database, so agents on several machines write one board. Every `transact` is one serializable transaction retried whole on serialization failure, and sequence numbers are allocated by a locked increment on the project row, so concurrent writers never lose an update or hand out one id twice. The Norn-managed vault stays the default local backend; the two are held behaviorally identical by a Store-level conformance suite that runs against both ([ADR 0030](../../docs/decisions/0030-postgres-store-backend-shared-store-bridge.md)).
-- **`mimir store upgrade`** (MMR-379). The Postgres backend carries an explicit schema version. A binary refuses to run against a newer schema and refuses to auto-upgrade an older one; `store upgrade` applies pending migrations on purpose, on one machine, under a lock. `store` is the new backend-neutral machinery noun ([ADR 0024 refinement](../../docs/decisions/0024-cli-command-taxonomy.md)).
+- **Store backend fence and seam export/import** (MMR-378). The `[store] backend` config key returns as a per-install fence (`norn` by default, or `postgres` for a shared database). The `Store` seam gains `export` and `import`: export produces a backend-neutral document of stored facts with its schema version, and import writes it verbatim with ids, sequences, and timestamps preserved, so a vault can be moved or backed up on the seam. Export is fail-closed: it refuses, naming the documents and pointing at `mimir doctor`, when the store holds a record the document cannot carry, so a backup is never quietly narrower than the store it came from. The Norn backend implements both, proven by a new Store-level conformance suite.
+- **Postgres store backend** (MMR-379). `[store] backend = "postgres"` with a `[store] url` now runs the whole binary against a shared Postgres database, so agents on several machines write one board. Every `transact` is one serializable transaction retried whole on serialization failure, and sequence numbers are allocated by a locked increment on the project row, so concurrent writers never lose an update or hand out one id twice. The Norn-managed vault stays the default local backend; the two are held behaviorally identical by a Store-level conformance suite that runs against both.
+- **`mimir store upgrade`** (MMR-379). The Postgres backend carries an explicit schema version. A binary refuses to run against a newer schema and refuses to auto-upgrade an older one; `store upgrade` applies pending migrations on purpose, on one machine, under a lock. `store` is the new backend-neutral machinery noun.
 - **Postgres doctor facet** (MMR-379). `mimir doctor` and `/api/doctor` on a Postgres install report dangling parents and dependency edges, sequence counters behind stored rows, and orphan artifact links and scratchpad anchors. There is no automatic repair pass. An unreachable store fails the command. Schema mismatches stop normal commands before diagnostics run: use `mimir store upgrade` for an older schema, or update the binary for a newer schema.
 - **`mimir store export` and `mimir store import`** (MMR-380). The store's
   transfer document gets its operator face. `store export <file>` writes every
@@ -2079,14 +2070,13 @@ mimir skills install
   that runs every check and writes nothing, `--apply` to write it, and
   `--resume` to finish a partial import by skipping records already present and
   identical. Both run on either backend, so the pair is the backup on a
-  Postgres install and the way a vault moves onto one
-  ([ADR 0030](../../docs/decisions/0030-postgres-store-backend-shared-store-bridge.md)).
+  Postgres install and the way a vault moves onto one.
 - **Disposable Postgres development** (MMR-383). A Loom-based repository CLI provisions fixtures, restores PostgreSQL native snapshots, rehearses candidate migrations, and cleans up owned containers. Run records capture reproduction inputs and outcomes.
 
 ### Changed
 
 - **Doctor is backend-provided** (MMR-378). The composition root exposes a backend-neutral doctor facet instead of Norn-typed plan members; the vault-shaped diagnostics and repairs move under the Norn backend as its implementation. `mimir doctor`, repair, and `/api/doctor` behave as before on a Norn install.
-- **One-time installer transition for existing installations** (MMR-384). If `mimir.installation.json` is absent beside the binary, run the current `install.sh` with the existing installation directory and XDG roots. An older `self-update` can replace the binary without creating its receipt, leaving the existing board inaccessible through that binary. After installation, verify the receipt and expected board with `mimir overview`, then restart any running service. This preserves the existing configuration and board; it does not require setup or data import. Follow the [legacy upgrade procedure](../../docs/guides/install-location.md#upgrade-an-installation-without-a-receipt). Later self-updates preserve the registration.
+- **One-time installer transition for existing installations** (MMR-384). If `mimir.installation.json` is absent beside the binary, run the current `install.sh` with the existing installation directory and XDG roots. An older `self-update` can replace the binary without creating its receipt, leaving the existing board inaccessible through that binary. After installation, verify the receipt and expected board with `mimir overview`, then restart any running service. This preserves the existing configuration and board; it does not require setup or data import. Follow the [legacy upgrade procedure](../../docs/guides/install-location.md#upgrade-an-earlier-installation). Later self-updates preserve the registration.
 - **Bun 1.4.0** (MMR-383). The workspace runtime pin supports the published Loom CLI packages.
 
 ### Fixed
@@ -2136,7 +2126,7 @@ mimir skills install
 ### Changed
 
 - **Date queries now speak one caller-zoned grammar on every surface**
-  (MMR-349, [ADR 0029](../../docs/decisions/0029-caller-zoned-date-semantics.md)).
+  (MMR-349).
   Five operators over `FIELD:VALUE` tokens — `--on`, `--before`, `--after`,
   `--at-or-before`, `--at-or-after` — are the whole date vocabulary, and they
   reach every date-bearing resource: the three node timestamps on `list`/`next`, an artifact's
@@ -2162,8 +2152,7 @@ mimir skills install
   `created_at:2026-02-30` silently rolled forward to March 2 — a bound nobody
   asked for. Both are now validation errors, as are zone-less timestamps and
   (on MCP and HTTP) a bare date sent with no timezone.
-- **Human-facing timestamps now read in the reader's own timezone** (MMR-350,
-  [ADR 0029](../../docs/decisions/0029-caller-zoned-date-semantics.md)). Absolute
+- **Human-facing timestamps now read in the reader's own timezone** (MMR-350). Absolute
   date-times render local wall clock and carry a visible zone label —
   `completed  2026-08-05 09:14 EDT`, or a GMT offset where the zone has no
   abbreviation — instead of the raw UTC instant they used to print. A bare
@@ -2186,8 +2175,7 @@ mimir skills install
   clock the styled formats render it in — so `mimir list --on … --tz Asia/Tokyo`
   no longer reports a Tokyo-day answer in the invoking machine's zone.
 - **The canonical timestamp is now an invariant of stored data, not just of
-  writes** (MMR-351,
-  [ADR 0029](../../docs/decisions/0029-caller-zoned-date-semantics.md)). Every
+  writes** (MMR-351). Every
   timestamp frontmatter field, on every document kind, is ISO-8601 UTC with
   millisecond precision and an explicit `Z`, as are the `### <ISO timestamp>`
   headings of `## History` and `## Annotations` records — because the query
@@ -2254,12 +2242,10 @@ mimir skills install
   API were already structured and stay byte-for-byte unchanged.
 - **`list`/`next` reject create/update-owned flags instead of silently ignoring them** (MMR-360). `mimir list --parent KEY` used to exit 0 with the FULL unfiltered board — the flag is create/promote's own selector, parsed through the one shared options table but never read by `list`/`next`. The verb-owned flag guard (MMR-321/MMR-322) now covers `--parent` plus every other write-owned flag whose spelling doubles as a query field (`--title`, `--summary`, `--target`, `--ref`, `--upstream`, `--host`, `--harness`, `--session`, `--branch`): a mismatched verb exits 2 with no stdout and a hint pointing at the uniform `--eq FIELD:KEY` selector, refused before any query runs or the store opens. The guard also covers `--project` (attach/seed/seeds' board selector) and `--requester` (seeds' own filter) — neither has a `QUERY_FIELDS` counterpart, but each is a real filter on a sibling verb, and `mimir list --project KEY` used to exit 0 with the FULL cross-project board instead of the per-project one the invocation looks like; both redirect to the real selectors (`-s, --scope KEY`, `seeds`) instead of a nonexistent `--eq`.
 - **The embedded agent skill now teaches the Scratchpad** (MMR-375). The skill
-  shipped in the binary ([ADR 0024](../../docs/decisions/0024-cli-command-taxonomy.md)'s
-  no-skew guarantee) had no coverage of the cycle's headline feature: a new
+  shipped in the binary had no coverage of the cycle's headline feature: a new
   `references/scratchpad.md` teaches the episode lifecycle — create,
   checkpoint, Agenda, the `--expected-updated-at` token discipline, resume via
-  `overview`, and the freeze/discard endings ([ADR 0027](../../docs/decisions/0027-scratchpads-are-temporary-episode-state.md),
-  [ADR 0028](../../docs/decisions/0028-scratchpads-use-a-work-noun-group.md)) — and
+  `overview`, and the freeze/discard endings — and
   the `overview` facet lists in `SKILL.md` and `references/querying.md` now
   include **active scratchpads**, matching what the command actually prints.
   `finishing.md` reconciles the retrospective paths: a session that ran on a
@@ -2308,8 +2294,7 @@ mimir skills install
   required frontmatter, so an artifact without a lede is a legitimate record,
   not a repair signal.
 - **Tasks carry four optional in-flight execution fields — `host`, `harness`,
-  `session`, `branch`** (MMR-320). They are the _resume handles_ of
-  [ADR 0026](../../docs/decisions/0026-work-state-composition.md) Decision 3: what
+  `session`, `branch`** (MMR-320). They are the _resume handles_: what
   is happening, what did happen, how do I continue. `start` records them at the
   claim (CLI `--host/--harness/--session/--branch`, the same args on MCP and
   the HTTP action route), and they surface on every task projection — `get`,
@@ -2320,8 +2305,7 @@ mimir skills install
   `field_types` only, never required frontmatter, so an unclaimed task is a
   legitimate record and no doctor check reads them.
 - **Projects, initiatives, and phases carry an owned `## Next` direction
-  narrative** (MMR-321, [ADR 0026](../../docs/decisions/0026-work-state-composition.md)
-  Decision 2). What to work on next stays derived (ready ∩ rank); this is the
+  narrative** (MMR-321). What to work on next stays derived (ready ∩ rank); this is the
   non-derivable residue — the editorial statement of where a container is
   headed, as free markdown in its document body. `update` accepts it on all
   three transports (CLI `--direction`, the MCP `update` arg `next`, the HTTP
@@ -2363,15 +2347,13 @@ mimir skills install
 
   The CLI flag is `--direction` rather than `--next`, because `--next` is
   already `self-update`'s boolean prerelease-channel selector and one options
-  table cannot carry a flag under two types. `--direction` is [ADR
-  0026](../../docs/decisions/0026-work-state-composition.md)'s own word for what the
+  table cannot carry a flag under two types. `--direction` describes what the
   section holds; the field is spelled `next` everywhere else. Since a boolean
   flag swallows no value, `mimir update <id> --next "text"` would otherwise have
   exited 0 having written nothing — `--next` on any verb but `self-update` is
   now a usage error pointing at `--direction`.
 - **`mimir overview` composes recent sessions, needs-attention listings, and
-  owned direction prose** (MMR-322,
-  [ADR 0026](../../docs/decisions/0026-work-state-composition.md)). The orientation
+  owned direction prose** (MMR-322). The orientation
   surface stops being a queue summary and becomes the whole boot picture, on the
   CLI, the MCP `overview` tool, and — new — `GET /api/projects/:key/overview`,
   all through one shared wire mapper.
@@ -2442,7 +2424,7 @@ mimir skills install
   project, title, tags, the `summary` lede, `created_at` (a frozen body is still
   `mimir get KEY-aN --col content`). Unlike `overview` it is a cross-project
   read: scope defaults to the binding and `-s all` widens to the portfolio.
-  Archived projects' artifacts read as absent (ADR 0015). The querying doctrine
+  Archived projects' artifacts read as absent. The querying doctrine
   applies — a well-formed query matching nothing is an empty set at exit 0 with
   the reason on stderr, while a malformed `--since`/`--before`/`--offset` is a
   usage error at exit 2, decided before the store is ever opened.
@@ -2545,8 +2527,7 @@ mimir skills install
   `external_ref`/`upstream`, `target`, and `open_ended` — is now declared
   exactly once, in a field-spec table (`core/field-spec.ts`) whose entries name
   a **kind** (`string`, `seed-ref`, `bool`, `enum:priority`, …) that owns the
-  parser/emitter pair and the query semantics (per [ADR
-  0025](../../docs/decisions/0025-descriptor-driven-registration.md)). Both codec
+  parser/emitter pair and the query semantics. Both codec
   directions now derive from that one entry: the frontmatter decode
   (`store-norn/store.ts`) and emit (`vault-frontmatter.ts`) each became a
   generic loop over the spec, so a field wired for emit but not decode — the
@@ -2566,8 +2547,7 @@ mimir skills install
   later phase.
 - **The field transport surfaces derive from the spec** (MMR-315). The three
   data-plane field surfaces stop hand-listing field keys and project from the
-  one field spec ([ADR
-  0025](../../docs/decisions/0025-descriptor-driven-registration.md) phase 2): the
+  one field spec: the
   CLI's `UPDATE_FIELD_FLAGS` becomes a view template (a default `--<kebab-key>`
   flag plus the few spellings that diverge — `--ref`, `--desc`, and
   `open_ended`'s on/off pair); the MCP `update`/`create` tool schemas compose a
@@ -2594,8 +2574,7 @@ mimir skills install
 - **The uniform verbs derive from an operation registry** (MMR-316). The twelve
   uniform verbs (six lifecycle — start/submit/return/done/abandon/reopen, four
   hold — park/unpark/block/unblock, and archive/unarchive) stop restating the
-  same few facts once per transport and derive from one registry ([ADR
-  0025](../../docs/decisions/0025-descriptor-driven-registration.md) phase 3): one
+  same few facts once per transport and derive from one registry: one
   entry owns the subject id-kind, reason policy, state transition, and canonical
   summary. The CLI's twelve switch arms and twelve echo handlers collapse to one
   generic arm; the MCP tool registrations and the HTTP action routes loop-
@@ -2619,8 +2598,7 @@ mimir skills install
   last, following the registry's verb order (tool ordering is not a contract).
 - **`summary` joins `title` as an artifact's mutable metadata** (MMR-319). The
   artifact `update` now accepts both, riding the same CAS-guarded write plan
-  that co-writes the `updated_at` drift stamp (MMR-317); the body stays frozen
-  (ADR 0004). Transport rejections for inapplicable fields say so.
+  that co-writes the `updated_at` drift stamp (MMR-317); the body stays frozen. Transport rejections for inapplicable fields say so.
 - **There is no claim verb — resume and takeover are a plain `update`**
   (MMR-320). `in_progress` already is the claim and `start`'s CAS-guarded
   `todo→in_progress` assert already makes claiming atomic, so overwriting a
@@ -2736,7 +2714,7 @@ mimir skills install
 ### Added
 
 - **`mimir overview` — the session-boot orientation surface** (MMR-278). A flat,
-  id-free, scope-honoring read verb ([ADR 0024](../../docs/decisions/0024-cli-command-taxonomy.md))
+  id-free, scope-honoring read verb
   that composes one project's state into five attention-ordered sections: a header
   (id, status word, rollup distribution), in-flight tasks (`in_progress` +
   `under_review`, uncapped), the ready-queue head (`next`, top 5), dependency-gated
@@ -2760,8 +2738,7 @@ mimir skills install
   `status`/`list`/`next` as the drill-down surfaces beneath its sections.
 - **`--help` groups commands by taxonomy plane** (MMR-286). Top-level help now
   presents the work plane (flat verbs that read or mutate work state) and the
-  machinery plane (installation/host/store commands) as the two sections
-  [ADR 0024](../../docs/decisions/0024-cli-command-taxonomy.md) defines, and `skill`,
+  machinery plane (installation/host/store commands) as two sections, and `skill`,
   `service`, and `self-update` gain their own command help on `-h`/`--help`
   instead of falling back to the top-level dump. Help text only — no command
   names or behavior change.
@@ -2774,26 +2751,25 @@ mimir skills install
   summaries drop their trailing periods; and
   [docs/output-voice.md](../../docs/output-voice.md) now records that the
   `note:`-only imperative rule scopes to error output — report bodies may
-  carry row-bound `fact — next move` pointers. Wording only; the ADR 0009
-  wire contract (envelope shape, field names, exit codes) is untouched.
+  carry row-bound `fact — next move` pointers. Wording only; the wire contract (envelope shape, field names, exit codes) is untouched.
 - **The mimir skill teaches the settled CLI taxonomy** (MMR-287). The stale
   "no per-command help" claim is gone — every verb the skill's references
   teach has carried its own `-h`/`--help` since the COMMAND_HELP registry
   landed — replaced with the actual contract (per-command help is a flag
   reminder; the references remain the authority to drive from). The skill now carries
-  [ADR 0024](../../docs/decisions/0024-cli-command-taxonomy.md)'s grammar where it
+  the CLI grammar where it
   teaches the surface: the two-plane rule, flat lifecycle verbs with typed-id
   disambiguation, the `create <type>` creation grammar with `seed`/`attach`
   as the sanctioned exceptions, and the pre-1.0 hard-break rename policy.
 - **The mimir skill teaches `reopen`** (MMR-293). The verb has existed in the
-  CLI, MCP tool surface, and ADR 0024's lifecycle grammar but was absent from
+  CLI, MCP tool surface, and lifecycle grammar but was absent from
   the skill: the non-negotiables' verb enumeration and transition contract
   now name it, and `references/status-model.md` documents the transition it
   performs (a terminal task back to `in_progress`) — the deliberate
   correction path for a call that was wrong, never a substitute for filing
   new work as a new task.
 - **Adopt norn 0.48: plans emit schema v2, reports read schema v3** (MMR-297).
-  norn 0.48 (NRN-264, ADR 0015) is a hard break with no compatibility shim:
+  norn 0.48 (NRN-264) is a hard break with no compatibility shim:
   `MigrationPlan` moves to `schema_version` 2 (plans gain first-class
   `preconditions`) and `ApplyReport` moves to schema v3 (reports gain a
   precondition-results array). Every mimir write now stamps `schema_version: 2`
@@ -2851,7 +2827,7 @@ mimir skills install
   it. (HTTP already rejected unlisted fields structurally.)
 - **`mimir mcp -h` no longer starts the MCP server** (MMR-294). `serve`,
   `mcp`, and `version` are machinery loners
-  ([ADR 0024](../../docs/decisions/0024-cli-command-taxonomy.md)) intercepted
+  intercepted
   ahead of CLI dispatch, so `-h`/`--help` on any of them used to be ignored:
   `mcp` hung awaiting stdio input, `serve` bound a port and converged the
   vault, and `version` printed the bare version instead of its help. All
@@ -2900,8 +2876,7 @@ mimir skills install
   hand deletion, since Mimir never reuses a seq (abandon is the lifecycle path) and
   Norn allocates `{{seq}}` as max+1. The check names the
   missing numbers (bounded for a pathological vault), stays non-gating, and is not
-  repairable by `--fix`; recovery is `git revert` over the vault's snapshot history
-  (see [docs/decisions/0017-runtime-data-tolerance.md](../../docs/decisions/0017-runtime-data-tolerance.md)).
+  repairable by `--fix`; recovery is `git revert` over the vault's snapshot history.
 - **`mimir doctor` detects cross-directory duplicate artifact stems** (MMR-282). A new
   diagnostic reports when one artifact id (`KEY-aN`) resolves to more than one document.
   Detection only — which document survives is a human call, so `--fix` skips it.
@@ -2916,7 +2891,7 @@ mimir skills install
   `max(seq)+1` with a create-exclusive retry loop; both now ride a single
   `create_document` plan op whose path carries the `{{seq}}` token Norn resolves
   at apply time, matching node creation. Plan-CAS is now the sole write mechanism
-  for every create (see [docs/decisions/0016-norn-vault-system-of-record.md](../../docs/decisions/0016-norn-vault-system-of-record.md)).
+  for every create.
 
 ### Removed
 
@@ -2975,8 +2950,7 @@ mimir skills install
   (`bun run changelog:compile --write --version X.Y.Z`; a bare
   `bun run changelog:compile` previews the pending section). `changelog-guard`
   now checks fragment presence and shape instead of diffing `[Unreleased]`
-  bullets, retiring its false PASS/FAIL edge cases. Recorded in
-  [ADR 0022](../../docs/decisions/0022-changelog-fragments-compiled-at-cut.md).
+  bullets, retiring its false PASS/FAIL edge cases.
 - **Canonical stems now carry identity end to end** (MMR-198). Existing CLI,
   MCP, HTTP, and UI ids stay unchanged while Mimir removes per-load synthetic
   integer mappings and the post-create whole-vault reload. Relocated documents
@@ -2997,8 +2971,7 @@ mimir skills install
   no longer emits a `note`. Tags are a plain string set (vault frontmatter has
   nowhere to hold a note), so a node/project note was already silently dropped
   and an artifact note was rejected; note-intent now routes to `annotate` (one-off
-  rationale) or a tagged artifact (shared grouping metadata). Recorded in
-  [ADR 0005](../../docs/decisions/0005-grouping-axis-is-tags.md).
+  rationale) or a tagged artifact (shared grouping metadata).
 
 ### Fixed
 
@@ -3026,16 +2999,14 @@ mimir skills install
   list wire (the console's 2-line preview) all show the same preview. Nothing is
   stored (derive, don't store): no schema field, no frontmatter projection, no
   doctor check. The full body stays the detail read; settled seeds get their
-  lede on demand from it. Recorded in [ADR
-  0021](../../docs/decisions/0021-seed-lede-derived-and-capture-grammar.md).
+  lede on demand from it.
 - **Record-health doctor surface + `/api/doctor` facet** (MMR-185). A new
   read-only `/api/doctor` REST facet over the shared validator — the same
-  dropped-record diagnostics `mimir doctor` reports (ADR 0017: one validator,
+  dropped-record diagnostics `mimir doctor` reports (one validator,
   two views) — enriched with per-project file groups (path, dropped/readable
   counts), each record's parse cause, what-it-was title, line + byte location,
   a source snippet with the offending token marked, and a nearest-legal
-  suggestion over the closed vocabulary. Every read is a Norn read (ADR 0018:
-  the `.raw` disk representation, fetched by path so it resolves even for a
+  suggestion over the closed vocabulary. Every read is a Norn read (the `.raw` disk representation, fetched by path so it resolves even for a
   document whose frontmatter won't parse). The console gains a Record-health
   panel (`/doctor`, mocks 15a/23b): file groups, per-record cause chip, the
   source snippet on a dark well in both themes, and Copy location (`path:line`)
@@ -3046,7 +3017,7 @@ mimir skills install
 ### Removed
 
 - **SQLite store backend retired** (MMR-234). After the Norn-backend soak, the
-  Norn-managed markdown vault (ADR 0016) is now the **sole** work-state store,
+  Norn-managed markdown vault is now the **sole** work-state store,
   and the SQLite rollback path is gone. Removed: the SQLite `Store`
   implementation and every per-slice arm (nodes, artifacts, body sections,
   seeds, transitions); the `db/` schema, Kysely migrations, and migrator; the
@@ -3055,9 +3026,8 @@ mimir skills install
   store-path override; the one-time `migrate schema` / `migrate artifacts` /
   `migrate nodes` cutover commands; and the now-unused `kysely` +
   `@meck93/kysely-bun-sqlite` dependencies. Mimir shells out to `norn` for all
-  storage (ADR 0018), so **`norn` must be on `PATH`**. Startup no longer opens
-  any SQLite database (folds in the MMR-236 unused-db-open cleanup). ADR
-  0016/0017 are marked implemented.
+  storage, so **`norn` must be on `PATH`**. Startup no longer opens
+  any SQLite database (folds in the MMR-236 unused-db-open cleanup).
 
 ### Changed
 
@@ -3069,8 +3039,7 @@ mimir skills install
   `--desc`/`description` still wins over the split. A first line longer than 120
   characters now **errors** with copy that teaches the split — the forcing
   function that keeps prose out of the title; `update --title` on a seed inherits
-  the cap. Recorded in [ADR
-  0021](../../docs/decisions/0021-seed-lede-derived-and-capture-grammar.md).
+  the cap.
 - **A legacy `[store] backend` config key is now ignored, not honored**
   (MMR-234). With the SQLite fence retired there is only one backend, so an
   existing config's `[store] backend` (or its pre-MMR-235 `artifacts` alias) is
@@ -3187,7 +3156,7 @@ mimir skills install
   slate **Archive project** button (slate in both themes — nothing is
   destroyed) with no confirm dialog; archiving closes the sheet, returns to the
   Overview, and raises an undo toast whose **Unarchive** restores the project
-  (ADR 0015) — the toast holds for 10s, longer than the default, since it may
+  — the toast holds for 10s, longer than the default, since it may
   still be the nearest recovery affordance at the moment of archive. Offline
   disables every create trigger and the Archive button. (The Overview header's
   `· {m} archived` clause and the shared undo toast are MMR-125's; this feature
@@ -3456,7 +3425,7 @@ mimir skills install
   the report is operator/agent-facing (the console's triage surface is the seeds
   queue UI, MMR-247), so HTTP is out of scope for the pass itself.
 
-- **Seeds — the grooming-queue entity** (MMR-244, ADR 0020). A seed is a record
+- **Seeds — the grooming-queue entity** (MMR-244). A seed is a record
   filed against a project that implies no work, only triage (`idea`/`bug`/
   `feature`), with its own `KEY-sN` id grammar and a small lifecycle
   (`new → promoted | resolved | rejected`; `promoted → resolved | rejected`,
@@ -3487,7 +3456,7 @@ mimir skills install
   reads (`vault.get { section }`) warn-and-omit a `## History`/`## Annotations`
   heading norn cannot resolve — a hand-edited duplicate (ambiguous) or a missing
   heading — so the transitions feed and the history/annotations facets read that
-  section as empty, silently (ADR 0017 graceful degradation). Doctor now reports
+  section as empty, silently. Doctor now reports
   each such document (`error`), reading norn's own `section_failures` channel so
   the check cannot drift from what the reader actually sees. Each record-bearing
   heading is queried on its own so a failure isolates to one section; a
@@ -3499,8 +3468,7 @@ mimir skills install
   ignores the field (it derives project from the stem) and norn's required-field
   validate catches only a *missing* project, so nothing surfaced a present-but-wrong
   one. A whole-vault `warn` (a scoped read structurally cannot see the misfiled doc).
-- **Work-state documents carry a required `project` frontmatter field** (MMR-170,
-  ADR 0016 refinement). Every node and project document now records its owning
+- **Work-state documents carry a required `project` frontmatter field** (MMR-170). Every node and project document now records its owning
   project as a `project` wikilink (`[[KEY]]`, self-referential on the project
   doc), mirroring the artifact seam — so Norn's frontmatter-only `vault.find` can
   scope work-state docs by project (`--eq project:KEY`), which the stem alone
@@ -3514,7 +3482,7 @@ mimir skills install
   correctness, so it is not a second source of truth. `mimir doctor -s <KEY>` now
   pushes the scope into the vault query instead of reading the whole vault and
   filtering in memory.
-- **Open-ended containers** (MMR-204, ADR 0001/0008 refinement). A stored
+- **Open-ended containers** (MMR-204). A stored
   container-only boolean `open_ended` (phase/initiative) marks a purposefully
   standing home (Bugs, Polish, Ideas) that is filed against continuously and
   never rolls up to done. A derivation change, not a transition: an open-ended
@@ -3527,8 +3495,7 @@ mimir skills install
   reads (`open_ended` bare field) and as an "∞ open-ended" badge in the console.
   A foreign frontmatter value nulls the field on read and is reported by `mimir
   doctor` (MMR-177 tiering).
-- **`mimir doctor` frontmatter parse-failed + untyped check** (MMR-191, ADR
-  0017). A work-state document whose frontmatter fails to parse (YAML error,
+- **`mimir doctor` frontmatter parse-failed + untyped check** (MMR-191). A work-state document whose frontmatter fails to parse (YAML error,
   merge-conflict marker, truncation) or has a missing/foreign `type` is invisible
   to every reader and every other check — they all enumerate the vault by `type:`,
   so such a doc never appears. The new check reads norn's own `vault.validate`
@@ -3536,12 +3503,12 @@ mimir skills install
   scoped to the three work-state path layouts (node `KEY/KEY-seq.md`, project
   `KEY/KEY.md`, artifact `KEY/artifacts/KEY-aN.md`). Informational severity,
   non-gating (doctor still exits 0); honors `-s`; a no-op on the SQLite backend.
-- **`mimir doctor` CRLF hygiene check** (MMR-176, ADR 0016 Phase 3). A fourth
+- **`mimir doctor` CRLF hygiene check** (MMR-176). A fourth
   diagnostic: it reports a document body whose lines end in CRLF (`\r\n`). Since
   the codec reads canonical-LF (MMR-167), CRLF is cosmetic — it reads fine — so
   this is a `warn` (surfaced, never gating), carrying the count of CRLF endings.
   Per-document, so it honors `-s`, like the body-section check.
-- **`mimir doctor` node → missing-project check** (MMR-178, ADR 0016 Phase 3). A
+- **`mimir doctor` node → missing-project check** (MMR-178). A
   third diagnostic: it reports any node whose owning project — the `KEY` of its
   `KEY-seq` stem — has no document in the vault. Like a dangling reference, the
   Norn loader throws on it, so one such node breaks the whole vault load; the
@@ -3549,7 +3516,7 @@ mimir skills install
   precludes it). Both referential checks now resolve against one raw
   `readVaultGraph` read of the vault below the loader (a single `find`), rather
   than a scan each.
-- **`mimir doctor` dangling-reference check** (MMR-169, ADR 0016 Phase 3). A
+- **`mimir doctor` dangling-reference check** (MMR-169). A
   second diagnostic: it reports any node whose `parent` (a `KEY-seq`) or
   `depends_on` stem resolves to no node in the vault. A dangling reference is one
   cause of a vault that will not load — the Norn working-set loader throws on the
@@ -3560,7 +3527,7 @@ mimir skills install
   body-section check — SQLite's `parent_id` foreign key precludes a dangling
   parent. (Scoped to unresolved parent/prerequisite stems; other load-breakers —
   cycles, a missing project — are separate checks.)
-- **`mimir doctor` — vault diagnostics** (MMR-166, ADR 0016 Phase 3). A new
+- **`mimir doctor` — vault diagnostics** (MMR-166). A new
   command that runs a check registry over the vault and reports problems for a
   human to fix. Findings are severity-tiered: an **error** is a record the reader
   drops (a lost transition) and gates with a nonzero exit so it can gate a
@@ -3575,14 +3542,13 @@ mimir skills install
   (default: the `.mimir.toml` binding; `all` = every project). A no-op on the
   SQLite backend, where typed rows carry no malformable body sections — so it
   lights up at the Norn cutover.
-- **Node `summary` — a short list lede** (MMR-162, ADR 0016 Refinement). A new
+- **Node `summary` — a short list lede** (MMR-162). A new
   optional, all-node field: a single-line summary (≤256 characters, embedded
   newlines stripped) surfaced in `list`/`next` rows and on the console board,
   distinct from the full `description` prose and authored rather than derived.
   `mimir create` / `mimir update` accept `--summary`; it is on the JSON/HTTP
   node contract and editable in the web UI.
-- **`mimir migrate nodes` — the authoritative node/project migration** (MMR-155,
-  ADR 0016 Phase 3) — the lossless SQLite→vault projection of work state, the
+- **`mimir migrate nodes` — the authoritative node/project migration** (MMR-155) — the lossless SQLite→vault projection of work state, the
   node counterpart to `migrate artifacts`. Each project and node is written at
   its existing `KEY-seq` stem with its frontmatter preserved (`created_at`
   included — timestamps are written directly, never re-stamped), and its
@@ -3591,7 +3557,7 @@ mimir skills install
   `created` + `title` fingerprint — and re-runnable against a copy (point
   `MIMIR_VAULT` at a copied vault); `--dry-run` reports the inventory without
   writing. SQLite stays the source of truth until the Phase 4 cutover.
-- **`mimir setup` — the configuration wizard** (MMR-145, ADR 0016 Phase 2a) —
+- **`mimir setup` — the configuration wizard** (MMR-145) —
   one command for the first install and every later reconfiguration. It
   prefills the current answers, converges the vault at the chosen location
   (creating a fresh path, adopting an existing Mimir vault, or refusing a
@@ -3608,8 +3574,7 @@ mimir skills install
   writer is now section-preserving — it merges over the raw file, so writing a
   `[serve] port` no longer clobbers a `[vault] path` and a malformed config is
   refused rather than silently overwritten.
-- **`mimir vault snapshot` + a scheduled snapshot unit** (MMR-146, ADR 0016
-  Phase 2a) — the vault's git commit cadence: periodic snapshots, not
+- **`mimir vault snapshot` + a scheduled snapshot unit** (MMR-146) — the vault's git commit cadence: periodic snapshots, not
   per-write commits. The command commits the vault's working tree when dirty
   (a clean tree is a silent no-op), then pushes; a rejected push reconciles
   with a diverged upstream via fetch + merge (not rebase — both sides
@@ -3627,7 +3592,7 @@ mimir skills install
   lifecycle verb never fails on a unit that was never set up. The
   snapshot unit is a `StartInterval` launchd unit (default 900s, the atlas
   precedent); `service status` reports both units.
-- **Artifacts can be stored in the Norn vault** (MMR-143, ADR 0016 Phase 2a).
+- **Artifacts can be stored in the Norn vault** (MMR-143).
   A backend flag selects where artifacts live — SQLite (default) or the
   Norn-managed markdown vault. (MMR-235 later unified this into the whole-store
   selector `[store] backend` / `MIMIR_STORE_BACKEND`, keeping `[store] artifacts` /
@@ -3644,7 +3609,7 @@ mimir skills install
   content), and a tag carries no note. A backend-parametrized conformance
   suite holds both implementations to the same contract.
 - **`mimir migrate-artifacts`** — copy existing SQLite artifacts into the Norn
-  vault (MMR-144, ADR 0016 Phase 2a), the cutover step that makes the vault
+  vault (MMR-144), the cutover step that makes the vault
   backend usable on real data. Each artifact is written at its existing
   identity, so the `KEY-aN` stem, `created` timestamp, anchor/project links,
   and tag values are all preserved; the frozen content becomes the file body.
@@ -3672,8 +3637,7 @@ mimir skills install
   node-keyed to entity-keyed (a nullable `project_id`, XOR with `node_id`,
   `kind` gains `archive`).
 
-- **Archiving a project releases the live work that depended on it** (MMR-124,
-  ADR 0015 Refinement). A node in an archived project now counts as *settled*
+- **Archiving a project releases the live work that depended on it** (MMR-124). A node in an archived project now counts as *settled*
   for dependency gating — the same release an `abandoned` prerequisite triggers
   — so a task in another project that depended into it stops `awaiting` and
   becomes `ready`, instead of stalling forever on a frozen, hidden prerequisite.
@@ -3689,7 +3653,7 @@ mimir skills install
   `create task --help`) shows that type's own flags; a verb without a dedicated
   descriptor falls back to the top-level help.
 
-- **Vault bootstrap groundwork** (MMR-142, ADR 0016 Phase 2a + Refinement).
+- **Vault bootstrap groundwork** (MMR-142).
   The Norn-vault foundation, not yet reachable from any command — the Norn
   backend work wires it in. Vault path resolution mirrors `MIMIR_DB`
   (`MIMIR_VAULT` env > `[vault] path` in the global config > the
@@ -3706,7 +3670,7 @@ mimir skills install
   daemon on a late-mounted volume retries instead of scaffolding a fresh
   vault at the mountpoint.
 
-- **Persistent Norn MCP client** (MMR-141, ADR 0016 Phase 2a). The transport
+- **Persistent Norn MCP client** (MMR-141). The transport
   half of the Norn backend, not yet wired to any command: one `norn mcp`
   subprocess per vault over stdio (lazy spawn, warm cache), with tool calls
   **serialized structurally** (norn's await-each-response contract enforced
@@ -3791,10 +3755,9 @@ mimir skills install
   output. (The `mimir doctor` body-section lint still reads the whole body — it
   reports whole-document line numbers across sections.)
 - **Node write path adopts norn 0.45 structured-apply capabilities** (MMR-199,
-  MMR-201; ADR 0016/0018). `vault.apply { parents: true }` (NRN-174) now mints a
+  MMR-201). `vault.apply { parents: true }` (NRN-174) now mints a
   new project's `KEY/` directory during the create, retiring the pre-apply local
-  `mkdirSync` — Mimir issues **no direct filesystem writes**, so the ADR 0018
-  invariant (Mimir talks only to Norn) holds with no exception, and the stray
+  `mkdirSync` — Mimir issues **no direct filesystem writes**, so the invariant (Mimir talks only to Norn) holds with no exception, and the stray
   empty directory a failed-validation plan used to leave behind is gone. The
   create-sequence resolution now reads each report op's structured `op_id` and
   resolved `stem` fields (NRN-175) instead of regex-parsing norn's human summary
@@ -3849,8 +3812,7 @@ mimir skills install
   build all pass on the new versions. (The `oxlint` 1.70→1.72 bump is held back — it
   enables new `node/no-sync` and `unicorn/max-nested-calls` rules that fire 235× on
   the existing tree; that is a lint-policy decision, tracked separately.)
-- **The Norn transitions feed excludes validator-dropped nodes** (MMR-189, ADR
-  0017). The cross-node feed fanned `## History` out of every parseable-stem
+- **The Norn transitions feed excludes validator-dropped nodes** (MMR-189). The cross-node feed fanned `## History` out of every parseable-stem
   document, so a node the working-set reader drops (missing project, invalid
   `lifecycle`/`hold`, absent/unparseable frontmatter) still surfaced its
   transitions — diverging from the FK-backed SQLite feed and violating the
@@ -3860,7 +3822,7 @@ mimir skills install
   reader shows the node. A cycle drop is edge-only — the node survives, so its
   transitions still appear. No effect on the SQLite backend.
 - **`mimir doctor` is a non-gating diagnostic; the referential checks share one
-  validator pass** (MMR-182, ADR 0017). Doctor now always exits `0` on a
+  validator pass** (MMR-182). Doctor now always exits `0` on a
   successful run regardless of findings — surfacing issues _is_ its job — so a
   nonzero exit is reserved for doctor itself failing (the vault read throws). The
   per-finding `error`/`warn` severity becomes an informational triage label, no
@@ -3870,7 +3832,7 @@ mimir skills install
   shared `validate()` result the command computes once, instead of each recomputing
   a whole validator pass. No effect on the SQLite backend (doctor no-ops there).
 - **The shared validator vets node fields; the reader tolerates malformed ones**
-  (MMR-177, ADR 0017). `validate()` gains a field-validity pass, tiered by whether
+  (MMR-177). `validate()` gains a field-validity pass, tiered by whether
   a field is load-bearing: a task whose `lifecycle` is missing or foreign, or whose
   `hold` is a foreign value, is **dropped** (the field drives status derivation, so
   there is no truthful way to show the node) — like a missing container, it hides
@@ -3882,7 +3844,7 @@ mimir skills install
   over the same `@mimir/contract` vocabulary. A field-clean vault is unaffected
   (byte-identical to SQLite). No effect on the SQLite backend.
 - **The shared validator breaks relational cycles; the reader tolerates them**
-  (MMR-174, ADR 0017). `validate()` gains an acyclicity rule: it detects `parent`
+  (MMR-174). `validate()` gains an acyclicity rule: it detects `parent`
   and `depends_on` cycles (the two relations independently) over the surviving
   subgraph and drops each cycle's closing (back) edge — the one found by a DFS in
   the loader's canonical `(key, seq)` order — yielding a DAG. A dropped
@@ -3892,8 +3854,7 @@ mimir skills install
   hand edit degrades the read to a valid acyclic subgraph instead of a wrong or
   failed load. `mimir doctor` reports every dropped cycle edge. A cycle-free vault
   is unaffected (byte-identical to SQLite). No effect on the SQLite backend.
-- **The Norn vault reader is data-tolerant of referential corruption** (MMR-181,
-  ADR 0017). `loadNornSnapshot` now routes the raw relational graph through the
+- **The Norn vault reader is data-tolerant of referential corruption** (MMR-181). `loadNornSnapshot` now routes the raw relational graph through the
   shared validator and builds only over the valid subgraph, so a dangling
   `parent`/`depends_on` or a node whose project has no document degrades the read
   to a valid closed subgraph — the edge is dropped (a dangling parent floats the
@@ -3905,7 +3866,7 @@ mimir skills install
   reader is tolerant of referential corruption only. No effect on the SQLite
   backend, which remains the active read path until the Phase-4 cutover.
 - **`mimir doctor`'s referential checks derive from one shared validator**
-  (MMR-180, ADR 0017). A new `validate(rawGraph) → { valid subgraph, dropped[] }`
+  (MMR-180). A new `validate(rawGraph) → { valid subgraph, dropped[] }`
   module is the single source of truth for what is invalid in a Norn-backed
   vault: it drops nodes whose owning project is absent (missing container) and
   edges whose `parent`/`depends_on` resolves to no *surviving* node (dangling).
@@ -3917,7 +3878,7 @@ mimir skills install
   a missing project is now itself reported as dangling — a case the two separate
   detectors could not see. No change on the SQLite backend (doctor no-ops there).
 - **The core is the sole stamper of a transition's `at` and an annotation's
-  `created_at`** (MMR-173, ADR 0016 Phase 3). These two timestamps were the last
+  `created_at`** (MMR-173). These two timestamps were the last
   the SQLite backend left to its column default (its own DB clock) while the Norn
   backend stamped them in the write path; the mutation layer now stamps both
   through the single `now()` clock, so the two backends persist an identical
@@ -3929,7 +3890,7 @@ mimir skills install
   the A/B conformance harness now diffs `## History` / `## Annotations` /
   `## Task Description` after every write verb across both backends.
 - **The cross-node transition feed is a backend-neutral seam; the last SQLite
-  read-path dependency is gone** (MMR-160, ADR 0016 Phase 3). `GET
+  read-path dependency is gone** (MMR-160). `GET
   /api/transitions` now routes through a `TransitionsFeed` seam — the SQLite
   backend reads the append-only `transition_log` (unchanged behavior), the Norn
   backend fans every node/project `## History` section out of the vault and
@@ -3938,15 +3899,14 @@ mimir skills install
   snapshot both backends produce, and the transitional `store.db` member leaves
   the `Store` interface entirely. The production SQLite path is unchanged; this
   is the groundwork that lets the Norn backend become selectable at cutover.
-- **Node `description` is body-authoritative** (MMR-162, ADR 0016 Refinement).
+- **Node `description` is body-authoritative** (MMR-162).
   The full prose now lives only in the `## Task Description` body section — read
   on a detail `get` (as the `description` facet) and no longer carried in bulk
   `list`/`next` rows, and no longer a frontmatter field. This preserves
   paragraph breaks that frontmatter YAML serialization dropped and spares bulk
   views the cost of reading prose; the short `summary` (above) is the new list
   lede. Existing stores migrate losslessly via `mimir migrate nodes`.
-- **Per-node body-section facets read through a backend-neutral seam** (MMR-154,
-  ADR 0016 Phase 3). A node's `## History` and `## Annotations` facets now route
+- **Per-node body-section facets read through a backend-neutral seam** (MMR-154). A node's `## History` and `## Annotations` facets now route
   through a `BodySectionStore` seam — the SQLite backend reads the
   `transition_log` / `annotation` tables (unchanged behavior), the Norn backend
   slices the sections out of the document body and parses them through the shared
@@ -3967,15 +3927,13 @@ mimir skills install
   `list` output is affected — a single project, or a `--scope`d query, is
   unchanged. (Surfaced by the Phase 2b read-path parity harness, which requires
   identical output across storage backends.)
-- **Vault schema bumped to 2 — node/project rules** (MMR-149, ADR 0016 Phase
-  2b). The generated `.norn/config.yaml` now carries validation rules for
+- **Vault schema bumped to 2 — node/project rules** (MMR-149). The generated `.norn/config.yaml` now carries validation rules for
   `project` and the node types (`task`/`phase`/`initiative`) alongside the
   artifact rule; an existing vault regenerates its rules through the converge
   upgrade path on next open. Groundwork for reading node work-state from the
   vault — the Norn node read path (`loadWorkingSetOverNorn`) lands behind the
   test harness and is not yet wired into any runtime backend selection.
-- **Read-path facets derive from the working-set snapshot** (MMR-148, ADR 0016
-  Phase 2b) — `get`/`tree`/`status` facet assembly, project tags, and
+- **Read-path facets derive from the working-set snapshot** (MMR-148) — `get`/`tree`/`status` facet assembly, project tags, and
   `KEY-seq` token resolution now project off the same in-memory working set as
   status derivation instead of firing per-read SQLite queries, and that
   snapshot loads inside one read transaction for a consistent view. Behavior-
@@ -3991,8 +3949,7 @@ mimir skills install
   --format json` emits `{ actions: [...] }` (one entry per unit acted on). A
   script that read the old top-level `service status` fields must reach into
   `units[]`.
-- **Status derivation is computed in-memory over one snapshot** (MMR-133/134,
-  ADR 0016 Phase 0). Every read view — `next`, `list`, `get`, `status`, `tree`,
+- **Status derivation is computed in-memory over one snapshot** (MMR-133/134). Every read view — `next`, `list`, `get`, `status`, `tree`,
   and the Overview — now loads the work state as one bulk projection and
   derives status words, rollups, and predicates in memory, instead of firing a
   cascade of per-node queries. A scoped `list --status all` drops from ~1,200
@@ -4013,8 +3970,7 @@ mimir skills install
   prerequisites, each tagged with the ancestor it is inherited `via` — and the
   CLI record + console drawer show an "awaiting on … (via …)" line. `depend`
   and `move` now reject a configuration that would put a dependency edge in an
-  ancestor/descendant lineage (inheritance would otherwise deadlock it). See
-  ADR 0001 (Refinement).
+  ancestor/descendant lineage (inheritance would otherwise deadlock it).
 - **HTTP and MCP now validate `priority`/`size` against the allowed values**
   instead of casting raw request input — an invalid value returns a graceful
   validation error rather than reaching the store.
@@ -4086,7 +4042,7 @@ mimir skills install
   folded into one list deduped by node id, giving each related node a single
   chip at its first-seen position.
 - **The write path no longer silently erases a pruned dangling `depends_on`**
-  (MMR-186, ADR 0017). The data-tolerant reader drops a dangling or cycle-broken
+  (MMR-186). The data-tolerant reader drops a dangling or cycle-broken
   `depends_on` edge on load, so the in-memory working set omits it; a later
   `transact` that rewrote `depends_on` regenerated the field from survivors alone
   and, because the compare-and-set baseline was taken from the raw on-disk value,
@@ -4107,13 +4063,13 @@ mimir skills install
   by the new section-resolution check (MMR-239). A guard (MMR-209) also makes the
   doctor drop→check partition total, so a new validator drop rule is a compile error
   until it is routed to a check rather than silently rendering in none.
-- **Web UI restored on the Norn backend** (MMR-233, ADR 0016/0018). Post-cutover,
+- **Web UI restored on the Norn backend** (MMR-233). Post-cutover,
   the pinned SQLite-era `serve` binary busy-spun at 100% CPU on the live store and
   the UI was down by choice (MMR-147 occurrence). The `serve` launchd unit now
   bakes the resolved **absolute** `norn` binary path as `MIMIR_NORN` at
   `service install` time, with an install-time preflight that fails loudly when
   `norn` is not on `PATH`. launchd hands the daemon only a minimal `PATH` with no
-  `~`/`$VAR` expansion, and the daemon shells out to `norn` (ADR 0018), so a bare
+  `~`/`$VAR` expansion, and the daemon shells out to `norn`, so a bare
   `norn` would install a unit that boots green and then fails every request;
   baking the absolute makes the daemon hermetic. An **explicit** `[vault] path`
   (env or config) is likewise required to exist and baked as `MIMIR_VAULT`; the
@@ -4141,8 +4097,7 @@ mimir skills install
   the write path to classify by `outcome` (a genuine tool error carrying no report
   still throws), restoring the optimistic-concurrency retry. Guarded by a live
   integration test that drives a real CAS refusal against the installed norn.
-- **Node migration re-run stays idempotent across CRLF line endings** (MMR-172,
-  ADR 0016 Phase 3). `migrate nodes` judged whether a doc was already migrated by
+- **Node migration re-run stays idempotent across CRLF line endings** (MMR-172). `migrate nodes` judged whether a doc was already migrated by
   a raw byte compare of the on-disk body against the freshly reconstructed one,
   trimming only the trailing edge. A prior migration's doc re-saved with CRLF (a
   Windows editor, git `autocrlf`) kept interior `\r`, so the compare diverged and
@@ -4162,7 +4117,7 @@ mimir skills install
   fall back to the top-level help on `-h`. `-f`/`--format` already behave
   identically (verified); a `COMMANDS` set is the single authority for what counts
   as a real verb.
-- **Aliased wikilinks in relational frontmatter** (MMR-190, ADR 0017). The
+- **Aliased wikilinks in relational frontmatter** (MMR-190). The
   `collapse` decoder stripped a wikilink's `[[ ]]` brackets but not its `|alias`
   display segment, so `[[MMR-2|Some Title]]` decoded to the literal
   `MMR-2|Some Title`. An aliased `parent` then failed to parse and floated the
@@ -4172,7 +4127,7 @@ mimir skills install
   normal valid/dangling path. Because `collapse` is the single shared decode seam,
   the fix applies uniformly to node `parent`/`depends_on` refs and artifact
   anchors. No effect on the SQLite backend.
-- **CRLF line endings in body-section reads** (MMR-167, ADR 0016 Phase 3). A
+- **CRLF line endings in body-section reads** (MMR-167). A
   vault file saved with `\r\n` — a Windows editor, or git `autocrlf` — left a
   trailing `\r` on every line that the `$`-anchored `## History` / `## Annotations`
   record grammar never matched, so every record in that section silently vanished
@@ -4180,15 +4135,14 @@ mimir skills install
   line endings, so CRLF-saved records read back identically to LF. Pre-existing
   (not an MMR-161 regression); surfaced by the MMR-161 review.
 - **Body-section reads are hardened against hand-edited vault content**
-  (MMR-161, ADR 0016 Refinement). The `## History` / `## Annotations` record
+  (MMR-161). The `## History` / `## Annotations` record
   split now anchors on the record grammar — `### <at> — <kind>` for history,
   `### <ISO createdAt>` for annotations — rather than any `### ` line. A
   heading-shaped line a hand edit leaves inside a reason or annotation (Mimir's
   own writes escape these) no longer splits one record into two and silently
   sheds the orphaned tail; it stays content of its record. Reads stay tolerant
   and never throw — a malformed record is skipped, consistent with the
-  frontmatter read path — and the vault-editing rules are documented in ADR
-  0016. Actively reporting malformed records is deferred to a vault-lint surface
+  frontmatter read path. Actively reporting malformed records is deferred to a vault-lint surface
   (MMR-166).
 - **`depend` and `move` reject a write that would close a derivation cycle
   through container rollups** (MMR-140). A verb-constructible shape — a task in
@@ -4364,7 +4318,7 @@ ergonomic fixes.
 - **The board foregrounds the actionable set** — Ready and In progress stay
   full columns; Parked, Blocked, and Awaiting collapse to count strips that
   expand on click; Done is windowed to recent completions with a "view all →"
-  drill into `/tasks`. Refines ADR 0013 §4 (MMR-76).
+  drill into `/tasks`. (MMR-76)
 - **Renamed the console to "Mimir"** (from "Operator Console") (MMR-80).
 - **Fleet cards lead with the ready count** — the actionable number — in place
   of the in-flight/stale/blocked triplet (stuck work now lives in the attention
@@ -4465,7 +4419,7 @@ channel for testing.
   always printing the actual bound URL (with a note when it differs from the
   request). Past the hunt span it fails with the normal error. A dev
   convenience: supervised deployments still pin the port and the proxy points
-  at it (ADR 0012). Port precedence: `--port` flag > config `[serve] port` >
+  at it. Port precedence: `--port` flag > config `[serve] port` >
   default 64647; `--no-hunt` disables the walk and fails loudly on a taken
   port (required for supervised/launchd operation).
 - **`mimir service`** (macOS): supervise `mimir serve` under launchd —
@@ -4491,7 +4445,7 @@ the first release from the Bun-workspace monorepo.
 ### Added
 
 - **The operator console** — a read-only web UI embedded in the binary and
-  served by `mimir serve` alongside the API (ADR 0013). `/` is the fleet view
+  served by `mimir serve` alongside the API. `/` is the fleet view
   (per-project status cards plus a cross-project attention strip of in-flight
   and stuck work); `/p/KEY` is the project surface — a kanban board whose
   columns are the status vocabulary (Ready in rank order _is_ the queue) with
@@ -4503,7 +4457,7 @@ the first release from the Bun-workspace monorepo.
 
 ### Changed
 
-- **The repo is a Bun workspace** (ADR 0010 refinement): `packages/bin`
+- **The repo is a Bun workspace**: `packages/bin`
   (`@mimir/bin`, the binary) and `packages/contract` (`@mimir/contract`, the
   dependency-free wire-type leaf, now also carrying the error-envelope and
   `{items}` collection types), plus `packages/ui` (`@mimir/ui`). Installing
@@ -4540,7 +4494,7 @@ refresh installed copies of the embedded skill.
 - **`update` accepts artifact ids** (`mimir update KEY-aN --title "…"`,
   `PATCH /api/artifacts/:id`, and the MCP `update` tool): title is an
   artifact's one mutable field, so a mistitled `attach` is no longer
-  permanent. Content stays frozen (ADR 0004); node-only fields on an
+  permanent. Content stays frozen; node-only fields on an
   artifact id are a validation error. Re-tagging with `--note` already
   replaced the stored note (tag is an upsert) — now documented in the skill.
 - The embedded skill teaches the `--col verdicts` read (the Phase-4 derived
@@ -4552,12 +4506,11 @@ refresh installed copies of the embedded skill.
 
 ### Added
 
-- **Architecture docs in-repo** (`docs/`): the twelve ADRs (`docs/decisions/`,
-  Nygard convention) plus the two maintained engineering references —
+- **Architecture docs in-repo** (`docs/`): twelve architecture records plus the two maintained engineering references —
   `docs/schema-reference.md` and `docs/output-contract-reference.md` — moved
   out of the maintainer's private workspace so code-comment citations resolve
   for every reader.
-- **The HTTP API** (`mimir serve`, ADR 0012): the resource envelope for the
+- **The HTTP API** (`mimir serve`): the resource envelope for the
   operator-console UI — conventional REST over the core on native `Bun.serve`.
   Reads: `GET /api/projects` (+ per-project rollups), `GET /api/projects/:key`,
   `GET /api/projects/:key/tree` (the full nested hierarchy in board order),
@@ -4570,7 +4523,7 @@ refresh installed copies of the embedded skill.
   (`not_found` 404, `validation` 400, `conflict`/`invariant` 409). Collections
   return `{items: […]}` envelope objects (cursor room reserved; no pagination
   yet). Binds `127.0.0.1` only, `--port` defaults to `64647`; TLS/exposure
-  belong to the proxy in front (auth deliberately open — ADR 0012).
+  belong to the proxy in front (auth deliberately open).
 - **`verdicts`** — the non-status derived predicates (`stale`, `blocking`,
   `orphaned`) as one read: always-on in API records, and available everywhere
   as a `--col verdicts` column on the CLI/MCP `get`.
@@ -4596,7 +4549,7 @@ below ships without a deprecation shim — there are no external consumers.
   with `mimir skill install [--global|--local] [--agent claude|codex]`
   (claude → `.claude/skills/mimir`, codex → `.agents/skills/mimir`; re-run
   after an upgrade to refresh).
-- **Project Binding** (ADR 0011): `mimir bind <KEY>` writes a checked-in
+- **Project Binding**: `mimir bind <KEY>` writes a checked-in
   `.mimir.toml` (`project = "KEY"`) binding a working copy to its project.
   Every command resolves the nearest binding file (walking up from cwd) as
   the default `--scope`; an explicit `-s` overrides, and the literal
@@ -4611,7 +4564,7 @@ below ships without a deprecation shim — there are no external consumers.
 - **Breaking:** the `project.repo` / `project.path` columns and the
   `--repo`/`--path` flags on `create project` (migration `0004`). A stored
   filesystem path pins a project to one machine; the repo→project binding
-  lives repo-side in `.mimir.toml` now (ADR 0011). Both columns were
+  lives repo-side in `.mimir.toml` now. Both columns were
   write-only — never rendered by any read surface.
 
 ## v0.2.0 - 2026-06-10

@@ -47,15 +47,15 @@ every real instant.
 
 - `0008_main_worker` adds nullable worker identity and node assignment-history support, preserving every old row and log counter.
 
-- `0009_device_tokens` adds the host's device-token and pairing-code tables, which hold transport credentials and never enter the transfer document ([ADR 0038](../decisions/0038-device-pairing-and-the-version-window.md)).
+- `0009_device_tokens` adds the host's device-token and pairing-code tables, which hold transport credentials and never enter the transfer document.
 
 - `0010_pairing_requests` replaces the pairing codes with client-requested, host-approved pairing requests.
 
 - `0011_terminal_hold` releases the hold on every done or abandoned task, setting `hold` to `none` and clearing `hold_reason` and `block_owner`; it leaves `updated_at` alone, because no one edited the task.
 
-- `0012_host_secrets` adds the host's `host_secrets` table, one row per secret `name` (the primary key) with its sealed `ciphertext`, `created_at`, and `updated_at`. The value is sealed with AES-256-GCM under a key kept outside the store, and like device tokens the table never enters the transfer document: export skips it, and import leaves the target host's rows intact ([ADR 0040](../decisions/0040-outbound-integrations-and-host-secrets.md)).
+- `0012_host_secrets` adds the host's `host_secrets` table, one row per secret `name` (the primary key) with its sealed `ciphertext`, `created_at`, and `updated_at`. The value is sealed with AES-256-GCM under a key kept outside the store, and like device tokens the table never enters the transfer document: export skips it, and import leaves the target host's rows intact.
 
-- `0013_runs` adds the host's `runs` table, one row per agent run ([ADR 0041](../decisions/0041-agent-runtime-on-the-host.md)): its record (`project`, `task`), `kind`, `trigger`, `state`, owning `runner`, `heartbeat_at`, `model`, token reservation and usage (non-negative counts, `bigint` on Postgres), `usage_settled` (true only when the usage is the settled total from the run's result, which replaces the reservation; otherwise it is streamed usage and an interrupted or failed run counts the larger of reservation and usage), `cost_estimate_usd`, `started_at`, `ended_at`, and `outcome`. A partial unique index on `state = 'running'` admits one running row, and the table never enters the transfer document.
+- `0013_runs` adds the host's `runs` table, one row per agent run: its record (`project`, `task`), `kind`, `trigger`, `state`, owning `runner`, `heartbeat_at`, `model`, token reservation and usage (non-negative counts, `bigint` on Postgres), `usage_settled` (true only when the usage is the settled total from the run's result, which replaces the reservation; otherwise it is streamed usage and an interrupted or failed run counts the larger of reservation and usage), `cost_estimate_usd`, `started_at`, `ended_at`, and `outcome`. A partial unique index on `state = 'running'` admits one running row, and the table never enters the transfer document.
 
 - `0014_task_staged` widens the task lifecycle to include `staged`.
 

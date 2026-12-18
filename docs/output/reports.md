@@ -70,7 +70,7 @@ node id) return the console work page for a project, or for an initiative or
 phase and its whole subtree. A task id is refused (`validation`); an unknown or
 archived id is `not_found`. Both **require `timeZone`**, the caller's IANA zone,
 and refuse a missing or unknown zone with `validation`: it decides where the
-`shipped` days begin and end (ADR 0029), and there is no fallback zone. The page
+`shipped` days begin and end, and there is no fallback zone. The page
 has no CLI or MCP form yet. The field names below are the report's snake_case
 specification names; the Engine returns them in camelCase (`needsYou`,
 `goingCold`, `startedAt`, `submittedAt`) with `Date` instants.

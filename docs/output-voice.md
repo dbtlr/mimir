@@ -6,13 +6,9 @@ date: 2026-07-16
 
 # mimir Output Voice Guide
 
-How mimir's output **speaks**. Companion to the
-[Output Contract Reference](output-contract-reference.md), which governs what
-the output _is_ — formats, envelopes, exit codes, streams; this guide governs
-tone, mood, casing, tags, separators, and message grammar. The contract
-reference's deferred "branding/voice pass" is this document (settled at
-MMR-213). Where the two could conflict, the contract reference and its ADRs
-win — voice styles messages, it never changes shape.
+The [output contract](output-contract-reference.md) sets the formats,
+envelopes, exit codes and streams. This guide covers the wording, tone,
+casing, tags and separators in Mimir’s messages.
 
 Scope: every human-facing string on every transport — CLI message/hint lines,
 help text, table headers, and the `message`/`hint` fields of the shared error

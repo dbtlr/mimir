@@ -1,7 +1,7 @@
 # The console (`packages/host`)
 
 The console is React on UI SDK (`@ui-sdk/react` over `@ui-sdk/core`), its
-only headless library ([ADR 0046](../../docs/decisions/0046-console-primitives-on-ui-sdk.md)).
+only headless library.
 
 Build and review console UI to the numbers in [DESIGN.md](DESIGN.md): type,
 color roles, spacing, control sizes, radii, and layout widths.
@@ -64,8 +64,9 @@ color roles, spacing, control sizes, radii, and layout widths.
   feature uses them directly. A state's mark comes from the one map in
   `src/lib/state-marks.ts` (DESIGN.md, State marks).
 - A feature never builds an overlay or an input from a primitive. It uses the
-  pattern for that kind of input, as ADR 0019's MMR-736 refinement defines
-  them. A shape no pattern provides is added to ADR 0019 first.
+  [pattern for that kind of input](DESIGN.md#interaction-patterns).
+  When none fits, settle the interaction and document it in the design
+  guide before adding a pattern.
 - Every primitive is shown in `/kit` (dev only) in both themes.
 
 ## Testing

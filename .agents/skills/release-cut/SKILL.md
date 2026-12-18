@@ -9,7 +9,7 @@ A **cut** is **one commit and a tag**, then a **verify gate** — an official re
 is not done until it's verified, not glanced at.
 
 Between releases, `packages/cli/package.json` holds the last release. The pending
-fragments in `packages/cli/.changes/` decide the next version (ADR 0039):
+fragments in `packages/cli/.changes/` decide the next version:
 `loom changelog write` computes it, writes the release section, sets the version,
 and deletes the fragments. There is no cycle to open afterwards.
 

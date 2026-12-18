@@ -26,8 +26,7 @@ To install a side copy, such as a second version to compare, add
 installation. The installer then writes no installation record, gives no
 PATH advice, and runs no post-install command. In such a directory the side
 copy has no receipt, so it runs on the isolated development directories, not
-your board
-([ADR 0031](../decisions/0031-installation-authority-and-disposable-development.md)).
+your board.
 In a directory that already holds an installation, the installer replaces
 its binary but leaves its records and its `mimir.installation.json` receipt
 in place. The receipt no longer matches the binary, so the binary fails

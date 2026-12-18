@@ -150,7 +150,6 @@ order. To upgrade, update the host first:
 
 2. Update every CLI paired with the host with `mimir self-update`.
 
-A CLI outside the host's version window is refused until you update it
-([ADR 0038](../decisions/0038-device-pairing-and-the-version-window.md)).
+A CLI outside the host's version window is refused until you update it.
 The host migrates its own store at startup. The host never downgrades. An image older than the schema refuses startup and asks you
 to update the image.
