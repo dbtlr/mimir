@@ -415,4 +415,51 @@ describe('a subscribed browser row that leaves (ADR 0019, MMR-788)', () => {
     await settle();
     expect(screen.getByRole('heading', { name: 'Subscribed browsers · 1' })).toHaveFocus();
   });
+
+  describe.each(['desktop', 'phone'] as const)(
+    'on the %s layout, after Send test notification',
+    (layout) => {
+      const first = device({ endpoint: 'https://push.example/first', label: 'Android · Chrome' });
+      const middle = device({ endpoint: 'https://push.example/middle', label: 'iPhone · Safari' });
+      const next = device({ endpoint: 'https://push.example/next', label: 'Linux · Firefox' });
+
+      /** A row's trigger: the ••• button on desktop, the whole row on a phone. */
+      const trigger = (label: string) =>
+        screen.getByRole('button', {
+          name: layout === 'desktop' ? `Actions for ${label}` : new RegExp(`^${label},`),
+        });
+
+      /** Send a test to `middle` from its menu, so focus is on its trigger when the reread lands. */
+      async function sendTestToMiddle(change: () => void) {
+        await userEvent.click(await screen.findByRole('button', { name: /iPhone · Safari/ }));
+        change();
+        await userEvent.click(
+          await screen.findByRole(layout === 'desktop' ? 'menuitem' : 'button', {
+            name: 'Send test notification',
+          }),
+        );
+        await settle();
+      }
+
+      it('moves focus to the next row when the reread shows the focused row has left', async () => {
+        const { world } = await open(layout, { world: { devices: [first, middle, next] } });
+        await sendTestToMiddle(() => {
+          world.devices = [first, next];
+        });
+        expect(screen.queryByRole('button', { name: /iPhone · Safari/ })).toBeNull();
+        expect(trigger('Linux · Firefox')).toHaveFocus();
+      });
+
+      it('moves focus to the next row when the reread shows the focused row is this browser', async () => {
+        const browser = fakeBrowser();
+        await open(layout, { browser, world: { devices: [first, middle, next] } });
+        await sendTestToMiddle(() => {
+          browser.held = { ...SUBSCRIPTION, endpoint: middle.endpoint };
+        });
+        expect(screen.queryByRole('button', { name: /iPhone · Safari/ })).toBeNull();
+        expect(screen.getByText('iPhone · Safari')).toBeInTheDocument();
+        expect(trigger('Linux · Firefox')).toHaveFocus();
+      });
+    },
+  );
 });
