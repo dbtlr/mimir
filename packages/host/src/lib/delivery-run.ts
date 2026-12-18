@@ -15,7 +15,7 @@ import { describeTransition } from './timeline';
 import { shippedTime } from './work-page';
 
 /*
- * A delivery's state as its page reads it (ADR 0019, MMR-816 refinement):
+ * A delivery's state as its page reads it:
  * the status line's hold or lifecycle, the main action that state calls for,
  * and the run strip's two lines, the time against the budget and the members
  * by status.
@@ -84,7 +84,7 @@ function enteredAt(d: Pick<EngineDelivery, 'history'>, to: string): Date | undef
   return d.history.findLast((h) => h.kind === 'lifecycle' && h.to_value === to)?.at;
 }
 
-/** The run's first start: a return to running does not restart its clock (ADR 0042). */
+/** The run's first start: a return to running does not restart its clock. */
 function startedAt(d: Pick<EngineDelivery, 'history'>): Date | undefined {
   return d.history.find((h) => h.kind === 'lifecycle' && h.to_value === 'running')?.at;
 }
@@ -189,8 +189,8 @@ function tasks(count: number): string {
 
 /**
  * The members line. A live run counts done alone over its members, so it
- * agrees with the sidebar's tally. A run that is over has no members left
- * (ADR 0042), so its history says who stayed: every task still in a landed
+ * agrees with the sidebar's tally. A run that is over has no members left, so its history
+ * says who stayed: every task still in a landed
  * run was completed by the landing, and an abandoned run released its tasks
  * to the board, where their status is no longer the run's.
  */
@@ -210,7 +210,7 @@ export function runMembers(
         };
       }
     } else {
-      // Only abandoning writes `released` (ADR 0042), so every release belongs to it.
+      // Only abandoning writes `released`, so every release belongs to it.
       const released = last.filter((event) => event === 'released');
       if (released.length > 0) {
         return { figure: tasks(released.length), segments: [], words: 'released to the board' };

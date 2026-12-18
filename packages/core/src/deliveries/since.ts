@@ -6,7 +6,7 @@ import type {
 } from '@mimir/contract';
 
 /**
- * The pure half of the since read (ADR 0042, MMR-692): the member spans, the
+ * The pure half of the since read: the member spans, the
  * event mapping, the total order, and the settle window. The store hands back
  * the raw rows of every source from one snapshot ({@link SinceSources}); these
  * functions decide which of them are events after the caller's cursor and in
@@ -202,7 +202,7 @@ function compareText(a: string, b: string): number {
   return a < b ? -1 : 1;
 }
 
-/** The source ranks, first to last (ADR 0042, MMR-692). */
+/** The source ranks, first to last. */
 const RANK = {
   decided: 7,
   decisionHistory: 8,

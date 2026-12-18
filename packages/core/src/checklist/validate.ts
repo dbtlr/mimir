@@ -5,8 +5,8 @@ import { isMember } from '@mimir/helpers';
 import { isCanonicalInstant } from '../time';
 
 /**
- * The rules the checklist verbs keep, checked on stored or imported rows
- * (ADR 0044). Import and doctor share it, so a row one refuses the other
+ * The rules the checklist verbs keep, checked on stored or imported rows. Import and doctor
+ * share it, so a row one refuses the other
  * reports. The item is named `TASK item N`.
  */
 export function checklistFaults(

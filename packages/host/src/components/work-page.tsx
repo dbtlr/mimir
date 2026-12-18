@@ -60,8 +60,7 @@ import { StateMark } from './ui/state-mark';
 import { StatusBadge, StatusWord } from './ui/status-badge';
 
 /*
- * The work page (ADR 0013, MMR-467, MMR-492, MMR-726, and MMR-727
- * refinements): a project, initiative, or phase opens under the record header
+ * The work page: a project, initiative, or phase opens under the record header
  * with its tabs. Work, first, is Home's page with the record as its scope
  * (scoped-work.tsx); Details holds the Direction, the description, what the
  * record depends on and blocks, and its dates. An initiative or phase adds
@@ -72,7 +71,7 @@ import { StatusBadge, StatusWord } from './ui/status-badge';
 
 /**
  * The centred record column caps at 900px. A working list lifts that cap from
- * `md` when `workspace` says so: the project Tasks tab (ADR 0050), and desktop
+ * `md` when `workspace` says so: the project Tasks tab, and desktop
  * Seeds and Artifacts once the sidebar sits beside the page (MMR-978, MMR-979).
  */
 export function RecordColumn({
@@ -111,7 +110,7 @@ export function RecordColumn({
 }
 
 /**
- * Archive a project from its More (ADR 0015, MMR-794): no confirm, since the
+ * Archive a project from its More: no confirm, since the
  * Notice's Undo is the safety; and since the archived project 404s, the
  * console returns to Home if the operator is still on that project's pages
  * when the archive lands. The Notice shows wherever they are, and an operator
@@ -164,7 +163,7 @@ function useArchiveFromMore(project: EngineNode) {
 /**
  * A project's header: ContainerHead, with Archive project below a separator
  * in its More. `view` names the project view under a view heading in place
- * of the record header, from 1024 (ADR 0050, MMR-970 refinement).
+ * of the record header, from 1024.
  */
 export function ProjectHead({
   record,
@@ -177,7 +176,7 @@ export function ProjectHead({
   record: EngineNode;
   offline: boolean;
   view?: string;
-  /** New task takes the page outline: while the Tasks inspector holds the primary action (ADR 0050, MMR-974), and on desktop Artifacts, which has no action of its own (MMR-979). */
+  /** New task takes the page outline: while the Tasks inspector holds the primary action, and on desktop Artifacts, which has no action of its own (MMR-979). */
   newTaskOutline?: boolean;
   /** The container the view is narrowed to, which New task suggests as the parent (MMR-975). */
   newTaskHome?: string | undefined;
@@ -216,7 +215,7 @@ export function ProjectHead({
  * disables Edit while a lifecycle write is in flight: an archive leaves the
  * page, and would take an edit sheet's refusal with it. A view with its own
  * `main` action takes New task's place with it, and New task leads More
- * (desktop Seeds' File a seed, ADR 0050, MMR-978 refinement).
+ * (desktop Seeds' File a seed).
  */
 export function ContainerHead({
   record,
@@ -447,7 +446,7 @@ function WorkBody({
 }
 
 /**
- * The Work tab (ADR 0013, MMR-727 refinement): Home's page with the record as
+ * The Work tab: Home's page with the record as
  * its scope. A project's Record health findings are one of its spare-minute
  * rows.
  */
@@ -615,7 +614,7 @@ export function RelationRow({
  * it); the description, in full (a project's also stands in for the summary its header clamps); what
  * it depends on and blocks; its signals; and its dates. With `rollup`, a
  * project's Details opens with its status line, which the view heading that
- * replaces its header from 1024 does not carry (ADR 0050, MMR-970).
+ * replaces its header from 1024 does not carry.
  */
 export function ContainerDetails({
   record,
@@ -796,7 +795,7 @@ export function useShownTab(
 /**
  * An initiative's or phase's page: its header, then its tabs, the shown one
  * as `useShownTab` picks it. Work shows while a task is under it or it has
- * parts (ADR 0013, MMR-727 refinement); a phase's Deliveries while it has a
+ * parts; a phase's Deliveries while it has a
  * live delivery. The URL settles on a shown tab only once the reads that
  * decide the tabs are current: the record, a phase's deliveries, and, for a
  * record whose rollup counts no task, the tree that holds its parts (read

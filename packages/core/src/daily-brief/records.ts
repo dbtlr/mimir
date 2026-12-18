@@ -53,7 +53,7 @@ function groupCited(ids: readonly string[]): { byStored: Map<string, string>; wa
 }
 
 /**
- * The records brief `id` cites (ADR 0048), once each in reading order: a
+ * The records brief `id` cites, once each in reading order: a
  * record an active project holds reads its kind and title, and any other id
  * reads as missing. One read per record kind, whatever the brief cites.
  */

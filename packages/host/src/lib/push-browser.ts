@@ -5,8 +5,8 @@ import { identify } from './push-identity';
 import type { BrowserIdentity } from './push-identity';
 
 /*
- * The one browser-facing adapter for this browser's Web Push subscription
- * (ADR 0045, MMR-711): the user agent, Notification permission, the push
+ * The one browser-facing adapter for this browser's Web Push subscription: the user agent,
+ * Notification permission, the push
  * manager, the small local record of what this browser last did, and whether
  * it answered Home's notifications suggestion (MMR-734). Every
  * navigator, Notification, PushManager, and localStorage call is here, with
@@ -29,7 +29,7 @@ export type BrowserSubscription = {
  * record. A turn on keeps the key it subscribed with, so a browser that does
  * not say its subscription's key can still tell a key reset. `serverKey` is
  * null only for a record written before the key was kept. `muted` is the
- * kinds this browser last knew for its own row (ADR 0045, MMR-712), absent
+ * kinds this browser last knew for its own row, absent
  * when it knows nothing of them.
  */
 export type ThisDeviceRecord =

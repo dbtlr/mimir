@@ -4,7 +4,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { FoldsView } from './day-fold';
 
 /*
- * Back to a desktop feed (ADR 0050, MMR-973 refinement). When a row's or the
+ * Back to a desktop feed. When a row's or the
  * inspector's own control leaves the list for a record, the list keeps its
  * view in its own history entry's state, as a walkthrough's opener keeps its
  * mark (`lib/walkthrough-mark.ts`): the selected key, whether the inspector

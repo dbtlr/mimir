@@ -1,6 +1,6 @@
 /*
- * The decisions walkthrough's words that follow the operator's selection
- * (ADR 0019, MMR-703 refinement): the reply bar's effect line, the step
+ * The decisions walkthrough's words that follow the operator's selection: the reply bar's
+ * effect line, the step
  * button's label, and the line under the check step. Pure, so each wording is
  * tested without rendering.
  */

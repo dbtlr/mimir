@@ -11,7 +11,7 @@ import { childTally, dayOf, isFinishedStatus } from './work-page';
 
 /*
  * The pure derivations behind a project's, initiative's, or phase's Work tab
- * on Home's pattern (ADR 0013, MMR-727 refinement): the Needs you deck kept to
+ * on Home's pattern: the Needs you deck kept to
  * the scope, Now's order, Up next and its one unlocks row, Shipped this week
  * split one level down, the spare-minute rows per scope, the parts and their
  * finished fold, the quiet sentence, and when an initiative or phase has Work.
@@ -91,7 +91,7 @@ export function needsYouTasks(cards: readonly NeedsYouCard[]): Set<string> {
 export type WorkOnce<Row extends NowTask> = { now: Row[]; runInNeedsYou: boolean; next: UpNext };
 
 /**
- * Desktop Work with each task once (ADR 0050, MMR-977 refinement): Needs you
+ * Desktop Work with each task once: Needs you
  * claims its tasks first (`needsYou`, its cards' tasks), then Now the rest of
  * what is in flight and the agent's run (`run`, the task it grooms), then Up
  * next what is left that can start, each before its display cap. Until the
@@ -124,7 +124,7 @@ export function workOnce<Row extends NowTask>({
   return {
     next: upNext(frontier, shown),
     now: nowRows,
-    // The run's row stays in Now until its task's card is shown (ADR 0050, MMR-977 refinement).
+    // The run's row stays in Now until its task's card is shown.
     runInNeedsYou: run !== undefined && claimed.has(run) && (firstPage?.has(run) ?? true),
   };
 }

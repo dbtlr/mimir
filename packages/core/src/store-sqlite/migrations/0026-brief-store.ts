@@ -2,7 +2,7 @@
  * Migration `0026_brief_store` (MMR-864) — the daily brief's own record.
  *
  * `project` gains the brief sequence counter, and the `brief` table holds one
- * row per saved brief (ADR 0048). `pieces` is a JSON array, written once with
+ * row per saved brief. `pieces` is a JSON array, written once with
  * the row; `read_at` is the only column that changes afterwards.
  */
 export const statements: readonly string[] = [

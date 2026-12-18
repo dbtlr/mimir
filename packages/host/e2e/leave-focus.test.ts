@@ -6,7 +6,7 @@ import { test } from './pwa-worker';
 
 /*
  * The console's one rule for where focus goes when the control holding it
- * leaves (ADR 0019, MMR-788), proved after a real unmount in Chromium on the
+ * leaves, proved after a real unmount in Chromium on the
  * navigation drawer's Needs you slot: a poll of the review report drops a card's row or
  * See all while it holds focus. The choice of landing is proved in
  * src/test/leave-focus.test.tsx; this suite proves focus reaches it.
@@ -28,7 +28,7 @@ const TITLES = [
   'Unblock the release train',
 ];
 
-/** The slot in the navigation drawer, where it shows below 1024 (ADR 0013, MMR-804). */
+/** The slot in the navigation drawer, where it shows below 1024. */
 const slotOf = (page: Page) => page.getByRole('dialog').getByRole('group', { name: /^Needs you/ });
 
 /** The titles of the rows the slot shows, in order. */

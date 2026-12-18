@@ -18,8 +18,7 @@ import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
 /*
- * Whole desktop workflows (ADR 0050; the desktop workspace's fifth phase,
- * MMR-968): each walk crosses the surfaces that their own suites prove one at
+ * Whole desktop workflows: each walk crosses the surfaces that their own suites prove one at
  * a time, and holds only what the crossing adds. The list's own rules are
  * task-workspace's, and the sidebar's are project-navigation's.
  */

@@ -1,5 +1,5 @@
 /**
- * The SQLite backend arm of the store composition root (ADR 0032) — the local
+ * The SQLite backend arm of the store composition root — the local
  * tier, and the default. It opens the installation's one database file, which
  * migrates it forward, and pairs the store with the shared SQL doctor facet.
  * `close` releases the database. Nothing outside the binary is needed: no

@@ -7,12 +7,11 @@ import type { StoreWriter } from '../store';
 /**
  * The seed storage seam (MMR-244) — a grooming-queue record filed against a
  * project that implies NO work, only triage. A seed is the artifact model's
- * sibling (ADR 0004 precedent): project-anchored, its own `KEY-sN` id grammar,
+ * sibling: project-anchored, its own `KEY-sN` id grammar,
  * NOT a tree node.
  *
  * Keyed by **external identity** (`key` + `seq`, the `KEY-sN` stem): no numeric
- * ids cross this boundary, exactly like the artifact seam — the stem is the id
- * (ADR 0016).
+ * ids cross this boundary, exactly like the artifact seam — the stem is the id.
  *
  * The seam owns the lifecycle machine ({@link SEED_TRANSITIONS}) and the
  * store-level mutation primitives
@@ -47,7 +46,7 @@ export type SeedCreate = {
   requester: string | null;
 };
 
-/** The live-only patchable fields (ADR 0004 precedent: content-shaped edits). A
+/** The live-only patchable fields. A
  * terminal seed (`resolved`/`rejected`) refuses every patch. */
 export type SeedPatch = {
   title?: string;

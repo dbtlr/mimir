@@ -28,7 +28,7 @@ import { parkSeed, unparkSeed } from './seeds/intent';
 import type { Store } from './store';
 
 /**
- * The operation registry (ADR 0025 Decision 3) — the code bindings that compose
+ * The operation registry — the code bindings that compose
  * with the pure operation facts in `@mimir/contract` ({@link OP_FACTS},
  * re-exported here as {@link OPS}) to form the registry every uniform-verb
  * surface derives from: the CLI's one generic dispatch arm + echo (`cli/run.ts`,
@@ -41,8 +41,7 @@ import type { Store } from './store';
  * UI) can read them; this module holds only the `run` bindings and the derived
  * views. The verb analogue of `core/field-spec.ts`.
  *
- * The twenty-nine non-uniform verbs stay bespoke and never route through here
- * (ADR 0025 Decision 3).
+ * The twenty-nine non-uniform verbs stay bespoke and never route through here.
  */
 
 /** The value a uniform verb's `run` yields — a work node (task) or a project row,
@@ -171,8 +170,8 @@ export function seedOpFor(verb: UniformVerb, id: string): SeedOpRun | undefined 
  * or looks up by verb for dispatch.
  */
 /**
- * Refuse a fact that declares extra data-plane fields on a PROJECT subject (ADR
- * 0026): such a verb's `run` returns a Project row, and the transports' project
+ * Refuse a fact that declares extra data-plane fields on a PROJECT subject: such a verb's
+ * `run` returns a Project row, and the transports' project
  * arms — the CLI's `echoArchiveOp`, the MCP project branch, the HTTP project
  * route — have nowhere to route a field patch, so the fields would be advertised
  * and silently dropped. Refused when the registry is built, not at the first lost

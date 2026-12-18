@@ -17,7 +17,7 @@ import { now } from './time';
  * The derived predicate vocabulary (design spec §4, glossary). Each is computed
  * live because it depends on dependencies or ancestors and flips silently when
  * *those* change — storing it would reintroduce the sync surface Mimir exists
- * to remove. Pure over one {@link DerivationSet} snapshot (ADR 0016 Phase 0).
+ * to remove. Pure over one {@link DerivationSet} snapshot.
  */
 
 /** `ready` — the headline: a todo, un-held task with every prerequisite settled. */
@@ -41,7 +41,7 @@ export function isNextCandidate(set: DerivationSet, task: Node, delivery?: strin
 }
 
 /**
- * `next --within` (ADR 0042, MMR-755): only waits inside the delivery hold a
+ * `next --within`: only waits inside the delivery hold a
  * member. Returns the ids of the prerequisites it ignores (project-key, then
  * numeric order), or `undefined` when the task is not a candidate: not a ranked,
  * un-held `todo` member task of `delivery`, or held by a member-task

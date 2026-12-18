@@ -2,7 +2,7 @@ import type { ListDateBounds } from '../api/browse-queries';
 import { dayOf } from './work-page';
 
 /*
- * The date bounds a link carries onto a list (ADR 0013, MMR-725 refinement),
+ * The date bounds a link carries onto a list,
  * each as its own removable chip: "Since 20 November", "Until 24 November".
  * The Artifacts, Tasks, and Seeds lists show them the same way.
  */

@@ -47,7 +47,7 @@ test('canonicalTransitionOrder is stable within one entity', () => {
     row({ node_id: 'MMR-1' }, 'first'),
     row({ node_id: 'MMR-1' }, 'second'),
   ]);
-  // The per-entity order is the stored fact (ADR 0015) — never re-sorted, not
+  // The per-entity order is the stored fact — never re-sorted, not
   // even by timestamp.
   expect(ordered.map((r) => r.at)).toEqual(['third', 'first', 'second']);
 });

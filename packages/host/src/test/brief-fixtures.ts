@@ -3,7 +3,7 @@ import type { BriefPiece } from '@mimir/contract';
 import type { InboxBrief } from '../api/brief-queries';
 
 /*
- * Briefs as the Engine returns them (ADR 0048), for the inbox's tests and the
+ * Briefs as the Engine returns them, for the inbox's tests and the
  * e2e harness pages, which cannot load vitest.
  */
 

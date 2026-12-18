@@ -13,13 +13,13 @@ import { nodeLink } from '../lib/record-url';
 import { Section } from './section';
 
 /*
- * The record header (ADR 0019, MMR-726 refinement) and the record tabs, in the
+ * The record header and the record tabs, in the
  * states the design review named: a project, a task in review with a long
  * trail, a blocked task with More alone, a record with no summary, and a title
  * that is one long word, then the chips a header carries in each grooming state
  * and stale. More is the ⋯ icon button (MMR-812), after the main
- * action or alone. A review shows its two shapes (ADR 0050, MMR-974
- * refinement): from 768 Stage, Mark done and Send back…, with no Stage in More;
+ * action or alone. A review shows its two shapes: from 768 Stage, Mark done and Send back…,
+ * with no Stage in More;
  * on a phone Approve and Send back…, with Stage in More.
  */
 

@@ -8,10 +8,10 @@ export type TransitionsOptions = {
 };
 
 /**
- * The cross-node transition feed slice (MMR-160, ADR 0016 Phase 3) — a seam
+ * The cross-node transition feed slice — a seam
  * after {@link import('../artifacts/store').ArtifactStore} and
  * {@link import('../body-sections/store').BodySectionStore}. The whole-portfolio
- * transition log (ADR 0002/0003): every node/project transition, merged into
+ * transition log: every node/project transition, merged into
  * one {@link TransitionsResult} page.
  *
  * The cursor is opaque — callers only ever round-trip the `nextCursor` they

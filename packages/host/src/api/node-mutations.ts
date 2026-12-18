@@ -57,7 +57,7 @@ export type TransitionInput = {
   reason?: string;
 };
 
-/** Why a verb was not sent: the browser is offline (ADR 0013 §5, no offline write queue). */
+/** Why a verb was not sent: the browser is offline (no offline write queue). */
 export const TRANSITION_OFFLINE = "You're offline, so nothing changed.";
 
 /** Refuse before sending, including when the browser went offline between polls. */
@@ -153,7 +153,7 @@ export type GroomInput = {
 };
 
 /**
- * Set a task's grooming state (ADR 0033) through its own route, not the plain
+ * Set a task's grooming state through its own route, not the plain
  * update. It stays pending until the refetches land, so the dialog closes on
  * fresh data and cannot write the same note twice. With `readsBack`, it
  * settles once the write is acknowledged and refreshes in the background.
@@ -258,7 +258,7 @@ export type WriteOptions = {
   readsBack?: boolean;
 };
 
-/** Why a dependency write refused offline did not send (ADR 0013 §5: no queued writes). */
+/** Why a dependency write refused offline did not send. */
 export const DEPEND_OFFLINE = "You're offline, so the dependencies weren't added.";
 
 /**
@@ -296,7 +296,7 @@ export type UpdateNodeInput = {
   title?: string;
   /** Long prose clears with `null`; blank text is refused (see `proseEdit`). */
   description?: string | null;
-  /** Owned direction prose (ADR 0026) — containers only; tasks never carry it. */
+  /** Owned direction prose — containers only; tasks never carry it. */
   next?: string | null;
   /** A one-line field, size, or priority clears with `null`. */
   summary?: string | null;
@@ -333,7 +333,7 @@ export function useMoveNode(id: string, options?: WriteOptions) {
 }
 
 /**
- * What owns a direction (ADR 0026 Decision 2): a project addresses by key, an
+ * What owns a direction: a project addresses by key, an
  * initiative or phase by node id. Tasks never carry one.
  */
 export type DirectionTarget = { kind: 'project'; key: string } | { kind: 'node'; id: string };

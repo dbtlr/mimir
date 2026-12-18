@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { conflict } from '../errors';
 
 /**
- * The serialization-failure retry loop behind `Store.transact` (ADR 0030).
+ * The serialization-failure retry loop behind `Store.transact`.
  *
  * A SERIALIZABLE transaction is allowed to abort rather than block: PostgreSQL
  * detects the dangerous read/write dependency at commit time and raises

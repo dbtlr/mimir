@@ -4,7 +4,7 @@ import type { MarkFamily, MarkShape } from '../lib/state-marks';
 import { Section } from './section';
 
 /*
- * The state marks (ADR 0019, MMR-940 refinement; DESIGN.md, State marks) as
+ * The state marks (DESIGN.md, State marks) as
  * the grammar table: families down, shapes across, each cell the states the
  * one map places there, and each shape's member bar segment under it.
  */

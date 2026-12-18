@@ -13,7 +13,7 @@ import type { ThisDeviceState } from './push-this-device';
 import { ago } from './time';
 
 /*
- * The words of the Notifications page (ADR 0045, MMR-711): the sentence under
+ * The words of the Notifications page: the sentence under
  * this browser's control for each state, what an action answered, and a
  * subscribed browser's meta line. Pure, so the wording is proved here and the
  * page only places it.
@@ -25,7 +25,7 @@ export type Caption = { text: string; steps: string[] };
 export const KEY_UNUSABLE_TEXT =
   "Notifications are paused on every device. This host can't open its push key, usually because MIMIR_SECRET_KEY changed. Restore the previous value and restart the host. If the previous value is lost, reset the push key; each device subscribes again the next time its console opens.";
 
-/** Each kind's name on a switch, in the event order (ADR 0045, MMR-712 and MMR-872). */
+/** Each kind's name on a switch, in the event order. */
 export const KIND_NAMES: Record<PushEventKind, string> = {
   briefs: 'New briefs each morning',
   decisions: 'Decisions to confirm',

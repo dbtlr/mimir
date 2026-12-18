@@ -352,8 +352,8 @@ test('a resume reads a store holding a legacy remote the stored form refuses (MM
   }
 });
 
-// An older binary left a rank on a task outside the rankable set (MMR-750, ADR
-// 0007), while a document normalizes that rank to null, so a resume compared the
+// An older binary left a rank on a task outside the rankable set, while a document
+// normalizes that rank to null, so a resume compared the
 // task as differing and refused it. Migration 0030 clears the rank, so the same
 // resume completes. The rank is planted in SQL because no verb can write it now.
 test.each([

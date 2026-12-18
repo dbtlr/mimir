@@ -35,9 +35,9 @@ import {
 } from './token-input';
 
 /*
- * The Combobox primitive (ADR 0046): an input that filters a popup list of
- * records and picks one. It is the engine of the Record picker pattern (ADR
- * 0019, MMR-736), which composes it for parents, projects, and dependencies.
+ * The Combobox primitive: an input that filters a popup list of
+ * records and picks one. It is the engine of the Record picker pattern, which composes it
+ * for parents, projects, and dependencies.
  * Rows share Listbox's row, check, group, and empty-state classes.
  */
 

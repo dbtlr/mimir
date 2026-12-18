@@ -6,7 +6,7 @@ import { blocked, decision, question, report, stopped } from './needs-you-fixtur
 import { engineWork, frontierRow, nowRow } from './views-fixtures';
 
 /*
- * Desktop Work shows each task once (ADR 0050, MMR-977 refinement): Needs you
+ * Desktop Work shows each task once: Needs you
  * claims its tasks first, Now the rest of what is in flight with the agent's
  * run, and Up next what is left that can start, each before its display cap.
  * The composition is pure, so its rules are swept here; the page tests prove

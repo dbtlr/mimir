@@ -27,7 +27,7 @@ import type { Preview } from './preview-panel';
 import { FeedStatusLine } from './status-line';
 
 /*
- * The desktop inspector (ADR 0050, MMR-972, MMR-973 and MMR-976 refinements): a feed table's
+ * The desktop inspector: a feed table's
  * selected row, read beside the list in a panel that is not modal. A single
  * press on a row selects it and shows it there; a press on another row
  * switches it in place. Nothing goes inert, focus stays where the press left
@@ -155,7 +155,7 @@ export function useFeedInspection(
   const [open, setOpen] = useState(options.initial?.open ?? false);
   const [landing, setLanding] = useState<Landing | null>(null);
   // Another selection or a view change while a write is pending cancels its advance, even
-  // once undone (ADR 0050, MMR-976 refinement).
+  // once undone.
   if (landing !== null && (landing.acted !== selected || landing.scope !== options.scope)) {
     setLanding(null);
   }
@@ -251,7 +251,7 @@ export function useFeedInspection(
   }, []);
 
   // A write that succeeded is judged once the rows on screen are as new as its read: its row
-  // stays selected while listed, or the selection moves on (ADR 0050, MMR-976 refinement).
+  // stays selected while listed, or the selection moves on.
   const [moved, setMoved] = useState<{ to: string | null; seq: number } | null>(null);
   if (landing !== null && landing.freshAt !== null && (options.listedAt ?? 0) >= landing.freshAt) {
     setLanding(null);
@@ -574,7 +574,7 @@ function useFitToScroller(shown: string, hasActions: boolean): RefObject<HTMLEle
 }
 
 /**
- * The inspector's footer (ADR 0050, MMR-974 refinement): the task's actions in
+ * The inspector's footer: the task's actions in
  * two equal columns on `well-850`, pinned under the scrolling content. While
  * the content continues below, its top edge takes the upward shadow and the
  * brighter line; at the end only the `line` hairline remains.
@@ -604,7 +604,7 @@ function InspectorActions({ continues, children }: { continues: boolean; childre
  * header would crowd the body (a large text size in a short window), a bar
  * pinned at the top keeps the plain ID, Open task and Close, and the status,
  * title and where it sits scroll with the body between the bar and the
- * actions (ADR 0050, MMR-1015 refinement). A panel too short even for that
+ * actions. A panel too short even for that
  * scrolls as a whole, so Close and every action stay reachable.
  */
 export function FeedInspectorPanel({

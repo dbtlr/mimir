@@ -2,7 +2,7 @@ name: Changelog guard
 
 # Fail any PR that changes build-affecting paths but carries no changelog
 # fragment under packages/cli/.changes/ — the backstop for the finishing-work
-# skill's changelog gate (MMR-109, reshaped by ADR 0022 and ADR 0039).
+# skill's changelog gate.
 # Fragments are Loom's (`breaking.<slug>.md`, `feature.<slug>.md`, `<slug>.md`),
 # and `loom changelog write` compiles them into packages/cli/CHANGELOG.md only
 # at the release cut.
@@ -54,8 +54,8 @@ jobs:
           fi
 
           # An Engine contract change, additive included, ships only in a minor
-          # release (ADR 0038), and it needs a breaking fragment, whose migration
-          # tells operators to update the host before its clients (ADR 0047).
+          # release, and it needs a breaking fragment, whose migration
+          # tells operators to update the host before its clients.
           # The schema snapshot and MIN_CLIENT mark the contract; the label does
           # not waive this.
           if grep -qE '^packages/contract/(engine-schemas\.json|src/version\.ts)$' <<< "$changed" \

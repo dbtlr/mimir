@@ -18,7 +18,7 @@ export type {
 export type { T3WakeField, T3WakeInput, T3WakeState, T3Woken } from '../../server/t3-states';
 
 /*
- * The operator's delivery and decision writes (ADR 0040, the wake). Each
+ * The operator's delivery and decision writes. Each
  * waking function is one Engine method plus the wake that tells the delivery's
  * T3 thread the operator acted: it validates its Engine input and the browser's
  * `attempt`, runs the write (which throws as it would alone when the Engine
@@ -149,7 +149,7 @@ export const confirm = createServerFn({ method: 'POST' })
   );
 
 /**
- * The decisions walkthrough's Send (ADR 0040, MMR-703 and MMR-756 refinements):
+ * The decisions walkthrough's Send:
  * write each answer in order as its own Engine write, then have the T3 adapter
  * wake the delivery's thread once when an overturn landed, or when an answer
  * was confirmed and the delivery read after the writes is stopped. A refused

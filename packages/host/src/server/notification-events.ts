@@ -4,7 +4,7 @@ import { deliveryPath, nodeLink } from '../lib/record-url';
 import type { NeedsYouEventKind } from './push-states';
 
 /*
- * The notifier's event building (ADR 0045): a member of the needs-you set
+ * The notifier's event building: a member of the needs-you set
  * becomes an event kind, a text, and a target. Pure apart from the one
  * delivery-title read a decisions title may ask for.
  */

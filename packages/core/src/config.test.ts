@@ -62,7 +62,7 @@ test('readConfig reads the [store] section', () => {
 });
 
 // Config the reader no longer knows is ignored, never a problem: the CLI no
-// longer serves (a leftover `[serve]`), ADR 0032 removed the markdown-vault backend
+// longer serves (a leftover `[serve]`), the markdown-vault backend is gone
 // (a leftover `[vault]`), and an unrecognized key inside `[store]` is a no-op.
 test('readConfig ignores leftover [serve] and [vault] tables and unknown [store] keys', () => {
   const file = join(dir, 'config.toml');
@@ -81,8 +81,7 @@ test('runtime reads an explicitly selected isolated configuration', () => {
   expect(readRuntimeConfig(file).store).toEqual({ backend: 'postgres' });
 });
 
-// The `[store] backend` fence is back per install (ADR 0030 Decision 1,
-// MMR-378): absent means `sqlite` (ADR 0032), a named backend is carried
+// The `[store] backend` fence is back per install: absent means `sqlite`, a named backend is carried
 // through, and an unrecognized word is flagged rather than silently opening
 // another store.
 test('readConfig defaults an absent [store] backend to sqlite at the consumer', () => {
@@ -115,7 +114,7 @@ test('readConfig flags an unrecognized or wrong-shaped [store] backend', () => {
 });
 
 // The removed backend is its own problem, distinct from a typo, so the refusal
-// can name the way off it (ADR 0032).
+// can name the way off it.
 test('readConfig flags the removed norn backend as removed-backend', () => {
   const file = join(dir, 'config.toml');
   writeFileSync(file, '[store]\nbackend = "norn"\n');
@@ -144,7 +143,7 @@ test('readConfig flags a wrong-shaped [store] url rather than dropping it', () =
   expect(readConfig(file).store).toEqual({ problem: 'invalid-url' });
 });
 
-// Remote mode (ADR 0038): `[host] url` names the host that owns this install's
+// Remote mode: `[host] url` names the host that owns this install's
 // store. A config without the section carries no `host` at all.
 test('readConfig carries a [host] url', () => {
   const file = join(dir, 'config.toml');

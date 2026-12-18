@@ -4,7 +4,7 @@ import type { ViewContext } from '@loomcli/core';
  * The presentation context the styled views read, and the small glyph and color
  * primitives they compose. A view returns text with raw SGR codes for color;
  * Loom's rendering policy strips them where color is off, and `plain` also
- * swaps each icon for its ASCII form (ADR 0009: color and icons are decoration).
+ * swaps each icon for its ASCII form (color and icons are decoration).
  */
 
 /** How the styled formats render for this invocation. */
@@ -13,7 +13,7 @@ export type Presentation = {
   plain: boolean;
   /** Is stdout a terminal? Terminal-only prose, such as onward hints, prints only then. */
   isTTY: boolean;
-  /** The IANA zone timestamps render in (ADR 0029). */
+  /** The IANA zone timestamps render in. */
   zone: string;
 };
 

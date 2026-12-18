@@ -15,8 +15,8 @@ import { ago, until } from '../lib/time';
 import { pairRoute } from '../router';
 
 /**
- * `/pair` — approve or deny a device's pairing request from the console (ADR
- * 0038, MMR-585). The device's terminal shows a code and `mimir pair` prints this page's URL with
+ * `/pair` — approve or deny a device's pairing request from the console. The device's
+ * terminal shows a code and `mimir pair` prints this page's URL with
  * the code in it; the operator checks the code matches, then decides. One
  * message covers a wrong, used, or expired code, so the page tells an
  * outsider nothing about which codes exist.

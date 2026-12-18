@@ -10,8 +10,8 @@ import type { PushNotice } from '../lib/use-push-control';
 import { ConfirmCard } from './ui/confirm-card';
 
 /*
- * Home's one-time card suggesting notifications (ADR 0045,
- * MMR-734). It shows only when Turn on would work right away from a tap, and
+ * Home's one-time card suggesting notifications. It shows only when Turn on would work
+ * right away from a tap, and
  * Turn on or Not now retires it in this browser for good. Settings ›
  * Notifications stays the place for every other state.
  */
@@ -72,7 +72,7 @@ function PushSuggestionCard({ offline }: { offline: boolean }) {
       <ConfirmCard
         ref={frame}
         title={TITLE}
-        // Needs you leads the page, so the suggestion takes no solid button (ADR 0019 §1).
+        // Needs you leads the page, so the suggestion takes no solid button.
         confirm={{
           disabled: offline,
           label: 'Turn on',

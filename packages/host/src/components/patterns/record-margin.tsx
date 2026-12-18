@@ -6,7 +6,7 @@ import { moreLabel, useKeepInView } from './citation-list';
 import { ShowMoreButton } from './feed/show-more';
 
 /*
- * The record margin (ADR 0019, MMR-979 refinement): a record read as prose
+ * The record margin: a record read as prose
  * beside a 240 margin, the Brief tab's layout (MMR-868) for a record page
  * from 1024. The prose takes at most 600 and the margin sits 48 right of it
  * behind a `line` rule, 16 inside it, holding the record's groups (an

@@ -6,7 +6,7 @@ import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
 /*
- * The Tasks list's Sort (ADR 0013 and ADR 0019, MMR-944 refinements): Up
+ * The Tasks list's Sort: Up
  * next is queue order, Ready to start opens on it, the phone Filter sheet's
  * four segments show whole at 320 and wrap at 200% text, and the desktop
  * Sort menu opens with the highlight on the checked sort.

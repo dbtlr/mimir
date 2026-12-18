@@ -1,7 +1,7 @@
 import { NoticeBanner } from './patterns/notice-banner';
 import { usePwaUpdate } from './pwa-update-provider';
 
-/** A Notice banner for a waiting update (ADR 0019, MMR-736), with its Refresh action. */
+/** A Notice banner for a waiting update, with its Refresh action. */
 export function PwaUpdateBanner() {
   const update = usePwaUpdate();
   if (update.phase === 'idle') {

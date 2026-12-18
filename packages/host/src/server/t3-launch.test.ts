@@ -1045,7 +1045,7 @@ test('no token or T3 reply body appears in any launch log line', async () => {
   }
 });
 
-describe("a piece's start (ADR 0040, MMR-870 refinement)", () => {
+describe("a piece's start", () => {
   const started: T3PieceLaunchResult = {
     environmentId: 'env-valhalla',
     label: 'Valhalla',

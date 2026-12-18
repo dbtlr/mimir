@@ -10,7 +10,7 @@ const unsafe = (handle: string | null | undefined): handle is null | undefined |
   handle == null || handle === '' || handle === '.' || handle === '..';
 
 /**
- * The Open in T3 link (ADR 0040): T3's app link,
+ * The Open in T3 link: T3's app link,
  * `t3code://threads/<host>/<session>`, each handle percent-encoded as one path
  * segment, which T3's desktop and mobile apps open on that thread. The
  * configured T3 origin only gates it: null without one (the feature is off),

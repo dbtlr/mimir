@@ -1,5 +1,5 @@
 /**
- * `mimir mcp` serves over stdin and stdout only (ADR 0010). Loom's `mcp()`
+ * `mimir mcp` serves over stdin and stdout only. Loom's `mcp()`
  * also offers `mcp --http`, which would serve every tool, writes included, to
  * any local process with no authentication unless the application supplies
  * one. This plugin refuses `--http` before any server starts, and

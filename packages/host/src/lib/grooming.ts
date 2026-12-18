@@ -22,7 +22,7 @@ export type Groomable = Pick<EngineNode, 'grooming' | 'lifecycle' | 'type'>;
 
 /**
  * The grooming state a view shows for a node, or undefined when it shows none.
- * Grooming is a pre-start judgment (ADR 0033): only a todo task reads it, and
+ * Grooming is a pre-start judgment: only a todo task reads it, and
  * containers store none.
  */
 export function visibleGrooming(node: Groomable): Grooming | undefined {

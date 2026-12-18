@@ -26,7 +26,7 @@ import { ActionButton } from './ui/action-button';
 import { StatusMark } from './ui/state-mark';
 
 /*
- * The Groom with agent card on a task's page (ADR 0041, MMR-633): what the
+ * The Groom with agent card on a task's page: what the
  * agent will do, the page's one solid button, and the day's token budget. The
  * card shows only on a task that shows grooming (a todo task). It is absent
  * while agent runs are unconfigured; when they are set up wrongly, the token

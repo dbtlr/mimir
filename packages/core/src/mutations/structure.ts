@@ -47,8 +47,7 @@ function subtreeIds(set: DerivationSet, rootId: string): string[] {
 }
 
 /**
- * A dependency edge must never cross the parent/child line (ADR 0001
- * Refinement — inherited dependencies): the move would create such an edge if
+ * A dependency edge must never cross the parent/child line: the move would create such an edge if
  * any node in the moved subtree depends on (or is depended on by) one of its
  * *new* ancestors. Left unguarded, the inherited gate would make a descendant
  * await its own ancestor — a deadlock that also recurses status evaluation

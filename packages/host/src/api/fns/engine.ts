@@ -9,10 +9,10 @@ import type { T3Adapter } from '../../server/t3';
 import type { WireDoctorFacet } from '../doctor-facet';
 
 /**
- * The host's shared Engine, for server-function handlers only (ADR 0034
- * decision 7). It is typed as the `Engine` interface, not `LocalEngine`, so a
+ * The host's shared Engine, for server-function handlers only. It is typed as the `Engine`
+ * interface, not `LocalEngine`, so a
  * handler can reach Engine methods and nothing beneath them: no store and no
- * core function. It is the operator's view (ADR 0045): a write made through it
+ * core function. It is the operator's view: a write made through it
  * is marked as the operator's. Tests never reach it; they mock the server-function module by
  * function (see test/setup.ts).
  */
@@ -23,7 +23,7 @@ export async function engine(): Promise<Engine> {
 /**
  * The host's record-health facet (MMR-185), optionally scoped to one project:
  * the `mimir doctor` findings. Doctor is a host concern,
- * not an Engine method (ADR 0034), so this is the one other thing a handler
+ * not an Engine method, so this is the one other thing a handler
  * may ask the runtime for, and it answers the facet alone.
  */
 export async function recordHealth(project: string | undefined): Promise<WireDoctorFacet> {
@@ -45,7 +45,7 @@ export async function hostLog(): Promise<(line: string) => void> {
 }
 
 /**
- * The T3 Code adapter (ADR 0040): Connect, status, and the launch catalog.
+ * The T3 Code adapter: Connect, status, and the launch catalog.
  * Like {@link deviceTokens}, a host concern beside the Engine; its credential
  * stays in the host-secret store and never crosses to the browser.
  */
@@ -54,7 +54,7 @@ export async function t3Integration(): Promise<T3Adapter> {
 }
 
 /**
- * The Web Push channel's console operations (ADR 0045, MMR-709): status,
+ * The Web Push channel's console operations: status,
  * subscribe, the device list, a test push, unsubscribe, and the key reset.
  * Like {@link t3Integration}, a host concern beside the Engine; its VAPID key
  * stays in the host-secret store and never crosses to the browser.
@@ -64,7 +64,7 @@ export async function pushNotifications(): Promise<PushChannel> {
 }
 
 /**
- * The agent runtime's console surface (ADR 0041, MMR-633): the task card's
+ * The agent runtime's console surface: the task card's
  * read, the running run for Now, and Groom with agent. Like
  * {@link t3Integration}, a host concern beside the Engine; the token and the
  * runs table stay on the host.

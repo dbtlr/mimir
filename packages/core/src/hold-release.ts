@@ -2,7 +2,7 @@ import type { Lifecycle } from '@mimir/contract';
 import { isTerminalLifecycle } from '@mimir/contract';
 
 /**
- * The hold fields of an unheld task (ADR 0001): no hold, no reason, no owner.
+ * The hold fields of an unheld task: no hold, no reason, no owner.
  * Every path that releases a hold writes exactly these: `unblock` and `unpark`,
  * the terminal verbs `done` and `abandon` (a terminal task has no hold,
  * MMR-616), `reopen`'s repair, and the transfer import.

@@ -148,7 +148,7 @@ const positionOf = (text: string) =>
 /** The focus card, named by the title of the one member the queue shows. */
 const cardFor = (row: NeedsYouTask) => screen.findByRole('region', { name: row.task.title });
 
-describe('the focus queue at /?mode=focus (ADR 0013, MMR-476 refinement)', () => {
+describe('the focus queue at /?mode=focus', () => {
   it('shows the first decision with its path, description, and question, and names the next', async () => {
     serve(needsYou(question, block), {
       details: {
@@ -369,7 +369,7 @@ async function openFromPage(report: ReviewReport) {
   return view;
 }
 
-describe('the focus queue’s return to the Needs you page (ADR 0013, MMR-723 refinement)', () => {
+describe('the focus queue’s return to the Needs you page', () => {
   it('goes back one entry from Back to the list, to Work through all', async () => {
     const { router: testRouter } = await openFromPage(needsYou(question, block));
     await userEvent.click(screen.getByRole('link', { name: '← Back to the list' }));

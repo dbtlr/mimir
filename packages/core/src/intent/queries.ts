@@ -72,8 +72,8 @@ import {
  * differ only in *how they identify rows* (predicate vs. identity); everything
  * downstream is one projection contract (output-contract reference).
  *
- * Set selections (`next`, `list`) read through the coarse `Store` seam (ADR
- * 0016 Phase 0): one working-set projection, selection and ordering in
+ * Set selections (`next`, `list`) read through the coarse `Store` seam: one working-set
+ * projection, selection and ordering in
  * memory. Identity selections (`get`, `status_of`) resolve their target via
  * point reads, then derive over one working-set snapshot of their own —
  * derivation needs arbitrary graph reach (rollups, cross-project prereqs), so
@@ -281,7 +281,7 @@ const emptyResult = (warnings: ValueWarning[]): SetResult<NodeView> => ({
 
 export type NextOptions = {
   delivery?: string;
-  /** With `delivery`: count only waits inside it and name the ignored ones (ADR 0042, MMR-755). */
+  /** With `delivery`: count only waits inside it and name the ignored ones. */
   within?: boolean;
   /** Case-insensitive substring over the title or the rendered id (MMR-78, MMR-454; LIKE, FTS5 deferred). */
   q?: string;
@@ -290,7 +290,7 @@ export type NextOptions = {
   size?: Size;
   verdicts?: VerdictSelector[];
   filters?: FieldFilter[];
-  /** The caller's IANA timezone — how every bare date in `filters` resolves (ADR 0029). */
+  /** The caller's IANA timezone — how every bare date in `filters` resolves. */
   timeZone?: string;
   limit?: number;
   facets?: readonly FacetName[];
@@ -299,8 +299,8 @@ export type NextOptions = {
 /**
  * `next` — the headline "what's next": **ready** tasks (todo, un-held, every
  * dependency settled) in **rank** order. Scoped to a project if given; ordered
- * (project, rank) otherwise. `priority`/`size`/operators filter, never sort
- * (ADR 0007). With `delivery` and `within` (ADR 0042, MMR-755) it selects the
+ * (project, rank) otherwise. `priority`/`size`/operators filter, never sort. With
+ * `delivery` and `within` it selects the
  * delivery's members that are ready counting only the delivery's own waits; such
  * a row may read `awaiting`, so filters test each row's displayed status word.
  */
@@ -401,7 +401,7 @@ export type ListOptions = {
   tag?: string;
   /** Case-insensitive substring over the title or the rendered id (MMR-78, MMR-454; LIKE, FTS5 deferred). */
   q?: string;
-  /** The caller's IANA timezone — how every bare date in `filters` resolves (ADR 0029). */
+  /** The caller's IANA timezone — how every bare date in `filters` resolves. */
   timeZone?: string;
   limit?: number;
   /** Matched rows to skip before the `limit` window — pages the ordered list (MMR-460). */
@@ -472,7 +472,7 @@ export async function listNodes(
       if (matchesQ !== undefined && !matchesQ(n)) {
         return false;
       }
-      // Hide archived projects' subtrees (ADR 0015). Archived projects are
+      // Hide archived projects' subtrees. Archived projects are
       // listed only by `projects`, never by listNodes.
       return !set.archivedProjects.has(n.project_id);
     })
@@ -537,14 +537,14 @@ export async function listNodes(
 }
 
 /**
- * Attach the list `lede` facet (MMR-454, ADR 0021 Refinement) to `items`, in
+ * Attach the list `lede` facet to `items`, in
  * place: the stored `summary` when non-empty, else the lede derived from the
  * node's description, else `null`. The descriptions of the rows without a
  * summary ride ONE batched section read.
  *
  * The lede is decorative, so a rejected batch read never fails the list: the
  * rows needing a derivation degrade to `lede: null` and the fault is noted on
- * stderr (ADR 0017's diagnosability rule — degraded, never silent), matching
+ * stderr (degraded, never silent), matching
  * the seeds queue.
  */
 async function attachNodeLedes(store: Store, items: NodeView[]): Promise<void> {
@@ -698,7 +698,7 @@ export async function getArtifact(
   if (identity?.kind !== 'artifact') {
     throw notFound(`${id} is not an artifact id`, 'artifact ids look like KEY-aN');
   }
-  // The artifact's owning project must exist and be active (ADR 0015 hiding).
+  // The artifact's owning project must exist and be active.
   const { projects } = await store.loadWorkingSet();
   const project = projects.find((p) => p.key === identity.key);
   if (project === undefined || project.archived_at !== null) {
@@ -748,8 +748,7 @@ export async function statusOfNode(store: Store, id: string): Promise<StatusView
   return { distribution, id: node.id, status, type: node.type };
 }
 
-/** The section cap — the head of each queue and listing, per ADR 0024's orientation
- * surface (the tails live one `mimir list`/`mimir next`/`mimir artifacts` away).
+/** Show only the head of each queue and listing.
  * In flight is uncapped. */
 const OVERVIEW_CAP = 5;
 
@@ -789,7 +788,7 @@ export type OverviewOptions = {
 };
 
 /**
- * The recent-sessions section (MMR-322, ADR 0026 Decision 4).
+ * The recent-sessions section.
  *
  * **Read path.** The mechanical layer comes from `## History` over the working
  * set overview already holds — NOT from the {@link
@@ -937,8 +936,8 @@ async function attentionRows(
 }
 
 /**
- * `overview` — one project's session-boot orientation surface (MMR-278, expanded
- * MMR-322 per ADR 0026): a flat, id-free, scope-honoring read composing the whole
+ * `overview` — one project's session-boot orientation surface: a flat, id-free,
+ * scope-honoring read composing the whole
  * board state into attention-ordered sections. Still ONE `loadWorkingSet` +
  * `deriveSet` over the existing pure predicates — never a `next`/`list`/`status`
  * entry point (each reloads the store), never a doctor pass.
@@ -960,8 +959,7 @@ export async function overviewOf(
 ): Promise<OverviewReport> {
   const set = deriveSet(await store.loadWorkingSet());
   const scopeId = resolveScope(set, key);
-  // An archived project 404s here exactly like `status`/`get`/`tree` (ADR 0015
-  // hiding) — overview must never surface a shelf the siblings hide.
+  // An archived project must stay hidden in every view.
   if (set.archivedProjects.has(scopeId)) {
     throw projectNotFound(key);
   }
@@ -1060,7 +1058,7 @@ export async function overviewOf(
  * `## Seed Description` lede, off ONE batched section read for the capped set
  * (the `mimir seeds` queue's own MMR-263 path). The lede is decorative, so a
  * rejected batch read degrades the rows to `lede: null` rather than failing the
- * whole orientation surface (ADR 0017).
+ * whole orientation surface.
  */
 async function untriagedRowsOf(
   store: Store,
@@ -1096,7 +1094,7 @@ export type ArtifactQueryOptions = {
   /** A project KEY, or undefined for the cross-project feed. */
   scope?: string;
   tag?: string;
-  /** `created_at` date filters in the shared grammar (ADR 0029), AND-composed. */
+  /** `created_at` date filters in the shared grammar, AND-composed. */
   dates?: readonly DateFilter[];
   /** The caller's IANA timezone — how every bare date in `dates` resolves. */
   timeZone?: string;
@@ -1107,7 +1105,7 @@ export type ArtifactQueryOptions = {
 
 /**
  * The artifact feed's `created_at` date field — the one date field the resource
- * exposes, and the field every transport's date tokens must name (ADR 0029).
+ * exposes, and the field every transport's date tokens must name.
  */
 export const ARTIFACT_DATE_FIELD = 'created_at';
 
@@ -1118,7 +1116,7 @@ export const ARTIFACT_DATE_FIELD = 'created_at';
  * metadata only (a body is `get KEY-aN --col content`). Unlike `overview` it
  * spans projects — an omitted `scope` IS the portfolio query.
  *
- * Archived projects' artifacts read as absent (ADR 0015). Archived state lives
+ * Archived projects' artifacts read as absent. Archived state lives
  * with the node store, which the artifact seam must not reach into, so the
  * exclude set is resolved here off the same working-set read every other
  * intent-layer query takes.

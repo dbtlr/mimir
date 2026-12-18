@@ -5,7 +5,7 @@ import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
 /*
- * Desktop Artifacts (ADR 0019, MMR-979 refinement): from 1024 the list's
+ * Desktop Artifacts: from 1024 the list's
  * rows take the page's width with an On column and the tags, and an opened
  * artifact reads at most 600 wide beside a 240 margin, with nothing on the
  * page running past its column.

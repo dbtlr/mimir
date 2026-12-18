@@ -7,7 +7,7 @@ import { ActionButton } from './ui/action-button';
  * New task: opens the authoring sheet (MMR-227) pre-filled to the project, or
  * to `home` when the page is a container or is narrowed to one (MMR-975). In a record header it is the
  * container's main action, the one solid button (MMR-726), or the page outline
- * while another surface holds the primary action (`outline`, ADR 0050, MMR-974);
+ * while another surface holds the primary action (`outline`);
  * in an empty frontier it is a quiet outline.
  */
 export function NewTaskButton({

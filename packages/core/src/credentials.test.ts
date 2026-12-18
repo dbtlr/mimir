@@ -9,7 +9,7 @@ import type { Credentials } from './credentials';
 import { MimirError } from './errors';
 
 /**
- * A remote CLI's device credentials (ADR 0038): `credentials.toml` beside
+ * A remote CLI's device credentials: `credentials.toml` beside
  * `config.toml`, written atomically at 0600 and read only when private and
  * recorded for the host the config names.
  */

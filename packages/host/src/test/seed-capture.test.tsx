@@ -83,7 +83,7 @@ describe('seed form (12c, MMR-247; the Form sheet, MMR-743)', () => {
     });
   });
 
-  // ADR 0019 §1 (MMR-626): seed kind is a category, so the picked kind never wears a status hue.
+  // Seed kind is a category, so the picked kind never wears a status hue.
   // The Form sheet (MMR-743) draws Kind as a Segmented Control, whose pick is the accent
   // selection wash every Choice shares, where the pills drew it in ink.
   it('a picked kind takes the selection wash, never a status hue', async () => {

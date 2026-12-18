@@ -45,7 +45,7 @@ import { abandonedOf, buildAwaitingOn, buildNodeView, finishedAtOf } from './vie
 export type WorkOptions = {
   /** Reference time (ISO-ms-Z) for the shipped window and staleness; defaults to now. */
   asOf?: string;
-  /** The caller's IANA zone, which decides where the shipped days begin and end (ADR 0029). Required: there is no fallback zone. */
+  /** The caller's IANA zone, which decides where the shipped days begin and end. Required: there is no fallback zone. */
   timeZone: string;
 };
 
@@ -69,7 +69,7 @@ function resolveWorkScope(set: DerivationSet, id: string): ScopedTasks {
   }
   if (identity?.kind === 'project') {
     const project = set.projectByKey.get(identity.key);
-    // An archived project reads as absent, like every other view (ADR 0015).
+    // An archived project reads as absent, like every other view.
     if (project === undefined || project.archived_at !== null) {
       throw projectNotFound(identity.key);
     }
@@ -138,8 +138,8 @@ export const byNeedsYouOrder = (
 /**
  * Why a task waits on the operator, or `undefined` when it does not: blocked
  * with an owner of `you`, or a `todo` with no hold whose grooming state is
- * needs-answers. A task under review is work in flight, not waiting on you (ADR
- * 0019, MMR-615 refinement). The one membership rule for the task rows of the
+ * needs-answers. A task under review is work in flight, not waiting on you. The one
+ * membership rule for the task rows of the
  * needs-you set that the work page and the review page share. `word` is the task's
  * {@link nodeStatusWord}.
  */

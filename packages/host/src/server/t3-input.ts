@@ -12,7 +12,7 @@ export const parseT3CatalogInput = (input: unknown): T3CatalogInput =>
   parseEngineInput(catalogSchema, input);
 
 /*
- * The launch input's structure (ADR 0040, Launch). A malformed structure is a
+ * The launch input's structure. A malformed structure is a
  * thrown validation error. What the adapter checks against the chosen system
  * (step 2) is left well-formed here so it reads `invalid`, naming the field:
  * a `branch` beside a `root` workspace, and the branch's grammar.
@@ -52,7 +52,7 @@ export const parseT3LaunchInput = (input: unknown): T3LaunchRequest =>
 export type T3LaunchChoiceRequest = Omit<T3LaunchRequest, 'attempt' | 'task'>;
 
 /*
- * A piece's start (ADR 0040, MMR-870 refinement): the launch's choice and
+ * A piece's start: the launch's choice and
  * attempt, the brief and the piece's position, and the text. The text is
  * structurally any string; a blank one or one past the limit reads `invalid`,
  * naming `message`, from the adapter.

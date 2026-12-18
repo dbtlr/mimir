@@ -20,7 +20,7 @@ import { expectMimirError } from './testing/errors';
 import { nodeIdOf, projectIdOf, createTestStore } from './testing/store';
 
 /**
- * Read-side hiding (ADR 0015 Phase 1): an archived project + its whole subtree
+ * Read-side hiding: an archived project + its whole subtree
  * + artifacts read as absent by default across every read path; the
  * `projects --status archived` listing is the sole opt-in. `unarchive`
  * restores visibility.

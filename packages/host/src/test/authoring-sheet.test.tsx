@@ -67,7 +67,7 @@ describe('authoringSheet', () => {
     expect(screen.getByLabelText('Create another')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create & open' })).toBeInTheDocument();
-    // Invariant 1 / ADR 0019 §5: nodes are born `new`; no status field, ever.
+    // Nodes are born `new`; no status field, ever.
     expect(screen.queryByText(/status/i)).not.toBeInTheDocument();
   });
 

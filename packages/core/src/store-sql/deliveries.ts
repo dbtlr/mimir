@@ -62,7 +62,7 @@ async function historiesOf(
 /**
  * The members of each named delivery, in task sequence order. The caller names
  * only non-terminal deliveries, since a terminal one has no members; of the
- * tasks naming one, the live ones are its members (ADR 0042).
+ * tasks naming one, the live ones are its members.
  */
 async function membersOf(
   ex: Executor,

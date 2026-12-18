@@ -4,8 +4,7 @@ import type { ComponentProps } from 'react';
 import { mergeClassName } from './class-name';
 
 /*
- * The Switch primitive (ADR 0046): UI SDK's switch in the look ADR 0019's
- * MMR-712 refinement sets for the Choice pattern's Switch, a setting that
+ * The Choice pattern uses a Switch for a setting that
  * applies as soon as it changes. It is 40 by 24 pixels, accent when on and
  * faint ink when off, with a white thumb. A `<label>` row wraps it and its
  * text, so a tap on the text flips it.

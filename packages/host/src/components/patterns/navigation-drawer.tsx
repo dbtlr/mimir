@@ -19,7 +19,7 @@ export type NavigationDrawerProps = {
 };
 
 /**
- * The Navigation drawer (ADR 0019, MMR-799 refinement): the sidebar below
+ * The Navigation drawer: the sidebar below
  * `lg`, behind the top bar's menu button. A modal Drawer from the left over
  * the scrim, 300 wide up to 88% of the viewport, on the sidebar's own
  * surface. Escape, the scrim, or a drag toward the left edge closes it and

@@ -5,7 +5,7 @@ import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
 /*
- * The phone beside the desktop workspace (ADR 0050; MMR-968): the drawer, the
+ * The phone beside the desktop workspace: the drawer, the
  * modal preview, the record's actions and the sheets still carry a whole
  * errand by touch, and the desktop's sidebar, table and inspector begin at
  * their breakpoints and not a pixel below.

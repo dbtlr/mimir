@@ -4,7 +4,7 @@ import { invariant, validation } from './errors';
 import type { StoreWriter } from './store';
 
 /**
- * Rank mechanics (ADR 0007). `rank` is a single relative order, core-owned
+ * Rank mechanics. `rank` is a single relative order, core-owned
  * (never exposed), dense over the **rankable set** — a task with
  * `lifecycle ∈ {todo, queued, in_progress}` and `hold = none`, scoped per project.
  * Encoded as INTEGER-with-gaps: append is `MAX(rank) + STEP`; an insert between

@@ -6,11 +6,11 @@ import { assertPostgresAccess } from '../postgres-access';
 import type { DB } from '../store-sql/schema';
 
 /**
- * The real-Postgres connection (ADR 0030) — a `pg` pool behind Kysely's
+ * The real-Postgres connection — a `pg` pool behind Kysely's
  * PostgreSQL dialect.
  *
  * The CLI supplies `[store] url` from installation configuration. The host
- * supplies its validated environment configuration (ADR 0035). Both pass the
+ * supplies its validated environment configuration. Both pass the
  * same authority check before a pool can exist.
  */
 

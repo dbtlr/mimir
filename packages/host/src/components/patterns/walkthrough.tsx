@@ -130,7 +130,7 @@ export type WalkthroughProps = {
 };
 
 /**
- * Walkthrough (ADR 0019, MMR-736, MMR-703, and MMR-875 refinements): use it
+ * Walkthrough: use it
  * for a guided series of answers, one screen at a time. A Dialog that covers
  * the whole console at every width; the console beneath is inert. A screen's
  * body scrolls under the fixed top and shows the scroll cue. Each screen's
@@ -321,7 +321,7 @@ function stepState(index: number, current: number): 'done' | 'current' | 'ahead'
  * current one full, the ones ahead in `line-bright`. The Walkthrough's is in
  * the attention tone, violet, as part of a phone's fixed top, 12 under the
  * header's title row and 12 above the hairline, so scrolling text never meets
- * it. The paged reader's (a project's brief on a phone, ADR 0019 MMR-868) is
+ * it. The paged reader's (a project's brief on a phone) is
  * in the neutral tone, `ink-bright`. Each caller places it with `className`.
  */
 export function StepBar({

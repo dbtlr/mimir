@@ -5,7 +5,7 @@ import type { T3WakeState } from './t3-states';
 import { wakeAttemptSchema } from './t3-wake';
 
 /*
- * The shapes of `answerDecisions` (ADR 0040, MMR-703 refinement): the
+ * The shapes of `answerDecisions`: the
  * decisions walkthrough's Send. The console's server-function module and the
  * browser both load this file, so it holds types and pure helpers only.
  */

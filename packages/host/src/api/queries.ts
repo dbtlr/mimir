@@ -7,7 +7,7 @@
  */
 
 /**
- * Polling is the liveness model (ADR 0013 — websockets deferred): ~10s while
+ * Polling is the liveness model: ~10s while
  * the document is visible; TanStack Query pauses interval refetches while
  * hidden and refetches on reconnect/focus by default.
  */
@@ -21,12 +21,9 @@ export function browserTimeZone(): string {
 }
 
 /**
- * Key roots of the queries kept out of the persisted offline snapshot: passing
- * questions, not board state (`devices` holds pairing codes and paired devices;
- * `t3` holds another service's answers, which ADR 0040 keeps out of the snapshot;
- * `agent` holds the agent runtime's live state, ADR 0041; `push` holds the Web Push channel's key and device list, ADR 0045).
- * A restored entry would also take the client's
- * week-long `gcTime`, so it would outlive every reload.
+ * Keep pairing codes, third-party responses, live agent state and push
+ * configuration out of the offline cache. A restored entry could survive
+ * repeated reloads for a week.
  */
 export const UNPERSISTED_QUERY_KEY_ROOTS: ReadonlySet<string> = new Set([
   'agent',

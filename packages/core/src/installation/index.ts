@@ -90,7 +90,7 @@ function vouches(
 
 /**
  * Verify the receipt before any installation-bound state is read. A script
- * installation Loom's record vouches for (ADR 0031, refinement MMR-554) stands
+ * installation Loom's record vouches for stands
  * in for Mimir's installer: with no receipt it is adopted as live, binding the
  * directories the vouch grants now (none, so no receipt, when it refuses), and
  * a receipt whose digest it supersedes is re-recorded with its bindings kept.

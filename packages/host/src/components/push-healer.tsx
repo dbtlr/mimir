@@ -6,8 +6,8 @@ import { healThisBrowser } from '../lib/push-actions';
 import { usePushBrowser } from '../lib/use-push-browser';
 
 /**
- * Heals this browser's push subscription once per console load (ADR 0045,
- * MMR-711). Whether there is anything to look at is read once, at mount: the
+ * Heals this browser's push subscription once per console load. Whether there is anything
+ * to look at is read once, at mount: the
  * browser turned notifications on and still may. If not, it is done and asks
  * the host nothing. If so, it evaluates the first time the status and the
  * device list have both loaded, healing or not, and never acts again in this

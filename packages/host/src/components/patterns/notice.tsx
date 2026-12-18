@@ -4,7 +4,7 @@ import { cn } from '../../lib/cn';
 import { toast as sdkToast, ToastStack } from '../ui/toast';
 
 /*
- * Notice, the toast half (ADR 0019, MMR-736): use it for an outcome whose ask
+ * Notice, the toast half: use it for an outcome whose ask
  * has already closed ("Archived Mimir", "Couldn't save"), optionally with Undo
  * or Retry. A standing state is the banner (`NoticeBanner`), not a toast.
  *

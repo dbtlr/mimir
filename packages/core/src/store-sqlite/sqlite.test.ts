@@ -31,7 +31,7 @@ import { statements as hostSecretsStatements } from './migrations/0012-host-secr
 import { statements as runsStatements } from './migrations/0013-runs';
 
 /**
- * The SQLite store's file-backed behavior (ADR 0032 Decision 3): what opening
+ * The SQLite store's file-backed behavior: what opening
  * a database does, and how two processes writing one file behave. The seam
  * itself is proven by the conformance suites, which run this backend in
  * memory.
@@ -147,7 +147,7 @@ test('a store with a newer schema than this binary is refused, not downgraded', 
 });
 
 test('a file holding some other database is refused and left untouched', async () => {
-  // The SQLite store Mimir retired at ADR 0016 kept its own tables in the data
+  // The previous SQLite store kept its own tables in the data
   // directory; creating this store's schema around them would fail halfway, or
   // worse, succeed beside a stranger's data.
   const foreign = new Database(path);

@@ -94,8 +94,7 @@ function isRendered(element: HTMLElement): boolean {
 }
 
 /**
- * Where focus goes when the jump palette closes (ADR 0013, MMR-729
- * refinement): the first candidate that can still take it, in order. A
+ * Where focus goes when the jump palette closes: the first candidate that can still take it, in order. A
  * candidate has gone when it left the page, sits in an inert subtree (a
  * yielded sidebar), is hidden by the layout (a control under `lg:hidden`
  * once a resize crosses `lg`), or is the page itself. Null when none can,

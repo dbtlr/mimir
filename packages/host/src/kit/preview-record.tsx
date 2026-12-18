@@ -16,7 +16,7 @@ import { nodeLink } from '../lib/record-url';
 import { STATE_MARKS } from '../lib/state-marks';
 
 /*
- * A task's preview with its record (ADR 0019, MMR-873 refinement) over
+ * A task's preview with its record over
  * sample data, one card per case: the newest note leading, the description
  * leading, a needs-you card's reason leading with its notes as updates and
  * its Answer… disabled, a summary alone, a done and an abandoned task, a
@@ -44,9 +44,7 @@ const why = (text: string) => <span className="text-ink-dim">— {text}</span>;
 const LM_708_UPDATES: PreviewUpdate[] = [
   { detail: handles('Main claude-code/7f3a'), key: 'started', label: 'Started', time: '9m' },
   {
-    detail: said(
-      'Ruling: the owner chose a new record, ADR-0220, that answers the ceiling question for every plugin.',
-    ),
+    detail: said('The plugin contract now answers the question about limits for every plugin.'),
     key: 'note-ruling',
     label: 'Note',
     time: '22m',
@@ -116,7 +114,7 @@ const RECORD_PREVIEWS: Record<string, Preview & { kitRecord: PreviewRecord }> = 
       note: {
         age: '9m ago',
         body: note(
-          'Task agreement, confirmed by the owner: LM-702 and LM-708 ship in one PR; the agent merges when green. Validation:\n\n- `pnpm verify`, `check:api`, `check:conformance`, `check:packed`\n- `cargo fmt`, `clippy -D warnings`, and `cargo test` for loomcli-plugins\n- a two-seat review (Opus on the diff, Sol on the tests) before the PR is called ready, with ADR-0220 reviewed as a contract change in the same pass',
+          'Task agreement, confirmed by the owner: LM-702 and LM-708 ship in one PR; the agent merges when green. Validation:\n\n- `pnpm verify`, `check:api`, `check:conformance`, `check:packed`\n- `cargo fmt`, `clippy -D warnings`, and `cargo test` for loomcli-plugins\n- a two-seat review (Opus on the diff, Sol on the tests) before the PR is called ready, with the plugin limit reviewed as a contract change in the same pass',
         ),
       },
       state: 'read',

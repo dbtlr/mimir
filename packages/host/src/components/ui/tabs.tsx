@@ -10,9 +10,9 @@ import { cn } from '../../lib/cn';
 import { mergeClassName } from './class-name';
 
 /*
- * The Tabs primitive (ADR 0046): UI SDK's tabs behavior (roving focus, arrow
- * keys, panel wiring) in the Meridian look. A record page's tabs (Work,
- * Details, Timeline, Artifacts; ADR 0019, MMR-726) compose it. The selected
+ * The Tabs primitive: UI SDK's tabs behavior (roving focus, arrow
+ * keys, panel wiring) in the Meridian look. A record page's tabs (Work, Details, Timeline,
+ * Artifacts) compose it. The selected
  * tab reads on its own: bright ink plus an accent underline, never a faint
  * tint. Below `md` a tab is a 44 × 44 tap target with its label at the left
  * of its box, so the first label sits on the page's gutter; a row too wide
@@ -27,8 +27,8 @@ const ROW_CLASS =
   'flex gap-5 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-line)] [scrollbar-width:none]';
 
 /*
- * `joined`: the row is the top edge of the control under it (a Form sheet's
- * Description, Write and Preview; ADR 0019, MMR-731). It takes the control's
+ * `joined`: the row is the top edge of the control under it (a Form sheet's Description,
+ * Write and Preview). It takes the control's
  * ink-faint edge on three sides and the panel's well-850, 4 inside its sides,
  * and draws no hairline: the control's own top edge is the line under it.
  */
@@ -79,7 +79,7 @@ export function TabsCount({ className, ...props }: ComponentProps<'span'>) {
 }
 
 /**
- * A tab's unread mark (a project's Brief, ADR 0019 MMR-868): a 7 accent dot,
+ * A tab's unread mark (a project's Brief): a 7 accent dot,
  * which the tab's 6 gap sets after the label, named "unread" for assistive
  * technology.
  */

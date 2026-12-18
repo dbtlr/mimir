@@ -6,7 +6,7 @@ import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
 /*
- * Back to a list restores the entry it left (ADR 0050, MMR-973; MMR-1017):
+ * Back to a list restores the entry it left:
  * leaving the Tasks list by a finished row, or the Artifacts list by an
  * artifact, keeps the loaded windows, the open and expanded day folds, the
  * scroll, focus and any open inspection, and Back puts them back. The entry

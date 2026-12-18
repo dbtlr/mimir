@@ -958,7 +958,7 @@ async function menuRows() {
   );
 }
 
-describe('desktop task actions (ADR 0050, MMR-974 refinement)', () => {
+describe('desktop task actions', () => {
   const review = engineTask({
     externalRef: 'https://example.test/pr/41',
     id: 'MMR-70',

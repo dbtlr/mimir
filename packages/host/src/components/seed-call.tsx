@@ -21,7 +21,7 @@ import { ActionButton } from './ui/action-button';
 import { StateMark } from './ui/state-mark';
 
 /*
- * The one card that leads a seed's Work (ADR 0019, MMR-814 refinement), on
+ * The one card that leads a seed's Work, on
  * the state banner's surface. While the seed waits on a decision it is the
  * Your call card: the lane's dot, "Your call", the seed's age, one sentence
  * on what each verb does, then the lane's verbs, the first of them the page's

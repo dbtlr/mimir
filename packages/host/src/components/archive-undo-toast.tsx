@@ -2,8 +2,7 @@ import { toast } from './patterns/notice';
 
 /**
  * The undo Notice (MMR-125) that Archive project, in a project's More, raises
- * once the archive lands: `Archived <title>` with an inline Undo (ADR 0019,
- * the MMR-736 refinement's rule 4). Deliberately the ONLY safety on archive:
+ * once the archive lands: `Archived <title>` with an inline Undo. Deliberately the ONLY safety on archive:
  * there is no confirm dialog on either side; Undo unarchives.
  *
  * `duration` overrides the toast's five-second default. Archive project in a

@@ -19,7 +19,7 @@ import type { NodePatch, Store, StoreWriter } from './store';
  * Create verbs. Each opens one write scope: validate the behavioral invariants
  * (the DB can't check parent type-correctness), allocate the per-project `seq`,
  * insert, and echo the row. Creation establishes initial state and is *not* a
- * transition — no `transition_log` row (the log records later changes, ADR 0003).
+ * transition — no `transition_log` row (the log records later changes).
  *
  * Parent rules (design spec §3.4): initiative → project (top-level, `parent_id`
  * null); phase → initiative; task → phase or initiative.
@@ -143,13 +143,13 @@ export type CreateTaskInput = {
   /** The requester-side seed pointer (`KEY-sN`), nullable (MMR-244). */
   upstream?: string | null;
   /**
-   * The resume handles (ADR 0026 Decision 3, MMR-320). A fresh task is `todo`, so
+   * The resume handles. A fresh task is `todo`, so
    * these are normally stamped later by `start` — they are accepted here only
-   * because every generic-`update` spec field is accepted at create (ADR 0025);
+   * because every generic-`update` spec field is accepted at create;
    * pre-seeding one is legitimate, since absence is never a signal.
    */
   handles?: MainHandleFields;
-  /** Born `groomed` (ADR 0033) — for tasks carved from a finished design. */
+  /** Born `groomed` — for tasks carved from a finished design. */
   groomed?: boolean;
   tags?: string[];
 };
@@ -226,7 +226,7 @@ export type CreateNodeProjectInput = {
   openEnded?: boolean;
   /** A Git remote URL (MMR-543), stored normalized. */
   remote?: string | null;
-  /** Task-only (ADR 0033) — accepted so a transport can pass it through; refused. */
+  /** Task-only — accepted so a transport can pass it through; refused. */
   groomed?: boolean;
   tags?: string[];
 };
@@ -252,7 +252,7 @@ export type CreateNodeInitiativeInput = {
   description?: string;
   summary?: string;
   openEnded?: boolean;
-  /** Task-only (ADR 0033) — accepted so a transport can pass it through; refused. */
+  /** Task-only — accepted so a transport can pass it through; refused. */
   groomed?: boolean;
   tags?: string[];
 };
@@ -267,7 +267,7 @@ export type CreateNodePhaseInput = {
   summary?: string;
   target?: string;
   openEnded?: boolean;
-  /** Task-only (ADR 0033) — accepted so a transport can pass it through; refused. */
+  /** Task-only — accepted so a transport can pass it through; refused. */
   groomed?: boolean;
   tags?: string[];
 };
@@ -287,10 +287,10 @@ export type CreateNodeTaskInput = {
   externalRef?: string;
   /** Raw `upstream` wire token (`KEY-sN` or the `none` clear sentinel). */
   upstream?: string;
-  /** The resume handles (ADR 0026 Decision 3, MMR-320) — normally stamped by
+  /** The resume handles — normally stamped by
    * `start`, accepted here for parity with every other spec field. */
   handles?: MainHandleFields;
-  /** Born `groomed` (ADR 0033) — task-only, refused on any other type. */
+  /** Born `groomed` — task-only, refused on any other type. */
   groomed?: boolean;
   openEnded?: boolean;
   tags?: string[];
@@ -313,7 +313,7 @@ export async function createNode(store: Store, input: CreateNodeInput): Promise<
   if ((input.type === 'task' || input.type === 'project') && input.openEnded !== undefined) {
     throw validation('open_ended applies only to phases and initiatives');
   }
-  // `groomed` is the mirror image: a stored grooming state is task-only (ADR 0033).
+  // `groomed` is the mirror image: a stored grooming state is task-only.
   if (input.type !== 'task' && input.groomed !== undefined) {
     throw validation('groomed applies only to tasks');
   }

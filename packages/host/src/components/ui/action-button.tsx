@@ -10,12 +10,13 @@ import { cn } from '../../lib/cn';
  * fill for an ask only the operator can settle (approving a pairing request);
  * `attentionOutline` is its hairline sibling (a decision row's Answer…); `outline` is the quiet hairline
  * alternate; `destructiveOutline` is the hairline with a red ring and label for a
- * risky action (Unpair, Deny, Stop), since a status hue never fills a button (ADR 0019 §1). Solid fills carry `text-well-950`, which flips near-black in dark
+ * risky action (Unpair, Deny, Stop), since a status hue never fills a button. Solid fills
+ * carry `text-well-950`, which flips near-black in dark
  * and near-white in light so the label stays legible on either theme's fill.
  */
 /**
- * The red hairline and label of a control that ends or removes something (ADR
- * 0019, MMR-635), on a neutral hover. A menu item that removes wears it too.
+ * The red hairline and label of a control that ends or removes something, on a neutral
+ * hover. A menu item that removes wears it too.
  */
 export const DESTRUCTIVE_OUTLINE =
   'inset-ring inset-ring-state-red/35 text-state-red hover:bg-line/50';
@@ -92,7 +93,7 @@ export const actionButtonVariants = cva(
         form: 'h-11 rounded-lg px-5 text-label',
         /** Labelled record header and focus queue actions, 44 tall on a phone and 36 from md. */
         header: 'min-h-11 rounded-lg px-4 text-label md:min-h-9 md:px-3.5',
-        /** The desktop inspector footer's actions (ADR 0050, MMR-974): 36 at least, labels wrap centred. */
+        /** The desktop inspector footer's actions: 36 at least, labels wrap centred. */
         panel: 'min-h-9 min-w-0 rounded-lg px-3 py-2 text-center text-label whitespace-normal',
         sm: 'rounded-md px-3 py-1.5 text-xs',
       },

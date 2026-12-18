@@ -133,18 +133,17 @@ const MAIN_VERBS: Partial<Record<EngineNode['status'], readonly TransitionVerb[]
   under_review: ['done', 'return'],
 };
 
-/** From 768 a review offers Stage beside completion (ADR 0050, MMR-974 refinement). */
+/** From 768 a review offers Stage beside completion. */
 const DESKTOP_MAIN_VERBS: typeof MAIN_VERBS = {
   ...MAIN_VERBS,
   under_review: ['stage', 'done', 'return'],
 };
 
 /**
- * The verbs a task offers as its main actions (ADR 0019, MMR-726 and
- * MMR-728): Start when it is ready, Approve and Send back… under review,
+ * The verbs a task offers as its main actions: Start when it is ready, Approve and Send back… under review,
  * Unblock when it is blocked on you, and nothing otherwise, as while an agent
  * runs or the task waits on others. On `desktop` a review offers Stage, Mark
- * done and Send back… (ADR 0050, MMR-974 refinement). Only a task
+ * done and Send back…. Only a task
  * transitions: a container's status is a rollup of its children.
  */
 export function mainVerbs(node: EngineNode, desktop = false): VerbSpec[] {

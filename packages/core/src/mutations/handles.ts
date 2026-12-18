@@ -9,7 +9,7 @@ import type { NodePatch, StoreWriter } from '../store';
 import { logTransition } from './common';
 
 /**
- * The resume-handle machinery (ADR 0026 Decision 3, MMR-320) — the in-flight
+ * The resume-handle machinery — the in-flight
  * fields' shared read/write rules, in one module because they have exactly two
  * boundaries and both must agree:
  *
@@ -19,8 +19,7 @@ import { logTransition } from './common';
  * - the ECHO boundary ({@link handlesOf}, behind every claiming/clearing
  *   transition) reads stored bytes and FLATTENS them, so a stored value the
  *   write path would have refused can neither forge a transition row nor block
- *   the verb (ADR 0017 runtime tolerance — bad field data degrades
- *   the field, it never fails a mutation).
+ *   the verb (bad field data degrades the field, it never fails a mutation).
  *
  * The legality rule itself lives with the grammar it protects, in
  * `history-codec.ts`; this module is where the two boundaries bind to it.
@@ -41,7 +40,7 @@ export type HandleFields = Partial<Record<HandleFieldArg, string | null>>;
  * `## History` line; an empty/whitespace-only result stores as `null`, which is
  * how a plain `update` CLEARS a handle (`--host ''`). A `null` input passes
  * through untouched. No cap — a handle is an opaque key into a richer store, not
- * prose (ADR 0026 Decision 3).
+ * prose.
  *
  * A value the echo could not carry back verbatim — one holding the log's ` · `
  * field separator — is a HARD REJECT, never silently rewritten: stored as-is it
@@ -111,7 +110,7 @@ export function handlesOf(task: Node): ExecutionHandles {
 
 /**
  * Add the resume-handle clears to a mutation's node patch, and return what was
- * cleared for the transition row (ADR 0026 Decision 3): the terminal transitions
+ * cleared for the transition row: the terminal transitions
  * (`done`, `abandon`) and the holds (`park`, `block`) drop the handles, because
  * the work is no longer in flight and a stale pointer is worse than none. Only
  * the SET handles are nulled, so an unclaimed task's transition writes no extra

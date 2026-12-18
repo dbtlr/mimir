@@ -1,5 +1,5 @@
 /*
- * The agent runtime's tagged states (ADR 0041), in the T3 integration's
+ * The agent runtime's tagged states, in the T3 integration's
  * pattern: a feature that is off, set up wrongly, refused by the API, or
  * ready. The console reads these, so this file imports nothing.
  */

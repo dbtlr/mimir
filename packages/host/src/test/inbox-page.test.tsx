@@ -26,8 +26,7 @@ vi.mock('../components/patterns/notice', () => ({
 }));
 
 /*
- * The inbox at `/inbox` (ADR 0048; ADR 0013 and ADR 0019, MMR-869
- * refinements): each project's latest unread brief, newest first, as a framed
+ * The inbox at `/inbox`: each project's latest unread brief, newest first, as a framed
  * Row group under Home's page head; a row opens its brief's page and the inbox
  * marks nothing read; an empty inbox says so in one line. An unread brief is
  * not a needs-you entry, so the top-bar alert and the app badge never count it.
@@ -149,7 +148,7 @@ describe('the empty inbox', () => {
 });
 
 describe('opening a brief', () => {
-  it('marks nothing read: the brief’s page does, once it shows the pieces (ADR 0048)', async () => {
+  it('marks nothing read: the brief’s page does, once it shows the pieces', async () => {
     serveBriefs({ inbox: UNREAD });
     const { router } = await openInbox();
     await userEvent.click(within(await list()).getByRole('link', { name: /^LM Loom/ }));
@@ -160,7 +159,7 @@ describe('opening a brief', () => {
   });
 });
 
-describe('an unread brief is not a needs-you entry (ADR 0048)', () => {
+describe('an unread brief is not a needs-you entry', () => {
   const setAppBadge = vi.fn(async (_count: number) => {});
   const clearAppBadge = vi.fn(async () => {});
 

@@ -49,7 +49,7 @@ function invalidMessage(field: Extract<T3LaunchResult, { state: 'invalid' }>['fi
 }
 
 /**
- * Say what a launch answered (ADR 0040, Launch). Only `unreachable` and
+ * Say what a launch answered. Only `unreachable` and
  * `not_queued` offer a Retry, which sends the same input, attempt included.
  */
 export function announceLaunch(

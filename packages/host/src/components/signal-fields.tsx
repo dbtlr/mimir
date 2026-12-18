@@ -8,7 +8,7 @@ import { SegmentedControl } from './ui/segmented-control';
 import type { SegmentedOption } from './ui/segmented-control';
 
 /*
- * A task's Size and Priority (ADR 0019, MMR-731), shared by the task edit
+ * A task's Size and Priority, shared by the task edit
  * sheet and the authoring sheet (MMR-795) so a value reads the same when a
  * task is created and when it is edited. This module imports no page, so
  * either sheet can use it without closing an import cycle.
@@ -34,7 +34,7 @@ type SignalFieldProps<T> = {
 };
 
 /*
- * A task signal as a field Segmented Control (ADR 0019, MMR-731): None, then
+ * A task signal as a field Segmented Control: None, then
  * the values. `fit` sizes each segment to its label on a phone, so "Medium"
  * and "None" never clip at 320.
  */

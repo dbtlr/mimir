@@ -11,7 +11,7 @@ import { deliveryLink, nodeLink } from '../lib/record-url';
 import { Section } from './section';
 
 /*
- * The Needs you deck (ADR 0019, MMR-721 refinement) over sample cards of every
+ * The Needs you deck over sample cards of every
  * kind: a stopped delivery with Clear stop, a delivery's and a project's
  * decisions, a question with Answer…, and a task blocked on you. The controls
  * set the deck's size and play a refetch; the actions are stubs, and Clear

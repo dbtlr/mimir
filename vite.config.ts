@@ -30,7 +30,7 @@ type Override = LintOverride;
  * `src/app.ts`, and in its tests and developer scripts:
  *   - The console's server functions (`packages/host/src/api/fns/**`) call the
  *     host's Engine only — no core and no host runtime
- *     except in `fns/engine.ts`, which opens it (ADR 0034).
+ *     except in `fns/engine.ts`, which opens it.
  *   - `@mimir/core` (`packages/core`) never imports `@mimir/cli`, tests included.
  *   - `@mimir/cli` reaches core only through its entries, `@mimir/core` and
  *     `@mimir/core/testing` — never a deep path.
@@ -80,7 +80,7 @@ const cliNoTesting = {
 };
 
 /**
- * The console's headless library stays behind its primitives (ADR 0046): only
+ * The console's headless library stays behind its primitives: only
  * `packages/host/src/components/ui` imports `@ui-sdk/*`, so a beta upgrade
  * breaks one directory and features build from patterns, not raw parts.
  */
@@ -88,7 +88,7 @@ const noUiSdk = {
   // `**/@ui-sdk/**` also catches a relative path into node_modules.
   group: ['@ui-sdk/*', '@ui-sdk/**', '**/@ui-sdk/**'],
   message:
-    'Layer boundary: only packages/host/src/components/ui imports @ui-sdk/*; build from its primitives or a pattern (ADR 0046).',
+    'Layer boundary: only packages/host/src/components/ui imports @ui-sdk/*; build from its primitives or a pattern (packages/host/AGENTS.md).',
 };
 
 const noCoreImports = {
@@ -108,7 +108,7 @@ const serverFnBoundary = (closeRuntime: boolean) => ({
     ...(closeRuntime ? ['**/server/runtime', '**/server/host'] : []),
   ],
   message:
-    'Layer boundary: server functions call Engine methods through fns/engine.ts, never core or the host runtime (ADR 0034 decision 7).',
+    'Layer boundary: server functions call Engine methods through fns/engine.ts, never core or the host runtime (docs/contributing/architecture.md).',
 });
 
 /**
@@ -272,7 +272,7 @@ const uiLintOverride: Override = {
   // counted entries are conformance backlog (walk down one at a time).
   rules: {
     // UI SDK's Switch, Checkbox, and Radio render the control inside their
-    // own element, so a wrapping <label> pairs with them (ADR 0046).
+    // own element, so a wrapping <label> pairs with them.
     'jsx-a11y/label-has-associated-control': [
       'error',
       { controlComponents: ['Checkbox', 'Radio', 'Switch'], depth: 3 },
@@ -311,7 +311,7 @@ const layerOverrides: Override[] = [
   restrict(['packages/host/**'], [coreEntryOnly, noUiSdk]),
   restrict(['packages/host/src/components/ui/**'], [coreEntryOnly]),
   // The console's server functions reach the domain only through the host's
-  // Engine (ADR 0034 decision 7): never core or the host
+  // Engine: never core or the host
   // runtime that holds them. Only fns/engine.ts opens the runtime, and it
   // hands the rest the `Engine` interface.
   restrict(['packages/host/src/api/fns/**'], [serverFnBoundary(true), noUiSdk]),
@@ -322,7 +322,7 @@ const layerOverrides: Override[] = [
   // `testing/store`, cross-layer assertions); the boundary constrains shipped
   // code, not tests. Every test still opens PGlite only from the allowlist.
   restrictTests(['**/*.test.ts'], []),
-  // The console's tests still reach UI SDK only through its primitives (ADR 0046).
+  // The console's tests still reach UI SDK only through its primitives.
   restrictTests(['packages/host/**/*.test.ts'], [noUiSdk]),
   restrictTests(['packages/host/**/*.test.tsx'], [coreEntryOnly, noUiSdk]),
   restrictTests(['packages/host/src/components/ui/**/*.test.ts'], []),
@@ -400,7 +400,7 @@ export default defineConfig({
     toolingPlugin({
       fmt: {
         // Machine-written route trees and build output, and the UI SDK skill,
-        // a byte-for-byte copy of the package's (ADR 0046).
+        // a byte-for-byte copy of the package's.
         ignores: ['**/routeTree.gen.ts', '**/.output/**', '.agents/skills/ui-sdk/**'],
       },
       lint: {

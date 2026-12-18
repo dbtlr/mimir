@@ -20,7 +20,7 @@ async function ready(id: string): Promise<boolean> {
 }
 
 /**
- * Project archive (ADR 0015): a reversible, reason-bearing project axis that
+ * Project archive: a reversible, reason-bearing project axis that
  * freezes the whole subtree. These cover the write-lock choke point (no
  * mutation under an archived project), the logged transition, reversibility,
  * idempotency, and isolation from sibling projects.
@@ -144,7 +144,7 @@ test('archiving one project leaves a sibling project fully mutable', async () =>
   expect(started.lifecycle).toBe('in_progress');
 });
 
-// --- archived prerequisite settles downstream gating (ADR 0015 Refinement, MMR-124) ---
+// --- archived prerequisite settles downstream gating ---
 
 test('archiving a project settles its nodes as prerequisites — the dependent is released', async () => {
   // AAA task depends on a task in the MMR project (a cross-project edge).

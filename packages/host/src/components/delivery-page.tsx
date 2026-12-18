@@ -46,7 +46,7 @@ import { StateBadge } from './ui/status-badge';
 import { DetailsSection, RelationRow } from './work-page';
 
 /*
- * A delivery's page parts (ADR 0019, MMR-816 refinement): the status line's
+ * A delivery's page parts: the status line's
  * lead, the run strip under the header, and the Work, Tasks, Journal, and
  * Details tabs. The route (routes/delivery.tsx) puts them under the record
  * header with the actions.

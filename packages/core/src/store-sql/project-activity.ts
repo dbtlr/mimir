@@ -125,7 +125,7 @@ function unionOf([first, ...rest]: readonly [ActivitySource, ...ActivitySource[]
  * One `UNION ALL` of per-source `MAX ... GROUP BY project` subselects, folded
  * by an outer `MAX ... GROUP BY`, so the cost is a fixed handful of scans however
  * many projects exist — never a query per project. Stamps are canonical
- * ISO-8601 UTC strings (ADR 0029), so `MAX` over the text is the chronological
+ * ISO-8601 UTC strings, so `MAX` over the text is the chronological
  * newest on both backends. The project row is one of the sources, so every
  * project appears and none reads null.
  *
@@ -153,7 +153,7 @@ export async function loadProjectActivity(
 }
 
 /**
- * The projects a scheduled brief is due for (ADR 0048, MMR-871), in key order:
+ * The projects a scheduled brief is due for, in key order:
  * the switch on, not archived, and either no brief yet or board activity at
  * or after the latest brief's page time (a write in the same millisecond may
  * have missed the page, so it counts: at worst one redundant run). Board activity is what the brief reads:

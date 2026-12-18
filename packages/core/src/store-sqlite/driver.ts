@@ -14,12 +14,11 @@ import type {
 import { conflict, invariant } from '../errors';
 
 /**
- * A Kysely dialect over `bun:sqlite` — the connection under the SQLite store
- * (ADR 0032).
+ * A Kysely dialect over `bun:sqlite` — the connection under the SQLite store.
  *
  * Kysely's own SQLite dialect is written against another library's statement
  * interface and opens every transaction with a plain `BEGIN`. The store needs
- * `BEGIN IMMEDIATE` for writes (ADR 0032 Decision 3): a deferred transaction
+ * `BEGIN IMMEDIATE` for writes: a deferred transaction
  * that reads and then writes upgrades its lock mid-flight, and two processes
  * doing that at once deadlock — one of them fails `SQLITE_BUSY` without the
  * busy timeout ever being consulted. An immediate BEGIN takes the write lock up

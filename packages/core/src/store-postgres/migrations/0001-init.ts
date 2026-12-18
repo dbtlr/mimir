@@ -8,7 +8,7 @@ import {
 } from '@mimir/contract';
 
 /**
- * The initial Postgres schema (ADR 0030). Written as literal DDL rather than
+ * The initial Postgres schema. Written as literal DDL rather than
  * through Kysely's schema builder: a migration is a historical fact, and it
  * must keep producing the same tables after the `DB` types above it move on.
  *

@@ -18,7 +18,7 @@ import type { SeedRecord } from './seeds/store';
 import type { NewAnnotationRecord, NewTagRecord, NewTransitionRecord, Store } from './store';
 
 /**
- * The backend-neutral transfer document (ADR 0030 Decision 4) — every STORED
+ * The backend-neutral transfer document — every STORED
  * FACT one `Store` holds, in one shape both backends export and import with
  * identity (ids, sequences, timestamps) preserved. Migrating between backends is
  * an export/import pair on the seam.
@@ -31,8 +31,8 @@ import type { NewAnnotationRecord, NewTagRecord, NewTransitionRecord, Store } fr
  * "portable backup" claim holds.
  *
  * **Stored facts only.** Nothing derived crosses this boundary: no status word,
- * no rollup, no predicate (ADR 0001 — the core
- * recomputes all of it on the target from these same inputs). A fact that a `Store` read
+ * no rollup, no predicate (the core recomputes all of it on the target from these same
+ * inputs). A fact that a `Store` read
  * synthesizes rather than persists (a tag's `created_at`, taken from its
  * owning entity's `created_at`) is likewise absent: the import restores the fact it was
  * synthesized from, and the target re-synthesizes it identically.
@@ -51,9 +51,8 @@ export type ExportedDecision = Omit<DecisionView, 'option_details'> & {
 
 /**
  * The transfer document's own schema version, bumped on any shape change so an
- * older binary refuses a document it would read lossily. Version 2 adds the
- * node `grooming` key (ADR 0033); version 3 adds the node `block_owner` key
- * (ADR 0001, MMR-438); version 4 adds the project `pinned` key (MMR-493); version 5 adds the project `remote` key (MMR-543); version 6 admits queued task reservations (MMR-564); version 7 adds optional whole-task worker handles and assignment history (MMR-568); version 8 admits staged tasks (MMR-675); version 9 adds delivery records and their allocation counter (MMR-676); version 11 adds decision records (MMR-677); version 12 adds checklist items (MMR-678); version 13 adds delivery findings and the delivery of run journals (MMR-691); version 14 adds delivery follow-up links (MMR-693); version 15 adds option details (MMR-705); version 16 adds the project `briefed` key (MMR-863); version 17 adds briefs and the brief allocation counter (MMR-864).
+ * older binary refuses a document it would read lossily. Compatibility and
+ * defaults are documented in docs/schema/transfer.md.
  */
 export const STORE_EXPORT_SCHEMA_VERSION = 17;
 
@@ -90,7 +89,7 @@ export const READABLE_STORE_EXPORT_SCHEMA_VERSIONS: readonly number[] = [
 ];
 
 /**
- * One project's sequence-allocation state (ADR 0006): the highest sequence
+ * One project's sequence-allocation state: the highest sequence
  * handed out per kind, one counter per id grammar (`KEY-N`, `KEY-aN`, `KEY-sN`, `KEY-dN`, `KEY-qN`, `KEY-bN`).
  *
  * Carried explicitly: the store keeps them as columns and must write them at
@@ -113,19 +112,19 @@ export type ExportedProject = Project & {
 
 /**
  * One tag application. `created_at` is deliberately absent: a tag set is
- * plain strings (ADR 0005) and the read path synthesizes the timestamp from the
+ * plain strings and the read path synthesizes the timestamp from the
  * owning entity's `created_at`, which the import preserves.
  */
 export type ExportedTag = NewTagRecord;
 
 /**
- * An artifact with its frozen content (ADR 0004). `source_scratch` is the one
+ * An artifact with its frozen content. `source_scratch` is the one
  * fact no seam record carries — {@link ArtifactRecord} omits it, but
  * `ArtifactStore.findBySourceScratch` reads it back, so it is stored and must
  * survive the round trip.
  *
  * `tags` and `links` are in {@link canonicalSetOrder} (MMR-380). Both are sets
- * (ADR 0005 for tags; links are anchors), so their order is not a fact, and each
+ * (links are anchors), so their order is not a fact, and each
  * database reads them under its own collation — the export fixes one order so
  * the two backends emit the same record.
  */
@@ -137,7 +136,7 @@ export type ExportedArtifact = ArtifactRecord & {
 /**
  * A seed with its `## Seed Description` prose and its own `## History`. Seed
  * transitions are NOT in {@link StoreExport.transitions}: that feed is
- * entity-keyed to nodes and projects (ADR 0015). Each exported seed carries
+ * entity-keyed to nodes and projects. Each exported seed carries
  * its own log.
  */
 export type ExportedSeed = SeedRecord & {
@@ -169,12 +168,12 @@ export type ExportedBodySections = {
  * would a `Store` read surface that this omits?".
  */
 export type StoreExport = {
-  /** Daily briefs and their read marks (ADR 0048), in project-key then brief-sequence order. */
+  /** Daily briefs and their read marks, in project-key then brief-sequence order. */
   briefs: readonly BriefView[];
-  /** A task's checklist items (ADR 0044), in project-key, task-sequence, then number order. */
+  /** A task's checklist items, in project-key, task-sequence, then number order. */
   checklist_items: readonly ChecklistRecord[];
   decisions: readonly ExportedDecision[];
-  /** A delivery's limitations and declined findings (ADR 0042), in project-key, delivery-sequence, then number order. */
+  /** A delivery's limitations and declined findings, in project-key, delivery-sequence, then number order. */
   delivery_findings: readonly DeliveryFindingRecord[];
   delivery_follow_ups: readonly DeliveryFollowUpRecord[];
   schema_version: typeof STORE_EXPORT_SCHEMA_VERSION;
@@ -202,7 +201,7 @@ export type StoreExport = {
   scratchpads: readonly Scratchpad[];
   /** The owned prose sections of projects and nodes. */
   bodySections: readonly ExportedBodySections[];
-  /** The `## History` rows of projects and nodes, entity-keyed (ADR 0015), with
+  /** The `## History` rows of projects and nodes, entity-keyed, with
    * their resume-handle echoes, in {@link canonicalTransitionOrder}. */
   transitions: readonly NewTransitionRecord[];
 };
@@ -211,8 +210,8 @@ export type StoreExport = {
  * The one order every backend emits {@link StoreExport.transitions} in
  * (MMR-380): project rows first, by key; then node rows, by project key and
  * numeric sequence; within an entity, the rows in the order given — which each
- * backend supplies as insertion order. That per-entity order is the stored fact
- * (ADR 0015); the grouping across entities is a convention, fixed here so two
+ * backend supplies as insertion order. That per-entity order is the stored fact; the
+ * grouping across entities is a convention, fixed here so two
  * backends holding the same facts emit equal collections ({@link canonicalJson}
  * then makes two such documents equal byte for byte). A global
  * timestamp order was rejected: it is not a stored fact, a clock-skewed
@@ -448,7 +447,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * How an import treats the target (ADR 0030 Decision 4).
+ * How an import treats the target.
  *
  * - `fresh` — the target holds none of the imported projects. Refused, before
  *   anything is written, when any imported project key already exists.

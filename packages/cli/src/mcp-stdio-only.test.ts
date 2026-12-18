@@ -5,7 +5,7 @@ import type { ParityBoard } from './testing/fixture';
 import { runArgv } from './testing/run';
 
 /**
- * The binary serves MCP over stdio only (ADR 0010). Loom's `mcp()` also offers
+ * The binary serves MCP over stdio only. Loom's `mcp()` also offers
  * `--http`, with no authentication unless an application supplies one, so
  * mimir refuses it before any server starts.
  */

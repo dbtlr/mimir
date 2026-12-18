@@ -1,5 +1,5 @@
 /**
- * Project binding (ADR 0036) — which project a clone belongs to. A clone's
+ * Project binding — which project a clone belongs to. A clone's
  * project is its git config `mimir.project`; an unbound clone finds it by
  * matching its `origin` remote against project remotes and writes the match
  * back. Transport-free: the CLI, the MCP server, and the Loom CLI each supply a

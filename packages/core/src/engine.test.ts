@@ -211,7 +211,7 @@ test('archive echoes the project and only the out-of-project tasks it freed', as
   expect(archived.released).toEqual([freed.id]);
 });
 
-// Clearing long prose is explicit (ADR 0034 refinement): a blank is a refusal, `null` is the clear.
+// Clearing long prose is explicit: a blank is a refusal, `null` is the clear.
 const BLANK = '\n\t ';
 
 test('update refuses a blank direction and keeps the narrative', async () => {

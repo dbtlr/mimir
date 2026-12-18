@@ -4,7 +4,7 @@ import type { MarkFamily, StateMark as Mark } from '../../lib/state-marks';
 import { StateMark, StateSegment } from '../ui/state-mark';
 
 /*
- * The run strip (ADR 0019, MMR-816 refinement; DESIGN.md, Record header): a
+ * The run strip (DESIGN.md, Record header): a
  * record header part under the status line of a page whose record is a run,
  * on every tab, so how far the run has got never hides behind one. No card
  * surface: it reads as the header. Two blocks, stacked 16 apart on a phone

@@ -1,7 +1,7 @@
 /**
  * Migration `0030_rankable_rank` (MMR-750) — only a rankable task holds a rank.
  *
- * ADR 0007 keeps rank dense over the rankable set: a task has a rank exactly
+ * A task has a rank exactly
  * when it is `todo`, `queued`, or `in_progress` with no hold. Older binaries
  * left a rank on tasks outside that set (imports before MMR-700, and a
  * task-return bug that held a task without clearing it), so `reorder` moved

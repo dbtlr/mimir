@@ -14,8 +14,7 @@ import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
 
 /*
- * The Needs you page at `/needs-you` (ADR 0013 and ADR 0019, MMR-723
- * refinements): the set's cards grouped by project under Home's page head,
+ * The Needs you page at `/needs-you`: the set's cards grouped by project under Home's page head,
  * the bar's Work through all, and the empty state. The grouping rule is swept
  * in needs-you-deck-model.test.ts and the list's focus rules in
  * feed-card-list.test.tsx; this proves the page puts them together.

@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 /**
- * Sealing for host secrets (ADR 0040): AES-256-GCM under the host's secret
+ * Sealing for host secrets: AES-256-GCM under the host's secret
  * key, with the secret's name bound in as additional authenticated data, so a
  * row copied under another name or read as another version fails to open.
  */

@@ -1,6 +1,5 @@
 /*
- * The Needs you deck's rules for which card is current (ADR 0019, MMR-721
- * refinement, "The deck's state"), as pure functions over card identities.
+ * The Needs you deck's rules for which card is current, as pure functions over card identities.
  * The deck holds one current card; the phone shows it, and desktop shows the
  * page that holds it, so the page is always `pageOf` the current card's index.
  */

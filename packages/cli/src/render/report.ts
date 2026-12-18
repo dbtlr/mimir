@@ -1,7 +1,7 @@
 /**
  * The styled views of the single-record reads that are not a node: `status`,
  * `tree`, and the `overview` composite, ported from the old CLI's renderer.
- * Layout is evolvable and never parsed (ADR 0009); the parity harness holds it
+ * Layout is evolvable and never parsed; the parity harness holds it
  * to the old CLI's bytes.
  */
 import type {

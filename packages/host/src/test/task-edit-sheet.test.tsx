@@ -28,7 +28,7 @@ vi.mock('../components/patterns/notice', async (orig) => ({
 }));
 
 /*
- * The task edit sheet (ADR 0019, MMR-731), driven from the task page's More:
+ * The task edit sheet, driven from the task page's More:
  * one Form sheet for every field, whose Save sends only what changed, each
  * through its own write, and keeps the sheet open on a write that failed.
  * Typing into the tag box needs a browser (see token-input.test.tsx); a tag

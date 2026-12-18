@@ -1,4 +1,4 @@
-/** Host transport credentials never enter the work-state transfer document (ADR 0038). */
+/** Host transport credentials never enter the work-state transfer document. */
 export const statements = [
   `CREATE TABLE pairing_codes (
     device text PRIMARY KEY,

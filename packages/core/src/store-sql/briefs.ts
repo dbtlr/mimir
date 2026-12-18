@@ -15,7 +15,7 @@ import { loadBriefDueProjects } from './project-activity';
 import type { BriefTable, DB, Executor } from './schema';
 
 /**
- * The SQL store's `BriefStore` (MMR-864, ADR 0048). A brief is one row keyed by
+ * The SQL store's `BriefStore`. A brief is one row keyed by
  * its `KEY-bN` id; its pieces are written once, and `read_at` is the only
  * column that changes afterwards. Saving writes the project's `last_brief_seq`
  * and nothing else on the project row, so a brief never moves the project's

@@ -23,8 +23,7 @@ import { StatusBadge } from './ui/status-badge';
 import { NeedsYouRow, needsYouActions } from './work-rows';
 
 /*
- * `/?mode=focus` — Home's focus queue (ADR 0013, MMR-476
- * refinement): one needs-you member at a time, in ADR 0019's queue order. The
+ * `/?mode=focus` — Home's focus queue: one needs-you member at a time, in queue order. The
  * list is fixed when the queue opens, from a fresh read rather than a cached
  * one, so a member that arrives later waits for the next pass. The queue only
  * moves forward: a member settled anywhere — here, by its action, or

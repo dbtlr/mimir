@@ -103,7 +103,7 @@ export async function openHost(
     const store = new LocalEngine(built.store, {
       findings: findingsProviderOf(built.doctor.facet),
     });
-    // The Web Push channel (ADR 0045, MMR-709): its server functions answer
+    // The Web Push channel: its server functions answer
     // whatever its settings allow, but the notifier sends through it only when
     // it is set up with no problem.
     const push = createPushChannel({
@@ -113,7 +113,7 @@ export async function openHost(
       settings: config.push,
       subscriptions: built.pushSubscriptions,
     });
-    // Operator notifications (ADR 0045): one Engine, and `createEngineViews`
+    // Operator notifications: one Engine, and `createEngineViews`
     // names the view each consumer gets.
     const notifier = createNotifier<NotifierTimer>({
       channels: isPushReady(config.push) ? [push] : [],
@@ -144,14 +144,14 @@ export async function openHost(
     }
     // A run whose runner stopped heartbeating, such as one a crashed container
     // held, frees the slot here. A live run on an overlapping container keeps
-    // heartbeating, so boot alone never interrupts it (ADR 0041).
+    // heartbeating, so boot alone never interrupts it.
     const interrupted = await built.runs.recoverStale(RUNNER_TIMING.staleAfterMs);
     if (interrupted.length > 0) {
       log(
         `host: interrupted ${interrupted.length} agent run${interrupted.length === 1 ? '' : 's'} whose runner stopped heartbeating`,
       );
     }
-    // The agent runtime (ADR 0041): host-internal, started only by host server code.
+    // The agent runtime: host-internal, started only by host server code.
     const agent = hostAgentRunner({
       config,
       engine: views.agentRuns,
@@ -159,12 +159,12 @@ export async function openHost(
       runs: built.runs,
       ...agentRuntime,
     });
-    // The daily brief's schedule (ADR 0048, MMR-871): only where agent runs are set up.
+    // The daily brief's schedule: only where agent runs are set up.
     let scheduler: BriefScheduler | undefined;
     if (briefSchedule && config.agent.enabled) {
       scheduler = createBriefScheduler({
         agent,
-        // The pass's one push (ADR 0045, MMR-872), through the same channel the notifier uses.
+        // The pass's one push, through the same channel the notifier uses.
         announce: createBriefsAnnouncer({
           channels: isPushReady(config.push) ? [push] : [],
           log,
@@ -198,7 +198,7 @@ export async function openHost(
         notifier.close();
         await built.close();
       },
-      // The record-health facet: a host concern, not an Engine method (ADR 0034).
+      // The record-health facet: a host concern, not an Engine method.
       doctor: built.doctor.facet,
       engine: views.console,
       handlePairingPoll: pairing.poll,
@@ -207,11 +207,11 @@ export async function openHost(
       handleTrpc: createEngineHandler(views.trpc, { verifyToken: built.tokens.verify, version }),
       // The host's log line sink, for console functions that log beside the adapters.
       log,
-      // The Web Push channel's console operations (ADR 0045, MMR-709): a host concern beside the Engine.
+      // The Web Push channel's console operations: a host concern beside the Engine.
       push,
-      // Host-only run records (ADR 0041); never reached through the Engine or the wire.
+      // Host-only run records; never reached through the Engine or the wire.
       runs: built.runs,
-      // The T3 adapter: a host concern beside the Engine (ADR 0040).
+      // The T3 adapter: a host concern beside the Engine.
       t3,
       tokens: built.tokens,
     };

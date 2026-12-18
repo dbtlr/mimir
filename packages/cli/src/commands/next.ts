@@ -63,7 +63,7 @@ export function nextCommand(ports: Ports) {
     .result<NodeSetValue>({ views: nodeSetViews })
     .views({ table: nodeSetViews.table }, { default: 'table' })
     .action(({ host, options, out }) => {
-      // Refused before the store opens, here and in the MCP tool alike (ADR 0042, MMR-755).
+      // Refused before the store opens, here and in the MCP tool alike.
       if (options.within && options.delivery === undefined) {
         throw new MimirUsageError('--within needs --delivery KEY-dN');
       }

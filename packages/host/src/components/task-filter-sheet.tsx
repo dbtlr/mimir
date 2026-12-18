@@ -70,7 +70,7 @@ const parentOf = (filters: TaskFilters['filters']) =>
   filters?.find((filter) => filter.field === 'parent')?.value;
 
 /**
- * The Tasks list's Filter sheet (ADR 0013, MMR-724 refinement): Show (the
+ * The Tasks list's Filter sheet: Show (the
  * presets, then every live task), Status within it, Priority, Size, Tag, and
  * Sort. Nothing applies until "Show N tasks", which counts what the fields
  * select with the list's own read; Clear resets the fields. Changing Show

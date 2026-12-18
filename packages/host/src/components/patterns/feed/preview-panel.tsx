@@ -78,7 +78,7 @@ export type PreviewAbout = {
   rest?: ReactNode;
 };
 
-/** The read of a task's record, as its preview shows it (ADR 0019, MMR-873 refinement). */
+/** The read of a task's record, as its preview shows it. */
 export type PreviewRecord =
   | { state: 'loading' }
   | { state: 'failed'; retry: () => void }
@@ -99,7 +99,7 @@ export type PreviewRecord =
 export type PreviewRecordRead = (blocks: (record: PreviewRecord) => ReactNode) => ReactNode;
 
 /**
- * What a preview shows (ADR 0019, MMR-720 and MMR-873 refinements), from the
+ * What a preview shows, from the
  * feature: the card's status line and title, the reason the item is here in
  * complete sentences, optional text after it (a seed's lede as the Engine
  * gives it), a task's record, the facts that matter, the card's action, and where
@@ -184,7 +184,7 @@ const FOOTER_BUTTON =
   'max-md:h-auto max-md:min-h-11 max-md:min-w-0 max-md:px-3 max-md:py-2.5 max-md:text-center max-md:whitespace-normal';
 
 /**
- * The preview panel (ADR 0019, MMR-720 and MMR-873 refinements): a feed card's
+ * The preview panel: a feed card's
  * key facts, a task's record, its one action, and Open, in a modal Drawer at
  * every width. Below
  * `md` a bottom sheet over the overlay scrim that fits its content up to 88% of
@@ -459,7 +459,7 @@ function PreviewContent({
 
 /**
  * What the inspector shows in place of its header when the header would crowd
- * the body (ADR 0050, MMR-1015 refinement): a bar pinned above the scroller,
+ * the body: a bar pinned above the scroller,
  * and the rest of the header, which scrolls with the body under it.
  */
 export type CrowdedHeader = {
@@ -506,8 +506,8 @@ function useFocusAcrossSwap(
 
 /**
  * A preview's scroller, which holds its header and its body, and the footer
- * under them: the frame the drawer and the desktop inspector share (ADR 0050,
- * MMR-972 refinement). Pinned (`headerPins`), the scroller clips and only the
+ * under them: the frame the drawer and the desktop inspector share. Pinned (`headerPins`),
+ * the scroller clips and only the
  * body scrolls under the header; unpinned, it scrolls itself, header and body
  * together. With `crowded`, unpinned keeps a bar pinned above the scroller
  * instead (MMR-1015), so the record and its controls stay in view at both

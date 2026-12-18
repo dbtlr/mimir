@@ -35,7 +35,7 @@ import { T3_CALLBACK_REASONS } from './server/t3-states';
 import type { T3CallbackReason } from './server/t3-states';
 
 /**
- * Navigation (ADR 0013 §3 and its v0.23 refinement): URLs name scopes, views,
+ * Navigation: URLs name scopes, views,
  * and records — `/` Home, `/needs-you` the needs-you set, `/projects` every
  * project, `/p/KEY` the project's page, `/p/KEY/tasks` (and `/seeds`,
  * `/artifacts`) its browsers,
@@ -66,8 +66,7 @@ export const reviewRoute = createRoute({
 });
 
 /**
- * `/needs-you` — the needs-you set grouped by project, with Work through all
- * (ADR 0013, MMR-723 refinement). It takes no search parameters.
+ * `/needs-you` — the needs-you set grouped by project, with Work through all. It takes no search parameters.
  */
 export const needsYouRoute = createRoute({
   component: lazyRouteComponent(
@@ -79,8 +78,7 @@ export const needsYouRoute = createRoute({
 });
 
 /**
- * `/inbox` — each project's latest unread brief, newest first (ADR 0048; ADR
- * 0013, MMR-869 refinement). It takes no search parameters.
+ * `/inbox` — each project's latest unread brief, newest first. It takes no search parameters.
  */
 export const inboxRoute = createRoute({
   component: lazyRouteComponent(
@@ -93,7 +91,7 @@ export const inboxRoute = createRoute({
 
 /**
  * `/projects` — every project, the ones that need you first, the archived ones
- * folded after them (ADR 0013, MMR-790 refinement). It takes no search
+ * folded after them. It takes no search
  * parameters.
  */
 export const projectsRoute = createRoute({
@@ -269,7 +267,7 @@ export const deliveryRoute = createRoute({
 });
 
 /**
- * A daily brief's page (ADR 0048): the brief id split at its hyphen (`MMR-b4`
+ * A daily brief's page: the brief id split at its hyphen (`MMR-b4`
  * → `/p/MMR/b4`), under its project's frame with the Brief tab selected. Any
  * other spelling (`B004`) moves to it. It takes no search parameters.
  */
@@ -387,7 +385,7 @@ function textParam(value: unknown): string | undefined {
 }
 
 /**
- * The three browsers sit under their project (ADR 0013, MMR-492 refinement):
+ * The three browsers sit under their project:
  * `/p/KEY/tasks`, `/p/KEY/seeds`, `/p/KEY/artifacts`. These are the view
  * segments the record grammar reserves — a record suffix is all digits or
  * `s`/`a`/`d`/`b` plus digits — and a static segment outranks the `$seq` param, so
@@ -529,7 +527,7 @@ export const devicesRoute = createRoute({
 });
 
 export type ConnectionsSearch = {
-  /** The T3 Connect outcome the callback redirected with (ADR 0040); unknown values are dropped. */
+  /** The T3 Connect outcome the callback redirected with; unknown values are dropped. */
   t3?: T3CallbackReason;
 };
 

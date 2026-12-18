@@ -109,8 +109,8 @@ async function annotationsInto(
 }
 
 /**
- * The transitions that clear a task's run handles and record what they cleared
- * (ADR 0026 Decision 3): `done` (a delivery `land` completes through the same
+ * The transitions that clear a task's run handles and record what they cleared: `done` (a
+ * delivery `land` completes through the same
  * path), `abandon`, and a release to `todo` (`unqueue`, a delivery's release
  * of a worked member) on the lifecycle; `park` and `block` on the hold. Every
  * other row that carries handles records ones it set: a claim (`start`,
@@ -221,7 +221,7 @@ async function historyInto<At extends string | null>(
       reason: row.reason,
       to: row.to_value,
     };
-    // The resume-handle echo (ADR 0026 Decision 3) rides only the boundary rows
+    // The resume-handle echo rides only the boundary rows
     // that moved handles, so a non-boundary row carries no key at all.
     if (row.handles !== null) {
       entry.handles = dialect.codecs.json.decode(row.handles);

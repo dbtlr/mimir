@@ -33,7 +33,7 @@ import type {
 } from 'kysely';
 
 /**
- * The relational shape of the shared SQL store (ADR 0030, ADR 0032) — the
+ * The relational shape of the shared SQL store — the
  * Kysely table types every dialect's backend is written against.
  *
  * Three representational commitments, all deliberate:
@@ -171,7 +171,7 @@ export type ArtifactTable = {
   /** Stored WITHOUT a trailing newline — the seam's read-back form. */
   content: string;
   source_scratch: string | null;
-  /** The delivery a frozen run journal names (ADR 0027, MMR-691); set at freeze, never after. */
+  /** The delivery a frozen run journal names; set at freeze, never after. */
   delivery: string | null;
   created_at: string;
   updated_at: string;
@@ -184,7 +184,7 @@ export type ArtifactLinkTable = {
 
 /**
  * One tag application. There is no `created_at`: the seam synthesizes a tag's
- * timestamp from the owning entity's own `created_at` (ADR 0005),
+ * timestamp from the owning entity's own `created_at`,
  * and storing a second copy would be two sources for one fact.
  */
 export type TagTable = {
@@ -237,7 +237,7 @@ export type ScratchpadTable = {
   project_key: string;
   title: string;
   anchors: Generated<Stored<string[]>>;
-  /** The delivery this pad is the run journal of (ADR 0027, MMR-691), or null. */
+  /** The delivery this pad is the run journal of, or null. */
   delivery: string | null;
   journal: Stored<ScratchpadJournalEntry[]>;
   agenda: Stored<ScratchpadAgendaItem[]>;
@@ -358,7 +358,7 @@ export type DecisionTable = Omit<
   option_details: Stored<(string | null)[]> | null;
 };
 
-/** One known limitation or declined finding of a delivery (ADR 0042, MMR-691). */
+/** One known limitation or declined finding of a delivery. */
 export type DeliveryFindingTable = {
   delivery_id: string;
   number: number;

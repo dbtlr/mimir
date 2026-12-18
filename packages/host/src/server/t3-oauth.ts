@@ -6,7 +6,7 @@ import { readJson, T3RequestError, t3Request } from './t3-http';
 import type { T3Http } from './t3-http';
 
 /*
- * The T3 Connect flow's OAuth steps (ADR 0040, Connect 1–6): pinned
+ * The T3 Connect flow's OAuth steps: pinned
  * discovery, dynamic registration of a public client, the pending
  * authorizations held in host memory, and the code exchange. Each failure is a
  * {@link T3RequestError}; nothing here logs a code, a verifier, or a token.

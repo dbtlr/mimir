@@ -131,7 +131,7 @@ export function blankProseField(fields: ProseFields): 'description' | 'next' | u
 }
 
 /**
- * Queue a `## Next` re-authoring for one record (MMR-321, ADR 0026 Decision 2)
+ * Queue a `## Next` re-authoring for one record
  * — the shared half of the node and project update verbs. Replace-not-append:
  * the current section is read through the WRITER (MMR-379), so the read runs on
  * the open transaction itself — it sees anything this same transact wrote, and
@@ -179,14 +179,14 @@ export type UpdateFields = {
   size?: Size | null;
   target?: string | null;
   externalRef?: string | null;
-  /** The task's delivery reservation (ADR 0042). */
+  /** The task's delivery reservation. */
   delivery?: string | null;
   /** The requester-side seed pointer (`KEY-sN`), task-only, nullable (MMR-244). */
   upstream?: string | null;
   /** Container-only (phase/initiative) — opt in/out of open-ended (MMR-204). */
   openEnded?: boolean;
   /**
-   * The in-flight resume handles (ADR 0026 Decision 3, MMR-320) — task-only free
+   * The in-flight resume handles — task-only free
    * strings. There is no claim verb: resume or takeover is an ordinary `update`
    * overwrite of these, and a blank clears one.
    */
@@ -211,7 +211,7 @@ type _HandleValuesMatchUpdate = AssertNever<
 >;
 
 /**
- * The update targets outside the data-plane spec (ADR 0025): `title` is
+ * The update targets outside the data-plane spec: `title` is
  * always-present node identity, and `description` and `next` (MMR-321) are body
  * prose rather than scalar fields — and each applies across at least one
  * non-node kind, so none is a node-typed spec field. Everything else in the
@@ -234,8 +234,8 @@ type _AllUpdateKeysRegistered = AssertNever<UnregisteredUpdateKey>;
 /**
  * The canonical {@link UpdateFields} vocabulary — the spec's `update` fields plus
  * the two structural targets, sorted into the canonical (alphabetical) order
- * rejection messages list fields in. Derived from the spec, not a parallel table
- * (ADR 0025): a new spec field with an `update` key joins automatically.
+ * rejection messages list fields in. Derived from the spec, not a parallel table: a new
+ * spec field with an `update` key joins automatically.
  */
 const UPDATE_FIELD_KEYS: readonly UpdateFieldKey[] = [
   ...SPEC_UPDATE_KEYS,
@@ -283,8 +283,8 @@ export async function updateNode(store: Store, id: string, fields: UpdateFields)
   return store.transact(async (w) => {
     const node = await requireNode(w, id);
 
-    // The applicability gates derive from the spec's `appliesTo` (ADR 0025,
-    // MMR-306): a field set on a node whose type doesn't carry it is rejected.
+    // The applicability gates derive from the spec's `appliesTo`: a field set on a node
+    // whose type doesn't carry it is rejected.
     // The three checks keep their established precedence and wording; only WHICH
     // fields are task-only now comes from the spec, not a hand-typed condition.
     const taskOnly = updateKeysForTypes(['task']);
@@ -299,7 +299,7 @@ export async function updateNode(store: Store, id: string, fields: UpdateFields)
     if (fields.openEnded !== undefined && node.type === 'task') {
       throw validation('open_ended applies only to phases and initiatives');
     }
-    // The direction narrative is a container surface (ADR 0026 Decision 2): a
+    // The direction narrative is a container surface: a
     // task's prose homes are its description and its annotations.
     if (fields.next !== undefined && node.type === 'task') {
       throw validation('next applies only to phases and initiatives');
@@ -468,7 +468,7 @@ export type ArtifactUpdateFields = {
 
 /**
  * The dumb `update` for an artifact (MMR-40, MMR-319): `title` and the
- * `summary` lede are the mutable fields — content stays frozen (ADR 0004), so a
+ * `summary` lede are the mutable fields — content stays frozen, so a
  * mistitled or mis-led attach is repairable while the record itself remains
  * immutable. `summary` runs the same {@link normalizeSummary} a node's does, so
  * the cap and its refusal wording are one core fact. Unlogged, like every
@@ -524,7 +524,7 @@ export type AttachArtifactInput = {
  * renders, with no follow-up `getArtifact` read. Project-activeness is
  * asserted by `assertProjectActive` below, in the node transaction that
  * precedes the (separate, non-atomic) artifact write — an archive landing in
- * that window is the accepted concurrency posture (ADR 0023), and the echo
+ * that window is the accepted concurrency posture, and the echo
  * truthfully reports the write that occurred rather than re-checking and
  * misreporting a landed write as absent.
  */

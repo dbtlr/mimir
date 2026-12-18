@@ -63,7 +63,7 @@ function holdRecordReads() {
   };
 }
 
-describe('tasksPage desktop table and inspector (ADR 0050, MMR-971 and MMR-972 refinements)', () => {
+describe('tasksPage desktop table and inspector', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.mocked(getNode).mockReset();
@@ -378,7 +378,7 @@ async function hideInspectedTask() {
   return { router, user };
 }
 
-describe('tasksPage desktop record navigation (ADR 0050, MMR-973 refinement)', () => {
+describe('tasksPage desktop record navigation', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.mocked(getNode).mockReset();

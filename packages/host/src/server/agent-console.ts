@@ -35,7 +35,7 @@ import { usableRemote } from './clones';
 import { groomableTarget, groomBrief } from './groom-brief';
 
 /*
- * The console's agent surface (ADR 0041, MMR-633), beside the Engine like the
+ * The console's agent surface, beside the Engine like the
  * T3 adapter: the runner's status and refusals as the console's tagged
  * states. A start answers once the run is admitted; the run settles in the
  * background and its outcome goes to the host's log.

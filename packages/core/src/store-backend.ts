@@ -6,7 +6,7 @@ import type { HostSecretStore } from './host-secrets';
 import type { PushSubscriptionStore } from './push-subscriptions';
 import type { RunStore } from './runs';
 /**
- * Composition root for the work-state store (ADR 0030, ADR 0032). The backend
+ * Composition root for the work-state store. The backend
  * is a fence, never a per-project choice: the working-set load is deliberately
  * whole-store because dependency edges cross project boundaries. The CLI builds
  * through {@link buildLocalStore}, which opens only SQLite and refuses a config
@@ -16,7 +16,7 @@ import type { RunStore } from './runs';
  *
  * This module is the fence and nothing else. It names no backend type: each arm
  * lives in its own module and returns a {@link BuiltStore} whose only doctor
- * surface is the backend's own facet (ADR 0030 Decision 6).
+ * surface is the backend's own facet.
  */
 import type { Store } from './store';
 import { buildPostgresStore } from './store-postgres-backend';
@@ -29,11 +29,11 @@ export type BuiltStore = {
   close: () => Promise<void>;
   /** The backend's read-only doctor facet. */
   doctor: DoctorBackend;
-  /** Sealed host secrets (ADR 0040), outside work state and board transfers. */
+  /** Sealed host secrets, outside work state and board transfers. */
   secrets: HostSecretStore;
-  /** Web Push subscriptions (ADR 0045 MMR-709 refinement), outside work state and board transfers. */
+  /** Web Push subscriptions, outside work state and board transfers. */
   pushSubscriptions: PushSubscriptionStore;
-  /** Host-owned agent-run records (ADR 0041), outside work state and board transfers. */
+  /** Host-owned agent-run records, outside work state and board transfers. */
   runs: RunStore;
   /** Host transport credentials, outside work state and board transfers. */
   tokens: TokenStore;
@@ -50,7 +50,7 @@ export type BuiltStore = {
  */
 function assertUsableStoreConfig(config: GlobalConfig, file: string = configPath()): void {
   if (config.host !== undefined) {
-    // Each store has one owner (ADR 0038): an install that names a host keeps no
+    // Each store has one owner: an install that names a host keeps no
     // local store, so a CLI that cannot reach the host opens none in its place.
     // A broken `[host]` refuses first, with its own fix.
     hostOrigin(config, file);
@@ -73,7 +73,7 @@ const STORE_REMEDIES: Record<NonNullable<GlobalConfig['store']['problem']>, stri
     'remove url: the CLI opens only a SQLite store, and a shared board runs on a host (`mimir pair`)',
   malformed: 'set backend to sqlite, or remove [store] and pair with a host (`mimir pair`)',
   'removed-backend':
-    'the norn backend was removed (ADR 0032); export the vault with mimir v0.20 (`mimir store export <file>`), then remove the backend line and run `mimir store import <file> --apply`',
+    'the norn backend was removed; export the vault with mimir v0.20 (`mimir store export <file>`), then remove the backend line and run `mimir store import <file> --apply`',
 };
 
 /** What a single run may override about the store it opens. */

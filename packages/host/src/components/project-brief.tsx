@@ -53,8 +53,8 @@ import { StatusBadge, StatusWord } from './ui/status-badge';
 import { Switch } from './ui/switch';
 
 /*
- * A project's Brief tab (ADR 0013 and ADR 0019, MMR-868 refinements): the
- * latest daily brief (ADR 0048) under a header that holds the brief switch.
+ * A project's Brief tab: the
+ * latest daily brief under a header that holds the brief switch.
  * From 768 up the pieces read as one column with their cited records in the
  * margin and the strip at the end; on a phone the paged reader shows one piece
  * to a screen. Showing the pieces marks the brief read. A cited ID opens its
@@ -176,8 +176,8 @@ function PieceText({ piece }: { piece: BriefPiece }) {
 
 /**
  * The brief switch: a label row that flips it from its text, as every Switch
- * row does (ADR 0019, MMR-712). It holds while the page is offline (ADR 0013
- * §5); a refused write returns it to the saved position and says why in a
+ * row does. It holds while the page is offline; a refused write returns it to the saved
+ * position and says why in a
  * polite line under it.
  */
 function BriefSwitch({
@@ -450,8 +450,7 @@ function useClaimShown(root: RefObject<HTMLElement | null>, watching: boolean): 
 }
 
 /**
- * Marks the brief read by its own id once a piece's claim is shown (ADR 0048;
- * ADR 0019's MMR-868 refinement, MMR-906 note), and not while its pieces are
+ * Marks the brief read by its own id once a piece's claim is shown, and not while its pieces are
  * only rendered below the fold. While the page is offline nothing is sent and
  * nothing waits; a claim still shown when the page is back online marks it
  * then. A mark that failed is sent again once on a later render, never in a loop.

@@ -8,7 +8,7 @@ import type { StateMark } from './state-marks';
 import { STATUS_META } from './status';
 
 /*
- * What a seed's page reads from the seed (ADR 0019, MMR-814 refinement): the
+ * What a seed's page reads from the seed: the
  * lane in words, the outcome its history recorded, and its timeline.
  */
 

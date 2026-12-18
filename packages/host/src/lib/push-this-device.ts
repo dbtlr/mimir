@@ -4,7 +4,7 @@ import { sameEndpoint } from './push-endpoint';
 import { isIos } from './push-identity';
 
 /*
- * The states of this browser's notification control (ADR 0045, MMR-711),
+ * The states of this browser's notification control,
  * derived from what the host says, what the browser can do, and what this
  * browser last did. Pure, so each state is proved once here.
  */
@@ -132,8 +132,8 @@ export const couldSuggestTurningOn = (browser: BrowserSnapshot): boolean =>
   browser.pushSupported && browser.permission === 'default';
 
 /**
- * Whether Home suggests turning notifications on (ADR 0045,
- * MMR-734): only when Turn on would work right away from a tap. The host's
+ * Whether Home suggests turning notifications on: only when Turn on would work right away
+ * from a tap. The host's
  * channel is ready, this browser is off and was not removed elsewhere, and
  * its permission is still `default`.
  */

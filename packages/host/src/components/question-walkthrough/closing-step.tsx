@@ -37,7 +37,7 @@ export function OutcomeMark({ answered }: { answered: boolean }) {
 }
 
 /**
- * The closing step (ADR 0019, MMR-958 refinement): "Check your answers" lists
+ * The closing step: "Check your answers" lists
  * each question with its outcome and a Change link back to its step; then the
  * grooming call, the box that says what Send does, and the one Send.
  */

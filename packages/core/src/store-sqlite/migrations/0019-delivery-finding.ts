@@ -1,7 +1,7 @@
 /**
  * A delivery's known limitations and declined findings, numbered within their
- * delivery across both kinds (ADR 0042, MMR-691), and the delivery a run
- * journal's pad and frozen artifact name (ADR 0027, MMR-691). The two
+ * delivery across both kinds, and the delivery a run
+ * journal's pad and frozen artifact name. The two
  * delivery columns carry no foreign key: an import writes them in any order,
  * and import and doctor check the reference.
  */

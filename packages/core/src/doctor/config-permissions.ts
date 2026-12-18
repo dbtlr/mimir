@@ -8,7 +8,7 @@
  * and directory modes. It is an install check, not a record check: it reads the
  * config file, not the store, so it sits beside the backend contract and is
  * composed onto a backend's diagnosis rather than implemented by each backend.
- * A warning, never an error (ADR 0017).
+ * A warning, never an error.
  */
 import type { ConfigPathStat } from '../config';
 import { configFileMode, configPathStats, readConfig } from '../config';

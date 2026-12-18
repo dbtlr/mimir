@@ -42,8 +42,8 @@ import { isCanonicalInstant } from './time';
 import { transferSchema } from './transfer-schema';
 
 /**
- * Transfer-document validation shared by every backend's import (ADR 0030
- * Decision 4). The document is backend-neutral, so the faults it can carry are
+ * Transfer-document validation shared by every backend's import. The document is
+ * backend-neutral, so the faults it can carry are
  * backend-neutral too — one implementation, or two backends would disagree
  * about which documents are importable.
  */
@@ -55,7 +55,7 @@ const DELIVERY_HISTORY_VALUES: Readonly<Record<'hold' | 'lifecycle', readonly st
 };
 
 /**
- * The facts a delivery carries that no verb can write (ADR 0042): a blank
+ * The facts a delivery carries that no verb can write: a blank
  * title, a held terminal record, a hold and reason that disagree, a
  * non-canonical instant, or a history row outside its kind's values. Each
  * problem is worded to follow the delivery's id.
@@ -283,7 +283,7 @@ function withCanonicalUpstreams(document: StoreExport): StoreExport {
 }
 
 /**
- * Every rankable task holds a rank (ADR 0007, MMR-837). A document a person
+ * Every rankable task holds a rank. A document a person
  * wrote can leave one out, and an unranked ready task drops out of `next` and
  * Home's counts while the Tasks list still shows it. Each such task is appended
  * at the bottom of its project's order, in sequence order, as create would

@@ -46,7 +46,7 @@ import { statements as rankableRank } from './migrations/0030-rankable-rank';
 import { serializable, snapshotRead } from './tx';
 
 /**
- * The Postgres dialect of the shared SQL store (ADR 0030, ADR 0032) —
+ * The Postgres dialect of the shared SQL store —
  * everything Postgres-specific the query code under `core/store-sql` defers to
  * — and that store and its schema gate bound to it, which is the surface the
  * barrel exports.
@@ -72,7 +72,7 @@ function isUniqueViolation(error: unknown): boolean {
 const UPGRADE_LOCK = 379_231_001;
 
 /**
- * The advisory-lock key run admissions serialize on (ADR 0041), fixed forever
+ * The advisory-lock key run admissions serialize on, fixed forever
  * like {@link UPGRADE_LOCK}, so every host process sharing the store excludes
  * the others.
  */
@@ -195,7 +195,7 @@ export const postgresDialect: StoreDialect = {
     '0030_rankable_rank': rankableRank,
   },
   // A shared store is migrated by the host that owns it when it starts, never as
-  // a side effect of another binary opening it (ADR 0030, ADR 0035).
+  // a side effect of another binary opening it.
   schemaRemedy: { behind: OWNER_SCHEMA_REMEDY.behind, missing: OWNER_SCHEMA_REMEDY.missing },
   snapshot: snapshotRead,
   textBytes: (value) => sql<number>`octet_length(${value})`,
@@ -211,7 +211,7 @@ export const postgresDialect: StoreDialect = {
 };
 
 /**
- * The Postgres `Store` (ADR 0030) over one Kysely handle. The caller must have
+ * The Postgres `Store` over one Kysely handle. The caller must have
  * passed the schema gate ({@link assertSchemaCurrent}) first.
  */
 export function createPostgresStore(db: Kysely<DB>): Store {

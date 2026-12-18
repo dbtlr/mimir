@@ -41,7 +41,7 @@ vi.mock('../components/patterns/notice', async (orig) => ({
 }));
 
 /*
- * The project edit sheet (ADR 0019, MMR-794), driven from the project page's
+ * The project edit sheet, driven from the project page's
  * More: Title and Description, then Links (tags and the remote), on the task
  * sheet's Save. Archive project is its own row in More, with no confirm.
  */
@@ -293,7 +293,7 @@ describe('project edit sheet: Save', () => {
   });
 });
 
-describe('Archive project in More (ADR 0015, MMR-794)', () => {
+describe('Archive project in More', () => {
   it('archives with no confirm, raises the Undo Notice for ten seconds, and returns to Home', async () => {
     const { router } = await openProject();
     await chooseMore('Archive project');

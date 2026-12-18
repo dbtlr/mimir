@@ -10,7 +10,7 @@ import { createSqliteTestStore } from './store-sqlite/testing';
 
 /**
  * The `lastRun` facet (MMR-945): `done` and `abandon` clear a task's live run
- * handles (ADR 0026 Decision 3), so a finished task's last run is read back
+ * handles, so a finished task's last run is read back
  * from the transition that cleared them. The database picks that row, so it
  * runs on both backends.
  */

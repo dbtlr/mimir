@@ -12,7 +12,7 @@ import { ActionButton } from '../components/ui/action-button';
 import { Section } from './section';
 
 /*
- * The Needs you deck's real module (ADR 0019, MMR-721 refinement) over a
+ * The Needs you deck's real module over a
  * fixture review report: every kind of card, a long title, a stop with no
  * reason, a bundle with no tasks, and a project missing from the report's
  * projects, with a control for a three-digit queue. Clear stop takes a

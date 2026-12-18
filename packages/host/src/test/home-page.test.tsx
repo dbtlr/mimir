@@ -24,7 +24,7 @@ import {
 import { serveViews } from './views-fns';
 
 /*
- * Home at `/` (ADR 0013, MMR-722 refinement): one feed column of the page
+ * Home at `/`: one feed column of the page
  * title and summary, Needs you as the deck, Now as capped title cards, the
  * Shipped summary, and the spare-minute count rows, with no rail. Only Needs
  * you has See all, to the Needs you page (MMR-723). The derivations are swept in home-lib.test.ts; the deck's own rules in
@@ -129,7 +129,7 @@ async function openHome(served: ReviewReport, viewport: Viewport | number = 'des
 const section = (name: RegExp) => screen.getByRole('region', { name });
 const heads = () => screen.getAllByRole('heading', { level: 2 }).map((head) => head.textContent);
 
-describe('Home at / (ADR 0013, MMR-722 refinement)', () => {
+describe('Home at /', () => {
   it('leads with the day and one sentence, then Needs you, Now, Shipped, and the spare minute', async () => {
     await openHome(busy());
 

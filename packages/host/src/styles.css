@@ -60,12 +60,12 @@
   --text-label--line-height: 1.25rem;
   --text-meta: 0.8125rem; /* 13px — secondary / meta */
   --text-meta--line-height: 1.25rem; /* 20px, DESIGN.md's 13 / 20 */
-  /* The 12px floor (ADR 0019, MMR-718): nothing that carries information is smaller. */
+  /* The 12px floor: nothing that carries information is smaller. */
   --text-mono-id: 0.78125rem; /* 12.5px — an ID alone in a row's ID column */
   --text-tag: 0.75rem; /* 12px — tags */
   --text-micro: 0.75rem; /* 12px — the all-caps microlabel idiom */
 
-  /* Fenced code keeps the dark theme's ground and ink in both themes (ADR 0019). */
+  /* Fenced code keeps the dark theme's ground and ink in both themes. */
   --color-machine: #10101d;
   --color-machine-ink: #c9c6d8;
 
@@ -111,9 +111,9 @@
 
   /* going-cold (MMR-106) is a temperature modifier outside the status
      vocabulary. It has no color token of its own: a cold marker draws in
-     ink-dim (ADR 0019, MMR-619). */
+     ink-dim. */
 
-  /* the state families (ADR 0019, MMR-940; DESIGN.md, State marks): a state
+  /* the state families (DESIGN.md, State marks): a state
      mark's shape says where the state stands, its family hue what it means.
      Violet is `attention`. Red is the one family that draws text (error text,
      the destructive outline's label). No family is the accent teal. */
@@ -370,8 +370,7 @@ body {
 }
 
 /*
- * The desktop Tasks workspace (ADR 0050, MMR-971 and MMR-972 refinements;
- * `list-page.tsx`, `feed/table.tsx`, `feed/inspector.tsx`). Unlayered, so the
+ * The desktop Tasks workspace (`list-page.tsx`, `feed/table.tsx`, `feed/inspector.tsx`). Unlayered, so the
  * table's tracks, insets and row heights here win over utilities. Every rule
  * keys on the list's width (the `workspace` container), not the table's, so
  * the inspector narrowing the table never moves an ID, a title or a row; it
@@ -653,7 +652,7 @@ body {
 }
 
 /*
- * Desktop Seeds (ADR 0050, MMR-978 refinement): the table's seed columns, ID,
+ * Desktop Seeds: the table's seed columns, ID,
  * Seed, Kind, Lane, What came of it and Filed, on the Tasks table's measures,
  * insets and rows. Lane is 136 at every width, so "Ready to resolve" shows
  * whole. A seed's "From KEY" chip stays after its title at every width; What

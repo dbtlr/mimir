@@ -14,7 +14,7 @@ import { firstViewEnd } from './resting-body';
 import { SHEET_FOOTER_CLASS, SheetBody, SheetClose, measureRests } from './sheet-chrome';
 
 /*
- * The Filter sheet (ADR 0019, MMR-724 refinement; DESIGN.md, List page): a list
+ * The Filter sheet (DESIGN.md, List page): a list
  * page's filters on one scrolling page, which apply only when its commit is
  * pressed. A Sheet like the Content sheet: a bottom sheet below `md` and a 440
  * panel from the right from `md` up, modal at every width, closed by Escape,

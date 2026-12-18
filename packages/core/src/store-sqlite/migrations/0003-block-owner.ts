@@ -1,5 +1,5 @@
 /**
- * Migration `0003_block_owner` (ADR 0001, MMR-438) — adds the nullable
+ * Migration `0003_block_owner` — adds the nullable
  * `block_owner` column to `node`: who can clear a `blocked` hold. The vocabulary
  * is written as frozen literals, not read from the contract: a migration is a
  * historical fact, so a later change to the live enum can never alter what this

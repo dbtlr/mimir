@@ -2,7 +2,7 @@ import type { T3LaunchChoiceRequest } from './t3-input';
 import type { T3ChoiceField, T3LaunchedThread, T3System } from './t3-states';
 
 /*
- * The launch's host-memory parts and pure checks (ADR 0040, Launch): the
+ * The launch's host-memory parts and pure checks: the
  * attempt registry, one launch per task at a time, and the step-2 checks of a
  * choice against the system it names. The adapter in t3.ts runs the steps.
  */

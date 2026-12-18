@@ -8,7 +8,7 @@ const sequence = (id: string) => Number(id.split('-')[1]);
 const ids = (set: { items: { id: string }[] }) => set.items.map((n) => n.id);
 const status = (value: string) => [{ field: 'status', op: 'eq' as const, value }];
 
-/** `next --delivery --within` (ADR 0042, MMR-755 refinement). */
+/** `next --delivery --within`. */
 describe.each(sqliteOnly)('next --within ($name)', (backend) => {
   /**
    * DEL: initiative I > phase P > tasks a, b (the delivery's members); a second

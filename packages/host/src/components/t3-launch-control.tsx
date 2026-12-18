@@ -68,7 +68,7 @@ const TRAIL_LENGTH = 8;
  *
  * This stays with T3 rather than in `opener.ts`: the general rule there
  * (`useFinalFocus`) leaves focus to the page's own handoff once the opener is
- * gone (ADR 0019's rule for a control that leaves, MMR-788). Only this host outlives the menu that held its row, so only
+ * gone. Only this host outlives the menu that held its row, so only
  * it knows a chain of openers to walk back through; another overlay's opener
  * names its own fallback, as Settings › Notifications names a row.
  */
@@ -149,8 +149,8 @@ export function T3LaunchSettingsHost({
 }
 
 /**
- * The More rows that start this task in a new T3 thread (ADR 0040, Launch;
- * MMR-726). Once T3 can launch, each catalog system has a one-click "Start on
+ * The More rows that start this task in a new T3 thread. Once T3 can launch, each catalog
+ * system has a one-click "Start on
  * <System>" row, the system the defaults name first: it launches with that
  * system's defaults, or opens the settings form set to it when it has none.
  * "Start in T3…" follows and opens the settings form at the defaults. The rows

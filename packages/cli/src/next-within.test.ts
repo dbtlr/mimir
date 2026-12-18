@@ -10,7 +10,7 @@ import type { McpSession } from './testing/mcp';
 import { runArgv } from './testing/run';
 
 /**
- * `next --delivery KEY-dN --within` (ADR 0042, MMR-755): the flag reaches the
+ * `next --delivery KEY-dN --within`: the flag reaches the
  * CLI views and the MCP tool, and refuses without a delivery before the store opens.
  */
 let board: ParityBoard;

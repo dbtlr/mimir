@@ -78,7 +78,7 @@ function windowRelation(windows: readonly MemberWindow[]) {
 
 /**
  * The first lifecycle row to `abandoned` of window `w`'s task at or after its
- * end, as an instant key (ADR 0042: the abandon and its reason are the run's).
+ * end, as an instant key (the abandon and its reason are the run's).
  */
 function abandonAfter(dialect: StoreDialect) {
   const at = dialect.instant(sql.ref('abandon.at'));

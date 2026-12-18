@@ -11,7 +11,7 @@ import { usePwaUpdate } from './pwa-update-provider';
  * design." Renders the host's reported version (falling back to the loaded
  * bundle's own when unreachable) and, when the two disagree, a quiet
  * "update available" hint — the reload/restart is on the operator, this is
- * only the tell. Deliberately achromatic (ADR 0019 §1): a version mismatch is
+ * only the tell. Deliberately achromatic: a version mismatch is
  * neither a status nor an attention-set member, so it earns no hue of its own.
  * The shell measures it through `ref`, so a desktop Notice clears its strip.
  * It meets the screen's bottom edge, so its text sits above a notched

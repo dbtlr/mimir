@@ -6,9 +6,8 @@ import { T0, blocked, decision, hoursAgo, question, report, stopped } from './ne
 import { needsYouRow } from './views-fixtures';
 
 /*
- * The Needs you deck's cards from the review report (ADR 0019, MMR-721
- * refinement: "One order, bundled", "The cards", "Where each field comes
- * from"). The mapping is pure, so its rules are swept here once; the
+ * The Needs you deck's cards from the review report. The mapping is pure, so its rules are
+ * swept here once; the
  * component tests prove the deck renders and acts on what it returns.
  */
 

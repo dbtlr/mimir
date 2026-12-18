@@ -1,5 +1,5 @@
 /**
- * The fifteen uniform verbs (ADR 0025): queue, unqueue, start, submit, stage, return,
+ * The fifteen uniform verbs: queue, unqueue, start, submit, stage, return,
  * done, abandon, reopen, park, unpark, block, unblock, archive, and unarchive. Each command's
  * description, arguments, and options derive from its operation fact in
  * `OP_FACTS`; only the worked examples are hand-authored. A verb calls the
@@ -63,7 +63,7 @@ function deliveryMove(verb: DeliveryVerb): string {
   return `${op.axis === 'hold' ? 'hold ' : ''}${op.from.join('/')} → ${op.to}`;
 }
 
-/** The task inputs a delivery verb refuses (ADR 0042), in the CLI's words and the agent's. */
+/** The task inputs a delivery verb refuses, in the CLI's words and the agent's. */
 const DELIVERY_REFUSALS: Partial<Record<DeliveryVerb, { cli: string; agent: string }>> = {
   block: { agent: ' It refuses on.', cli: '; --on is refused' },
   start: {
@@ -598,7 +598,7 @@ async function fillIdentity(
   };
 }
 
-/** `queue` and `start` record the resume handles as the reservation or the claim (ADR 0026). */
+/** `queue` and `start` record the resume handles as the reservation or the claim. */
 function handleVerb(verb: 'queue' | 'start', ports: Ports) {
   const describe = (key: HandleFieldKey, summary: string) =>
     text(handleDescription(verb, key, summary));

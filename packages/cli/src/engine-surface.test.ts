@@ -10,7 +10,7 @@ import { loomMcpSession } from './testing/mcp';
 /**
  * The Engine method inventory accounts for the CLI and MCP surfaces and the
  * methods reserved for Engine callers. The commands come from the Application
- * graph and the tools from a live MCP session (ADR 0034 decision 6).
+ * graph and the tools from a live MCP session.
  */
 
 /** One CLI command and/or MCP tool, and the Engine method(s) it runs through. */
@@ -167,7 +167,8 @@ test('every claimed CLI command and MCP tool is registered and runs through exis
   }
 });
 
-// The host serves the packed page and runs the daily brief's save, latest, and read mark (ADR 0048). None has a CLI command or MCP tool; `get KEY-bN` reads a brief.
+// The host serves the packed page and runs the daily brief's save, latest, and read mark.
+// None has a CLI command or MCP tool; `get KEY-bN` reads a brief.
 const ENGINE_ONLY_METHODS = [
   'packedPage',
   'latestBrief',

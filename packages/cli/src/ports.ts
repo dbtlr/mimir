@@ -79,7 +79,7 @@ export type Wire = {
 };
 
 /**
- * The installer's edges (ADR 0031), supplied over core: the answer to the
+ * The installer's edges, supplied over core: the answer to the
  * installer's probe of a candidate binary, and the candidate's own install.
  */
 export type Installation = {
@@ -92,7 +92,7 @@ export type Installation = {
 export type Ports = {
   /** The Engine, opened on first ask, so help and usage errors never open the store. */
   engine: () => Promise<Engine>;
-  /** The clone's bound project (ADR 0036), resolved on first ask; `notify` hears an auto-bind. */
+  /** The clone's bound project, resolved on first ask; `notify` hears an auto-bind. */
   scope: (notify: (line: string) => void) => Promise<string | undefined>;
   grammar: Grammar;
   wire: Wire;

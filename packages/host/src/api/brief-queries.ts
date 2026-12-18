@@ -4,7 +4,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { briefChanges, briefInbox, briefRecords, getBrief, latestBrief } from './fns/briefs';
 
 /*
- * The daily brief's reads (ADR 0048): the inbox, a project's latest brief, one
+ * The daily brief's reads: the inbox, a project's latest brief, one
  * brief by its id, the records a brief's pieces cite, and the strip's counts.
  * Their key root, `briefs`, is one of the write keys, so every write refreshes
  * them: an archive takes a project's brief out of the inbox, a read mark takes
@@ -49,7 +49,7 @@ export type BriefChanges = NonNullable<ConsoleOutput<'briefChanges'>>;
 /**
  * The strip's counts for one brief, read by its id, so the Brief tab and an
  * earlier brief's own page each count through the brief they show. A
- * project's first brief reads null: it has no strip (ADR 0048). A saved
+ * project's first brief reads null: it has no strip. A saved
  * brief's window is fixed, but what it counts can change (a task reopened
  * elsewhere), so the strip polls like the console's other reads.
  */

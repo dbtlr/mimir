@@ -15,7 +15,7 @@ import type { ContentWrite, EditModel, TagWrite, WriteField } from './record-edi
 import { capitalized } from './sentence-case';
 
 /*
- * The project edit sheet's model (ADR 0019, MMR-794): what the sheet holds for
+ * The project edit sheet's model: what the sheet holds for
  * a project, and the writes one Save sends, on the shared model
  * (record-edit.ts): the content update, the remote's own update, and one tag
  * or untag per changed tag, addressed by the project key. The sheet's Title is

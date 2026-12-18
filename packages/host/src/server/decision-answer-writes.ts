@@ -9,8 +9,7 @@ import type { T3WakeState } from './t3-states';
 import { sinceBefore } from './t3-wake';
 
 /*
- * The decisions walkthrough's Send on the host (ADR 0040, MMR-703
- * refinement). The console function owns the Engine writes, one per answer;
+ * The decisions walkthrough's Send on the host. The console function owns the Engine writes, one per answer;
  * the T3 adapter owns only the one wake after them, as `writeAndWake` splits
  * a single write from its wake. Server only: it calls the Engine.
  */

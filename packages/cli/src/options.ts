@@ -1,6 +1,6 @@
 /**
  * Option declarations several commands share. Each command declares the ones
- * it reads as its own local options: nothing inherits (Loom ADR 0003), so a
+ * it reads as its own local options: nothing inherits, so a
  * flag a command does not read is an unknown option there.
  */
 import type { BooleanOption, StringOption } from '@loomcli/core';

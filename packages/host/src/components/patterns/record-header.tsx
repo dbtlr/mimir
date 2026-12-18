@@ -11,8 +11,7 @@ import { FeedStatusLine } from './feed/status-line';
 import { WayLink } from './way-link';
 
 /*
- * The record header (ADR 0019, MMR-726, MMR-814, MMR-815, and MMR-816
- * refinements): what a project, initiative, phase, task, seed, artifact, or
+ * The record header: what a project, initiative, phase, task, seed, artifact, or
  * delivery is, in one shape. It shows the trail, title, status line, summary
  * clamped to three lines, optional chips, and a delivery's run strip. On
  * desktop the actions sit beside the title while the title keeps at least
@@ -304,7 +303,7 @@ export const RECORD_TITLE_CLASS =
 
 /**
  * A view's heading while its record has not arrived, where the sidebar names
- * the record (ADR 0050, MMR-970 refinement). Once it arrives, `RecordHeader`'s
+ * the record. Once it arrives, `RecordHeader`'s
  * `view` takes over with the record's actions.
  */
 export function ViewHeader({ title }: { title: string }) {
@@ -347,13 +346,13 @@ export function RecordHeader({
   /**
    * A view's name ("Tasks") heading the page in place of the record's title,
    * trail, status line, summary, chips, and strip, where the sidebar names the
-   * record (ADR 0050, MMR-970 refinement). Only beside the sidebar, so only on
+   * record. Only beside the sidebar, so only on
    * desktop: the actions sit beside it.
    */
   view?: string | undefined;
   /**
-   * The record reads beside its margin (`RecordMargin`, from 1024; ADR 0019,
-   * MMR-980 refinement): no trail, since the sidebar beside the page names the
+   * The record reads beside its margin (`RecordMargin`, from 1024): no trail, since the
+   * sidebar beside the page names the
    * project and rings the container, and the summary stops at the reading
    * column's edge rather than running over the margin.
    */

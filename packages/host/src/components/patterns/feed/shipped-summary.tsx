@@ -73,7 +73,7 @@ export function chartName(days: readonly ShippedDay[]): string {
 }
 
 /**
- * The Shipped summary (ADR 0019, MMR-719 refinement): a seven-day column chart,
+ * The Shipped summary: a seven-day column chart,
  * oldest to today, then `breakdown`, a row group of counts one level down. The
  * last day is today and partial, so its bar is outlined over a weaker fill and
  * labelled "so far". Every column reserves the same count and label rows, so

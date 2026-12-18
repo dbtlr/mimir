@@ -5,8 +5,7 @@ import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
 /*
- * The overlay inspector's fit in a short window (ADR 0050, MMR-1015
- * refinement; DESIGN.md, Desktop Tasks, Short window): below the toolbar
+ * The overlay inspector's fit in a short window (DESIGN.md, Desktop Tasks, Short window): below the toolbar
  * while the room there holds the panel's least view, else lifted to the top
  * of the visible scroller. Either way its actions show whole, the panel does
  * not scroll as a whole while it has that room, and the list stays put.

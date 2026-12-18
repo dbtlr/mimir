@@ -6,8 +6,8 @@ import { focusable, reachable, tabSequence } from './tab-sequence';
 
 /*
  * The console's one rule for where focus goes when the control holding it, or
- * an overlay opened from it, leaves the page, at once or after a refetch (ADR
- * 0019, MMR-788). Focus lands on the first of these still on the page that can
+ * an overlay opened from it, leaves the page, at once or after a refetch. Focus lands on
+ * the first of these still on the page that can
  * take focus:
  *
  * 1. the caller's `finalFocus`, while its target is still there;

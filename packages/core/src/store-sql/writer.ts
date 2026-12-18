@@ -40,7 +40,7 @@ function newNodeRow(
     delivery: row.delivery ?? null,
     description: row.description,
     external_ref: row.external_ref ?? null,
-    // A task is born ungroomed; a container carries no grooming state (ADR 0033).
+    // A task is born ungroomed; a container carries no grooming state.
     grooming: row.grooming ?? (row.type === 'task' ? ('not_groomed' as const) : null),
     harness: row.harness ?? null,
     // A task is born unheld; a container carries no hold axis at all.
@@ -85,7 +85,7 @@ export function createSqlWriter(tx: Transaction<DB>, dialect: StoreDialect): Sto
     appendDeliveryMember: (delivery, task, event) => appendMemberEvent(tx, delivery, task, event),
     async appendTransition(row: NewTransitionRecord) {
       // Fail loud on an unresolvable target rather than dropping the row: a lost
-      // transition is lost History. Creation is not a transition (ADR 0003).
+      // transition is lost History. Creation is not a transition.
       if (row.node_id != null) {
         if (!(await nodeExists(row.node_id))) {
           throw invariant('a transition targets a node absent from the snapshot');
@@ -150,7 +150,7 @@ export function createSqlWriter(tx: Transaction<DB>, dialect: StoreDialect): Sto
         .execute();
     },
     async insertNode(row: NewNodeRecord): Promise<Node> {
-      // The counter bump IS the allocation (ADR 0006), inside this transaction:
+      // The counter bump IS the allocation, inside this transaction:
       // read, refuse past int32, then write the next value.
       const project = await tx
         .selectFrom('project')

@@ -21,7 +21,7 @@ import { Skeleton } from './ui/skeleton';
 import { StateMark } from './ui/state-mark';
 
 /*
- * The sidebar's Needs you slot (ADR 0013, MMR-804 refinement): on a project's
+ * The sidebar's Needs you slot: on a project's
  * pages, under the switcher, the project's Needs you deck in brief, read from
  * the review report the console already polls. Nothing in it links to the
  * page you are on or marks it current, so the container list below keeps the
@@ -108,7 +108,7 @@ function CardRow({
 }) {
   const { open } = card.preview;
   const row = useRef<HTMLDivElement>(null);
-  // A poll that drops this card takes focus on to the next row, else the head (ADR 0019, MMR-788).
+  // A poll that drops this card takes focus on to the next row, else the head.
   useLeaveFocus(row);
   const content = (
     <>

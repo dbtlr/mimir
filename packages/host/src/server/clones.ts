@@ -1,6 +1,6 @@
 /**
- * The host's project clones (ADR 0041, "The host syncs clones; the agent never
- * runs git"). A project with a `remote` gets one clone, which the host's own
+ * The host's project clones (the host syncs clones). A project with a `remote` gets one
+ * clone, which the host's own
  * code syncs before an agent run reads it. Server-only: it runs git as a child
  * process.
  *
@@ -71,7 +71,7 @@ export type CloneSyncResult =
 export type CloneSyncOptions = {
   /** The host's working directory, `MIMIR_DATA_DIR`. */
   dataDirectory: string;
-  /** The project to sync: its key and its stored, normalized remote (ADR 0036). */
+  /** The project to sync: its key and its stored, normalized remote. */
   project: { key: string; remote: string | null | undefined };
   /** The git credentials setting as read at boot; checked again for this sync. */
   credentials: GitCredentialsSetting;
@@ -84,7 +84,7 @@ export type CloneSyncOptions = {
   fetchBase?: string;
 };
 
-/** The fetch location for a stored `host/path` remote. ADR 0036 drops the scheme and port. */
+/** The fetch location for a stored `host/path` remote. Normalization drops the scheme and port. */
 export function fetchUrl(remote: string): string {
   return `https://${remote}.git`;
 }
@@ -256,7 +256,7 @@ async function lstatIfPresent(path: string): Promise<Stats | undefined> {
  * first gets its owner's read, write, and search bits back, so no mode a
  * writer in the work tree set, such as 000 or 0500, can block the removal.
  * The chmod follows a symlink, so this relies on nothing replacing a directory
- * with one while the host syncs; no agent runs then (ADR 0041).
+ * with one while the host syncs; no agent runs then.
  */
 async function emptyDirectory(directory: string, stats: Stats): Promise<void> {
   await chmod(directory, (stats.mode & 0o7777) | 0o700);
@@ -555,7 +555,7 @@ async function syncOnce(context: SyncContext, keep: boolean): Promise<CloneSyncR
         `${context.remote} has a symlink that resolves outside the clone: ${escaping}`,
       );
     }
-    // ADR 0041 gates reads by real paths inside the clone, so report the clone by its own.
+    // The run grant gates reads by real paths inside the clone, so report the clone by its own.
     const directory = await realpath(context.workTree);
     return { ...fetched, directory, fresh: !keep, ok: true };
   } catch (error) {
@@ -577,7 +577,7 @@ const syncQueues = new Map<string, Promise<void>>();
  * Run `task` after every earlier task queued for `key` settles. This excludes
  * overlapping syncs within one process only. Exclusion across processes is
  * left to the agent runner (MMR-632), which is to sync a clone only after
- * admitting a run; the runs table admits one run at a time (ADR 0041).
+ * admitting a run; the runs table admits one run at a time.
  */
 async function exclusive<T>(key: string, task: () => Promise<T>): Promise<T> {
   const previous = syncQueues.get(key);

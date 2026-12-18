@@ -149,7 +149,7 @@ function rowOutcome(seed: EngineSeed): ReactNode {
 }
 
 /**
- * A seed as a desktop table row (ADR 0050, MMR-978 refinement): its ID, its
+ * A seed as a desktop table row: its ID, its
  * title with "From KEY" when another board filed it, its kind, its lane in
  * the seed page's words, where its spawned work stands, and when it was
  * filed. A press on it inspects it; a settled seed's title is set back.
@@ -188,8 +188,7 @@ function InspectedSeedActions({
 }
 
 /**
- * `/p/KEY/seeds`: the Seeds list (ADR 0013, MMR-725 refinement; ADR 0019's
- * list page). The count line, the search, the view as a removable chip and
+ * `/p/KEY/seeds`: the Seeds list. The count line, the search, the view as a removable chip and
  * Filter, then the seeds. With no view the live lanes (To triage, Ready to
  * resolve, Promoted) lead, and Parked and Settled fold after them; a view
  * lists its lane alone. The list reads the project's every seed once within
@@ -201,7 +200,7 @@ function InspectedSeedActions({
  * line's right. From 1024, beside the sidebar, they are the Tasks table with
  * the seed's columns under the compact toolbar, the live lanes as one table in
  * lane order and each fold a table of its own, and a row opens the inspector
- * beside it with the lane's verbs (ADR 0050, MMR-978 refinement). File a seed
+ * beside it with the lane's verbs. File a seed
  * is then the view heading's main action, and New task moves to More. The
  * selection, keyboard and Back follow desktop Tasks; each project's list
  * starts afresh.

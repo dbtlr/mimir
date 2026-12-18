@@ -219,7 +219,7 @@ test.each(['projects,projectsLegacy', 'projects%2CprojectsLegacy'])(
   },
 );
 
-// The pure rule (ADR 0038): below the minimum by full SemVer, above the host by major.minor only.
+// The pure rule: below the minimum by full SemVer, above the host by major.minor only.
 test.each([
   ['0.26.0', '0.26.0', 'inside'],
   ['0.26.0-next', '0.26.0-next.10', 'inside'],

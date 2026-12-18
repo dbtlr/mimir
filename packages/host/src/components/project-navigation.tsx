@@ -29,7 +29,7 @@ import {
 import { Skeleton } from './ui/skeleton';
 
 /*
- * Desktop project navigation (ADR 0050, MMR-970 refinement): beside a project
+ * Desktop project navigation: beside a project
  * page, under the switcher, the project's six views, then an outline of its
  * initiatives and their phases. The route decides the marks: one selected view
  * when the page has one, and in the outline the container that is the page or

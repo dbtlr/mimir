@@ -4,8 +4,7 @@ import type { FoldDay } from '../components/patterns/feed/day-fold';
 import { dayBefore, dayOf, shippedTime } from './work-page';
 
 /*
- * A list's rows folded by the day they happened (ADR 0019, MMR-719
- * refinement): the Tasks list's finished work and the Artifacts list share
+ * A list's rows folded by the day they happened: the Tasks list's finished work and the Artifacts list share
  * one grouping and one way of naming a day.
  */
 

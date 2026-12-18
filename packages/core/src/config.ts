@@ -1,6 +1,6 @@
 /**
  * The CLI's global config: the `[store]` section that selects this install's
- * backend, or the `[host]` section that hands its store to a host (ADR 0038).
+ * backend, or the `[host]` section that hands its store to a host.
  * The file is operator-edited; only pairing writes it, and only `[host] url`
  * (see config-write).
  */
@@ -18,17 +18,16 @@ export function configPath(configHome?: string): string {
     : join(configHome, 'mimir', 'config.toml');
 }
 
-/** Every store backend a mimir install can run on (ADR 0030, ADR 0032). */
+/** Every store backend a mimir install can run on. */
 export type StoreBackend = 'sqlite' | 'postgres';
 
-/** The backend an install runs on when `[store] backend` is absent: the local tier (ADR 0032). */
+/** The backend an install runs on when `[store] backend` is absent: the local tier. */
 export const DEFAULT_STORE_BACKEND: StoreBackend = 'sqlite';
 
 /**
- * The `[store]` section — the per-install backend fence, restored at MMR-378
- * (ADR 0030 Decision 1) after its MMR-234 retirement. `backend` selects `sqlite`
- * (the local database file, and the default when the key is absent, ADR 0032)
- * or `postgres`. `norn`, the markdown-vault backend ADR 0032 removed, is its own
+ * The installation selects a backend in `[store]`. The parser recognizes `sqlite`
+ * (the local database file, and the default when the key is absent)
+ * or `postgres`. `norn`, the retired markdown-vault backend, is its own
  * problem so the refusal can name the way off it.
  * The fence is per install, NEVER per project: the working-set load is
  * deliberately whole-store because dependency edges cross project boundaries,
@@ -41,14 +40,14 @@ export type StoreConfig = {
   /** The Postgres connection URL (`postgres://user:pass@host/db`) — required by
    * the `postgres` backend. The CLI opens no Postgres: a `url` (or the `postgres`
    * backend) refuses there, and only the host reads it. The secret lives in this file on
-   * purpose (ADR 0030): one install, one database, no env indirection. */
+   * purpose: one install, one database, no env indirection. */
   url?: string;
   /** Set when a config file exists but contributed nothing — callers may warn. */
   problem?: 'invalid-backend' | 'invalid-url' | 'malformed' | 'removed-backend';
 };
 
 /**
- * The `[host]` section (ADR 0038): the host that owns this install's store, so
+ * The `[host]` section: the host that owns this install's store, so
  * the CLI reaches work state over the wire and opens no store of its own. An
  * install holds exactly one of `[host]` and `[store]`; holding both is
  * `with-store`. A section that is present but unusable keeps its `problem`, so
@@ -102,7 +101,7 @@ function storeSection(raw: unknown): StoreConfig {
 
 /**
  * The origin of an http or https URL, or undefined for anything else. A host
- * is addressed by its origin alone (ADR 0038): the config, the credentials
+ * is addressed by its origin alone: the config, the credentials
  * file, and pairing all reduce a URL through this one rule.
  */
 export function urlOrigin(value: unknown): string | undefined {
@@ -126,7 +125,7 @@ function hostSection(raw: unknown, withStore: boolean): HostConfig {
 }
 
 /**
- * The origin of the host a remote install names (ADR 0038). Refuses a config
+ * The origin of the host a remote install names. Refuses a config
  * that also holds `[store]`, and one without a usable `[host]`, each with the
  * fix; `file` names the config the sections came from.
  */

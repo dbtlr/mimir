@@ -19,7 +19,7 @@ import { SessionHandle, SessionReassignment } from './session-handle';
 import { Skeleton } from './ui/skeleton';
 
 /*
- * A record's timeline (ADR 0019, MMR-728 refinement): the one timeline of a
+ * A record's timeline: the one timeline of a
  * task's, an initiative's, and a phase's page. The composer leads; the
  * record's creation, transitions, and notes follow, newest first, folded by
  * the day they happened with only the latest day open, each hung on the

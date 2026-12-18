@@ -4,7 +4,7 @@ import type { MigrationStatements } from './migrations';
 import type { DB, Executor, Stored } from './schema';
 
 /**
- * The dialect seam of the shared SQL store (ADR 0032 Decision 2) — everything
+ * The dialect seam of the shared SQL store — everything
  * the store's query code cannot say once for every database.
  *
  * The query code under `core/store-sql` is plain Kysely builder code; a dialect
@@ -43,7 +43,7 @@ export type StoreDialect = {
 
   /**
    * Inside a `write`, wait until no other run admission is in flight, and
-   * hold that exclusion until the transaction ends (ADR 0041). Admission sums
+   * hold that exclusion until the transaction ends. Admission sums
    * the day's charged tokens and then inserts; two admissions interleaving
    * there could both fit a budget only one fits. The first statement of an
    * admission's transaction.
@@ -54,7 +54,7 @@ export type StoreDialect = {
    * The database server's clock, `offsetMs` from now, as a stored instant: ISO
    * 8601 with milliseconds and a Z, the format `Date#toISOString` writes. Run
    * liveness (heartbeats and the stale cutoff) reads it so hosts need not
-   * agree on wall time (ADR 0041).
+   * agree on wall time.
    */
   databaseInstant: (offsetMs?: number) => Expression<string>;
 

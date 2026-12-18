@@ -67,7 +67,7 @@ function SkipLink() {
 }
 
 /**
- * The app shell (ADR 0013, MMR-492 refinement): a slim top bar (brand, Needs
+ * The app shell: a slim top bar (brand, Needs
  * you, the "…" menu), the sidebar (the page's project, Settings on its pages,
  * or All projects outside both), and the routed surface. Jump to leads the
  * sidebar, and sits in the top bar only where no sidebar is beside the page
@@ -166,7 +166,7 @@ function ShellContent() {
 
 /**
  * The sidebar beside the routed surface, and the Notice host. An open preview
- * drawer lies over the page (ADR 0019, MMR-873 refinement), so nothing here
+ * drawer lies over the page, so nothing here
  * moves for it; the shell learns it is open only so a toast keeps clear of it.
  */
 export function ShellColumns({

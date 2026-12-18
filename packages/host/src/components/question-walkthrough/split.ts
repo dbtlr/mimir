@@ -1,6 +1,5 @@
 /*
- * A question note split into the walkthrough's steps (ADR 0019, MMR-958
- * refinement: The steps). Each top-level item of a Markdown list, numbered or
+ * A question note split into the walkthrough's steps. Each top-level item of a Markdown list, numbered or
  * bulleted and outside a block quote, is one step; a line that continues an
  * item, and a list nested under it, belong to it. The rest of the note is its
  * context. As in Markdown, only a bullet or a list numbered from 1 interrupts a

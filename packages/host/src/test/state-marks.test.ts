@@ -19,8 +19,8 @@ import { FAMILY_COLOR, STATE_MARKS, markPulses, seedState } from '../lib/state-m
 import type { MarkFamily, MarkShape } from '../lib/state-marks';
 
 /*
- * The state marks' rules (ADR 0019, MMR-940 refinement; DESIGN.md, State
- * marks): one map places every state the console draws, accent teal marks no
+ * The state marks' rules (DESIGN.md, State marks): one map places every state the console
+ * draws, accent teal marks no
  * state, violet marks only what waits on the operator, and no surface keeps a
  * map of its own.
  */

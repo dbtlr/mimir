@@ -1,4 +1,4 @@
-/** Decision records and their owned links (ADR 0043). */
+/** Decision records and their owned links. */
 export const statements: readonly string[] = [
   `ALTER TABLE project ADD COLUMN last_decision_seq integer NOT NULL DEFAULT 0`,
   `CREATE TABLE decision (

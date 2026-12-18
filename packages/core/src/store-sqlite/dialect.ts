@@ -45,7 +45,7 @@ import { statements as canonicalUpstream } from './migrations/0029-canonical-ups
 import { statements as rankableRank } from './migrations/0030-rankable-rank';
 
 /**
- * The SQLite dialect of the shared SQL store (ADR 0032) — the local tier's
+ * The SQLite dialect of the shared SQL store — the local tier's
  * answers to everything the query code under `core/store-sql` defers to.
  */
 
@@ -183,8 +183,8 @@ export const sqliteDialect: StoreDialect = {
     '0029_canonical_upstream': canonicalUpstream,
     '0030_rankable_rank': rankableRank,
   },
-  // A local store migrates forward whenever it is opened (ADR 0032 Decision
-  // 3), so a gap only shows to a reader that skipped the opener.
+  // A local store migrates forward whenever it is opened, so a gap only shows to a reader
+  // that skipped the opener.
   schemaRemedy: {
     behind: 'open the store with this binary; a local store migrates forward on open',
     missing: 'open the store with this binary; a local store creates its schema on open',

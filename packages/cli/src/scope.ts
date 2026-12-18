@@ -1,6 +1,6 @@
 /**
  * The one project a board read names: an explicit `-s KEY`, else the clone's
- * binding (ADR 0036). The Engine reads one board at a time, so `-s all` is
+ * binding. The Engine reads one board at a time, so `-s all` is
  * retired and an unbound clone with no `-s` is refused. A name not shaped like
  * a key is refused as the missing project it is, as the old CLI refused it,
  * rather than reaching the Engine's input schema. Writes name their project

@@ -23,14 +23,14 @@ type Outcome<Field extends string> = {
 };
 
 /**
- * An edit sheet's Save (ADR 0019, MMR-731), shared by the task, container, and
+ * An edit sheet's Save, shared by the task, container, and
  * project sheets: the draft and its snapshot, and a Save that sends only what
  * changed, one write after another, and closes only once the record has been
  * read back. A Save that partly fails keeps the sheet open: each failed field
  * shows its error, the footer says what saved, Cancel reads Close once
  * anything has, and what saved joins the snapshot so the next Save sends only
  * what failed. A write the browser is offline for fails without sending, so
- * nothing waits to send on reconnect (ADR 0013 §5, MMR-796). When every
+ * nothing waits to send on reconnect. When every
  * write saved but the record's read fails or pauses offline, the sheet stays
  * open, saying the page didn't refresh, and the next Save only reads it
  * again. Edit on the record stays off from the first write until the record
@@ -334,7 +334,7 @@ function editReady(qc: QueryClient, record: QueryKey): boolean {
 }
 
 /**
- * The gate on a record's Edit (ADR 0013 §5, MMR-796, MMR-842): `disabled`
+ * The gate on a record's Edit: `disabled`
  * while the browser is offline, or while a sheet's Save to the record is in
  * flight or has not read back, even after the sheet and its page have gone,
  * so the sheet never snapshots the values a write replaced. `ready` checks again

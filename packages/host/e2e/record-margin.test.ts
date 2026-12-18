@@ -7,7 +7,7 @@ import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
 /*
- * Desktop record pages (ADR 0019, MMR-980 refinement): from 1024 a task's and
+ * Desktop record pages: from 1024 a task's and
  * a seed's tabs span the record column, and the panel sits beside a 240
  * margin 24 under the tabs' hairline that holds what Details held, on every
  * tab, with no trail. 768 to 1023 keeps the Details tab. A Work card previews

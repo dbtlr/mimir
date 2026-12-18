@@ -18,7 +18,7 @@ import type { FeedLink } from './patterns/feed/link';
 import { actionButtonVariants } from './ui/action-button';
 
 /*
- * The Needs you deck over the review report (ADR 0019, MMR-721 refinement):
+ * The Needs you deck over the review report:
  * the cards `needsYouCards` maps, drawn and acted on as `needs-you-cards.tsx`
  * maps them, and the walkthrough's return. Its write comes in through
  * `writes`, so /kit and the Chromium harness run it without the console's
@@ -175,8 +175,8 @@ export function NeedsYouDeckView({
   /** The line that takes the deck's place when it has no card. */
   quiet?: string;
   /**
-   * A running agent's run that rides on its task's card (desktop Work, ADR
-   * 0050's MMR-977 refinement): its facts take the detail line and its Stop
+   * A running agent's run that rides on its task's card (desktop Work): its facts take the
+   * detail line and its Stop
    * follows the card's button, as on a Now card.
    */
   run?: DeckRun;

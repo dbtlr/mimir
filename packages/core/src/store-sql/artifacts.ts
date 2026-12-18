@@ -14,7 +14,7 @@ import { nextSeq } from './next-seq';
 import type { ArtifactRow, DB, Executor } from './schema';
 
 /**
- * The SQL store's `ArtifactStore` (MMR-143, ADR 0016 Phase 2a). An artifact is one
+ * The SQL store's `ArtifactStore`. An artifact is one
  * row keyed by its `KEY-aN` stem, its tags in the shared tag table and its
  * links in `artifact_link`; the frozen content is a column.
  *
@@ -23,7 +23,7 @@ import type { ArtifactRow, DB, Executor } from './schema';
  * a round trip through the transfer document cannot shed a newline per hop.
  *
  * Allocation is the project's `last_artifact_seq` counter bumped inside the
- * write transaction (ADR 0006): one authority, no client-side `max(seq)+1`.
+ * write transaction: one authority, no client-side `max(seq)+1`.
  */
 
 const stemOf = (key: string, seq: number): string => renderArtifactRef({ key, seq });
@@ -370,7 +370,7 @@ export function createSqlArtifactStore(db: Kysely<DB>, dialect: StoreDialect): A
 
     async create(input) {
       return dialect.write(db, async (tx) => {
-        // The counter bump IS the allocation (ADR 0006): read, refuse past
+        // The counter bump IS the allocation: read, refuse past
         // int32, and write the next value inside the write transaction, so two
         // concurrent creates cannot be handed the same sequence.
         const project = await tx

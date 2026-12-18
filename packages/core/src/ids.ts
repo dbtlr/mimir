@@ -1,5 +1,5 @@
 /**
- * Human-readable IDs (ADR 0006) and the identity grammar (MMR-32). Every
+ * Human-readable IDs and the identity grammar (MMR-32). Every
  * entity has exactly one rendered id, spoken by every surface — echoes,
  * errors, facets, history, JSON/MCP, and the core/store seam.
  *

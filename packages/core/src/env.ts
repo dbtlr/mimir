@@ -64,7 +64,7 @@ export function runtimePaths(): { config: string; data: string; cache: string } 
   });
 }
 
-/** The local SQLite store's database file (ADR 0032): one per installation. */
+/** The local SQLite store's database file: one per installation. */
 export function sqliteStorePath(): string {
   return join(runtimePaths().data, SQLITE_FILE);
 }

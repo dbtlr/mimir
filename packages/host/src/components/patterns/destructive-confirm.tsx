@@ -48,7 +48,7 @@ export type DestructiveConfirmProps = {
 };
 
 /**
- * Destructive confirm (ADR 0019, MMR-736): use it for an action that ends or
+ * Destructive confirm: use it for an action that ends or
  * removes something and cannot be undone: stopping a run, unpairing or denying
  * a device, resetting the push key. Alert Dialog over `ConfirmCard`'s `bare`
  * body, centred at every width. It opens on Cancel, ignores outside presses,

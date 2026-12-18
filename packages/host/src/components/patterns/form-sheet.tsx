@@ -36,7 +36,7 @@ import { SCROLLED_HEAD, useScrollCue } from './scroll-cue';
 import { SHEET_FOOTER_CLASS, SheetBody, SheetClose } from './sheet-chrome';
 
 /*
- * Form sheet (ADR 0019, MMR-736): use it to create or edit a record with
+ * Form sheet: use it to create or edit a record with
  * several fields, one form per kind of record for both. A Drawer that is full
  * screen on a phone, with the close in a top bar and the commit full width in
  * a bottom bar, and a 640 panel from the right from `md` up, whose footer
@@ -431,8 +431,8 @@ export type FormProseEditorProps = ComponentProps<typeof Textarea> & {
 };
 
 /**
- * Long prose with Write and Preview as tabs joined to the editor's top edge
- * (ADR 0019, MMR-731): Write is a text box that grows with its text, Preview
+ * Long prose with Write and Preview as tabs joined to the editor's top edge: Write is a
+ * text box that grows with its text, Preview
  * the caller's rendering of it, in the same place. The editor stays mounted on
  * Preview, so the field's label keeps naming it and the draft keeps its caret.
  */

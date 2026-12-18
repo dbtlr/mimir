@@ -19,9 +19,9 @@ import { CONTROL_EDGE_CLASS, QUIET_DISABLED_FIELD_CLASS } from './input';
 import { LIST_DIVIDER_CLASS } from './separator';
 
 /*
- * The Select primitive (ADR 0046): UI SDK's select in the Meridian look. A
- * Select holds a longer fixed list, such as T3's models or a sort order (ADR
- * 0019, MMR-736). Its trigger is a 44px control that shares the text box's
+ * The Select primitive: UI SDK's select in the Meridian look. A
+ * Select holds a longer fixed list, such as T3's models or a sort order. Its trigger is a
+ * 44px control that shares the text box's
  * edge, so a form's controls end on one height and one edge (DESIGN.md,
  * Sizes). From `md` up the list is a menu 8 below the trigger; below `md` it is
  * a bottom list over the scrim, headed by the field's label, so it never lands

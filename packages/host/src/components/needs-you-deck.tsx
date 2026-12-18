@@ -6,7 +6,7 @@ import type { NeedsYouWrites } from './needs-you-cards';
 import { NeedsYouDeckView } from './needs-you-deck-view';
 
 /**
- * The needs-you cards' write in the console (ADR 0019, MMR-721 refinement):
+ * The needs-you cards' write in the console:
  * Clear stop is the delivery page's waking write, so it wakes the delivery's
  * thread as the page does. The deck and the Needs you page both act through it.
  */

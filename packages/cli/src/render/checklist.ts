@@ -33,7 +33,7 @@ export function itemsExpanded(items: readonly ChecklistItem[]): string {
   return items.map(itemLine).join('\n');
 }
 
-/** The checklist as the ADR prints it: the task first, then each item in field order. */
+/** Print the task first, then each checklist item in field order. */
 function checklistJson(checklist: ChecklistView): ChecklistView {
   /* eslint-disable sort-keys -- the public order is the task, then its items. */
   return { task: checklist.task, items: checklist.items.map(orderedItem) };

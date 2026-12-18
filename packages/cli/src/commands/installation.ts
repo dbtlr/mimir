@@ -1,6 +1,6 @@
 /**
  * `installation-protocol` and `installation-install`: the handshake core's
- * installer runs against a candidate binary (ADR 0031). Both are hidden, so
+ * installer runs against a candidate binary. Both are hidden, so
  * neither shows in help or in a tool listing; no agent or operator calls them,
  * the installer and the dev sandboxes do.
  */

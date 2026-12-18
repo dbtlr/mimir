@@ -24,8 +24,7 @@ import { taskRecord } from './task-preview-record';
 import { StatusBadge } from './ui/status-badge';
 
 /*
- * The feed sections Home and a scoped Work tab share (ADR 0013, MMR-722,
- * MMR-724, MMR-725, and MMR-727 refinements): Now as capped title cards, the
+ * The feed sections Home and a scoped Work tab share: Now as capped title cards, the
  * Shipped week as a summary with its counts one level down, and the
  * spare-minute work as count rows. Each hides when it has nothing to show.
  * The page decides each section's rows and doors: Home's span projects and
@@ -177,7 +176,7 @@ export function NowSection({
 }
 
 /**
- * Keeps a run's Stop from dropping focus to the page body (ADR 0019, MMR-806).
+ * Keeps a run's Stop from dropping focus to the page body.
  * When the Stop that held focus leaves, because the run turned to stopping or
  * ended, or remounts elsewhere, because the card cap moved the run between its
  * card and its own row, focus lands where `landing` says, else on the page's

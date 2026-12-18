@@ -1,6 +1,6 @@
 /**
- * The SQL backends' implementation of the neutral doctor contract (ADR 0030
- * Decision 6, ADR 0032) — one doctor over the shared SQL store, for Postgres
+ * The SQL backends' implementation of the neutral doctor contract — one doctor over the
+ * shared SQL store, for Postgres
  * and SQLite alike. Every check reads rows:
  * one query whose result set IS the finding list.
  *
@@ -645,7 +645,7 @@ async function checkDecisionsIn(db: Kysely<DB>, dialect: StoreDialect): Promise<
 }
 
 /**
- * The checklist rules the verbs keep (ADR 0044), over every stored item with
+ * The checklist rules the verbs keep, over every stored item with
  * the type of the node it names. A missing node reads as absent, so the
  * fault says so rather than the join dropping the row.
  */
@@ -691,7 +691,7 @@ async function deliveryProjects(db: Kysely<DB>): Promise<Map<string, string>> {
   return new Map(rows.map((row) => [row.id, row.project_key]));
 }
 
-/** The delivery follow-up link rules the verbs keep (ADR 0042, MMR-693), over every stored link. */
+/** The delivery follow-up link rules the verbs keep, over every stored link. */
 async function checkDeliveryFollowUps(db: Kysely<DB>): Promise<DoctorFinding[]> {
   const links = await db
     .selectFrom('delivery_follow_up')
@@ -721,7 +721,7 @@ async function checkDeliveryFollowUps(db: Kysely<DB>): Promise<DoctorFinding[]> 
   });
 }
 
-/** The delivery entry rules the verbs keep (ADR 0042, MMR-691), over every stored entry. */
+/** The delivery entry rules the verbs keep, over every stored entry. */
 async function checkDeliveryFindings(db: Kysely<DB>): Promise<DoctorFinding[]> {
   const rows = await db
     .selectFrom('delivery_finding')
@@ -742,7 +742,7 @@ async function checkDeliveryFindings(db: Kysely<DB>): Promise<DoctorFinding[]> {
   });
 }
 
-/** The delivery a run journal's pad or frozen artifact names (ADR 0027, MMR-691). */
+/** The delivery a run journal's pad or frozen artifact names. */
 async function checkRunJournals(db: Kysely<DB>): Promise<DoctorFinding[]> {
   const pads = await db
     .selectFrom('scratchpad')
@@ -772,7 +772,7 @@ async function checkRunJournals(db: Kysely<DB>): Promise<DoctorFinding[]> {
 /**
  * Unpark appends a rank, and reorder refuses an unranked task, so a park and an
  * unpark give one back. Park refuses a queued task, which is unqueued first.
- * Unqueue and park both clear the task's resume handles (ADR 0026), so the
+ * Unqueue and park both clear the task's resume handles, so the
  * remedy says to set them again.
  */
 function unrankedRemedy(id: string, lifecycle: string | null): string {
@@ -791,8 +791,8 @@ function unrankedEffect(lifecycle: string | null): string {
 }
 
 /**
- * A rank that disagrees with the rankable set (ADR 0007: a task has a rank
- * exactly when it is `todo`, `queued`, or `in_progress` with no hold). Both
+ * A rank that disagrees with the rankable set (a task has a rank exactly when it is `todo`,
+ * `queued`, or `in_progress` with no hold). Both
  * directions are queried in SQL. A task outside the set that holds a rank is an
  * error: `reorder` would move it and an import resume would refuse it. A
  * rankable task with no rank is a warning: a todo task drops out of `next` and

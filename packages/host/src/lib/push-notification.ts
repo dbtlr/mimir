@@ -1,5 +1,5 @@
 /*
- * The service worker's reading of a Web Push (ADR 0045, MMR-709/MMR-710): a
+ * The service worker's reading of a Web Push: a
  * pure mapping from the pushed bytes to the notification to show, and the
  * rule for where a tap goes. It reads each payload field by hand and imports
  * nothing from the server, so no server code reaches the worker bundle.

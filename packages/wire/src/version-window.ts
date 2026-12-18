@@ -2,7 +2,7 @@ import { MIN_CLIENT } from '@mimir/contract';
 import { lt, parse } from 'semver';
 
 /**
- * Where a client build sits against a host's version window (ADR 0038):
+ * Where a client build sits against a host's version window:
  * `below-minimum` means update the CLI; `above-host` means update the host
  * first; `malformed` means a version could not be read as SemVer, so the
  * window cannot be judged (the client's, the host's, or the host's minimum)

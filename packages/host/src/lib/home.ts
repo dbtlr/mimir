@@ -5,7 +5,7 @@ import type { TaskPreset } from './task-list';
 import { dayBefore, dayOf } from './work-page';
 
 /*
- * The pure derivations behind Home (ADR 0013, MMR-722 refinement): the page
+ * The pure derivations behind Home: the page
  * title's day, the summary sentence under it, Now's cap and its count, the
  * Shipped week and its counts by project, and the spare-minute rows.
  */

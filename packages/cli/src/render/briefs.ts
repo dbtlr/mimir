@@ -22,7 +22,7 @@ function renderPiece(piece: BriefPiece, number: number): string[] {
   return lines;
 }
 
-/** The full brief: its facts, one per line with instants in the caller's zone (ADR 0029), then its pieces. */
+/** The full brief: its facts, one per line with instants in the caller's zone, then its pieces. */
 export function renderBrief(brief: BriefView, p: Presentation): string {
   const { pieces, ...fields } = brief;
   const lines = Object.entries(fields)

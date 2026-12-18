@@ -47,7 +47,7 @@ export async function depend(store: Store, id: string, onIds: string[]): Promise
       // same-lineage guard: a dependency may not cross the parent/child line —
       // an inherited dep would make the descendant await its own ancestor (or a
       // container await a task it contains), a deadlock the raw-cycle check below
-      // can't see (ADR 0001 Refinement — inherited dependencies).
+      // can't see.
       const depLineage = lineageIds(set, id);
       const prereqLineage = lineageIds(set, onId);
       if (depLineage.includes(onId) || prereqLineage.includes(id)) {

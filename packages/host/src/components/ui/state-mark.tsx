@@ -6,7 +6,7 @@ import { FAMILY_COLOR, markPulses, statusMark } from '../../lib/state-marks';
 import type { MarkShape, StateMark as Mark } from '../../lib/state-marks';
 
 /*
- * The state mark (ADR 0019, MMR-940 refinement; DESIGN.md, State marks): a
+ * The state mark (DESIGN.md, State marks): a
  * 10px shape in its family's hue before a state's word. Decorative: the word
  * beside it names the state.
  */
@@ -74,7 +74,7 @@ function shapePath(shape: MarkShape): ReactNode {
 /**
  * A state's 10 mark in its family's hue. The amber half pulses unless motion
  * is reduced or the mark is `still`, as a history row's is: only a live state
- * moves (ADR 0019 §8).
+ * moves.
  */
 export function StateMark({
   mark,

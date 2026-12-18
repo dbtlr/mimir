@@ -24,8 +24,7 @@ import { taskRecord } from './task-preview-record';
 import { StateBadge, StatusBadge } from './ui/status-badge';
 
 /*
- * The needs-you cards as the console draws and acts on them (ADR 0019,
- * MMR-721 and MMR-723 refinements): their leads, content, previews, and
+ * The needs-you cards as the console draws and acts on them: their leads, content, previews, and
  * actions, for both surfaces that show them, the Needs you deck and the Needs
  * you page. A walkthrough's navigation, _Review N decisions_ and a question's
  * _Answer…_, carries its mark, and Clear stop reports its write.

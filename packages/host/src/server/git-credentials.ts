@@ -2,12 +2,12 @@ import { constants } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-/** The setting that names the git credential-store file (ADR 0041). */
+/** The setting that names the git credential-store file. */
 export const GIT_CREDENTIALS_SETTING = 'MIMIR_GIT_CREDENTIALS_FILE';
 
 /**
- * `MIMIR_GIT_CREDENTIALS_FILE`, an optional setting that degrades like ADR
- * 0040's: unset, the host clones public repositories only; set but unreadable,
+ * `MIMIR_GIT_CREDENTIALS_FILE`, an optional setting. When it is unset, the host clones
+ * public repositories only; set but unreadable,
  * the host warns and clones without credentials, so only a private
  * repository's sync fails.
  */

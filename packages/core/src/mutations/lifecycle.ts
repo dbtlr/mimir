@@ -24,7 +24,7 @@ import type { HandleFields, MainHandleFields } from './handles';
  * Terminal verbs also release any hold (MMR-616): a terminal task has no hold,
  * so a finished task never reads as blocked or parked and a reopen never
  * revives a stale one. The release logs its own hold row just before the
- * lifecycle row, as every hold change does (ADR 0003).
+ * lifecycle row, as every hold change does.
  */
 
 /** Log the release of a held task's hold, ahead of the terminal move that forces it. */
@@ -48,7 +48,7 @@ export type StartExpectation = Pick<Node, 'lifecycle' | 'harness' | 'session'>;
  * (the reservation may name where the run already lives) unless the started task
  * has a worker once the start's handles are applied and normalized; a worker is
  * a distinct agent with unknown context, so it resets them. A host or branch the
- * start supplies replaces the stored one either way (ADR 0026, MMR-625).
+ * start supplies replaces the stored one either way.
  */
 export async function startTask(
   store: Store,
@@ -206,7 +206,7 @@ export async function returnTask(store: Store, id: string, reason?: string): Pro
       );
     }
     // Re-enter the rankable set at the bottom (a return is a natural re-triage
-    // point), unless a hold keeps the task out of it (ADR 0007): the release
+    // point), unless a hold keeps the task out of it: the release
     // that lifts the hold appends the rank then.
     const rank = isRankable('in_progress', task.hold) ? await appendRank(w, task.project_id) : null;
     await w.updateNode(id, { lifecycle: 'in_progress', rank });
@@ -303,7 +303,7 @@ export async function reopenTask(store: Store, id: string, reason?: string): Pro
     // 0011 ran can still have stored a hold on it; writing the released fields
     // keeps that residue from reviving here (MMR-616).
     // A reopened task is no longer the landing its reference recorded, so the
-    // reference clears; rejoining goes through the join rules (ADR 0042). A
+    // reference clears; rejoining goes through the join rules. A
     // landed delivery takes no write, so no member row is logged.
     await w.updateNode(id, {
       ...RELEASED_HOLD,

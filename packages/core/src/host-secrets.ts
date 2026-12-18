@@ -5,7 +5,7 @@ import type { DB } from './store-sql/schema';
 import { now } from './time';
 
 /**
- * Sealed host secrets, one row per name (ADR 0040). The store keeps only the
+ * Sealed host secrets, one row per name. The store keeps only the
  * text `sealSecret` produced; sealing and opening, and the key, belong to
  * the caller. Like device tokens, these rows stay outside the Engine and the
  * Store transfer.

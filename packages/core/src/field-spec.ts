@@ -15,21 +15,22 @@ import { parseUpstreamField, UPSTREAM_CLEAR } from './ids';
 import type { UpdateFieldKey, UpdateFields } from './mutations/data';
 
 /**
- * The data-plane kind registry (ADR 0025) — the code bindings that compose with
+ * The data-plane kind registry — the code bindings that compose with
  * the pure field facts in `@mimir/contract` ({@link FIELD_FACTS}, re-exported
  * here as {@link FIELD_SPEC}) to form the field spec every data-plane surface
  * derives from: the `update` applicability gates (`mutations/data.ts`), the
  * query registry (`query.ts`), and the three transport surfaces (CLI flags, MCP
  * zod fragments, HTTP body allow-lists). Each field names a **kind**; the kind
  * ({@link FIELD_KINDS}) owns the wire parser and the query semantics — kinds
- * are where code lives, fields are pure data (ADR 0025 Decision 2). Facts live in the contract so any consumer (including the UI) can
+ * are where code lives, fields are pure data. Facts live in the contract so any consumer
+ * (including the UI) can
  * read them; this module holds only the bindings and the derivations.
  *
  * The identity/topology plane — id, type, parent, rank, tags, the timestamps
  * (`created_at`/`updated_at`/`completed_at`), transition history, and body
  * sections — is NOT here: those are what make a node a node in the graph, they
  * have their own verbs, and their handling is inherent structural work. They
- * stay bespoke (ADR 0025 Decision 1). `title` likewise stays structural:
+ * stay bespoke. `title` likewise stays structural:
  * it is always-present node identity (never omit-empty) and its `update`
  * applicability spans the non-node kinds (project/artifact/seed), which this
  * node-typed spec does not model.
@@ -98,7 +99,7 @@ export type WireValue = string | boolean | null;
 
 /**
  * A field **kind** — the query semantics and wire parser a field declares by
- * name (ADR 0025 Decision 2). `query` is the registry projection; `wire` parses
+ * name. `query` is the registry projection; `wire` parses
  * a raw transport token into the {@link UpdateFields} value (the `update` write
  * plane), reusing the kind's parse binding so every transport shares one
  * grammar and error wording. `wire` is `null` for a kind read
@@ -121,12 +122,12 @@ const FIELD_KINDS: Record<FieldKindName, FieldKind> = {
   },
   'enum:block_owner': {
     query: { kind: 'enum', values: BLOCK_OWNER_VALUES },
-    // Set only by `block --on` (ADR 0001, MMR-438) — no generic `update` plane.
+    // Set only by `block --on` — no generic `update` plane.
     wire: null,
   },
   'enum:grooming': {
     query: { kind: 'enum', values: GROOMING_VALUES },
-    // Set only by `groom` (ADR 0033) — no generic `update` plane.
+    // Set only by `groom` — no generic `update` plane.
     wire: null,
   },
   'enum:hold': {
@@ -217,7 +218,7 @@ export const SPEC_UPDATE_KEYS: readonly UpdateFieldKey[] = FIELD_SPEC_ENTRIES.fl
 export type SpecUpdateField = { key: DataFieldKey; kind: FieldKindName; update: UpdateFieldKey };
 
 /**
- * The generic-`update` spec fields in canonical order (ADR 0025) — the single
+ * The generic-`update` spec fields in canonical order — the single
  * source the three transport surfaces derive their field portion from: the CLI
  * flag template, the MCP `update`/`create` zod fragments, and the HTTP body
  * allow-lists. A new spec entry with an `update` key joins all three with no
@@ -229,7 +230,7 @@ export const SPEC_UPDATE_FIELDS: readonly SpecUpdateField[] = FIELD_SPEC_ENTRIES
 
 /**
  * The {@link SpecUpdateField} triples for a NAMED subset of data-plane keys, in
- * canonical order (ADR 0026) — the derivation an operation's extra-args fact
+ * canonical order — the derivation an operation's extra-args fact
  * ({@link OpFact.fields}, only `start`'s resume handles today) feeds the same
  * three transport surfaces `update` derives from, so a verb that records fields
  * at its transition shares one grammar, one wire parser, and one flag spelling
@@ -249,8 +250,7 @@ export function specUpdateFields(keys: readonly DataFieldKey[]): readonly SpecUp
 }
 
 /**
- * Parse a raw wire token into a field kind's {@link UpdateFields} value (ADR
- * 0025) — the one parser the CLI/MCP/HTTP update paths share, so a kind's accepted
+ * Parse a raw wire token into a field kind's {@link UpdateFields} value — the one parser the CLI/MCP/HTTP update paths share, so a kind's accepted
  * grammar and its stored value can't drift between transports. Delegates to the
  * kind's existing parse binding ({@link parsePriorityValue} et al.), so error
  * wording stays byte-identical. Throws for a kind with no wire parser (the status
@@ -269,8 +269,7 @@ export function parseWireField(kind: FieldKindName, value: string): WireValue {
 }
 
 /**
- * Apply the generic-`update` spec fields to an {@link UpdateFields} patch (ADR
- * 0025) — the shared loop each transport's update path runs so a new spec field
+ * Apply the generic-`update` spec fields to an {@link UpdateFields} patch — the shared loop each transport's update path runs so a new spec field
  * lands with no per-field edit, closing the accept-without-apply gap that deriving
  * only the accepted set would leave. For each spec field, `read` returns the parsed
  * value (the transport read its native key and parsed via {@link parseWireField},
@@ -279,8 +278,8 @@ export function parseWireField(kind: FieldKindName, value: string): WireValue {
  * order — the CLI's `changed` echo derives from it.
  *
  * `over` narrows the loop to a SUBSET of the spec fields — how the uniform verbs
- * that record extra fields at their transition (`start`'s resume handles, ADR
- * 0026) reuse the identical read/parse/apply machinery the generic patch uses.
+ * that record extra fields at their transition (`start`'s resume handles) reuse the
+ * identical read/parse/apply machinery the generic patch uses.
  * It defaults to the whole {@link SPEC_UPDATE_FIELDS}, the `update` plane.
  */
 export function applyUpdateFields(
@@ -324,7 +323,7 @@ export function updateKeysForTypes(types: readonly NodeType[]): readonly UpdateF
 type QueryFieldEntry = { kind: 'enum' | 'string'; values?: readonly string[] };
 
 /**
- * The queryable data-plane fields projected to query-registry entries (ADR 0025)
+ * The queryable data-plane fields projected to query-registry entries
  * — the half of `QUERY_FIELDS` that derives from the spec. The structural query
  * fields (id, parent, type, tag, status, timestamps) are added bespoke in
  * `query.ts`; `open_ended` is absent here because its kind is not queryable.

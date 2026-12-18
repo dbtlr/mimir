@@ -1,7 +1,7 @@
 import type { BlockOwner, Hold } from '@mimir/contract';
 
 /**
- * The block owner rules (ADR 0001, MMR-438), pure and shared by every path that
+ * The block owner rules, pure and shared by every path that
  * decides an owner: the `block` verb, the read normalization, the transfer
  * import, and (as literal SQL) migration `0003_block_owner`.
  *

@@ -8,7 +8,7 @@ import type { ComponentProps } from 'react';
 import { mergeClassName } from './class-name';
 
 /*
- * The Popover primitive (ADR 0046): a non-modal panel anchored to its trigger,
+ * The Popover primitive: a non-modal panel anchored to its trigger,
  * for content that holds controls of its own, such as Record picker results
  * where no Combobox fits. Use Menu for a list of commands. Focus moves in on
  * open, and Escape closes and returns it to the trigger.

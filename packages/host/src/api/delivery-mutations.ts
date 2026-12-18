@@ -22,7 +22,7 @@ import { useInvalidateOnWrite } from './mutations';
 import { t3OriginQuery, useConnectT3 } from './t3-queries';
 
 /*
- * The operator's delivery and decision writes (ADR 0040, the wake). Each
+ * The operator's delivery and decision writes. Each
  * waking write makes one attempt id for the action, sends it with the write,
  * and announces the wake's answer; a Retry goes through `wakeT3` with the
  * state's own `retry`, which carries that attempt. The write refreshes the

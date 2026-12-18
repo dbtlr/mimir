@@ -28,7 +28,7 @@ export function groupEntryLabel(entry: GroupEntry): string {
   );
 }
 
-/** The name of a set's entry on a page, which focus returns to (ADR 0019, MMR-714 refinement). */
+/** The name of a set's entry on a page, which focus returns to. */
 export function entryName(set: EntrySet): string {
   return set.kind === 'delivery' ? `delivery:${set.id}` : `project:${set.key}`;
 }

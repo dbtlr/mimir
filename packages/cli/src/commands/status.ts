@@ -2,7 +2,7 @@
  * `status <id>`: the rollup status word and distribution of a task, container,
  * or project, through the Engine's `status` read. It is structured data, so
  * `json` is its CLI default on every destination; its MCP tool answers
- * `records`, the text an agent reads (ADR 0037, MMR-1026 refinement).
+ * `records`, the text an agent reads.
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';

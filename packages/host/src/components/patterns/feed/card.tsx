@@ -34,8 +34,7 @@ function onCard(target: Element | null): boolean {
 }
 
 /**
- * A card's ways to its record from 1024, beside the sidebar (ADR 0019,
- * MMR-980 refinement, after ADR 0050's MMR-972 and MMR-973 for a table row):
+ * A card's ways to its record from 1024, beside the sidebar:
  * a press on the card or its ID previews, and a double press, or Enter on
  * the card, opens the record where its preview's Open leads; Space still
  * previews, Enter on the ID follows its link, and Ctrl or Cmd on the card
@@ -109,9 +108,9 @@ function useDeliberateOpen(to: FeedLink | undefined, preview: (opener: HTMLEleme
 }
 
 /**
- * A feed card (ADR 0019, MMR-719 and MMR-720 refinements): a status line, the
+ * A feed card: a status line, the
  * title, an optional detail line, an optional chip row, and at most one button,
- * with a run's Stop after it on a desktop Work Needs you card (ADR 0050, MMR-977).
+ * with a run's Stop after it on a desktop Work Needs you card.
  * The whole card is one button that opens the card's preview: the title's
  * button stretches over the card, so a tap anywhere on it, beside the button
  * too, opens the preview. The card's own button is stacked over that target as
@@ -166,7 +165,7 @@ export function FeedCard({
    * size it; a Needs you card carrying a run passes its Stop after it, 8 apart.
    */
   action?: ReactNode;
-  /** A card set back, its title demoted to ink-dim: a going-cold task (ADR 0019 §7, MMR-718) or a settled seed (MMR-725). */
+  /** A card set back, its title demoted to ink-dim: a going-cold task or a settled seed (MMR-725). */
   cold?: boolean;
 }) {
   const statusId = useId();

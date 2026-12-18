@@ -1,5 +1,5 @@
 /*
- * The T3 adapter's outbound HTTP (ADR 0040): every request has a timeout and
+ * The T3 adapter's outbound HTTP: every request has a timeout and
  * follows no redirect, and every failure becomes a {@link T3RequestError} whose
  * message names only the endpoint and the HTTP status. Logs follow the same
  * rule: never a body, a code, a verifier, or a token.

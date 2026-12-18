@@ -4,8 +4,8 @@ import type { ComponentProps } from 'react';
 import { mergeClassName } from './class-name';
 
 /*
- * The Checkbox primitive (ADR 0046): UI SDK's checkbox in the Meridian look.
- * A Checkbox holds one of several independent values (ADR 0019, MMR-736), such
+ * The Checkbox primitive: UI SDK's checkbox in the Meridian look.
+ * A Checkbox holds one of several independent values, such
  * as "Create another" in the authoring sheet. Checked and indeterminate fill
  * with accent so the state reads on its own; the check and minus are drawn
  * here because UI SDK's own icons ship only in its stylesheet.

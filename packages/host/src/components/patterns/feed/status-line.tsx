@@ -9,7 +9,7 @@ import type { FeedLink } from './link';
 export type RecordLink = { to: FeedLink; name?: string };
 
 /**
- * A card's ID as the link to its record (ADR 0019, MMR-873 refinement). It
+ * A card's ID as the link to its record. It
  * reads as the plain ID until its card (`group/card`) is under the pointer or
  * holds keyboard focus, then takes the link look. It sets the status line's
  * 20 line on itself, and its ::after is the 36 tall target, 8 past that line
@@ -72,8 +72,8 @@ export function RecordIdLink({
  * header: the lead, the record's ID in mono, an optional project name, and
  * the age at the right of the first line. A long project name wraps rather
  * than run past the card. A record header passes `type`, which puts a
- * hairline after the lead and the record's type before its ID ("● Ready |
- * Task MMR-726"; ADR 0019, MMR-726). A feed card passes `recordLink` from 768
+ * hairline after the lead and the record's type before its ID ("● Ready | Task MMR-726"). A
+ * feed card passes `recordLink` from 768
  * up, which makes the ID the link to its record (MMR-873).
  */
 /** A feed card's own handling of its ID link: its presses, and a ref to pass a press on to it. */

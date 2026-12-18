@@ -1,5 +1,5 @@
 /**
- * The git edge of project binding (ADR 0036): a `GitPort` over one working
+ * The git edge of project binding: a `GitPort` over one working
  * directory, shelling out to `git`. Each CLI composition root builds one over
  * its own working directory. A linked worktree shares its clone's
  * config, so a binding written from any worktree is read from all of them.

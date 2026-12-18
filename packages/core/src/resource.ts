@@ -10,17 +10,17 @@ import { tryNormalizeRemote } from './remote';
 import type { Store } from './store';
 
 /**
- * The resource-envelope reads (ADR 0012) — whole-portfolio and whole-project
+ * The resource-envelope reads — whole-portfolio and whole-project
  * selections the intent layer deliberately doesn't offer: every project at
  * once, a project's full nested tree, and the cross-cutting transition feed.
  * Core capabilities like any other; the HTTP API is just their first renderer.
- * Each read derives over one working-set snapshot (ADR 0016 Phase 0) — the
+ * Each read derives over one working-set snapshot — the
  * portfolio list shares a single memoized set across every project's rollup
  * and leaf counts.
  */
 
 /**
- * List projects. Archived projects are hidden by default (ADR 0015); `filter`
+ * List projects. Archived projects are hidden by default; `filter`
  * opts into the shelf — `'archived'` returns only archived projects (the
  * `projects --status archived` door), `'all'` returns everything.
  */
@@ -74,7 +74,7 @@ export async function listProjectsByRemote(
 /**
  * Children of one parent in board order: the rankable set by rank, everything
  * else (containers, terminal tasks) by seq after it. Rank crosses the surface
- * as array order, never a field (ADR 0007).
+ * as array order, never a field.
  */
 export function boardOrder(a: Node, b: Node): number {
   const aNull = a.rank === null ? 1 : 0;
@@ -102,7 +102,7 @@ export async function projectTree(
 ): Promise<TreeView> {
   const set = deriveSet(await store.loadWorkingSet());
   const project = set.ws.projects.find((p) => p.key === key);
-  // An archived project reads as absent (ADR 0015).
+  // An archived project reads as absent.
   if (project === undefined || project.archived_at !== null) {
     throw projectNotFound(key);
   }
@@ -157,7 +157,7 @@ export async function nodeTree(
     throw notFound(`${id} is a seed, not a project or a task/phase/initiative`);
   }
   // Node id — resolve it against the snapshot and recurse down. An archived
-  // project's subtree reads as absent (ADR 0015).
+  // project's subtree reads as absent.
   const set = deriveSet(await store.loadWorkingSet());
   const rootNode = findNodeInSet(set, id);
   if (rootNode === undefined || set.archivedProjects.has(rootNode.project_id)) {

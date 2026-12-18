@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test';
 import { test } from './pwa-worker';
 
 /*
- * The inspector's crowded header (ADR 0050, MMR-1015 refinement): when the
+ * The inspector's crowded header: when the
  * room changes across the crowding threshold, the header and its pinned bar
  * swap, and Open task and Close move between them. A keyboard user's focus
  * moves with the control it was on, never back to the page's start.

@@ -4,7 +4,7 @@ import type { AgentActivity, AgentBudgetView, AgentRunView, GroomCard } from '..
 
 /*
  * The agent runtime's console reads as the host answers them, with `Date`
- * instants (ADR 0041, MMR-633). A builder fills every field; a case overrides
+ * instants. A builder fills every field; a case overrides
  * what it is about.
  */
 

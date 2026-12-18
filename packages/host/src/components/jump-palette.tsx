@@ -77,8 +77,8 @@ function useJumpControl(control: RefObject<HTMLElement | null>): JumpPalette {
  * group by how they matched; an empty query lists recently opened records and
  * the common actions. A centred box on desktop, full screen on a phone.
  *
- * The shell mounts it once. Its controls sit where the frame puts them (ADR
- * 0013, MMR-729 refinement): `SidebarJumpTo` at the top of the sidebar and
+ * The shell mounts it once. Its controls sit where the frame puts them: `SidebarJumpTo` at
+ * the top of the sidebar and
  * the drawer, and `TopBarJumpTo` in the top bar where no sidebar is beside
  * the page.
  */

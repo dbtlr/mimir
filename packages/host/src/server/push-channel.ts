@@ -30,7 +30,7 @@ import { orderedKinds } from './push-states';
 export { PUSH_SECRET_NAME } from './push-key';
 
 /*
- * The Web Push channel (ADR 0045, the MMR-709 refinement): the notifier's
+ * The Web Push channel: the notifier's
  * channel and the operations behind the console's seven server functions. Each
  * operation answers `unconfigured` or `misconfigured` before it touches a
  * table when the channel is not ready. A store error rejects (a host fault);
@@ -173,7 +173,7 @@ export function createPushChannel(options: PushChannelOptions) {
 
   return {
     /**
-     * The morning pass's one push (ADR 0045, the MMR-872 refinement): the
+     * The morning pass's one push: the
      * projects that got a new brief, to every row that does not mute `briefs`.
      * No projects send nothing.
      */

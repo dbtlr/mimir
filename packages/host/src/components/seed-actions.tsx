@@ -21,9 +21,8 @@ import type { ActionMenuAction } from './patterns/action-menu';
 import { Reason } from './patterns/reason';
 
 /*
- * A seed's actions, shared by its page's Your call card and More (ADR 0019,
- * MMR-814 refinement) and the desktop Seeds inspector (ADR 0050, MMR-978
- * refinement): the lane's verbs in order, the Reason dialogs they open, and
+ * A seed's actions, shared by its page's Your call card and More and the desktop Seeds
+ * inspector: the lane's verbs in order, the Reason dialogs they open, and
  * More's Edit and Copy link.
  */
 
@@ -83,14 +82,14 @@ export type SeedVerb = {
 
 /**
  * A seed's verbs and the Reason dialogs they open, bound to the seed they
- * were opened for, for the Your call card and the desktop Seeds inspector
- * (ADR 0050, MMR-978 refinement) to place. Reject…, Park…, and Resolve…
+ * were opened for, for the Your call card and the desktop Seeds inspector to place.
+ * Reject…, Park…, and Resolve…
  * take their reason through the Reason dialog, which holds until the write
  * lands and holds its commit while the console is offline, so nothing queues
- * for reconnect (ADR 0013 §5). Every verb stays off while one runs, read from
+ * for reconnect. Every verb stays off while one runs, read from
  * the mutation cache so a surface that remounts finds it held, or while the
  * console is offline. `sent` hears each lifecycle write as it goes and
- * whether it landed (ADR 0050, MMR-976 refinement). A dialog closing hands
+ * whether it landed. A dialog closing hands
  * focus back to the verb that opened it while it shows, else `fallbackFocus`.
  */
 export function useSeedVerbs({
@@ -225,7 +224,7 @@ export function useSeedVerbs({
           {
             label: 'Reject',
             onCommit: commit((reason) => reject.mutateAsync(reason)),
-            // Rejecting ends the seed, so its confirm wears the red hairline (ADR 0019, MMR-635).
+            // Rejecting ends the seed, so its confirm wears the red hairline.
             variant: 'destructiveOutline',
           },
         ]}

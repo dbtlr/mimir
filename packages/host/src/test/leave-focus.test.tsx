@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { ROW_LIST, ROW_LIST_HEADING, useLeaveFocus } from '../components/patterns/leave-focus';
 
 /*
- * The console's one rule for a control that leaves while it holds focus
- * (ADR 0019, MMR-788): the caller's finalFocus while it is still there, else
+ * The console's one rule for a control that leaves while it holds focus: the caller's
+ * finalFocus while it is still there, else
  * the next surviving row's first enabled action (a decision row itself), else
  * the list's heading, else the next control, else <main>. These cases prove
  * the choice of landing; the Chromium suites prove focus after a real unmount.
@@ -42,7 +42,7 @@ function Row({ row, finalFocus }: { row: RowSpec; finalFocus?: () => HTMLElement
       aria-label={`Row ${row.id}`}
     >
       {row.decision === true ? (
-        // A decision's committing chips sit outside its row actions (ADR 0019, MMR-695).
+        // A decision's committing chips sit outside its row actions.
         <button type="button">Confirm {row.id}</button>
       ) : (
         <div data-row-actions="">

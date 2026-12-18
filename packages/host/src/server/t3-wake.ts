@@ -5,7 +5,7 @@ import { T3_ATTEMPT_PATTERN, T3_WAKE_ACTIONS } from './t3-states';
 import type { T3WakeAction, T3WakeField, T3WakeInput } from './t3-states';
 
 /*
- * The wake's pure parts (ADR 0040, the wake): the fixed phrase of each action,
+ * The wake's pure parts: the fixed phrase of each action,
  * the message built from it, and the check of a Retry's input. The adapter in
  * t3.ts runs the checks and the send. The console's server-function module
  * loads this file too, so it imports the contract only, never core.

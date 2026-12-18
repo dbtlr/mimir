@@ -54,7 +54,7 @@ function refocusBox(box: HTMLTextAreaElement | null, button: HTMLButtonElement) 
 }
 
 /**
- * Composer (ADR 0019, MMR-736): use it for text added in place, such as a
+ * Composer: use it for text added in place, such as a
  * node's annotation. An inline text box that starts one line tall and grows
  * to four (Textarea `grow`), with its one commit beside it. The commit waits
  * for non-blank text and runs once at a time; while it runs the text is

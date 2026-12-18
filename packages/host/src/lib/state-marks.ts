@@ -8,7 +8,7 @@ import type {
 } from '@mimir/contract';
 
 /*
- * The state marks (ADR 0019, MMR-940 refinement; DESIGN.md, State marks): the
+ * The state marks (DESIGN.md, State marks): the
  * one map from every state the console draws to its mark. A mark's shape says
  * where the state stands, and its family hue what it means and who holds the
  * work. Every surface that draws a state's hue reads this map; none keeps a
@@ -122,7 +122,7 @@ export const FAMILY_COLOR: Record<MarkFamily, string> = {
 /** A task status's mark. */
 export const statusMark = (status: StatusWord): StateMark => STATE_MARKS.task[status];
 
-/** The one mark that moves: the amber half keeps ADR 0019 §8's pulse. */
+/** The one mark that moves: the amber half pulses. */
 export const markPulses = (m: StateMark): boolean => m.shape === 'half' && m.family === 'amber';
 
 /** A seed's state: its lane from the contract's one classifier, a settled seed's outcome for Settled. */

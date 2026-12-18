@@ -24,9 +24,9 @@ import type { ValueWarning } from './query';
  * front-end: **bare fields** (scalars, always cheap) + **set-valued columns** (sets /
  * sub-objects, opt-in because they cost extra queries).
  *
- * Identity is the rendered `KEY-seq` id; the surrogate int is never exposed
- * (ADR 0006). `rank` is deliberately **not** a field — array order carries the
- * intent (ADR 0007).
+ * Identity is the rendered `KEY-seq` id; the surrogate int is never exposed. `rank` is
+ * deliberately **not** a field — array order carries the
+ * intent.
  */
 
 /** A non-leaf node's rollup breakdown — counts of each Status word among its direct children. */
@@ -56,7 +56,7 @@ export type AwaitingRef = NodeRef & { via?: string };
  * `deps` — the node's declared prerequisites (`dependsOn`, direct edges only),
  * the derived `blocking` reverse set, and `awaitingOn`: the still-unsettled
  * effective prerequisites (own *or inherited*), each tagged with its `via`
- * ancestor when inherited (ADR 0001 Refinement).
+ * ancestor when inherited.
  */
 export type DepsFacet = {
   dependsOn: NodeRef[];
@@ -132,7 +132,7 @@ export type ArtifactSummary = {
   /** The optional lede (MMR-319) — omitted when the artifact carries none. */
   summary?: string;
   project: string;
-  /** The delivery a frozen run journal names (ADR 0027, MMR-691); null when none. */
+  /** The delivery a frozen run journal names; null when none. */
   delivery: string | null;
   tags: string[];
   createdAt: string;
@@ -161,7 +161,7 @@ export type ArtifactDetail = {
   /** The optional lede (MMR-319) — omitted when the artifact carries none. */
   summary?: string;
   project: string;
-  /** The delivery a frozen run journal names (ADR 0027, MMR-691); null when none. */
+  /** The delivery a frozen run journal names; null when none. */
   delivery: string | null;
   links: string[];
   tags: string[];
@@ -237,7 +237,7 @@ export type Scratchpad = ScratchpadBody & {
   project: string;
   title: string;
   anchors: string[];
-  /** The delivery this pad is the run journal of (ADR 0027, MMR-691), or null. */
+  /** The delivery this pad is the run journal of, or null. */
   delivery: string | null;
   createdAt: string;
   updatedAt: string;
@@ -322,7 +322,7 @@ export type HistoryEntry = {
   at: string;
   reason: string | null;
   /**
-   * The resume handles in play at this transition (ADR 0026 Decision 3) —
+   * The resume handles in play at this transition —
    * present only on the boundary rows that move them: `start` echoes the CLAIM
    * STATE the task carries once claimed (which includes a handle pre-seeded at
    * `create`, not only what its own flags stamped), and a terminal/hold row
@@ -400,23 +400,23 @@ export type NodeView = {
   priority?: Priority | null;
   size?: Size | null;
   lifecycle?: Lifecycle;
-  /** The stored grooming judgment (ADR 0033) — task-only. */
+  /** The stored grooming judgment — task-only. */
   grooming?: Grooming;
   hold?: Hold;
   holdReason?: string | null;
-  /** Who can clear the block (ADR 0001, MMR-438) — set only while `hold` is `blocked`. */
+  /** Who can clear the block — set only while `hold` is `blocked`. */
   blockOwner?: BlockOwner | null;
   externalRef?: string | null;
-  /** `next --within` only: the outside prerequisite ids the row ignored (ADR 0042, MMR-755). */
+  /** `next --within` only: the outside prerequisite ids the row ignored. */
   ignoredWaits?: string[];
-  /** A task's checklist in number order (ADR 0044); a task `get` carries it. */
+  /** A task's checklist in number order; a task `get` carries it. */
   items?: ChecklistItem[];
   decisions?: { id: string; lifecycle: 'provisional' | 'confirmed' | 'overturned' }[];
   delivery?: string | null;
   /** The requester-side seed pointer (`KEY-sN`, MMR-244/245) — reference-only. */
   upstream?: string | null;
   /**
-   * The in-flight resume handles (ADR 0026 Decision 3, MMR-320) — where the work
+   * The in-flight resume handles — where the work
    * is happening and how to pick it back up. Task-only and free-form; they ride
    * like every other task scalar (null when unset), and the lifecycle verbs clear
    * them at terminal transitions and holds.
@@ -436,7 +436,7 @@ export type NodeView = {
   // of done-rollup (MMR-204). Reflects the stored value (true/false/null).
   open_ended?: boolean | null;
 
-  // bare — project-only: the archived operator axis (ADR 0015). Present and
+  // bare — project-only: the archived operator axis. Present and
   // non-null only when the project is archived (surfaced via
   // `projects --status archived`).
   archivedAt?: string | null;
@@ -464,8 +464,8 @@ export type NodeView = {
    */
   description?: string | null;
   /**
-   * The owned direction narrative — the `## Next` body section (MMR-321, ADR
-   * 0026 Decision 2). Project and container (initiative/phase) docs only; a
+   * The owned direction narrative — the `## Next` body section. Project and container
+   * (initiative/phase) docs only; a
    * task's prose homes are `description` and its annotations. Re-authored whole
    * on each write, never appended. Omitted entirely when the section is absent,
    * so an empty section and a missing one read alike.
@@ -493,8 +493,8 @@ export type NodeView = {
   /**
    * The last run of a done or abandoned task (MMR-945): the run handles the
    * transition that cleared them recorded, since `done`, `abandon`, `park`,
-   * `block`, and a release to `todo` clear the live handles (ADR 0026
-   * Decision 3). The latest such row counts; a row that set handles (`start`,
+   * `block`, and a release to `todo` clear the live handles. The latest such row counts; a
+   * row that set handles (`start`,
    * `queue`, an `update`) never does. `null` when no row cleared any. Set on done and abandoned tasks only, by the `lastRun`
    * facet; every other node carries no key.
    */
@@ -516,7 +516,7 @@ export type NodeView = {
   /** Where the row lives (MMR-228) — project KEY + parent container ref. */
   home?: HomeFacet;
   /**
-   * The one-line list preview (MMR-454, ADR 0021 Refinement) — the stored
+   * The one-line list preview — the stored
    * `summary` when non-empty, else the bounded plain-text lede derived from the
    * description at read time, else `null`. A list-only facet: present on `list`
    * rows only when requested, never stored.
@@ -527,8 +527,8 @@ export type NodeView = {
 /**
  * A node in the nested whole-project tree (the Engine's `tree`) — the
  * same record shape everywhere, with `children` carrying full nested records
- * instead of light refs. Children arrive rank-ordered (rank carries as array
- * order, never a field — ADR 0007), containers by seq.
+ * instead of light refs. Children arrive rank-ordered (rank carries as array order, never a
+ * field), containers by seq.
  */
 export type TreeView = {
   children: TreeView[];
@@ -561,7 +561,7 @@ export type OverviewScratchpad = {
   title: string;
   /** Public linked-work vocabulary; backed by the Scratchpad's anchors. */
   linkedWork: string[];
-  /** The delivery this pad journals (ADR 0027, MMR-691), or null. */
+  /** The delivery this pad journals, or null. */
   delivery: string | null;
   updatedAt: string;
   openAgenda: number;
@@ -639,7 +639,7 @@ export type OverviewSessionArtifact = {
 };
 
 /**
- * One recent-sessions entry (MMR-322, ADR 0026 Decision 4). The mechanical layer
+ * One recent-sessions entry. The mechanical layer
  * is derived: transition-log rows grouped by the `session` resume handle they
  * echoed (MMR-320). A `session_summary`-tagged artifact joins on by linked-task
  * overlap and supplies the retrospective lede.
@@ -714,8 +714,8 @@ export type OverviewDirectionContainer = {
 };
 
 /**
- * The `overview` direction block (MMR-322) — the owned `## Next` prose (ADR 0026
- * Decision 2) rendered verbatim: the project's own narrative, plus the narrative
+ * The `overview` direction block (MMR-322) — the owned `## Next` prose rendered verbatim:
+ * the project's own narrative, plus the narrative
  * of every container parenting LIVE work — a task that is in flight or ready. A
  * dormant container's prose stays one `mimir get` away rather than crowding the
  * boot surface. Spelled `direction` because the overview's `next` key is already
@@ -743,7 +743,7 @@ export type PackedPage = { project: string; markdown: string; bytes: number; sho
 
 /**
  * The `mimir overview` composite (MMR-278, expanded MMR-322) — one project's
- * session-boot orientation surface, a `report`-kind read (ADR 0024). The
+ * session-boot orientation surface, a `report`-kind read. The
  * attention-ordered sections: the project header (id, status word, rollup
  * distribution — what `status KEY` answers), `direction` (the owned `## Next`
  * prose of the project and of the containers holding live work), `inFlight`
@@ -946,8 +946,7 @@ export type ReviewProject = ReviewProjectRef & {
 export type ReviewWorkRow<T> = T & { project: string };
 
 /**
- * The console's cross-project review page (ADR 0019 and ADR 0013, MMR-476
- * refinements). `needsYou` is in urgency order; `projects` is the rail's order
+ * The console's cross-project review page. `needsYou` is in urgency order; `projects` is the rail's order
  * (pinned first, then newest activity) and carries each project's counts;
  * `queue` drops the grouping and walks every member in focus-queue order.
  * `now` and `shipped` are the work page's rows across every active project,
@@ -958,7 +957,7 @@ export type ReviewWorkRow<T> = T & { project: string };
 export type ReviewReport = {
   /** Only projects with at least one needs-you row. */
   needsYou: ReviewNeedsYouGroup[];
-  /** What the Needs you deck shows that the rows do not carry (ADR 0019, MMR-721 refinement). */
+  /** What the Needs you deck shows that the rows do not carry. */
   needsYouFacts: {
     /** One per delivery the deck shows: each delivery a provisional decision in `needsYou` names, and each stopped delivery row. */
     deliveries: { id: string; title: string; phase: { id: string; title: string | null } }[];
@@ -1036,7 +1035,7 @@ export const CHEAP_FACETS: readonly FacetName[] = [
 ];
 
 /**
- * The write-echo facet set (ADR 0003): the CLI and MCP mutation echoes — node
+ * The write-echo facet set: the CLI and MCP mutation echoes — node
  * and project alike — project the affected record through this set (HTTP's
  * echoes request their own broader detail sets, which carry these fields too).
  * `description` so a mutation that set it echoes the value back rather than

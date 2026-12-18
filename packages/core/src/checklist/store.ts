@@ -1,6 +1,6 @@
 import type { ChecklistItem } from '@mimir/contract';
 
-/** The read side of a task's checklist (ADR 0044). Every write goes through `StoreWriter`. */
+/** The read side of a task's checklist. Every write goes through `StoreWriter`. */
 export type ChecklistStore = {
   /** A task's items in number order. */
   forTask: (id: string) => Promise<ChecklistItem[]>;

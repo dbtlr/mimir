@@ -7,7 +7,7 @@ import type { Preview } from './preview-panel';
 
 /*
  * A feed card's one action, shared by the surfaces that show the needs-you
- * cards (ADR 0019, MMR-723 refinement: The list's state): the Needs you deck
+ * cards: the Needs you deck
  * and the Needs you page's grouped list. It holds the writes in flight,
  * offline's `aria-disabled`, the card's outline button, the preview's footer
  * action, and a refused write's return to the pressed control. A surface

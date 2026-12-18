@@ -1,6 +1,6 @@
 /**
- * One writer process in the SQLite two-process concurrency proof (ADR 0032
- * Decision 3) — the local tier's counterpart of the Postgres worker beside
+ * One writer process in the SQLite two-process concurrency proof — the local tier's
+ * counterpart of the Postgres worker beside
  * `core/store-postgres`, which explains the shape.
  *
  * Two handles in one process share the driver's mutex and the event loop, so

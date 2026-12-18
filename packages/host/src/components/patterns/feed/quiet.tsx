@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 
 /**
- * A quiet state (ADR 0019, MMR-719 refinement): a plain sentence in body ink
+ * A quiet state: a plain sentence in body ink
  * with no frame, since it offers nothing to tap. As a quiet line it stands in
  * for one empty section ("Nothing needs you."); as a quiet sentence it says
  * once what the rest of a page's empty sections would have said. A `ref`

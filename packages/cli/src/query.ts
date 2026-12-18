@@ -225,7 +225,7 @@ export async function readNodeSet<V extends 'next' | 'list'>(
 }
 
 /**
- * One stderr note for a well-formed query that matched nothing (ADR 0009): a
+ * One stderr note for a well-formed query that matched nothing: a
  * JSON line under a JSON format, else a warning line, so stdout stays a clean
  * machine contract.
  */

@@ -10,7 +10,7 @@ import { SeedKindChip } from './seed-kind-chip';
 
 /*
  * A seed as the feed shows it: where it was filed, where its work stands, and
- * its preview (ADR 0019, MMR-720 and MMR-873 refinements). The seeds page's
+ * its preview. The seeds page's
  * cards and a brief's cited seed share them.
  */
 

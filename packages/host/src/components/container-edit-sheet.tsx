@@ -24,7 +24,7 @@ import { SegmentedControl } from './ui/segmented-control';
 import type { SegmentedOption } from './ui/segmented-control';
 
 /*
- * An initiative's or phase's edit sheet (ADR 0019, MMR-793 refinement): Edit
+ * An initiative's or phase's edit sheet: Edit
  * in its More opens one Form sheet in the task sheet's layout. The content
  * fields come first, then Planning (Completion, and a phase's Target and
  * Parent) and Links (tags). Its Save is the task sheet's (useRecordEdit).

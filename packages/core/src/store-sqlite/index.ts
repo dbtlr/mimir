@@ -1,5 +1,5 @@
 /**
- * The SQLite store backend (ADR 0032) — the local tier's public surface. The
+ * The SQLite store backend — the local tier's public surface. The
  * query code is the shared SQL store under `core/store-sql`; this directory is
  * its SQLite dialect and connection.
  */

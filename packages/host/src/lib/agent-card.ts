@@ -13,7 +13,7 @@ import { ancestorsOf } from './ancestry';
 import { ago, clockTime } from './time';
 
 /*
- * What the Groom with agent card shows (ADR 0041, MMR-633), kept apart from
+ * What the Groom with agent card shows, kept apart from
  * the component so each rule is a plain function with its own tests.
  */
 

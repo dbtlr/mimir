@@ -22,8 +22,7 @@ export type {
 export type { PushEndpointInput, PushKindInput, PushSubscribeInput } from '../../server/push-input';
 
 /*
- * The Web Push channel's server functions (ADR 0045, the MMR-709
- * refinement). They act on the host's push channel, not the Engine; each body
+ * The Web Push channel's server functions. They act on the host's push channel, not the Engine; each body
  * is an operation of server/push-channel.ts. Each answers a tagged state
  * rather than throwing for a push service's failure. Reads are GETs and
  * writes are POSTs.
@@ -54,7 +53,7 @@ export const sendTestPush = createServerFn({ method: 'POST' })
   .validator((input: PushEndpointInput) => parsePushEndpointInput(input))
   .handler(async ({ data }) => (await pushNotifications()).sendTest(data.endpoint));
 
-/** Mute or unmute one kind on one device (ADR 0045, the MMR-712 refinement). */
+/** Mute or unmute one kind on one device. */
 export const setPushKind = createServerFn({ method: 'POST' })
   .validator((input: PushKindInput) => parsePushKindInput(input))
   .handler(async ({ data }) =>

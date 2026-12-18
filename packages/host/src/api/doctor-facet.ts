@@ -1,6 +1,6 @@
 /*
  * The host's record-health facet as the console reads it: a host concern, not
- * an Engine method (ADR 0034), so its shapes live here rather than in the
+ * an Engine method, so its shapes live here rather than in the
  * Engine contract. The host builds the facet from `mimir doctor` findings and
  * serves it through the `doctor` server function.
  */

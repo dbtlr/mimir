@@ -34,7 +34,7 @@ const SHORT_PROMPT = {
  * caller's concern. A 44-tall field on its own row, Control text, an ink-dim
  * edge on the page ground, full width wherever the page's cards stack, and the
  * width of the first card track even when the list is empty. `compact` is the
- * desktop Tasks table's (ADR 0050, MMR-971 refinement): 36 tall, filling the
+ * desktop Tasks table's: 36 tall, filling the
  * slot the list page's toolbar gives it beside the chips, and never narrower
  * than its whole prompt.
  */
@@ -141,7 +141,7 @@ export function BrowserRow({
   meta?: ReactNode;
   /** Buttons that act on the record in place, grouped as "Actions for <id>". */
   actions?: ReactNode;
-  /** Finished rows demote by ink tier, never by opacity (ADR 0019 §7). */
+  /** Finished rows demote by ink tier, never by opacity. */
   demoted?: boolean;
   /** Strike the title through — an abandoned task. */
   struck?: boolean;

@@ -11,7 +11,7 @@ import { connectionsRoute } from '../router';
 
 /**
  * `/settings/connections` — the outside services this host connects to; today
- * T3 Code (ADR 0040, MMR-733). The T3 callback's `?t3=` outcome shows once,
+ * T3 Code. The T3 callback's `?t3=` outcome shows once,
  * then it leaves the URL; the card holds it when T3 is configured, and this
  * page holds it otherwise (unconfigured, unreadable, or still loading). With T3
  * unconfigured the page says so instead of rendering nothing.

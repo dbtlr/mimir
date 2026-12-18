@@ -15,7 +15,7 @@ import { ROW_CURRENT, SIDEBAR_ROW } from './sidebar-selection';
 import { Skeleton } from './ui/skeleton';
 
 /*
- * Home's level of the sidebar (ADR 0013, MMR-730 refinement): Home is the
+ * Home's level of the sidebar: Home is the
  * root, its row counting the active projects, and its children are the
  * projects, the ones that need the operator first, then pinned, then the most
  * recently active, six in all. See all leads to the Projects list (MMR-790).

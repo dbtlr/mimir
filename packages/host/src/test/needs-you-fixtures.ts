@@ -5,7 +5,7 @@ import { engineReview, needsYouRow, stripRow } from './views-fixtures';
 
 /*
  * Needs-you rows and the review report that ranks them, for the Needs you
- * deck's tests (ADR 0019, MMR-721 refinement): the report's queue walks the
+ * deck's tests: the report's queue walks the
  * rows in the order given, and its groups hold them by project.
  */
 

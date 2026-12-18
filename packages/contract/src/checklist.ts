@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** The states of a checklist item (ADR 0044): born `open`, then `checked` or `dropped` for good. */
+/** The states of a checklist item: born `open`, then `checked` or `dropped` for good. */
 export const CHECKLIST_ITEM_STATE_VALUES = ['open', 'checked', 'dropped'] as const;
 
 /** The largest item number the stores hold (a 32-bit integer column). */
@@ -32,7 +32,7 @@ export const checklistEngineSchema = checklistViewSchema.extend({
 });
 
 /**
- * An item with its fields in the order every printed form uses (ADR 0044),
+ * An item with its fields in the order every printed form uses,
  * wherever it came from: the Engine's schema parse sorts keys, a store read
  * keeps column order.
  */

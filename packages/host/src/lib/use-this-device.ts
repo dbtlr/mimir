@@ -23,7 +23,7 @@ function listedEndpoints(list: PushDeviceList | undefined, updatedAt: number): s
 }
 
 /**
- * This browser's notification state (ADR 0045, MMR-711), live: the host's
+ * This browser's notification state, live: the host's
  * status and device list, and what the browser holds. `refresh` rereads the
  * browser after an action changed it; `retryDevices` rereads a list that
  * failed to load. Every list read rereads the browser's subscription, so a

@@ -5,7 +5,7 @@ import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
 /*
- * Desktop project navigation (ADR 0050, MMR-970 refinement): from 1024 the
+ * Desktop project navigation: from 1024 the
  * sidebar beside a project page holds its six views and its initiative
  * outline, and the page heads the view it shows. Below 1024 the drawer keeps
  * the container list and the page keeps the project header and tabs.
@@ -124,7 +124,7 @@ test('Tasks, a task, its phase, and Back keep one coherent selection', async ({
   await page.goBack();
   await expect.poll(() => marks(sidebar)).toStrictEqual(['Tasks: page']);
   await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible();
-  // Back restores the inspector the task was opened from (ADR 0050, MMR-973); Escape puts it away, bringing Parent back.
+  // Back restores the inspector the task was opened from; Escape puts it away, bringing Parent back.
   const inspector = page.getByRole('complementary', { name: 'Wire up the welcome carousel' });
   await expect(inspector).toBeVisible();
   await page.keyboard.press('Escape');
@@ -270,7 +270,7 @@ test('the views and heading stand while the project loads, at every desktop widt
     await expect(sidebar.getByRole('button', { name: 'Phases of Core Experience' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'New task' })).toBeEnabled();
     expect(await sidebar.evaluate((el) => el.getBoundingClientRect().width)).toBe(256);
-    // Tasks keeps the workspace width (ADR 0050): the window less the sidebar and two 20 gutters.
+    // Tasks keeps the workspace width: the window less the sidebar and two 20 gutters.
     await expect(page.getByRole('region', { name: 'Tasks' })).toHaveCSS(
       'width',
       `${String(width - 256 - 40)}px`,

@@ -6,8 +6,7 @@ import { gfm } from 'micromark-extension-gfm';
 import type { FeedItem } from './timeline';
 
 /*
- * The text a feed card's preview shows (ADR 0019, MMR-720 and MMR-873
- * refinements; DESIGN.md, Preview panel): a task's leading note and earlier
+ * The text a feed card's preview shows (DESIGN.md, Preview panel): a task's leading note and earlier
  * updates, where its description's opening ends, and an update row's one line
  * of text, read with the Markdown parser `react-markdown` runs on. Plain data;
  * the preview's feature renders it.
@@ -198,8 +197,7 @@ export function plainText(markdown: string): string {
 export type NoteItem = Extract<FeedItem, { variant: 'annotation' }>;
 
 /**
- * The note that leads a task's preview and its earlier updates (ADR 0019,
- * MMR-873 refinement), from the record's timeline, oldest first as
+ * The note that leads a task's preview and its earlier updates, from the record's timeline, oldest first as
  * `buildFeed` gives it. With no reason leading, the newest note leads and is
  * not repeated as an update; with a reason leading, every note is an update.
  * The updates are newest first, four at most.

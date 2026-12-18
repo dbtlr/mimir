@@ -2,8 +2,7 @@ import { successorOf } from './deck-model';
 import type { KeptSuccessor } from './deck-model';
 
 /*
- * The grouped card list's rule for where focus goes when a card leaves (ADR
- * 0019, MMR-723 refinement: The list's state), over the cards' one order
+ * The grouped card list's rule for where focus goes when a card leaves, over the cards' one order
  * across sections. Unlike the deck, the list has no current card: focus from
  * a card that left goes to its successor, and with no old card left, to the
  * first card.

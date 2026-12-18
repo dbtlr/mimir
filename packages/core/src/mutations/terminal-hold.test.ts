@@ -10,7 +10,7 @@ import { abandonTask, blockTask, completeTask, parkTask, reopenTask, startTask }
  * A terminal task has no hold (MMR-616): `done` and `abandon` release a
  * `blocked` or `parked` hold in the same write, so a finished task never reads
  * as held and a reopen never revives the stale hold. The release logs its own
- * hold row, as every hold change does (ADR 0003).
+ * hold row, as every hold change does.
  */
 
 let fixture: SqliteTestStore;

@@ -21,7 +21,7 @@ import { deviceLabel } from './push-identity';
 import { HEAL_RUNNING_TEXT, subscribeRefusalText, TURN_ON_FAILED_TEXT } from './push-text';
 
 /*
- * What the Notifications page and the healer do (ADR 0045, MMR-711): the
+ * What the Notifications page and the healer do: the
  * browser-side and host-side steps of turning notifications on and off and of
  * healing a subscription, in one place so both read the same.
  */
@@ -42,7 +42,7 @@ const BUSY = { kind: 'busy', message: HEAL_RUNNING_TEXT } as const;
 
 type Ready = Extract<PushStatus, { state: 'ready' }>;
 
-/** The kinds a subscribe carries for this browser: the record's, when it knows them (ADR 0045, MMR-712). */
+/** The kinds a subscribe carries for this browser: the record's, when it knows them. */
 const recordMuted = (record: ThisDeviceRecord | null): PushEventKind[] | undefined =>
   record?.state === 'on' ? record.muted : undefined;
 
@@ -53,7 +53,7 @@ const currentRow = (devices: PushDeviceList | undefined, endpoint: string) =>
     : undefined;
 
 /**
- * The kinds Turn on carries under `status` (ADR 0045, MMR-712 and MMR-834):
+ * The kinds Turn on carries under `status`:
  * the row's, only while the record is still on for this host, made under that
  * key (or one it did not keep) and listed by the host on it; every kind on
  * otherwise. A record an earlier host on this origin left, or one the host no
@@ -328,7 +328,7 @@ const sameKinds = (a: readonly PushEventKind[] | undefined, b: readonly PushEven
   a !== undefined && a.length === b.length && a.every((kind) => b.includes(kind));
 
 /**
- * The heal's first step (ADR 0045, MMR-712): copy this browser's row's kinds
+ * The heal's first step: copy this browser's row's kinds
  * into the record when they differ, so a choice made on another device
  * survives the subscribe that follows. The row is the current-key row for the
  * endpoint the browser holds, or else for the record's endpoint.

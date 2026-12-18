@@ -257,7 +257,7 @@ export function parseOffset(value: string | undefined): number | undefined {
 }
 
 /**
- * The `--since` instant of a delivery's change feed (ADR 0042, MMR-692): a
+ * The `--since` instant of a delivery's change feed: a
  * zoned ISO timestamp, refused as usage before the store opens.
  */
 export function parseSince(grammar: Grammar, value: string): Date {

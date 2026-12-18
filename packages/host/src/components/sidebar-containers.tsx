@@ -21,7 +21,7 @@ import { Skeleton } from './ui/skeleton';
 import { StatusMark } from './ui/state-mark';
 
 /*
- * The sidebar's container list (ADR 0013, MMR-730 refinement): a link to the
+ * The sidebar's container list: a link to the
  * parent, the current container, then its child containers, with the finished
  * children in one fold. Home's level (`sidebar-projects.tsx`) draws its rows
  * from the same parts.
@@ -329,7 +329,7 @@ function ContainerLevel({
  * names, the project's tree, and whether that tree reads as missing or as no
  * project's. The tree is the whole board, so it is read once rather than
  * polled, as on the record pages; a console write invalidates it. An archived
- * project's tree 404s (ADR 0015), so it is not asked for once the archived
+ * project's tree 404s, so it is not asked for once the archived
  * list names the key. The container list and the Needs you slot share it.
  */
 export function useProjectStructure(projectKey: string) {

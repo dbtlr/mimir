@@ -7,7 +7,7 @@ import { updateProject } from './fns/shell';
 import { invalidateWrites } from './mutations';
 
 /*
- * The daily brief's writes (ADR 0048): the read mark and a project's brief
+ * The daily brief's writes: the read mark and a project's brief
  * switch. The mark names the brief by its id, so it lands on the brief the
  * operator opened even when a newer one was saved since the page loaded.
  */
@@ -20,8 +20,8 @@ const READ_MARK_OFFLINE = 'offline: the read mark was not sent';
  * take the answer at once, which clears the tab's dot, and every write read
  * refreshes after, which takes the brief out of the inbox. While the browser
  * is offline, or the page's host read is (`offline`, from `connectivity`),
- * the mark is skipped: nothing is sent and nothing waits for reconnect (ADR
- * 0013 §5, no offline write queue). With `networkMode: 'always'`, a drop
+ * the mark is skipped: nothing is sent and nothing waits for reconnect (no offline write
+ * queue). With `networkMode: 'always'`, a drop
  * after the mark starts refuses it silently rather than pausing it for
  * reconnect, and `settled` hears false. The returned function says whether the
  * mark was sent, and tells `settled` whether a sent mark landed.
@@ -64,7 +64,7 @@ export function useMarkBriefRead(
   };
 }
 
-/** Why a switch flipped offline did not change (ADR 0013 §5: no queued writes). */
+/** Why a switch flipped offline did not change. */
 export const BRIEF_SWITCH_OFFLINE = "You're offline, so the switch didn't change.";
 
 /**

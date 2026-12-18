@@ -16,13 +16,13 @@ import type { FeedLink } from './link';
 import { ShowMoreButton } from './show-more';
 
 /*
- * Day folds (ADR 0019, MMR-719 refinement): finished work grouped by day,
+ * Day folds: finished work grouped by day,
  * newest first, each day a disclosure on the Collapsible primitive that opens
  * at once, with only the latest day open. A day shows `cap` rows, then a Show N
  * more that reveals the rest in place; a row that holds focus stays shown when
  * a refetch pushes it past the cap.
  *
- * A list that keeps its view for Back (ADR 0050, MMR-973; MMR-1017) gives
+ * A list that keeps its view for Back gives
  * `DayFolds` the view it kept, which days were open and which showed all their
  * rows, and hears of every change to it and of a plain press on a row that
  * leaves the list.
@@ -161,7 +161,7 @@ export type WideArtifact = {
 };
 
 /**
- * The Artifact row's wide option (ADR 0019, MMR-979 refinement), for the
+ * The Artifact row's wide option, for the
  * desktop Artifacts list: four tracks, the empty 16 column so the title stays
  * on the day label's edge, the title (wrapping) over the kind as a word and the
  * tags as chips, the On column, and the time. The On column names two records
@@ -403,10 +403,10 @@ export function DayFold({
 }
 
 /**
- * A fold (ADR 0019, MMR-719 refinement): a trigger row, the Collapsible
+ * A fold: a trigger row, the Collapsible
  * primitive's 16 chevron, the label, and its count, 44 tall on a phone and 36
  * on desktop, over what it holds. It opens at once, with none of the
- * primitive's height animation or chevron turn (ADR 0019 §8). A day's fold
+ * primitive's height animation or chevron turn. A day's fold
  * holds its rows; the Seeds list's Parked and Settled lanes hold their cards
  * (MMR-725).
  */

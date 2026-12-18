@@ -1,5 +1,5 @@
 /**
- * Remote mode (ADR 0038, MMR-578): with `[host] url` in the config, the CLI
+ * Remote mode: with `[host] url` in the config, the CLI
  * reaches work state through RemoteEngine and never opens a store. One shared
  * CLI app delegates through a per-case remote-source proxy to each case's
  * in-process host: the wire handler over a test store, with its version window

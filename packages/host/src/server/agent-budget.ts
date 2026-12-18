@@ -1,6 +1,5 @@
 /*
- * The daily token budget's arithmetic (ADR 0041, "The budget is a token count
- * Mimir keeps"). Pure functions: the budget day and what is left of it.
+ * The daily token budget's arithmetic. Pure functions: the budget day and what is left of it.
  * Admission itself checks the budget, inside its write (`RunStore.admit`).
  */
 

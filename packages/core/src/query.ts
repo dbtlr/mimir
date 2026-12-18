@@ -7,7 +7,7 @@ import { dataQueryFields } from './field-spec';
 
 /**
  * The field-operator compiler (MMR-33). Structural faults — unknown field,
- * operator on an incompatible type, an unreadable date bound (ADR 0029) —
+ * operator on an incompatible type, an unreadable date bound —
  * throw `validation` (the caller's program is wrong; the CLI maps this to
  * `usage`). Value faults — an enum miss — compile to a {@link ValueWarning}
  * and an empty result, never an error: a value outside a closed vocabulary
@@ -28,7 +28,7 @@ type FieldSpec = {
 /**
  * The structural (identity/topology) query fields — id, parent, type, the tag
  * pseudo-field, the derived `status` word, and the timestamps. These are NOT in
- * the data-plane field spec (ADR 0025): they are what makes a node a node, or a
+ * the data-plane field spec: they are what makes a node a node, or a
  * derived/timestamp value, so they stay bespoke here. `description` is
  * deliberately absent (MMR-162): it is body prose read per node, not a
  * bulk-cheap working-set field — the short `summary` lede (a spec field) is the
@@ -55,11 +55,8 @@ function byKey([a]: [string, FieldSpec], [b]: [string, FieldSpec]): number {
 }
 
 /**
- * The queryable field registry (MMR-33): the structural fields above merged with
- * the data-plane fields projected from the field spec (ADR 0025 — priority/size/
- * lifecycle/hold as enums, summary/target/external_ref/upstream/hold_reason as
- * strings; `open_ended` is not queryable and so absent). Alphabetized so the
- * unknown-field hint lists every field in canonical order.
+ * Combine structural fields with queryable fields from the field spec.
+ * Sort the keys so an unknown-field hint lists them in canonical order.
  */
 export const QUERY_FIELDS: Record<string, FieldSpec> = Object.fromEntries(
   Object.entries({ ...STRUCTURAL_QUERY_FIELDS, ...dataQueryFields() }).toSorted(byKey),
@@ -167,8 +164,8 @@ function compileOne(
     if (!isDateOp(op)) {
       throw validation(`--${op} does not apply to date field ${field}`);
     }
-    // A malformed or calendar-impossible date is a REFUSAL, not a value warning
-    // (ADR 0029): the old path rolled `2026-02-30` into March 2 and answered a
+    // A malformed or calendar-impossible date is a REFUSAL, not a value warning: the old
+    // path rolled `2026-02-30` into March 2 and answered a
     // question nobody asked. The window itself comes from the shared date core,
     // resolved through the caller's zone.
     const window = dateFilterWindow(op, value, zone);
@@ -200,7 +197,7 @@ function compileOne(
 /**
  * Compile filters to a conjunctive row test + any value warnings (which force an
  * empty set). `zone` is the caller's IANA timezone, through which every bare date
- * resolves (ADR 0029); a bare date with no zone is a refusal, not a guess.
+ * resolves; a bare date with no zone is a refusal, not a guess.
  */
 export function compileFilters(filters: readonly FieldFilter[], zone?: string): CompiledFilters {
   const warnings: ValueWarning[] = [];

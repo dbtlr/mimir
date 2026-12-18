@@ -8,7 +8,7 @@ import type { Executor } from './schema';
 import { toRowId } from './schema';
 
 /**
- * The SQL store's transition feed (ADR 0016 Phase 3). It reads ONE
+ * The SQL store's transition feed. It reads ONE
  * append-only table with a real insertion sequence, so the order is true and
  * the cursor is monotonic.
  *
@@ -111,7 +111,7 @@ export function createSqlTransitionsFeed(ex: Executor, dialect: StoreDialect): T
         at: row.at,
         from: row.from_value,
         kind: row.kind,
-        // Entity-keyed (ADR 0015): exactly one of the two is set.
+        // Entity-keyed: exactly one of the two is set.
         node: row.node_id ?? row.project_key ?? '',
         reason: row.reason,
         to: row.to_value,

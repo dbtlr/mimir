@@ -157,7 +157,7 @@ test('return sends a staged task back, re-ranking it and logging staged as the s
 });
 
 test('return of a held task keeps it out of the rankable set until the hold lifts', async () => {
-  // A held task is not rankable (ADR 0007), so a return gives it no rank; the
+  // A held task is not rankable, so a return gives it no rank; the
   // release that lifts the hold appends one, as every other hold release does.
   for (const held of [await reviewedTask('under review'), await stagedTask('staged')]) {
     await blockTask(store, held, 'waiting');

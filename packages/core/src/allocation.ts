@@ -1,5 +1,5 @@
 /**
- * Identity allocation (ADR 0006). `project.key` is the consumer-supplied scope
+ * Identity allocation. `project.key` is the consumer-supplied scope
  * prefix; the store allocates each immutable `node.seq` on create.
  * This module owns only project-key validation.
  */

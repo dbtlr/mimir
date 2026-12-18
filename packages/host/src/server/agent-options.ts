@@ -127,8 +127,7 @@ export type RunOptionsInput = {
 };
 
 /**
- * The SDK `query` options for one run (ADR 0041, "A run's configuration is
- * code, never discovery"). Every option the SDK would otherwise discover is
+ * The SDK `query` options for one run. Every option the SDK would otherwise discover is
  * given: no settings sources, no MCP configuration but the grant, an explicit
  * tool list, the gate registered fail-closed, and a replaced environment.
  */
@@ -163,7 +162,7 @@ export type BriefRunOptionsInput = Omit<RunOptionsInput, 'cloneRoot'> & {
 };
 
 /**
- * The SDK `query` options for one brief run (ADR 0041's MMR-865 refinement):
+ * The SDK `query` options for one brief run:
  * the same configuration-as-code as a groom run, with no built-in tool and no
  * subagent, so the run's only tools are the brief grant's reads and the
  * structured output answer Claude Code adds for `outputFormat`.
@@ -190,8 +189,7 @@ export function buildBriefRunOptions(input: BriefRunOptionsInput): Options {
 
 /*
  * Where Claude Code reads managed policy, which applies whatever
- * `settingSources` says (ADR 0041; the spike ran a planted SessionStart hook
- * from /etc/claude-code/managed-settings.json under `settingSources: []`).
+ * `settingSources` says.
  * The file-based tier is `managed-settings.json`, its `managed-settings.d/`
  * drop-in directory, and `managed-mcp.json`, in /etc/claude-code on Linux
  * and /Library/Application Support/ClaudeCode on macOS; macOS MDM delivers

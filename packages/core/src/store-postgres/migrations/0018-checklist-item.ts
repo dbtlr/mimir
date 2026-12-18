@@ -1,4 +1,4 @@
-/** Checklist items on tasks, numbered within their task (ADR 0044). */
+/** Checklist items on tasks, numbered within their task. */
 export const statements: readonly string[] = [
   `CREATE TABLE checklist_item (
  node_id text NOT NULL REFERENCES node(id), number integer NOT NULL, content text NOT NULL,

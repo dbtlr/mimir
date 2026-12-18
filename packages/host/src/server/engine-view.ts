@@ -4,7 +4,7 @@ import type { Engine } from '@mimir/contract';
 import type { Actor, MutationMarks } from './notifier';
 
 /*
- * An Engine view (ADR 0045): the one Engine as one actor sees it. Every call
+ * An Engine view: the one Engine as one actor sees it. Every call
  * goes to the Engine unchanged and returns the Engine's own result or error;
  * around each mutation the view tells the notifier it began, then succeeded or
  * failed. The contract's `kind` says which methods are mutations. The notifier
@@ -91,7 +91,7 @@ export function createEngineView(
 
 /** The Engine's views by the consumer they are for. */
 export type EngineViews = {
-  /** An agent run's grant (ADR 0041). */
+  /** An agent run's grant. */
   agentRuns: Engine;
   /** The console's server functions. */
   console: Engine;
@@ -102,8 +102,7 @@ export type EngineViews = {
 };
 
 /**
- * The one place that says which actor each consumer writes as (ADR 0045, "An
- * event reaches a recipient unless they caused it"): the console and the T3
+ * The one place that says which actor each consumer writes as: the console and the T3
  * adapter are the operator; `/trpc` and agent runs are `other`. One view per
  * actor, shared by its consumers.
  */

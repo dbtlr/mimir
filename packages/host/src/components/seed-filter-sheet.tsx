@@ -31,7 +31,7 @@ const KIND_OPTIONS: FilterOption<SeedKind>[] = [
 ];
 
 /**
- * The Seeds list's Filter sheet (ADR 0013, MMR-725 refinement): Show (every
+ * The Seeds list's Filter sheet: Show (every
  * lane, a preset, or a lane set aside) and Kind (any of them). Nothing applies
  * until "Show N seeds", which counts what the list would show from the seeds
  * it already holds, so it answers at once ("Show seeds" until they load);

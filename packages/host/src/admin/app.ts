@@ -1,9 +1,9 @@
 /**
- * The composition root of `mimir-host` (ADR 0038), the host's operator CLI.
+ * The composition root of `mimir-host`, the host's operator CLI.
  * It runs inside the host container (`docker exec mimir-host mimir-host
  * <command>`), reads the host configuration, and opens the host's store as the
  * host left it: it never creates or migrates it, because the host migrates on
- * boot (ADR 0035). Its commands administer pairing and device tokens, report
+ * boot. Its commands administer pairing and device tokens, report
  * record health, and carry the transfer document. It has no `store upgrade`.
  */
 import { join } from 'node:path';

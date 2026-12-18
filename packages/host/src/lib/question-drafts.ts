@@ -2,8 +2,7 @@ import { GROOMING_VALUES } from '@mimir/contract';
 import { z } from 'zod';
 
 /**
- * The question walkthrough's unsent answers (ADR 0019, MMR-958 refinement:
- * Drafts): each question's choice and answer, the grooming call, and the
+ * The question walkthrough's unsent answers: each question's choice and answer, the grooming call, and the
  * open-questions box, kept in localStorage under the task's ID with the
  * question's text. An opening on a different question removes the draft. A
  * draft never sends by itself. Storage that is missing or refuses a write is

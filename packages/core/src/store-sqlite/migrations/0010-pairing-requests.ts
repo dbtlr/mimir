@@ -1,4 +1,4 @@
-/** Replace host-minted pairing codes with client-requested, host-approved pairing requests (ADR 0038, 2026-10-20 addendum). */
+/** Replace host-minted pairing codes with client-requested, host-approved pairing requests. */
 export const statements = [
   `DROP TABLE pairing_codes`,
   `CREATE TABLE pairing_requests (

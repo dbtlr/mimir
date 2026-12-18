@@ -43,8 +43,7 @@ import { deliveryRoute } from '../router';
 import { NotFoundPage } from './not-found';
 
 /*
- * `/p/$key/d$seq` — a delivery's page (ADR 0019, MMR-680 and MMR-816
- * refinements): the record header with the run strip under its status line,
+ * `/p/$key/d$seq` — a delivery's page: the record header with the run strip under its status line,
  * then Work, Tasks, Journal, and Details in the one page column. The status
  * line reads the hold when there is one, else the lifecycle; a hold's undoing
  * is the one main action, and More holds the rest.
@@ -143,7 +142,7 @@ function DeliveryRecord({ id }: { id: string }) {
 }
 
 /**
- * The header's actions (ADR 0019, MMR-726 and MMR-816): Clear stop under a
+ * The header's actions: Clear stop under a
  * stop and Resume under a pause, as the one solid button; then More, with
  * Pause… while the run moves, Copy link, and Abandon… behind the red hairline
  * until the run is over. Pause… and Abandon… ask for a reason first, in the

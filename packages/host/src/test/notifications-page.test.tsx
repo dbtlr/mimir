@@ -28,7 +28,7 @@ import type { Viewport } from './viewport';
 vi.mock('../api/fns/push');
 
 /*
- * The Settings › Notifications page and the healer (ADR 0045, MMR-711): this
+ * The Settings › Notifications page and the healer: this
  * browser's control in each state, the actions, the subscribed browsers' rows
  * at both layouts, and healing. The pure rules (states, wording, healing
  * decisions) are proved in push-state.test.ts; here each case proves the
@@ -398,7 +398,7 @@ describe('Reset push key', () => {
   });
 });
 
-describe('a subscribed browser row that leaves (ADR 0019, MMR-788)', () => {
+describe('a subscribed browser row that leaves', () => {
   it('moves focus to the list heading once the last browser it removed leaves the list', async () => {
     const first = device({ endpoint: 'https://push.example/first', label: 'Android · Chrome' });
     const last = device({ endpoint: 'https://push.example/last', label: 'iPhone · Safari' });

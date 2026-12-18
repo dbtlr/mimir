@@ -4,7 +4,7 @@ import { subtreeOf } from './ancestry';
 
 /**
  * An artifact's kind (MMR-229, MMR-725): a read-side convention over its tags,
- * not a wire field (ADR 0005 grouping-by-tags). A `kind:` tag names it first;
+ * not a wire field. A `kind:` tag names it first;
  * failing that, the first of a fixed list of bare tags does. Every other tag
  * stays a plain tag, so `workspace_unconsolidated` is never a kind.
  */

@@ -3,8 +3,8 @@ import type { BrowserSubscription, PushPermission, ThisDeviceRecord } from './pu
 import { sameEndpoint } from './push-endpoint';
 
 /*
- * Healing this browser's subscription when the console opens (ADR 0045,
- * MMR-709 and MMR-711). The console compares what the browser holds with what
+ * Healing this browser's subscription when the console opens. The console compares what the
+ * browser holds with what
  * the host serves and keeps. One decision, one action, so each case is proved
  * once here.
  */

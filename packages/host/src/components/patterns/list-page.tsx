@@ -8,7 +8,7 @@ import { FEED_FOCUS_RING, FEED_LINK_TEXT } from './feed/link';
 import { ShowMoreButton } from './feed/show-more';
 
 /*
- * The list page (ADR 0019, MMR-724 refinement; DESIGN.md, List page): one
+ * The list page (DESIGN.md, List page): one
  * layout for every kind of record's list (Tasks, Seeds, Artifacts, and
  * Projects). It reads top down: the count line, the search on its own row, the
  * chip row (the preset as one removable chip, then Filter, then any filter a
@@ -24,8 +24,7 @@ import { ShowMoreButton } from './feed/show-more';
  * groups, so the first group starts on the same beat as the rest. Without a
  * search or chips the list starts 24 below the count line.
  *
- * `toolbar` is the desktop Tasks table's compact toolbar (ADR 0050, MMR-971
- * and MMR-972 refinements): the search, `filter`, the removable chips and
+ * `toolbar` is the desktop Tasks table's compact toolbar: the search, `filter`, the removable chips and
  * `toolbarEnd` share one 36 row 8 below the count line, and the list starts
  * 16 below. The search grows from 288 to 576 and never gives way past its
  * whole prompt; the chips scroll sideways in their own strip, on their own

@@ -1,5 +1,5 @@
 /*
- * The push service allowlist (ADR 0045, the MMR-709 refinement). The browser
+ * The push service allowlist. The browser
  * chooses the endpoint, so the allowlist is what keeps the host from posting
  * to an address of the browser's choosing.
  */

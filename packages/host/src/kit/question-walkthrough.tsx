@@ -8,7 +8,7 @@ import { ActionButton } from '../components/ui/action-button';
 import { Section } from './section';
 
 /*
- * The question walkthrough's real view (ADR 0019, MMR-958 refinement) over a
+ * The question walkthrough's real view over a
  * fixture task, in each state the operator can reach: several questions with
  * a context, one question, a question that changes while open, offline, a
  * refused Send, and a Send with no next question waiting. A Send takes a

@@ -1,5 +1,5 @@
 /**
- * Pairing administration (ADR 0038 and its 2026-10-20 addendum): a client
+ * Pairing administration: a client
  * files a request and shows its code, and the operator decides it here.
  * `pending` lists the live requests, `approve` and `deny` decide one by the
  * code its client shows, and `unpair` revokes a device. Codes are stored

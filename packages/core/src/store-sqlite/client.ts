@@ -12,14 +12,14 @@ import type { BunSqliteOptions } from './driver';
 import { createBunSqliteDialect, WRITE_WAIT_MS, whileBusy } from './driver';
 
 /**
- * The local SQLite store's connection (ADR 0032) — one database file, opened
+ * The local SQLite store's connection — one database file, opened
  * in WAL mode with foreign keys enforced, and migrated forward before anything
  * reads it.
  */
 
 /**
  * The file the local store keeps in the installation's data directory. Not
- * `mimir.db`: that is where the SQLite store retired at ADR 0016 kept its
+ * `mimir.db`: that is where the previous SQLite store kept its
  * tables, and an installation that predates the retirement may still hold it.
  */
 export const SQLITE_FILE = 'store.sqlite';
@@ -48,7 +48,7 @@ export type SqliteHandle = {
  *
  * The migration runs inside a write transaction, so a failed step leaves the
  * old schema intact, and it refuses a store whose schema is newer than this
- * binary's (ADR 0032 Decision 3).
+ * binary's.
  */
 export async function openSqlite(
   path: string,

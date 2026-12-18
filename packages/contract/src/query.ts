@@ -26,7 +26,7 @@ export const STATUS_SELECTOR_VALUES = [
 export type StatusSelector = (typeof STATUS_SELECTOR_VALUES)[number];
 
 /**
- * The project-listing shelf (ADR 0015, MMR-406): archived projects are hidden
+ * The project-listing shelf: archived projects are hidden
  * by default, and `projects --status archived` is the sole opt-in that
  * surfaces them. `all` returns both shelves.
  */
@@ -44,7 +44,7 @@ export type VerdictSelector = {
 };
 
 /**
- * The date-operator vocabulary (ADR 0029) — the ONE grammar every date-bearing
+ * The date-operator vocabulary — the ONE grammar every date-bearing
  * resource speaks: nodes' three timestamps, an artifact's `created_at`, a seed's
  * `created_at`. `on` takes a bare calendar date; the other four take a bare date
  * or an explicitly zoned timestamp. Bare dates resolve through the caller's IANA

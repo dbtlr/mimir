@@ -1,6 +1,5 @@
 /*
- * When the console has shown the operator a brief's pieces (ADR 0048), as
- * ADR 0019's MMR-868 refinement defines it (MMR-906 note): a piece's claim is
+ * A piece counts as shown when its claim is
  * wholly in view, inside the scroller's visible area and clear of the paged
  * reader's pinned bar, or fills that area when it is taller.
  */

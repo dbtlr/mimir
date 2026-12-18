@@ -27,7 +27,7 @@ import { annotationsQuery, nodeQuery } from './node-queries';
 import { POLL_MS } from './queries';
 
 /*
- * The agent runtime's reads and its one write (ADR 0041, MMR-633). Their
+ * The agent runtime's reads and its one write. Their
  * answers are live host state, so they stay out of the offline snapshot
  * (UNPERSISTED_QUERY_KEY_ROOTS in queries.ts holds `agent`). A live run
  * holding the slot is what makes them poll fast.
@@ -99,7 +99,7 @@ export function useBriefRun(project: string) {
   return read;
 }
 
-/** Why a brief run start made offline did not send (ADR 0013 §5: no queued writes). */
+/** Why a brief run start made offline did not send. */
 export const BRIEF_START_OFFLINE = "You're offline, so the brief run didn't start.";
 
 /**

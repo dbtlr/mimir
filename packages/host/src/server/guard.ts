@@ -1,7 +1,7 @@
 import { hostnameOf } from '@mimir/core';
 
 /**
- * The Host guard (MMR-425), run over every host route (ADR 0035). A page whose
+ * The Host guard (MMR-425), run over every host route. A page whose
  * domain rebinds to the host's address is same-origin with it — the bind alone
  * does not keep it out. Such a page still sends its own name as `Host`, so an
  * operator who sets `MIMIR_HOSTS` gets a host that answers only the loopback

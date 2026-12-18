@@ -1,8 +1,8 @@
 import type { EngineNode, EngineTree } from '@mimir/contract';
 
 /*
- * The pure derivations the work page's records share (ADR 0013, MMR-467
- * refinement): the calendar day of an instant in a zone, a finish's time, a
+ * The pure derivations the work page's records share: the calendar day of an instant in a
+ * zone, a finish's time, a
  * container's tally, and a record's newest artifacts. The scoped Work tab's
  * own are in `scoped-work.ts`.
  */
@@ -51,8 +51,8 @@ export function shippedTime(at: Date, zone: string): string {
 }
 
 /**
- * What a container's sidebar row shows at its right (ADR 0013, MMR-730
- * refinement), decided in this order: open-ended, parked, nothing under it,
+ * What a container's sidebar row shows at its right, decided in this order: open-ended,
+ * parked, nothing under it,
  * else done over its direct children.
  */
 export type ContainerTally =

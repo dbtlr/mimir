@@ -95,7 +95,7 @@ describe('useStartBrief', () => {
     onlineManager.setOnline(true);
   });
 
-  // ADR 0013 §5, no offline write queue: a Refresh pressed as the browser
+  // A Refresh pressed as the browser
   // drops is refused before it is sent, never paused to send on reconnect.
   it('refuses a start made offline, and nothing sends on reconnect', async () => {
     const client = new QueryClient();

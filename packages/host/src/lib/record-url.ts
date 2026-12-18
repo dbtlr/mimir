@@ -1,12 +1,12 @@
 /**
- * Record URLs (ADR 0013, v0.23 refinement): a record's path is its ID split at
+ * Record URLs: a record's path is its ID split at
  * the hyphen, under its project — `MMR-417` lives at `/p/MMR/417`. The
  * translation is mechanical in both directions, so no lookup is ever needed.
  */
 
 import type { SearchKind } from '@mimir/contract';
 
-/** The inbox of unread project briefs (ADR 0048), a top-level page. */
+/** The inbox of unread project briefs, a top-level page. */
 export const INBOX_PATH = '/inbox';
 
 const KEY = /^[A-Z]{2,4}$/;
@@ -100,8 +100,7 @@ export function artifactIdOf(key: string, seq: string): string | undefined {
 /**
  * Where an unmatched path that is a bare ID or project key goes, judged by
  * grammar alone and in any case: `/mmr-417` → `/p/MMR/417`, `/mmr-s41` →
- * `/p/MMR/s41`, `/mmr-a219` → `/p/MMR/a219`, `/mmr-b4` → `/p/MMR/b4`
- * (ADR 0048), `/MMR` → `/p/MMR`.
+ * `/p/MMR/s41`, `/mmr-a219` → `/p/MMR/a219`, `/mmr-b4` → `/p/MMR/b4`, `/MMR` → `/p/MMR`.
  * The record page owns the not-found state when no such record exists.
  */
 export function bareIdRedirect(segment: string) {
@@ -124,7 +123,7 @@ export function bareIdRedirect(segment: string) {
   return artifact === null ? undefined : artifactLink(`${artifact[1] ?? ''}-a${artifact[2] ?? ''}`);
 }
 
-/** Router target for a daily brief's page (ADR 0048): `briefLink('MMR-b4')` → `/p/MMR/b4`. */
+/** Router target for a daily brief's page: `briefLink('MMR-b4')` → `/p/MMR/b4`. */
 export function briefLink(id: string) {
   const dash = id.indexOf('-');
   return {

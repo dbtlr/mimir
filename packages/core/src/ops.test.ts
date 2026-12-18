@@ -6,7 +6,7 @@ import { specUpdateFields } from './field-spec';
 import { assertOpFields, OP_SPECS } from './ops';
 
 /**
- * The legality of an operation's extra-args fact (ADR 0026): `assertOpFields`
+ * The legality of an operation's extra-args fact: `assertOpFields`
  * refuses what a project subject's arms would silently drop, and
  * `specUpdateFields` refuses a key the generic `update` does not own. The live
  * table can never reach either branch, so the cases use synthetic facts.

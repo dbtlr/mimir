@@ -71,7 +71,7 @@ function loadedDetailsOf(
 ): DecisionView['option_details'] {
   const options = loadedOptionsOf(row.id, row.options, dialect);
   const value = exportedDetailsOf(row.option_details, dialect);
-  // A stored JSON null reads as a SQL null does (ADR 0043, MMR-705 refinement).
+  // A stored JSON null reads as a SQL null does.
   if (value === null) {
     return options.map(() => null);
   }

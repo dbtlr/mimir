@@ -9,7 +9,7 @@ import { nodeIdOf, projectIdOf } from '../testing/store';
 import { blockTask, parkTask, unblockTask, unparkTask, updateNode } from './index';
 
 /**
- * A `blocked` hold records who can clear it (ADR 0001, MMR-438): `you` or
+ * A `blocked` hold records who can clear it: `you` or
  * `others`. The owner is set only while the hold is `blocked` and NULL
  * otherwise, whichever path wrote the hold.
  */

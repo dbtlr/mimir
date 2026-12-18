@@ -7,7 +7,7 @@ import { FEED_FOCUS_RING, FEED_LINK_TEXT } from './link';
 import type { FeedLink } from './link';
 
 /*
- * A feed section and its head (ADR 0019, MMR-719 refinement): the section's
+ * A feed section and its head: the section's
  * name in sentence case with its count in the same heading, and an optional
  * See all that opens the full list with a filter set. The head's row is 44px on
  * a phone with or without the link, so every section starts the same distance

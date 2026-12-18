@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 import { mergeClassName } from './class-name';
 
 /*
- * The Separator primitive (ADR 0046): a hairline in `border-line` between
+ * The Separator primitive: a hairline in `border-line` between
  * groups, horizontal by default and vertical inside a row. Menu groups use it
  * through MenuSeparator.
  */

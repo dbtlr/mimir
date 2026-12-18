@@ -3,7 +3,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { pushDevices, pushStatus } from './fns/push';
 
 /*
- * The Web Push channel's reads (ADR 0045, MMR-711): the key and origin a
+ * The Web Push channel's reads: the key and origin a
  * browser subscribes with, and the subscribed devices. They are not board
  * state, so the offline snapshot leaves them out (UNPERSISTED_QUERY_KEY_ROOTS
  * in queries.ts).

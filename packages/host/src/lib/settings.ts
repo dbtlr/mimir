@@ -2,8 +2,8 @@ import type { T3Status } from '../server/t3-states';
 import type { ThemeChoice } from './theme';
 
 /*
- * The words the Settings index shows as each row's current value (ADR 0013,
- * MMR-733). Pure, so the wording is proved once here and the page only wires it.
+ * The words the Settings index shows as each row's current value. Pure, so the wording is
+ * proved once here and the page only wires it.
  */
 
 /** Appearance's value: the stored choice, not the theme it resolves to. */

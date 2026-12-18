@@ -6,7 +6,7 @@ import { loomMcpSession } from './testing/mcp';
 import type { ToolAnnotations } from './testing/mcp';
 
 /**
- * MCP capabilities (ADR 0037): the machine-local and installer commands stay
+ * MCP capabilities: the machine-local and installer commands stay
  * off MCP. `engine-surface.test.ts` proves every Engine method is reachable as
  * a tool or a command.
  */

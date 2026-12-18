@@ -10,7 +10,7 @@ import { memorySecrets, stubT3 } from './t3-stub';
 import { decisionTarget } from './t3-wake';
 
 /*
- * A confirm wakes a stopped delivery (ADR 0040, MMR-756 refinement): the
+ * A confirm wakes a stopped delivery: the
  * single confirm, its Retry, and a decisions walkthrough Send.
  */
 

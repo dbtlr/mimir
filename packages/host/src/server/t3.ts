@@ -45,7 +45,7 @@ import type {
 import { parseWakeInput, sinceBefore, wakeMessage } from './t3-wake';
 
 /*
- * The T3 Code adapter (ADR 0040): Connect, its callback, the Connections page's
+ * The T3 Code adapter: Connect, its callback, the Connections page's
  * status, one project's launch catalog, a task's launch, and the Open in T3
  * origin. It reaches work state only through the Engine and its credential
  * only through the host-secret store, and it re-reads T3 on every call
@@ -85,7 +85,7 @@ export type T3AdapterOptions = {
 };
 
 /**
- * What the decisions walkthrough's wake takes (ADR 0040, MMR-703 refinement):
+ * What the decisions walkthrough's wake takes:
  * the Send's attempt, the delivery it names (null for a project's decisions
  * with no delivery), the since read before the first answer's read, and
  * whether any answer's outcome is `overturned` and whether any is `confirmed`
@@ -371,10 +371,10 @@ type ThreadRefusal =
   | { state: 'invalid'; field: T3ChoiceField }
   | { state: 'refused' };
 
-/** A new thread's request id, first message, and title (ADR 0040, Launch step 3). */
+/** A new thread's request id, first message, and title. */
 type ThreadOpening = { clientRequestId: string; message: string; title: string };
 
-/** The `t3_thread_launch` arguments for a checked choice and the thread's opening (ADR 0040, Launch step 3). */
+/** The `t3_thread_launch` arguments for a checked choice and the thread's opening. */
 function launchArguments(input: T3LaunchChoiceRequest, opening: ThreadOpening) {
   const { branch, type } = input.workspace;
   return {
@@ -610,7 +610,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
    * main session), or the task may be queued; otherwise `taken` or `not_ready`.
    */
   const checkTask = async (input: T3LaunchRequest, task: Task): Promise<'go' | T3LaunchResult> => {
-    // A member is reserved for its delivery, so launch cannot queue it (ADR 0040).
+    // A member is reserved for its delivery, so launch cannot queue it.
     if (task.delivery && isDeliveryMember(task, await engine.getDelivery({ id: task.delivery }))) {
       return { state: 'not_ready' };
     }
@@ -774,7 +774,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
   };
 
   /**
-   * A piece's start (ADR 0040, MMR-870 refinement): check the text (not
+   * A piece's start: check the text (not
    * blank, no hidden characters, within the limit), read the
    * piece, answer a known attempt's thread, then steps 2 and 3 with the
    * operator's text as the first message and the action statement as the
@@ -871,7 +871,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
   };
 
   /**
-   * The wake's five ordered checks and its send (ADR 0040, the wake). The
+   * The wake's five ordered checks and its send. The
    * first check that fails ends it; a skip never reads the host secret.
    */
   const runWake = async (wake: Wake & { delivery: string }): Promise<T3WakeState> => {
@@ -1008,7 +1008,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
     },
 
     /**
-     * Launch a task in a new T3 thread and queue it there (ADR 0040, Launch):
+     * Launch a task in a new T3 thread and queue it there:
      * check the task, then the choice against the system read fresh, then
      * create the thread under `mimir:<task>:<attempt>`, then queue. One launch
      * per task runs at a time; each refusal comes before anything after it.
@@ -1026,8 +1026,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
     },
 
     /**
-     * Start a daily brief piece's action in a new T3 thread (ADR 0040,
-     * MMR-870 refinement): the operator's text as the first message, under
+     * Start a daily brief piece's action in a new T3 thread: the operator's text as the first message, under
      * `mimir:<brief>:<piece>:<attempt>`. Nothing is queued or filed.
      */
     launchPiece: async (input: T3PieceLaunchRequest): Promise<T3PieceLaunchResult> => {
@@ -1069,7 +1068,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
     },
 
     /**
-     * The decisions walkthrough's one wake (ADR 0040, MMR-703 refinement),
+     * The decisions walkthrough's one wake,
      * once the console function has written its answers: skipped
      * `unconfigured`, then `no_delivery`, then `no_overturn` when no answer
      * overturned or confirmed, then (for confirms alone) `not_stopped` unless
@@ -1099,7 +1098,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
     },
 
     /**
-     * Resend one wake from its `retry` input (ADR 0040, Retry): the checks run
+     * Resend one wake from its `retry` input: the checks run
      * again on the delivery read now, and nothing is written. A field that
      * fails its check reads `invalid`, and an overturn or confirm naming another
      * delivery's decision reads `invalid` naming `decision`.

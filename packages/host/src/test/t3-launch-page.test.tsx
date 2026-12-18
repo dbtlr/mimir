@@ -109,7 +109,7 @@ async function startInT3() {
 const ready = () =>
   engineTask({ id: 'MMR-7', parent: 'MMR-2', status: 'ready', title: 'Task MMR-7' });
 
-describe('Start in T3 from the task page’s More (ADR 0040, MMR-726)', () => {
+describe('Start in T3 from the task page’s More', () => {
   beforeEach(() => {
     stubViewport('phone');
     localStorage.clear();

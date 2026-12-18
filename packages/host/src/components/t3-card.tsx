@@ -7,7 +7,7 @@ import { until } from '../lib/time';
 import { ActionButton } from './ui/action-button';
 
 /*
- * The Connections page's T3 Code card (ADR 0040): the connection's state and the
+ * The Connections page's T3 Code card: the connection's state and the
  * Connect and Reconnect controls. It is absent while T3 is unconfigured. The
  * card words every state and callback outcome itself and never shows text
  * from T3.

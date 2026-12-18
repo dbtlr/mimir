@@ -1,5 +1,5 @@
 /**
- * The backend-neutral doctor contract (ADR 0030 Decision 6). Doctor is a facet
+ * The backend-neutral doctor contract. Doctor is a facet
  * of the store backend that owns the data: the backend answers `diagnose` and
  * `facet`, and every value that crosses this seam is backend-neutral. Both are
  * read-only — doctor reports, and a human fixes the row at the database.
@@ -15,7 +15,7 @@ export type DoctorFinding = {
   code: string;
   /** The reporting check's name. */
   check: string;
-  /** An informational triage label, never a gate (ADR 0017): `error` = a broken
+  /** An informational triage label, never a gate: `error` = a broken
    * reference, or a schema this binary does not read; `warn` = a state that
    * reads fine today but will misbehave on a later write. Doctor always exits 0 on a
    * successful run regardless of severity. */

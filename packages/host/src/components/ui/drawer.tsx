@@ -15,8 +15,8 @@ import { OVERLAY_BACKDROP_CLASS, OVERLAY_DESCRIPTION_CLASS, OVERLAY_TITLE_CLASS 
 import { useKeptHandoff } from './final-focus';
 
 /*
- * The Drawer primitive (ADR 0046): the surface of the Sheet pattern (ADR 0019,
- * MMR-736). Below `md` a sheet rises from the bottom, full screen for a form;
+ * The Drawer primitive: the surface of the Sheet pattern. Below `md` a sheet rises from the
+ * bottom, full screen for a form;
  * from `md` up it is a panel from the right, 440px for content and 640px for
  * a form. A left drawer is the sidebar below `lg`, the Navigation drawer
  * (MMR-799), 300 wide up to 88vw on the sidebar's well-950. UI SDK fixes `side` per
@@ -43,7 +43,7 @@ type DrawerDriver = NonNullable<ComponentProps<typeof SdkDrawer>['driver']>;
 /**
  * How a Drawer moves. On a touch screen UI SDK's `auto` picks the scroll-snap
  * driver for a bottom sheet, and that driver slides even under reduced motion,
- * so reduced motion takes the pointer driver, which opens in place (ADR 0019 §8).
+ * so reduced motion takes the pointer driver, which opens in place.
  */
 export function useDrawerDriver(driver?: DrawerDriver): DrawerDriver {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');

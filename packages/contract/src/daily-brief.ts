@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** The seven lenses a daily brief piece looks through (ADR 0048). */
+/** The seven lenses a daily brief piece looks through. */
 export const BRIEF_THEMES = [
   'momentum',
   'next_direction',
@@ -83,8 +83,8 @@ export function encodeBrief(brief: EngineBrief): BriefView {
 }
 
 /**
- * The daily brief's flat Engine methods (ADR 0048). The inbox, which spans every
- * project, is `console.briefInbox` (ADR 0034's console views).
+ * The daily brief's flat Engine methods. The inbox, which spans every
+ * project, is `console.briefInbox`.
  *
  * - `getBrief` reads one brief by `KEY-bN`; an unknown id or an archived project is not found.
  * - `latestBrief` reads a project's highest-sequence brief, or null when it has none; an

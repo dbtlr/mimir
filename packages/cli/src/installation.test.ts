@@ -9,7 +9,7 @@ import { boundClone } from './testing/fixture';
 import { runArgv } from './testing/run';
 
 /**
- * The installer's handshake (ADR 0031): core probes a candidate with
+ * The installer's handshake: core probes a candidate with
  * `installation-protocol`, and the dev sandboxes call `installation-install`.
  * Neither shows in help, and neither opens the store.
  */

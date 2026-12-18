@@ -1,7 +1,7 @@
 /**
  * `doctor`: report read-only local store or remote client diagnostics.
  * The composition root supplies the checks; this command renders,
- * warns on an empty scope, and keeps the non-gating contract (ADR 0017): a
+ * warns on an empty scope, and keeps the non-gating contract: a
  * finished run exits 0 whatever it found, and only a diagnosis that cannot be
  * read fails. In a terminal the findings print on stderr and a clean run one
  * line on stdout; `json` and `jsonl` carry the findings on stdout.

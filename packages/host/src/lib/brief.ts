@@ -3,8 +3,7 @@ import type { BriefTheme, EngineBrief } from '@mimir/contract';
 import { dayBefore, dayOf, shippedTime } from './work-page';
 
 /*
- * How a project page names and dates its daily brief (ADR 0048, ADR 0019
- * MMR-868 refinement), in the reader's zone and 24-hour time.
+ * How a project page names and dates its daily brief, in the reader's zone and 24-hour time.
  */
 
 /** Each lens's name, as a piece's lead shows it. */

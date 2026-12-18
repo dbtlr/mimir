@@ -150,7 +150,7 @@ function goneLabel(target: StepTarget): string {
 }
 
 /**
- * One decision as the agent's briefing (ADR 0019, MMR-703 refinement): meta
+ * One decision as the agent's briefing: meta
  * line, question, what it took, why, the answers, the tasks built on it, then
  * the reply bar. A decision that left the live read says so in place of its
  * answers and its reply bar.

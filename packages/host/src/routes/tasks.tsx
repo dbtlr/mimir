@@ -176,7 +176,7 @@ function taskFacts(node: EngineNode): PreviewFact[] {
 }
 
 /**
- * A live task's desktop inspection (ADR 0050, MMR-972 refinement): its
+ * A live task's desktop inspection: its
  * preview's status, record and facts, with where it sits on its own line under
  * the title (`inspectionContext`) rather than as a fact. The status line gives
  * no age; the record's newest note carries its own.
@@ -288,8 +288,7 @@ function taskParent(node: EngineNode): FeedTableParent | undefined {
 }
 
 /**
- * A live task as a desktop table row (ADR 0050, MMR-971 and MMR-972
- * refinements): the card's parts in columns, with where it sits in its own.
+ * A live task as a desktop table row: the card's parts in columns, with where it sits in its own.
  * A press on it inspects it.
  */
 function TaskRow({ node, goingCold }: { node: EngineNode; goingCold: boolean }) {
@@ -310,7 +309,7 @@ function TaskRow({ node, goingCold }: { node: EngineNode; goingCold: boolean }) 
 }
 
 /**
- * The desktop toolbar's Sort (ADR 0050, MMR-972 refinement): a 36 outline
+ * The desktop toolbar's Sort: a 36 outline
  * square that opens the list's sorts, the Filter sheet's own, as one choice
  * that applies at once, with the highlight on the sort in force (MMR-944).
  * Its name says that sort.
@@ -347,13 +346,11 @@ function SortControl({ sort, onChange }: { sort: TaskSort; onChange: (sort: Task
 }
 
 /**
- * `/p/KEY/tasks` — the Tasks list (ADR 0013, MMR-724 refinement; ADR 0019's
- * list page): the count line, the search, the preset as a removable chip and
+ * `/p/KEY/tasks` — the Tasks list: the count line, the search, the preset as a removable chip and
  * Filter, then the tasks. On a phone live tasks are feed cards grouped by
  * status under headings that pin while their group scrolls, each opening the
  * preview sheet. From 768 they are one table in the groups' order under a
- * compact toolbar, and a row opens the inspector beside it (ADR 0050, MMR-971
- * and MMR-972 refinements). Finished tasks
+ * compact toolbar, and a row opens the inspector beside it. Finished tasks
  * are rows folded by the day they finished. Every filter is in the URL (`show`, `status`,
  * `q`, `priority`, `size`, `tag`, `sort`), so a link opens the same list; a
  * status a link carries that no Show option holds (`?status=terminal`) still
@@ -364,7 +361,7 @@ function SortControl({ sort, onChange }: { sort: TaskSort; onChange: (sort: Task
  * On desktop, ↑ and ↓ move the selection, and a double press, Enter on a row
  * or the inspector's Open task opens the full record. Leaving for a record
  * keeps the selection, the inspector, the scroll and focus in this list's
- * history entry, which Back restores (ADR 0050, MMR-973 refinement). Each
+ * history entry, which Back restores. Each
  * project's list starts afresh.
  */
 export function TasksPage() {

@@ -8,7 +8,7 @@ import { recordViews } from './views';
 
 export type DecisionValue = { decision: DecisionView; presentation: Presentation };
 
-/** A record field as text: instants in the caller's zone (ADR 0029), lists joined. */
+/** A record field as text: instants in the caller's zone, lists joined. */
 function fieldText(key: string, value: unknown, zone: string): string {
   if (key.endsWith('_at')) {
     return formatInstant(String(value), zone);

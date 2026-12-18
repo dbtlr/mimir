@@ -10,7 +10,7 @@ import { StateMark } from './state-mark';
 /**
  * The word of a status, or of a word that stands beside one (a seed's lane):
  * bright semibold ink at the meta size. The hue never sits on the word, only on
- * the state mark before it (ADR 0019, MMR-718 and MMR-940).
+ * the state mark before it.
  */
 export function StatusWord({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -39,7 +39,7 @@ export function StateBadge({
 /**
  * A status word: its state mark, then its label in bright semibold ink. Only
  * the mark carries the hue, so a grey status (parked, abandoned) reads as well
- * as a bright one (ADR 0019, MMR-718). `label` replaces the display label with
+ * as a bright one. `label` replaces the display label with
  * a standing such as "Done 2026-11-21".
  */
 export function StatusBadge({
@@ -62,7 +62,7 @@ export function StatusBadge({
 
 /**
  * A record header's ID and type: the ID in mono at the line's 13px, then the
- * type word, in dim ink (ADR 0019, MMR-718). After a status it follows a
+ * type word, in dim ink. After a status it follows a
  * hairline; a header that does not lead with a status passes `hairline={false}`.
  */
 export function StatusLineId({

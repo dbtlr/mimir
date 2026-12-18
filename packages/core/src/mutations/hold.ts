@@ -10,7 +10,7 @@ import { logTransition, reloadNode, requireTask, stamp } from './common';
 import { clearHandles } from './handles';
 
 /**
- * Hold verbs (ADR 0001/0007). The hold overlay is orthogonal to lifecycle: a
+ * Hold verbs. The hold overlay is orthogonal to lifecycle: a
  * task keeps its lifecycle position while held. Entering a hold (`park`/`block`)
  * leaves the rankable set → clears `rank`; releasing it (`unpark`/`unblock`)
  * re-enters → appends to the bottom (no remembered position; a re-entry is a
@@ -18,14 +18,14 @@ import { clearHandles } from './handles';
  * A held `under_review` or `staged` task stays non-rankable on release (it's not actionable
  * until its review gate clears or its code reaches `main`), so it gets no rank back.
  *
- * A `blocked` hold also records its **owner** (ADR 0001, MMR-438): who can clear
+ * A `blocked` hold also records its **owner**: who can clear
  * it. `block` sets it (stated, else derived from the task's `upstream`), and
  * every other hold write — `park`, `unpark`, `unblock`, and the terminal verbs
  * `done` and `abandon`, which release any hold (MMR-616) — writes it back to
  * NULL, so the column is non-null exactly while the hold is `blocked`. Changing an
  * owner is `unblock` then `block`; `block` still refuses an already-held task.
  *
- * Entering a hold also CLEARS the resume handles (ADR 0026 Decision 3, MMR-320):
+ * Entering a hold also CLEARS the resume handles:
  * held work is not in flight, and a stale host/session pointer is worse than an
  * absent one. Releasing restores nothing — a resuming agent re-states them with
  * `update`, which is also how a takeover overwrites them.

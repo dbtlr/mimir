@@ -1,7 +1,7 @@
 import { logEvent } from './log-event';
 
 /*
- * The morning pass's one announcement (ADR 0045's MMR-872 refinement). A new
+ * The morning pass's one announcement. A new
  * brief is not a needs-you entry, so it is not one of the notifier's events:
  * the schedule hands the pass's projects here, which logs them and gives them
  * to each channel without waiting. Nothing here reaches back into the pass.

@@ -47,7 +47,7 @@ function wrongKindHint(kind: Identity['kind'], expected: ExpectedKind, noun?: st
 }
 
 /**
- * Refuse a well-formed id of a kind the verb cannot act on (ADR 0042): a
+ * Refuse a well-formed id of a kind the verb cannot act on: a
  * behavioral `validation` error naming the id's actual kind, with a hint at the
  * verbs that do apply. A string that parses as no id passes through, so the
  * caller's own lookup reports it `not_found`. `noun` names what the verb acts

@@ -12,7 +12,7 @@ import { cn } from '../../lib/cn';
 import { mergeClassName } from './class-name';
 
 /*
- * The Toast primitive (ADR 0046): the Notice pattern's surface, replacing
+ * The Toast primitive: the Notice pattern's surface, replacing
  * Sonner. `toast(...)` works from anywhere; one `ToastStack` is mounted once
  * near the app root. It sits bottom-left on desktop and at the top below `md`,
  * clear of a sheet's footer. The toasts stack newest first

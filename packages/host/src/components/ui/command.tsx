@@ -14,9 +14,9 @@ import { mergeClassName } from './class-name';
 import { PICKER_EMPTY_CLASS, PICKER_GROUP_LABEL_CLASS, PICKER_ROW_CLASS } from './listbox';
 
 /*
- * The Command primitive (ADR 0046): a search box over grouped, keyboard-driven
+ * The Command primitive: a search box over grouped, keyboard-driven
  * results, in the Meridian look. The jump palette is built from it, usually
- * inside a Dialog (ADR 0019, MMR-736). Rows share Listbox's row classes.
+ * inside a Dialog. Rows share Listbox's row classes.
  */
 
 export { CommandGroup, CommandSeparator } from '@ui-sdk/react/command';

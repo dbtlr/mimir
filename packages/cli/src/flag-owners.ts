@@ -1,7 +1,7 @@
 /**
  * The flags a command does not declare but another does, or that were retired,
- * each with the redirect the old CLI printed when one was misplaced (MMR-321,
- * MMR-360, ADR 0029). Loom reports a misplaced flag as an unknown option; the
+ * each with the redirect the old CLI printed when one was misplaced. Loom reports a
+ * misplaced flag as an unknown option; the
  * failures plugin looks the flag up here and prints the redirect as its hint,
  * so the caller learns where the flag lives instead of only that it is unknown.
  *
@@ -48,7 +48,7 @@ export const FLAG_OWNERS: readonly FlagOwner[] = [
     hint: `'--on' names the owner at block (you|others), the prerequisites at depend/undepend, and a date filter at ${DATE_QUERY_VERBS.join(', ')}`,
     owner: ['block', 'depend', 'undepend', ...DATE_QUERY_VERBS],
   },
-  // Retired as a list window; `get KEY-dN --since` is the delivery change feed (ADR 0024, MMR-692).
+  // Retired as a list window; `get KEY-dN --since` is the delivery change feed.
   {
     flag: 'since',
     hint: `'--since' is retired; every resource windows created_at with '--at-or-after created_at:YYYY-MM-DD'`,

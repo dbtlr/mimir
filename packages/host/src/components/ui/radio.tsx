@@ -4,9 +4,9 @@ import type { ComponentProps } from 'react';
 import { mergeClassName } from './class-name';
 
 /*
- * The Radio primitive (ADR 0046): UI SDK's radio group in the Meridian look.
- * A Radio holds options that need a label of more than a word (a Choice, the
- * Walkthrough's steps; ADR 0019, MMR-736). The checked radio reads on its own:
+ * The Radio primitive: UI SDK's radio group in the Meridian look.
+ * A Radio holds options that need a label of more than a word (a Choice, the Walkthrough's
+ * steps). The checked radio reads on its own:
  * an accent ring around an accent dot, not a faint tint.
  */
 export { RadioGroup } from '@ui-sdk/react/radio';

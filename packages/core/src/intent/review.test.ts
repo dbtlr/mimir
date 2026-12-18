@@ -23,7 +23,7 @@ import { cmpStr } from './work';
 /**
  * `reviewOf` (MMR-477) — the console's cross-project review page: needsYou
  * grouped by project, the focus-queue order, per-project triage, and the
- * project list. Ordering rules are ADR 0019's MMR-476 refinement.
+ * project list.
  */
 
 let store: Store;

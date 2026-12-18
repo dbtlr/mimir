@@ -25,7 +25,7 @@ import { ProjectHead, RecordColumn } from './work-page';
 /** A project page's tabs: Work, Brief, and Details at `/p/KEY`, the rest its browsers. */
 export type ProjectTab = ProjectView;
 
-/** Whether a brief waits to be read: it has pieces and no read mark (ADR 0048). */
+/** Whether a brief waits to be read: it has pieces and no read mark. */
 export function briefUnread(brief: EngineBrief | null | undefined): boolean {
   return brief != null && brief.pieces.length > 0 && brief.read_at === null;
 }
@@ -34,7 +34,7 @@ export function briefUnread(brief: EngineBrief | null | undefined): boolean {
 export type ProjectViewEntry = RecordTab<ProjectView> & { filled: boolean };
 
 /**
- * A project's six views in order (ADR 0013, MMR-726 and MMR-868 refinements):
+ * A project's six views in order:
  * Work, Brief, Tasks, Seeds, Artifacts, Details. Brief carries a dot while the
  * latest brief is unread (`briefUnread`). Seeds reads the record's seed tally
  * (MMR-787) and counts the open ones; Artifacts counts what is frozen to the
@@ -69,11 +69,11 @@ export function projectViews(project: EngineNode | undefined, unread = false): P
 }
 
 /**
- * A project's tabs below 1024 (ADR 0013, MMR-726 and MMR-868 refinements):
+ * A project's tabs below 1024:
  * the views that hold something (`projectViews`). Brief always shows, since it
  * holds the brief switch, and Details always shows. The tab being shown always
  * shows, and is the only one while the project's record has not arrived. From
- * 1024 the sidebar lists all six instead (ADR 0050, MMR-970 refinement).
+ * 1024 the sidebar lists all six instead.
  */
 export function projectTabs(
   project: EngineNode | undefined,
@@ -119,15 +119,14 @@ const FrameOffline = createContext(false);
 /**
  * Whether the project frame around this component reads offline: the decision
  * its Offline banner shows, from the project's own read and the tab's `reads`.
- * A write inside the frame holds on it, so nothing under the banner sends
- * (ADR 0013 §5).
+ * A write inside the frame holds on it, so nothing under the banner sends.
  */
 export function useFrameOffline(): boolean {
   return useContext(FrameOffline);
 }
 
 /**
- * Whether the column lifts its 900 cap: Tasks from 768 (ADR 0050), and desktop
+ * Whether the column lifts its 900 cap: Tasks from 768, and desktop
  * Seeds (MMR-978) and a working list such as Artifacts (MMR-979) once the
  * sidebar sits beside the page, on the same 1024px query as their layout, so a
  * larger browser text size cannot leave them capped beside the sidebar.
@@ -142,13 +141,12 @@ function workspaceOf(tab: ProjectTab, working: boolean, beside: boolean): boolea
  * browsers (`/p/KEY/tasks`, `/seeds`, `/artifacts`) all render in it, so a
  * project reads as one page whichever tab is open. The frame owns the
  * page's two states that are not the page: a project the server answers 404
- * for (archived or gone, ADR 0015), or a key that reads back as another kind
+ * for (archived or gone), or a key that reads back as another kind
  * of record, shows the unavailable notice in its place,
  * with no Offline banner, since the server answered; otherwise the banner
- * reads the project and the tab's own `reads` (ADR 0013 §5). From 1024 the
+ * reads the project and the tab's own `reads`. From 1024 the
  * sidebar lists the views, so the frame heads the page with the view's name
- * and the project's actions in place of the header and tab row (ADR 0050,
- * MMR-970 refinement).
+ * and the project's actions in place of the header and tab row.
  */
 export function ProjectFrame({
   projectKey,
@@ -164,13 +162,13 @@ export function ProjectFrame({
   tab: ProjectTab;
   /** The tab's own reads, which count toward the page's connectivity. */
   reads: readonly ConnectivitySource[];
-  /** New task takes the page outline: while the Tasks inspector offers Stage, Start or Unblock (ADR 0050, MMR-974), and on desktop Artifacts, which has no action of its own (MMR-979). */
+  /** New task takes the page outline: while the Tasks inspector offers Stage, Start or Unblock, and on desktop Artifacts, which has no action of its own (MMR-979). */
   newTaskOutline?: boolean;
   /** The container the view is narrowed to, which New task suggests as the parent (MMR-975). */
   newTaskHome?: string | undefined;
   /**
    * From 1024, the view heading's main action in New task's place, which
-   * moves to More: desktop Seeds' File a seed (ADR 0050, MMR-978 refinement).
+   * moves to More: desktop Seeds' File a seed.
    * Below 1024 the project header keeps New task.
    */
   viewAction?: ReactNode;

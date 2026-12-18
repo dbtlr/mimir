@@ -1,5 +1,5 @@
 /**
- * Migration `0013_runs` (MMR-630) — the host's agent-run records (ADR 0041).
+ * Migration `0013_runs` (MMR-630) — the host's agent-run records.
  * Host transport data like `host_secrets`: it never enters the work-state
  * transfer document. The partial unique index makes "one run at a time" the
  * insert itself, and `project`/`task` carry no foreign key because a run

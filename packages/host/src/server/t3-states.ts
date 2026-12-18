@@ -1,5 +1,5 @@
 /*
- * The T3 Code integration's tagged states (ADR 0040), shared by the console
+ * The T3 Code integration's tagged states, shared by the console
  * server and the Connections page: types, and the plain constant lists they are
  * built from. The console's server-function module and the browser both read
  * this file, so it imports nothing.
@@ -104,7 +104,7 @@ export const T3_CALLBACK_REASONS = [
 ] as const;
 export type T3CallbackReason = (typeof T3_CALLBACK_REASONS)[number];
 
-/** A launch attempt id: one launch of one task with one choice (ADR 0040, Launch). */
+/** A launch attempt id: one launch of one task with one choice. */
 export const T3_ATTEMPT_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 
 /** A model option's chosen value, in T3's `{ id, value }` form. */
@@ -141,7 +141,7 @@ export type T3LaunchField =
 /** The thread a launch reached. */
 export type T3LaunchedThread = { threadId: string; environmentId: string; label: string };
 
-/** What a launch answers (ADR 0040, Launch). Only `unreachable` and `not_queued` are retried with the same attempt. */
+/** What a launch answers. Only `unreachable` and `not_queued` are retried with the same attempt. */
 export type T3LaunchResult =
   | T3Unavailable
   | { state: 'not_ready' }
@@ -151,11 +151,11 @@ export type T3LaunchResult =
   | ({ state: 'launched' } & T3LaunchedThread)
   | ({ state: 'not_queued'; message: string } & T3LaunchedThread);
 
-/** The most code points a piece's start may send as its first message (ADR 0040, MMR-870 refinement). */
+/** The most code points a piece's start may send as its first message. */
 export const T3_PIECE_MESSAGE_LIMIT = 8000;
 
 /**
- * A daily brief piece's start (ADR 0040, MMR-870 refinement): the brief, the
+ * A daily brief piece's start: the brief, the
  * piece's position in it (1 to 4), the text the operator started, and a
  * launch choice. Nothing names a task: nothing is filed.
  */
@@ -185,7 +185,7 @@ export type T3PieceLaunchResult =
 export type T3Origin = { origin: string | null };
 
 /**
- * The operator actions that wake a delivery's T3 thread (ADR 0040, the wake),
+ * The operator actions that wake a delivery's T3 thread,
  * named for the console function that wakes. Most share the name of the one
  * Engine method they call; `answerDecisions` has no single Engine method (it
  * writes several answers, then wakes once). A `confirm` wakes only a stopped
@@ -236,7 +236,7 @@ export type T3WakeSkip =
 export type T3WakeThread = { host: string; session: string };
 
 /**
- * What a wake answers (ADR 0040, the wake). Only `unreachable` and `failed`
+ * What a wake answers. Only `unreachable` and `failed`
  * carry the input that resends it; `refused` carries the thread to open.
  */
 export type T3WakeState =

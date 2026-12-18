@@ -63,7 +63,7 @@ export type RowGroupColumns = {
 };
 
 /**
- * A row group (ADR 0019, MMR-719 refinement): compact rows of counts, each a
+ * A row group: compact rows of counts, each a
  * link when it has somewhere to go (counts by project, the "When you have a
  * minute" rows). A row with no destination is plain: no chevron, no hover
  * fill (MMR-722); beside doors it keeps the chevron's slot empty, so every

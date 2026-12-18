@@ -5,8 +5,8 @@ import { projectLocationOf, projectOutlineOf } from '../lib/project-navigation';
 import { engineTree } from './engine-fixtures';
 
 /*
- * Where a page sits in desktop project navigation (ADR 0050, MMR-970
- * refinement), for the pages whose holder the path cannot say: an artifact
+ * Where a page sits in desktop project navigation, for the pages whose holder the path
+ * cannot say: an artifact
  * and a delivery, which publish the record they sit under.
  */
 

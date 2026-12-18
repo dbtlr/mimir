@@ -44,7 +44,7 @@ export type CitedRecordRow = {
 };
 
 /**
- * The brief slice (MMR-864, ADR 0048): a project-anchored record with its own
+ * The brief slice: a project-anchored record with its own
  * `KEY-bN` id, returned in the contract's serialized {@link BriefView}. Storage
  * only: the content checks run before a save reaches it.
  */

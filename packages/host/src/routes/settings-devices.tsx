@@ -19,7 +19,7 @@ import { absoluteTime, ago, calendarDate, until } from '../lib/time';
 
 /**
  * `/settings/devices` — the clients that wait to pair with this host and the
- * ones paired with it (ADR 0038, MMR-585, MMR-733). Waiting requests are
+ * ones paired with it. Waiting requests are
  * read-only here: a request's code is stored hashed, so the operator decides on
  * `/pair` with the code the device shows. Unpairing asks first, in a Destructive confirm,
  * because the device loses access the moment it is confirmed.

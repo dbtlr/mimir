@@ -262,14 +262,14 @@ export const CANCELLED_REASON = 'the operator cancelled this run from the consol
 
 /**
  * The answer to every call once the run is cancelled: deny it, and end the
- * run with `continue: false` (ADR 0041's 2026-11-09 refinement).
+ * run with `continue: false`.
  */
 function stopped(): SyncHookJSONOutput {
   return { ...output(deny(CANCELLED_REASON)), continue: false, stopReason: CANCELLED_REASON };
 }
 
 /**
- * The run's one gate (ADR 0041): a PreToolUse hook, deny by default. It allows
+ * The run's one gate: a PreToolUse hook, deny by default. It allows
  * Read, Grep, and Glob on real paths inside the clone, spawns of the reader
  * agent from the main agent, and the run grant's tools from the main agent.
  * Once the run is cancelled it denies every call and stops the run. The
@@ -336,7 +336,7 @@ function decideBrief(input: HookInput, grantTools: ReadonlySet<string>): Decisio
 }
 
 /**
- * A brief run's one gate (ADR 0041's MMR-865 refinement): a PreToolUse hook,
+ * A brief run's one gate: a PreToolUse hook,
  * deny by default. It allows the brief grant's reads and the structured
  * output answer from the main agent, and nothing else: no file reads, no
  * subagents, no writes. Once the run is cancelled it denies every call and

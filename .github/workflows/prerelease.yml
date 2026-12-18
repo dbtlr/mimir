@@ -5,7 +5,7 @@ name: Prerelease tagger
 # The path filter is the changeset analyzer: a docs/vault-only merge doesn't
 # match, so no prerelease is produced (MMR-57). X.Y.Z is the version the next
 # cut will release, which the pending changelog fragments decide
-# (`loom changelog write --dry-run` in packages/cli, ADR 0039); with no pending
+# (`loom changelog write --dry-run` in packages/cli); with no pending
 # fragments there is nothing to release, so nothing is tagged.
 on:
   push:

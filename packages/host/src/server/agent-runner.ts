@@ -41,7 +41,7 @@ import type { CloneSyncOptions, CloneSyncResult } from './clones';
 import type { GitCredentialsSetting } from './git-credentials';
 
 /*
- * The agent runner (ADR 0041): admits one run at a time against the daily
+ * The agent runner: admits one run at a time against the daily
  * budget, syncs the project's clone, runs the Agent SDK behind the gate and
  * the run grant, keeps the run's row current while it streams, and settles
  * it. Host-internal: the console's server functions and the operator's
@@ -68,7 +68,7 @@ export type RunnerTiming = {
 
 /**
  * How long a run cancelled after its query exists may take to end with a
- * result before the runner aborts it (ADR 0041's 2026-11-09 refinement): a
+ * result before the runner aborts it: a
  * main turn and a reader's turn back to back near the per-turn output
  * allowance at typical output speed.
  */
@@ -76,8 +76,8 @@ export const CANCEL_GRACE_MS = 300_000;
 
 /*
  * A brief run's limits beside the budget's per-run token ceiling, which every
- * run shares. In the trials the writer made 19 to 37 board lookups per brief
- * (ADR 0048). Each lookup is at most one turn, and the answer and its schema
+ * run shares. In the trials the writer made 19 to 37 board lookups per brief. Each lookup
+ * is at most one turn, and the answer and its schema
  * retries take a few more, so 60 turns leave room for the most lookups made
  * one at a time. Every turn re-reads the context, which starts at the packed
  * page (up to 150 kB, about 40k tokens) and grows by a few thousand tokens a
@@ -130,7 +130,7 @@ export type StartRunInput = {
 };
 
 /**
- * A brief run (ADR 0048): the writer reads the project's packed page and its
+ * A brief run: the writer reads the project's packed page and its
  * board and returns the project's daily brief, which the host saves.
  */
 export type StartBriefRunInput = {
@@ -200,7 +200,7 @@ export type BriefRunRefusal =
   | { reason: 'brief-names-task' }
   /** No project has that key. */
   | { reason: 'project-not-found' }
-  /** An archived project never gets a brief (ADR 0015, ADR 0048). */
+  /** An archived project never gets a brief. */
   | { reason: 'project-archived' }
   /** The project's brief switch is off. */
   | { reason: 'brief-off' };
@@ -263,7 +263,7 @@ export type RunningRun = {
 };
 
 /**
- * What a cancel answers (ADR 0041's 2026-11-09 refinement), the first that
+ * What a cancel answers, the first that
  * holds. Only `cancelling` records a cancel.
  */
 export type CancelRunResult =
@@ -337,7 +337,7 @@ type AbortReason = 'ceiling' | 'lost' | 'cancel-grace' | 'time-limit';
 
 /**
  * One run this process holds, from its admission until its last close attempt
- * settles (the registry of ADR 0041's 2026-11-09 refinement).
+ * settles.
  */
 type HeldRun = {
   /** A cancel is recorded. */

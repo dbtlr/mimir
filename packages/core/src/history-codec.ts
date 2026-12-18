@@ -3,8 +3,8 @@
  * MMR-167, MMR-320): the canonical LF line ending, and the one-line,
  * separator-free form a resume handle must take to ride a transition's echo.
  *
- * A boundary that moves the resume handles (ADR 0026 Decision 3: `start` stamps
- * them, the terminal/hold verbs clear them) echoes them as a ` · key=value` tail
+ * A boundary that moves the resume handles (`start` stamps them, the terminal/hold verbs
+ * clear them) echoes them as a ` · key=value` tail
  * in canonical key order, so a handle value must carry neither a newline nor the
  * separator — either would forge an additional, never-set handle in the log
  * whose whole purpose is claim succession.
