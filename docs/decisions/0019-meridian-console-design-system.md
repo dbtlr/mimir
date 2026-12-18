@@ -829,7 +829,9 @@ open the walkthrough.)
   nowhere. The mechanism: a decision's chip group is not a handoff target, so
   it sits outside the row's `data-row-actions` group, and the handoff's
   doc says so. A test proves that a decision row arriving next takes focus
-  on the row and on no chip.
+  on the row and on no chip. (2026-12-18, MMR-788: the handoff is now the
+  console's one rule for a control that leaves, under the Action menu in
+  the MMR-736 refinement, and a decision row keeps this exception there.)
 - On a decision's focus-queue card, the first focus lands on the card itself,
   for the same reason. The decision's chips come before _Skip_. A stopped
   delivery's card keeps _Skip_ and its link to the delivery's page, and its
@@ -1311,11 +1313,37 @@ switch, so no feature builds both shapes. A feature whose trigger changes
 shape with the width, such as a row that is a full-width button on a phone,
 switches it at the same `md`. An action that ends or removes something wears
 the MMR-635 red hairline in both shapes. When the row that holds the menu
-leaves, at once or after a refetch, and focus would fall to the page body,
-focus moves on to the next control on the page, else the page's `<main>`
-(2026-11-24, MMR-767). A caller that says where focus goes (`finalFocus`)
-keeps its own rule. This is a second rule beside the MMR-474 row handoff;
-which one the console keeps is an open design pass.
+leaves, at once or after a refetch, focus moves on by the console's one
+rule for a control that leaves, below.
+
+**When the control holding focus leaves** (2026-12-18, MMR-788; replaces
+the open design pass that MMR-767 left beside the MMR-474 row handoff).
+When a control that holds focus, or an overlay opened from it, leaves the
+page, at once or after a refetch, and focus would fall to the page body,
+focus lands on the first of these that is still on the page and can take
+focus:
+
+1. The place the caller names (`finalFocus`), while its target is still
+   connected and focusable. A target that has gone gives way to the steps
+   below, so a caller never lands focus on `<main>` by its own rule.
+2. Inside a list of rows, the next surviving row's first enabled action,
+   else its first link, as the MMR-474 handoff did. A decision row takes
+   focus on the row itself, never on a chip (the MMR-695 refinement's
+   Answering a decision).
+3. The list's heading, made focusable for it, when no row followed.
+4. Outside a list, or once the list itself has gone, the next control Tab
+   would have reached from the control that left (MMR-767).
+5. The page's `<main>`.
+
+Focus the operator has moved elsewhere stays where it is. One shared hook
+carries the rule (`useLeaveFocus` in `components/patterns`); the Action
+menu uses it for its trigger and content, and a feature whose own control
+can leave uses it directly. A list opts in by marking the element that
+holds its heading and rows, and its rows by their ids. The feed deck
+(Where focus goes, MMR-721 refinement) and the desktop Tasks and Seeds
+tables (ADR 0050) are this rule's feed and table forms: they keep their
+own mechanisms, and land on a card's target or a row's title instead of
+an action, so a key held down writes nothing.
 
 ### The patterns
 
