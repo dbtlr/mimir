@@ -1,8 +1,9 @@
+import { useRef } from 'react';
 import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn';
 import { PAGE_COLUMN } from '../lib/page-column';
-import { ROW_LIST, ROW_LIST_HEADING } from './patterns/leave-focus';
+import { ROW_LIST, ROW_LIST_HEADING, useLeaveFocus } from './patterns/leave-focus';
 import { WayLink } from './patterns/way-link';
 
 /**
@@ -69,6 +70,9 @@ export function SettingsGroup({
   rows?: boolean;
   children: ReactNode;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The heading of a row list is a landing; should the group itself leave, focus moves on.
+  useLeaveFocus(heading);
   return (
     <section
       aria-label={title}
@@ -76,6 +80,7 @@ export function SettingsGroup({
       {...(rows ? { [ROW_LIST]: '' } : {})}
     >
       <h2
+        ref={heading}
         className={cn(
           'microlabel px-1 text-ink-dim',
           rows && 'rounded-sm focus-visible:outline-2 focus-visible:outline-accent',

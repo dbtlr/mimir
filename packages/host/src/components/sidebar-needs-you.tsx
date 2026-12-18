@@ -192,6 +192,9 @@ function Headed({
   children: ReactNode;
 }) {
   const head = useId();
+  const heading = useRef<HTMLParagraphElement>(null);
+  // The head is a landing; when the last card leaves, the slot goes with it, and focus moves on.
+  useLeaveFocus(heading);
   return (
     <div
       role="group"
@@ -201,6 +204,7 @@ function Headed({
       {...{ [ROW_LIST]: '' }}
     >
       <p
+        ref={heading}
         id={head}
         className="mb-1 flex items-baseline gap-2 px-2 text-label font-semibold text-ink-bright rounded-sm focus-visible:outline-2 focus-visible:outline-accent"
         {...{ [ROW_LIST_HEADING]: '' }}

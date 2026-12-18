@@ -109,13 +109,14 @@ test('focus on a Needs you row or See all that a poll drops moves on by the one 
     await expect(heading).toBeFocused();
     await shot(page, SHOTS, 'needs-you-head-focused-900-dark');
 
-    // The only row leaves with the slot itself: focus goes to the next control Tab would reach.
+    // The last card leaves with the slot itself while its head holds focus: focus goes to the
+    // next control Tab would reach past the slot.
     const only = (await shownTitles(slot))[0] ?? '';
     const link = rowLink(slot, only);
     await link.focus();
     await page.keyboard.press('Tab');
     const next = await page.evaluate(() => document.activeElement?.outerHTML ?? '');
-    await link.focus();
+    await heading.focus();
     await lift(only);
     await expect(slot).toHaveCount(0, AFTER_POLL);
     await expect
