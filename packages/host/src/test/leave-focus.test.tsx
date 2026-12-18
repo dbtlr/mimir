@@ -171,6 +171,20 @@ describe('useLeaveFocus (MMR-788)', () => {
     expect(button('First c')).toHaveFocus();
   });
 
+  it('hands focus on from a control its own write disabled before its row left', async () => {
+    const { rerender } = render(<Page rows={[{ id: 'a' }, { id: 'b' }]} />);
+    // A browser drops focus to the body as the pending button disables; jsdom keeps it, so blur.
+    button('First a').focus();
+    rerender(<Page rows={[{ firstDisabled: true, id: 'a' }, { id: 'b' }]} />);
+    act(() => {
+      button('First a').blur();
+    });
+    expect(document.body).toHaveFocus();
+    rerender(<Page rows={[{ id: 'b' }]} />);
+    await settle();
+    expect(button('First b')).toHaveFocus();
+  });
+
   it('leaves focus the operator moved elsewhere where it is', async () => {
     const { rerender } = render(<Page rows={[{ id: 'a' }, { id: 'b' }]} />);
     button('First a').focus();

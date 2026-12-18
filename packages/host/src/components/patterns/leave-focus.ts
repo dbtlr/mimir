@@ -40,9 +40,11 @@ export type LeaveFocusOptions = {
 
 /**
  * Hands focus on by the rule above when `control` unmounts while it, a control
- * inside it, or `within` holds focus. The hook must sit in a component that is an
- * ancestor of the control's element, or the element itself's owner, so its
- * cleanup runs while the leaving row is still in the document.
+ * inside it, or `within` holds focus, or when it was the last to hold focus
+ * before focus fell to the page body (its own pending write disabled it). The
+ * hook must sit in a component that is an ancestor of the control's element,
+ * or the element itself's owner, so its cleanup runs while the leaving row is
+ * still in the document.
  */
 export function useLeaveFocus(
   control: RefObject<HTMLElement | null>,
@@ -53,14 +55,32 @@ export function useLeaveFocus(
   useLayoutEffect(() => {
     named.current = finalFocus;
   });
+  // Whether this control, or `within`, took focus last: focus that falls to the body takes no focusin.
+  const heldLast = useRef(false);
+  useLayoutEffect(() => {
+    const holds = (target: EventTarget | null) =>
+      target instanceof Node &&
+      (control.current?.contains(target) === true || within?.current?.contains(target) === true);
+    heldLast.current = holds(document.activeElement);
+    const onFocusIn = (event: FocusEvent) => {
+      heldLast.current = holds(event.target);
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+    };
+  }, [control, within]);
   useLayoutEffect(
     () => () => {
       const from = control.current;
       const focused = document.activeElement;
-      if (
-        from === null ||
-        (!from.contains(focused) && within?.current?.contains(focused) !== true)
-      ) {
+      const lost = focused === null || focused === document.body;
+      const holds =
+        from !== null &&
+        (from.contains(focused) ||
+          within?.current?.contains(focused) === true ||
+          (lost && heldLast.current));
+      if (!holds) {
         return;
       }
       const land = leaveLanding(from);
