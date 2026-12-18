@@ -48,7 +48,7 @@ import { useLeaveFocus } from './leave-focus';
  * The rest of a key that chose a row (its repeats, keypress, and keyup) is held
  * until it comes up, so it never presses what took focus.
  * A destructive action wears the MMR-635 red hairline in both shapes.
- * An unavailable row is `aria-disabled` in both shapes: focusable, announced
+ * An unavailable plain action row is `aria-disabled` in both shapes: focusable, announced
  * disabled, and doing nothing when pressed, so focus on a row that turns
  * unavailable, as when the browser goes offline, stays on it (MMR-853).
  */
@@ -374,8 +374,9 @@ function SheetEntry({
       onChoose(entry);
     }
   };
-  // `aria-disabled`, never native `disabled`: an unavailable row stays a Tab stop and keeps focus
-  // when it turns unavailable under it, such as going offline, as the anchored menu's rows do (MMR-853).
+  // `aria-disabled`, never native `disabled`: an unavailable sheet row stays a Tab stop and keeps
+  // focus when it turns unavailable under it, such as going offline, as the anchored menu's rows do
+  // (MMR-853).
   return (
     <button
       type="button"
