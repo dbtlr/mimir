@@ -25,7 +25,10 @@ A frozen markdown document — not diffed or edited in place, only ever added to
 
 ## `seed` and `seed_history`
 
-The grooming-queue record: project-anchored, its own `KEY-sN` id, **not** a node. A seed's lifecycle is triage progress, and both `kind` and `lifecycle` are **required closed columns**. Mimir uses both to decide which triage actions are available.
+A seed belongs to a project and has its own `KEY-sN` id outside the work tree.
+Both `kind` and `lifecycle` are required and accept a fixed set of values.
+The kind classifies the request. The lifecycle determines which triage
+transitions are available.
 
 | Column        | Type      | Null     | Allowed / default                                                         |
 | ------------- | --------- | -------- | ------------------------------------------------------------------------- |

@@ -35,8 +35,8 @@ it cannot see.
 Record the facts and the judgments people make. Derive the consequences
 for everyone from the same facts. A task can be free to start and still
 need clarification. The operator can rank a logging change ahead of an
-urgent fix because those logs will help reproduce the crash. Preserve
-that order until someone deliberately changes it.
+urgent fix because those logs will help reproduce the crash. Priority
+and size can inform that choice, but they should never override rank.
 
 ## 4. Let the operator step away and stay in control
 
