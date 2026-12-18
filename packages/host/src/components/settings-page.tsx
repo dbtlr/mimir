@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn';
 import { PAGE_COLUMN } from '../lib/page-column';
+import { ROW_LIST, ROW_LIST_HEADING } from './patterns/leave-focus';
 import { WayLink } from './patterns/way-link';
 
 /**
@@ -53,11 +54,36 @@ export function SettingsPage({
 export const SETTINGS_CARD =
   'divide-y divide-line overflow-hidden rounded-xl border border-line bg-well-850';
 
-/** A titled group of a Settings page: the microlabel, then its card and any lines under it. */
-export function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * A titled group of a Settings page: the microlabel, then its card and any
+ * lines under it. A group of rows that can leave marks itself a row list
+ * (`rows`), so focus on a row that leaves moves to the next row, else this
+ * heading (ADR 0019, MMR-788).
+ */
+export function SettingsGroup({
+  title,
+  rows = false,
+  children,
+}: {
+  title: string;
+  rows?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <section aria-label={title} className="flex flex-col gap-1.5">
-      <h2 className="microlabel px-1 text-ink-dim">{title}</h2>
+    <section
+      aria-label={title}
+      className="flex flex-col gap-1.5"
+      {...(rows ? { [ROW_LIST]: '' } : {})}
+    >
+      <h2
+        className={cn(
+          'microlabel px-1 text-ink-dim',
+          rows && 'focus-visible:outline-2 focus-visible:outline-accent',
+        )}
+        {...(rows ? { [ROW_LIST_HEADING]: '' } : {})}
+      >
+        {title}
+      </h2>
       {children}
     </section>
   );

@@ -11,7 +11,6 @@ import { isPlainClick } from '../lib/plain-click';
 import { trimBlankLines } from '../lib/preview-text';
 import { projectKeyOf } from '../lib/project-key';
 import { nodeLink } from '../lib/record-url';
-import type { RowFocusHandoff } from '../lib/use-row-focus-handoff';
 import { linkBackAction, useBackToOpener, useOpenerMark } from '../lib/walkthrough-mark';
 import { Crumbs } from './crumbs';
 import { LinkifiedText } from './linkified-text';
@@ -91,9 +90,6 @@ const BLOCK_HEADING = 'text-meta font-semibold text-ink-dim';
 
 /** Skip and Open task page: button labels, 44 tall on a phone and 36 from md. */
 const QUEUE_BUTTON = { size: 'header', variant: 'outline' } as const;
-
-/** The card's actions settle the member itself, so there is no row to hand focus on from. */
-const NO_HANDOFF: RowFocusHandoff = { arm: () => {}, disarm: () => {} };
 
 /** Every member of the live review read's needs-you set, by its id. */
 function liveDecisions(report: ReviewReport): Map<string, NeedsYouMember> {
@@ -241,7 +237,7 @@ function RecordCard({
       tabIndex={-1}
       className="flex flex-col gap-3 rounded-lg border border-line bg-well-850 p-5"
     >
-      <NeedsYouRow row={row} actions={needsYouActions(row, offline, NO_HANDOFF)} />
+      <NeedsYouRow row={row} actions={needsYouActions(row, offline)} />
       <div className="flex flex-wrap gap-2">
         <ActionButton ref={skipRef} {...QUEUE_BUTTON} onClick={onSkip}>
           Skip
@@ -317,7 +313,7 @@ function FocusCard({
         aria-label={`Actions for ${row.task.id}`}
         className="flex flex-wrap gap-2"
       >
-        {needsYouActions(row, offline, NO_HANDOFF)}
+        {needsYouActions(row, offline)}
         <ActionButton {...QUEUE_BUTTON} onClick={onSkip}>
           Skip
         </ActionButton>

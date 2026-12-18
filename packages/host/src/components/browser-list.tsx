@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useId } from 'react';
-import type { ReactNode, Ref } from 'react';
+import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn';
 import type { artifactLink, nodeLink, seedLink } from '../lib/record-url';
@@ -96,52 +96,6 @@ export function BrowserSearch({
     </label>
   );
   return compact ? field : <CardGrid>{field}</CardGrid>;
-}
-
-/**
- * One group: a microlabel header (`In progress · 2`, `Today`) over its rows.
- * `labelClassName` carries the attention hue on a needs-you group; the default
- * is dim ink. `hint` adds the question the group answers (the work page's sections).
- * `headingRef` makes the heading focusable, so focus can land there when a row
- * leaves the group (useRowFocusHandoff).
- */
-export function BrowserGroup({
-  label,
-  count,
-  hint,
-  labelClassName,
-  headingRef,
-  children,
-}: {
-  label: string;
-  count?: number;
-  /** The question the group answers, in plain type after the label (the work page). */
-  hint?: string;
-  labelClassName?: string;
-  headingRef?: Ref<HTMLHeadingElement>;
-  children?: ReactNode;
-}) {
-  const heading = count === undefined ? label : `${label} · ${count}`;
-  return (
-    <section aria-label={heading} className="mt-4">
-      <h2
-        ref={headingRef}
-        tabIndex={headingRef === undefined ? undefined : -1}
-        className={cn(
-          'microlabel mb-2 block border-b border-line pb-1.5 focus-visible:outline-2 focus-visible:outline-accent',
-          labelClassName ?? 'text-ink-dim',
-        )}
-      >
-        {heading}
-        {hint !== undefined && (
-          <span className="ml-2.5 text-meta font-normal tracking-normal text-ink-dim normal-case">
-            {hint}
-          </span>
-        )}
-      </h2>
-      {children}
-    </section>
-  );
 }
 
 type RecordTarget =
