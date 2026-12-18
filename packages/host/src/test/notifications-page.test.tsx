@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { resetPushKey, subscribePush, unsubscribePush } from '../api/fns/push';
+import { resetPushKey, sendTestPush, subscribePush, unsubscribePush } from '../api/fns/push';
 import { PushHealer } from '../components/push-healer';
 import { createPushBrowser } from '../lib/push-browser';
 import type { PushBrowser } from '../lib/push-browser';
@@ -429,8 +429,19 @@ describe('a subscribed browser row that leaves (ADR 0019, MMR-788)', () => {
           name: layout === 'desktop' ? `Actions for ${label}` : new RegExp(`^${label},`),
         });
 
-      /** Send a test to `middle` from its menu, so focus is on its trigger when the reread lands. */
+      /**
+       * Send a test to `middle` from its menu, so focus is on its trigger when the reread lands.
+       * The send is held until the menu has closed and returned focus, as a network round trip
+       * holds it: a reread inside the menu's own return-focus check would move focus without the
+       * rule under test. It is released outside `act`, as a real response arrives.
+       */
       async function sendTestToMiddle(change: () => void) {
+        const serve = vi.mocked(sendTestPush).getMockImplementation();
+        const sent = Promise.withResolvers<void>();
+        vi.mocked(sendTestPush).mockImplementationOnce(async (...args) => {
+          await sent.promise;
+          return serve!(...args);
+        });
         await userEvent.click(await screen.findByRole('button', { name: /iPhone · Safari/ }));
         change();
         await userEvent.click(
@@ -438,6 +449,13 @@ describe('a subscribed browser row that leaves (ADR 0019, MMR-788)', () => {
             name: 'Send test notification',
           }),
         );
+        await settle();
+        const held = trigger('iPhone · Safari');
+        expect(held).toHaveFocus();
+        sent.resolve();
+        await waitFor(() => {
+          expect(held).not.toBeInTheDocument();
+        });
         await settle();
       }
 
