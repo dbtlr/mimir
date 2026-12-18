@@ -460,13 +460,17 @@ export function WalkthroughRow({
   });
   const beside = desktop && noteFits;
   // Every slot stays in place, empty or not, so React keeps Back and the commit across a switch.
-  // The note sits beside only from `md` up, where the row has its three columns either way.
+  // The note beside takes its three columns itself: `desktop` is 768px, but `md` is 48rem, which a
+  // larger browser font size moves past 768px.
   return (
     <>
       {beside ? null : note}
       <div
         ref={setActions}
-        className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-2 md:grid-cols-[auto_minmax(0,1fr)_auto]"
+        className={cn(
+          'grid grid-cols-[auto_minmax(0,1fr)] items-end gap-2 md:grid-cols-[auto_minmax(0,1fr)_auto]',
+          beside && 'grid-cols-[auto_minmax(0,1fr)_auto]',
+        )}
       >
         {back}
         {beside ? note : null}

@@ -946,8 +946,8 @@ agent's briefing. The chips stay as MMR-695 defines them.
   console's top bar.
 - When a change removes the focused control and focus falls to the page body,
   focus moves to the screen's heading except while a commit runs. A change
-  of the reply bar's arrangement, as the window crosses `md`, keeps focus
-  where it was: the note, which moves between its own row and the row of
+  of the reply bar's arrangement, as the window crosses `md` or the note
+  stops fitting beside Back and the commit, keeps focus where it was: the note, which moves between its own row and the row of
   Back and the commit and so is remounted, takes focus back with its caret or
   selection (MMR-770), and Back and the commit are never remounted (MMR-784).
 - The layer uses the console's tokens, so both themes apply.
