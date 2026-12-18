@@ -140,7 +140,7 @@ describe('container edit sheet: opening and closing', () => {
       await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
 
       const edit = await screen.findByText('Edit', { selector: 'button, [role="menuitem"]' });
-      expect(edit).toBeDisabled();
+      expect(edit).toHaveAttribute('aria-disabled', 'true');
     } finally {
       onlineManager.setOnline(true);
     }

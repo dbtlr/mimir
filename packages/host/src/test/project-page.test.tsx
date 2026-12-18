@@ -307,9 +307,18 @@ describe('project page (MMR-450, MMR-470, MMR-726)', () => {
     expect(within(header).getByRole('button', { name: 'New task' })).toBeDisabled();
     await userEvent.click(within(header).getByRole('button', { name: /^More actions for / }));
     const more = await screen.findByRole('dialog', { name: 'Mimir' });
-    expect(within(more).getByRole('button', { name: 'Edit' })).toBeDisabled();
-    expect(within(more).getByRole('button', { name: 'Edit direction…' })).toBeDisabled();
-    expect(within(more).getByRole('button', { name: 'Archive project' })).toBeDisabled();
+    expect(within(more).getByRole('button', { name: 'Edit' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(within(more).getByRole('button', { name: 'Edit direction…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(within(more).getByRole('button', { name: 'Archive project' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it.each([

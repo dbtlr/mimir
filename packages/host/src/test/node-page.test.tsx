@@ -592,8 +592,14 @@ describe('container page (MMR-450)', () => {
     await screen.findByText(/Offline/);
     expect(within(await header()).getByRole('button', { name: 'New task' })).toBeDisabled();
     const sheet = await openMore();
-    expect(within(sheet).getByRole('button', { name: 'Edit' })).toBeDisabled();
-    expect(within(sheet).getByRole('button', { name: 'Edit direction…' })).toBeDisabled();
+    expect(within(sheet).getByRole('button', { name: 'Edit' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(within(sheet).getByRole('button', { name: 'Edit direction…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('returns focus to More when Edit direction… closes', async () => {
@@ -939,7 +945,7 @@ describe('task page verbs (MMR-453)', () => {
     });
     const sheet = await openMore();
     for (const name of ['Edit', 'Park for later…', 'Abandon…']) {
-      expect(within(sheet).getByRole('button', { name })).toBeDisabled();
+      expect(within(sheet).getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
     }
   });
 });
