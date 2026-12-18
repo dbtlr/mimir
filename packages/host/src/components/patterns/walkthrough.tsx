@@ -40,7 +40,9 @@ type WalkthroughState = {
 
 /**
  * Keeps focus in the screen's note across a remount: a `WalkthroughRow`
- * crossing `md` swaps its tree, and the note, which held focus, is a new element.
+ * changing arrangement (crossing `md`, or its note no longer fitting beside
+ * Back and the commit) moves the note between its own row and the row's
+ * middle column, and the note, which held focus, is a new element.
  */
 type NoteFocus = {
   attach: (field: HTMLTextAreaElement | null) => void;
@@ -432,9 +434,12 @@ export function WalkthroughBarLine({ children }: { children: ReactNode }) {
  * rail on a narrow desktop, or a phone held sideways), the note is a row of
  * its own, first, and Back and the commit share the row under it: the commit
  * fills it below `md` and keeps its third column from `md` up. The
- * arrangements are different trees, never reordered by CSS. Changing
- * arrangement remounts the note, so a note that had focus takes it back, its
- * draft kept by the caller.
+ * arrangements place the note in the DOM where it shows, never reordered by
+ * CSS. Both render one structure, the note's own row (or nothing) and then
+ * the row of Back, the note (or nothing), and the commit, so Back and the
+ * commit are never remounted and keep focus across a change of arrangement
+ * (MMR-784). Only the note moves, so a note that had focus takes it back,
+ * its draft kept by the caller.
  */
 export function WalkthroughRow({
   back,
@@ -453,23 +458,22 @@ export function WalkthroughRow({
   useLayoutEffect(() => {
     noteFocus.restore();
   });
-  if (desktop && noteFits) {
-    return (
-      <div ref={setActions} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2">
-        {back}
-        {note}
-        {children}
-      </div>
-    );
-  }
+  const beside = desktop && noteFits;
+  // Every slot stays in place, empty or not, so React keeps Back and the commit across a switch.
+  // The note beside takes its three columns itself: `desktop` is 768px, but `md` is 48rem, which a
+  // larger browser font size moves past 768px.
   return (
     <>
-      {note}
+      {beside ? null : note}
       <div
         ref={setActions}
-        className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-2 md:grid-cols-[auto_minmax(0,1fr)_auto]"
+        className={cn(
+          'grid grid-cols-[auto_minmax(0,1fr)] items-end gap-2 md:grid-cols-[auto_minmax(0,1fr)_auto]',
+          beside && 'grid-cols-[auto_minmax(0,1fr)_auto]',
+        )}
       >
         {back}
+        {beside ? note : null}
         {children}
       </div>
     </>
