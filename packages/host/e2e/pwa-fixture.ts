@@ -271,6 +271,17 @@ export class PwaFixture {
     return { id: created.id };
   }
 
+  /** Record a provisional decision, so a decisions walkthrough has a step to show, and answer its id. */
+  async decide(input: EngineInput<'decide'>): Promise<{ id: string }> {
+    const decided = await this.engine().decide(input);
+    return { id: decided.id };
+  }
+
+  /** Confirm a decision, so a suite that filed it leaves nothing waiting on the shared host. */
+  async confirm(id: string): Promise<void> {
+    await this.engine().confirm({ id });
+  }
+
   /** Move a task through one verb on the host's Engine, so a list holds more than one status. */
   async move(verb: 'start' | 'submit' | 'park' | 'done', id: string): Promise<void> {
     await this.engine()[verb]({ id });
