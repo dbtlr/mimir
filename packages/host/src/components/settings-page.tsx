@@ -78,7 +78,7 @@ export function SettingsGroup({
       <h2
         className={cn(
           'microlabel px-1 text-ink-dim',
-          rows && 'focus-visible:outline-2 focus-visible:outline-accent',
+          rows && 'rounded-sm focus-visible:outline-2 focus-visible:outline-accent',
         )}
         {...(rows ? { [ROW_LIST_HEADING]: '' } : {})}
       >

@@ -202,7 +202,7 @@ function Headed({
     >
       <p
         id={head}
-        className="mb-1 flex items-baseline gap-2 px-2 text-label font-semibold text-ink-bright focus-visible:outline-2 focus-visible:outline-accent"
+        className="mb-1 flex items-baseline gap-2 px-2 text-label font-semibold text-ink-bright rounded-sm focus-visible:outline-2 focus-visible:outline-accent"
         {...{ [ROW_LIST_HEADING]: '' }}
       >
         Needs you

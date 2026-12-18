@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
+import { shot } from './helpers';
 import { test } from './pwa-worker';
 
 /*
@@ -12,6 +13,9 @@ import { test } from './pwa-worker';
  */
 
 test.use({ actionTimeout: 15_000 });
+
+/** Where a run that asks for screenshots of the landings saves them. */
+const SHOTS = process.env.LEAVE_FOCUS_SHOTS;
 
 /** One review poll (POLL_MS) and the page's settle, with room for a loaded host. */
 const AFTER_POLL = { timeout: 30_000 };
@@ -59,7 +63,9 @@ test('focus on a Needs you row or See all that a poll drops moves on by the one 
   try {
     await page.setViewportSize({ height: 900, width: 900 });
     await page.goto(`${fixture.origin}/p/LVF/tasks`);
-    await page.getByRole('button', { name: 'Open project menu' }).click();
+    // From the keyboard, as the operator this rule serves: focus rings show only for keyboard use.
+    await page.getByRole('button', { name: 'Open project menu' }).focus();
+    await page.keyboard.press('Enter');
     const slot = slotOf(page);
     const heading = slot.locator('[data-row-list-heading]');
     const seeAll = slot.getByRole('link', { name: /^See all 4/ });
@@ -72,6 +78,7 @@ test('focus on a Needs you row or See all that a poll drops moves on by the one 
     await seeAll.focus();
     await lift(hidden);
     await expect(heading).toBeFocused(AFTER_POLL);
+    await shot(page, SHOTS, 'needs-you-head-focused-900-light');
 
     // A row that leaves hands focus to the row after it.
     const [first, second] = await shownTitles(slot);
@@ -83,10 +90,12 @@ test('focus on a Needs you row or See all that a poll drops moves on by the one 
     const remaining = await shownTitles(slot);
     expect(remaining).toHaveLength(2);
     const last = remaining.at(-1) ?? '';
+    await page.emulateMedia({ colorScheme: 'dark' });
     await rowLink(slot, last).focus();
     await lift(last);
     await expect(slot.locator('[data-row-id]')).toHaveCount(1, AFTER_POLL);
     await expect(heading).toBeFocused();
+    await shot(page, SHOTS, 'needs-you-head-focused-900-dark');
 
     // The only row leaves with the slot itself: focus goes to the next control Tab would reach.
     const only = (await shownTitles(slot))[0] ?? '';
