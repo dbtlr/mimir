@@ -17,7 +17,8 @@ mimir get MMR-5    # after:  blocking  MMR-2 · … (via MMR-1)
 
 **Steps.**
 
-1. Accept an optional `via` string on each `deps.blocking` entry. An older client ignores the key and still reads the entry.
-2. Expect `--is blocking` to include tasks inside depended-on containers, and narrow by `--col deps` when only direct edges matter.
+1. Update the host before its paired clients.
+2. Accept an optional `via` string on each `deps.blocking` entry. An older client ignores the key and still reads the entry.
+3. Expect `--is blocking` to include tasks inside depended-on containers, and narrow by `--col deps` when only direct edges matter.
 
 **Validation.** Make a phase depend on another, then run `mimir get` on an unfinished task in the prerequisite phase and check that its `blocking` line names the dependent phase with `via`.

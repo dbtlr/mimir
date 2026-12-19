@@ -243,7 +243,7 @@ function buildBlocking(set: DerivationSet, nodeId: string): BlockingRef[] {
   }
   const seen = new Set(direct);
   for (const { dependent, via } of walkInheritedDependents(set, node)) {
-    if (seen.has(dependent.id) || set.archivedProjects.has(dependent.project_id)) {
+    if (seen.has(dependent.id)) {
       continue;
     }
     seen.add(dependent.id);

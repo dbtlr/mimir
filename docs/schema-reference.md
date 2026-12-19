@@ -100,8 +100,8 @@ Mimir calculates these values on read from the underlying records.
 
 - **Predicates:** `ready`, `awaiting`, `blocked`, `blocking`, `stale`, `orphaned`.
   Edges declared on a container reach its tasks both ways: a task awaits its
-  ancestors' prerequisites, and an unsettled task is blocking while a
-  dependent awaits one of its ancestors.
+  ancestors' prerequisites, and an unsettled task is blocking while one of its
+  ancestors is still an unsettled prerequisite of an unsettled dependent.
 - **Rollup:** a non-leaf node's status **distribution** (`{done:3, ready:1}`) and its `interpret()` status word — computed live over direct children, never cached.
 - **Transition cursors:** `newly_ready`, `recently_completed` (a caller cursor over `transition_log`); `unconsolidated` (a tag query).
 - **Flip-times / presentation:** `became_ready_at`, the seed lede.

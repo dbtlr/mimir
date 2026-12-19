@@ -296,7 +296,8 @@ export function lineageIds(set: DerivationSet, nodeId: string): string[] {
  * dependent reached through two ancestors. A dependent awaits the ancestor by
  * the same {@link isPrereqSettled} rule that gates it, so this task is part of
  * what that dependent waits on. Nothing for a settled task or a container: a
- * container keeps its own-edge rule.
+ * container keeps its own-edge rule. A dependent in an archived project reads
+ * as absent, as it does in every other read.
  */
 export function* walkInheritedDependents(
   set: DerivationSet,
@@ -314,6 +315,7 @@ export function* walkInheritedDependents(
       const dependent = set.nodeById.get(dependentId);
       if (
         dependent !== undefined &&
+        !set.archivedProjects.has(dependent.project_id) &&
         !isNodeSettled(set, dependent) &&
         !isPrereqSettled(set, ancestor, dependentId)
       ) {
