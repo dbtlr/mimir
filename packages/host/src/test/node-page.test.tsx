@@ -416,6 +416,23 @@ describe('task page (MMR-449)', () => {
     );
   });
 
+  it('lists a dependent that waits on the task’s phase under Blocks, like a direct one', async () => {
+    const { panel } = await openTask({
+      ...sqlite,
+      deps: {
+        awaitingOn: [],
+        blocking: [{ id: 'MMR-420', status: 'awaiting', title: 'Second phase', via: 'MMR-419' }],
+        dependsOn: [],
+      },
+    });
+
+    const blocks = within(panel).getByRole('region', { name: 'Blocks 1' });
+    expect(within(blocks).getByRole('link', { name: /Second phase/ })).toHaveAttribute(
+      'href',
+      '/p/MMR/420',
+    );
+  });
+
   it('holds no rail and no chips: the task page is the one column under its tabs', async () => {
     await openTask({ ...sqlite, harness: 'claude-code', status: 'in_progress' });
 
