@@ -99,7 +99,7 @@ export function nodeSchema<T extends z.ZodType>(instant: T) {
     deps: z
       .object({
         awaitingOn: z.array(nodeRefSchema.extend({ via: z.string().optional() })),
-        blocking: z.array(nodeRefSchema),
+        blocking: z.array(nodeRefSchema.extend({ via: z.string().optional() })),
         dependsOn: z.array(nodeRefSchema),
       })
       .optional(),

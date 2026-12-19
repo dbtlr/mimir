@@ -53,15 +53,23 @@ export type NodeRef = {
 export type AwaitingRef = NodeRef & { via?: string };
 
 /**
+ * A dependent this node holds up — a {@link NodeRef} plus, when the edge is
+ * declared on one of the node's ancestors rather than on the node itself, the
+ * ancestor that carries it (`via`). The mirror of {@link AwaitingRef}.
+ */
+export type BlockingRef = NodeRef & { via?: string };
+
+/**
  * `deps` — the node's declared prerequisites (`dependsOn`, direct edges only),
- * the derived `blocking` reverse set, and `awaitingOn`: the still-unsettled
- * effective prerequisites (own *or inherited*), each tagged with its `via`
- * ancestor when inherited.
+ * `awaitingOn`: the still-unsettled effective prerequisites (own *or
+ * inherited*), and `blocking`: every dependent declared on the node, plus, for
+ * an unsettled task, each unsettled dependent still awaiting one of its
+ * ancestors. Inherited entries carry their `via` ancestor.
  */
 export type DepsFacet = {
   dependsOn: NodeRef[];
   awaitingOn: AwaitingRef[];
-  blocking: NodeRef[];
+  blocking: BlockingRef[];
 };
 
 /** `annotations` — freeform in-flight notes. */
