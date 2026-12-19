@@ -171,7 +171,13 @@ What `list`/`get` show as `status` is computed:
   threshold (14 days). Chases `blocked`, `under_review` (a review gate nobody cleared),
   and `staged` (accepted work that never reached `main`) too; queued reservations from a crashed run are chased by the same rule.
   **Mutes `parked`** (deliberately shelved — don't nag).
-- `blocking` — has live dependents; finishing it unlocks work.
+- `blocking` — has live dependents; finishing it unlocks work. An unfinished
+  task also counts when one of its ancestors (a phase or initiative) is still
+  an unsettled prerequisite of a live dependent, task or container, since the
+  dependent waits on the task too. A done or abandoned task is never blocking
+  through an ancestor. The `deps` facet's `blocking` lists each dependent once:
+  a direct entry has no `via`, and an inherited one names the nearest such
+  ancestor as `via`.
 - `orphaned` — live task whose every sibling is terminal — left behind.
 
 ## Containers aren't lifecycle-managed

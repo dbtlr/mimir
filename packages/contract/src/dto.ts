@@ -53,15 +53,26 @@ export type NodeRef = {
 export type AwaitingRef = NodeRef & { via?: string };
 
 /**
+ * One `deps.blocking` entry: a {@link NodeRef} for a dependent declared on this
+ * node (no `via`), or, for an unsettled task, for an unsettled dependent of
+ * which one of the task's ancestors is still an unsettled prerequisite, with
+ * that ancestor as `via`.
+ */
+export type BlockingRef = NodeRef & { via?: string };
+
+/**
  * `deps` — the node's declared prerequisites (`dependsOn`, direct edges only),
- * the derived `blocking` reverse set, and `awaitingOn`: the still-unsettled
- * effective prerequisites (own *or inherited*), each tagged with its `via`
- * ancestor when inherited.
+ * `awaitingOn`: the still-unsettled effective prerequisites (own *or
+ * inherited*), and `blocking`: every declared dependent outside an archived
+ * project, plus, for an unsettled task, each unsettled dependent of which one
+ * of its ancestors is still an unsettled prerequisite. Each dependent is listed
+ * once: a direct entry wins over an inherited one, and an inherited entry
+ * names the nearest such ancestor as `via`.
  */
 export type DepsFacet = {
   dependsOn: NodeRef[];
   awaitingOn: AwaitingRef[];
-  blocking: NodeRef[];
+  blocking: BlockingRef[];
 };
 
 /** `annotations` — freeform in-flight notes. */

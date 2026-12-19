@@ -114,7 +114,7 @@ when requested with `-f table`.
 
 | Column | Table value |
 | --- | --- |
-| `deps` | IDs under `depends on`, `awaiting on`, and `blocking`. Inherited prerequisites show their source as `via ID`. |
+| `deps` | IDs under `depends on`, `awaiting on`, and `blocking`. Inherited prerequisites and inherited dependents show their source as `via ID`. |
 | `tags` | Tag names. Names with whitespace appear in quotes. |
 | `children` | Child IDs and their status words. |
 | `artifacts` | Linked Artifact IDs. |

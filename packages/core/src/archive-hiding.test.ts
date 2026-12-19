@@ -140,6 +140,29 @@ test('the deps facet does not leak archived nodes across a cross-project edge', 
   expect((a2View.deps?.blocking ?? []).some((r) => r.id.startsWith('GON-'))).toBe(false);
 });
 
+test('a dependent in an archived project neither lists nor counts as inherited blocking', async () => {
+  await createProject(store, { key: 'AAA', name: 'a' });
+  const aInit = await createInitiative(store, {
+    projectId: await projectIdOf(store, 'AAA'),
+    title: 'i',
+  });
+  const aPhase = await createPhase(store, {
+    parentId: await nodeIdOf(store, `AAA-${String(aInit.seq)}`),
+    title: 'ph',
+  });
+  const aPhaseId = await nodeIdOf(store, `AAA-${String(aPhase.seq)}`);
+  const inPhase = await createTask(store, { parentId: aPhaseId, title: 'inside' });
+  await depend(store, await nodeIdOf(store, gonTaskId), [aPhaseId]); // GON waits on AAA's phase
+  const read = async () =>
+    getNode(store, `AAA-${String(inPhase.seq)}`, { facets: ['deps', 'verdicts'] });
+  expect((await read()).verdicts?.blocking).toBe(true);
+
+  await archiveProject(store, await projectIdOf(store, 'GON'));
+  const after = await read();
+  expect(after.deps?.blocking).toEqual([]);
+  expect(after.verdicts?.blocking).toBe(false);
+});
+
 test('unarchive restores full read visibility', async () => {
   await archiveProject(store, await projectIdOf(store, 'GON'));
   await unarchiveProject(store, await projectIdOf(store, 'GON'));

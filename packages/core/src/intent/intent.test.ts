@@ -149,6 +149,53 @@ test('awaitingOn lists a prereq reachable both directly and via an ancestor only
   ]);
 });
 
+test('blocking lists a dependent awaiting the task’s phase, tagged via it, while the task is unsettled', async () => {
+  const phase1 = await createPhase(store, { parentId: initId, title: 'phase 1' });
+  const phase2 = await createPhase(store, { parentId: initId, title: 'phase 2' });
+  const phase1Id = await nodeIdOf(store, idOf(phase1));
+  const phase2Id = await nodeIdOf(store, idOf(phase2));
+  await depend(store, phase2Id, [phase1Id]);
+  const t = await createTask(store, { parentId: phase1Id, title: 't' });
+  const s = await createTask(store, { parentId: phase1Id, title: 's' });
+  await createTask(store, { parentId: phase2Id, title: 'u' });
+
+  const blockingOf = async (n: { seq: number }) =>
+    ((await getNode(store, idOf(n))).deps?.blocking ?? []).map((r) => ({ id: r.id, via: r.via }));
+  expect(await blockingOf(t)).toEqual([{ id: idOf(phase2), via: idOf(phase1) }]);
+
+  await completeTask(store, await nodeIdOf(store, idOf(t))); // t settles; s holds phase 1 open
+  expect(await blockingOf(t)).toEqual([]);
+  expect(await blockingOf(s)).toEqual([{ id: idOf(phase2), via: idOf(phase1) }]);
+});
+
+test('blocking lists a dependent once: the direct entry beats an inherited one', async () => {
+  const phase1 = await createPhase(store, { parentId: initId, title: 'phase 1' });
+  const phase2 = await createPhase(store, { parentId: initId, title: 'phase 2' });
+  const phase1Id = await nodeIdOf(store, idOf(phase1));
+  const t = await createTask(store, { parentId: phase1Id, title: 't' });
+  await depend(store, await nodeIdOf(store, idOf(phase2)), [
+    phase1Id,
+    await nodeIdOf(store, idOf(t)),
+  ]);
+
+  const blocking = (await getNode(store, idOf(t))).deps?.blocking ?? [];
+  expect(blocking.map((r) => ({ id: r.id, via: r.via }))).toEqual([
+    { id: idOf(phase2), via: undefined },
+  ]);
+});
+
+test('blocking tags a dependent reached through several ancestors via the nearest', async () => {
+  const projectId = await projectIdOf(store, key);
+  const other = await createInitiative(store, { projectId, title: 'other' });
+  await depend(store, await nodeIdOf(store, idOf(other)), [initId, phaseId]);
+  const t = await createTask(store, { parentId: phaseId, title: 't' });
+
+  const blocking = (await getNode(store, idOf(t))).deps?.blocking ?? [];
+  expect(blocking.map((r) => ({ id: r.id, via: r.via }))).toEqual([
+    { id: idOf(other), via: idOf({ seq: phaseSeq }) },
+  ]);
+});
+
 test('get returns a full record with cheap facets and resolves KEY-seq', async () => {
   const a = await createTask(store, { parentId: phaseId, title: 'a' });
   const b = await createTask(store, { parentId: phaseId, title: 'b' });

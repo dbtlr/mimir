@@ -290,6 +290,42 @@ export function lineageIds(set: DerivationSet, nodeId: string): string[] {
 }
 
 /**
+ * The mirror of inherited prerequisites: the unsettled dependents still
+ * awaiting one of an unsettled task's ancestors, each with the ancestor (`via`)
+ * that carries the edge, nearest ancestor first, possibly repeating a
+ * dependent reached through two ancestors. A dependent awaits the ancestor by
+ * the same {@link isPrereqSettled} rule that gates it, so this task is part of
+ * what that dependent waits on. Nothing for a settled task or a container: a
+ * container keeps its own-edge rule. A dependent in an archived project reads
+ * as absent, as it does in the `deps` facet and in `awaiting`.
+ */
+export function* walkInheritedDependents(
+  set: DerivationSet,
+  node: Node,
+): Generator<{ dependent: Node; via: string }> {
+  if (node.type !== 'task' || isNodeSettled(set, node)) {
+    return;
+  }
+  for (const ancestorId of lineageIds(set, node.id).slice(1)) {
+    const ancestor = set.nodeById.get(ancestorId);
+    if (ancestor === undefined) {
+      continue;
+    }
+    for (const dependentId of set.dependentsByNode.get(ancestorId) ?? []) {
+      const dependent = set.nodeById.get(dependentId);
+      if (
+        dependent !== undefined &&
+        !set.archivedProjects.has(dependent.project_id) &&
+        !isNodeSettled(set, dependent) &&
+        !isPrereqSettled(set, ancestor, dependentId)
+      ) {
+        yield { dependent, via: ancestorId };
+      }
+    }
+  }
+}
+
+/**
  * Walk a task's unsettled **effective** prerequisites — its own edges *and any
  * inherited from an ancestor* — lazily, in lineage order,
  * possibly repeating one reached through two ancestors. A dependency declared

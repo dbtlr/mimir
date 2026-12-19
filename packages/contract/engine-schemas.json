@@ -7328,7 +7328,23 @@
           "blocking": {
             "type": "array",
             "items": {
-              "$ref": "#/$defs/__schema56"
+              "type": "object",
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/__schema57"
+                },
+                "status": {
+                  "$ref": "#/$defs/__schema58"
+                },
+                "title": {
+                  "$ref": "#/$defs/__schema59"
+                },
+                "via": {
+                  "type": "string"
+                }
+              },
+              "required": ["id"],
+              "additionalProperties": false
             }
           },
           "dependsOn": {
@@ -7901,7 +7917,23 @@
               "blocking": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/$defs/__schema56"
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/__schema57"
+                    },
+                    "status": {
+                      "$ref": "#/$defs/__schema58"
+                    },
+                    "title": {
+                      "$ref": "#/$defs/__schema59"
+                    },
+                    "via": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id"],
+                  "additionalProperties": false
                 }
               },
               "dependsOn": {

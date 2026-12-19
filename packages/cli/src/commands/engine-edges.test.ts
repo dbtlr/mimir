@@ -104,6 +104,25 @@ test('get renders an inherited prerequisite as an "awaiting on ... (via ...)" li
   expect(run.stdout).toContain(`via ${second.id}`);
 });
 
+test('get renders a dependent awaiting the task’s phase as a "blocking ... (via ...)" line', async () => {
+  const initiative = await board.engine.create({
+    parent: 'MMR',
+    title: 'Init',
+    type: 'initiative',
+  });
+  const first = await board.engine.create({ parent: initiative.id, title: 'First', type: 'phase' });
+  const second = await board.engine.create({
+    parent: initiative.id,
+    title: 'Second',
+    type: 'phase',
+  });
+  await board.engine.depend({ id: second.id, on: [first.id] });
+  const task = await board.engine.create({ parent: first.id, title: 'work', type: 'task' });
+  const run = await runArgv(board.app('MMR'), ['get', task.id], { tty: true });
+  expect(run.exitCode, run.stderr).toBe(0);
+  expect(run.stdout).toMatch(new RegExp(`blocking +${second.id}.*\\(via ${first.id}\\)`));
+});
+
 // The board is stamped 2026-10-01T12:00Z: already the 2nd at UTC+14, still the 1st at UTC-11.
 test.each([
   ['Pacific/Kiritimati', '2026-10-02', true],

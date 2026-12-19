@@ -148,6 +148,53 @@ test('blocking is true while an unsettled dependent exists', async () => {
   expect(isBlocking(await setOf(), await reload(key, prereq.seq))).toBe(false);
 });
 
+test('an unsettled task in a depended-on phase is blocking while the dependent awaits that phase', async () => {
+  const { init, key } = await fixture();
+  const initId = await nodeIdOf(store, `${key}-${String(init.seq)}`);
+  const first = await createPhase(store, { parentId: initId, title: 'first' });
+  const second = await createPhase(store, { parentId: initId, title: 'second' });
+  const inFirst = await nodeIdOf(store, `${key}-${String(first.seq)}`);
+  const inSecond = await nodeIdOf(store, `${key}-${String(second.seq)}`);
+  const open = await createTask(store, { parentId: inFirst, title: 'open' });
+  const finished = await createTask(store, { parentId: inFirst, title: 'finished' });
+  const dropped = await createTask(store, { parentId: inFirst, title: 'dropped' });
+  const later = await createTask(store, { parentId: inSecond, title: 'later' });
+  await patch(key, finished.seq, { lifecycle: 'done' });
+  await patch(key, dropped.seq, { lifecycle: 'abandoned' });
+  await dep(key, second.seq, first.seq);
+
+  const set = await setOf();
+  expect(isBlocking(set, await reload(key, open.seq))).toBe(true);
+  expect(isBlocking(set, await reload(key, finished.seq))).toBe(false);
+  expect(isBlocking(set, await reload(key, dropped.seq))).toBe(false);
+  expect(isBlocking(set, await reload(key, later.seq))).toBe(false);
+
+  await patch(key, later.seq, { lifecycle: 'done' }); // the dependent phase settles
+  expect(isBlocking(await setOf(), await reload(key, open.seq))).toBe(false);
+});
+
+test('an initiative-level edge makes a task two levels down blocking, but not its phase', async () => {
+  const { init, key, phase } = await fixture();
+  const other = await createInitiative(store, {
+    projectId: await projectIdOf(store, key),
+    title: 'other',
+  });
+  const deep = await createTask(store, {
+    parentId: await nodeIdOf(store, `${key}-${String(phase.seq)}`),
+    title: 'deep',
+  });
+  await createTask(store, {
+    parentId: await nodeIdOf(store, `${key}-${String(other.seq)}`),
+    title: 'waits',
+  });
+  await dep(key, other.seq, init.seq);
+
+  const set = await setOf();
+  expect(isBlocking(set, await reload(key, deep.seq))).toBe(true);
+  // A container keeps its own-edge rule: the phase declares no dependent.
+  expect(isBlocking(set, await reload(key, phase.seq))).toBe(false);
+});
+
 test('stale chases in_progress/blocked, mutes parked/awaiting, respects the threshold', async () => {
   const { key, phase } = await fixture();
   const t = await createTask(store, {
