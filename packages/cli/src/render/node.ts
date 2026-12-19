@@ -139,15 +139,13 @@ function formatSeedCounts(counts: { open: number; total: number }): string {
 }
 
 function dependencyPairs(deps: DepsFacet, refText: (ref: NodeRef) => string): [string, string][] {
+  // An inherited edge names the ancestor that carries it.
+  const viaText = (refs: readonly (NodeRef & { via?: string })[]): string =>
+    refs.map((ref) => (ref.via ? `${refText(ref)} (via ${ref.via})` : refText(ref))).join(', ');
   const pairs: [string, string][] = [
     ['depends on', deps.dependsOn.map(refText).join(', ')],
-    [
-      'awaiting on',
-      deps.awaitingOn
-        .map((ref) => (ref.via ? `${refText(ref)} (via ${ref.via})` : refText(ref)))
-        .join(', '),
-    ],
-    ['blocking', deps.blocking.map(refText).join(', ')],
+    ['awaiting on', viaText(deps.awaitingOn)],
+    ['blocking', viaText(deps.blocking)],
   ];
   return pairs.filter(([, value]) => value !== '');
 }

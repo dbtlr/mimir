@@ -2,6 +2,7 @@ import type {
   ArtifactDetail,
   ArtifactView,
   AwaitingRef,
+  BlockingRef,
   DepsFacet,
   FacetName,
   ListFacetName,
@@ -22,6 +23,7 @@ import {
   lineageIds,
   nodeStatusWord,
   rootDistribution,
+  walkInheritedDependents,
 } from '../derive';
 import { renderArtifactRef } from '../ids';
 import type { Node, Project } from '../model';
@@ -220,9 +222,34 @@ function visibleRefs(set: DerivationSet, nodeIds: readonly string[]): NodeRef[] 
 function buildDeps(set: DerivationSet, nodeId: string): DepsFacet {
   return {
     awaitingOn: buildAwaitingOn(set, nodeId),
-    blocking: visibleRefs(set, set.dependentsByNode.get(nodeId) ?? []),
+    blocking: buildBlocking(set, nodeId),
     dependsOn: visibleRefs(set, set.prereqsByNode.get(nodeId) ?? []),
   };
+}
+
+/**
+ * What this node holds up: every dependent declared on it, then each unsettled
+ * dependent still awaiting one of an unsettled task's ancestors, tagged with
+ * the ancestor it comes `via` — the mirror of {@link buildAwaitingOn}. A
+ * dependent reached directly keeps its direct entry, and one reached through
+ * several ancestors is listed once, via the nearest.
+ */
+function buildBlocking(set: DerivationSet, nodeId: string): BlockingRef[] {
+  const direct = set.dependentsByNode.get(nodeId) ?? [];
+  const out: BlockingRef[] = visibleRefs(set, direct);
+  const node = set.nodeById.get(nodeId);
+  if (node === undefined) {
+    return out;
+  }
+  const seen = new Set(direct);
+  for (const { dependent, via } of walkInheritedDependents(set, node)) {
+    if (seen.has(dependent.id) || set.archivedProjects.has(dependent.project_id)) {
+      continue;
+    }
+    seen.add(dependent.id);
+    out.push({ ...toRef(set, dependent.id), via });
+  }
+  return out;
 }
 
 /**
