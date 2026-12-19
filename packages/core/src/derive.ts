@@ -297,7 +297,7 @@ export function lineageIds(set: DerivationSet, nodeId: string): string[] {
  * the same {@link isPrereqSettled} rule that gates it, so this task is part of
  * what that dependent waits on. Nothing for a settled task or a container: a
  * container keeps its own-edge rule. A dependent in an archived project reads
- * as absent, as it does in every other read.
+ * as absent, as it does in the `deps` facet and in `awaiting`.
  */
 export function* walkInheritedDependents(
   set: DerivationSet,
