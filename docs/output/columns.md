@@ -54,7 +54,9 @@ integer is never returned.
 
 ### Additional columns
 
-- `deps` includes dependencies, unmet prerequisites, and work waiting on this node.
+- `deps` includes declared prerequisites, unmet prerequisites, and dependents.
+  `deps.blocking` keeps direct links even after completion and hides dependents
+  in archived projects. Use `verdicts.blocking` to check whether work still waits.
 - `description` reads the full description. `next` reads the direction
   narrative for a project, initiative, or phase.
 - `annotations` contains chronological notes with `content` and `created_at`

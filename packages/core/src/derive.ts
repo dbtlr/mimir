@@ -289,6 +289,21 @@ export function lineageIds(set: DerivationSet, nodeId: string): string[] {
   return ids;
 }
 
+/** Direct dependents still waiting on this prerequisite, excluding archived projects. */
+export function* walkWaitingDependents(set: DerivationSet, prerequisite: Node): Generator<Node> {
+  for (const dependentId of set.dependentsByNode.get(prerequisite.id) ?? []) {
+    const dependent = set.nodeById.get(dependentId);
+    if (
+      dependent !== undefined &&
+      !set.archivedProjects.has(dependent.project_id) &&
+      !isNodeSettled(set, dependent) &&
+      !isPrereqSettled(set, prerequisite, dependentId)
+    ) {
+      yield dependent;
+    }
+  }
+}
+
 /**
  * The mirror of inherited prerequisites: the unsettled dependents still
  * awaiting one of an unsettled task's ancestors, each with the ancestor (`via`)
@@ -311,16 +326,8 @@ export function* walkInheritedDependents(
     if (ancestor === undefined) {
       continue;
     }
-    for (const dependentId of set.dependentsByNode.get(ancestorId) ?? []) {
-      const dependent = set.nodeById.get(dependentId);
-      if (
-        dependent !== undefined &&
-        !set.archivedProjects.has(dependent.project_id) &&
-        !isNodeSettled(set, dependent) &&
-        !isPrereqSettled(set, ancestor, dependentId)
-      ) {
-        yield { dependent, via: ancestorId };
-      }
+    for (const dependent of walkWaitingDependents(set, ancestor)) {
+      yield { dependent, via: ancestorId };
     }
   }
 }
