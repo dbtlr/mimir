@@ -7,12 +7,15 @@
 `create delivery`, `get KEY-dN`, and `update KEY-dN` return a delivery object.
 `deliveries` returns `{ deliveries, total }` in JSON and one delivery per line
 in JSONL. Records and table formats show the record fields. The object carries
-`id`, `project_key`, `seq`, `phase`, `title`, `lifecycle`, `hold`, `hold_reason`,
+`id`, `project_key`, `seq`, `phase`, `title`, `lifecycle`, `hold`, `hold_reason`, `block_owner`,
 `agreement`, `external_ref`, `branch`, `host`, `harness`, `session`,
 `time_cap_minutes`, `created_at`, `updated_at`, `elapsed_minutes`, and `history`.
 Nullable fields are explicit nulls. Engine timestamps are `Date` values; CLI
 `json` timestamps are ISO strings, and MCP prints them in the caller's zone. History entries carry `kind`, `from_value`,
-`to_value`, `reason`, `task`, and `at`.
+`to_value`, `block_owner`, `reason`, `task`, and `at`. A stopped delivery shows
+who can clear the obstacle. Its hold history keeps that owner on both entry
+and release, even after the current owner returns to null. Other history
+entries have a null owner.
 
 - **Every surface carries the whole history.** `create delivery`, `get KEY-dN`,
   `update KEY-dN`, and `deliveries` each return the full log, so an empty
@@ -62,8 +65,13 @@ dispatch a `KEY-dN` to the corresponding `deliveryStart`, `deliveryBlock`,
 `records` view. Block, park, and abandon
 require a nonblank reason; return accepts an optional reason. The other
 methods accept only the id. A blank optional reason is stored as null. Delivery
-start refuses task handle flags and skips shell identity fill; block refuses
-`--on`.
+start refuses task handle flags and skips shell identity fill.
+
+`block KEY-dN "reason" --on others` records an external wait. The optional
+`on` input to MCP `block` and Engine `deliveryBlock` accepts `you` (the
+default) or `others`. Only deliveries stopped on `you` enter Needs you.
+To change the owner, unblock and block again. Unblocking or abandoning
+clears the owner. A pause has no owner and `park` refuses `--on`.
 
 A verb that does not act on a delivery (`queue`, `unqueue`, `stage`, `done`,
 `reopen`, `archive`, `unarchive`) refuses a `KEY-dN` with a `validation` error

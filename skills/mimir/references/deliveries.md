@@ -54,7 +54,14 @@ a held delivery.
 `block KEY-dN "reason"` sets stopped; `unblock` clears stopped. `park KEY-dN
 "reason"` sets paused; `unpark` clears paused. Block and park require an unheld,
 non-terminal delivery and a reason. Delivery start takes no handle flags and
-never fills identity from the shell; delivery block refuses `--on`.
+never fills identity from the shell.
+
+Use `block KEY-dN "reason" --on others` for an external wait such as a CI
+outage. Omit `--on` or pass `--on you` when the operator must act. Only
+stops on `you` enter Needs you. To change the owner, unblock and block
+again. `get KEY-dN` shows the current owner and keeps it in the history
+after release. Pauses have no owner.
+
 Set delivery handles with `update`; every verb preserves them. A task-only verb
 (`queue`, `unqueue`, `stage`, `done`, `reopen`) refuses a delivery id: `done`
 names `land`, and the others list the verbs a delivery takes.

@@ -84,6 +84,8 @@ Each closed vocabulary has a `CHECK` on its column; values outside its set canno
 | `seed.kind`                             | `idea`, `bug`, `feature`                                   |
 | `seed.lifecycle`                        | `new`, `parked`, `promoted`, `resolved`, `rejected`        |
 | `delivery.lifecycle`                    | `agreed`, `running`, `milestone`, `landed`, `abandoned`    |
+| `delivery.block_owner`                   | `you`, `others` (null unless stopped)                         |
+| `delivery_history.block_owner`           | `you`, `others` (only on entry to or exit from a stop)        |
 | `delivery.hold`                         | `none`, `stopped`, `paused`                                |
 | `delivery_history.kind`                 | `lifecycle`, `hold`, `member`                              |
 | `delivery_finding.kind`                 | `limitation`, `declined`                                   |

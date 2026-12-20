@@ -92,12 +92,12 @@ never stale, so it is always false on `shipped` rows).
   context (`harness`, `session`, optional `worker_harness`/`worker_session`, `branch`, `host`, `external_ref`) is on the
   task object.
 - `needs_you`: rows of three kinds, told apart by `kind`. A `delivery` row is
-  a stopped delivery. A `decision` row is a provisional decision, with
+  a delivery stopped on `you`. A `decision` row is a provisional decision, with
   `work_built_on_it`. A `task` row is a block owned by `you` or a todo task
   whose grooming is `needs_answers`; a task under review is in `now`, not
   here. A task row adds `reason` (`blocked` or `needs_answers`) and `question`
   (the task's latest note for `needs_answers`, otherwise `null`). Rows come in
-  five ranks: stopped deliveries, decisions with work built on them, blocks,
+  five ranks: deliveries stopped on `you`, decisions with work built on them, blocks,
   questions, then the other decisions. Within a rank they run newest first,
   then lowest sequence, then project.
 - `frontier`: todo, un-held tasks, plus the blocked-on-others list. `runnable`
@@ -130,7 +130,7 @@ and places the `shipped` window. A missing or unknown zone is a `validation`
 refusal. Field names follow the work page's convention above.
 
 - `needs_you`: per project with any, the work page's `needs_you` rows (tasks,
-  stopped deliveries, and decisions), projects in urgency order (leading
+  deliveries stopped on `you`, and decisions), projects in urgency order (leading
   reason, then newest, then key).
 - `needs_you_facts`: what the Needs you deck shows that the rows do not carry:
   each shown delivery's title and phase, and each decision bundle's linked

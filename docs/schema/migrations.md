@@ -90,3 +90,8 @@ every real instant.
 - `0029_canonical_upstream` creates no schema object: it rewrites each `node.upstream` that an earlier release stored as a seed id with a leading zero in its sequence (`XYZ-s01`) to its canonical form (`XYZ-s1`), keeps the key, leaves every other value and `updated_at` alone, and import reads such an upstream in a transfer document the same way.
 
 - `0030_rankable_rank` creates no schema object: it clears `node.rank` on every task outside the rankable set (a lifecycle other than `todo`, `queued`, or `in_progress`, or a hold other than `none`), keeps every other rank, and leaves `updated_at` alone.
+
+- `0031_delivery_block_owner` adds `block_owner` to `delivery` and
+  `delivery_history` on both backends. It assigns `you` to existing stopped
+  deliveries and hold rows entering or leaving a stop. Every other owner is
+  null. This preserves Needs you membership, history order and timestamps.
