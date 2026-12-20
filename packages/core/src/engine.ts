@@ -55,6 +55,7 @@ import {
   nextTasks,
   overviewOf,
   overviewScratchpadOf,
+  readInbox,
   statusOfNode,
 } from './intent';
 import type { FindingsProvider } from './intent/console';
@@ -290,6 +291,15 @@ export class LocalEngine extends UniformEngineBase implements Engine {
     refuseDecisionOrBriefInput(input);
     const { project } = parseStoredInput(engineSchemas.deliveries.input, input);
     return (await listDeliveries(this.store, project)).map(decodeDelivery);
+  }
+
+  async inbox(input: EngineInput<'inbox'>) {
+    refuseDecisionOrBriefInput(input);
+    const { project } = parseStoredInput(engineSchemas.inbox.input, input);
+    if (project !== undefined && !(await this.isActiveProject(project))) {
+      throw projectNotFound(project);
+    }
+    return readInbox(this.store, { project });
   }
 
   async artifacts(input: EngineInput<'artifacts'>) {

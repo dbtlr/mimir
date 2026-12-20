@@ -72,6 +72,11 @@ The machine-local commands have no tool and always run through the CLI:
    tasks whose upstream seed went terminal (resolved or rejected). It changes
    no status and is safe to repeat; `dry-run` reports the same and writes
    nothing (`references/seeds.md`).
+5. `inbox` (`mimir inbox`, or `-s KEY` for another project) lists what waits on
+   the operator, heaviest kind first. It checks the board before it lists, so
+   it writes inbox entries, never a record. Each row carries the entry id, its
+   kind, the record's id as `subject`, one `title`, and, for a decisions bundle,
+   its decision ids (`references/querying.md`).
 
 ## Statuses and verbs
 

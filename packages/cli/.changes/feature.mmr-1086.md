@@ -1,1 +1,1 @@
-- Add the `inbox_entry` table (migration 0032) on SQLite and PostgreSQL, which records when each record enters an inbox kind and when it is read, dismissed, or leaves. Nothing reads it yet, and exports and imports leave it out.
+- Add the `inbox_entry` table (migration 0032) on SQLite and PostgreSQL, which records when each record enters an inbox kind and when it is read, dismissed, or leaves. Exports and imports leave it out.

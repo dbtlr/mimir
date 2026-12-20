@@ -156,3 +156,37 @@ refusal. Field names follow the work page's convention above.
   awaiting), and `waiting_on_others` (the work page's
   `frontier.waiting_on_others` rows: tasks blocked with an owner of `others`).
   The review report counts these rather than listing them (MMR-763, MMR-753).
+
+## Inbox
+
+`mimir inbox` and the Engine's `inbox` list one project's inbox in kind order.
+With the Engine's optional `project` omitted, the read covers every active
+project; the CLI and MCP name one project, as `-s KEY` or the clone binding. A
+project that does not exist or is archived is `not_found`.
+
+The read is a mutation, not a query: it first runs the inbox check over every
+active project, which opens an entry for each record newly in a kind and ends
+the entry of each record that left it, and only then lists. A project argument
+narrows the rows, never the check. The check writes entries, never a record, so
+the MCP tool is annotated as a write, as `triage` is.
+
+A row is an open entry that is not dismissed. A read entry drops out when its
+kind clears on read (`blocked`, `decisions`, `needs_answers`, `brief`), and
+stays when its kind is persistent (`blocked_holding`, `delivery_stopped`,
+`decisions_milestone`). Rows sort by kind order, heaviest first. Within
+`needs_answers`, a task still awaiting a prerequisite comes last. Then the
+newest `started_at` leads, then the lower entry id.
+
+Each row carries `id` (the entry id), `kind`, `clearing`, `project`, `subject`,
+`title`, `started_at`, and `read_at` (`null` while unread). `subject` is the
+record's id: a task, a stopped delivery, a brief, or, for a decisions bundle,
+its delivery id, or the project key when the decisions have no delivery.
+`title` is one line: the task's or delivery's title, a bundle's delivery title
+or its project's name, or a brief's project name. A decisions bundle adds
+`decisions`, its provisional decision ids. A `needs_answers` row adds
+`awaiting`. Timestamps are ISO strings.
+
+`-f json` prints `{ entries, total }`, `-f jsonl` one row per line, `-f ids` the
+entry ids, and the default `table` and `records` formats one line per entry,
+with a decisions bundle's decision ids on an indented line beneath it.
+The console's `/inbox` page does not read this: it still lists briefs only.

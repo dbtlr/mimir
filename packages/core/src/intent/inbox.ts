@@ -222,13 +222,14 @@ async function deliveryMember(
  * The inbox's current members: the needs-you set (the same `classifyWork` and
  * `recordNeedsYou` reads the review page uses) plus each active project's unread
  * brief, across every active project or narrowed to `project`. Derived on each
- * call; nothing is stored. Members come back in kind order, then by subject.
+ * call; nothing is stored. A caller that already derived the board passes its `set`.
+ * Members come back in kind order, then by subject.
  */
 export async function inboxMembersOf(
   store: Store,
-  opts: { project?: string; asOf?: string } = {},
+  opts: { project?: string; asOf?: string; set?: DerivationSet } = {},
 ): Promise<InboxMember[]> {
-  const set = deriveSet(await store.loadWorkingSet());
+  const set = opts.set ?? deriveSet(await store.loadWorkingSet());
   const inScope = (project: string) => opts.project === undefined || project === opts.project;
   const tasks = set.ws.projects
     .filter((p) => p.archived_at === null && inScope(p.key))

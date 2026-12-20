@@ -188,6 +188,10 @@ export class RemoteEngine extends UniformEngineBase implements Engine {
     return domainResult(this.client.getDelivery.query(input));
   }
 
+  inbox(input: EngineInput<'inbox'>) {
+    return domainResult(this.client.inbox.mutate(input));
+  }
+
   deliveries(input: EngineInput<'deliveries'>) {
     return domainResult(this.client.deliveries.query(input));
   }

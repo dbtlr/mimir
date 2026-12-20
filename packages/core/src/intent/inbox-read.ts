@@ -1,0 +1,107 @@
+import { INBOX_KINDS } from '@mimir/contract';
+import type { InboxRow } from '@mimir/contract';
+
+import { deriveSet } from '../derive';
+import type { DerivationSet } from '../derive';
+import type { InboxEntry } from '../inbox/store';
+import type { Store } from '../store';
+import { inboxMembersOf } from './inbox';
+import type { InboxMember } from './inbox';
+import { checkInbox } from './inbox-check';
+
+/** Whether an entry is in the inbox: not dismissed, and not a read entry of a read-clearing kind. */
+const isListed = (entry: InboxEntry): boolean =>
+  entry.dismissed_at === null &&
+  !(entry.read_at !== null && INBOX_KINDS[entry.kind].clearing === 'read');
+
+const compare = (a: string, b: string): number => {
+  if (a < b) {
+    return -1;
+  }
+  return a > b ? 1 : 0;
+};
+
+/** Kind order; within needs answers, tasks still awaiting last; newest first; then id. */
+const byInboxOrder = (a: InboxRow, b: InboxRow): number =>
+  INBOX_KINDS[a.kind].order - INBOX_KINDS[b.kind].order ||
+  Number(a.awaiting === true) - Number(b.awaiting === true) ||
+  compare(b.started_at, a.started_at) ||
+  a.id - b.id;
+
+/**
+ * The one title line for an entry's record: the task's or delivery's title; a
+ * decisions bundle's delivery title, or the project's name when it has no
+ * delivery; a brief's project name. Whitespace runs, line breaks included,
+ * collapse to one space, so a row is one line on every surface.
+ */
+function titleOf(set: DerivationSet, entry: InboxEntry): string {
+  return recordTitleOf(set, entry).replaceAll(/\s+/gu, ' ').trim();
+}
+
+/** The record's stored title or name, which may hold line breaks. */
+function recordTitleOf(set: DerivationSet, entry: InboxEntry): string {
+  const projectName = set.projectByKey.get(entry.project_key)?.name ?? entry.project_key;
+  switch (entry.kind) {
+    case 'blocked_holding':
+    case 'blocked':
+    case 'needs_answers': {
+      return set.nodeById.get(entry.subject)?.title ?? entry.subject;
+    }
+    case 'delivery_stopped': {
+      return set.ws.deliveries.get(entry.subject)?.title ?? entry.subject;
+    }
+    case 'decisions_milestone':
+    case 'decisions': {
+      return set.ws.deliveries.get(entry.subject)?.title ?? projectName;
+    }
+    case 'brief': {
+      return projectName;
+    }
+    default: {
+      const unexpected: never = entry.kind;
+      return unexpected;
+    }
+  }
+}
+
+function rowOf(set: DerivationSet, entry: InboxEntry, member: InboxMember | undefined): InboxRow {
+  const row: InboxRow = {
+    clearing: INBOX_KINDS[entry.kind].clearing,
+    id: entry.id,
+    kind: entry.kind,
+    project: entry.project_key,
+    read_at: entry.read_at,
+    started_at: entry.started_at,
+    subject: entry.subject,
+    title: titleOf(set, entry),
+  };
+  if (entry.kind === 'needs_answers') {
+    row.awaiting = member?.awaiting === true;
+  }
+  if (member?.decisions !== undefined) {
+    row.decisions = member.decisions.map((d) => d.id);
+  }
+  return row;
+}
+
+/**
+ * The inbox as the Engine serves it. Runs the check over every active project,
+ * then lists the open entries that are in the inbox, in kind order. With a
+ * `project`, only that project's rows come back; the check is not narrowed.
+ */
+export async function readInbox(
+  store: Store,
+  opts: { project?: string } = {},
+): Promise<InboxRow[]> {
+  await checkInbox(store);
+  const set = deriveSet(await store.loadWorkingSet());
+  const [open, members] = await Promise.all([
+    store.inbox.listOpen(),
+    inboxMembersOf(store, { set }),
+  ]);
+  const memberByKey = new Map(members.map((m) => [`${m.kind}\u0000${m.subject}`, m]));
+  return open
+    .filter((e) => isListed(e) && (opts.project === undefined || e.project_key === opts.project))
+    .map((e) => rowOf(set, e, memberByKey.get(`${e.kind}\u0000${e.subject}`)))
+    .toSorted(byInboxOrder);
+}
