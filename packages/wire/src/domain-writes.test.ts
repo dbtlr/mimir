@@ -185,3 +185,15 @@ test('seed and scratchpad writes cross the wire with Date instants and stale-gua
     ).code,
   ).toBe('validation');
 });
+
+test('inbox reads over the wire as one mutation: the check writes entries, rows match the local read', async () => {
+  await createProject(fixture.store, { key: 'INB', name: 'Inbox' });
+  const plan = await local.create({ parent: 'INB', title: 'Plan', type: 'initiative' });
+  const task = await local.create({ parent: plan.id, title: 'Needs a key', type: 'task' });
+  await local.block({ id: task.id, on: 'you', reason: 'need a key' });
+  const rows = await remote.inbox({ project: 'INB' });
+  expect(rows).toMatchObject([{ kind: 'blocked', project: 'INB', subject: task.id }]);
+  expect(await local.inbox({ project: 'INB' })).toEqual(rows);
+  expect(await fixture.store.inbox.listOpen()).toHaveLength(1);
+  expect((await errorOf(remote.inbox({ project: 'ZZZ' }))).code).toBe('not_found');
+});

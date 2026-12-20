@@ -1,0 +1,154 @@
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
+
+import { createInitiative, createPhase, createProject, createTask } from '../create';
+import { LocalEngine } from '../engine';
+import { blockTask, depend, groomTasks, updateNode } from '../mutations';
+import { errorOf, sqliteOnly } from '../testing/conformance';
+import type { Instance } from '../testing/conformance';
+import { nodeIdOf, projectIdOf } from '../testing/store';
+
+/**
+ * The Engine's `inbox` read: a first read runs the check and opens the entries,
+ * then lists them in kind order. One store per case, since every read writes.
+ */
+
+const BASE = Date.UTC(2026, 11, 20, 9, 0, 0);
+const clock = (minute: number): void => {
+  setSystemTime(new Date(BASE + minute * 60_000));
+};
+
+async function phaseOf(store: Instance['store'], key: string): Promise<string> {
+  await createProject(store, { key, name: `${key} project` });
+  const init = await createInitiative(store, {
+    projectId: await projectIdOf(store, key),
+    title: 'init',
+  });
+  const phase = await createPhase(store, {
+    parentId: await nodeIdOf(store, `${key}-${String(init.seq)}`),
+    title: 'phase',
+  });
+  return `${key}-${String(phase.seq)}`;
+}
+
+describe.each(sqliteOnly)('Engine inbox ($name)', (backend) => {
+  let instance: Instance;
+  let store: Instance['store'];
+  let engine: LocalEngine;
+  let aaa: string;
+  let bbb: string;
+
+  const task = async (phase: string, title: string): Promise<string> =>
+    (await createTask(store, { parentId: await nodeIdOf(store, phase), title })).id;
+
+  beforeEach(async () => {
+    clock(0);
+    instance = await backend.make();
+    store = instance.store;
+    engine = new LocalEngine(store);
+    aaa = await phaseOf(store, 'AAA');
+    bbb = await phaseOf(store, 'BBB');
+  });
+  afterEach(async () => {
+    setSystemTime();
+    await instance.close();
+  });
+
+  test('a first read opens the entries and lists them in kind order, awaiting needs-answers last, newest first', async () => {
+    const holding = await task(aaa, 'urgent');
+    await updateNode(store, holding, { priority: 'p0' });
+    await blockTask(store, holding, 'need a key', 'you');
+    const plain = await task(aaa, 'plain');
+    await blockTask(store, plain, 'need a key', 'you');
+    const stopped = await engine.deliveryCreate({ phase: aaa, tasks: [], title: 'stuck' });
+    await engine.deliveryBlock({ id: stopped.id, reason: 'CI down' });
+    const prereq = await task(bbb, 'prerequisite');
+    const waiting = await task(bbb, 'waiting on it');
+    await depend(store, waiting, [prereq]);
+    const first = await task(bbb, 'first question');
+    await groomTasks(store, [waiting, first], 'needs_answers', 'Which API?');
+    expect(await store.inbox.listOpen()).toEqual([]);
+
+    const rows = await engine.inbox({});
+
+    expect(rows.map((r) => [r.kind, r.subject])).toEqual([
+      ['blocked_holding', holding],
+      ['blocked', plain],
+      ['delivery_stopped', stopped.id],
+      // Not awaiting first, then the awaiting task, though both began in the same check.
+      ['needs_answers', first],
+      ['needs_answers', waiting],
+    ]);
+    expect(rows.map((r) => r.awaiting)).toEqual([undefined, undefined, undefined, false, true]);
+    expect(rows[0]).toMatchObject({
+      clearing: 'persistent',
+      project: 'AAA',
+      read_at: null,
+      title: 'urgent',
+    });
+    expect(rows[2]?.title).toBe('stuck');
+    expect(await store.inbox.listOpen()).toHaveLength(5);
+
+    // A later entry of the same kind sorts ahead of an older one.
+    clock(5);
+    const newer = await task(aaa, 'newer');
+    await blockTask(store, newer, 'need a key', 'you');
+    const again = await engine.inbox({});
+    expect(again.filter((r) => r.kind === 'blocked').map((r) => r.subject)).toEqual([newer, plain]);
+  });
+
+  test('a title that holds a line break lists as one line', async () => {
+    const id = await task(aaa, 'line one\nline two');
+    await blockTask(store, id, 'need a key', 'you');
+    const rows = await engine.inbox({});
+    expect(rows.map((row) => [row.subject, row.title])).toEqual([[id, 'line one line two']]);
+  });
+
+  test('a dismissed entry and a read entry of a read-clearing kind are absent; a read persistent entry stays', async () => {
+    const holding = await task(aaa, 'urgent');
+    await updateNode(store, holding, { priority: 'p0' });
+    await blockTask(store, holding, 'need a key', 'you');
+    const plain = await task(aaa, 'plain');
+    await blockTask(store, plain, 'need a key', 'you');
+    const dismissed = await task(aaa, 'dismissed');
+    await blockTask(store, dismissed, 'need a key', 'you');
+    await engine.inbox({});
+    clock(1);
+    const idOf = async (subject: string): Promise<number> => {
+      const entry = (await store.inbox.listOpen()).find((e) => e.subject === subject);
+      return entry?.id ?? 0;
+    };
+    await store.inbox.mark(await idOf(holding), 'read_at', new Date().toISOString());
+    await store.inbox.mark(await idOf(plain), 'read_at', new Date().toISOString());
+    await store.inbox.mark(await idOf(dismissed), 'dismissed_at', new Date().toISOString());
+
+    const rows = await engine.inbox({});
+
+    expect(rows.map((r) => r.subject)).toEqual([holding]);
+    expect(rows[0]?.read_at).toBe(new Date(BASE + 60_000).toISOString());
+  });
+
+  test('a project narrows the rows but the check reconciles every project; a bundle carries its decision ids', async () => {
+    const plain = await task(aaa, 'plain');
+    await blockTask(store, plain, 'need a key', 'you');
+    const other = await task(bbb, 'other');
+    await blockTask(store, other, 'need a key', 'you');
+    const decision = await engine.decide({
+      class: 'other',
+      options: ['Yes', 'No'],
+      project: 'BBB',
+      question: 'Proceed?',
+      recommended: 1,
+    });
+
+    const rows = await engine.inbox({ project: 'BBB' });
+
+    expect(rows.map((r) => [r.kind, r.project])).toEqual([
+      ['blocked', 'BBB'],
+      ['decisions', 'BBB'],
+    ]);
+    // A bundle with no delivery is titled by its project, and lists the ids to read.
+    expect(rows[1]).toMatchObject({ decisions: [decision.id], title: 'BBB project' });
+    expect(await store.inbox.listOpen()).toHaveLength(3);
+    expect((await errorOf(engine.inbox({ project: 'NOPE' }))).code).toBe('not_found');
+  });
+});

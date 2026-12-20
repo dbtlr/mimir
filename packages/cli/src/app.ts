@@ -97,6 +97,7 @@ import { dependCommand, undependCommand } from './commands/depend';
 import { doctorCommand } from './commands/doctor';
 import { getCommand } from './commands/get';
 import { groomCommand } from './commands/groom';
+import { inboxCommand } from './commands/inbox';
 import { installationInstallCommand, installationProtocolCommand } from './commands/installation';
 import { itemCommand } from './commands/item';
 import {
@@ -821,6 +822,7 @@ export function createApp(source: CliSource) {
       .command(searchCommand(ports))
       .command(seedsCommand(ports))
       .command(deliveriesCommand(ports))
+      .command(inboxCommand(ports))
       .command(decisionsCommand(ports))
       .command(decideCommand(ports))
       .command(decisionAnswerCommand(ports, 'confirm'))

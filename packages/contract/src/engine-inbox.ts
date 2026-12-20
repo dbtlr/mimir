@@ -1,0 +1,41 @@
+import { z } from 'zod';
+
+import { INBOX_KIND_VALUES } from './inbox';
+
+/**
+ * One row of the inbox the Engine serves: an open entry, with the title of its
+ * record and every full id a later `read`, `dismiss`, or `get` needs.
+ */
+export const inboxRowSchema = z.object({
+  /** `needs_answers` rows only: the task still awaits an unsettled prerequisite. */
+  awaiting: z.boolean().optional(),
+  clearing: z.enum(['persistent', 'read']),
+  /** A decisions bundle's provisional decision ids, for `get`. */
+  decisions: z.array(z.string()).optional(),
+  /** The entry's own id, for `read` and `dismiss`. */
+  id: z.number().int(),
+  kind: z.enum(INBOX_KIND_VALUES),
+  project: z.string(),
+  read_at: z.string().nullable(),
+  started_at: z.string(),
+  /** The record's id (a bundle's delivery id, or its project key when it has no delivery). */
+  subject: z.string(),
+  /** One line: the task's or delivery's title, or the project's name. */
+  title: z.string(),
+});
+export type InboxRow = z.output<typeof inboxRowSchema>;
+
+/**
+ * The Inbox method. A mutation: it reconciles the entries with the board, then
+ * reports them. Built over the caller's bare project-key schema so this file
+ * never imports `engine.ts` (which spreads it into the table).
+ */
+export function inboxSchemas<P extends z.ZodType<string>>(project: P) {
+  return {
+    inbox: {
+      input: z.strictObject({ project: project.optional() }),
+      kind: 'mutation',
+      output: z.array(inboxRowSchema),
+    },
+  } as const;
+}

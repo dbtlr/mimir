@@ -6,6 +6,7 @@ import { decisionSchemas } from './decision';
 import { deliverySchemas } from './delivery';
 import { FACET_NAMES, LIST_FACET_NAMES } from './dto';
 import type { ConsoleEngine } from './engine-console';
+import { inboxSchemas } from './engine-inbox';
 import { nodeWriteSchemas } from './engine-node-writes';
 import { seedScratchSchemas } from './engine-seed-scratch';
 import { engineViews } from './engine-views';
@@ -22,6 +23,7 @@ import {
 export { engineViews, intentEncoders, intentViews } from './engine-views';
 export type { UniformArgs } from './engine-node-writes';
 export * from './engine-console';
+export type { InboxRow } from './engine-inbox';
 
 export type EngineNode = z.output<typeof engineViews.node>;
 /** A node with its whole subtree nested under `children`, as `tree` returns it. */
@@ -173,6 +175,7 @@ export const engineSchemas = {
   },
   ...deliverySchemas(project),
   ...decisionSchemas(project),
+  ...inboxSchemas(project),
   ...briefSchemas(project),
   ...checklistSchemas(),
   ...nodeWriteSchemas(project),

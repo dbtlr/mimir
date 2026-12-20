@@ -1470,6 +1470,26 @@
             "required": ["kind", "schema"],
             "additionalProperties": false
           },
+          "inbox": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "mutation"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "$ref": "#/$defs/__schema4"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "schema"],
+            "additionalProperties": false
+          },
           "getBrief": {
             "type": "object",
             "properties": {
@@ -3199,6 +3219,7 @@
           "decisions",
           "getDecision",
           "overturn",
+          "inbox",
           "getBrief",
           "latestBrief",
           "markBriefRead",
@@ -5175,6 +5196,81 @@
             "required": ["kind", "schema"],
             "additionalProperties": false
           },
+          "inbox": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "mutation"
+              },
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "awaiting": {
+                      "type": "boolean"
+                    },
+                    "clearing": {
+                      "type": "string",
+                      "enum": ["persistent", "read"]
+                    },
+                    "decisions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "id": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "blocked_holding",
+                        "blocked",
+                        "delivery_stopped",
+                        "decisions_milestone",
+                        "decisions",
+                        "needs_answers",
+                        "brief"
+                      ]
+                    },
+                    "project": {
+                      "type": "string"
+                    },
+                    "read_at": {
+                      "type": ["string", "null"]
+                    },
+                    "started_at": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "clearing",
+                    "id",
+                    "kind",
+                    "project",
+                    "read_at",
+                    "started_at",
+                    "subject",
+                    "title"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["kind", "schema"],
+            "additionalProperties": false
+          },
           "getBrief": {
             "type": "object",
             "properties": {
@@ -6276,6 +6372,7 @@
           "decisions",
           "getDecision",
           "overturn",
+          "inbox",
           "getBrief",
           "latestBrief",
           "markBriefRead",

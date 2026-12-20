@@ -108,7 +108,9 @@ _Avoid_: answer dialog, grooming wizard
 **Needs-you set**: The records that wait on the operator: deliveries stopped on you,
 provisional decisions, tasks blocked on the operator, and tasks that need
 answers. The console lists it under "Needs you", narrowed to the page's scope
-on a work page. The notifier reads it across every active project.
+on a work page. The notifier reads it across every active project. The
+**Inbox** sits over it: its entries record when each member of the set began
+and what the operator marked, and never change the records the set derives from.
 
 **Notification event**: What the host emits when a record enters the needs-you
 set, unless the check that found the entry has causes and every one of them is
@@ -200,10 +202,14 @@ writes briefs for it. It starts off.
 between the previous brief's page time and this brief's, each count opening
 its list. A project's first brief has none.
 
-**Inbox**: A read the Engine serves and the console lists: for each active
-project, its latest brief that has pieces, while that brief is unread, newest
-first, so at most one per project. An unread brief is not part of the
-needs-you set and does not count toward the app badge.
+**Inbox**: The Engine's inbox of entries across kinds: the open entries that are
+not dismissed, and that are not read entries of a kind that clears on read, in
+kind order. The `inbox` read checks every active project first, so it writes
+entries (never a record), then lists them for all projects or one. The console's
+`/inbox` page does not read it: it still lists only briefs, for each active
+project its latest brief that has pieces while unread, newest first, through its
+own read. An unread brief is not part of the needs-you set and does not count
+toward the app badge.
 _Avoid_: brief feed, notifications
 
 **Inbox kind**: The class core derives for each thing the operator may need to
