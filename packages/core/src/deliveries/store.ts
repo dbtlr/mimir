@@ -1,4 +1,5 @@
 import type {
+  BlockOwner,
   DeliveryFindingRecord,
   DeliveryHistory,
   DeliveryHold,
@@ -50,6 +51,7 @@ export type StoredDelivery = {
   title: string;
   lifecycle: DeliveryLifecycle;
   hold: DeliveryHold;
+  block_owner: BlockOwner | null;
   hold_reason: string | null;
   agreement: string | null;
   external_ref: string | null;
@@ -92,7 +94,7 @@ export type NewDeliveryFinding = {
 };
 
 export type DeliveryStatePatch = Partial<
-  Pick<StoredDelivery, 'lifecycle' | 'hold' | 'hold_reason'>
+  Pick<StoredDelivery, 'lifecycle' | 'hold' | 'hold_reason' | 'block_owner'>
 >;
 export type DeliveryStore = {
   /**
@@ -150,7 +152,7 @@ export type DeliveryStore = {
   create: (input: DeliveryCreate) => Promise<StoredDelivery>;
   /** One delivery with its history, or `undefined` when absent. */
   load: (key: string, seq: number) => Promise<StoredDelivery | undefined>;
-  /** Stopped deliveries across active projects, as rows only: empty history and members. */
+  /** Deliveries stopped on the operator across active projects, as rows only: empty history and members. */
   listStopped: () => Promise<StoredDelivery[]>;
   /** A project's deliveries with their history, seq ascending. */
   listForProject: (key: string) => Promise<StoredDelivery[]>;

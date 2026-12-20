@@ -73,6 +73,7 @@ function page(list: Decision[] = decisions()): Page {
     decisions: list,
     delivery: {
       agreement: 'Ship it',
+      block_owner: null,
       branch: 'delivery/console',
       created_at: stamp,
       declined: [],

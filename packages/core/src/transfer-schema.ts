@@ -231,6 +231,7 @@ export const transferSchema = z.object({
       z.literal(14),
       z.literal(15),
       z.literal(16),
+      z.literal(17),
       z.literal(STORE_EXPORT_SCHEMA_VERSION),
     ])
     .transform((): typeof STORE_EXPORT_SCHEMA_VERSION => STORE_EXPORT_SCHEMA_VERSION),
@@ -284,4 +285,29 @@ export const transferSchema = z.object({
       to_value: nullableText,
     }),
   ),
+}) satisfies z.ZodType<StoreExport>;
+
+/** A hold history row carries the owner on both sides of a stop. */
+export function recordsStop(row: {
+  kind: string;
+  from_value: string | null;
+  to_value: string | null;
+}): boolean {
+  return row.kind === 'hold' && (row.from_value === 'stopped' || row.to_value === 'stopped');
+}
+
+// Keep the current format strict. Only older exports can omit these fields.
+const legacyHistory = deliveryHistorySchema.partial({ block_owner: true }).transform((row) => {
+  const { block_owner = recordsStop(row) ? 'you' : null } = row;
+  return { ...row, block_owner };
+});
+const legacyDelivery = deliveryRecordSchema
+  .partial({ block_owner: true })
+  .extend({ history: z.array(legacyHistory) })
+  .transform((row) => {
+    const { block_owner = row.hold === 'stopped' ? 'you' : null } = row;
+    return { ...row, block_owner };
+  });
+export const legacyTransferSchema = transferSchema.extend({
+  deliveries: z.array(legacyDelivery).default([]),
 }) satisfies z.ZodType<StoreExport>;

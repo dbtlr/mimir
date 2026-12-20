@@ -31,6 +31,7 @@ export function deliveryPageFixture(): ConsoleOutput<'deliveryPage'> {
     ],
     delivery: {
       agreement: 'Ship it',
+      block_owner: 'you',
       branch: 'delivery/console',
       created_at: DELIVERY_AT,
       declined: [

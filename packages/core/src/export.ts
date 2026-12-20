@@ -54,7 +54,7 @@ export type ExportedDecision = Omit<DecisionView, 'option_details'> & {
  * older binary refuses a document it would read lossily. Compatibility and
  * defaults are documented in docs/schema/transfer.md.
  */
-export const STORE_EXPORT_SCHEMA_VERSION = 17;
+export const STORE_EXPORT_SCHEMA_VERSION = 18;
 
 /**
  * Every version this binary imports. A version-1 document predates `grooming`
@@ -63,7 +63,8 @@ export const STORE_EXPORT_SCHEMA_VERSION = 17;
  * implies (`others` with one, else `you`); a document older than version 4
  * predates `pinned`, so each project imports unpinned; one older than version 5
  * predates `remote`, so each project imports without one; one older than
- * version 16 predates `briefed`, so each project imports with the brief off; one older than version 17 predates briefs, so it imports with none and a zero brief counter. At
+ * version 16 predates `briefed`, so each project imports with the brief off; one older than version 17 predates briefs, so it imports with none and a zero brief counter. Before
+ * version 18 a delivery stop and its history default to the operator. At
  * every version, a done or abandoned task imports unheld (MMR-616): a `blocked`
  * or `parked` hold an older binary's terminal verbs left is released, as is a
  * stray reason beside no hold.
@@ -85,6 +86,7 @@ export const READABLE_STORE_EXPORT_SCHEMA_VERSIONS: readonly number[] = [
   14,
   15,
   16,
+  17,
   STORE_EXPORT_SCHEMA_VERSION,
 ];
 

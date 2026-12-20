@@ -243,3 +243,21 @@ test('block refuses an --on value outside its choice as a usage error that opens
   expect(run.stderr).toContain('block on takes one of: you, others');
   expect(opened).toBe(false);
 });
+
+test('delivery block accepts an external owner and refuses unknown owners without stopping', async () => {
+  const { id } = await board.engine.deliveryCreate({ phase: 'MMR-2', tasks: [], title: 'Release' });
+  const invalid = await runArgv(board.app(), ['block', id, '--on', 'me', 'wait']);
+  expect(invalid.exitCode).toBe(2);
+  expect(invalid.stderr).toContain('invalid on: me');
+  const run = await runArgv(board.app(), [
+    'block',
+    id,
+    '--on',
+    'others',
+    'CI outage',
+    '-f',
+    'json',
+  ]);
+  expect(run.exitCode, run.stderr).toBe(0);
+  expect(JSON.parse(run.stdout)).toMatchObject({ block_owner: 'others', hold: 'stopped', id });
+});

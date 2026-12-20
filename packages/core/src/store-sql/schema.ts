@@ -332,6 +332,7 @@ export type DeliveryTable = {
   title: string;
   lifecycle: DeliveryLifecycle;
   hold: DeliveryHold;
+  block_owner: BlockOwner | null;
   hold_reason: string | null;
   agreement: string | null;
   external_ref: string | null;

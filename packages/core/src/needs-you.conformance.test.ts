@@ -24,6 +24,8 @@ describe.each(sqliteOnly)('needs-you reads ($name)', (backend) => {
         });
       }
       const phase = 'NEW-2';
+      const external = await e.deliveryCreate({ phase, tasks: [], title: 'External wait' });
+      await e.deliveryBlock({ id: external.id, on: 'others', reason: 'CI outage' });
       const paused = await e.deliveryCreate({ phase, tasks: [], title: 'Paused' });
       await e.deliveryPark({ id: paused.id, reason: 'Later' });
       const terminal = await e.deliveryCreate({ phase, tasks: [], title: 'Ended' });

@@ -15,8 +15,8 @@ for commands.
 ## Versions and defaults
 
 - `schema_version` identifies the [document format](../../packages/core/src/export.ts),
-  independently of the database schema. Export writes version 17. Import
-  accepts versions 1 through 17.
+  independently of the database schema. Export writes version 18. Import
+  accepts versions 1 through 18.
 - `exported_at` is the time of export. It changes on a new export.
 - Older versions can omit newer collections and counters. Import supplies
   empty collections, zero counters, and null worker and delivery references
@@ -52,6 +52,12 @@ For documents that predate these fields, projects default to unpinned,
 briefs off, and no remote. Tasks default to `not_groomed`. A blocked task’s
 default owner depends on its upstream Seed. An open task with a hold
 reason but no hold fails validation.
+
+Version 18 carries `block_owner` on each delivery and history row.
+A stopped delivery and a hold row entering or leaving a stop require
+`you` or `others`. Every other row requires null. Import refuses an owner
+that disagrees with the kind of row. In older documents a missing field
+defaults to `you` for stops and their history and to null elsewhere.
 
 A brief needs a unique ID matching its project and sequence, an existing
 project, and a nonblank model. The page read, save, and optional read mark

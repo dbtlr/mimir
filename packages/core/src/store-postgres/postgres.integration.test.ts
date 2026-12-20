@@ -92,6 +92,7 @@ lane('upgradeSchema builds the schema from empty, and the gate then passes', asy
           '0028_split_comma_tags',
           '0029_canonical_upstream',
           '0030_rankable_rank',
+          '0031_delivery_block_owner',
         ],
         from: 0,
         to: SCHEMA_VERSION,

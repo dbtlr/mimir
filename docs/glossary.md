@@ -67,7 +67,9 @@ it out and `queue` refuses it.
 merges, moving every staged member to `done` in one transaction.
 
 **Stopped**: A delivery's hold, set by `block`, that says the agent cannot
-continue without the operator. The operator clears it, with one exception:
+continue. The block owner identifies who can clear the obstacle. A stop on
+`others` waits on an external party. Only a stop on `you` enters Needs you.
+The operator clears a stop on `you` with one exception:
 when the agent stopped because its provisional decisions reached its
 agreement's cap, the agent may clear the stop once the operator's confirms
 bring the count under the cap.
@@ -85,7 +87,7 @@ answer taken, and a class, and it links the tasks built on that answer. It is
 `provisional` until the operator confirms or overturns it, and an overturn
 annotates every linked task. A question that stops the
 work stays `needs_answers` or `block --on you`. In the console, Home's Needs you deck and the Needs you page (`/needs-you`)
-group stopped deliveries, provisional decisions, and tasks waiting on the operator.
+group deliveries stopped on you, provisional decisions, and tasks waiting on the operator.
 
 **Option detail**: An optional sentence or two of context an agent gives one
 option of a decision, for an answer its short text cannot carry alone. Most
@@ -103,7 +105,7 @@ its latest note while it needs answers, one listed question per screen, then
 makes the grooming call and records both with one Send.
 _Avoid_: answer dialog, grooming wizard
 
-**Needs-you set**: The records that wait on the operator: stopped deliveries,
+**Needs-you set**: The records that wait on the operator: deliveries stopped on you,
 provisional decisions, tasks blocked on the operator, and tasks that need
 answers. The console lists it under "Needs you", narrowed to the page's scope
 on a work page. The notifier reads it across every active project.

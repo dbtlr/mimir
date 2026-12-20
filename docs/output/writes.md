@@ -35,7 +35,7 @@ accepted options.
 
 `block --on you` marks work waiting for the operator. `--on others` marks
 an external wait. With no owner specified, a task with an upstream Seed
-defaults to `others`. Other tasks default to `you`.
+defaults to `others`. Other tasks and deliveries default to `you`.
 
 ## Editing and grooming
 

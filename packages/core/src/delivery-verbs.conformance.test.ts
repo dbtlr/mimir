@@ -22,6 +22,36 @@ describe.each(sqliteOnly)('delivery verbs ($name)', (backend) => {
     });
     return { ...instance, engine, id: delivery.id, tasks };
   }
+  test('only a stop has an owner and history keeps it across release and abandonment', async () => {
+    const { engine, id, close } = await fixture();
+    try {
+      const stopped = await engine.deliveryBlock({ id, reason: 'Approval' });
+      expect(stopped.block_owner).toBe('you');
+      expect((await engine.deliveryUnblock({ id })).block_owner).toBeNull();
+      const invalid = { id, on: 'others', reason: 'Later' };
+      expect((await errorOf(engine.deliveryPark(invalid))).code).toBe('validation');
+      expect((await engine.deliveryPark({ id, reason: 'Later' })).block_owner).toBeNull();
+      await engine.deliveryUnpark({ id });
+      await engine.deliveryBlock({ id, on: 'others', reason: 'CI outage' });
+      expect((await engine.getDelivery({ id })).block_owner).toBe('others');
+      const ended = await engine.deliveryAbandon({ id, reason: 'Cancelled' });
+      expect(ended.block_owner).toBeNull();
+      expect(
+        ended.history.filter((r) => r.kind === 'hold').map((r) => [r.to_value, r.block_owner]),
+      ).toEqual([
+        ['stopped', 'you'],
+        ['none', 'you'],
+        ['paused', null],
+        ['none', null],
+        ['stopped', 'others'],
+        ['none', 'others'],
+      ]);
+      expect(ended.history.at(-1)?.block_owner).toBeNull();
+    } finally {
+      await close();
+    }
+  });
+
   test('start, holds, submit, return and elapsed time preserve delivery handles', async () => {
     const f = await fixture();
     try {

@@ -32,7 +32,7 @@ const PARAMETERS_PER_WINDOW = 4;
 async function historyOf(ex: Executor, delivery: string): Promise<DeliveryHistory[]> {
   return ex
     .selectFrom('delivery_history')
-    .select(['at', 'kind', 'from_value', 'to_value', 'reason', 'task'])
+    .select(['at', 'kind', 'from_value', 'to_value', 'reason', 'task', 'block_owner'])
     .where('delivery_id', '=', delivery)
     .orderBy('id')
     .execute();

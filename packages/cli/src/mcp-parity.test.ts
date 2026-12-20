@@ -181,3 +181,18 @@ test('get with col history gives each transition its time and reason', async () 
     /\d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+ hold none \S+ blocked \S+ waiting on the vendor$/m,
   );
 });
+
+test('MCP shows a delivery stop owner on the record and in history after release', async () => {
+  const { id } = await board.engine.deliveryCreate({
+    phase: 'MMR-2',
+    tasks: [],
+    title: 'External',
+  });
+  const stop = await session.call('block', { id, on: 'others', reason: 'CI outage' });
+  expect(stop.isError, stop.text).toBe(false);
+  expect(stop.text).toContain('block_owner: others');
+  await session.call('unblock', { id });
+  const read = await session.call('get', { id });
+  expect(read.text).toMatch(/hold: none .+ stopped \(on others\)/);
+  expect(read.text).toMatch(/hold: stopped .+ none \(on others\)/);
+});

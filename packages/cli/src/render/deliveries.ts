@@ -37,7 +37,8 @@ export function renderDelivery(delivery: DeliveryShown, p: Presentation): string
   const dash = p.plain ? '-' : '—';
   const line = (entry: DeliveryView['history'][number]): string => {
     const task = entry.task === null ? '' : ` ${entry.task}`;
-    const head = `${formatInstant(entry.at, p.zone)} ${entry.kind}: ${entry.from_value ?? dash} ${arrow(p.plain)} ${entry.to_value ?? dash}${task}`;
+    const owner = entry.block_owner == null ? '' : ` (on ${entry.block_owner})`;
+    const head = `${formatInstant(entry.at, p.zone)} ${entry.kind}: ${entry.from_value ?? dash} ${arrow(p.plain)} ${entry.to_value ?? dash}${task}${owner}`;
     return entry.reason === null ? head : hangingIndent(`${head} ${dash} `, entry.reason);
   };
   const entry = (number: number, at: string, text: string): string =>

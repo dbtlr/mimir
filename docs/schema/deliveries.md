@@ -15,6 +15,7 @@ One attempt to deliver a phase, or part of one, on one integration branch throug
 | `title`            | text    | required | display title, nonblank                                                           |
 | `lifecycle`        | text    | required | `agreed` \| `running` \| `milestone` \| `landed` \| `abandoned`; starts `agreed`  |
 | `hold`             | text    | required | `none` \| `stopped` \| `paused`; starts `none`, and `none` on a terminal delivery |
+| `block_owner`      | text    | optional | `you` or `others` exactly while stopped, otherwise null                             |
 | `hold_reason`      | text    | optional | set exactly while the hold is not `none`                                          |
 | `agreement`        | text    | optional | the agreed terms, replaced whole on each write; never blank                       |
 | `external_ref`     | text    | optional | the milestone pull request                                                        |
@@ -30,7 +31,12 @@ One attempt to deliver a phase, or part of one, on one integration branch throug
 
 ## `delivery_history`
 
-A delivery's append-only log, with its own closed kind set rather than the task log's: `id` (append order), `delivery_id` (foreign key), `kind` (`lifecycle` \| `hold` \| `member`), `from_value`, `to_value`, `reason`, `task`, and `at`. A `lifecycle` row moves between two lifecycle values and a `hold` row between two hold values; neither names a task. A `member` row is an event: its `from_value` is null, its `task` (foreign key to `node.id`) is set, and its `to_value` is `joined`, `left`, `released`, or `abandoned`. Creation writes no birth row, as for seeds. Delivery history is **not** in `transition_log`.
+A delivery's append-only log, with its own closed kind set rather than the task log's: `id` (append order), `block_owner`, `delivery_id` (foreign key), `kind` (`lifecycle` \| `hold` \| `member`), `from_value`, `to_value`, `reason`, `task`, and `at`. A `lifecycle` row moves between two lifecycle values and a `hold` row between two hold values; neither names a task. A `member` row is an event: its `from_value` is null, its `task` (foreign key to `node.id`) is set, and its `to_value` is `joined`, `left`, `released`, or `abandoned`. Creation writes no birth row, as for seeds. Delivery history is **not** in `transition_log`.
+
+A hold row entering or leaving `stopped` records that stop’s `block_owner`,
+including a release on abandonment. All other rows have a null owner. The
+history keeps the owner after the delivery clears it. A hold change and its
+history commit in the same transaction.
 
 `delivery_history` is indexed on `(delivery_id, id)`.
 

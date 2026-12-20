@@ -22,7 +22,7 @@ directly from the card when it offers an action.
 | A task with questions | Choose **Answer…**, work through the questions, then select **Send**. |
 | Provisional decisions | Choose **Review** with the decision count. Confirm or overturn each answer, then send them together. [Overturns update linked tasks](decisions.md). |
 | A task blocked on you | Resolve the problem, open the task, and unblock it. |
-| A stopped delivery | Read the reason. Choose **Clear stop** once work can continue. |
+| A delivery stopped on you | Read the reason. Choose **Clear stop** once work can continue. |
 
 ### The Needs you page
 
