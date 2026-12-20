@@ -205,3 +205,20 @@ project, its latest brief that has pieces, while that brief is unread, newest
 first, so at most one per project. An unread brief is not part of the
 needs-you set and does not count toward the app badge.
 _Avoid_: brief feed, notifications
+
+**Inbox kind**: The class core derives for each thing the operator may need to
+see: a needs-you task or delivery, a bundle of provisional decisions (one per
+delivery, or one per project for decisions with no delivery), or an unread
+brief. The kinds, heaviest first, are
+`blocked_holding`, `blocked`, `delivery_stopped`, `decisions_milestone`,
+`decisions`, `needs_answers`, and `brief`. A kind sets its sort order, whether
+an entry clears when read or stays until its state stops holding, and its
+default badge and push settings. The classifier derives a kind from board
+facts; it is never stored on a record and never declared by anyone.
+
+**Holding up other work**: A task blocked on the operator is holding up other
+work when any one of these holds: a dependent still waits on it (edges drawn on
+any of its ancestors count), it is a member of a delivery that has not landed or
+been abandoned, or its priority is p0 or p1. Such a task is the
+`blocked_holding` inbox kind; any other task blocked on the operator is
+`blocked`. Rank and age do not count.

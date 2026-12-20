@@ -5,6 +5,7 @@
 export * from './enums';
 export * from './dto';
 export * from './fields';
+export * from './inbox';
 export * from './ops';
 export * from './query';
 export * from './seed-lane';

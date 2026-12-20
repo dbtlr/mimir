@@ -25,6 +25,13 @@ export {
   reviewPageOf,
   upstreamTasksOf,
 } from './console';
+export {
+  type InboxDecisionStamp,
+  type InboxFacts,
+  type InboxMember,
+  inboxKindOf,
+  inboxMembersOf,
+} from './inbox';
 export { type ReviewOptions, reviewOf } from './review';
 export { type WorkOptions, workPageOf } from './work';
 export {
