@@ -74,6 +74,34 @@ unblocking without changing the task’s status. The marker
 `--dry-run` previews the report. JSONL emits a single report. `ids` prints
 the affected task IDs.
 
+## Inbox marks
+
+`mimir read ID` and `mimir dismiss ID` (MCP tools `read` and `dismiss`) mark the
+open inbox entry that a record's id names, and print what they marked. They take
+a task, a delivery, a decision, or a brief id; the ids that `mimir inbox -f ids`
+prints are exactly these. A project, seed, or artifact id is refused as the
+wrong kind, an id that names no record is `not_found`, and a word no argument
+takes exits 2 before anything is written.
+
+- A task names the open entry whose subject is that task. A delivery names its
+  `delivery_stopped` entry only. A decision names the open bundle entry that holds
+  it, which is its delivery's or, with no delivery, its project's. A brief names
+  its own `brief` entry.
+- Each verb first runs the inbox check, which writes entries and never a record,
+  then marks the entry in a second transaction. A record with no open entry
+  exits 0, says so, and sets no mark on any entry (`-f json` prints
+  `{ entry: null, id }`). The check before it may still open or end other
+  entries, and `read` on a brief still sets that brief's own read mark.
+- A mark keeps its first value: a second `read` or `dismiss` on an entry that
+  is still open returns it unchanged. A second `read` on a brief finds no
+  entry, because the first one ended it. `dismiss` is allowed on every kind. A mark never changes the
+  record: no history row, no `updated_at`, no status.
+- `read` on a brief also sets the brief's own read mark, in the same transaction
+  as its entry's. The daily brief's own read (`markBriefRead`) marks the entry
+  the same way and runs no check. On a brief that is not its project's latest,
+  `read` marks the brief and says there is no entry. `dismiss` on a brief leaves
+  it unread.
+
 ## Artifacts and tags
 
 `attach` infers the project from a node ID or takes `--project` without

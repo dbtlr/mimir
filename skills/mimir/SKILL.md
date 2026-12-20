@@ -72,11 +72,15 @@ The machine-local commands have no tool and always run through the CLI:
    tasks whose upstream seed went terminal (resolved or rejected). It changes
    no status and is safe to repeat; `dry-run` reports the same and writes
    nothing (`references/seeds.md`).
-5. `inbox` (`mimir inbox`, or `-s KEY` for another project) lists what waits on
-   the operator, heaviest kind first. It checks the board before it lists, so
-   it writes inbox entries, never a record. Each row carries the entry id, its
-   kind, the record's id as `subject`, one `title`, and, for a decisions bundle,
-   its decision ids (`references/querying.md`).
+
+## The operator's inbox
+
+`inbox` lists what asks for the operator's attention, heaviest kind first. It
+checks the board before it lists, so a call writes inbox entries, never a
+record. `read ID` and `dismiss ID` mark the entry a task, delivery, decision,
+or brief id names. The marks are the operator's: read means the operator
+opened the record, so run one when the operator asks for it.
+`references/querying.md` covers the rows and the ids the verbs take.
 
 ## Statuses and verbs
 
@@ -256,7 +260,7 @@ boundary that produced none skips it rather than inventing one.
 - Ids share one grammar: a project is `KEY` (`MMR`); a task, phase, or
   initiative is `KEY-seq` (`MMR-16`); an artifact is `KEY-a3`; a seed is
   `KEY-s3`; a delivery is `KEY-d1`; a decision is `KEY-q1`; a daily brief is
-  `KEY-b1`, read with `mimir get KEY-b1` and refused by every other verb. A Scratchpad is a UUID that only the
+  `KEY-b1`, read with `mimir get KEY-b1`, marked with `read` and `dismiss`, and refused by every other verb. A Scratchpad is a UUID that only the
   `scratch` subcommands take.
 - Work-state verbs are flat (`mimir done MMR-16`, `mimir resolve MMR-s3 <reason>`).
   Scratchpad operations group under `mimir scratch`, a task's checklist under

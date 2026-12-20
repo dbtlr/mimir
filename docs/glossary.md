@@ -109,8 +109,9 @@ _Avoid_: answer dialog, grooming wizard
 provisional decisions, tasks blocked on the operator, and tasks that need
 answers. The console lists it under "Needs you", narrowed to the page's scope
 on a work page. The notifier reads it across every active project. The
-**Inbox** sits over it: its entries record when each member of the set began
-and what the operator marked, and never change the records the set derives from.
+**Inbox** sits over it: its entries record when each task, stopped delivery, or
+decisions bundle in the set began, and what the operator marked, and never
+change the records the set derives from.
 
 **Notification event**: What the host emits when a record enters the needs-you
 set, unless the check that found the entry has causes and every one of them is
@@ -226,11 +227,15 @@ facts; it is never stored on a record and never declared by anyone.
 began, when the operator read or dismissed it, and when it ended. An entry ends
 when its record leaves the kind, and a record that returns or moves to another
 kind gets a new unread entry. A record that left and returned between two
-checks gets one too: a marked entry ends when its record entered its current
-state (was blocked, stopped, or groomed again, or gained a decision) at or after
-the entry's latest mark. Entries hold only these attention marks; the
+checks gets one too when its return is recorded: a marked entry ends when its
+record entered its current state at or after the entry's latest mark. That
+covers a block, a park or unpark, a delivery stop, a lifecycle change or a new
+note on a task that needs answers, a decision joining a bundle, and a project
+leaving the archive. A task that moves between `blocked` and `blocked_holding`
+and back between two checks keeps its mark. Entries hold only these attention marks; the
 record's own state is never changed by them, and membership is derived from the
-board on each check.
+board on each check. `read` and `dismiss` set the marks; a mark keeps its first
+value.
 
 **Holding up other work**: A task blocked on the operator is holding up other
 work when any one of these holds: a dependent still waits on it (edges drawn on

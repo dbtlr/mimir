@@ -11,6 +11,7 @@ import { insertBatched } from './batch';
 import { countBriefChanges } from './brief-changes';
 import { loadCitedRecords } from './brief-records';
 import type { StoreDialect } from './dialect';
+import { markBriefEntryRead } from './inbox';
 import { loadBriefDueProjects } from './project-activity';
 import type { BriefTable, DB, Executor } from './schema';
 
@@ -117,10 +118,14 @@ export function createSqlBriefStore(db: Kysely<DB>, dialect: StoreDialect): Brie
             .executeTakeFirst(),
           row.project_key,
         );
+        // The entry follows the brief in this transaction; a brief read before its entry
+        // opened (or by an earlier build) still has the entry marked.
         if (row.read_at !== null) {
+          await markBriefEntryRead(tx, id, row.read_at);
           return toView(row, dialect);
         }
         const readAt = at ?? now();
+        await markBriefEntryRead(tx, id, readAt);
         await tx
           .updateTable('brief')
           .set({ read_at: readAt })

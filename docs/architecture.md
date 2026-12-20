@@ -33,11 +33,17 @@ cover what counts as a new request.
 
 ## Attention marks never change work state
 
-Reading or dismissing an inbox entry never changes the record behind it. The
-inbox stores only an entry's episode, read, and dismissed facts, and derives
-its membership from the board on each check. The
+Reading or dismissing an inbox entry never changes the work behind it: no
+status, no history, no `updated_at`. The inbox stores only an entry's episode,
+read, and dismissed facts, and derives its membership from the board on each
+check. One read mark lives on a record: a brief keeps its own `read_at`, and
+reading a brief sets it together with its entry's. The
 [inbox check tests](../packages/core/src/intent/inbox-check.conformance.test.ts)
-show a mark leaving the record's stored row unchanged.
+show a mark leaving the record's stored row unchanged, and the
+[Engine mark tests](../packages/core/src/intent/inbox-mark.conformance.test.ts)
+show `inboxRead` and `inboxDismiss` leaving a task, a delivery, and a decision,
+with their history, unchanged, and a brief read setting the brief's mark and
+its entry's together.
 
 ## Authority stays with the owner
 

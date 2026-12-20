@@ -52,6 +52,7 @@ import {
   getNode,
   listArtifacts,
   listNodes,
+  markInbox,
   nextTasks,
   overviewOf,
   overviewScratchpadOf,
@@ -300,6 +301,22 @@ export class LocalEngine extends UniformEngineBase implements Engine {
       throw projectNotFound(project);
     }
     return readInbox(this.store, { project });
+  }
+
+  async inboxRead(input: EngineInput<'inboxRead'>) {
+    return markInbox(
+      this.store,
+      parseStoredInput(engineSchemas.inboxRead.input, input).id,
+      'read_at',
+    );
+  }
+
+  async inboxDismiss(input: EngineInput<'inboxDismiss'>) {
+    return markInbox(
+      this.store,
+      parseStoredInput(engineSchemas.inboxDismiss.input, input).id,
+      'dismissed_at',
+    );
   }
 
   async artifacts(input: EngineInput<'artifacts'>) {

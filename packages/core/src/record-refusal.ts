@@ -65,6 +65,24 @@ export function refuseWrongKind(id: string, expected: ExpectedKind, noun?: strin
   );
 }
 
+/** The hint a refused id carries when a verb takes only the records that have inbox entries. */
+const INBOX_RECORD_HINT = 'name a task, delivery, decision, or brief (see mimir inbox -f ids)';
+
+/**
+ * Refuse a well-formed id whose record has no inbox entry (a project, seed, or
+ * artifact) as a `validation` error that names the kinds `read` and `dismiss` take.
+ * Any other string passes through, so the caller's own lookup reports it `not_found`.
+ */
+export function refuseNonInboxRecord(id: string): void {
+  const kind = parseIdentity(id)?.kind;
+  if (kind === 'project' || kind === 'seed' || kind === 'artifact') {
+    throw validation(
+      `${id} is ${KIND_PHRASE[kind]}, not a record with an inbox entry`,
+      INBOX_RECORD_HINT,
+    );
+  }
+}
+
 /**
  * Refuse a decision or brief identity before another record's write checks its
  * fields: a behavioral refusal, not a parse error, for a verb that cannot act on it.

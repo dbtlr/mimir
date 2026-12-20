@@ -370,6 +370,14 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.inbox.input, value))
       .output(engineSchemas.inbox.output)
       .mutation(({ input }) => engine.inbox(input)),
+    inboxDismiss: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.inboxDismiss.input, value))
+      .output(engineSchemas.inboxDismiss.output)
+      .mutation(({ input }) => engine.inboxDismiss(input)),
+    inboxRead: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.inboxRead.input, value))
+      .output(engineSchemas.inboxRead.output)
+      .mutation(({ input }) => engine.inboxRead(input)),
     itemAdd: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.itemAdd.input, value))
       .output(engineSchemas.itemAdd.output)

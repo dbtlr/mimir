@@ -83,3 +83,18 @@ export function createSqlInboxStore(db: Kysely<DB>, dialect: StoreDialect): Inbo
     transact: (fn) => dialect.write(db, (tx) => fn(opsOn(tx))),
   };
 }
+
+/**
+ * Set `read_at` on a brief's open entry, if it has one and it is unread. Run in
+ * the brief's own transaction, so the brief's mark and its entry's land together.
+ */
+export async function markBriefEntryRead(ex: Executor, briefId: string, at: string): Promise<void> {
+  await ex
+    .updateTable('inbox_entry')
+    .set({ read_at: at })
+    .where('kind', '=', 'brief')
+    .where('subject', '=', briefId)
+    .where('ended_at', 'is', null)
+    .where('read_at', 'is', null)
+    .execute();
+}
