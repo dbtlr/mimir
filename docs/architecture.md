@@ -31,6 +31,14 @@ their own work. Use the [Engine views that identify each writer](../packages/hos
 for host mutations. The [notifier tests](../packages/host/src/server/notifier.test.ts)
 cover what counts as a new request.
 
+## Attention marks never change work state
+
+Reading or dismissing an inbox entry never changes the record behind it. The
+inbox stores only an entry's episode, read, and dismissed facts, and derives
+its membership from the board on each check. The
+[inbox check tests](../packages/core/src/intent/inbox-check.conformance.test.ts)
+show a mark leaving the record's stored row unchanged.
+
 ## Authority stays with the owner
 
 Keep development and test data separate from an installed board. Building

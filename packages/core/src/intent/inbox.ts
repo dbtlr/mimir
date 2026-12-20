@@ -51,8 +51,12 @@ export function inboxKindOf(facts: InboxFacts): InboxKind {
   }
 }
 
-/** A provisional decision a bundle member holds, kept so a later check can see the bundle grow. */
-export type InboxDecisionStamp = { id: string; created_at: string };
+/**
+ * A provisional decision a bundle member holds, kept so a later check can see
+ * the bundle grow. `joined_at` is when the decision joined its current bundle:
+ * its latest delivery change, or its creation when it has none.
+ */
+export type InboxDecisionStamp = { id: string; joined_at: string };
 
 /**
  * One record the inbox currently holds. `subject` is the task id, the stopped
@@ -67,7 +71,49 @@ export type InboxMember = {
   awaiting?: boolean;
   /** Bundles only: the bundle's provisional decisions, sorted by id. */
   decisions?: InboxDecisionStamp[];
+  /**
+   * When the record entered its current state: the moment a later mark on an
+   * open entry would no longer cover it, or when its project last left the
+   * archive, whichever is later. Absent on a brief in a project never archived:
+   * a brief's id is one episode.
+   */
+  since?: string;
 };
+
+const TASK_KINDS: ReadonlySet<InboxKind> = new Set(['blocked', 'blocked_holding', 'needs_answers']);
+
+/** The latest of the given times, ignoring absent ones; undefined when none is present. */
+const latestTime = (...times: (string | undefined)[]): string | undefined =>
+  times
+    .filter((t) => t !== undefined)
+    .reduce<string | undefined>((a, b) => (a === undefined || b > a ? b : a), undefined);
+
+/**
+ * Give each task member the time it entered its kind: a blocked task's latest
+ * hold; a needs_answers task's latest hold, lifecycle change, or note, else its
+ * creation. Reads only the members' own rows, outside any transaction.
+ */
+async function stampTasks(store: Store, set: DerivationSet, members: InboxMember[]): Promise<void> {
+  const tasks = members.filter((m) => TASK_KINDS.has(m.kind));
+  const answers = tasks.filter((m) => m.kind === 'needs_answers').map((m) => m.subject);
+  const [holds, lifecycles, notes] = await Promise.all([
+    store.transitions.latestHold(tasks.map((m) => m.subject)),
+    store.transitions.latestLifecycle(answers),
+    store.bodySections.readSectionsMany(answers, { annotations: true }),
+  ]);
+  for (const member of tasks) {
+    const hold = holds.get(member.subject)?.at;
+    member.since =
+      member.kind === 'needs_answers'
+        ? latestTime(
+            hold,
+            lifecycles.get(member.subject)?.at,
+            notes.get(member.subject)?.annotations?.at(-1)?.createdAt,
+            set.nodeById.get(member.subject)?.created_at,
+          )
+        : hold;
+  }
+}
 
 function compare(a: string, b: string): number {
   if (a < b) {
@@ -122,6 +168,7 @@ function taskMember(
 function decisionMembers(
   set: DerivationSet,
   rows: readonly Extract<WorkNeedsYouRow, { kind: 'decision' }>[],
+  joinedAt: ReadonlyMap<string, string>,
 ): InboxMember[] {
   const bundles = Map.groupBy(rows, ({ decision }) => decision.delivery ?? decision.project_key);
   return [...bundles].flatMap(([subject, group]) => {
@@ -129,11 +176,15 @@ function decisionMembers(
     if (lead === undefined) {
       return [];
     }
+    const decisions = group
+      .map(({ decision }) => ({
+        id: decision.id,
+        joined_at: joinedAt.get(decision.id) ?? decision.created_at,
+      }))
+      .toSorted((a, b) => compare(a.id, b.id));
     return [
       {
-        decisions: group
-          .map(({ decision }) => ({ created_at: decision.created_at, id: decision.id }))
-          .toSorted((a, b) => compare(a.id, b.id)),
+        decisions,
         kind: inboxKindOf({
           deliveryLifecycle:
             lead.delivery === null
@@ -142,17 +193,27 @@ function decisionMembers(
           source: 'decisions',
         }),
         project: lead.project_key,
+        since: latestTime(...decisions.map((d) => d.joined_at)),
         subject,
       },
     ];
   });
 }
 
-/** One member per non-task needs-you row: a stopped delivery. */
-function deliveryMember(row: Extract<WorkNeedsYouRow, { kind: 'delivery' }>): InboxMember {
+/**
+ * One member per non-task needs-you row: a stopped delivery, since its latest
+ * `hold` to `stopped`. The stopped list carries no history, so load the delivery.
+ */
+async function deliveryMember(
+  store: Store,
+  row: Extract<WorkNeedsYouRow, { kind: 'delivery' }>,
+): Promise<InboxMember> {
+  const { history = [] } =
+    (await store.deliveries.load(row.delivery.project, row.delivery.seq)) ?? {};
   return {
     kind: inboxKindOf({ source: 'delivery' }),
     project: row.delivery.project,
+    since: history.findLast((h) => h.kind === 'hold' && h.to_value === 'stopped')?.at,
     subject: row.delivery.id,
   };
 }
@@ -179,15 +240,34 @@ export async function inboxMembersOf(
   const [records, briefs] = await Promise.all([recordNeedsYou(store, set), store.briefs.inbox()]);
   const stopped = records.filter((row) => row.kind === 'delivery');
   const decisions = records.filter((row) => row.kind === 'decision');
-  const members = [
-    ...needsYou.map(({ node, reason }) => taskMember(set, node, reason)),
-    ...stopped.map((row) => deliveryMember(row)),
-    ...decisionMembers(set, decisions),
+  // The provisional list carries no history; provisional decisions are few, so load each.
+  const joinedAt = new Map(
+    await Promise.all(
+      decisions.map(async ({ decision }) => {
+        const loaded = await store.decisions.load(decision.id);
+        const moved = loaded?.history.findLast((h) => h.kind === 'delivery');
+        return [decision.id, moved?.at ?? decision.created_at] as const;
+      }),
+    ),
+  );
+  const taskMembers = needsYou.map(({ node, reason }) => taskMember(set, node, reason));
+  await stampTasks(store, set, taskMembers);
+  const members: InboxMember[] = [
+    ...taskMembers,
+    ...(await Promise.all(stopped.map((row) => deliveryMember(store, row)))),
+    ...decisionMembers(set, decisions, joinedAt),
     ...briefs.map((brief) => ({
       kind: inboxKindOf({ source: 'brief' }),
       project: brief.project_key,
       subject: brief.id,
     })),
   ];
+  // A project that left the archive brought every one of its records back into the inbox then.
+  const unarchived = await store.transitions.lastUnarchived([
+    ...new Set(members.map((m) => m.project)),
+  ]);
+  for (const member of members) {
+    member.since = latestTime(member.since, unarchived.get(member.project));
+  }
   return members.filter((m) => inScope(m.project)).toSorted(byInboxOrder);
 }

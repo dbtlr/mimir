@@ -503,6 +503,8 @@ describe.each(arms)('$name', (arm) => {
           // 0025 adds this constraint by name; SQLite's rebuild of `runs` can run again as is.
           await sql.raw('ALTER TABLE runs DROP CONSTRAINT runs_groom_task_check').execute(f.db);
         }
+        // 0032 adds the inbox entry table and its index; the step cannot add them twice.
+        await sql.raw('DROP TABLE inbox_entry').execute(f.db);
         // Rewind both columns added by 0031 before replaying the migration chain.
         await sql.raw('ALTER TABLE delivery_history DROP COLUMN block_owner').execute(f.db);
         await sql.raw('ALTER TABLE delivery DROP COLUMN block_owner').execute(f.db);
@@ -527,6 +529,7 @@ describe.each(arms)('$name', (arm) => {
             '0029_canonical_upstream',
             '0030_rankable_rank',
             '0031_delivery_block_owner',
+            '0032_inbox_entry',
           ],
           from: 21,
           to: SCHEMA_VERSION,
@@ -1098,6 +1101,34 @@ describe.each(arms)('$name', (arm) => {
           ['MMR-b1', 'MMR', 'brief · page_read_at'],
           ['MMR-b1', 'MMR', 'brief · saved_at'],
           ['MMR-b1', 'MMR', 'brief · read_at'],
+        ]);
+      } finally {
+        await f.close();
+      }
+    },
+  );
+
+  testOnSqlite(
+    `${arm.name}: a malformed inbox entry instant reports malformed-timestamp against its project`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedWorkingSet(f.store);
+        await f.store.inbox.open({
+          at: '2026-09-03T08:05:00.000Z',
+          kind: 'blocked',
+          project: 'MMR',
+          subject: 'MMR-1',
+        });
+        await sql.raw("UPDATE inbox_entry SET started_at = 'x', read_at = ''").execute(f.db);
+
+        const findings = byCode(
+          (await f.doctor.diagnose(undefined)).findings,
+          'malformed-timestamp',
+        );
+        expect(findings.map((item) => [item.scopeKey, item.where])).toEqual([
+          ['MMR', 'inbox_entry · started_at'],
+          ['MMR', 'inbox_entry · read_at'],
         ]);
       } finally {
         await f.close();

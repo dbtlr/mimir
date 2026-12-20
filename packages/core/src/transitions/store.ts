@@ -27,6 +27,14 @@ export type TransitionsFeed = {
    * node's earlier history never enters the process.
    */
   latestLifecycle: (nodeIds: readonly string[]) => Promise<ReadonlyMap<string, LatestLifecycle>>;
+  /**
+   * When each named project last left the archive: the `at` of its latest
+   * `archive` transition, for a project whose latest one is an unarchive. A
+   * project never archived, or archived now, is absent.
+   */
+  lastUnarchived: (projectKeys: readonly string[]) => Promise<ReadonlyMap<string, string>>;
+  /** Each named node's latest `hold` transition, read the same way as `latestLifecycle`. */
+  latestHold: (nodeIds: readonly string[]) => Promise<ReadonlyMap<string, LatestLifecycle>>;
 };
 
 /** A node's latest lifecycle transition, as {@link TransitionsFeed.latestLifecycle} reads it. */

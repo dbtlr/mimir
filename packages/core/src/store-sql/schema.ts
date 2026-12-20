@@ -11,6 +11,7 @@ import type {
   ExecutionHandles,
   Grooming,
   Hold,
+  InboxKind,
   Lifecycle,
   NodeType,
   Priority,
@@ -379,6 +380,18 @@ export type ChecklistItemTable = {
   settled_at: string | null;
 };
 
+/** One episode of a record in an inbox kind, with the operator's marks. */
+export type InboxEntryTable = {
+  id: RowId;
+  project_key: string;
+  subject: string;
+  kind: InboxKind;
+  started_at: string;
+  read_at: string | null;
+  dismissed_at: string | null;
+  ended_at: string | null;
+};
+
 export type DB = {
   brief: BriefTable;
   brief_schedule_pass: BriefSchedulePassTable;
@@ -397,6 +410,7 @@ export type DB = {
     unlinked_at: string | null;
   };
   delivery_history: DeliveryHistoryTable;
+  inbox_entry: InboxEntryTable;
   runs: RunTable;
   pairing_requests: PairingRequestTable;
   device_tokens: DeviceTokenTable;

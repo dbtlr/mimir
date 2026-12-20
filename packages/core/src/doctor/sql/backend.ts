@@ -371,6 +371,12 @@ const TIMESTAMP_COLUMNS = [
   { columns: ['at'], key: 'id', stem: 'delivery_id', table: 'delivery_history' },
   { columns: ['page_read_at', 'saved_at', 'read_at'], key: 'id', stem: 'id', table: 'brief' },
   {
+    columns: ['started_at', 'read_at', 'dismissed_at', 'ended_at'],
+    key: 'id',
+    stem: 'project_key',
+    table: 'inbox_entry',
+  },
+  {
     columns: ['created_at', 'updated_at', 'freezing_at'],
     key: 'id',
     scope: 'project_key',

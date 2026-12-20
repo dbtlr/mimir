@@ -95,3 +95,9 @@ every real instant.
   `delivery_history` on both backends. It assigns `you` to existing stopped
   deliveries and hold rows entering or leaving a stop. Every other owner is
   null. This preserves Needs you membership, history order and timestamps.
+
+- `0032_inbox_entry` adds the `inbox_entry` table on both backends: one row per
+  episode of a record in an inbox kind, with its start, the operator's read and
+  dismissed marks, and its end. It backfills nothing; the first inbox check opens
+  an entry for each current member. A partial unique index allows one open entry
+  for each subject and kind. The table never enters the transfer document.

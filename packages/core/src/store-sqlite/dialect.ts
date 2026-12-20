@@ -44,6 +44,7 @@ import { statements as splitCommaTags } from './migrations/0028-split-comma-tags
 import { statements as canonicalUpstream } from './migrations/0029-canonical-upstream';
 import { statements as rankableRank } from './migrations/0030-rankable-rank';
 import { statements as deliveryBlockOwner } from './migrations/0031-delivery-block-owner';
+import { statements as inboxEntry } from './migrations/0032-inbox-entry';
 
 /**
  * The SQLite dialect of the shared SQL store — the local tier's
@@ -184,6 +185,7 @@ export const sqliteDialect: StoreDialect = {
     '0029_canonical_upstream': canonicalUpstream,
     '0030_rankable_rank': rankableRank,
     '0031_delivery_block_owner': deliveryBlockOwner,
+    '0032_inbox_entry': inboxEntry,
   },
   // A local store migrates forward whenever it is opened, so a gap only shows to a reader
   // that skipped the opener.

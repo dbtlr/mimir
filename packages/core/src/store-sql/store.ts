@@ -9,6 +9,7 @@ import { createSqlChecklistStore } from './checklist';
 import { createSqlDecisionStore } from './decisions';
 import { createSqlDeliveryStore } from './deliveries';
 import type { StoreDialect } from './dialect';
+import { createSqlInboxStore } from './inbox';
 import { createSqlPackedPageStore } from './packed-page';
 import { loadProjectActivity } from './project-activity';
 import type { DB } from './schema';
@@ -55,6 +56,7 @@ export function createSqlStore(db: Kysely<DB>, dialect: StoreDialect): Store {
     deliveries: createSqlDeliveryStore(db, dialect),
     export: () => readSqlExport(db, dialect, collectStoreExport),
     import: (document, opts) => importSqlStore(db, dialect, document, opts),
+    inbox: createSqlInboxStore(db, dialect),
     loadNodesForProjects: (keys, valid) => loadNodesForProjects(db, dialect, keys, valid),
     loadProjectActivity: (keys) => loadProjectActivity(db, keys),
     loadProjects: () => loadProjects(db, dialect),
