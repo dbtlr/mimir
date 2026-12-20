@@ -1,5 +1,6 @@
 import { DELIVERY_OP_FACTS } from '@mimir/contract';
 import type {
+  BlockOwner,
   DeliveryHistory,
   DeliveryDetailView,
   DeliverySinceView,
@@ -420,7 +421,7 @@ function reasonOf(verb: DeliveryVerb, id: string, given: string | undefined): st
 export async function transitionDelivery(
   store: Store,
   verb: DeliveryVerb,
-  input: { id: string; reason?: string },
+  input: { id: string; reason?: string; on?: BlockOwner },
 ): Promise<DeliveryView> {
   const { key, seq } = requireDeliveryRef(input.id);
   return viewOf(
@@ -429,9 +430,15 @@ export async function transitionDelivery(
       const reason = reasonOf(verb, id, input.reason);
       const patch: DeliveryStatePatch = {};
       const history: DeliveryHistory[] = [];
-      const log = (kind: 'hold' | 'lifecycle', from: string, to: string) => {
+      const log = (
+        kind: 'hold' | 'lifecycle',
+        from: string,
+        to: string,
+        owner: BlockOwner | null = null,
+      ) => {
         history.push({
           at: now(),
+          block_owner: owner,
           from_value: from,
           kind,
           reason,
@@ -442,7 +449,8 @@ export async function transitionDelivery(
       const clearHold = () => {
         patch.hold = 'none';
         patch.hold_reason = null;
-        log('hold', delivery.hold, 'none');
+        patch.block_owner = null;
+        log('hold', delivery.hold, 'none', delivery.block_owner);
       };
       const held = () => {
         if (delivery.hold !== 'none') {
@@ -456,7 +464,8 @@ export async function transitionDelivery(
         held();
         patch.hold = verb === 'block' ? 'stopped' : 'paused';
         patch.hold_reason = reason;
-        log('hold', 'none', patch.hold);
+        patch.block_owner = verb === 'block' ? (input.on ?? 'you') : null;
+        log('hold', 'none', patch.hold, patch.block_owner);
         return { history, patch };
       }
       if (verb === 'unblock' || verb === 'unpark') {

@@ -1,17 +1,21 @@
+import { Database } from 'bun:sqlite';
 import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
 
-import { sql } from 'kysely';
-import type { Kysely } from 'kysely';
+import { Kysely, sql } from 'kysely';
 
 import { createInitiative, createPhase, createProject, createTask } from '../create';
 import { LocalEngine } from '../engine';
 import type { Store } from '../store';
 import { postgresDialect } from '../store-postgres/dialect';
-import { bootPglite, createPgliteTestStore } from '../store-postgres/testing';
+import { createPgliteDialect } from '../store-postgres/pglite';
+import { bootPglite, createEmptyPglite, createPgliteTestStore } from '../store-postgres/testing';
 import { sqliteDialect } from '../store-sqlite/dialect';
+import { createBunSqliteDialect } from '../store-sqlite/driver';
 import { createSqliteTestStore } from '../store-sqlite/testing';
 import { readMemberTransitions } from './delivery-member-transitions';
 import type { StoreDialect } from './dialect';
+import { MIGRATIONS } from './migrations';
+import { upgradeSchema } from './migrator';
 import type { DB } from './schema';
 import { createSqlStore } from './store';
 
@@ -19,6 +23,7 @@ beforeAll(bootPglite);
 
 /**
  * Dual-dialect SQL conformance for deliveries:
+ * - backfill of owners for existing stops and their history,
  * - `dialect.instant()` SQL projection boundaries (offsets, invalid days/years, sub-ms precision),
  * - out-of-order imported abandon windows (MMR-1056),
  * - multi-statement member status-change counts (MMR-1057), and
@@ -313,3 +318,65 @@ describe.each(backends)('delivery console page snapshot ($name)', (backend) => {
     }
   });
 });
+
+test.each(backends)(
+  '0031 assigns existing stops and their history to you ($name)',
+  async ({ dialect }) => {
+    const db = new Kysely<DB>({
+      dialect:
+        dialect === sqliteDialect
+          ? createBunSqliteDialect(new Database(':memory:'))
+          : createPgliteDialect(await createEmptyPglite()),
+    });
+    try {
+      for (const migration of MIGRATIONS.filter((m) => m.version <= 30)) {
+        for (const statement of dialect.migrations[migration.name]) {
+          await sql.raw(statement).execute(db);
+        }
+        await db
+          .insertInto('schema_version')
+          .values({ applied_at: at(0), version: migration.version })
+          .execute();
+      }
+      await sql`INSERT INTO project (key, name, created_at, updated_at) VALUES ('MMR','Mimir','t','t')`.execute(
+        db,
+      );
+      await sql`INSERT INTO node (id,project_key,type,seq,title,created_at,updated_at)
+      VALUES ('MMR-1','MMR','phase',1,'Phase','t','t')`.execute(db);
+      await sql`INSERT INTO delivery (id,project_key,seq,phase,title,hold,hold_reason,created_at,updated_at)
+      VALUES ('MMR-d1','MMR',1,'MMR-1','First','stopped','Approval','t','u'),
+             ('MMR-d2','MMR',2,'MMR-1','Second','paused','Later','t','u')`.execute(db);
+      await sql`INSERT INTO delivery_history (delivery_id,kind,from_value,to_value,at)
+      VALUES ('MMR-d1','hold','none','stopped','a'), ('MMR-d1','hold','stopped','none','b'),
+             ('MMR-d1','hold','none','stopped','c'), ('MMR-d2','hold','none','paused','d')`.execute(
+        db,
+      );
+      await upgradeSchema(db, dialect);
+      const rows = await db
+        .selectFrom('delivery')
+        .select(['block_owner', 'updated_at'])
+        .orderBy('seq')
+        .execute();
+      expect(rows).toEqual([
+        { block_owner: 'you', updated_at: 'u' },
+        { block_owner: null, updated_at: 'u' },
+      ]);
+      const history = await db
+        .selectFrom('delivery_history')
+        .select(['at', 'block_owner'])
+        .orderBy('id')
+        .execute();
+      expect(history.map((r) => [r.at, r.block_owner])).toEqual([
+        ['a', 'you'],
+        ['b', 'you'],
+        ['c', 'you'],
+        ['d', null],
+      ]);
+      expect(
+        await sql`UPDATE delivery SET block_owner='invalid'`.execute(db).catch(() => 'refused'),
+      ).toBe('refused');
+    } finally {
+      await db.destroy();
+    }
+  },
+);

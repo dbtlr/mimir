@@ -39,7 +39,7 @@ import {
   encodeScratchpadBody,
 } from './scratchpads/codec';
 import { isCanonicalInstant } from './time';
-import { transferSchema } from './transfer-schema';
+import { legacyTransferSchema, recordsStop, transferSchema } from './transfer-schema';
 
 /**
  * Transfer-document validation shared by every backend's import. The document is
@@ -76,7 +76,13 @@ function deliveryFaults(delivery: StoreExport['deliveries'][number]): string[] {
   if ((delivery.hold === 'none') !== (delivery.hold_reason === null)) {
     problems.push('hold reason disagrees with hold');
   }
+  if ((delivery.hold === 'stopped') !== (delivery.block_owner !== null)) {
+    problems.push('block_owner must be set exactly while stopped');
+  }
   for (const entry of delivery.history) {
+    if (recordsStop(entry) !== (entry.block_owner !== null)) {
+      problems.push('history block_owner must be set exactly when entering or leaving a stop');
+    }
     if (!isCanonicalInstant(entry.at)) {
       problems.push('history at must be a canonical instant');
     }
@@ -164,18 +170,18 @@ export function assertSingleValuedIdentities(document: StoreExport): void {
 
 /** Parse once at each Store import boundary, before target access or writes. */
 export function parseTransferDocument(input: unknown): StoreExport {
-  if (
-    typeof input === 'object' &&
-    input !== null &&
-    'schema_version' in input &&
-    !READABLE_STORE_EXPORT_SCHEMA_VERSIONS.some((version) => version === input.schema_version)
-  ) {
-    throw validation(
-      `unsupported transfer document schema version ${String(input.schema_version)}`,
-      `this binary reads schema versions ${READABLE_STORE_EXPORT_SCHEMA_VERSIONS.join(', ')}`,
-    );
+  let legacy = false;
+  if (typeof input === 'object' && input !== null && 'schema_version' in input) {
+    const version = input.schema_version;
+    if (!READABLE_STORE_EXPORT_SCHEMA_VERSIONS.some((v) => v === version)) {
+      throw validation(
+        `unsupported transfer document schema version ${String(version)}`,
+        `this binary reads schema versions ${READABLE_STORE_EXPORT_SCHEMA_VERSIONS.join(', ')}`,
+      );
+    }
+    legacy = typeof version === 'number' && version < 18;
   }
-  const parsed = transferSchema.safeParse(input);
+  const parsed = (legacy ? legacyTransferSchema : transferSchema).safeParse(input);
   if (!parsed.success) {
     throw validation(
       `invalid transfer document: ${namedSample(parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`))}`,

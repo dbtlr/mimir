@@ -219,7 +219,7 @@ function submittedAtOf(task: Node, history: readonly ShownHistoryEntry[]): strin
  *   reserved or started, the latest note, and any linked Scratchpads
  *   (harness/branch/host/session/externalRef ride the task).
  * - `needsYou`: the shared needs-you set, in its one order (`byNeedsYouRowOrder`):
- *   stopped deliveries, decisions with work built on them, tasks blocked on
+ *   deliveries stopped on you, decisions with work built on them, tasks blocked on
  *   `you`, needs-answers todos (the latest note is the question), then the
  *   remaining provisional decisions; newest first within each kind.
  * - `frontier`: what to start, groom, or wait on. Groomed todo tasks at most

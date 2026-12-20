@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { BLOCK_OWNER_VALUES } from './enums';
+
 export const DELIVERY_LIFECYCLE_VALUES = [
   'agreed',
   'running',
@@ -28,6 +30,7 @@ export const deliveryFields = {
 };
 export const deliveryHistorySchema = z.strictObject({
   at: z.string(),
+  block_owner: z.enum(BLOCK_OWNER_VALUES).nullable(),
   from_value: z.string().nullable(),
   kind: z.enum(DELIVERY_HISTORY_KIND_VALUES),
   reason: z.string().nullable(),
@@ -36,6 +39,7 @@ export const deliveryHistorySchema = z.strictObject({
 });
 export const deliveryRecordSchema = z.strictObject({
   agreement: z.string().nullable(),
+  block_owner: z.enum(BLOCK_OWNER_VALUES).nullable(),
   branch: z.string().nullable(),
   created_at: z.string(),
   external_ref: z.string().nullable(),
@@ -317,7 +321,11 @@ export function deliverySchemas<P extends z.ZodType<string>>(project: P) {
       output: deliveryEngineSchema,
     },
     deliveryBlock: {
-      input: z.strictObject({ id: z.string(), reason: z.string() }),
+      input: z.strictObject({
+        id: z.string(),
+        on: z.enum(BLOCK_OWNER_VALUES).optional(),
+        reason: z.string(),
+      }),
       kind: 'mutation',
       output: deliveryEngineSchema,
     },

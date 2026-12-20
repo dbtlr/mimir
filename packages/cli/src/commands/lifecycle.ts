@@ -30,7 +30,7 @@ import type {
   UniformArgs,
   UniformVerb,
 } from '@mimir/contract';
-import { fillFromShell, t3HostFromShell } from '@mimir/helpers';
+import { fillFromShell, isMember, t3HostFromShell } from '@mimir/helpers';
 
 import { MimirUsageError } from '../failures';
 import { nodeToken, withListHint, withProjectHint } from '../node-input';
@@ -63,9 +63,12 @@ function deliveryMove(verb: DeliveryVerb): string {
   return `${op.axis === 'hold' ? 'hold ' : ''}${op.from.join('/')} → ${op.to}`;
 }
 
-/** The task inputs a delivery verb refuses, in the CLI's words and the agent's. */
-const DELIVERY_REFUSALS: Partial<Record<DeliveryVerb, { cli: string; agent: string }>> = {
-  block: { agent: ' It refuses on.', cli: '; --on is refused' },
+/** Delivery-specific inputs, in the CLI's words and the agent's. */
+const DELIVERY_NOTES: Partial<Record<DeliveryVerb, { cli: string; agent: string }>> = {
+  block: {
+    agent: ' For deliveries, on defaults to you. Use others for external waits.',
+    cli: ', defaulting to --on you',
+  },
   start: {
     agent: ' It refuses every handle field and never fills identity from the shell.',
     cli: '; task handle flags are refused',
@@ -83,8 +86,8 @@ export function describeVerb(verb: UniformVerb): string {
       optional: ', with an optional reason',
       required: ', with a required reason',
     }[DELIVERY_OP_FACTS[verb].reason];
-    const refused = DELIVERY_REFUSALS[verb]?.cli ?? '';
-    delivery = ` Also takes a delivery (KEY-dN): ${deliveryMove(verb)}${reason}${refused}.`;
+    const note = DELIVERY_NOTES[verb]?.cli ?? '';
+    delivery = ` Also takes a delivery (KEY-dN): ${deliveryMove(verb)}${reason}${note}.`;
   }
   return `${capitalized(op.summary)}${arrowOf(op)}.${seeds}${delivery}`;
 }
@@ -96,7 +99,7 @@ function deliveryClauseForAgent(verb: DeliveryVerb): string {
     optional: ', optionally recording a reason in the delivery history',
     required: ', requiring a reason recorded in the delivery history',
   }[DELIVERY_OP_FACTS[verb].reason];
-  return ` A delivery id (KEY-dN) is accepted too: it moves the delivery ${deliveryMove(verb)}${reason}, keeps the delivery's handles, and echoes the whole delivery.${DELIVERY_REFUSALS[verb]?.agent ?? ''}`;
+  return ` A delivery id (KEY-dN) is accepted too: it moves the delivery ${deliveryMove(verb)}${reason}, keeps the delivery's handles, and echoes the whole delivery.${DELIVERY_NOTES[verb]?.agent ?? ''}`;
 }
 
 /** The description an agent reads: the summary with its reason, choice, echo, and seed clauses. */
@@ -246,14 +249,14 @@ function engineArgs(call: Invocation): UniformArgs {
  * before the store opens, as every other enum flag is. The words match the
  * Engine's own refusal (`parseOpChoice`), which still guards the other transports.
  */
-function refuseUnknownChoice(verb: UniformVerb, op: OpFact, value: string | undefined): void {
-  const { choice } = op;
-  if (choice === undefined || value === undefined || choice.values.includes(value)) {
-    return;
+function blockOwner(value: string | undefined) {
+  const { choice } = OP_FACTS.block;
+  if (value === undefined || isMember(value, choice.values)) {
+    return value;
   }
   throw new MimirUsageError(
     `invalid ${choice.name}: ${value}`,
-    `${verb} ${choice.name} takes one of: ${choice.values.join(', ')}`,
+    `block ${choice.name} takes one of: ${choice.values.join(', ')}`,
   );
 }
 
@@ -346,20 +349,20 @@ function callUniform(engine: Engine, verb: UniformVerb, args: UniformArgs): Prom
 async function runVerb(ports: Ports, call: Invocation): Promise<LifecycleEcho> {
   const op = fact(call.verb);
   if (ports.grammar.idKind(call.id) === 'delivery' && isDeliveryVerb(call.verb)) {
-    if (
-      call.on !== undefined ||
-      Object.values(call.handles ?? {}).some((value) => value !== undefined)
-    ) {
+    if (Object.values(call.handles ?? {}).some((value) => value !== undefined)) {
       throw new MimirError(
         'validation',
-        `delivery ${call.verb} refuses task handle flags and --on`,
-        'use update to set delivery handles; omit --on',
+        `delivery ${call.verb} refuses task handle flags`,
+        'use update to set delivery handles',
       );
     }
+    const on = blockOwner(call.on);
     const engine = await ports.engine();
     const opDelivery = DELIVERY_OP_FACTS[call.verb];
     let result;
-    if (opDelivery.reason === 'required') {
+    if (opDelivery.method === 'deliveryBlock') {
+      result = await engine.deliveryBlock({ id: call.id, on, reason: call.reason });
+    } else if (opDelivery.reason === 'required') {
       result = await engine[opDelivery.method]({ id: call.id, reason: call.reason });
     } else if (opDelivery.reason === 'optional') {
       result = await engine[opDelivery.method]({ id: call.id, reason: call.reason || undefined });
@@ -397,7 +400,9 @@ async function runVerb(ports: Ports, call: Invocation): Promise<LifecycleEcho> {
       throw new MimirError('validation', `${call.verb} requires a nonblank ${key}`);
     }
   }
-  refuseUnknownChoice(call.verb, op, call.on);
+  if (call.verb === 'block') {
+    blockOwner(call.on);
+  }
   refuseWrongSubject(ports, op, call.id);
   const engine = await ports.engine();
   const forSeed = op.seeds === true && ports.grammar.idKind(call.id) === 'seed';

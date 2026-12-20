@@ -133,7 +133,11 @@ async function openWith(
   vi.mocked(deliveryPage).mockResolvedValue({
     ...base,
     ...page,
-    delivery: { ...base.delivery, ...delivery },
+    delivery: {
+      ...base.delivery,
+      block_owner: (delivery.hold ?? base.delivery.hold) === 'stopped' ? 'you' : null,
+      ...delivery,
+    },
   });
   const opened = await open();
   const title = await screen.findByRole('heading', { level: 1, name: 'Deliver the console' });
@@ -156,6 +160,7 @@ async function moreRows() {
 const landedHistory = (to: 'landed' | 'abandoned') => [
   {
     at: new Date('2026-11-16T10:00:00Z'),
+    block_owner: null,
     from_value: 'agreed',
     kind: 'lifecycle' as const,
     reason: null,
@@ -164,6 +169,7 @@ const landedHistory = (to: 'landed' | 'abandoned') => [
   },
   {
     at: new Date('2026-11-16T11:30:00Z'),
+    block_owner: null,
     from_value: 'milestone',
     kind: 'lifecycle' as const,
     reason: null,

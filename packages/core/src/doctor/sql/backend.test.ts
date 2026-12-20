@@ -503,6 +503,9 @@ describe.each(arms)('$name', (arm) => {
           // 0025 adds this constraint by name; SQLite's rebuild of `runs` can run again as is.
           await sql.raw('ALTER TABLE runs DROP CONSTRAINT runs_groom_task_check').execute(f.db);
         }
+        // Rewind both columns added by 0031 before replaying the migration chain.
+        await sql.raw('ALTER TABLE delivery_history DROP COLUMN block_owner').execute(f.db);
+        await sql.raw('ALTER TABLE delivery DROP COLUMN block_owner').execute(f.db);
         // 0027 adds the schedule's pass table; the step cannot add it twice.
         await sql.raw('DROP TABLE brief_schedule_pass').execute(f.db);
         // 0026 adds the brief table and its counter; the step cannot add them twice.
@@ -523,6 +526,7 @@ describe.each(arms)('$name', (arm) => {
             '0028_split_comma_tags',
             '0029_canonical_upstream',
             '0030_rankable_rank',
+            '0031_delivery_block_owner',
           ],
           from: 21,
           to: SCHEMA_VERSION,
@@ -1155,6 +1159,7 @@ describe.each(arms)('$name', (arm) => {
         await f.store.deliveries.patch('MMR', 1, {}, [
           {
             at: '2026-09-01T00:00:00.000Z',
+            block_owner: null,
             from_value: 'none',
             kind: 'hold',
             reason: 'wait',

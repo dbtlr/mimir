@@ -35,9 +35,9 @@ export const HOLD_VALUES = ['none', 'blocked', 'parked'] as const;
 export type Hold = (typeof HOLD_VALUES)[number];
 
 /**
- * Who can clear a `blocked` hold: `you` (the operator must
+ * Who can clear a task block or delivery stop: `you` (the operator must
  * answer or act) or `others` (someone outside the board must). Stored on the
- * task while the hold is `blocked` and empty otherwise — `parked` has no owner,
+ * task while blocked or the delivery while stopped. Other holds have no owner,
  * and another task is never one (a dependency stays the derived `awaiting`).
  */
 export const BLOCK_OWNER_VALUES = ['you', 'others'] as const;

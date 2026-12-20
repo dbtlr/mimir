@@ -164,7 +164,7 @@ export function needsYouFactsOf(
 }
 
 /**
- * The stopped-delivery and provisional-decision rows: two cross-project store
+ * Deliveries stopped on the operator and provisional decisions: two cross-project store
  * reads per call, taken after the work snapshot. Only projects active in that
  * snapshot's `set` contribute, so these rows agree with the snapshot's task rows
  * even when a project is archived between the reads; `scope` narrows to one

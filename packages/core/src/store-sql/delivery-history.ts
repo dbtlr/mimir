@@ -32,7 +32,15 @@ export async function appendMemberEvent(
 ): Promise<void> {
   const at = now();
   await appendDeliveryHistory(tx, delivery, [
-    { at, from_value: null, kind: 'member', reason: null, task, to_value: event },
+    {
+      at,
+      block_owner: null,
+      from_value: null,
+      kind: 'member',
+      reason: null,
+      task,
+      to_value: event,
+    },
   ]);
   await tx.updateTable('delivery').set({ updated_at: at }).where('id', '=', delivery).execute();
 }

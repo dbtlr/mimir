@@ -166,6 +166,7 @@ export function createSqlDeliveryStore(db: Kysely<DB>, dialect: StoreDialect): D
           .insertInto('delivery')
           .values({
             ...terms,
+            block_owner: null,
             created_at: at,
             hold: 'none',
             hold_reason: null,
@@ -228,6 +229,7 @@ export function createSqlDeliveryStore(db: Kysely<DB>, dialect: StoreDialect): D
         .innerJoin('project', 'project.key', 'delivery.project_key')
         .selectAll('delivery')
         .where('delivery.hold', '=', 'stopped')
+        .where('delivery.block_owner', '=', 'you')
         .where('delivery.lifecycle', 'not in', ['landed', 'abandoned'])
         .where('project.archived_at', 'is', null)
         .execute();

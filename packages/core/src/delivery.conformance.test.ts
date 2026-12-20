@@ -5,6 +5,7 @@ import { LocalEngine } from './engine';
 import type { StoreExport } from './export';
 import { sqliteOnly, errorOf, refusalOf, withoutStamp } from './testing/conformance';
 import { documentSource } from './transfer-source';
+import { parseTransferDocument } from './transfer-validate';
 
 const INT32_OVERFLOW = 2 ** 31;
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -14,6 +15,7 @@ type HistoryRow = ExportedDelivery['history'][number];
 
 const lifecycleRow = (from: string, to: string, at: string): HistoryRow => ({
   at,
+  block_owner: null,
   from_value: from,
   kind: 'lifecycle',
   reason: null,
@@ -23,6 +25,7 @@ const lifecycleRow = (from: string, to: string, at: string): HistoryRow => ({
 
 const member = (overrides: Partial<HistoryRow>): HistoryRow => ({
   at: minutesAgo(1),
+  block_owner: null,
   from_value: null,
   kind: 'member',
   reason: null,
@@ -82,6 +85,44 @@ describe.each(sqliteOnly)('delivery record ($name)', (backend) => {
       await target.close();
     }
   }
+
+  test('transfer preserves an external wait and assigns older stops to you', async () => {
+    const { engine, instance, delivery } = await seeded();
+    const target = await backend.make();
+    try {
+      await engine.deliveryBlock({ id: delivery.id, on: 'others', reason: 'CI outage' });
+      const doc = await instance.store.export();
+      expect(doc.schema_version).toBe(18);
+      await target.store.import(documentSource(doc), { dryRun: false, mode: 'fresh' });
+      const restored = await new LocalEngine(target.store).getDelivery({ id: delivery.id });
+      expect(restored.block_owner).toBe('others');
+      expect(restored.history.at(-1)?.block_owner).toBe('others');
+      const legacy = doc.deliveries.map(({ block_owner: _owner, history, ...row }) => ({
+        ...row,
+        history: history.map(({ block_owner: _past, ...entry }) => entry),
+      }));
+      expect(() => parseTransferDocument({ ...doc, deliveries: legacy })).toThrow('block_owner');
+      const previous = parseTransferDocument({ ...doc, deliveries: legacy, schema_version: 17 });
+      expect(previous.deliveries[0]).toMatchObject({
+        block_owner: 'you',
+        history: [{ block_owner: 'you' }],
+      });
+    } finally {
+      await instance.close();
+      await target.close();
+    }
+  });
+
+  test('transfer refuses owners outside stops and missing owners on stop history', () => {
+    const wrongHold = documentWith((d) => {
+      d.block_owner = 'others';
+    });
+    expect(() => parseTransferDocument(wrongHold)).toThrow('block_owner');
+    const missingOwner = documentWith((d) => {
+      d.history.push({ ...lifecycleRow('stopped', 'none', minutesAgo(1)), kind: 'hold' });
+    });
+    expect(() => parseTransferDocument(missingOwner)).toThrow('block_owner');
+  });
 
   test('history and allocation survive transfer, terminal records refuse writes', async () => {
     const { engine, instance, delivery: created, phase } = await seeded();
@@ -316,6 +357,7 @@ describe.each(sqliteOnly)('delivery record ($name)', (backend) => {
       delivery.history.push(
         {
           at: '2000-01-01T00:00:00.000Z',
+          block_owner: null,
           from_value: 'none',
           kind: 'hold',
           reason: 'old pause',
@@ -408,8 +450,24 @@ describe.each(sqliteOnly)('delivery record ($name)', (backend) => {
       const deliveries = instance.store.deliveries;
       const at = '2026-02-01T00:00:00.000Z';
       await deliveries.patch('DEL', 1, { title: 'Patched' }, [
-        { at, from_value: 'none', kind: 'hold', reason: 'wait', task: null, to_value: 'paused' },
-        { at, from_value: 'paused', kind: 'hold', reason: null, task: null, to_value: 'none' },
+        {
+          at,
+          block_owner: null,
+          from_value: 'none',
+          kind: 'hold',
+          reason: 'wait',
+          task: null,
+          to_value: 'paused',
+        },
+        {
+          at,
+          block_owner: null,
+          from_value: 'paused',
+          kind: 'hold',
+          reason: null,
+          task: null,
+          to_value: 'none',
+        },
       ]);
       const loaded = await deliveries.load('DEL', 1);
       expect(loaded?.title).toBe('Patched');

@@ -25,7 +25,7 @@ export function asOf(clock: Date, since: Date): Date {
 }
 
 /** A delivery history row with the row id the event id and the tie order use. */
-export type SinceHistoryRow = DeliveryHistory & { id: number };
+export type SinceHistoryRow = Omit<DeliveryHistory, 'block_owner'> & { id: number };
 
 /** A member task's log row of a kind the feed reports (a member cannot be moved; archive rows are project rows). */
 export type SinceTransitionRow = {

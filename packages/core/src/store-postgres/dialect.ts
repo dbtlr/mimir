@@ -43,6 +43,7 @@ import { statements as briefSchedule } from './migrations/0027-brief-schedule';
 import { statements as splitCommaTags } from './migrations/0028-split-comma-tags';
 import { statements as canonicalUpstream } from './migrations/0029-canonical-upstream';
 import { statements as rankableRank } from './migrations/0030-rankable-rank';
+import { statements as deliveryBlockOwner } from './migrations/0031-delivery-block-owner';
 import { serializable, snapshotRead } from './tx';
 
 /**
@@ -193,6 +194,7 @@ export const postgresDialect: StoreDialect = {
     '0028_split_comma_tags': splitCommaTags,
     '0029_canonical_upstream': canonicalUpstream,
     '0030_rankable_rank': rankableRank,
+    '0031_delivery_block_owner': deliveryBlockOwner,
   },
   // A shared store is migrated by the host that owns it when it starts, never as
   // a side effect of another binary opening it.
