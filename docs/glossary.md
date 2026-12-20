@@ -216,6 +216,16 @@ an entry clears when read or stays until its state stops holding, and its
 default badge and push settings. The classifier derives a kind from board
 facts; it is never stored on a record and never declared by anyone.
 
+**Inbox entry**: One stored episode of a record in an inbox kind: when it
+began, when the operator read or dismissed it, and when it ended. An entry ends
+when its record leaves the kind, and a record that returns or moves to another
+kind gets a new unread entry. A record that left and returned between two
+checks gets one too: a marked entry ends when its record entered its current
+state (was blocked, stopped, or groomed again, or gained a decision) at or after
+the entry's latest mark. Entries hold only these attention marks; the
+record's own state is never changed by them, and membership is derived from the
+board on each check.
+
 **Holding up other work**: A task blocked on the operator is holding up other
 work when any one of these holds: a dependent still waits on it (edges drawn on
 any of its ancestors count), it is a member of a delivery that has not landed or

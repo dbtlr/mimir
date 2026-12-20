@@ -8,6 +8,11 @@ derived values such as status and rollups. Host-only data stays on the
 host, including pairing requests, device tokens, integration secrets,
 push subscriptions, agent runs, and the morning brief schedule.
 
+Inbox entries are not host-only, but they stay out of the document too. An
+export carries none, and an import opens none. The next inbox check derives
+membership from the board and opens an unread entry for each member, so read
+and dismissed marks do not survive a transfer.
+
 See [local backup and restore](../guides/store-transfer.md) or
 [host backup and restore](../guides/host-maintenance.md#back-up-the-store)
 for commands.

@@ -19,6 +19,7 @@ import type { BriefStore } from './daily-brief/store';
 import type { DecisionStore } from './decisions/store';
 import type { StoredDelivery, DeliveryStore } from './deliveries/store';
 import type { ImportOptions, ImportReport, StoreExport, StoreExportStream } from './export';
+import type { InboxStore } from './inbox/store';
 import type { Artifact, Dependency, Node, Project } from './model';
 import type { PackedPageStore } from './packed-page/store';
 import type { ScratchpadStore } from './scratchpads/store';
@@ -424,6 +425,8 @@ export type Store = {
   readonly decisions: DecisionStore;
   /** The daily brief slice — project-anchored, keyed by `KEY-bN`. */
   readonly briefs: BriefStore;
+  /** The inbox's stored entries: episodes and marks only; membership is derived. */
+  readonly inbox: InboxStore;
   /** The read side of a task's checklist items. */
   readonly checklist: ChecklistStore;
 

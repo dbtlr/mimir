@@ -82,8 +82,44 @@ export async function latestTransitions(
   return out;
 }
 
+/**
+ * Each project's latest `archive` transition, kept when it is an unarchive. The
+ * inner select takes each project's highest `archive` id off
+ * `idx_transition_project` (`project_key, id`).
+ */
+async function lastUnarchived(
+  ex: Executor,
+  dialect: StoreDialect,
+  projectKeys: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  const out = new Map<string, string>();
+  for (const chunk of inLists(projectKeys, dialect.maxParameters, 2)) {
+    const rows = await ex
+      .selectFrom('transition_log')
+      .select(['project_key', 'to_value', 'at'])
+      .where('project_key', 'in', chunk)
+      .where('id', 'in', (eb) =>
+        eb
+          .selectFrom('transition_log')
+          .select((inner) => inner.fn.max('id').as('id'))
+          .where('project_key', 'in', chunk)
+          .where('kind', '=', 'archive')
+          .groupBy('project_key'),
+      )
+      .execute();
+    for (const row of rows) {
+      if (row.project_key !== null && row.to_value === 'active') {
+        out.set(row.project_key, row.at);
+      }
+    }
+  }
+  return out;
+}
+
 export function createSqlTransitionsFeed(ex: Executor, dialect: StoreDialect): TransitionsFeed {
   return {
+    lastUnarchived: (projectKeys) => lastUnarchived(ex, dialect, projectKeys),
+    latestHold: (nodeIds) => latestTransitions(ex, dialect, 'hold', nodeIds),
     latestLifecycle: (nodeIds) => latestTransitions(ex, dialect, 'lifecycle', nodeIds),
     list: async (opts = {}) => {
       if (opts.limit !== undefined && (!Number.isInteger(opts.limit) || opts.limit < 1)) {

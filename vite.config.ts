@@ -187,6 +187,8 @@ const pgliteAllowlist = [
   'packages/core/src/store-sql/transfer.test.ts',
   // The SQL doctor's checks, staged per dialect with foreign keys suspended.
   'packages/core/src/doctor/sql/backend.test.ts',
+  // The one-open-entry rule of the inbox, a partial unique index on each backend.
+  'packages/core/src/store-sql/inbox-entry.conformance.test.ts',
   // An exhausted id counter, which Postgres refuses with SQLSTATE 22003 where SQLite stores it.
   'packages/core/src/store-sql/id-counter-exhausted.conformance.test.ts',
   // The Postgres migrator.

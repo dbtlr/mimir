@@ -112,3 +112,20 @@ One daily brief about one project. Project-anchored like a seed, its own `KEY-bN
 | `pieces`       | text    | required | JSON array (`jsonb` on Postgres) of 0 to 4 pieces in the writer's order, written once with the row |
 
 A piece is the contract's `briefPieceSchema`: `theme`, `title`, `brief`, `related_records`, `action_statement`, and `action_prompt`. `read_at` is the only column that changes after the row is written. Saving refuses an archived project first, then a project whose `briefed` switch is off, both inside the write, and then one validation refusal that lists every failure: a blank `model`, a `page_read_at` that is not a canonical instant or is after the save, and each check the brief fails.
+
+## `inbox_entry`
+
+One episode of a record in an inbox kind. The row stores the episode and the operator's marks, never the record's state: membership is derived from the board on each check. It is not a node, and it never enters the transfer document.
+
+| Column         | Type    | Null     | Allowed / default                                                                    |
+| -------------- | ------- | -------- | ------------------------------------------------------------------------------------ |
+| `id`           | integer | primary  | ascends with creation (`bigserial` on Postgres)                                      |
+| `project_key`  | text    | required | foreign key to `project.key`                                                         |
+| `subject`      | text    | required | the member: a task, delivery, or brief id, or a decisions bundle's delivery or project key |
+| `kind`         | text    | required | one of the seven inbox kinds                                                         |
+| `started_at`   | text    | required | ISO-8601 UTC; when the entry opened                                                  |
+| `read_at`      | text    | optional | ISO-8601 UTC; the read mark, set once                                                |
+| `dismissed_at` | text    | optional | ISO-8601 UTC; the dismissed mark, set once                                           |
+| `ended_at`     | text    | optional | ISO-8601 UTC; null while the entry is open                                           |
+
+A partial unique index on `(subject, kind)` where `ended_at` is null allows one open entry for each subject and kind. The inbox check ends an entry when its subject leaves the kind, and opens a new unread one when the subject returns or moves to another kind. A marked entry also ends and reopens unread when its record entered its current state at or after the entry's latest mark, which covers a record that left the kind and returned between two checks by a recorded change. That time is the latest `hold` transition for a blocked task, the latest `hold`, lifecycle change, or note for a `needs_answers` task, the latest hold to `stopped` for a delivery, and the latest decision to join for a decisions bundle, or the time the record's project last left the archive when that is later. A brief has only the archive time. A task that moves between `blocked` and `blocked_holding` and back between two checks keeps its mark, and an unmarked entry is left alone. A tie in the same millisecond reopens. Marks stay on an ended entry.

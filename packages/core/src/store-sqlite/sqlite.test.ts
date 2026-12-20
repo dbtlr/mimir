@@ -101,6 +101,7 @@ test('opening a new file creates it, migrates it, and puts it in WAL mode', asyn
         '0029_canonical_upstream',
         '0030_rankable_rank',
         '0031_delivery_block_owner',
+        '0032_inbox_entry',
       ],
       from: 0,
       to: SCHEMA_VERSION,
