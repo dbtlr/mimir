@@ -87,6 +87,9 @@ export type BriefStore = {
    * switch) is not, and neither is a brief's save or its read mark.
    */
   due: () => Promise<string[]>;
-  /** Set the read mark once (a second call changes nothing); refuses while the project is archived. */
+  /**
+   * Set the read mark once (a second call changes nothing); refuses while the project is archived.
+   * The brief's open inbox entry, if it has one, is marked read in the same transaction.
+   */
   markRead: (id: string, at?: string) => Promise<BriefView>;
 };

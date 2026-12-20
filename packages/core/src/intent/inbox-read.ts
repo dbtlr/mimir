@@ -1,5 +1,5 @@
 import { INBOX_KINDS } from '@mimir/contract';
-import type { InboxRow } from '@mimir/contract';
+import type { InboxRow, MarkedEntry } from '@mimir/contract';
 
 import { deriveSet } from '../derive';
 import type { DerivationSet } from '../derive';
@@ -104,4 +104,16 @@ export async function readInbox(
     .filter((e) => isListed(e) && (opts.project === undefined || e.project_key === opts.project))
     .map((e) => rowOf(set, e, memberByKey.get(`${e.kind}\u0000${e.subject}`)))
     .toSorted(byInboxOrder);
+}
+
+/**
+ * An entry as the marks return it: the row the inbox would list, with its
+ * dismissed mark. The title and a bundle's decisions come from the board as it
+ * is now.
+ */
+export async function markedEntryOf(store: Store, entry: InboxEntry): Promise<MarkedEntry> {
+  const set = deriveSet(await store.loadWorkingSet());
+  const members = await inboxMembersOf(store, { set });
+  const member = members.find((m) => m.kind === entry.kind && m.subject === entry.subject);
+  return { ...rowOf(set, entry, member), dismissed_at: entry.dismissed_at };
 }

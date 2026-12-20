@@ -197,3 +197,23 @@ test('inbox reads over the wire as one mutation: the check writes entries, rows 
   expect(await fixture.store.inbox.listOpen()).toHaveLength(1);
   expect((await errorOf(remote.inbox({ project: 'ZZZ' }))).code).toBe('not_found');
 });
+
+test('inboxRead and inboxDismiss cross the wire: the marked entry, null for a record with none, and refusals', async () => {
+  await createProject(fixture.store, { key: 'MRK', name: 'Marks' });
+  const plan = await local.create({ parent: 'MRK', title: 'Plan', type: 'initiative' });
+  const task = await local.create({ parent: plan.id, title: 'Needs a key', type: 'task' });
+  const quiet = await local.create({ parent: plan.id, title: 'Quiet', type: 'task' });
+  await local.block({ id: task.id, on: 'you', reason: 'need a key' });
+  expect(await remote.inboxRead({ id: task.id })).toMatchObject({
+    kind: 'blocked',
+    read_at: expect.any(String),
+    subject: task.id,
+  });
+  expect(await remote.inboxDismiss({ id: task.id })).toMatchObject({
+    dismissed_at: expect.any(String),
+    subject: task.id,
+  });
+  expect(await remote.inboxRead({ id: quiet.id })).toBeNull();
+  expect((await errorOf(remote.inboxRead({ id: 'MRK' }))).code).toBe('validation');
+  expect((await errorOf(remote.inboxDismiss({ id: 'MRK-99' }))).code).toBe('not_found');
+});

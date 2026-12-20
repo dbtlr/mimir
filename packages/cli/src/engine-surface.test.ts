@@ -73,6 +73,8 @@ const SURFACES: readonly Surface[] = [
   same('seeds'),
   same('deliveries'),
   same('inbox'),
+  same('read', 'inboxRead'),
+  same('dismiss', 'inboxDismiss'),
   same('decisions'),
   same('land', 'deliveryLand'),
   nested('create delivery', 'deliveryCreate'),

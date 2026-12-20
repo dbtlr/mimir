@@ -187,6 +187,10 @@ or its project's name, or a brief's project name. A decisions bundle adds
 `awaiting`. Timestamps are ISO strings.
 
 `-f json` prints `{ entries, total }`, `-f jsonl` one row per line, `-f ids` the
-entry ids, and the default `table` and `records` formats one line per entry,
-with a decisions bundle's decision ids on an indented line beneath it.
+id `read` and `dismiss` take for each row (the row's `subject`, or a decisions
+bundle's first decision id), and the default `table` and `records` formats one
+line per entry: its kind, the id `read` and `dismiss` take, its title, and its
+marks, with a decisions bundle's decision ids on an indented line beneath it.
+The row's own `id` is the entry id, which no command takes and the default
+formats leave out.
 The console's `/inbox` page does not read this: it still lists briefs only.

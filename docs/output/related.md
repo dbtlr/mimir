@@ -45,10 +45,12 @@ the writer returned them. Records output prints the facts one per line, with
 instants in the caller's zone and a null `read_at` left out, then the numbered
 pieces; `json` and `jsonl` print the record with ISO-8601 UTC instants; `ids`
 prints the id. An unknown id, or a brief of an archived project, refuses as
-`not_found`. Every other verb refuses a `KEY-bN` id as a validation error that
-names `get`. A brief cannot be cited in another brief.
+`not_found`. Every verb other than `get`, `read`, and `dismiss` refuses a
+`KEY-bN` id as a validation error that names those three. A brief cannot be
+cited in another brief.
 
-The CLI and MCP expose `getBrief` through `get`. The host also uses
+The CLI and MCP expose `getBrief` through `get`, and mark a brief read or
+dismissed through `read` and `dismiss`. The host also uses
 `latestBrief`, `markBriefRead`, and `saveBrief`. The console's inbox is `console.briefInbox`, a
 brief's strip is `console.briefChanges`, and the records it cites are
 `console.briefRecords`. Engine

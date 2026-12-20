@@ -12,7 +12,7 @@ export const inboxRowSchema = z.object({
   clearing: z.enum(['persistent', 'read']),
   /** A decisions bundle's provisional decision ids, for `get`. */
   decisions: z.array(z.string()).optional(),
-  /** The entry's own id, for `read` and `dismiss`. */
+  /** The entry's own id. No method takes it: `inboxRead` and `inboxDismiss` take a record id. */
   id: z.number().int(),
   kind: z.enum(INBOX_KIND_VALUES),
   project: z.string(),
@@ -25,17 +25,30 @@ export const inboxRowSchema = z.object({
 });
 export type InboxRow = z.output<typeof inboxRowSchema>;
 
+/** An entry an operator just marked: a row, plus its dismissed mark (listed rows never have one). */
+export const markedEntrySchema = inboxRowSchema.extend({ dismissed_at: z.string().nullable() });
+export type MarkedEntry = z.output<typeof markedEntrySchema>;
+
 /**
  * The Inbox method. A mutation: it reconciles the entries with the board, then
  * reports them. Built over the caller's bare project-key schema so this file
  * never imports `engine.ts` (which spreads it into the table).
  */
 export function inboxSchemas<P extends z.ZodType<string>>(project: P) {
+  // `read` and `dismiss` take one record id (a task, delivery, decision, or brief) and mark that
+  // record's open entry, which they return, or null when it has none (and then write nothing).
+  const mark = {
+    input: z.strictObject({ id: z.string() }),
+    kind: 'mutation',
+    output: markedEntrySchema.nullable(),
+  } as const;
   return {
     inbox: {
       input: z.strictObject({ project: project.optional() }),
       kind: 'mutation',
       output: z.array(inboxRowSchema),
     },
+    inboxDismiss: mark,
+    inboxRead: mark,
   } as const;
 }

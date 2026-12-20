@@ -124,6 +124,23 @@ record's id, for `get`), a one-line `title`, and a decisions bundle's decision
 ids. A read entry of a kind that clears on read, and a dismissed entry, are
 absent.
 
+```sh
+mimir inbox -f ids     # the id each row takes: its subject, or a bundle's first decision id
+mimir read MMR-12      # mark that record's entry read
+mimir dismiss MMR-12   # dismiss it; allowed on every kind
+```
+
+`read` and `dismiss` take a task, delivery, decision, or brief id. A task names
+its blocked or needs-answers entry, a delivery its stopped entry, a decision
+the bundle that holds it, and a brief its own entry. A project, seed, or
+artifact id is refused as the wrong kind. Each runs the inbox check, then marks
+the entry; a second mark keeps the first value, and the record never changes (no
+history, no status). A record with no open entry exits 0 and prints that it has
+none. `read` on a brief also sets the brief's own read mark.
+
+Both marks record the operator's attention, so an agent runs one when the
+operator asks for it.
+
 ## 4. Filtered queues
 
 ```sh

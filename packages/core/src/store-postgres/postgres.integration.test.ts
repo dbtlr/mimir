@@ -4,12 +4,12 @@ import { sql } from 'kysely';
 
 import { createInitiative, createPhase, createProject, createTask } from '../create';
 import { LocalEngine } from '../engine';
-import { updateNode } from '../mutations';
+import { blockTask, updateNode } from '../mutations';
 import { createRunStore } from '../runs';
 import { sandboxPostgresUrlFromEnvironment } from '../sandbox-authority';
 import type { StoreDialect } from '../store-sql/dialect';
 import { errorOf, observe, seedWorkingSet, withoutStamp } from '../testing/conformance';
-import { pairTestDevice } from '../testing/store';
+import { nodeIdOf, pairTestDevice, projectIdOf } from '../testing/store';
 import { createTokenStore } from '../tokens';
 import { documentSource } from '../transfer-source';
 import { openPostgres } from './client';
@@ -934,4 +934,46 @@ lane(
       });
     });
   },
+);
+
+lane(
+  'the inbox check and its marks run on a real server, and checks at once leave one open entry',
+  async () => {
+    await onFreshSchema(async (url) => {
+      const handle = openPostgres(url);
+      try {
+        await upgradeSchema(handle.db);
+        const store = createPostgresStore(handle.db);
+        const engine = new LocalEngine(store);
+        await createProject(store, { key: 'TST', name: 'Test' });
+        // An empty board: the check's transaction writes nothing and still commits.
+        expect(await engine.inbox({})).toEqual([]);
+
+        const init = await createInitiative(store, {
+          projectId: await projectIdOf(store, 'TST'),
+          title: 'init',
+        });
+        const phase = await createPhase(store, {
+          parentId: await nodeIdOf(store, `TST-${String(init.seq)}`),
+          title: 'phase',
+        });
+        const task = await createTask(store, {
+          parentId: await nodeIdOf(store, `TST-${String(phase.seq)}`),
+          title: 'Needs a key',
+        });
+        await blockTask(store, task.id, 'need a key', 'you');
+
+        // Eight checks at once: the partial unique index and the guard leave one open entry.
+        const listings = await Promise.all(Array.from({ length: 8 }, () => engine.inbox({})));
+        expect(await store.inbox.listOpen()).toHaveLength(1);
+        expect(listings.at(-1)?.map((row) => row.subject)).toEqual([task.id]);
+
+        expect(await engine.inboxDismiss({ id: task.id })).toMatchObject({ subject: task.id });
+        expect(await engine.inbox({})).toEqual([]);
+      } finally {
+        await handle.close();
+      }
+    });
+  },
+  30_000,
 );
