@@ -5,11 +5,10 @@ import type { DerivationSet } from './derive';
 import {
   hasUnsettledPrereq,
   unsettledPrereqs,
-  isNodeSettled,
-  countsBySameDelivery,
   isTerminalWord,
   nodeStatusWord,
   walkInheritedDependents,
+  walkWaitingDependents,
 } from './derive';
 import type { Node } from './model';
 import { now } from './time';
@@ -90,22 +89,11 @@ export function isBlocked(task: Node): boolean {
   return task.type === 'task' && task.hold === 'blocked';
 }
 
-/**
- * `blocking` — this node is a prerequisite of ≥1 still-unsettled dependent, or
- * it is an unsettled task inside an ancestor such a dependent still awaits.
- */
+/** A live dependent still waits on this node or on an unfinished task's ancestor. */
 export function isBlocking(set: DerivationSet, node: Node): boolean {
-  for (const dependentId of set.dependentsByNode.get(node.id) ?? []) {
-    const dependent = set.nodeById.get(dependentId);
-    if (
-      dependent !== undefined &&
-      !isNodeSettled(set, dependent) &&
-      !countsBySameDelivery(set, node, dependentId)
-    ) {
-      return true;
-    }
-  }
-  return !walkInheritedDependents(set, node).next().done;
+  return (
+    !walkWaitingDependents(set, node).next().done || !walkInheritedDependents(set, node).next().done
+  );
 }
 
 /** Default `stale` threshold — fixed (the Brief defers per-size refinement). 14 days. */

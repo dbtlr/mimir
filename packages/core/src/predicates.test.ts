@@ -5,6 +5,7 @@ import type { Hold, Lifecycle } from '@mimir/contract';
 import { createInitiative, createPhase, createProject, createTask } from './create';
 import { deriveSet } from './derive';
 import { LocalEngine } from './engine';
+import { archiveProject } from './mutations';
 import {
   isAwaiting,
   isBlocked,
@@ -146,6 +147,29 @@ test('blocking is true while an unsettled dependent exists', async () => {
   expect(isBlocking(await setOf(), await reload(key, prereq.seq))).toBe(true);
   await patch(key, dependent.seq, { lifecycle: 'done' });
   expect(isBlocking(await setOf(), await reload(key, prereq.seq))).toBe(false);
+});
+
+test('done and abandoned prerequisites no longer block a live direct dependent', async () => {
+  const { key, phase } = await fixture();
+  const dependent = await createTask(store, { parentId: phase.id, title: 'dependent' });
+  for (const lifecycle of ['done', 'abandoned'] as const) {
+    const prereq = await createTask(store, { parentId: phase.id, title: lifecycle });
+    await dep(key, dependent.seq, prereq.seq);
+    await patch(key, prereq.seq, { lifecycle });
+    expect(isBlocking(await setOf(), await reload(key, prereq.seq))).toBe(false);
+  }
+});
+
+test('a cross-project dependent stops counting toward blocking when its project is archived', async () => {
+  const { phase } = await fixture();
+  const other = await fixture('OTH');
+  const prereq = await createTask(store, { parentId: phase.id, title: 'prereq' });
+  const dependent = await createTask(store, { parentId: other.phase.id, title: 'dependent' });
+  await rawDep(store, dependent.id, prereq.id);
+  expect(isBlocking(await setOf(), prereq)).toBe(true);
+
+  await archiveProject(store, other.key);
+  expect(isBlocking(await setOf(), prereq)).toBe(false);
 });
 
 test('an unsettled task in a depended-on phase is blocking while the dependent awaits that phase', async () => {
