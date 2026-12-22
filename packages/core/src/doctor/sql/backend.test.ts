@@ -508,6 +508,9 @@ describe.each(arms)('$name', (arm) => {
           await sql.raw(`ALTER TABLE ${table} DROP COLUMN caller`).execute(f.db);
         }
         await sql.raw('ALTER TABLE delivery_history DROP COLUMN caller').execute(f.db);
+        // 0037 adds the discard columns; the step cannot add them twice.
+        await sql.raw('ALTER TABLE scratchpad DROP COLUMN discarded_at').execute(f.db);
+        await sql.raw('ALTER TABLE scratchpad DROP COLUMN discard_reason').execute(f.db);
         // 0036 adds the access-grant table; the step cannot add it twice.
         await sql.raw('DROP TABLE access_grant').execute(f.db);
         // 0033 adds the kind-setting table; the step cannot add it twice.
@@ -543,6 +546,7 @@ describe.each(arms)('$name', (arm) => {
             '0034_push_muted_inbox_kinds',
             '0035_history_caller',
             '0036_access_grant',
+            '0037_discarded_scratchpad',
           ],
           from: 21,
           to: SCHEMA_VERSION,
@@ -885,6 +889,13 @@ describe.each(arms)('$name', (arm) => {
           id: frozen.id,
           summary: 'journal',
         });
+        // A discarded journal holds nothing, so the live pad beside it is no fault.
+        const dropped = await engine.scratchCreate({
+          anchors: ['MMR-d1'],
+          project: 'MMR',
+          title: 'Dropped journal',
+        });
+        await engine.scratchDiscard({ expectedUpdatedAt: dropped.updatedAt, id: dropped.id });
         const live = await engine.scratchCreate({
           anchors: ['MMR-d1'],
           project: 'MMR',

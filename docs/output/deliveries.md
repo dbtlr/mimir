@@ -137,7 +137,7 @@ Engine, always present:
 ```
 
 Each list is in number order, and the two lists number together. `journal.scratchpad`
-is the live pad anchored to the delivery, or `null`; `journal.artifacts` lists
+is the live pad anchored to the delivery, or `null` (a discarded pad is not live); `journal.artifacts` lists
 the ids of the frozen journals that name the delivery, oldest first. `records`
 prints a `journal: scratchpad <uuid>; frozen <ids>` line (either part left out
 when absent, and no line when there is neither), then a `Limitations` and a

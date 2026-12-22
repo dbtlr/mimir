@@ -60,12 +60,15 @@ export function deliveryFindingFaults(
 /** A pad or artifact and the delivery it names. */
 export type JournalRef = { id: string; project: string; delivery: string | null };
 
+/** A pad, which holds its delivery only while it is not discarded. */
+export type PadJournalRef = JournalRef & { discarded: boolean };
+
 /**
  * Faults in the `delivery` a pad or frozen artifact names: a missing or
  * other-project delivery, and a second live pad on one delivery.
  */
 export function journalFaults(
-  pads: readonly JournalRef[],
+  pads: readonly PadJournalRef[],
   artifacts: readonly JournalRef[],
   deliveries: DeliveryProjects,
 ): (Fault & { scope: string })[] {
@@ -89,7 +92,7 @@ export function journalFaults(
   };
   for (const pad of pads) {
     check('scratchpad', pad);
-    if (pad.delivery !== null) {
+    if (pad.delivery !== null && !pad.discarded) {
       holders.set(pad.delivery, [...(holders.get(pad.delivery) ?? []), pad.id]);
     }
   }

@@ -239,6 +239,38 @@ const invalidCases: InvalidCase[] = [
     name: 'agenda sequence',
   },
   {
+    change: (d) => ({ ...d, scratchpads: patchFirst(d.scratchpads, { discardedAt: 'yesterday' }) }),
+    field: 'discardedAt',
+    name: 'discard timestamp',
+  },
+  {
+    change: (d) => ({ ...d, scratchpads: patchFirst(d.scratchpads, { discardReason: 'why' }) }),
+    field: 'discardReason',
+    name: 'discard reason on a live scratchpad',
+  },
+  {
+    change: (d) => ({
+      ...d,
+      scratchpads: patchFirst(d.scratchpads, {
+        discardReason: ' ',
+        discardedAt: '2026-09-02T00:00:00.000Z',
+      }),
+    }),
+    field: 'discardReason',
+    name: 'blank discard reason',
+  },
+  {
+    change: (d) => ({
+      ...d,
+      scratchpads: patchFirst(d.scratchpads, {
+        discardedAt: '2026-09-02T00:00:00.000Z',
+        freezingAt: '2026-09-02T00:00:00.000Z',
+      }),
+    }),
+    field: 'freezingAt',
+    name: 'discarded scratchpad that is also freezing',
+  },
+  {
     change: (d) => ({ ...d, scratchpads: patchFirst(d.scratchpads, { createdAt: '' }) }),
     field: 'createdAt',
     name: 'scratchpad timestamp',
@@ -606,6 +638,31 @@ function parseRefusal(input: unknown): string {
   }
   throw new Error('expected the parse to refuse, but it accepted');
 }
+
+test('a version-19 document, written before discards, parses with each pad live', () => {
+  const scratchpads = exported.scratchpads.map(
+    ({ discardReason: _reason, discardedAt: _at, ...pad }) => pad,
+  );
+  const parsed = parseTransferDocument({ ...exported, schema_version: 19, scratchpads });
+  expect(parsed.scratchpads).toEqual(exported.scratchpads);
+});
+
+test('a discarded pad parses with text that a freeze cannot write as Markdown', () => {
+  const text = {
+    agenda: [
+      { content: 'check the cache\nand the retry path', number: 1, reason: null, state: 'open' },
+    ],
+    journal: [{ at: '2026-09-01T12:00:00.000Z', content: 'log:\r\n```\nboom', number: 1 }],
+  };
+  const withPad = (discardedAt: string | null) => ({
+    ...exported,
+    scratchpads: patchFirst(exported.scratchpads, { ...text, discardedAt }),
+  });
+
+  expect(parseRefusal(withPad(null))).toContain('scratchpad');
+  const parsed = parseTransferDocument(withPad('2026-09-02T00:00:00.000Z'));
+  expect(parsed.scratchpads[0]).toMatchObject(text);
+});
 
 test('the unmodified fixture parses', () => {
   expect(() => parseTransferDocument(structuredClone(exported))).not.toThrow();

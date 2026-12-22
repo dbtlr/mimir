@@ -245,6 +245,8 @@ export type ScratchpadTable = {
   journal: Stored<ScratchpadJournalEntry[]>;
   agenda: Stored<ScratchpadAgendaItem[]>;
   freezing_at: string | null;
+  discarded_at: string | null;
+  discard_reason: string | null;
   created_at: string;
   updated_at: string;
 };

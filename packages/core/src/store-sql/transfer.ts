@@ -617,8 +617,10 @@ export async function importSqlStore(
  */
 async function assertNoRivalPads(
   tx: Transaction<DB>,
-  pads: readonly { delivery: string | null; id: string }[],
+  incoming: readonly { delivery: string | null; discardedAt: string | null; id: string }[],
 ): Promise<void> {
+  // A discarded pad holds no delivery, on either side.
+  const pads = incoming.filter((pad) => pad.discardedAt === null);
   const deliveries = pads.flatMap((pad) => (pad.delivery === null ? [] : [pad.delivery]));
   if (deliveries.length === 0) {
     return;
@@ -627,6 +629,7 @@ async function assertNoRivalPads(
     .selectFrom('scratchpad')
     .select(['delivery', 'id'])
     .where('delivery', 'in', deliveries)
+    .where('discarded_at', 'is', null)
     .execute();
   const faults = pads.flatMap((pad) =>
     stored

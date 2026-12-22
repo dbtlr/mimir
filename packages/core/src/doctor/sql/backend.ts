@@ -315,7 +315,8 @@ async function checkOrphanLink(db: Kysely<DB>, dialect: StoreDialect): Promise<D
 /**
  * Every scratchpad anchor that names no node, `(id, anchor)` ordered. The
  * anchors are a list column each dialect encodes its own way, so they are
- * decoded here rather than unnested in SQL; a store holds few scratchpads.
+ * decoded here rather than unnested in SQL. Discarded pads stay, so this reads
+ * every pad the store ever kept.
  */
 async function orphanAnchors(
   db: Kysely<DB>,
@@ -377,7 +378,7 @@ const TIMESTAMP_COLUMNS = [
     table: 'inbox_entry',
   },
   {
-    columns: ['created_at', 'updated_at', 'freezing_at'],
+    columns: ['created_at', 'updated_at', 'freezing_at', 'discarded_at'],
     key: 'id',
     scope: 'project_key',
     stem: 'id',
@@ -750,12 +751,18 @@ async function checkDeliveryFindings(db: Kysely<DB>): Promise<DoctorFinding[]> {
 
 /** The delivery a run journal's pad or frozen artifact names. */
 async function checkRunJournals(db: Kysely<DB>): Promise<DoctorFinding[]> {
-  const pads = await db
+  const rows = await db
     .selectFrom('scratchpad')
-    .select(['id', 'project_key as project', 'delivery'])
+    .select(['id', 'project_key as project', 'delivery', 'discarded_at'])
     .where('delivery', 'is not', null)
     .orderBy('id')
     .execute();
+  const pads = rows.map(({ delivery, discarded_at, id, project }) => ({
+    delivery,
+    discarded: discarded_at !== null,
+    id,
+    project,
+  }));
   const artifacts = await db
     .selectFrom('artifact')
     .select(['id', 'project_key as project', 'delivery'])

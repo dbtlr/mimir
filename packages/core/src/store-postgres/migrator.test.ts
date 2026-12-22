@@ -81,6 +81,7 @@ test('an upgrade names the migrations it applied and lands the current version',
         '0034_push_muted_inbox_kinds',
         '0035_history_caller',
         '0036_access_grant',
+        '0037_discarded_scratchpad',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -281,6 +282,41 @@ test('0030_rankable_rank clears the rank of every task outside the rankable set 
       null,
     ]);
     expect(rows.every((r) => r.updated_at === 'u')).toBe(true);
+  } finally {
+    await db.destroy();
+  }
+});
+
+test('0037_discarded_scratchpad keeps the stored pads, each one live', async () => {
+  const db = await freshDb();
+  try {
+    for (const migration of MIGRATIONS.filter((m) => m.version <= 36)) {
+      for (const statement of postgresDialect.migrations[migration.name]) {
+        await sql.raw(statement).execute(db);
+      }
+      await sql`insert into schema_version (version, applied_at) values (${migration.version}, 't')`.execute(
+        db,
+      );
+    }
+    await sql`insert into project (key, name, created_at, updated_at) values ('MMR', 'Mimir', 't', 't')`.execute(
+      db,
+    );
+    await sql`insert into scratchpad (id, project_key, title, anchors, journal, agenda, delivery, created_at, updated_at) values ('123e4567-e89b-42d3-a456-426614174000', 'MMR', 'Kept', '{}', '[]', '[]', 'MMR-d1', 't', 'u')`.execute(
+      db,
+    );
+
+    await upgradeSchema(db);
+
+    const rows = (await sql<Record<string, unknown>>`select * from scratchpad`.execute(db)).rows;
+    expect(rows).toMatchObject([
+      {
+        delivery: 'MMR-d1',
+        discard_reason: null,
+        discarded_at: null,
+        title: 'Kept',
+        updated_at: 'u',
+      },
+    ]);
   } finally {
     await db.destroy();
   }

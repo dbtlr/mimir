@@ -74,9 +74,8 @@ export const readHints = {
  * The MCP annotations of a write that adds or changes records and loses no
  * record's content. A write that removes an edge or clears a field is still a
  * change: another call restores it. Freezing a scratchpad is a change too: it
- * deletes the pad only after its content is kept as an artifact. Only a write
- * that deletes a record and its content, a scratchpad discard, sets
- * `destructive: true`.
+ * deletes the pad only after its content is kept as an artifact. So is a
+ * discard, which keeps the pad with its reason. No write is destructive.
  */
 export const writeHints = {
   destructive: false,

@@ -165,6 +165,10 @@ a delivery links because the attempt gave rise to it, such as work filed from
 a review or a cleanup task. The link is a reference with no role and gates
 nothing.
 
+**Discarded Scratchpad**: A Scratchpad its episode ended without keeping an
+artifact. It stays on record with when and why, is read by its id alone, and
+takes no more writes.
+
 **Run journal**: The Scratchpad anchored to a delivery, frozen at close-out
 into an artifact that names the delivery and links every task that was ever a
 member. Not the pad's numbered Journal section, which is one part of it.

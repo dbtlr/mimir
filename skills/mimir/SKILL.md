@@ -241,7 +241,8 @@ mimir scratch checkpoint <uuid> "Settled the API shape" --expected-updated-at <t
 ```
 
 Creation and each write that leaves the Scratchpad active return a token for
-the next write. If Mimir refuses a stale token, reread the Scratchpad and
+the next write. A discard keeps the pad on record with its `--reason`, but
+takes it off the lists and refuses every later write. If Mimir refuses a stale token, reread the Scratchpad and
 review what changed before retrying with the fresh value.
 
 ## Finishing records

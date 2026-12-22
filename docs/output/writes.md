@@ -217,6 +217,12 @@ Agenda writes return a new timestamp. A stale value fails. Repeated
 Only `scratch get` includes the full Journal and Agenda. Freeze returns
 an Artifact receipt and can be retried. Discarding with an open Agenda
 requires `--force` and `--reason`. Neither final receipt has `updated_at`.
+
+A discarded Scratchpad stays on record. `scratch list` and `overview` leave it
+out. `scratch get` reads it, and its `discarded_at` and `discard_reason` are
+null on a live pad. Every later write is refused with `validation`, saying the
+pad was discarded. A reason is stored whenever one is given; a blank one counts
+as none.
 The Engine uses `expected_updated_at` for changes to existing Scratchpads.
 
 ## Queued run reservations (MMR-564)

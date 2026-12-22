@@ -106,6 +106,7 @@ test('opening a new file creates it, migrates it, and puts it in WAL mode', asyn
         '0034_push_muted_inbox_kinds',
         '0035_history_caller',
         '0036_access_grant',
+        '0037_discarded_scratchpad',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -813,6 +814,43 @@ test('0030_rankable_rank clears the rank of every task outside the rankable set 
       null,
     ]);
     expect(rows.every((r) => r.updated_at === 'u')).toBe(true);
+  } finally {
+    await handle.close();
+  }
+});
+
+test('0037_discarded_scratchpad keeps the stored pads, each one live', async () => {
+  const old = new Database(path, { create: true });
+  for (const migration of MIGRATIONS.filter((m) => m.version <= 36)) {
+    for (const statement of sqliteDialect.migrations[migration.name]) {
+      old.run(statement);
+    }
+    old.run(
+      `INSERT INTO schema_version (version, applied_at) VALUES (${String(migration.version)}, 't')`,
+    );
+  }
+  old.run(
+    `INSERT INTO project (key, name, created_at, updated_at) VALUES ('MMR', 'Mimir', 't', 't')`,
+  );
+  old.run(
+    `INSERT INTO scratchpad (id, project_key, title, anchors, journal, agenda, delivery, created_at, updated_at)
+     VALUES ('123e4567-e89b-42d3-a456-426614174000', 'MMR', 'Kept', '[]', '[]', '[]', 'MMR-d1', 't', 'u')`,
+  );
+  old.close();
+
+  const handle = await openSqlite(path);
+  try {
+    const rows = (await sql<Record<string, unknown>>`SELECT * FROM scratchpad`.execute(handle.db))
+      .rows;
+    expect(rows).toMatchObject([
+      {
+        delivery: 'MMR-d1',
+        discard_reason: null,
+        discarded_at: null,
+        title: 'Kept',
+        updated_at: 'u',
+      },
+    ]);
   } finally {
     await handle.close();
   }

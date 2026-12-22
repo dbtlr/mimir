@@ -360,6 +360,7 @@ function assertReferences(document: StoreExport): void {
     ...journalFaults(
       document.scratchpads.map((pad) => ({
         delivery: pad.delivery,
+        discarded: pad.discardedAt !== null,
         id: pad.id,
         project: pad.project,
       })),
@@ -510,7 +511,7 @@ function assertReferences(document: StoreExport): void {
     }
   }
   for (const pad of document.scratchpads) {
-    for (const field of ['createdAt', 'updatedAt', 'freezingAt'] as const) {
+    for (const field of ['createdAt', 'updatedAt', 'freezingAt', 'discardedAt'] as const) {
       const value = pad[field];
       if (value !== null && !isCanonicalInstant(value)) {
         faults.push(`scratchpad ${pad.id}.${field} must be a canonical instant`);
@@ -522,18 +523,32 @@ function assertReferences(document: StoreExport): void {
     if (pad.title.trim() === '') {
       faults.push(`scratchpad ${pad.id}.title is blank`);
     }
+    if (pad.discardReason !== null) {
+      if (pad.discardedAt === null) {
+        faults.push(`scratchpad ${pad.id}.discardReason is set on a scratchpad not discarded`);
+      }
+      if (pad.discardReason.trim() === '') {
+        faults.push(`scratchpad ${pad.id}.discardReason is blank`);
+      }
+    }
+    if (pad.discardedAt !== null && pad.freezingAt !== null) {
+      faults.push(`scratchpad ${pad.id}.freezingAt is set on a discarded scratchpad`);
+    }
     for (const problem of lintScratchpadValue(pad)) {
       faults.push(`scratchpad ${pad.id}: ${problem}`);
     }
-    const body = decodeScratchpadBody(encodeScratchpadBody(pad));
-    for (const problem of body.problems) {
-      faults.push(`scratchpad ${pad.id}: ${problem.problem}`);
-    }
-    if (
-      body.value !== null &&
-      !isDeepStrictEqual(body.value, { agenda: pad.agenda, journal: pad.journal })
-    ) {
-      faults.push(`scratchpad ${pad.id}.body cannot preserve the supplied journal or agenda`);
+    // Only a freeze writes a pad as Markdown, and a discarded pad is never frozen.
+    if (pad.discardedAt === null) {
+      const body = decodeScratchpadBody(encodeScratchpadBody(pad));
+      for (const problem of body.problems) {
+        faults.push(`scratchpad ${pad.id}: ${problem.problem}`);
+      }
+      if (
+        body.value !== null &&
+        !isDeepStrictEqual(body.value, { agenda: pad.agenda, journal: pad.journal })
+      ) {
+        faults.push(`scratchpad ${pad.id}.body cannot preserve the supplied journal or agenda`);
+      }
     }
     projectRef(pad.project, `scratchpad ${pad.id}.project`);
     for (const anchor of pad.anchors) {

@@ -191,12 +191,12 @@ export const FLAG_OWNERS: readonly FlagOwner[] = [
   },
   {
     flag: 'force',
-    hint: `'--force' permits a non-empty discard; use it with scratch discard`,
+    hint: `'--force' permits a discard with open agenda items; use it with scratch discard`,
     owner: ['scratch'],
   },
   {
     flag: 'reason',
-    hint: `'--reason' records a Scratchpad supersession or forced discard`,
+    hint: `'--reason' records a Scratchpad supersession or discard`,
     owner: ['scratch'],
   },
   {

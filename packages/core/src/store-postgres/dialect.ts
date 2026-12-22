@@ -49,6 +49,7 @@ import { statements as inboxKindSetting } from './migrations/0033-inbox-kind-set
 import { statements as pushMutedInboxKinds } from './migrations/0034-push-muted-inbox-kinds';
 import { statements as historyCaller } from './migrations/0035-history-caller';
 import { statements as accessGrant } from './migrations/0036-access-grant';
+import { statements as discardedScratchpad } from './migrations/0037-discarded-scratchpad';
 import { serializable, snapshotRead } from './tx';
 
 /**
@@ -205,6 +206,7 @@ export const postgresDialect: StoreDialect = {
     '0034_push_muted_inbox_kinds': pushMutedInboxKinds,
     '0035_history_caller': historyCaller,
     '0036_access_grant': accessGrant,
+    '0037_discarded_scratchpad': discardedScratchpad,
   },
   // A shared store is migrated by the host that owns it when it starts, never as
   // a side effect of another binary opening it.

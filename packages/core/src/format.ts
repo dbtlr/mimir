@@ -50,6 +50,8 @@ export function scratchpadToWire(scratchpad: Scratchpad): Record<string, unknown
     })),
     created_at: scratchpad.createdAt,
     delivery: scratchpad.delivery,
+    discard_reason: scratchpad.discardReason,
+    discarded_at: scratchpad.discardedAt,
     freezing_at: scratchpad.freezingAt,
     id: scratchpad.id,
     journal: scratchpad.journal.map((entry) => ({
