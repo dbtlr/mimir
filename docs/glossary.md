@@ -16,11 +16,12 @@ credential for it.
 Pairing identifies a device; it is not an access boundary. A paired device
 reaches the whole board. See also **Access grant**.
 
-**Access grant**: A named, revocable credential that gives a remote client the
-projects it lists, at one level: `read` or `write`. The host checks it on every
-call and stores its writes as `grant:<name>`. The operator creates it on the
-host, its name is never reused, and it can expire. It is not a paired device's
-credential, and not the **Run grant** a host agent run gets.
+**Access grant**: A named, revocable credential that gives a remote client access
+at one level. `read` and `write` reach the projects the grant lists. `manage`
+covers every project on the host, and creates, archives, and sets up projects.
+The host checks it on every call and stores its writes as `grant:<name>`. The
+operator creates it on the host, its name is never reused, and it can expire. It
+is not a paired device's credential, and not the **Run grant** a host agent run gets.
 _Avoid_: API key, device token
 
 **Version window**: The range of client versions a host accepts: none older

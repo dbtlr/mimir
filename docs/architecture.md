@@ -64,7 +64,8 @@ that grant.
 
 A remote client that is not a paired device reaches the board only through an
 [access grant](guides/access-grants.md): the projects it names, to read or to
-write. The host decides on every call from the grant itself. Nothing a client
+write, or every project, to manage. Even that one reaches no inbox, brief, or
+console view. The host decides on every call from the grant itself. Nothing a client
 declares, such as a tool hint or a session id, gives or removes authority. A
 method with no rule is refused, and a record outside the grant answers as one
 that does not exist. A grant does not protect the console. The

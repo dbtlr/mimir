@@ -2,10 +2,12 @@ import { describe, expect, test } from 'bun:test';
 
 import { engineSchemas, MimirError, parseEngineInput } from '@mimir/contract';
 import type { EngineMethods } from '@mimir/contract';
+import { ACCESS_LEVELS } from '@mimir/core';
+import type { AccessLevel } from '@mimir/core';
 
-import { GRANT_RULES } from './access-grant-rules';
+import { GRANT_RULES, managedPart } from './access-grant-rules';
 import type { EngineMethod } from './access-grant-rules';
-import { isReadTool } from './mcp-catalog';
+import { isReadTool, toolFor } from './mcp-catalog';
 import type { Args } from './mcp-catalog';
 import { findTool, listTools } from './mcp-listing';
 import { CATALOG } from './mcp-tools';
@@ -16,9 +18,15 @@ import { CATALOG } from './mcp-tools';
  * proved over HTTP in mcp.test.ts and mcp-board.test.ts.
  */
 
-const operations = CATALOG.flatMap((tool) =>
-  Object.entries(tool.operations).map(([name, operation]) => ({ name, operation, tool })),
-);
+/** Every operation a level's tools offer. */
+const offeredTo = (access: AccessLevel) =>
+  listTools(access)
+    .flatMap(({ name }) => CATALOG.filter((tool) => tool.name === name))
+    .map((tool) => toolFor(tool, access))
+    .flatMap((tool) =>
+      Object.entries(tool.operations).map(([name, operation]) => ({ name, operation, tool })),
+    );
+const operations = offeredTo('manage');
 const methods = Object.keys(engineSchemas) as EngineMethod[];
 const isReserved = (method: EngineMethod) => 'refused' in GRANT_RULES[method];
 
@@ -37,25 +45,78 @@ function recordingEngine() {
   return { calls, engine };
 }
 
-/** Call a tool as a write grant, and return the refusal or the text. */
-async function run(name: string, input: Args, engine = recordingEngine().engine) {
+/** Call a tool as a grant at a level, and return the refusal or the text. */
+async function run(
+  name: string,
+  input: Args,
+  engine = recordingEngine().engine,
+  access: AccessLevel = 'write',
+) {
   const tool = findTool(name);
   if (tool === undefined) {
     throw new Error(`no tool ${name}`);
   }
   try {
-    return await tool({ access: 'write', engine }, input);
+    return await tool({ access, engine }, input);
   } catch (error) {
     return error as MimirError;
   }
 }
 
-const help = async (input: Args = {}) => String(await run('help', input));
+const help = async (input: Args = {}, access: AccessLevel = 'write') =>
+  String(await run('help', input, undefined, access));
+
+/** The fields a level is listed for a tool. */
+const listedFields = (access: AccessLevel, name: string) =>
+  listTools(access).find((tool) => tool.name === name)?.inputSchema.properties ?? {};
 
 describe('the inventory', () => {
-  test('every method a grant may use has a tool, and no tool reaches one it may not', () => {
-    const reached = new Set(operations.map(({ operation }) => operation.method));
-    expect([...reached].toSorted()).toEqual(methods.filter((m) => !isReserved(m)).toSorted());
+  test.each([...ACCESS_LEVELS])(
+    'every method a %s grant may use has a tool, and no tool reaches one it may not',
+    (access) => {
+      const mayUse = (method: EngineMethod) =>
+        !isReserved(method) &&
+        (access !== 'read' || engineSchemas[method].kind === 'query') &&
+        (access === 'manage' || managedPart(method, {}) === undefined);
+      const reached = new Set(offeredTo(access).map(({ operation }) => operation.method));
+      expect([...reached].toSorted()).toEqual(methods.filter(mayUse).toSorted());
+    },
+  );
+
+  test('only a manage grant is shown what manages a project, in the same nineteen tools', async () => {
+    expect(listTools('manage').map(({ name }) => name)).toEqual(
+      listTools('write').map(({ name }) => name),
+    );
+    const more = (name: string) =>
+      Object.keys(listedFields('manage', name)).filter(
+        (field) => !Object.hasOwn(listedFields('write', name), field),
+      );
+    expect(more('create')).toEqual(['key', 'name', 'remote']);
+    expect(more('edit')).toEqual(['briefed', 'name', 'pinned', 'remote']);
+    expect(listedFields('manage', 'create').type).toMatchObject({
+      enum: ['initiative', 'phase', 'project', 'task'],
+    });
+    expect(listedFields('write', 'create').type).toMatchObject({
+      enum: ['initiative', 'phase', 'task'],
+    });
+    const actions = (access: AccessLevel) =>
+      (listedFields(access, 'task_status').action as { enum: string[] }).enum;
+    expect(actions('manage').filter((action) => !actions('write').includes(action))).toEqual([
+      'archive',
+      'unarchive',
+    ]);
+    const words = async (access: AccessLevel) =>
+      [JSON.stringify(listTools(access)), await help({ tool: 'task_status' }, access)].join('\n');
+    expect(await words('manage')).toMatch(/unarchive/);
+    expect(await words('write')).not.toMatch(/"archive"|unarchive|restore|briefed|pinned/);
+    // An action it is not shown is not named to it, though a call still reaches the grant.
+    expect(await help({ action: 'archive', tool: 'task_status' })).toContain('has no action');
+    expect(await run('task_status', { action: 'nap' })).toMatchObject({
+      hint: expect.not.stringContaining('archive'),
+    });
+    const { calls, engine } = recordingEngine();
+    await run('task_status', { action: 'archive', id: 'ENG' }, engine);
+    expect(calls).toEqual([{ input: { id: 'ENG' }, method: 'archive' }]);
   });
 
   test('a read grant is listed the reads and nothing that writes', () => {
@@ -99,7 +160,7 @@ describe('the inventory', () => {
 
 describe('a listed schema', () => {
   test('is one flat object without choices between shapes, and describes every field', () => {
-    for (const { inputSchema, name } of listTools('write')) {
+    for (const { inputSchema, name } of listTools('manage')) {
       expect(JSON.stringify(inputSchema), name).not.toMatch(/"(?:oneOf|anyOf|allOf|\$ref)"/);
       const selector = CATALOG.find((tool) => tool.name === name)?.selector;
       for (const [field, schema] of Object.entries(inputSchema.properties ?? {})) {
@@ -111,7 +172,7 @@ describe('a listed schema', () => {
 
   test('holds every field its operations take, and marks what each needs', () => {
     for (const { name, operation, tool } of operations) {
-      const listed = listTools('write').find((entry) => entry.name === tool.name)?.inputSchema;
+      const listed = listTools('manage').find((entry) => entry.name === tool.name)?.inputSchema;
       for (const field of Object.keys(operation.fields)) {
         expect(Object.keys(listed?.properties ?? {}), `${tool.name} ${name}`).toContain(field);
       }
@@ -191,7 +252,7 @@ describe('help', () => {
 
   test('gives every operation its fields, what it needs, and an example the contract takes', async () => {
     for (const { name, operation, tool } of operations) {
-      const text = await help({ action: name, tool: tool.name });
+      const text = await help({ action: name, tool: tool.name }, 'manage');
       for (const [field, { enum: values }] of Object.entries(operation.fields)) {
         if (field !== tool.selector) {
           const need = operation.required.includes(field) ? '*' : '';

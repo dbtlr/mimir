@@ -33,6 +33,7 @@ import {
   renderNotice,
   renderOutline,
   renderOverview,
+  renderProjectEcho,
   renderScratchpad,
   renderScratchRows,
   renderSearchSet,
@@ -225,6 +226,16 @@ export const seedWritten =
     seedRecordsOf({
       presentation,
       seed: intentEncoders.seed.parse(output),
+      signpost: `${did} ${output.id}`,
+    });
+
+/** A project archived or restored; an archive names the tasks elsewhere that stopped waiting on it. */
+export const projectWritten =
+  (did: string): Text<EngineNode | EngineOutput<'archive'>> =>
+  (output, { presentation }) =>
+    renderProjectEcho({
+      presentation,
+      released: 'released' in output ? output.released : [],
       signpost: `${did} ${output.id}`,
     });
 

@@ -125,3 +125,8 @@ every real instant.
 
 - `0037_discarded_scratchpad` adds nullable `discarded_at` and
   `discard_reason` to `scratchpad` on both backends. Stored pads stay live.
+
+- `0038_manage_grant` admits a third `access_grant.access`, `manage`, and lets
+  `projects` be null. A `CHECK` holds the two together: `projects` is null exactly
+  when the level is `manage`. SQLite rebuilds the table. Every stored grant keeps
+  its name, projects, level, token, and dates.

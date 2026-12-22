@@ -29,6 +29,7 @@ import {
   outlineText,
   overviewText,
   projectsText,
+  projectWritten,
   promotedText,
   scratchpadText,
   scratchpadWritten,
@@ -79,6 +80,8 @@ const HANDLES = {
   host: 'Machine the work runs on.',
   session: 'Your session id, so someone can resume the work.',
 };
+/** A project's Git remote, which decides the checkouts it belongs to. */
+const REMOTE = 'project: Git remote whose checkouts bind to it.';
 const PLAIN_PRIORITY = `One of ${words(PRIORITY_VALUES)}.`;
 const PLAIN_SIZE = `One of ${words(SIZE_VALUES)}.`;
 /** Conditions on tasks. Only `list` spells out the fields, so the tools do not repeat them. */
@@ -337,9 +340,12 @@ const CREATE: CatalogTool = {
     externalRef: 'Issue or ticket it mirrors.',
     groomed: 'true when it can be worked without more questions.',
     handles: 'Where work on it will happen: branch, harness, host, session.',
+    key: 'project: two to four capital letters, such as ENG, which start each of its ids. It cannot change.',
+    name: 'project: what to call it.',
     openEnded: 'true for a container that never finishes.',
     parent: 'initiative: the project key. phase: an initiative. task: a phase or an initiative.',
     priority: 'It never changes the order.',
+    remote: REMOTE,
     size: 'medium is about one session.',
     summary: 'One line for lists.',
     tags: 'No commas inside a tag.',
@@ -347,6 +353,7 @@ const CREATE: CatalogTool = {
     title: 'A short line.',
     upstream: 'Seed it waits on, such as OPS-s4.',
   },
+  managed: { summary: 'File one project, initiative, phase, or task.' },
   name: 'create',
   notes: 'For a phase with its tasks, use create_outline.',
   operations: {
@@ -361,6 +368,17 @@ const CREATE: CatalogTool = {
       says: 'File a phase, which holds tasks.',
       text: nodeWritten('created'),
       type: 'phase',
+    }),
+    project: operation('create', {
+      example: {
+        key: 'OPS',
+        name: 'Operations',
+        remote: 'git@github.com:acme/ops.git',
+        type: 'project',
+      },
+      says: 'Create a project, which holds initiatives. Its other settings are changed with edit.',
+      text: nodeWritten('created'),
+      type: 'project',
     }),
     task: operation('create', {
       example: { parent: 'ENG-2', priority: 'p1', title: 'Parse quoted cells', type: 'task' },
@@ -417,12 +435,16 @@ const EDIT: CatalogTool = {
   fields: {
     id: 'Task, phase, initiative, or project.',
     ...HANDLES,
+    briefed: 'project: true for a daily brief, which a paid agent run on the host writes.',
     delivery: 'task: delivery to join; null leaves it.',
     description: 'Replaces the whole text.',
     externalRef: 'task: issue or ticket it mirrors.',
+    name: 'project: what to call it.',
     next: 'project or container: its direction, replaced whole.',
     openEnded: 'container: true if it never finishes.',
+    pinned: 'project: true to keep it at hand in the console.',
     priority: 'task only.',
+    remote: REMOTE,
     size: 'task only.',
     summary: 'One line for lists.',
     target: 'phase: date or milestone.',
@@ -436,10 +458,10 @@ const EDIT: CatalogTool = {
   operations: {
     project: operation('updateProject', {
       example: { id: 'ENG', next: 'Finish the CSV phase, then XML.' },
+      managedSays:
+        'ENG: change the fields you send on a project: its description, direction, name, remote, pin, and daily brief.',
       says: 'ENG: replace a project’s description or direction. Its settings are the operator’s.',
       text: nodeWritten('updated'),
-      // The grant refuses these, and says to ask the operator.
-      unlisted: ['briefed', 'name', 'pinned', 'remote'],
     }),
     work: operation('update', {
       example: { id: 'ENG-12', priority: 'p0', title: 'Parse quoted and empty cells' },
@@ -475,11 +497,23 @@ const TASK_STATUS: CatalogTool = {
     workerHarness: 'Program of a separate worker that owns the whole task.',
     workerSession: 'Session of that worker.',
   },
+  managed: {
+    fields: {
+      id: 'Task; park and unpark also take a seed; archive and unarchive take a project.',
+    },
+    summary:
+      'Move a task through its life: start, submit, done, block, and the rest. Also archive and restore a project.',
+  },
   name: 'task_status',
   notes:
     'Each action records a claim: make it when it becomes true. done claims the work is complete and verified. To hand finished work to review, submit it.',
   operations: {
     abandon: taskVerb('abandon', 'abandoned', { reason: 'Superseded by ENG-14' }),
+    archive: operation('archive', {
+      example: { id: 'ENG', reason: 'Shipped and handed over' },
+      says: 'Hide a project and refuse every change in it until unarchive restores it (active -> archived). Tasks in other projects stop waiting on it, and the answer names each one that is now ready',
+      text: projectWritten('archived'),
+    }),
     block: taskVerb('block', 'blocked', { on: 'you', reason: 'Which format wins?' }),
     done: taskVerb(
       'done',
@@ -508,6 +542,11 @@ const TASK_STATUS: CatalogTool = {
       '. Call it before the first change; the handles let someone resume the work',
     ),
     submit: taskVerb('submit', 'submitted', {}, '. Claims the work is ready to review'),
+    unarchive: operation('unarchive', {
+      example: { id: 'ENG' },
+      says: 'Restore an archived project (archived -> active)',
+      text: projectWritten('restored'),
+    }),
     unblock: taskVerb('unblock', 'unblocked', {}),
     unpark: operation('unpark', {
       example: { id: 'ENG-12' },

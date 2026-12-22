@@ -107,6 +107,7 @@ test('opening a new file creates it, migrates it, and puts it in WAL mode', asyn
         '0035_history_caller',
         '0036_access_grant',
         '0037_discarded_scratchpad',
+        '0038_manage_grant',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -851,6 +852,42 @@ test('0037_discarded_scratchpad keeps the stored pads, each one live', async () 
         updated_at: 'u',
       },
     ]);
+  } finally {
+    await handle.close();
+  }
+});
+
+test('0038_manage_grant keeps every stored grant as it was, and its name and token stay unique', async () => {
+  const old = new Database(path, { create: true });
+  for (const migration of MIGRATIONS.filter((m) => m.version <= 37)) {
+    for (const statement of sqliteDialect.migrations[migration.name]) {
+      old.run(statement);
+    }
+    old.run(
+      `INSERT INTO schema_version (version, applied_at) VALUES (${String(migration.version)}, 't')`,
+    );
+  }
+  old.run(
+    `INSERT INTO access_grant (name, projects, access, token_hash, created_at, expires_at, last_used_at, revoked_at)
+     VALUES ('builder', '["ENG","OPS"]', 'write', 'h1', 'c1', 'e1', 'l1', NULL),
+            ('judge', '["ENG"]', 'read', 'h2', 'c2', NULL, NULL, 'r2')`,
+  );
+  const before = old.query('SELECT * FROM access_grant ORDER BY name').all();
+  old.close();
+
+  const handle = await openSqlite(path);
+  try {
+    const { rows } = await sql`SELECT * FROM access_grant ORDER BY name`.execute(handle.db);
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(before);
+    for (const [name, hash] of [
+      ['builder', 'h3'],
+      ['other', 'h1'],
+    ] as const) {
+      const again = sql`INSERT INTO access_grant (name, projects, access, token_hash, created_at)
+        VALUES (${name}, '["ENG"]', 'read', ${hash}, 't')`.execute(handle.db);
+      expect(again).rejects.toThrow(/UNIQUE constraint failed/);
+    }
   } finally {
     await handle.close();
   }

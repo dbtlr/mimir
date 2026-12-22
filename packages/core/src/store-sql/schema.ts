@@ -277,11 +277,11 @@ export type DeviceTokenTable = {
   revoked_at: string | null;
 };
 
-/** A remote client's grant: its projects, its level, and the hash of its token. */
+/** A remote client's grant: its projects, null for one that manages them all, its level, and the hash of its token. */
 export type AccessGrantTable = {
   name: string;
-  projects: Stored<string[]>;
-  access: 'read' | 'write';
+  projects: Stored<string[]> | null;
+  access: 'read' | 'write' | 'manage';
   token_hash: string;
   created_at: string;
   expires_at: string | null;

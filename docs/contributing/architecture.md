@@ -129,7 +129,8 @@ handler serves the request with the Engine whose writes store
 [access grant](../guides/access-grants.md)'s token is refused there. The host's
 `authorizeGrant` admits it instead, and returns the grant's level with an Engine
 that checks the grant again on every method call. Each method's rule is in
-`packages/host/src/server/access-grant-rules.ts`. Outside the version and bearer checks,
+`packages/host/src/server/access-grant-rules.ts`, including which part of it only a
+`manage` grant may use. The `/mcp` tool lists read that part from the same rule. Outside the version and bearer checks,
 `POST /auth/pairing/requests` files a pairing request and `POST /auth/pairing/poll`
 collects `{device, token}` once the operator approves its code on the host. The
 host-wide creation limit refuses new requests after ten in a rolling ten minutes.
@@ -144,8 +145,8 @@ operation names one Engine method and the text its answer prints
 (`src/server/mcp-answers.ts`, over `@mimir/render`). An operation's fields come
 from the method's contract schema. The listed schemas and `help`
 (`src/server/mcp-listing.ts`) are generated from the same table. The Engine parses
-the input, so a refusal has the same code and message as at `/trpc`. An Engine method a
-grant may use fails `src/server/mcp-listing.test.ts` until an operation names it.
+the input, so a refusal has the same code and message as at `/trpc`. `src/server/mcp-listing.test.ts` checks each level: an Engine method the level may
+use fails it until an operation names it, and so does an operation the level may not use.
 This server is separate from `mimir mcp`, which Loom generates from the CLI's commands.
 
 The console remains unauthenticated: every reachable client can read and mutate

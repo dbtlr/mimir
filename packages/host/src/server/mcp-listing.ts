@@ -1,11 +1,10 @@
 import { MimirError, parseEngineInput } from '@mimir/contract';
-import type { EngineMethods } from '@mimir/contract';
-import type { VerifiedGrant } from '@mimir/core';
+import type { AccessLevel } from '@mimir/core';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 
-import { isReadTool, runCatalogTool } from './mcp-catalog';
-import type { Args, CatalogTool, FieldDoc, Operation } from './mcp-catalog';
+import { isReadTool, runCatalogTool, toolFor } from './mcp-catalog';
+import type { Args, Caller, CatalogTool, FieldDoc, Operation } from './mcp-catalog';
 import { either } from './mcp-schema';
 import type { JsonSchema } from './mcp-schema';
 import { CATALOG } from './mcp-tools';
@@ -144,12 +143,31 @@ const HELP: Tool = {
 };
 const helpInput = z.strictObject({ action: z.string().optional(), tool: z.string().optional() });
 
-const READS = [...CATALOG.filter(isReadTool).map(listed), HELP];
-const ALL = [...READS, ...CATALOG.filter((tool) => !isReadTool(tool)).map(listed)];
+/** The catalog in the words each level is shown. */
+const catalogFor = (access: AccessLevel) => CATALOG.map((tool) => toolFor(tool, access));
+const SHOWN: Record<AccessLevel, CatalogTool[]> = {
+  manage: catalogFor('manage'),
+  read: catalogFor('read'),
+  write: catalogFor('write'),
+};
+
+const reads = (access: AccessLevel): Tool[] => [
+  ...SHOWN[access].filter(isReadTool).map(listed),
+  HELP,
+];
+const everything = (access: AccessLevel): Tool[] => [
+  ...reads(access),
+  ...SHOWN[access].filter((tool) => !isReadTool(tool)).map(listed),
+];
+const LISTED: Record<AccessLevel, Tool[]> = {
+  manage: everything('manage'),
+  read: reads('read'),
+  write: everything('write'),
+};
 
 /** The tools a grant at this level can use. */
-export function listTools(access: VerifiedGrant['access']): Tool[] {
-  return access === 'write' ? ALL : READS;
+export function listTools(access: AccessLevel): Tool[] {
+  return LISTED[access];
 }
 
 /** A schema's type and allowed values, for the help. */
@@ -227,20 +245,21 @@ function toolHelp(tool: CatalogTool): string {
 }
 
 /** Answer a call to `help`. A reader may ask about a write, and learns that it needs more access. */
-function help(access: VerifiedGrant['access'], input: Args): string {
+function help(access: AccessLevel, input: Args): string {
   const { action, tool: name } = parseEngineInput(helpInput, input);
+  const catalog = SHOWN[access];
   if (name === undefined && action === undefined) {
     const tools = listTools(access).map((tool) => {
-      const summary = CATALOG.find((entry) => entry.name === tool.name)?.summary ?? HELP_SUMMARY;
+      const summary = catalog.find((entry) => entry.name === tool.name)?.summary ?? HELP_SUMMARY;
       return `${tool.name}: ${summary}`;
     });
     return [...tools, 'Call help with a tool for its fields and rules.'].join('\n');
   }
-  const names = CATALOG.map((tool) => tool.name).join(', ');
+  const names = catalog.map((tool) => tool.name).join(', ');
   if (name === undefined) {
     throw new MimirError('validation', 'help needs the tool the action is in', `tools: ${names}`);
   }
-  const tool = CATALOG.find((entry) => entry.name === name);
+  const tool = catalog.find((entry) => entry.name === name);
   if (tool === undefined) {
     throw new MimirError(
       'not_found',
@@ -262,8 +281,6 @@ function help(access: VerifiedGrant['access'], input: Args): string {
   return operationHelp(tool, action, operation);
 }
 
-type Caller = { access: VerifiedGrant['access']; engine: EngineMethods };
-
 /** The call for a tool by this name, whatever the grant's level: the Engine refuses what the grant does not allow. */
 export function findTool(
   name: string,
@@ -272,7 +289,5 @@ export function findTool(
     return async ({ access }, input) => help(access, input);
   }
   const tool = CATALOG.find((entry) => entry.name === name);
-  return tool === undefined
-    ? undefined
-    : ({ engine }, input) => runCatalogTool(tool, engine, input);
+  return tool === undefined ? undefined : (caller, input) => runCatalogTool(tool, caller, input);
 }

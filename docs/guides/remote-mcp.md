@@ -9,7 +9,7 @@ description: Connect an agent to the host's MCP endpoint with a URL and an acces
 An agent can work on a board with a URL and a token. It needs no checkout, no
 `mimir` CLI, and no plugin. The host serves MCP over Streamable HTTP at `/mcp`,
 and an [access grant](access-grants.md) decides which projects the agent
-reaches and whether it can write.
+reaches and whether it can read, write, or manage projects.
 
 The endpoint has 19 tools that cover the board's whole workflow. They replace the
 six tools of the preview: `start` and `annotate` are now actions of `task_status`
@@ -85,7 +85,7 @@ The host tells the agent how to begin when it connects, so you do not need to
 add instructions of your own. For the rules of a tool or an action, the agent
 calls `help`.
 
-Both levels of grant see the tools that read:
+Every level of grant sees the tools that read:
 
 | Tool | What it does |
 | --- | --- |
@@ -98,7 +98,7 @@ Both levels of grant see the tools that read:
 | `search` | Finds records by words or ID. |
 | `help` | Explains a tool or one of its actions, with an example. |
 
-A `write` grant also sees the tools that write. Most take an `action`:
+A `write` or `manage` grant also sees the tools that write. Most take an `action`:
 
 | Tool | What it does | Actions |
 | --- | --- | --- |
@@ -114,10 +114,20 @@ A `write` grant also sees the tools that write. Most take an `action`:
 | `artifact` | Keeps a document with the work. | `attach`, `update` |
 | `scratchpad` | Keeps working notes across sessions. | `create`, `update`, `checkpoint`, `agenda_add`, `agenda_complete`, `agenda_supersede`, `freeze`, `discard` |
 
-A `read` grant's agent does not see the tools that write, and the host refuses
-them if it calls them anyway. No tool deletes a record. What
+A `manage` grant sees the same tools with more in three of them, which manage
+projects:
+
+| Tool | What a `manage` grant can also do |
+| --- | --- |
+| `create` | Creates a project, with the `type` `project`. |
+| `edit` | Changes a project's `name`, `remote`, `pinned`, and `briefed`. |
+| `task_status` | Archives a project with `archive`, and restores it with `unarchive`. |
+
+The tool list leaves out the tools, actions, and fields its grant's level cannot
+use. If the agent calls one anyway, the host refuses, and the refusal names the
+level it needs. No tool deletes a record. What
 [stays with the operator](access-grants.md#know-what-each-level-can-do), such as
-creating a project or reading the inbox, has no tool.
+reading the inbox or a brief, has no tool.
 
 Answers are the text the CLI prints, with every ID in full. Times are in UTC and
 say so. A read that prints or filters by time takes a `timeZone`, such as
@@ -184,6 +194,9 @@ token in `MIMIR_GRANT_TOKEN` and start Codex again. Claude Code says that the se
 rejected the `Authorization` header.
 
 A project or record outside the grant answers as one that does not exist. If the
-agent cannot find a project you expect, check the grant's projects.
+agent cannot find a project you expect, check the grant's projects. A `manage`
+grant covers every project, so there the project does not exist or is archived.
+The agent can list the archived ones with `projects` and restore one with
+`task_status`.
 
 For the requests and responses, see [the host protocol](host-protocol.md#serve-remote-agents-over-mcp).

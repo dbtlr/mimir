@@ -1,19 +1,22 @@
 ---
-description: Give a remote agent access to some projects, read-only or with writes, and take it back.
+description: Give a remote agent access to some projects, or let it manage them all, and take it back.
 ---
 
 # Give a remote agent access to some projects
 
 [Run the Mimir host](host.md) · [All guides](README.md)
 
-An access grant is a named token for a remote MCP client. It reaches only the
-projects you name, at one level: `read` or `write`. Use one grant per agent, so
+An access grant is a named token for a remote MCP client. A `read` or `write`
+grant reaches only the projects you name. A `manage` grant is for an agent that
+runs the board: it covers every project, and can create, archive, and set up
+projects. Use one grant per agent, so
 history shows which agent changed the state, parent, or dependencies of a record, and
 you can revoke one without stopping the others. Other edits, such as to a title,
 a description, tags, or notes, leave no row that names the grant.
 
-A paired device is different: it reaches the whole board. [Pair a device](pairing.md)
-for your own CLI, and grant access to an agent that needs less.
+A paired device is different: it reaches the whole board, with your inbox and
+briefs. [Pair a device](pairing.md) for your own CLI, and grant access to an agent
+that needs less.
 
 The client uses the token at the host's `/mcp` endpoint. After you create a
 grant, [connect the agent](remote-mcp.md). `/trpc` serves paired devices only
@@ -38,12 +41,22 @@ the token in the client's configuration before you close the terminal. If you
 lose it, revoke the grant and create another.
 
 - Repeat `--project` to grant several projects. Each must exist and not be archived.
-- `--access` is `read` or `write`. There is no default.
+- `--access` is `read`, `write`, or `manage`. There is no default.
 - `--days 30` stops the grant after 30 days. Without it, the grant does not expire.
 - The name appears in history as `grant:judge`. A name is never reused, even
   after you revoke the grant.
 
 The client sends the token with each request as `Authorization: Bearer <token>`.
+
+For an agent that sets projects up and retires them, create a `manage` grant. It
+takes no `--project`, because it covers every project on the host: active,
+archived, and created later. It can list an archived project and restore it, but reads
+its records only once it is restored.
+
+```sh
+docker compose -f deploy/compose.yaml exec mimir \
+  mimir-host grant fleet --access manage
+```
 
 To change a grant's projects or level, create a new grant and revoke the old one.
 
@@ -53,19 +66,25 @@ The table is the limit of what a grant allows. A client reaches the board
 through the host's [MCP endpoint](remote-mcp.md#what-the-agent-can-do), whose
 tools cover everything its level allows.
 
-| Action | `read` | `write` |
-| --- | --- | --- |
-| Read the granted projects: work, seeds, artifacts, deliveries, decisions, and scratchpads | Yes | Yes |
-| Change records in the granted projects, including a project's description and direction | No | Yes |
-| Create, archive, or restore a project, or change its name, remote, pin, or brief setting | No | No |
-| Read or change anything in another project, including filing a seed there | No | No |
-| Use the inbox and its marks, or read briefs | No | No |
-| Use the console's own views | No | No |
+| Action | `read` | `write` | `manage` |
+| --- | --- | --- | --- |
+| Projects it covers | The ones you name | The ones you name | Every project, now and later |
+| Read those projects: work, seeds, artifacts, deliveries, decisions, and scratchpads | Yes | Yes | Yes |
+| Change records in those projects, including a project's description and direction | No | Yes | Yes |
+| Create, archive, or restore a project, or change its name, remote, pin, or brief setting | No | No | Yes |
+| Read or change anything in another project, including filing a seed there | No | No | It covers them all |
+| Use the inbox and its marks, or read briefs | No | No | No |
+| Use the console's own views | No | No | No |
 
 Give a reviewer that must not change the board its own `read` grant. The host
 refuses its writes whatever the client's tool settings say.
 
-A project or record outside the grant is refused as one that does not exist,
+Give `manage` only to an agent you trust with the whole board. It can turn on a
+project's daily brief, which makes the host run a paid agent each day, change the
+remote that decides which checkouts bind to a project, and hide a project by
+archiving it. You can restore an archived project.
+
+A project or record outside a `read` or `write` grant is refused as one that does not exist,
 whether or not it does, so the client cannot tell which. A record inside the
 grant can still refer to another project, such as a task that waits on one.
 That reference reads as `outside this project`, without the other record's id,
@@ -79,7 +98,8 @@ whether a seed the task was filed against was resolved or rejected.
 docker compose -f deploy/compose.yaml exec mimir mimir-host grants
 ```
 
-The list shows each grant's level, projects, last use, creation date, and
+The list shows each grant's level, projects (`every project` for a `manage`
+grant), last use, creation date, and
 expiry. An expired grant stays in the list, marked `expired`, until you revoke
 it. `--all` adds the revoked grants. The host records a use at most once every
 five minutes.

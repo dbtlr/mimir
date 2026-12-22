@@ -52,7 +52,7 @@ store, or a schema other than the image's, is refused and left unchanged.
 | `deny <code>` | Denies the request, or withdraws an approval the device has not collected. |
 | `unpair <device>` | Revokes the device's token, keeps its row, and discards its requests. |
 | `tokens [--all]` | Lists user, device, created, last used, and revoked. `--all` adds revoked tokens. |
-| `grant <name> --project <KEY> --access <read\|write> [--days <n>]` | Gives a remote client access to the named projects and prints its token once. See [Give a remote agent access to some projects](access-grants.md). |
+| `grant <name> --project <KEY> --access <read\|write> [--days <n>]` | Gives a remote client access to the named projects and prints its token once. `--access manage`, without `--project`, covers every project and can manage them. See [Give a remote agent access to some projects](access-grants.md). |
 | `grants [--all]` | Lists access grants: level, projects, last used, created, and expiry. `--all` adds revoked grants. |
 | `revoke <name>` | Revokes an access grant from its client's next call. |
 | `doctor [-s KEY]` | Reports the record-health findings that the console shows. Exits 0 after a scan. |

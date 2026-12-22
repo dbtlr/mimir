@@ -1,9 +1,11 @@
 import { engineSchemas, MimirError, parseEngineInput } from '@mimir/contract';
 import type { EngineInput, EngineMethods, EngineOutput } from '@mimir/contract';
 import { parseInstant, requireTimeZone } from '@mimir/core';
+import type { AccessLevel } from '@mimir/core';
 import type { Presentation } from '@mimir/render';
 import { z } from 'zod';
 
+import { managedPart } from './access-grant-rules';
 import type { EngineMethod } from './access-grant-rules';
 import { flatSchema } from './mcp-schema';
 import type { JsonSchema } from './mcp-schema';
@@ -24,6 +26,8 @@ export type Asked = { input: Args; presentation: Presentation };
 type Spec<K extends EngineMethod> = {
   /** What calling it does or claims, for an agent with no other guide. */
   says: string;
+  /** What to say instead to a manage grant, which can do more with it. */
+  managedSays?: string;
   /** One call, without the action. */
   example: Args;
   /** The answer an agent reads. */
@@ -34,8 +38,6 @@ type Spec<K extends EngineMethod> = {
   fixed?: Partial<EngineInput<K>>;
   /** Contract fields the tool does not take, because its answer could not honor them. */
   withheld?: readonly (keyof EngineInput<K> & string)[];
-  /** Contract fields left off the list because a grant refuses them; a call still passes them on. */
-  unlisted?: readonly (keyof EngineInput<K> & string)[];
   /** Fields that only pick this operation, which the Engine never sees. */
   picks?: Record<string, JsonSchema>;
   /** The answer prints times, so the call takes `timeZone`. */
@@ -46,6 +48,11 @@ type Spec<K extends EngineMethod> = {
 export type Operation = {
   method: EngineMethod;
   says: string;
+  managedSays: string | undefined;
+  /** Only a manage grant may call it. */
+  managed: boolean;
+  /** The fields only a manage grant may send; a call still passes them on, for the grant to refuse. */
+  managedFields: readonly string[];
   example: Args;
   /** Every field the caller may send, by name. */
   fields: Record<string, JsonSchema>;
@@ -82,6 +89,8 @@ export type CatalogTool = {
   /** Every field of the tool, in the order to list them. */
   fields: Record<string, FieldDoc>;
   operations: Record<string, Operation>;
+  /** Words that replace the tool's own for a manage grant, which can do more with it. */
+  managed?: { summary?: string; fields?: Record<string, FieldDoc> };
 };
 
 const TIME_ZONE: JsonSchema = { type: 'string' };
@@ -119,11 +128,11 @@ export function operation<K extends EngineMethod>(method: K, spec: Spec<K>): Ope
   const {
     example,
     fixed = {},
+    managedSays,
     picks = {},
     says,
     text,
     type,
-    unlisted = [],
     withheld = [],
     zoned = false,
   } = spec;
@@ -131,7 +140,7 @@ export function operation<K extends EngineMethod>(method: K, spec: Spec<K>): Ope
   const taken = contract.properties ?? {};
   const refused = [...withheld, ...Object.keys(fixed)];
   const fields = Object.fromEntries(
-    Object.entries(taken).filter(([name]) => ![...refused, ...unlisted].includes(name)),
+    Object.entries(taken).filter(([name]) => !refused.includes(name)),
   );
   // Dates cross the wire as text. Only the contract says which fields they are.
   const instants = Object.keys(fields).filter((name) => fields[name]?.format === 'date-time');
@@ -140,6 +149,13 @@ export function operation<K extends EngineMethod>(method: K, spec: Spec<K>): Ope
   if (ownZone) {
     fields.timeZone = TIME_ZONE;
   }
+
+  // The grant's own rules say what only a manage grant may do, so the list cannot disagree.
+  const chosen: Args = type === undefined ? {} : { type };
+  const managed = managedPart(method, chosen) !== undefined;
+  const managedFields = Object.keys(fields).filter(
+    (name) => managedPart(method, { [name]: true, ...chosen }) !== undefined,
+  );
 
   const toEngine = (input: Args): Args => {
     const sent: Args = Object.fromEntries(
@@ -170,6 +186,9 @@ export function operation<K extends EngineMethod>(method: K, spec: Spec<K>): Ope
     },
     example,
     fields,
+    managed,
+    managedFields,
+    managedSays,
     method,
     required: (contract.required ?? []).filter((name) => Object.hasOwn(fields, name)),
     says,
@@ -182,8 +201,45 @@ export function operation<K extends EngineMethod>(method: K, spec: Spec<K>): Ope
 export const isReadTool = ({ operations }: CatalogTool): boolean =>
   Object.values(operations).every(({ method }) => engineSchemas[method].kind === 'query');
 
+/** A tool as a manage grant is shown it: all of it, in the words that say so. */
+function managedTool(tool: CatalogTool): CatalogTool {
+  const worded = Object.entries(tool.operations).map(([name, offered]) => [
+    name,
+    { ...offered, says: offered.managedSays ?? offered.says },
+  ]);
+  return {
+    ...tool,
+    fields: { ...tool.fields, ...tool.managed?.fields },
+    operations: Object.fromEntries(worded),
+    summary: tool.managed?.summary ?? tool.summary,
+  };
+}
+
+/**
+ * A tool as a grant at this level is shown it. What only a manage grant may do is
+ * left out for the others; a read grant is shown a tool that writes as a write grant is.
+ */
+export function toolFor(tool: CatalogTool, access: AccessLevel): CatalogTool {
+  if (access === 'manage') {
+    return managedTool(tool);
+  }
+  const operations = Object.fromEntries(
+    Object.entries(tool.operations)
+      .filter(([, { managed }]) => !managed)
+      .map(([name, offered]) => {
+        const fields = Object.entries(offered.fields).filter(
+          ([field]) => !offered.managedFields.includes(field),
+        );
+        return [name, { ...offered, fields: Object.fromEntries(fields) }];
+      }),
+  );
+  const taken = new Set(Object.values(operations).flatMap(({ fields }) => Object.keys(fields)));
+  const fields = Object.entries(tool.fields).filter(([field]) => taken.has(field));
+  return { ...tool, fields: Object.fromEntries(fields), operations };
+}
+
 /** The operation a call asks for, by the tool's selector or by what the call holds. */
-export function chooseOperation(tool: CatalogTool, input: Args): Operation {
+function chooseOperation(tool: CatalogTool, access: AccessLevel, input: Args): Operation {
   const { name, operations, pick, selector } = tool;
   const wanted = selector === undefined ? pick?.(input) : input[selector];
   const chosen =
@@ -198,7 +254,7 @@ export function chooseOperation(tool: CatalogTool, input: Args): Operation {
     // Every type is one Engine method's, which reads `type` itself and says why it is refused.
     return first;
   }
-  const names = Object.keys(operations).join(', ');
+  const names = Object.keys(toolFor(tool, access).operations).join(', ');
   const field = selector ?? 'action';
   throw wanted === undefined
     ? invalid(
@@ -208,13 +264,19 @@ export function chooseOperation(tool: CatalogTool, input: Args): Operation {
     : invalid(`${name} has no ${field} ${JSON.stringify(wanted)}`, `${field} is one of: ${names}`);
 }
 
-/** Run a call: pick its operation, and pass the Engine every field but the selector. */
+/** Who calls a tool: the grant's level, and the Engine held to the grant. */
+export type Caller = { access: AccessLevel; engine: EngineMethods };
+
+/**
+ * Run a call: pick its operation, and pass the Engine every field but the selector.
+ * An operation the level is not shown still runs, so that the grant words the refusal.
+ */
 export async function runCatalogTool(
   tool: CatalogTool,
-  engine: EngineMethods,
+  { access, engine }: Caller,
   input: Args,
 ): Promise<string> {
-  const chosen = chooseOperation(tool, input);
+  const chosen = chooseOperation(tool, access, input);
   const withheld = chosen.withheld.find((field) => input[field] !== undefined);
   if (withheld !== undefined) {
     throw invalid(

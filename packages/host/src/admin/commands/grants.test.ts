@@ -49,6 +49,23 @@ test('grant prints json when piped, and --days sets the expiry', async () => {
   });
 });
 
+test('grant gives an agent every project at the manage level, and takes no --project with it', async () => {
+  const named = await fixture.run(['grant', 'fleet', '--project', 'ENG', '--access', 'manage']);
+  expect(named.exitCode).toBe(2);
+  expect(named.stderr).toContain('a manage grant covers every project, so it takes no --project');
+  expect(await fixture.host.accessGrants.list({ all: true })).toEqual([]);
+
+  const run = await fixture.run(['grant', 'fleet', '--access', 'manage'], { tty: true });
+  expect(run.stdout).toContain('granted fleet manage access to every project');
+  const token = /^token: (\S+)$/m.exec(run.stdout)?.[1] ?? '';
+  expect(await fixture.host.accessGrants.verify(token)).toMatchObject({ access: 'manage' });
+
+  const listed = await fixture.run(['grants'], { tty: true });
+  expect(listed.stdout).toMatch(/^fleet\s+manage\s+every project\s+<1m ago\s/m);
+  const [piped] = JSON.parse((await fixture.run(['grants'])).stdout);
+  expect(piped).toMatchObject({ access: 'manage', projects: { every: true } });
+});
+
 test('grant refuses an unknown project, a taken name, and a bad option, and stores nothing', async () => {
   const grant = (...rest: string[]) => fixture.run(['grant', 'judge', ...rest]);
   const unknown = await grant('--project', 'ZZZ', '--access', 'read');

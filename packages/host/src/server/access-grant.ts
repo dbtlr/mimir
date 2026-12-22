@@ -3,7 +3,7 @@ import type { EngineMethods, EngineOutput } from '@mimir/contract';
 import { isScratchpadId } from '@mimir/core';
 import type { AccessGrantStore, Store, VerifiedGrant } from '@mimir/core';
 
-import { doesNotExist, GRANT_RULES } from './access-grant-rules';
+import { doesNotExist, GRANT_RULES, managedPart } from './access-grant-rules';
 import type { EngineMethod, GrantRule, ParsedInput } from './access-grant-rules';
 import { projectScope } from './project-scope';
 import type { ProjectScope } from './project-scope';
@@ -99,11 +99,12 @@ async function callAs<K extends EngineMethod>(
   input: unknown,
 ): Promise<EngineOutput<K>> {
   const schema = engineSchemas[method];
-  if (schema.kind !== 'query' && grant.access !== 'write') {
+  if (schema.kind !== 'query' && grant.access === 'read') {
+    const needed = managedPart(method, fieldsOf(input)) === undefined ? 'write' : 'manage';
     throw new MimirError(
       'validation',
       'this access grant is read-only; nothing was written',
-      'ask the operator for a grant with write access',
+      `ask the operator for a grant with ${needed} access`,
     );
   }
   const rule: GrantRule<K> | undefined = GRANT_RULES[method];
@@ -114,11 +115,21 @@ async function callAs<K extends EngineMethod>(
       rule?.refused,
     );
   }
-  const scope = projectScope((key) => grant.projects.includes(key));
+  const scope = projectScope(
+    grant.access === 'manage' ? () => true : (key) => grant.projects.includes(key),
+  );
   // `schema` is this method's own, which the indexed access widens to every method's.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   const parsed = parseEngineInput(schema.input, input) as ParsedInput<K>;
   requireNamed(scope, rule.names(parsed));
+  const managed = managedPart(method, fieldsOf(parsed));
+  if (managed !== undefined && grant.access !== 'manage') {
+    throw new MimirError(
+      'validation',
+      `a ${grant.access} grant cannot ${managed}`,
+      'ask the operator to do it, or for a grant with manage access',
+    );
+  }
   if (rule.pad !== undefined) {
     // A Scratchpad's id carries no project, so the store says which one it is in.
     const id = rule.pad(parsed);
@@ -136,6 +147,10 @@ async function callAs<K extends EngineMethod>(
       : await rule.run(engine, parsed, scope);
   return rule.redact(scope, output);
 }
+
+/** The fields of an input that may not be parsed yet; none when it is no object. */
+const fieldsOf = (input: unknown): Record<string, unknown> =>
+  typeof input === 'object' && input !== null ? { ...input } : {};
 
 /** Refuse a name that does not start with a granted project's key, before anything looks it up. */
 function requireNamed(scope: ProjectScope, names: readonly (string | null | undefined)[]): void {

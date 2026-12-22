@@ -1,8 +1,8 @@
 /**
  * Access-grant administration: `grant` gives a remote client a token for some
- * projects at one level, `grants` lists what was given, and `revoke` takes it
- * back. The serving host verifies a grant on every call, so a change needs no
- * restart.
+ * projects at one level, or for every project at the `manage` level, `grants`
+ * lists what was given, and `revoke` takes it back. The serving host verifies a
+ * grant on every call, so a change needs no restart.
  */
 import { Command } from '@loomcli/core';
 import type { View } from '@loomcli/core';
@@ -14,7 +14,7 @@ import { presentationOf } from '@mimir/cli/src/render/presentation';
 import { jsonViews } from '@mimir/cli/src/render/views';
 import { MimirError } from '@mimir/contract';
 import { ACCESS_LEVELS } from '@mimir/core';
-import type { AccessGrant } from '@mimir/core';
+import type { AccessGrant, AccessLevel } from '@mimir/core';
 import { formatDay } from '@mimir/helpers';
 import type { Presentation } from '@mimir/render';
 import { noteLabel, okLine } from '@mimir/render/marks';
@@ -30,6 +30,10 @@ const MAX_DAYS = 3650;
 // grant
 // ---------------------------------------------------------------------------
 
+/** The projects a grant reaches, for a reader. */
+const projectsText = (grant: AccessGrant): string =>
+  grant.access === 'manage' ? 'every project' : grant.projects.join(', ');
+
 type GrantedValue = { grant: AccessGrant; token: string; presentation: Presentation };
 
 const grantedViews = proseViews<GrantedValue>(
@@ -37,7 +41,7 @@ const grantedViews = proseViews<GrantedValue>(
     [
       okLine(
         presentation,
-        `granted ${grant.name} ${grant.access} access to ${grant.projects.join(', ')}`,
+        `granted ${grant.name} ${grant.access} access to ${projectsText(grant)}`,
       ),
       `token: ${token}`,
       `${noteLabel(presentation.plain)} store the token now; the host cannot show it again`,
@@ -56,6 +60,23 @@ function accessOf(input: string) {
   return level;
 }
 
+/** The level with its projects: a manage grant covers them all, and the others must name theirs. */
+function reachOf(access: AccessLevel, projects: string[]) {
+  if (access === 'manage') {
+    if (projects.length > 0) {
+      throw new MimirUsageError(
+        'a manage grant covers every project, so it takes no --project',
+        'leave out --project, or pass --access read or write',
+      );
+    }
+    return { access };
+  }
+  if (projects.length === 0) {
+    throw new MimirUsageError('pass --project KEY for each project the grant reaches');
+  }
+  return { access, projects };
+}
+
 /** The instant `days` from now, or undefined for a grant that does not expire. */
 function expiryOf(days: string | undefined, now: Date): string | undefined {
   if (days === undefined) {
@@ -70,7 +91,7 @@ function expiryOf(days: string | undefined, now: Date): string | undefined {
 export function grantCommand(ports: AdminPorts) {
   return new Command('grant', {
     description:
-      'Give a remote client access to the projects you name, and print its token once. A read grant changes nothing; a write grant can also change those projects. The name shows in history and is never reused.',
+      'Give a remote client access to the projects you name, and print its token once. A read grant changes nothing; a write grant can also change those projects. A manage grant takes no --project: it covers every project, now and later, and can create, archive, and restore projects and change their settings. The name shows in history and is never reused.',
     extensions: [
       helpCommand({
         examples: [
@@ -79,19 +100,21 @@ export function grantCommand(ports: AdminPorts) {
             command: 'grant builder --project MMR --project NRN --access write --days 30',
             note: 'two projects, for a month',
           },
+          { command: 'grant fleet --access manage', note: 'an agent that runs the board' },
         ],
       }),
     ],
   })
     .argument('name', { description: 'What to call the grant.', required: true })
     .option('project', {
-      description: 'A project the grant reaches; repeat for several.',
+      description:
+        'A project a read or write grant reaches; repeat for several. Not for a manage grant.',
       extensions: [helpInput({ placeholder: 'KEY' })],
       multiple: true,
       type: 'string',
     })
     .option('access', {
-      description: 'read or write.',
+      description: 'read, write, or manage.',
       extensions: [helpInput({ placeholder: 'level' })],
       required: true,
       type: 'string',
@@ -104,14 +127,11 @@ export function grantCommand(ports: AdminPorts) {
     .result<GrantedValue>({ views: grantedViews })
     .views({ records: grantedViews.records }, { default: 'records', piped: 'json' })
     .action(async ({ args, host, options, out }) => {
-      if (options.project.length === 0) {
-        throw new MimirUsageError('pass --project KEY for each project the grant reaches');
-      }
-      const access = accessOf(options.access);
+      const reach = reachOf(accessOf(options.access), options.project);
       const expiresAt = expiryOf(options.days, ports.now());
       const created = await (
         await ports.accessGrants()
-      ).create({ access, expiresAt, name: args.name, projects: options.project });
+      ).create({ ...reach, expiresAt, name: args.name });
       await out.results({ ...created, presentation: presentationOf(host, false) });
     });
 }
@@ -169,7 +189,7 @@ function grantRow(grant: AccessGrant, now: Date, zone: string): GrantRow {
         ? 'never'
         : `${span(now.getTime() - Date.parse(grant.last_used_at))} ago`,
     name: grant.name,
-    projects: grant.projects.join(', '),
+    projects: projectsText(grant),
     revoked: grant.revoked_at === null ? '-' : formatDay(grant.revoked_at, zone),
   };
 }

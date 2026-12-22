@@ -127,8 +127,8 @@ checked. It is host-only data and never enters the transfer document.
 | Column         | Type      | Null     | Allowed / default                                                  |
 | -------------- | --------- | -------- | ------------------------------------------------------------------ |
 | `name`         | text      | primary  | 1 to 128 printable characters, NFC, single-spaced                  |
-| `projects`     | text list | required | one or more project keys. No foreign key                           |
-| `access`       | text      | required | `read` or `write`                                                  |
+| `projects`     | text list | optional | one or more project keys, with no foreign key; null, for every project, exactly when `access` is `manage` |
+| `access`       | text      | required | `read`, `write`, or `manage`                                       |
 | `token_hash`   | text      | required | SHA-256 of the token, unique; the token itself is not stored       |
 | `created_at`   | text      | required | ISO-8601 UTC                                                       |
 | `expires_at`   | text      | optional | ISO-8601 UTC; the grant is refused from this instant               |

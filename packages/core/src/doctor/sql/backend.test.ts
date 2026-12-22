@@ -547,6 +547,7 @@ describe.each(arms)('$name', (arm) => {
             '0035_history_caller',
             '0036_access_grant',
             '0037_discarded_scratchpad',
+            '0038_manage_grant',
           ],
           from: 21,
           to: SCHEMA_VERSION,

@@ -42,7 +42,11 @@ async function fixture() {
   };
 }
 
-const reviewer: NewAccessGrant = { access: 'read', name: 'reviewer', projects: ['ENG'] };
+const reviewer: Extract<NewAccessGrant, { projects: string[] }> = {
+  access: 'read',
+  name: 'reviewer',
+  projects: ['ENG'],
+};
 
 describe('access grants', () => {
   test('a created grant shows its token once and stores only a hash of it', async () => {
@@ -75,6 +79,23 @@ describe('access grants', () => {
     expect(await grants.verify(token)).toEqual(reviewer);
     expect(await grants.verify('unknown')).toBeNull();
     expect(await grants.verify('')).toBeNull();
+  });
+
+  test('a manage grant covers every project, and one with a project list is refused', async () => {
+    const { grants } = await fixture();
+    const fleet = { access: 'manage', name: 'fleet' } as const;
+    // A caller that reads its input from JSON can send what the type forbids.
+    for (const projects of [['ENG'], []]) {
+      const listed = { ...fleet, projects } as unknown as NewAccessGrant;
+      expect(await errorOf(grants.create(listed))).toMatchObject({
+        code: 'validation',
+        message: 'a manage grant covers every project, so it takes no project list',
+      });
+    }
+    expect(await grants.list({ all: true })).toEqual([]);
+    const { grant, token } = await grants.create(fleet);
+    expect(grant).toMatchObject({ ...fleet, projects: { every: true } });
+    expect(await grants.verify(token)).toEqual({ ...fleet, projects: { every: true } });
   });
 
   test('a revoked grant stops verifying, stays listed under all, and its name is never free again', async () => {
@@ -217,7 +238,7 @@ describe('access grants', () => {
     const { grants, store } = await fixture();
     await createProject(store, { key: 'OLD', name: 'Shelved' });
     await archiveProject(store, 'OLD');
-    const refused = async (change: Partial<NewAccessGrant>) => {
+    const refused = async (change: Partial<typeof reviewer>) => {
       const { code, message } = await errorOf(grants.create({ ...reviewer, ...change }));
       return `${code}: ${message}`;
     };

@@ -30,6 +30,7 @@ let fixture: TestStore;
 let engine: LocalEngine;
 let writer: EngineMethods;
 let reader: EngineMethods;
+let manager: EngineMethods;
 let ids: {
   answer: string;
   artifact: string;
@@ -137,6 +138,8 @@ beforeAll(async () => {
   };
   reader = await grant('reader', 'read', ['ENG']);
   writer = await grant('writer', 'write', ['ENG', 'OPS']);
+  const { token } = await fixture.accessGrants.create({ access: 'manage', name: 'manager' });
+  manager = await connect(token);
 });
 
 afterAll(async () => {
@@ -203,7 +206,6 @@ describe('a credential', () => {
 
 /** The methods no grant reaches: the operator's own, and the page a brief is written from. */
 const REFUSED = [
-  'archive',
   'getBrief',
   'inbox',
   'inboxDismiss',
@@ -212,7 +214,6 @@ const REFUSED = [
   'markBriefRead',
   'packedPage',
   'saveBrief',
-  'unarchive',
 ];
 const methods = Object.keys(engineSchemas) as Method[];
 const allowed = methods.filter((method) => !REFUSED.includes(method));
@@ -236,11 +237,14 @@ describe('the methods', () => {
     }
   });
 
-  test.each(REFUSED)('%s is refused for a grant that may write', async (method) => {
-    expect(await errorOf(call(writer, method, { id: 'ENG-b1', project: 'ENG' }))).toMatchObject({
-      code: 'validation',
-      message: `${method} is not available through an access grant`,
-    });
+  test.each(REFUSED)('%s is refused at every level that may write', async (method) => {
+    for (const target of [writer, manager]) {
+      expect(await errorOf(call(target, method, { id: 'ENG-b1', project: 'ENG' }))).toMatchObject({
+        code: 'validation',
+        hint: expect.stringMatching(/operator/),
+        message: `${method} is not available through an access grant`,
+      });
+    }
   });
 
   test('the console namespace is not there to call', () => {
@@ -253,19 +257,14 @@ describe('the methods', () => {
     async (method) => {
       expect(await errorOf(call(reader, method, { id: ids.task }))).toMatchObject({
         code: 'validation',
-        hint: 'ask the operator for a grant with write access',
+        hint: `ask the operator for a grant with ${/archive/.test(method) ? 'manage' : 'write'} access`,
         message: 'this access grant is read-only; nothing was written',
       });
     },
   );
 
-  test('no grant creates a project', async () => {
+  test('a write grant that may not create a project is not told whether its key is taken', async () => {
     const refused = await errorOf(writer.create({ key: 'NEW', name: 'New', type: 'project' }));
-    expect(refused).toMatchObject({
-      code: 'validation',
-      message: 'an access grant cannot create a project',
-    });
-    // An existing key answers the same, so the refusal says nothing about it.
     expect(await errorOf(writer.create({ key: 'OTH', name: 'New', type: 'project' }))).toEqual(
       refused,
     );
@@ -833,23 +832,31 @@ describe('a write with effects on another board', () => {
     });
     expect(edited.description).toBe('What the board is for');
   });
+});
 
-  test.each([
-    ['briefed', { briefed: true }],
-    ['name', { name: 'Renamed' }],
-    ['pinned', { pinned: true }],
-    ['remote', { remote: 'https://git.test/taken' }],
-  ] as const)(
-    "is refused a change to a project's %s, which stays as it was",
-    async (field, patch) => {
-      await engine.create({ key: 'SET', name: 'Settings', type: 'project' }).catch(() => undefined);
-      const before = await engine.getNode({ id: 'SET' });
-      const editor = await grant(`setter-${field}`, 'write', ['SET']);
-      expect(await errorOf(editor.updateProject({ id: 'SET', ...patch }))).toMatchObject({
-        code: 'validation',
-        message: `an access grant cannot change a project's ${field}`,
+describe('a manage grant', () => {
+  test('reads every project whole, an archived one and one created after it included', async () => {
+    const facets = [...FACET_NAMES];
+    expect(await manager.getNode({ facets, id: ids.task })).toEqual(
+      await engine.getNode({ facets, id: ids.task }),
+    );
+    await engine.create({ key: 'AFT', name: 'After', type: 'project' });
+    await engine.archive({ id: 'AFT' });
+    const all = { status: 'all' } as const;
+    expect(await manager.projects(all)).toEqual(await engine.projects(all));
+    expect((await manager.projects(all)).map(({ id }) => id)).toContain('AFT');
+    expect((await manager.scratchGet({ id: foreign.pad })).title).toBe('secret pad');
+  });
+
+  test('is refused a missing project or record as every other grant is', async () => {
+    for (const id of ['ZZZ', 'ZZZ-1', 'ENG-999']) {
+      const { code, hint, message } = await errorOf(manager.getNode({ id }));
+      const { code: _, ...other } = await errorOf(writer.getNode({ id }));
+      expect({ code, hint, message }).toMatchObject({
+        code: 'not_found',
+        hint: other.hint,
+        message: `${id} doesn't exist`,
       });
-      expect(await engine.getNode({ id: 'SET' })).toEqual(before);
-    },
-  );
+    }
+  });
 });
