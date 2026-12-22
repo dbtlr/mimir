@@ -115,7 +115,8 @@ change the records the set derives from.
 
 **Notification event**: What the host emits when a record enters the needs-you
 set, unless the check that found the entry has causes and every one of them is
-the recipient. It names the record,
+the recipient. The Engine's `inbox`, `inboxRead`, and `inboxDismiss` change no work
+state, so none of them is a cause. The event names the record,
 carries one line of its text, and gives the console path that opens it. A channel
 delivers it to a device. A new brief is not a
 needs-you entry, so the push the morning brief pass sends is not a

@@ -30,9 +30,12 @@ export const markedEntrySchema = inboxRowSchema.extend({ dismissed_at: z.string(
 export type MarkedEntry = z.output<typeof markedEntrySchema>;
 
 /**
- * The Inbox method. A mutation: it reconciles the entries with the board, then
- * reports them. Built over the caller's bare project-key schema so this file
- * never imports `engine.ts` (which spreads it into the table).
+ * The Inbox methods. `inbox` is a mutation: it reconciles the entries with the
+ * board, then reports them. Each method is marked `writes: 'attention'`: it writes
+ * only inbox entries and their marks (and a brief's own read mark), never work
+ * state, so a host does not count a call as a cause of change. Built over the
+ * caller's bare project-key schema so this file never imports `engine.ts` (which
+ * spreads it into the table).
  */
 export function inboxSchemas<P extends z.ZodType<string>>(project: P) {
   // `read` and `dismiss` take one record id (a task, delivery, decision, or brief) and mark that
@@ -41,12 +44,14 @@ export function inboxSchemas<P extends z.ZodType<string>>(project: P) {
     input: z.strictObject({ id: z.string() }),
     kind: 'mutation',
     output: markedEntrySchema.nullable(),
+    writes: 'attention',
   } as const;
   return {
     inbox: {
       input: z.strictObject({ project: project.optional() }),
       kind: 'mutation',
       output: z.array(inboxRowSchema),
+      writes: 'attention',
     },
     inboxDismiss: mark,
     inboxRead: mark,
