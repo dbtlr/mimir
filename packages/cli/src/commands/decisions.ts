@@ -9,14 +9,14 @@ import {
   parseEngineInput,
 } from '@mimir/contract';
 import type { DecisionView } from '@mimir/contract';
+import { renderDecisions } from '@mimir/render';
+import type { DecisionValue, Presentation } from '@mimir/render';
 
 import { MimirUsageError } from '../failures';
 import { asciiOption, readHints, text, writeHints } from '../options';
 import type { Ports } from '../ports';
-import { decisionEchoViews, renderDecision } from '../render/decisions';
-import type { DecisionValue } from '../render/decisions';
+import { decisionEchoViews } from '../render/decisions';
 import { presentationOf } from '../render/presentation';
-import type { Presentation } from '../render/presentation';
 import { recordViews } from '../render/views';
 import { boardProject, boundProject } from '../scope';
 
@@ -169,10 +169,7 @@ const listViews = recordViews<DecisionsValue>({
   ids: (v) => v.decisions.map((d) => d.id).join('\n'),
   json: (v) => ({ decisions: v.decisions, total: v.decisions.length }),
   jsonl: (v) => v.decisions,
-  records: (v) =>
-    v.decisions.length
-      ? v.decisions.map((d) => renderDecision(d, v.presentation)).join('\n\n')
-      : 'No decisions.',
+  records: (v) => renderDecisions(v.decisions, v.presentation),
 });
 
 export function decisionsCommand(ports: Ports) {

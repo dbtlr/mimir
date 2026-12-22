@@ -9,14 +9,15 @@ import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
 import { mcpArgument, mcpCommand, mcpInput } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders, MimirError } from '@mimir/contract';
 import type { ArtifactDetail, Engine, Scratchpad } from '@mimir/contract';
+import { renderScratchRows, renderScratchpad } from '@mimir/render';
+import type { Presentation } from '@mimir/render';
 
 import { MimirUsageError } from '../failures';
 import { asciiOption, readHints, scopeOption, tagOption, text, writeHints } from '../options';
 import { flagOrWords, reasonWords, refuseWords } from '../parse';
 import type { Ports } from '../ports';
 import { presentationOf } from '../render/presentation';
-import type { Presentation } from '../render/presentation';
-import { renderScratchpad, renderScratchRows, scratchEchoViews } from '../render/scratch';
+import { scratchEchoViews } from '../render/scratch';
 import type { ScratchEcho } from '../render/scratch';
 import { recordViews } from '../render/views';
 import { boardProject, boundProject, targetProject } from '../scope';
@@ -66,7 +67,7 @@ export type ScratchGetValue = {
   wire: Record<string, unknown>;
 };
 
-const getText = (value: Readonly<ScratchGetValue>): string =>
+const getText = (value: Readonly<ScratchGetValue>) =>
   renderScratchpad(value.wire, value.presentation);
 
 const getViews = recordViews<ScratchGetValue>({

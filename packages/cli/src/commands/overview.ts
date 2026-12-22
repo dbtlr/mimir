@@ -10,13 +10,12 @@ import { helpCommand } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders } from '@mimir/contract';
 import type { OverviewReport } from '@mimir/contract';
+import { leadDirection, renderOverview } from '@mimir/render';
+import type { Presentation } from '@mimir/render';
 
 import { asciiOption, readHints, scopeOption } from '../options';
 import type { Ports } from '../ports';
-import { leadDirection } from '../render/direction-lead';
 import { presentationOf } from '../render/presentation';
-import type { Presentation } from '../render/presentation';
-import { renderOverview } from '../render/report';
 import { recordViews } from '../render/views';
 import { boardProject } from '../scope';
 

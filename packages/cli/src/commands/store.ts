@@ -10,6 +10,8 @@ import { setImmediate } from 'node:timers/promises';
 import { Command } from '@loomcli/core';
 import type { RowView } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
+import type { Presentation } from '@mimir/render';
+import { countLine, okLine } from '@mimir/render/marks';
 
 import { MimirUsageError } from '../failures';
 import { STREAM } from '../machine';
@@ -23,8 +25,7 @@ import type {
 import type { Ports } from '../ports';
 import { pulled } from '../pulled';
 import { proseViews } from '../render/machine';
-import { countLine, okLine, presentationOf } from '../render/presentation';
-import type { Presentation } from '../render/presentation';
+import { presentationOf } from '../render/presentation';
 import { documentText } from '../render/views';
 
 /** The value every `store` verb reports: its prose is built from the invocation's styling. */

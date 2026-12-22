@@ -9,13 +9,13 @@ import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders } from '@mimir/contract';
 import type { SeedView } from '@mimir/contract';
+import { renderSeedLanes, renderSeedQueue } from '@mimir/render';
+import type { Presentation } from '@mimir/render';
 
 import { asciiOption, filterOption, readHints, scopeOption, tzOption } from '../options';
 import { parseDateFeed, parseSeedSort, parseSeedStatus, parseZone } from '../parse';
 import type { Ports } from '../ports';
-import { renderSeedLanes, renderSeedQueue } from '../render/feeds';
 import { presentationOf } from '../render/presentation';
-import type { Presentation } from '../render/presentation';
 import { recordViews } from '../render/views';
 import { boardProject } from '../scope';
 
@@ -32,7 +32,7 @@ export type SeedsValue = {
   wire: Record<string, unknown>;
 };
 
-const styled = (value: Readonly<SeedsValue>): string =>
+const styled = (value: Readonly<SeedsValue>) =>
   value.grouped
     ? renderSeedLanes(value.seeds, value.presentation)
     : renderSeedQueue(value.seeds, value.presentation, EMPTY);

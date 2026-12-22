@@ -8,9 +8,10 @@
 import { Command, FatalError } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
 import { proseViews } from '@mimir/cli/src/render/machine';
-import { okLine, presentationOf } from '@mimir/cli/src/render/presentation';
-import type { Presentation } from '@mimir/cli/src/render/presentation';
+import { presentationOf } from '@mimir/cli/src/render/presentation';
 import { MimirError } from '@mimir/contract';
+import type { Presentation } from '@mimir/render';
+import { okLine } from '@mimir/render/marks';
 
 import type { BriefRunRefusal, RunOutcome } from '../../server/agent-runner';
 import type { AdminBriefRun, AdminPorts } from '../ports';

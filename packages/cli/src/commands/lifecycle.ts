@@ -31,6 +31,8 @@ import type {
   UniformVerb,
 } from '@mimir/contract';
 import { fillFromShell, isMember, t3HostFromShell } from '@mimir/helpers';
+import type { Presentation } from '@mimir/render';
+import { arrow } from '@mimir/render/marks';
 
 import { MimirUsageError } from '../failures';
 import { nodeToken, withListHint, withProjectHint } from '../node-input';
@@ -39,8 +41,8 @@ import { reasonWords } from '../parse';
 import type { Ports } from '../ports';
 import { echoViews } from '../render/echo';
 import type { LifecycleEcho } from '../render/echo';
-import { arrow, presentationOf } from '../render/presentation';
-import type { Presentation, PresentationHost } from '../render/presentation';
+import { presentationOf } from '../render/presentation';
+import type { PresentationHost } from '../render/presentation';
 import { seedEcho } from '../render/seeds';
 import { nodeEcho } from '../render/writes';
 

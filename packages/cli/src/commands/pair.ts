@@ -13,14 +13,15 @@ import { helpCommand } from '@loomcli/plugins/help/extension';
 import { confirm, progress, text as ask } from '@loomcli/prompts';
 import { MimirError } from '@mimir/contract';
 import { formatInstant } from '@mimir/helpers';
+import type { Presentation } from '@mimir/render';
+import { okLine, warnGlyph } from '@mimir/render/marks';
 
 import { MimirUsageError } from '../failures';
 import type { Pairing, PairingFiled, PairingHost } from '../machine';
 import { text } from '../options';
 import type { Ports } from '../ports';
 import { proseViews } from '../render/machine';
-import { okLine, presentationOf, warnGlyph } from '../render/presentation';
-import type { Presentation } from '../render/presentation';
+import { presentationOf } from '../render/presentation';
 
 /** What a finished pairing reports. */
 export type PairValue = {

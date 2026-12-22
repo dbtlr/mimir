@@ -10,6 +10,7 @@ import { helpCommand } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { encodeChecklist } from '@mimir/contract';
 import type { EngineChecklist } from '@mimir/contract';
+import type { ItemEcho, Presentation } from '@mimir/render';
 
 import { MimirUsageError } from '../failures';
 import { nodeToken } from '../node-input';
@@ -17,9 +18,7 @@ import { asciiOption, text, writeHints } from '../options';
 import { flagOrWords, reasonWords } from '../parse';
 import type { Ports } from '../ports';
 import { itemEchoViews } from '../render/checklist';
-import type { ItemEcho } from '../render/checklist';
 import { presentationOf } from '../render/presentation';
-import type { Presentation } from '../render/presentation';
 
 /** The item number a usage line names: a positive whole number, refused before the store opens. */
 function itemNumber(raw: string | undefined, verb: string): number {

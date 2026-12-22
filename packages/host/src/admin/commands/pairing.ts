@@ -11,18 +11,13 @@ import { helpCommand } from '@loomcli/plugins/help/extension';
 import { table } from '@loomcli/plugins/table';
 import { MimirUsageError } from '@mimir/cli/src/failures';
 import { proseViews } from '@mimir/cli/src/render/machine';
-import {
-  countLine,
-  dimmed,
-  noteLabel,
-  okLine,
-  presentationOf,
-} from '@mimir/cli/src/render/presentation';
-import type { Presentation } from '@mimir/cli/src/render/presentation';
+import { presentationOf } from '@mimir/cli/src/render/presentation';
 import { jsonViews } from '@mimir/cli/src/render/views';
 import { MimirError } from '@mimir/contract';
 import { formatPairingCode, normalizePairingCode } from '@mimir/core';
 import type { PendingPairing } from '@mimir/core';
+import type { Presentation } from '@mimir/render';
+import { dimmed, countLine, noteLabel, okLine } from '@mimir/render/marks';
 
 import type { AdminPorts } from '../ports';
 import { span } from '../render';

@@ -17,6 +17,8 @@ import type {
   VerdictSelector,
   ValueWarning,
 } from '@mimir/contract';
+import type { ExpandedRow } from '@mimir/render';
+import { noteLabel, warnGlyph } from '@mimir/render/marks';
 
 import { filterOption } from './options';
 import {
@@ -30,10 +32,9 @@ import {
 } from './parse';
 import type { ColumnFacet } from './parse';
 import type { Ports } from './ports';
-import type { ExpandedRow } from './render/node';
 import { nodeSetValue } from './render/node-set';
 import type { NodeSetValue } from './render/node-set';
-import { noteLabel, presentationOf, warnGlyph } from './render/presentation';
+import { presentationOf } from './render/presentation';
 import type { PresentationHost } from './render/presentation';
 import { boardProject } from './scope';
 

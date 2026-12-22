@@ -9,6 +9,7 @@ COPY packages/contract/package.json ./packages/contract/package.json
 COPY packages/core/package.json ./packages/core/package.json
 COPY packages/helpers/package.json ./packages/helpers/package.json
 COPY packages/host/package.json ./packages/host/package.json
+COPY packages/render/package.json ./packages/render/package.json
 COPY packages/sandbox/package.json ./packages/sandbox/package.json
 COPY packages/wire/package.json ./packages/wire/package.json
 RUN bun install --frozen-lockfile

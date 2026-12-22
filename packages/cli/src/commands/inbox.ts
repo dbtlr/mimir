@@ -7,11 +7,11 @@
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
+import type { InboxValue, MarkValue } from '@mimir/render';
 
 import { asciiOption, scopeOption, writeHints } from '../options';
 import type { Ports } from '../ports';
 import { inboxViews, markViews } from '../render/inbox';
-import type { InboxValue, MarkValue } from '../render/inbox';
 import { presentationOf } from '../render/presentation';
 import { boardProject } from '../scope';
 

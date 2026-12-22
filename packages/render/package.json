@@ -1,0 +1,16 @@
+{
+  "name": "@mimir/render",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The text of the CLI's records and table views: data and a presentation in, a string out. Depends on @mimir/contract and @mimir/helpers only.",
+  "type": "module",
+  "module": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./marks": "./src/marks.ts"
+  },
+  "dependencies": {
+    "@mimir/contract": "workspace:*",
+    "@mimir/helpers": "workspace:*"
+  }
+}

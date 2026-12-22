@@ -13,25 +13,25 @@ import {
   encodeDeliverySince,
   intentEncoders,
 } from '@mimir/contract';
+import { recordsOf, tableOf } from '@mimir/render';
+import type { ExpandedRow, Presentation } from '@mimir/render';
 
 import { MimirUsageError } from '../failures';
 import { DATE_QUERY_VERBS } from '../flag-owners';
 import { asciiOption, colOption, readHints, text } from '../options';
 import { parseFacets, parseSince, splitColumns } from '../parse';
 import type { Ports } from '../ports';
-import { idOf, recordsOf, tableOf } from '../render/get';
+import { idOf } from '../render/get';
 import type { GetValue } from '../render/get';
-import type { ExpandedRow } from '../render/node';
 import { presentationOf } from '../render/presentation';
-import type { Presentation } from '../render/presentation';
 import { recordViews } from '../render/views';
 
 /** `jsonl` of one record prints the same indented document as `json`, as the old CLI did. */
 const views = recordViews<GetValue>({
   ids: idOf,
   json: (value) => value.wire,
-  records: recordsOf,
-  table: tableOf,
+  records: (value) => recordsOf(value),
+  table: (value) => tableOf(value),
 });
 
 /** Whether `--col` names `content`, comma-separated or repeated. */

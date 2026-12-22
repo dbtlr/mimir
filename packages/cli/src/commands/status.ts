@@ -9,19 +9,18 @@ import { helpCommand } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders } from '@mimir/contract';
 import type { StatusView } from '@mimir/contract';
+import { renderStatus } from '@mimir/render';
+import type { Presentation } from '@mimir/render';
 
 import { asciiOption, readHints } from '../options';
 import type { Ports } from '../ports';
 import { presentationOf } from '../render/presentation';
-import type { Presentation } from '../render/presentation';
-import { renderStatus } from '../render/report';
 import { recordViews } from '../render/views';
 
 /** The status read and how the styled views render it. */
 export type StatusValue = { presentation: Presentation; status: StatusView };
 
-const text = (value: Readonly<StatusValue>): string =>
-  renderStatus(value.status, value.presentation);
+const text = (value: Readonly<StatusValue>) => renderStatus(value.status, value.presentation);
 
 /** The wire object: the label and distribution with the id. */
 const wireOf = (value: Readonly<StatusValue>) => ({

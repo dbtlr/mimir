@@ -1,7 +1,7 @@
 /**
  * Helpers that build Loom views. A text view renders its data with every
- * stored control character in visible form (MMR-950, see `./controls`),
- * escapes its text from Loom's markup, because the text is data, and keeps the
+ * stored control character in visible form (MMR-950, see
+ * `@mimir/render`), escapes its text from Loom's markup, because the text is data, and keeps the
  * old CLI's newline rule: one newline, unless the text already ends with one. The JSON views are Loom's
  * own `json` and `jsonl` over a data projection, so encoding and control
  * escaping are Loom's; only text that is already a JSON document escapes its
@@ -9,8 +9,8 @@
  */
 import type { View, ViewContext } from '@loomcli/core';
 import { json, jsonl } from '@loomcli/plugins/format';
-
-import { visibleData } from './controls';
+import { visibleData } from '@mimir/render';
+import type { RenderedText } from '@mimir/render';
 
 /** `text` with the one trailing newline the old CLI's writer added. */
 export function withNewline(text: string): string {
@@ -28,9 +28,25 @@ export function withNewline(text: string): string {
 export function textView<Data>(
   text: (data: Readonly<Data>, context: ViewContext) => string,
 ): View<Data> {
+  return printedView((data, context) => text(visibleData(data), context));
+}
+
+/**
+ * A view over text from `@mimir/render`, whose renderers apply the visible
+ * escape themselves: `text` reads the data as given, so nothing is escaped twice.
+ */
+function renderedView<Data>(
+  text: (data: Readonly<Data>, context: ViewContext) => RenderedText,
+): View<Data> {
+  return printedView(text);
+}
+
+/** `text` as Loom prints it: with its one newline, and escaped from Loom's markup. */
+function printedView<Data>(
+  text: (data: Readonly<Data>, context: ViewContext) => string,
+): View<Data> {
   return {
-    render: (data, context: ViewContext) =>
-      context.style.escape(withNewline(text(visibleData(data), context))),
+    render: (data, context: ViewContext) => context.style.escape(withNewline(text(data, context))),
   };
 }
 
@@ -115,18 +131,39 @@ export function jsonViews<Data>(spec: JsonViewSpec<Data>): Record<'json' | 'json
 /**
  * What each view prints: `json` and `jsonl` as data (see {@link JsonViewSpec}),
  * the rest as text. `table` defaults to `records`. A command with no `ids`
- * view leaves it out, and the formatter refuses the format.
+ * view leaves it out, and the formatter refuses the format. `Text` is what the
+ * styled views return.
  */
-export type RecordViewSpec<Data> = JsonViewSpec<Data> & {
-  records: (data: Readonly<Data>, context: ViewContext) => string;
+export type RecordViewSpec<Data, Text = RenderedText> = JsonViewSpec<Data> & {
+  records: (data: Readonly<Data>, context: ViewContext) => Text;
   /** `false` declares no `table` view, so the formatter refuses the format. */
-  table?: ((data: Readonly<Data>, context: ViewContext) => string) | false;
+  table?: ((data: Readonly<Data>, context: ViewContext) => Text) | false;
 };
 
 /** The views every command with a record form declares. */
 export type RecordViews<Data> = Record<'json' | 'jsonl' | 'records' | 'table', View<Data>>;
 
-/** The one builder of a command's `ids`, `json`, `jsonl`, `records`, and `table` views. */
+/** `spec`'s views, the styled ones built by `styled`. `ids` text is always escaped. */
+function viewsOf<Data, Text>(
+  spec: RecordViewSpec<Data, Text> & { ids?: (data: Readonly<Data>) => string },
+  styled: (text: (data: Readonly<Data>, context: ViewContext) => Text) => View<Data>,
+): Partial<RecordViews<Data>> & { ids?: View<Data> } {
+  const structured = jsonViews(spec);
+  // The key order is the order help lists the formats in.
+  return {
+    ...(spec.ids === undefined ? {} : { ids: textView(spec.ids) }),
+    json: structured.json,
+    jsonl: structured.jsonl,
+    records: styled(spec.records),
+    ...(spec.table === false ? {} : { table: styled(spec.table ?? spec.records) }),
+  };
+}
+
+/**
+ * The one builder of a command's `ids`, `json`, `jsonl`, `records`, and `table`
+ * views. Its styled text comes from `@mimir/render`; a command about this
+ * machine alone words its own, through {@link localViews}.
+ */
 export function recordViews<Data>(
   spec: RecordViewSpec<Data> & { ids: (data: Readonly<Data>) => string },
 ): RecordViews<Data> & { ids: View<Data> };
@@ -139,13 +176,16 @@ export function recordViews<Data>(
 export function recordViews<Data>(
   spec: RecordViewSpec<Data> & { ids?: (data: Readonly<Data>) => string },
 ): Partial<RecordViews<Data>> & { ids?: View<Data> } {
-  const structured = jsonViews(spec);
-  // The key order is the order help lists the formats in.
-  return {
-    ...(spec.ids === undefined ? {} : { ids: textView(spec.ids) }),
-    json: structured.json,
-    jsonl: structured.jsonl,
-    records: textView(spec.records),
-    ...(spec.table === false ? {} : { table: textView(spec.table ?? spec.records) }),
-  };
+  return viewsOf<Data, RenderedText>(spec, renderedView);
+}
+
+/**
+ * {@link recordViews} for text the CLI words itself: the styled views read the
+ * data through the visible escape, as {@link textView} does.
+ */
+export function localViews<Data>(
+  spec: RecordViewSpec<Data, string> & { ids: (data: Readonly<Data>) => string },
+): RecordViews<Data> & { ids: View<Data> } {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- with `ids` given and `table` not refused, every view is built.
+  return viewsOf<Data, string>(spec, textView) as RecordViews<Data> & { ids: View<Data> };
 }

@@ -29,6 +29,7 @@
         "@mimir/contract": "workspace:*",
         "@mimir/core": "workspace:*",
         "@mimir/helpers": "workspace:*",
+        "@mimir/render": "workspace:*",
         "@mimir/wire": "workspace:*",
         "zod": "4.6.7",
       },
@@ -79,6 +80,7 @@
         "@mimir/contract": "workspace:*",
         "@mimir/core": "workspace:*",
         "@mimir/helpers": "workspace:*",
+        "@mimir/render": "workspace:*",
         "@mimir/wire": "workspace:*",
         "@modelcontextprotocol/sdk": "1.32.2",
         "@tanstack/query-async-storage-persister": "^5.108.7",
@@ -122,6 +124,14 @@
         "vite-plugin-pwa": "^2.0.0",
         "vitest": "5.1.2",
         "workbox-window": "^7.4.1",
+      },
+    },
+    "packages/render": {
+      "name": "@mimir/render",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mimir/contract": "workspace:*",
+        "@mimir/helpers": "workspace:*",
       },
     },
     "packages/sandbox": {
@@ -422,6 +432,8 @@
     "@mimir/helpers": ["@mimir/helpers@workspace:packages/helpers"],
 
     "@mimir/host": ["@mimir/host@workspace:packages/host"],
+
+    "@mimir/render": ["@mimir/render@workspace:packages/render"],
 
     "@mimir/sandbox": ["@mimir/sandbox@workspace:packages/sandbox"],
 

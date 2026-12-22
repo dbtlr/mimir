@@ -4,10 +4,10 @@ import type { View } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
 import { table } from '@loomcli/plugins/table';
 import { presentationOf } from '@mimir/cli/src/render/presentation';
-import type { Presentation } from '@mimir/cli/src/render/presentation';
 import { jsonViews } from '@mimir/cli/src/render/views';
 import type { DeviceToken } from '@mimir/core';
 import { formatDay } from '@mimir/helpers';
+import type { Presentation } from '@mimir/render';
 
 import type { AdminPorts } from '../ports';
 import { span } from '../render';

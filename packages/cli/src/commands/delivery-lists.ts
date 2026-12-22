@@ -9,12 +9,12 @@ import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { encodeDelivery } from '@mimir/contract';
+import type { DeliveryValue } from '@mimir/render';
 
 import { asciiOption, text, writeHints } from '../options';
 import { flagOrWords, reasonWords } from '../parse';
 import type { Ports } from '../ports';
 import { deliveryEchoViews } from '../render/deliveries';
-import type { DeliveryValue } from '../render/deliveries';
 import { presentationOf } from '../render/presentation';
 
 const deliveryArgument = { description: 'The delivery (KEY-dN).', required: true } as const;
