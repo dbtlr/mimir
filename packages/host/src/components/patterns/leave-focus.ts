@@ -11,8 +11,9 @@ import { focusable, reachable, tabSequence } from './tab-sequence';
  * take focus:
  *
  * 1. the caller's `finalFocus`, while its target is still there;
- * 2. inside a list of rows, the next surviving row's first enabled action,
- *    else its first link; a decision row takes focus on the row itself;
+ * 2. inside a list of rows, the next surviving row's named target
+ *    (`ROW_TARGET`), else its first enabled action, else its first link; a
+ *    decision row takes focus on the row itself;
  * 3. the list's heading, made focusable for it;
  * 4. the next control Tab would have reached from the control that left;
  * 5. the page's `<main>`.
@@ -21,7 +22,9 @@ import { focusable, reachable, tabSequence } from './tab-sequence';
  * marking the element that holds both its heading and its rows with
  * `ROW_LIST`, and the heading with `ROW_LIST_HEADING`. Its rows carry
  * `data-row-id`, their actions sit in a `data-row-actions` group, and a
- * decision row carries `data-row-kind="decision"`. The feed deck and the
+ * decision row carries `data-row-kind="decision"`. A row whose action cannot be
+ * undone names its title as its target, so a held key never runs that action
+ * on the next row. The feed deck and the
  * desktop tables keep their own forms of this rule.
  */
 
@@ -30,6 +33,9 @@ export const ROW_LIST = 'data-row-list';
 
 /** Marks a list's heading, where focus lands once no row follows. */
 export const ROW_LIST_HEADING = 'data-row-list-heading';
+
+/** Marks the control in a row where focus lands in place of its actions: an inbox entry's title, never its Dismiss. */
+export const ROW_TARGET = 'data-row-target';
 
 export type LeaveFocusOptions = {
   /** An overlay opened from the control, such as a menu's content: focus inside it counts as the control's. */
@@ -161,12 +167,13 @@ function nextRow(list: HTMLElement | null, passed: ReadonlySet<string>): HTMLEle
   return undefined;
 }
 
-/** A decision row itself; otherwise its first enabled action, else its first link. */
+/** A decision row itself; otherwise its named target, else its first enabled action, else its first link. */
 function rowTarget(row: HTMLElement): HTMLElement | null {
   if (row.dataset.rowKind === 'decision') {
     return row;
   }
   return (
+    row.querySelector<HTMLElement>(`[${ROW_TARGET}]`) ??
     row.querySelector<HTMLElement>('[data-row-actions] button:not(:disabled)') ??
     row.querySelector<HTMLElement>('a[href]')
   );

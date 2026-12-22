@@ -29,6 +29,7 @@ import {
 import type { KeptSuccessor } from './deck-model';
 import { DesktopPager, PhonePager } from './deck-pager';
 import type { DeckTurn } from './deck-pager';
+import type { FeedDismiss } from './dismiss';
 import { FeedPreview, useFeedPreviewControl } from './feed-preview';
 import type { FeedLink } from './link';
 import type { Preview } from './preview-panel';
@@ -44,7 +45,10 @@ import { SectionHead } from './section-head';
  */
 
 /** A card's content: the feed card's own fields, less what the deck supplies. */
-export type DeckCardContent = Omit<ComponentProps<typeof FeedCard>, 'previewKey' | 'action'>;
+export type DeckCardContent = Omit<
+  ComponentProps<typeof FeedCard>,
+  'previewKey' | 'action' | 'dismiss'
+>;
 
 /** A write's progress (`CardWrite`), as the deck's cards report it. */
 export type DeckWrite = CardWrite;
@@ -67,6 +71,11 @@ export type DeckCard = {
    * Work, where the run rides on its task's card, after any Open. The card's preview never carries them.
    */
   control?: ReactNode;
+  /**
+   * An inbox entry's Dismiss, held offline as the card's writes are. When its card
+   * leaves, focus goes to the title of the card that takes its place.
+   */
+  dismiss?: FeedDismiss;
 };
 
 /** What a feature asks of the deck from outside it. */
@@ -100,6 +109,8 @@ export type FeedDeckProps = {
    * ("10 cards, 26 items", MMR-722); without it the head counts cards alone.
    */
   items?: number;
+  /** The head's count in the caller's words ("5 on your badge"), in place of the cards'. */
+  count?: string;
   /** Offline, a card's writes are `aria-disabled`. */
   offline?: boolean;
   /**
@@ -158,6 +169,7 @@ export function FeedDeck({ cards, preview, offline = false, ref, ...rest }: Feed
       <DeckBody
         {...rest}
         cards={cards}
+        offline={offline}
         actionOf={actions.button}
         dialogCard={actions.dialogCard}
         onDialogReturn={(key) => {
@@ -210,11 +222,17 @@ type FocusOwner =
 const counted = (n: number, noun: string): string =>
   `${n.toLocaleString('en-US')} ${n === 1 ? noun : `${noun}s`}`;
 
+/** The head's own count: the cards, and the records they hold when the head counts those. */
+const cardCount = (cards: number, items: number | undefined): number | string =>
+  items === undefined ? cards : `${counted(cards, 'card')}, ${counted(items, 'item')}`;
+
 function DeckBody({
   title,
   seeAll,
   items,
+  count,
   cards: incoming,
+  offline,
   quiet,
   notice,
   landing,
@@ -226,6 +244,7 @@ function DeckBody({
   root,
   quietLine,
 }: Omit<FeedDeckProps, 'preview' | 'offline' | 'ref'> & {
+  offline: boolean;
   actionOf: (card: DeckCard) => ReactNode;
   dialogCard: string | null;
   onDialogReturn: (key: string) => void;
@@ -523,10 +542,12 @@ function DeckBody({
 
   const cardOf = (card: DeckCard) => {
     const action = actionOf(card);
+    const { dismiss } = card;
     return (
       <FeedCard
         previewKey={card.previewKey}
         {...card.card}
+        dismiss={dismiss && { ...dismiss, held: offline || dismiss.held === true }}
         action={
           card.control === undefined ? (
             action
@@ -619,11 +640,7 @@ function DeckBody({
       <SectionHead
         id={headingId}
         title={title}
-        count={
-          items === undefined
-            ? keys.length
-            : `${counted(keys.length, 'card')}, ${counted(items, 'item')}`
-        }
+        count={count ?? cardCount(keys.length, items)}
         seeAll={seeAll}
         pager={
           desktop && pages > 1 ? (

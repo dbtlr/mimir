@@ -2,17 +2,22 @@ import { act, render, screen } from '@testing-library/react';
 import { useRef } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import { ROW_LIST, ROW_LIST_HEADING, useLeaveFocus } from '../components/patterns/leave-focus';
+import {
+  ROW_LIST,
+  ROW_LIST_HEADING,
+  ROW_TARGET,
+  useLeaveFocus,
+} from '../components/patterns/leave-focus';
 
 /*
  * The console's one rule for a control that leaves while it holds focus: the caller's
  * finalFocus while it is still there, else
- * the next surviving row's first enabled action (a decision row itself), else
+ * the next surviving row's named target, else its first enabled action (a decision row itself), else
  * the list's heading, else the next control, else <main>. These cases prove
  * the choice of landing; the Chromium suites prove focus after a real unmount.
  */
 
-type RowSpec = { id: string; decision?: boolean; firstDisabled?: boolean };
+type RowSpec = { id: string; decision?: boolean; firstDisabled?: boolean; target?: boolean };
 
 /** A control that can leave, carrying the shared rule. */
 function Leaving({
@@ -52,6 +57,11 @@ function Row({ row, finalFocus }: { row: RowSpec; finalFocus?: () => HTMLElement
             {...(finalFocus === undefined ? {} : { finalFocus })}
           />
           <Leaving label={`Second ${row.id}`} />
+          {row.target === true && (
+            <button type="button" {...{ [ROW_TARGET]: '' }}>
+              Title {row.id}
+            </button>
+          )}
         </div>
       )}
     </li>
@@ -142,6 +152,14 @@ describe('useLeaveFocus (MMR-788)', () => {
     rerender(<Page rows={[{ decision: true, id: 'q' }]} />);
     await settle();
     expect(screen.getByRole('listitem', { name: 'Row q' })).toHaveFocus();
+  });
+
+  it("lands on a row's named target, never on its action", async () => {
+    const { rerender } = render(<Page rows={[{ id: 'a' }, { id: 'b', target: true }]} />);
+    button('First a').focus();
+    rerender(<Page rows={[{ id: 'b', target: true }]} />);
+    await settle();
+    expect(button('Title b')).toHaveFocus();
   });
 
   it('outside a list, moves to the next control, else the page main', async () => {

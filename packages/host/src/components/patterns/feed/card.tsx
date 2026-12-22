@@ -1,111 +1,26 @@
-import { useNavigate } from '@tanstack/react-router';
-import { useId, useRef } from 'react';
-import type { KeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useId } from 'react';
+import type { ReactNode } from 'react';
 
 import { cn } from '../../../lib/cn';
-import { isPlainClick } from '../../../lib/plain-click';
-import { SIDEBAR_BESIDE } from '../../../lib/project-sidebar';
-import { useMediaQuery } from '../../../lib/use-media-query';
 import { cardVariants } from '../../ui/card';
 import { useDrawerSide } from '../../ui/drawer';
 import { Skeleton } from '../../ui/skeleton';
-import { awaitDoublePress, pressedControl } from './double-press';
+import { ignoreHeldEnter, useDeliberateOpen } from './deliberate-open';
+import { DetailText } from './detail-text';
+import { DismissButton } from './dismiss';
+import type { FeedDismiss } from './dismiss';
 import { useCardPreview } from './feed-preview';
-import { isNewTabPress } from './inspector';
 import type { FeedLink } from './link';
-import { PREVIEW_PANEL } from './preview-panel';
 import { FeedStatusLine } from './status-line';
-import type { RecordLinkHandlers } from './status-line';
 
 /**
- * A press on a control is the card's second press when the control is the
- * card's own, or sits in the preview its first press opened, which can land
- * under the pointer mid-gesture: a press meant to open the record must never
- * work a preview control such as Start (MMR-1028). A control elsewhere keeps
- * its press.
+ * The stretched target's classes. The ring is drawn on the stretched overlay,
+ * so it rings the whole card. `outline-none` sets the outline style the overlay
+ * inherits, so the overlay sets its own style back to solid.
  */
-function onCard(target: Element | null): boolean {
-  const control = pressedControl(target);
-  return (
-    control === null ||
-    control.closest('[data-slot="feed-card"]') !== null ||
-    control.closest(PREVIEW_PANEL) !== null
-  );
-}
-
-/**
- * A card's ways to its record from 1024, beside the sidebar:
- * a press on the card or its ID previews, and a double press, or Enter on
- * the card, opens the record where its preview's Open leads; Space still
- * previews, Enter on the ID follows its link, and Ctrl or Cmd on the card
- * passes the press to the ID's link, which opens a new tab. Below 1024 none
- * of it applies: a press previews, and the ID is a plain link.
- */
-function useDeliberateOpen(to: FeedLink | undefined, preview: (opener: HTMLElement) => void) {
-  const desktop = useMediaQuery(SIDEBAR_BESIDE) && to !== undefined;
-  const navigate = useNavigate();
-  const idRef = useRef<HTMLAnchorElement>(null);
-  const openRecord = () => {
-    if (to !== undefined) {
-      void navigate(to);
-    }
-  };
-  const press = (event: ReactMouseEvent<HTMLElement>, opener: HTMLElement) => {
-    if (event.detail <= 1) {
-      preview(opener);
-    }
-    if (desktop && event.detail === 1) {
-      awaitDoublePress({ item: opener, x: event.clientX, y: event.clientY }, onCard, openRecord);
-    }
-  };
-  const handleTargetClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
-    if (desktop && isNewTabPress(event)) {
-      // The press goes on to the ID's link with its modifiers, so the browser opens the tab itself.
-      idRef.current?.dispatchEvent(
-        new MouseEvent('click', {
-          bubbles: true,
-          button: 0,
-          cancelable: true,
-          ctrlKey: event.ctrlKey,
-          metaKey: event.metaKey,
-          shiftKey: event.shiftKey,
-        }),
-      );
-      return;
-    }
-    if (!desktop) {
-      preview(event.currentTarget);
-      return;
-    }
-    press(event, event.currentTarget);
-  };
-  const handleTargetKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    // Enter opens the record; Space keeps the button's press, which previews.
-    if (desktop && event.key === 'Enter' && !event.altKey && !event.ctrlKey && !event.metaKey) {
-      event.preventDefault();
-      if (!event.repeat) {
-        openRecord();
-      }
-    }
-  };
-  const idLink: RecordLinkHandlers | undefined = desktop
-    ? {
-        onClick: (event) => {
-          // A plain pointer press previews; a modified one, or Enter (detail 0), follows the link.
-          if (!isPlainClick(event) || event.detail === 0) {
-            return;
-          }
-          event.preventDefault();
-          const target = event.currentTarget
-            .closest('[data-slot="feed-card"]')
-            ?.querySelector<HTMLElement>('[data-slot="feed-card-target"]');
-          press(event, target ?? event.currentTarget);
-        },
-        ref: idRef,
-      }
-    : undefined;
-  return { handleTargetClick, handleTargetKeyDown, idLink };
-}
+const TARGET_CLASS =
+  "cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-[10px] after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-solid focus-visible:after:outline-accent";
 
 /**
  * A feed card: a status line, the
@@ -120,6 +35,12 @@ function useDeliberateOpen(to: FeedLink | undefined, preview: (opener: HTMLEleme
  * target and first in the card's tab order. From 1024 a press previews and a
  * double press or Enter opens the record (`useDeliberateOpen`, MMR-980).
  *
+ * An inbox entry's card (MMR-1124) carries a `dismiss` at the top right, stacked over
+ * the stretched target as its own target and last in the card's tab order. The status line keeps
+ * clear of it, and on a phone the project's name takes a line of its own. An
+ * entry with no preview, a brief's, leads `to` its page instead: its title is
+ * a link stretched over the card.
+ *
  * `lead` is what the item is, from the feature: a task's status badge, or the
  * word _Decisions_ after an attention dot. The target's accessible description
  * is the status line and the chip row, so a screen reader hears the status with
@@ -133,9 +54,12 @@ export function FeedCard({
   age,
   title,
   detail,
+  detailLead,
   detailLoading = false,
   chips,
   action,
+  dismiss,
+  to,
   cold = false,
 }: {
   /** The key the card's `FeedPreview` asks its preview for. */
@@ -153,6 +77,8 @@ export function FeedCard({
   title: string;
   /** One line of context, two lines at most. */
   detail?: ReactNode;
+  /** The words the detail opens with, bold in ink-bright ("Holding up 3 tasks."). */
+  detailLead?: string;
   /**
    * The detail line is still loading (MMR-992): a line Skeleton 12 tall in its
    * 20 line, in place of `detail`.
@@ -165,6 +91,10 @@ export function FeedCard({
    * size it; a Needs you card carrying a run passes its Stop after it, 8 apart.
    */
   action?: ReactNode;
+  /** An inbox entry's Dismiss, at the card's top right. */
+  dismiss?: FeedDismiss;
+  /** The page the card opens in place of a preview: a brief's own page. */
+  to?: FeedLink;
   /** A card set back, its title demoted to ink-dim: a going-cold task or a settled seed (MMR-725). */
   cold?: boolean;
 }) {
@@ -174,6 +104,7 @@ export function FeedCard({
   // From 768 up the ID is the link to the record; below it, plain text (MMR-873).
   const linksId = useDrawerSide() === 'right';
   const deliberate = useDeliberateOpen(linksId ? link?.to : undefined, open);
+  const hasDetail = detail !== undefined || detailLead !== undefined;
   // A slot given `false` or `null` (`chips={stale && <StaleBadge />}`) is empty.
   const hasChips = chips !== undefined && chips !== null && chips !== false;
   const hasAction = action !== undefined && action !== null && action !== false;
@@ -197,7 +128,10 @@ export function FeedCard({
         recordLinkHandlers={deliberate.idLink}
         project={project}
         age={age}
-        className="mb-2"
+        // Beside a Dismiss the line ends clear of its target, and on a phone the title
+        // starts under it: 12 below the line in place of 8.
+        ownLineProject={dismiss !== undefined}
+        className={dismiss === undefined ? 'mb-2' : 'mb-3 pr-8 md:mb-2 md:pr-7'}
       />
       <h3
         className={cn(
@@ -205,21 +139,32 @@ export function FeedCard({
           cold ? 'text-ink-dim' : 'text-ink-bright',
         )}
       >
-        <button
-          type="button"
-          data-slot="feed-card-target"
-          aria-haspopup="dialog"
-          aria-expanded={selected}
-          aria-describedby={describedBy}
-          onClick={deliberate.handleTargetClick}
-          onKeyDown={deliberate.handleTargetKeyDown}
-          // The ring is drawn on the stretched overlay, so it rings the whole
-          // card. `outline-none` sets the outline style the overlay inherits, so
-          // the overlay sets its own style back to solid.
-          className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-[10px] after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-solid focus-visible:after:outline-accent"
-        >
-          {title}
-        </button>
+        {to === undefined ? (
+          <button
+            type="button"
+            data-slot="feed-card-target"
+            aria-haspopup="dialog"
+            aria-expanded={selected}
+            aria-describedby={describedBy}
+            onClick={deliberate.handleTargetClick}
+            onKeyDown={deliberate.handleTargetKeyDown}
+            className={TARGET_CLASS}
+          >
+            {title}
+          </button>
+        ) : (
+          <Link
+            {...to}
+            data-slot="feed-card-target"
+            aria-describedby={describedBy}
+            // The browser's own link drag would end the deck's.
+            draggable={false}
+            onKeyDown={ignoreHeldEnter}
+            className={TARGET_CLASS}
+          >
+            {title}
+          </Link>
+        )}
       </h3>
       {detailLoading ? (
         <div data-slot="feed-card-detail-loading" className="mt-1 flex h-5 items-center">
@@ -227,8 +172,10 @@ export function FeedCard({
           <span className="sr-only">Loading details</span>
         </div>
       ) : (
-        detail !== undefined && (
-          <p className="mt-1 mb-0 line-clamp-2 text-meta text-ink-dim wrap-anywhere">{detail}</p>
+        hasDetail && (
+          <p className="mt-1 mb-0 line-clamp-2 text-meta text-ink-dim wrap-anywhere">
+            <DetailText lead={detailLead}>{detail}</DetailText>
+          </p>
         )
       )}
       {hasChips && (
@@ -251,6 +198,14 @@ export function FeedCard({
         >
           {action}
         </div>
+      )}
+      {dismiss !== undefined && (
+        // Centred on the status line, 22 below the card's edge, its glyph on the card's 16 side padding.
+        <DismissButton
+          title={title}
+          dismiss={dismiss}
+          className="top-0 right-0.5 md:top-1 md:right-1.5"
+        />
       )}
     </article>
   );

@@ -89,8 +89,9 @@ jsdom has no layout and settles focus and closing differently from a browser,
 so wrapping, size, hit-area, and focus-after-unmount claims are proved in
 `e2e/` (Chromium, `bun run test:pwa`). CI does not run `test:pwa`.
 
-- Every suite runs against one real host, built from the checkout and started
-  once for the Playwright worker over a scratch store (`e2e/pwa-fixture.ts`).
+- A suite that proves a page runs against one real host, built from the
+  checkout and started once for the Playwright worker over a scratch store
+  (`e2e/pwa-fixture.ts`).
   The lane has one worker. A failing test ends its worker, so the next test
   gets a new host and an empty board.
 - A test seeds its records through the fixture's Engine. The projects it files
@@ -100,6 +101,10 @@ so wrapping, size, hit-area, and focus-after-unmount claims are proved in
   list. The full run is the check for a leak between passing tests.
 - The full run takes about four minutes. `bun run test:pwa task-workspace`
   runs one file.
+- A pattern's option that no page uses yet is proved on `/kit`, through
+  `e2e/kit-worker.ts`. The production bundle has no `/kit`, so that fixture
+  starts a development host over an empty scratch store. Vite allows one
+  development process per checkout: stop `bun run dev:ui` first.
 - `e2e/helpers.ts` holds what the suites share. The fixture host cannot fail a
   write or run an agent on request, so `dropWrites` drops the page's next
   writes and `serveRunningAgent` answers the page's agent read with a live

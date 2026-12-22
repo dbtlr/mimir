@@ -50,9 +50,11 @@ containers, network, and any image it built itself when it finishes.
 Run `bun run --cwd packages/host playwright install chromium` before your
 first browser check. `test:pwa` exercises updates, push notifications,
 server-function refusals, and desktop and phone layouts and workflows
-against a real host. CI and `verify` skip this suite. Before opening a PR,
-run `bun run test:pwa <file name>` for each affected file, or run the full
-suite in about four minutes.
+against a real host, and pattern options on `/kit` against a development
+host. Stop a running `bun run dev:ui` in the same checkout first. CI and
+`verify` skip this suite. Before opening a PR, run
+`bun run test:pwa <file name>` for each affected file, or run the full suite
+in about four minutes.
 
 Chromium in the push suite cannot start if the path to its profile socket is
 too long, so a `TMPDIR` override for `test:pwa` must be short, besides meeting
