@@ -48,6 +48,14 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # The tests open real SQLite files and wait for each write. Memory keeps a
+      # slow runner disk from failing the timeouts and the budget. The PGlite
+      # snapshots below are cached in the same directory.
+      - name: Keep temporary files in memory
+        run: |
+          mkdir -m 700 /dev/shm/mimir-tests
+          echo "TMPDIR=/dev/shm/mimir-tests" >> "$GITHUB_ENV"
+
       # Build the PGlite snapshots once, so no Postgres test file's beforeAll
       # builds them on a cold cache while the parallel lane loads the runner.
       - name: Warm the PGlite snapshot cache
