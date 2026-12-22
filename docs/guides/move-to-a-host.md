@@ -24,15 +24,18 @@ host. They can be the same machine. The host commands use
 - Stop agents and other sessions that write to the board. Work recorded after
   the export stays in the old store. Keep writers stopped until you verify the
   move. Save a copy of `config.toml` before changing it.
+- Record the executable path each writer uses. Check launcher and MCP settings
+  as well as `command -v mimir` in the writer's environment. Your shell may
+  use a different installation.
 - Run a host at least as new as the CLI. `mimir pair` checks the host's version
   window before it files a request, and refuses with the remedy when the CLI is
   outside it.
 
 ### If the CLI changed before you exported
 
-Check `command -v mimir` and `mimir version`. If a newer binary on your
-PATH points at a different installation, run the original registered CLI
-by its full path for step 1. A copied binary or an unmanaged install
+Check `mimir version`. If a newer binary on your PATH points at a different
+installation, run the original registered CLI by its full path for step 1.
+A copied binary or an unmanaged install
 [does not inherit your board](install-location.md).
 
 If the original binary was replaced, back up the entire local data directory
@@ -43,8 +46,8 @@ export and the database schema on disk. For a missing or mismatched
 installation record, follow
 [the installation recovery steps](install-location.md#upgrade-an-earlier-installation).
 Do not point an older binary at a store a newer version has migrated.
-If you already have a verified, up-to-date export, use it from step 2
-and pair with a client in the host's version window.
+If you already have a verified, up-to-date export and the comparison
+results from step 1, start at step 2.
 
 ## 1. Export the board
 
@@ -56,8 +59,15 @@ mimir get AUR-12 --col history,deps
 mimir next -s AUR -f ids
 ```
 
-If the CLI cannot find the task, stop and check the installation. Otherwise,
-export the board:
+If the CLI cannot find the task, stop and check the installation.
+Project-wide `next` excludes tasks reserved by a delivery. For each active
+delivery, also record its ready order. Replace `AUR-d1` with its ID:
+
+```sh
+mimir next -s AUR --delivery AUR-d1 -f ids
+```
+
+Export the board:
 
 ```sh
 mimir store export board.json
@@ -102,6 +112,12 @@ complete export from that move. It skips identical records and refuses
 conflicts. It does not merge two boards.
 
 ## 4. Remove `[store]` from the CLI's config
+
+Choose the installation the writers will use after the move. For steps
+4–7, use **that installation's** config and replace `mimir` in each CLI
+command with its full executable path. If the original CLI is outside the
+host's version window, pair a compatible installation and repoint the
+writers to it. Pairing a different installation does not switch them over.
 
 Delete the `[store]` section, with every key under it, from the CLI's
 `config.toml`. A default SQLite install has no `[store]` to remove. A CLI that
@@ -199,17 +215,24 @@ mimir get AUR-12 --col history,deps
 mimir next -s AUR -f ids
 ```
 
-Compare the task, history, dependencies and order with the local results.
-Check a linked artifact or delivery if you have one. Keep the old store
-and export until you have verified the move. Resume writes on the host
-only. Once writes resume, the old store is no longer an up-to-date backup.
+Repeat the delivery check from step 1 for each active delivery:
+
+```sh
+mimir next -s AUR --delivery AUR-d1 -f ids
+```
+
+Compare the task, history, dependencies, project queue and each delivery's
+order with the local results. Check a linked artifact if you have one.
+Keep the old store and export until you have verified the move.
 
 ## Move the other machines
 
-Export and import once, because the host now holds the board. Each other
-machine that used the same board removes its `[store]` (step 4), pairs with
-the host (step 5, with `--leave-local-board` while its `store.sqlite` holds
-work), and checks the result with `mimir doctor` (step 6).
+Export and import once. Repeat steps 4–7 for each installation that will
+write to this board. Before restarting any writer, verify its launcher
+resolves to the paired executable and run steps 6 and 7 in its environment.
+Check that the configured host URL is the intended one. If any check fails,
+keep writers stopped. Once writes resume on the host, the old store is no
+longer an up-to-date backup.
 
 ## Source
 
