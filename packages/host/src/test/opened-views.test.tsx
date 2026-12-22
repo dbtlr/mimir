@@ -1,9 +1,9 @@
 import { QueryClient } from '@tanstack/react-query';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { badgeCount, readInboxEntry } from '../api/fns/attention';
+import { readInboxEntry } from '../api/fns/attention';
 import { deliveryPage, review } from '../api/fns/views';
 import type { InboxPageRow, ReviewReport } from '../api/view-queries';
 import { consoleRoutes } from '../router';
@@ -71,7 +71,6 @@ beforeEach(() => {
     title: `Task ${TASK}`,
   });
   inbox = serveInbox({ rows: ENTRIES });
-  vi.mocked(badgeCount).mockResolvedValue(ENTRIES.length);
   serveBrowse({ tasks: [task] });
   serveNodes({
     nodes: [engineProject({ id: 'MMR', title: 'Mimir' }), task],
@@ -151,8 +150,14 @@ describe('opening a record marks its entry', () => {
     await expect(marks()).resolves.toEqual([{ id: TASK }]);
   });
 
-  it('on a task’s page', async () => {
+  it('on a task’s page, on the tabs that say what it waits on', async () => {
     await open('/p/MMR/8');
+    const asked = await screen.findByRole('region', { name: 'Question' });
+    expect(within(asked).getByText(ASKED)).toBeVisible();
+    expect(within(asked).getByRole('link', { name: 'Answer…' })).toHaveAttribute(
+      'href',
+      '/p/MMR/8?mode=questions',
+    );
     await expect(marks()).resolves.toEqual([{ id: TASK }]);
   });
 
@@ -234,9 +239,67 @@ describe('a view that still shows the words of an earlier wait', () => {
   });
 });
 
+describe('a view that leaves out what the record waits on', () => {
+  const REASON = 'Pay the invoice first.';
+  const block = {
+    at: new Date('2026-06-01T12:00:00.000Z'),
+    from: 'none',
+    kind: 'hold' as const,
+    reason: REASON,
+    to: 'blocked',
+  };
+
+  /** The task is blocked on you, with `after` notes added since. */
+  function serveBlocked(after: number) {
+    const task = engineTask({
+      artifacts: [{ createdAt: block.at, id: 'MMR-a1', tags: [], title: 'Notes' }],
+      history: [block],
+      hold: 'blocked',
+      holdReason: REASON,
+      id: TASK,
+      status: 'blocked',
+      title: `Task ${TASK}`,
+    });
+    inbox.rows = [{ ...entry(9, 'blocked', TASK), reason: REASON }];
+    serveBrowse({ tasks: [task] });
+    serveNodes({
+      nodes: [engineProject({ id: 'MMR', title: 'Mimir' }), task],
+      notes: {
+        [TASK]: Array.from({ length: after }, (_, i) =>
+          engineNote(`Note ${String(i)}`, `2026-06-0${String(i + 2)}T00:00:00.000Z`),
+        ),
+      },
+    });
+  }
+
+  it('leaves a block while the task’s page is on Artifacts, until Work shows its reason', async () => {
+    serveBlocked(0);
+    await open('/p/MMR/8?tab=artifacts');
+    const work = await screen.findByRole('tab', { name: /^Work/u });
+    await settle();
+    expect(readInboxEntry).not.toHaveBeenCalled();
+    await userEvent.click(work);
+    await expect(screen.findByText(REASON)).resolves.toBeVisible();
+    await expect(marks()).resolves.toEqual([{ id: TASK }]);
+  });
+
+  it.each([
+    ['marks a block whose line the inspector still shows', 4, [{ id: TASK }]],
+    ['leaves one that newer notes pushed out of it', 5, []],
+  ])('%s', async (_name, after, sent) => {
+    serveBlocked(after);
+    await open('/p/MMR/tasks');
+    await userEvent.click(await screen.findByRole('button', { name: `Task ${TASK}` }));
+    await screen.findByText(`Note ${String(after - 1)}`);
+    await settle();
+    expect(screen.queryAllByText(new RegExp(REASON, 'u')).length > 0).toBe(sent.length > 0);
+    await expect(marks(sent.length)).resolves.toEqual(sent);
+  });
+});
+
 describe('listing records marks nothing', () => {
   it.each([
-    ['Home', '/', `Task ${TASK}`],
+    ['Home', '/', 'Delivery MMR-d3'],
     ['the inbox', '/inbox', 'Inbox'],
     ['the Needs you page', '/needs-you', `Task ${TASK}`],
     ['the Tasks table', '/p/MMR/tasks', `Task ${TASK}`],

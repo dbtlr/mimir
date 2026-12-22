@@ -10,7 +10,6 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query';
 
 /** Every read key a write can stale. Broad invalidation is fine — the server is loopback. */
 const WRITE_KEYS: readonly (readonly string[])[] = [
-  ['badge-count'],
   ['briefs'],
   ['inbox'],
   ['node'],

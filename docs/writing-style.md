@@ -91,7 +91,7 @@ Capture a dark 1440 × 900 viewport after the page settles:
 For the README detail (`docs/assets/console-handoff.png`), use a copy of
 the fixture. Clear the two demo blocks and link a provisional cache retry
 decision to the cold-start crash and a new test task. Capture Home at 358px
-wide and 2× resolution in dark mode. Crop from Needs you through the crash
+wide and 2× resolution in dark mode. Crop from Inbox through the crash
 card in Now, with a 1px edge to separate the image from a dark page.
 
 Regenerate the fixture immediately before capture. Inspect both images at full

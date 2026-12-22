@@ -1,7 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { InboxPageRow } from '../api/view-queries';
-import { emptyInboxSentence, inboxSentence, inboxWords } from '../lib/inbox-words';
+import {
+  emptyBadgeSentence,
+  emptyInboxSentence,
+  inboxCardWords,
+  inboxDoorName,
+  inboxSentence,
+  inboxWords,
+} from '../lib/inbox-words';
 
 /*
  * What an inbox entry says, by its kind (DESIGN.md, Inbox): pure words over the
@@ -47,7 +54,7 @@ describe('an entry’s words', () => {
     [
       'one that is heavy with no task waiting on it',
       { held_up: [], kind: 'blocked_holding', reason: 'Which store?' },
-      'Blocked. Which store?',
+      'Blocked, holding up work. Which store?',
     ],
     [
       'a blocked task',
@@ -135,6 +142,47 @@ describe('an entry’s title', () => {
     expect(inboxWords(row({ ...bundle, decisions: ids(1, 'AUR-q') })).title).toBe(
       '1 open decision',
     );
+  });
+});
+
+describe('what a card adds to its needs-you card', () => {
+  test('a heavy entry leads with its weight, and a milestone says what it holds', () => {
+    expect(inboxCardWords(row({ held_up: ids(3), kind: 'blocked_holding' }))).toEqual({
+      lead: 'Holding up 3 tasks.',
+    });
+    expect(inboxCardWords(row({ held_up: ids(1), kind: 'blocked_holding' }))).toEqual({
+      lead: 'Holding up 1 task.',
+    });
+    expect(
+      inboxCardWords(
+        row({
+          decisions: ids(3, 'AUR-q'),
+          kind: 'decisions_milestone',
+          subject: 'AUR-d1',
+          tasks: ids(4),
+        }),
+      ),
+    ).toEqual({ detail: ['3 open decisions across 4 tasks.'], lead: 'At milestone.' });
+  });
+
+  test('a heavy one with no task to name says it holds up work, and any other adds nothing', () => {
+    expect(inboxCardWords(row({ held_up: [], kind: 'blocked_holding' }))).toEqual({
+      lead: 'Holding up work.',
+    });
+    expect(inboxCardWords(row({ kind: 'blocked' }))).toEqual({});
+  });
+});
+
+describe('the badge’s words', () => {
+  test('Home’s line with nothing on the badge says how many cards need the operator', () => {
+    expect(emptyBadgeSentence(10)).toBe('Nothing on your badge. 10 cards need you.');
+    expect(emptyBadgeSentence(1)).toBe('Nothing on your badge. 1 card needs you.');
+    expect(emptyBadgeSentence(0)).toBe('Nothing needs you.');
+  });
+
+  test('a door to the inbox names its number, and none at zero', () => {
+    expect(inboxDoorName(5)).toBe('Inbox, 5 on your badge');
+    expect(inboxDoorName(0)).toBe('Inbox');
   });
 });
 

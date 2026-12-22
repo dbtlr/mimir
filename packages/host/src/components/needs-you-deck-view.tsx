@@ -7,14 +7,13 @@ import { cn } from '../lib/cn';
 import { useBrowserOnline } from '../lib/connectivity';
 import { nodeLink } from '../lib/record-url';
 import { scopeCards } from '../lib/scoped-work';
-import { useReturnTargetResolver } from '../lib/walkthrough-mark';
+import { useDeckReturn } from './deck-return';
 import { needsYouContent, needsYouPreview, useNeedsYouActions } from './needs-you-cards';
 import type { NeedsYouWrites } from './needs-you-cards';
 import { needsYouCards, unshownItems, withKnownTasks } from './needs-you-deck-model';
 import type { NeedsYouCard } from './needs-you-deck-model';
 import { FeedDeck } from './patterns/feed/deck';
 import type { DeckCard, DeckCardContent, FeedDeckHandle } from './patterns/feed/deck';
-import type { FeedLink } from './patterns/feed/link';
 import { actionButtonVariants } from './ui/action-button';
 
 /*
@@ -150,8 +149,6 @@ export function NeedsYouDeckView({
   report,
   writes,
   offline = false,
-  seeAll,
-  countItems = false,
   scope,
   known,
   quiet = 'Nothing needs you.',
@@ -162,9 +159,6 @@ export function NeedsYouDeckView({
   report: ReviewReport | undefined;
   writes: NeedsYouWrites;
   offline?: boolean;
-  seeAll?: FeedLink;
-  /** The head counts the set's records beside the cards (Home, MMR-722). */
-  countItems?: boolean;
   /**
    * Keep the cards that hold one of these records, a scoped page's needs-you
    * set by ID (MMR-727); a bundle shows whole when any of its decisions is here.
@@ -194,24 +188,7 @@ export function NeedsYouDeckView({
   const deck = useRef<FeedDeckHandle>(null);
   const actionOf = useNeedsYouActions({ writes });
 
-  // A walkthrough's return asks the deck for its entry's card, a bundle or a question named by
-  // its task's ID, before it queries the page. The shell asks while React is still committing
-  // the page, so the turn, which renders at once, waits a microtask, and answers with whether
-  // the deck held the card.
-  const entries = useMemo(
-    () =>
-      new Set(
-        cards
-          .filter((card) => card.action?.kind === 'review' || card.action?.kind === 'answer')
-          .map((card) => card.key),
-      ),
-    [cards],
-  );
-  const turnAfterCommit = async (entry: string): Promise<boolean> => {
-    await Promise.resolve();
-    return deck.current?.turnTo(entry) ?? false;
-  };
-  useReturnTargetResolver((entry) => (entries.has(entry) ? turnAfterCommit(entry) : false));
+  useDeckReturn(deck, cards);
 
   const deckCards: DeckCard[] = cards.map((card) => {
     const content = card.unread === true ? unreadContent(card, failed) : needsYouContent(card);
@@ -249,9 +226,8 @@ export function NeedsYouDeckView({
     <FeedDeck
       ref={deck}
       title="Needs you"
-      seeAll={seeAll}
       cards={deckCards}
-      items={countItems && report !== undefined ? report.queue.length : unshown}
+      items={unshown}
       preview={(key) => {
         const card = previews.get(key);
         return card === undefined ? undefined : needsYouPreview(card);

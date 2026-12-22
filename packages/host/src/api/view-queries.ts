@@ -1,7 +1,7 @@
 import type { ConsoleOutput } from '@mimir/contract';
 import { queryOptions } from '@tanstack/react-query';
 
-import { badgeCount, inboxPage } from './fns/attention';
+import { inboxPage } from './fns/attention';
 import {
   deliveryJournal,
   deliveryPage,
@@ -114,28 +114,30 @@ export const reviewQuery = () => {
   });
 };
 
-/**
- * The count the top-bar alert and the app icon show: uncleared inbox entries of
- * badge-on kinds. It can be lower than the review report's needs-you set. Its
- * own key root, listed in the write keys, and the client's default poll, as for
- * the review report.
- */
-export const badgeCountQuery = queryOptions({
-  queryFn: () => badgeCount(),
-  queryKey: ['badge-count'],
-});
-
 /** One inbox entry as the console shows it: its row, facts, and whether its badge is on. */
 export type InboxPageRow = Awaited<ReturnType<typeof inboxPage>>[number];
 
 /**
  * Every listed inbox entry, in inbox order. Its own key root, listed in the
- * write keys, and the client's default poll, as for the badge count.
+ * write keys, and the client's default poll, as for the review report. Every
+ * badge number in the console comes from this one read (`onBadge`), so no two
+ * of them can disagree.
  */
 export const inboxQuery = queryOptions({
   queryFn: () => inboxPage(),
   queryKey: ['inbox'],
 });
+
+/**
+ * The entries that count toward the badge, those of kinds whose badge is on, in
+ * the read's order: Home's deck, and the number on the top-bar alert, the app
+ * icon, and the sidebar's Inbox row.
+ */
+export const onBadge = (rows: readonly InboxPageRow[]): InboxPageRow[] =>
+  rows.filter((row) => row.badge);
+
+/** The number on the badge, as a `select` of the inbox read. */
+export const badgeCount = (rows: readonly InboxPageRow[]): number => onBadge(rows).length;
 
 /** What a work page is scoped to: a project's key, or a container's node id. */
 export type WorkTarget = { kind: 'project'; key: string } | { kind: 'container'; id: string };

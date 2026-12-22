@@ -191,7 +191,8 @@ test('an entry read under its open preview stays until the preview closes, then 
       const preview = page.getByRole('dialog', { name: first });
       await expect(preview).toBeVisible();
       await dropped;
-      await expect(page.getByText('2 entries, heaviest first.')).toBeAttached();
+      await expect(page.getByText('1 entry.')).toBeAttached();
+      await expect(rows(page)).toHaveCount(2);
       await expect(preview).toBeVisible();
 
       await page.keyboard.press('Escape');

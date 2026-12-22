@@ -29,6 +29,7 @@ import { allTasksLink, presetLink } from '../lib/task-list';
 import { relativeTime } from '../lib/time';
 import { useMediaQuery } from '../lib/use-media-query';
 import { dayOf } from '../lib/work-page';
+import { NeedsYouUnread } from './deck-unread';
 import { MinuteSection, NowSection, ShippedSection } from './home-sections';
 import type { NowAgent, NowHandle } from './home-sections';
 import { settle } from './needs-you-cards';
@@ -48,7 +49,6 @@ import type { RowGroupRow } from './patterns/feed/row-group';
 import { FeedSection } from './patterns/feed/section-head';
 import { ListFold } from './patterns/list-page';
 import { taskRecord } from './task-preview-record';
-import { Skeleton } from './ui/skeleton';
 import { StatusMark } from './ui/state-mark';
 import { StatusBadge } from './ui/status-badge';
 import { AgentFacts, AgentNowRow, useRowStop } from './work-sections';
@@ -329,22 +329,6 @@ function AllTasksRow({
         more={{ count, name, shows: { kind: 'none' }, to: allTasksLink(projectKey, scope) }}
       />
     </div>
-  );
-}
-
-/**
- * Needs you before the review read lands: a skeleton for the deck while it
- * is pending, or one line once it failed with nothing cached.
- */
-export function NeedsYouUnread({ failed }: { failed: boolean }) {
-  return (
-    <FeedSection title="Needs you">
-      {failed ? (
-        <p className="m-0 text-xs text-state-red">Couldn’t load what needs you.</p>
-      ) : (
-        <Skeleton aria-busy className="h-20 w-full" />
-      )}
-    </FeedSection>
   );
 }
 

@@ -1,28 +1,23 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
 
 import type { InboxPageRow, ReviewReport } from '../api/view-queries';
-import { cn } from '../lib/cn';
-import { useBrowserOnline } from '../lib/connectivity';
 import { emptyInboxSentence, inboxWords } from '../lib/inbox-words';
-import type { InboxWords } from '../lib/inbox-words';
-import { briefLink } from '../lib/record-url';
+import { NEEDS_YOU_PATH, briefLink } from '../lib/record-url';
 import { statusMark } from '../lib/state-marks';
 import { relativeTime } from '../lib/time';
 import { useReturnTargetResolver } from '../lib/walkthrough-mark';
-import { inboxEntryKey, unreadEntryCard } from './inbox-cards';
+import { inboxEntryKey } from './inbox-cards';
 import { useInboxDismiss } from './inbox-dismiss';
-import { attentionMark, needsYouPreview, useNeedsYouActions } from './needs-you-cards';
+import { inboxDetail, useEntryPreviews } from './inbox-entry-parts';
+import { attentionMark, useNeedsYouActions } from './needs-you-cards';
 import { useConsoleNeedsYouWrites } from './needs-you-deck';
 import type { NeedsYouCard } from './needs-you-deck-model';
 import { cardElement, useCardActions } from './patterns/feed/card-actions';
 import type { ActionCard } from './patterns/feed/card-actions';
 import { FeedPreview } from './patterns/feed/feed-preview';
-import { FEED_FOCUS_RING } from './patterns/feed/link';
-import type { Preview, PreviewRecord } from './patterns/feed/preview-panel';
-import { Quiet } from './patterns/feed/quiet';
+import { Quiet, QuietDoor } from './patterns/feed/quiet';
 import { RowGroup } from './patterns/feed/row-group';
 import type { RowGroupEntry } from './patterns/feed/row-group';
 import { FeedSection } from './patterns/feed/section-head';
@@ -58,35 +53,9 @@ function markOf({ kind }: InboxPageRow): ReactNode {
   }
 }
 
-/** A detail's runs, its record IDs in mono; nothing when the lead says it all. */
-function detailOf(detail: InboxWords['detail']): ReactNode {
-  return detail.length === 0
-    ? undefined
-    : detail.map((run, i) =>
-        typeof run === 'string' ? (
-          run
-        ) : (
-          // oxlint-disable-next-line react/no-array-index-key -- a sentence's runs never reorder
-          <span key={i} className="font-mono">
-            {run.id}
-          </span>
-        ),
-      );
-}
-
-/**
- * An entry's preview while the review read has no card for it. A task's reads
- * its own record, as any card's does; a delivery's or a bundle's facts come
- * with that read, so it shows how the read stands.
- */
-function unreadPreview(card: NeedsYouCard, review: PreviewRecord): Omit<Preview, 'action'> {
-  const preview = needsYouPreview(card);
-  const { kind } = card.preview.open;
-  return kind === 'task' ? preview : { ...preview, noun: kind, record: (blocks) => blocks(review) };
-}
-
 export function InboxList({
   rows,
+  listed,
   cards,
   review,
   offline,
@@ -94,6 +63,8 @@ export function InboxList({
 }: {
   /** The entries to show, the open one held among them (`useHeldEntry`). */
   rows: readonly InboxPageRow[];
+  /** The entries the read lists, which the groups count. */
+  listed: readonly InboxPageRow[];
   /** The needs-you set's cards by key, as far as the review read has brought them. */
   cards: ReadonlyMap<string, NeedsYouCard>;
   review: UseQueryResult<ReviewReport>;
@@ -101,25 +72,12 @@ export function InboxList({
   onOpenKeyChange: (key: string | null) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const online = useBrowserOnline();
   const dismissOf = useInboxDismiss(offline);
   const actionOf = useNeedsYouActions({ writes: useConsoleNeedsYouWrites() });
 
-  const read: PreviewRecord =
-    review.isError || (!online && !review.isFetching)
-      ? { retry: () => void review.refetch(), state: 'failed' }
-      : { state: 'loading' };
-  const listed = new Map(rows.map((row) => [inboxEntryKey(row), row]));
-  const previewOf = (key: string): Omit<Preview, 'action'> | undefined => {
-    const card = cards.get(key);
-    if (card !== undefined) {
-      return needsYouPreview(card);
-    }
-    const row = listed.get(key);
-    const unread = row === undefined ? undefined : unreadEntryCard(row);
-    return unread === undefined ? undefined : unreadPreview(unread, read);
-  };
-  const actionCards = [...listed.keys()].map((key): ActionCard => {
+  const previewOf = useEntryPreviews({ cards, review, rows });
+  const actionCards = rows.map((row): ActionCard => {
+    const key = inboxEntryKey(row);
     const card = cards.get(key);
     return { action: card && actionOf(card), key, previewKey: key };
   });
@@ -145,7 +103,7 @@ export function InboxList({
     const key = inboxEntryKey(row);
     return {
       age: relativeTime(row.started_at),
-      detail: detailOf(detail),
+      detail: inboxDetail(detail),
       detailLead: lead,
       dismiss: dismissOf(row),
       id: key,
@@ -160,7 +118,7 @@ export function InboxList({
     const held = rows.filter((row) => row.badge === badge);
     return (
       held.length > 0 && (
-        <FeedSection title={title} count={held.length}>
+        <FeedSection title={title} count={listed.filter((row) => row.badge === badge).length}>
           <RowGroup label={title} framed rows={held.map(rowOf)} />
         </FeedSection>
       )
@@ -189,17 +147,7 @@ function EmptyInbox({ waiting }: { waiting: number | undefined }) {
   return (
     <>
       <Quiet>{emptyInboxSentence(waiting)}</Quiet>
-      {waiting !== 0 && (
-        <Link
-          to="/needs-you"
-          className={cn(
-            'flex min-h-11 w-fit items-center text-label font-medium text-accent-foreground underline underline-offset-3 md:min-h-9',
-            FEED_FOCUS_RING,
-          )}
-        >
-          Open Needs you
-        </Link>
-      )}
+      {waiting !== 0 && <QuietDoor label="Open Needs you" to={{ to: NEEDS_YOU_PATH }} />}
     </>
   );
 }

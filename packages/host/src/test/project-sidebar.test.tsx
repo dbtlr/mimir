@@ -16,13 +16,14 @@ import { serveBrowse } from './browse-fns';
 import { serveDevices } from './devices-fns';
 import { engineNode, engineProject, engineTree } from './engine-fixtures';
 import { INBOX_ROWS, serveInbox } from './inbox-fns';
+import { decision, question, report, stopped } from './needs-you-fixtures';
 import { serveNodes } from './node-fns';
 import { servePush } from './push-fns';
 import { renderShell } from './router';
 import { serveShell } from './shell-fns';
 import { serveT3 } from './t3-fns';
 import { stubViewport } from './viewport';
-import { engineReview, stripRow } from './views-fixtures';
+import { engineReview } from './views-fixtures';
 import { serveViews } from './views-fns';
 
 vi.mock('../api/fns/nodes');
@@ -136,8 +137,8 @@ const rowsOf = (nav: HTMLElement) =>
   within(nav)
     .getAllByRole('link')
     .filter((link) => link.closest('details:not([open])') === null)
-    // The Inbox row sits above the switcher.
-    .filter((link) => link.getAttribute('href') !== '/inbox')
+    // The Inbox and Needs you rows sit above the switcher.
+    .filter((link) => !['/inbox', '/needs-you'].includes(link.getAttribute('href') ?? ''))
     .map((link) => link.textContent.replaceAll(/\s+/g, ' ').trim());
 
 /** The sidebar's rows once `expected` has landed. */
@@ -166,9 +167,9 @@ const LOM = dated('LOM', '03', { pinned: true });
 const HND = dated('HND', '09');
 const MUN = dated('MUN', '07');
 
-function serveWorld(decisionRows: ReviewReport['projects'] = [], more: EngineNode[] = []) {
-  serveShell({ projects: [FLT, LOM, HND, MUN, ...more] });
-  serveViews({ review: engineReview({ projects: decisionRows }) });
+function serveWorld(review: ReviewReport = engineReview()) {
+  serveShell({ projects: [FLT, LOM, HND, MUN] });
+  serveViews({ review });
 }
 
 beforeEach(() => {
@@ -220,7 +221,8 @@ describe('sidebar names the current project', () => {
 const sidebarLinks = async () => within(await sidebar()).findAllByRole('link');
 
 describe('sidebar’s Inbox', () => {
-  const ENTRIES = INBOX_ROWS.slice(0, 3);
+  /** Three on the badge, and a question that is not. */
+  const ENTRIES = [...INBOX_ROWS.slice(0, 3), INBOX_ROWS[5]!];
 
   afterEach(() => {
     serveInbox({ rows: [] });
@@ -230,7 +232,7 @@ describe('sidebar’s Inbox', () => {
     ['/', 'desktop'],
     ['/p/MMR', 'tablet'],
   ] as const)(
-    'leads the sidebar after Jump to on %s (%s), counting the entries the inbox lists',
+    'leads the sidebar after Jump to on %s (%s), counting the entries on the badge',
     async (path, viewport) => {
       stubViewport(viewport);
       serveWorld();
@@ -238,7 +240,7 @@ describe('sidebar’s Inbox', () => {
       await (viewport === 'desktop' ? renderAt(path) : renderDrawerAt(path));
       await waitFor(async () => {
         const [inbox] = await sidebarLinks();
-        expect(inbox).toHaveAccessibleName('Inbox, 3 entries');
+        expect(inbox).toHaveAccessibleName('Inbox, 3 on your badge');
       });
       const [inbox] = await sidebarLinks();
       expect(inbox).toHaveAttribute('href', '/inbox');
@@ -246,9 +248,9 @@ describe('sidebar’s Inbox', () => {
     },
   );
 
-  it('shows no count while the inbox is empty', async () => {
+  it('shows no count while nothing in the inbox is on the badge', async () => {
     serveWorld();
-    serveInbox({ rows: [] });
+    serveInbox({ rows: [INBOX_ROWS[5]!] });
     await renderAt('/');
     const inbox = await within(await sidebar()).findByRole('link', { name: /^Inbox/ });
     expect(inbox).toHaveAccessibleName('Inbox');
@@ -259,7 +261,9 @@ describe('sidebar’s Inbox', () => {
     serveWorld();
     serveInbox({ rows: ENTRIES });
     await renderAt('/inbox');
-    const inbox = await within(await sidebar()).findByRole('link', { name: 'Inbox, 3 entries' });
+    const inbox = await within(await sidebar()).findByRole('link', {
+      name: 'Inbox, 3 on your badge',
+    });
     expect(inbox).toHaveAttribute('aria-current', 'page');
     await expect(pageMarks()).resolves.toHaveLength(1);
     const home = within(await sidebar()).getByRole('link', { name: /^Home/ });
@@ -267,18 +271,60 @@ describe('sidebar’s Inbox', () => {
     expect(home).not.toHaveAttribute('aria-current');
   });
 
-  it('counts its entries apart from what needs you', async () => {
-    serveWorld([stripRow({ key: 'FLT', name: 'FLT title' }, { needsYou: 2 })]);
+  it('is the one count in the attention hue, over plain counts of the cards that need you', async () => {
+    // Three cards: a stopped delivery, its two decisions as one, and a question.
+    serveWorld(
+      report([
+        stopped('FLT-d1'),
+        decision('FLT-q1', { delivery: 'FLT-d1' }),
+        decision('FLT-q2', { delivery: 'FLT-d1' }),
+        question('HND-1'),
+      ]),
+    );
     serveInbox({ rows: ENTRIES });
     await renderAt('/');
     const nav = await sidebar();
+    const inbox = await within(nav).findByRole('link', { name: 'Inbox, 3 on your badge' });
+    const needsYou = await within(nav).findByRole('link', { name: 'Needs you, 3 waiting' });
+    expect(inbox.compareDocumentPosition(needsYou)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(within(inbox).getByText('3')).toHaveClass('text-attention-foreground');
+    expect(within(needsYou).getByText('3')).toHaveClass('text-ink-dim');
+    // The projects that need the operator lead, each with its own cards; Home counts nothing.
+    await expectRows([
+      'Home',
+      'FLT FLT title 2, 2 need you, In progress',
+      'HND HND title 1, 1 needs you, In progress',
+      'LOM LOM title, In progress',
+      'MUN MUN title, In progress',
+      'See all 4 projects',
+    ]);
+    const switcher = within(nav).getByRole('button', { name: /All projects/ });
+    expect(within(switcher).getByLabelText('3 need you')).toHaveClass('text-ink-dim');
+  });
+
+  it('counts the cards in the other projects on a project’s switcher', async () => {
+    serveWorld(
+      report([
+        question('FLT-1'),
+        decision('HND-q1', {}),
+        decision('HND-q2', {}),
+        stopped('LOM-d1'),
+      ]),
+    );
+    await renderAt('/p/FLT');
     await expect(
-      within(nav).findByRole('link', { name: 'Inbox, 3 entries' }),
-    ).resolves.toBeVisible();
-    // The project's needs-you count stays the review's 2; the inbox adds nothing to it.
-    await expect(
-      within(nav).findByRole('link', { name: /^FLT.*2 need you/ }),
-    ).resolves.toBeVisible();
+      within(await sidebar()).findByText(/2 need you in other projects/),
+    ).resolves.toBeInTheDocument();
+  });
+
+  it('gives Needs you the page on /needs-you, where Home neither is nor holds it', async () => {
+    serveWorld();
+    await renderAt('/needs-you');
+    const nav = await sidebar();
+    await waitFor(async () => {
+      await expect(pageMarks()).resolves.toStrictEqual(['Needs you']);
+    });
+    expect(within(nav).getByRole('link', { name: /^Home/ })).not.toHaveAttribute('data-holds');
   });
 
   it('opens the inbox from the phone drawer and closes the drawer behind it', async () => {
@@ -288,7 +334,9 @@ describe('sidebar’s Inbox', () => {
     const testRouter = await renderAt('/');
     await userEvent.click(await screen.findByRole('button', { name: 'Open project menu' }));
     const drawer = await screen.findByRole('dialog', { name: 'All projects' });
-    await userEvent.click(await within(drawer).findByRole('link', { name: 'Inbox, 3 entries' }));
+    await userEvent.click(
+      await within(drawer).findByRole('link', { name: 'Inbox, 3 on your badge' }),
+    );
     await waitFor(() => {
       expect(testRouter.state.location.pathname).toBe('/inbox');
     });
@@ -542,13 +590,13 @@ describe('desktop project navigation (MMR-970)', () => {
   });
 
   it('lists the global links, the six views, the outline in tree order, and Settings', async () => {
-    serveViews({ review: engineReview({ queue: [{ id: 'MMR-3', kind: 'blocked' }] as never }) });
+    serveViews({ review: report([question('MMR-3')]) });
     await renderAt('/p/MMR');
     await waitFor(async () => {
       await expect(linkNames()).resolves.toStrictEqual([
         'Home',
-        'Needs you, 1 waiting',
         'Inbox',
+        'Needs you, 1 waiting',
         ...VIEWS,
         ...OUTLINE,
         'Settings',
@@ -758,8 +806,8 @@ describe('desktop project navigation (MMR-970)', () => {
     await waitFor(async () => {
       await expect(linkNames()).resolves.toStrictEqual([
         'Home',
-        'Needs you',
         'Inbox',
+        'Needs you',
         ...VIEWS,
         'Settings',
       ]);
@@ -777,8 +825,8 @@ describe('desktop project navigation (MMR-970)', () => {
     ).resolves.toBeInTheDocument();
     await expect(linkNames()).resolves.toStrictEqual([
       'Home',
-      'Needs you',
       'Inbox',
+      'Needs you',
       ...VIEWS,
       'Settings',
     ]);
@@ -799,7 +847,7 @@ describe('desktop project navigation (MMR-970)', () => {
     await screen.findByText(/^Archived/);
     const nav = await sidebar();
     await waitFor(async () => {
-      await expect(linkNames()).resolves.toStrictEqual(['Home', 'Needs you', 'Inbox', 'Settings']);
+      await expect(linkNames()).resolves.toStrictEqual(['Home', 'Inbox', 'Needs you', 'Settings']);
     });
     expect(within(nav).getAllByRole('button')[1]).toHaveAccessibleName(/OLD/);
     await expect(marks()).resolves.toStrictEqual([]);
@@ -810,7 +858,7 @@ describe('desktop project navigation (MMR-970)', () => {
     vi.mocked(getNode).mockRejectedValue(new MimirError('not_found', 'no such project'));
     await renderAt('/p/GONE');
     await waitFor(async () => {
-      await expect(linkNames()).resolves.toStrictEqual(['Home', 'Needs you', 'Inbox', 'Settings']);
+      await expect(linkNames()).resolves.toStrictEqual(['Home', 'Inbox', 'Needs you', 'Settings']);
     });
   });
 

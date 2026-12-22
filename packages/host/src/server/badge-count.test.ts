@@ -15,7 +15,8 @@ import {
 } from '@mimir/core';
 import { createSqliteTestStore } from '@mimir/core/testing';
 
-import { readBadgeCount } from './badge-count';
+import { countBadge } from './badge-count';
+import { resolveKindSettings } from './kind-settings';
 
 let close: (() => Promise<void>) | undefined;
 afterEach(async () => {
@@ -80,9 +81,10 @@ test('the badge counts the uncleared entries of badge-on kinds', async () => {
   await engine.inboxRead({ id: subjectOf(read.title) });
   await engine.inboxDismiss({ id: subjectOf(dismissed.title) });
 
+  const count = async () => countBadge(await engine.inbox({}), await resolveKindSettings(kinds));
   // The read persistent entry and the unread blocked one.
-  expect(await readBadgeCount(engine, kinds)).toBe(2);
+  expect(await count()).toBe(2);
 
   await kinds.set('needs_answers', 'badge', true);
-  expect(await readBadgeCount(engine, kinds)).toBe(3);
+  expect(await count()).toBe(3);
 });

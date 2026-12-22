@@ -7,24 +7,28 @@ The console has no sign-in. Keep access limited to your own devices.
 
 ## Review what needs you
 
-Home shows work across active projects. Its **Needs you** section opens the
-full list of what waits on you, grouped by project.
+Home shows work across active projects. It opens with **Inbox**: the entries
+that count toward your badge, heaviest first. **See all** opens the
+[inbox](#the-inbox). For the full list of what waits on you, grouped by
+project, choose **Needs you** in the sidebar, or **Everything that needs you**
+under **When you have a minute**.
 
-The **need you** button in the top bar opens the same list. Its number, also on
-the installed app's icon, counts inbox entries you have not cleared, for the
+The **Inbox** button in the top bar opens the inbox too. On a phone it shows
+only a dot and its number. The installed app's icon, **Inbox** in the sidebar,
+and Home show the same number: the inbox entries you have not cleared, of the
 kinds whose [badge is on](../guides/host-integrations.md#set-badge-and-push-for-each-inbox-kind).
-At zero the button is not shown, even when the list holds items.
-It can be lower than the Needs you list: a task that needs answers, for
-example, is on the list but not counted by default. Opening a record in the
+At zero the button is not shown, and Home says how many cards still need you.
+The number can be lower than the Needs you count: a task that needs answers, for
+example, is on that list but not on your badge by default. Opening a record in the
 console, in its preview, on its page, in the queue, or in its walkthrough, marks
 its entry read. Seeing it in a list does not. A delivery’s page does not mark the
 decisions it counts: open their card or choose **Review**. A read or dismissed entry can come
 off the number while its record still waits on you: a blocked task that holds up
 no other work does once you open it, and a stopped delivery stays until it is
-cleared or dismissed. Dismiss an entry on the [inbox page](#the-inbox). The CLI
-and MCP can read and dismiss entries too.
+cleared or dismissed. Dismiss an entry from its card on Home or on the
+[inbox page](#the-inbox). The CLI and MCP can read and dismiss entries too.
 
-![Home shows tasks waiting on you, work in progress across projects, and what shipped this week.](../assets/console-overview.png)
+![Home shows two blocked tasks from the inbox, work in progress across projects, and what shipped this week.](../assets/console-overview.png)
 
 Select a card to preview it. Choose **Open** for the full record, or act
 directly from the card when it offers an action.
@@ -64,8 +68,8 @@ work.
 - **Now** shows queued, active, under-review, and staged tasks. Open a task
   to see its latest notes or review its work.
 - **Shipped this week** counts completed tasks over the last seven days.
-- **When you have a minute** points to work that can wait, including Seeds
-  to triage and tasks that need grooming.
+- **When you have a minute** opens everything that needs you, and points to work
+  that can wait, including Seeds to triage and tasks that need grooming.
 
 For a single project, [open its Work page](console-projects.md).
 Use **Brief** to review observations about the project. An unread brief

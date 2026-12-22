@@ -2,8 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { useState } from 'react';
 
-import { badgeCountQuery } from '../api/view-queries';
+import { badgeCount, inboxQuery } from '../api/view-queries';
 import { useAppBadge } from '../lib/app-badge';
+import { inboxDoorName } from '../lib/inbox-words';
+import { INBOX_PATH } from '../lib/record-url';
 
 // On a phone the pill sits among 44px icon buttons, so it takes their scale:
 // 34px tall with a 14px count (MMR-715). Its tap target is theirs too: an
@@ -12,34 +14,17 @@ import { useAppBadge } from '../lib/app-badge';
 const PILL =
   'relative inline-flex items-center gap-1.5 rounded-full whitespace-nowrap bg-attention/12 px-[11px] py-[5px] text-tag font-semibold text-attention-foreground inset-ring inset-ring-attention/24 transition-colors hover:bg-attention/16 focus-visible:outline-2 focus-visible:outline-accent max-md:mx-1 max-md:h-[34px] max-md:gap-2 max-md:px-3 max-md:py-0 max-md:text-label max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-[5px]';
 
-/** The pill's face: a violet dot, the count, and on a desktop the words. */
-function PillFace({ count, words }: { count: number; words: string }) {
-  return (
-    <>
-      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-attention max-md:size-2" />
-      {count}
-      {/* A phone's top bar has room for the count alone; the label keeps the words. */}
-      <span aria-hidden className="max-md:hidden">
-        {words}
-      </span>
-    </>
-  );
-}
-
-/** The Needs you page, which the alert opens. */
-const NEEDS_YOU_PAGE = '/needs-you';
-
 /**
- * The top-bar alert: the count of uncleared inbox entries of badge-on kinds
- * across projects, as a violet pill that links to the Needs you page at every
- * width. It can be lower than the needs-you set that page and Home list. Triage
- * (seeds, going cold, findings) stops no agent and never lights it. Absent at
- * zero, and until the count read lands. On the Needs you page it is the current
- * page, and activating it there changes nothing: the URL stays, so an open
- * preview stays open.
+ * The top-bar alert: the uncleared inbox entries on the badge, across projects,
+ * as a violet pill that links to the inbox at every width and reads as the
+ * sidebar's Inbox row does. It can be lower than the number of cards that need
+ * you. Triage (seeds, going cold, findings) stops no agent and never lights it.
+ * Absent at zero, and until the inbox read lands. On the inbox it is the
+ * current page, and activating it there changes nothing: the URL stays, so an
+ * open preview stays open.
  */
 export function AttentionAlert() {
-  const badge = useQuery(badgeCountQuery);
+  const badge = useQuery({ ...inboxQuery, select: badgeCount });
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   // When this console mounted: the badge takes only reads that land after it.
   const [mountedAt] = useState(() => Date.now());
@@ -55,16 +40,19 @@ export function AttentionAlert() {
   if (count === 0) {
     return null;
   }
-  const label = `${String(count)} ${count === 1 ? 'needs' : 'need'} you`;
-  const words = count === 1 ? 'needs you' : 'need you';
   return (
     <Link
-      to={NEEDS_YOU_PAGE}
-      aria-label={label}
-      aria-current={pathname === NEEDS_YOU_PAGE ? 'page' : undefined}
+      to={INBOX_PATH}
+      aria-label={inboxDoorName(count)}
+      aria-current={pathname === INBOX_PATH ? 'page' : undefined}
       className={PILL}
     >
-      <PillFace count={count} words={words} />
+      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-attention max-md:size-2" />
+      {/* A phone's top bar has room for the count alone; the label keeps the word. */}
+      <span>
+        <span className="max-md:hidden">Inbox </span>
+        {count.toLocaleString('en-US')}
+      </span>
     </Link>
   );
 }

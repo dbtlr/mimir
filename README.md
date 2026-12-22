@@ -75,7 +75,7 @@ When the answer has to come first, the agent can block the task and ask you.
 
 ## See what needs you
 
-<img src="docs/assets/console-handoff.png" width="358" alt="Mimir Home shows one Aurora decision across two tasks under Needs you and the crash fix in progress under Now.">
+<img src="docs/assets/console-handoff.png" width="358" alt="Mimir Home shows one Aurora decision across two tasks under Inbox and the crash fix in progress under Now.">
 
 In the [operator console](docs/user/using-the-console.md), **Needs you**
 collects questions, provisional decisions, and work waiting on you across

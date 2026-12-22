@@ -294,7 +294,8 @@ function InboxDeckDemo() {
           seeAll={{ to: '/inbox' }}
           cards={cards}
           preview={previewOf}
-          quiet="Nothing on your badge."
+          quiet="Nothing on your badge. 10 cards need you."
+          quietDoor={{ label: 'Open Needs you', to: { to: '/needs-you' } }}
         />
       </div>
     </div>

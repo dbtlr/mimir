@@ -9,6 +9,9 @@ import type { SearchKind } from '@mimir/contract';
 /** The inbox of every kind of entry across projects, a top-level page. */
 export const INBOX_PATH = '/inbox';
 
+/** The Needs you page: the whole needs-you set, grouped by project, which the focus queue returns to. */
+export const NEEDS_YOU_PATH = '/needs-you';
+
 const KEY = /^[A-Z]{2,4}$/;
 const NODE_SUFFIX = /^\d+$/;
 const BARE_NODE = /^([A-Z]{2,4})-(\d+)$/;

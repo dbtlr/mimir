@@ -3,7 +3,7 @@ import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 
-import { inboxForMark, useMarkInboxEntry } from '../api/inbox-mutations';
+import { inboxForMark, markedDecisions, useMarkInboxEntry } from '../api/inbox-mutations';
 import { inboxQuery } from '../api/view-queries';
 import type { InboxPageRow } from '../api/view-queries';
 import { useBrowserOnline } from './connectivity';
@@ -107,6 +107,8 @@ export function entryToMark(
  * while the view stays open is marked once the view shows its words. A mark
  * that fails is silent, and the next open sends it again.
  *
+ * A mark names a record, not an entry, so the inbox is read again before each
+ * one: the cached entry may have ended, and the mark would land on the next.
  * The cached inbox is trusted to hold no entry only when it was read after the
  * content was. Otherwise it is read once more, past the view closing, so an
  * entry the cache does not know yet, such as the one a notification just
@@ -131,37 +133,42 @@ export function useMarkOpened(opened: OpenedRecord | undefined, reads: readonly 
       return;
     }
     const shown = [opened.subject, ...(opened.decisions ?? [])].join(' ');
+    const keyOf = (entry: string) => `${entry} ${shown}`;
     const send = (entry: string, decisions?: string[]) => {
-      const key = `${entry} ${shown}`;
+      const key = keyOf(entry);
       if (!marked.current.has(key) && mark('read', { decisions, subject: opened.subject })) {
         marked.current.add(key);
       }
-    };
-    const sendEntry = (rows: readonly InboxPageRow[]): boolean => {
-      const row = entryToMark(rows, opened);
-      if (row !== undefined) {
-        // The first decision names the bundle, so one the entry still holds leads.
-        const held = row.decisions;
-        send(
-          String(row.id),
-          held === undefined ? undefined : [...new Set([...held, ...(opened.decisions ?? [])])],
-        );
-      }
-      return row !== undefined;
     };
     if (opened.unread === true) {
       send('own');
       return;
     }
-    const question = JSON.stringify([shown, opened.says]);
-    if (sendEntry(inbox.data ?? []) || asked.current === question) {
+    const cached = entryToMark(inbox.data ?? [], opened);
+    if (cached !== undefined && marked.current.has(keyOf(String(cached.id)))) {
+      return;
+    }
+    // An entry the cache holds is asked about at each read of it, until its mark is sent.
+    const question = JSON.stringify([
+      shown,
+      opened.says,
+      cached && [cached.id, inbox.dataUpdatedAt],
+    ]);
+    if (asked.current === question) {
       return;
     }
     asked.current = question;
     const readAt = Math.max(...reads.map((read) => read.dataUpdatedAt));
+    const staleTime = cached === undefined ? Date.now() - readAt : 0;
     const ask = async () => {
       try {
-        sendEntry((await inboxForMark(qc, Date.now() - readAt)) ?? []);
+        const row = entryToMark((await inboxForMark(qc, staleTime)) ?? [], opened);
+        if (row !== undefined) {
+          send(
+            String(row.id),
+            row.decisions && markedDecisions(row.decisions, opened.decisions ?? []),
+          );
+        }
       } catch {
         // Silent, as a failed mark is: the poll or the next open finds the entry.
       }

@@ -35,14 +35,18 @@ phase. Its status rolls up from its direct children. Only initiatives and
 phases can be open-ended.
 _Avoid_: calling a task a container
 
-**Home**: The console's `/` page: a day title and summary,
-Needs you as a deck, Now, Shipped this week, and When you have a minute.
+**Home**: The console's `/` page: a day title and summary, the inbox entries on
+the app badge as a deck, Now, Shipped this week, and When you have a minute,
+which leads with the door to everything that needs you.
 `?mode=focus` is the focus queue.
 _Avoid_: review page (the retired name)
 
-**Needs you deck**: Home's ranked cards of the needs-you set. A delivery's or a
-project's provisional decisions form one bundle card, so the deck counts cards
-while its head also counts the records they hold. The full list is the Needs you page, `/needs-you`.
+**Needs you deck**: The ranked cards of the needs-you set on a Work tab or a
+delivery's page, narrowed to its scope. A delivery's or a project's provisional
+decisions form one bundle card. The full list is the Needs you page,
+`/needs-you`, which counts the cards and the records they hold. The sidebar,
+the project switcher, the Projects page, and Home count the cards alone. Home draws the same cards for the inbox entries on
+the app badge alone.
 
 **Preview panel**: A modal view of a record over the page. Close it to
 interact with the list again.
@@ -88,8 +92,8 @@ its work. It records the question, the options, the recommendation, the
 answer taken, and a class, and it links the tasks built on that answer. It is
 `provisional` until the operator confirms or overturns it, and an overturn
 annotates every linked task. A question that stops the
-work stays `needs_answers` or `block --on you`. In the console, Home's Needs you deck and the Needs you page (`/needs-you`)
-group deliveries stopped on you, provisional decisions, and tasks waiting on the operator.
+work stays `needs_answers` or `block --on you`. In the console, the Needs you page (`/needs-you`)
+groups deliveries stopped on you, provisional decisions, and tasks waiting on the operator.
 
 **Option detail**: An optional sentence or two of context an agent gives one
 option of a decision, for an answer its short text cannot carry alone. Most
@@ -216,9 +220,10 @@ badge, then everything else. An unread brief is in the inbox but not part of the
 needs-you set.
 _Avoid_: brief feed, notifications
 
-**App badge**: The count on the installed app's icon, also shown by the
-console's top-bar alert: the inbox entries of every project whose kind has its
-badge on. Because the inbox leaves out what the operator has cleared, some
+**App badge**: The count on the installed app's icon: the inbox entries of every
+project whose kind has its badge on. The console's top-bar alert, the sidebar's
+Inbox count, Home's Inbox, and the first group of the `/inbox` page show the
+same number. Because the inbox leaves out what the operator has cleared, some
 kinds have their badge off, and a bundle of decisions is one entry, it can be
 lower than the needs-you set.
 

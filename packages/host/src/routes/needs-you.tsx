@@ -14,20 +14,18 @@ import { actionButtonVariants } from '../components/ui/action-button';
 import { cn } from '../lib/cn';
 import { connectivity } from '../lib/connectivity';
 import { PAGE_COLUMN } from '../lib/page-column';
+import { NEEDS_YOU_PATH } from '../lib/record-url';
 import { RETURN_TARGET_ATTRIBUTE } from '../lib/return-target';
 import { markState } from '../lib/walkthrough-mark';
 
 /*
  * `/needs-you` — the Needs you page: the whole needs-you set, the deck's cards grouped by project,
  * under Home's page head, and a bar at the bottom for Work through all. It
- * reads the review entry Home reads, so the two never disagree. The top-bar
- * alert counts by its own rule and can read lower.
+ * reads the review entry Home reads, so the two never disagree. The inbox's
+ * count leaves out what the operator cleared, so it can read lower.
  * The page's area is its scroller with the bar under it, so nothing scrolls
  * beneath the bar, and the shell's version footer stays under both.
  */
-
-/** The path the page sits at, which the focus queue returns to. */
-export const NEEDS_YOU_PATH = '/needs-you';
 
 /** The return-target name of Work through all, which the focus queue's return lands on (MMR-714). */
 export const WORK_THROUGH_ENTRY = 'needs-you:work-through';

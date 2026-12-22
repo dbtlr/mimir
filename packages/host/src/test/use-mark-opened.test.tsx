@@ -233,6 +233,30 @@ describe('an inbox the cache holds', () => {
     expect(readInboxEntry).not.toHaveBeenCalled();
   });
 
+  it('is read again before a mark, so the next wait’s entry stays unread', async () => {
+    const asked = rowOf('needs_answers');
+    world.rows = [{ ...asked, id: 40, question: 'Who pays for it?' }];
+    open({ opened: shows('needs_answers') }, { rows: INBOX_ROWS, updatedAt: Date.now() });
+    await waitFor(() => {
+      expect(inboxPage).toHaveBeenCalled();
+    });
+    await settle();
+    expect(readInboxEntry).not.toHaveBeenCalled();
+    expect(world.rows[0]?.read_at).toBeNull();
+  });
+
+  it('is asked again at the next poll when the read before a mark fails', async () => {
+    vi.mocked(inboxPage).mockRejectedValueOnce(new Error('unreachable'));
+    const view = open({}, { rows: INBOX_ROWS, updatedAt: Date.now() });
+    await settle();
+    expect(inboxPage).toHaveBeenCalledTimes(1);
+    expect(readInboxEntry).not.toHaveBeenCalled();
+    await view.poll();
+    await waitFor(() => {
+      expect(marks()).toStrictEqual([TASK.subject]);
+    });
+  });
+
   it('is read again when it is older than the content, even once the view has closed', async () => {
     // Fresh by the client's stale time, and it does not know the entry yet.
     const view = open({}, { rows: [], updatedAt: Date.now() - 1000 });

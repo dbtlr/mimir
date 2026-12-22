@@ -22,7 +22,7 @@ mimir read AUR-q1    # after:  Marked read: decisions  AUR-q1  Ship it
 
 **Steps.**
 
-1. Update the host before its clients: an older host refuses the `decisions` input. No CLI or MCP command reads `console.briefInbox`, so older clients keep working and the minimum client version stays. Refresh every open console tab after the host update: an open tab keeps its old bundle, whose Inbox page reads the removed method and says the host is unreachable until its operator refreshes it.
+1. Update the host before its clients: an older host refuses the `decisions` input. No CLI or MCP command reads `console.briefInbox`, so older clients keep working and the minimum client version stays. After the host update, select **Refresh now** on the update notice in every open console. Reloading the page keeps the earlier version, whose Inbox page reads the removed method and says the host is unreachable.
 2. Where a script reads the reply of `read` or `dismiss`, use `-f json` or take its first line.
 3. An implementation of the Engine interface adds `console.inbox` and drops `console.briefInbox`. A caller of `console.briefInbox` reads the rows of `console.inbox` whose `kind` is `brief`, each with the brief's id as `subject`, and gets the brief's pieces from `getBrief`.
 4. An Engine caller that shows decisions passes their ids as `decisions`. A bundle that was not marked comes back as it stood, so check the mark the call asked for: `read_at` after `inboxRead`, `dismissed_at` after `inboxDismiss`. It is `null` when the call set none and no earlier call had.

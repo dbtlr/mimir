@@ -10,7 +10,7 @@ import { cn } from '../lib/cn';
 import { isPlainClick } from '../lib/plain-click';
 import { trimBlankLines } from '../lib/preview-text';
 import { projectKeyOf } from '../lib/project-key';
-import { nodeLink } from '../lib/record-url';
+import { NEEDS_YOU_PATH, nodeLink } from '../lib/record-url';
 import { useMarkOpened } from '../lib/use-mark-opened';
 import type { OpenedRead, OpenedRecord } from '../lib/use-mark-opened';
 import { linkBackAction, useBackToOpener, useOpenerMark } from '../lib/walkthrough-mark';
@@ -37,9 +37,6 @@ import { NeedsYouRow, needsYouActions } from './work-rows';
  * replacing the queue's entry with the page.
  */
 
-/** The page the queue returns to. */
-const LIST_PATH = '/needs-you';
-
 /**
  * The queue's return to the Needs you page. Opened from the page's Work
  * through all, it goes back one entry through the walkthrough's guarded back,
@@ -50,7 +47,7 @@ function useReturnToList(): () => boolean {
   const mark = useOpenerMark();
   const back = useBackToOpener();
   return () => {
-    if (mark === undefined || linkBackAction(mark.opener, LIST_PATH) !== 'back') {
+    if (mark === undefined || linkBackAction(mark.opener, NEEDS_YOU_PATH) !== 'back') {
       return false;
     }
     back(mark);
@@ -162,7 +159,7 @@ export function FocusQueue({ offline }: { offline: boolean }) {
 
   useEffect(() => {
     if (exhausted && !returnNow.current()) {
-      void navigate({ replace: true, to: LIST_PATH });
+      void navigate({ replace: true, to: NEEDS_YOU_PATH });
     }
   }, [exhausted, navigate]);
   if (fixed === null || index === -1) {
@@ -183,7 +180,7 @@ export function FocusQueue({ offline }: { offline: boolean }) {
         <h1 className="sr-only">Work through these</h1>
         <div className="flex items-center gap-3">
           <Link
-            to={LIST_PATH}
+            to={NEEDS_YOU_PATH}
             replace
             onClick={(event) => {
               if (isPlainClick(event) && returnToList()) {

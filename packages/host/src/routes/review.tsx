@@ -1,10 +1,13 @@
+import type { EngineNode } from '@mimir/contract';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import type { UseQueryResult } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import { browserTimeZone } from '../api/queries';
 import { archivedProjectsQuery } from '../api/shell-queries';
-import { reviewQuery } from '../api/view-queries';
+import { badgeCount, onBadge, reviewQuery } from '../api/view-queries';
 import type { ReviewReport } from '../api/view-queries';
+import { InboxUnread } from '../components/deck-unread';
 import { FocusQueue } from '../components/focus-queue';
 import {
   MinuteSection,
@@ -12,8 +15,8 @@ import {
   ShippedByProject,
   ShippedSection,
 } from '../components/home-sections';
-import { NeedsYouDeck } from '../components/needs-you-deck';
-import { needsYouCards } from '../components/needs-you-deck-model';
+import { InboxDeck } from '../components/inbox-deck';
+import { useInboxEntries } from '../components/inbox-entries';
 import { NewProjectSheet } from '../components/new-project-sheet';
 import { OfflineBanner } from '../components/offline-banner';
 import { FEED_FOCUS_RING, FEED_LINK_TEXT } from '../components/patterns/feed/link';
@@ -30,36 +33,25 @@ import { reviewRoute } from '../router';
 
 /*
  * `/` — Home: one feed column. The page title
- * names the day and one sentence under it says what needs you, what runs,
- * and what shipped this week. Then the one-time notifications card when it
- * applies (MMR-734), Needs you as the ranked deck with See all to the Needs
- * you page (MMR-723), Now as capped title cards,
- * the Shipped week, and what can wait for a spare minute. Projects live in
- * the sidebar, so the page has no rail. One read (`console.review`) feeds all
- * of it. `?mode=focus` is the
+ * names the day and one sentence under it says what is on your badge, what
+ * runs, and what shipped this week. Then the one-time notifications card when
+ * it applies (MMR-734), Inbox as a deck of the entries on the badge with See
+ * all to the inbox, Now as capped title cards, the Shipped week, and what can
+ * wait for a spare minute, which leads with the door to everything that needs
+ * you. Projects live in the sidebar, so the page has no rail. The inbox read
+ * feeds the first section, and `console.review` the rest and that section's
+ * cards. `?mode=focus` is the
  * focus queue, unchanged. With no active project, Home is one prompt instead:
  * New project, and in a board whose every project is archived, a link to them
  * on `/projects` (MMR-791).
  */
 
 /** The page title and the summary sentence, over a hairline. */
-function HomeHead({
-  report,
-  shipped,
-  zone,
-}: {
-  report: ReviewReport;
-  /** This week's shipped total, from the week Shipped draws. */
-  shipped: number;
-  zone: string;
-}) {
-  const cards = useMemo(() => needsYouCards(report).length, [report]);
+function HomeHead({ summary, zone }: { summary: string; zone: string }) {
   return (
     <header className="mb-8 border-b border-line pb-5">
       <h1 className="m-0 text-page leading-9 font-bold text-ink-bright">{homeDay(zone)}</h1>
-      <p className="mt-1 mb-0 max-w-[62ch] text-body text-pretty text-ink">
-        {homeSummary({ cards, items: report.queue.length, running: report.now.length, shipped })}
-      </p>
+      <p className="mt-1 mb-0 max-w-[62ch] text-body text-pretty text-ink">{summary}</p>
     </header>
   );
 }
@@ -135,12 +127,32 @@ export function ReviewPage() {
     );
   }
 
+  return <HomeFeed report={report} archived={archived} />;
+}
+
+/** Home's feed. The archived read only tells it whether the host answers. */
+function HomeFeed({
+  report,
+  archived,
+}: {
+  report: ReviewReport;
+  archived: UseQueryResult<EngineNode[]>;
+}) {
+  const { cards, inbox, listed, onOpenKeyChange, review, rows } = useInboxEntries();
+  const conn = connectivity([review, archived, inbox]);
+  const count = badgeCount(listed);
   const zone = browserTimeZone();
   // One pass over the shipped rows feeds the summary's total and the Shipped section.
   const week = shippedWeek({ projects: report.projects, rows: report.shipped, zone });
   const names = new Map(report.projects.map((project) => [project.key, project.name]));
   // Now opens its project's In flight only when every task in it is one project's (MMR-724).
   const nowProject = oneProject(report.now.map((row) => row.project));
+  const summary = homeSummary({
+    cards: cards.size,
+    entries: inbox.data === undefined ? undefined : count,
+    running: report.now.length,
+    shipped: week.total,
+  });
   return (
     <>
       <OfflineBanner {...conn} />
@@ -150,14 +162,20 @@ export function ReviewPage() {
         className={cn('min-h-0 flex-1 overflow-y-auto', conn.offline && 'offline-demoted')}
       >
         <div className={cn(PAGE_COLUMN, 'px-3.5 pt-4 pb-10 md:px-5 md:pt-6 md:pb-12')}>
-          <HomeHead report={report} shipped={week.total} zone={zone} />
+          <HomeHead summary={summary} zone={zone} />
           <PushSuggestion offline={conn.offline} />
-          <NeedsYouDeck
-            report={report}
-            offline={conn.offline}
-            countItems
-            seeAll={{ to: '/needs-you' }}
-          />
+          {inbox.data === undefined ? (
+            <InboxUnread failed={inbox.isError} />
+          ) : (
+            <InboxDeck
+              rows={onBadge(rows)}
+              count={count}
+              cards={cards}
+              review={review}
+              offline={conn.offline}
+              onOpenKeyChange={onOpenKeyChange}
+            />
+          )}
           <NowSection
             rows={report.now}
             names={names}
@@ -168,7 +186,7 @@ export function ReviewPage() {
             total={week.total}
             breakdown={<ShippedByProject week={week} />}
           />
-          <MinuteSection rows={minuteRows(report)} />
+          <MinuteSection rows={minuteRows(report, cards.size)} />
         </div>
       </main>
     </>

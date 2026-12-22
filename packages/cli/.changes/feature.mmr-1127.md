@@ -1,0 +1,4 @@
+- Open the console's Home with the inbox entries that count toward your badge, each with Dismiss, in place of everything that needs you. That list is one step away, under **Needs you** in the sidebar and **Everything that needs you** on Home (MMR-1127).
+- Open the inbox, not the Needs you page, from the console's top-bar alert, which now reads "Inbox" and its number. An unread brief counted there no longer opens an empty page (MMR-1127).
+- Show one badge number on the alert, the app icon, Home, and the sidebar's Inbox row, which change together when you read or dismiss an entry. The sidebar lists Needs you under Inbox on every page outside Settings (MMR-1127).
+- Count cards wherever the sidebar, the project switcher, and the Projects page say how much needs you, so a bundle of decisions counts once. Some of them counted each decision (MMR-1127).

@@ -104,9 +104,7 @@ function RowLink({
  * key column, the title, and the tally, each left out where the row has none.
  * The current row's title is semibold. A screen reader hears the mark's status
  * in words, and that a row holds the page. `tallyName` is what a screen
- * reader hears in place of a bare tally ("4 projects"). `trailing` takes the
- * tally's place with a part of its own, as Home's projects do with their
- * needs-you count.
+ * reader hears in place of a bare tally ("3 need you").
  */
 export function ContainerRowLink({
   target,
@@ -116,7 +114,6 @@ export function ContainerRowLink({
   title,
   tally,
   tallyName,
-  trailing,
   indent = false,
   onNavigate,
 }: {
@@ -127,7 +124,6 @@ export function ContainerRowLink({
   title?: string | undefined;
   tally?: string | undefined;
   tallyName?: string | undefined;
-  trailing?: ReactNode;
   indent?: boolean;
   onNavigate?: (() => void) | undefined;
 }) {
@@ -140,7 +136,7 @@ export function ContainerRowLink({
   const said = words.length > 0 && <span className="sr-only">, {words.join(', ')}</span>;
   // A row of a title alone (the desktop outline's) is named outright: a
   // browser would set the words after the truncated title apart with a space.
-  const plain = title !== undefined && tally === undefined && trailing === undefined;
+  const plain = title !== undefined && tally === undefined;
   const name = plain && projectKey === undefined ? [title, ...words].join(', ') : undefined;
   return (
     <RowLink
@@ -180,7 +176,6 @@ export function ContainerRowLink({
           <span className="sr-only">, {tallyName}</span>
         </>
       )}
-      {trailing !== undefined && <> {trailing}</>}
       {name === undefined && said}
     </RowLink>
   );

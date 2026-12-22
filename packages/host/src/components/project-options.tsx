@@ -13,7 +13,7 @@ import { StatusMark } from './ui/state-mark';
  * its pin, and the pin's write.
  */
 
-/** The violet needs-you count; nothing at zero. */
+/** A project's needs-you count, plain, since the inbox's is the one that asks for attention; nothing at zero. */
 export function NeedsYouCount({ count }: { count: number }) {
   if (count <= 0) {
     return null;
@@ -21,9 +21,9 @@ export function NeedsYouCount({ count }: { count: number }) {
   return (
     <span
       aria-label={`${String(count)} ${count === 1 ? 'needs you' : 'need you'}`}
-      className="shrink-0 rounded-full bg-attention/12 px-[7px] text-tag font-semibold text-attention-foreground inset-ring inset-ring-attention/24"
+      className="shrink-0 text-meta leading-5 font-normal text-ink-dim"
     >
-      {count}
+      {count.toLocaleString('en-US')}
     </span>
   );
 }

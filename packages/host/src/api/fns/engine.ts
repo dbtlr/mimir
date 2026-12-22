@@ -33,12 +33,7 @@ export async function recordHealth(project: string | undefined): Promise<WireDoc
   return (await hostRuntime()).doctor(project);
 }
 
-/** The badge count: a host rule over the inbox and the kind settings, not an Engine method. */
-export async function badgeCount(): Promise<number> {
-  return (await hostRuntime()).badgeCount();
-}
-
-/** The inbox page's rows: the same kind of host rule as the badge count. */
+/** The console's inbox rows: a host rule over the inbox and the kind settings, not an Engine method. */
 export async function inboxPage(): Promise<InboxPageRow[]> {
   return (await hostRuntime()).inboxPage();
 }

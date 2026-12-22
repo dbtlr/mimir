@@ -200,8 +200,16 @@ describe('the entry under its open preview', () => {
     world.rows = [HOLDING, BLOCKED, QUESTION];
     await refetch();
     await waitFor(() => {
-      expect(screen.getByText('4 entries, heaviest first.')).toBeInTheDocument();
+      expect(names()).toStrictEqual([
+        'Wire the host',
+        'Pick a font',
+        'Second',
+        'Choose a database',
+      ]);
     });
+    // The row stays; the numbers are the inbox's own.
+    expect(screen.getByText('3 entries, heaviest first.')).toBeInTheDocument();
+    expect(screen.getByText('Counts toward your badge').parentElement).toHaveTextContent(/2$/u);
     expect(panel).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => {
@@ -359,6 +367,33 @@ describe('dismissing', () => {
       'Mimir wasn’t dismissed. Its decisions have changed.',
     );
   });
+
+  it.each([
+    [
+      'moved to another delivery',
+      [{ ...MILESTONE, decisions: ['MMR-q1'], id: 33, subject: 'MMR-d3', title: 'Other delivery' }],
+      ['Other delivery'],
+    ],
+    ['was settled', [], []],
+  ])(
+    'dismisses the bundle its row shows when the first decision %s',
+    async (_name, others, left) => {
+      const { world } = await openInbox({ rows: [MILESTONE] });
+      world.rows = [{ ...MILESTONE, decisions: ['MMR-q2'] }, ...others];
+      await userEvent.click(dismissOf('Milestone delivery'));
+      await waitFor(() => {
+        expect(dismissInboxEntry).toHaveBeenCalledExactlyOnceWith({
+          data: { decisions: ['MMR-q2', 'MMR-q1'], id: 'MMR-q2' },
+        });
+      });
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: 'Dismiss Milestone delivery' })).toBeNull();
+      });
+      expect(world.rows.map(({ title }) => title)).toStrictEqual(left);
+      expect(toast.info).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+    },
+  );
 
   it('sends nothing, then or on reconnect, when the browser drops before the inbox answers', async () => {
     await openInbox();

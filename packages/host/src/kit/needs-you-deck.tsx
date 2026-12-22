@@ -342,7 +342,7 @@ export function NeedsYouDeckDemo({ only }: { only?: readonly string[] }) {
       {controls}
       {/* The deck leads its own box, so it takes no feed-section gap over the controls' 12. */}
       <div>
-        <NeedsYouDeckView report={report} writes={writes} offline={offline} seeAll={{ to: '/' }} />
+        <NeedsYouDeckView report={report} writes={writes} offline={offline} />
       </div>
     </div>
   );

@@ -17,8 +17,9 @@ import {
 import type { KindSettingStore } from '@mimir/core';
 import { createSqliteTestStore } from '@mimir/core/testing';
 
-import { readBadgeCount } from './badge-count';
+import { countBadge } from './badge-count';
 import { readInboxPage } from './inbox-page';
+import { resolveKindSettings } from './kind-settings';
 
 let close: (() => Promise<void>) | undefined;
 let engine: LocalEngine;
@@ -104,8 +105,9 @@ test('the page lists one entry of each kind, with a question’s note and how ma
   expect(rows.filter((row) => row.questions !== undefined)).toHaveLength(1);
 });
 
-test('the badge-on entries number the same as the badge count, as the settings change', async () => {
-  expect((await badged()).length).toBe(await readBadgeCount(engine, kinds));
+test('the badge-on entries number the same as the badge count a push carries, as the settings change', async () => {
+  const pushed = async () => countBadge(await engine.inbox({}), await resolveKindSettings(kinds));
+  expect((await badged()).length).toBe(await pushed());
   expect(await badged()).toContain('blocked');
   expect(await badged()).not.toContain('brief');
 
@@ -114,7 +116,7 @@ test('the badge-on entries number the same as the badge count, as the settings c
 
   expect(await badged()).not.toContain('blocked');
   expect(await badged()).toContain('brief');
-  expect((await badged()).length).toBe(await readBadgeCount(engine, kinds));
+  expect((await badged()).length).toBe(await pushed());
 });
 
 test('a dismissed entry leaves the page, and its record is unchanged', async () => {

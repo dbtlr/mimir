@@ -2,16 +2,17 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
-import { inboxQuery, reviewQuery } from '../api/view-queries';
+import { badgeCount, inboxQuery } from '../api/view-queries';
 import { cn } from '../lib/cn';
-import { counted } from '../lib/inbox-words';
-import { INBOX_PATH } from '../lib/record-url';
+import { inboxDoorName } from '../lib/inbox-words';
+import { INBOX_PATH, NEEDS_YOU_PATH } from '../lib/record-url';
 import { DRAWER_TAP_ROW } from '../lib/touch-target';
+import { useNeedsYouCounts } from './needs-you-counts';
 import { ROW_CURRENT } from './sidebar-selection';
 import { BellIcon, HomeIcon, InboxIcon } from './ui/icons';
 
 /** The pages a sidebar door opens: the console's own pages above the switcher. */
-type DoorPath = '/' | '/needs-you' | typeof INBOX_PATH;
+type DoorPath = '/' | typeof NEEDS_YOU_PATH | typeof INBOX_PATH;
 
 /**
  * A door to one of the console's own pages: a 16 glyph in `ink-dim`, the label in
@@ -24,7 +25,7 @@ function SidebarDoor({
   icon,
   label,
   count,
-  countClassName,
+  attention = false,
   name,
   className,
   onNavigate,
@@ -33,7 +34,8 @@ function SidebarDoor({
   icon: ReactNode;
   label: string;
   count: number;
-  countClassName?: string;
+  /** The count is the badge's, in the attention pill; any other count is plain. */
+  attention?: boolean;
   name: string;
   className?: string;
   onNavigate?: (() => void) | undefined;
@@ -57,7 +59,12 @@ function SidebarDoor({
       {count > 0 && (
         <span
           aria-hidden="true"
-          className={cn('ml-auto text-meta leading-5 font-normal text-ink-dim', countClassName)}
+          className={cn(
+            'ml-auto',
+            attention
+              ? 'rounded-full bg-attention/12 px-[7px] text-tag leading-[1.125rem] font-semibold text-attention-foreground inset-ring inset-ring-attention/24'
+              : 'text-meta leading-5 font-normal text-ink-dim',
+          )}
         >
           {count.toLocaleString('en-US')}
         </span>
@@ -68,27 +75,8 @@ function SidebarDoor({
 
 const DOOR_ICON = 'size-4 text-ink-dim';
 
-/**
- * Inbox follows Home and Needs you beside a desktop project page (MMR-970).
- * Elsewhere it follows Jump to. Its count of the entries the inbox lists stays
- * neutral and disappears at zero or while the read is pending.
- */
-export function SidebarInbox({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
-  const entries = useQuery(inboxQuery).data?.length ?? 0;
-  return (
-    <SidebarDoor
-      to={INBOX_PATH}
-      icon={<InboxIcon className={DOOR_ICON} />}
-      label="Inbox"
-      count={entries}
-      // One name, "Inbox, 3 entries".
-      name={entries > 0 ? `Inbox, ${counted(entries, 'entry', 'entries')}` : 'Inbox'}
-      // 10 below, plus the sidebar's 2 row gap: 12 above the switcher, as below Jump to.
-      className="mb-2.5"
-      onNavigate={onNavigate}
-    />
-  );
-}
+/** The space under the last of the global doors: 10, plus the sidebar's 2 row gap, to the switcher. */
+const LAST_DOOR = 'mb-2.5';
 
 /** Home's door, beside a project page (MMR-970). */
 export function SidebarHome() {
@@ -104,20 +92,41 @@ export function SidebarHome() {
 }
 
 /**
- * The Needs you page's door, beside a project page (MMR-970): the count of
- * the needs-you set across projects, in the attention hue. The top-bar alert
- * counts by its own rule and can read lower. No count at zero or before the review read lands.
+ * Inbox follows Jump to, or Home beside a desktop project page (MMR-970). It
+ * carries the one count in the attention hue: the entries on the badge, the
+ * top-bar alert's number. No count at zero or before the inbox read lands.
  */
-export function SidebarNeedsYou() {
-  const waiting = useQuery(reviewQuery()).data?.queue.length ?? 0;
+export function SidebarInbox({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
+  const count = useQuery({ ...inboxQuery, select: badgeCount }).data ?? 0;
   return (
     <SidebarDoor
-      to="/needs-you"
+      to={INBOX_PATH}
+      icon={<InboxIcon className={DOOR_ICON} />}
+      label="Inbox"
+      count={count}
+      attention
+      name={inboxDoorName(count)}
+      onNavigate={onNavigate}
+    />
+  );
+}
+
+/**
+ * The Needs you page's door, under Inbox: the cards that need you across
+ * projects, a plain count that can read higher than the inbox's. No count at
+ * zero or before the review read lands.
+ */
+export function SidebarNeedsYou({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
+  const waiting = useNeedsYouCounts()?.total ?? 0;
+  return (
+    <SidebarDoor
+      to={NEEDS_YOU_PATH}
       icon={<BellIcon className={DOOR_ICON} />}
       label="Needs you"
       count={waiting}
-      countClassName="font-semibold text-attention-foreground"
       name={waiting > 0 ? `Needs you, ${waiting.toLocaleString('en-US')} waiting` : 'Needs you'}
+      className={LAST_DOOR}
+      onNavigate={onNavigate}
     />
   );
 }
