@@ -258,9 +258,10 @@ describe('the tools', () => {
     for (const { name, operations, selector } of writes) {
       for (const [action, { example }] of Object.entries(operations)) {
         const input = selector === undefined ? example : { [selector]: action, ...example };
+        const managing = ['archive', 'project', 'unarchive'].includes(action) && name !== 'edit';
         expect(await refusal(client, name, input)).toEqual({
           code: 'validation',
-          hints: ['ask the operator for a grant with write access'],
+          hints: [`ask the operator for a grant with ${managing ? 'manage' : 'write'} access`],
           message: 'this access grant is read-only; nothing was written',
         });
       }

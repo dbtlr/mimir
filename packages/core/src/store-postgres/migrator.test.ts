@@ -82,6 +82,7 @@ test('an upgrade names the migrations it applied and lands the current version',
         '0035_history_caller',
         '0036_access_grant',
         '0037_discarded_scratchpad',
+        '0038_manage_grant',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -317,6 +318,33 @@ test('0037_discarded_scratchpad keeps the stored pads, each one live', async () 
         updated_at: 'u',
       },
     ]);
+  } finally {
+    await db.destroy();
+  }
+});
+
+test('0038_manage_grant keeps every stored grant as it was', async () => {
+  const db = await freshDb();
+  try {
+    for (const migration of MIGRATIONS.filter((m) => m.version <= 37)) {
+      for (const statement of postgresDialect.migrations[migration.name]) {
+        await sql.raw(statement).execute(db);
+      }
+      await sql`insert into schema_version (version, applied_at) values (${migration.version}, 't')`.execute(
+        db,
+      );
+    }
+    await sql`insert into access_grant (name, projects, access, token_hash, created_at, expires_at, last_used_at, revoked_at)
+      values ('builder', '{ENG,OPS}', 'write', 'h1', 'c1', 'e1', 'l1', null),
+             ('judge', '{ENG}', 'read', 'h2', 'c2', null, null, 'r2')`.execute(db);
+    const stored = async () =>
+      (await sql`select * from access_grant order by name`.execute(db)).rows;
+    const before = await stored();
+
+    await upgradeSchema(db);
+
+    expect(before).toHaveLength(2);
+    expect(await stored()).toEqual(before);
   } finally {
     await db.destroy();
   }

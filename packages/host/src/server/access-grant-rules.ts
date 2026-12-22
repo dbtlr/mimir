@@ -30,9 +30,18 @@ export type ParsedInput<K extends EngineMethod> = z.output<(typeof engineSchemas
 
 type Names = readonly (string | null | undefined)[];
 
+/** A call's fields, or only some of them, as they were sent. */
+type SentFields = Readonly<Record<string, unknown>>;
+
 type AllowedRule<K extends EngineMethod> = {
   /** Every project key and record id the input names; each must be in the grant. */
   names: (input: ParsedInput<K>) => Names;
+  /**
+   * What the call does that only a manage grant may, in the words of its refusal;
+   * undefined when a write grant may make it. It is also asked about one field at
+   * a time, to decide what the tools list.
+   */
+  manages?: (sent: SentFields) => string | undefined;
   /** The Scratchpad the input names, whose id carries no project key. */
   pad?: (input: ParsedInput<K>) => string;
   /** How the call runs when it is more than the Engine's own method. */
@@ -59,9 +68,6 @@ const OPERATORS_BRIEFS: RefusedRule = {
   refused: 'briefs are written by the host for the operator',
 };
 const OPERATORS_INBOX: RefusedRule = { refused: 'the inbox and its marks belong to the operator' };
-const OPERATORS_PROJECT: RefusedRule = {
-  refused: 'the operator archives and restores a project on the host',
-};
 
 const byId = (input: { id: string }): Names => [input.id];
 const byIds = (input: { ids: string[] }): Names => input.ids;
@@ -136,38 +142,17 @@ async function search(
   return { ...own, items, returned: items.length };
 }
 
-/** Creating a project would widen the grant past what the operator gave. */
-async function create(
-  engine: EngineMethods,
-  input: ParsedInput<'create'>,
-): Promise<EngineOutput<'create'>> {
-  if (input.type === 'project') {
-    throw new MimirError(
-      'validation',
-      'an access grant cannot create a project',
-      'ask the operator to create it and grant it',
-    );
-  }
-  return engine.create(input);
-}
+/** The project fields that say how the board runs. A write grant edits only the prose beside them. */
+const PROJECT_SETTINGS = [
+  'briefed',
+  'name',
+  'pinned',
+  'remote',
+] as const satisfies readonly (keyof ParsedInput<'updateProject'>)[];
 
-/** The project fields that say how the board runs, which stay the operator's. */
-const OPERATORS_FIELDS = ['briefed', 'name', 'pinned', 'remote'] as const;
-
-/** A grant edits a project's description and direction, and none of its settings. */
-async function updateProject(
-  engine: EngineMethods,
-  input: ParsedInput<'updateProject'>,
-): Promise<EngineOutput<'updateProject'>> {
-  const setting = OPERATORS_FIELDS.find((field) => input[field] !== undefined);
-  if (setting !== undefined) {
-    throw new MimirError(
-      'validation',
-      `an access grant cannot change a project's ${setting}`,
-      'ask the operator to change it on the host',
-    );
-  }
-  return engine.updateProject(input);
+function changesSetting(sent: SentFields): string | undefined {
+  const setting = PROJECT_SETTINGS.find((field) => sent[field] !== undefined);
+  return setting === undefined ? undefined : `change a project's ${setting}`;
 }
 
 /** A Scratchpad method that names its pad and nothing else. */
@@ -185,7 +170,7 @@ const onRecord = { names: byId, redact: unchanged };
 export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
   abandon: onNode,
   annotate: onNode,
-  archive: OPERATORS_PROJECT,
+  archive: { ...onNode, manages: () => 'archive a project' },
   artifacts: {
     names: byProject,
     redact: (scope, output) => ({ ...output, items: output.items.map(scope.links) }),
@@ -194,6 +179,7 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
   block: onNode,
   confirm: onRecord,
   create: {
+    manages: ({ type }) => (type === 'project' ? 'create a project' : undefined),
     names: (input) => {
       if (input.type === 'project') {
         return [];
@@ -201,7 +187,6 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
       return input.type === 'task' ? [input.parent, input.upstream] : [input.parent];
     },
     redact: asNode,
-    run: create,
   },
   // Every record whose id or title the answer shows is one the outline names.
   createOutline: { names: outlineRecordIds, redact: unchanged },
@@ -312,7 +297,7 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
   tag: { names: byIds, redact: unchanged },
   tree: { names: byId, redact: asTree },
   triage: { names: (input) => [input.board], redact: (scope, output) => scope.triage(output) },
-  unarchive: OPERATORS_PROJECT,
+  unarchive: { ...onNode, manages: () => 'restore a project' },
   unblock: onNode,
   undepend: { names: (input) => [input.id, ...input.on], redact: asNode },
   unpark: { names: byId, redact: asNodeOrSeed },
@@ -320,5 +305,12 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
   untag: { names: byIds, redact: unchanged },
   update: { names: (input) => [input.id, input.delivery, input.upstream], redact: asNode },
   updateArtifact: { names: byId, redact: asArtifact },
-  updateProject: { ...onNode, run: updateProject },
+  updateProject: { ...onNode, manages: changesSetting },
 };
+
+/** What a call to `method` does that only a manage grant may, or undefined. */
+export function managedPart(method: EngineMethod, sent: SentFields): string | undefined {
+  // A method missing from the table is refused by its caller, whatever it does.
+  const rule: GrantRule<EngineMethod> | undefined = GRANT_RULES[method];
+  return rule === undefined || 'refused' in rule ? undefined : rule.manages?.(sent);
+}

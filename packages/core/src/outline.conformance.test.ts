@@ -322,7 +322,7 @@ describe.each(sqliteOnly)('the rules of an outline ($name)', (backend) => {
         "a: OUT-99 doesn't exist",
         'a: OUT-03 is not a canonical id; use OUT-3',
         'a: OUT is a project, not a task or container; name a task, phase, or initiative (KEY-seq)',
-        'a: project ARC is archived — no changes are allowed; only the operator can restore it: mimir unarchive ARC',
+        'a: project ARC is archived — no changes are allowed; the operator, or an agent with a manage grant, can restore it with unarchive',
         'a: a task cannot depend on itself',
       ],
     });
@@ -414,7 +414,7 @@ describe.each(sqliteOnly)('the rules of an outline ($name)', (backend) => {
       ['OUT', 'OUT is a project, not a phase or initiative; name a phase or initiative (KEY-seq)'],
       [
         'ARC-1',
-        'project ARC is archived — no changes are allowed; only the operator can restore it: mimir unarchive ARC',
+        'project ARC is archived — no changes are allowed; the operator, or an agent with a manage grant, can restore it with unarchive',
       ],
     ] as const) {
       expect((await problemsOf(entries, parent)).problems).toEqual([

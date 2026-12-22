@@ -99,6 +99,7 @@ lane('upgradeSchema builds the schema from empty, and the gate then passes', asy
           '0035_history_caller',
           '0036_access_grant',
           '0037_discarded_scratchpad',
+          '0038_manage_grant',
         ],
         from: 0,
         to: SCHEMA_VERSION,

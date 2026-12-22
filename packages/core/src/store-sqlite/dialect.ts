@@ -50,6 +50,7 @@ import { statements as pushMutedInboxKinds } from './migrations/0034-push-muted-
 import { statements as historyCaller } from './migrations/0035-history-caller';
 import { statements as accessGrant } from './migrations/0036-access-grant';
 import { statements as discardedScratchpad } from './migrations/0037-discarded-scratchpad';
+import { statements as manageGrant } from './migrations/0038-manage-grant';
 
 /**
  * The SQLite dialect of the shared SQL store — the local tier's
@@ -196,6 +197,7 @@ export const sqliteDialect: StoreDialect = {
     '0035_history_caller': historyCaller,
     '0036_access_grant': accessGrant,
     '0037_discarded_scratchpad': discardedScratchpad,
+    '0038_manage_grant': manageGrant,
   },
   // A local store migrates forward whenever it is opened, so a gap only shows to a reader
   // that skipped the opener.

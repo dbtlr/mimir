@@ -50,6 +50,7 @@ export const MIGRATIONS = [
   { name: '0035_history_caller', version: 35 },
   { name: '0036_access_grant', version: 36 },
   { name: '0037_discarded_scratchpad', version: 37 },
+  { name: '0038_manage_grant', version: 38 },
 ] as const;
 
 export type Migration = (typeof MIGRATIONS)[number];

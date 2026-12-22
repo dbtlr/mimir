@@ -91,7 +91,7 @@ Each closed vocabulary has a `CHECK` on its column; values outside its set canno
 | `delivery_finding.kind`                 | `limitation`, `declined`                                   |
 | `inbox_entry.kind`                      | `blocked_holding`, `blocked`, `delivery_stopped`, `decisions_milestone`, `decisions`, `needs_answers`, `brief` |
 | `inbox_kind_setting.kind`               | the same seven kinds as `inbox_entry.kind`                 |
-| `access_grant.access`                   | `read`, `write`                                            |
+| `access_grant.access`                   | `read`, `write`, `manage`                                  |
 | `tag.entity_type`                       | `project`, `node`, `artifact` (seeds carry no tags)        |
 | `project.key`                           | two to four uppercase letters                              |
 

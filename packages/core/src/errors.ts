@@ -22,11 +22,11 @@ export const validation = (message: string, hint?: string): MimirError =>
   new MimirError('validation', message, hint);
 export const conflict = (message: string, hint?: string): MimirError =>
   new MimirError('conflict', message, hint);
-/** The write-lock's one refusal. Only the operator can lift it, so the hint says whose move it is. */
+/** The write-lock's one refusal. Few callers can lift it, so the hint says whose move it is. */
 export const projectArchived = (key: string): MimirError =>
   conflict(
     `project ${key} is archived — no changes are allowed`,
-    `only the operator can restore it: mimir unarchive ${key}`,
+    'the operator, or an agent with a manage grant, can restore it with unarchive',
   );
 export const invariant = (message: string, hint?: string): MimirError =>
   new MimirError('invariant', message, hint);

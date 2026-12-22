@@ -8,28 +8,40 @@ import {
   normalizeClientName,
   USAGE_INTERVAL_MS,
 } from './client-credential';
-import { conflict, validation } from './errors';
+import { conflict, invariant, validation } from './errors';
 import type { StoreDialect } from './store-sql/dialect';
 import type { AccessGrantTable, DB, Executor } from './store-sql/schema';
 import { isCanonicalInstant, now } from './time';
 
-/** What a grant lets its client do: read its projects, or read and change them. */
-export const ACCESS_LEVELS = ['read', 'write'] as const;
+/**
+ * What a grant lets its client do: read its projects, read and change them, or
+ * manage every project on the host. Each level includes the one before it.
+ */
+export const ACCESS_LEVELS = ['read', 'write', 'manage'] as const;
 export type AccessLevel = (typeof ACCESS_LEVELS)[number];
 
+/**
+ * Where a grant's level holds: in the projects it lists, or in every project the
+ * host has now or later. An object says the second, because code written for a
+ * list would accept null, an empty list, or a word such as `'every'` by mistake.
+ */
+export type GrantReach =
+  | { access: Exclude<AccessLevel, 'manage'>; projects: string[] }
+  | { access: 'manage'; projects: { every: true } };
+
 /** A stored grant as an operator lists it, without its token's hash. */
-export type AccessGrant = Omit<Selectable<AccessGrantTable>, 'projects' | 'token_hash'> & {
-  projects: string[];
-};
+export type AccessGrant = GrantReach &
+  Omit<Selectable<AccessGrantTable>, 'access' | 'projects' | 'token_hash'>;
 export type NewAccessGrant = {
   name: string;
-  projects: string[];
-  access: AccessLevel;
   /** The canonical instant the grant stops working; omit it for a grant that does not expire. */
   expiresAt?: string;
-};
+} & (
+  | { access: Exclude<AccessLevel, 'manage'>; projects: string[] }
+  | { access: 'manage'; projects?: never }
+);
 /** The authority a live token carries at the moment it was verified. */
-export type VerifiedGrant = Pick<AccessGrant, 'access' | 'name' | 'projects'>;
+export type VerifiedGrant = GrantReach & { name: string };
 
 /**
  * Access grants, one row per grant ever created. Revoking keeps the row. Creating
@@ -68,16 +80,25 @@ export function createAccessGrantStore({
   clock?: () => string;
 }): AccessGrantStore {
   const { list } = dialect.codecs;
-  const toGrant = (row: Pick<Selectable<AccessGrantTable>, (typeof COLUMNS)[number]>) => ({
-    ...row,
-    projects: list.decode(row.projects),
-  });
+  type Row = Pick<Selectable<AccessGrantTable>, (typeof COLUMNS)[number]>;
+  const reachOf = ({ access, name, projects }: Row): GrantReach => {
+    if (access === 'manage') {
+      return { access, projects: { every: true } };
+    }
+    if (projects === null) {
+      throw invariant(`the access grant ${name} has no projects`);
+    }
+    return { access, projects: list.decode(projects) };
+  };
+  const toGrant = (row: Row): AccessGrant => ({ ...row, ...reachOf(row) });
   return {
     create: async (input) => {
       const at = clock();
       const { access, expiresAt = null, name, projects } = checked(input, at);
       return dialect.write(db, async (tx) => {
-        await requireActiveProjects(tx, projects);
+        if (projects !== undefined) {
+          await requireActiveProjects(tx, projects);
+        }
         if (await historyCredits(tx, name)) {
           throw nameTaken(name);
         }
@@ -90,7 +111,7 @@ export function createAccessGrantStore({
             expires_at: expiresAt,
             last_used_at: null,
             name,
-            projects: list.encode(projects),
+            projects: projects === undefined ? null : list.encode(projects),
             revoked_at: null,
             token_hash: hashCredential(token),
           })
@@ -152,13 +173,12 @@ export function createAccessGrantStore({
           return null;
         }
       }
-      const { access, name, projects } = toGrant(row);
-      return { access, name, projects };
+      return { name: row.name, ...reachOf(row) };
     },
   };
 }
 
-/** The grant as it is stored: its name normalized, and its projects distinct and in key order. */
+/** The grant as it is stored: its name normalized, and any projects distinct and in key order. */
 function checked(input: NewAccessGrant, at: string): NewAccessGrant {
   const name = normalizeClientName(input.name);
   if (name === null) {
@@ -167,14 +187,24 @@ function checked(input: NewAccessGrant, at: string): NewAccessGrant {
       'name the grant with printable text',
     );
   }
-  if (input.projects.length === 0) {
-    throw validation('a grant needs at least one project');
-  }
   if (
     input.expiresAt !== undefined &&
     (!isCanonicalInstant(input.expiresAt) || input.expiresAt <= at)
   ) {
     throw validation('the expiry must be in the future');
+  }
+  if (input.access === 'manage') {
+    // The type forbids a list, but input read from JSON can still hold one.
+    if (input.projects !== undefined) {
+      throw validation(
+        'a manage grant covers every project, so it takes no project list',
+        'leave out the projects, or choose read or write access',
+      );
+    }
+    return { ...input, name };
+  }
+  if (input.projects.length === 0) {
+    throw validation('a grant needs at least one project');
   }
   return { ...input, name, projects: [...new Set(input.projects)].toSorted() };
 }

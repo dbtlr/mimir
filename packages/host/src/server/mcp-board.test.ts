@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
+import { errorOf } from '@mimir/core/testing';
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 
 import { call, openMcpHost, refusal } from './mcp-fixtures';
@@ -294,10 +295,124 @@ describe('a refusal an agent recovers from', () => {
     const missing = await refusal(agent, 'overview', { project: 'NONE' });
     expect(missing).toEqual({
       code: 'not_found',
-      hints: ["'projects' lists the keys you can use; a new project is the operator's to create"],
+      hints: [
+        "'projects' lists the keys you can use; creating a project takes the operator or a manage grant",
+      ],
       message: "NONE doesn't exist",
     });
     const pinned = await refusal(agent, 'edit', { id: 'RUN', pinned: true });
-    expect(pinned.hints).toEqual(['ask the operator to change it on the host']);
+    expect(pinned.hints).toEqual(['ask the operator to do it, or for a grant with manage access']);
+  });
+});
+
+/** Every project as the host itself reads it, the archived ones included. */
+const everyProject = () => mcp.host.engine.projects({ status: 'all' });
+
+describe('an agent that runs the board', () => {
+  const settings = {
+    briefed: true,
+    name: 'Renamed',
+    pinned: true,
+    remote: 'git.test/fleet',
+  };
+  let token: string;
+  let manager: Client;
+
+  beforeAll(async () => {
+    ({ token } = await mcp.host.accessGrants.create({ access: 'manage', name: 'fleet' }));
+    manager = await mcp.connect(token);
+  });
+  afterAll(() => manager.close());
+
+  test('sets a project up, works in it, retires it, and restores it', async () => {
+    const created = await call(manager, 'create', {
+      key: 'NEW',
+      name: 'Set up',
+      remote: 'https://git.test/first',
+      type: 'project',
+    });
+    expect(created).toStartWith('[ok] created NEW');
+    for (const [field, value] of Object.entries(settings)) {
+      await call(manager, 'edit', { [field]: value, id: 'NEW' });
+      const edited = (await everyProject()).find(({ id }) => id === 'NEW');
+      expect(edited).toMatchObject(field === 'name' ? { title: value } : { [field]: value });
+    }
+    await call(manager, 'create', { parent: 'NEW', title: 'Plan', type: 'initiative' });
+    await call(manager, 'create', { parent: 'NEW-1', title: 'Prerequisite', type: 'task' });
+    const { ids } = await fileOutline(['waits']);
+    await call(manager, 'arrange', { action: 'depend', id: ids.waits, on: ['NEW-2'] });
+
+    const archive = { action: 'archive', id: 'NEW', reason: 'Handed over' };
+    expect(await call(manager, 'task_status', archive)).toBe(
+      `[ok] archived NEW\n[warn] released 1 dependent(s): ${ids.waits!}`,
+    );
+    expect(await call(manager, 'projects', { status: 'archived' })).toContain('NEW');
+    expect(await call(manager, 'task_status', { action: 'unarchive', id: 'NEW' })).toBe(
+      '[ok] restored NEW',
+    );
+    expect(await call(manager, 'projects')).toContain('NEW');
+    const written = await mcp.host.engine.getNode({ facets: ['history'], id: ids.waits! });
+    expect(written.history?.map(({ caller }) => caller)).toEqual(['grant:fleet']);
+  });
+
+  test('reads and changes a project that someone else created after its grant', async () => {
+    await mcp.host.engine.create({ key: 'LATE', name: 'Late', type: 'project' });
+    expect(await call(manager, 'overview', { project: 'LATE' })).toContain('LATE');
+    await call(manager, 'create', { parent: 'LATE', title: 'Plan', type: 'initiative' });
+    expect(await call(manager, 'tree', { id: 'LATE' })).toContain('Plan');
+  });
+
+  test('is still refused the inbox and briefs', async () => {
+    const { engine } = await mcp.host.authorizeGrant(
+      new Request(mcp.endpoint, { headers: { authorization: `Bearer ${token}` } }),
+    );
+    for (const [method, run] of [
+      ['inbox', () => engine.inbox({})],
+      ['latestBrief', () => engine.latestBrief({ project: 'RUN' })],
+    ] as const) {
+      expect(await errorOf(run())).toMatchObject({
+        message: `${method} is not available through an access grant`,
+      });
+    }
+  });
+
+  test('is the only one: a read and a write grant manage no project, and change nothing', async () => {
+    await mcp.host.engine.create({ key: 'OLD', name: 'Shelved', type: 'project' });
+    await mcp.host.engine.create({ key: 'KEPT', name: 'Kept', type: 'project' });
+    const connectAs = async (access: 'read' | 'write') => {
+      const grant = { access, name: `${access}s`, projects: ['KEPT', 'OLD'] };
+      return mcp.connect((await mcp.host.accessGrants.create(grant)).token);
+    };
+    const reader = await connectAs('read');
+    const writer = await connectAs('write');
+    await mcp.host.engine.archive({ id: 'OLD' });
+    const before = await everyProject();
+    const managing: [string, Record<string, unknown>, string][] = [
+      ['create', { key: 'MINE', name: 'Mine', type: 'project' }, 'create a project'],
+      ['task_status', { action: 'archive', id: 'KEPT' }, 'archive a project'],
+      ['task_status', { action: 'unarchive', id: 'OLD' }, 'restore a project'],
+      ...Object.entries(settings).map(
+        ([field, value]): [string, Record<string, unknown>, string] => [
+          'edit',
+          { [field]: value, id: 'KEPT' },
+          `change a project's ${field}`,
+        ],
+      ),
+    ];
+    for (const [tool, input, act] of managing) {
+      expect(await refusal(reader, tool, input)).toEqual({
+        code: 'validation',
+        hints: ['ask the operator for a grant with manage access'],
+        message: 'this access grant is read-only; nothing was written',
+      });
+      expect(await refusal(writer, tool, input)).toEqual({
+        code: 'validation',
+        hints: ['ask the operator to do it, or for a grant with manage access'],
+        message: `a write grant cannot ${act}`,
+      });
+    }
+    expect(await everyProject()).toEqual(before);
+    await reader.close();
+    await writer.close();
   });
 });
