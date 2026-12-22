@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import {
   chmod,
@@ -15,10 +15,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { LocalEngine } from '../../core/src/engine';
 import { readInstallationAt, registerInstallation } from '../../core/src/installation/index';
 import { scriptRecordDirectory } from '../../core/src/installation/script-record';
-import { createSqliteStore, openSqlite, SQLITE_FILE } from '../../core/src/store-sqlite/index';
+import { SQLITE_FILE } from '../../core/src/store-sqlite/index';
+import { startBoardHost } from './board-host';
+import type { BoardHost } from './board-host';
 import { fakeReleases } from './fake-releases';
 import type { FakeReleases } from './fake-releases';
 
@@ -38,6 +39,8 @@ const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes)
 
 let root: string;
 let releases: FakeReleases;
+let host: BoardHost | undefined;
+
 const builds = new Map<string, Uint8Array>();
 
 /**
@@ -97,6 +100,11 @@ beforeAll(async () => {
   // 120 s: this hook compiles the CLI twice with `bun build --compile` and seeds the fake release feed.
 }, 120_000);
 
+afterEach(async () => {
+  await host?.close();
+  host = undefined;
+});
+
 afterAll(async () => {
   if (!enabled) {
     return;
@@ -132,7 +140,7 @@ async function run(args: string[], env: Record<string, string>): Promise<Run> {
 }
 
 /**
- * A sandbox: its own home, whose default Mimir directories hold a board. The
+ * Each sandbox has its own home and a host that admits both fake releases. The
  * `home` environment sets no XDG roots, so an adoption binds those defaults;
  * the `redirected` one points every XDG root but the state root, which holds
  * Loom's record on linux, somewhere else.
@@ -145,12 +153,11 @@ async function sandbox(name: string) {
     config: join(home, '.config', 'mimir'),
     data: join(home, '.local', 'share', 'mimir'),
   };
-  await mkdir(paths.data, { recursive: true });
-  const handle = await openSqlite(join(paths.data, SQLITE_FILE));
-  const engine = new LocalEngine(createSqliteStore(handle.db));
+  await mkdir(home, { recursive: true });
+  host = await startBoardHost('1.1.0');
+  const { engine, pairArgs } = host;
   await engine.create({ key: 'MMR', name: 'mimir', type: 'project' });
   await engine.create({ parent: 'MMR', title: `The ${name} board`, type: 'initiative' });
-  await handle.close();
   const common = {
     ...releases.env,
     HOME: home,
@@ -168,7 +175,26 @@ async function sandbox(name: string) {
   const env = (roots: 'home' | 'redirected'): Record<string, string> =>
     roots === 'home' ? common : redirected;
   const bin = join(base, 'bin');
-  return { bin, env, paths, target: join(bin, 'mimir') };
+  const target = join(bin, 'mimir');
+  const pair = async () => {
+    const paired = await run([target, ...pairArgs], common);
+    expect(paired.code, paired.out).toBe(0);
+    return paired;
+  };
+  return { bin, env, pair, paths, target };
+}
+
+// The earlier installer left Mimir's receipt beside the binary and no Loom record.
+async function installPrevious(box: Awaited<ReturnType<typeof sandbox>>) {
+  await mkdir(box.bin, { recursive: true });
+  await writeFile(box.target, builds.get('1.0.0') ?? new Uint8Array(), { mode: 0o755 });
+  const receipt = registerInstallation({
+    executable: box.target,
+    mode: 'live',
+    paths: box.paths,
+  });
+  await box.pair();
+  return receipt;
 }
 
 /** The title of MMR-1, as the installed binary reads it from the store it is bound to. */
@@ -205,15 +231,11 @@ test.skipIf(!enabled)(
       path: box.target,
     });
 
-    // A first run whose XDG roots are not HOME's defaults adopts nothing. Its
-    // development config names Postgres, which the CLI refuses to open, and the
-    // adoption refusal still prints once.
+    // A redirected first run stays in development, where no device has
+    // paired. The adoption refusal still prints once.
     const development = join(box.bin, '.dev', 'config', 'mimir');
     await mkdir(development, { recursive: true });
-    await writeFile(
-      join(development, 'config.toml'),
-      '[store]\nbackend = "postgres"\nurl = "postgres://127.0.0.1:1/mimir"\n',
-    );
+    await writeFile(join(development, 'config.toml'), '[host]\n');
     const declined = await run([box.target, 'get', 'MMR-1', '-f', 'json'], box.env('redirected'));
     expect(declined.code).not.toBe(0);
     expect(declined.stderr.split('does not adopt it as live: XDG_')).toHaveLength(2);
@@ -225,12 +247,11 @@ test.skipIf(!enabled)(
     await rm(join(box.bin, '.dev'), { force: true, recursive: true });
 
     // A first run with HOME's defaults adopts the script installation, binding them.
-    const firstRun = await run([box.target, 'get', 'MMR-1', '-f', 'json'], box.env('home'));
-    expect(firstRun.code, firstRun.out).toBe(0);
+    const firstRun = await box.pair();
     expect(firstRun.stderr).toContain(
       `adopted this installation as live, binding config ${box.paths.config}`,
     );
-    expect((JSON.parse(firstRun.stdout) as { title: string }).title).toBe('The fresh board');
+    expect(await boardTitle(box.target, box.env('home'))).toBe('The fresh board');
     const adopted = readInstallationAt(box.target);
     if (adopted === undefined) {
       throw new Error('the first run registered no receipt');
@@ -251,6 +272,7 @@ test.skipIf(!enabled)(
 
     // The next run re-records the receipt for the new bytes, its bindings kept.
     expect(await boardTitle(box.target, box.env('redirected'))).toBe('The fresh board');
+    expect(await Bun.file(join(box.paths.data, SQLITE_FILE)).exists()).toBe(false);
     expect(readInstallationAt(box.target)).toEqual({ ...adopted, sha256: sha256(second) });
     expect((await run([box.target, 'version'], box.env('redirected'))).stdout).toBe('1.1.0\n');
     const current = await run([box.target, 'self-update'], box.env('redirected'));
@@ -270,9 +292,13 @@ test.skipIf(!enabled)(
     const refused = await run([copied, 'self-update'], box.env('home'));
     expect(refused.code).toBe(1);
     expect(refused.out).toContain('mimir was installed some other way');
+    // Even with the same host URL, this copy has no device credentials.
+    const copyConfig = join(copied, '..', '.dev', 'config', 'mimir');
+    await mkdir(copyConfig, { recursive: true });
+    await copyFile(join(box.paths.config, 'config.toml'), join(copyConfig, 'config.toml'));
     const unbound = await run([copied, 'get', 'MMR-1', '-f', 'json'], box.env('home'));
     expect(unbound.code).toBe(1);
-    // A refusal from the isolated defaults, not a crash, and never the sandbox's board.
+    expect(unbound.out).toContain('mimir pair');
     expect(unbound.out).not.toContain('The fresh board');
     expect(unbound.out).not.toMatch(/Cannot find module|TypeError|at .*\.ts:\d+/);
     expect(readInstallationAt(copied)).toBeUndefined();
@@ -295,13 +321,7 @@ test.skipIf(!enabled)(
   "install.sh over an old installer's receipt keeps its directories, not the ambient ones",
   async () => {
     const box = await sandbox('upgrade');
-    await mkdir(box.bin, { recursive: true });
-    await writeFile(box.target, '#!/bin/sh\nexit 99\n', { mode: 0o755 });
-    const receipt = registerInstallation({
-      executable: box.target,
-      mode: 'live',
-      paths: box.paths,
-    });
+    const receipt = await installPrevious(box);
     const installed = await run(
       ['sh', installer, '--dir', box.bin, '--skip-post-install'],
       box.env('redirected'),
@@ -314,7 +334,7 @@ test.skipIf(!enabled)(
       sha256: sha256(builds.get('1.1.0') ?? new Uint8Array()),
     });
   },
-  // 120 s: the case runs the shell installer, which downloads a release, and the compiled CLI as real processes, once each.
+  // 120 s: the case pairs a compiled CLI, downloads a release and checks the upgraded CLI.
   120_000,
 );
 
@@ -354,6 +374,7 @@ test.skipIf(!enabled)(
     ]);
     // The post-install run is the binary's first run, so it adopts the $HOME defaults.
     expect(readInstallationAt(box.target)).toMatchObject({ mode: 'live', paths: box.paths });
+    await box.pair();
     expect(await boardTitle(box.target, box.env('redirected'))).toBe('The post-install board');
 
     // Skipping it runs nothing and says how to run it later.
@@ -376,15 +397,7 @@ test.skipIf(!enabled)(
   "an old installer's install runs, self-update refuses it, and the Loom installer once repairs it",
   async () => {
     const box = await sandbox('old-upgrade');
-    // What the old installer and the old binary's self-update leave: a Loom-built binary
-    // with Mimir's receipt beside it, and no Loom installation record.
-    await mkdir(box.bin, { recursive: true });
-    await writeFile(box.target, builds.get('1.0.0') ?? new Uint8Array(), { mode: 0o755 });
-    const receipt = registerInstallation({
-      executable: box.target,
-      mode: 'live',
-      paths: box.paths,
-    });
+    const receipt = await installPrevious(box);
     const env = box.env('redirected');
 
     // The new binary works on the receipt's directories, not the ambient ones.

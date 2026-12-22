@@ -29,11 +29,13 @@ covers. Machine-local commands such as `bind` and `doctor`, and `--help`
 lookups, are allowed in the shell. The report records `mcp: true`, and its
 `mimirCalls` mark tool calls with `tool:`. Compare revisions within one lane.
 
-Each run is a sandbox with no database in a temporary directory outside the checkout, so
-no git clone above it binds the unbound scenarios. It has its own
-registered installation of the candidate (built from the checkout, or
-`--binary <path>`), a git working copy seeded with the scenario's files, and
-the skill installed as a project skill. The agent's `PATH` starts with that
+Each run pairs a registered copy of the candidate (built from the checkout or
+selected with `--binary <path>`) to its own [loopback host](development-sandboxes.md#tests).
+The candidate seeds the board. Bound scenarios run `mimir bind KEY` in a fresh
+Git working copy. The working copy lives outside the checkout so an enclosing
+clone cannot supply a binding. The skill is installed as a project skill.
+
+The agent's `PATH` starts with that
 installation and drops every directory that holds another `mimir`. Before the
 agent starts, the command checks that `mimir` resolves to the sandbox: on the
 agent's `PATH` without startup files for Claude, and in the login zsh that
@@ -51,18 +53,23 @@ Claude runs with `--setting-sources project` and `--strict-mcp-config`, so
 user-level skills, `CLAUDE.md`, hooks, and MCP servers stay out of the run. It keeps your home directory, which it needs for
 its login. Codex runs with its home directory and `CODEX_HOME` inside the
 sandbox, so user skills and the global `AGENTS.md` stay out. Only `auth.json`
-is linked in. If Codex refreshes its login during a run, the new file moves
-back to `~/.codex`, and no run keeps a copy.
+is linked in for the agent turn. If Codex refreshes its login during a run,
+the new file moves back to `~/.codex`, and no run keeps a copy. Use a Codex
+version with permission profiles and the managed network proxy. The evaluation
+extends the workspace profile to let shell commands reach `127.0.0.1` through
+that proxy.
 
 Agents vary from run to run. Compare two skill revisions with the same
 scenarios, models (`--claude-model`, `--codex-model`), and `--repeat`, never
 with single runs. The summary prints passes per scenario and harness. The
 report at `.dev/skill-evals/<eval-id>/report.json` records the skill and binary
 digests, each check's outcome, the `mimir` calls, the skills the agent loaded,
-and the final reply. "Writes nothing" checks compare `mimir store export`
-before and after the run. Passing runs are deleted unless `--keep` is given.
-Failed runs keep their sandbox, including `transcript.jsonl`, and the summary
-prints where.
+and the final reply. The grader reads snapshots directly from the host.
+“Writes nothing” checks compare all stored facts except the export time.
+The host stops and its device credentials are removed even on failure.
+Passing runs are deleted unless `--keep` is given. For a retained run, inspect
+`store-before.json`, `store-after.json`, and `transcript.jsonl` in the directory
+the summary prints. A run that stopped early may have only some of these files.
 
 ## Live installation transition
 
@@ -76,13 +83,12 @@ those bindings.
 against a fake GitHub release feed in a sandbox home: a fresh install, the first
 run's adoption, self-update across two builds, the `next` channel, and an
 installation an earlier installer registered. The post-install registration
-runs against a stand-in `claude` on `PATH`.
+runs against stand-ins for `claude` and `codex` on `PATH`.
 
-The test runs the repository's shell installer against the compiled candidate.
-Only the download transport uses a local `curl` substitute. The test verifies the
-new receipt, configuration and cache preservation, and unchanged board contents.
-A second installation verifies that existing bindings survive different ambient
-XDG values. This is a modeled layout transition, not a run of an old release.
+The host advertises the newer of the two fake releases so both builds can
+connect. After an update, the test checks that the receipt still names the
+original directories and the CLI can read the same hosted board even when the
+ambient XDG paths change.
 
 The Loom installer stages the download as `.mimir.XXXXXX` beside the binary and
 the record as `.install.json.XXXXXX` in Loom's installation directory, then

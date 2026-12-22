@@ -1,33 +1,25 @@
 /**
  * One skill-eval run's disposable world: a local-sandbox installation of the
- * candidate binary (its receipt binds it to owned directories, so it can never reach a live
- * store), a git working copy for the agent, and an
+ * candidate binary paired to a disposable board host, a Git working copy and an
  * agent environment whose PATH resolves `mimir` to that installation alone.
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, realpathSync } from 'node:fs';
-import {
-  chmod,
-  copyFile,
-  cp,
-  mkdir,
-  readFile,
-  rename,
-  rm,
-  symlink,
-  writeFile,
-} from 'node:fs/promises';
+import { chmod, copyFile, cp, mkdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { installBinary } from '../../core/src/installation/index';
 import { readSandboxAuthority } from '../../core/src/sandbox-authority';
+import { startBoardHost } from './board-host';
+import type { BoardHost } from './board-host';
 import { SandboxError } from './failures';
-import { command, isolatedEnvironment } from './process';
+import { command, isolatedEnvironment, privateJson } from './process';
 
 export type Harness = 'claude' | 'codex';
 
 export type EvalSandbox = {
+  board: BoardHost;
   root: string;
   work: string;
   binary: string;
@@ -60,12 +52,20 @@ function isCallerAgentVariable(key: string): boolean {
 export function agentEnvironment(root: string, harness: Harness): NodeJS.ProcessEnv {
   const env = isolatedEnvironment();
   env.PATH = agentPath(join(root, 'bin'), env.PATH ?? '');
+  env.XDG_STATE_HOME = join(root, 'state');
+  // Never send pairing requests or device tokens through the caller's proxy.
+  const bypass = [env.no_proxy ?? env.NO_PROXY, '127.0.0.1'].filter(Boolean).join(',');
+  env.NO_PROXY = bypass;
+  env.no_proxy = bypass;
   // A nested harness must not believe it runs inside this session's agent.
   for (const key of Object.keys(env)) {
-    if (isCallerAgentVariable(key)) {
+    if (isCallerAgentVariable(key) || key.startsWith('GIT_')) {
       delete env[key];
     }
   }
+  // Bind only the disposable working copy, even inside a Git hook.
+  env.GIT_CONFIG_GLOBAL = '/dev/null';
+  env.GIT_CONFIG_NOSYSTEM = '1';
   if (harness === 'codex') {
     // Codex reads user skills and AGENTS.md from HOME and CODEX_HOME. Both point
     // into the sandbox; only the login token is linked in.
@@ -75,9 +75,10 @@ export function agentEnvironment(root: string, harness: Harness): NodeJS.Process
   return env;
 }
 
-async function git(work: string, args: string[]): Promise<void> {
+async function git(work: string, env: NodeJS.ProcessEnv, args: string[]): Promise<void> {
   await command(['git', '-c', 'user.name=eval', '-c', 'user.email=eval@example.invalid', ...args], {
     cwd: work,
+    env,
   });
 }
 
@@ -86,12 +87,15 @@ const codexLogin = (): string =>
   join(process.env.CODEX_HOME ?? join(homedir(), '.codex'), 'auth.json');
 
 /** Build the run's world; `files` seeds the working copy and its first commit. */
-export async function createEvalSandbox(options: {
-  root: string;
-  binary: string;
-  harness: Harness;
-  files: Record<string, string>;
-}): Promise<EvalSandbox> {
+export async function withEvalSandbox<T>(
+  options: {
+    root: string;
+    binary: string;
+    harness: Harness;
+    files: Record<string, string>;
+  },
+  use: (sandbox: EvalSandbox) => Promise<T>,
+): Promise<T> {
   await mkdir(options.root, { mode: 0o700, recursive: true });
   const root = realpathSync(options.root);
   const paths = {
@@ -117,31 +121,42 @@ export async function createEvalSandbox(options: {
     target: binary,
   });
 
+  const env = agentEnvironment(root, options.harness);
   const work = join(root, 'work');
   for (const [path, content] of Object.entries(options.files)) {
     await mkdir(dirname(join(work, path)), { recursive: true });
     await writeFile(join(work, path), content);
   }
   await mkdir(work, { recursive: true });
-  await git(work, ['init', '--quiet', '--initial-branch', 'main']);
-  await git(work, ['add', '--all']);
-  await git(work, ['commit', '--quiet', '--allow-empty', '--message', 'initial']);
+  await git(work, env, ['init', '--quiet', '--initial-branch', 'main']);
+  await git(work, env, ['add', '--all']);
+  await git(work, env, ['commit', '--quiet', '--allow-empty', '--message', 'initial']);
 
   if (options.harness === 'codex') {
     await mkdir(join(root, 'home'), { mode: 0o700 });
     await mkdir(join(root, 'codex-home'), { mode: 0o700 });
-    if (existsSync(codexLogin())) {
-      await symlink(codexLogin(), join(root, 'codex-home', 'auth.json'));
+  }
+  const mimir = (args: string[]) => command([binary, ...args], { cwd: work, env });
+  const board = await startBoardHost(await mimir(['version']));
+  try {
+    await mimir(board.pairArgs);
+    return await use({ binary, board, env, mimir, root, work });
+  } finally {
+    try {
+      await board.close();
+    } finally {
+      // The agent had write access. Recheck ownership before removing its pairing.
+      readSandboxAuthority(authorityFile);
+      await rm(join(paths.config, 'credentials.toml'), { force: true });
     }
   }
-  const env = agentEnvironment(root, options.harness);
-  return {
-    binary,
-    env,
-    mimir: (args) => command([binary, ...args], { cwd: work, env }),
-    root,
-    work,
-  };
+}
+
+/** Link the login only for the actual agent turn, after setup and shell checks. */
+export async function linkCodexLogin(sandbox: EvalSandbox) {
+  if (existsSync(codexLogin())) {
+    await symlink(codexLogin(), join(sandbox.root, 'codex-home', 'auth.json'));
+  }
 }
 
 /** Install the skill under test where the harness discovers project skills. */
@@ -195,14 +210,10 @@ export async function settleCodexLogin(sandbox: EvalSandbox): Promise<boolean> {
   return refreshed;
 }
 
-/** The sandbox store's facts, without the export timestamp, for before/after comparison. */
-export async function exportStore(sandbox: EvalSandbox, name: string): Promise<unknown> {
-  const file = join(sandbox.root, `${name}.json`);
-  await sandbox.mimir(['store', 'export', file]);
-  const facts: unknown = JSON.parse(await readFile(file, 'utf8'));
-  if (typeof facts === 'object' && facts !== null && 'exported_at' in facts) {
-    const { exported_at: _, ...rest } = facts;
-    return rest;
-  }
+/** Grade the host's own snapshot, independent of the agent's files and CLI configuration. */
+export async function exportStore(sandbox: EvalSandbox, name: string) {
+  const snapshot = await sandbox.board.export();
+  await privateJson(join(sandbox.root, `${name}.json`), snapshot);
+  const { exported_at: _, ...facts } = snapshot;
   return facts;
 }

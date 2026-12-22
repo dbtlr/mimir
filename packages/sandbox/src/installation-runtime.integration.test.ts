@@ -55,8 +55,9 @@ describe.skipIf(!enabled)('compiled installation runtime', () => {
   async function run(executable = binary) {
     const child = Bun.spawn([executable], {
       env: {
-        ...process.env,
-        MIMIR_SANDBOX_AUTHORITY: undefined,
+        HOME: root,
+        PATH: '/usr/bin:/bin',
+        TMPDIR: root,
         XDG_CONFIG_HOME: join(root, 'live-config'),
         XDG_DATA_HOME: join(root, 'live-data'),
       },

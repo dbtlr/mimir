@@ -6,12 +6,14 @@ import { fileURLToPath } from 'node:url';
 
 import pkg from '../../cli/package.json';
 import { VERSION } from '../../cli/src/version';
-import { command, isolatedEnvironment } from './process';
+import { SQLITE_FILE } from '../../core/src/store-sqlite/index';
+import { startBoardHost } from './board-host';
+import type { BoardHost } from './board-host';
+import { command } from './process';
 
 /**
  * `mimir mcp` resolves its Project Binding from the directory it is spawned in
- * (MMR-558). The candidate binary is copied into a temp dir, so it keeps its
- * store beside itself and never touches a live one. Release validation
+ * (MMR-558). Pair a disposable copy to a fresh loopback host. Release validation
  * supplies MIMIR_TEST_BINARY, the binary the workflow just built; the sandbox
  * lane defaults to dist/mimir, which `bun run build` produces.
  * The server speaks protocol revision 2026-07-28 only, which the MCP SDK's
@@ -20,15 +22,22 @@ import { command, isolatedEnvironment } from './process';
 const repository = fileURLToPath(new URL('../../../', import.meta.url));
 const enabled = process.env.MIMIR_SANDBOX_LIFECYCLE_TEST === '1';
 
+const expectedVersion = process.env.MIMIR_TEST_BINARY === undefined ? VERSION : pkg.version;
+let host: BoardHost;
 let root: string;
 let binary: string;
 let bound: string;
 let unbound: string;
 
+// No caller Git overrides, installation record, database settings or proxy.
+function environment() {
+  return { HOME: root, PATH: '/usr/bin:/bin', TMPDIR: root };
+}
+
 /** A CLI subprocess, bounded and fully drained by the shared sandbox helper. */
 function run(args: string[], cwd: string): Promise<string> {
   // 60 s: one compiled-CLI or git process, which can start slowly on a cold CI runner.
-  return command(args, { cwd, timeout: 60_000 });
+  return command(args, { cwd, env: environment(), timeout: 60_000 });
 }
 
 beforeAll(async () => {
@@ -45,20 +54,26 @@ beforeAll(async () => {
   await copyFile(process.env.MIMIR_TEST_BINARY ?? join(repository, 'dist', 'mimir'), binary);
   await chmod(binary, 0o755);
   await run(['git', 'init', '-q'], bound);
-  await run(['git', 'config', 'mimir.project', 'DEMO'], bound);
+  host = await startBoardHost(expectedVersion);
+  await run([binary, ...host.pairArgs], root);
   await run([binary, 'create', 'project', 'Demo', '--key', 'DEMO', '-y'], root);
+  await run([binary, 'bind', 'DEMO'], bound);
   await run([binary, 'create', 'initiative', 'Work', '--parent', 'DEMO'], root);
   await run([binary, 'create', 'task', 'the bound task', '--parent', 'DEMO-1'], root);
   // A second board, so a portfolio-wide answer is told apart from the bound one.
   await run([binary, 'create', 'project', 'Other', '--key', 'OTHR', '-y'], root);
   await run([binary, 'create', 'initiative', 'Work', '--parent', 'OTHR'], root);
   await run([binary, 'create', 'task', 'the other task', '--parent', 'OTHR-1'], root);
-  // 60 s: the hook runs eight compiled-CLI and git processes in sequence.
+  // 60 s: the hook pairs the CLI and seeds two projects in sequence.
 }, 60_000);
 
 afterAll(async () => {
   if (enabled) {
-    await rm(root, { force: true, recursive: true });
+    try {
+      await host?.close();
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
   }
 });
 
@@ -66,8 +81,7 @@ afterAll(async () => {
 // the workflow stamped into package.json; the sandbox lane's dist/mimir is a
 // development build, which reports the CLI's development version.
 test.skipIf(!enabled)('the compiled candidate reports its build version', async () => {
-  const expected = process.env.MIMIR_TEST_BINARY === undefined ? VERSION : pkg.version;
-  expect(await run([binary, 'version'], root)).toBe(expected);
+  expect(await run([binary, 'version'], root)).toBe(expectedVersion);
 });
 
 test.skipIf(!enabled)('the compiled candidate supports the installation protocol', async () => {
@@ -86,15 +100,9 @@ async function callFrom(
   cwd: string,
   args: Record<string, unknown> = {},
 ): Promise<{ isError: boolean; text: string; structured: unknown }> {
-  const env: Record<string, string> = {};
-  for (const [key, value] of Object.entries(isolatedEnvironment())) {
-    if (value !== undefined) {
-      env[key] = value;
-    }
-  }
   const server = Bun.spawn([binary, 'mcp'], {
     cwd,
-    env,
+    env: environment(),
     stderr: 'pipe',
     stdin: 'pipe',
     stdout: 'pipe',
@@ -190,5 +198,24 @@ test.skipIf(!enabled)(
     }
   },
   // 30 s: the case starts the compiled CLI as an MCP server process and talks to it over stdio.
+  30_000,
+);
+
+test.skipIf(!enabled)(
+  'a bound MCP write reaches the host and the paired CLI reads it without a local board',
+  async () => {
+    expect(await run([binary, 'bind'], bound)).toBe('DEMO');
+    const result = await callFrom('annotate', bound, { id: 'DEMO-2', text: ['Bound evidence'] });
+    expect(result.isError, result.text).toBe(false);
+    expect(await host.engine.getNode({ facets: ['annotations'], id: 'DEMO-2' })).toMatchObject({
+      annotations: [{ content: 'Bound evidence' }],
+      title: 'the bound task',
+    });
+    expect(await run([binary, 'get', 'DEMO-2', '--col', 'annotations'], bound)).toContain(
+      'Bound evidence',
+    );
+    expect(await Bun.file(join(root, 'bin', '.dev', SQLITE_FILE)).exists()).toBe(false);
+  },
+  // 30 s: the compiled CLI starts for binding, the stdio tool call and the read.
   30_000,
 );

@@ -28,7 +28,12 @@ export async function privateJson(path: string, value: unknown): Promise<void> {
 export function isolatedEnvironment(): NodeJS.ProcessEnv {
   const environment = { ...process.env };
   for (const key of Object.keys(environment)) {
-    if (key.startsWith('PG') || key.startsWith('MIMIR_')) {
+    if (
+      key.startsWith('PG') ||
+      key.startsWith('MIMIR_') ||
+      key === 'DATABASE_URL' ||
+      key === 'DATABASE_URL_FILE'
+    ) {
       delete environment[key];
     }
   }
