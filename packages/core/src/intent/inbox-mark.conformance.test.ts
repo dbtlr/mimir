@@ -188,6 +188,8 @@ describe.each(sqliteOnly)('Engine inboxRead and inboxDismiss ($name)', (backend)
     for (const input of [
       { decisions: [asked.id, id], id: asked.id },
       { decisions: [asked.id], id },
+      // An empty list is a list too.
+      { decisions: [], id },
     ]) {
       expect((await errorOf(engine.inboxRead(input))).code).toBe('validation');
       expect((await errorOf(engine.inboxDismiss(input))).code).toBe('validation');
