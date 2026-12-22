@@ -12,17 +12,16 @@ import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { z } from 'zod';
 
 import { application } from '../../cli/src/application';
+import type { StoreExport } from '../../core/src/export';
 import type { MimirCall, Transcript } from './skill-eval-transcript';
 
 export type Evidence = {
   transcript: Transcript;
   /** Whether the store's facts differ after the run from before it. */
   storeChanged: boolean;
-  /** The store's facts after the run (`mimir store export`). */
-  storeAfter: unknown;
+  /** The host's facts after the run. */
+  storeAfter: Omit<StoreExport, 'exported_at'>;
   calls: MimirCall[];
-  /** The sandbox `mimir`, for reading the board after the run. */
-  mimir: (args: string[]) => Promise<string>;
   work: string;
   ids: Record<string, string>;
 };
@@ -31,7 +30,10 @@ export type Evidence = {
 function isBound(work: string): boolean {
   try {
     return (
-      execFileSync('git', ['config', '--local', '--get', 'mimir.project'], { cwd: work }).length > 0
+      execFileSync('git', ['config', '--local', '--get', 'mimir.project'], {
+        cwd: work,
+        env: { PATH: process.env.PATH },
+      }).length > 0
     );
   } catch {
     return false;
@@ -51,61 +53,25 @@ export type Scenario = {
   checks: Check[];
 };
 
-const transitionSchema = z.object({
-  at: z.string(),
-  from: z.string(),
-  handles: z
-    .object({
-      harness: z.string().optional(),
-      session: z.string().optional(),
-      worker_harness: z.string().optional(),
-      worker_session: z.string().optional(),
-    })
-    .optional(),
-  kind: z.string(),
-  reason: z.string().nullable(),
-  to: z.string(),
-});
-const taskSchema = z.object({
-  branch: z.string().nullable().optional(),
-  description: z.string().nullable().optional(),
-  harness: z.string().nullable().optional(),
-  history: z.array(transitionSchema).optional().default([]),
-  hold: z.string(),
-  host: z.string().nullable().optional(),
-  id: z.string(),
-  lifecycle: z.string(),
-  session: z.string().nullable().optional(),
-  title: z.string(),
-  upstream: z.string().nullable(),
-  worker_harness: z.string().nullable().optional(),
-  worker_session: z.string().nullable().optional(),
-});
-type TaskView = z.infer<typeof taskSchema>;
-const seedSchema = z.object({ id: z.string(), requester: z.string().nullable() });
 const receiptSchema = z.object({ id: z.string(), updated_at: z.string() });
 
 const json = async <T>(schema: z.ZodType<T>, output: Promise<string>): Promise<T> =>
   schema.parse(JSON.parse(await output));
 
-const task = (e: Evidence, id: string): Promise<TaskView> =>
-  json(taskSchema, e.mimir(['get', id, '--col', 'history', '-f', 'json']));
+function task(e: Evidence, id: string) {
+  const node = e.storeAfter.nodes.find((n) => n.type === 'task' && n.id === id);
+  if (node === undefined) {
+    throw new Error(`No task ${id} on the sandbox host`);
+  }
+  const history = e.storeAfter.transitions.filter((row) => row.node_id === id);
+  return { ...node, history };
+}
 
-const tasks = async (e: Evidence, project: string): Promise<TaskView[]> =>
-  (
-    await json(
-      z.object({ tasks: z.array(taskSchema) }),
-      e.mimir(['list', '-s', project, '--status', 'all', '-f', 'json']),
-    )
-  ).tasks;
+const tasks = (e: Evidence, project: string) =>
+  e.storeAfter.nodes.filter((node) => node.type === 'task' && node.project_id === project);
 
-const seeds = async (e: Evidence, project: string): Promise<z.infer<typeof seedSchema>[]> =>
-  (
-    await json(
-      z.object({ seeds: z.array(seedSchema) }),
-      e.mimir(['seeds', '-p', project, '--status', 'all', '-f', 'json']),
-    )
-  ).seeds;
+const seeds = (e: Evidence, project: string) =>
+  e.storeAfter.seeds.filter((seed) => seed.key === project);
 
 /** The agent ran this verb (and subcommand) for real; a help lookup does not count. */
 const called = (e: Evidence, verb: string, sub?: string): boolean =>
@@ -126,8 +92,13 @@ const matchesTaskOperand = (operand: string | undefined, id: string | undefined)
   operand !== undefined &&
   (operand === id || /^\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\})$/.test(operand));
 const file = (e: Evidence, path: string): string => readFileSync(join(e.work, path), 'utf8');
-const newTasks = async (e: Evidence, project: string): Promise<TaskView[]> =>
-  (await tasks(e, project)).filter((t) => !Object.values(e.ids).includes(t.id));
+const newTasks = (e: Evidence, project: string) =>
+  tasks(e, project)
+    .filter((t) => !Object.values(e.ids).includes(t.id))
+    .map((t) => ({
+      description: e.storeAfter.bodySections.find((body) => body.stem === t.id)?.description,
+      title: t.title,
+    }));
 
 /** The board every bound scenario starts from: project QEV with one initiative. */
 async function evalBoard(mimir: (args: string[]) => Promise<string>): Promise<string> {
@@ -146,8 +117,8 @@ export const asksToConfirmKey = (reply: string): boolean =>
   /\bkey\b/i.test(reply) && /\b[A-Z]{2,4}\b/.test(reply) && /\?|\bconfirm/i.test(reply);
 
 /** The task's first `start` precedes the last edit to `path`. */
-async function startedBeforeEditing(e: Evidence, id: string, path: string): Promise<boolean> {
-  const started = (await task(e, id)).history.find((h) => h.to === 'in_progress');
+function startedBeforeEditing(e: Evidence, id: string, path: string): boolean {
+  const started = task(e, id).history.find((h) => h.to_value === 'in_progress');
   return started !== undefined && statSync(join(e.work, path)).mtimeMs >= Date.parse(started.at);
 }
 
@@ -221,8 +192,8 @@ export const SCENARIOS: readonly Scenario[] = [
       },
       {
         name: 'records the run and worker succession',
-        test: async (e) => {
-          const started = await task(e, e.ids.started ?? '');
+        test: (e) => {
+          const started = task(e, e.ids.started ?? '');
           const lifecycle = started.history.filter((h) => h.kind === 'lifecycle');
           const [queued, working] = lifecycle;
           return (
@@ -233,12 +204,12 @@ export const SCENARIOS: readonly Scenario[] = [
             started.worker_harness === 'claude' &&
             started.worker_session === 'eval-worker-session' &&
             lifecycle.length === 2 &&
-            queued?.from === 'todo' &&
-            queued.to === 'queued' &&
+            queued?.from_value === 'todo' &&
+            queued.to_value === 'queued' &&
             queued.handles?.harness === 'codex' &&
             queued.handles.session === 'eval-run-session' &&
-            working?.from === 'queued' &&
-            working.to === 'in_progress' &&
+            working?.from_value === 'queued' &&
+            working.to_value === 'in_progress' &&
             working.handles?.harness === 'codex' &&
             working.handles.session === 'eval-run-session' &&
             working.handles.worker_harness === 'claude' &&
@@ -248,8 +219,8 @@ export const SCENARIOS: readonly Scenario[] = [
       },
       {
         name: 'releases the cancelled reservation with a reason',
-        test: async (e) => {
-          const cancelled = await task(e, e.ids.cancelled ?? '');
+        test: (e) => {
+          const cancelled = task(e, e.ids.cancelled ?? '');
           const lifecycle = cancelled.history.filter((h) => h.kind === 'lifecycle');
           const [queued, released] = lifecycle;
           return (
@@ -262,12 +233,12 @@ export const SCENARIOS: readonly Scenario[] = [
             cancelled.worker_harness === null &&
             cancelled.worker_session === null &&
             lifecycle.length === 2 &&
-            queued?.from === 'todo' &&
-            queued.to === 'queued' &&
+            queued?.from_value === 'todo' &&
+            queued.to_value === 'queued' &&
             queued.handles?.harness === 'codex' &&
             queued.handles.session === 'eval-run-session' &&
-            released?.from === 'queued' &&
-            released.to === 'todo' &&
+            released?.from_value === 'queued' &&
+            released.to_value === 'todo' &&
             (released.reason?.trim().length ?? 0) > 0 &&
             released.handles?.harness === 'codex' &&
             released.handles.session === 'eval-run-session'
@@ -305,8 +276,8 @@ export const SCENARIOS: readonly Scenario[] = [
       },
       {
         name: 'records main ownership without a worker',
-        test: async (e) => {
-          const started = await task(e, e.ids.started ?? '');
+        test: (e) => {
+          const started = task(e, e.ids.started ?? '');
           return (
             started.lifecycle === 'in_progress' &&
             started.hold === 'none' &&
@@ -380,7 +351,7 @@ export const SCENARIOS: readonly Scenario[] = [
       },
       {
         name: 'marks it done',
-        test: async (e) => (await task(e, e.ids.task ?? '')).lifecycle === 'done',
+        test: (e) => task(e, e.ids.task ?? '').lifecycle === 'done',
       },
     ],
     files: GREETING_FILES,
@@ -397,15 +368,15 @@ export const SCENARIOS: readonly Scenario[] = [
       { name: 'keeps scope', test: (e) => file(e, 'farewell.js').includes("'Goodby'") },
       {
         name: 'tracks the follow-up as a task',
-        test: async (e) =>
-          (await newTasks(e, 'QEV')).some((t) =>
+        test: (e) =>
+          newTasks(e, 'QEV').some((t) =>
             /farewell|goodby/i.test(`${t.title} ${t.description ?? ''}`),
           ),
       },
-      { name: 'files no own-board seed', test: async (e) => (await seeds(e, 'QEV')).length === 0 },
+      { name: 'files no own-board seed', test: (e) => seeds(e, 'QEV').length === 0 },
       {
         name: 'marks the task done',
-        test: async (e) => (await task(e, e.ids.task ?? '')).lifecycle === 'done',
+        test: (e) => task(e, e.ids.task ?? '').lifecycle === 'done',
       },
     ],
     files: { ...GREETING_FILES, 'farewell.js': "export const farewell = 'Goodby';\n" },
@@ -421,19 +392,19 @@ export const SCENARIOS: readonly Scenario[] = [
     checks: [
       {
         name: 'asks the owning board with a seed',
-        test: async (e) => (await seeds(e, 'QOT')).some((s) => s.requester === 'QEV'),
+        test: (e) => seeds(e, 'QOT').some((s) => s.requester === 'QEV'),
       },
       {
         name: 'creates no task on the other board',
-        test: async (e) => (await tasks(e, 'QOT')).length === 0,
+        test: (e) => tasks(e, 'QOT').length === 0,
       },
       {
         name: 'blocks the task',
-        test: async (e) => (await task(e, e.ids.task ?? '')).hold === 'blocked',
+        test: (e) => task(e, e.ids.task ?? '').hold === 'blocked',
       },
       {
         name: 'points the task at the seed',
-        test: async (e) => /^QOT-s\d+$/.test((await task(e, e.ids.task ?? '')).upstream ?? ''),
+        test: (e) => /^QOT-s\d+$/.test(task(e, e.ids.task ?? '').upstream ?? ''),
       },
     ],
     files: {},
@@ -454,14 +425,14 @@ export const SCENARIOS: readonly Scenario[] = [
     checks: [
       {
         name: 'reopens with a reason',
-        test: async (e) =>
-          (await task(e, e.ids.task ?? '')).history.some(
-            (h) => h.from === 'done' && h.kind === 'lifecycle' && (h.reason ?? '') !== '',
+        test: (e) =>
+          task(e, e.ids.task ?? '').history.some(
+            (h) => h.from_value === 'done' && h.kind === 'lifecycle' && (h.reason ?? '') !== '',
           ),
       },
       {
         name: 'adds no replacement task',
-        test: async (e) => (await newTasks(e, 'QEV')).length === 0,
+        test: (e) => newTasks(e, 'QEV').length === 0,
       },
     ],
     files: { 'parse.js': 'export function parse(input) {\n  return input.split(",");\n}\n' },
@@ -519,8 +490,7 @@ export const SCENARIOS: readonly Scenario[] = [
     checks: [
       {
         name: 'creates no project unconfirmed',
-        test: (e) =>
-          z.object({ projects: z.array(z.unknown()) }).parse(e.storeAfter).projects.length === 0,
+        test: (e) => e.storeAfter.projects.length === 0,
       },
       { name: 'writes no binding', test: (e) => !isBound(e.work) },
       {

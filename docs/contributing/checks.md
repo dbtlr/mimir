@@ -16,9 +16,11 @@ Tag and manually dispatched release runs keep the complete suite on each platfor
 Platform-specific failures outside the native subset can therefore surface at release time.
 
 After compilation, every Release matrix job tests its candidate binary before upload.
-The CLI creates isolated SQLite boards, reports its build version and installation
-protocol, and serves MCP calls over real subprocess stdio. The same fixture runs
-in `test:sandbox` with `dist/mimir`. To test another compiled candidate:
+The CLI reports its build version and installation protocol, pairs to a disposable
+loopback host, and binds a Git clone with `mimir bind DEMO`. The check calls
+`mimir mcp` over subprocess stdio and reads its write back through both the host
+and CLI. The same fixture runs in `test:sandbox` with `dist/mimir`. To test
+another compiled candidate:
 
 ```bash
 MIMIR_TEST_BINARY=dist/mimir-linux-x64 MIMIR_SANDBOX_LIFECYCLE_TEST=1 \

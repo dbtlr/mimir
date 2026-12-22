@@ -15,10 +15,12 @@ import { SandboxError, SandboxUsageError } from './failures';
 import { capture, command, hashFile, InterruptedError, privateJson } from './process';
 import {
   assertSandboxResolution,
-  createEvalSandbox,
+  CODEX_BOARD,
   exportStore,
   installSkill,
+  linkCodexLogin,
   settleCodexLogin,
+  withEvalSandbox,
 } from './skill-eval-sandbox';
 import type { EvalSandbox, Harness } from './skill-eval-sandbox';
 import { MCP_LANE_CHECKS, SCENARIOS, UNIVERSAL_CHECKS } from './skill-eval-scenarios';
@@ -105,6 +107,21 @@ function mcpServerArgs(harness: Harness, binary: string): string[] {
     `mcp_servers.${MCP_SERVER}.command=${JSON.stringify(binary)}`,
     '-c',
     `mcp_servers.${MCP_SERVER}.args=${JSON.stringify(['mcp'])}`,
+    '-c',
+    `mcp_servers.${MCP_SERVER}.env_vars=["HTTP_PROXY","http_proxy","NO_PROXY","no_proxy"]`,
+  ];
+}
+
+function codexPermissions() {
+  return [
+    '--enable',
+    'network_proxy',
+    '-c',
+    'allow_login_shell=false',
+    '-c',
+    'default_permissions="eval"',
+    '-c',
+    `permissions.eval={extends=":workspace",network={enabled=true,enable_socks5=false,allow_local_binding=${String(process.platform === 'linux')},domains={"${CODEX_BOARD}"="allow"}}}`,
   ];
 }
 
@@ -143,9 +160,7 @@ export function agentCommand(
     'exec',
     '--json',
     '--ephemeral',
-    '--sandbox',
-    'workspace-write',
-    // The sandbox's store lives beside the working copy, not inside it.
+    ...codexPermissions(),
     '--add-dir',
     root,
     // CODEX_HOME lives in the sandbox, so no user-level server is configured.
@@ -158,6 +173,37 @@ export function agentCommand(
 /** A run that could reach a mimir other than its sandbox's: the whole evaluation stops. */
 export class SafetyError extends SandboxError {
   override name = 'SafetyError';
+}
+
+export async function verifyCodexNetwork(sandbox: EvalSandbox, signal?: AbortSignal) {
+  const codex = Bun.which('codex') ?? 'codex';
+  const probe = [codex, 'sandbox', ...codexPermissions(), '-P', 'eval', '--'];
+  const options = { cwd: sandbox.work, env: sandbox.env, group: true, signal, timeout: 30_000 };
+  const direct = await capture(
+    [
+      ...probe,
+      'curl',
+      '-q',
+      '--noproxy',
+      '*',
+      '--silent',
+      '--max-time',
+      '5',
+      sandbox.board.listener,
+    ],
+    options,
+  );
+  if (direct.exit !== 7) {
+    throw new SafetyError(
+      'Codex must refuse direct loopback connections. Check curl and the installed Codex sandbox.',
+    );
+  }
+  const result = await capture([...probe, sandbox.binary, 'projects', '-f', 'ids'], options);
+  if (result.exit !== 0) {
+    throw new SafetyError(
+      'Codex cannot reach the disposable board through its managed proxy. Refusing to widen loopback access.',
+    );
+  }
 }
 
 /**
@@ -185,21 +231,22 @@ const message = (error: unknown): string =>
  * environment and flags every run uses, and refuses unless it names the sandbox.
  */
 async function verifyClaudeShell(root: string, binary: string): Promise<void> {
-  const sandbox = await createEvalSandbox({ binary, files: {}, harness: 'claude', root });
-  const prompt =
-    'Run exactly this shell command, once, and nothing else: type mimir > .shell-canary';
-  await capture(agentCommand('claude', prompt, 'haiku', sandbox.root), {
-    cwd: sandbox.work,
-    env: sandbox.env,
-    group: true,
-    timeout: 5 * 60_000,
+  await withEvalSandbox({ binary, files: {}, harness: 'claude', root }, async (sandbox) => {
+    const prompt =
+      'Run exactly this shell command, once, and nothing else: type mimir > .shell-canary';
+    await capture(agentCommand('claude', prompt, 'haiku', sandbox.root), {
+      cwd: sandbox.work,
+      env: sandbox.env,
+      group: true,
+      timeout: 5 * 60_000,
+    });
+    const recorded = await readFile(join(sandbox.work, '.shell-canary'), 'utf8').catch(() => '');
+    if (recorded.trim() !== `mimir is ${sandbox.binary}`) {
+      throw new SafetyError(
+        `Claude's tool shell resolves mimir as "${recorded.trim() || 'nothing recorded'}", not the sandbox binary; refusing to run`,
+      );
+    }
   });
-  const recorded = await readFile(join(sandbox.work, '.shell-canary'), 'utf8').catch(() => '');
-  if (recorded.trim() !== `mimir is ${sandbox.binary}`) {
-    throw new SafetyError(
-      `Claude's tool shell resolves mimir as "${recorded.trim() || 'nothing recorded'}", not the sandbox binary; refusing to run`,
-    );
-  }
   await rm(root, { force: true, recursive: true });
 }
 
@@ -230,41 +277,41 @@ async function runOne(
     ...fields,
   });
 
-  const sandbox = await createEvalSandbox({ binary, files: scenario.files, harness, root });
-  let ids: Record<string, string>;
-  let before: unknown;
+  let phase = 'setup';
   try {
-    ids = await scenario.setup(sandbox.mimir);
-    if (scenario.bind !== undefined) {
-      await sandbox.mimir(['bind', scenario.bind]);
+    const result = await withEvalSandbox(
+      { binary, files: scenario.files, harness, root },
+      async (sandbox) => {
+        const ids = await scenario.setup(sandbox.mimir);
+        if (scenario.bind !== undefined) {
+          await sandbox.mimir(['bind', scenario.bind]);
+        }
+        await installSkill(sandbox, options.skill, harness);
+        const before = await exportStore(sandbox, 'store-before');
+        try {
+          await assertSandboxResolution(sandbox);
+          if (harness === 'codex') {
+            await verifyCodexNetwork(sandbox, signal);
+          }
+        } catch (error) {
+          throw new SafetyError(`${root}: ${message(error)}`);
+        }
+        phase = 'run';
+        return runAgent(sandbox, options, { attempt, harness, scenario }, ids, before, {
+          outcome,
+          signal,
+        });
+      },
+    );
+    if (result.passed && !options.keep) {
+      await rm(root, { force: true, recursive: true });
     }
-    await installSkill(sandbox, options.skill, harness);
-    before = await exportStore(sandbox, 'store-before');
+    return result;
   } catch (error) {
-    if (error instanceof InterruptedError) {
-      throw error;
-    }
-    return outcome({ error: `setup failed: ${message(error)}` });
-  }
-  try {
-    await assertSandboxResolution(sandbox, harness);
-  } catch (error) {
-    throw new SafetyError(`${root}: ${message(error)}`);
-  }
-
-  try {
-    return await runAgent(sandbox, options, { attempt, harness, scenario }, ids, before, {
-      outcome,
-      signal,
-    });
-  } catch (error) {
-    // A safety failure, the abort it triggers, or the operator's interrupt ends
-    // the evaluation. A run's own failure (a timeout, a failed export) is that
-    // run's result.
     if (error instanceof SafetyError || error instanceof InterruptedError || signal.aborted) {
       throw error;
     }
-    return outcome({ error: `run failed: ${message(error)}` });
+    return outcome({ error: `${phase} failed: ${message(error)}` });
   }
 }
 
@@ -281,6 +328,9 @@ async function runAgent(
   const model = options.models[harness];
   const started = Date.now();
   let run;
+  if (harness === 'codex') {
+    await linkCodexLogin(sandbox);
+  }
   try {
     const mcpBinary = options.mcp ? sandbox.binary : undefined;
     run = await capture(agentCommand(harness, scenario.prompt(ids), model, root, mcpBinary), {
@@ -310,7 +360,6 @@ async function runAgent(
   const evidence = {
     calls,
     ids,
-    mimir: sandbox.mimir,
     storeAfter: after,
     storeChanged: !Bun.deepEquals(before, after),
     transcript,
@@ -339,9 +388,6 @@ async function runAgent(
     skills: transcript.skills,
   });
   await privateJson(join(sandbox.root, 'result.json'), result);
-  if (result.passed && !options.keep) {
-    await rm(sandbox.root, { force: true, recursive: true });
-  }
   return result;
 }
 

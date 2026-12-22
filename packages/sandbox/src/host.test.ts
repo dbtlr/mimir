@@ -30,6 +30,7 @@ test('sandbox host selects its owned endpoint and clears ambient host configurat
   process.env.MIMIR_HOSTS = 'live.example';
   process.env.MIMIR_PORT = '80';
   process.env.PGHOST = 'live.example';
+  process.env.DATABASE_URL = 'postgres://live/production';
   const env = hostEnvironment(authority, '6543');
   expect(env.MIMIR_DATABASE_URL).toBe(authority.postgresUrl);
   expect(env.MIMIR_SANDBOX_AUTHORITY).toBe('/sandbox/authority.json');
@@ -37,6 +38,7 @@ test('sandbox host selects its owned endpoint and clears ambient host configurat
   expect(env.MIMIR_DATABASE_URL_FILE).toBeUndefined();
   expect(env.MIMIR_HOSTS).toBeUndefined();
   expect(env.PGHOST).toBeUndefined();
+  expect(env.DATABASE_URL).toBeUndefined();
 });
 
 test('sandbox host runs the development server in the host package with loopback and strict port', async () => {

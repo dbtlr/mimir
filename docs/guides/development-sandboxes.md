@@ -15,7 +15,8 @@ The installed CLI still opens its registered board even if you change
 
 ## Prerequisites
 
-Use Bun 1.4.5 from `.tool-versions` and a running Docker-compatible engine.
+Use Bun 1.4.5 from `.tool-versions`. The Postgres workflows also need a
+running Docker-compatible engine.
 Run `bun install --frozen-lockfile`. The sandbox CLI uses the pinned published Loom
 packages. It invokes Postgres tools inside the pinned Postgres container; a host `psql`
 installation is unnecessary.
@@ -38,10 +39,14 @@ explains.
 
 The ordinary suite includes PGlite tests without a server. `test:postgres` provisions
 an owned server and runs the real-Postgres conformance and concurrency cases.
-`test:sandbox` builds the candidate and exercises the installer, self-update, and
-MCP binding against it. Tests do not use the live installation or its database.
+`test:sandbox` builds the candidate and exercises installation, self-update,
+MCP binding, and skill grading without an agent login. Each board lives in a
+disposable host on an ephemeral `127.0.0.1` port. The host owns an in-memory
+SQLite store and approves one pairing for the candidate. The CLI and its stdio
+MCP server use the authenticated Engine API. These checks need no Docker,
+live installation, or database credentials.
 
-State lives under `.dev/sandboxes/<sandbox-id>`. Each Postgres sandbox has its own
+Postgres state lives under `.dev/sandboxes/<sandbox-id>`. Each Postgres sandbox has its own
 authority file, directories, and run records. Treat these files as generated state.
 
 `test:postgres` prints only the sandbox it provisions, and its exit code is the
@@ -52,6 +57,20 @@ keeps the sandbox with a `failure.json` in its directory, and prints the
 `bun run sandbox destroy <sandbox-id>` command that removes it.
 
 ## Smoke-test a CLI build
+
+For an automated check without a running host or an agent login, run:
+
+```sh
+bun run build
+MIMIR_SANDBOX_LIFECYCLE_TEST=1 bun test packages/sandbox/src/mcp-binding.integration.test.ts
+```
+
+The fixture starts a host, pairs the copied CLI, and binds a temporary clone
+to `DEMO`. It verifies that an MCP annotation reaches the host and the CLI
+can read it back. It stops the host and removes the copy when the check ends.
+For a release build, see [Test a compiled candidate](../contributing/checks.md#release-binaries-and-native-tests).
+
+### Choose an isolated installation
 
 A build takes its runtime paths from the first of these that applies:
 
@@ -104,16 +123,31 @@ binding: `-s <KEY>` on reads, `-s <KEY>` beside `seed`'s `-p <KEY>` (with
 an `attach` with no node. Commands that take a node id, `create` included
 through its `--parent`, already name the project through the id.
 
-Copy the build into a fresh directory and run the copy there, so its `.dev` is
-disposable:
+### Try commands against a disposable host
+
+For an interactive check, [start a development host](development-host.md#run-the-development-host-against-postgres)
+in a fresh sandbox. In another terminal, copy the build into a new directory.
+Use the port of the host you just started:
 
 ```sh
 bun run build
 mkdir -p .scratch
 smoke=$(mktemp -d .scratch/cli.XXXXXXXX)
 cp dist/mimir "$smoke/mimir"
-"$smoke/mimir" create project "Smoke" --key SMK -y
+"$smoke/mimir" pair http://127.0.0.1:64747 --device smoke-cli
 ```
+
+Approve the displayed code in the sandbox host's console. Bind a temporary
+Git repository, not the checkout:
+
+```sh
+git init -q "$smoke/work"
+"$smoke/mimir" create project "Smoke" --key SMK -y
+(cd "$smoke/work" && ../mimir bind SMK && ../mimir overview)
+```
+
+Stop the development host and run `bun run sandbox destroy <sandbox-id>`
+when finished. Remove the disposable copy and its pairing files.
 
 To refresh the copy, remove the old binary before copying the new one. macOS
 kills a signed binary that was overwritten in place, and the next run exits
