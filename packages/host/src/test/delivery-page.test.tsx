@@ -157,6 +157,25 @@ async function moreRows() {
     .slice(0, -1);
 }
 
+/** A state mark's shape and family, from the mark an element holds. */
+function markIn(el: Element | null | undefined) {
+  const mark = el?.querySelector('[data-slot="state-mark"]');
+  return [mark?.getAttribute('data-shape'), mark?.getAttribute('data-family')];
+}
+
+/** A hold row: the stop `owner` can clear, `n` minutes after the fixture's delivery time. */
+function stop(n: number, owner: 'you' | 'others' | null, reason: string) {
+  return {
+    at: minutes(n),
+    block_owner: owner,
+    from_value: 'none',
+    kind: 'hold' as const,
+    reason,
+    task: null,
+    to_value: 'stopped',
+  };
+}
+
 const landedHistory = (to: 'landed' | 'abandoned') => [
   {
     at: new Date('2026-11-16T10:00:00Z'),
@@ -251,6 +270,30 @@ describe('the actions', () => {
     expect(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Abandon…' }),
     ).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+// The type allows a stop with no owner; it reads as one on the operator.
+describe.each([
+  { family: 'violet', owner: 'you', word: 'Stopped' },
+  { family: 'amber', owner: 'others', word: 'Waiting on others' },
+  { family: 'violet', owner: null, word: 'Stopped' },
+] as const)('a stop whose owner is $owner', ({ family, owner, word }) => {
+  it(`reads ${word} in ${family} on the status line, the time bar, and the banner`, async () => {
+    const { header } = await openWith({ block_owner: owner, hold: 'stopped' });
+    const status = within(header).getByText(word, { exact: true });
+    expect(markIn(status.parentElement)).toStrictEqual(['bars', family]);
+    const strip = within(header).getByRole('group', { name: 'Run progress' });
+    expect(strip).toHaveTextContent(`42 min of 2 h, ${word.toLowerCase()}`);
+    expect(strip.querySelector('[data-slot="time-bar"] > div')).toHaveAttribute(
+      'data-family',
+      family,
+    );
+    const banner = screen.getByRole('region', { name: word });
+    expect(markIn(banner)).toStrictEqual(['bars', family]);
+    // Only what needs the operator takes the attention edge.
+    expect(banner.classList.contains('border-attention/35')).toBe(family === 'violet');
+    expect(within(header).getByRole('button', { name: 'Clear stop' })).toBeEnabled();
   });
 });
 
@@ -382,6 +425,30 @@ describe('the tabs', () => {
     }
   });
 
+  it('Journal reads each stop by the owner its row records', async () => {
+    await openWith({
+      history: [
+        stop(1, 'others', 'Vendor outage'),
+        stop(2, 'you', 'Pick a name'),
+        stop(3, null, 'Before owners'),
+      ],
+      hold: 'none',
+      hold_reason: null,
+    });
+    fireEvent.click(screen.getByRole('tab', { name: /^Journal/ }));
+    await screen.findByText(/Vendor outage/);
+    const panel = screen.getByRole('tabpanel');
+    for (const [reason, word, family] of [
+      ['Vendor outage', 'Waiting on others', 'amber'],
+      ['Pick a name', 'Stopped', 'violet'],
+      ['Before owners', 'Stopped', 'violet'],
+    ] as const) {
+      const row = within(panel).getByText(new RegExp(reason)).closest('li');
+      expect(row).toHaveTextContent(`${word} — ${reason}`);
+      expect(markIn(row)).toStrictEqual(['bars', family]);
+    }
+  });
+
   it('Details holds the run’s facts, then its known limitations and declined findings', async () => {
     await renderRoute(
       consoleRoutes,
@@ -428,12 +495,16 @@ test('lists the phase’s live deliveries on a Deliveries tab after Work, each c
   serveNodes({ nodes: [page.phase] });
   vi.mocked(phaseDeliveries).mockResolvedValue([
     { delivery: page.delivery, members: page.members },
+    {
+      delivery: { ...page.delivery, block_owner: 'others', id: 'MMR-d4', title: 'Import pipeline' },
+      members: [],
+    },
   ]);
   const { router } = await renderRoute(consoleRoutes, '/p/MMR/2');
-  const tab = await screen.findByRole('tab', { name: 'Deliveries 1' });
+  const tab = await screen.findByRole('tab', { name: 'Deliveries 2' });
   expect(screen.getAllByRole('tab').map((each) => each.textContent?.trim())).toStrictEqual([
     'Work',
-    'Deliveries 1',
+    'Deliveries 2',
     'Details',
     expect.stringMatching(/^Timeline/),
   ]);
@@ -447,7 +518,12 @@ test('lists the phase’s live deliveries on a Deliveries tab after Work, each c
   const card = within(cards).getByRole('link', { name: /Deliver the console/ });
   expect(card).toHaveAttribute('href', '/p/MMR/d3');
   expect(card).toHaveClass('wrap-anywhere');
-  expect(within(cards).getByText('stopped')).toBeInTheDocument();
+  expect(markIn(within(card).getByText('Stopped').parentElement)).toStrictEqual(['bars', 'violet']);
+  const waiting = within(cards).getByRole('link', { name: /Import pipeline/ });
+  expect(markIn(within(waiting).getByText('Waiting on others').parentElement)).toStrictEqual([
+    'bars',
+    'amber',
+  ]);
   expect(within(cards).getByRole('img', { name: /1/ })).toBeInTheDocument();
 });
 

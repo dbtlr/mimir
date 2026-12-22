@@ -16,13 +16,13 @@ import { DeliveryDecisions } from '../components/decisions-walkthrough';
 import {
   DeliveryDetails,
   DeliveryJournal,
-  DeliveryStatus,
   DeliveryStrip,
   DeliveryTasks,
   DeliveryWork,
   journalCount,
 } from '../components/delivery-page';
 import type { DeliveryRead } from '../components/delivery-page';
+import { DeliveryStatus } from '../components/delivery-status';
 import { OfflineBanner } from '../components/offline-banner';
 import type { ActionMenuAction } from '../components/patterns/action-menu';
 import { Reason } from '../components/patterns/reason';

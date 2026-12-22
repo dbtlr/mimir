@@ -1,6 +1,8 @@
-import { abandonStandsIn } from '@mimir/contract';
+import { DELIVERY_LIFECYCLE_VALUES, abandonStandsIn } from '@mimir/contract';
 import type {
+  BlockOwner,
   ConsoleOutput,
+  DeliveryHold,
   EngineDecision,
   EngineDelivery,
   EngineNode,
@@ -24,7 +26,7 @@ import { shippedTime } from './work-page';
 /** What the status line leads with: a hold's state and word, else the lifecycle's. */
 export type DeliveryStanding = { state: DeliveryState; word: string };
 
-/** Each lifecycle's and hold's word. */
+/** Each state's word. */
 const WORD: Record<DeliveryState, string> = {
   abandoned: 'Abandoned',
   agreed: 'Agreed',
@@ -33,11 +35,22 @@ const WORD: Record<DeliveryState, string> = {
   paused: 'Paused',
   running: 'Running',
   stopped: 'Stopped',
+  'waiting-on-others': 'Waiting on others',
 };
 
+/**
+ * A hold's state. A stop on `others` waits on them; a stop on the operator,
+ * or one with no recorded owner, is Stopped.
+ */
+function holdState(hold: Exclude<DeliveryHold, 'none'>, owner: BlockOwner | null): DeliveryState {
+  return hold === 'stopped' && owner === 'others' ? 'waiting-on-others' : hold;
+}
+
 /** A hold reads before the lifecycle, as a held task shows Blocked or Parked. */
-export function deliveryStanding(d: Pick<EngineDelivery, 'hold' | 'lifecycle'>): DeliveryStanding {
-  const state = d.hold === 'none' ? d.lifecycle : d.hold;
+export function deliveryStanding(
+  d: Pick<EngineDelivery, 'block_owner' | 'hold' | 'lifecycle'>,
+): DeliveryStanding {
+  const state = d.hold === 'none' ? d.lifecycle : holdState(d.hold, d.block_owner);
   return { state, word: WORD[state] };
 }
 
@@ -108,7 +121,7 @@ function runMinutes(d: EngineDelivery, ended: Date | undefined): number | null {
 
 /** The bar's family: the lifecycle's while the run moves or once it is over, else the hold's. */
 function barFamily(d: EngineDelivery): MarkFamily {
-  const state = d.hold === 'none' || runIsOver(d) ? d.lifecycle : d.hold;
+  const state = runIsOver(d) ? d.lifecycle : deliveryStanding(d).state;
   return STATE_MARKS.delivery[state].family;
 }
 
@@ -133,7 +146,8 @@ export function runTime(d: EngineDelivery, zone: string, now = Date.now()): RunT
   }
   const started = startedAt(d);
   const aside = endedAside ?? (started && `Started ${when(started, zone, now)}`);
-  const held = d.hold === 'none' || ended !== undefined ? [] : [d.hold];
+  const held =
+    d.hold === 'none' || ended !== undefined ? [] : [deliveryStanding(d).word.toLowerCase()];
   const over =
     cap !== null && Math.floor(minutes) > cap ? [`${runDuration(minutes - cap)} over`] : [];
   // Without a budget a hold says itself in the budget's place.
@@ -293,7 +307,7 @@ const MEMBER_EVENT: Record<string, string> = {
 
 /** Whether a history row's word names a lifecycle. */
 function isLifecycle(word: string | null): word is EngineDelivery['lifecycle'] {
-  return word !== null && word !== 'paused' && word !== 'stopped' && Object.hasOwn(WORD, word);
+  return DELIVERY_LIFECYCLE_VALUES.some((lifecycle) => lifecycle === word);
 }
 
 /** A row's reason, or none when it is blank, so no dash trails the row. */
@@ -317,11 +331,9 @@ function historyEvent(
       };
     }
     case 'hold': {
-      if (entry.to_value === 'stopped') {
-        return { ...base, lead: WORD.stopped, mark: STATE_MARKS.delivery.stopped };
-      }
-      if (entry.to_value === 'paused') {
-        return { ...base, lead: WORD.paused, mark: STATE_MARKS.delivery.paused };
+      if (entry.to_value === 'stopped' || entry.to_value === 'paused') {
+        const state = holdState(entry.to_value, entry.block_owner);
+        return { ...base, lead: WORD[state], mark: STATE_MARKS.delivery[state] };
       }
       return {
         ...base,

@@ -6,6 +6,7 @@ import { phaseDeliveriesQuery } from '../api/view-queries';
 import { cn } from '../lib/cn';
 import { deliveryLink } from '../lib/record-url';
 import { PHONE_TOUCH_TARGET } from '../lib/touch-target';
+import { DeliveryStatus } from './delivery-status';
 import { DistributionBar } from './distribution-bar';
 import { FEED_FOCUS_RING } from './patterns/feed/link';
 import { cardVariants } from './ui/card';
@@ -17,16 +18,6 @@ function memberDistribution(members: EngineNode[]): Distribution {
     result[member.status] = (result[member.status] ?? 0) + 1;
   }
   return result;
-}
-function DeliveryWords({ delivery }: { delivery: EngineDelivery }) {
-  return (
-    <span className="inline-flex gap-1.5 text-tag text-ink">
-      <span className="rounded border border-line px-2 py-0.5">{delivery.lifecycle}</span>
-      {delivery.hold !== 'none' && (
-        <span className="rounded border border-line px-2 py-0.5">{delivery.hold}</span>
-      )}
-    </span>
-  );
 }
 /** A delivery that has not started has no elapsed time (null), so it reads "Not started". */
 function DeliveryTime({ delivery }: { delivery: EngineDelivery }) {
@@ -61,7 +52,7 @@ function DeliveryTime({ delivery }: { delivery: EngineDelivery }) {
 /**
  * A phase's Deliveries tab: its live attempts
  * as link cards on the Card block's surface, stacked 8 apart, each with its
- * ID, title, lifecycle and hold, time, and the same member distribution as
+ * state and ID, title, time, and the same member distribution as
  * its dossier. The tab names them, so the list has no heading of its own.
  */
 export function PhaseDeliveries({ id }: { id: string }) {
@@ -85,9 +76,11 @@ export function PhaseDeliveries({ id }: { id: string }) {
               PHONE_TOUCH_TARGET,
             )}
           >
-            <span className="font-mono text-meta text-ink-dim">{delivery.id}</span>
+            <span className="flex flex-wrap items-center gap-x-2 text-meta text-ink-dim">
+              <DeliveryStatus delivery={delivery} />
+              <span className="font-mono">{delivery.id}</span>
+            </span>
             <strong className="text-title font-medium text-ink-bright">{delivery.title}</strong>
-            <DeliveryWords delivery={delivery} />
             <DeliveryTime delivery={delivery} />
             <DistributionBar distribution={memberDistribution(members)} />
           </Link>

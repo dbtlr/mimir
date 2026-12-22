@@ -117,6 +117,48 @@ test('a delivery’s member bar is 10 tall, each segment its state’s pattern',
   expect(half.edge).toContain('1.5px');
 });
 
+test('a delivery stopped on others draws amber bars and an amber time bar, and its card fits a phone', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'SMO', name: 'Stopped on others', type: 'project' });
+  const work = await fixture.create({ parent: 'SMO', title: 'Runs', type: 'initiative' });
+  const phase = await fixture.create({ parent: work.id, title: 'Import', type: 'phase' });
+  const member = await fixture.create({ parent: phase.id, title: 'Load it', type: 'task' });
+  const delivery = await fixture.delivery({
+    phase: phase.id,
+    tasks: [member.id],
+    time_cap_minutes: 240,
+    title: 'Import pipeline',
+  });
+  // Only a stop on you joins the Needs you list, so this one leaves nothing for the other suites.
+  await fixture.stopDelivery({ id: delivery.id, on: 'others', reason: 'The vendor is down' });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize({ height: 844, width: 390 });
+  const { amber } = FAMILIES.dark;
+
+  await page.goto(`${fixture.origin}${recordPath(delivery.id)}`);
+  const banner = page.getByRole('region', { name: 'Waiting on others' });
+  await expect(banner).toBeVisible();
+  for (const mark of [
+    page.locator('main header [data-slot="state-mark"]').first(),
+    banner.locator('[data-slot="state-mark"]'),
+  ]) {
+    await expect(mark).toHaveAttribute('data-shape', 'bars');
+    await expect(mark).toHaveCSS('color', amber);
+  }
+  await expect(page.locator('[data-slot="time-bar"] > div')).toHaveCSS('background-color', amber);
+
+  // The phase's card leads with the same mark and word, the ID beside it on one line.
+  await page.goto(`${fixture.origin}${recordPath(phase.id)}?tab=deliveries`);
+  const card = page.getByRole('link', { name: /Import pipeline/ });
+  await expect(card.locator('[data-slot="state-mark"]').first()).toHaveCSS('color', amber);
+  const word = await boxOf(card.getByText('Waiting on others', { exact: true }));
+  const id = await boxOf(card.getByText(delivery.id, { exact: true }));
+  expect(id.x).toBeGreaterThan(word.x + word.width);
+  expect(Math.abs(id.y + id.height / 2 - (word.y + word.height / 2))).toBeLessThanOrEqual(1);
+});
+
 for (const scheme of ['dark', 'light'] as const) {
   test(`every state family draws the contract’s hex, ${scheme}`, async ({
     page,
