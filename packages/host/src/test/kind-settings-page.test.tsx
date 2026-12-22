@@ -159,7 +159,7 @@ describe('Every device', () => {
     expect(toggle('Briefs: Notify')).toBeChecked();
   });
 
-  it('rereads the badge count and the inbox after a badge change, and neither after a Notify change', async () => {
+  it('rereads the inbox after a badge change, and not after a Notify change', async () => {
     const { client } = await open();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const reread = () => invalidate.mock.calls.map(([filters]) => filters?.queryKey?.[0]);
@@ -170,7 +170,7 @@ describe('Every device', () => {
     invalidate.mockClear();
     await userEvent.click(toggle('Briefs: Badge'));
     await waitFor(() => {
-      expect(reread()).toStrictEqual(['kind-settings', 'badge-count', 'inbox']);
+      expect(reread()).toStrictEqual(['kind-settings', 'inbox']);
     });
   });
 

@@ -29,8 +29,10 @@ async function answers(url: string, exited: () => boolean): Promise<void> {
 /**
  * `/kit` in Chromium, for a pattern's option that no page uses yet: the
  * production bundle leaves the kit out, so a development host serves it
- * over an empty scratch store. A rule that a page shows is proved on that page,
- * over the real host (`pwa-worker.ts`).
+ * over an empty scratch store. A feed entry's presses, held keys, drags, and
+ * layout are proved here too, since the kit holds every kind of entry at once.
+ * Any other rule that a page shows is proved on that page, over the real host
+ * (`pwa-worker.ts`).
  */
 export const test = base.extend<{}, { kitUrl: string }>({
   kitUrl: [

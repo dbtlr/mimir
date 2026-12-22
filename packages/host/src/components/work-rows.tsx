@@ -217,14 +217,21 @@ export function DecisionRow({
  * Answer… opens the task's question walkthrough. It is navigation, so it stays live offline; it carries the
  * walkthrough mark, named by the task's ID, so Close returns focus to it.
  */
-function AnswerAction({ id }: { id: string }) {
+export function AnswerAction({
+  id,
+  variant = 'attentionOutline',
+}: {
+  id: string;
+  /** On the State banner's card the violet hairline falls under 3:1, so it takes the card's outline. */
+  variant?: 'attentionOutline' | 'formOutline';
+}) {
   const state = markState({ entry: id, opener: useOpenerPath() });
   return (
     <Link
       {...nodeLink(id)}
       search={{ mode: 'questions' }}
       state={state}
-      className={actionButtonVariants({ size: 'header', variant: 'attentionOutline' })}
+      className={actionButtonVariants({ size: 'header', variant })}
       {...{ [RETURN_TARGET_ATTRIBUTE]: id }}
     >
       Answer…

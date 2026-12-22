@@ -4,25 +4,26 @@ import { Link, useRouterState } from '@tanstack/react-router';
 
 import { usePendingPins } from '../api/shell-mutations';
 import { projectsQuery } from '../api/shell-queries';
-import { reviewQuery } from '../api/view-queries';
 import { cn } from '../lib/cn';
 import { homeShortlist, overlayPins } from '../lib/project-switcher';
-import { INBOX_PATH } from '../lib/record-url';
+import { INBOX_PATH, NEEDS_YOU_PATH } from '../lib/record-url';
+import { useNeedsYouCounts } from './needs-you-counts';
 import { FEED_LINK_TEXT } from './patterns/feed/link';
-import { NeedsYouCount } from './project-options';
 import { CHILD_INDENT, ContainerRowLink } from './sidebar-containers';
 import { ROW_CURRENT, SIDEBAR_ROW } from './sidebar-selection';
 import { Skeleton } from './ui/skeleton';
 
 /*
  * Home's level of the sidebar: Home is the
- * root, its row counting the active projects, and its children are the
+ * root, and its children are the active
  * projects, the ones that need the operator first, then pinned, then the most
  * recently active, six in all. See all leads to the Projects list (MMR-790).
  * Finding any other project by name is the switcher's job, above.
  */
 
-/** A project's row: the container row, with the switcher row's dot, key, name, and needs-you count. */
+const NO_COUNTS: ReadonlyMap<string, number> = new Map();
+
+/** A project's row: the container row, with the switcher row's dot, key, and name, and its needs-you cards as the tally. */
 function ProjectLink({
   project,
   needsYou,
@@ -39,8 +40,8 @@ function ProjectLink({
       status={project.status}
       projectKey={project.id}
       title={project.title}
-      // No count, no trailing part: its separating space would otherwise stray into the name.
-      trailing={needsYou > 0 ? <NeedsYouCount count={needsYou} /> : undefined}
+      tally={needsYou > 0 ? needsYou.toLocaleString('en-US') : undefined}
+      tallyName={`${needsYou.toLocaleString('en-US')} ${needsYou === 1 ? 'needs' : 'need'} you`}
       indent
       onNavigate={onNavigate}
     />
@@ -71,25 +72,24 @@ function SeeAllProjects({
   );
 }
 
-/** Home's row is the page on `/`; it holds every page outside a project but the inbox, which its own row marks. */
+/** Home's row is the page on `/`; it holds every page outside a project but those with a row of their own above it. */
 function homeMark(pathname: string): 'page' | 'holds' | undefined {
   if (pathname === '/') {
     return 'page';
   }
-  return pathname === INBOX_PATH ? undefined : 'holds';
+  return pathname === INBOX_PATH || pathname === NEEDS_YOU_PATH ? undefined : 'holds';
 }
 
 /**
  * Home's container list: the Home row, washed on `/` and ringed on every other
- * page outside a project but the inbox, whose own row is the page, then the projects. `onNavigate` fires when a pick
+ * page outside a project but the inbox and Needs you, whose own rows are the page, then the projects. `onNavigate` fires when a pick
  * moves the page, so the drawer can close behind it.
  */
 export function HomeContainers({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const projects = useQuery(projectsQuery);
-  const review = useQuery(reviewQuery());
   const pendingPins = usePendingPins();
-  const needsYou = new Map(review.data?.projects.map((p) => [p.key, p.needsYou]));
+  const needsYou = useNeedsYouCounts()?.byProject ?? NO_COUNTS;
   const listed = projects.data;
   const loaded = () => {
     if (listed === undefined) {
@@ -121,12 +121,6 @@ export function HomeContainers({ onNavigate }: { onNavigate?: (() => void) | und
         target={{ to: '/' }}
         mark={homeMark(pathname)}
         title="Home"
-        tally={listed === undefined ? undefined : listed.length.toLocaleString('en-US')}
-        tallyName={
-          listed === undefined
-            ? undefined
-            : `${listed.length.toLocaleString('en-US')} ${listed.length === 1 ? 'project' : 'projects'}`
-        }
         onNavigate={onNavigate}
       />
       {loaded()}

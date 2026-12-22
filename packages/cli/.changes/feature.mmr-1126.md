@@ -1,1 +1,2 @@
 - Mark a record's inbox entry read when you open the record in the console: in its preview, in the Tasks inspector, on its page, in the focus queue, or in a question or decisions walkthrough. An entry that clears on read then leaves the inbox and the badge, and its record stays on Needs you. Seeing a record in a list marks nothing, and nothing is sent while you are offline (MMR-1126).
+- Show the question a task waits on at the top of its page's Work tab, where a block already shows its reason, with **Answer…** under it (MMR-1126).

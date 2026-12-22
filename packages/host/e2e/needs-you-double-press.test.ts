@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 
-import { recordPath } from './helpers';
+import { alertOf, recordPath } from './helpers';
 import { test } from './pwa-worker';
 
 /*
@@ -20,11 +20,11 @@ test('a double press on a Needs you card opens its task at desktop widths', asyn
   const task = await fixture.create({ groomed: true, parent: initiative.id, title, type: 'task' });
   await fixture.blockOnYou(task.id, 'Approve the account');
 
-  // The host is shared across a worker's suites: a task left needing you renames Home's switcher.
+  // The host is shared across a worker's suites: a task left needing you stays on every suite's list.
   try {
     // The top-bar alert counts it too, through the host's own inbox and kind settings.
     await page.goto(`${fixture.origin}/needs-you`);
-    await expect(page.getByRole('link', { name: /^\d+ needs? you$/u })).toBeVisible();
+    await expect(alertOf(page)).toBeVisible();
     for (const width of [1024, 1440]) {
       await page.setViewportSize({ height: 900, width });
       for (const where of ['title', 'id'] as const) {

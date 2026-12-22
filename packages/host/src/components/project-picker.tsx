@@ -5,7 +5,6 @@ import { useState } from 'react';
 
 import { usePendingPins } from '../api/shell-mutations';
 import { archivedProjectsQuery, projectsQuery } from '../api/shell-queries';
-import { reviewQuery } from '../api/view-queries';
 import { cn } from '../lib/cn';
 import { connectivity } from '../lib/connectivity';
 import type { SidebarContext } from '../lib/project-sidebar';
@@ -18,6 +17,7 @@ import {
 } from '../lib/project-switcher';
 import { DRAWER_TAP_ROW } from '../lib/touch-target';
 import { lazySheet } from './lazy-sheet';
+import { useNeedsYouCounts } from './needs-you-counts';
 import {
   RecordSwitcher,
   RecordSwitcherAction,
@@ -76,7 +76,7 @@ export function ProjectPicker({
   const [query, setQuery] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const projects = useQuery(projectsQuery);
-  const review = useQuery(reviewQuery());
+  const needsYou = useNeedsYouCounts();
   const conn = connectivity([projects]);
   const pendingPins = usePendingPins();
   const { announcement, toggle } = usePinToggle(conn.offline);
@@ -90,9 +90,9 @@ export function ProjectPicker({
   });
   const frozen = active === undefined ? archived.data?.find((p) => p.id === projectKey) : undefined;
   const current = active ?? frozen;
-  const needsYouByKey = new Map(review.data?.projects.map((p) => [p.key, p.needsYou]));
-  const everywhere = [...needsYouByKey.values()].reduce((sum, count) => sum + count, 0);
-  const elsewhere = everywhere - (needsYouByKey.get(projectKey ?? '') ?? 0);
+  const needsYouIn = (key: string) => needsYou?.byProject.get(key) ?? 0;
+  const everywhere = needsYou?.total ?? 0;
+  const elsewhere = everywhere - needsYouIn(projectKey ?? '');
 
   // A pin in flight shows as already made; the server's list catches up on settle.
   const groups = groupProjects(overlayPins(projects.data ?? [], pendingPins));
@@ -144,7 +144,7 @@ export function ProjectPicker({
       data-project={p.id}
       className="group/row"
     >
-      <ProjectRowContent project={p} needsYou={needsYouByKey.get(p.id) ?? 0} />
+      <ProjectRowContent project={p} needsYou={needsYouIn(p.id)} />
       {p.archivedAt == null && (
         <PinToggle
           pinned={p.pinned === true}
@@ -224,10 +224,11 @@ export function ProjectPicker({
                   <span className="sr-only">, {projectStatusWord(current)}</span>
                 )}
                 {elsewhere > 0 && (
-                  <span className="flex shrink-0 items-center gap-1 text-micro font-semibold text-attention-foreground before:size-1.5 before:rounded-full before:bg-attention">
-                    <span aria-hidden="true">{elsewhere} elsewhere</span>
+                  <span className="shrink-0 text-meta leading-5 font-normal text-ink-dim">
+                    <span aria-hidden="true">{elsewhere.toLocaleString('en-US')} elsewhere</span>
                     <span className="sr-only">
-                      , {elsewhere} {elsewhere === 1 ? 'needs you' : 'need you'} in other projects
+                      , {elsewhere.toLocaleString('en-US')}{' '}
+                      {elsewhere === 1 ? 'needs you' : 'need you'} in other projects
                     </span>
                   </span>
                 )}

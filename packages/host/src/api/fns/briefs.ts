@@ -8,9 +8,9 @@ import { engine } from './engine';
  * The daily brief's server functions: a project's latest brief, one
  * brief by its id, the records a brief's pieces cite, and the strip's counts.
  * Each is one Engine method on the host's shared Engine, named after the method
- * and validated by its contract input schema through `parseEngineInput`. Every
- * one is a read, so a GET; the cache keys and every other query policy stay in
- * brief-queries.ts.
+ * and validated by its contract input schema through `parseEngineInput`. Reads
+ * are GETs, and the cache keys and every other query policy stay in
+ * brief-queries.ts. The one write is an earlier build's.
  */
 
 /** A project's latest brief, or null when it has none. */
@@ -26,6 +26,18 @@ export const getBrief = createServerFn({ method: 'GET' })
     parseEngineInput(engineSchemas.getBrief.input, input),
   )
   .handler(async ({ data }) => (await engine()).getBrief(data));
+
+/**
+ * Marks a brief read, for a console tab still running an earlier build, which
+ * reads and marks a brief through this function. This console marks one as it
+ * does any inbox entry (`readInboxEntry`). The function's id comes from this
+ * file and this name, so both stay.
+ */
+export const markBriefRead = createServerFn({ method: 'POST' })
+  .validator((input: EngineInput<'markBriefRead'>) =>
+    parseEngineInput(engineSchemas.markBriefRead.input, input),
+  )
+  .handler(async ({ data }) => (await engine()).markBriefRead(data));
 
 /**
  * The records a brief's pieces cite, once each in reading order, with their

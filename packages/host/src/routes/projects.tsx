@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { archivedProjectsQuery } from '../api/shell-queries';
 import { reviewQuery } from '../api/view-queries';
+import { useNeedsYouCounts } from '../components/needs-you-counts';
 import { NewProjectSheet } from '../components/new-project-sheet';
 import { OfflineBanner } from '../components/offline-banner';
 import { Quiet } from '../components/patterns/feed/quiet';
@@ -65,6 +66,7 @@ function activeRow(project: ListedProject): RowGroupRow {
 export function ProjectsPage() {
   const [creating, setCreating] = useState(false);
   const review = useQuery(reviewQuery());
+  const needsYou = useNeedsYouCounts();
   const archived = useQuery(archivedProjectsQuery);
   const conn = connectivity([review, archived]);
 
@@ -74,7 +76,12 @@ export function ProjectsPage() {
     archived.data ?? [],
     archived.dataUpdatedAt > review.dataUpdatedAt,
   );
-  const active = review.data === undefined ? undefined : projectsInListOrder(settled.active);
+  // Counted in cards, as the sidebar and the switcher count them.
+  const counted = settled.active.map((project) => ({
+    ...project,
+    needsYou: needsYou?.byProject.get(project.key) ?? 0,
+  }));
+  const active = review.data === undefined ? undefined : projectsInListOrder(counted);
   const archivedRows: RowGroupRow[] = archivedInListOrder(settled.archived).map((project) => ({
     count: 0,
     key: project.id,

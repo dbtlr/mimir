@@ -60,7 +60,6 @@ vi.mock('@tanstack/react-start', async (importOriginal) => {
 // oxlint-disable-next-line vitest/require-hook
 vi.mock('../api/fns/engine', () => ({
   agentConsole: vi.fn(),
-  badgeCount: vi.fn(),
   deviceTokens: vi.fn(),
   engine: vi.fn(),
   inboxPage: vi.fn(),
@@ -71,13 +70,12 @@ vi.mock('../api/fns/engine', () => ({
   setKindSetting: vi.fn(),
   t3Integration: vi.fn(),
 }));
-// Every page reads the alert's count and the sidebar's inbox, and a page that shows a
-// record reads the inbox to mark its entry, so every file gets a count of zero and an
-// empty inbox by default; a test of any of them mocks the module itself
+// Every page reads the inbox for the alert's and the sidebar's count, and a page that
+// shows a record reads it to mark the record's entry, so every file gets an empty
+// inbox by default; a test of any of them mocks the module itself
 // (`vi.mock('../api/fns/attention')`) and serves its own (inbox-fns.ts).
 // oxlint-disable-next-line vitest/require-hook
 vi.mock('../api/fns/attention', () => ({
-  badgeCount: vi.fn(async () => 0),
   dismissInboxEntry: vi.fn(),
   inboxPage: vi.fn(async () => []),
   kindSettings: vi.fn(async () => []),

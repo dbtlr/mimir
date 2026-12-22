@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { inboxForMark, useMarkInboxEntry } from '../api/inbox-mutations';
+import { inboxForMark, markedDecisions, useMarkInboxEntry } from '../api/inbox-mutations';
 import type { InboxMarkOutcome } from '../api/inbox-mutations';
 import type { InboxPageRow } from '../api/view-queries';
 import { useBrowserOnline } from '../lib/connectivity';
@@ -37,8 +37,9 @@ function check(row: InboxPageRow, rows: readonly InboxPageRow[]): 'same' | 'chan
 
 /**
  * Says why a Dismiss left its entry listed, or what took its place. A bundle
- * whose decisions changed since its row was drawn takes no mark: one arrived,
- * moved, or was settled. The refreshed row shows what the record waits on now.
+ * takes no mark when a decision joined it since its row was drawn, when none is
+ * left, or when the one that names it moves or is settled as the mark is sent.
+ * The refreshed row shows what the record waits on now.
  */
 function announce(row: InboxPageRow, end: DismissEnd): void {
   const { decisions } = row;
@@ -82,10 +83,12 @@ export function useInboxDismiss(offline: boolean): (row: InboxPageRow) => FeedDi
       rows = null;
     }
     const found = rows === null ? 'failed' : check(row, rows);
+    const held = rows?.find(({ id }) => id === row.id)?.decisions ?? [];
+    const decisions = row.decisions && markedDecisions(held, row.decisions);
     if (found !== 'same') {
       end(found);
     } else if (
-      !mark('dismiss', row, ({ state }) => {
+      !mark('dismiss', { decisions, subject: row.subject }, ({ state }) => {
         end(state);
       })
     ) {

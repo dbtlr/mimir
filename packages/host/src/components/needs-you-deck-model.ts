@@ -462,6 +462,23 @@ export function needsYouCards(report: ReviewReport): NeedsYouCard[] {
   });
 }
 
+/** How many cards need the operator: in all, and by project key, with no entry for a project with none. */
+export type NeedsYouCounts = { total: number; byProject: ReadonlyMap<string, number> };
+
+/**
+ * The needs-you count shown outside the Needs you page: the sidebar's row, the
+ * switcher, and each project's row. It counts cards, as Home's door does, so a
+ * bundle of decisions is one wherever a number stands for it.
+ */
+export function needsYouCounts(report: ReviewReport): NeedsYouCounts {
+  const cards = needsYouCards(report);
+  const byProject = new Map<string, number>();
+  for (const { projectKey } of cards) {
+    byProject.set(projectKey, (byProject.get(projectKey) ?? 0) + 1);
+  }
+  return { byProject, total: cards.length };
+}
+
 /** One project's cards on the Needs you page, in the set's order, and the records they hold. */
 export type NeedsYouSection = {
   key: string;

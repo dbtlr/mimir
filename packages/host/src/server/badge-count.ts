@@ -1,12 +1,10 @@
 /**
- * The badge count: the inbox entries that are waiting on the operator, limited
- * to kinds whose badge is on. It reads the Engine and the kind settings alone,
- * so anything that holds both gets the same number.
+ * The badge count a push carries: the inbox entries that are waiting on the
+ * operator, limited to kinds whose badge is on. The console counts its own
+ * inbox rows by the same rule (`inbox-page.ts`).
  */
-import type { Engine, InboxRow } from '@mimir/contract';
-import type { KindSettingStore } from '@mimir/core';
+import type { InboxRow } from '@mimir/contract';
 
-import { resolveKindSettings } from './kind-settings';
 import type { ResolvedKindSetting } from './kind-settings';
 
 /**
@@ -21,13 +19,4 @@ export function countBadge(
     settings.filter((setting) => setting.badge).map((setting) => setting.kind),
   );
   return rows.filter((row) => badged.has(row.kind)).length;
-}
-
-/** The count now: the inbox of every project, under the stored settings. */
-export async function readBadgeCount(
-  engine: Pick<Engine, 'inbox'>,
-  kindSettings: KindSettingStore,
-): Promise<number> {
-  const rows = await engine.inbox({});
-  return countBadge(rows, await resolveKindSettings(kindSettings));
 }

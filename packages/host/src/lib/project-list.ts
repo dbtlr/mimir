@@ -7,7 +7,7 @@ import type { ReviewReport } from '../api/view-queries';
  * sidebar never disagree.
  */
 
-/** An active project as the review report counts it. */
+/** An active project as the review report counts it, its `needsYou` counted in cards by the page. */
 export type ListedProject = ReviewReport['projects'][number];
 
 const byName = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });

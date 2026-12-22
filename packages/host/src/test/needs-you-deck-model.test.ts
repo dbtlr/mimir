@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ReviewReport } from '../api/view-queries';
-import { needsYouCards, needsYouSections } from '../components/needs-you-deck-model';
+import {
+  needsYouCards,
+  needsYouCounts,
+  needsYouSections,
+} from '../components/needs-you-deck-model';
 import { T0, blocked, decision, hoursAgo, question, report, stopped } from './needs-you-fixtures';
 import { needsYouRow } from './views-fixtures';
 
@@ -354,6 +358,25 @@ describe('the card’s project and records (MMR-723)', () => {
       { key: 'delivery:FLT-d2', projectKey: 'FLT', records: 2 },
       { key: 'project:HUGI', projectKey: 'HUGI', records: 1 },
       { key: 'MMR-8', projectKey: 'MMR', records: 1 },
+    ]);
+  });
+});
+
+describe('the count shown outside the Needs you page', () => {
+  it('counts cards, a bundle of decisions as one, in all and by project', () => {
+    const { byProject, total } = needsYouCounts(
+      report([
+        stopped('FLT-d2'),
+        decision('FLT-q1', { delivery: 'FLT-d2' }),
+        decision('FLT-q2', { delivery: 'FLT-d2' }),
+        decision('MMR-q5', {}),
+        decision('MMR-q6', {}),
+      ]),
+    );
+    expect(total).toBe(3);
+    expect([...byProject]).toStrictEqual([
+      ['FLT', 2],
+      ['MMR', 1],
     ]);
   });
 });

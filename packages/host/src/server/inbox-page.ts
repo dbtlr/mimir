@@ -1,6 +1,6 @@
 /**
  * The console's inbox: the Engine's rows, each with whether its kind's badge is
- * on now, under the same settings the badge count reads, and how many questions
+ * on now, under the same settings a push's badge count reads, and how many questions
  * a waiting task's note asks. The note stays on the row: a view that opens the
  * task marks the entry only when it shows that note.
  */

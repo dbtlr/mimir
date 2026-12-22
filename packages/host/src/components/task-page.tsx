@@ -8,6 +8,7 @@ import { visibleGrooming } from '../lib/grooming';
 import { externalRefText } from '../lib/links';
 import { trimBlankLines } from '../lib/preview-text';
 import { projectKeyOf } from '../lib/project-key';
+import { STATE_MARKS } from '../lib/state-marks';
 import { absoluteTime, ago } from '../lib/time';
 import type { HistoryEntry, NodeAnnotation } from '../lib/timeline';
 import { verdictSummary } from '../lib/verdict';
@@ -19,13 +20,20 @@ import { OpenInT3 } from './open-in-t3';
 import { FACT_LINK_CLASS, Fact, FactMono, Facts } from './patterns/facts';
 import type { FactsLayout } from './patterns/facts';
 import { MarginGroup } from './patterns/record-margin';
-import { BannerFacts, BannerLabel, BannerText, StateBanner } from './patterns/state-banner';
+import {
+  BannerActions,
+  BannerFacts,
+  BannerLabel,
+  BannerText,
+  StateBanner,
+} from './patterns/state-banner';
 import { recordTrail } from './record-head';
 import { OpenEndedBadge, StaleBadge } from './signal-badges';
 import { Badge } from './ui/badge';
-import { StatusMark } from './ui/state-mark';
+import { StateMark, StatusMark } from './ui/state-mark';
 import { StatusBadge } from './ui/status-badge';
 import { DetailsSection, RelationRow } from './work-page';
+import { AnswerAction } from './work-rows';
 
 /*
  * A task's Work and Details tabs. Work leads with one state banner when the state asks for
@@ -223,15 +231,40 @@ function HoldBanner({ node, hold }: { node: EngineNode; hold: 'blocked' | 'parke
   );
 }
 
+/** The question a task waits on you to answer: the note that asks it, whole, its age, and the way to answer. */
+function QuestionBanner({ id, note }: { id: string; note: NodeAnnotation }) {
+  return (
+    <StateBanner
+      title="Question"
+      dot={<StateMark mark={STATE_MARKS.signal['needs-you']} />}
+      tone="attention"
+      age={ago(note.createdAt)}
+    >
+      <BannerText>
+        <MarkdownBody breaks size="body" className="max-w-[70ch]">
+          {note.content}
+        </MarkdownBody>
+      </BannerText>
+      <BannerActions>
+        <AnswerAction id={id} variant="formOutline" />
+      </BannerActions>
+    </StateBanner>
+  );
+}
+
 /** The banner a task's state calls for: Work's first block. */
-type BannerKind = 'agent' | 'review' | 'blocked' | 'parked';
+type BannerKind = 'agent' | 'review' | 'blocked' | 'parked' | 'question';
 
 /**
  * Which banner a task's state calls for, if any: Agent at work while a run
- * is live, Submitted for review in review, and a hold (a park only with its
- * reason). A finished task, or one waiting to start, has none.
+ * is live, Submitted for review in review, a hold (a park only with its
+ * reason), and the question of a task that needs answers, its latest note. A
+ * finished task, or one ready to start, has none.
  */
-function bannerOf(node: EngineNode): BannerKind | undefined {
+function bannerOf(
+  node: EngineNode,
+  annotations: readonly NodeAnnotation[] = [],
+): BannerKind | undefined {
   if (runIsLive(node)) {
     return 'agent';
   }
@@ -244,6 +277,9 @@ function bannerOf(node: EngineNode): BannerKind | undefined {
   if (node.hold === 'parked' && (node.holdReason?.trim() ?? '') !== '') {
     return 'parked';
   }
+  if (visibleGrooming(node) === 'needs_answers' && annotations.length > 0) {
+    return 'question';
+  }
   return undefined;
 }
 
@@ -253,7 +289,7 @@ function stateBanner(
   annotations: readonly NodeAnnotation[],
   margin: boolean,
 ): ReactNode {
-  const kind = bannerOf(node);
+  const kind = bannerOf(node, annotations);
   if (kind === 'agent') {
     return <AgentBanner node={node} annotations={annotations} margin={margin} />;
   }
@@ -262,6 +298,10 @@ function stateBanner(
   }
   if (kind === 'blocked' || kind === 'parked') {
     return <HoldBanner node={node} hold={kind} />;
+  }
+  const asked = annotations.at(-1);
+  if (kind === 'question' && asked !== undefined) {
+    return <QuestionBanner id={node.id} note={asked} />;
   }
   return null;
 }
@@ -303,7 +343,8 @@ export function TaskDescription({ text }: { text: string }) {
 
 /**
  * A task's Work tab: the state's banner, or the Groom with agent card in its
- * place before the task is groomed; the description at reading width; then a
+ * place before the task is groomed (under the banner when that is a question,
+ * since an agent can still look for the answer); the description at reading width; then a
  * hairline, and what it depends on and what it blocks.
  */
 export function TaskWork({
@@ -320,9 +361,11 @@ export function TaskWork({
 }) {
   const prerequisites = node.deps === undefined ? [] : prerequisiteRows(node.deps);
   const blocking = node.deps?.blocking ?? [];
+  const banner = bannerOf(node, annotations);
   return (
     <div className="flex flex-col gap-6">
-      {stateBanner(node, annotations, margin) ?? (
+      {stateBanner(node, annotations, margin)}
+      {(banner === undefined || banner === 'question') && (
         <GroomWithAgentCard node={node} offline={offline} />
       )}
       <TaskDescription text={node.description ?? ''} />

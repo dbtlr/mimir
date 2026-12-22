@@ -177,6 +177,16 @@ export async function atRest(layer: Locator): Promise<void> {
     .toBe(true);
 }
 
+/** The top bar's alert, "Inbox, 5 on your badge"; absent while nothing is on the badge. */
+export const alertOf = (page: Page) =>
+  page.locator('[data-slot="shell"] > header').getByRole('link', { name: /on your badge$/u });
+
+/** The number a link's name carries, 0 while the link is absent or has none. */
+export async function numberOn(link: Locator): Promise<number> {
+  const name = (await link.count()) === 0 ? '' : ((await link.getAttribute('aria-label')) ?? '');
+  return Number(/\d+/u.exec(name)?.[0] ?? 0);
+}
+
 /**
  * No modal layer is open or still closing. A layer stays modal until its
  * closing move ends, and takes a press made before then.

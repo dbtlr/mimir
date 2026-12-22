@@ -33,7 +33,8 @@ import type { FeedDismiss } from './dismiss';
 import { FeedPreview, useFeedPreviewControl } from './feed-preview';
 import type { FeedLink } from './link';
 import type { Preview } from './preview-panel';
-import { Quiet } from './quiet';
+import { Quiet, QuietDoor } from './quiet';
+import type { QuietDoorTarget } from './quiet';
 import { SectionHead } from './section-head';
 
 /*
@@ -104,6 +105,10 @@ export type FeedDeckProps = {
   preview: (previewKey: string) => Omit<Preview, 'action'> | undefined;
   /** The quiet line that takes the section's place when no card remains. */
   quiet: string;
+  /** Where the quiet line leads, as a link under it, when it names something elsewhere. */
+  quietDoor?: QuietDoorTarget;
+  /** Told the open preview's key, and null once it closes (`FeedPreview`). */
+  onOpenKeyChange?: (key: string | null) => void;
   /**
    * The records the cards hold, when the head counts them beside the cards
    * ("10 cards, 26 items", MMR-722); without it the head counts cards alone.
@@ -152,7 +157,14 @@ function deckCard(root: HTMLElement | null, key: string): HTMLElement | null {
   return cardElement(root, IDENTITY, key);
 }
 
-export function FeedDeck({ cards, preview, offline = false, ref, ...rest }: FeedDeckProps) {
+export function FeedDeck({
+  cards,
+  preview,
+  offline = false,
+  onOpenKeyChange,
+  ref,
+  ...rest
+}: FeedDeckProps) {
   const root = useRef<HTMLElement | null>(null);
   const quietLine = useRef<HTMLParagraphElement>(null);
   const actions = useCardActions({ cards, identity: IDENTITY, offline, preview, root });
@@ -162,6 +174,7 @@ export function FeedDeck({ cards, preview, offline = false, ref, ...rest }: Feed
     <FeedPreview
       className="mt-8 first:mt-0"
       preview={actions.preview}
+      onOpenKeyChange={onOpenKeyChange}
       fallbackFocus={() =>
         root.current?.querySelector<HTMLElement>(`[data-current] ${TARGET}`) ?? quietLine.current
       }
@@ -234,6 +247,7 @@ function DeckBody({
   cards: incoming,
   offline,
   quiet,
+  quietDoor,
   notice,
   landing,
   className,
@@ -243,7 +257,7 @@ function DeckBody({
   handle,
   root,
   quietLine,
-}: Omit<FeedDeckProps, 'preview' | 'offline' | 'ref'> & {
+}: Omit<FeedDeckProps, 'preview' | 'offline' | 'onOpenKeyChange' | 'ref'> & {
   offline: boolean;
   actionOf: (card: DeckCard) => ReactNode;
   dialogCard: string | null;
@@ -314,6 +328,12 @@ function DeckBody({
   useEffect(() => {
     const trackFocus = (target: EventTarget | null) => {
       if (!(target instanceof Element)) {
+        return;
+      }
+      // The empty deck's line stands in for its cards, so the next card to arrive takes its focus.
+      if (target === quietLine.current) {
+        owner.current = { element: target, kind: 'control' };
+        setFocusCard(null);
         return;
       }
       const deck = root.current;
@@ -388,7 +408,7 @@ function DeckBody({
         landing?.(held.element)?.focus();
       }
     };
-  }, [landing, root]);
+  }, [landing, quietLine, root]);
 
   const focusIn = (key: string, part: 'button' | 'target') => {
     const card = deckCard(root.current, key);
@@ -519,7 +539,12 @@ function DeckBody({
   }));
 
   if (cards.length === 0) {
-    return <Quiet ref={quietLine}>{quiet}</Quiet>;
+    return (
+      <>
+        <Quiet ref={quietLine}>{quiet}</Quiet>
+        {quietDoor !== undefined && <QuietDoor {...quietDoor} />}
+      </>
+    );
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {

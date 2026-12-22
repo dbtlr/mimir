@@ -6,7 +6,7 @@ import { cn } from '../lib/cn';
 import { focusMain } from '../lib/focus-main';
 import { nowCount, nowShown, statusSince } from '../lib/home';
 import type { MinuteDoor, MinuteRow, ShippedWeek } from '../lib/home';
-import { nodeLink } from '../lib/record-url';
+import { NEEDS_YOU_PATH, nodeLink } from '../lib/record-url';
 import { seedShowLink } from '../lib/seed-list';
 import { presetLink } from '../lib/task-list';
 import { relativeTime } from '../lib/time';
@@ -325,9 +325,12 @@ export function ShippedByProject({ week }: { week: ShippedWeek }) {
   );
 }
 
-/** A spare-minute row's door as a link: a Tasks preset, a Seeds view, or a project's Record health. */
+/** A spare-minute row's door as a link: the Needs you page, a Tasks preset, a Seeds view, or a project's Record health. */
 function doorLink(door: MinuteDoor): FeedLink {
   switch (door.list) {
+    case 'needs-you': {
+      return { to: NEEDS_YOU_PATH };
+    }
     case 'tasks': {
       return presetLink(door.project, door.show, door.in);
     }

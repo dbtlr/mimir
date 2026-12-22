@@ -36,6 +36,7 @@ import { nodeIdOf } from '../lib/record-url';
 import { buildFeed } from '../lib/timeline';
 import type { NodeAnnotation } from '../lib/timeline';
 import { taskWords, useMarkOpened } from '../lib/use-mark-opened';
+import type { OpenedRead } from '../lib/use-mark-opened';
 import { useMediaQuery } from '../lib/use-media-query';
 import { nodeRoute } from '../router';
 import { NotFoundPage } from './not-found';
@@ -78,12 +79,6 @@ function NodeRecord({ nodeId }: { nodeId: string }) {
   // The persister may restore an older read after mount, so freshness is by time, not isFetchedAfterMount.
   const [mountedAt] = useState(() => Date.now());
   const conn = connectivity([node, annotations]);
-  // The question walkthrough covers the page and marks the task itself.
-  const says =
-    node.data?.type === 'task' && annotations.data !== undefined && mode !== 'questions'
-      ? taskWords(node.data, annotations.data.items)
-      : undefined;
-  useMarkOpened(says && { says, subject: nodeId }, [node, annotations]);
   useRememberRecord(
     node.data && {
       id: nodeId,
@@ -156,6 +151,9 @@ function NodeRecord({ nodeId }: { nodeId: string }) {
           scratchpads={(scratchpadRows.data ?? []).filter((s) => s.linkedWork.includes(nodeId))}
           offline={offline}
           tabs={tabs}
+          // The question walkthrough covers the page and marks the task itself.
+          opened={annotations.data !== undefined && mode !== 'questions'}
+          reads={[node, annotations]}
         />
       </T3LaunchSettingsHost>
     </>
@@ -178,6 +176,8 @@ function TaskRecord({
   scratchpads,
   offline,
   tabs: page,
+  opened,
+  reads,
 }: {
   node: EngineNode;
   tree: EngineTree | undefined;
@@ -185,6 +185,10 @@ function TaskRecord({
   scratchpads: readonly ScratchpadRow[];
   offline: boolean;
   tabs: RecordPageTabs;
+  /** The page shows the record itself, notes included, so it marks its inbox entry read. */
+  opened: boolean;
+  /** The reads the page's content came from. */
+  reads: readonly OpenedRead[];
 }) {
   const nodeId = node.id;
   const projectKey = projectKeyOf(nodeId);
@@ -195,6 +199,9 @@ function TaskRecord({
     (t) => !desktop || t.value !== 'details',
   );
   const tab = useShownTab(tabs, page.tab, page.recordReadAt >= page.since, page.onTab);
+  // Work's banner and the Timeline say what the task waits on; Details and Artifacts do not.
+  const said = opened && (tab === 'work' || tab === 'timeline');
+  useMarkOpened(said ? { says: taskWords(node, annotations), subject: nodeId } : undefined, reads);
 
   return (
     <>

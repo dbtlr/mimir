@@ -1,11 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
-
-import { inboxQuery, reviewQuery } from '../api/view-queries';
-import type { InboxPageRow } from '../api/view-queries';
-import { useHeldEntry } from '../components/inbox-hold';
+import { useInboxEntries } from '../components/inbox-entries';
 import { InboxList } from '../components/inbox-list';
-import { needsYouCards } from '../components/needs-you-deck-model';
 import { OfflineBanner } from '../components/offline-banner';
 import { RecordPending } from '../components/patterns/record-pending';
 import { cn } from '../lib/cn';
@@ -20,19 +14,9 @@ import { PAGE_COLUMN } from '../lib/page-column';
  * many cards still wait once it is empty.
  */
 
-const NO_ROWS: readonly InboxPageRow[] = [];
-
 export function InboxPage() {
-  const inbox = useQuery(inboxQuery);
-  const review = useQuery(reviewQuery());
+  const { cards, inbox, listed, onOpenKeyChange, review, rows } = useInboxEntries();
   const conn = connectivity([inbox, review]);
-  const report = review.data;
-  const cards = useMemo(
-    () => new Map((report === undefined ? [] : needsYouCards(report)).map((c) => [c.key, c])),
-    [report],
-  );
-  const [openKey, setOpenKey] = useState<string | null>(null);
-  const rows = useHeldEntry(inbox.data ?? NO_ROWS, openKey, (key) => cards.has(key));
 
   if (inbox.data === undefined) {
     return (
@@ -57,16 +41,17 @@ export function InboxPage() {
             <h1 className="m-0 text-page leading-9 font-bold text-ink-bright">Inbox</h1>
             {!empty && (
               <p className="mt-1 mb-0 max-w-[62ch] text-body text-pretty text-ink">
-                {inboxSentence(rows.length)}
+                {inboxSentence(listed.length)}
               </p>
             )}
           </header>
           <InboxList
             rows={rows}
+            listed={listed}
             cards={cards}
             review={review}
             offline={conn.offline}
-            onOpenKeyChange={setOpenKey}
+            onOpenKeyChange={onOpenKeyChange}
           />
         </div>
       </main>

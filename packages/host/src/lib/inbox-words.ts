@@ -76,7 +76,7 @@ export function inboxWords(row: InboxPageRow): InboxWords {
       const waiting = row.held_up?.length ?? 0;
       return {
         detail: reasonOf(row),
-        lead: waiting === 0 ? 'Blocked.' : `Blocked, holding up ${counted(waiting, 'task')}.`,
+        lead: `Blocked, holding up ${waiting === 0 ? 'work' : counted(waiting, 'task')}.`,
         title,
       };
     }
@@ -109,9 +109,27 @@ export function inboxWords(row: InboxPageRow): InboxWords {
   }
 }
 
-/** The page head's one sentence; one entry has no order to name. */
+/** What a card of an entry adds to its needs-you card, whose status line already names the kind. */
+export type InboxCardWords = { lead?: string; detail?: InboxWords['detail'] };
+
+/**
+ * A heavy entry's weight, the bold words its card's detail opens with. A
+ * milestone's bundle also says what it holds, as its row does.
+ */
+export function inboxCardWords(row: InboxPageRow): InboxCardWords {
+  const waiting = row.held_up?.length ?? 0;
+  if (row.kind === 'blocked_holding') {
+    return { lead: `Holding up ${waiting === 0 ? 'work' : counted(waiting, 'task')}.` };
+  }
+  return row.kind === 'decisions_milestone'
+    ? { detail: inboxWords(row).detail, lead: 'At milestone.' }
+    : {};
+}
+
+/** The page head's one sentence; one entry, or none left behind an open preview, has no order to name. */
 export function inboxSentence(count: number): string {
-  return count === 1 ? '1 entry.' : `${counted(count, 'entry', 'entries')}, heaviest first.`;
+  const entries = counted(count, 'entry', 'entries');
+  return count > 1 ? `${entries}, heaviest first.` : `${entries}.`;
 }
 
 /** The empty inbox's line: what still needs the operator is on the Needs you page. */
@@ -121,3 +139,18 @@ export function emptyInboxSentence(cards: number | undefined): string {
     ? line
     : `${line} ${counted(cards, 'card')} still ${cards === 1 ? 'needs' : 'need'} you.`;
 }
+
+/** Home's line with no entry on the badge, whatever else the inbox lists. */
+export function emptyBadgeSentence(cards: number): string {
+  return cards === 0
+    ? 'Nothing needs you.'
+    : `Nothing on your badge. ${counted(cards, 'card')} ${cards === 1 ? 'needs' : 'need'} you.`;
+}
+
+/** The number on the badge in words: Home's head, and the alert's and the sidebar's names. */
+export const onYourBadge = (count: number): string =>
+  `${count.toLocaleString('en-US')} on your badge`;
+
+/** A door to the inbox by name: "Inbox, 5 on your badge", or "Inbox" with none. */
+export const inboxDoorName = (count: number): string =>
+  count === 0 ? 'Inbox' : `Inbox, ${onYourBadge(count)}`;

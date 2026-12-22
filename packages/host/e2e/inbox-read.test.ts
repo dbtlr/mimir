@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
+import { alertOf, numberOn } from './helpers';
 import { test } from './pwa-worker';
 
 /*
@@ -9,20 +10,15 @@ import { test } from './pwa-worker';
  * proved in src/test/opened-views.test.tsx and use-mark-opened.test.tsx.
  */
 
-/** The top bar's alert count, 0 while it shows none. */
-async function alertCount(page: Page): Promise<number> {
-  const alert = page.getByRole('link', { name: /^\d+ needs? you$/u });
-  return (await alert.count()) === 0
-    ? 0
-    : Number.parseInt((await alert.getAttribute('aria-label')) ?? '', 10);
-}
+/** The number on the top bar's alert. */
+const alertCount = async (page: Page) => numberOn(alertOf(page));
 
 test('a light entry leaves the inbox and the badge once its preview opens, and its card stays', async ({
   page,
   pwaFixture: fixture,
 }) => {
-  await fixture.create({ key: 'IBR', name: 'Inbox read', type: 'project' });
-  const initiative = await fixture.create({ parent: 'IBR', title: 'Core', type: 'initiative' });
+  await fixture.create({ key: 'IRD', name: 'Inbox read', type: 'project' });
+  const initiative = await fixture.create({ parent: 'IRD', title: 'Core', type: 'initiative' });
   const task = async (title: string) => {
     const { id } = await fixture.create({ parent: initiative.id, title, type: 'task' });
     await fixture.blockOnYou(id, 'Approve the account');
@@ -40,7 +36,7 @@ test('a light entry leaves the inbox and the badge once its preview opens, and i
     await expect.poll(() => alertCount(page)).toBeGreaterThanOrEqual(2);
     const before = await alertCount(page);
     // Home has listed both, and marked neither.
-    expect(new Set(await fixture.inbox('IBR'))).toEqual(new Set([opened, left]));
+    expect(new Set(await fixture.inbox('IRD'))).toEqual(new Set([opened, left]));
 
     await card.click();
     const preview = page.getByRole('dialog', { name: 'Open this one' });
@@ -48,7 +44,7 @@ test('a light entry leaves the inbox and the badge once its preview opens, and i
     await preview.getByRole('button', { name: 'Close preview' }).click();
     await expect(preview).toHaveCount(0);
 
-    await expect.poll(() => fixture.inbox('IBR')).toEqual([left]);
+    await expect.poll(() => fixture.inbox('IRD')).toEqual([left]);
     await expect.poll(() => alertCount(page)).toBe(before - 1);
     expect(await fixture.status(opened)).toBe('blocked');
     await page.goto(`${fixture.origin}/needs-you`);
@@ -99,5 +95,32 @@ test('a preview closed before its record loads marks nothing, though the record 
     expect(await fixture.inbox('IBC')).toEqual([id]);
   } finally {
     await fixture.unblock(id);
+  }
+});
+
+test('a question’s page answers it: Answer… opens its walkthrough, which returns focus there', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'IBQ', name: 'Inbox question', type: 'project' });
+  const parent = await fixture.create({ parent: 'IBQ', title: 'Core', type: 'initiative' });
+  const { id } = await fixture.create({ parent: parent.id, title: 'Pick a store', type: 'task' });
+  await fixture.groom(id, 'needs_answers', '1. Which store?');
+  try {
+    await page.setViewportSize({ height: 844, width: 390 });
+    await page.goto(`${fixture.origin}/p/IBQ/${id.split('-')[1] ?? ''}`);
+    const banner = page.getByRole('region', { name: 'Question' });
+    await expect(banner.getByText('Which store?')).toBeVisible();
+    await expect.poll(() => fixture.inbox('IBQ')).toEqual([]);
+    const answer = banner.getByRole('link', { name: 'Answer…' });
+    expect(Math.round((await answer.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    await answer.focus();
+    await answer.press('Enter');
+    await expect(page).toHaveURL(/mode=questions$/u);
+    await page.getByRole('button', { name: 'Close' }).first().click();
+    await expect(page).not.toHaveURL(/mode=/u);
+    await expect(answer).toBeFocused();
+  } finally {
+    await fixture.groom(id, 'groomed');
   }
 });

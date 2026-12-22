@@ -7,8 +7,9 @@ import { annotationsQuery, nodeQuery } from '../api/node-queries';
 import { plainText, previewEntries, splitDescription } from '../lib/preview-text';
 import { ago, relativeTime } from '../lib/time';
 import { buildFeed, transitionParts } from '../lib/timeline';
-import type { AssignmentSide, FeedItem, NodeAnnotation, SessionHandle } from '../lib/timeline';
+import type { AssignmentSide, FeedItem, SessionHandle } from '../lib/timeline';
 import { taskWords, useMarkOpened } from '../lib/use-mark-opened';
+import type { OpenedWords } from '../lib/use-mark-opened';
 import { MarkdownBody } from './markdown-body';
 import { keyEntries } from './node-timeline';
 import type {
@@ -54,14 +55,23 @@ function TaskRecordRead({
   const node = useQuery(nodeQuery(id));
   const annotations = useQuery(annotationsQuery(id));
   // A record that lands while its preview slides away was never shown.
-  useMarkOpened(
-    !open || node.data === undefined || annotations.data === undefined
+  const entries =
+    node.data === undefined || annotations.data === undefined
       ? undefined
-      : { says: taskWords(node.data, annotations.data.items), subject: id },
+      : previewEntries(buildFeed(node.data.createdAt, node.data.history, annotations.data.items), {
+          reasonLeads: reason !== undefined,
+        });
+  useMarkOpened(
+    !open || node.data === undefined || annotations.data === undefined || entries === undefined
+      ? undefined
+      : {
+          says: drawnWords(taskWords(node.data, annotations.data.items), entries, reason),
+          subject: id,
+        },
     [node, annotations],
   );
-  if (node.data !== undefined && annotations.data !== undefined) {
-    return blocks(readRecord(node.data, annotations.data.items, reason));
+  if (node.data !== undefined && entries !== undefined) {
+    return blocks(readRecord(node.data, entries, reason));
   }
   if (unread(node) || unread(annotations)) {
     return blocks({
@@ -88,14 +98,46 @@ function unread(query: UseQueryResult): boolean {
   );
 }
 
+type Entries = ReturnType<typeof previewEntries>;
+
+/** What an entry of the record's timeline says in words: a note's text, or a transition's reason. */
+function saidBy(item: FeedItem): string | undefined {
+  switch (item.variant) {
+    case 'annotation': {
+      return item.content;
+    }
+    case 'transition': {
+      return transitionParts(item.entry).reason;
+    }
+    default: {
+      return undefined;
+    }
+  }
+}
+
+/**
+ * The words of `words` that the preview draws, in its lead or in an update it
+ * shows. Only the newest updates show, so notes added since can leave a
+ * block's reason out. A wait that gives no words is said by the status alone.
+ */
+function drawnWords(
+  words: OpenedWords,
+  { note, updates }: Entries,
+  reason: LeadingReason | undefined,
+): OpenedWords {
+  const drawn = new Set(
+    [reason?.text, note?.content, ...updates.map(saidBy)].map((text) => text?.trim() ?? ''),
+  );
+  const shown = (text: string | null | undefined) => drawn.has(text?.trim() ?? '') || !text?.trim();
+  return Object.fromEntries(Object.entries(words).filter(([, text]) => shown(text)));
+}
+
 /** The record's blocks: the note that leads, the earlier updates, and About this task. */
 function readRecord(
   node: EngineNode,
-  notes: readonly NodeAnnotation[],
+  { note, updates }: Entries,
   reason: LeadingReason | undefined,
 ): PreviewRecord {
-  const feed = buildFeed(node.createdAt, node.history, notes);
-  const { note, updates } = previewEntries(feed, { reasonLeads: reason !== undefined });
   const repeated = reason?.text?.trim() || undefined;
   return {
     about: aboutOf(node),

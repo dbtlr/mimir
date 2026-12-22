@@ -9,9 +9,10 @@ import type { ReviewReport } from '../api/view-queries';
 import { projectsRoute } from '../router';
 import { serveBrowse } from './browse-fns';
 import { engineProject } from './engine-fixtures';
+import { decision, question, report } from './needs-you-fixtures';
 import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
-import { engineReview, stripRow } from './views-fixtures';
+import { stripRow } from './views-fixtures';
 import { serveViews } from './views-fns';
 
 /*
@@ -43,8 +44,16 @@ const ACTIVE: ReviewReport['projects'] = [
   stripRow({ key: 'MDG', name: 'Modgud' }),
   stripRow({ key: 'NORN', name: 'Norn' }, { goingCold: 5, inFlight: 2, live: 36, triage: 2 }),
   stripRow({ key: 'FRESH', name: 'Fresh start' }, { needsYou: 1 }),
-  stripRow({ key: 'HUGI', name: 'Hugi' }, { inFlight: 3, live: 18, needsYou: 2, triage: 1 }),
+  stripRow({ key: 'HUGI', name: 'Hugi' }, { inFlight: 3, live: 18, needsYou: 3, triage: 1 }),
 ];
+
+/** What needs you behind those counts: Hugi's three records are two cards, its decisions one of them. */
+const NEEDS = report([
+  question('HUGI-1'),
+  decision('HUGI-q1', {}),
+  decision('HUGI-q2', {}),
+  question('FRESH-1'),
+]);
 
 const ARCHIVED = [
   engineProject({ archivedAt: new Date('2026-10-01T00:00:00.000Z'), id: 'SKL', title: 'Skald' }),
@@ -60,7 +69,7 @@ function serve({
   archived = ARCHIVED,
 }: { active?: ReviewReport['projects']; archived?: typeof ARCHIVED } = {}) {
   serveShell({ archived });
-  serveViews({ review: engineReview({ projects: active }) });
+  serveViews({ review: { ...NEEDS, projects: active } });
 }
 
 /** The archived read fails; the active read still answers. */

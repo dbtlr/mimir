@@ -5,7 +5,6 @@ import { createServerFn } from '@tanstack/react-start';
 import { parseKindSettingChange } from '../../server/kind-settings';
 import type { KindSettingChange } from '../../server/kind-settings';
 import {
-  badgeCount as readBadgeCount,
   engine,
   inboxPage as readInboxPage,
   kindSettings as readKindSettings,
@@ -15,14 +14,22 @@ import {
 export type { KindSettingChange, ResolvedKindSetting } from '../../server/kind-settings';
 
 /**
- * The count behind the top-bar alert and the app icon badge. A GET although the
- * inbox read reconciles its entries: it changes no work state, and the page
- * polls it as it does any other read.
+ * The console's inbox rows, which the badge numbers count too. A GET although
+ * the read reconciles the inbox's entries: it changes no work state, and the
+ * page polls it as it does any other read.
  */
-export const badgeCount = createServerFn({ method: 'GET' }).handler(async () => readBadgeCount());
-
-/** The inbox page's rows. A GET for the reason the count is one. */
 export const inboxPage = createServerFn({ method: 'GET' }).handler(async () => readInboxPage());
+
+/**
+ * The badge count alone, for a console tab still running an earlier build: its alert
+ * and app icon read it, and without an answer they would keep their last number
+ * in silence. This console counts its own rows (`badgeCount` in view-queries.ts).
+ * The function's id comes from this file and this name, so both stay.
+ */
+export const badgeCount = createServerFn({ method: 'GET' }).handler(async () => {
+  const rows = await readInboxPage();
+  return rows.filter((row) => row.badge).length;
+});
 
 /** Mark a record's open inbox entry read, covering the decisions the caller showed. */
 export const readInboxEntry = createServerFn({ method: 'POST' })

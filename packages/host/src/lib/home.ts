@@ -1,5 +1,6 @@
 import type { NowTask, ReviewReport } from '../api/view-queries';
 import type { ShippedDay } from '../components/patterns/feed/shipped-summary';
+import { counted } from './inbox-words';
 import type { SeedShow } from './seed-list';
 import type { TaskPreset } from './task-list';
 import { dayBefore, dayOf } from './work-page';
@@ -23,11 +24,6 @@ export function statusSince(row: NowTask): Date | null {
 /** How many Now cards Home shows: four on a phone, six from 768 up. */
 const NOW_CAP = { desktop: 6, phone: 4 } as const;
 
-/** `1 task` / `2 tasks`: a count with its noun, singular at one. */
-function counted(n: number, noun: string): string {
-  return `${n.toLocaleString('en-US')} ${n === 1 ? noun : `${noun}s`}`;
-}
-
 /** "Monday, 23 November": the day `now` falls on in `zone`. */
 export function homeDay(zone: string, now = Date.now()): string {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -43,10 +39,10 @@ export function homeDay(zone: string, now = Date.now()): string {
 
 /** What the summary sentence counts. */
 export type HomeCounts = {
-  /** The Needs you deck's cards. */
+  /** The inbox entries on the badge; undefined until the inbox read lands. */
+  entries: number | undefined;
+  /** The cards that need you, whether or not an entry for them is on the badge. */
   cards: number;
-  /** The needs-you records those cards hold. */
-  items: number;
   /** The tasks in Now. */
   running: number;
   /** The tasks shipped in the last seven days. */
@@ -74,22 +70,19 @@ function opening(clause: string): string {
 }
 
 /**
- * The one sentence under Home's title: what needs you, then what runs and
- * what shipped this week. Each clause names its own part, so a mixed page
- * says plainly which parts are quiet; a page where nothing needs you, runs,
- * or shipped reads as a quiet week.
+ * The one sentence under Home's title: what the inbox holds on the badge, then
+ * what runs and what shipped this week. Each clause names its own part, so a
+ * mixed page says plainly which parts are quiet; a page where nothing is on the
+ * badge, needs you, runs, or shipped reads as a quiet week.
  */
-export function homeSummary(counts: HomeCounts): string {
-  const work = workClause(counts);
-  if (counts.cards === 0) {
-    return counts.running === 0 && counts.shipped === 0
-      ? `A quiet week: ${work}.`
-      : `${opening(work)}.`;
+export function homeSummary({ cards, entries, running, shipped }: HomeCounts): string {
+  const work = workClause({ running, shipped });
+  if (entries !== undefined && entries > 0) {
+    const want = entries === 1 ? 'wants' : 'want';
+    return `${counted(entries, 'entry', 'entries')} in your inbox ${want} attention. ${opening(work)}.`;
   }
-  const needs = `${counted(counts.cards, 'card')} ${counts.cards === 1 ? 'needs' : 'need'} you`;
-  // Each card one record: "holding" would only repeat the count.
-  const holding = counts.items === counts.cards ? '' : `, holding ${counted(counts.items, 'item')}`;
-  return `${needs}${holding}. ${opening(work)}.`;
+  const quiet = entries === 0 && cards === 0 && running === 0 && shipped === 0;
+  return quiet ? `A quiet week: ${work}.` : `${opening(work)}.`;
 }
 
 /** How many of `total` Now cards Home shows at this width. */
@@ -218,12 +211,13 @@ export function oneProject(keys: readonly string[]): string | undefined {
 }
 
 /**
- * Where a spare-minute row leads: a Tasks preset or a Seeds view in one
- * project, the lists being per project, or a project's Record health
- * (a scoped page's, MMR-727). A Tasks preset may be `in` an initiative or
- * phase (MMR-801).
+ * Where a spare-minute row leads: the Needs you page, a Tasks preset or a
+ * Seeds view in one project, the lists being per project, or a project's
+ * Record health (a scoped page's, MMR-727). A Tasks preset may be `in` an
+ * initiative or phase (MMR-801).
  */
 export type MinuteDoor =
+  | { list: 'needs-you' }
   | { list: 'tasks'; project: string; show: TaskPreset; in?: string }
   | { list: 'seeds'; project: string; show: SeedShow }
   | { list: 'doctor'; project: string };
@@ -259,15 +253,17 @@ type ProjectCount =
   | 'findings';
 
 /**
- * What can wait for a spare minute, across projects: a scoped page's rows in
- * its order, with Home's own Ready to start and Doctor findings (MMR-753).
+ * What can wait for a spare minute, across projects: the `cards` that need you,
+ * then a scoped page's rows in its order, with Home's own Ready to start and
+ * Doctor findings (MMR-753).
  */
-export function minuteRows(report: ReviewReport): MinuteRow[] {
+export function minuteRows(report: ReviewReport, cards: number): MinuteRow[] {
   const sum = (count: ProjectCount) =>
     report.projects.reduce((n, project) => n + project[count], 0);
   const holding = (count: ProjectCount) =>
     report.projects.filter((project) => project[count] > 0).map((project) => project.key);
   return [
+    { count: cards, door: { list: 'needs-you' }, name: 'Everything that needs you' },
     {
       count: sum('toGroom'),
       name: 'To groom',

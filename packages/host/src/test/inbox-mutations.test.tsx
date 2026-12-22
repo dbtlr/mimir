@@ -63,7 +63,6 @@ describe('an inbox mark', () => {
     });
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toStrictEqual([
       ['inbox'],
-      ['badge-count'],
       ['briefs'],
     ]);
   });

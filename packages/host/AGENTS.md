@@ -102,7 +102,8 @@ so wrapping, size, hit-area, and focus-after-unmount claims are proved in
 - The full run takes about four minutes. `bun run test:pwa task-workspace`
   runs one file.
 - A pattern's option that no page uses yet is proved on `/kit`, through
-  `e2e/kit-worker.ts`. The production bundle has no `/kit`, so that fixture
+  `e2e/kit-worker.ts`, and so are a feed entry's presses, held keys, drags, and
+  layout, which need more kinds of entry at once than a page's suite files. The production bundle has no `/kit`, so that fixture
   starts a development host over an empty scratch store. Vite allows one
   development process per checkout: stop `bun run dev:ui` first.
 - `e2e/helpers.ts` holds what the suites share. The fixture host cannot fail a

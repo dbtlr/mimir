@@ -32,10 +32,18 @@ export async function inboxForMark(
   }
 }
 
-/** The reads a mark can change: the inbox, the badge count, and a brief's read mark. */
-const MARK_KEYS = [['inbox'], ['badge-count'], ['briefs']] as const;
+/** The reads a mark can change: the inbox, whose rows make every badge number, and a brief's read mark. */
+const MARK_KEYS = [['inbox'], ['briefs']] as const;
 
 export type InboxMarkAction = 'read' | 'dismiss';
+
+/**
+ * The decisions a mark covers, led by one the entry still holds: the first names
+ * the bundle, and one that has moved would name the bundle it is in now.
+ */
+export const markedDecisions = (held: readonly string[], shown: readonly string[]): string[] => [
+  ...new Set([...held, ...shown]),
+];
 
 /**
  * How a sent mark settled. `withheld` is a bundle the row no longer shows as it
