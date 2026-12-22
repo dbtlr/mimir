@@ -1,1 +1,0 @@
-- Add a wake on confirm: confirming a decision in the console on a stopped delivery now wakes the delivery's T3 thread, so the agent may clear a cap stop once confirms bring its provisional decisions under the cap. A confirm on a running or paused delivery sends nothing.

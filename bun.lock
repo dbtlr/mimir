@@ -18,7 +18,7 @@
     },
     "packages/cli": {
       "name": "@mimir/cli",
-      "version": "0.33.0",
+      "version": "0.34.0",
       "bin": {
         "mimir": "./src/main.ts",
       },

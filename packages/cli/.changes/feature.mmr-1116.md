@@ -1,1 +1,0 @@
-- Add `mimir-host kinds` to list, set, and reset the badge and push setting of each inbox kind. The host keeps the settings for the whole installation, outside the board export.

@@ -1,1 +1,0 @@
-- Show a delivery stopped on others as _Waiting on others_, with amber bars, on its page, in its Journal, and on its phase's Deliveries tab. A delivery stopped on you keeps _Stopped_ with violet bars, and _Clear stop_ stays the main action for both. The Deliveries tab's cards now lead with that state's mark and word, in place of the lifecycle and hold chips (MMR-1129).
