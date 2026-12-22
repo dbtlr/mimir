@@ -3483,6 +3483,12 @@
       "__schema20": {
         "type": "object",
         "properties": {
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "id": {
             "type": "string"
           }

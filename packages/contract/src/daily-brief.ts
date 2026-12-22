@@ -90,6 +90,7 @@ export function encodeBrief(brief: EngineBrief): BriefView {
  * - `latestBrief` reads a project's highest-sequence brief, or null when it has none; an
  *   unknown or archived project is not found.
  * - `markBriefRead` sets the read mark once; marking a read brief again changes nothing.
+ *   It writes only attention marks, so it is marked `writes: 'attention'`.
  *   It refuses as a conflict while the project is archived, read or not.
  * - `saveBrief` saves what the host's brief run returned. `project` is the run's project and
  *   `brief` the writer's return, whose own `project` must match it. Refusals, in order: an
@@ -116,6 +117,7 @@ export function briefSchemas<P extends z.ZodType<string>>(project: P) {
       input: z.strictObject({ id: z.string() }),
       kind: 'mutation',
       output: briefEngineSchema,
+      writes: 'attention',
     },
     saveBrief: {
       input: z.strictObject({

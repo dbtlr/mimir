@@ -21,11 +21,21 @@ export type InboxEntry = {
 /** The two marks an operator sets on an entry. */
 export type InboxMark = 'read_at' | 'dismissed_at';
 
+/** A decisions bundle: its subject, and the provisional decisions it holds. */
+export type DecisionBundle = { subject: string; decisions: string[] };
+
 /**
- * The entry operations, on one connection. Storage only: nothing here decides
- * membership, and nothing here touches a record's own row.
+ * The entry operations, and the one board read a mark needs on the same
+ * connection. The entry operations decide no membership, and nothing here
+ * touches a record's own row. `bundleOf` restates in SQL the bundle rule
+ * `decisionMembers` holds (intent/inbox.ts): change the two together.
  */
 export type InboxOps = {
+  /**
+   * The bundle a provisional decision is in now: its delivery, or its project
+   * when it has none. Undefined when the id names no provisional decision.
+   */
+  bundleOf: (decision: string) => Promise<DecisionBundle | undefined>;
   /** Every open entry (`ended_at` null), oldest first. */
   listOpen: () => Promise<InboxEntry[]>;
   /** The ended entries that match one of each list: a subject, a kind, and an end time. */

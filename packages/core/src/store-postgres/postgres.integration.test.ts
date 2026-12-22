@@ -978,3 +978,56 @@ lane(
   },
   30_000,
 );
+
+const ask = (on: LocalEngine, question: string) =>
+  on.decide({ class: 'other', options: ['Yes', 'No'], project: 'TST', question, recommended: 1 });
+
+lane(
+  'a decision whose write is in flight as its bundle is marked still reaches the inbox',
+  async () => {
+    await onFreshSchema(async (url) => {
+      const handle = openPostgres(url);
+      try {
+        await upgradeSchema(handle.db);
+        const store = createPostgresStore(handle.db);
+        const engine = new LocalEngine(store);
+        await createProject(store, { key: 'TST', name: 'Test' });
+        const seen = await ask(engine, 'Seen?');
+        await engine.inbox({});
+
+        // The second writer has stamped its decision and not yet committed.
+        const stamped = Promise.withResolvers<void>();
+        const release = Promise.withResolvers<void>();
+        const pending = ask(
+          new LocalEngine({
+            ...store,
+            decisions: {
+              ...store.decisions,
+              create: (prepare) =>
+                store.decisions.create(async (writer) => {
+                  const decision = await prepare(writer);
+                  stamped.resolve();
+                  await release.promise;
+                  return decision;
+                }),
+            },
+          }),
+          'Unseen?',
+        );
+        await stamped.promise;
+        // The mark's time is later than the stamp, so only the write itself can reopen the bundle.
+        await Bun.sleep(5);
+        await engine.inboxRead({ decisions: [seen.id], id: seen.id });
+        release.resolve();
+        const unseen = await pending;
+
+        expect((await engine.inbox({})).map((row) => row.decisions)).toEqual([
+          [seen.id, unseen.id],
+        ]);
+      } finally {
+        await handle.close();
+      }
+    });
+  },
+  30_000,
+);

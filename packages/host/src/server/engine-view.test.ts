@@ -2,7 +2,14 @@ import { describe, expect, test } from 'bun:test';
 
 import { MimirError } from '@mimir/contract';
 import type { Engine } from '@mimir/contract';
-import { createInitiative, createPhase, createProject, createTask, LocalEngine } from '@mimir/core';
+import {
+  createInitiative,
+  createPhase,
+  createProject,
+  createTask,
+  LocalEngine,
+  updateProject,
+} from '@mimir/core';
 import { createTestStore } from '@mimir/core/testing';
 
 import { createEngineView, createEngineViews } from './engine-view';
@@ -188,6 +195,23 @@ describe('views over a real Engine', () => {
       const phase = await createPhase(store, { parentId: initiative.id, title: 'Phase' });
       const first = await createTask(store, { parentId: phase.id, title: 'First' });
       const second = await createTask(store, { parentId: phase.id, title: 'Second' });
+      await updateProject(store, 'VEW', { briefed: true });
+      const brief = await store.briefs.save({
+        model: 'writer',
+        pageReadAt: '2026-09-03T08:00:00.000Z',
+        pieces: [
+          {
+            action_prompt: null,
+            action_statement: null,
+            brief: 'The work moved.',
+            related_records: [first.id],
+            theme: 'momentum',
+            title: 'Momentum',
+          },
+        ],
+        project: 'VEW',
+        savedAt: '2026-09-03T08:05:00.000Z',
+      });
       const engine = new LocalEngine(store);
       let time = 1;
       const timers: (() => void)[] = [];
@@ -215,8 +239,10 @@ describe('views over a real Engine', () => {
         }
       };
       await as('operator').block({ id: first.id, on: 'you', reason: 'Console help' });
-      // An agent's inbox call in the operator's window makes the agent no cause of the change.
+      // An agent's inbox call and brief read in the operator's window make the agent no cause
+      // of the change.
       await as('other').inbox({});
+      await as('other').markBriefRead({ id: brief.id });
       await closeWindow();
       const lines = () =>
         logs.map((line) => {

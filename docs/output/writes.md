@@ -87,6 +87,19 @@ takes exits 2 before anything is written.
   `delivery_stopped` entry only. A decision names the open bundle entry that holds
   it, which is its delivery's or, with no delivery, its project's. A brief names
   its own `brief` entry.
+- A mark on a bundle covers every decision the bundle holds when it is written.
+  The reply lists the bundle's decision ids on a second line
+  (`decisions: KEY-q1, KEY-q2`), read just after the mark: a decision recorded in
+  between is listed there too, and the next check reopens the bundle for it.
+  The bundle is the one the decision is in at that moment, so a decision that
+  moves to another delivery as the call starts marks its new bundle, or nothing.
+- The Engine's `inboxRead` and `inboxDismiss` also take `decisions`, the ids the
+  caller showed. A bundle holding a provisional decision outside that list takes
+  no mark, and the reply is the entry as it stands: the mark asked for, `read_at`
+  or `dismissed_at`, is `null` unless an earlier call had set it. Listed ids the bundle no longer
+  holds are fine. A list on a record that is not a decision, or one naming
+  something other than a decision, is `validation`. The CLI and MCP tools have
+  no such input, so their marks cover the bundle as it stands.
 - Each verb first runs the inbox check, which writes entries and never a record,
   then marks the entry in a second transaction. A record with no open entry
   exits 0, says so, and sets no mark on any entry (`-f json` prints

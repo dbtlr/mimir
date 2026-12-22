@@ -134,7 +134,9 @@ mimir dismiss MMR-12   # dismiss it; allowed on every kind
 
 `read` and `dismiss` take a task, delivery, decision, or brief id. A task names
 its blocked or needs-answers entry, a delivery its stopped entry, a decision
-the bundle that holds it, and a brief its own entry. A project, seed, or
+the bundle that holds it, and a brief its own entry. A mark on a bundle covers
+every decision in it, and the reply lists the bundle's ids, so check that the
+operator has seen each one. A project, seed, or
 artifact id is refused as the wrong kind. Each runs the inbox check, then marks
 the entry; a second mark keeps the first value, and the record never changes (no
 history, no status). A record with no open entry exits 0 and prints that it has

@@ -150,6 +150,104 @@ describe.each(sqliteOnly)('Engine inboxRead and inboxDismiss ($name)', (backend)
     expect(await openEntries('decisions_milestone')).toEqual([]);
   });
 
+  test('a mark whose decision list misses one the bundle holds writes nothing, so the bundle stays listed', async () => {
+    const seen = await decision('Seen?');
+    await engine.inbox({});
+    const unseen = await decision('Recorded after the operator looked?');
+    clock(1);
+
+    const read = await engine.inboxRead({ decisions: [seen.id], id: seen.id });
+    const dismissed = await engine.inboxDismiss({ decisions: [seen.id], id: seen.id });
+
+    expect(read).toMatchObject({ decisions: [seen.id, unseen.id], read_at: null });
+    expect(dismissed).toMatchObject({ dismissed_at: null, read_at: null });
+    expect((await engine.inbox({})).map((row) => row.decisions)).toEqual([[seen.id, unseen.id]]);
+  });
+
+  test('a mark whose decision list covers the bundle clears it, though the list names more', async () => {
+    const settled = await decision('Settled since shown?');
+    const first = await decision('One?');
+    const second = await decision('Two?');
+    await engine.inbox({});
+    await engine.confirm({ id: settled.id });
+    clock(1);
+
+    const entry = await engine.inboxRead({
+      decisions: [settled.id, first.id, second.id],
+      id: first.id,
+    });
+
+    expect(entry).toMatchObject({ decisions: [first.id, second.id], read_at: at(1) });
+    expect(await engine.inbox({})).toEqual([]);
+  });
+
+  test('a decision list naming a record that is not a decision, or given for one that is not a bundle, is refused before anything is written', async () => {
+    const id = await blocked('a');
+    const asked = await decision('Proceed?');
+
+    for (const input of [
+      { decisions: [asked.id, id], id: asked.id },
+      { decisions: [asked.id], id },
+    ]) {
+      expect((await errorOf(engine.inboxRead(input))).code).toBe('validation');
+      expect((await errorOf(engine.inboxDismiss(input))).code).toBe('validation');
+    }
+    expect(await store.inbox.listOpen()).toEqual([]);
+  });
+
+  test('a decision that moves to another delivery as its dismiss starts never marks the bundle it left', async () => {
+    const run = await engine.deliveryCreate({ phase, tasks: [], title: 'run' });
+    const moving = await decision('Moving?');
+    const staying = await decision('Staying?');
+    let moved = false;
+    const overtaken: Store = {
+      ...store,
+      inbox: {
+        ...store.inbox,
+        // The first read of the check, after the call has read the decision it names.
+        listOpen: async () => {
+          if (!moved) {
+            moved = true;
+            await engine.decisionUpdate({ delivery: run.id, id: moving.id });
+            // Later than the move, so the mark does not tie with the decision joining.
+            clock(2);
+          }
+          return store.inbox.listOpen();
+        },
+      },
+    };
+    clock(1);
+
+    const entry = await new LocalEngine(overtaken).inboxDismiss({ id: moving.id });
+
+    expect(entry).toMatchObject({ decisions: [moving.id], dismissed_at: at(2), subject: run.id });
+    expect((await engine.inbox({})).map((row) => row.decisions)).toEqual([[staying.id]]);
+  });
+
+  test('a decision settled between the check and the mark names no entry', async () => {
+    const settled = await decision('Settled in between?');
+    await decision('Still open?');
+    let calls = 0;
+    const overtaken: Store = {
+      ...store,
+      inbox: {
+        ...store.inbox,
+        transact: async (fn) => {
+          calls += 1;
+          // The check is the first transaction, the mark the second.
+          if (calls === 2) {
+            await engine.confirm({ id: settled.id });
+          }
+          return store.inbox.transact(fn);
+        },
+      },
+    };
+    clock(1);
+
+    expect(await new LocalEngine(overtaken).inboxRead({ id: settled.id })).toBeNull();
+    expect((await openEntries('decisions'))[0]?.read_at).toBeNull();
+  });
+
   test('a settled decision names no entry, so the bundle of the others keeps its marks', async () => {
     const settled = await decision('Settled?');
     const pending = await decision('Still open?');
