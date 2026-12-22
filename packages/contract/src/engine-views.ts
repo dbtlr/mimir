@@ -44,6 +44,7 @@ function setSchema<T extends z.ZodType>(item: T) {
 function historyEntryFields<T extends z.ZodType>(instant: T) {
   return {
     at: instant,
+    caller: z.string().nullable(),
     from: z.string().nullable(),
     reason: z.string().nullable(),
     to: z.string().nullable(),
@@ -67,7 +68,7 @@ function handlesSchema() {
 
 /** One projection shape, with timestamps decoded only at the Engine boundary. */
 export function nodeSchema<T extends z.ZodType>(instant: T) {
-  const { at, from, reason, to } = historyEntryFields(instant);
+  const { at, caller, from, reason, to } = historyEntryFields(instant);
   return z.object({
     abandonReason: z.string().nullable().optional(),
     annotations: z.array(z.object({ content: z.string(), createdAt: instant })).optional(),
@@ -113,6 +114,7 @@ export function nodeSchema<T extends z.ZodType>(instant: T) {
       .array(
         z.object({
           at,
+          caller,
           from,
           handles: handlesSchema().optional(),
           kind: z.enum(TRANSITION_KIND_VALUES),

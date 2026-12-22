@@ -102,7 +102,7 @@ describe.each([['SQLite', createTestStore]] as const)(
           workerSession: 'same',
         });
         const document = await fixture.store.export();
-        expect(document.schema_version).toBe(18);
+        expect(document.schema_version).toBe(19);
         expect(document.nodes.find((n) => n.id === shared.id)).toMatchObject({
           session: 'same',
           worker_harness: 'claude',

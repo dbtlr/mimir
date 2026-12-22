@@ -5,6 +5,7 @@ import { verdictSummary } from '../lib/verdict';
 
 const submit = (at: string): HistoryEntry => ({
   at: new Date(at),
+  caller: null,
   from: 'in_progress',
   kind: 'lifecycle',
   reason: null,

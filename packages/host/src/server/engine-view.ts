@@ -1,10 +1,10 @@
-import { consoleSchemas, engineSchemas } from '@mimir/contract';
-import type { Engine } from '@mimir/contract';
+import { consoleSchemas, encodeCaller, engineSchemas } from '@mimir/contract';
+import type { Caller, Engine } from '@mimir/contract';
 
 import type { Actor, MutationMarks } from './notifier';
 
 /*
- * An Engine view: the one Engine as one actor sees it. Every call
+ * An Engine view: one caller's Engine as one actor sees it. Every call
  * goes to the Engine unchanged and returns the Engine's own result or error;
  * around each mutation the view tells the notifier it began, then succeeded or
  * failed. The contract's `kind` says which methods are mutations. The view tells
@@ -98,19 +98,36 @@ export type EngineViews = {
   agentRuns: Engine;
   /** The console's server functions. */
   console: Engine;
+  /** The `/trpc` handler: the paired CLI or MCP server on `device`. */
+  device: (device: string) => Engine;
   /** The T3 adapter's writes for a console action. */
   t3: Engine;
-  /** The `/trpc` handler: a paired CLI or MCP server. */
-  trpc: Engine;
 };
 
 /**
- * The one place that says which actor each consumer writes as: the console and the T3
- * adapter are the operator; `/trpc` and agent runs are `other`. One view per
- * actor, shared by its consumers.
+ * The one place that says which actor and which caller each consumer writes as:
+ * the console and the T3 adapter are the operator, and write as `console`;
+ * `/trpc` and agent runs are `other`, and write as the device or as `agent-run`.
+ * `engineFor` builds the Engine whose writes store a caller. One view per
+ * caller, shared by its consumers.
  */
-export function createEngineViews(engine: Engine, marks: MutationMarks): EngineViews {
-  const operator = createEngineView(engine, 'operator', marks);
-  const other = createEngineView(engine, 'other', marks);
-  return { agentRuns: other, console: operator, t3: operator, trpc: other };
+export function createEngineViews(
+  engineFor: (caller: Caller) => Engine,
+  marks: MutationMarks,
+): EngineViews {
+  const viewFor = (caller: Caller, actor: Actor) =>
+    createEngineView(engineFor(caller), actor, marks);
+  const operator = viewFor('console', 'operator');
+  // One per paired device name that has called since boot.
+  const devices = new Map<string, Engine>();
+  return {
+    agentRuns: viewFor('agent-run', 'other'),
+    console: operator,
+    device: (name) => {
+      const view = devices.get(name) ?? viewFor(encodeCaller({ kind: 'device', name }), 'other');
+      devices.set(name, view);
+      return view;
+    },
+    t3: operator,
+  };
 }

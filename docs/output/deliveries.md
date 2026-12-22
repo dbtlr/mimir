@@ -12,7 +12,7 @@ in JSONL. Records and table formats show the record fields. The object carries
 `time_cap_minutes`, `created_at`, `updated_at`, `elapsed_minutes`, and `history`.
 Nullable fields are explicit nulls. Engine timestamps are `Date` values; CLI
 `json` timestamps are ISO strings, and MCP prints them in the caller's zone. History entries carry `kind`, `from_value`,
-`to_value`, `block_owner`, `reason`, `task`, and `at`. A stopped delivery shows
+`to_value`, `block_owner`, `reason`, `task`, `at`, and `caller`. A stopped delivery shows
 who can clear the obstacle. Its hold history keeps that owner on both entry
 and release, even after the current owner returns to null. Other history
 entries have a null owner.

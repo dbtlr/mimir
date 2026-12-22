@@ -51,6 +51,9 @@ Selector flags take the relevant ID type. For example, `--scope` takes a
 project key and `--parent` takes a container ID. A valid ID can still fail
 when the command requires another type.
 
+Each history row, on any record, names its `caller`: the
+[client that made the change](schema/history.md#callers), or null.
+
 ## Choose an output format
 
 Use `records` and `table` to read results. For scripts, request `-f ids`,

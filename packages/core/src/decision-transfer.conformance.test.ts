@@ -196,6 +196,7 @@ describe.each(sqliteOnly)('decision transfer ($name)', (backend) => {
               ...provisional.history,
               {
                 at: original.created_at,
+                caller: null,
                 from_value: null,
                 kind: 'delivery',
                 reason: null,
@@ -236,6 +237,7 @@ describe.each(sqliteOnly)('decision transfer ($name)', (backend) => {
               ...provisional.history,
               {
                 at: original.created_at,
+                caller: null,
                 from_value: 'provisional',
                 kind: 'lifecycle',
                 reason: null,

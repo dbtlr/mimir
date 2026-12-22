@@ -70,7 +70,10 @@ integer is never returned.
 - `tags` lists tags. `children` lists child IDs and statuses. `distribution`
   gives counts by status for a container’s children.
 - `verdicts` returns `stale`, `blocking`, and `orphaned` as booleans.
-- `history` adds transition kind, previous and new values, time, and reason.
+- `history` adds transition kind, previous and new values, time, reason, and
+  [`caller`](../schema/history.md#callers), which is null when the change named
+  none. `records` prints it as `by <caller>`, as delivery and decision history
+  do.
 - `links` on an Artifact feed item lists the attached node IDs in code-unit
   order. An unlinked Artifact returns an empty array.
 - `items` expands a task’s [checklist](related.md#checklist-items).

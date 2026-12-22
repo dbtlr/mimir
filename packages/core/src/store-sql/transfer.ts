@@ -14,6 +14,7 @@ import type {
   ImportReport,
   StoreExport,
   StoreExportStream,
+  ExportedTransition,
 } from '../export';
 import {
   canonicalSetOrder,
@@ -25,7 +26,7 @@ import { renderArtifactRef, renderSeedRef } from '../ids';
 import type { Node } from '../model';
 import { nulRefusal } from '../mutations/stored-text';
 import { normalizeStoredRemote } from '../remote';
-import type { NewAnnotationRecord, NewTransitionRecord } from '../store';
+import type { NewAnnotationRecord } from '../store';
 import { now } from '../time';
 import { readTransferSource } from '../transfer-source';
 import type { StageBodies, TransferSource } from '../transfer-source';
@@ -273,12 +274,13 @@ async function* readWhenReached<Row>(read: () => Promise<readonly Row[]>): Async
 async function exportTransitions(
   ex: Executor,
   dialect: StoreDialect,
-): Promise<NewTransitionRecord[]> {
+): Promise<ExportedTransition[]> {
   const rows = await ex.selectFrom('transition_log').selectAll().orderBy('id').execute();
-  const records: NewTransitionRecord[] = [];
+  const records: ExportedTransition[] = [];
   for (const row of rows) {
     records.push({
       at: row.at,
+      caller: row.caller,
       from_value: row.from_value,
       kind: row.kind,
       reason: row.reason,
@@ -523,7 +525,7 @@ function comparableNext(facet: NextFacet | undefined): NextFacet {
  * own resume (MMR-380). `handles` is the mirror case and stays absent-when-
  * absent, which is how both backends emit it.
  */
-function comparableTransition(row: NewTransitionRecord): unknown {
+function comparableTransition(row: ExportedTransition): unknown {
   const { node_id: _node, project_id: _project, handles, reason, ...rest } = row;
   return { ...rest, reason: reason ?? null, ...(handles === undefined ? {} : { handles }) };
 }
@@ -795,6 +797,7 @@ async function applyImport(
     }
     transitionRows.push({
       at: row.at,
+      caller: row.caller,
       from_value: row.from_value,
       handles: row.handles === undefined ? null : dialect.codecs.json.encode(row.handles),
       kind: row.kind,

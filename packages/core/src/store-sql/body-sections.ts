@@ -216,6 +216,7 @@ async function historyInto<At extends string | null>(
     }
     const entry: Omit<HistoryEntry, 'at'> & { at: At } = {
       at: timeOf(row),
+      caller: row.caller,
       from: row.from_value,
       kind: row.kind,
       reason: row.reason,

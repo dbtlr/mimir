@@ -54,7 +54,14 @@ const reviewed = engineTask({
   externalRef: 'https://github.com/x/pull/653',
   harness: 'claude',
   history: [
-    { at: SUBMITTED, from: 'in_progress', kind: 'lifecycle', reason: null, to: 'under_review' },
+    {
+      at: SUBMITTED,
+      caller: null,
+      from: 'in_progress',
+      kind: 'lifecycle',
+      reason: null,
+      to: 'under_review',
+    },
   ],
   id: 'MMR-5',
   lifecycle: 'under_review',

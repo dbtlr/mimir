@@ -1,4 +1,4 @@
-import type { HistoryEntry } from '@mimir/contract';
+import type { Caller, HistoryEntry } from '@mimir/contract';
 import type { Kysely, Transaction } from 'kysely';
 
 import { notFound, validation } from '../errors';
@@ -57,6 +57,7 @@ async function historyOf(ex: Executor, id: string): Promise<HistoryEntry[]> {
     .execute();
   return rows.map((row) => ({
     at: row.at,
+    caller: row.caller,
     from: row.from_value,
     kind: row.kind,
     reason: row.reason,
@@ -69,11 +70,13 @@ async function appendHistory(
   tx: Transaction<DB>,
   id: string,
   entry: { from: string; to: string; reason: string | null; at: string },
+  caller: Caller | null,
 ): Promise<void> {
   await tx
     .insertInto('seed_history')
     .values({
       at: entry.at,
+      caller,
       from_value: entry.from,
       kind: 'lifecycle',
       reason: entry.reason,
@@ -138,6 +141,7 @@ export async function insertExportedSeeds(
   const history = seeds.flatMap((seed) =>
     seed.history.map((entry) => ({
       at: entry.at,
+      caller: entry.caller,
       from_value: entry.from,
       kind: entry.kind,
       reason: entry.reason,
@@ -162,7 +166,11 @@ const mutableRow = async (tx: Transaction<DB>, key: string, seq: number): Promis
   return row;
 };
 
-export function createSqlSeedStore(db: Kysely<DB>, dialect: StoreDialect): SeedStore {
+export function createSqlSeedStore(
+  db: Kysely<DB>,
+  dialect: StoreDialect,
+  caller: Caller | null,
+): SeedStore {
   const { list } = dialect.codecs;
   async function loadRecord(ex: Executor, key: string, seq: number, opts?: { content?: boolean }) {
     const row = await rowOf(ex, key, seq);
@@ -250,7 +258,8 @@ export function createSqlSeedStore(db: Kysely<DB>, dialect: StoreDialect): SeedS
         );
         // A spawn creates its node here, after the lock and the live check, so
         // the node and the link commit together or not at all (MMR-952).
-        const nodeStem = typeof node === 'string' ? node : await node(createSqlWriter(tx, dialect));
+        const nodeStem =
+          typeof node === 'string' ? node : await node(createSqlWriter(tx, dialect, caller));
         const spawned = list.decode(row.spawned);
         const alreadyLinked = spawned.includes(nodeStem);
         // The first promote crosses into `promoted` from whichever live state
@@ -273,12 +282,13 @@ export function createSqlSeedStore(db: Kysely<DB>, dialect: StoreDialect): SeedS
           .where('id', '=', row.id)
           .execute();
         if (needsPromote) {
-          await appendHistory(tx, row.id, {
-            at,
-            from: row.lifecycle,
-            reason: `promoted — spawned ${nodeStem}`,
-            to: 'promoted',
-          });
+          const reason = `promoted — spawned ${nodeStem}`;
+          await appendHistory(
+            tx,
+            row.id,
+            { at, from: row.lifecycle, reason, to: 'promoted' },
+            caller,
+          );
         }
       });
     },
@@ -395,7 +405,7 @@ export function createSqlSeedStore(db: Kysely<DB>, dialect: StoreDialect): SeedS
           .set({ lifecycle: to, updated_at: at })
           .where('id', '=', row.id)
           .execute();
-        await appendHistory(tx, row.id, { at, from: row.lifecycle, reason, to });
+        await appendHistory(tx, row.id, { at, from: row.lifecycle, reason, to }, caller);
       });
     },
   };

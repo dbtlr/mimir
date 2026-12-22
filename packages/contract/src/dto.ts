@@ -217,7 +217,7 @@ export type SeedView = {
 
 /** A seed detail read includes its lifecycle transitions in log order. */
 export type SeedDetail = SeedView & {
-  history: Pick<HistoryEntry, 'at' | 'from' | 'reason' | 'to'>[];
+  history: Pick<HistoryEntry, 'at' | 'caller' | 'from' | 'reason' | 'to'>[];
 };
 
 /** One append-only entry in a Scratchpad's numbered Journal. */
@@ -332,6 +332,8 @@ export type HistoryEntry = {
   to: string | null;
   at: string;
   reason: string | null;
+  /** The client that made the change (a `Caller` as stored); null when none was named. */
+  caller: string | null;
   /**
    * The resume handles in play at this transition —
    * present only on the boundary rows that move them: `start` echoes the CLAIM

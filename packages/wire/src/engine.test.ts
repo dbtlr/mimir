@@ -37,7 +37,7 @@ beforeEach(async () => {
   });
   id = task.id;
   local = new LocalEngine(fixture.store);
-  const handle = createEngineHandler(local, {
+  const handle = createEngineHandler(() => local, {
     verifyToken: fixture.tokens.verify,
     version: WINDOW_VERSION,
   });
@@ -153,7 +153,7 @@ test('explicit undefined survives serialization as an own property', async () =>
     ...(await read(input)),
     next: undefined,
   });
-  const handle = createEngineHandler(withOverride(local, { getNode }), {
+  const handle = createEngineHandler(() => withOverride(local, { getNode }), {
     verifyToken: fixture.tokens.verify,
     version: WINDOW_VERSION,
   });
@@ -175,11 +175,12 @@ test('unexpected wire faults log their details without sending library text or s
   const fault = new Error('driver private detail\nforged log\u2028next line');
   const log = spyOn(console, 'error').mockReturnValue(undefined);
   const handle = createEngineHandler(
-    withOverride(local, {
-      done: async () => {
-        throw fault;
-      },
-    }),
+    () =>
+      withOverride(local, {
+        done: async () => {
+          throw fault;
+        },
+      }),
     { verifyToken: fixture.tokens.verify, version: WINDOW_VERSION },
   );
   const client = new RemoteEngine({
@@ -223,7 +224,7 @@ test('unexpected wire faults log their details without sending library text or s
 
 test('a credential store fault fails closed with the generic wire refusal', async () => {
   const log = spyOn(console, 'error').mockReturnValue(undefined);
-  const handle = createEngineHandler(local, {
+  const handle = createEngineHandler(() => local, {
     verifyToken: () => Promise.reject(new Error('credential database private detail')),
     version: WINDOW_VERSION,
   });
@@ -252,14 +253,15 @@ function withOverride(engine: Engine, override: Partial<Engine>): Engine {
 
 test('an output-schema fault logs the failing fields its stack omits, never sending them', async () => {
   const log = spyOn(console, 'error').mockReturnValue(undefined);
-  const getNode = async (input: Parameters<LocalEngine['getNode']>[0]) => ({
-    ...(await local.getNode(input)),
-    createdAt: 'not a date',
-  });
   // The output schema is the contract under test, so the override breaks it on purpose.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const broken = { getNode } as unknown as Partial<Engine>;
-  const handle = createEngineHandler(withOverride(local, broken), {
+  const broken = {
+    getNode: async (input: Parameters<LocalEngine['getNode']>[0]) => ({
+      ...(await local.getNode(input)),
+      createdAt: 'not a date',
+    }),
+  } as unknown as Partial<Engine>;
+  const handle = createEngineHandler(() => withOverride(local, broken), {
     verifyToken: fixture.tokens.verify,
     version: WINDOW_VERSION,
   });

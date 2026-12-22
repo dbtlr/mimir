@@ -36,6 +36,10 @@ The retired `/api` answers every method with `410` and a JSON body whose error
 code is `gone` and whose hint names `/trpc`, so a stale probe such as
 `curl --fail .../api/projects` fails instead of passing on the console's HTML.
 
+A write through `/trpc` stores the verified device as the
+[caller](../schema/history.md#callers) on each history row it creates. A request
+cannot name its own caller.
+
 The host guard covers the console, its server functions under `/_serverFn`,
 `/health`, `/trpc`, and the authentication routes.
 

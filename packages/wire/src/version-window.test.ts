@@ -36,7 +36,7 @@ beforeEach(async () => {
 afterEach(async () => fixture.close());
 
 function client(version: string, stripVersion = false, hostVersion = HOST) {
-  const handle = createEngineHandler(local, {
+  const handle = createEngineHandler(() => local, {
     verifyToken: fixture.tokens.verify,
     version: hostVersion,
   });
@@ -129,7 +129,7 @@ test('refused mutation and console requests stop before input parsing or Engine 
 });
 
 test('the async headers hook runs on every call alongside the build version', async () => {
-  const handle = createEngineHandler(local, {
+  const handle = createEngineHandler(() => local, {
     verifyToken: fixture.tokens.verify,
     version: WINDOW_VERSION,
   });
@@ -169,14 +169,14 @@ test('the window admits an older minor still above the minimum client', async ()
 
 test('an invalid host version cannot silently disable the upper bound', () => {
   expect(() =>
-    createEngineHandler(local, { verifyToken: fixture.tokens.verify, version: 'unknown' }),
+    createEngineHandler(() => local, { verifyToken: fixture.tokens.verify, version: 'unknown' }),
   ).toThrow('invalid host version');
 });
 
 test.each(['removed procedure', 'changed procedure kind'])(
   'an old client still gets the update remedy for a %s',
   async (scenario) => {
-    const handle = createEngineHandler(local, {
+    const handle = createEngineHandler(() => local, {
       verifyToken: fixture.tokens.verify,
       version: WINDOW_VERSION,
     });
@@ -202,7 +202,7 @@ test.each(['removed procedure', 'changed procedure kind'])(
 test.each(['projects,projectsLegacy', 'projects%2CprojectsLegacy'])(
   'an out-of-window HTTP batch %s carries a version refusal per requested procedure',
   async (path) => {
-    const handle = createEngineHandler(local, {
+    const handle = createEngineHandler(() => local, {
       verifyToken: fixture.tokens.verify,
       version: WINDOW_VERSION,
     });

@@ -1,3 +1,4 @@
+import type { Caller } from '@mimir/contract';
 import type { Kysely } from 'kysely';
 
 import { collectStoreExport } from '../export';
@@ -46,14 +47,18 @@ import { createSqlWriter } from './writer';
  * once-per-process question, and a store that re-asked it per call would pay
  * for it on every read.
  */
-export function createSqlStore(db: Kysely<DB>, dialect: StoreDialect): Store {
+export function createSqlStore(
+  db: Kysely<DB>,
+  dialect: StoreDialect,
+  caller: Caller | null = null,
+): Store {
   return {
     artifacts: createSqlArtifactStore(db, dialect),
     bodySections: createSqlBodySectionStore(db, dialect),
     briefs: createSqlBriefStore(db, dialect),
     checklist: createSqlChecklistStore(db, dialect),
-    decisions: createSqlDecisionStore(db, dialect),
-    deliveries: createSqlDeliveryStore(db, dialect),
+    decisions: createSqlDecisionStore(db, dialect, caller),
+    deliveries: createSqlDeliveryStore(db, dialect, caller),
     export: () => readSqlExport(db, dialect, collectStoreExport),
     import: (document, opts) => importSqlStore(db, dialect, document, opts),
     inbox: createSqlInboxStore(db, dialect),
@@ -65,8 +70,9 @@ export function createSqlStore(db: Kysely<DB>, dialect: StoreDialect): Store {
     readExport: (read) => readSqlExport(db, dialect, read),
     scratchpads: createSqlScratchpadStore(db, dialect),
     search: createSqlSearchStore(db, dialect),
-    seeds: createSqlSeedStore(db, dialect),
-    transact: (fn) => dialect.write(db, (tx) => fn(createSqlWriter(tx, dialect))),
+    seeds: createSqlSeedStore(db, dialect, caller),
+    transact: (fn) => dialect.write(db, (tx) => fn(createSqlWriter(tx, dialect, caller))),
     transitions: createSqlTransitionsFeed(db, dialect),
+    withCaller: (next) => createSqlStore(db, dialect, next),
   };
 }

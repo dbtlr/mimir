@@ -13,7 +13,7 @@ order; tasks read in task sequence order; history reads in insertion order.
 option N's detail, or null when that option has none, so a decision without
 details reads as a list of nulls. Records and table output print a detail only
 inside the Options block, under its option, never as a field line of its own. Each history row carries
-kind, from_value, to_value, reason, task, and at. Task `get` adds `decisions`, a
+kind, from_value, to_value, reason, task, at, and caller. Task `get` adds `decisions`, a
 list of id/lifecycle pairs in decision sequence order. Other task reads omit it.
 
 `decisions` returns `{ decisions, total }` in JSON, one full decision per line

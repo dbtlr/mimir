@@ -4,6 +4,7 @@ export const DECISION_LIFECYCLE_VALUES = ['provisional', 'confirmed', 'overturne
 export const DECISION_CLASS_VALUES = ['product', 'architecture', 'other'] as const;
 export const decisionHistorySchema = z.strictObject({
   at: z.string(),
+  caller: z.string().nullable(),
   from_value: z.string().nullable(),
   kind: z.enum(['lifecycle', 'link', 'delivery']),
   reason: z.string().nullable(),

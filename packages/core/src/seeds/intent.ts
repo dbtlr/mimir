@@ -362,7 +362,7 @@ export async function getSeed(
   // Import preserves legacy timestamps verbatim. Doctor reports malformed entries.
   const history = rec.history
     .filter((entry) => entry.kind === 'lifecycle' && isCanonicalInstant(entry.at))
-    .map(({ at, from, reason, to }) => ({ at, from, reason, to }));
+    .map(({ at, caller, from, reason, to }) => ({ at, caller, from, reason, to }));
   return { ...view, history };
 }
 

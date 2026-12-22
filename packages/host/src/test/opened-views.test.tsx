@@ -243,6 +243,7 @@ describe('a view that leaves out what the record waits on', () => {
   const REASON = 'Pay the invoice first.';
   const block = {
     at: new Date('2026-06-01T12:00:00.000Z'),
+    caller: null,
     from: 'none',
     kind: 'hold' as const,
     reason: REASON,

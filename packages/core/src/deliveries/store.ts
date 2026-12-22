@@ -2,6 +2,7 @@ import type {
   BlockOwner,
   DeliveryFindingRecord,
   DeliveryHistory,
+  NewDeliveryHistory,
   DeliveryHold,
   DeliveryLifecycle,
 } from '@mimir/contract';
@@ -145,7 +146,7 @@ export type DeliveryStore = {
     apply: (
       delivery: StoredDelivery,
       writer: StoreWriter,
-    ) => Promise<{ patch: DeliveryStatePatch; history: DeliveryHistory[] }>,
+    ) => Promise<{ patch: DeliveryStatePatch; history: NewDeliveryHistory[] }>,
   ) => Promise<StoredDelivery>;
   /** Allocate the next `KEY-dN` seq and write the delivery, born `agreed` with
    * hold `none`, joining the selected eligible phase tasks atomically. */
@@ -167,7 +168,7 @@ export type DeliveryStore = {
     key: string,
     seq: number,
     patch: DeliveryPatch,
-    history?: readonly DeliveryHistory[],
+    history?: readonly NewDeliveryHistory[],
     links?: { follow: readonly string[]; unfollow: readonly string[] },
   ) => Promise<void>;
 };

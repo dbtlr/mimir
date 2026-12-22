@@ -31,7 +31,7 @@ One attempt to deliver a phase, or part of one, on one integration branch throug
 
 ## `delivery_history`
 
-A delivery's append-only log, with its own closed kind set rather than the task log's: `id` (append order), `block_owner`, `delivery_id` (foreign key), `kind` (`lifecycle` \| `hold` \| `member`), `from_value`, `to_value`, `reason`, `task`, and `at`. A `lifecycle` row moves between two lifecycle values and a `hold` row between two hold values; neither names a task. A `member` row is an event: its `from_value` is null, its `task` (foreign key to `node.id`) is set, and its `to_value` is `joined`, `left`, `released`, or `abandoned`. Creation writes no birth row, as for seeds. Delivery history is **not** in `transition_log`.
+A delivery's append-only log, with its own closed kind set rather than the task log's: `id` (append order), `block_owner`, `delivery_id` (foreign key), `kind` (`lifecycle` \| `hold` \| `member`), `from_value`, `to_value`, `reason`, `task`, `at`, and [`caller`](history.md#callers). A `lifecycle` row moves between two lifecycle values and a `hold` row between two hold values; neither names a task. A `member` row is an event: its `from_value` is null, its `task` (foreign key to `node.id`) is set, and its `to_value` is `joined`, `left`, `released`, or `abandoned`. Creation writes no birth row, as for seeds. Delivery history is **not** in `transition_log`.
 
 A hold row entering or leaving `stopped` records that stop’s `block_owner`,
 including a release on abandonment. All other rows have a null owner. The
@@ -74,7 +74,7 @@ lifecycle, link, and delivery changes in insertion order. Only link rows name a
 task; birth writes no lifecycle row. Terminal decisions refuse all writes.
 Overturn annotations and the lifecycle change commit in one transaction.
 Transfer schema 11 carries decisions with their tasks and history and the fifth
-project counter; older documents default to empty decisions and a zero counter.
+project counter; older documents default to empty decisions and a zero counter. Each row also stores its [`caller`](history.md#callers).
 
 ## Delivery findings and run journals
 

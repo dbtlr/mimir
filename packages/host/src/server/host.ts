@@ -102,9 +102,10 @@ export async function openHost(
       },
     );
     // The host owns doctor; core only receives the per-project counts console.review shows.
-    const store = new LocalEngine(built.store, {
-      findings: findingsProviderOf(built.doctor.facet),
-    });
+    const engineOver = (over: typeof built.store) =>
+      new LocalEngine(over, { findings: findingsProviderOf(built.doctor.facet) });
+    // The notifier's own reads; every consumer that writes takes a view with a caller.
+    const store = engineOver(built.store);
     // The Web Push channel: its server functions answer
     // whatever its settings allow, but the notifier sends through it only when
     // it is set up with no problem.
@@ -116,7 +117,7 @@ export async function openHost(
       settings: config.push,
       subscriptions: built.pushSubscriptions,
     });
-    // Operator notifications: one Engine, and `createEngineViews`
+    // Operator notifications: one Engine per caller, and `createEngineViews`
     // names the view each consumer gets.
     const notifier = createNotifier<NotifierTimer>({
       channels: isPushReady(config.push) ? [push] : [],
@@ -135,7 +136,10 @@ export async function openHost(
       },
       wallNow: notifierTiming.wallNow,
     });
-    const views = createEngineViews(store, notifier.marks);
+    const views = createEngineViews(
+      (caller) => engineOver(built.store.withCaller(caller)),
+      notifier.marks,
+    );
     const pairing = createPairingHandlers({ log, tokens: built.tokens });
     // An optional integration's bad setting warns and degrades; it never refuses startup.
     for (const warning of [
@@ -208,7 +212,7 @@ export async function openHost(
       handlePairingPoll: pairing.poll,
       handlePairingRequest: pairing.request,
       handleT3Callback: t3.callback,
-      handleTrpc: createEngineHandler(views.trpc, { verifyToken: built.tokens.verify, version }),
+      handleTrpc: createEngineHandler(views.device, { verifyToken: built.tokens.verify, version }),
       // The inbox page's rows, read as the operator sees the inbox.
       inboxPage: () => readInboxPage(views.console, built.kindSettings),
       kindSettings: built.kindSettings,

@@ -245,6 +245,7 @@ export function nodeToWire(node: NodeView): Record<string, unknown> {
   if (node.history !== undefined) {
     wire.history = node.history.map((h) => ({
       at: h.at,
+      caller: h.caller,
       from: h.from,
       // The resume-handle echo (MMR-320) rides only the rows that moved them.
       ...(h.handles === undefined ? {} : { handles: h.handles }),

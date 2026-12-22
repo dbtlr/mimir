@@ -2,6 +2,7 @@ import { DELIVERY_OP_FACTS } from '@mimir/contract';
 import type {
   BlockOwner,
   DeliveryHistory,
+  NewDeliveryHistory,
   DeliveryDetailView,
   DeliverySinceView,
   DeliveryLifecycle,
@@ -429,7 +430,7 @@ export async function transitionDelivery(
       const { id } = input;
       const reason = reasonOf(verb, id, input.reason);
       const patch: DeliveryStatePatch = {};
-      const history: DeliveryHistory[] = [];
+      const history: NewDeliveryHistory[] = [];
       const log = (
         kind: 'hold' | 'lifecycle',
         from: string,
