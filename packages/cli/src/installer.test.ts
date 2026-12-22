@@ -8,6 +8,7 @@ import { scriptRecordDirectory } from '@mimir/core';
 import { createApp } from './app';
 import { boundClone } from './testing/fixture';
 import { runArgv } from './testing/run';
+import { closedWork, engineWork } from './testing/work';
 
 /**
  * The installer is `loom init`'s managed `install.sh` (MMR-554), rendered for
@@ -77,10 +78,10 @@ test('self-update refuses a run that is not a release binary, before the store o
   let opened = false;
   const app = createApp({
     git: boundClone('MMR'),
-    store: () => {
+    work: engineWork(() => {
       opened = true;
-      return Promise.reject(new Error('the store must stay closed'));
-    },
+      return Promise.reject(new Error('the board must stay unread'));
+    }),
   });
   const run = await runArgv(app, ['self-update']);
   expect(run.exitCode).toBe(1);
@@ -97,7 +98,7 @@ test.each([
 ])("the old CLI's self-update selector %p redirects to Loom's", async (argv, hint) => {
   const app = createApp({
     git: boundClone('MMR'),
-    store: () => Promise.reject(new Error('the store must stay closed')),
+    work: closedWork,
   });
   const run = await runArgv(app, argv);
   expect(run.exitCode).toBe(2);

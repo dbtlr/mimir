@@ -6,8 +6,8 @@
 
 Run `bun run fixtures:docs` and then `bun run packed-page AUR` to print the Aurora
 board as Markdown from the docs fixture. Pass the path of another existing SQLite
-store as the second argument, such as the checkout's own `.dev/store.sqlite`, to
-read a different board. The command uses the system time zone and leaves the
+store as the second argument, such as the development
+host's `packages/host/.dev/host/store.sqlite`, to read a different board. The command uses the system time zone and leaves the
 store data and schema as they are.
 
 ## Print and check the daily brief prompt
@@ -33,11 +33,12 @@ defaults write about 360 MiB with 40 projects of 150 tasks, 40 artifacts of
 
 ### Measure SQLite import peak RSS
 
-From the repository root on Linux, use GNU `time` to measure the source CLI.
+From the repository root on Linux, use GNU `time` to measure the host's
+admin CLI from source.
 If you installed it elsewhere, replace `/usr/bin/time` with its path.
 Generate the default board and a second board with `--artifact-kb 800`. Apply
-each board to its own empty SQLite store. The local sandbox authority gives each
-run its own data, configuration, and cache paths under the scratch directory.
+each board to its own empty SQLite store. Each run has its own data directory
+under the scratch directory.
 
 ```sh
 (
@@ -55,31 +56,24 @@ run its own data, configuration, and cache paths under the scratch directory.
   env HOME="$scratch/home" "$bun_path" run fixtures:large "$scratch/artifact-800.json" --artifact-kb 800
 
   for fixture in default artifact-800; do
-    sandbox="$scratch/$fixture"
+    data="$scratch/$fixture"
+    mkdir "$data"
+    # The admin CLI opens only a store that exists, so create an empty one.
     env HOME="$scratch/home" "$bun_path" -e '
-      import { mkdirSync, writeFileSync } from "node:fs";
-      const root = process.argv[1];
-      const paths = {
-        cache: `${root}/cache/mimir`,
-        config: `${root}/config/mimir`,
-        data: `${root}/data/mimir`,
-      };
-      for (const path of Object.values(paths)) mkdirSync(path, { recursive: true });
-      writeFileSync(`${root}/authority.json`, JSON.stringify({
-        id: crypto.randomUUID(), kind: "local", paths, root, version: 1,
-      }));
-    ' "$sandbox"
+      import { buildSqliteStore } from "./packages/core/src/index.ts";
+      await (await buildSqliteStore(process.argv[1])).close();
+    ' "$data/store.sqlite"
 
     timeout --kill-after=10s 10m env HOME="$scratch/home" \
-      MIMIR_SANDBOX_AUTHORITY="$sandbox/authority.json" SQLITE_TMPDIR="$sandbox/data/mimir" \
+      MIMIR_DATA_DIR="$data" SQLITE_TMPDIR="$data" \
       /usr/bin/time -f "$fixture peak RSS %M KiB" \
-      "$bun_path" packages/cli/src/main.ts store import - --apply < "$scratch/$fixture.json"
+      "$bun_path" packages/host/src/admin/main.ts store import - --apply < "$scratch/$fixture.json"
   done
 )
 ```
 
 Confirm both imports exit successfully and report `"applied":true` before
-comparing the two peaks. GNU `time` reports the CLI process's maximum resident
+comparing the two peaks. GNU `time` reports the admin CLI process's maximum resident
 set size (RSS) in KiB at exit. This is the high-water mark that Linux reports as
 `VmHWM` while the process runs.
 

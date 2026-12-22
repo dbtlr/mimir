@@ -7,8 +7,8 @@
 5. [Deliver a phase](deliveries.md) when several tasks share a pull request.
 
 The [operator console](using-the-console.md) brings all your projects together.
-It requires a [host](../guides/host.md). You can use the CLI and MCP locally
-without one.
+It is served by the [host](../guides/host.md) that the CLI and MCP server
+connect to.
 
 ## Choose a record
 

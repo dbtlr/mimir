@@ -80,26 +80,26 @@ A build takes its runtime paths from the first of these that applies:
 3. a `.dev` directory: the repository's for `bun run mimir`, and one beside the
    binary for a compiled build, such as `dist/.dev` for `dist/mimir`.
 
-Only the host and its admin CLI read `MIMIR_DATA_DIR`. To change a CLI
-test store, use a source run, a copied build, or a script that calls
-`@mimir/core` as `packages/cli/scripts/generate-docs-fixture.ts` does.
+Only the host and its admin CLI read `MIMIR_DATA_DIR`. The CLI opens no store.
 
-A source run (`bun run mimir`) with no sandbox authority uses the checkout's
-`.dev/store.sqlite`, and each worktree has its own. Setting `HOME` or `XDG_*`
-does not move it. Its configuration file is `.dev/config/mimir/config.toml`.
-When pairing has written a `[host]` section there, the run goes to that host and
-opens no local store. For a restore check, use two fresh directories with a
-copy of the built binary in each. Export from the first copy and preview
-the import with the second. Add `--apply` after checking the preview.
-Each copy uses its own `.dev` directory.
+A source run (`bun run mimir`) with no sandbox authority reads the checkout's
+`.dev/config/mimir/config.toml`, and each worktree has its own. Setting `HOME`
+or `XDG_*` does not move it. Pair it with the
+[development host](development-host.md) before running a board command:
+
+```sh
+bun run mimir pair http://127.0.0.1:<port>
+```
+
+For a restore check, export from one development host with its admin CLI and
+import into another that has its own `MIMIR_DATA_DIR`.
 
 A view that depends on age, such as a stale task or a project going cold, needs
-old timestamps that no command writes. Export a smoke store, edit `updated_at`
+old timestamps that no command writes. Export a development host's store, edit `updated_at`
 and the transition timestamps in the document, and import the
 document into a fresh store.
 
-The console reads the development host's store instead, and the host admin CLI
-imports into it. That CLI opens only a store the host has already created, and
+The host admin CLI imports into the development host's store. That CLI opens only a store the host has already created, and
 an import refuses a project the store already holds. To start from an empty
 store, stop the host, delete `packages/host/.dev/host/store.sqlite*`, and start
 `bun run dev:ui` once so the host creates the store again. Then import from

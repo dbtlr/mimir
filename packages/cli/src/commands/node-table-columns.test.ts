@@ -6,6 +6,7 @@ import { createApp } from '../app';
 import { boundClone, parityBoard } from '../testing/fixture';
 import type { ParityBoard } from '../testing/fixture';
 import { runArgv } from '../testing/run';
+import { engineWork } from '../testing/work';
 
 let board: ParityBoard;
 beforeAll(async () => {
@@ -69,10 +70,10 @@ test.each(readCommands)('%s table refuses long columns and mixed requests', asyn
   let opened = false;
   const app = createApp({
     git: boundClone('MMR'),
-    store: () => {
+    work: engineWork(() => {
       opened = true;
-      return Promise.resolve(board.store);
-    },
+      return Promise.resolve(board.engine);
+    }),
   });
   const only = await runArgv(app, [...command, '--col', 'history', '-f', 'table']);
   expect(only).toMatchObject({ exitCode: 2, stdout: '' });

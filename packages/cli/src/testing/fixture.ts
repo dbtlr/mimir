@@ -6,13 +6,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { LocalEngine, textSource } from '@mimir/core';
-import type { DoctorBackend, DoctorFinding, GitPort, Store, StoreExportStream } from '@mimir/core';
+import { LocalEngine } from '@mimir/core';
+import type { DoctorFinding, GitPort, Store } from '@mimir/core';
 import { createTestStore } from '@mimir/core/testing';
 
 import { createApp } from '../app';
-import type { MachineSource } from '../app';
 import { freezeClock } from './clock';
+import { engineWork } from './work';
 
 export type ParityBoard = {
   store: Store;
@@ -22,19 +22,14 @@ export type ParityBoard = {
    * failures reading `argv` as the run's words, when given.
    */
   app: (bound?: string, argv?: readonly string[], origin?: string) => ReturnType<typeof createApp>;
-  /** Findings a doctor case adds to the real, clean diagnosis; clear them after the case. */
+  /** Findings a doctor case adds to a clean diagnosis; clear them after the case. */
   findings: DoctorFinding[];
-  /** The text `store import -` reads from standard input. */
-  stdin: { text: string };
   /** A scratch directory the cases may write files into. */
   dir: string;
   /** The store's records as they stand, which `parityBoard` copies into a new board. */
   image: () => Uint8Array;
   close: () => Promise<void>;
 };
-
-/** The pinned `exported_at`, so two exports of one board are equal. */
-const EXPORTED_AT = '2026-01-01T00:00:00.000Z';
 
 /** A clone that remembers what is written to its git config, bound to `bound` at the start. */
 export function writableClone(bound: string | undefined, origin?: string): GitPort {
@@ -47,23 +42,6 @@ export function writableClone(bound: string | undefined, origin?: string): GitPo
       return Promise.resolve(true);
     },
   };
-}
-
-/** The store with its `export` and `readExport` pinned to one instant. */
-function pinnedExport(store: Store): Store {
-  return new Proxy(store, {
-    get(target, property) {
-      if (property === 'export') {
-        return async () => ({ ...(await target.export()), exported_at: EXPORTED_AT });
-      }
-      if (property === 'readExport') {
-        return <T>(read: (stream: StoreExportStream) => Promise<T>) =>
-          target.readExport((stream) => read({ ...stream, exported_at: EXPORTED_AT }));
-      }
-      const value: unknown = Reflect.get(target, property);
-      return typeof value === 'function' ? value.bind(target) : value;
-    },
-  });
 }
 
 /** A git clone stub whose config binds it to `bound`, or leaves it unbound. */
@@ -148,37 +126,17 @@ async function seedBoard(engine: LocalEngine): Promise<void> {
 
 /**
  * A new board: seeded, or with `image` a copy of the board whose `image` it
- * is. A copy has its own store, directory, findings, and standard input, so a
- * write to it reaches no other board.
+ * is. A copy has its own store, directory, and findings, so a write to it
+ * reaches no other board.
  */
 export async function parityBoard(image?: Uint8Array): Promise<ParityBoard> {
-  const { close, doctor: real, image: imageOf, store: unpinned } = await createTestStore(image);
-  // The board is healthy; a doctor case adds findings the real checks cannot produce here.
+  const { close, image: imageOf, store } = await createTestStore(image);
   const findings: DoctorFinding[] = [];
-  const doctor: DoctorBackend = {
-    ...real,
-    diagnose: async (scope) => {
-      const diagnosis = await real.diagnose(scope);
-      return { ...diagnosis, findings: [...diagnosis.findings, ...findings] };
-    },
-  };
-  const store = pinnedExport(unpinned);
   const engine = new LocalEngine(store);
   if (image === undefined) {
     await seedBoard(engine);
   }
   const dir = mkdtempSync(join(tmpdir(), 'mimir-parity-'));
-  const stdin = { text: '' };
-  const edges = {
-    // In small chunks, as a pipe delivers it, so `store import -` reads a
-    // document whose records and characters straddle chunk boundaries.
-    cwd: dir,
-    readStdin: () => textSource(stdin.text, 1024),
-  };
-  const machine: MachineSource = {
-    ...edges,
-    doctor: () => Promise.resolve(doctor),
-  };
   let currentBound: string | undefined;
   let currentOrigin: string | undefined;
   let currentArgv: readonly string[] = [];
@@ -199,8 +157,8 @@ export async function parityBoard(image?: Uint8Array): Promise<ParityBoard> {
       cachedApp ??= createApp({
         argv: () => currentArgv,
         git,
-        machine,
-        store: () => Promise.resolve(store),
+        machine: { cwd: dir },
+        work: engineWork(() => Promise.resolve(engine), findings),
       });
       return cachedApp;
     },
@@ -212,7 +170,6 @@ export async function parityBoard(image?: Uint8Array): Promise<ParityBoard> {
     engine,
     findings,
     image: imageOf,
-    stdin,
     store,
   };
 }

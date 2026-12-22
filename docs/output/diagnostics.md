@@ -4,7 +4,7 @@
 
 ## Doctor diagnostics
 
-`mimir doctor [-s KEY] [--format …]` is read-only and non-gating. A successful
+`mimir doctor [--format …]` is read-only and non-gating. A successful
 diagnostic read exits `0` even when findings exist. Human findings print to
 stderr as severity-tagged lines, `[err]` or `[warn]`, in the short spelling the
 [Output Voice Guide](../output-voice.md) sets; the wire `severity` field keeps
@@ -18,18 +18,14 @@ stderr as severity-tagged lines, `[err]` or `[warn]`, in the short spelling the
 - `remedy` — optional action to resolve the finding, printed beneath the human message as an indented `fix: <remedy>` line.
 
 Doctor has no repair pass and no `--fix` flag. Follow each finding's remedy.
-Local record findings are fixed by hand at the database.
-A scoped run naming a project key the store does not hold warns
-`doctor scope 'KEY' matched 0 records` on stderr, so a stale scope never reads
-as a clean scan.
 
-With `[host]` configured, the Loom CLI diagnoses client setup directly:
-host configuration without `[store]`, credentials present at exactly
+The CLI diagnoses its own setup, install-wide: host configuration without `[store]`, credentials present at exactly
 `0600`, matching credential origin, reachable `/health`, compatible version
 window, and token acceptance through one `projects` call. Checks stop at the
 first error. Broken configuration, credentials, and remote responses become
-findings with remedies and exit `0`. Client checks are install-wide, even with
-`-s KEY`; they never open a local store or scan host records.
+findings with remedies and exit `0`. An install that is
+not paired reports one `remote-config` finding, which names any board an earlier
+version left on the machine. Doctor never opens a store or scans host records.
 
 Human output includes each passed check before the first failure, any finding
 and its remedy, then guidance to run `mimir-host doctor` inside the host

@@ -3,8 +3,8 @@
 [Run the Mimir host](host.md) · [All guides](README.md)
 
 Pair once per device to use the host’s board from the CLI and MCP.
-**Pairing does not transfer a local board.** If the CLI already owns work,
-[move the board first](move-to-a-host.md).
+**Pairing does not transfer a local board.** If an earlier version kept a
+board on this machine, [move it first](move-to-a-host.md).
 
 ## Pair the CLI with a host
 
@@ -58,11 +58,10 @@ still recognizes the device until you revoke it there with
 
 ### The CLI refuses before showing a code
 
-- **Local board.** [Move the board](move-to-a-host.md) first. A `[store]`
-  section always prevents pairing. Remove it after the move. If the local
-  SQLite file contains a project, even an archived one, use
-  `--leave-local-board` to acknowledge that the CLI will stop using the file.
-  It stays intact. `--yes` does not imply this flag.
+- **`[store]` section.** An earlier version kept its own board there.
+  [Move the board](move-to-a-host.md), then remove the section.
+  An old `store.sqlite` does not prevent pairing. The CLI names the file and
+  leaves it as it is.
 - **Configuration.** Check the named path and its permissions. The CLI
   needs writable configuration and credential directories, valid TOML,
   and a regular `[host]` section if present. An inline table or dotted

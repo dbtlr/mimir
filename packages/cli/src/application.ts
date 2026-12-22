@@ -1,10 +1,14 @@
 /**
  * The Application module Loom's toolchain reads: `loom build` loads it before
  * bundling to find the skills folder `skills()` names. The source refuses every
- * ask, so loading the module touches no store, and the entry (`main.ts`) is
+ * ask, so loading the module reaches no host, and the entry (`main.ts`) is
  * what runs the real one.
  */
+import { MimirError } from '@mimir/contract';
+
 import { createApp } from './app';
+
+const refusal = () => new MimirError('invariant', 'The toolchain Application reaches no host.');
 
 export const application = createApp({
   git: {
@@ -12,5 +16,9 @@ export const application = createApp({
     readConfig: () => Promise.resolve(undefined),
     writeConfig: () => Promise.resolve(false),
   },
-  store: () => Promise.reject(new Error('The toolchain Application opens no store.')),
+  work: {
+    diagnose: () => Promise.reject(refusal()),
+    engine: () => Promise.reject(refusal()),
+    storeRefusal: refusal,
+  },
 });

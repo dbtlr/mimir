@@ -2,7 +2,7 @@
  * `mimir pair`. Each case runs the real composition
  * against an in-process host: `/health` and the pairing routes over a real
  * token store, with the clock and the poll sleep injected so a wait costs no
- * time. The store edge refuses, so every case also proves pair never builds
+ * time. The board source refuses, so every case also proves pair never builds
  * the Engine. Questions are answered through the prompts library on a terminal
  * whose keys the case types.
  */
@@ -20,19 +20,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import {
-  archiveProject,
-  buildSqliteStore,
-  createProject,
-  healthOf,
-  openSqlite,
-  readConfig,
-  readCredentials,
-  SCHEMA_VERSION,
-  textSource,
-  writeCredentials,
-} from '@mimir/core';
-import { createTestStore, pairingHost, writeMigratedSqliteFile } from '@mimir/core/testing';
+import { healthOf, readConfig, readCredentials, writeCredentials } from '@mimir/core';
+import { createTestStore, pairingHost } from '@mimir/core/testing';
 import type { TestStore } from '@mimir/core/testing';
 import { formatInstant } from '@mimir/helpers';
 
@@ -40,6 +29,7 @@ import { createApp, remoteSource } from '../app';
 import type { PairSource } from '../app';
 import { boundClone } from '../testing/fixture';
 import { runArgv } from '../testing/run';
+import { closedWork } from '../testing/work';
 import { VERSION } from '../version';
 import { deviceFromHostname } from './pair';
 
@@ -78,7 +68,7 @@ let fixture: TestStore;
 let dir: string;
 let configFile: string;
 let credentialsFile: string;
-let sqliteFile: string;
+let oldStoreFile: string;
 let host: HostState;
 let clock: number;
 let sleeps: number;
@@ -89,8 +79,8 @@ beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), 'mimir-pair-'));
   configFile = join(dir, 'config', 'config.toml');
   credentialsFile = join(dir, 'config', 'credentials.toml');
-  sqliteFile = join(dir, 'data', 'store.sqlite');
-  sharedPairApp = createApp({ git: boundClone('MMR'), machine: machineEdges(), store: opensStore });
+  oldStoreFile = join(dir, 'data', 'store.sqlite');
+  sharedPairApp = createApp({ git: boundClone('MMR'), machine: machineEdges(), work: closedWork });
 });
 
 beforeEach(async () => {
@@ -99,7 +89,7 @@ beforeEach(async () => {
   rmSync(join(dir, 'locked'), { force: true, recursive: true });
   configFile = join(dir, 'config', 'config.toml');
   credentialsFile = join(dir, 'config', 'credentials.toml');
-  sqliteFile = join(dir, 'data', 'store.sqlite');
+  oldStoreFile = join(dir, 'data', 'store.sqlite');
   fixture = await createTestStore();
   host = {
     afterPoll: undefined,
@@ -178,27 +168,17 @@ async function sleep(ms: number, signal: AbortSignal): Promise<void> {
   signal.throwIfAborted();
 }
 
-/** A local-store edge pair must never reach. */
-const opensStore = (): never => {
-  throw new Error('pair opened a local store');
-};
-
 const pairEdges = (): PairSource => ({
   configFile,
   credentialsFile,
   fetch: hostFetch,
   hostname: () => hostName,
   now: () => clock,
+  oldStoreFile,
   sleep,
-  sqliteFile,
 });
 
-const machineEdges = () => ({
-  cwd: dir,
-  doctor: opensStore,
-  pair: pairEdges(),
-  readStdin: () => textSource(''),
-});
+const machineEdges = () => ({ cwd: dir, pair: pairEdges() });
 
 type RunOptions = Parameters<typeof runArgv>[2];
 
@@ -221,19 +201,10 @@ function expectUntouched(config?: string): void {
   }
 }
 
-/** Put a local SQLite board in place with one project, archived when asked. */
-async function seedLocalBoard(archived = false): Promise<void> {
+/** Leave an old board's file behind. It is no database, so a run that opened it would fail. */
+function seedOldStore(text = 'an old board'): void {
   mkdirSync(join(dir, 'data'), { recursive: true });
-  await writeMigratedSqliteFile(sqliteFile);
-  const built = await buildSqliteStore(sqliteFile);
-  try {
-    await createProject(built.store, { description: null, key: 'LOC', name: 'Local' });
-    if (archived) {
-      await archiveProject(built.store, 'LOC');
-    }
-  } finally {
-    await built.close();
-  }
+  writeFileSync(oldStoreFile, text);
 }
 
 /** The token and poll secret appear in no output. */
@@ -369,112 +340,39 @@ test('a config that declares [store] refuses with the migration steps and writes
   const run = await pair([ORIGIN, '--device', 'laptop']);
   expect(run.exitCode).toBe(1);
   expect(run.stderr).toContain('declares [store]');
-  expect(run.stderr).toContain('mimir store export');
-  expect(run.stderr).toContain('mimir-host store import');
+  expect(run.stderr).toContain('docs/guides/move-to-a-host.md');
   expect(run.stderr).toContain('remove [store]');
   expect(run.stderr).toContain(`mimir pair ${ORIGIN}`);
-  // A Postgres [store] cannot export through the CLI, so the hint also names the host route.
-  expect(run.stderr).toContain('if [store] names Postgres, run the host against that database');
   expect(host.paths).toEqual([]);
   expectUntouched(STORE_CONFIG);
 });
 
-test('a local SQLite board that holds work refuses with the migration steps and writes nothing', async () => {
-  await seedLocalBoard();
-  const run = await pair([ORIGIN, '--device', 'laptop']);
-  expect(run.exitCode).toBe(1);
-  expect(run.stderr).toContain(sqliteFile);
-  expect(run.stderr).toContain('would leave it behind');
-  expect(run.stderr).toContain('mimir store export');
-  expect(run.stderr).toContain('mimir-host store import');
-  expect(run.stderr).toContain(`mimir pair ${ORIGIN} --leave-local-board`);
-  // A former Postgres or host install keeps a stale file: importing it would merge old projects.
-  expect(run.stderr).toContain(
-    `if this install's board already moved to Postgres or a host, ${sqliteFile} is stale: run mimir pair ${ORIGIN} --leave-local-board`,
-  );
-  expect(host.paths).toEqual([]);
-  expectUntouched();
-});
-
-test('a local board whose only project is archived still refuses', async () => {
-  await seedLocalBoard(true);
-  const run = await pair([ORIGIN, '--device', 'laptop']);
-  expect(run.exitCode).toBe(1);
-  expect(run.stderr).toContain(sqliteFile);
-  expect(host.paths).toEqual([]);
-});
-
-test('a local board the check cannot read, such as one at an older schema, refuses as holding work', async () => {
-  await seedLocalBoard();
-  const handle = await openSqlite(sqliteFile);
-  await handle.db.deleteFrom('schema_version').where('version', '=', SCHEMA_VERSION).execute();
-  await handle.close();
-  const run = await pair([ORIGIN, '--device', 'laptop']);
-  expect(run.exitCode).toBe(1);
-  expect(run.stderr).toContain(
-    `${sqliteFile} could not be read (the SQLite store schema is version`,
-  );
-  expect(run.stderr).toContain(`mimir pair ${ORIGIN} --leave-local-board`);
-  expect(host.paths).toEqual([]);
-  expectUntouched();
-});
-
-test('a zero-length local board file holds nothing and pairs normally', async () => {
-  mkdirSync(join(dir, 'data'), { recursive: true });
-  writeFileSync(sqliteFile, '');
+test('an old local board is named, left unchanged, and does not stop pairing', async () => {
+  seedOldStore();
   const run = await pair([ORIGIN, '--device', 'laptop']);
   expect(run.exitCode).toBe(0);
+  expect(run.stderr).toContain(`${oldStoreFile} is left as it is`);
+  expect(run.stderr).toContain('docs/guides/move-to-a-host.md');
+  expect(readFileSync(oldStoreFile, 'utf8')).toBe('an old board');
+  expect(readConfig(configFile).host?.url).toBe(ORIGIN);
 });
 
-test('an install that already names a host re-pairs without checking the board it left behind', async () => {
-  await seedLocalBoard();
+test('an install that already names a host re-pairs without naming its old board again', async () => {
+  seedOldStore();
   await seedConfig(`[host]\nurl = "${ORIGIN}"\n`);
   const run = await pair([ORIGIN, '--device', 'laptop']);
   expect(run.exitCode).toBe(0);
-  expect(readCredentials(ORIGIN, credentialsFile).device).toBe('laptop');
+  expect(run.stderr).not.toContain(oldStoreFile);
 });
 
-test('--yes alone does not pair over a local board that holds work', async () => {
-  await seedLocalBoard();
-  const run = await pair([ORIGIN, '--device', 'laptop', '--yes']);
-  expect(run.exitCode).toBe(1);
-  expect(run.stderr).toContain('--leave-local-board');
-  expect(host.paths).toEqual([]);
-  expectUntouched();
-});
-
-test('an empty local board pairs normally', async () => {
-  mkdirSync(join(dir, 'data'), { recursive: true });
-  const built = await buildSqliteStore(sqliteFile);
-  await built.close();
+test.each([['absent'], ['empty']])('an %s old store file is not named', async (state) => {
+  if (state === 'empty') {
+    seedOldStore('');
+  }
   const run = await pair([ORIGIN, '--device', 'laptop']);
   expect(run.exitCode).toBe(0);
-  expect(readConfig(configFile).host?.url).toBe(ORIGIN);
-});
-
-test('an absent local board pairs normally and is not created', async () => {
-  const run = await pair([ORIGIN, '--device', 'laptop']);
-  expect(run.exitCode).toBe(0);
-  expect(existsSync(sqliteFile)).toBe(false);
-});
-
-test('--leave-local-board pairs over a local board that holds work, which stays as it was', async () => {
-  await seedLocalBoard();
-  const before = readFileSync(sqliteFile);
-  const run = await pair([ORIGIN, '--device', 'laptop', '--leave-local-board']);
-  expect(run.exitCode).toBe(0);
-  expect(readConfig(configFile).host?.url).toBe(ORIGIN);
-  expect(readFileSync(sqliteFile).equals(before)).toBe(true);
-});
-
-test('--leave-local-board does not lift the [store] refusal', async () => {
-  await seedConfig(STORE_CONFIG);
-  await seedLocalBoard();
-  const run = await pair([ORIGIN, '--device', 'laptop', '--leave-local-board']);
-  expect(run.exitCode).toBe(1);
-  expect(run.stderr).toContain('declares [store]');
-  expect(host.paths).toEqual([]);
-  expectUntouched(STORE_CONFIG);
+  expect(run.stderr).not.toContain(oldStoreFile);
+  expect(existsSync(oldStoreFile)).toBe(state === 'empty');
 });
 
 test('a denied request writes nothing and says to pair again', async () => {
@@ -678,7 +576,7 @@ test('a broken [host] and unreadable credentials are what pairing repairs, witho
   const app = createApp({
     git: boundClone('MMR'),
     machine: machineEdges(),
-    remote: remoteSource({ config, configFile, credentialsFile }),
+    work: remoteSource({ config, configFile, credentialsFile }),
   });
   const run = await runArgv(app, ['pair', ORIGIN, '--device', 'laptop']);
   expect(run.exitCode).toBe(0);
@@ -1031,7 +929,7 @@ test.skipIf(asRoot)(
       const customApp = createApp({
         git: boundClone('MMR'),
         machine: machineEdges(),
-        store: opensStore,
+        work: closedWork,
       });
       const run = await runArgv(customApp, ['pair', ORIGIN, '--device', 'laptop']);
       expect(run.exitCode).toBe(1);

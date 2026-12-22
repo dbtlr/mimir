@@ -75,7 +75,7 @@ import type { Store } from '@mimir/core';
 const COLD_EPOCH_DAYS = 20;
 
 /** Default target — under the gitignored `.dev/` dev tree, and beside rather
- * than at the from-source store (`.dev/store.sqlite`), so no installation opens
+ * than beside a development host's own store, so no installation opens
  * it unless a host is pointed at its directory. */
 const DEFAULT_TARGET = join('.dev', 'fixtures', 'docs', 'store.sqlite');
 

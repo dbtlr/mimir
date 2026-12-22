@@ -6,8 +6,7 @@
  * at the database; it never writes.
  *
  * The backend builds it from the diagnosis it also hands
- * the CLI. CLI installations add configuration findings with `withConfigDoctor`
- * through {@link withFindings}; the container host uses the store facet directly.
+ * `mimir-host doctor`.
  */
 import type { DoctorFinding, DoctorScopeMatch } from './contract';
 

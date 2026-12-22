@@ -3,7 +3,7 @@
 [Contributing](../../CONTRIBUTING.md) · [Documentation](../README.md)
 
 The CLI, MCP server, and operator console use the same Engine.
-A local CLI opens SQLite. A paired CLI calls the host over tRPC.
+The CLI and its MCP server call the host over tRPC and never open a store.
 The host owns its store and serves the console.
 
 ## Contract and core

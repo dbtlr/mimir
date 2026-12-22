@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { SQLITE_FILE } from '@mimir/core';
+
 import { isolatedEnvironment } from '../../sandbox/src/process';
 
 const entry = fileURLToPath(new URL('../../cli/src/main.ts', import.meta.url));
@@ -19,20 +21,20 @@ export type RunningCli = {
 };
 
 /**
- * A throwaway CLI-only installation: the Loom CLI runs from source inside its
+ * A throwaway CLI installation: the Loom CLI runs from source inside its
  * own sandbox authority, in a non-git directory, so no checkout config, repo
  * binding, or live store is reachable.
  */
 export type Installation = {
   configFile: string;
   credentialsFile: string;
-  /** The directory every run starts in; `store export board.json` lands here. */
-  cwd: string;
   /** Kill every child still running, then remove the installation. */
   dispose: () => void;
   /** Run `mimir <args>` to completion. */
   run: (args: readonly string[]) => Promise<Completed>;
   spawn: (args: readonly string[]) => RunningCli;
+  /** Where a version before the host-only CLI kept this installation's board. */
+  storeFile: string;
 };
 
 /** A run that outlives this is hung; `mimir pair` would otherwise poll for ten minutes. */
@@ -118,7 +120,6 @@ export function createInstallation(config: string): Installation {
   return {
     configFile,
     credentialsFile: join(paths.config, 'credentials.toml'),
-    cwd,
     dispose: () => {
       for (const child of children) {
         child.kill('SIGKILL');
@@ -127,5 +128,6 @@ export function createInstallation(config: string): Installation {
     },
     run: (args) => watch(spawn(args)).completed(),
     spawn: (args) => watch(spawn(args)),
+    storeFile: join(paths.data, SQLITE_FILE),
   };
 }

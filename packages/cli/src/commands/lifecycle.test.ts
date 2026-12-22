@@ -7,6 +7,7 @@ import { createApp } from '../app';
 import { boundClone, parityBoard } from '../testing/fixture';
 import type { ParityBoard } from '../testing/fixture';
 import { runArgv } from '../testing/run';
+import { engineWork } from '../testing/work';
 
 let board: ParityBoard;
 beforeAll(async () => {
@@ -53,10 +54,10 @@ test('a blank subject is a usage error that never opens the store', async () => 
   let opened = false;
   const app = createApp({
     git: boundClone(undefined),
-    store: () => {
+    work: engineWork(() => {
       opened = true;
-      return Promise.resolve(board.store);
-    },
+      return Promise.resolve(board.engine);
+    }),
   });
   const run = await runArgv(app, ['start', ' ']);
   expect(run.exitCode).toBe(2);
@@ -232,10 +233,10 @@ test('block refuses an --on value outside its choice as a usage error that opens
   let opened = false;
   const app = createApp({
     git: boundClone(undefined),
-    store: () => {
+    work: engineWork(() => {
       opened = true;
-      return Promise.resolve(board.store);
-    },
+      return Promise.resolve(board.engine);
+    }),
   });
   const run = await runArgv(app, ['block', 'MMR-3', '--on', 'me', 'x']);
   expect(run.exitCode).toBe(2);

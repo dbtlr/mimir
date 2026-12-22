@@ -11,6 +11,7 @@ import type { CommandNode, OptionNode } from '@loomcli/core';
 import { createApp } from '../app';
 import { boundClone } from './fixture';
 import { runArgv } from './run';
+import { closedWork } from './work';
 
 /** One `mimir` invocation found in a skill file; `words` excludes `mimir`. */
 export type SkillInvocation = { file: string; text: string; words: string[] };
@@ -241,13 +242,13 @@ const isPlaceholder = (word: string): boolean =>
 const isFlag = (word: string): boolean => word.startsWith('-') && word !== '-' && word !== '--';
 
 /**
- * The one app every check reads, bound like the skill's setting, over a store
- * that refuses to open. Loom builds its command graph on each run, so a fresh
+ * The one app every check reads, bound like the skill's setting, over a board
+ * it never reads. Loom builds its command graph on each run, so a fresh
  * app per invocation would pay that build twice.
  */
 const app = createApp({
   git: boundClone('KEY'),
-  store: () => Promise.reject(new Error('The drift guard opens no store.')),
+  work: closedWork,
 });
 
 const graph = app.inspect();

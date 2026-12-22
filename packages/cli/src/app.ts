@@ -1,16 +1,14 @@
 /**
  * The composition root of the Loom CLI, and the only module that imports
- * `@mimir/core` or `@mimir/wire` (lint-enforced). It builds the Engine — a
- * LocalEngine over the configured store, or a RemoteEngine when `[host]` names
- * the host that owns it — the project binding over the clone's git
- * config, and the Loom Application, and hands commands only the ports they
- * read through.
+ * `@mimir/core` or `@mimir/wire` (lint-enforced). It builds the Engine over the
+ * host `[host]` names, the project binding over the clone's git config, and the
+ * Loom Application, and hands commands only the ports they read through.
  */
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { Application, FatalError, processHandle } from '@loomcli/core';
+import { Application, processHandle } from '@loomcli/core';
 import { format } from '@loomcli/plugins/format';
 import { help } from '@loomcli/plugins/help';
 import { interaction } from '@loomcli/plugins/interaction';
@@ -27,18 +25,15 @@ import {
   BINDING_CONFIG_KEY,
   bindClone,
   bindingScope,
-  buildLocalStore,
   configDeclaresStore,
   configPath,
   credentialsPath,
   CredentialsOriginError,
-  writeExportedDocument,
   dateFilterWindows,
   findingLine,
   gitPortAt,
   INSTALLATION_PROTOCOL_RESPONSE,
   hostOrigin,
-  LocalEngine,
   MAX_SEARCH_LIMIT,
   nodeToWire,
   overviewScratchpadToWire,
@@ -61,25 +56,14 @@ import {
   searchHitToWire,
   seedToWire,
   setToWire,
-  sqliteStoreHoldsProjects,
   sqliteStorePath,
   treeToWire,
   triageToWire,
-  importSource,
   urlOrigin,
-  warnConfigPermissions,
-  withConfigDoctor,
   writeCredentials,
   writeHostUrlPlan,
 } from '@mimir/core';
-import type {
-  BuiltStore,
-  DoctorBackend,
-  DoctorFinding,
-  GitPort,
-  GlobalConfig,
-  Store,
-} from '@mimir/core';
+import type { DoctorFinding, GitPort, GlobalConfig } from '@mimir/core';
 import { RemoteEngine } from '@mimir/wire/client';
 import { HostClient, HostRequestError } from '@mimir/wire/host-client';
 import type { HostFetch } from '@mimir/wire/host-client';
@@ -135,39 +119,29 @@ import { triageCommand } from './commands/triage';
 import { updateCommand } from './commands/update';
 import { versionCommand } from './commands/version';
 import { failures, MimirUsageError } from './failures';
-import { STREAM } from './machine';
-import type { Diagnosis, DocumentStream, Machine } from './machine';
-import { documentExists, readDocumentFile, writeDocumentFile } from './machine-files';
+import type { Diagnosis, Machine } from './machine';
 import { nodeTableColumns } from './node-table-columns';
 import type { Ports } from './ports';
 import { abortableSleep } from './sleep';
 import { refuseHttp, stdioMcp } from './stdio-mcp';
 import { VERSION } from './version';
 
-/** A host that owns the store, reached over the wire. */
-export type RemoteSource = {
-  /** The Engine, built on first ask; a config or credentials refusal surfaces here. */
+/**
+ * Where board work goes: the paired host, or a refusal that says how to pair.
+ * The host is every store's only owner, so no source here opens one.
+ */
+export type WorkSource = {
+  /** The Engine, built on first ask; a config, credentials, or pairing refusal surfaces here. */
   engine: () => Promise<Engine>;
-  /** The host's origin; refuses a broken `[host]` with its fix. */
-  origin: () => string;
-  /** Client diagnostics read config and credentials before building the Engine. */
+  /** Client diagnostics, which read config and credentials before building the Engine. */
   diagnose: () => Promise<Diagnosis>;
+  /** Why `mimir store` cannot act here, and what can. */
+  storeRefusal: () => MimirError;
 };
 
-/**
- * Where the CLI's work state and binding come from. Work state is a local
- * store or a remote host, never both: each store has one owner.
- */
-export type CliSource = CliSourceEdges &
-  (
-    | {
-        /** The store, opened on first ask; the caller owns closing it. */
-        store: () => Promise<Store>;
-      }
-    | { remote: RemoteSource }
-  );
-
-type CliSourceEdges = {
+/** Where the CLI's work state and binding come from. */
+export type CliSource = {
+  work: WorkSource;
   /** The clone the binding is read from and written to. */
   git: GitPort;
   /** The words of the run, which a failure's hint reads; none means no leading-dash hint. */
@@ -176,12 +150,8 @@ type CliSourceEdges = {
   machine?: MachineSource;
 };
 
-/** The edges the machine-local commands act through, so tests drive them over in-process stores. */
+/** The edges the machine-local commands act through. */
 export type MachineSource = {
-  /** The store backend's doctor, built on first ask. */
-  doctor: () => Promise<Pick<DoctorBackend, 'diagnose'>>;
-  /** The standard input as a stream, for `store import -`. */
-  readStdin: () => DocumentStream;
   /** The directory the retired binding file is looked for in. */
   cwd: string;
   /** The files and edges `pair` acts through; a context without it refuses `pair`. */
@@ -202,46 +172,86 @@ export type PairSource = {
   now?: () => number;
   /** Wait between polls; defaults to a timer that a cancelled run ends. */
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
-  /** The local SQLite store file pairing would leave behind; defaults to the installation's. */
-  sqliteFile?: string;
+  /** Where an earlier version kept a local board; defaults to the installation's. */
+  oldStoreFile?: string;
 };
-
-/**
- * Run an open of the store. A plain Error from opening it (a config fault, a
- * [store] that names Postgres, an unreadable store file) would reach the user as Loom's generic
- * internal failure, so it becomes a FatalError that carries its message.
- */
-async function fatalOnOpen<T>(open: () => Promise<T>): Promise<T> {
-  try {
-    return await open();
-  } catch (error) {
-    if (error instanceof Error && !(error instanceof MimirError)) {
-      throw new FatalError(error.message, { cause: error });
-    }
-    throw error;
-  }
-}
 
 /** A machine service that refuses: its command has no source in this context. */
 const refuse = (what: string) => (): never => {
   throw new MimirUsageError(`${what} is unavailable in this context`);
 };
 
-/**
- * `doctor` and `store` in remote mode, where the host owns the store and
- * mimir-host administers it. Doctor checks the client, while store
- * refuses before it reads or writes anything.
- */
-function remoteMachineWork(remote: RemoteSource): Pick<Machine, 'doctor' | 'store'> {
-  const refuseStore = (): never => {
-    throw new MimirError(
+/** The last version whose CLI opens a local store, so the one that can export an old board. */
+const LAST_LOCAL_VERSION = '0.34.0-next.32';
+
+/** How to carry a board an earlier version kept locally onto a host. */
+const MOVE_BOARD = `export the board with the last version that can (mimir self-update ${LAST_LOCAL_VERSION}, then mimir store export board.json) and import it on a host, as docs/guides/move-to-a-host.md describes`;
+
+/** The old local board's file when one is there. It is only looked at from outside, never opened. */
+const oldStoreAt = (file: string): string | undefined =>
+  (statSync(file, { throwIfNoEntry: false })?.size ?? 0) > 0 ? file : undefined;
+
+/** The refusal for an install with no `[host]`, naming any local board an earlier version left. */
+function unpairedRefusal(configFile: string, oldStoreFile: string): MimirError {
+  if (configDeclaresStore(configFile)) {
+    return new MimirError(
       'invariant',
-      `mimir store acts on a local store, and this install's store lives on the host at ${remote.origin()}`,
-      'export or import the board inside the host container: mimir-host store --help',
+      `${configFile} declares [store], and the CLI no longer opens a store of its own`,
+      `if [store] names Postgres, run the host against that database (docs/guides/host.md). Otherwise ${MOVE_BOARD}. Then remove [store] and run mimir pair <url>`,
     );
+  }
+  const old = oldStoreAt(oldStoreFile);
+  if (old !== undefined) {
+    return new MimirError(
+      'invariant',
+      `this install is not paired with a host, and ${old} may hold its old local board`,
+      `if that board already moved, run mimir pair <url>. Otherwise ${MOVE_BOARD}, then pair`,
+    );
+  }
+  return new MimirError(
+    'invariant',
+    'this install is not paired with a host',
+    'run mimir pair <url>. To start a host first, see docs/guides/host.md',
+  );
+}
+
+/** One client check's failure, as the finding `doctor` reports. */
+function clientFinding(check: string, locator: string, error: MimirError): DoctorFinding {
+  return {
+    check,
+    code: check,
+    evidence: {},
+    locator,
+    message: error.message,
+    node: 'client',
+    remedy: error.hint ?? 'check the host configuration',
+    scopeKey: 'client',
+    severity: 'error',
+    stem: 'client',
+    where: `client · ${check.slice('remote-'.length)}`,
+  };
+}
+
+/** The work source of an install that names no host: every ask for the board refuses. */
+export function unpairedSource(files: { configFile: string; oldStoreFile: string }): WorkSource {
+  const refusal = () => unpairedRefusal(files.configFile, files.oldStoreFile);
+  return {
+    diagnose: () => {
+      const findings = [clientFinding('remote-config', files.configFile, refusal())];
+      return Promise.resolve({ findings, lines: findings.map(findingLine), passed: [] });
+    },
+    engine: () => Promise.reject(refusal()),
+    storeRefusal: refusal,
+  };
+}
+
+/** `doctor` and `store`: doctor checks the client, and store refuses before it reads or writes anything. */
+function machineWork(work: WorkSource): Pick<Machine, 'doctor' | 'store'> {
+  const refuseStore = (): never => {
+    throw work.storeRefusal();
   };
   return {
-    doctor: { diagnose: remote.diagnose, scope: 'install' },
+    doctor: { diagnose: work.diagnose },
     store: {
       documentExists: refuseStore,
       export: refuseStore,
@@ -375,7 +385,7 @@ export function remoteSource(options: {
   configFile: string;
   credentialsFile: string;
   fetch?: HostSend;
-}): RemoteSource {
+}): WorkSource {
   const origin = () => hostOrigin(options.config, options.configFile);
   const send = options.fetch ?? ((request: Request) => fetch(request));
   const engineFor = (
@@ -475,82 +485,62 @@ export function remoteSource(options: {
         if (!(error instanceof MimirError)) {
           throw error;
         }
-        findings.push({
-          check,
-          code: check,
-          evidence: {},
-          locator,
-          message: error.message,
-          node: 'client',
-          remedy: error.hint ?? 'check the host configuration',
-          scopeKey: 'client',
-          severity: 'error',
-          stem: 'client',
-          where: `client · ${check.slice('remote-'.length)}`,
-        });
+        findings.push(clientFinding(check, locator, error));
       }
       return {
         findings,
         guidance: 'record health: run mimir-host doctor inside the host container',
         lines: findings.map(findingLine),
         passed,
-        scope: null,
       };
     },
     engine,
-    origin,
+    storeRefusal: () =>
+      new MimirError(
+        'invariant',
+        `this install's store lives on the host at ${origin()}`,
+        'export or import the board inside the host container: mimir-host store --help',
+      ),
   };
 }
 
 /**
  * Where a run's work state comes from: the host when the config has a
- * `[host]` section, usable or not, so a broken one refuses through remote mode
- * rather than opening a local store in the host's place; otherwise `store`.
+ * `[host]` section, usable or not, so a broken one refuses with its own fix;
+ * otherwise the refusal of an unpaired install.
  */
 export function workStateSource(
   config: GlobalConfig,
-  store: () => Promise<Store>,
-  files: { configFile: string; credentialsFile: string },
-): { store: () => Promise<Store> } | { remote: RemoteSource } {
-  return config.host === undefined ? { store } : { remote: remoteSource({ config, ...files }) };
+  files: { configFile: string; credentialsFile: string; oldStoreFile: string },
+): WorkSource {
+  return config.host === undefined ? unpairedSource(files) : remoteSource({ config, ...files });
 }
 
-/** The machine services for a context that supplies none: every use is a usage error. */
-function unavailableMachine(): Machine {
+/** The clone and pairing services for a context that supplies none: every use is a usage error. */
+function unavailableMachine(): Pick<Machine, 'binding' | 'pair'> {
   return {
     binding: {
       bind: refuse('bind'),
       check: refuse('bind'),
       configKey: BINDING_CONFIG_KEY,
-      configured: refuse('doctor'),
       legacyFilePresent: () => false,
     },
-    doctor: { diagnose: refuse('doctor'), scope: 'project' },
     pair: {
       configFile: '',
       declaresStore: refuse('pair'),
       file: refuse('pair'),
       health: refuse('pair'),
       hostname: refuse('pair'),
-      localBoard: refuse('pair'),
       now: refuse('pair'),
+      oldStore: refuse('pair'),
       origin: refuse('pair'),
       poll: refuse('pair'),
       preflight: refuse('pair'),
       previous: refuse('pair'),
       save: refuse('pair'),
       sleep: refuse('pair'),
-      sqliteFile: '',
       window: refuse('pair'),
     },
-    store: {
-      documentExists: refuse('store'),
-      export: refuse('store'),
-      import: refuse('store'),
-      readDocument: refuse('store'),
-      writeDocument: refuse('store'),
-    },
-    version: VERSION,
   };
 }
 
@@ -575,24 +565,14 @@ function saveFailure(error: unknown): MimirError {
 function pairingOver(source: PairSource): Machine['pair'] {
   const client = (origin: string) => new HostClient({ fetch: source.fetch, origin });
   const now = source.now ?? Date.now;
-  const sqliteFile = source.sqliteFile ?? sqliteStorePath();
   return {
     configFile: source.configFile,
     declaresStore: () => configDeclaresStore(source.configFile),
     file: (origin, device) => client(origin).requestPairing(device),
     health: (origin) => client(origin).health(),
     hostname: source.hostname ?? hostname,
-    localBoard: async () => {
-      try {
-        return { status: (await sqliteStoreHoldsProjects(sqliteFile)) ? 'work' : 'empty' };
-      } catch (error) {
-        return {
-          reason: error instanceof Error ? error.message : String(error),
-          status: 'unreadable',
-        };
-      }
-    },
     now,
+    oldStore: () => oldStoreAt(source.oldStoreFile ?? sqliteStorePath()),
     origin: urlOrigin,
     poll: async (origin, pollSecret, signal) => {
       try {
@@ -634,26 +614,23 @@ function pairingOver(source: PairSource): Machine['pair'] {
       }
     },
     sleep: source.sleep ?? abortableSleep,
-    sqliteFile,
     window: (host) => versionWindow(VERSION, host.version, host.minClient),
   };
 }
 
-/** The machine services over one source, the clone, and the doctor and store services. */
+/** The clone and pairing services over one source. */
 function machineOver(
   source: MachineSource,
   git: GitPort,
   getEngine: () => Promise<Engine>,
-  work: Pick<Machine, 'doctor' | 'store'>,
-): Machine {
+): Pick<Machine, 'binding' | 'pair'> {
   return {
-    ...work,
     binding: {
       bind: async (key) => {
         const { recordedRemote } = await bindClone(await getEngine(), git, key);
         return recordedRemote === undefined ? {} : { recordedRemote };
       },
-      // Lazy: a git-config binding answers without opening the store.
+      // Lazy: a git-config binding answers without asking the host.
       check: (notify) =>
         resolveBinding(
           { projectsByRemote: async (args) => (await getEngine()).projectsByRemote(args) },
@@ -661,45 +638,9 @@ function machineOver(
           notify,
         ),
       configKey: BINDING_CONFIG_KEY,
-      configured: async () => {
-        const key = (await git.readConfig(BINDING_CONFIG_KEY))?.trim();
-        return key === undefined || key === '' ? undefined : key;
-      },
       legacyFilePresent: () => existsSync(join(source.cwd, LEGACY_BINDING_FILE)),
     },
     pair: source.pair === undefined ? unavailableMachine().pair : pairingOver(source.pair),
-    version: VERSION,
-  };
-}
-
-/** `doctor` and `store` over the local store, opened on first ask. */
-function localMachineWork(
-  source: MachineSource,
-  getStore: () => Promise<Store>,
-): Pick<Machine, 'doctor' | 'store'> {
-  return {
-    doctor: {
-      diagnose: async (scope) => {
-        const { findings, scope: match } = await (await fatalOnOpen(source.doctor)).diagnose(scope);
-        return { findings, lines: findings.map(findingLine), scope: match };
-      },
-      scope: 'project',
-    },
-    store: {
-      // The data verbs run on whichever backend this install is configured for.
-      documentExists,
-      export: async (write) => writeExportedDocument(await getStore(), write),
-      import: async (document, flags) =>
-        importSource(await getStore(), document, {
-          dryRun: !flags.apply,
-          mode: flags.resume ? 'resume' : 'fresh',
-        }),
-      readDocument: (file) =>
-        file === STREAM
-          ? Promise.resolve({ kind: 'stream', stream: source.readStdin() })
-          : readDocumentFile(file),
-      writeDocument: writeDocumentFile,
-    },
   };
 }
 
@@ -707,31 +648,16 @@ function localMachineWork(
 export function corePorts(source: CliSource): Ports {
   let engine: Promise<Engine> | undefined;
   const getEngine = (): Promise<Engine> => {
-    engine ??=
-      'remote' in source
-        ? source.remote.engine()
-        : (async () => new LocalEngine(await fatalOnOpen(source.store)))();
+    engine ??= source.work.engine();
     return engine;
   };
-  // Remote mode refuses store even where no machine source is given.
-  let machine: Machine;
-  if ('remote' in source) {
-    const work = remoteMachineWork(source.remote);
-    machine =
-      source.machine === undefined
-        ? { ...unavailableMachine(), ...work }
-        : machineOver(source.machine, source.git, getEngine, work);
-  } else {
-    machine =
-      source.machine === undefined
-        ? unavailableMachine()
-        : machineOver(
-            source.machine,
-            source.git,
-            getEngine,
-            localMachineWork(source.machine, () => fatalOnOpen(source.store)),
-          );
-  }
+  const machine: Machine = {
+    ...(source.machine === undefined
+      ? unavailableMachine()
+      : machineOver(source.machine, source.git, getEngine)),
+    ...machineWork(source.work),
+    version: VERSION,
+  };
   return {
     engine: getEngine,
     grammar: {
@@ -881,54 +807,21 @@ export function createApp(source: CliSource) {
   );
 }
 
-/**
- * Run this process's argv against the configured store, or the host `[host]`
- * names, then release the store.
- */
+/** Run this process's argv against the host `[host]` names. */
 export async function runMimir(): Promise<number> {
   // The entry runs before any run exists, so it binds the real process's handle once and
   // reads its facts there; the same handle then drives the run.
   const handle = processHandle();
-  const config = readRuntimeConfig();
-  let built: BuiltStore | undefined;
-  const getBuilt = async (): Promise<BuiltStore> => {
-    built ??= await buildLocalStore();
-    return built;
+  const files = {
+    configFile: configPath(),
+    credentialsFile: credentialsPath(),
+    oldStoreFile: sqliteStorePath(),
   };
   const app = createApp({
     argv: () => handle.argv,
     git: gitPortAt(handle.cwd()),
-    machine: {
-      cwd: handle.cwd(),
-      // The permission check needs only the config file, so a store that cannot
-      // be built or read (down, bad credentials) must not hide it.
-      doctor: () =>
-        Promise.resolve({
-          diagnose: async (scope) => {
-            try {
-              return await withConfigDoctor(
-                (await fatalOnOpen(getBuilt)).doctor,
-                configPath(),
-              ).diagnose(scope);
-            } catch (error) {
-              warnConfigPermissions(scope, configPath(), (line) => {
-                handle.stderr.write(`${line}\n`);
-              });
-              throw error;
-            }
-          },
-        }),
-      pair: { configFile: configPath(), credentialsFile: credentialsPath() },
-      readStdin: () => Bun.stdin.stream(),
-    },
-    ...workStateSource(config, async () => (await getBuilt()).store, {
-      configFile: configPath(),
-      credentialsFile: credentialsPath(),
-    }),
+    machine: { cwd: handle.cwd(), pair: files },
+    work: workStateSource(readRuntimeConfig(), files),
   });
-  try {
-    return await app.run({ process: handle });
-  } finally {
-    await built?.close();
-  }
+  return await app.run({ process: handle });
 }

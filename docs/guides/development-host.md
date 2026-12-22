@@ -87,9 +87,6 @@ another shell while it waits:
 docker exec mimir-check mimir-host approve <code>
 ```
 
-A copy that already holds a project pairs with `--leave-local-board`, which
-leaves that local work behind in the copy's `.dev`.
-
 After the check, remove the container with `docker rm --force mimir-check`,
 the volume with `docker volume rm mimir-check-data`, and the copied build's
 directory.

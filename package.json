@@ -2,7 +2,7 @@
   "name": "mimir-workspace",
   "version": "0.5.0",
   "private": true,
-  "description": "Source of truth for work state — tasks, the work hierarchy, and frozen artifacts. Local-first, agent-driven; a SQLite file locally or a shared Postgres database.",
+  "description": "Source of truth for work state — tasks, the work hierarchy, and frozen artifacts. Agent-driven; a host keeps the board in SQLite or Postgres.",
   "workspaces": [
     "packages/*"
   ],
@@ -21,7 +21,7 @@
     "check": "vp check",
     "test": "bun test --parallel=3 --timings=test-timings.json packages/cli packages/core packages/helpers packages/sandbox packages/wire packages/host/src/server packages/host/src/admin packages/host/scripts/docker.test.ts packages/host/scripts/push-worker.test.ts packages/host/scripts/ui-sdk-skill.test.ts",
     "test:budget": "bun packages/cli/scripts/test-budget.ts",
-    "test:native": "bun test packages/core/src/store-sqlite/sqlite.test.ts packages/core/src/installation packages/core/src/sandbox-authority.test.ts packages/core/src/config.test.ts packages/core/src/credentials.test.ts packages/core/src/doctor/config-permissions.test.ts packages/core/src/env.test.ts packages/core/src/git-port.test.ts packages/helpers/src/time.test.ts packages/sandbox/src/host.test.ts",
+    "test:native": "bun test packages/core/src/store-sqlite/sqlite.test.ts packages/core/src/installation packages/core/src/sandbox-authority.test.ts packages/core/src/config.test.ts packages/core/src/credentials.test.ts packages/core/src/env.test.ts packages/core/src/git-port.test.ts packages/helpers/src/time.test.ts packages/sandbox/src/host.test.ts",
     "test:pwa": "bun run --cwd packages/host test:pwa",
     "test:ui": "bun run --cwd packages/host test",
     "verify": "bun run check && bun run test && bun run test:ui",

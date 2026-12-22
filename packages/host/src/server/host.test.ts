@@ -1,18 +1,12 @@
 import { Database } from 'bun:sqlite';
 import { afterEach, expect, spyOn, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { chmod, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { McpSdkServerConfigWithInstance, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
-import {
-  configPath,
-  parseSecretKey,
-  sealSecret,
-  SQLITE_FILE,
-  warnConfigPermissions,
-} from '@mimir/core';
+import { parseSecretKey, sealSecret, SQLITE_FILE } from '@mimir/core';
 import { WINDOW_VERSION, writeMigratedSqliteFile } from '@mimir/core/testing';
 import { RemoteEngine } from '@mimir/wire/client';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -153,7 +147,7 @@ test('development host refuses Postgres without authority before connecting', as
   }
 });
 
-test('host doctor excludes findings from an unsafe CLI configuration', async () => {
+test('host doctor passes a project scope to its store', async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'mimir-host-config-doctor-')));
   roots.push(root);
   const paths = {
@@ -168,17 +162,10 @@ test('host doctor excludes findings from an unsafe CLI configuration', async () 
     authority,
     JSON.stringify({ id: randomUUID(), kind: 'local', paths, root, version: 1 }),
   );
-  const file = join(paths.config, 'config.toml');
-  await writeFile(file, '[store]\nbackend = "sqlite"\n');
-  await chmod(file, 0o666);
   const saved = process.env.MIMIR_SANDBOX_AUTHORITY;
   process.env.MIMIR_SANDBOX_AUTHORITY = authority;
   let host: Awaited<ReturnType<typeof openHost>> | undefined;
   try {
-    expect(configPath()).toBe(file);
-    const warnings: string[] = [];
-    warnConfigPermissions(undefined, file, (line) => warnings.push(line));
-    expect(warnings.join('\n')).toContain('chmod 600');
     host = await openHost(await readHostConfig({ MIMIR_DATA_DIR: paths.data }), WINDOW_VERSION);
     expect(await host.doctor(undefined)).toMatchObject({
       finding_total: 0,

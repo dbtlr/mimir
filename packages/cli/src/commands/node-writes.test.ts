@@ -12,6 +12,7 @@ import { boundClone, parityBoard } from '../testing/fixture';
 import type { ParityBoard } from '../testing/fixture';
 import { loomMcpSession } from '../testing/mcp';
 import { runArgv } from '../testing/run';
+import { engineWork } from '../testing/work';
 
 /**
  * What the parity cases cannot reach: input from stdin (the old CLI reads the
@@ -110,10 +111,10 @@ test('annotate with no text and no stdin is a usage error that opens no store', 
   let opened = false;
   const app = createApp({
     git: boundClone(undefined),
-    store: () => {
+    work: engineWork(() => {
       opened = true;
-      return Promise.resolve(board.store);
-    },
+      return Promise.resolve(board.engine);
+    }),
   });
   const run = await runArgv(app, ['annotate', 'MMR-3'], { stdin: '' });
   expect(run.exitCode).toBe(2);
@@ -262,7 +263,7 @@ const appFor = (argv: string[]) =>
   createApp({
     argv: () => argv,
     git: boundClone(undefined),
-    store: () => Promise.resolve(board.store),
+    work: engineWork(() => Promise.resolve(board.engine)),
   });
 
 test('a title the parser reads as an option is refused with the hint to use --', async () => {
@@ -406,10 +407,10 @@ test('a usage fault in a node write opens no store', async () => {
   let opened = false;
   const app = createApp({
     git: boundClone(undefined),
-    store: () => {
+    work: engineWork(() => {
       opened = true;
-      return Promise.resolve(board.store);
-    },
+      return Promise.resolve(board.engine);
+    }),
   });
   const runs = [
     [['update', 'MMR-3', '-p', 'zz'], 'invalid priority: zz'],

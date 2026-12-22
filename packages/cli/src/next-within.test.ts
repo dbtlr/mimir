@@ -1,13 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 
-import { textSource } from '@mimir/core';
-
 import { createApp } from './app';
 import { parityBoard, writableClone } from './testing/fixture';
 import type { ParityBoard } from './testing/fixture';
 import { loomMcpSession } from './testing/mcp';
 import type { McpSession } from './testing/mcp';
 import { runArgv } from './testing/run';
+import { engineWork } from './testing/work';
 
 /**
  * `next --delivery KEY-dN --within`: the flag reaches the
@@ -77,15 +76,11 @@ test('--within without --delivery is a usage error that opens no store', async (
   let opened = 0;
   const app = createApp({
     git: writableClone('MMR'),
-    machine: {
-      cwd: board.dir,
-      doctor: () => Promise.reject(new Error('no doctor')),
-      readStdin: () => textSource('', 1024),
-    },
-    store: () => {
+    machine: { cwd: board.dir },
+    work: engineWork(() => {
       opened += 1;
-      return Promise.resolve(board.store);
-    },
+      return Promise.resolve(board.engine);
+    }),
   });
   const run = await runArgv(app, ['next', '--within', '-s', 'MMR']);
   expect(run.exitCode).toBe(2);

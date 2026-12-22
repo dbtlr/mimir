@@ -8,24 +8,15 @@
 curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/dbtlr/mimir/main/install.sh | sh
 ```
 
-(or `bun add -g mimir` from source). Work state lives in one local SQLite file,
-`store.sqlite` in the installation's data directory (default
-`$XDG_DATA_HOME/mimir`, i.e. `~/.local/share/mimir`). Mimir creates and migrates
-it on first use, so there is no preflight beyond the binary. The CLI never opens
-Postgres: a `[store]` with `backend = "postgres"` or a `url` is a config error
-that says to pair with a host (`mimir pair`).
-`[store] backend = "norn"` is a fatal config error, and a v0.20 config with no
-`backend` line (Norn was its default) opens an empty store. Export the old vault
-with mimir v0.20 (`mimir store export <file>`), remove any `backend = "norn"`
-line, then import the document with `mimir store import <file>` (a preview; add
-the `--apply` flag to write it).
+(or `bun add -g mimir` from source). A host keeps the board, and every command
+reaches it through the pairing in `config.toml` (`[host] url`) and the device
+token in `credentials.toml`. The CLI never opens a store. An install that is not
+paired refuses every board command and says how to pair. The host can run on the
+same machine.
 
-## Remote installs (paired with a host)
+## Pair with a host
 
-A `config.toml` with `[host] url` is a remote install: every command reads and
-writes the host's board with the device token in `credentials.toml`, and the
-install has no local store. `[store]` and `[host]` exclude each other. The
-`store` commands refuse on a remote install; backups run on the host with
+The `store` commands refuse in the CLI. Backups run on the host with
 `mimir-host store export`.
 
 - **Check it with `mimir doctor`.** A connection, credential, or version error
@@ -37,20 +28,17 @@ install has no local store. `[store]` and `[host]` exclude each other. The
   `/pair` page). Run it in the background or read its stderr as it streams,
   give the user the code and the link it prints, and ask them to approve.
   Never approve on their behalf.
-- **Pairing an install that has a board moves the board first.** `mimir pair`
-  refuses while `[store]` is present. Do not delete `[store]` or the local
-  store to get past the refusal: that strands the board. When `[store]` names
-  Postgres, the CLI refuses to open it, so nothing is exported: run the host
-  against that database, remove `[store]`, then `mimir pair <url>`. Otherwise
-  move the board in order: `mimir store export board.json`; on the host's machine,
+- **A board from an earlier version moves by hand.** When a refusal names an old
+  `store.sqlite` or a `[store]` section, tell the user before you pair: pairing
+  copies nothing. Never delete the file or the section to get past the message.
+  If the board already moved, pair. If `[store]` names Postgres, run the host
+  against that database. Otherwise move the board in order:
+  `mimir self-update 0.34.0-next.32`, the last version that can export it;
+  `mimir store export board.json`; on the host's machine,
   `docker compose -f deploy/compose.yaml exec -T mimir mimir-host store import - < board.json`
-  (a preview), then the same with `--apply`; remove `[store]`;
-  `mimir pair <url>`; `mimir doctor`. Confirm the
-  move with the user before the import, because it writes to the host. A
-  default SQLite install has no `[store]`, but `mimir pair` refuses while its
-  `store.sqlite` holds a project. Move that board the same way first, or pass
-  `--leave-local-board` when the file is stale because its board already
-  moved.
+  (a preview), then the same with `--apply`; `mimir self-update <the host's version>`;
+  remove `[store]`; `mimir pair <url>`; `mimir doctor`. Confirm the move with the
+  user before the import, because it writes to the host.
 
 ## Case 1 — the project exists, this working copy isn't bound
 

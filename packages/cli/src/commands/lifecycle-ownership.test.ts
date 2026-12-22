@@ -1,8 +1,11 @@
 import { expect, test } from 'bun:test';
 
+import { LocalEngine } from '@mimir/core';
+
 import { createApp } from '../app';
 import { boundClone, parityBoard } from '../testing/fixture';
 import { runArgv } from '../testing/run';
+import { engineWork } from '../testing/work';
 
 const ambient = { CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'incidental-helper' };
 
@@ -116,7 +119,10 @@ test('start checks the observed assignment inside its transaction after a concur
         return typeof value === 'function' ? value.bind(target) : value;
       },
     });
-    const app = createApp({ git: boundClone('MMR'), store: () => Promise.resolve(racingStore) });
+    const app = createApp({
+      git: boundClone('MMR'),
+      work: engineWork(() => Promise.resolve(new LocalEngine(racingStore))),
+    });
     const run = await runArgv(app, ['start', 'MMR-3', '--worker-session', 'worker', '-f', 'json'], {
       env: ambient,
     });

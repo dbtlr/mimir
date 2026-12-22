@@ -59,9 +59,9 @@ export {
 export type { Credentials } from './credentials';
 export { acceptedHosts, hostnameOf, isHostName, normalizeServeUrl } from './address';
 export type { ServeConfig } from './address';
-export { buildLocalStore, buildStore } from './store-backend';
+export { buildStore } from './store-backend';
 export type { BuiltStore, StoreOverride } from './store-backend';
-export { buildSqliteStore, sqliteStoreHoldsProjects } from './store-sqlite-backend';
+export { buildSqliteStore } from './store-sqlite-backend';
 export { assertPostgresAccess } from './postgres-access';
 export { findingLine, isUnscoped } from './doctor/contract';
 export type {
@@ -72,7 +72,6 @@ export type {
 } from './doctor/contract';
 export { emptyDoctorFacet } from './doctor/facet';
 export type { DoctorFacet } from './doctor/facet';
-export { warnConfigPermissions, withConfigDoctor } from './doctor/config-permissions';
 export { SQLITE_FILE } from './store-sqlite/client';
 export { openSqlite } from './store-sqlite/index';
 export { SCHEMA_VERSION } from './store-sql/migrator';

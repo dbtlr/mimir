@@ -17,7 +17,6 @@ import {
   createProject,
   createTask,
   LocalEngine,
-  textSource,
   writeCredentials,
 } from '@mimir/core';
 import type { GlobalConfig } from '@mimir/core';
@@ -26,9 +25,10 @@ import type { TestStore } from '@mimir/core/testing';
 import { createEngineHandler } from '@mimir/wire/server';
 
 import { createApp, remoteSource, workStateSource } from './app';
-import type { HostSend, RemoteSource } from './app';
+import type { HostSend, WorkSource } from './app';
 import { boundClone } from './testing/fixture';
 import { runArgv } from './testing/run';
+import { engineWork } from './testing/work';
 import { VERSION } from './version';
 
 const ORIGIN = 'http://mimir.example.test:64647';
@@ -43,7 +43,7 @@ let taskId: string;
 let requests: Request[];
 /** The host's own version, which its window is computed from. */
 let hostVersion: string;
-let activeRemote: RemoteSource;
+let activeRemote: WorkSource;
 let sharedRemoteApp: ReturnType<typeof createApp>;
 
 const delegatedEngine: Engine = new Proxy({} as Engine, {
@@ -77,15 +77,11 @@ beforeAll(async () => {
   credentialsFile = join(dir, 'credentials.toml');
   sharedRemoteApp = createApp({
     git: boundClone('MMR'),
-    machine: {
-      cwd: dir,
-      doctor: opensStore,
-      readStdin: () => textSource(''),
-    },
-    remote: {
+    machine: { cwd: dir },
+    work: {
       diagnose: () => activeRemote.diagnose(),
       engine: () => Promise.resolve(delegatedEngine),
-      origin: () => activeRemote.origin(),
+      storeRefusal: () => activeRemote.storeRefusal(),
     },
   });
 });
@@ -125,9 +121,9 @@ function hostFetch(request: Request): Promise<Response> {
   })(request);
 }
 
-/** A local-store edge remote mode must never reach. */
-const opensStore = (): never => {
-  throw new Error('remote mode opened a local store');
+/** A clone edge the client diagnosis must never reach. */
+const readsClone = (): never => {
+  throw new Error('doctor read the clone');
 };
 
 /** A host whose credential store fails: every request is an internal fault. */
@@ -138,7 +134,7 @@ function faultyHost(request: Request): Promise<Response> {
   })(request);
 }
 
-/** The CLI in remote mode over `config`, bound to MMR, with every local-store edge refusing. */
+/** The CLI in remote mode over `config`, bound to MMR. */
 function remoteApp(
   config: GlobalConfig = { host: { url: `${ORIGIN}/` }, store: {} },
   fetch: HostSend = hostFetch,
@@ -181,7 +177,10 @@ test('writes land in the host store', async () => {
 });
 
 test('an Engine refusal reads the same remotely as locally', async () => {
-  const local = createApp({ git: boundClone('MMR'), store: () => Promise.resolve(fixture.store) });
+  const local = createApp({
+    git: boundClone('MMR'),
+    work: engineWork(() => Promise.resolve(new LocalEngine(fixture.store))),
+  });
   const expected = await runArgv(local, ['get', 'MMR-999']);
   expect(expected.exitCode).toBe(1);
   expect(await runArgv(remoteApp(), ['get', 'MMR-999'])).toEqual(expected);
@@ -394,16 +393,19 @@ test.each([['store export -']])(
 
 // The switch runMimir composes through: any `[host]` section means remote.
 test('a config with any [host] section takes its work state from the host', async () => {
-  const files = { configFile: join(dir, 'config.toml'), credentialsFile };
-  expect(workStateSource({ store: {} }, opensStore, files)).toEqual({ store: opensStore });
-  for (const host of [{ url: ORIGIN }, { problem: 'invalid-url' as const }]) {
-    const source = workStateSource({ host, store: {} }, opensStore, files);
-    if (!('remote' in source)) {
-      throw new Error('expected a remote source');
-    }
-    const run = await runArgv(createApp({ git: boundClone('MMR'), ...source }), ['projects']);
+  const files = {
+    configFile: join(dir, 'config.toml'),
+    credentialsFile,
+    oldStoreFile: join(dir, 'store.sqlite'),
+  };
+  for (const [config, message] of [
+    [{ store: {} }, 'not paired with a host'],
+    [{ host: { problem: 'invalid-url' as const }, store: {} }, '[host]'],
+  ] as const) {
+    const app = createApp({ git: boundClone('MMR'), work: workStateSource(config, files) });
+    const run = await runArgv(app, ['projects']);
     expect(run.exitCode).toBe(1);
-    expect(run.stderr).not.toContain('remote mode opened a local store');
+    expect(run.stderr).toContain(message);
   }
 });
 
@@ -424,7 +426,8 @@ test('remote doctor reports conflicting config as a finding and exits zero', asy
   expect(JSON.parse(run.stdout)).toMatchObject([
     {
       check: 'remote-config',
-      remedy: 'keep one: remove [store] to use the host, or remove [host] to use the local store',
+      remedy:
+        'keep one: remove [store] to use the host. If a board still lives in that store, move it first (docs/guides/move-to-a-host.md)',
       severity: 'error',
     },
   ]);
@@ -522,7 +525,7 @@ test('remote doctor reports a revoked token after a healthy compatible host', as
 });
 
 test('remote doctor reports every passed check and points record health to the host', async () => {
-  const run = await runArgv(remoteApp(), ['doctor', '-s', 'MISSING'], {
+  const run = await runArgv(remoteApp(), ['doctor'], {
     env: { NO_COLOR: '1' },
     tty: true,
   });
@@ -601,11 +604,11 @@ test.each([
 test('remote doctor needs no local machine or clone-binding service', async () => {
   const app = createApp({
     git: {
-      originUrl: opensStore,
-      readConfig: opensStore,
-      writeConfig: opensStore,
+      originUrl: readsClone,
+      readConfig: readsClone,
+      writeConfig: readsClone,
     },
-    remote: remoteSource({
+    work: remoteSource({
       config: { host: { url: ORIGIN }, store: {} },
       configFile: join(dir, 'config.toml'),
       credentialsFile,
