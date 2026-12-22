@@ -10,12 +10,13 @@ import { helpCommand } from '@loomcli/plugins/help/extension';
 import { table } from '@loomcli/plugins/table';
 import { MimirUsageError } from '@mimir/cli/src/failures';
 import { proseViews } from '@mimir/cli/src/render/machine';
-import { okLine, presentationOf } from '@mimir/cli/src/render/presentation';
-import type { Presentation } from '@mimir/cli/src/render/presentation';
+import { presentationOf } from '@mimir/cli/src/render/presentation';
 import { jsonViews } from '@mimir/cli/src/render/views';
 import { INBOX_KIND_VALUES } from '@mimir/contract';
 import type { InboxKind } from '@mimir/contract';
 import type { KindSettingStore } from '@mimir/core';
+import type { Presentation } from '@mimir/render';
+import { okLine } from '@mimir/render/marks';
 
 import { KIND_SETTING_NAMES, resolveKindSettings } from '../../server/kind-settings';
 import type { ResolvedKindSetting } from '../../server/kind-settings';

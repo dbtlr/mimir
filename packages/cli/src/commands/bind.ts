@@ -8,12 +8,13 @@
  */
 import { Command, FatalError } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
+import type { Presentation } from '@mimir/render';
+import { okLine, warnGlyph } from '@mimir/render/marks';
 
 import type { BindingCheck } from '../machine';
 import type { Ports } from '../ports';
-import { okLine, presentationOf, warnGlyph } from '../render/presentation';
-import type { Presentation } from '../render/presentation';
-import { recordViews } from '../render/views';
+import { presentationOf } from '../render/presentation';
+import { localViews } from '../render/views';
 
 /** The retired checked-in binding file; `bind` only notes that it is ignored. */
 export const LEGACY_BINDING_FILE = '.mimir.toml';
@@ -54,7 +55,7 @@ const wireOf = (value: Readonly<BindValue>) =>
     ? { bound: { project: value.key, source: value.source } }
     : { bound: { project: value.key, recordedRemote: value.recordedRemote } };
 
-const views = recordViews({
+const views = localViews({
   compact: true,
   ids: (value: Readonly<BindValue>) => value.key,
   json: wireOf,

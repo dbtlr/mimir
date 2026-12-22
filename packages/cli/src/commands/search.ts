@@ -8,15 +8,15 @@ import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders } from '@mimir/contract';
 import type { SearchHit, SetResult } from '@mimir/contract';
+import { renderSearchSet } from '@mimir/render';
+import type { Presentation } from '@mimir/render';
 
 import { MimirUsageError } from '../failures';
 import { asciiOption, readHints, scopeOption } from '../options';
 import { parseSearchLimit, reasonWords } from '../parse';
 import type { Ports } from '../ports';
 import { printNote } from '../query';
-import { renderSearchSet } from '../render/feeds';
 import { presentationOf } from '../render/presentation';
-import type { Presentation } from '../render/presentation';
 import { recordViews } from '../render/views';
 import { boardProject } from '../scope';
 
@@ -29,8 +29,7 @@ export type SearchValue = {
   wire: Record<string, unknown>;
 };
 
-const styled = (value: Readonly<SearchValue>): string =>
-  renderSearchSet(value.result, value.presentation);
+const styled = (value: Readonly<SearchValue>) => renderSearchSet(value.result, value.presentation);
 
 const views = recordViews<SearchValue>({
   ids: (value) => value.result.items.map((h) => h.id).join('\n'),

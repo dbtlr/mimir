@@ -32,6 +32,8 @@ type Override = LintOverride;
  *     host's Engine only — no core and no host runtime
  *     except in `fns/engine.ts`, which opens it.
  *   - `@mimir/core` (`packages/core`) never imports `@mimir/cli`, tests included.
+ *   - The host's server (`packages/host/src/server/**`) never imports `@mimir/cli`.
+ *   - `@mimir/render` (`packages/render`) imports no Loom, cli, core, or wire.
  *   - `@mimir/cli` reaches core only through its entries, `@mimir/core` and
  *     `@mimir/core/testing` — never a deep path.
  *
@@ -54,6 +56,35 @@ const noCliImports = {
 const noWireImports = {
   group: ['@mimir/wire', '@mimir/wire/**', '**/wire/src', '**/wire/src/**'],
   message: 'Layer boundary: contract and core may not import the wire transport.',
+};
+
+/** The host's server renders text through @mimir/render, never through the CLI package. */
+const hostServerNoCli = {
+  group: ['@mimir/cli', '@mimir/cli/**', '**/cli/src', '**/cli/src/**'],
+  message:
+    'Layer boundary: the host server may not import @mimir/cli; shared text lives in @mimir/render.',
+};
+
+/** The shared renderers import contract and helpers only: no Loom, client, store, or transport. */
+const renderImports = {
+  group: [
+    '@loomcli/*',
+    '@loomcli/**',
+    '@mimir/cli',
+    '@mimir/cli/**',
+    '**/cli/src',
+    '**/cli/src/**',
+    '@mimir/core',
+    '@mimir/core/**',
+    '**/core/src',
+    '**/core/src/**',
+    '@mimir/wire',
+    '@mimir/wire/**',
+    '**/wire/src',
+    '**/wire/src/**',
+  ],
+  message:
+    'Layer boundary: packages/render depends on @mimir/contract and @mimir/helpers only: no Loom, cli, core, or wire.',
 };
 
 /** The Loom CLI's commands reach work state through the Engine alone: no core import. */
@@ -318,6 +349,7 @@ const layerOverrides: Override[] = [
   // each host restriction below repeats the ones it keeps.
   restrict(['packages/host/**'], [coreEntryOnly, noUiSdk]),
   restrict(['packages/host/src/components/ui/**'], [coreEntryOnly]),
+  restrict(['packages/host/src/server/**'], [coreEntryOnly, noUiSdk, hostServerNoCli]),
   // The console's server functions reach the domain only through the host's
   // Engine: never core or the host
   // runtime that holds them. Only fns/engine.ts opens the runtime, and it
@@ -332,6 +364,7 @@ const layerOverrides: Override[] = [
   restrictTests(['**/*.test.ts'], []),
   // The console's tests still reach UI SDK only through its primitives.
   restrictTests(['packages/host/**/*.test.ts'], [noUiSdk]),
+  restrictTests(['packages/host/src/server/**/*.test.ts'], [noUiSdk, hostServerNoCli]),
   restrictTests(['packages/host/**/*.test.tsx'], [coreEntryOnly, noUiSdk]),
   restrictTests(['packages/host/src/components/ui/**/*.test.ts'], []),
   restrictTests(['packages/host/src/components/ui/**/*.test.tsx'], [coreEntryOnly]),
@@ -341,6 +374,8 @@ const layerOverrides: Override[] = [
   restrictTests(['packages/core/**/*.test.ts'], [noCliImports, noWireImports]),
   restrict(['packages/contract/**'], [noCliImports, noCoreImports, noWireImports]),
   restrictTests(['packages/wire/**/*.test.ts'], [coreEntryOnly, noCliImports]),
+  restrict(['packages/render/**'], [renderImports]),
+  restrictTests(['packages/render/**/*.test.ts'], [renderImports]),
   // The CLI's tests, test-support modules, and developer scripts build stores
   // (the parity cases, the sandbox board, the docs fixture); they still reach
   // core only through its entries. Shipped CLI modules may not import them

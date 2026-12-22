@@ -4,11 +4,12 @@
 import { Command } from '@loomcli/core';
 import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
+import { arrow } from '@mimir/render/marks';
 
 import { nodeToken, requireIdToken, withListHint } from '../node-input';
 import { asciiOption, writeHints } from '../options';
 import type { Ports } from '../ports';
-import { arrow, presentationOf } from '../render/presentation';
+import { presentationOf } from '../render/presentation';
 import { nodeEcho, nodeEchoViews } from '../render/writes';
 import type { NodeEcho } from '../render/writes';
 

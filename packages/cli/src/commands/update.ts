@@ -19,6 +19,16 @@ import {
   MimirError,
   SEED_KIND_VALUES,
 } from '@mimir/contract';
+import {
+  nodeEchoRecords,
+  nodeEchoTable,
+  recordsOf,
+  renderDecision,
+  renderDelivery,
+  seedRecordsOf,
+  tableOf,
+} from '@mimir/render';
+import type { Presentation } from '@mimir/render';
 
 import { MimirUsageError } from '../failures';
 import {
@@ -33,16 +43,13 @@ import {
 import { asciiOption, text, writeHints } from '../options';
 import { parsePriority, parseSeedKind, parseSize } from '../parse';
 import type { Ports } from '../ports';
-import { renderDecision } from '../render/decisions';
-import { renderDelivery } from '../render/deliveries';
-import { idOf, recordsOf, tableOf } from '../render/get';
+import { idOf } from '../render/get';
 import type { GetValue } from '../render/get';
 import { presentationOf } from '../render/presentation';
-import type { Presentation } from '../render/presentation';
-import { seedEcho, seedRecordsOf } from '../render/seeds';
+import { seedEcho } from '../render/seeds';
 import type { SeedEcho } from '../render/seeds';
 import { recordViews } from '../render/views';
-import { nodeEcho, nodeEchoRecords, nodeEchoTable } from '../render/writes';
+import { nodeEcho } from '../render/writes';
 import type { NodeEcho } from '../render/writes';
 import { parseTimeCap } from './deliveries';
 
@@ -269,14 +276,14 @@ type UpdateEcho =
   | Extract<GetValue, { kind: 'artifact' }>;
 
 /** Route an echo to the text of the kind it carries: an artifact, a seed, or a node. */
-function textOf(
+function textOf<Text>(
   echo: Readonly<UpdateEcho>,
   render: {
-    artifact: (echo: Readonly<GetValue>) => string;
-    node: (echo: Readonly<NodeEcho>) => string;
-    seed: (echo: Readonly<SeedEcho>) => string;
+    artifact: (echo: Readonly<GetValue>) => Text;
+    node: (echo: Readonly<NodeEcho>) => Text;
+    seed: (echo: Readonly<SeedEcho>) => Text;
   },
-): string {
+) {
   if ('decision' in echo) {
     return renderDecision(echo.decision, echo.presentation);
   }

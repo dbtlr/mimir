@@ -8,12 +8,13 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
+import type { Presentation } from '@mimir/render';
+import { okLine } from '@mimir/render/marks';
 
 import type { Diagnosis } from '../machine';
 import type { Ports } from '../ports';
 import { proseViews } from '../render/machine';
-import { okLine, presentationOf } from '../render/presentation';
-import type { Presentation } from '../render/presentation';
+import { presentationOf } from '../render/presentation';
 
 /** The diagnosis and how this invocation styles it. */
 export type DoctorValue = { diagnosis: Diagnosis; presentation: Presentation };

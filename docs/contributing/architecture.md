@@ -15,6 +15,19 @@ configuration, and diagnostics. Its SQL queries live in `src/store-sql`.
 and column encodings. Import core through `@mimir/core` and test fixtures
 through `@mimir/core/testing`.
 
+## Shared text
+
+`packages/render` (`@mimir/render`) writes the text of every record, list,
+report, and write receipt the CLI prints in `records` and `table`. It takes data,
+a presentation (plain or styled, terminal or not, time zone), and, where columns
+hold free text, a function that measures width. Relative ages
+read the system clock; it reads no environment, terminal, or system time zone.
+It depends on `contract` and `helpers` only. Its exported renderers apply the
+visible-control escape, so callers pass stored data as it is. The glyphs and line
+shapes for text a caller words itself are in `@mimir/render/marks`, which escapes nothing. The CLI
+keeps the Loom views, the `ids`, `json`, and `jsonl` projections, and the text of
+commands about this machine alone.
+
 ## CLI and MCP
 
 The CLI, host admin CLI, and sandbox use Loom. Keep every `@loomcli`

@@ -5,7 +5,7 @@
  */
 import type { View } from '@loomcli/core';
 
-import { recordViews } from './views';
+import { localViews } from './views';
 import type { JsonViewSpec } from './views';
 
 /** `view`, but printing nothing at all for empty text, as the old CLI wrote no line. */
@@ -25,7 +25,7 @@ export function proseViews<Value>(
   text: (value: Readonly<Value>) => string,
   structured: JsonViewSpec<Value>,
 ): Record<'ids' | 'json' | 'jsonl' | 'records' | 'table', View<Value>> {
-  const views = recordViews({ ...structured, ids: text, records: text, table: text });
+  const views = localViews({ ...structured, ids: text, records: text, table: text });
   return {
     ...views,
     ids: silentWhenEmpty(views.ids, text),

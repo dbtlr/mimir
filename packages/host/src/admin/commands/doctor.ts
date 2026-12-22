@@ -6,9 +6,10 @@
 import { Command } from '@loomcli/core';
 import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
 import { proseViews } from '@mimir/cli/src/render/machine';
-import { countLine, okLine, presentationOf, warnGlyph } from '@mimir/cli/src/render/presentation';
-import type { Presentation } from '@mimir/cli/src/render/presentation';
+import { presentationOf } from '@mimir/cli/src/render/presentation';
 import type { DoctorFacet } from '@mimir/core';
+import type { Presentation } from '@mimir/render';
+import { countLine, okLine, warnGlyph } from '@mimir/render/marks';
 
 import type { AdminPorts } from '../ports';
 

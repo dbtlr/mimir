@@ -7,12 +7,12 @@ import { helpCommand } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders } from '@mimir/contract';
 import type { TreeView } from '@mimir/contract';
+import { renderTree } from '@mimir/render';
+import type { Presentation } from '@mimir/render';
 
 import { asciiOption, readHints } from '../options';
 import type { Ports } from '../ports';
 import { presentationOf } from '../render/presentation';
-import type { Presentation } from '../render/presentation';
-import { renderTree } from '../render/report';
 import { recordViews } from '../render/views';
 
 /** The subtree, its wire object, and how the styled views render it. */
@@ -22,7 +22,7 @@ export type TreeValue = {
   wire: Record<string, unknown>;
 };
 
-const text = (value: Readonly<TreeValue>): string => renderTree(value.tree, value.presentation);
+const text = (value: Readonly<TreeValue>) => renderTree(value.tree, value.presentation);
 
 const views = recordViews<TreeValue>({
   ids: (value) => value.tree.id,

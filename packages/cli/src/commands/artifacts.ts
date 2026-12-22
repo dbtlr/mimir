@@ -9,14 +9,14 @@ import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders } from '@mimir/contract';
 import type { ArtifactSummary, SetResult } from '@mimir/contract';
+import { renderArtifactFeed } from '@mimir/render';
+import type { Presentation } from '@mimir/render';
 
 import { asciiOption, filterOption, readHints, scopeOption, tzOption } from '../options';
 import { parseDateFeed, parseLimit, parseOffset, parseZone } from '../parse';
 import type { Ports } from '../ports';
 import { printNote } from '../query';
-import { renderArtifactFeed } from '../render/feeds';
 import { layoutOf, presentationOf } from '../render/presentation';
-import type { Presentation } from '../render/presentation';
 import { recordViews } from '../render/views';
 import { boardProject } from '../scope';
 
@@ -32,7 +32,7 @@ export type ArtifactsValue = {
   wire: Record<string, unknown>;
 };
 
-const styled = (value: Readonly<ArtifactsValue>, context: ViewContext): string =>
+const styled = (value: Readonly<ArtifactsValue>, context: ViewContext) =>
   renderArtifactFeed(value.result, layoutOf(value.presentation, context));
 
 const views = recordViews<ArtifactsValue>({

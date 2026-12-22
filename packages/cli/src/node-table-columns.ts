@@ -2,11 +2,11 @@ import { plugin } from '@loomcli/core';
 import type { Middleware, Plugin } from '@loomcli/core';
 import { LIST_FACET_NAMES, LIST_ONLY_FACET_NAMES } from '@mimir/contract';
 import { isMember } from '@mimir/helpers';
+import { tableColumnNeedsRecords } from '@mimir/render';
 
 import { MimirUsageError } from './failures';
 import { splitColumns } from './parse';
 import type { Grammar } from './ports';
-import { tableColumnNeedsRecords } from './render/node';
 
 function checkColumns(columns: readonly string[], verb: 'get' | 'list'): void {
   if (columns.includes('content')) {

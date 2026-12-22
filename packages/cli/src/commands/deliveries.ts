@@ -3,14 +3,14 @@ import { helpCommand } from '@loomcli/plugins/help/extension';
 import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { blankProse, DELIVERY_INT_MAX, encodeDelivery, MimirError } from '@mimir/contract';
 import type { DeliveryView } from '@mimir/contract';
+import { renderDeliveries } from '@mimir/render';
+import type { DeliveryValue, Presentation } from '@mimir/render';
 
 import { MimirUsageError } from '../failures';
 import { asciiOption, readHints, text, writeHints } from '../options';
 import type { Ports } from '../ports';
-import { renderDelivery, deliveryEchoViews } from '../render/deliveries';
-import type { DeliveryValue } from '../render/deliveries';
+import { deliveryEchoViews } from '../render/deliveries';
 import { presentationOf } from '../render/presentation';
-import type { Presentation } from '../render/presentation';
 import { recordViews } from '../render/views';
 import { boardProject } from '../scope';
 import { requireTitle } from './create';
@@ -54,10 +54,7 @@ const listViews = recordViews<DeliveriesValue>({
   ids: (v) => v.deliveries.map((d) => d.id).join('\n'),
   json: (v) => ({ deliveries: v.deliveries, total: v.deliveries.length }),
   jsonl: (v) => v.deliveries,
-  records: (v) =>
-    v.deliveries.length
-      ? v.deliveries.map((d) => renderDelivery(d, v.presentation)).join('\n\n')
-      : 'No deliveries.',
+  records: (v) => renderDeliveries(v.deliveries, v.presentation),
 });
 export function createDeliveryCommand(ports: Ports) {
   return new Command('delivery', {
