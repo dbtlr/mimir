@@ -15,6 +15,12 @@ const EMPTY = 'Inbox is empty.';
  */
 export const markableIdOf = (row: InboxRow): string => row.decisions?.[0] ?? row.subject;
 
+/** A decisions bundle's decision ids on their own line beneath the entry, else nothing. */
+const decisionsLine = (row: InboxRow): string =>
+  row.decisions === undefined || row.decisions.length === 0
+    ? ''
+    : `\n  decisions: ${row.decisions.join(', ')}`;
+
 /**
  * One entry as it prints: its kind, the id `read` and `dismiss` take, and its
  * title on a line, the marks after it, and a decisions bundle's decision ids
@@ -32,9 +38,7 @@ function renderRow(row: InboxRow, p: Presentation): string {
     `${row.kind}  ${markableIdOf(row)}  `,
     `${row.title} (${marks.join(', ')})`,
   );
-  return row.decisions === undefined || row.decisions.length === 0
-    ? head
-    : `${head}\n  decisions: ${row.decisions.join(', ')}`;
+  return `${head}${decisionsLine(row)}`;
 }
 
 /** The inbox, one entry a line. */
@@ -56,10 +60,10 @@ export type MarkValue = {
   presentation: Presentation;
 };
 
-const renderMark = (v: MarkValue): string =>
+export const renderMark = (v: MarkValue): string =>
   v.entry === null
     ? `${v.id} has no inbox entry.`
-    : `Marked ${v.verb}: ${v.entry.kind}  ${markableIdOf(v.entry)}  ${v.entry.title}`;
+    : `Marked ${v.verb}: ${v.entry.kind}  ${markableIdOf(v.entry)}  ${v.entry.title}${decisionsLine(v.entry)}`;
 
 export const markViews = recordViews<MarkValue>({
   ids: (v) => v.id,

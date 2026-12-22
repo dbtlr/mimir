@@ -187,7 +187,7 @@ or its project's name, or a brief's project name. A decisions bundle adds
 `awaiting`. A `blocked_holding` or `decisions_milestone` row whose entry took
 over from the same record's lighter entry adds `replaced_kind` (`blocked` or
 `decisions`), whether or not that entry had been read or dismissed. The rows
-`read` and `dismiss` return carry it too. Timestamps are ISO strings.
+`read` and `dismiss` return carry it too, and a bundle's `decisions`. Timestamps are ISO strings.
 
 `-f json` prints `{ entries, total }`, `-f jsonl` one row per line, `-f ids` the
 id `read` and `dismiss` take for each row (the row's `subject`, or a decisions

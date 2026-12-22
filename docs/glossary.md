@@ -116,8 +116,8 @@ change the records the set derives from.
 **Notification event**: What the host emits for a new inbox entry, unless the
 check that found it has causes and every one of them is the recipient. An entry
 that moves a record to a heavier inbox kind is a new one. The Engine's `inbox`,
-`inboxRead`, and `inboxDismiss` change no work state, so none of them is a
-cause. The event names the record, carries one line of its text and the app
+`inboxRead`, `inboxDismiss`, and `markBriefRead` change no work state, so none of
+them is a cause. The event names the record, carries one line of its text and the app
 badge count, and gives the console path that opens it. A `brief` entry makes no
 event: the morning brief pass announces briefs with its own push.
 
@@ -243,7 +243,8 @@ and back between two checks keeps its mark. A bundle's entry, marked or not, als
 ends when every decision the bundle now holds joined after the entry began.
 Entries hold only these attention marks; the record's own state is never changed
 by them, and membership is derived from the board on each check. `read` and `dismiss` set the marks; a mark keeps its first
-value.
+value. A mark on a bundle covers it as it stands, unless the caller lists the
+decisions it showed: a bundle holding any other decision then takes no mark.
 
 **Holding up other work**: A task blocked on the operator is holding up other
 work when any one of these holds: a dependent still waits on it (edges drawn on

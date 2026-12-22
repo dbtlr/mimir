@@ -304,19 +304,13 @@ export class LocalEngine extends UniformEngineBase implements Engine {
   }
 
   async inboxRead(input: EngineInput<'inboxRead'>) {
-    return markInbox(
-      this.store,
-      parseStoredInput(engineSchemas.inboxRead.input, input).id,
-      'read_at',
-    );
+    const { decisions: shown, id } = parseStoredInput(engineSchemas.inboxRead.input, input);
+    return markInbox(this.store, id, 'read_at', shown);
   }
 
   async inboxDismiss(input: EngineInput<'inboxDismiss'>) {
-    return markInbox(
-      this.store,
-      parseStoredInput(engineSchemas.inboxDismiss.input, input).id,
-      'dismissed_at',
-    );
+    const { decisions: shown, id } = parseStoredInput(engineSchemas.inboxDismiss.input, input);
+    return markInbox(this.store, id, 'dismissed_at', shown);
   }
 
   async artifacts(input: EngineInput<'artifacts'>) {

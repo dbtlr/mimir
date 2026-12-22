@@ -46,8 +46,14 @@ export type MarkedEntry = z.output<typeof markedEntrySchema>;
 export function inboxSchemas<P extends z.ZodType<string>>(project: P) {
   // `read` and `dismiss` take one record id (a task, delivery, decision, or brief) and mark that
   // record's open entry, which they return, or null when it has none (and then write nothing).
+  // `decisions` is the ids of the decisions the caller showed, taken only when `id` names a
+  // decision. A bundle that holds a provisional decision outside the list is not marked: the call
+  // writes no mark and returns the entry as it stands, so the mark it asked for (`read_at` or
+  // `dismissed_at`) is null unless an earlier call had set it. Listed ids the bundle no longer holds
+  // are fine. Without the list, a mark covers the bundle as it stands. The returned `decisions` are
+  // the bundle's when the reply is built, just after the mark.
   const mark = {
-    input: z.strictObject({ id: z.string() }),
+    input: z.strictObject({ decisions: z.array(z.string()).optional(), id: z.string() }),
     kind: 'mutation',
     output: markedEntrySchema.nullable(),
     writes: 'attention',

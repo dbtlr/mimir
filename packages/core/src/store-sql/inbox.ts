@@ -18,6 +18,29 @@ async function loadRow(ex: Executor, id: number) {
 
 function opsOn(ex: Executor): InboxOps {
   return {
+    bundleOf: async (decision) => {
+      const rows = await ex
+        .selectFrom('decision as named')
+        .innerJoin('decision as member', (join) =>
+          join
+            .onRef('member.project_key', '=', 'named.project_key')
+            .on((eb) =>
+              eb.or([
+                eb('member.delivery', '=', eb.ref('named.delivery')),
+                eb.and([eb('member.delivery', 'is', null), eb('named.delivery', 'is', null)]),
+              ]),
+            ),
+        )
+        .select(['member.id', 'named.delivery', 'named.project_key'])
+        .where('named.id', '=', decision)
+        .where('named.lifecycle', '=', 'provisional')
+        .where('member.lifecycle', '=', 'provisional')
+        .execute();
+      const [first] = rows;
+      return first === undefined
+        ? undefined
+        : { decisions: rows.map((row) => row.id), subject: first.delivery ?? first.project_key };
+    },
     end: async (id, at) => {
       await ex
         .updateTable('inbox_entry')
@@ -86,6 +109,7 @@ function opsOn(ex: Executor): InboxOps {
 export function createSqlInboxStore(db: Kysely<DB>, dialect: StoreDialect): InboxStore {
   const alone = opsOn(db);
   return {
+    bundleOf: (decision) => alone.bundleOf(decision),
     end: (id, at) => dialect.write(db, (tx) => opsOn(tx).end(id, at)),
     listEnded: (filter) => alone.listEnded(filter),
     listOpen: () => alone.listOpen(),

@@ -1,0 +1,27 @@
+- Add an optional `decisions` list to the Engine's `inboxRead` and `inboxDismiss`: the ids of the decisions the caller showed. A decisions bundle that holds a provisional decision outside the list takes no mark and stays in the inbox. Without the list, a mark covers the bundle as it stands (MMR-1121).
+- Add the bundle's decision ids, on a second line, to the readable output of `read` and `dismiss` (MMR-1121).
+- Fix `read` and `dismiss` on a decision that moves to another delivery as the call starts, which marked the bundle the decision had left (MMR-1121).
+- Fix a decision that never reached the inbox when it was recorded on a PostgreSQL host at the moment its bundle was marked (MMR-1121).
+- Fix a `markBriefRead` call counting as a cause of change, which could push the operator about their own work (MMR-1121).
+
+### Migration
+
+**Affected surface.** Engine callers of `inboxRead` and `inboxDismiss`, and scripts that read the whole of the readable output of `read` or `dismiss` for a decision.
+
+**Why.** A mark covered every decision in the bundle, including one recorded after the caller listed the inbox, which then never appeared there.
+
+**Before and after.**
+
+```sh
+mimir read AUR-q1    # before: Marked read: decisions  AUR-q1  Ship it
+mimir read AUR-q1    # after:  Marked read: decisions  AUR-q1  Ship it
+                     #           decisions: AUR-q1, AUR-q2
+```
+
+**Steps.**
+
+1. Update the host before its clients: an older host refuses the `decisions` input. Older clients keep working, so the minimum client version stays.
+2. Where a script reads the reply of `read` or `dismiss`, use `-f json` or take its first line.
+3. An Engine caller that shows decisions passes their ids as `decisions`. A bundle that was not marked comes back as it stood, so check the mark the call asked for: `read_at` after `inboxRead`, `dismissed_at` after `inboxDismiss`. It is `null` when the call set none and no earlier call had.
+
+**Validation.** Record a decision, run `mimir inbox`, record a second one, then run `mimir read` on the first and check that the reply lists both.

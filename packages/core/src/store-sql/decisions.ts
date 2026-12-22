@@ -12,6 +12,23 @@ import type { DB, Executor, DecisionTable } from './schema';
 import { createSqlWriter } from './writer';
 
 /**
+ * Read the project's open inbox entries inside a decision write. An inbox mark
+ * reads the bundle's decisions and writes its entry; without this read the two
+ * conflict in one direction only, so Postgres would let a mark commit over a
+ * decision it could not see, stamped before the mark, and no later check would
+ * reopen the bundle. With it one of the two is replayed. SQLite orders its
+ * writes already.
+ */
+async function conflictWithMarks(tx: Executor, project: string): Promise<void> {
+  await tx
+    .selectFrom('inbox_entry')
+    .select('id')
+    .where('project_key', '=', project)
+    .where('ended_at', 'is', null)
+    .execute();
+}
+
+/**
  * The stored options as an export carries them: decoded, or the raw stored
  * text when it does not decode, so a backup of a damaged row loses nothing and
  * import refuses it by shape.
@@ -247,6 +264,7 @@ export function createSqlDecisionStore(db: Kysely<DB>, dialect: StoreDialect): D
       dialect.write(db, async (tx) => {
         const value = await prepare(createSqlWriter(tx, dialect));
         const project = await lockActiveBoard(tx, value.project_key);
+        await conflictWithMarks(tx, value.project_key);
         const seq = project.last_decision_seq + 1;
         if (seq > 2147483647) {
           throw validation('decision ids exhausted');
@@ -327,6 +345,7 @@ export function createSqlDecisionStore(db: Kysely<DB>, dialect: StoreDialect): D
           throw notFound(`${id} doesn't exist`);
         }
         await lockActiveBoard(tx, prior.project_key);
+        await conflictWithMarks(tx, prior.project_key);
         if (prior.lifecycle !== 'provisional') {
           throw validation(
             `${id} is ${prior.lifecycle}; this decision refuses every write`,
