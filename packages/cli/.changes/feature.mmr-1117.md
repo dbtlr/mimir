@@ -1,1 +1,0 @@
-- Change the console's top-bar alert and app icon badge to count the inbox entries you have not cleared, of kinds whose badge is on. The number can be lower than the Needs you list, which is unchanged.

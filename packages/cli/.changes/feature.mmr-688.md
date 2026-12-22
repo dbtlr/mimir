@@ -1,1 +1,0 @@
-- Add a doctor check, `rank-mismatch` (MMR-688), that reports a rank on a task outside the rankable set as an error, and a rankable task with no rank as a warning, with the commands that give it one.

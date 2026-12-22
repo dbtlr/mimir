@@ -14,6 +14,338 @@ cuts them into a new release section at each release.
 Sections before v0.26.0 follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 later sections group entries as Breaking Changes, Features, and Fixes.
 
+## v0.34.0 - 2026-12-22
+
+### Breaking Changes
+
+- Add the `--within` option to `next --delivery`, and the optional `within` input to the Engine `next` read and the MCP `next` tool. It lists a delivery's members counting only waits between the delivery's members, so a wait inherited from a phase or initiative, or any other prerequisite outside the delivery, no longer hides them. Each row then carries `ignored_waits`, the ids of the outside prerequisites it ignored; the field is absent without `--within`. `--within` without `--delivery` is a usage error (exit 2) and an Engine `validation` refusal.
+
+### Migration
+
+**Affected surface.** An Engine host and its paired clients: a client that sends `within` to a host that predates it is refused for the unknown key.
+
+**Why.** An orchestrator whose run agreement lets a delivery go ahead of work outside it needs `next --delivery` to list the members that are ready inside the delivery.
+
+**Before and after.**
+
+```sh
+mimir next --delivery MMR-d1            # lists none while the initiative waits
+mimir next --delivery MMR-d1 --within   # lists the members, naming the waits it ignored
+```
+
+**Steps.**
+
+1. Update the host before its paired clients, so no client sends `within` to a host that rejects it.
+2. Use `--within` only when the run agreement lets the delivery go ahead of its outside waits.
+
+**Validation.** Run `mimir next --delivery KEY-dN --within` against the updated host and check that each row held up by a prerequisite outside the delivery names it.
+
+- Fix the order of a finished `list` (`--status done`, `abandoned`, `terminal`): rows now order by when each task finished, newest first, so an abandoned task no longer sorts after every done one and a `--limit` window no longer drops a newer abandonment (MMR-854).
+- Add `finishedAt` to the Engine node view (`finished_at` in `--json` output): on a finished list's rows, a done task's completion time or an abandoned task's abandon time (its last change when the log is silent). The console files its Tasks list by it.
+
+### Migration
+
+**Affected surface.** An Engine host and its paired clients: a client built against the new schema reads `finishedAt` from a host that predates it and finds it absent, and the Engine schema snapshot changed.
+
+**Why.** An abandoned task never stamped `completed_at`, so a finished list could not order or window it by when it finished.
+
+**Before and after.**
+
+```sh
+mimir list --status terminal --limit 2   # abandoned tasks last, a newer abandon dropped
+mimir list --status terminal --limit 2   # newest finish first, abandoned included
+```
+
+**Steps.**
+
+1. Update the host before its paired clients.
+2. Refresh every open console tab after the host update: an open tab keeps its old bundle until its operator refreshes it.
+
+**Validation.** Abandon a task after finishing another, run `mimir list --status terminal --limit 1`, and check that the abandoned task comes first.
+
+- Change the `blocking` verdict to count edges declared on a task's phase or initiative: an unsettled task is blocking while a dependent still awaits one of its ancestors, so `list --is blocking` and the `verdicts` column now include it. A done or abandoned task is never blocking through an ancestor.
+- Add those dependents to the `deps` facet's `blocking` list, each with an optional `via` naming the ancestor that carries the edge, as `awaitingOn` already does. `get` prints them as `blocking … (via …)`, and the console's Blocks section lists them.
+
+### Migration
+
+**Affected surface.** Engine and MCP readers of the `deps` facet, and scripts that filter on `--is blocking` or read the `verdicts` column.
+
+**Why.** A task inside a phase that other work depends on holds that work up, but it read as blocking nothing, so a reader could not tell how much a stuck task held up.
+
+**Before and after.**
+
+```sh
+# Phase MMR-2 depends on phase MMR-1, and task MMR-5 sits in MMR-1.
+mimir get MMR-5    # before: no blocking line
+mimir get MMR-5    # after:  blocking  MMR-2 · … (via MMR-1)
+```
+
+**Steps.**
+
+1. Update the host before its paired clients.
+2. Accept an optional `via` string on each `deps.blocking` entry. An older client ignores the key and still reads the entry.
+3. Expect `--is blocking` to include tasks inside depended-on containers. To tell direct edges apart, read `--col deps`: an entry without `via` is a direct edge.
+
+**Validation.** Make a phase depend on another, then run `mimir get` on an unfinished task in the prerequisite phase and check that its `blocking` line names the dependent phase with `via`.
+
+- Add `--on you|others` to delivery blocks. A delivery waiting on others stays stopped and leaves Needs you. Delivery details and history show who can clear the obstacle (MMR-1083).
+
+### Migration
+
+**Affected surface.** CLI and MCP `block`, Engine `deliveryBlock`, delivery records and history, Needs you, both stores and transfer documents.
+
+**Why.** A delivery waiting on an external service used to ask the operator for action.
+
+**Before and after.**
+
+```sh
+mimir block AUR-d1 "CI outage"              # waits on you
+mimir block AUR-d1 "CI outage" --on others  # waits on the service
+```
+
+**Steps.**
+
+1. Upgrade the host before paired clients. Migration 0031 assigns existing stops to `you`.
+2. Accept the nullable `block_owner` field on deliveries and history entries. Omit `--on` to keep the default of `you`. To change an existing stop, unblock it and block again.
+3. Upgrade the destination before importing a version 19 export. Older exports still import.
+
+**Validation.** Run `mimir get AUR-d1` on a delivery stopped on others. Check that its `block_owner` is `others` and that `mimir inbox` lists no `delivery_stopped` entry for it.
+
+- Add the Engine method `inbox`, `mimir inbox`, and the MCP tool `inbox`. They list one project's inbox in kind order, or every active project's through the Engine. The read first checks the board and writes inbox entries, never a record (MMR-1087).
+
+### Migration
+
+**Affected surface.** Engine clients, the paired `/trpc` surface, and agents that list MCP tools: the Engine gains the mutation `inbox`, so a client that mirrors the method table must know it, and an MCP client sees a new write tool.
+
+**Why.** The inbox of entries had no read. A mutation reports the board's inbox as it stands after the check that keeps the entries current.
+
+**Before and after.**
+
+```sh
+mimir overview -s AUR   # no inbox read
+mimir inbox -s AUR      # entries in kind order
+```
+
+**Steps.**
+
+1. Upgrade the host before paired clients. The change is additive, so the minimum client version stays.
+2. Treat `inbox` as a write wherever your client separates reads from writes: it opens and ends entries.
+3. Read `entries[].id` for the entry id, `subject` for the record to pass to `get`, and `decisions` for a bundle's decision ids.
+
+**Validation.** Run `mimir inbox -s AUR -f json` against a board with a task blocked on you. Check that the task appears as a `blocked` or `blocked_holding` row.
+
+- Add the Engine methods `inboxRead` and `inboxDismiss`, `mimir read` and `mimir dismiss`, and the MCP tools `read` and `dismiss`. They mark the inbox entry a task, delivery, decision, or brief id names, and never change work state: the one record write is a brief's own read mark. `mimir inbox` leads each row with the id these verbs take, and `-f ids` prints only those ids (MMR-1088).
+- Change the brief read, `markBriefRead`, to mark the brief's open inbox entry read in the same transaction.
+
+### Migration
+
+**Affected surface.** Engine clients that mirror the method table, and agents that list MCP tools: the Engine gains the mutations `inboxRead` and `inboxDismiss`, and an MCP client sees two new write tools.
+
+**Why.** An inbox entry had no way to be marked.
+
+**Before and after.**
+
+```sh
+mimir inbox             # lists entries; nothing marks one
+mimir inbox -f ids      # MMR-7, MMR-q3: the ids that read and dismiss take
+mimir read MMR-7
+mimir dismiss MMR-q3
+```
+
+**Steps.**
+
+1. Upgrade the host before paired clients. The change is additive, so the minimum client version stays.
+2. Treat `inboxRead` and `inboxDismiss` as writes wherever your client separates reads from writes.
+
+**Validation.** Block a task on you that has no priority and holds up no other work, run `mimir inbox -f ids`, then `mimir read` on the task's id and `mimir inbox` again. Check that the entry has left the list. An entry of a kind that does not clear on read, such as `delivery_stopped`, stays and shows as read.
+
+- Send notifications for new inbox entries, not for records that enter the needs-you set. A record that moves to a heavier kind, such as a blocked task that comes to hold up other work, notifies again and replaces its earlier notification on the device. A decisions bundle is one notification however many decisions it holds, one that reaches its delivery's milestone is a new entry, and each push for an inbox entry carries the app badge count (MMR-1119).
+- Add `replaced_kind` to the rows of `inbox`, `inboxRead`, and `inboxDismiss`: `blocked` on a `blocked_holding` row, or `decisions` on a `decisions_milestone` row, whose entry took over from that lighter one (MMR-1119).
+
+### Migration
+
+**Affected surface.** Engine and MCP readers of inbox rows, `mimir inbox -f json` and `-f jsonl`, and the `-f json` output of `read` and `dismiss`.
+
+**Why.** A read or dismissed entry leaves the inbox, so a reader could not tell a record that had grown more urgent from one that began that way.
+
+**Before and after.**
+
+```sh
+# Task AUR-5 was blocked on you, then became priority p0.
+mimir inbox -s AUR -f json    # before: { "kind": "blocked_holding", "subject": "AUR-5", … }
+mimir inbox -s AUR -f json    # after:  { "kind": "blocked_holding", "replaced_kind": "blocked", "subject": "AUR-5", … }
+```
+
+**Steps.**
+
+1. Update the host before its paired clients. The field is additive, so the minimum client version stays.
+2. Accept an optional `replaced_kind` string on each inbox row. An older client accepts the key, and its `mimir inbox -f json` prints it.
+
+**Validation.** Block a task on you that has no priority and holds up no other work, run `mimir inbox`, set its priority to `p0`, then run `mimir inbox -f json` and check that its row carries `replaced_kind`.
+
+- Make the CLI and its stdio MCP server clients of a host. They no longer open or create a local SQLite store. An install that is not paired refuses every board command with the way to pair, and names any `store.sqlite` or `[store]` section an earlier version left without changing it.
+- Remove `mimir pair --leave-local-board`. `mimir pair` no longer opens an old `store.sqlite`; it names the file, leaves it as it is, and pairs.
+- Remove `mimir doctor --scope`, which narrowed only local store checks. `mimir doctor` checks this install and its host.
+- Refuse `mimir store export` and `mimir store import` on every install. Use `mimir-host store` on the host.
+
+### Migration
+
+**Affected surface.** CLI and MCP installs with no `[host]` in `config.toml`, scripts that pass `--leave-local-board` or `doctor --scope`, and backups that run `mimir store export`.
+
+**Why.** Each store has one owner. A CLI that fell back to its own store could read or write a different board from the one the console and other clients use.
+
+**Before and after.**
+
+```sh
+mimir projects    # before: an unpaired install opens or creates store.sqlite
+mimir projects    # after:  refuses until the install is paired with a host
+```
+
+**Steps.** A paired install needs none. For an install that keeps its own board:
+
+1. Export the board before updating: `mimir store export board.json`. If you already updated, run `mimir self-update 0.34.0-next.32` first, the last version that can export it.
+2. Start a host and import the document with `mimir-host store import`, as `docs/guides/move-to-a-host.md` describes. The host can run on the same machine.
+3. Update the CLI, remove any `[store]` section from `config.toml`, and run `mimir pair <url>`.
+4. Drop `--leave-local-board` and `doctor --scope` from scripts, and run backups on the host with `mimir-host store export`.
+
+**Validation.** Run `mimir doctor -f records` and check that every client check passes, then read a known task with `mimir get`.
+
+- Add an optional `decisions` list to the Engine's `inboxRead` and `inboxDismiss`: the ids of the decisions the caller showed. A decisions bundle that holds a provisional decision outside the list takes no mark and stays in the inbox. Without the list, a mark covers the bundle as it stands (MMR-1121).
+- Add the Engine's `console.inbox`, which lists every project's inbox rows with the facts the console shows for each. It runs the inbox check, so it is a mutation (MMR-1122).
+- Remove the Engine's `console.briefInbox`. `console.inbox` lists each unread brief as a row of kind `brief` (MMR-1125).
+- Add the bundle's decision ids, on a second line, to the readable output of `read` and `dismiss` (MMR-1121).
+- Fix `read` and `dismiss` on a decision that moves to another delivery as the call starts, which marked the bundle the decision had left (MMR-1121).
+- Fix a decision that never reached the inbox when it was recorded on a PostgreSQL host at the moment its bundle was marked (MMR-1121).
+- Fix a `markBriefRead` call counting as a cause of change, which could push the operator about their own work (MMR-1121).
+
+### Migration
+
+**Affected surface.** Engine implementations, which gain `console.inbox` and lose `console.briefInbox`, callers of `console.briefInbox`, Engine callers of `inboxRead` and `inboxDismiss`, and scripts that read the whole of the readable output of `read` or `dismiss` for a decision.
+
+**Why.** A mark covered every decision in the bundle, including one recorded after the caller listed the inbox, which then never appeared there. The console's inbox page now lists every kind, so nothing reads a list of briefs alone.
+
+**Before and after.**
+
+```sh
+mimir read AUR-q1    # before: Marked read: decisions  AUR-q1  Ship it
+mimir read AUR-q1    # after:  Marked read: decisions  AUR-q1  Ship it
+                     #           decisions: AUR-q1, AUR-q2
+```
+
+**Steps.**
+
+1. Update the host before its clients: an older host refuses the `decisions` input. No CLI or MCP command reads `console.briefInbox`, so older clients keep working and the minimum client version stays. After the host update, select **Refresh now** on the update notice in every open console. Reloading the page keeps the earlier version, whose Inbox page reads the removed method and says the host is unreachable.
+2. Where a script reads the reply of `read` or `dismiss`, use `-f json` or take its first line.
+3. An implementation of the Engine interface adds `console.inbox` and drops `console.briefInbox`. A caller of `console.briefInbox` reads the rows of `console.inbox` whose `kind` is `brief`, each with the brief's id as `subject`, and gets the brief's pieces from `getBrief`.
+4. An Engine caller that shows decisions passes their ids as `decisions`. A bundle that was not marked comes back as it stood, so check the mark the call asked for: `read_at` after `inboxRead`, `dismissed_at` after `inboxDismiss`. It is `null` when the call set none and no earlier call had.
+
+**Validation.** Record a decision, run `mimir inbox`, record a second one, then run `mimir read` on the first and check that the reply lists both.
+
+- Store which client made each change, and add `caller` to every history entry of tasks, seeds, deliveries, and decisions. It is `device:<name>` for a paired device, `grant:<name>` for an access grant, `console`, `agent-run`, or null when none was recorded; `records` output prints it as `by <caller>` on task, delivery, and decision history (MMR-1130).
+- Change the transfer document to version 19, which carries `caller` on each history row. Versions 1 through 18 import with null (MMR-1130).
+
+### Migration
+
+**Affected surface.** Engine, CLI, and MCP readers of history entries, both stores, and transfer documents.
+
+**Why.** A reader could not tell which client changed a record.
+
+**Before and after.**
+
+```sh
+mimir get AUR-8 --col history -f records
+# before: … lifecycle todo -> in_progress
+# after:  … lifecycle todo -> in_progress by device:laptop
+```
+
+**Steps.**
+
+1. Update the host before its paired clients. Migration 0035 adds the column, and earlier rows keep null. The field is additive, so the minimum client version stays.
+2. Upgrade the destination before importing a version 19 export.
+
+**Validation.** Start a task from a paired CLI and run `mimir get <id> --col history -f records`. Check that the line names your device.
+
+### Features
+
+- Add a wake on confirm: confirming a decision in the console on a stopped delivery now wakes the delivery's T3 thread, so the agent may clear a cap stop once confirms bring its provisional decisions under the cap. A confirm on a running or paused delivery sends nothing.
+
+- Add a `mimir-host doctor` check, `rank-mismatch` (MMR-688), that reports a rank on a task outside the rankable set as an error, and a rankable task with no rank as a warning, with the commands that give it one.
+
+- Add the `inbox_entry` table (migration 0032) on SQLite and PostgreSQL, which records when each record enters an inbox kind and when it is read, dismissed, or leaves. Exports and imports leave it out.
+
+- Add `mimir-host kinds` to list, set, and reset the badge and push setting of each inbox kind. The host keeps the settings for the whole installation, outside the board export.
+
+- Send Web Push notifications by inbox kind: a kind with push off sends none, and `mimir-host kinds set` changes that without a restart. Four kinds have push off by default: `blocked`, `decisions`, `needs_answers`, and `brief`. Each covers a push that was sent before, so if you rely on one, turn it on with `mimir-host kinds set <kind> push on`, for example `mimir-host kinds set blocked push on`.
+
+- Change the console's top-bar alert and app icon badge to count the inbox entries you have not cleared, of kinds whose badge is on. The number can be lower than the Needs you list, which is unchanged.
+
+- Show a delivery stopped on others as _Waiting on others_, with amber bars, on its page, in its Journal, and on its phase's Deliveries tab. A delivery stopped on you keeps _Stopped_ with violet bars, and _Clear stop_ stays the main action for both. The Deliveries tab's cards now lead with that state's mark and word, in place of the lifecycle and hold chips (MMR-1129).
+
+- Turn any of the seven inbox kinds off for one device: the Notifications page has one switch for each kind that notifies, in place of five fixed ones. A device's earlier choices carry over, and a switch that covered two kinds turns both off. After you update the host, a console can keep running the earlier version, with its five switches, even after a reload: select _Refresh now_ on its update notice to get the new page.
+
+- Set each inbox kind's badge and push for every device in the console, under Settings › Notifications. They are the settings `mimir-host kinds` changes, and they save whether or not Web Push is set up on the host (MMR-1128).
+- Change a device's own list on that page to hold only the kinds with Notify on. A kind you turn off for every device leaves the list, and the device's choice is kept for when it returns. Turn off forgets all of that device's choices (MMR-1128).
+- Rename the "This device" group in Settings to "Preferences" (MMR-1128).
+
+- Mark a record's inbox entry read when you open the record in the console: in its preview, in the Tasks inspector, on its page, in the focus queue, or in a question or decisions walkthrough. An entry that clears on read then leaves the inbox and the badge, and its record stays on Needs you. Seeing a record in a list marks nothing, and nothing is sent while you are offline (MMR-1126).
+- Show the question a task waits on at the top of its page's Work tab, where a block already shows its reason, with **Answer…** under it (MMR-1126).
+
+- List every kind of inbox entry on the console's Inbox page, not unread briefs alone: blocked tasks, stopped deliveries, decisions, questions, and briefs, with those that count toward your badge first. Select an entry to preview its record and act on it, or dismiss it from the list (MMR-1125).
+
+- Open the console's Home with the inbox entries that count toward your badge, each with Dismiss, in place of everything that needs you. That list is one step away, under **Needs you** in the sidebar and **Everything that needs you** on Home (MMR-1127).
+- Open the inbox, not the Needs you page, from the console's top-bar alert, which now reads "Inbox" and its number. An unread brief counted there no longer opens an empty page (MMR-1127).
+- Show one badge number on the alert, the app icon, Home, and the sidebar's Inbox row, which change together when you read or dismiss an entry. The sidebar lists Needs you under Inbox on every page outside Settings (MMR-1127).
+- Count cards wherever the sidebar, the project switcher, and the Projects page say how much needs you, so a bundle of decisions counts once. Some of them counted each decision (MMR-1127).
+
+- Add access grants for remote agents: `mimir-host grant <name> --project KEY --access read|write` creates a token for the projects you name, `mimir-host grants` lists the grants, and `mimir-host revoke <name>` stops one at its next call. A read grant cannot change anything, a record outside the grant reads as one that does not exist, and the history rows a grant's writes add name it as `grant:<name>`. A fresh `mimir-host store import` is refused when the board's history names a grant the host already holds. A client uses the token at the host's `/mcp` endpoint; `/trpc` refuses it. Migration 0036 adds the table (MMR-1097).
+
+- Add a preview MCP endpoint for remote agents: the host serves Streamable HTTP at `/mcp`, so an agent with a URL and an access grant's token can list its projects, read a project's overview, its ready tasks, and any task, start a task, and add a note, with no checkout and no CLI. A read grant gets the four reads, and a revoked or expired grant is refused at its next request. [Connect a remote agent over MCP](../../docs/guides/remote-mcp.md) has the setup for Claude Code, Codex, and other clients, and the proxy that keeps the console private (MMR-55).
+
+### Fixes
+
+- Fix the delivery Journal and its counts on an imported board: a transition time with an offset past 14:00, such as `+14:01` or `-14:59`, is no longer read as an instant, so it stays out as other malformed times do.
+
+- Fix a delivery's member history imported out of order dropping a member's abandon, with its reason, from the delivery's status changes.
+
+- Fix the delivery since feed on an imported board: a member transition time spelled with an offset, such as `-05:00`, is now read as its instant, so it is no longer dropped from `get KEY-dN --since`. A time that is no instant stays out, as in the Journal.
+
+- Fix the Now rows on the delivery, Work, and review pages when a task's start or submit time was imported in a non-canonical form: those times are read as instants, so an offset-spelled time shows as the instant it names. A submit time that is no instant shows no submit time, and a start time that is no instant shows the task's last-updated time, instead of failing the whole page.
+
+- Fix the delivery page loading slowly on a delivery with many membership windows: its Journal and Journal count now read in seconds.
+
+- Fix the delivery page showing a member that has already left beside a history that records the leave: the delivery's members, its history, and the Journal's size are read in one snapshot, so the page never lists a member beside a history that records its leave.
+
+- Fix the Markdown budget check so that text nested past the limit can no longer hide behind a code fence the Markdown parser never opens (MMR-1029, MMR-1034). The check now reads paragraphs, lazy continuation lines, GFM tables, indented code, HTML blocks, and footnote definitions as the console's parser does. A numbered line after a paragraph, or a fence marker inside an HTML comment or block, no longer hides the lines after it, and descriptions that nest them too deeply are refused on the line the parser reads.
+- Change seed ledes and search text to read descriptions as GFM, the dialect the console renders and the budget checks (MMR-1029). Table cells read as words, strikethrough drops its tildes, and a task item's checkbox and footnote definitions no longer appear in the text.
+
+- Fix `mimir skills install` writing the repository-only `ui-sdk` skill into each agent's global skills directory. The next install removes a copy an earlier version wrote (MMR-1068).
+
+- Fix a leftover rank on a finished, held, under-review, or staged task (MMR-750): opening the store now clears it, so `reorder` no longer moves such a task and a resumed import over an older partial import completes. The host migrates before its paired CLIs update.
+
+- Fix the Markdown budget check so that a list item inside a quote no longer ends at a line holding only `>` (MMR-1065). The console's parser keeps the item open across such a line, so text nested past the limit after it, or inside a code fence the item holds, is now refused on the line the parser reads. A list item that starts empty now closes at its first line of content after a blank line, as the parser reads it, so a fence indented past it can no longer hide text nested too deeply, and text the parser nests within the limit after such an item is no longer refused.
+
+- Fix `mimir-host store import` leaving a ready task without a rank when the document gives it none (MMR-837). The import now places each such task at the bottom of its project's order, as creating it would, so `next`, Home's Ready to start count and Up next list it alongside the Tasks list. A resume of the same document places it the same way.
+
+- Fix the Markdown budget check so that text nested past the limit can no longer slip through after a lone HTML tag on a lazy continuation line, or after a link definition the console's parser reads as a GFM table (MMR-1069). Such descriptions are now refused on the line the parser nests too deeply, and text after a lone tag that the parser holds in an HTML block is no longer refused.
+
+- Fix the Markdown budget check so that text nested past the limit can no longer slip through after a lone HTML tag followed by a table delimiter row, or after a link definition whose destination or title sits on a lazy continuation line (MMR-1073). Such descriptions are now refused on the line the console's parser nests too deeply, and text that the parser holds in the HTML block a lone tag starts there is no longer refused.
+
+- Fix a create past the last int32 node, artifact, or seed id so a project whose counter stands at 2147483647 refuses it as a `validation` error ("project KEY has used every node id it can hold") on both backends, instead of storing an id the transfer schema refuses (SQLite) or failing with a raw `integer out of range` driver error (Postgres) (MMR-686).
+
+- Fix the Engine so a seed verb, `promote --parent`, `depend`/`undepend --on`, and every task or container verb refuse an id of the wrong kind as `validation`, naming what the id is with a hint at what to do instead, rather than `not_found` (or, for `undepend --on` called on the Engine directly, a silent no-op). On the CLI and MCP, whose own checks already refused these ids, only `promote --parent` changes (MMR-687).
+
+- Fix a NUL character (U+0000) in stored text: every write that holds one, and an import of a document that holds one, is now refused with a validation error that names the field, the same on SQLite and Postgres, instead of failing with a raw database error on a Postgres host or storing text a Postgres host cannot import (MMR-831).
+
+- Fix where keyboard focus goes when the console control holding it leaves the page (MMR-788). In Settings › Notifications, removing another browser now moves focus to the next browser's row, or to the list's heading when none follows, instead of the page. In the navigation drawer's Needs you slot, a row or See all that a refresh removes hands focus to the next row or the slot's heading, instead of dropping it to the page body.
+
+- Keep keyboard focus on a walkthrough's Back or main button when the reply bar changes its layout (MMR-784). Resizing the window, or rotating a tablet, across 768px, or narrowing it until the note moves above the buttons, used to move focus to the screen's heading while Back or the button at the foot of a decisions or questions walkthrough had focus. Focus now stays on that button, as it already did in the note.
+
+- Fix keyboard focus dropping to the page when a row in a record's More sheet becomes unavailable on a phone, such as Edit when the browser goes offline (MMR-853). The row now keeps focus, is announced as unavailable, and does nothing when pressed, as the desktop menu's rows do. A row that is unavailable when the sheet opens is now reachable with Tab.
+
+- Explain [Mimir’s six principles](../../docs/principles.md) and show [how agents share a correction across sessions](../../README.md#why-agents-love-using-mimir) (MMR-1076).
+
+- Fix `--is blocking` and the `blocking` verdict so finished prerequisites and dependents in archived projects no longer count. Direct links remain visible after completion in `deps.blocking` (MMR-1084).
+
 ## v0.33.0 - 2026-12-16
 
 ### Breaking Changes
