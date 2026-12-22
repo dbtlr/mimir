@@ -1,5 +1,5 @@
 ---
-description: Canonical terms for Mimir’s client/host boundary, task session ownership, task lifecycle steps, deliveries, and the daily brief.
+description: Canonical terms for Mimir’s client/host boundary, access grants, task session ownership, task lifecycle steps, deliveries, and the daily brief.
 ---
 
 # Mimir glossary
@@ -13,7 +13,15 @@ that runs it. The CLI and its MCP server reach the store through that host.
 **Pairing**: The one-time exchange in which a named device asks to join a host
 and an operator approves it there, after which that device holds a revocable
 credential for it.
-Pairing identifies a device; it is not an access boundary.
+Pairing identifies a device; it is not an access boundary. A paired device
+reaches the whole board. See also **Access grant**.
+
+**Access grant**: A named, revocable credential that gives a remote client the
+projects it lists, at one level: `read` or `write`. The host checks it on every
+call and stores its writes as `grant:<name>`. The operator creates it on the
+host, its name is never reused, and it can expire. It is not a paired device's
+credential, and not the **Run grant** a host agent run gets.
+_Avoid_: API key, device token
 
 **Version window**: The range of client versions a host accepts: none older
 than its minimum supported client, and none whose major and minor version

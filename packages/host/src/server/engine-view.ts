@@ -94,6 +94,8 @@ export function createEngineView(
 
 /** The Engine's views by the consumer they are for. */
 export type EngineViews = {
+  /** A remote client's access grant: the board as `name` writes to it, before the grant's limits. */
+  accessGrant: (name: string) => Engine;
   /** An agent run's grant. */
   agentRuns: Engine;
   /** The console's server functions. */
@@ -107,7 +109,8 @@ export type EngineViews = {
 /**
  * The one place that says which actor and which caller each consumer writes as:
  * the console and the T3 adapter are the operator, and write as `console`;
- * `/trpc` and agent runs are `other`, and write as the device or as `agent-run`.
+ * `/trpc`, access grants, and agent runs are `other`, and write as the device,
+ * as the grant, or as `agent-run`.
  * `engineFor` builds the Engine whose writes store a caller. One view per
  * caller, shared by its consumers.
  */
@@ -118,16 +121,19 @@ export function createEngineViews(
   const viewFor = (caller: Caller, actor: Actor) =>
     createEngineView(engineFor(caller), actor, marks);
   const operator = viewFor('console', 'operator');
-  // One per paired device name that has called since boot.
-  const devices = new Map<string, Engine>();
+  // One per paired device or access grant that has called since boot.
+  const named = new Map<Caller, Engine>();
+  const namedView = (kind: 'device' | 'grant') => (name: string) => {
+    const caller = encodeCaller({ kind, name });
+    const view = named.get(caller) ?? viewFor(caller, 'other');
+    named.set(caller, view);
+    return view;
+  };
   return {
+    accessGrant: namedView('grant'),
     agentRuns: viewFor('agent-run', 'other'),
     console: operator,
-    device: (name) => {
-      const view = devices.get(name) ?? viewFor(encodeCaller({ kind: 'device', name }), 'other');
-      devices.set(name, view);
-      return view;
-    },
+    device: namedView('device'),
     t3: operator,
   };
 }

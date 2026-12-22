@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 
+import { encodeCaller } from '@mimir/contract';
 import type { Expression, Insertable, Kysely, Transaction } from 'kysely';
 
 import type { NextFacet } from '../body-sections/store';
@@ -666,6 +667,27 @@ async function applyImport(
       throw validation(
         `the target already holds an imported project: ${collisions.join(', ')}`,
         'a fresh import owns the identities it brings — import into an empty store, or resume to finish a partial import',
+      );
+    }
+    // A grant stays on its host, so a stored grant of the same name is another
+    // one, and history must not credit both under one name. A resume may bring
+    // rows this host's own grants wrote, so only a fresh import is checked.
+    const callers = new Set(
+      [
+        ...document.transitions,
+        ...[...document.seeds, ...document.decisions, ...document.deliveries].flatMap(
+          (record): readonly { caller: string | null }[] => record.history,
+        ),
+      ].map((row) => row.caller),
+    );
+    const taken = (await tx.selectFrom('access_grant').select('name').execute())
+      .map((row) => row.name)
+      .filter((name) => callers.has(encodeCaller({ kind: 'grant', name })))
+      .toSorted((a, b) => a.localeCompare(b));
+    if (taken.length > 0) {
+      throw validation(
+        `the document has history written by a grant whose name this host already holds: ${taken.join(', ')}`,
+        'a grant cannot be renamed and revoking it does not free its name — import into a host that has no grant of that name',
       );
     }
   }

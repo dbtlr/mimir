@@ -189,6 +189,8 @@ const pgliteAllowlist = [
   'packages/core/src/doctor/sql/backend.test.ts',
   // The one-open-entry rule of the inbox, a partial unique index on each backend.
   'packages/core/src/store-sql/inbox-entry.conformance.test.ts',
+  // An access grant's project list and unique name, a codec and a key on each backend.
+  'packages/core/src/access-grants.conformance.test.ts',
   // An exhausted id counter, which Postgres refuses with SQLSTATE 22003 where SQLite stores it.
   'packages/core/src/store-sql/id-counter-exhausted.conformance.test.ts',
   // The rewrite of stored push mutes, a text replacement in each dialect.

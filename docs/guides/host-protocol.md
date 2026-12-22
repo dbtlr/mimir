@@ -145,7 +145,8 @@ before reading the code. The code maps to an HTTP status:
 | `invariant`  | 500         |
 | `internal`   | 500         |
 
-A missing, malformed, unknown, revoked, or rotated bearer token returns `401`,
+A missing, malformed, unknown, revoked, or rotated bearer token, or an
+[access grant](access-grants.md)'s token, returns `401`,
 with `error.json.message` set to `unauthorized`, `error.json.data.code` set to
 `UNAUTHORIZED`, and `mimirError: null`.
 

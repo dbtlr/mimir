@@ -508,6 +508,8 @@ describe.each(arms)('$name', (arm) => {
           await sql.raw(`ALTER TABLE ${table} DROP COLUMN caller`).execute(f.db);
         }
         await sql.raw('ALTER TABLE delivery_history DROP COLUMN caller').execute(f.db);
+        // 0036 adds the access-grant table; the step cannot add it twice.
+        await sql.raw('DROP TABLE access_grant').execute(f.db);
         // 0033 adds the kind-setting table; the step cannot add it twice.
         await sql.raw('DROP TABLE inbox_kind_setting').execute(f.db);
         // 0032 adds the inbox entry table and its index; the step cannot add them twice.
@@ -540,6 +542,7 @@ describe.each(arms)('$name', (arm) => {
             '0033_inbox_kind_setting',
             '0034_push_muted_inbox_kinds',
             '0035_history_caller',
+            '0036_access_grant',
           ],
           from: 21,
           to: SCHEMA_VERSION,

@@ -101,6 +101,42 @@ test('the host shares Engine reads and completions over tRPC', async () => {
   }
 });
 
+test('an access grant writes under its own name, and its token opens nothing at /trpc', async () => {
+  const root = await seededHostDir('mimir-host-grant-');
+  const host = await openHost(await readHostConfig({ MIMIR_DATA_DIR: root }), WINDOW_VERSION);
+  try {
+    await host.engine.create({ key: 'TST', name: 'Granted', type: 'project' });
+    await host.engine.create({ parent: 'TST', title: 'Plan', type: 'initiative' });
+    await host.engine.create({ parent: 'TST-1', title: 'Remote work', type: 'task' });
+    const { token } = await host.accessGrants.create({
+      access: 'write',
+      name: 'builder',
+      projects: ['TST'],
+    });
+    const granted = await host.authorizeGrant(
+      new Request('http://host.test/mcp', { headers: { authorization: `Bearer ${token}` } }),
+    );
+    await granted.start({ id: 'TST-2' });
+    const { history } = await host.engine.getNode({ facets: ['history'], id: 'TST-2' });
+    expect(history?.map((entry) => entry.caller)).toEqual(['grant:builder']);
+
+    const answers = await Promise.all(
+      [token, 'unknown'].map(async (bearer) => {
+        const response = await host.handleTrpc(
+          new Request('http://host.test/trpc/projects', {
+            headers: { authorization: `Bearer ${bearer}`, 'x-mimir-version': WINDOW_VERSION },
+          }),
+        );
+        return { body: await response.text(), status: response.status };
+      }),
+    );
+    expect(answers[0]?.status).toBe(401);
+    expect(answers[0]).toEqual(answers[1]);
+  } finally {
+    await host.close();
+  }
+});
+
 test('host migrates a named SQLite directory and preserves writes after reopening', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mimir-host-'));
   roots.push(root);

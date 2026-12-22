@@ -209,6 +209,9 @@ To check current access, run `mimir projects` from a paired CLI.
 [Pair the CLI](pairing.md) and approve its code in the console. For the
 request and response formats, see the [host protocol](host-protocol.md).
 
+A paired device reaches the whole board. To limit a remote agent to some
+projects, [create an access grant](access-grants.md) instead.
+
 ## Configure the host
 
 The host reads environment variables at startup. It ignores the CLI’s

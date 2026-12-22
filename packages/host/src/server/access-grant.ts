@@ -1,0 +1,139 @@
+import { engineSchemas, MimirError, parseEngineInput } from '@mimir/contract';
+import type { EngineMethods, EngineOutput } from '@mimir/contract';
+import { isScratchpadId } from '@mimir/core';
+import type { AccessGrantStore, Store, VerifiedGrant } from '@mimir/core';
+
+import { doesNotExist, GRANT_RULES } from './access-grant-rules';
+import type { EngineMethod, GrantRule, ParsedInput } from './access-grant-rules';
+import { projectScope } from './project-scope';
+import type { ProjectScope } from './project-scope';
+
+/*
+ * The authority of a remote client. A client presents an access grant's token,
+ * and gets the Engine held to that grant: its projects, its level, and the
+ * rule for each method. The token is verified again on every method call, so a
+ * client that keeps its Engine for a whole session loses it at the next call
+ * after the operator revokes the grant or it expires.
+ */
+
+/** The one refusal of a credential that is no live grant, whatever is wrong with it. */
+export class UnauthorizedError extends Error {
+  override name = 'UnauthorizedError';
+
+  constructor() {
+    super('unauthorized');
+  }
+}
+
+export type GrantAccessOptions = {
+  verify: AccessGrantStore['verify'];
+  /** The Engine whose writes are stored as this grant's. */
+  engineFor: (name: string) => EngineMethods;
+  /** The project of the Scratchpad with this id, whether live or frozen into an artifact. */
+  padProject: (id: string) => Promise<string | undefined>;
+};
+
+/** Read a Scratchpad's project from the store: a frozen pad leaves it on the artifact it became. */
+export function padProjectIn(
+  store: Pick<Store, 'artifacts' | 'scratchpads'>,
+): GrantAccessOptions['padProject'] {
+  return async (id) =>
+    (await store.scratchpads.load(id))?.project ??
+    (await store.artifacts.findBySourceScratch(id))?.key;
+}
+
+/**
+ * Admit a request by its `Authorization: Bearer` token: the Engine held to its
+ * grant, or a rejection with {@link UnauthorizedError}. The Engine it returns
+ * has no `console` namespace.
+ */
+export function createGrantAccess(options: GrantAccessOptions) {
+  return async (request: Request): Promise<EngineMethods> => {
+    const token = bearerOf(request);
+    const live = async (): Promise<VerifiedGrant> => {
+      const grant = token === null ? null : await options.verify(token);
+      if (grant === null) {
+        throw new UnauthorizedError();
+      }
+      return grant;
+    };
+    await live();
+    return grantEngine(async (method, input) => {
+      const grant = await live();
+      return callAs(grant, options, method, input);
+    });
+  };
+}
+
+function bearerOf(request: Request): string | null {
+  const header = request.headers.get('authorization') ?? '';
+  return /^Bearer +([A-Za-z0-9\-._~+/]+=*)$/i.exec(header)?.[1] ?? null;
+}
+
+/** An Engine whose every contract method goes through `call`. */
+function grantEngine(
+  call: <K extends EngineMethod>(method: K, input: unknown) => Promise<EngineOutput<K>>,
+): EngineMethods {
+  // The contract's schemas list exactly the Engine's methods.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  const names = Object.keys(engineSchemas) as EngineMethod[];
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return Object.fromEntries(
+    names.map((method) => [method, (input: unknown) => call(method, input)]),
+  ) as unknown as EngineMethods;
+}
+
+/** Run one method as `grant`: every refusal comes before the Engine is asked to do anything. */
+async function callAs<K extends EngineMethod>(
+  grant: VerifiedGrant,
+  { engineFor, padProject }: GrantAccessOptions,
+  method: K,
+  input: unknown,
+): Promise<EngineOutput<K>> {
+  const schema = engineSchemas[method];
+  if (schema.kind !== 'query' && grant.access !== 'write') {
+    throw new MimirError(
+      'validation',
+      'this access grant is read-only; nothing was written',
+      'ask the operator for a grant with write access',
+    );
+  }
+  const rule: GrantRule<K> | undefined = GRANT_RULES[method];
+  if (rule === undefined || 'refused' in rule) {
+    throw new MimirError(
+      'validation',
+      `${method} is not available through an access grant`,
+      rule?.refused,
+    );
+  }
+  const scope = projectScope((key) => grant.projects.includes(key));
+  // `schema` is this method's own, which the indexed access widens to every method's.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  const parsed = parseEngineInput(schema.input, input) as ParsedInput<K>;
+  requireNamed(scope, rule.names(parsed));
+  if (rule.pad !== undefined) {
+    // A Scratchpad's id carries no project, so the store says which one it is in.
+    const id = rule.pad(parsed);
+    const project = isScratchpadId(id) ? await padProject(id) : undefined;
+    if (project === undefined || !scope.has(project)) {
+      throw doesNotExist(id);
+    }
+  }
+  const engine = engineFor(grant.name);
+  const output =
+    rule.run === undefined
+      ? // The method's input is what its schema parsed; the generic index loses that link.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+        await engine[method](parsed as never)
+      : await rule.run(engine, parsed, scope);
+  return rule.redact(scope, output);
+}
+
+/** Refuse a name that does not start with a granted project's key, before anything looks it up. */
+function requireNamed(scope: ProjectScope, names: readonly (string | null | undefined)[]): void {
+  for (const name of names) {
+    if (name !== null && name !== undefined && !scope.has(name)) {
+      throw doesNotExist(name);
+    }
+  }
+}

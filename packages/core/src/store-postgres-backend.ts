@@ -1,3 +1,4 @@
+import { createAccessGrantStore } from './access-grants';
 import type { GlobalConfig } from './config';
 import { createSqlDoctorBackend } from './doctor/sql/backend';
 import { createHostSecretStore } from './host-secrets';
@@ -64,6 +65,7 @@ export async function buildPostgresStore(
     throw error;
   }
   return {
+    accessGrants: createAccessGrantStore({ db: handle.db, dialect: postgresDialect }),
     close: () => handle.close(),
     doctor: createSqlDoctorBackend(handle.db, postgresDialect),
     kindSettings: createKindSettingStore({ db: handle.db, dialect: postgresDialect }),

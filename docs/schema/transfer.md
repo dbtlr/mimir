@@ -5,7 +5,7 @@
 A board export is one JSON document. It preserves record IDs, timestamps,
 and project counters across SQLite and PostgreSQL. Mimir recomputes
 derived values such as status and rollups. Host-only data stays on the
-host, including pairing requests, device tokens, integration secrets,
+host, including pairing requests, device tokens, access grants, integration secrets,
 push subscriptions, inbox kind settings, agent runs, and the morning brief
 schedule.
 
@@ -69,7 +69,10 @@ Version 19 carries [`caller`](history.md#callers) on each history row of
 `transitions`, `seeds`, `decisions`, and `deliveries`. Import writes the
 document's values, refuses one that is not a caller, and never names the
 importer. A row from an older document
-imports with null.
+imports with null. A fresh import refuses a document whose history names a
+grant, as `grant:<name>`, when the target already holds a grant of that name,
+revoked or not. A resume is not checked, because the host's own grants may have
+written that history.
 
 A brief needs a unique ID matching its project and sequence, an existing
 project, and a nonblank model. The page read, save, and optional read mark

@@ -1,0 +1,798 @@
+import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
+
+import {
+  encodeCaller,
+  engineSchemas,
+  FACET_NAMES,
+  LIST_FACET_NAMES,
+  WRITE_ECHO_FACETS,
+} from '@mimir/contract';
+import type { EngineMethods } from '@mimir/contract';
+import { LocalEngine } from '@mimir/core';
+import { createTestStore, errorOf, pairTestDevice } from '@mimir/core/testing';
+import type { TestStore } from '@mimir/core/testing';
+import { z } from 'zod';
+
+import { createGrantAccess, padProjectIn, UnauthorizedError } from './access-grant';
+import { GRANT_RULES } from './access-grant-rules';
+import { OUTSIDE_PROJECT } from './project-scope';
+
+/*
+ * An access grant is a remote client's whole board access. Each case goes
+ * through the credential a client presents. ENG and OPS are granted to the
+ * writer; every title in OTH says "secret", so no answer may hold that word.
+ */
+
+type Method = keyof typeof engineSchemas;
+type Call = (input: unknown) => Promise<unknown>;
+
+let fixture: TestStore;
+let engine: LocalEngine;
+let writer: EngineMethods;
+let reader: EngineMethods;
+let ids: {
+  answer: string;
+  artifact: string;
+  asked: string;
+  delivery: string;
+  pad: string;
+  task: string;
+};
+let foreign: {
+  artifact: string;
+  decision: string;
+  delivery: string;
+  pad: string;
+  seed: string;
+  task: string;
+};
+
+const request = (authorization?: string) =>
+  new Request('http://host.test/mcp', {
+    headers: authorization === undefined ? {} : { authorization },
+  });
+
+function access() {
+  return createGrantAccess({
+    engineFor: (name) =>
+      new LocalEngine(fixture.store.withCaller(encodeCaller({ kind: 'grant', name }))),
+    padProject: padProjectIn(fixture.store),
+    verify: fixture.accessGrants.verify,
+  });
+}
+
+const connect = (token: string) => access()(request(`Bearer ${token}`));
+
+async function grant(name: string, level: 'read' | 'write', projects: string[]) {
+  const { token } = await fixture.accessGrants.create({ access: level, name, projects });
+  return connect(token);
+}
+
+/** Call a method by name, as a transport that dispatches on one does. */
+const call = (target: EngineMethods, method: string, input: unknown): Promise<unknown> =>
+  (target as unknown as Record<string, Call>)[method]!(input);
+
+const board = async (key: string, prefix: string) => {
+  await engine.create({ key, name: `${prefix}board`, type: 'project' });
+  await engine.create({ parent: key, title: `${prefix}plan`, type: 'initiative' });
+  await engine.create({ parent: `${key}-1`, title: `${prefix}phase`, type: 'phase' });
+  const task = async (title: string, upstream?: string) =>
+    (
+      await engine.create({
+        parent: `${key}-2`,
+        title: `${prefix}${title}`,
+        type: 'task',
+        ...(upstream === undefined ? {} : { upstream }),
+      })
+    ).id;
+  return { task };
+};
+
+beforeAll(async () => {
+  fixture = await createTestStore();
+  engine = new LocalEngine(fixture.store);
+  const eng = await board('ENG', '');
+  await board('OPS', '');
+  const oth = await board('OTH', 'secret ');
+
+  const secretTask = await oth.task('blocker');
+  const secretDependent = await oth.task('dependent');
+  const secretSeed = await engine.seedCreate({
+    kind: 'idea',
+    project: 'OTH',
+    title: 'secret seed',
+  });
+  const task = await eng.task('Waits elsewhere', secretSeed.id);
+  await engine.depend({ id: task, on: [secretTask] });
+  await engine.depend({ id: secretDependent, on: [task] });
+  const asked = await engine.seedCreate({
+    kind: 'idea',
+    project: 'ENG',
+    requester: 'OTH',
+    title: 'Asked for',
+  });
+  await engine.seedPromote({ id: asked.id, link: secretTask });
+  const delivery = await engine.deliveryCreate({ phase: 'ENG-2', tasks: [task], title: 'Attempt' });
+  await engine.deliveryUpdate({ follow_ups: [secretSeed.id], id: delivery.id });
+  const artifact = await engine.attach({ content: 'Body', links: [task], title: 'Report' });
+  const decided = { class: 'other' as const, options: ['A', 'B'], recommended: 1 };
+  const answer = await engine.decide({ ...decided, project: 'ENG', question: 'Which?' });
+  const pad = await engine.scratchCreate({ anchors: [task], project: 'ENG', title: 'Pad' });
+  ids = {
+    answer: answer.id,
+    artifact: artifact.id,
+    asked: asked.id,
+    delivery: delivery.id,
+    pad: pad.id,
+    task,
+  };
+  foreign = {
+    artifact: (await engine.attach({ content: 'secret', project: 'OTH', title: 'secret report' }))
+      .id,
+    decision: (await engine.decide({ ...decided, project: 'OTH', question: 'secret?' })).id,
+    delivery: (await engine.deliveryCreate({ phase: 'OTH-2', title: 'secret attempt' })).id,
+    pad: (await engine.scratchCreate({ project: 'OTH', title: 'secret pad' })).id,
+    seed: secretSeed.id,
+    task: secretTask,
+  };
+  reader = await grant('reader', 'read', ['ENG']);
+  writer = await grant('writer', 'write', ['ENG', 'OPS']);
+});
+
+afterAll(async () => {
+  await fixture.close();
+});
+
+/** What a call rejects with; undefined when it completes. */
+const rejection = async (run: () => Promise<unknown>): Promise<unknown> => {
+  try {
+    await run();
+    return undefined;
+  } catch (error) {
+    return error;
+  }
+};
+
+describe('a credential', () => {
+  test('missing, malformed, wrong, a device token, revoked, or expired is one refusal', async () => {
+    const device = await pairTestDevice(fixture.tokens, 'laptop');
+    const revoked = await fixture.accessGrants.create({
+      access: 'read',
+      name: 'revoked',
+      projects: ['ENG'],
+    });
+    await fixture.accessGrants.revoke('revoked');
+    const expiring = await fixture.accessGrants.create({
+      access: 'read',
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      name: 'expiring',
+      projects: ['ENG'],
+    });
+    const held = await connect(expiring.token);
+    try {
+      setSystemTime(new Date(Date.now() + 60_000));
+      for (const authorization of [
+        undefined,
+        '',
+        expiring.token,
+        `Basic ${expiring.token}`,
+        'Bearer ',
+        'Bearer wrong',
+        `Bearer ${device}`,
+        `Bearer ${revoked.token}`,
+        `Bearer ${expiring.token}`,
+      ]) {
+        const refused = await rejection(() => access()(request(authorization)));
+        expect(refused).toBeInstanceOf(UnauthorizedError);
+        expect(refused).toEqual(new UnauthorizedError());
+      }
+      // A client that connected before the expiry is refused on its next call.
+      expect(await rejection(() => held.projects({}))).toBeInstanceOf(UnauthorizedError);
+    } finally {
+      setSystemTime();
+    }
+  });
+
+  test('a grant revoked between two calls is refused on the second', async () => {
+    const held = await grant('session', 'write', ['ENG']);
+    expect(await held.projects({})).toHaveLength(1);
+    await fixture.accessGrants.revoke('session');
+    expect(await rejection(() => held.projects({}))).toBeInstanceOf(UnauthorizedError);
+  });
+});
+
+/** The methods no grant reaches: the operator's own, and the page a brief is written from. */
+const REFUSED = [
+  'archive',
+  'getBrief',
+  'inbox',
+  'inboxDismiss',
+  'inboxRead',
+  'latestBrief',
+  'markBriefRead',
+  'packedPage',
+  'saveBrief',
+  'unarchive',
+];
+const methods = Object.keys(engineSchemas) as Method[];
+const allowed = methods.filter((method) => !REFUSED.includes(method));
+
+describe('the methods', () => {
+  test('every Engine method is classified', () => {
+    expect(Object.keys(GRANT_RULES).toSorted()).toEqual(methods.toSorted());
+  });
+
+  test('a method with no classification is refused', async () => {
+    const rules = GRANT_RULES as Partial<Record<Method, unknown>>;
+    const { status } = rules;
+    delete rules.status;
+    try {
+      expect(await errorOf(writer.status({ id: 'ENG' }))).toMatchObject({
+        code: 'validation',
+        message: 'status is not available through an access grant',
+      });
+    } finally {
+      rules.status = status;
+    }
+  });
+
+  test.each(REFUSED)('%s is refused for a grant that may write', async (method) => {
+    expect(await errorOf(call(writer, method, { id: 'ENG-b1', project: 'ENG' }))).toMatchObject({
+      code: 'validation',
+      message: `${method} is not available through an access grant`,
+    });
+  });
+
+  test('the console namespace is not there to call', () => {
+    expect(Object.keys(writer).toSorted()).toEqual(methods.toSorted());
+    expect('console' in writer).toBe(false);
+  });
+
+  test.each(methods.filter((method) => engineSchemas[method].kind === 'mutation'))(
+    'a read grant is refused %s, and told why',
+    async (method) => {
+      expect(await errorOf(call(reader, method, { id: ids.task }))).toMatchObject({
+        code: 'validation',
+        hint: 'ask the operator for a grant with write access',
+        message: 'this access grant is read-only; nothing was written',
+      });
+    },
+  );
+
+  test('no grant creates a project', async () => {
+    const refused = await errorOf(writer.create({ key: 'NEW', name: 'New', type: 'project' }));
+    expect(refused).toMatchObject({
+      code: 'validation',
+      message: 'an access grant cannot create a project',
+    });
+    // An existing key answers the same, so the refusal says nothing about it.
+    expect(await errorOf(writer.create({ key: 'OTH', name: 'New', type: 'project' }))).toEqual(
+      refused,
+    );
+  });
+});
+
+/** The input fields that name a project or a record. */
+const PROJECT_FIELDS = new Set(['project', 'board', 'requester']);
+const RECORD_FIELDS = new Set([
+  'anchors',
+  'delivery',
+  'follow_ups',
+  'id',
+  'ids',
+  'link',
+  'links',
+  'on',
+  'parent',
+  'phase',
+  'ref',
+  'task',
+  'tasks',
+  'to',
+  'unfollow_ups',
+  'untasks',
+  'upstream',
+]);
+/** The text fields that name neither; a new text field fails until it is put on one side. */
+const PLAIN_FIELDS = new Set(
+  (
+    'agreement branch content description externalRef external_ref field finding harness host key ' +
+    'name next note option_details options q query question reason remote session summary tag tags ' +
+    'target text timeZone title value why workerHarness workerSession'
+  ).split(' '),
+);
+/** `block`'s `on` names who can clear the block, not a record. */
+const clearsBlock = (method: Method, field: string) => field === 'on' && /block/i.test(method);
+const namesRecord = (method: Method, field: string) =>
+  RECORD_FIELDS.has(field) && !clearsBlock(method, field);
+
+/** A text field of an input, and whether its schema takes a bare project key alone. */
+type TextField = { name: string; project: boolean };
+type Sample = { value: unknown; fields: TextField[] };
+
+/** Every shape an input takes, filled in, with the text fields each one holds. */
+function samples(schema: z.core.$ZodType, field: string, method: Method): Sample[] {
+  const { def } = (schema as z.core.$ZodTypes)._zod;
+  switch (def.type) {
+    case 'optional':
+    case 'nullable': {
+      return samples(def.innerType, field, method);
+    }
+    case 'object': {
+      return Object.entries(def.shape).reduce<Sample[]>(
+        (partial, [key, inner]) =>
+          partial.flatMap((sofar) =>
+            samples(inner, key, method).map((next) => ({
+              fields: [...sofar.fields, ...next.fields],
+              value: { ...(sofar.value as object), [key]: next.value },
+            })),
+          ),
+        [{ fields: [], value: {} }],
+      );
+    }
+    case 'array': {
+      return samples(def.element, field, method).map(({ fields, value }) => ({
+        fields,
+        value: [value],
+      }));
+    }
+    case 'union': {
+      // A status selector is one enum or a list of it; each option of `create` is its own shape.
+      return def.options.flatMap((option) => samples(option, field, method));
+    }
+    case 'string': {
+      const project = PROJECT_FIELDS.has(field) || !z.safeParse(schema, ids.task).success;
+      const record = namesRecord(method, field) ? ids.task : 'text';
+      return [{ fields: [{ name: field, project }], value: project ? 'ENG' : record }];
+    }
+    case 'enum': {
+      return [{ fields: [], value: Object.values(def.entries)[0] }];
+    }
+    case 'literal': {
+      return [{ fields: [], value: def.values[0] }];
+    }
+    case 'number': {
+      return [{ fields: [], value: 1 }];
+    }
+    case 'boolean': {
+      return [{ fields: [], value: true }];
+    }
+    case 'date': {
+      return [{ fields: [], value: new Date() }];
+    }
+    default: {
+      throw new Error(`no sample for ${field}: ${def.type}`);
+    }
+  }
+}
+
+const samplesOf = (method: Method) => samples(engineSchemas[method].input, method, method);
+
+const filterBy = (field: string, op: 'eq' | 'in', value: string) =>
+  reader.list({ filters: [{ field, op, value }], project: 'ENG' });
+
+describe('a record outside the grant', () => {
+  test.each(allowed)(
+    '%s refuses a foreign name in any field, whether or not it exists',
+    async (method) => {
+      let tried = 0;
+      for (const { fields, value } of samplesOf(method)) {
+        for (const { name: field, project } of fields) {
+          const named = PROJECT_FIELDS.has(field) || namesRecord(method, field);
+          expect({
+            field,
+            known: named || clearsBlock(method, field) || PLAIN_FIELDS.has(field),
+          }).toEqual({
+            field,
+            known: true,
+          });
+          if (!named) {
+            continue;
+          }
+          // A Scratchpad's id is a UUID, with no key to read; its own cases are below.
+          if (field === 'id' && method.startsWith('scratch')) {
+            continue;
+          }
+          const current: unknown = Reflect.get(value as object, field);
+          for (const name of project ? ['OTH', 'ZZZ'] : [foreign.task, 'OTH-999', 'ZZZ-1']) {
+            const input = {
+              ...(value as object),
+              [field]: Array.isArray(current) ? [...current, name] : name,
+            };
+            const refused = await errorOf(call(writer, method, input));
+            expect({ code: refused.code, field, message: refused.message }).toEqual({
+              code: 'not_found',
+              field,
+              message: `${name} doesn't exist`,
+            });
+            tried += 1;
+          }
+        }
+      }
+      if (!['projects', 'projectsByRemote'].includes(method) && !method.startsWith('scratch')) {
+        expect(tried).toBeGreaterThan(0);
+      }
+    },
+  );
+
+  test('by any kind of id gets the refusal the Engine gives a missing one', async () => {
+    for (const [method, id, missing] of [
+      ['getNode', 'OTH', 'ZZZ'],
+      ['getNode', foreign.task, 'ENG-999'],
+      ['getArtifact', foreign.artifact, 'ENG-a999'],
+      ['getSeed', foreign.seed, 'ENG-s999'],
+      ['getDelivery', foreign.delivery, 'ENG-d999'],
+      ['getDecision', foreign.decision, 'ENG-q999'],
+      ['done', foreign.task, 'ENG-999'],
+      ['annotate', foreign.task, 'ENG-999'],
+    ] as const) {
+      const input = method === 'annotate' ? { content: 'x' } : {};
+      const refused = await errorOf(call(writer, method, { ...input, id }));
+      const absent = await errorOf(call(engine, method, { ...input, id: missing }));
+      expect([refused.code, refused.message, refused.hint]).toEqual([
+        absent.code,
+        absent.message.replaceAll(missing, id),
+        absent.hint?.replaceAll(missing, id),
+      ]);
+    }
+  });
+
+  test('named by a filter is refused, and one within the grant still filters', async () => {
+    expect((await errorOf(filterBy('upstream', 'eq', foreign.seed))).code).toBe('not_found');
+    expect((await errorOf(filterBy('id', 'in', `${ids.task}, OTH-3`))).message).toBe(
+      "OTH-3 doesn't exist",
+    );
+    expect((await filterBy('id', 'in', ids.task)).total).toBe(1);
+    expect((await filterBy('title', 'eq', 'OTH-3')).total).toBe(0);
+  });
+
+  test('a token that is no id at all is refused', async () => {
+    for (const id of ['', 'eng-1', `${ids.task} `, 'constructor', ids.pad]) {
+      expect((await errorOf(reader.getNode({ id }))).code).toBe('not_found');
+    }
+  });
+});
+
+const freeze = async (project: string) => {
+  const pad = await engine.scratchCreate({ project, title: `${project} journal` });
+  const input = { expectedUpdatedAt: pad.updatedAt, id: pad.id, summary: 'Done' };
+  return { first: await engine.scratchFreeze(input), input };
+};
+
+describe('a Scratchpad', () => {
+  const MISSING = '00000000-0000-4000-8000-000000000000';
+  const padMethods = methods.filter(
+    (method) =>
+      method.startsWith('scratch') && 'id' in (engineSchemas[method].input as z.ZodObject).shape,
+  );
+
+  test('outside the grant reads and refuses as a missing one, in every method that takes one', async () => {
+    expect(padMethods).toHaveLength(8);
+    for (const method of padMethods) {
+      const [sample] = samplesOf(method);
+      for (const id of [foreign.pad, MISSING]) {
+        const refused = await errorOf(call(writer, method, { ...(sample?.value as object), id }));
+        expect([method, refused.code, refused.message, refused.hint]).toEqual([
+          method,
+          'not_found',
+          `${id} doesn't exist`,
+          undefined,
+        ]);
+      }
+    }
+    // A refusal of the input itself would tell a live foreign pad from a missing one.
+    for (const id of [foreign.pad, MISSING]) {
+      const blank = writer.scratchFreeze({ expectedUpdatedAt: new Date(), id, summary: ' ' });
+      expect((await errorOf(blank)).message).toBe(`${id} doesn't exist`);
+    }
+    expect((await engine.scratchGet({ id: foreign.pad })).title).toBe('secret pad');
+  });
+
+  test('a retried freeze answers the artifact again, within the grant only', async () => {
+    const own = await freeze('ENG');
+    expect(await writer.scratchFreeze(own.input)).toEqual(own.first);
+    const other = await freeze('OTH');
+    expect((await errorOf(writer.scratchFreeze(other.input))).message).toBe(
+      `${other.input.id} doesn't exist`,
+    );
+  });
+
+  test('within the grant takes writes', async () => {
+    const pad = await writer.scratchCreate({ project: 'ENG', title: 'Notes' });
+    const noted = await writer.scratchCheckpoint({
+      content: 'Started',
+      expectedUpdatedAt: pad.updatedAt,
+      id: pad.id,
+    });
+    expect(noted.journal.map((entry) => entry.content)).toEqual(['Started']);
+  });
+});
+
+/** One input per query, asking for everything it can return. */
+const queries = (): Partial<Record<Method, object>> => ({
+  artifacts: { project: 'ENG' },
+  decisions: { project: 'ENG' },
+  deliveries: { project: 'ENG' },
+  deliverySince: { id: ids.delivery, since: new Date(0) },
+  getArtifact: { content: true, id: ids.artifact },
+  getDecision: { id: ids.answer },
+  getDelivery: { id: ids.delivery },
+  getNode: { facets: FACET_NAMES, id: ids.task },
+  getSeed: { content: true, id: ids.asked },
+  list: { facets: LIST_FACET_NAMES, project: 'ENG', status: 'all' },
+  next: { delivery: ids.delivery, project: 'ENG', within: true },
+  overview: { asOf: new Date(Date.now() + 400 * 24 * 60 * 60 * 1000), project: 'ENG' },
+  projects: { facets: FACET_NAMES },
+  projectsByRemote: { remote: 'https://git.test/shared' },
+  scratchGet: { id: ids.pad },
+  scratchList: { project: 'ENG' },
+  search: { project: 'ENG', query: ids.task },
+  seeds: { project: 'ENG', status: 'all' },
+  status: { id: ids.task },
+  tree: { facets: FACET_NAMES, id: 'ENG' },
+});
+
+const search = (query: string, limit?: number) =>
+  reader.search({ project: 'ENG', query, ...(limit === undefined ? {} : { limit }) });
+
+/** What the Engine itself answers for a node just written. */
+const echo = async (id: string) => {
+  const {
+    decisions: _,
+    items: __,
+    ...node
+  } = await engine.getNode({ facets: [...WRITE_ECHO_FACETS], id });
+  return node;
+};
+
+describe('a read', () => {
+  test('answers every query, and none shows a record outside the grant', async () => {
+    for (const id of ['ENG', 'OTH']) {
+      await engine.updateProject({ id, remote: 'https://git.test/shared' });
+    }
+    const inputs = queries();
+    expect(Object.keys(inputs).toSorted()).toEqual(
+      allowed.filter((method) => engineSchemas[method].kind === 'query').toSorted(),
+    );
+    for (const [method, input] of Object.entries(inputs)) {
+      const raw = JSON.stringify(await call(engine, method, input));
+      const answer = JSON.stringify(await call(reader, method, input));
+      expect({ method, shown: /secret|OTH/.exec(answer)?.[0] }).toEqual({
+        method,
+        shown: undefined,
+      });
+      // The marker stands wherever the Engine's own answer names the other board.
+      const dropped = ['projects', 'projectsByRemote', 'search'].includes(method);
+      expect({ method, redacted: answer.includes(OUTSIDE_PROJECT) }).toEqual({
+        method,
+        redacted: raw.includes('OTH') && !dropped,
+      });
+      if (!raw.includes('OTH')) {
+        expect(answer).toBe(raw);
+      }
+    }
+  });
+
+  test('keeps a redacted reference in its place', async () => {
+    const node = await reader.getNode({ facets: ['deps', 'history'], id: ids.task });
+    expect(node.status).toBe('awaiting');
+    expect(node.upstream).toBe(OUTSIDE_PROJECT);
+    expect(node.deps).toEqual({
+      awaitingOn: [{ id: OUTSIDE_PROJECT }],
+      blocking: [{ id: OUTSIDE_PROJECT }],
+      dependsOn: [{ id: OUTSIDE_PROJECT }],
+    });
+    expect(node.history?.find((entry) => entry.kind === 'dependency')?.to).toBe(OUTSIDE_PROJECT);
+    const [waiting] = (await reader.next({ delivery: ids.delivery, project: 'ENG', within: true }))
+      .items;
+    expect(waiting?.ignoredWaits).toEqual([OUTSIDE_PROJECT]);
+    const delivery = await reader.getDelivery({ id: ids.delivery });
+    expect(delivery.follow_ups).toMatchObject([
+      { id: OUTSIDE_PROJECT, status: OUTSIDE_PROJECT, title: OUTSIDE_PROJECT },
+    ]);
+  });
+
+  test('a reference between two granted projects is shown', async () => {
+    const [from, to] = [
+      await writer.create({ parent: 'ENG-2', title: 'Caller', type: 'task' }),
+      await writer.create({ parent: 'OPS-2', title: 'Callee', type: 'task' }),
+    ];
+    const waiting = await writer.depend({ id: from.id, on: [to.id] });
+    expect(waiting).toEqual(await echo(from.id));
+    const { deps } = await writer.getNode({ id: from.id });
+    expect(deps?.dependsOn).toMatchObject([{ id: to.id, title: 'Callee' }]);
+  });
+
+  test('a list of projects holds the granted ones', async () => {
+    expect((await reader.projects({})).map((project) => project.id)).toEqual(['ENG']);
+    expect((await writer.projects({ status: 'all' })).map((project) => project.id)).toEqual([
+      'ENG',
+      'OPS',
+    ]);
+  });
+
+  test('search never tells a foreign record from a missing one', async () => {
+    for (const [present, missing] of [
+      [foreign.task, 'OTH-999'],
+      [foreign.seed.toLowerCase(), 'oth-s999'],
+      ['OTH', 'ZZZ'],
+    ] as const) {
+      expect(await search(present)).toEqual(await search(missing));
+    }
+    // The task links to records on both boards; only its own board's are returned or counted.
+    const hits = await search(ids.task);
+    expect(hits.items.map((hit) => hit.project)).toEqual(hits.items.map(() => 'ENG'));
+    expect(hits.items.length).toBeGreaterThan(1);
+    expect(hits.total).toBe(hits.items.length);
+    expect(await search(ids.task, 1)).toEqual({
+      ...hits,
+      items: hits.items.slice(0, 1),
+      returned: 1,
+    });
+    expect((await errorOf(search('plan', 0))).code).toBe('validation');
+  });
+});
+
+describe('a write', () => {
+  test('stores the grant in history and answers what the Engine reads back', async () => {
+    const task = await writer.create({ parent: 'ENG-2', title: 'Remote work', type: 'task' });
+    // The caller's own handles are stored as sent; the grant adds none.
+    const started = await writer.start({ harness: 'codex', id: task.id, session: 's-1' });
+    expect(started).toMatchObject({ harness: 'codex', host: null, session: 's-1' });
+    expect(started).toEqual(await echo(task.id));
+    const { history } = await engine.getNode({ facets: ['history'], id: task.id });
+    expect(history?.map((entry) => entry.caller)).toEqual(['grant:writer']);
+    const seed = await writer.seedCreate({ kind: 'bug', project: 'OPS', title: 'Broken' });
+    await writer.seedReject({ id: seed.id, reason: 'Fixed' });
+    expect((await engine.getSeed({ id: seed.id })).history.map((entry) => entry.caller)).toEqual([
+      'grant:writer',
+    ]);
+  });
+
+  test('a blank requester files the seed as the board’s own', async () => {
+    const seed = await writer.seedCreate({
+      kind: 'idea',
+      project: 'ENG',
+      requester: '',
+      title: 'Self-filed',
+    });
+    expect(seed.requester).toBeNull();
+  });
+
+  test('an echo redacts another board as a read does', async () => {
+    const seed = await writer.seedPromote({ id: ids.asked, parent: 'ENG-2' });
+    expect(seed.seed.requester).toBe(OUTSIDE_PROJECT);
+    expect(seed.seed.spawned).toEqual([OUTSIDE_PROJECT, seed.spawnedId]);
+    const parked = await writer.park({ id: ids.task });
+    expect(parked).toMatchObject({ upstream: OUTSIDE_PROJECT });
+    expect(await writer.unpark({ id: ids.task })).toMatchObject({ upstream: OUTSIDE_PROJECT });
+    const spare = await writer.seedCreate({ kind: 'idea', project: 'ENG', title: 'Spare' });
+    expect(await writer.park({ id: spare.id })).toMatchObject({
+      id: spare.id,
+      lifecycle: 'parked',
+    });
+  });
+
+  test('a write that echoes another board’s record redacts it', async () => {
+    const id = ids.delivery;
+    const echoes = [
+      await writer.deliveryLimitation({ id, text: 'Slow on large boards' }),
+      await writer.deliveryDecline({ finding: 'Rename it', id, reason: 'Later' }),
+      await writer.deliveryUpdate({ agreement: 'Ship it', id }),
+      await writer.annotate({ content: 'Noted', id: ids.task }),
+      await writer.groom({ ids: [ids.task], state: 'groomed' }),
+      await writer.seedUpdate({ id: ids.asked, title: 'Asked for again' }),
+    ];
+    for (const echoed of echoes) {
+      expect(JSON.stringify(echoed)).toContain(OUTSIDE_PROJECT);
+      expect(JSON.stringify(echoed)).not.toMatch(/secret|OTH/);
+    }
+  });
+});
+
+describe('a write with effects on another board', () => {
+  test('triage reports and notes a foreign seed’s end without its id or reason', async () => {
+    const seed = await engine.seedCreate({ kind: 'bug', project: 'OTH', title: 'secret bug' });
+    const task = await engine.create({
+      parent: 'ENG-2',
+      title: 'Waits for a fix',
+      type: 'task',
+      upstream: seed.id,
+    });
+    await engine.update({ delivery: ids.delivery, id: task.id });
+    await engine.seedResolve({ id: seed.id, reason: 'secret reason' });
+    const own = await engine.seedCreate({ kind: 'bug', project: 'ENG', title: 'Own bug' });
+    const near = await engine.create({
+      parent: 'ENG-2',
+      title: 'Waits nearby',
+      type: 'task',
+      upstream: own.id,
+    });
+    await engine.seedReject({ id: own.id, reason: 'Not a bug' });
+
+    const report = await writer.triage({ board: 'ENG' });
+    expect(report.upstreamResolutions).toMatchObject([
+      { annotated: true, reason: OUTSIDE_PROJECT, task: task.id, upstream: OUTSIDE_PROJECT },
+      { annotated: true, reason: 'Not a bug', task: near.id, upstream: own.id },
+    ]);
+    const facets = ['annotations' as const];
+    const marked = `upstream ${OUTSIDE_PROJECT} resolved`;
+    const read = await reader.getNode({ facets, id: task.id });
+    expect(read.annotations?.map((entry) => entry.content)).toEqual([marked]);
+    const nearby = await reader.getNode({ facets, id: near.id });
+    expect(nearby.annotations?.map((entry) => entry.content)).toEqual([
+      `upstream ${own.id} rejected: Not a bug`,
+    ]);
+    const since = await reader.deliverySince({ id: ids.delivery, since: new Date(0) });
+    const noted = since.events.find((event) => event.kind === 'note' && event.record === task.id);
+    expect(noted?.text).toBe(marked);
+    expect(JSON.stringify([report, since, await reader.tree({ facets, id: 'ENG' })])).not.toMatch(
+      /secret|OTH/,
+    );
+  });
+
+  test('a note that only reads like triage’s, and names no seed, is shown as written', async () => {
+    const content = 'upstream gateway resolved: restart completed';
+    await writer.annotate({ content, id: ids.task });
+    const read = await reader.getNode({ facets: ['annotations'], id: ids.task });
+    expect(read.annotations?.map((entry) => entry.content)).toContain(content);
+  });
+
+  test('a triage failure is reported without the fault’s own words', async () => {
+    const faulty: EngineMethods = Object.assign(new LocalEngine(fixture.store), {
+      triage: async () => ({
+        board: 'ENG',
+        dryRun: false,
+        failures: [{ message: 'secret row OTH-s1 is unreadable', task: 'ENG-3' }],
+        parked: 0,
+        readyToResolve: [],
+        untriaged: [],
+        upstreamResolutions: [],
+      }),
+    });
+    const { token } = await fixture.accessGrants.create({
+      access: 'write',
+      name: 'triager',
+      projects: ['ENG'],
+    });
+    const authorize = createGrantAccess({
+      engineFor: () => faulty,
+      padProject: padProjectIn(fixture.store),
+      verify: fixture.accessGrants.verify,
+    });
+    const held = await authorize(request(`Bearer ${token}`));
+    expect((await held.triage({ board: 'ENG' })).failures).toEqual([
+      { message: 'triage could not finish this task', task: 'ENG-3' },
+    ]);
+  });
+
+  test("edits a project's description and direction", async () => {
+    await engine.create({ key: 'EDT', name: 'Editing', type: 'project' });
+    const editor = await grant('editor', 'write', ['EDT']);
+    const edited = await editor.updateProject({
+      description: 'What the board is for',
+      id: 'EDT',
+      next: 'Where it is headed',
+    });
+    expect(edited.description).toBe('What the board is for');
+  });
+
+  test.each([
+    ['briefed', { briefed: true }],
+    ['name', { name: 'Renamed' }],
+    ['pinned', { pinned: true }],
+    ['remote', { remote: 'https://git.test/taken' }],
+  ] as const)(
+    "is refused a change to a project's %s, which stays as it was",
+    async (field, patch) => {
+      await engine.create({ key: 'SET', name: 'Settings', type: 'project' }).catch(() => undefined);
+      const before = await engine.getNode({ id: 'SET' });
+      const editor = await grant(`setter-${field}`, 'write', ['SET']);
+      expect(await errorOf(editor.updateProject({ id: 'SET', ...patch }))).toMatchObject({
+        code: 'validation',
+        message: `an access grant cannot change a project's ${field}`,
+      });
+      expect(await engine.getNode({ id: 'SET' })).toEqual(before);
+    },
+  );
+});

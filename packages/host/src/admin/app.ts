@@ -3,7 +3,7 @@
  * It runs inside the host container (`docker exec mimir-host mimir-host
  * <command>`), reads the host configuration, and opens the host's store as the
  * host left it: it never creates or migrates it, because the host migrates on
- * boot. Its commands administer pairing and device tokens, report
+ * boot. Its commands administer pairing, device tokens, and access grants, report
  * record health, set the inbox kind settings, and carry the transfer document. It has no `store upgrade`.
  */
 import { join } from 'node:path';
@@ -34,6 +34,7 @@ import { agentStartupWarnings } from '../server/agent-settings';
 import { readHostConfig } from '../server/config';
 import { briefCommand } from './commands/brief';
 import { doctorCommand } from './commands/doctor';
+import { grantCommand, grantsCommand, revokeCommand } from './commands/grants';
 import { kindsCommand } from './commands/kinds';
 import { approveCommand, denyCommand, pendingCommand, unpairCommand } from './commands/pairing';
 import { tokensCommand } from './commands/tokens';
@@ -104,6 +105,7 @@ export function adminPorts(source: AdminSource): AdminPorts {
     return built;
   };
   return {
+    accessGrants: async () => (await store()).accessGrants,
     briefRun: async (project) => {
       const runner = await fatalOnOpen(async () => source.agentRunner(await store()));
       const start = await runner.startBriefRun({ kind: 'brief', project, trigger: 'console' });
@@ -150,7 +152,7 @@ export function createAdminApp(source: AdminSource, shutdownTimeout?: number) {
   const ports = adminPorts(source);
   return new Application('mimir-host', {
     description:
-      "Administer the Mimir host: approve pairing, list and revoke device tokens, report record health, move the transfer document, set the inbox kind settings, and write a project's daily brief.",
+      "Administer the Mimir host: approve pairing, list and revoke device tokens, grant remote clients access, report record health, move the transfer document, set the inbox kind settings, and write a project's daily brief.",
     plugins: [failures(), help(), format({ short: 'f' })],
     ...(shutdownTimeout === undefined ? {} : { shutdown: { timeout: shutdownTimeout } }),
     version: VERSION,
@@ -160,6 +162,9 @@ export function createAdminApp(source: AdminSource, shutdownTimeout?: number) {
     .command(denyCommand(ports))
     .command(unpairCommand(ports))
     .command(tokensCommand(ports))
+    .command(grantCommand(ports))
+    .command(grantsCommand(ports))
+    .command(revokeCommand(ports))
     .command(doctorCommand(ports))
     .command(briefCommand(ports))
     .command(kindsCommand(ports))

@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 
+import { createAccessGrantStore } from './access-grants';
 import { createProject } from './create';
 import { createHostSecretStore } from './host-secrets';
 import { createKindSettingStore } from './kind-settings';
@@ -15,8 +16,8 @@ import { createTokenStore } from './tokens';
 import { documentSource } from './transfer-source';
 
 /**
- * Host state never travels. Device tokens, pairing requests, host secrets, and
- * runs belong to the host that holds them: an export carries none of them, and
+ * Host state never travels. Device tokens, access grants, pairing requests, host
+ * secrets, and runs belong to the host that holds them: an export carries none of them, and
  * an import leaves the target's own untouched even when the document carries
  * rows for them. Runs on SQLite alone: the export and import are shared SQL.
  */
@@ -61,8 +62,10 @@ async function host(label: string, seedProject: boolean) {
     dialect: sqliteDialect,
   });
   const kindSettings = createKindSettingStore({ db, dialect: sqliteDialect });
+  const accessGrants = createAccessGrantStore({ clock, db, dialect: sqliteDialect });
   if (seedProject) {
     await createProject(store, { key: 'MMR', name: 'Mimir' });
+    await accessGrants.create({ access: 'read', name: `${label}-grant`, projects: ['MMR'] });
   }
   const token = await pairTestDevice(tokens, `${label}-device`);
   const pending = await tokens.request(`${label}-pending`);
@@ -81,6 +84,7 @@ async function host(label: string, seedProject: boolean) {
     5,
   );
   return {
+    accessGrants,
     db,
     kindSettings,
     pending,
@@ -93,7 +97,7 @@ async function host(label: string, seedProject: boolean) {
   };
 }
 
-test('tokens, host secrets, kind settings, and runs stay out of the transfer document, and an import leaves the target’s own intact', async () => {
+test('tokens, access grants, host secrets, kind settings, and runs stay out of the transfer document, and an import leaves the target’s own intact', async () => {
   const source = await host('source', true);
   const document = await source.store.export();
 
@@ -104,6 +108,8 @@ test('tokens, host secrets, kind settings, and runs stay out of the transfer doc
   expect(exported).not.toContain('source-device');
   expect(exported).not.toContain('source-pending');
   expect(exported).not.toContain(hash(source.pending.poll_secret));
+  // Access grants: the name.
+  expect(exported).not.toContain('source-grant');
   // Host secrets: the name and the sealed text.
   expect(exported).not.toContain('source.oauth');
   expect(exported).not.toContain('v1.source-sealed');
@@ -120,6 +126,7 @@ test('tokens, host secrets, kind settings, and runs stay out of the transfer doc
   // A document that does carry the source's host rows, as an older or hand-built one could.
   const enriched = {
     ...document,
+    access_grant: await source.db.selectFrom('access_grant').selectAll().execute(),
     device_tokens: await source.db.selectFrom('device_tokens').selectAll().execute(),
     host_secrets: await source.db.selectFrom('host_secrets').selectAll().execute(),
     inbox_kind_setting: await source.db.selectFrom('inbox_kind_setting').selectAll().execute(),
@@ -137,6 +144,7 @@ test('tokens, host secrets, kind settings, and runs stay out of the transfer doc
   expect(await target.tokens.approve(target.pending.user_code)).toMatchObject({
     device: 'target-pending',
   });
+  expect(await target.accessGrants.list({ all: true })).toEqual([]);
   expect(await target.secrets.read('target.oauth')).toBe('v1.target-sealed');
   expect(await target.secrets.read('source.oauth')).toBeUndefined();
   expect(await target.kindSettings.list()).toEqual([{ kind: 'blocked', push: true }]);

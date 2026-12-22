@@ -37,7 +37,7 @@ insert as the row. No Engine input carries it.
 | Value           | Who wrote the change                                       |
 | --------------- | ---------------------------------------------------------- |
 | `device:<name>` | A paired device                                            |
-| `grant:<name>`  | An access grant. No command issues one yet.                |
+| `grant:<name>`  | A remote client's [access grant](../guides/access-grants.md) |
 | `console`       | The console, including the T3 writes for a console action |
 | `agent-run`     | A host agent run. No write a run makes adds a history row. |
 

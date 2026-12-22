@@ -8,6 +8,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
+import { createAccessGrantStore } from './access-grants';
 import { createSqlDoctorBackend } from './doctor/sql/backend';
 import { sqliteStorePath } from './env';
 import { createHostSecretStore } from './host-secrets';
@@ -38,6 +39,7 @@ export async function buildSqliteStore(
 /** The store, its doctor facet, and its release over one open handle. */
 function builtOver(handle: SqliteHandle): BuiltStore {
   return {
+    accessGrants: createAccessGrantStore({ db: handle.db, dialect: sqliteDialect }),
     close: () => handle.close(),
     doctor: createSqlDoctorBackend(handle.db, sqliteDialect),
     kindSettings: createKindSettingStore({ db: handle.db, dialect: sqliteDialect }),

@@ -14,9 +14,10 @@ see [Move to a host](move-to-a-host.md).
 
 ## Back up
 
-Pairing requests and device tokens are host transport credentials and are excluded
-from export and import. Moving work state to another host requires pairing its
-devices again. Import preserves any credentials already held by the target host.
+Pairing requests, device tokens, and [access grants](access-grants.md) are host
+transport credentials and are excluded from export and import. Moving work state
+to another host requires pairing its devices again and creating each grant
+again, under a new name: history keeps the names the old grants wrote under. Import preserves any credentials already held by the target host.
 
 `mimir-host store export` writes work state as one JSON document:
 
@@ -65,6 +66,13 @@ Mimir skips identical records and refuses a conflicting one.
 docker compose -f deploy/compose.yaml exec -T mimir mimir-host store import - --resume < board.json
 docker compose -f deploy/compose.yaml exec -T mimir mimir-host store import - --resume --apply < board.json
 ```
+
+A fresh import is also refused when the board's history names an
+[access grant](access-grants.md) that the target host already holds, revoked or
+not. The two are different grants, and history would show both under one name.
+The preview reports the refusal and lists the names. You cannot rename a grant,
+and revoking it does not free its name, so import the board into a host that
+has no grant of that name, such as a new one.
 
 ## Moving from a Norn vault
 

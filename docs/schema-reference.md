@@ -17,7 +17,7 @@ Each supplies its own SQL statements and encodings.
 | --- | --- |
 | [Projects and work](schema/work.md) | Projects, initiatives, phases, tasks, dependencies, and checklist items |
 | [History and direction](schema/history.md) | Transitions, annotations, and direction text |
-| [Supporting records](schema/records.md) | Artifacts and links, Seeds and their history, Scratchpads, tags, briefs, inbox entries, and inbox kind settings |
+| [Supporting records](schema/records.md) | Artifacts and links, Seeds and their history, Scratchpads, tags, briefs, inbox entries, inbox kind settings, and access grants |
 | [Deliveries and decisions](schema/deliveries.md) | Membership, answers, options, history, findings, follow-ups, and journals |
 | [Closed vocabularies](#closed-vocabularies) | Allowed column values and derived statuses |
 | [Schema version and migrations](schema/migrations.md) | Database versions, upgrade order, constraints, and diagnostics |
@@ -91,6 +91,7 @@ Each closed vocabulary has a `CHECK` on its column; values outside its set canno
 | `delivery_finding.kind`                 | `limitation`, `declined`                                   |
 | `inbox_entry.kind`                      | `blocked_holding`, `blocked`, `delivery_stopped`, `decisions_milestone`, `decisions`, `needs_answers`, `brief` |
 | `inbox_kind_setting.kind`               | the same seven kinds as `inbox_entry.kind`                 |
+| `access_grant.access`                   | `read`, `write`                                            |
 | `tag.entity_type`                       | `project`, `node`, `artifact` (seeds carry no tags)        |
 | `project.key`                           | two to four uppercase letters                              |
 

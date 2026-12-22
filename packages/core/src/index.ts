@@ -83,10 +83,19 @@ export {
   requireInstallationProtocol,
 } from './installation/protocol';
 
+export { createAccessGrantStore } from './access-grants';
+export type {
+  AccessGrant,
+  AccessGrantStore,
+  AccessLevel,
+  NewAccessGrant,
+  VerifiedGrant,
+} from './access-grants';
+export { ACCESS_LEVELS } from './access-grants';
+export { normalizeClientName } from './client-credential';
 export {
   createTokenStore,
   formatPairingCode,
-  normalizeDeviceName,
   normalizePairingCode,
   PAIRING_POLL_INTERVAL,
 } from './tokens';

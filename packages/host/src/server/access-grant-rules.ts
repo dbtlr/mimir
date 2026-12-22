@@ -1,0 +1,317 @@
+import { MimirError } from '@mimir/contract';
+import type {
+  EngineMethods,
+  EngineNode,
+  EngineOutput,
+  engineSchemas,
+  EngineTree,
+} from '@mimir/contract';
+import { DEFAULT_SEARCH_LIMIT, parseIdentity, projectNotFound } from '@mimir/core';
+import type { z } from 'zod';
+
+import { scopedSet } from './project-scope';
+import type { ProjectScope } from './project-scope';
+
+/*
+ * What an access grant may do with each Engine method, in one table. A method
+ * the table does not name is refused, and the type refuses to compile without
+ * it. Whether a method writes is the contract's own `kind`, so it is not
+ * repeated here.
+ */
+
+export type EngineMethod = keyof EngineMethods;
+/** A method's input as its contract schema parses it. */
+export type ParsedInput<K extends EngineMethod> = z.output<(typeof engineSchemas)[K]['input']>;
+
+type Names = readonly (string | null | undefined)[];
+
+type AllowedRule<K extends EngineMethod> = {
+  /** Every project key and record id the input names; each must be in the grant. */
+  names: (input: ParsedInput<K>) => Names;
+  /** The Scratchpad the input names, whose id carries no project key. */
+  pad?: (input: ParsedInput<K>) => string;
+  /** How the call runs when it is more than the Engine's own method. */
+  run?: (
+    engine: EngineMethods,
+    input: ParsedInput<K>,
+    scope: ProjectScope,
+  ) => Promise<EngineOutput<K>>;
+  /** The answer as the grant may see it. */
+  redact: (scope: ProjectScope, output: EngineOutput<K>) => EngineOutput<K>;
+};
+/** Refused for every grant, with the hint that says why. */
+type RefusedRule = { refused: string };
+export type GrantRule<K extends EngineMethod> = AllowedRule<K> | RefusedRule;
+
+/** The refusal for a name outside the grant: the one a project or record that does not exist gets. */
+export function doesNotExist(name: string): MimirError {
+  return parseIdentity(name)?.kind === 'project'
+    ? projectNotFound(name)
+    : new MimirError('not_found', `${name} doesn't exist`);
+}
+
+const OPERATORS_BRIEFS: RefusedRule = {
+  refused: 'briefs are written by the host for the operator',
+};
+const OPERATORS_INBOX: RefusedRule = { refused: 'the inbox and its marks belong to the operator' };
+const OPERATORS_PROJECT: RefusedRule = {
+  refused: 'the operator archives and restores a project on the host',
+};
+
+const byId = (input: { id: string }): Names => [input.id];
+const byIds = (input: { ids: string[] }): Names => input.ids;
+const byProject = (input: { project: string }): Names => [input.project];
+const byTask = (input: { task: string }): Names => [input.task];
+
+/** For an answer in which the Engine names records of one project only, the one the input named. */
+const unchanged = <T>(_scope: ProjectScope, output: T): T => output;
+const asNode = <T extends EngineOutput<'getNode'> | Omit<EngineTree, 'children'>>(
+  scope: ProjectScope,
+  output: T,
+): T => scope.notes(scope.node(output));
+const asNodes = (scope: ProjectScope, output: EngineNode[]): EngineNode[] =>
+  output.map((node) => asNode(scope, node));
+const asTree = (scope: ProjectScope, output: EngineTree): EngineTree => {
+  const { children, ...node } = scope.tree(output);
+  return { ...scope.notes(node), children: children.map((child) => asTree(scope, child)) };
+};
+const asArtifact = <T extends EngineOutput<'getArtifact'>>(scope: ProjectScope, output: T): T =>
+  scope.links(output);
+const asSeed = <T extends EngineOutput<'seedCreate'>>(scope: ProjectScope, output: T): T =>
+  scope.seed(output);
+const asNodeOrSeed = (scope: ProjectScope, output: EngineOutput<'park'>): EngineOutput<'park'> =>
+  'spawned' in output ? scope.seed(output) : asNode(scope, output);
+const asNodeSet = (scope: ProjectScope, output: EngineOutput<'list'>): EngineOutput<'list'> => ({
+  ...output,
+  items: asNodes(scope, output.items),
+});
+/** A list that spans boards holds only the granted ones. */
+const asProjects = (
+  scope: ProjectScope,
+  output: EngineOutput<'projects'>,
+): EngineOutput<'projects'> =>
+  asNodes(
+    scope,
+    output.filter((project) => scope.has(project.id)),
+  );
+
+/** The filter fields whose values are record ids. */
+const ID_FILTER_FIELDS: ReadonlySet<string> = new Set(['id', 'parent', 'upstream']);
+/** The ids a query's filters name; an `in` value is comma-separated, and no id holds a comma. */
+const filterNames = (input: ParsedInput<'list'> | ParsedInput<'next'>): string[] =>
+  (input.filters ?? [])
+    .filter(({ field }) => ID_FILTER_FIELDS.has(field))
+    .flatMap(({ value }) => (value ?? '').split(','))
+    .map((token) => token.trim())
+    .filter((token) => token !== '');
+
+/**
+ * An id query answers with the record and its newest links on any board, so it
+ * is asked for at the Engine's own limit and cut to `limit` after the foreign
+ * links are gone; a cut page would count links it did not check. The Engine
+ * keeps only the newest links, so foreign ones can displace the project's own.
+ */
+async function search(
+  engine: EngineMethods,
+  input: ParsedInput<'search'>,
+  scope: ProjectScope,
+): Promise<EngineOutput<'search'>> {
+  const { limit } = input;
+  const short = limit !== undefined && limit >= 1 && limit < DEFAULT_SEARCH_LIMIT;
+  const found = await engine.search({
+    ...input,
+    query: scope.textQuery(input.query),
+    ...(short ? { limit: DEFAULT_SEARCH_LIMIT } : {}),
+  });
+  const own = scopedSet(
+    found,
+    found.items.filter((hit) => scope.has(hit.project)),
+  );
+  const items = own.items.slice(0, limit);
+  return { ...own, items, returned: items.length };
+}
+
+/** Creating a project would widen the grant past what the operator gave. */
+async function create(
+  engine: EngineMethods,
+  input: ParsedInput<'create'>,
+): Promise<EngineOutput<'create'>> {
+  if (input.type === 'project') {
+    throw new MimirError(
+      'validation',
+      'an access grant cannot create a project',
+      'ask the operator to create it and grant it',
+    );
+  }
+  return engine.create(input);
+}
+
+/** The project fields that say how the board runs, which stay the operator's. */
+const OPERATORS_FIELDS = ['briefed', 'name', 'pinned', 'remote'] as const;
+
+/** A grant edits a project's description and direction, and none of its settings. */
+async function updateProject(
+  engine: EngineMethods,
+  input: ParsedInput<'updateProject'>,
+): Promise<EngineOutput<'updateProject'>> {
+  const setting = OPERATORS_FIELDS.find((field) => input[field] !== undefined);
+  if (setting !== undefined) {
+    throw new MimirError(
+      'validation',
+      `an access grant cannot change a project's ${setting}`,
+      'ask the operator to change it on the host',
+    );
+  }
+  return engine.updateProject(input);
+}
+
+/** A Scratchpad method that names its pad and nothing else. */
+const onPad = {
+  names: (): Names => [],
+  pad: (input: { id: string }) => input.id,
+  redact: unchanged,
+};
+/** A method on one task or container that answers with it. */
+const onNode = { names: byId, redact: asNode };
+const onSeed = { names: byId, redact: asSeed };
+/** A method on one record whose answer names only its own project's records. */
+const onRecord = { names: byId, redact: unchanged };
+
+export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
+  abandon: onNode,
+  annotate: onNode,
+  archive: OPERATORS_PROJECT,
+  artifacts: {
+    names: byProject,
+    redact: (scope, output) => ({ ...output, items: output.items.map(scope.links) }),
+  },
+  attach: { names: (input) => [input.project, ...(input.links ?? [])], redact: asArtifact },
+  block: onNode,
+  confirm: onRecord,
+  create: {
+    names: (input) => {
+      if (input.type === 'project') {
+        return [];
+      }
+      return input.type === 'task' ? [input.parent, input.upstream] : [input.parent];
+    },
+    redact: asNode,
+    run: create,
+  },
+  decide: {
+    names: (input) => [input.project, input.delivery, ...(input.tasks ?? [])],
+    redact: unchanged,
+  },
+  decisionUpdate: {
+    names: (input) => [input.id, input.delivery, ...(input.tasks ?? []), ...(input.untasks ?? [])],
+    redact: unchanged,
+  },
+  decisions: { names: (input) => [input.project, input.delivery], redact: unchanged },
+  deliveries: { names: byProject, redact: unchanged },
+  deliveryAbandon: onRecord,
+  deliveryBlock: onRecord,
+  deliveryCreate: {
+    names: (input) => [input.phase, ...(input.tasks ?? [])],
+    redact: unchanged,
+  },
+  deliveryDecline: { names: byId, redact: (scope, output) => scope.delivery(output) },
+  deliveryLand: onRecord,
+  deliveryLimitation: { names: byId, redact: (scope, output) => scope.delivery(output) },
+  deliveryPark: onRecord,
+  deliveryReturn: onRecord,
+  deliverySince: { names: byId, redact: (scope, output) => scope.deliverySince(output) },
+  deliveryStart: onRecord,
+  deliverySubmit: onRecord,
+  deliveryUnblock: onRecord,
+  deliveryUnpark: onRecord,
+  deliveryUpdate: {
+    names: (input) => [input.id, ...(input.follow_ups ?? []), ...(input.unfollow_ups ?? [])],
+    redact: (scope, output) => scope.delivery(output),
+  },
+  depend: { names: (input) => [input.id, ...input.on], redact: asNode },
+  done: onNode,
+  getArtifact: { names: byId, redact: asArtifact },
+  getBrief: OPERATORS_BRIEFS,
+  getDecision: onRecord,
+  getDelivery: { names: byId, redact: (scope, output) => scope.delivery(output) },
+  getNode: onNode,
+  getSeed: { names: byId, redact: (scope, output) => scope.seedDetail(output) },
+  groom: { names: byIds, redact: asNodes },
+  inbox: OPERATORS_INBOX,
+  inboxDismiss: OPERATORS_INBOX,
+  inboxRead: OPERATORS_INBOX,
+  itemAdd: { names: byTask, redact: unchanged },
+  itemCheck: { names: byTask, redact: unchanged },
+  itemDrop: { names: byTask, redact: unchanged },
+  latestBrief: OPERATORS_BRIEFS,
+  list: { names: (input) => [input.project, ...filterNames(input)], redact: asNodeSet },
+  markBriefRead: OPERATORS_BRIEFS,
+  move: { names: (input) => [input.id, input.to], redact: asNode },
+  next: {
+    names: (input) => [input.project, input.delivery, ...filterNames(input)],
+    redact: asNodeSet,
+  },
+  overturn: onRecord,
+  overview: { names: byProject, redact: (scope, output) => scope.overview(output) },
+  // One Markdown document: a reference to another board inside its prose cannot be redacted.
+  packedPage: OPERATORS_BRIEFS,
+  park: { names: byId, redact: asNodeOrSeed },
+  projects: { names: () => [], redact: asProjects },
+  projectsByRemote: { names: () => [], redact: asProjects },
+  queue: onNode,
+  reopen: onNode,
+  reorder: {
+    names: (input) => ('ref' in input ? [input.id, input.ref] : [input.id]),
+    redact: asNode,
+  },
+  return: onNode,
+  saveBrief: OPERATORS_BRIEFS,
+  scratchAgendaAdd: onPad,
+  scratchAgendaComplete: onPad,
+  scratchAgendaSupersede: onPad,
+  scratchCheckpoint: onPad,
+  scratchCreate: {
+    names: (input) => [input.project, ...(input.anchors ?? [])],
+    redact: unchanged,
+  },
+  scratchDiscard: onPad,
+  scratchFreeze: { ...onPad, redact: asArtifact },
+  scratchGet: onPad,
+  scratchList: { names: byProject, redact: unchanged },
+  scratchUpdate: { ...onPad, names: (input) => input.anchors ?? [] },
+  search: { names: byProject, redact: unchanged, run: search },
+  seedCreate: {
+    // A blank requester means none, as the Engine reads it.
+    names: (input) => [input.project, input.requester === '' ? null : input.requester],
+    redact: asSeed,
+  },
+  seedPark: onSeed,
+  seedPromote: {
+    names: (input) => [input.id, input.link, input.parent],
+    redact: (scope, output) => ({ ...output, seed: scope.seed(output.seed) }),
+  },
+  seedReject: onSeed,
+  seedResolve: onSeed,
+  seedUnpark: onSeed,
+  seedUpdate: onSeed,
+  seeds: {
+    names: (input) => [input.project, input.requester],
+    redact: (scope, output) => output.map(scope.seed),
+  },
+  stage: onNode,
+  start: onNode,
+  status: onRecord,
+  submit: onNode,
+  tag: { names: byIds, redact: unchanged },
+  tree: { names: byId, redact: asTree },
+  triage: { names: (input) => [input.board], redact: (scope, output) => scope.triage(output) },
+  unarchive: OPERATORS_PROJECT,
+  unblock: onNode,
+  undepend: { names: (input) => [input.id, ...input.on], redact: asNode },
+  unpark: { names: byId, redact: asNodeOrSeed },
+  unqueue: onNode,
+  untag: { names: byIds, redact: unchanged },
+  update: { names: (input) => [input.id, input.delivery, input.upstream], redact: asNode },
+  updateArtifact: { names: byId, redact: asArtifact },
+  updateProject: { ...onNode, run: updateProject },
+};

@@ -105,6 +105,7 @@ test('opening a new file creates it, migrates it, and puts it in WAL mode', asyn
         '0033_inbox_kind_setting',
         '0034_push_muted_inbox_kinds',
         '0035_history_caller',
+        '0036_access_grant',
       ],
       from: 0,
       to: SCHEMA_VERSION,

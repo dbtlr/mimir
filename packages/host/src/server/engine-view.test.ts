@@ -152,11 +152,13 @@ describe('the views by consumer', () => {
     ['console', 'operator'],
     ['t3', 'operator'],
     ['device', 'other'],
+    ['accessGrant', 'other'],
     ['agentRuns', 'other'],
   ] as const)('a write through the %s view is the %s actor', async (consumer, actor) => {
     const { marks, told } = recorder();
     const views = createEngineViews(() => fakeEngine({ create: async () => ({}) }), marks);
-    const view = consumer === 'device' ? views.device('laptop') : views[consumer];
+    const found = views[consumer];
+    const view = typeof found === 'function' ? found('laptop') : found;
     await view.create({ key: 'MMR', name: 'x', type: 'project' });
     expect(told).toEqual([`began:${actor}`, `succeeded:${actor}`]);
   });
@@ -170,7 +172,15 @@ describe('the views by consumer', () => {
     expect(views.t3).toBe(views.console);
     expect(views.device('laptop')).toBe(views.device('laptop'));
     expect(views.device('phone')).not.toBe(views.device('laptop'));
-    expect(callers).toEqual(['console', 'agent-run', 'device:laptop', 'device:phone']);
+    // A grant and a device of one name are two callers.
+    expect(views.accessGrant('laptop')).not.toBe(views.device('laptop'));
+    expect(callers).toEqual([
+      'console',
+      'agent-run',
+      'device:laptop',
+      'device:phone',
+      'grant:laptop',
+    ]);
   });
 });
 
