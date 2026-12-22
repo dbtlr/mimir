@@ -184,7 +184,6 @@ async function sandbox(name: string) {
   return { bin, env, pair, paths, target };
 }
 
-// The earlier installer left Mimir's receipt beside the binary and no Loom record.
 async function installPrevious(box: Awaited<ReturnType<typeof sandbox>>) {
   await mkdir(box.bin, { recursive: true });
   await writeFile(box.target, builds.get('1.0.0') ?? new Uint8Array(), { mode: 0o755 });
@@ -292,7 +291,6 @@ test.skipIf(!enabled)(
     const refused = await run([copied, 'self-update'], box.env('home'));
     expect(refused.code).toBe(1);
     expect(refused.out).toContain('mimir was installed some other way');
-    // Even with the same host URL, this copy has no device credentials.
     const copyConfig = join(copied, '..', '.dev', 'config', 'mimir');
     await mkdir(copyConfig, { recursive: true });
     await copyFile(join(box.paths.config, 'config.toml'), join(copyConfig, 'config.toml'));

@@ -53,7 +53,6 @@ export function agentEnvironment(root: string, harness: Harness): NodeJS.Process
   const env = isolatedEnvironment();
   env.PATH = agentPath(join(root, 'bin'), env.PATH ?? '');
   env.XDG_STATE_HOME = join(root, 'state');
-  // Never send pairing requests or device tokens through the caller's proxy.
   const bypass = [env.no_proxy ?? env.NO_PROXY, '127.0.0.1'].filter(Boolean).join(',');
   env.NO_PROXY = bypass;
   env.no_proxy = bypass;
@@ -63,7 +62,6 @@ export function agentEnvironment(root: string, harness: Harness): NodeJS.Process
       delete env[key];
     }
   }
-  // Bind only the disposable working copy, even inside a Git hook.
   env.GIT_CONFIG_GLOBAL = '/dev/null';
   env.GIT_CONFIG_NOSYSTEM = '1';
   if (harness === 'codex') {
@@ -145,7 +143,6 @@ export async function withEvalSandbox<T>(
     try {
       await board.close();
     } finally {
-      // The agent had write access. Recheck ownership before removing its pairing.
       readSandboxAuthority(authorityFile);
       await rm(join(paths.config, 'credentials.toml'), { force: true });
     }

@@ -76,12 +76,11 @@ hostname. A tailnet name with `tailscale serve`, or a reverse proxy, works as
 the host guide describes in
 [Reach it from another device](host.md#reach-it-from-another-device).
 
-To put work on the board, pair a copied build of the same commit (see
-[Smoke-test a CLI build](development-sandboxes.md#smoke-test-a-cli-build)) and approve it in the
-container. Pair a fresh copy before it creates anything: `pair` refuses while
-the copy's local board holds work, such as the smoke project. `pair` prints a
-code and waits for the approval, so run the second command in another shell
-while it waits:
+To put work on the board, build the CLI at the same commit. Follow the
+[copy steps](development-sandboxes.md#try-commands-against-a-disposable-host)
+through `cp`, then pair the fresh copy with the device-check host instead.
+`pair` prints a code and waits for approval, so run the second command in
+another shell while it waits:
 
 ```sh
 "$smoke/mimir" pair https://<check-hostname>

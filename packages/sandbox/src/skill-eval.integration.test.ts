@@ -36,8 +36,6 @@ test.skipIf(!enabled)(
         await sandbox.mimir(['bind', bind]);
         const before = await exportStore(sandbox, 'store-before');
 
-        // Stand in for the agent. Break its config after the write so any
-        // grader that consults the candidate again would miss the change.
         const command = `mimir start ${ids.started} --harness codex --session eval-solo-session`;
         await sandbox.mimir(command.split(' ').slice(1));
         await writeFile(join(config, 'config.toml'), '[host]\n');

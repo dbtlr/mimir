@@ -16,7 +16,6 @@ export async function startBoardHost(version: string) {
     const { store, tokens } = fixture;
     const engine = new LocalEngine(store);
     const handle = createEngineHandler(engine, { verifyToken: tokens.verify, version });
-    // Approve only the one device named in this candidate's pair command.
     const device = randomUUID();
     let paired = false;
     const pair = pairingHost(

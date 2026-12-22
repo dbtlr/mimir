@@ -144,15 +144,12 @@ export function agentCommand(
     'exec',
     '--json',
     '--ephemeral',
-    // Keep workspace restrictions. Without the managed proxy, enabling
-    // networking would grant unrestricted egress and ignore the allowlist.
     '--enable',
     'network_proxy',
     '-c',
     'default_permissions="eval"',
     '-c',
     'permissions.eval={extends=":workspace",network={enabled=true,domains={"127.0.0.1"="allow"}}}',
-    // The registered installation lives beside the working copy.
     '--add-dir',
     root,
     // CODEX_HOME lives in the sandbox, so no user-level server is configured.
@@ -266,8 +263,6 @@ async function runOne(
     }
     return result;
   } catch (error) {
-    // Safety failures and interrupts stop the pool. Setup and run failures
-    // keep this run's files for inspection after its host has stopped.
     if (error instanceof SafetyError || error instanceof InterruptedError || signal.aborted) {
       throw error;
     }

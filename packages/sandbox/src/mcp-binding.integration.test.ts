@@ -29,7 +29,6 @@ let binary: string;
 let bound: string;
 let unbound: string;
 
-// No caller Git overrides, installation record, database settings or proxy.
 function environment() {
   return { HOME: root, PATH: '/usr/bin:/bin', TMPDIR: root };
 }
