@@ -1,12 +1,16 @@
+import type { InboxRow } from '@mimir/contract';
+
+import { countBadge } from './badge-count';
+import type { ResolvedKindSetting } from './kind-settings';
 import { logEvent } from './log-event';
-import { buildEvents, entryKey } from './notification-events';
-import type { NotificationEvent, QueueEntry, ReviewRead } from './notification-events';
+import { buildEvents, recordIdsOf } from './notification-events';
+import type { NotificationEvent, ReviewRead } from './notification-events';
 
 /*
- * The notifier: compares the needs-you set across checks and
- * turns the entries into events. It knows no verb. A caller's view tells it
- * when a mutation began, succeeded, or failed; it reaches work state only
- * through two Engine reads and writes nothing.
+ * The notifier: compares the inbox's entries across checks and turns the new
+ * ones into events. It knows no verb. A caller's view tells it when a mutation
+ * began, succeeded, or failed; it reaches work state only through two Engine
+ * reads and changes none. The inbox read keeps the entries current.
  */
 
 /** Who made a write. */
@@ -34,7 +38,11 @@ export type NotifierOptions<Handle> = {
   /** Times the window and the marks; it never steps backward. */
   monotonicNow: () => number;
   reads: {
-    deliveryTitle: (id: string) => Promise<string>;
+    /** The inbox of every project, read past the views so the call signals nothing. */
+    inbox: () => Promise<InboxRow[]>;
+    /** For the badge count an event carries. */
+    kindSettings: () => Promise<ResolvedKindSetting[]>;
+    /** For each record's own words. */
     review: (input: { asOf: Date; timeZone: 'UTC' }) => Promise<ReviewRead>;
   };
   setTimer: (run: () => void, ms: number) => Handle;
@@ -50,7 +58,7 @@ export type MutationMarks = {
 };
 
 export type Notifier = {
-  /** Read the set once and remember it; emits nothing and never rejects. */
+  /** Read the inbox once and remember its entries; emits nothing and never rejects. */
   boot: () => Promise<void>;
   /** Cancel the window and the waiting check, and ignore everything after. */
   close: () => void;
@@ -62,7 +70,7 @@ type ActorMark = { inFlight: number; lastSuccess: number | null };
 export function createNotifier<Handle>(options: NotifierOptions<Handle>): Notifier {
   const { channels, clearTimer, log, monotonicNow, reads, setTimer, wallNow } = options;
   const marks = new Map<Actor, ActorMark>();
-  let remembered: Set<string> | null = null;
+  let remembered: Set<number> | null = null;
   /** The monotonic instant the last successful check began its read; mutations that succeeded before it are retired. */
   let retiredBefore = Number.NEGATIVE_INFINITY;
   let closed = false;
@@ -106,7 +114,7 @@ export function createNotifier<Handle>(options: NotifierOptions<Handle>): Notifi
 
   const emit = (event: NotificationEvent): void => {
     logEventLine('needs_you_event', {
-      count: event.needs_you,
+      count: event.badge_count,
       ids: event.ids.join(','),
       kind: event.kind,
       target: event.target,
@@ -134,27 +142,32 @@ export function createNotifier<Handle>(options: NotifierOptions<Handle>): Notifi
       }
       return true;
     };
-    const review = await reads.review({ asOf: new Date(wallNow()), timeZone: 'UTC' });
+    const rows = await reads.inbox();
     if (!stillLive()) {
       return;
     }
     const causes = causesNow();
     const previous = remembered;
-    const entries: QueueEntry[] =
-      previous === null ? [] : review.queue.filter((entry) => !previous.has(entryKey(entry)));
+    // The morning pass announces briefs, so a brief's entry is never news here.
+    const entries =
+      previous === null ? [] : rows.filter((row) => row.kind !== 'brief' && !previous.has(row.id));
     const withheld =
       entries.length > 0 && causes.size > 0 && [...causes].every((cause) => cause === RECIPIENT);
-    const events =
-      entries.length > 0 && !withheld
-        ? await buildEvents(entries, review, reads.deliveryTitle, stillLive)
-        : [];
-    if (!stillLive()) {
-      return;
+    let events: NotificationEvent[] = [];
+    if (entries.length > 0 && !withheld) {
+      const [review, settings] = await Promise.all([
+        reads.review({ asOf: new Date(wallNow()), timeZone: 'UTC' }),
+        reads.kindSettings(),
+      ]);
+      if (!stillLive()) {
+        return;
+      }
+      events = buildEvents(entries, review, countBadge(rows, settings));
     }
-    remembered = new Set(review.queue.map(entryKey));
+    remembered = new Set(rows.map((row) => row.id));
     retiredBefore = startedAt;
     if (withheld) {
-      logEventLine('needs_you_withheld', { ids: entries.map((entry) => entry.id).join(',') });
+      logEventLine('needs_you_withheld', { ids: entries.flatMap(recordIdsOf).join(',') });
     }
     for (const event of events) {
       emit(event);

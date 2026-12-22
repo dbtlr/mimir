@@ -28,6 +28,51 @@ const byInboxOrder = (a: InboxRow, b: InboxRow): number =>
   compare(b.started_at, a.started_at) ||
   a.id - b.id;
 
+/** The lighter kind each heavier kind takes over from when a record grows more urgent. */
+const LIGHTER_KIND = {
+  blocked_holding: 'blocked',
+  decisions_milestone: 'decisions',
+} as const;
+
+type LighterKind = (typeof LIGHTER_KIND)[keyof typeof LIGHTER_KIND];
+
+const isHeavier = (kind: InboxEntry['kind']): kind is keyof typeof LIGHTER_KIND =>
+  Object.hasOwn(LIGHTER_KIND, kind);
+
+const endingKey = (kind: string, subject: string, at: string | null): string =>
+  `${kind}\u0000${subject}\u0000${String(at)}`;
+
+/**
+ * The lighter kind each entry replaced, by entry id. A check ends and opens
+ * entries under one stamp, so the replaced entry is the same subject's
+ * lighter-kind entry that ended when this one began, whatever its marks. Reads
+ * only for the entries of a heavier kind, and nothing when there are none.
+ */
+async function replacedKindsOf(
+  store: Store,
+  entries: readonly InboxEntry[],
+): Promise<Map<number, LighterKind>> {
+  const heavier = entries.flatMap((entry) =>
+    isHeavier(entry.kind) ? [{ entry, lighter: LIGHTER_KIND[entry.kind] }] : [],
+  );
+  if (heavier.length === 0) {
+    return new Map();
+  }
+  const ended = await store.inbox.listEnded({
+    endedAt: [...new Set(heavier.map(({ entry }) => entry.started_at))],
+    kinds: [...new Set(heavier.map(({ lighter }) => lighter))],
+    subjects: [...new Set(heavier.map(({ entry }) => entry.subject))],
+  });
+  const found = new Set(ended.map((e) => endingKey(e.kind, e.subject, e.ended_at)));
+  return new Map(
+    heavier.flatMap(({ entry, lighter }) =>
+      found.has(endingKey(lighter, entry.subject, entry.started_at))
+        ? [[entry.id, lighter] as const]
+        : [],
+    ),
+  );
+}
+
 /**
  * The one title line for an entry's record: the task's or delivery's title; a
  * decisions bundle's delivery title, or the project's name when it has no
@@ -64,7 +109,12 @@ function recordTitleOf(set: DerivationSet, entry: InboxEntry): string {
   }
 }
 
-function rowOf(set: DerivationSet, entry: InboxEntry, member: InboxMember | undefined): InboxRow {
+function rowOf(
+  set: DerivationSet,
+  entry: InboxEntry,
+  member: InboxMember | undefined,
+  replaced: LighterKind | undefined,
+): InboxRow {
   const row: InboxRow = {
     clearing: INBOX_KINDS[entry.kind].clearing,
     id: entry.id,
@@ -80,6 +130,9 @@ function rowOf(set: DerivationSet, entry: InboxEntry, member: InboxMember | unde
   }
   if (member?.decisions !== undefined) {
     row.decisions = member.decisions.map((d) => d.id);
+  }
+  if (replaced !== undefined) {
+    row.replaced_kind = replaced;
   }
   return row;
 }
@@ -100,9 +153,12 @@ export async function readInbox(
     inboxMembersOf(store, { set }),
   ]);
   const memberByKey = new Map(members.map((m) => [`${m.kind}\u0000${m.subject}`, m]));
-  return open
-    .filter((e) => isListed(e) && (opts.project === undefined || e.project_key === opts.project))
-    .map((e) => rowOf(set, e, memberByKey.get(`${e.kind}\u0000${e.subject}`)))
+  const listed = open.filter(
+    (e) => isListed(e) && (opts.project === undefined || e.project_key === opts.project),
+  );
+  const replaced = await replacedKindsOf(store, listed);
+  return listed
+    .map((e) => rowOf(set, e, memberByKey.get(`${e.kind}\u0000${e.subject}`), replaced.get(e.id)))
     .toSorted(byInboxOrder);
 }
 
@@ -115,5 +171,6 @@ export async function markedEntryOf(store: Store, entry: InboxEntry): Promise<Ma
   const set = deriveSet(await store.loadWorkingSet());
   const members = await inboxMembersOf(store, { set });
   const member = members.find((m) => m.kind === entry.kind && m.subject === entry.subject);
-  return { ...rowOf(set, entry, member), dismissed_at: entry.dismissed_at };
+  const replaced = await replacedKindsOf(store, [entry]);
+  return { ...rowOf(set, entry, member, replaced.get(entry.id)), dismissed_at: entry.dismissed_at };
 }

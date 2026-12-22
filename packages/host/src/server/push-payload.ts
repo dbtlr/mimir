@@ -1,7 +1,6 @@
 import { INBOX_PATH } from '../lib/record-url';
 import { BODY_LIMIT, plainText } from './notification-events';
 import type { NotificationEvent } from './notification-events';
-import { MUTE_KEY_OF } from './push-mute-keys';
 
 /*
  * The Web Push payload: a Declarative Web
@@ -19,7 +18,7 @@ export type PushNotification = {
   dir: 'ltr';
 };
 
-/** One push's JSON. `app_badge` is the needs-you count; a test push and a briefs push have none. */
+/** One push's JSON. `app_badge` is the badge count; a test push and a briefs push have none. */
 export type PushPayload = {
   web_push: 8030;
   notification: PushNotification;
@@ -37,12 +36,20 @@ function notification(
   return { ...fields, dir: 'ltr', lang: 'en', navigate: new URL(path, consoleUrl).href };
 }
 
+/**
+ * A device keeps one notification per tag, so the tag names the record and a
+ * heavier entry replaces the lighter one's notification. A stopped delivery and
+ * that delivery's decisions bundle share a subject, so a bundle's tag says so.
+ */
+const tagOf = ({ kind, subject }: NotificationEvent): string =>
+  kind === 'decisions' || kind === 'decisions_milestone' ? `decisions:${subject}` : subject;
+
 /** The payload of a notification event: it opens the event's target on the console. */
 export function eventPayload(event: NotificationEvent, consoleUrl: string): PushPayload {
   return {
-    app_badge: event.needs_you,
+    app_badge: event.badge_count,
     notification: notification(
-      { body: event.body, tag: `${MUTE_KEY_OF[event.kind]}:${event.target}`, title: event.title },
+      { body: event.body, tag: tagOf(event), title: event.title },
       event.target,
       consoleUrl,
     ),
@@ -54,7 +61,7 @@ const PROJECT_LIST = new Intl.ListFormat('en', { style: 'long', type: 'conjuncti
 
 /**
  * The payload of a morning pass's briefs push: how many projects have a new brief, their keys, and the inbox.
- * A new brief is not a needs-you entry, so it sets no badge.
+ * It carries no count, so it leaves the badge as it is.
  */
 export function briefsPayload(projects: readonly string[], consoleUrl: string): PushPayload {
   const count = projects.length;

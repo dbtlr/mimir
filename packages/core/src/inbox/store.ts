@@ -28,6 +28,12 @@ export type InboxMark = 'read_at' | 'dismissed_at';
 export type InboxOps = {
   /** Every open entry (`ended_at` null), oldest first. */
   listOpen: () => Promise<InboxEntry[]>;
+  /** The ended entries that match one of each list: a subject, a kind, and an end time. */
+  listEnded: (filter: {
+    subjects: readonly string[];
+    kinds: readonly InboxKind[];
+    endedAt: readonly string[];
+  }) => Promise<InboxEntry[]>;
   /**
    * Start an entry for a subject and kind. At most one entry is open for a
    * subject and kind: when one already is, this writes nothing and returns

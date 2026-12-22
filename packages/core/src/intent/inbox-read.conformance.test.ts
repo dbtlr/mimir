@@ -151,4 +151,27 @@ describe.each(sqliteOnly)('Engine inbox ($name)', (backend) => {
     expect(await store.inbox.listOpen()).toHaveLength(3);
     expect((await errorOf(engine.inbox({ project: 'NOPE' }))).code).toBe('not_found');
   });
+
+  test('an entry that took over from a lighter kind names it, even when the lighter entry was dismissed', async () => {
+    const stuck = await task(aaa, 'stuck');
+    const urgent = await task(aaa, 'urgent from the start');
+    await updateNode(store, urgent, { priority: 'p0' });
+    await blockTask(store, stuck, 'need a key', 'you');
+    await blockTask(store, urgent, 'need a key', 'you');
+    const before = await engine.inbox({});
+    expect(before.map((r) => r.replaced_kind)).toEqual([undefined, undefined]);
+    await engine.inboxDismiss({ id: stuck });
+
+    clock(1);
+    await updateNode(store, stuck, { priority: 'p1' });
+    const after = await engine.inbox({});
+
+    expect(after.map((r) => [r.subject, r.kind, r.replaced_kind])).toEqual([
+      [stuck, 'blocked_holding', 'blocked'],
+      [urgent, 'blocked_holding', undefined],
+    ]);
+    // A later check keeps the answer: it comes from the stored entries.
+    clock(2);
+    expect((await engine.inbox({}))[0]?.replaced_kind).toBe('blocked');
+  });
 });

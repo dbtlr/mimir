@@ -39,11 +39,12 @@ const APPLE = 'https://web.push.apple.com/device-one';
 const GOOGLE = 'https://fcm.googleapis.com/fcm/send/device-two';
 
 const EVENT: NotificationEvent = {
+  badge_count: 3,
   body: 'Which store backs the cache?',
   ids: ['MMR-d1'],
   kind: 'decisions_milestone',
-  needs_you: 3,
   project: 'MMR',
+  subject: 'MMR-d1',
   target: '/p/MMR/d1?mode=decisions',
   title: 'Decision on Cache rework',
 };
@@ -212,7 +213,7 @@ describe('delivering an event', () => {
         dir: 'ltr',
         lang: 'en',
         navigate: 'https://mimir.example/p/MMR/d1?mode=decisions',
-        tag: 'decisions:/p/MMR/d1?mode=decisions',
+        tag: 'decisions:MMR-d1',
         title: 'Decision on Cache rework',
       },
       web_push: 8030,
@@ -262,7 +263,7 @@ describe('delivering an event', () => {
     ]);
   });
 
-  test("a kind with push on reaches every row but the ones muting its device switch, under the switch's tag", async () => {
+  test('a kind with push on reaches every row but the ones muting its device switch', async () => {
     const switches = [
       ['blocked_holding', 'task_blocked'],
       ['blocked', 'task_blocked'],
@@ -273,7 +274,7 @@ describe('delivering an event', () => {
       ['brief', 'briefs'],
     ] as const;
     const r = await rig();
-    const browser = await subscribed(r, APPLE);
+    await subscribed(r, APPLE);
     await subscribed(r, GOOGLE);
     for (const [kind, key] of switches) {
       await r.kindSettings.set(kind, 'push', true);
@@ -281,8 +282,6 @@ describe('delivering an event', () => {
       r.service.requests.length = 0;
       await r.channel.deliver({ ...EVENT, kind });
       expect(r.service.requests.map((request) => request.endpoint)).toEqual([APPLE]);
-      const body = await decryptPushBody(r.service.requests[0]!.body, browser);
-      expect(JSON.parse(body)).toMatchObject({ notification: { tag: `${key}:${EVENT.target}` } });
       await r.channel.setKind(GOOGLE, key, false);
     }
   });

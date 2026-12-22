@@ -121,8 +121,10 @@ answers, and unread briefs. It runs a check first, so a call writes entries
 `decisions`, `needs_answers`, `brief`), a `needs_answers` task that still awaits
 a prerequisite last, then newest first. Each row names its `subject` (the
 record's id, for `get`), a one-line `title`, and a decisions bundle's decision
-ids. A read entry of a kind that clears on read, and a dismissed entry, are
-absent.
+ids. A `blocked_holding` row that took over from the same record's `blocked`
+entry, or a `decisions_milestone` row from its `decisions` entry, names that
+kind as `replaced_kind`; no other move sets it. A read entry of a kind that
+clears on read, and a dismissed entry, are absent.
 
 ```sh
 mimir inbox -f ids     # the id each row takes: its subject, or a bundle's first decision id

@@ -23,7 +23,7 @@ export type PushNotificationOptions = {
 export type MappedPush = {
   title: string;
   options: PushNotificationOptions;
-  /** The needs-you count for the app icon badge; absent when the push sets none. */
+  /** The app icon badge count; absent when the push sets none. */
   appBadge: number | undefined;
 };
 

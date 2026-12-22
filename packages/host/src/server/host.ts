@@ -19,6 +19,7 @@ import type { syncClone } from './clones';
 import type { HostConfig } from './config';
 import { createEngineViews } from './engine-view';
 import { gitCredentialsWarnings } from './git-credentials';
+import { resolveKindSettings } from './kind-settings';
 import { createNotifier } from './notifier';
 import { createPairingHandlers } from './pairing';
 import { createPushChannel } from './push-channel';
@@ -123,7 +124,8 @@ export async function openHost(
       log,
       monotonicNow: notifierTiming.monotonicNow,
       reads: {
-        deliveryTitle: async (id) => (await store.getDelivery({ id })).title,
+        inbox: () => store.inbox({}),
+        kindSettings: () => resolveKindSettings(built.kindSettings),
         review: (input) => store.console.review(input),
       },
       setTimer: (run, ms) => {
@@ -187,7 +189,7 @@ export async function openHost(
       settings: config.t3,
       version,
     });
-    // The first read of the set, before any request: it emits nothing and never refuses startup.
+    // The first read of the inbox, before any request: it emits nothing and never refuses startup.
     await notifier.boot();
     // Started after boot and not awaited: a pass the host missed at the hour runs now, beside serving.
     void scheduler?.start();

@@ -17,6 +17,12 @@ export const inboxRowSchema = z.object({
   kind: z.enum(INBOX_KIND_VALUES),
   project: z.string(),
   read_at: z.string().nullable(),
+  /**
+   * Set when the check that began this entry ended the same record's lighter one: `blocked` on a
+   * `blocked_holding` row, `decisions` on a `decisions_milestone` row. Absent for every other move,
+   * such as one from `needs_answers`.
+   */
+  replaced_kind: z.enum(['blocked', 'decisions']).optional(),
   started_at: z.string(),
   /** The record's id (a bundle's delivery id, or its project key when it has no delivery). */
   subject: z.string(),

@@ -611,7 +611,7 @@ test('a block made through /trpc is another actor, so the operator is told', asy
         count: 1,
         event: 'needs_you_event',
         ids: 'NTF-3',
-        kind: 'blocked_holding',
+        kind: 'blocked',
         target: '/p/NTF/3',
       },
     ]);
@@ -892,7 +892,8 @@ test('a host with Web Push set up sends a block by another actor to a subscribed
   try {
     await host.engine.create({ key: 'NTF', name: 'Notifier', type: 'project' });
     await host.engine.create({ parent: 'NTF', title: 'Plan', type: 'initiative' });
-    await host.engine.create({ parent: 'NTF-1', title: 'First', type: 'task' });
+    // Priority p1 makes its block one that holds up work, whose push is on by default.
+    await host.engine.create({ parent: 'NTF-1', priority: 'p1', title: 'First', type: 'task' });
     await rig.closeWindow();
     await until(() => rig.armed().length === 0);
     const status = await host.push.status();
@@ -917,7 +918,7 @@ test('a host with Web Push set up sends a block by another actor to a subscribed
       app_badge: 1,
       notification: {
         navigate: 'https://mimir.example/p/NTF/2',
-        tag: 'task_blocked:/p/NTF/2',
+        tag: 'NTF-2',
         title: 'First',
       },
       web_push: 8030,

@@ -7,6 +7,7 @@ import { createTestStore } from '@mimir/core/testing';
 
 import { createEngineView, createEngineViews } from './engine-view';
 import type { ViewSchemas } from './engine-view';
+import { resolveKindSettings } from './kind-settings';
 import { createNotifier } from './notifier';
 import type { Actor, MutationMarks } from './notifier';
 
@@ -197,7 +198,8 @@ describe('views over a real Engine', () => {
         log: (line) => void logs.push(line),
         monotonicNow: () => time++,
         reads: {
-          deliveryTitle: async (id) => (await engine.getDelivery({ id })).title,
+          inbox: () => engine.inbox({}),
+          kindSettings: () => resolveKindSettings({ list: async () => [] } as never),
           review: (input) => engine.console.review(input),
         },
         setTimer: (run) => timers.push(run),
@@ -228,7 +230,7 @@ describe('views over a real Engine', () => {
         count: 2,
         event: 'needs_you_event',
         ids: second.id,
-        kind: 'blocked_holding',
+        kind: 'blocked',
         target: `/p/VEW/${second.id.split('-')[1]}`,
       });
       notifier.close();

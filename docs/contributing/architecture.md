@@ -53,7 +53,9 @@ console server functions. Each host consumer that writes takes a named view
 from `createEngineViews` (`src/server/engine-view.ts`), never the raw Engine,
 because the view marks each mutation with its actor for the notifier. The
 mutations the contract flags `writes: 'attention'` pass through unmarked: they
-write only the inbox's attention marks, so they are no cause of a change.
+write only the inbox's attention marks, so they are no cause of a change. The
+notifier is the one exception to the named view: its own `inbox` read goes to the
+Engine directly, so its check never signals itself.
 
 `bun run build:ui` builds the host and prerenders a data-free `_shell.html`.
 Prerendering ignores deployment configuration and uses a loopback-only request
