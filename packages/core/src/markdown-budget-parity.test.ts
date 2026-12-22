@@ -116,9 +116,12 @@ function combinations(lines: string[], length: number): string[][] {
 
 /** The texts the parser nests past the limit that the scanner lets through. */
 function missed(prefixes: string[][], deep: string[]): string[] {
-  const texts = prefixes.flatMap((prefix) => deep.map((line) => [...prefix, line].join('\n')));
+  // Two deep lines can be the same text, which needs one parse.
+  const texts = new Set(
+    prefixes.flatMap((prefix) => deep.map((line) => [...prefix, line].join('\n'))),
+  );
   // The scan is cheap and the parse is not, so only what the scanner accepts is parsed.
-  return texts.filter(
+  return [...texts].filter(
     (text) =>
       markdownExcess(text) === undefined &&
       parsedDepth(fromMarkdown(text, PARSE)) > MARKDOWN_NESTING_LIMIT,
@@ -188,14 +191,21 @@ describe('the Markdown budget scanner against the GFM parser', () => {
   // micromark lets a lone tag (kind 7) interrupt a paragraph on a lazy line,
   // and puts the HTML block inside the containers the line did not continue,
   // so a later line outside them no longer continues the paragraph (MMR-1069).
-  test('refuses nesting after a lone tag on a lazy line ends the paragraph', () => {
+  // Each tag is its own case, since the parses of all of them add up to seconds.
+  test.each([
+    ['<n>'],
+    ['<span>'],
+    ['<x y="1">'],
+    ['</n>'],
+    ['<n/>'],
+    ['<div>'],
+    ['<!-- -->'],
+    ['<pre>'],
+  ])('refuses nesting after a lone %s on a lazy line ends the paragraph', (tag) => {
     const starts = ['> a', '> > a', '- > a', '> - a', '- a', '[^a]: b', '> [a]: b', '> a|b'];
-    const tags = ['<n>', '<span>', '<x y="1">', '</n>', '<n/>', '<div>', '<!-- -->', '<pre>'];
     const after = [undefined, '    x', 'b', '', '>', '  b'];
     const prefixes = starts.flatMap((start) =>
-      tags.flatMap((tag) =>
-        after.map((line) => (line === undefined ? [start, tag] : [start, tag, line])),
-      ),
+      after.map((line) => (line === undefined ? [start, tag] : [start, tag, line])),
     );
     const deep = [
       ...DEEP,

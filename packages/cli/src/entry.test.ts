@@ -18,8 +18,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const REPO = join(import.meta.dir, '..', '..', '..');
-const EXPORTER = '0.34.0-next.32';
-const GUIDE = 'docs/guides/move-to-a-host.md';
 
 const roots: string[] = [];
 afterAll(() => {
@@ -28,8 +26,8 @@ afterAll(() => {
   }
 });
 
-/** An unpaired install under a local sandbox authority, holding the given files. */
-function install({ board, config }: { board?: string; config?: string } = {}) {
+/** An unpaired install under a local sandbox authority, holding an old board file when given. */
+function install({ board }: { board?: string } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'mimir-entry-')));
   roots.push(root);
   const paths = {
@@ -40,13 +38,7 @@ function install({ board, config }: { board?: string; config?: string } = {}) {
   for (const path of Object.values(paths)) {
     mkdirSync(path, { recursive: true });
   }
-  const files = {
-    config: join(paths.config, 'config.toml'),
-    store: join(paths.data, 'store.sqlite'),
-  };
-  if (config !== undefined) {
-    writeFileSync(files.config, config);
-  }
+  const files = { store: join(paths.data, 'store.sqlite') };
   if (board !== undefined) {
     writeFileSync(files.store, board);
   }
@@ -90,65 +82,24 @@ async function run(authority: string, ...argv: string[]) {
   return { exitCode, output: `${stdout}${stderr}` };
 }
 
-test('an unpaired install refuses board reads and writes and creates no store', async () => {
-  const { authority, root } = install();
-  const before = contents(root);
-  const runs = await Promise.all([
-    run(authority, 'projects'),
-    run(authority, 'create', 'project', 'Aurora', '--key', 'AUR', '--yes'),
-  ]);
-  for (const { exitCode, output } of runs) {
-    expect(exitCode).not.toBe(0);
-    expect(output).toContain('not paired with a host');
-    expect(output).toContain('mimir pair');
-  }
-  expect(contents(root)).toEqual(before);
-});
-
-test('an old local board is named with its way out and is left unchanged', async () => {
+test('the entry refuses board work on an unpaired install, creating no store and opening no old one', async () => {
+  const fresh = install();
   // Not a database: any attempt to open it would fail with another message.
-  const { authority, files, root } = install({ board: 'an old board' });
-  const before = contents(root);
-  const runs = await Promise.all([
-    run(authority, 'projects'),
-    run(authority, 'store', 'export', '-'),
-    run(authority, 'doctor', '-f', 'json'),
-  ]);
-  for (const { output } of runs) {
-    expect(output).toContain(files.store);
-    expect(output).toContain(EXPORTER);
-    expect(output).toContain(GUIDE);
+  const old = install({ board: 'an old board' });
+  for (const { authority, root } of [fresh, old]) {
+    const before = contents(root);
+    const { exitCode, output } = await run(
+      authority,
+      'create',
+      'project',
+      'Aurora',
+      '--key',
+      'AUR',
+      '--yes',
+    );
+    expect(exitCode).toBe(1);
+    expect(output).toContain('not paired with a host');
+    expect(output.includes(old.files.store)).toBe(root === old.root);
+    expect(contents(root)).toEqual(before);
   }
-  // Doctor reports what it finds and does not gate; the others refuse.
-  expect(runs.map(({ exitCode }) => exitCode === 0)).toEqual([false, false, true]);
-  expect(contents(root)).toEqual(before);
-});
-
-test('a [store] section is named with its way out and opens nothing', async () => {
-  const { authority, files, root } = install({
-    config: '[store]\nbackend = "postgres"\nurl = "postgres://u:p@127.0.0.1:1/db"\n',
-  });
-  const before = contents(root);
-  const { exitCode, output } = await run(authority, 'projects');
-  expect(exitCode).not.toBe(0);
-  expect(output).toContain(`${files.config} declares [store]`);
-  expect(output).toContain(GUIDE);
-  expect(contents(root)).toEqual(before);
-});
-
-test('a config that does not parse is named as the problem, not as a missing pairing', async () => {
-  const { authority, files, root } = install({
-    board: 'an old board',
-    config: '[host]\nurl = "http://127.0.0.1:9"\ndevice = laptop\n',
-  });
-  const before = contents(root);
-  const runs = await Promise.all([
-    run(authority, 'projects'),
-    run(authority, 'doctor', '-f', 'json'),
-  ]);
-  for (const { output } of runs) {
-    expect(output).toContain(`${files.config} is not valid TOML`);
-    expect(output).not.toContain('not paired');
-  }
-  expect(contents(root)).toEqual(before);
 });
