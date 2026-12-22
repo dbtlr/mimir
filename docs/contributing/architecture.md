@@ -51,7 +51,9 @@ never `@mimir/cli`. One host runtime shares a store and `LocalEngine` across the
 server bundles; `hostRuntime()` exposes the operator's view of the Engine for
 console server functions. Each host consumer that writes takes a named view
 from `createEngineViews` (`src/server/engine-view.ts`), never the raw Engine,
-because the view marks each mutation with its actor for the notifier.
+because the view marks each mutation with its actor for the notifier. The
+mutations the contract flags `writes: 'attention'` pass through unmarked: they
+write only the inbox's attention marks, so they are no cause of a change.
 
 `bun run build:ui` builds the host and prerenders a data-free `_shell.html`.
 Prerendering ignores deployment configuration and uses a loopback-only request

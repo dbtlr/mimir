@@ -7,12 +7,14 @@ import type { Actor, MutationMarks } from './notifier';
  * An Engine view: the one Engine as one actor sees it. Every call
  * goes to the Engine unchanged and returns the Engine's own result or error;
  * around each mutation the view tells the notifier it began, then succeeded or
- * failed. The contract's `kind` says which methods are mutations. The notifier
- * is never awaited and a fault in it never reaches the caller.
+ * failed. The contract's `kind` says which methods are mutations. The view tells
+ * the notifier nothing about a mutation the contract flags `writes: 'attention'`,
+ * because it changes no work state. The notifier is never awaited and a fault in
+ * it never reaches the caller.
  */
 
 type Call = (input: unknown) => Promise<unknown>;
-type Kinded = Record<string, { kind: string }>;
+type Kinded = Record<string, { kind: string; writes?: 'attention' }>;
 
 /** Tell the notifier something; its fault never reaches the write. */
 function tell(mark: (actor: Actor) => void, actor: Actor): void {
@@ -50,7 +52,8 @@ function wrapNamespace(
   for (const [name, schema] of Object.entries(schemas)) {
     // Called on the target, so a method keeps its `this`.
     const call: Call = (input) => methods[name]!.call(target, input);
-    view[name] = schema.kind === 'mutation' ? markMutation(call, actor, marks) : call;
+    const causesChange = schema.kind === 'mutation' && schema.writes !== 'attention';
+    view[name] = causesChange ? markMutation(call, actor, marks) : call;
   }
   return view;
 }
@@ -68,7 +71,7 @@ const CONTRACT_SCHEMAS: ViewSchemas = {
   namespaces: { console: consoleSchemas },
 };
 
-/** The Engine as `actor` sees it: the same methods, with each mutation marked. */
+/** The Engine as `actor` sees it: the same methods, with each mutation of work state marked. */
 export function createEngineView(
   engine: Engine,
   actor: Actor,

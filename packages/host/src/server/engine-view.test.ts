@@ -30,7 +30,11 @@ function fakeEngine(answers: Record<string, () => Promise<unknown>>) {
     },
     create: () => answers.create!(),
     getNode: () => answers.getNode!(),
+    inbox: () => answers.inbox!(),
+    inboxDismiss: () => answers.inboxDismiss!(),
+    inboxRead: () => answers.inboxRead!(),
     overturn: () => answers.overturn!(),
+    triage: () => answers.triage!(),
   };
   return engine as unknown as Engine;
 }
@@ -72,6 +76,32 @@ describe('an Engine view', () => {
     await view.getNode({ id: 'MMR-1' });
     await view.console.review({ timeZone: 'UTC' });
     expect(told).toEqual([]);
+  });
+
+  test('a mutation that writes only attention marks tells the notifier nothing', async () => {
+    const { marks, told } = recorder();
+    const entry = { id: 1 };
+    const view = createEngineView(
+      fakeEngine({
+        inbox: async () => [entry],
+        inboxDismiss: async () => entry,
+        inboxRead: async () => entry,
+      }),
+      'other',
+      marks,
+    );
+    const listed: unknown = await view.inbox({});
+    expect(listed).toEqual([entry]);
+    await view.inboxRead({ id: 'MMR-1' });
+    await view.inboxDismiss({ id: 'MMR-1' });
+    expect(told).toEqual([]);
+  });
+
+  test('triage is marked: its notes can put a task back in the inbox', async () => {
+    const { marks, told } = recorder();
+    const view = createEngineView(fakeEngine({ triage: async () => ({}) }), 'other', marks);
+    await view.triage({ board: 'MMR' });
+    expect(told).toEqual(['began:other', 'succeeded:other']);
   });
 
   test('a notifier that throws never changes the write result or error', async () => {
@@ -183,6 +213,8 @@ describe('views over a real Engine', () => {
         }
       };
       await as('operator').block({ id: first.id, on: 'you', reason: 'Console help' });
+      // An agent's inbox call in the operator's window makes the agent no cause of the change.
+      await as('other').inbox({});
       await closeWindow();
       const lines = () =>
         logs.map((line) => {
