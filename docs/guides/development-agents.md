@@ -55,9 +55,12 @@ its login. Codex runs with its home directory and `CODEX_HOME` inside the
 sandbox, so user skills and the global `AGENTS.md` stay out. Only `auth.json`
 is linked in for the agent turn. If Codex refreshes its login during a run,
 the new file moves back to `~/.codex`, and no run keeps a copy. Use a Codex
-version with permission profiles and the managed network proxy. The evaluation
-extends the workspace profile to let shell commands reach `127.0.0.1` through
-that proxy.
+version with permission profiles and the managed network proxy. Codex strips
+ports from domain rules, so allowing `127.0.0.1` would also allow other local
+services. Instead, the evaluation allows only `mimir.invalid`. The run's
+board host handles HTTP requests for that reserved name directly, rejects
+other destinations and never forwards traffic. The CLI and stdio MCP server
+use the same per-run proxy settings.
 
 Agents vary from run to run. Compare two skill revisions with the same
 scenarios, models (`--claude-model`, `--codex-model`), and `--repeat`, never

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { application } from '../../cli/src/application';
 import { recordedPairing } from '../../core/src/credentials';
 import { SQLITE_FILE } from '../../core/src/store-sqlite/index';
+import { agentCommand } from './skill-eval';
 import { exportStore, withEvalSandbox } from './skill-eval-sandbox';
 import { SCENARIOS } from './skill-eval-scenarios';
 import { parseCodexStream, transcriptCalls } from './skill-eval-transcript';
@@ -30,8 +31,32 @@ test.skipIf(!enabled)(
     let origin: string | undefined;
     try {
       const run = withEvalSandbox({ binary, files, harness: 'codex', root }, async (sandbox) => {
-        origin = recordedPairing(credentials)?.origin;
+        expect(recordedPairing(credentials)?.origin).toBe('http://mimir.invalid');
+        origin = sandbox.board.listener;
         expect(origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+        expect(sandbox.env.HTTP_PROXY).toBe(origin);
+        const args = agentCommand('codex', 'test', undefined, root, sandbox.binary);
+        const profile = args.find((arg) => arg.startsWith('permissions.eval='));
+        const parsed = Bun.TOML.parse(profile ?? '') as {
+          permissions: { eval: { network: { domains: Record<string, string> } } };
+        };
+        expect(parsed.permissions.eval.network.domains).toEqual({ 'mimir.invalid': 'allow' });
+        let visits = 0;
+        const other = Bun.serve({
+          fetch: () => {
+            visits++;
+            return new Response('other service');
+          },
+          hostname: '127.0.0.1',
+          port: 0,
+        });
+        try {
+          const refused = await fetch(new URL('/health', other.url), { proxy: origin });
+          expect(refused.status).toBe(403);
+          expect(visits).toBe(0);
+        } finally {
+          await other.stop(true);
+        }
         const ids = await scenario.setup(sandbox.mimir);
         await sandbox.mimir(['bind', bind]);
         const before = await exportStore(sandbox, 'store-before');

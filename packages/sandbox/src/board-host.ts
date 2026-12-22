@@ -10,7 +10,7 @@ import { createEngineHandler } from '../../wire/src/server';
  * store. The candidate must pair and use the same authenticated wire as a
  * deployed CLI. Advertise the newest build under test across an update.
  */
-export async function startBoardHost(version: string) {
+export async function startBoardHost(version: string, virtualHost?: string) {
   const fixture = await createTestStore();
   try {
     const { store, tokens } = fixture;
@@ -35,9 +35,18 @@ export async function startBoardHost(version: string) {
       },
       version,
     );
+    const origin = virtualHost === undefined ? undefined : `http://${virtualHost}`;
     const server = Bun.serve({
-      fetch: (request) =>
-        new URL(request.url).pathname.startsWith('/trpc/') ? handle(request) : pair(request),
+      fetch: (request) => {
+        const url = new URL(request.url);
+        if (
+          origin !== undefined &&
+          (url.origin !== origin || request.headers.get('host') !== virtualHost)
+        ) {
+          return new Response(null, { status: 403 });
+        }
+        return url.pathname.startsWith('/trpc/') ? handle(request) : pair(request);
+      },
       hostname: '127.0.0.1',
       port: 0,
     });
@@ -51,7 +60,8 @@ export async function startBoardHost(version: string) {
       },
       engine,
       export: store.export,
-      pairArgs: ['pair', server.url.origin, '--device', device],
+      listener: server.url.origin,
+      pairArgs: ['pair', origin ?? server.url.origin, '--device', device],
     };
   } catch (error) {
     await fixture.close();

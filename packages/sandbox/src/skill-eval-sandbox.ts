@@ -17,6 +17,7 @@ import { SandboxError } from './failures';
 import { command, isolatedEnvironment, privateJson } from './process';
 
 export type Harness = 'claude' | 'codex';
+export const CODEX_BOARD = 'mimir.invalid';
 
 export type EvalSandbox = {
   board: BoardHost;
@@ -53,9 +54,6 @@ export function agentEnvironment(root: string, harness: Harness): NodeJS.Process
   const env = isolatedEnvironment();
   env.PATH = agentPath(join(root, 'bin'), env.PATH ?? '');
   env.XDG_STATE_HOME = join(root, 'state');
-  const bypass = [env.no_proxy ?? env.NO_PROXY, '127.0.0.1'].filter(Boolean).join(',');
-  env.NO_PROXY = bypass;
-  env.no_proxy = bypass;
   // A nested harness must not believe it runs inside this session's agent.
   for (const key of Object.keys(env)) {
     if (isCallerAgentVariable(key) || key.startsWith('GIT_')) {
@@ -69,6 +67,10 @@ export function agentEnvironment(root: string, harness: Harness): NodeJS.Process
     // into the sandbox; only the login token is linked in.
     env.HOME = join(root, 'home');
     env.CODEX_HOME = join(root, 'codex-home');
+  } else {
+    const bypass = [env.no_proxy ?? env.NO_PROXY, '127.0.0.1'].filter(Boolean).join(',');
+    env.NO_PROXY = bypass;
+    env.no_proxy = bypass;
   }
   return env;
 }
@@ -135,8 +137,17 @@ export async function withEvalSandbox<T>(
     await mkdir(join(root, 'codex-home'), { mode: 0o700 });
   }
   const mimir = (args: string[]) => command([binary, ...args], { cwd: work, env });
-  const board = await startBoardHost(await mimir(['version']));
+  const board = await startBoardHost(
+    await mimir(['version']),
+    options.harness === 'codex' ? CODEX_BOARD : undefined,
+  );
   try {
+    if (options.harness === 'codex') {
+      env.HTTP_PROXY = board.listener;
+      env.http_proxy = board.listener;
+      env.NO_PROXY = '';
+      env.no_proxy = '';
+    }
     await mimir(board.pairArgs);
     return await use({ binary, board, env, mimir, root, work });
   } finally {

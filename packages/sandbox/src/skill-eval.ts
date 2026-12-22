@@ -15,6 +15,7 @@ import { SandboxError, SandboxUsageError } from './failures';
 import { capture, command, hashFile, InterruptedError, privateJson } from './process';
 import {
   assertSandboxResolution,
+  CODEX_BOARD,
   exportStore,
   installSkill,
   linkCodexLogin,
@@ -106,6 +107,8 @@ function mcpServerArgs(harness: Harness, binary: string): string[] {
     `mcp_servers.${MCP_SERVER}.command=${JSON.stringify(binary)}`,
     '-c',
     `mcp_servers.${MCP_SERVER}.args=${JSON.stringify(['mcp'])}`,
+    '-c',
+    `mcp_servers.${MCP_SERVER}.env_vars=["HTTP_PROXY","http_proxy","NO_PROXY","no_proxy"]`,
   ];
 }
 
@@ -149,7 +152,7 @@ export function agentCommand(
     '-c',
     'default_permissions="eval"',
     '-c',
-    'permissions.eval={extends=":workspace",network={enabled=true,domains={"127.0.0.1"="allow"}}}',
+    `permissions.eval={extends=":workspace",network={enabled=true,enable_socks5=false,allow_local_binding=true,domains={"${CODEX_BOARD}"="allow"}}}`,
     '--add-dir',
     root,
     // CODEX_HOME lives in the sandbox, so no user-level server is configured.
