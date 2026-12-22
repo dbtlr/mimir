@@ -36,7 +36,7 @@ import { reviewRoute } from '../router';
  * you page (MMR-723), Now as capped title cards,
  * the Shipped week, and what can wait for a spare minute. Projects live in
  * the sidebar, so the page has no rail. One read (`console.review`) feeds all
- * of it, and the top-bar alert reads the same entry. `?mode=focus` is the
+ * of it. `?mode=focus` is the
  * focus queue, unchanged. With no active project, Home is one prompt instead:
  * New project, and in a board whose every project is archived, a link to them
  * on `/projects` (MMR-791).

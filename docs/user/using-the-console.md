@@ -7,10 +7,17 @@ The console has no sign-in. Keep access limited to your own devices.
 
 ## Review what needs you
 
-Home shows work across active projects. Open **Needs you** in the top bar
-to see everything waiting on you, grouped by project. A card can hold
-several decisions, so the badge counts individual items, even when there
-are fewer cards.
+Home shows work across active projects. Its **Needs you** section opens the
+full list of what waits on you, grouped by project.
+
+The **need you** button in the top bar opens the same list. Its number, also on
+the installed app's icon, counts inbox entries you have not cleared, for the
+kinds whose [badge is on](../guides/host-integrations.md#set-badge-and-push-for-each-inbox-kind).
+At zero the button is not shown, even when the list holds items.
+It can be lower than the Needs you list: a task that needs answers, for
+example, is on the list but not counted by default. Reading or dismissing an
+entry, which the CLI and MCP can do, can also take it off the number while its
+record still waits on you.
 
 ![Home shows tasks waiting on you, work in progress across projects, and what shipped this week.](../assets/console-overview.png)
 

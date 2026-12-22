@@ -109,9 +109,10 @@ reopened; tap Turn on there.
 
 The host keeps a badge setting and a push setting for each inbox kind, once for
 the whole installation. Badge says whether the kind counts toward the app badge,
-and push whether a new entry notifies you outside the app. A push setting
-applies to the next notification. The badge count does not follow these settings
-yet.
+and push whether a new entry notifies you outside the app. The console's
+top-bar alert and the app icon count the inbox entries you have not cleared of
+kinds whose badge is on. A push setting applies to the next notification. The
+badge number a push carries does not follow these settings yet.
 
 | Kind                  | Badge | Push |
 | --------------------- | ----- | ---- |

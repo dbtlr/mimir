@@ -60,6 +60,7 @@ vi.mock('@tanstack/react-start', async (importOriginal) => {
 // oxlint-disable-next-line vitest/require-hook
 vi.mock('../api/fns/engine', () => ({
   agentConsole: vi.fn(),
+  badgeCount: vi.fn(),
   deviceTokens: vi.fn(),
   engine: vi.fn(),
   pushNotifications: vi.fn(),
@@ -67,6 +68,11 @@ vi.mock('../api/fns/engine', () => ({
   requestOriginHeader: vi.fn(),
   t3Integration: vi.fn(),
 }));
+// The top bar's alert reads its count on every page, so every file gets a count
+// of zero by default; a test of the alert mocks the module itself
+// (`vi.mock('../api/fns/attention')`) and serves its own count.
+// oxlint-disable-next-line vitest/require-hook
+vi.mock('../api/fns/attention', () => ({ badgeCount: vi.fn(async () => 0) }));
 // The Open in T3 origin is read wherever a task's agent context shows, so every
 // file gets the unconfigured T3 integration by default; a T3 test mocks the
 // module itself (`vi.mock('../api/fns/t3')`) and serves its own state.

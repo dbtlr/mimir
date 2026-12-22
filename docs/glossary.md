@@ -42,7 +42,7 @@ _Avoid_: review page (the retired name)
 
 **Needs you deck**: Home's ranked cards of the needs-you set. A delivery's or a
 project's provisional decisions form one bundle card, so the deck counts cards
-while the top-bar alert counts records. The full list is the Needs you page, `/needs-you`.
+while its head also counts the records they hold. The full list is the Needs you page, `/needs-you`.
 
 **Preview panel**: A modal view of a record over the page. Close it to
 interact with the list again.
@@ -211,9 +211,14 @@ kind order. The `inbox` read checks every active project first, so it writes
 entries (never a record), then lists them for all projects or one. The console's
 `/inbox` page does not read it: it still lists only briefs, for each active
 project its latest brief that has pieces while unread, newest first, through its
-own read. An unread brief is not part of the needs-you set and does not count
-toward the app badge.
+own read. An unread brief is not part of the needs-you set.
 _Avoid_: brief feed, notifications
+
+**App badge**: The count on the installed app's icon, also shown by the
+console's top-bar alert: the inbox entries of every project whose kind has its
+badge on. Because the inbox leaves out what the operator has cleared, some
+kinds have their badge off, and a bundle of decisions is one entry, it can be
+lower than the needs-you set.
 
 **Inbox kind**: The class core derives for each thing the operator may need to
 see: a needs-you task or delivery, a bundle of provisional decisions (one per

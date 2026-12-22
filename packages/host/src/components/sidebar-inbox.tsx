@@ -105,8 +105,8 @@ export function SidebarHome() {
 
 /**
  * The Needs you page's door, beside a project page (MMR-970): the count of
- * the needs-you set across projects, as the top-bar alert counts it, in the
- * attention hue. No count at zero or before the review read lands.
+ * the needs-you set across projects, in the attention hue. The top-bar alert
+ * counts by its own rule and can read lower. No count at zero or before the review read lands.
  */
 export function SidebarNeedsYou() {
   const waiting = useQuery(reviewQuery()).data?.queue.length ?? 0;

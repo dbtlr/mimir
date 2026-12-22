@@ -163,7 +163,7 @@ export function NeedsYouDeckView({
   writes: NeedsYouWrites;
   offline?: boolean;
   seeAll?: FeedLink;
-  /** The head counts the set's records beside the cards, as the top-bar alert counts them (Home, MMR-722). */
+  /** The head counts the set's records beside the cards (Home, MMR-722). */
   countItems?: boolean;
   /**
    * Keep the cards that hold one of these records, a scoped page's needs-you

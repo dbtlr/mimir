@@ -1,6 +1,7 @@
 import type { ConsoleOutput } from '@mimir/contract';
 import { queryOptions } from '@tanstack/react-query';
 
+import { badgeCount } from './fns/attention';
 import {
   deliveryJournal,
   deliveryPage,
@@ -101,7 +102,7 @@ export type ShippedTask = WorkReport['shipped'][number];
 /**
  * Home's review report (MMR-477): what needs the operator across every active
  * project, plus the project list. Its own key root, listed in the write keys,
- * so every write refreshes it; the top-bar alert reads the same entry. The
+ * so every write refreshes it. The
  * Engine requires the zone (it places the Shipped days), so the browser's zone
  * is part of the key, as on the work page.
  */
@@ -112,6 +113,17 @@ export const reviewQuery = () => {
     queryKey: ['review', zone],
   });
 };
+
+/**
+ * The count the top-bar alert and the app icon show: uncleared inbox entries of
+ * badge-on kinds. It can be lower than the review report's needs-you set. Its
+ * own key root, listed in the write keys, and the client's default poll, as for
+ * the review report.
+ */
+export const badgeCountQuery = queryOptions({
+  queryFn: () => badgeCount(),
+  queryKey: ['badge-count'],
+});
 
 /** What a work page is scoped to: a project's key, or a container's node id. */
 export type WorkTarget = { kind: 'project'; key: string } | { kind: 'container'; id: string };
