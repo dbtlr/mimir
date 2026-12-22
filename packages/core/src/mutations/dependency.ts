@@ -1,6 +1,7 @@
 import { deriveSet, lineageIds, writeIntroducesDerivationCycle } from '../derive';
+import type { DerivationSet } from '../derive';
 import { validation } from '../errors';
-import type { Node } from '../model';
+import type { Dependency, Node } from '../model';
 import { refuseWrongKind } from '../record-refusal';
 import type { Store, StoreWriter } from '../store';
 import { logTransition, reloadNode, renderNodeRef, requireNode, stamp } from './common';
@@ -12,8 +13,21 @@ import { logTransition, reloadNode, renderNodeRef, requireNode, stamp } from './
  * transition-log rows.
  */
 
+/**
+ * The dependency graph a write checks its new edges against: one snapshot, and
+ * every edge the write has added since. One graph serves a whole write as long
+ * as it moves no node and adds none after the snapshot.
+ */
+export type DependencyGraph = { readonly set: DerivationSet; edges: readonly Dependency[] };
+
+export async function loadDependencyGraph(w: StoreWriter): Promise<DependencyGraph> {
+  const set = deriveSet(await w.loadWorkingSet());
+  return { edges: set.ws.edges, set };
+}
+
 /** Can `startId` reach `targetId` by following `depends_on` edges? */
-async function reaches(w: StoreWriter, startId: string, targetId: string): Promise<boolean> {
+function reaches(edges: readonly Dependency[], startId: string, targetId: string): boolean {
+  const prereqs = Map.groupBy(edges, (edge) => edge.node_id);
   const seen = new Set<string>();
   const stack: string[] = [startId];
   while (stack.length > 0) {
@@ -22,7 +36,7 @@ async function reaches(w: StoreWriter, startId: string, targetId: string): Promi
       continue;
     }
     seen.add(current);
-    for (const prereqId of await w.listPrereqsOf(current)) {
+    for (const { depends_on_node_id: prereqId } of prereqs.get(current) ?? []) {
       if (prereqId === targetId) {
         return true;
       }
@@ -35,69 +49,75 @@ async function reaches(w: StoreWriter, startId: string, targetId: string): Promi
 export async function depend(store: Store, id: string, onIds: string[]): Promise<Node> {
   return store.transact(async (w) => {
     await requireNode(w, id);
-    // One snapshot serves every lineage guard — depend never rewires parents.
-    const set = deriveSet(await w.loadWorkingSet());
-    // Edges accepted earlier in this call, so each simulation sees them too.
-    const edges = [...set.ws.edges];
+    const graph = await loadDependencyGraph(w);
     for (const onId of onIds) {
-      if (onId === id) {
-        throw validation('a task cannot depend on itself');
-      }
-      const prereq = await requireNode(w, onId);
-      // same-lineage guard: a dependency may not cross the parent/child line —
-      // an inherited dep would make the descendant await its own ancestor (or a
-      // container await a task it contains), a deadlock the raw-cycle check below
-      // can't see.
-      const depLineage = lineageIds(set, id);
-      const prereqLineage = lineageIds(set, onId);
-      if (depLineage.includes(onId) || prereqLineage.includes(id)) {
-        const from = (await renderNodeRef(w, id)) ?? 'it';
-        const to = (await renderNodeRef(w, onId)) ?? 'it';
-        throw validation(
-          `${from} and ${to} are in the same lineage — a dependency can't cross the parent/child line (it would deadlock)`,
-        );
-      }
-      // adding id → onId closes a cycle iff onId already reaches id
-      if (await reaches(w, onId, id)) {
-        const from = (await renderNodeRef(w, id)) ?? 'it';
-        const to = (await renderNodeRef(w, onId)) ?? 'it';
-        throw validation(`dependency would create a cycle (${from} → ${to})`);
-      }
-      const candidate = { depends_on_node_id: onId, node_id: id };
-      // A container prerequisite folds into derivation — settled(container) is
-      // its rollup — so the edge can close a loop across container rollups that
-      // the raw-cycle walk above (dependency edges only) can't see (MMR-140).
-      // Simulate the edge over the snapshot and reuse the runtime detection.
-      // A task prerequisite is settled by its lifecycle alone and can't recurse.
-      if (
-        prereq.type !== 'task' &&
-        writeIntroducesDerivationCycle(
-          { ...set.ws, edges },
-          { ...set.ws, edges: [...edges, candidate] },
-          id,
-        )
-      ) {
-        const from = (await renderNodeRef(w, id)) ?? 'it';
-        const to = (await renderNodeRef(w, onId)) ?? 'it';
-        throw validation(
-          `dependency would close a derivation cycle through container rollups (${from} → ${to})`,
-        );
-      }
-      const exists = (await w.listPrereqsOf(id)).includes(onId);
-      if (!exists) {
-        await w.insertDependency(candidate);
-        edges.push(candidate);
-        await logTransition(w, {
-          from_value: null,
-          kind: 'dependency',
-          node_id: id,
-          to_value: await renderNodeRef(w, onId),
-        });
-      }
+      await addDependency(w, graph, id, onId);
     }
     await stamp(w, id);
     return reloadNode(w, id);
   });
+}
+
+/**
+ * Add one edge, `id` waits on `onId`, inside a write scope the caller holds; an
+ * edge already there is left alone. The caller has loaded `id` and stamps it
+ * once its edges are in. `nameOf` names a record in a refusal, for a caller
+ * whose own records have no lasting id yet.
+ */
+export async function addDependency(
+  w: StoreWriter,
+  graph: DependencyGraph,
+  id: string,
+  onId: string,
+  nameOf: (id: string) => string = (record) => record,
+): Promise<void> {
+  if (onId === id) {
+    throw validation('a task cannot depend on itself');
+  }
+  const prereq = await requireNode(w, onId);
+  const { edges, set } = graph;
+  // same-lineage guard: a dependency may not cross the parent/child line —
+  // an inherited dep would make the descendant await its own ancestor (or a
+  // container await a task it contains), a deadlock the raw-cycle check below
+  // can't see.
+  if (lineageIds(set, id).includes(onId) || lineageIds(set, onId).includes(id)) {
+    throw validation(
+      `${nameOf(id)} and ${nameOf(onId)} are in the same lineage — a dependency can't cross the parent/child line (it would deadlock)`,
+    );
+  }
+  // adding id → onId closes a cycle iff onId already reaches id
+  if (reaches(edges, onId, id)) {
+    throw validation(`dependency would create a cycle (${nameOf(id)} → ${nameOf(onId)})`);
+  }
+  const candidate = { depends_on_node_id: onId, node_id: id };
+  // A container prerequisite folds into derivation — settled(container) is
+  // its rollup — so the edge can close a loop across container rollups that
+  // the raw-cycle walk above (dependency edges only) can't see (MMR-140).
+  // Simulate the edge over the snapshot and reuse the runtime detection.
+  // A task prerequisite is settled by its lifecycle alone and can't recurse.
+  if (
+    prereq.type !== 'task' &&
+    writeIntroducesDerivationCycle(
+      { ...set.ws, edges },
+      { ...set.ws, edges: [...edges, candidate] },
+      id,
+    )
+  ) {
+    throw validation(
+      `dependency would close a derivation cycle through container rollups (${nameOf(id)} → ${nameOf(onId)})`,
+    );
+  }
+  const exists = edges.some((edge) => edge.node_id === id && edge.depends_on_node_id === onId);
+  if (!exists) {
+    await w.insertDependency(candidate);
+    graph.edges = [...edges, candidate];
+    await logTransition(w, {
+      from_value: null,
+      kind: 'dependency',
+      node_id: id,
+      to_value: onId,
+    });
+  }
 }
 
 export async function undepend(store: Store, id: string, onIds: string[]): Promise<Node> {

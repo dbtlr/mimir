@@ -6,7 +6,12 @@ import type {
   engineSchemas,
   EngineTree,
 } from '@mimir/contract';
-import { DEFAULT_SEARCH_LIMIT, parseIdentity, projectNotFound } from '@mimir/core';
+import {
+  DEFAULT_SEARCH_LIMIT,
+  outlineRecordIds,
+  parseIdentity,
+  projectNotFound,
+} from '@mimir/core';
 import type { z } from 'zod';
 
 import { scopedSet } from './project-scope';
@@ -63,7 +68,7 @@ const byIds = (input: { ids: string[] }): Names => input.ids;
 const byProject = (input: { project: string }): Names => [input.project];
 const byTask = (input: { task: string }): Names => [input.task];
 
-/** For an answer in which the Engine names records of one project only, the one the input named. */
+/** For an answer that names no record outside the ones the input named and their own project. */
 const unchanged = <T>(_scope: ProjectScope, output: T): T => output;
 const asNode = <T extends EngineOutput<'getNode'> | Omit<EngineTree, 'children'>>(
   scope: ProjectScope,
@@ -198,6 +203,8 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
     redact: asNode,
     run: create,
   },
+  // Every record whose id or title the answer shows is one the outline names.
+  createOutline: { names: outlineRecordIds, redact: unchanged },
   decide: {
     names: (input) => [input.project, input.delivery, ...(input.tasks ?? [])],
     redact: unchanged,

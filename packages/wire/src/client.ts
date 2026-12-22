@@ -280,6 +280,10 @@ export class RemoteEngine extends UniformEngineBase implements Engine {
     return domainResult(this.client.create.mutate(input));
   }
 
+  createOutline(input: EngineInput<'createOutline'>) {
+    return domainResult(this.client.createOutline.mutate(input));
+  }
+
   depend(input: EngineInput<'depend'>) {
     return domainResult(this.client.depend.mutate(input));
   }

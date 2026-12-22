@@ -277,6 +277,7 @@ const PROJECT_FIELDS = new Set(['project', 'board', 'requester']);
 const RECORD_FIELDS = new Set([
   'anchors',
   'delivery',
+  'dependsOn',
   'follow_ups',
   'id',
   'ids',
@@ -297,7 +298,7 @@ const RECORD_FIELDS = new Set([
 const PLAIN_FIELDS = new Set(
   (
     'agreement branch content description externalRef external_ref field finding harness host key ' +
-    'name next note option_details options q query question reason remote session summary tag tags ' +
+    'name next note option_details options priority q query question reason remote session size summary tag tags ' +
     'target text timeZone title value why workerHarness workerSession'
   ).split(' '),
 );
@@ -306,8 +307,11 @@ const clearsBlock = (method: Method, field: string) => field === 'on' && /block/
 const namesRecord = (method: Method, field: string) =>
   RECORD_FIELDS.has(field) && !clearsBlock(method, field);
 
-/** A text field of an input, and whether its schema takes a bare project key alone. */
-type TextField = { name: string; project: boolean };
+/**
+ * A text field of an input, where it sits, and whether its schema takes a bare
+ * project key alone. A list of text is one field, the list itself.
+ */
+type TextField = { name: string; path: (number | string)[]; project: boolean };
 type Sample = { value: unknown; fields: TextField[] };
 
 /** Every shape an input takes, filled in, with the text fields each one holds. */
@@ -323,7 +327,10 @@ function samples(schema: z.core.$ZodType, field: string, method: Method): Sample
         (partial, [key, inner]) =>
           partial.flatMap((sofar) =>
             samples(inner, key, method).map((next) => ({
-              fields: [...sofar.fields, ...next.fields],
+              fields: [
+                ...sofar.fields,
+                ...next.fields.map((found) => ({ ...found, path: [key, ...found.path] })),
+              ],
               value: { ...(sofar.value as object), [key]: next.value },
             })),
           ),
@@ -332,7 +339,10 @@ function samples(schema: z.core.$ZodType, field: string, method: Method): Sample
     }
     case 'array': {
       return samples(def.element, field, method).map(({ fields, value }) => ({
-        fields,
+        fields: fields.map((found) => ({
+          ...found,
+          path: found.path.length === 0 ? [] : [0, ...found.path],
+        })),
         value: [value],
       }));
     }
@@ -343,7 +353,7 @@ function samples(schema: z.core.$ZodType, field: string, method: Method): Sample
     case 'string': {
       const project = PROJECT_FIELDS.has(field) || !z.safeParse(schema, ids.task).success;
       const record = namesRecord(method, field) ? ids.task : 'text';
-      return [{ fields: [{ name: field, project }], value: project ? 'ENG' : record }];
+      return [{ fields: [{ name: field, path: [], project }], value: project ? 'ENG' : record }];
     }
     case 'enum': {
       return [{ fields: [], value: Object.values(def.entries)[0] }];
@@ -366,6 +376,18 @@ function samples(schema: z.core.$ZodType, field: string, method: Method): Sample
   }
 }
 
+/** The input with `name` put in the field at `path`, or added to the list there. */
+function naming(value: unknown, path: readonly (number | string)[], name: string): unknown {
+  const [key, ...rest] = path;
+  if (key === undefined) {
+    return Array.isArray(value) ? [...(value as unknown[]), name] : name;
+  }
+  const inner = naming(Reflect.get(value as object, key), rest, name);
+  return Array.isArray(value)
+    ? (value as unknown[]).with(Number(key), inner)
+    : { ...(value as object), [key]: inner };
+}
+
 const samplesOf = (method: Method) => samples(engineSchemas[method].input, method, method);
 
 const filterBy = (field: string, op: 'eq' | 'in', value: string) =>
@@ -377,7 +399,7 @@ describe('a record outside the grant', () => {
     async (method) => {
       let tried = 0;
       for (const { fields, value } of samplesOf(method)) {
-        for (const { name: field, project } of fields) {
+        for (const { name: field, path, project } of fields) {
           const named = PROJECT_FIELDS.has(field) || namesRecord(method, field);
           expect({
             field,
@@ -393,13 +415,8 @@ describe('a record outside the grant', () => {
           if (field === 'id' && method.startsWith('scratch')) {
             continue;
           }
-          const current: unknown = Reflect.get(value as object, field);
           for (const name of project ? ['OTH', 'ZZZ'] : [foreign.task, 'OTH-999', 'ZZZ-1']) {
-            const input = {
-              ...(value as object),
-              [field]: Array.isArray(current) ? [...current, name] : name,
-            };
-            const refused = await errorOf(call(writer, method, input));
+            const refused = await errorOf(call(writer, method, naming(value, path, name)));
             expect({ code: refused.code, field, message: refused.message }).toEqual({
               code: 'not_found',
               field,
@@ -647,6 +664,46 @@ describe('a write', () => {
     expect((await engine.getSeed({ id: seed.id })).history.map((entry) => entry.caller)).toEqual([
       'grant:writer',
     ]);
+  });
+
+  test('an outline is filed under the grant, across the projects it holds', async () => {
+    const callee = await writer.create({ parent: 'OPS-2', title: 'Callee', type: 'task' });
+    const outline = {
+      entries: [
+        { name: 'phase', title: 'Remote phase', type: 'phase' as const },
+        {
+          dependsOn: [callee.id],
+          name: 'task',
+          parent: 'phase',
+          title: 'Remote task',
+          type: 'task' as const,
+        },
+      ],
+      parent: 'ENG-1',
+    };
+    const filed = await writer.createOutline(outline);
+    const [, task] = filed.entries;
+    expect(task?.dependsOn).toEqual([{ id: callee.id, name: null, title: 'Callee' }]);
+    const { history } = await engine.getNode({ facets: ['history'], id: task?.id ?? '' });
+    expect(history?.map((entry) => entry.caller)).toEqual(['grant:writer']);
+  });
+
+  test('an outline cannot probe another board by naming an entry after its record', async () => {
+    const refusals = [];
+    for (const name of [foreign.task, 'OTH-999']) {
+      const { code, message } = await errorOf(
+        writer.createOutline({
+          entries: [
+            { name, title: 'Decoy', type: 'task' },
+            { dependsOn: [name], name: 'probe', title: 'Probe', type: 'task' },
+          ],
+          parent: 'ENG-1',
+        }),
+      );
+      refusals.push({ code, message: message.replaceAll(name, 'ID') });
+    }
+    expect(refusals[0]).toEqual(refusals[1]);
+    expect(refusals[0]?.message).toContain('entry 1 ("ID")');
   });
 
   test('a blank requester files the seed as the board’s own', async () => {

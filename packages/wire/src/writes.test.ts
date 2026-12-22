@@ -191,6 +191,34 @@ const writes: WriteCase[] = [
     },
   ),
   write(
+    'createOutline',
+    'a phase, its tasks, and a dependency on an existing one',
+    (ids) => ({
+      entries: [
+        { name: 'phase', title: 'Phase three', type: 'phase' },
+        // A key Superjson refuses in an object, so the answer must not use names as keys.
+        { name: 'constructor', parent: 'phase', title: 'First', type: 'task' },
+        {
+          dependsOn: ['constructor', ids.todoTask],
+          name: 'second',
+          parent: 'phase',
+          title: 'Second',
+          type: 'task',
+        },
+      ],
+      parent: ids.initiative,
+    }),
+    async (outline, ids, read) => {
+      const [phase, first, second] = outline.entries;
+      expect(outline.ids).toContainEqual({ id: first?.id ?? '', name: 'constructor' });
+      expect((await read.getNode({ id: phase?.id ?? '' })).parent).toBe(ids.initiative);
+      const { deps } = await read.getNode({ facets: ['deps'], id: second?.id ?? '' });
+      expect(new Set(deps?.dependsOn.map((dep) => dep.id))).toEqual(
+        new Set([first?.id ?? '', ids.todoTask]),
+      );
+    },
+  ),
+  write(
     'update',
     'main and whole-task worker assignment',
     (ids) => ({

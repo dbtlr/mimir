@@ -1,6 +1,8 @@
 import { parseEngineInput } from '@mimir/contract';
 import type { z } from 'zod';
 
+import { validation } from './errors';
+import { isSeedRef } from './ids';
 import { refuseNul } from './mutations/stored-text';
 
 /**
@@ -26,4 +28,18 @@ export function parseStoredInput<T extends z.ZodType>(
       : value,
   );
   return parseEngineInput(schema, value);
+}
+
+/** A blank required text is a refusal in the Engine, so every client gets the same one. */
+export function requireText(value: string, what: string) {
+  if (value.trim() === '') {
+    throw validation(`${what} cannot be blank`);
+  }
+}
+
+/** The Engine takes `upstream` as a seed id or null; the CLI's 'none' sentinel stays in the CLI. */
+export function requireSeedUpstream(upstream: string | null | undefined) {
+  if (typeof upstream === 'string' && !isSeedRef(upstream)) {
+    throw validation(`upstream expects a seed id (KEY-sN) or null to clear, got ${upstream}`);
+  }
 }

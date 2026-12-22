@@ -1,4 +1,4 @@
-import type { Priority, Size } from '@mimir/contract';
+import type { NodeType, Priority, Size } from '@mimir/contract';
 
 import { isValidKey } from './allocation';
 import { deriveSet } from './derive';
@@ -105,30 +105,41 @@ export type CreatePhaseInput = {
   tags?: string[];
 };
 
+/** Refuse a parent of a type that cannot hold a phase or a task. */
+export function refuseParentType(child: 'phase' | 'task', parent: NodeType): void {
+  if (child === 'phase' && parent !== 'initiative') {
+    throw validation(`a phase's parent must be an initiative, not a ${parent}`);
+  }
+  if (child === 'task' && parent === 'task') {
+    throw validation(`a task's parent must be a phase or initiative, not a ${parent}`);
+  }
+}
+
 export async function createPhase(store: Store, input: CreatePhaseInput): Promise<Node> {
+  return store.transact((w) => insertPhase(w, input));
+}
+
+/** The phase create inside a write scope the caller already holds, as {@link insertTask} is a task's. */
+export async function insertPhase(w: StoreWriter, input: CreatePhaseInput): Promise<Node> {
   refuseExcessMarkdown(input.description);
-  return store.transact(async (w) => {
-    const parent = await w.loadNode(input.parentId);
-    if (parent === undefined) {
-      throw notFound(`${input.parentId} doesn't exist`);
-    }
-    if (parent.type !== 'initiative') {
-      throw validation(`a phase's parent must be an initiative, not a ${parent.type}`);
-    }
-    await assertProjectActive(w, parent.project_id);
-    const node = await w.insertNode({
-      description: input.description ?? null,
-      open_ended: input.openEnded ?? null,
-      parent_id: parent.id,
-      project_id: parent.project_id,
-      summary: normalizeSummary(input.summary ?? null),
-      tags: input.tags,
-      target: input.target ?? null,
-      title: input.title,
-      type: 'phase',
-    });
-    return node;
+  const parent = await w.loadNode(input.parentId);
+  if (parent === undefined) {
+    throw notFound(`${input.parentId} doesn't exist`);
+  }
+  refuseParentType('phase', parent.type);
+  await assertProjectActive(w, parent.project_id);
+  const node = await w.insertNode({
+    description: input.description ?? null,
+    open_ended: input.openEnded ?? null,
+    parent_id: parent.id,
+    project_id: parent.project_id,
+    summary: normalizeSummary(input.summary ?? null),
+    tags: input.tags,
+    target: input.target ?? null,
+    title: input.title,
+    type: 'phase',
   });
+  return node;
 }
 
 export type CreateTaskInput = {
@@ -169,9 +180,7 @@ export async function insertTask(w: StoreWriter, input: CreateTaskInput): Promis
   if (parent === undefined) {
     throw notFound(`${input.parentId} doesn't exist`);
   }
-  if (parent.type !== 'phase' && parent.type !== 'initiative') {
-    throw validation(`a task's parent must be a phase or initiative, not a ${parent.type}`);
-  }
+  refuseParentType('task', parent.type);
   await assertProjectActive(w, parent.project_id);
   // A fresh task is todo + none → in the rankable set → append to bottom.
   const rank = await appendRank(w, parent.project_id);

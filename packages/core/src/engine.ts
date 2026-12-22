@@ -32,6 +32,7 @@ import {
   annotateEngine,
   attachEngine,
   createEngine,
+  createOutlineEngine,
   dependEngine,
   groomEngine,
   moveEngine,
@@ -441,6 +442,10 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   create(input: EngineInput<'create'>) {
     return createEngine(this.store, input);
+  }
+
+  createOutline(input: EngineInput<'createOutline'>) {
+    return createOutlineEngine(this.store, input);
   }
 
   depend(input: EngineInput<'depend'>) {

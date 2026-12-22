@@ -21,7 +21,8 @@ import { tagList } from './tag';
  */
 
 const nullableText = z.string().nullable().optional();
-const handles = z.strictObject({
+/** The resume handles a new task may carry, in `create` and in an outline. */
+export const handles = z.strictObject({
   branch: nullableText,
   harness: nullableText,
   host: nullableText,

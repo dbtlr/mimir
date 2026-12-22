@@ -43,6 +43,11 @@ phase. Its status rolls up from its direct children. Only initiatives and
 phases can be open-ended.
 _Avoid_: calling a task a container
 
+**Outline**: Phases, tasks, and the dependencies between them, sent to be filed
+under one existing record in a single all-or-nothing call. Its entries refer to
+each other by temporary names, and Mimir stores no record of the outline itself.
+_Avoid_: plan, batch
+
 **Home**: The console's `/` page: a day title and summary, the inbox entries on
 the app badge as a deck, Now, Shipped this week, and When you have a minute,
 which leads with the door to everything that needs you.

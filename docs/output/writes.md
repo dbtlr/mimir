@@ -37,6 +37,87 @@ accepted options.
 an external wait. With no owner specified, a task with an upstream Seed
 defaults to `others`. Other tasks and deliveries default to `you`.
 
+## File a phase with its tasks in one call
+
+The Engine method `createOutline` files phases, tasks, and the dependencies
+between them in one transaction: every record, or none. It is for a client
+that cannot script one `create` after another. The CLI has no command for it.
+
+```json
+{
+  "parent": "AUR-1",
+  "entries": [
+    { "name": "import", "type": "phase", "title": "Import" },
+    { "name": "schema", "type": "task", "parent": "import", "title": "Write the schema", "priority": "p1" },
+    { "name": "loader", "type": "task", "parent": "import", "title": "Load the rows", "dependsOn": ["schema", "AUR-8"] }
+  ]
+}
+```
+
+- `parent` is an existing initiative or phase. Each entry goes under it unless
+  the entry's own `parent` names a phase in the outline.
+- `name` is temporary: entries use it to refer to each other, and it is not
+  stored. It starts with a lowercase letter, so it never reads as a record ID,
+  and holds up to 64 letters, digits, hyphens, and underscores.
+- `dependsOn` lists names in the outline and IDs of existing records.
+- The other fields are the ones `create` takes for a phase or a task.
+- An outline holds 1 to 100 entries. File a larger plan as several outlines.
+
+Each record gets the values and history that a separate `create` and `depend`
+would give it. Tasks rank in the order given, after the project's ranked tasks.
+IDs also follow that order, except that a phase listed after one of its
+tasks is filed just before that task.
+
+The answer lists the entries in the order given. `ids` pairs each name with its
+new ID:
+
+```json
+{
+  "preview": false,
+  "ids": [
+    { "name": "import", "id": "AUR-20" },
+    { "name": "schema", "id": "AUR-21" },
+    { "name": "loader", "id": "AUR-22" }
+  ],
+  "parent": { "id": "AUR-1", "type": "initiative", "title": "Launch" },
+  "entries": [
+    { "name": "import", "id": "AUR-20", "type": "phase", "title": "Import", "parent": null, "dependsOn": [] },
+    { "name": "schema", "id": "AUR-21", "type": "task", "title": "Write the schema", "parent": "import", "dependsOn": [] },
+    {
+      "name": "loader", "id": "AUR-22", "type": "task", "title": "Load the rows", "parent": "import",
+      "dependsOn": [
+        { "name": "schema", "id": "AUR-21", "title": "Write the schema" },
+        { "name": null, "id": "AUR-8", "title": "Choose the format" }
+      ]
+    }
+  ]
+}
+```
+
+An entry's `parent` is the name of its phase, or null under the outline's own
+parent. In `dependsOn`, `name` is null for a record that already existed.
+
+With `preview: true`, the same checks run and nothing is written. The answer
+is the same, with an empty `ids` and a null `id` for each new record.
+
+A refusal writes nothing and lists every problem, one on each line, with the
+entry it concerns:
+
+```text
+the outline has 2 problems:
+schema: invalid priority: p9; priorities: p0, p1, p2, p3
+loader: AUR-99 doesn't exist
+```
+
+An entry whose name is malformed or already taken is shown by its position, such
+as `entry 3 ("schema")`. The error code is the problems' own code when they
+share one, and `validation` otherwise. Input that is malformed is refused before
+those checks, with its own message: a missing or unknown field, a value of the
+wrong JSON type, a NUL character, no entries or too many, or an outline `parent`
+written with a leading zero. An
+[access grant](../guides/access-grants.md) also refuses an ID outside its
+projects first, as a record that doesn't exist.
+
 ## Editing and grooming
 
 - `--clear-desc` and `--clear-direction` send null. Blank text fails
