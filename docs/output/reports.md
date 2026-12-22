@@ -173,7 +173,10 @@ the MCP tool is annotated as a write, as `triage` is.
 A row is an open entry that is not dismissed. A read entry drops out when its
 kind clears on read (`blocked`, `decisions`, `needs_answers`, `brief`), and
 stays when its kind is persistent (`blocked_holding`, `delivery_stopped`,
-`decisions_milestone`). Rows sort by kind order, heaviest first. Within
+`decisions_milestone`). A decisions entry whose bundle holds no decision when
+the board is read is left out: its last decision settled, or its delivery
+changed kind, after the check ran, and the next check ends it. Rows sort by kind
+order, heaviest first. Within
 `needs_answers`, a task still awaiting a prerequisite comes last. Then the
 newest `started_at` leads, then the lower entry id.
 
@@ -213,8 +216,8 @@ Each row adds `project_name` and the facts for its kind:
 In `held_up`, a waiting phase or initiative stands for the unfinished tasks
 under it. The list is empty when the task holds up work only through its
 delivery or its priority, or when all that waits is a phase or initiative with
-no unfinished tasks. A decisions row always has `decisions` here, empty when the
-last one was settled as the read ran.
+no unfinished tasks. A decisions row always lists at least one decision in
+`decisions`.
 
 The console's server read over `console.inbox` adds `badge`, whether the row's
 kind has its badge on now, and `questions`, the number of questions in the note.

@@ -78,7 +78,7 @@ export async function readConsoleInbox(store: Store): Promise<ConsoleInboxRow[]>
       }
       case 'decisions_milestone':
       case 'decisions': {
-        // Always a list, for the type: `listInbox` leaves out a bundle that holds none.
+        // `listInbox` leaves out a bundle that holds no decision, so the row always has its list.
         return {
           decisions: row.decisions ?? [],
           tasks: records.tasks.get(row.subject) ?? [],
