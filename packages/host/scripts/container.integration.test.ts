@@ -2,13 +2,15 @@
 
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { VERSION } from '@mimir/cli/src/version';
 import { MIN_CLIENT } from '@mimir/contract';
 import { SCHEMA_VERSION } from '@mimir/core';
+import type { StoreExport } from '@mimir/core';
+import { withoutStamp } from '@mimir/core/testing';
 import { RemoteEngine } from '@mimir/wire/client';
 import { z } from 'zod';
 
@@ -22,6 +24,8 @@ import {
   resolveHostImage,
   runContainerWithImage,
 } from './docker';
+import { createInstallation } from './loom-cli';
+import type { Installation } from './loom-cli';
 import { pairFixtureDevice } from './pairing-client';
 
 // The images build without MIMIR_BUILD_VERSION, so the host reports the CLI's
@@ -71,7 +75,120 @@ async function healthy(container: string) {
   throw new Error(`Docker health stayed starting: ${await docker(['logs', container])}`);
 }
 
-test('the host image persists SQLite and migrates Postgres before serving', async () => {
+async function importBoard(container: string, board: string) {
+  const snapshot = async () =>
+    withoutStamp(JSON.parse(await hostCli(container, ['store', 'export', '-'])) as StoreExport);
+  const apply = (input: string) => hostCli(container, ['store', 'import', '-', '--apply'], input);
+  const empty = await snapshot();
+  expect(empty.projects).toEqual([]);
+  const preview = await hostCli(container, ['store', 'import', '-'], board);
+  expect(JSON.parse(preview)).toMatchObject({ applied: false, mode: 'fresh' });
+  expect(await snapshot()).toEqual(empty);
+
+  const interrupted = board.trimEnd().slice(0, -1);
+  expect(await apply(interrupted).catch(String)).toContain("isn't valid JSON");
+  expect(await snapshot()).toEqual(empty);
+  expect(JSON.parse(await apply(board))).toMatchObject({ applied: true, mode: 'fresh' });
+  const expected = withoutStamp(JSON.parse(board) as StoreExport);
+  expect(await snapshot()).toEqual(expected);
+  const conflict = board.replace('Retain the source.', 'Different plan.');
+  expect(conflict).not.toBe(board);
+  expect(await apply(conflict).catch(String)).toContain('already holds an imported project: MIG');
+  expect(await snapshot()).toEqual(expected);
+}
+
+async function cli(installation: Installation, ...args: string[]): Promise<string> {
+  const result = await installation.run(args);
+  expect(result.exit, result.stderr).toBe(0);
+  return result.stdout.trim();
+}
+
+async function moveToHost(container: string, base: string): Promise<string> {
+  const installation = createInstallation('');
+  try {
+    const ids = (...args: string[]) => cli(installation, ...args, '-f', 'ids');
+    await ids('create', 'project', 'Migration', '--key', 'MIG', '--yes');
+    const initiative = await ids('create', 'initiative', 'Move', '--parent', 'MIG');
+    const phase = await ids('create', 'phase', 'Transfer', '--parent', initiative);
+    const create = (title: string) => ids('create', 'task', title, '--parent', phase);
+    const backup = await create('Export');
+    const stop = await create('Stop writers');
+    const restore = await create('Import');
+    await ids('depend', restore, '--on', backup);
+    await ids('reorder', stop, '--before', backup);
+    await ids(
+      'attach',
+      backup,
+      '--link',
+      restore,
+      '--title',
+      'Plan',
+      '--content',
+      'Retain the source.',
+    );
+    const decision = await ids(
+      'decide',
+      'Target?',
+      '-p',
+      'MIG',
+      '--task',
+      backup,
+      '--task',
+      restore,
+      '--option',
+      'Local',
+      '--option',
+      'Host',
+      '--recommend',
+      '1',
+      '--class',
+      'architecture',
+    );
+    await ids('overturn', decision, '--option', '2', 'Move to the host');
+    const delivery = await ids(
+      'create',
+      'delivery',
+      'Cutover',
+      '--phase',
+      phase,
+      '--agreement',
+      'Verify order',
+    );
+    await ids('start', delivery);
+    const order = () => ids('next', '-s', 'MIG', '--delivery', delivery);
+    const ranked = `${stop}\n${backup}`;
+    expect(await order()).toBe(ranked);
+    await cli(installation, 'store', 'export', 'board.json');
+    const board = await readFile(join(installation.cwd, 'board.json'), 'utf8');
+    const source = withoutStamp(JSON.parse(board) as StoreExport);
+    expect(source.artifacts[0]?.links).toEqual([backup, restore]);
+    expect(source.decisions[0]?.tasks).toEqual([backup, restore]);
+    expect(source.decisions[0]?.history.length).toBeGreaterThan(0);
+    expect(source.deliveries[0]?.history.length).toBeGreaterThan(0);
+    await importBoard(container, board);
+
+    const pairing = installation.spawn(['pair', base, '--device', 'moving', '--leave-local-board']);
+    const [, code] = await pairing.stderrMatch(/pairing code ([0-9A-Z]{4}-[0-9A-Z]{4})/);
+    await hostCli(container, ['approve', code ?? '']);
+    const paired = await pairing.completed();
+    expect(paired.exit, paired.stderr).toBe(0);
+    await cli(installation, 'doctor');
+    expect(await order()).toBe(ranked);
+    expect(await create('Check the host')).toBe('MIG-6');
+    expect(await ids('get', 'MIG-6')).toBe('MIG-6');
+    const remote = JSON.parse(await hostCli(container, ['store', 'export', '-'])) as StoreExport;
+    expect(remote.nodes.map((node) => node.id)).toContain('MIG-6');
+
+    await writeFile(installation.configFile, '');
+    const original = await cli(installation, 'store', 'export', '-');
+    expect(withoutStamp(JSON.parse(original) as StoreExport)).toEqual(source);
+    return board;
+  } finally {
+    installation.dispose();
+  }
+}
+
+test('the host image migrates a standalone board to SQLite and Postgres and persists SQLite', async () => {
   const name = `mimir-host-test-${randomUUID()}`;
   let image = `${name}:test`;
   let ownsImage = false;
@@ -205,6 +322,7 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
     expect(await unauthorized.json()).toMatchObject({
       error: { json: { data: { code: 'UNAUTHORIZED' }, message: 'unauthorized' } },
     });
+    const board = await moveToHost(name, base);
     // Paired clients can send no Origin or their own origin: both writes land.
     const engineWith = (headers: Record<string, string>) =>
       new RemoteEngine({
@@ -435,6 +553,7 @@ test('the host image persists SQLite and migrates Postgres before serving', asyn
         version: clientVersion,
       }).projects({}),
     ).toEqual([]);
+    await importBoard(postgresHost, board);
     expect(await docker(['logs', postgresHost])).toContain(appliedLatestMigration);
     await docker(['rm', '--force', '--volumes', postgresHost]);
     const sql = async (statement: string) =>
