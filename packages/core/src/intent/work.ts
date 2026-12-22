@@ -179,6 +179,15 @@ function frontierPrereqs(set: DerivationSet, node: Node): NodeRef[] | undefined 
 
 export const latestOf = <T>(items: readonly T[] | undefined): T | undefined => items?.at(-1);
 
+/** What each waiting task asks: its latest note's text, or null without one. */
+export async function questionsOf(
+  store: Store,
+  ids: string[],
+): Promise<(id: string) => string | null> {
+  const sections = await store.bodySections.readSectionsMany(ids, { annotations: true });
+  return (id) => latestOf(sections.get(id)?.annotations)?.content ?? null;
+}
+
 /**
  * When the task was reserved or last started: its latest move into in_progress that did not come
  * back from review or staging. A queue, start, and reopen count; a return continues the same

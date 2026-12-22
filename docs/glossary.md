@@ -118,8 +118,8 @@ change the records the set derives from.
 **Notification event**: What the host emits for a new inbox entry, unless the
 check that found it has causes and every one of them is the recipient. An entry
 that moves a record to a heavier inbox kind is a new one. The Engine's `inbox`,
-`inboxRead`, `inboxDismiss`, and `markBriefRead` change no work state, so none of
-them is a cause. The event names the record, carries one line of its text and the app
+`console.inbox`, `inboxRead`, `inboxDismiss`, and `markBriefRead` change no work
+state, so none of them is a cause. The event names the record, carries one line of its text and the app
 badge count, and gives the console path that opens it. A `brief` entry makes no
 event: the morning brief pass announces briefs with its own push.
 
@@ -209,7 +209,8 @@ its list. A project's first brief has none.
 **Inbox**: The Engine's inbox of entries across kinds: the open entries that are
 not dismissed, and that are not read entries of a kind that clears on read, in
 kind order. The `inbox` read checks every active project first, so it writes
-entries (never a record), then lists them for all projects or one. The console's
+entries (never a record), then lists them for all projects or one. `console.inbox`
+lists every project's rows with the facts the console shows for each. The console's
 `/inbox` page does not read it: it still lists only briefs, for each active
 project its latest brief that has pieces while unread, newest first, through its
 own read. An unread brief is not part of the needs-you set.

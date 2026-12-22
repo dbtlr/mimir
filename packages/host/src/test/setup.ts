@@ -63,6 +63,7 @@ vi.mock('../api/fns/engine', () => ({
   badgeCount: vi.fn(),
   deviceTokens: vi.fn(),
   engine: vi.fn(),
+  inboxPage: vi.fn(),
   pushNotifications: vi.fn(),
   requestOrigin: vi.fn(),
   requestOriginHeader: vi.fn(),
@@ -72,7 +73,12 @@ vi.mock('../api/fns/engine', () => ({
 // of zero by default; a test of the alert mocks the module itself
 // (`vi.mock('../api/fns/attention')`) and serves its own count.
 // oxlint-disable-next-line vitest/require-hook
-vi.mock('../api/fns/attention', () => ({ badgeCount: vi.fn(async () => 0) }));
+vi.mock('../api/fns/attention', () => ({
+  badgeCount: vi.fn(async () => 0),
+  dismissInboxEntry: vi.fn(),
+  inboxPage: vi.fn(async () => []),
+  readInboxEntry: vi.fn(),
+}));
 // The Open in T3 origin is read wherever a task's agent context shows, so every
 // file gets the unconfigured T3 integration by default; a T3 test mocks the
 // module itself (`vi.mock('../api/fns/t3')`) and serves its own state.

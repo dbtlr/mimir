@@ -3,6 +3,7 @@ import { getRequest } from '@tanstack/react-start/server';
 
 import type { AgentConsole } from '../../server/agent-console-states';
 import type { DeviceTokens } from '../../server/devices';
+import type { InboxPageRow } from '../../server/inbox-page';
 import type { PushChannel } from '../../server/push-channel';
 import { hostRuntime } from '../../server/runtime';
 import type { T3Adapter } from '../../server/t3';
@@ -33,6 +34,11 @@ export async function recordHealth(project: string | undefined): Promise<WireDoc
 /** The badge count: a host rule over the inbox and the kind settings, not an Engine method. */
 export async function badgeCount(): Promise<number> {
   return (await hostRuntime()).badgeCount();
+}
+
+/** The inbox page's rows: the same kind of host rule as the badge count. */
+export async function inboxPage(): Promise<InboxPageRow[]> {
+  return (await hostRuntime()).inboxPage();
 }
 
 /**

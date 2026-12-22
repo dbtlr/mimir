@@ -138,14 +138,13 @@ function rowOf(
 }
 
 /**
- * The inbox as the Engine serves it. Runs the check over every active project,
- * then lists the open entries that are in the inbox, in kind order. With a
- * `project`, only that project's rows come back; the check is not narrowed.
+ * Run the check over every active project, then list the open entries that are
+ * in the inbox, in kind order, each with its row, over one derivation of the board.
  */
-export async function readInbox(
+export async function listInbox(
   store: Store,
   opts: { project?: string } = {},
-): Promise<InboxRow[]> {
+): Promise<{ set: DerivationSet; rows: InboxRow[] }> {
   await checkInbox(store);
   const set = deriveSet(await store.loadWorkingSet());
   const [open, members] = await Promise.all([
@@ -157,9 +156,21 @@ export async function readInbox(
     (e) => isListed(e) && (opts.project === undefined || e.project_key === opts.project),
   );
   const replaced = await replacedKindsOf(store, listed);
-  return listed
+  const rows = listed
     .map((e) => rowOf(set, e, memberByKey.get(`${e.kind}\u0000${e.subject}`), replaced.get(e.id)))
     .toSorted(byInboxOrder);
+  return { rows, set };
+}
+
+/**
+ * The inbox as the Engine serves it. With a `project`, only that project's rows
+ * come back; the check is not narrowed.
+ */
+export async function readInbox(
+  store: Store,
+  opts: { project?: string } = {},
+): Promise<InboxRow[]> {
+  return (await listInbox(store, opts)).rows;
 }
 
 /**

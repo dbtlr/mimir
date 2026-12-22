@@ -118,11 +118,17 @@ export type EngineProcedures = {
       }>;
 } & {
   console: {
-    [K in keyof ConsoleEngine]: TRPCQueryProcedure<{
-      input: Parameters<ConsoleEngine[K]>[0];
-      output: Awaited<ReturnType<ConsoleEngine[K]>>;
-      meta: unknown;
-    }>;
+    [K in keyof ConsoleEngine]: (typeof consoleSchemas)[K]['kind'] extends 'query'
+      ? TRPCQueryProcedure<{
+          input: Parameters<ConsoleEngine[K]>[0];
+          output: Awaited<ReturnType<ConsoleEngine[K]>>;
+          meta: unknown;
+        }>
+      : TRPCMutationProcedure<{
+          input: Parameters<ConsoleEngine[K]>[0];
+          output: Awaited<ReturnType<ConsoleEngine[K]>>;
+          meta: unknown;
+        }>;
   };
 };
 
@@ -237,6 +243,10 @@ export function createEngineRouter(engine: Engine) {
         .input((value: unknown) => parseEngineInput(consoleSchemas.deliveryPage.input, value))
         .output(consoleSchemas.deliveryPage.output)
         .query(({ input }) => engine.console.deliveryPage(input)),
+      inbox: procedure
+        .input((value: unknown) => parseEngineInput(consoleSchemas.inbox.input, value))
+        .output(consoleSchemas.inbox.output)
+        .mutation(({ input }) => engine.console.inbox(input)),
       nodeWork: procedure
         .input((value: unknown) => parseEngineInput(consoleSchemas.nodeWork.input, value))
         .output(consoleSchemas.nodeWork.output)

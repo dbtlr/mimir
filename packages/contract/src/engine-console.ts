@@ -4,6 +4,7 @@ import { checklistItemEngineSchema } from './checklist';
 import { briefEngineSchema } from './daily-brief';
 import { decisionViewSchema, decisionEngineSchema } from './decision';
 import { deliveryDetailEngineSchema, deliveryEngineSchema } from './delivery';
+import { consoleInboxRowSchema } from './engine-inbox';
 import { engineViews, nodeRefSchema, nodeSchema } from './engine-views';
 import { NODE_TYPE_VALUES } from './enums';
 
@@ -159,7 +160,8 @@ function briefChangeCount<P extends string, S extends z.ZodRawShape>(to: P, sear
  * every project, ranking the optional `project` first, `openTasks` (the
  * dependency picker) finds the open tasks on any board whose id or title holds
  * the text, and `upstreamTasks` (a seed page's outcomes) finds the tasks on any
- * board that name a seed as their upstream. Keys are checked in
+ * board that name a seed as their upstream, and `inbox` reads every listed
+ * inbox entry, running the inbox check first as the flat `inbox` does. Keys are checked in
  * core, so the refusals match the Engine's other reads. The time zone is required there
  * for the pages that place a shipped window.
  */
@@ -257,6 +259,14 @@ export const consoleSchemas = {
       now: consoleEngineViews.work.shape.now,
       phase: engineViews.node,
     }),
+  },
+  // The console's inbox page and Home: the rows of `inbox` across every project, in
+  // its order, each with its facts. A mutation, because it runs the inbox check.
+  inbox: {
+    input: z.strictObject({}),
+    kind: 'mutation',
+    output: z.array(consoleInboxRowSchema),
+    writes: 'attention',
   },
   nodeWork: {
     input: z.strictObject({ asOf, id: z.string(), timeZone }),

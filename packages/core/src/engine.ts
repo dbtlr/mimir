@@ -56,6 +56,7 @@ import {
   nextTasks,
   overviewOf,
   overviewScratchpadOf,
+  readConsoleInbox,
   readInbox,
   statusOfNode,
 } from './intent';
@@ -689,6 +690,10 @@ function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngin
     },
     async deliveryPage(input) {
       return deliveryPageOf(store, parseStoredInput(consoleSchemas.deliveryPage.input, input).id);
+    },
+    async inbox(input) {
+      parseStoredInput(consoleSchemas.inbox.input, input);
+      return readConsoleInbox(store);
     },
     async nodeWork(input) {
       const { asOf, id, timeZone } = parseStoredInput(consoleSchemas.nodeWork.input, input);

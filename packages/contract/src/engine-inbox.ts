@@ -31,6 +31,27 @@ export const inboxRowSchema = z.object({
 });
 export type InboxRow = z.output<typeof inboxRowSchema>;
 
+/**
+ * A row as the console reads it: an inbox row with what its page shows beyond it.
+ * Each optional fact is present only on the kinds it names.
+ */
+export const consoleInboxRowSchema = inboxRowSchema.extend({
+  /** `needs_answers`: the ids of the unsettled prerequisites the task awaits. */
+  awaiting_on: z.array(z.string()).optional(),
+  /** `blocked_holding`: the ids of the distinct unfinished tasks that wait on this one. */
+  held_up: z.array(z.string()).optional(),
+  /** `brief`: how many pieces the brief has. */
+  pieces: z.number().int().optional(),
+  project_name: z.string(),
+  /** `needs_answers`: the latest note's text, or null without one. */
+  question: z.string().nullable().optional(),
+  /** `blocked_holding`, `blocked`, and `delivery_stopped`: the hold reason, or null. */
+  reason: z.string().nullable().optional(),
+  /** Both decision kinds: the bundle's distinct linked tasks, none abandoned. */
+  tasks: z.array(z.string()).optional(),
+});
+export type ConsoleInboxRow = z.output<typeof consoleInboxRowSchema>;
+
 /** An entry an operator just marked: a row, plus its dismissed mark (listed rows never have one). */
 export const markedEntrySchema = inboxRowSchema.extend({ dismissed_at: z.string().nullable() });
 export type MarkedEntry = z.output<typeof markedEntrySchema>;
