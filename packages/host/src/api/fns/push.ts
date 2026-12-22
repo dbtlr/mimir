@@ -12,7 +12,6 @@ export type {
   PushDevice,
   PushDeviceList,
   PushResetResult,
-  PushEventKind,
   PushSendTestResult,
   PushSetKindResult,
   PushStatus,
@@ -57,7 +56,7 @@ export const sendTestPush = createServerFn({ method: 'POST' })
 export const setPushKind = createServerFn({ method: 'POST' })
   .validator((input: PushKindInput) => parsePushKindInput(input))
   .handler(async ({ data }) =>
-    (await pushNotifications()).setKind(data.endpoint, data.kind, data.muted),
+    (await pushNotifications()).setKind(data.endpoint, data.kinds, data.muted),
   );
 
 /** Replace the VAPID key; every device subscribes again. */

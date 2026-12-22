@@ -57,7 +57,7 @@ export const device = (overrides: Partial<PushDevice> & { endpoint: string }): P
   createdAt: '2026-11-18T10:00:00.000Z',
   currentKey: true,
   label: 'Mac · Chrome',
-  muted: [],
+  mutedKinds: [],
   ...overrides,
 });
 
@@ -82,9 +82,10 @@ export function servePush(world: Partial<PushWorld> = {}): PushWorld {
     if (state.subscribe.state === 'subscribed') {
       const endpoint = new URL(data.endpoint).href;
       const known = state.devices.find((candidate) => candidate.endpoint === endpoint);
-      const muted = data.muted === undefined ? (known?.muted ?? []) : orderedKinds(data.muted);
+      const mutedKinds =
+        data.mutedKinds === undefined ? (known?.mutedKinds ?? []) : orderedKinds(data.mutedKinds);
       state.devices = [
-        device({ endpoint, label: data.label, muted }),
+        device({ endpoint, label: data.label, mutedKinds }),
         ...state.devices.filter((candidate) => candidate.endpoint !== endpoint),
       ];
     }
@@ -100,10 +101,10 @@ export function servePush(world: Partial<PushWorld> = {}): PushWorld {
     if (row === undefined) {
       return { state: 'not_found' };
     }
-    const muted = withKind(row.muted, data.kind, data.muted);
+    const mutedKinds = withKind(row.mutedKinds, data.inboxKind, data.muted);
     // A new row, so a shared fixture is never changed between tests.
     state.devices = state.devices.map((candidate) =>
-      candidate === row ? { ...row, muted } : candidate,
+      candidate === row ? { ...row, mutedKinds } : candidate,
     );
     return { state: 'saved' };
   });

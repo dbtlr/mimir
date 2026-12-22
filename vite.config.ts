@@ -191,6 +191,8 @@ const pgliteAllowlist = [
   'packages/core/src/store-sql/inbox-entry.conformance.test.ts',
   // An exhausted id counter, which Postgres refuses with SQLSTATE 22003 where SQLite stores it.
   'packages/core/src/store-sql/id-counter-exhausted.conformance.test.ts',
+  // The rewrite of stored push mutes, a text replacement in each dialect.
+  'packages/core/src/store-sql/push-muted-kinds.conformance.test.ts',
   // The Postgres migrator.
   'packages/core/src/store-postgres/migrator.test.ts',
 ];

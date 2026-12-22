@@ -960,7 +960,7 @@ test("the morning pass sends one push that opens the inbox to every browser that
         'https://mimir.example',
       );
     }
-    expect(await setup.push.setKind(muted, 'briefs', true)).toEqual({ state: 'saved' });
+    expect(await setup.push.setKind(muted, ['brief'], true)).toEqual({ state: 'saved' });
     // Off by default: the operator turns the morning push on.
     await setup.kindSettings.set('brief', 'push', true);
   } finally {

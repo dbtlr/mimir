@@ -1,3 +1,4 @@
+import { INBOX_KIND_VALUES } from '@mimir/contract';
 import { describe, expect, it } from 'vitest';
 
 import { decideHeal } from '../lib/push-heal';
@@ -236,18 +237,16 @@ describe('deviceMeta', () => {
 describe('mutedText', () => {
   it.each([
     [[], ''],
-    [['delivery_stopped'], 'Deliveries off'],
-    [['decisions'], 'Decisions off'],
-    [['task_blocked'], 'Blocked tasks off'],
-    [['task_needs_answers'], 'Answers off'],
-    [['briefs'], 'Briefs off'],
-    [['decisions', 'task_blocked'], '2 kinds off'],
-    [['delivery_stopped', 'decisions', 'task_needs_answers'], '3 kinds off'],
-    [['delivery_stopped', 'decisions', 'task_blocked', 'task_needs_answers'], '4 kinds off'],
-    [
-      ['delivery_stopped', 'decisions', 'task_blocked', 'task_needs_answers', 'briefs'],
-      'Every kind off',
-    ],
+    [['blocked_holding'], 'Blocked, holding up work off'],
+    [['blocked'], 'Other blocked tasks off'],
+    [['delivery_stopped'], 'Stopped deliveries off'],
+    [['decisions_milestone'], 'Decisions at milestone off'],
+    [['decisions'], 'Other decisions off'],
+    [['needs_answers'], 'Tasks that need answers off'],
+    [['brief'], 'Briefs off'],
+    [['blocked', 'decisions'], '2 kinds off'],
+    [INBOX_KIND_VALUES.slice(1), '6 kinds off'],
+    [INBOX_KIND_VALUES, 'Every kind off'],
   ] as const)('%j reads %j', (muted, text) => {
     expect(mutedText(muted)).toBe(text);
   });

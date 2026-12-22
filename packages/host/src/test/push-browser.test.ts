@@ -109,34 +109,41 @@ describe('createPushBrowser', () => {
   it('keeps this browser’s muted kinds in the record, only the kinds it knows, in the event order', () => {
     const { environment, store } = world(null);
     const browser = createPushBrowser(environment);
-    browser.writeRecord({ endpoint: 'e', muted: ['decisions'], serverKey: 'k', state: 'on' });
-    expect(browser.readRecord()).toStrictEqual({
-      endpoint: 'e',
-      muted: ['decisions'],
-      serverKey: 'k',
-      state: 'on',
+    const stored = (kinds: object) => {
+      store.set(
+        RECORD_KEY,
+        JSON.stringify({ endpoint: 'e', serverKey: 'k', state: 'on', ...kinds }),
+      );
+      return browser.readRecord();
+    };
+    const read = { endpoint: 'e', serverKey: 'k', state: 'on' };
+    browser.writeRecord({ endpoint: 'e', mutedKinds: ['decisions'], serverKey: 'k', state: 'on' });
+    expect(browser.readRecord()).toStrictEqual({ ...read, mutedKinds: ['decisions'] });
+    expect(stored({ mutedKinds: ['brief', 'retired_kind', 7, 'blocked'] })).toStrictEqual({
+      ...read,
+      mutedKinds: ['blocked', 'brief'],
     });
+    // Kinds that are not a list read as unknown, like a record from before the kinds were kept.
+    expect(stored({ mutedKinds: 'x' })).toStrictEqual(read);
+  });
+
+  it('reads an older build’s record as the kinds its old keys stood for', () => {
+    const { environment, store } = world(null);
     store.set(
       RECORD_KEY,
       JSON.stringify({
         endpoint: 'e',
-        muted: ['task_blocked', 'retired_kind', 7, 'delivery_stopped'],
+        muted: ['decisions', 'retired_kind', 7, 'task_blocked'],
         serverKey: 'k',
         state: 'on',
       }),
     );
-    expect(browser.readRecord()).toStrictEqual({
+    expect(createPushBrowser(environment).readRecord()).toStrictEqual({
       endpoint: 'e',
-      muted: ['delivery_stopped', 'task_blocked'],
+      mutedKinds: ['blocked_holding', 'blocked', 'decisions_milestone', 'decisions'],
       serverKey: 'k',
       state: 'on',
     });
-    // Kinds that are not a list read as unknown, like a record from before the kinds were kept.
-    store.set(
-      RECORD_KEY,
-      JSON.stringify({ endpoint: 'e', muted: 'x', serverKey: 'k', state: 'on' }),
-    );
-    expect(browser.readRecord()).toStrictEqual({ endpoint: 'e', serverKey: 'k', state: 'on' });
   });
 
   it('keeps the record in storage and treats a bad or blocked store as no record', () => {

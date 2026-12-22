@@ -237,14 +237,14 @@ describe('Turn on', () => {
         auth: SUBSCRIPTION.auth,
         endpoint,
         label: 'Mac · Chrome',
-        muted: [],
+        mutedKinds: [],
         p256dh: SUBSCRIPTION.p256dh,
         serverKey: SERVED_KEY,
       },
     });
     expect(browser.record).toStrictEqual({
       endpoint,
-      muted: [],
+      mutedKinds: [],
       serverKey: SERVED_KEY,
       state: 'on',
     });
@@ -265,7 +265,7 @@ describe('Turn on', () => {
     expect(browser.held?.applicationServerKey).toBe('BFreshKey');
     expect(browser.record).toStrictEqual({
       endpoint: browser.held?.endpoint,
-      muted: [],
+      mutedKinds: [],
       serverKey: 'BFreshKey',
       state: 'on',
     });
