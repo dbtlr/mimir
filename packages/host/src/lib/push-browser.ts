@@ -1,5 +1,6 @@
-import { orderedKinds } from '../server/push-states';
-import type { PushEventKind } from '../server/push-states';
+import type { InboxKind } from '@mimir/contract';
+
+import { kindsOfOldKeys, orderedKinds } from '../server/push-states';
 import { decodeBase64Url, encodeBase64Url } from './base64url';
 import { identify } from './push-identity';
 import type { BrowserIdentity } from './push-identity';
@@ -28,12 +29,12 @@ export type BrowserSubscription = {
  * What this browser last did, kept in its own storage; absent storage is no
  * record. A turn on keeps the key it subscribed with, so a browser that does
  * not say its subscription's key can still tell a key reset. `serverKey` is
- * null only for a record written before the key was kept. `muted` is the
+ * null only for a record written before the key was kept. `mutedKinds` is the
  * kinds this browser last knew for its own row, absent
  * when it knows nothing of them.
  */
 export type ThisDeviceRecord =
-  | { state: 'on'; endpoint: string; serverKey: string | null; muted?: PushEventKind[] }
+  | { state: 'on'; endpoint: string; serverKey: string | null; mutedKinds?: InboxKind[] }
   | { state: 'removed' };
 
 /** What the page can read of this browser without asking it anything. */
@@ -126,6 +127,25 @@ function describe(subscription: SubscriptionLike): BrowserSubscription {
   };
 }
 
+/** The names a stored list holds; undefined when it is not a list. */
+const names = (value: unknown): string[] | undefined =>
+  Array.isArray(value)
+    ? value.filter((name): name is string => typeof name === 'string')
+    : undefined;
+
+/**
+ * A stored record's muted kinds, only those this console knows, so a retired or
+ * newer one is never sent. An older build stored old keys under `muted`.
+ */
+function recordKinds(record: object): InboxKind[] | undefined {
+  const kinds = 'mutedKinds' in record ? names(record.mutedKinds) : undefined;
+  if (kinds !== undefined) {
+    return orderedKinds(kinds);
+  }
+  const keys = 'muted' in record ? names(record.muted) : undefined;
+  return keys === undefined ? undefined : kindsOfOldKeys(keys);
+}
+
 function parseRecord(text: string | null): ThisDeviceRecord | null {
   if (text === null) {
     return null;
@@ -141,16 +161,12 @@ function parseRecord(text: string | null): ThisDeviceRecord | null {
     if (value.state === 'on' && 'endpoint' in value && typeof value.endpoint === 'string') {
       const serverKey =
         'serverKey' in value && typeof value.serverKey === 'string' ? value.serverKey : null;
-      // Only the kinds this console knows: a retired or newer one is never sent.
-      const muted =
-        'muted' in value && Array.isArray(value.muted)
-          ? orderedKinds(value.muted.filter((kind): kind is string => typeof kind === 'string'))
-          : undefined;
+      const mutedKinds = recordKinds(value);
       return {
         endpoint: value.endpoint,
         serverKey,
         state: 'on',
-        ...(muted === undefined ? {} : { muted }),
+        ...(mutedKinds === undefined ? {} : { mutedKinds }),
       };
     }
   } catch {

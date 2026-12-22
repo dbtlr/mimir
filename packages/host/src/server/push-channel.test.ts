@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import { INBOX_KIND_VALUES } from '@mimir/contract';
 import {
   createHostSecretStore,
   createKindSettingStore,
@@ -19,7 +20,6 @@ import type { BrowserKeys } from './push-fixtures';
 import type { PushSubscribeInput } from './push-input';
 import { readVapidKeys } from './push-protocol';
 import type { PushSettings } from './push-settings';
-import { PUSH_EVENT_KINDS } from './push-states';
 import { deferred, stubPushService } from './push-stub';
 import type { StubPushAnswer } from './push-stub';
 
@@ -165,7 +165,7 @@ describe('an absent or misconfigured channel', () => {
     expect(await r.channel.list()).toEqual({ state: 'unconfigured' });
     expect(await r.channel.sendTest(APPLE)).toEqual({ state: 'unconfigured' });
     expect(await r.channel.unsubscribe(APPLE)).toEqual({ state: 'unconfigured' });
-    expect(await r.channel.setKind(APPLE, 'decisions', true)).toEqual({ state: 'unconfigured' });
+    expect(await r.channel.setKind(APPLE, ['decisions'], true)).toEqual({ state: 'unconfigured' });
     expect(await r.channel.resetKey()).toEqual({ state: 'unconfigured' });
     await r.channel.deliver(EVENT);
     expect(await r.secrets.read(PUSH_SECRET_NAME)).toBeUndefined();
@@ -263,26 +263,23 @@ describe('delivering an event', () => {
     ]);
   });
 
-  test('a kind with push on reaches every row but the ones muting its device switch', async () => {
-    const switches = [
-      ['blocked_holding', 'task_blocked'],
-      ['blocked', 'task_blocked'],
-      ['decisions_milestone', 'decisions'],
-      ['decisions', 'decisions'],
-      ['needs_answers', 'task_needs_answers'],
-      ['delivery_stopped', 'delivery_stopped'],
-      ['brief', 'briefs'],
-    ] as const;
+  test('a kind with push on reaches every row but the ones muting that kind', async () => {
     const r = await rig();
     await subscribed(r, APPLE);
     await subscribed(r, GOOGLE);
-    for (const [kind, key] of switches) {
+    for (const kind of INBOX_KIND_VALUES) {
       await r.kindSettings.set(kind, 'push', true);
-      await r.channel.setKind(GOOGLE, key, true);
-      r.service.requests.length = 0;
-      await r.channel.deliver({ ...EVENT, kind });
-      expect(r.service.requests.map((request) => request.endpoint)).toEqual([APPLE]);
-      await r.channel.setKind(GOOGLE, key, false);
+    }
+    for (const muted of INBOX_KIND_VALUES) {
+      await r.channel.setKind(GOOGLE, [muted], true);
+      for (const kind of INBOX_KIND_VALUES) {
+        r.service.requests.length = 0;
+        await r.channel.deliver({ ...EVENT, kind });
+        expect(r.service.requests.map((request) => request.endpoint).toSorted()).toEqual(
+          kind === muted ? [APPLE] : [GOOGLE, APPLE],
+        );
+      }
+      await r.channel.setKind(GOOGLE, [muted], false);
     }
   });
 
@@ -298,11 +295,11 @@ describe('delivering an event', () => {
     expect(r.service.requests).toHaveLength(1);
   });
 
-  test('a row that mutes every switch gets no event and still takes a test push', async () => {
+  test('a row that mutes every kind gets no event and still takes a test push', async () => {
     const r = await rig();
     await subscribed(r, APPLE);
-    for (const kind of PUSH_EVENT_KINDS) {
-      await r.channel.setKind(APPLE, kind, true);
+    for (const kind of INBOX_KIND_VALUES) {
+      await r.channel.setKind(APPLE, [kind], true);
     }
     await r.channel.deliver({ ...EVENT, ids: ['MMR-q1', 'MMR-q2', 'MMR-q3'] });
     expect(r.service.requests).toEqual([]);
@@ -533,11 +530,11 @@ describe('announcing the morning briefs', () => {
     expect(payload.notification).toMatchObject({ body: 'MMR', title: '1 project has a new brief' });
   });
 
-  test('a browser that mutes briefs gets nothing, every other browser still does, and a needs-you kind still reaches it', async () => {
+  test('a browser that mutes brief gets nothing, every other browser still does, and a needs-you kind still reaches it', async () => {
     const r = await briefRig();
     await subscribed(r, APPLE);
     await subscribed(r, GOOGLE);
-    expect(await r.channel.setKind(APPLE, 'briefs', true)).toEqual({ state: 'saved' });
+    expect(await r.channel.setKind(APPLE, ['brief'], true)).toEqual({ state: 'saved' });
     await r.channel.announceBriefs(['MMR']);
     expect(r.service.requests.map((request) => request.endpoint)).toEqual([GOOGLE]);
     expect((await r.subscriptions.get(APPLE))?.lastSuccessAt).toBeUndefined();
@@ -552,8 +549,8 @@ describe('announcing the morning briefs', () => {
   test('a browser that mutes every needs-you kind still gets the briefs push', async () => {
     const r = await briefRig();
     await subscribed(r, APPLE);
-    for (const kind of PUSH_EVENT_KINDS.filter((name) => name !== 'briefs')) {
-      await r.channel.setKind(APPLE, kind, true);
+    for (const kind of INBOX_KIND_VALUES.filter((name) => name !== 'brief')) {
+      await r.channel.setKind(APPLE, [kind], true);
     }
     await r.channel.announceBriefs(['MMR']);
     expect(r.service.requests.map((request) => request.endpoint)).toEqual([APPLE]);
@@ -669,21 +666,21 @@ describe('subscribing', () => {
   test("a subscribe stores the known kinds it names in the event order, and one that names none keeps the row's", async () => {
     const r = await rig();
     expect(
-      await attempt(r, { muted: ['task_needs_answers', 'retired_kind', 'decisions'] }),
+      await attempt(r, { mutedKinds: ['needs_answers', 'retired_kind', 'decisions'] }),
     ).toEqual({
       state: 'subscribed',
     });
     const endpoint = (await r.subscriptions.list())[0]!.endpoint;
     expect((await r.subscriptions.get(endpoint))?.mutedKinds).toEqual([
       'decisions',
-      'task_needs_answers',
+      'needs_answers',
     ]);
     await attempt(r, {});
     expect((await r.subscriptions.get(endpoint))?.mutedKinds).toEqual([
       'decisions',
-      'task_needs_answers',
+      'needs_answers',
     ]);
-    await attempt(r, { muted: [] });
+    await attempt(r, { mutedKinds: [] });
     expect((await r.subscriptions.get(endpoint))?.mutedKinds).toEqual([]);
   });
 });
@@ -705,6 +702,7 @@ describe('the device list, test push, and unsubscribe', () => {
           endpoint: APPLE,
           label: 'Phone',
           muted: [],
+          mutedKinds: [],
         },
         {
           createdAt: expect.any(String),
@@ -712,6 +710,7 @@ describe('the device list, test push, and unsubscribe', () => {
           endpoint: GOOGLE,
           label: 'Old',
           muted: [],
+          mutedKinds: [],
         },
       ]),
       state: 'listed',
@@ -772,13 +771,28 @@ describe('the device list, test push, and unsubscribe', () => {
   test("lists each row's muted kinds in the event order, leaving out names it does not know", async () => {
     const r = await rig();
     await subscribed(r, APPLE);
-    for (const kind of ['task_blocked', 'retired_kind', 'delivery_stopped']) {
-      await r.subscriptions.setMutedKind(APPLE, kind, true);
+    for (const kind of ['needs_answers', 'retired_kind', 'delivery_stopped']) {
+      await r.subscriptions.setMutedKind(APPLE, [kind], true);
     }
     const listed = await r.channel.list();
-    expect(listed.state === 'listed' && listed.devices[0]?.muted).toEqual([
+    expect(listed.state === 'listed' && listed.devices[0]?.mutedKinds).toEqual([
       'delivery_stopped',
-      'task_blocked',
+      'needs_answers',
+    ]);
+  });
+
+  test('lists the old keys an older console build reads, a key only when every kind it stood for is muted', async () => {
+    const r = await rig();
+    await subscribed(r, APPLE);
+    await r.channel.setKind(
+      APPLE,
+      ['blocked', 'decisions_milestone', 'decisions', 'needs_answers'],
+      true,
+    );
+    const listed = await r.channel.list();
+    expect(listed.state === 'listed' && listed.devices[0]?.muted).toEqual([
+      'decisions',
+      'task_needs_answers',
     ]);
   });
 
@@ -786,20 +800,22 @@ describe('the device list, test push, and unsubscribe', () => {
     const r = await rig();
     await subscribed(r, APPLE);
     const variant = 'https://WEB.push.apple.com:443/device-one';
-    expect(await r.channel.setKind(variant, 'task_needs_answers', true)).toEqual({
+    expect(await r.channel.setKind(variant, ['needs_answers'], true)).toEqual({
       state: 'saved',
     });
-    expect(await r.channel.setKind(APPLE, 'delivery_stopped', true)).toEqual({ state: 'saved' });
+    expect(await r.channel.setKind(APPLE, ['delivery_stopped'], true)).toEqual({ state: 'saved' });
     expect((await r.subscriptions.get(APPLE))?.mutedKinds).toEqual([
-      'task_needs_answers',
+      'needs_answers',
       'delivery_stopped',
     ]);
-    expect(await r.channel.setKind(APPLE, 'task_needs_answers', false)).toEqual({
+    expect(await r.channel.setKind(APPLE, ['needs_answers'], false)).toEqual({
       state: 'saved',
     });
     expect((await r.subscriptions.get(APPLE))?.mutedKinds).toEqual(['delivery_stopped']);
-    expect(await r.channel.setKind(GOOGLE, 'decisions', true)).toEqual({ state: 'not_found' });
-    expect(await r.channel.setKind('not a url', 'decisions', true)).toEqual({ state: 'not_found' });
+    expect(await r.channel.setKind(GOOGLE, ['decisions'], true)).toEqual({ state: 'not_found' });
+    expect(await r.channel.setKind('not a url', ['decisions'], true)).toEqual({
+      state: 'not_found',
+    });
   });
 
   test('unsubscribe deletes the serialized endpoint, and no row is not an error', async () => {
@@ -922,12 +938,13 @@ describe('the VAPID key', () => {
           endpoint: APPLE,
           label: 'Phone',
           muted: [],
+          mutedKinds: [],
         },
       ],
       state: 'listed',
     });
     // Set kind works here too, as Unsubscribe does, although the console never offers it.
-    expect(await r.channel.setKind(APPLE, 'decisions', true)).toEqual({ state: 'saved' });
+    expect(await r.channel.setKind(APPLE, ['decisions'], true)).toEqual({ state: 'saved' });
     expect((await r.subscriptions.get(APPLE))?.mutedKinds).toEqual(['decisions']);
     await r.channel.deliver(EVENT);
     expect(r.service.requests).toEqual([]);

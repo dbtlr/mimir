@@ -2,8 +2,12 @@
  * The Web Push channel's tagged states,
  * shared by the console server and the console's device control: types, and
  * the plain constant lists they are built from. The console's server-function
- * module and the browser both read this file, so it imports nothing.
+ * module and the browser both read this file, so it imports only the contract,
+ * the transport-free leaf the console's browser code reads too.
  */
+
+import { INBOX_KIND_VALUES } from '@mimir/contract';
+import type { InboxKind } from '@mimir/contract';
 
 /** A setting the Web Push channel depends on. */
 export type PushSetting =
@@ -61,29 +65,43 @@ export type PushSendTestResult =
   | { state: 'key_unusable' };
 
 /**
- * The device switches: the keys a device's stored mutes name. Each inbox kind
- * follows one of them (`MUTE_KEY_OF`), and a device may mute any of them.
+ * The keys a device's mutes named before they named inbox kinds, and the kinds
+ * each stood for. A console from before still reads and sends them, and a
+ * browser's stored record may hold them. That build outlives the host's update:
+ * the service worker serves it, reloads included, until the operator accepts the
+ * update.
  */
-export const PUSH_EVENT_KINDS = [
-  'delivery_stopped',
-  'decisions',
-  'task_blocked',
-  'task_needs_answers',
-  'briefs',
-] as const;
-export type PushEventKind = (typeof PUSH_EVENT_KINDS)[number];
+const OLD_KEY_KINDS = new Map<string, readonly InboxKind[]>([
+  ['briefs', ['brief']],
+  ['decisions', ['decisions_milestone', 'decisions']],
+  ['delivery_stopped', ['delivery_stopped']],
+  ['task_blocked', ['blocked_holding', 'blocked']],
+  ['task_needs_answers', ['needs_answers']],
+]);
 
-/** The known kinds among `names`, each once, in {@link PUSH_EVENT_KINDS} order. */
-export function orderedKinds(names: readonly string[]): PushEventKind[] {
-  return PUSH_EVENT_KINDS.filter((kind) => names.includes(kind));
+/** The known kinds among `names`, each once, in {@link INBOX_KIND_VALUES} order. */
+export function orderedKinds(names: readonly string[]): InboxKind[] {
+  return INBOX_KIND_VALUES.filter((kind) => names.includes(kind));
 }
 
-/** `muted` with one kind's change applied, the others kept, in {@link PUSH_EVENT_KINDS} order. */
+/** The kinds the old keys among `keys` stood for, ordered; an unknown key stands for none. */
+export function kindsOfOldKeys(keys: readonly string[]): InboxKind[] {
+  return orderedKinds(keys.flatMap((key) => OLD_KEY_KINDS.get(key) ?? []));
+}
+
+/** The old keys whose every kind is among `kinds`; half of a pair names none, as no old key can say it. */
+export function oldKeysOf(kinds: readonly InboxKind[]): string[] {
+  return [...OLD_KEY_KINDS].flatMap(([key, stoodFor]) =>
+    stoodFor.every((kind) => kinds.includes(kind)) ? [key] : [],
+  );
+}
+
+/** `muted` with one kind's change applied, the others kept, in {@link INBOX_KIND_VALUES} order. */
 export function withKind(
-  muted: readonly PushEventKind[],
-  kind: PushEventKind,
+  muted: readonly InboxKind[],
+  kind: InboxKind,
   mutedNow: boolean,
-): PushEventKind[] {
+): InboxKind[] {
   const others = muted.filter((name) => name !== kind);
   return orderedKinds(mutedNow ? [...others, kind] : others);
 }
@@ -98,8 +116,14 @@ export type PushDevice = {
   lastFailure?: PushFailure;
   /** Whether the row was made for the key the channel signs with now. */
   currentKey: boolean;
-  /** The push kinds this device is not sent, in {@link PUSH_EVENT_KINDS} order. */
-  muted: PushEventKind[];
+  /** The inbox kinds this device is not sent, in {@link INBOX_KIND_VALUES} order. */
+  mutedKinds: InboxKind[];
+  /**
+   * The same mutes as old keys, for a console build from before `mutedKinds`: its
+   * page and its healer, which runs on every page, both read this list. This
+   * build reads `mutedKinds` alone.
+   */
+  muted?: string[];
 };
 
 /** What the device list answers, newest first. */

@@ -131,8 +131,7 @@ the check that found it has causes and every one of them is the recipient.
 `deliver(event)`. The Web Push channel encrypts each event to every subscribed
 browser, and also sends the morning brief pass's one push, which is not a
 notification event. It sends either only when push is on for the inbox kind and
-the browser has not muted that kind's device switch. It alone applies those two
-settings.
+the browser has not muted that kind. It alone applies those two settings.
 
 **Checklist item**: A small, numbered item on a task that is added, then
 checked or dropped with a reason. Checked and dropped are final, and items

@@ -1,15 +1,16 @@
+import { INBOX_KIND_VALUES } from '@mimir/contract';
+import type { InboxKind } from '@mimir/contract';
 import { useId, useRef, useState } from 'react';
 
-import type { PushDevice, PushEventKind } from '../api/fns/push';
+import type { PushDevice } from '../api/fns/push';
 import { cn } from '../lib/cn';
 import { saveKind } from '../lib/push-actions';
 import { HEAL_RUNNING_TEXT, KIND_NAMES, KIND_SAVE_FAILED_TEXT } from '../lib/push-text';
 import { usePushBrowser } from '../lib/use-push-browser';
-import { PUSH_EVENT_KINDS } from '../server/push-states';
 import { Switch } from './ui/switch';
 
 /*
- * The switches, one per push kind, that choose which kinds notify one browser: this
+ * The switches, one per inbox kind, that choose which kinds notify one browser: this
  * browser's group on the Notifications page, and another
  * row's sheet or dialog. A switch saves its one kind when it flips; it shows
  * the new position and is disabled until the host answers, and returns with a
@@ -23,7 +24,7 @@ export type KindSwitchesProps = {
   /** The page is running Turn on, Turn off, or a reset. */
   disabled?: boolean;
   /** A save landed: the page applies that one kind's change to the row it shows. */
-  onSaved: (endpoint: string, kind: PushEventKind, muted: boolean) => void;
+  onSaved: (endpoint: string, kind: InboxKind, muted: boolean) => void;
   /** The host no longer holds the row; given the endpoint the save was for. */
   onGone: (endpoint: string) => void;
   /** Whether any save is running, for the page to hold Turn off and Reset. */
@@ -50,19 +51,19 @@ export function KindSwitches({
   const browser = usePushBrowser();
   const nameId = useId();
   /** Each running save's kind and the position it shows. */
-  const [pending, setPending] = useState<Partial<Record<PushEventKind, boolean>>>({});
+  const [pending, setPending] = useState<Partial<Record<InboxKind, boolean>>>({});
   const [failure, setFailure] = useState<string | undefined>();
   const saving = useRef(0);
 
-  const mutedNow = (kind: PushEventKind) => pending[kind] ?? device.muted.includes(kind);
-  const everyOff = PUSH_EVENT_KINDS.every(mutedNow);
+  const mutedNow = (kind: InboxKind) => pending[kind] ?? device.mutedKinds.includes(kind);
+  const everyOff = INBOX_KIND_VALUES.every(mutedNow);
 
   const track = (step: 1 | -1) => {
     saving.current += step;
     onSavingChange?.(saving.current > 0);
   };
 
-  const flip = async (kind: PushEventKind, notify: boolean) => {
+  const flip = async (kind: InboxKind, notify: boolean) => {
     const muted = !notify;
     setFailure(undefined);
     setPending((running) => ({ ...running, [kind]: muted }));
@@ -70,10 +71,10 @@ export function KindSwitches({
     try {
       const answer = await saveKind(browser, {
         endpoint: device.endpoint,
-        kind,
+        inboxKind: kind,
         muted,
         own,
-        rowMuted: device.muted,
+        rowMuted: device.mutedKinds,
       });
       if (answer.state === 'saved') {
         onSaved(device.endpoint, kind, muted);
@@ -96,7 +97,7 @@ export function KindSwitches({
   return (
     <>
       <ul className={cn('divide-y divide-line', className)}>
-        {PUSH_EVENT_KINDS.map((kind) => (
+        {INBOX_KIND_VALUES.map((kind) => (
           <li key={kind}>
             {/* The row is the switch's label, so tapping its text flips it. */}
             <label className="flex min-h-11 cursor-pointer items-center gap-3 px-4 py-2">

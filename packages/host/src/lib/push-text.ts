@@ -1,3 +1,6 @@
+import { INBOX_KIND_VALUES } from '@mimir/contract';
+import type { InboxKind } from '@mimir/contract';
+
 import type {
   PushDevice,
   PushResetResult,
@@ -5,8 +8,6 @@ import type {
   PushStatus,
   PushSubscribeResult,
 } from '../api/fns/push';
-import { PUSH_EVENT_KINDS } from '../server/push-states';
-import type { PushEventKind } from '../server/push-states';
 import { isDesktop } from './push-identity';
 import type { BrowserIdentity } from './push-identity';
 import type { ThisDeviceState } from './push-this-device';
@@ -25,34 +26,27 @@ export type Caption = { text: string; steps: string[] };
 export const KEY_UNUSABLE_TEXT =
   "Notifications are paused on every device. This host can't open its push key, usually because MIMIR_SECRET_KEY changed. Restore the previous value and restart the host. If the previous value is lost, reset the push key; each device subscribes again the next time its console opens.";
 
-/** Each kind's name on a switch, in the event order. */
-export const KIND_NAMES: Record<PushEventKind, string> = {
-  briefs: 'New briefs each morning',
-  decisions: 'Decisions to confirm',
+/** Each kind's name, on a switch and in a row's meta line. */
+export const KIND_NAMES: Record<InboxKind, string> = {
+  blocked: 'Other blocked tasks',
+  blocked_holding: 'Blocked, holding up work',
+  brief: 'Briefs',
+  decisions: 'Other decisions',
+  decisions_milestone: 'Decisions at milestone',
   delivery_stopped: 'Stopped deliveries',
-  task_blocked: 'Tasks blocked on you',
-  task_needs_answers: 'Tasks that need answers',
-};
-
-/** Each kind's short name in a row's meta line. */
-const KIND_SHORT_NAMES: Record<PushEventKind, string> = {
-  briefs: 'Briefs',
-  decisions: 'Decisions',
-  delivery_stopped: 'Deliveries',
-  task_blocked: 'Blocked tasks',
-  task_needs_answers: 'Answers',
+  needs_answers: 'Tasks that need answers',
 };
 
 /** What a row's meta line says of its muted kinds; nothing when it mutes none. */
-export function mutedText(muted: readonly PushEventKind[]): string {
+export function mutedText(muted: readonly InboxKind[]): string {
   const [only] = muted;
   if (only === undefined) {
     return '';
   }
   if (muted.length === 1) {
-    return `${KIND_SHORT_NAMES[only]} off`;
+    return `${KIND_NAMES[only]} off`;
   }
-  return muted.length >= PUSH_EVENT_KINDS.length
+  return muted.length >= INBOX_KIND_VALUES.length
     ? 'Every kind off'
     : `${String(muted.length)} kinds off`;
 }
@@ -300,7 +294,7 @@ export function deviceMeta(
   } else if (device.currentKey) {
     parts.push('no notification yet');
   }
-  const muted = mutedText(device.muted);
+  const muted = mutedText(device.mutedKinds);
   if (muted !== '') {
     parts.push(muted);
   }

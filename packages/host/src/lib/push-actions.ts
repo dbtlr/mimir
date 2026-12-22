@@ -1,3 +1,5 @@
+import type { InboxKind } from '@mimir/contract';
+
 import {
   resetPushKey,
   sendTestPush,
@@ -7,7 +9,6 @@ import {
 } from '../api/fns/push';
 import type {
   PushDeviceList,
-  PushEventKind,
   PushSetKindResult,
   PushStatus,
   PushSubscribeResult,
@@ -43,8 +44,8 @@ const BUSY = { kind: 'busy', message: HEAL_RUNNING_TEXT } as const;
 type Ready = Extract<PushStatus, { state: 'ready' }>;
 
 /** The kinds a subscribe carries for this browser: the record's, when it knows them. */
-const recordMuted = (record: ThisDeviceRecord | null): PushEventKind[] | undefined =>
-  record?.state === 'on' ? record.muted : undefined;
+const recordMuted = (record: ThisDeviceRecord | null): InboxKind[] | undefined =>
+  record?.state === 'on' ? record.mutedKinds : undefined;
 
 /** The host's row for `endpoint` on its current key, when its list holds one. */
 const currentRow = (devices: PushDeviceList | undefined, endpoint: string) =>
@@ -64,7 +65,7 @@ async function turnOnMuted(
   record: ThisDeviceRecord | null,
   status: Ready,
   readDevices: () => Promise<PushDeviceList>,
-): Promise<PushEventKind[]> {
+): Promise<InboxKind[]> {
   if (
     record?.state !== 'on' ||
     (record.serverKey !== null && record.serverKey !== status.publicKey)
@@ -72,7 +73,7 @@ async function turnOnMuted(
     return [];
   }
   const devices = await readDevices().catch(() => undefined);
-  return currentRow(devices, record.endpoint)?.muted ?? [];
+  return currentRow(devices, record.endpoint)?.mutedKinds ?? [];
 }
 
 /** Send a subscription to the host under this browser's generated label, with the kinds to mute when given. */
@@ -80,7 +81,7 @@ async function send(
   browser: PushBrowser,
   status: Ready,
   made: BrowserSubscription,
-  muted: PushEventKind[] | undefined,
+  muted: InboxKind[] | undefined,
 ) {
   return subscribePush({
     data: {
@@ -89,7 +90,7 @@ async function send(
       label: deviceLabel(browser.snapshot().identity),
       p256dh: made.p256dh,
       serverKey: status.publicKey,
-      ...(muted === undefined ? {} : { muted }),
+      ...(muted === undefined ? {} : { mutedKinds: muted }),
     },
   });
 }
@@ -98,7 +99,7 @@ type Sent = {
   answer: PushSubscribeResult;
   status: Ready;
   made: BrowserSubscription;
-  muted: PushEventKind[] | undefined;
+  muted: InboxKind[] | undefined;
 };
 
 /**
@@ -112,7 +113,7 @@ async function sendOrRetry(
   status: Ready,
   readStatus: () => Promise<PushStatus>,
   made: BrowserSubscription,
-  mutedFor: (status: Ready) => Promise<PushEventKind[] | undefined>,
+  mutedFor: (status: Ready) => Promise<InboxKind[] | undefined>,
 ): Promise<Sent> {
   const muted = await mutedFor(status);
   const answer = await send(browser, status, made, muted);
@@ -137,7 +138,7 @@ const onRecord = ({ made, muted, status }: Sent): ThisDeviceRecord => ({
   endpoint: made.endpoint,
   serverKey: status.publicKey,
   state: 'on',
-  ...(muted === undefined ? {} : { muted }),
+  ...(muted === undefined ? {} : { mutedKinds: muted }),
 });
 
 /**
@@ -324,7 +325,7 @@ export async function applyHeal(
 }
 
 /** Whether two lists of kinds name the same kinds; an unknown list differs from every list. */
-const sameKinds = (a: readonly PushEventKind[] | undefined, b: readonly PushEventKind[]) =>
+const sameKinds = (a: readonly InboxKind[] | undefined, b: readonly InboxKind[]) =>
   a !== undefined && a.length === b.length && a.every((kind) => b.includes(kind));
 
 /**
@@ -341,7 +342,7 @@ function learnKinds(browser: PushBrowser, input: HealInput): void {
   const row =
     (subscription === null ? undefined : currentRow(devices, subscription.endpoint)) ??
     currentRow(devices, record.endpoint);
-  if (row === undefined || sameKinds(record.muted, row.muted)) {
+  if (row === undefined || sameKinds(record.mutedKinds, row.mutedKinds)) {
     return;
   }
   // Read again: another tab may have turned this browser off, or on again, while the heal read its subscription.
@@ -351,7 +352,7 @@ function learnKinds(browser: PushBrowser, input: HealInput): void {
     sameEndpoint(now.endpoint, record.endpoint) &&
     now.serverKey === record.serverKey
   ) {
-    browser.writeRecord({ ...now, muted: row.muted });
+    browser.writeRecord({ ...now, mutedKinds: row.mutedKinds });
   }
 }
 
@@ -371,24 +372,27 @@ export async function saveKind(
   browser: PushBrowser,
   change: {
     endpoint: string;
-    kind: PushEventKind;
+    inboxKind: InboxKind;
     muted: boolean;
-    rowMuted: readonly PushEventKind[];
+    rowMuted: readonly InboxKind[];
     own?: boolean;
   },
 ): Promise<SaveKindOutcome> {
-  const { endpoint, kind, muted, rowMuted } = change;
+  const { endpoint, inboxKind, muted, rowMuted } = change;
   if (change.own === true && !(await healSettled())) {
     return { state: 'busy' };
   }
-  const answer = await setPushKind({ data: { endpoint, kind, muted } });
+  const answer = await setPushKind({ data: { endpoint, inboxKind, muted } });
   const record = browser.readRecord();
   if (
     answer.state === 'saved' &&
     record?.state === 'on' &&
     (change.own === true || sameEndpoint(record.endpoint, endpoint))
   ) {
-    browser.writeRecord({ ...record, muted: withKind(record.muted ?? rowMuted, kind, muted) });
+    browser.writeRecord({
+      ...record,
+      mutedKinds: withKind(record.mutedKinds ?? rowMuted, inboxKind, muted),
+    });
   }
   return answer;
 }

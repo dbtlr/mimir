@@ -1,8 +1,9 @@
+import type { InboxKind } from '@mimir/contract';
 import { CancelledError, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement, RefObject } from 'react';
 
-import type { PushDevice, PushDeviceList, PushEventKind } from '../api/fns/push';
+import type { PushDevice, PushDeviceList } from '../api/fns/push';
 import { pushDevicesQuery, pushStatusQuery } from '../api/push-queries';
 import { ACTION_MENU_ANCHORED_QUERY, ActionMenu } from '../components/patterns/action-menu';
 import type { ActionMenuEntry } from '../components/patterns/action-menu';
@@ -46,7 +47,7 @@ import { withKind } from '../server/push-states';
  * subscribed browser. The row for this browser holds Turn
  * on or Turn off; its sentence, and the answer to each action, sit under the
  * group. While this browser is on, "Notify this device about" holds a switch
- * per push kind. Another browser's row opens its Action
+ * per inbox kind. Another browser's row opens its Action
  * menu: below `md` the row is a full-width button and the menu a sheet; from
  * `md` up the row has a ••• button and the menu is anchored to it, switching
  * where the pattern does. On a current-key row, "Choose what notifies…" opens
@@ -385,13 +386,15 @@ function KindsSurface({
 
 /** `list` with one kind's change applied to the row for `endpoint`, every other row kept. */
 const withSavedKind =
-  (endpoint: string, kind: PushEventKind, muted: boolean) =>
+  (endpoint: string, kind: InboxKind, muted: boolean) =>
   (list: PushDeviceList | undefined): PushDeviceList | undefined =>
     list?.state === 'listed'
       ? {
           ...list,
           devices: list.devices.map((row) =>
-            row.endpoint === endpoint ? { ...row, muted: withKind(row.muted, kind, muted) } : row,
+            row.endpoint === endpoint
+              ? { ...row, mutedKinds: withKind(row.mutedKinds, kind, muted) }
+              : row,
           ),
         }
       : list;
@@ -463,7 +466,7 @@ export function NotificationsPage() {
   // query at once, rather than land over the patch; a fresh read then takes its place, so the result of
   // an action's reread (a Remove, a Turn off) still arrives and includes the save. The read time stays:
   // the patch is not a list read, so it starts no needless reread of this browser's subscription.
-  const onKindSaved = (endpoint: string, kind: PushEventKind, muted: boolean) => {
+  const onKindSaved = (endpoint: string, kind: InboxKind, muted: boolean) => {
     const { queryKey } = pushDevicesQuery;
     const reading = client.isFetching({ queryKey }) > 0;
     void client.cancelQueries({ queryKey });

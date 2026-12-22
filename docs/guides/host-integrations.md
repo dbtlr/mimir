@@ -88,21 +88,23 @@ mimir-host kinds set needs_answers push on
 mimir-host kinds set brief push on
 ```
 
-Each browser can also turn switches off for itself on the Notifications page.
-The switches don't yet match the inbox kinds one for one, so for now each kind
-follows one of them, and two kinds can share a switch. A later release will
-match the switches to the kinds.
+Each browser can also turn kinds off for itself on the Notifications page,
+with one switch for each inbox kind.
 
-| Kind                               | Device switch            |
-| ---------------------------------- | ------------------------ |
-| `blocked_holding`, `blocked`       | Tasks blocked on you     |
-| `decisions_milestone`, `decisions` | Decisions to confirm     |
-| `needs_answers`                    | Tasks that need answers  |
-| `delivery_stopped`                 | Stopped deliveries       |
-| `brief`                            | New briefs each morning  |
+| Kind                  | Device switch            |
+| --------------------- | ------------------------ |
+| `blocked_holding`     | Blocked, holding up work |
+| `blocked`             | Other blocked tasks      |
+| `delivery_stopped`    | Stopped deliveries       |
+| `decisions_milestone` | Decisions at milestone   |
+| `decisions`           | Other decisions          |
+| `needs_answers`       | Tasks that need answers  |
+| `brief`               | Briefs                   |
 
 A browser gets a notification when the kind has push on and that browser has not
-turned its switch off. A test notification ignores both.
+turned its switch off. A test notification ignores both. After a host update a
+console can keep running the earlier version, even after a reload. Select
+**Refresh now** on its update notice before you change its switches.
 
 When a setting is missing or wrong, the host still starts. It logs one
 warning for each problem, naming the setting but never its value, and sends

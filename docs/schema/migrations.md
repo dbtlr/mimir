@@ -106,3 +106,11 @@ every real instant.
   backends: one row per inbox kind the operator has changed. It backfills
   nothing, so every kind keeps its default. The table never enters the transfer
   document.
+
+- `0034_push_muted_inbox_kinds` creates no schema object: it rewrites each
+  `push_subscriptions.muted_kinds` from the old device switches to inbox kinds.
+  `task_blocked` becomes `blocked_holding` and `blocked`, `decisions` becomes
+  `decisions_milestone` and `decisions`, `task_needs_answers` becomes
+  `needs_answers`, `briefs` becomes `brief`, and `delivery_stopped` stays. The
+  match is text, so a value that is not JSON stays as it was and never stops
+  the upgrade.

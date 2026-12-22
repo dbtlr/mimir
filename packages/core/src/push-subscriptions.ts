@@ -16,7 +16,7 @@ export type PushSubscriptionRecord = {
   lastSuccessAt?: string;
   lastFailureAt?: string;
   lastFailure?: string;
-  /** The event kinds this subscription does not want; the host judges the names. */
+  /** The inbox kinds this subscription mutes; the host judges the names. */
   mutedKinds: string[];
 };
 
@@ -48,8 +48,8 @@ export type PushSubscriptionStore = {
     },
     limit: number,
   ) => Promise<'subscribed' | 'too_many_devices'>;
-  /** Mute or unmute one kind on one row, leaving its other kinds, in one write transaction; returns whether the row exists. */
-  setMutedKind: (endpoint: string, kind: string, muted: boolean) => Promise<boolean>;
+  /** Mute or unmute kinds on one row, leaving its other kinds, in one write transaction; returns whether the row exists. */
+  setMutedKind: (endpoint: string, kinds: readonly string[], muted: boolean) => Promise<boolean>;
   /** Delete by endpoint; no row is not an error. Returns whether a row was deleted. */
   remove: (endpoint: string) => Promise<boolean>;
   /** Delete every row whose server_key differs; returns how many. */
@@ -170,7 +170,7 @@ export function createPushSubscriptionStore({
       );
       return Number(result.numDeletedRows);
     },
-    setMutedKind: (endpoint, kind, muted) =>
+    setMutedKind: (endpoint, kinds, muted) =>
       dialect.write(db, async (tx) => {
         const row = await tx
           .selectFrom('push_subscriptions')
@@ -180,10 +180,10 @@ export function createPushSubscriptionStore({
         if (row === undefined) {
           return false;
         }
-        const others = parseMutedKinds(row.muted_kinds).filter((name) => name !== kind);
+        const others = parseMutedKinds(row.muted_kinds).filter((name) => !kinds.includes(name));
         await tx
           .updateTable('push_subscriptions')
-          .set({ muted_kinds: JSON.stringify(muted ? [...others, kind] : others) })
+          .set({ muted_kinds: JSON.stringify(muted ? [...others, ...kinds] : others) })
           .where('endpoint', '=', endpoint)
           .execute();
         return true;

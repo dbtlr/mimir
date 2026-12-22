@@ -13,7 +13,6 @@ import { normalizePushEndpoint, serializePushEndpoint } from './push-endpoint';
 import type { PushSubscribeInput } from './push-input';
 import { createVapidKeyring } from './push-key';
 import type { VapidKeyring } from './push-key';
-import { MUTE_KEY_OF } from './push-mute-keys';
 import { briefsPayload, eventPayload, testPayload } from './push-payload';
 import { isUsableSubscriptionKeys } from './push-protocol';
 import type { VapidKeys } from './push-protocol';
@@ -25,7 +24,6 @@ import type {
   PushDeviceList,
   PushFailure,
   PushResetResult,
-  PushEventKind,
   PushSendTestResult,
   PushSetKindResult,
   PushStatus,
@@ -33,7 +31,7 @@ import type {
   PushUnavailable,
   PushUnsubscribeResult,
 } from './push-states';
-import { orderedKinds } from './push-states';
+import { oldKeysOf, orderedKinds } from './push-states';
 
 export { PUSH_SECRET_NAME } from './push-key';
 
@@ -89,12 +87,14 @@ function isPushFailure(text: string): text is PushFailure {
 /** A row as the device list shows it: no keys. */
 function deviceOf(row: PushSubscriptionRecord, currentKey: string | undefined): PushDevice {
   const { createdAt, endpoint, label, lastFailure, lastFailureAt, lastSuccessAt } = row;
+  const mutedKinds = orderedKinds(row.mutedKinds);
   return {
     createdAt,
     currentKey: row.serverKey === currentKey,
     endpoint,
     label,
-    muted: orderedKinds(row.mutedKinds),
+    muted: oldKeysOf(mutedKinds),
+    mutedKinds,
     ...(lastSuccessAt === undefined ? {} : { lastSuccessAt }),
     ...(lastFailureAt === undefined ? {} : { lastFailureAt }),
     ...(lastFailure !== undefined && isPushFailure(lastFailure) ? { lastFailure } : {}),
@@ -158,7 +158,7 @@ export function createPushChannel(options: PushChannelOptions) {
 
   /**
    * Send one inbox kind's push to every row made for the current key that does
-   * not mute the kind's device switch, all at once. Sends nothing when the
+   * not mute the kind, all at once. Sends nothing when the
    * kind's push setting is off, or when the channel or its key is not ready;
    * rejects only when the settings, the table, or the key cannot be read.
    */
@@ -179,10 +179,9 @@ export function createPushChannel(options: PushChannelOptions) {
     }
     const rows = await subscriptions.list();
     const body = payload(setup.consoleUrl);
-    const muteKey = MUTE_KEY_OF[kind];
     await Promise.all(
       rows
-        .filter((row) => row.serverKey === key.keys.publicKey && !row.mutedKinds.includes(muteKey))
+        .filter((row) => row.serverKey === key.keys.publicKey && !row.mutedKinds.includes(kind))
         .map((row) => pushTo(setup.sender, row, key.keys, body)),
     );
   };
@@ -190,7 +189,7 @@ export function createPushChannel(options: PushChannelOptions) {
   return {
     /**
      * The morning pass's one push: the
-     * projects that got a new brief, to every row that does not mute `briefs`.
+     * projects that got a new brief, to every row that does not mute `brief`.
      * No projects send nothing, and neither does the `brief` kind with push off.
      */
     announceBriefs: async (projects: readonly string[]): Promise<void> => {
@@ -200,7 +199,7 @@ export function createPushChannel(options: PushChannelOptions) {
       await sendKind('brief', (consoleUrl) => briefsPayload(projects, consoleUrl));
     },
 
-    /** The notifier's channel: the event's push, under its inbox kind's setting and device switch. */
+    /** The notifier's channel: the event's push, under its inbox kind's setting and the device's mute of it. */
     deliver: (event: NotificationEvent): Promise<void> =>
       sendKind(event.kind, (consoleUrl) => eventPayload(event, consoleUrl)),
 
@@ -265,10 +264,10 @@ export function createPushChannel(options: PushChannelOptions) {
       return { state: outcome.kind };
     },
 
-    /** Mute or unmute one kind on one row; it works in the key unusable state, as unsubscribe does. */
+    /** Mute or unmute kinds on one row; it works in the key unusable state, as unsubscribe does. */
     setKind: async (
       endpoint: string,
-      kind: PushEventKind,
+      kinds: readonly InboxKind[],
       muted: boolean,
     ): Promise<PushSetKindResult> => {
       if ('state' in setup) {
@@ -276,7 +275,7 @@ export function createPushChannel(options: PushChannelOptions) {
       }
       const serialized = serializePushEndpoint(endpoint);
       const saved =
-        serialized !== undefined && (await subscriptions.setMutedKind(serialized, kind, muted));
+        serialized !== undefined && (await subscriptions.setMutedKind(serialized, kinds, muted));
       return { state: saved ? 'saved' : 'not_found' };
     },
 
@@ -328,7 +327,9 @@ export function createPushChannel(options: PushChannelOptions) {
             label: plainLabel(input.label),
             p256dh: input.p256dh,
             serverKey: key.keys.publicKey,
-            ...(input.muted === undefined ? {} : { mutedKinds: orderedKinds(input.muted) }),
+            ...(input.mutedKinds === undefined
+              ? {}
+              : { mutedKinds: orderedKinds(input.mutedKinds) }),
           },
           PUSH_DEVICE_LIMIT,
         );

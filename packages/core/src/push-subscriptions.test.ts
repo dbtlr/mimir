@@ -119,23 +119,36 @@ describe.each([{ dialect: sqliteDialect, name: 'SQLite', open: createSqliteTestS
       expect((await subscriptions.get(A))?.mutedKinds).toEqual([]);
     });
 
-    test('setMutedKind mutes or unmutes one kind, keeps the others, and reports whether the row exists', async () => {
+    test('setMutedKind mutes or unmutes the kinds it names, keeps the others, and reports whether the row exists', async () => {
       const { subscriptions } = await fixture();
       await subscriptions.subscribe(row(A, { mutedKinds: ['decisions'] }), 5);
       await subscriptions.subscribe(row(B), 5);
-      expect(await subscriptions.setMutedKind(A, 'task_blocked', true)).toBe(true);
+      expect(await subscriptions.setMutedKind(A, ['task_blocked'], true)).toBe(true);
       expect((await subscriptions.get(A))?.mutedKinds).toEqual(['decisions', 'task_blocked']);
-      expect(await subscriptions.setMutedKind(A, 'task_blocked', true)).toBe(true);
+      expect(await subscriptions.setMutedKind(A, ['task_blocked'], true)).toBe(true);
       expect((await subscriptions.get(A))?.mutedKinds).toEqual(['decisions', 'task_blocked']);
-      expect(await subscriptions.setMutedKind(A, 'decisions', false)).toBe(true);
+      expect(await subscriptions.setMutedKind(A, ['decisions'], false)).toBe(true);
       expect((await subscriptions.get(A))?.mutedKinds).toEqual(['task_blocked']);
-      expect(await subscriptions.setMutedKind(A, 'decisions', false)).toBe(true);
+      expect(await subscriptions.setMutedKind(A, ['decisions'], false)).toBe(true);
       expect((await subscriptions.get(A))?.mutedKinds).toEqual(['task_blocked']);
       expect((await subscriptions.get(B))?.mutedKinds).toEqual([]);
-      expect(await subscriptions.setMutedKind('https://push.example/none', 'decisions', true)).toBe(
-        false,
-      );
+      expect(
+        await subscriptions.setMutedKind('https://push.example/none', ['decisions'], true),
+      ).toBe(false);
       expect(await subscriptions.get('https://push.example/none')).toBeUndefined();
+    });
+
+    test('setMutedKind changes several kinds at once', async () => {
+      const { subscriptions } = await fixture();
+      await subscriptions.subscribe(row(A, { mutedKinds: ['brief', 'blocked'] }), 5);
+      await subscriptions.setMutedKind(A, ['blocked_holding', 'blocked'], true);
+      expect((await subscriptions.get(A))?.mutedKinds).toEqual([
+        'brief',
+        'blocked_holding',
+        'blocked',
+      ]);
+      await subscriptions.setMutedKind(A, ['blocked_holding', 'blocked'], false);
+      expect((await subscriptions.get(A))?.mutedKinds).toEqual(['brief']);
     });
 
     test('setMutedKind keeps a name the column holds that is not one of the kinds', async () => {
@@ -146,7 +159,7 @@ describe.each([{ dialect: sqliteDialect, name: 'SQLite', open: createSqliteTestS
         .set({ muted_kinds: '["retired_kind"]' })
         .where('endpoint', '=', A)
         .execute();
-      expect(await subscriptions.setMutedKind(A, 'decisions', true)).toBe(true);
+      expect(await subscriptions.setMutedKind(A, ['decisions'], true)).toBe(true);
       expect((await subscriptions.get(A))?.mutedKinds).toEqual(['retired_kind', 'decisions']);
     });
 

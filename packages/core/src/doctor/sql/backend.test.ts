@@ -533,6 +533,7 @@ describe.each(arms)('$name', (arm) => {
             '0031_delivery_block_owner',
             '0032_inbox_entry',
             '0033_inbox_kind_setting',
+            '0034_push_muted_inbox_kinds',
           ],
           from: 21,
           to: SCHEMA_VERSION,
