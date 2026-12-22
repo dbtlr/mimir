@@ -8,6 +8,7 @@ import { plainText, previewEntries, splitDescription } from '../lib/preview-text
 import { ago, relativeTime } from '../lib/time';
 import { buildFeed, transitionParts } from '../lib/timeline';
 import type { AssignmentSide, FeedItem, NodeAnnotation, SessionHandle } from '../lib/timeline';
+import { useMarkOpened } from '../lib/use-mark-opened';
 import { MarkdownBody } from './markdown-body';
 import { keyEntries } from './node-timeline';
 import type {
@@ -22,7 +23,9 @@ import { SessionHandles, SessionReassignment } from './session-handle';
  * A task card's preview reads its record with
  * the record page's own queries, so the preview and the page share one cache
  * entry and Open lands on a page already loaded. The preview panel reads no
- * data: this read hands it the record's blocks and the read's state.
+ * data: this read hands it the record's blocks and the read's state. It runs
+ * only while a preview or the inspector shows the task, so it marks the task's
+ * inbox entry read.
  */
 
 /** The reason that leads a needs-you card's preview: the text after its opening sentence, if any. */
@@ -48,6 +51,10 @@ function TaskRecordRead({
 }) {
   const node = useQuery(nodeQuery(id));
   const annotations = useQuery(annotationsQuery(id));
+  useMarkOpened(
+    node.data === undefined || annotations.data === undefined ? undefined : { subject: id },
+    [node, annotations],
+  );
   if (node.data !== undefined && annotations.data !== undefined) {
     return blocks(readRecord(node.data, annotations.data.items, reason));
   }

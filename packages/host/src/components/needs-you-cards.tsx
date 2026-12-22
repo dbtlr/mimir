@@ -3,10 +3,12 @@ import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
 import { nodeQuery } from '../api/node-queries';
+import { reviewQuery } from '../api/view-queries';
 import { deliveryLink, nodeLink } from '../lib/record-url';
 import { STATE_MARKS } from '../lib/state-marks';
 import type { StateMark as StateMarkValue } from '../lib/state-marks';
 import { relativeTime } from '../lib/time';
+import { useMarkOpened } from '../lib/use-mark-opened';
 import { markState, useOpenerPath } from '../lib/walkthrough-mark';
 import { entryName } from './decisions-entry';
 import type {
@@ -117,6 +119,23 @@ export function needsYouContent(card: NeedsYouCard): DeckCardContent {
   };
 }
 
+/**
+ * Marks a stopped delivery's or a bundle's inbox entry read while its preview
+ * shows, from the review read the card came from; a bundle covers the decisions
+ * the card holds. It draws nothing. A task's preview marks through its record.
+ */
+function MarkPreviewOpened({ card }: { card: NeedsYouCard }) {
+  const review = useQuery({ ...reviewQuery(), enabled: false });
+  useMarkOpened(
+    {
+      subject: card.id,
+      ...(card.action?.kind === 'review' ? { decisions: card.members } : {}),
+    },
+    [review],
+  );
+  return null;
+}
+
 /** A card's preview, less the action the surface's card-action hook adds. */
 export function needsYouPreview(card: NeedsYouCard): Omit<Preview, 'action'> {
   const { reason, text, facts, open } = card.preview;
@@ -131,7 +150,10 @@ export function needsYouPreview(card: NeedsYouCard): Omit<Preview, 'action'> {
     ...(open.kind === 'task' ? { record: taskRecord(open.id, reason) } : {}),
     reason:
       reason.strong === undefined ? (
-        reason.text
+        <>
+          {open.kind !== 'task' && <MarkPreviewOpened card={card} />}
+          {reason.text}
+        </>
       ) : (
         <>
           <b>{reason.strong}</b>

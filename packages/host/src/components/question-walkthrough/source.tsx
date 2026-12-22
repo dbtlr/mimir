@@ -5,6 +5,7 @@ import { nodeQuery } from '../../api/node-queries';
 import { reviewQuery } from '../../api/view-queries';
 import type { NeedsYouTask, ReviewReport } from '../../api/view-queries';
 import { connectivity } from '../../lib/connectivity';
+import { useMarkOpened } from '../../lib/use-mark-opened';
 import { useLeaveMode } from '../decisions-walkthrough/sources';
 import { aboutOf } from '../task-preview-record';
 import type { NextQuestion } from './done-screen';
@@ -52,6 +53,7 @@ export function TaskQuestions({ id }: { id: string }) {
   const leave = useLeaveMode();
   const report = review.data;
   const row = report === undefined ? undefined : questionRows(report).get(id);
+  useMarkOpened(row === undefined ? undefined : { subject: id }, [review]);
   let question: QuestionRead['question'];
   if (report !== undefined) {
     question = row === undefined ? null : (row.question ?? '');

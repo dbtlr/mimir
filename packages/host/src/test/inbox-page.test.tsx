@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { markBriefRead } from '../api/fns/briefs';
+import { readInboxEntry } from '../api/fns/attention';
 import { inboxRoute } from '../router';
 import { inboxBrief } from './brief-fixtures';
 import { serveBriefs } from './briefs-fns';
@@ -138,6 +138,6 @@ describe('opening a brief', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/p/LM/b12');
     });
-    expect(markBriefRead).not.toHaveBeenCalled();
+    expect(readInboxEntry).not.toHaveBeenCalled();
   });
 });

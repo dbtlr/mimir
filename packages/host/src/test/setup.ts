@@ -73,14 +73,15 @@ vi.mock('../api/fns/engine', () => ({
 }));
 // The top bar's alert reads its count on every page, so every file gets a count
 // of zero by default; a test of the alert mocks the module itself
-// (`vi.mock('../api/fns/attention')`) and serves its own count.
+// (`vi.mock('../api/fns/attention')`) and serves its own count. A page that shows
+// a record reads the inbox to mark its entry, so the inbox is empty by default too.
 // oxlint-disable-next-line vitest/require-hook
 vi.mock('../api/fns/attention', () => ({
   badgeCount: vi.fn(async () => 0),
   dismissInboxEntry: vi.fn(),
   inboxPage: vi.fn(async () => []),
   kindSettings: vi.fn(async () => []),
-  readInboxEntry: vi.fn(),
+  readInboxEntry: vi.fn(async () => null),
   setKindSetting: vi.fn(),
 }));
 // The Open in T3 origin is read wherever a task's agent context shows, so every
@@ -118,7 +119,6 @@ vi.mock('../api/fns/briefs', () => ({
   briefRecords: vi.fn(async () => []),
   getBrief: vi.fn(),
   latestBrief: vi.fn(async () => null),
-  markBriefRead: vi.fn(),
 }));
 // oxlint-disable-next-line vitest/require-hook
 vi.mock('../api/health', () => ({

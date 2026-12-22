@@ -15,9 +15,12 @@ the installed app's icon, counts inbox entries you have not cleared, for the
 kinds whose [badge is on](../guides/host-integrations.md#set-badge-and-push-for-each-inbox-kind).
 At zero the button is not shown, even when the list holds items.
 It can be lower than the Needs you list: a task that needs answers, for
-example, is on the list but not counted by default. Reading or dismissing an
-entry, which the CLI and MCP can do, can also take it off the number while its
-record still waits on you.
+example, is on the list but not counted by default. Opening a record in the
+console, in its preview, on its page, in the queue, or in its walkthrough, marks
+its entry read. Seeing it in a list does not. A read or dismissed entry can come
+off the number while its record still waits on you: a blocked task that holds up
+no other work does once you open it, and a stopped delivery stays until it is
+cleared or dismissed. The CLI and MCP can read and dismiss entries too.
 
 ![Home shows tasks waiting on you, work in progress across projects, and what shipped this week.](../assets/console-overview.png)
 

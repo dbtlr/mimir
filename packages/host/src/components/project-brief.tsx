@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
-import { useBriefSwitch, useMarkBriefRead } from '../api/brief-mutations';
+import { useBriefSwitch } from '../api/brief-mutations';
 import {
   briefChangesQuery,
   briefQuery,
@@ -33,6 +33,8 @@ import { cn } from '../lib/cn';
 import { artifactLink, briefLink, deliveryLink, nodeLink, seedLink } from '../lib/record-url';
 import { STATE_MARKS } from '../lib/state-marks';
 import type { HeldAttempts } from '../lib/t3-attempt';
+import { useMarkOpened } from '../lib/use-mark-opened';
+import type { OpenedRead } from '../lib/use-mark-opened';
 import { useMediaQuery } from '../lib/use-media-query';
 import { PieceAction } from './brief-piece-action';
 import { RefreshButton, RefreshStatus, TryAgainButton, useBriefRefresh } from './brief-refresh';
@@ -398,12 +400,6 @@ function PhonePieces({
   );
 }
 
-/** How many times the tab sends one brief's read mark: a failed mark is sent once more. */
-const MARK_TRIES = 2;
-
-/** One brief's read mark: in flight, landed, or failed, and how many times it was sent. */
-type MarkAttempt = { id: string; state: 'sending' | 'done' | 'failed'; tries: number };
-
 /**
  * Whether a piece's claim under `root` is shown now (`claimShown`), followed
  * while `watching`: the scroller's scroll and size, and the pieces turning.
@@ -451,38 +447,24 @@ function useClaimShown(root: RefObject<HTMLElement | null>, watching: boolean): 
 
 /**
  * Marks the brief read by its own id once a piece's claim is shown, and not while its pieces are
- * only rendered below the fold. While the page is offline nothing is sent and
- * nothing waits; a claim still shown when the page is back online marks it
- * then. A mark that failed is sent again once on a later render, never in a loop.
+ * only rendered below the fold. The brief's own mark says it is unread, so an
+ * earlier brief, which has no inbox entry, is marked too. While the page is
+ * offline nothing is sent and nothing waits; a claim still shown when the page
+ * is back online marks it then.
  */
 function useMarkRead(
   brief: EngineBrief | null | undefined,
-  offline: boolean,
-  root: RefObject<HTMLElement | null>,
+  {
+    source,
+    offline,
+    root,
+  }: { source: OpenedRead; offline: boolean; root: RefObject<HTMLElement | null> },
 ) {
-  const mark = useMarkBriefRead(offline);
   const unmarked = brief != null && brief.pieces.length > 0 && brief.read_at === null;
   const shown = useClaimShown(root, unmarked);
-  const unread = unmarked && shown;
-  const id = brief?.id;
-  // The last brief's mark, so a re-render never sends one in flight or landed again.
-  const last = useRef<MarkAttempt | undefined>(undefined);
-  useEffect(() => {
-    if (!unread || id === undefined) {
-      return;
-    }
-    const before = last.current?.id === id ? last.current : undefined;
-    if (before !== undefined && (before.state !== 'failed' || before.tries >= MARK_TRIES)) {
-      return;
-    }
-    const attempt: MarkAttempt = { id, state: 'sending', tries: (before?.tries ?? 0) + 1 };
-    const sent = mark(id, (marked) => {
-      attempt.state = marked ? 'done' : 'failed';
-    });
-    if (sent) {
-      last.current = attempt;
-    }
-  });
+  useMarkOpened(unmarked && shown && !offline ? { subject: brief.id, unread: true } : undefined, [
+    source,
+  ]);
 }
 
 /** A cue's link: `accent-foreground`, 500, underlined, with the strip count's hit area. */
@@ -593,7 +575,7 @@ export function BriefTab({
     enabled: brief != null,
   });
   const tab = useRef<HTMLDivElement>(null);
-  useMarkRead(brief, offline, tab);
+  useMarkRead(brief, { offline, root: tab, source: read });
   // The banner promises the last good brief below only when the brief shown is the latest:
   // not on an earlier brief's page, nor on a tab that opened before the first brief was saved.
   const refresh = useBriefRefresh({
