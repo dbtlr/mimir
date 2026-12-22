@@ -16,8 +16,9 @@ import { Section } from './section';
 
 /*
  * The run strip in a delivery's record header,
- * in the states its build notes name: running, paused, stopped, past its
- * budget, with no budget, landed, and with no members.
+ * in the states its build notes name: running, paused, stopped on the
+ * operator and on others, past its budget, with no budget, landed, and with
+ * no members.
  */
 
 const TRAIL: TrailStep[] = [
@@ -150,6 +151,21 @@ export function RunStripKit() {
               aside: 'Started 13:02',
               figure: '2 h 10 min',
               words: 'of 4 h, stopped',
+            })}
+            members={RUNNING}
+          />
+        }
+      />
+      <Sample
+        label="stopped on others · Clear stop"
+        status={lead('waiting-on-others', 'Waiting on others')}
+        main="Clear stop"
+        strip={
+          <RunStrip
+            time={time(130 / 240, 'waiting-on-others', {
+              aside: 'Started 13:02',
+              figure: '2 h 10 min',
+              words: 'of 4 h, waiting on others',
             })}
             members={RUNNING}
           />

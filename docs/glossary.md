@@ -69,6 +69,8 @@ merges, moving every staged member to `done` in one transaction.
 **Stopped**: A delivery's hold, set by `block`, that says the agent cannot
 continue. The block owner identifies who can clear the obstacle. A stop on
 `others` waits on an external party. Only a stop on `you` enters Needs you.
+The console shows a stop on `you` as _Stopped_ and a stop on `others` as
+_Waiting on others_.
 The operator clears a stop on `you` with one exception:
 when the agent stopped because its provisional decisions reached its
 agreement's cap, the agent may clear the stop once the operator's confirms

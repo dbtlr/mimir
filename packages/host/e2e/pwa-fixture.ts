@@ -271,6 +271,11 @@ export class PwaFixture {
     return { id: created.id };
   }
 
+  /** Stop a delivery on you or on others; one on you shows on the Needs you list. */
+  async stopDelivery(input: EngineInput<'deliveryBlock'>): Promise<void> {
+    await this.engine().deliveryBlock(input);
+  }
+
   /** Record a provisional decision, so a decisions walkthrough has a step to show, and answer its id. */
   async decide(input: EngineInput<'decide'>): Promise<{ id: string }> {
     const decided = await this.engine().decide(input);

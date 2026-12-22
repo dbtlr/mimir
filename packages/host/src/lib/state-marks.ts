@@ -34,8 +34,11 @@ export type StateMark = { readonly shape: MarkShape; readonly family: MarkFamily
 /** A seed's state: its lane, with a settled seed's outcome in place of Settled. */
 export type SeedState = 'untriaged' | 'ready' | 'promoted' | 'parked' | 'resolved' | 'rejected';
 
-/** A delivery's lifecycle, or the hold that leads its status line over it. */
-export type DeliveryState = DeliveryLifecycle | Exclude<DeliveryHold, 'none'>;
+/**
+ * A delivery's lifecycle, or the hold that leads its status line over it. A
+ * stop on `others` is a state of its own: it waits on them, not the operator.
+ */
+export type DeliveryState = DeliveryLifecycle | Exclude<DeliveryHold, 'none'> | 'waiting-on-others';
 
 export type DecisionState = (typeof DECISION_LIFECYCLE_VALUES)[number];
 
@@ -65,6 +68,7 @@ export const STATE_MARKS = {
     paused: mark('bars', 'grey'),
     running: mark('half', 'amber'),
     stopped: mark('bars', 'violet'),
+    'waiting-on-others': mark('bars', 'amber'),
   },
   question: {
     answered: mark('solid', 'green'),

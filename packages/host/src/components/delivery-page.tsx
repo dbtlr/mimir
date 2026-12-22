@@ -42,24 +42,16 @@ import { NeedsYouUnread } from './scoped-work';
 import { FactTime } from './task-page';
 import { Skeleton } from './ui/skeleton';
 import { StateMark } from './ui/state-mark';
-import { StateBadge } from './ui/status-badge';
 import { DetailsSection, RelationRow } from './work-page';
 
 /*
- * A delivery's page parts: the status line's
- * lead, the run strip under the header, and the Work, Tasks, Journal, and
- * Details tabs. The route (routes/delivery.tsx) puts them under the record
+ * A delivery's page parts: the run strip under the header, and the Work,
+ * Tasks, Journal, and Details tabs. The route (routes/delivery.tsx) puts them under the record
  * header with the actions.
  */
 
 /** The delivery page's read. */
 export type DeliveryRead = ConsoleOutput<'deliveryPage'>;
-
-/** The status line's lead: the hold's or else the lifecycle's mark and word. */
-export function DeliveryStatus({ delivery }: { delivery: EngineDelivery }) {
-  const standing = deliveryStanding(delivery);
-  return <StateBadge mark={STATE_MARKS.delivery[standing.state]} label={standing.word} />;
-}
 
 /** The run strip: the time against the budget, and the members by status, in their marks. */
 export function DeliveryStrip({ read }: { read: DeliveryRead }) {
@@ -81,18 +73,22 @@ export function DeliveryStrip({ read }: { read: DeliveryRead }) {
   );
 }
 
-/** A hold's banner: Stopped in the attention tone, Paused neutral with its grey bars, each with its reason and age. */
+/**
+ * A hold's banner with its reason and age: Stopped in the attention tone,
+ * Waiting on others and Paused neutral, each after its state's mark.
+ */
 function HoldBanner({ delivery: d }: { delivery: EngineDelivery }) {
   if (d.hold === 'none') {
     return null;
   }
+  const standing = deliveryStanding(d);
   const held = d.history.findLast((h) => h.kind === 'hold' && h.to_value === d.hold);
   const reason = d.hold_reason?.trim() ?? '';
   return (
     <StateBanner
-      title={d.hold === 'stopped' ? 'Stopped' : 'Paused'}
-      dot={<StateMark mark={STATE_MARKS.delivery[d.hold]} />}
-      tone={d.hold === 'stopped' ? 'attention' : 'neutral'}
+      title={standing.word}
+      dot={<StateMark mark={STATE_MARKS.delivery[standing.state]} />}
+      tone={standing.state === 'stopped' ? 'attention' : 'neutral'}
       age={held === undefined ? undefined : ago(held.at)}
     >
       {reason !== '' && (

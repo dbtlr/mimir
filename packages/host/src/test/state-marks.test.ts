@@ -43,6 +43,8 @@ describe('the one map of state marks', () => {
       [
         ...DELIVERY_LIFECYCLE_VALUES,
         ...DELIVERY_HOLD_VALUES.filter((h) => h !== 'none'),
+        // A stop on `others`, which the hold and its block owner name together.
+        'waiting-on-others',
       ].toSorted(),
     );
     expect(keysOf('decision')).toStrictEqual([...DECISION_LIFECYCLE_VALUES].toSorted());
@@ -55,7 +57,10 @@ describe('the one map of state marks', () => {
 
   it("puts each state in its cell of DESIGN.md's grammar table", () => {
     const grammar: Record<MarkFamily, Partial<Record<MarkShape, string[]>>> = {
-      amber: { bars: ['task.awaiting'], half: ['delivery.running', 'task.in_progress'] },
+      amber: {
+        bars: ['delivery.waiting-on-others', 'task.awaiting'],
+        half: ['delivery.running', 'task.in_progress'],
+      },
       blue: { centre: ['task.queued'], ring: ['delivery.agreed', 'task.ready'] },
       green: {
         centre: ['delivery.milestone', 'task.under_review'],
