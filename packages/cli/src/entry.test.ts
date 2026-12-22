@@ -1,19 +1,35 @@
 /**
- * The CLI's real entry (`main.ts` -> `runMimir`) is wired to the store builder
- * that refuses Postgres. Driving the entry as a process is the only way to prove
- * the wiring: a unit test of `buildLocalStore` passes even when the entry calls
- * a builder that opens Postgres.
+ * The CLI's real entry (`main.ts` -> `runMimir`) acts only through a paired
+ * host. Driving the entry as a process is the only way to prove the wiring: a
+ * unit test of the source it builds passes even when the entry opens a store.
  */
-import { expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { afterAll, expect, test } from 'bun:test';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const REPO = join(import.meta.dir, '..', '..', '..');
 
-/** A local sandbox authority whose config.toml is `config`, so the entry reads that config. */
-function sandboxWithConfig(config: string): { env: Record<string, string>; close: () => void } {
+const roots: string[] = [];
+afterAll(() => {
+  for (const root of roots) {
+    rmSync(root, { force: true, recursive: true });
+  }
+});
+
+/** An unpaired install under a local sandbox authority, holding an old board file when given. */
+function install({ board }: { board?: string } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'mimir-entry-')));
+  roots.push(root);
   const paths = {
     cache: join(root, 'cache', 'mimir'),
     config: join(root, 'config', 'mimir'),
@@ -22,7 +38,10 @@ function sandboxWithConfig(config: string): { env: Record<string, string>; close
   for (const path of Object.values(paths)) {
     mkdirSync(path, { recursive: true });
   }
-  writeFileSync(join(paths.config, 'config.toml'), config);
+  const files = { store: join(paths.data, 'store.sqlite') };
+  if (board !== undefined) {
+    writeFileSync(files.store, board);
+  }
   const authority = join(root, 'authority.json');
   writeFileSync(
     authority,
@@ -34,29 +53,53 @@ function sandboxWithConfig(config: string): { env: Record<string, string>; close
       version: 1,
     }),
   );
-  return {
-    close: () => rmSync(root, { force: true, recursive: true }),
-    env: { MIMIR_SANDBOX_AUTHORITY: authority },
-  };
+  return { authority, files, root };
 }
 
-test('the CLI entry refuses a [store] that names Postgres instead of connecting', () => {
-  // A builder that tried Postgres would fail differently: the sandbox authority
-  // refuses the URL, and port 1 refuses connections.
-  const sandbox = sandboxWithConfig(
-    '[store]\nbackend = "postgres"\nurl = "postgres://u:p@127.0.0.1:1/db"\n',
-  );
-  try {
-    const { MIMIR_TEST_POSTGRES_URL: _drop, ...inherited } = process.env;
-    const run = Bun.spawnSync(['bun', join(REPO, 'packages/cli/src/main.ts'), 'list'], {
-      cwd: REPO,
-      env: { ...inherited, ...sandbox.env },
-    });
-    const output = `${run.stdout.toString()}${run.stderr.toString()}`;
-    expect(run.exitCode).not.toBe(0);
-    expect(output).toContain('the CLI opens only a SQLite store');
-    expect(output).toContain('docs/guides/move-to-a-host.md');
-  } finally {
-    sandbox.close();
+/** Every path under `root`, with each file's bytes and modification time. */
+const contents = (root: string) =>
+  readdirSync(root, { recursive: true, withFileTypes: true })
+    .map((entry) => {
+      const path = join(entry.parentPath, entry.name);
+      return entry.isFile()
+        ? [path, readFileSync(path).toString('base64'), statSync(path).mtimeMs]
+        : [path];
+    })
+    .toSorted((a, b) => String(a[0]).localeCompare(String(b[0])));
+
+async function run(authority: string, ...argv: string[]) {
+  const child = Bun.spawn(['bun', join(REPO, 'packages/cli/src/main.ts'), ...argv], {
+    cwd: tmpdir(),
+    env: { ...process.env, MIMIR_SANDBOX_AUTHORITY: authority },
+    stderr: 'pipe',
+    stdout: 'pipe',
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  return { exitCode, output: `${stdout}${stderr}` };
+}
+
+test('the entry refuses board work on an unpaired install, creating no store and opening no old one', async () => {
+  const fresh = install();
+  // Not a database: any attempt to open it would fail with another message.
+  const old = install({ board: 'an old board' });
+  for (const { authority, root } of [fresh, old]) {
+    const before = contents(root);
+    const { exitCode, output } = await run(
+      authority,
+      'create',
+      'project',
+      'Aurora',
+      '--key',
+      'AUR',
+      '--yes',
+    );
+    expect(exitCode).toBe(1);
+    expect(output).toContain('not paired with a host');
+    expect(output.includes(old.files.store)).toBe(root === old.root);
+    expect(contents(root)).toEqual(before);
   }
 });

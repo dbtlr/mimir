@@ -66,10 +66,7 @@ directory outside any Git checkout with mode 0700. Every directory above it
 must be owned by you or root, and none may be writable by group or others
 unless it has the sticky bit, as `/tmp` does. Some tests read what surrounds
 their temporary directory: inside a checkout, the git-port tests that run
-"outside a git clone" find the enclosing repository, and the config-permissions
-suite checks each directory above the config file, so a writable one fails
-with `config-dir-writable` and one owned by another user with
-`config-foreign-owner`.
+"outside a git clone" find the enclosing repository.
 
 ## Store migrations
 

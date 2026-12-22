@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createApp } from './app';
 import { boundClone } from './testing/fixture';
 import { runArgv } from './testing/run';
+import { closedWork } from './testing/work';
 
 // `mimir skills install` writes every skill the binary carries onto the user's
 // machine, so the binary ships only skills meant for every Mimir user; skills for
@@ -15,9 +16,7 @@ test('skills install writes the mimir skill and nothing else', async () => {
   try {
     const app = createApp({
       git: boundClone('MMR'),
-      store: () => {
-        throw new Error('skills install must not open the store');
-      },
+      work: closedWork,
     });
     const run = await runArgv(app, ['skills', 'install', '--agent', 'claude'], {
       env: { HOME: home },

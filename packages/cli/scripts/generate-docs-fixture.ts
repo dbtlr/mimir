@@ -74,9 +74,9 @@ import type { Store } from '@mimir/core';
  * stale threshold so backdated in_progress/ready tasks read as stale. */
 const COLD_EPOCH_DAYS = 20;
 
-/** Default target — under the gitignored `.dev/` dev tree, and beside rather
- * than at the from-source store (`.dev/store.sqlite`), so no installation opens
- * it unless a host is pointed at its directory. */
+/** Default target — under the gitignored `.dev/` dev tree, and apart
+ * from a development host's own store, so no host opens it unless it is
+ * pointed at this directory. */
 const DEFAULT_TARGET = join('.dev', 'fixtures', 'docs', 'store.sqlite');
 
 /**

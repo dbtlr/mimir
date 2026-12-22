@@ -1,13 +1,11 @@
 /**
  * The record-health facet (MMR-185) — the console projection of the
- * SAME findings `mimir doctor` reports. The CLI prints {@link DoctorFinding}s;
- * this facet groups them by owning project and adds the plain-language cause
+ * store's {@link DoctorFinding}s. This facet groups them by owning project and adds the plain-language cause
  * chip the Record-health panel shows. Read-only: it names the row a human fixes
  * at the database; it never writes.
  *
- * The backend builds it from the diagnosis it also hands
- * the CLI. CLI installations add configuration findings with `withConfigDoctor`
- * through {@link withFindings}; the container host uses the store facet directly.
+ * `mimir-host doctor` prints this same facet. The CLI's `mimir doctor` checks the
+ * client and reports none of these.
  */
 import type { DoctorFinding, DoctorScopeMatch } from './contract';
 

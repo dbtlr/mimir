@@ -3,15 +3,22 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 
+import { Application, Command } from '@loomcli/core';
+import { format } from '@loomcli/plugins/format';
+import { help } from '@loomcli/plugins/help';
 import { mockProcess } from '@loomcli/testing';
-import { textSource } from '@mimir/core';
-import type { StoreExportStream } from '@mimir/core';
+import { writeExportedDocument } from '@mimir/core';
+import type { Store, StoreExportStream } from '@mimir/core';
 import { parseJson } from '@mimir/helpers';
 
-import { createApp } from '../app';
-import { parityBoard, writableClone } from '../testing/fixture';
+import { failures } from '../failures';
+import type { StoreTransfer } from '../machine';
+import { documentExists, readDocumentFile, writeDocumentFile } from '../machine-files';
+import { parityBoard } from '../testing/fixture';
 import type { ParityBoard } from '../testing/fixture';
 import { runArgv } from '../testing/run';
+import { VERSION } from '../version';
+import { exportCommand } from './store';
 
 let board: ParityBoard;
 beforeAll(async () => {
@@ -21,12 +28,32 @@ afterAll(async () => {
   await board.close();
 });
 
+/** The transfer commands over `store`, as `mimir-host` mounts them over the host's. */
+function transferApp(store: Store) {
+  const transfer: StoreTransfer = {
+    documentExists,
+    export: (write) => writeExportedDocument(store, write),
+    import: () => Promise.reject(new Error('not used')),
+    readDocument: readDocumentFile,
+    writeDocument: writeDocumentFile,
+  };
+  return new Application('mimir', {
+    description: 'Carry a transfer document.',
+    plugins: [failures(), help(), format({ short: 'f' })],
+    version: VERSION,
+  }).command(
+    new Command('store', { description: 'The transfer commands.' }).command(
+      exportCommand(transfer),
+    ),
+  );
+}
+
 /** DEL and C1 controls, among them a CSI introducer and a control-string start that would swallow what follows. */
 const TITLE = 'a\u0085b\u009Bxyz123m tail\u0090 kept \u007F end';
 
 test.each(['json', 'records'])(
   'store export - prints a document whose data survives terminal controls (%s)',
-  async (format) => {
+  async (view) => {
     const created = await runArgv(board.app(), [
       'create',
       'task',
@@ -38,7 +65,7 @@ test.each(['json', 'records'])(
     ]);
     expect(created.exitCode).toBe(0);
     const id = created.stdout.trim();
-    const run = await runArgv(board.app(), ['store', 'export', '-', '-f', format]);
+    const run = await runArgv(transferApp(board.store), ['store', 'export', '-', '-f', view]);
     expect(run.exitCode).toBe(0);
     expect(run.stdout).not.toMatch(/[\u007F-\u009F]/u);
     const document = parseJson<{ nodes: { id: string; title: string }[] }>(run.stdout);
@@ -65,16 +92,7 @@ function observedApp(observe: (read: () => Promise<unknown>) => Promise<unknown>
       return typeof value === 'function' ? value.bind(target) : value;
     },
   });
-  const app = createApp({
-    git: writableClone(undefined),
-    machine: {
-      cwd: board.dir,
-      doctor: () => Promise.reject(new Error('not used')),
-      readStdin: () => textSource(''),
-    },
-    store: () => Promise.resolve(store),
-  });
-  return { app, reads };
+  return { app: transferApp(store), reads };
 }
 
 // An interrupt aborts the action's signal (MMR-927): the export stops at its

@@ -1,12 +1,12 @@
 /**
- * The CLI's global config: the `[store]` section that selects this install's
- * backend, or the `[host]` section that hands its store to a host.
+ * The CLI's global config: the `[host]` section names the host that owns the
+ * board. A `[store]` section is left from a version that opened its own store,
+ * and the CLI refuses while one is present.
  * The file is operator-edited; only pairing writes it, and only `[host] url`
  * (see config-write).
  */
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { runtimePaths } from './env';
 import { invariant } from './errors';
@@ -25,9 +25,9 @@ export type StoreBackend = 'sqlite' | 'postgres';
 export const DEFAULT_STORE_BACKEND: StoreBackend = 'sqlite';
 
 /**
- * The installation selects a backend in `[store]`. The parser recognizes `sqlite`
- * (the local database file, and the default when the key is absent)
- * or `postgres`. `norn`, the retired markdown-vault backend, is its own
+ * A store's backend and connection. The host assembles one from its
+ * environment. In the CLI's config the parser recognizes `sqlite` (the default
+ * when the key is absent) or `postgres`. `norn`, the retired markdown-vault backend, is its own
  * problem so the refusal can name the way off it.
  * The fence is per install, NEVER per project: the working-set load is
  * deliberately whole-store because dependency edges cross project boundaries,
@@ -37,10 +37,9 @@ export const DEFAULT_STORE_BACKEND: StoreBackend = 'sqlite';
  */
 export type StoreConfig = {
   backend?: StoreBackend;
-  /** The Postgres connection URL (`postgres://user:pass@host/db`) — required by
-   * the `postgres` backend. The CLI opens no Postgres: a `url` (or the `postgres`
-   * backend) refuses there, and only the host reads it. The secret lives in this file on
-   * purpose: one install, one database, no env indirection. */
+  /** The Postgres connection URL (`postgres://user:pass@host/db`), required by
+   * the `postgres` backend. The host takes its own from its environment, never
+   * from the CLI's config file. */
   url?: string;
   /** Set when a config file exists but contributed nothing — callers may warn. */
   problem?: 'invalid-backend' | 'invalid-url' | 'malformed' | 'removed-backend';
@@ -51,7 +50,7 @@ export type StoreConfig = {
  * the CLI reaches work state over the wire and opens no store of its own. An
  * install holds exactly one of `[host]` and `[store]`; holding both is
  * `with-store`. A section that is present but unusable keeps its `problem`, so
- * the consumer refuses rather than opening a local store in the host's place.
+ * the consumer refuses rather than treating the install as unpaired.
  */
 export type HostConfig = {
   /** The host's http or https URL; the CLI uses only its origin. */
@@ -134,7 +133,7 @@ export function hostOrigin(config: GlobalConfig, file: string = configPath()): s
   if (host?.problem === 'with-store') {
     throw invariant(
       `${file} holds both [host] and [store]`,
-      'keep one: remove [store] to use the host, or remove [host] to use the local store',
+      'keep one: remove [store] to use the host. If a board still lives in that store, move it first (docs/guides/move-to-a-host.md)',
     );
   }
   const origin = urlOrigin(host?.url);
@@ -174,76 +173,4 @@ export function readConfig(file = configPath()): GlobalConfig {
 /** Read only the installation or sandbox configuration selected by configPath. */
 export function readRuntimeConfig(file = configPath()): GlobalConfig {
   return readConfig(file);
-}
-
-/**
- * The config file's permission bits (`0o644`), or undefined when it cannot be
- * statted. Lives here because doctor stays off `node:fs`.
- */
-export function configFileMode(file = configPath()): number | undefined {
-  try {
-    return statSync(file).mode & 0o777;
-  } catch {
-    return undefined;
-  }
-}
-
-/** One path on the way to the config: who owns it and its permission bits, sticky bit included. */
-export type ConfigPathStat = {
-  path: string;
-  mode: number;
-  uid: number;
-  isDirectory: boolean;
-};
-
-/** A stat plus its filesystem identity, so one directory reached by two names is checked once. */
-type ChainEntry = { stat: ConfigPathStat; id: string };
-
-/** `path` and each directory above it, up to and including `stop` or `/`; stops at the first path it cannot stat. */
-function statChain(path: string, stop: string): ChainEntry[] {
-  const chain: ChainEntry[] = [];
-  try {
-    for (;;) {
-      const s = statSync(path);
-      chain.push({
-        id: `${s.dev}:${s.ino}`,
-        stat: { isDirectory: s.isDirectory(), mode: s.mode & 0o7777, path, uid: s.uid },
-      });
-      const parent = dirname(path);
-      if (path === stop || parent === path) {
-        return chain;
-      }
-      path = parent;
-    }
-  } catch {
-    // A missing file, or a path removed mid-walk; what was statted is still checked.
-    return chain;
-  }
-}
-
-/** `path` with every symlink resolved, or `path` itself when it cannot be resolved. */
-function realOrSelf(path: string): string {
-  try {
-    return realpathSync(path);
-  } catch {
-    return path;
-  }
-}
-
-/**
- * The config file, then each directory above it, up to and including `home`,
- * or up to `/` when the file sits outside it. Whoever can rename any of these
- * can swap the config, so doctor checks every one (OpenSSH `StrictModes` walks
- * the same path). When symlinks are involved, the same walk from the file's real
- * location follows, each directory listed once. Empty when the file cannot be
- * statted. Lives here because doctor stays off `node:fs`.
- */
-export function configPathStats(file = configPath(), home = homedir()): ConfigPathStat[] {
-  const named = statChain(resolve(file), resolve(home));
-  if (named.length === 0) {
-    return [];
-  }
-  const seen = new Set(named.map((entry) => entry.id));
-  const real = statChain(realOrSelf(file), realOrSelf(home)).filter((entry) => !seen.has(entry.id));
-  return [...named, ...real].map((entry) => entry.stat);
 }

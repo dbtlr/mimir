@@ -1,11 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 
+import { LocalEngine } from '@mimir/core';
 import { createSqliteTestStore } from '@mimir/core/testing';
 
 import { createApp } from '../app';
 import { frozenBoard } from '../testing/fixture';
 import type { FrozenBoard, ParityBoard } from '../testing/fixture';
 import { runArgv } from '../testing/run';
+import { engineWork } from '../testing/work';
 
 /**
  * Live behaviors the retired binary's suite guarded and no pinned case reaches:
@@ -49,16 +51,15 @@ test('starting a phase with no ready descendants hints at the tree', async () =>
 test('a task row with NULL grooming reads as not_groomed in rows, filters, and JSON', async () => {
   const legacy = await createSqliteTestStore();
   try {
+    const engine = new LocalEngine(legacy.store);
     const app = createApp({
       git: {
         originUrl: () => Promise.resolve(undefined),
         readConfig: () => Promise.resolve('MMR'),
         writeConfig: () => Promise.resolve(false),
       },
-      store: () => Promise.resolve(legacy.store),
+      work: engineWork(() => Promise.resolve(engine)),
     });
-    const { LocalEngine } = await import('@mimir/core');
-    const engine = new LocalEngine(legacy.store);
     await engine.create({ key: 'MMR', name: 'm', type: 'project' });
     const initiative = await engine.create({ parent: 'MMR', title: 'i', type: 'initiative' });
     const task = await engine.create({ parent: initiative.id, title: 'legacy', type: 'task' });

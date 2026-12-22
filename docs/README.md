@@ -1,8 +1,8 @@
 # Mimir documentation
 
 [Set up your first project](user/getting-started.md) to create a task and
-hand it to an agent. The CLI and MCP server can share a local SQLite board.
-For the console or access from another machine, [run a host](guides/host.md).
+hand it to an agent. The CLI and MCP server reach the board through
+a [host](guides/host.md), which also serves the console.
 
 ## Work on a project
 
@@ -18,8 +18,8 @@ For the console or access from another machine, [run a host](guides/host.md).
 ## Run Mimir
 
 The [operator guides](guides/README.md) cover installation, pairing, backups,
-and upgrades. If your CLI already has a board, [move it to the host](guides/move-to-a-host.md)
-before pairing. Pairing alone does not copy data.
+and upgrades. If an earlier version kept a board on your machine,
+[move it to the host](guides/move-to-a-host.md). Pairing alone does not copy data.
 
 ## Look up a term or contract
 

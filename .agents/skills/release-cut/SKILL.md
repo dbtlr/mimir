@@ -59,7 +59,7 @@ On a branch:
   works". Run or read each named
   command and confirm that its default output shows what the step says to
   check, for example that it needs `-f json`, and that it runs where the
-  reader runs it: a paired CLI has no local store, so a store check on the
+  reader runs it: the CLI has no store, so a store check on the
   host names `mimir-host`. v0.32.0's cut rewrote four intermediate schema
   versions, and review caught three more unrunnable or outdated steps after
   the PR opened.

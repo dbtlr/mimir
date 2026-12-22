@@ -4,6 +4,7 @@ import { createApp } from './app';
 import { boundClone, parityBoard } from './testing/fixture';
 import type { ParityBoard } from './testing/fixture';
 import { runArgv } from './testing/run';
+import { engineWork } from './testing/work';
 
 let board: ParityBoard;
 beforeAll(async () => {
@@ -45,14 +46,20 @@ test('help never opens the store', async () => {
   let opened = false;
   const app = createApp({
     git: boundClone('MMR'),
-    store: () => {
+    work: engineWork(() => {
       opened = true;
-      return Promise.resolve(board.store);
-    },
+      return Promise.resolve(board.engine);
+    }),
   });
   const run = await runArgv(app, ['get', '--help']);
   expect(run.exitCode).toBe(0);
   expect(opened).toBe(false);
+});
+
+test('store --help sends the reader to the host, since the CLI has no store', async () => {
+  const run = await runArgv(board.app(), ['store', '--help']);
+  expect(run.exitCode).toBe(0);
+  expect(run.stdout.replaceAll(/\s+/g, ' ')).toContain('mimir-host store');
 });
 
 // Loom's piped view picks these commands' output by destination, and its

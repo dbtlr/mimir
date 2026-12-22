@@ -7,7 +7,7 @@
 The host exposes `GET /health` with its build version and supported schema version,
 without querying the store. The container's Docker health check probes this route
 with Bun and honors `MIMIR_PORT`. Record diagnostics reach the console through its `doctor` server function,
-scoped to one project; they exclude CLI configuration permission findings.
+scoped to one project.
 
 ```sh
 bun run sandbox create
@@ -86,9 +86,6 @@ another shell while it waits:
 "$smoke/mimir" pair https://<check-hostname>
 docker exec mimir-check mimir-host approve <code>
 ```
-
-A copy that already holds a project pairs with `--leave-local-board`, which
-leaves that local work behind in the copy's `.dev`.
 
 After the check, remove the container with `docker rm --force mimir-check`,
 the volume with `docker volume rm mimir-check-data`, and the copied build's

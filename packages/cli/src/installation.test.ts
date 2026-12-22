@@ -7,6 +7,7 @@ import { createApp } from './app';
 import { installationInstallCommand } from './commands/installation';
 import { boundClone } from './testing/fixture';
 import { runArgv } from './testing/run';
+import { closedWork } from './testing/work';
 
 /**
  * The installer's handshake: core probes a candidate with
@@ -16,7 +17,7 @@ import { runArgv } from './testing/run';
 const app = () =>
   createApp({
     git: boundClone(undefined),
-    store: () => Promise.reject(new Error('the store must stay closed')),
+    work: closedWork,
   });
 
 test('installation-protocol prints the line core probes for, exit 0', async () => {

@@ -1,6 +1,7 @@
 /**
  * What the machine-local commands need from the composition root (MMR-553):
- * the clone binding, the store's diagnosis, and the store's own transfer. These act on the machine, not on the board, so they
+ * the clone binding, the client's diagnosis, pairing, and the store transfer
+ * `mimir-host` shares. These act on the machine, not on the board, so they
  * are not Engine reads; `src/app.ts` supplies them over core and commands see
  * only these shapes. They mirror core's types structurally, so no command
  * imports `@mimir/core`.
@@ -12,7 +13,7 @@ export type BindingCheck =
   | { state: 'unbound'; reason: 'no-origin' | 'no-match' }
   | { state: 'unbound'; reason: 'ambiguous'; candidates: string[] };
 
-/** One diagnostic pass: findings, human report lines, and what the local scope matched. */
+/** One diagnostic pass over the client: findings and human report lines. */
 export type Diagnosis = {
   findings: readonly Record<string, unknown>[];
   /** Client checks that passed, rendered only in human formats. */
@@ -21,8 +22,6 @@ export type Diagnosis = {
   guidance?: string;
   /** Human text per finding, including an optional indented fix, in the same order. */
   lines: readonly string[];
-  /** The scope's match count; null when the run is unscoped. */
-  scope: { key: string; matched_records: number } | null;
 };
 
 /** Receives a transfer document's text chunk by chunk, in order (MMR-927). */
@@ -101,23 +100,15 @@ export type PairingPoll =
  * reads. It never needs the Engine, because pairing is what repairs a broken
  * `[host]` or credentials file.
  */
-/** A default install's SQLite board, as pairing sees it; one the check cannot read may hold work. */
-export type LocalBoard =
-  | { status: 'empty' }
-  | { status: 'work' }
-  | { status: 'unreadable'; reason: string };
-
 export type Pairing = {
   /** The config file, which refusals name. */
   configFile: string;
   /** The origin of an http or https URL, or undefined for anything else. */
   origin: (url: string) => string | undefined;
-  /** Whether the config declares `[store]`, a local board that pairing would orphan. */
+  /** Whether the config declares `[store]`, a board of its own that an earlier version kept. */
   declaresStore: () => boolean;
-  /** The SQLite file the default install keeps its board in, which refusals name. */
-  sqliteFile: string;
-  /** What that SQLite file holds: work is any project, archived included; an absent file is empty. */
-  localBoard: () => Promise<LocalBoard>;
+  /** The local board file an earlier version left, if one is there. It is never opened. */
+  oldStore: () => string | undefined;
   /**
    * The pairing the config holds now: the origin its `[host]` names, if usable, and the
    * device name that host knows this machine by, when the credentials record one for it.
@@ -152,15 +143,11 @@ export type Machine = {
     check: (notify: (line: string) => void) => Promise<BindingCheck>;
     /** Bind the clone to `key`; reports the origin it recorded on the project, if any. */
     bind: (key: string) => Promise<{ recordedRemote?: string }>;
-    /** The project in git config alone, never resolved from the origin. */
-    configured: () => Promise<string | undefined>;
     /** Whether the retired checked-in binding file is still in the working directory. */
     legacyFilePresent: () => boolean;
   };
   doctor: {
-    /** Only local store diagnostics resolve a clone's project binding. */
-    scope: 'install' | 'project';
-    diagnose: (scope: string | undefined) => Promise<Diagnosis>;
+    diagnose: () => Promise<Diagnosis>;
   };
   pair: Pairing;
   store: {

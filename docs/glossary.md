@@ -4,11 +4,11 @@ description: Canonical terms for Mimir’s client/host boundary, task session ow
 
 # Mimir glossary
 
-**Host**: The Mimir server that serves the operator console and remote clients
-and owns their shared store.
+**Host**: The Mimir server that owns a store and serves the operator console
+and its paired clients. It can run on the same machine as a client.
 
-**Store owner**: The sole Mimir authority for a store, either a local CLI or
-one host. Remote clients access a host-owned store through that host.
+**Store owner**: The sole Mimir authority for a store, which is the one host
+that runs it. The CLI and its MCP server reach the store through that host.
 
 **Pairing**: The one-time exchange in which a named device asks to join a host
 and an operator approves it there, after which that device holds a revocable

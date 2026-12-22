@@ -43,39 +43,31 @@ async function newStderr(argv: string[], origin?: string): Promise<string> {
 
 const FINDING_LINE = '[warn] MMR-2: MMR-2 depends on a node that is gone (edge · to_id)\n';
 
-test.each([
-  [['doctor', '-s', 'MMR', '-f', 'records']],
-  [['doctor', '-s', 'MMR', '-f', 'ids']],
-  [['doctor', '-s', 'MMR', '-f', 'table']],
-])('doctor %p writes the finding line', async (argv) => {
-  board.findings.push(FINDING);
-  try {
-    expect(await newStderr(argv)).toBe(FINDING_LINE);
-  } finally {
-    board.findings.length = 0;
-  }
-});
+test.each([[['doctor', '-f', 'records']], [['doctor', '-f', 'ids']], [['doctor', '-f', 'table']]])(
+  'doctor %p writes the finding line',
+  async (argv) => {
+    board.findings.push(FINDING);
+    try {
+      expect(await newStderr(argv)).toBe(FINDING_LINE);
+    } finally {
+      board.findings.length = 0;
+    }
+  },
+);
 
-test.each([
-  [['doctor', '-s', 'MMR', '-f', 'json']],
-  [['doctor', '-s', 'MMR', '-f', 'jsonl']],
-  [['doctor', '-s', 'MMR']],
-])('doctor %p keeps stderr empty so the stream stays parseable', async (argv) => {
-  board.findings.push(FINDING);
-  try {
-    const run = await runArgv(board.app(), argv);
-    expect(run.stderr).toBe('');
-    expect(run.stdout).toContain('orphan-edge');
-  } finally {
-    board.findings.length = 0;
-  }
-});
-
-test('doctor warns when its scope matches no records', async () => {
-  expect(await newStderr(['doctor', '-s', 'NOPE'])).toBe(
-    "[warn] doctor scope 'NOPE' matched 0 records\n",
-  );
-});
+test.each([[['doctor', '-f', 'json']], [['doctor', '-f', 'jsonl']], [['doctor']]])(
+  'doctor %p keeps stderr empty so the stream stays parseable',
+  async (argv) => {
+    board.findings.push(FINDING);
+    try {
+      const run = await runArgv(board.app(), argv);
+      expect(run.stderr).toBe('');
+      expect(run.stdout).toContain('orphan-edge');
+    } finally {
+      board.findings.length = 0;
+    }
+  },
+);
 
 test('bind announces an auto-bind from the origin', async () => {
   expect(await newStderr(['bind'], MIMIR_ORIGIN)).toBe(

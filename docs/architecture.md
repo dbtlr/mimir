@@ -7,9 +7,11 @@ development commands, see [how the packages fit together](contributing/architect
 
 Keep work rules in the Engine and its core implementation. The CLI, MCP
 tools and console can offer different views, but the same action must
-produce the same result and refusals. A direct client write to a hosted
-store would bypass the host’s checks. Each store has one owner, either a
-local installation or a host. Only the host opens PostgreSQL within Mimir.
+produce the same result and refusals. A direct client write to a store
+would bypass the host’s checks. Each store has one owner, the host that runs
+it. Within Mimir, only the host opens SQLite or PostgreSQL. The CLI and its
+stdio MCP server are clients. They never open or create a store, and they
+refuse when they have no host to reach.
 
 The [import rules](../vite.config.ts) protect these boundaries. For a
 contract change, [check compatibility](contributing/architecture.md#engine-contract-changes)

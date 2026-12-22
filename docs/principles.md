@@ -68,5 +68,5 @@ way in and a path to the full record. A result that names an artifact
 should give the reader a way to open it. A write should return what the
 next action needs.
 
-The board should be useful locally. Bringing it to more devices through a
-host should preserve what every reference and action means.
+A reference or an action should mean the same thing in every client and on
+every device that reaches the board.

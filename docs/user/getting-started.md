@@ -12,13 +12,27 @@ curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/dbtlr/mi
 mimir version
 ```
 
-The standalone CLI creates a local SQLite database on first use. You do
-not need Bun. See [installation options](../guides/install-location.md)
+You do not need Bun. See [installation options](../guides/install-location.md)
 to choose a directory or version.
 
-**If you already use a host**, [pair this CLI](../guides/pairing.md) before
-creating any projects. To bring an existing local board along, follow
-[Move to a host](../guides/move-to-a-host.md) first.
+## Connect to a host
+
+A [host](../guides/host.md) keeps the board. If you do not have one, start it
+from a checkout of the Mimir repository. It can run on this machine:
+
+```sh
+docker compose -f deploy/compose.yaml up -d --wait
+```
+
+Pair the CLI with it, then open the link and approve the code:
+
+```sh
+mimir pair http://localhost:64647
+mimir doctor
+```
+
+If an earlier version kept a board on this machine, follow
+[Move to a host](../guides/move-to-a-host.md) before creating any projects.
 
 ## Create a project and bind the repository
 

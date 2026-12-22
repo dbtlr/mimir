@@ -1,13 +1,14 @@
 ---
-description: Move a CLI-only install's board into a Mimir host, pair the CLI with the host, and confirm that the CLI works through it.
+description: Move a board that an earlier CLI kept on your machine into a Mimir host, pair the CLI, and confirm the move.
 ---
 
-# Move a CLI-only install to a host
+# Move a local board to a host
 
-A CLI-only install keeps its board in the SQLite file `store.sqlite` in its
-data directory. After the move, the [host](host.md) owns the board. The CLI
-reads and writes it through the host with a device token, and it holds no store
-and no database credentials.
+Through version 0.34.0-next.32, an unpaired CLI kept its board in the SQLite
+file `store.sqlite` in its data directory. Later versions reach every board
+through a [host](host.md) and never open that file. An unpaired CLI that finds
+one names it, changes nothing, and points here. The host can run on the same
+machine.
 
 A board that already lives in a Postgres database does not move through the
 CLI. Run the host against that database instead, as
@@ -31,21 +32,30 @@ host. They can be the same machine. The host commands use
   window before it files a request, and refuses with the remedy when the CLI is
   outside it.
 
-### If the CLI changed before you exported
+### Get a CLI that can export
 
-Check `mimir version`. If a newer binary on your PATH points at a different
-installation, run the original registered CLI by its full path for step 1.
-A copied binary or an unmanaged install
-[does not inherit your board](install-location.md).
+Only version 0.34.0-next.32 or earlier can export a local board. Check
+`mimir version`. If the CLI is newer, install that version at the same path:
 
-If the original binary was replaced, back up the entire local data directory
-with writers stopped. If the new CLI can still read the known board and
-export it, use it. Otherwise, use the [versioned installer](install-location.md)
-at the original installation path with a release that supports both local
-export and the database schema on disk. For a missing or mismatched
-installation record, follow
+```sh
+mimir self-update 0.34.0-next.32
+```
+
+It keeps the installation's directories, and it reads every board an earlier
+version wrote. If self-update refuses, use the
+[versioned installer](install-location.md) with the original directory. A copied
+binary or an unmanaged install [does not inherit your board](install-location.md).
+For a missing or mismatched installation record, follow
 [the installation recovery steps](install-location.md#upgrade-an-earlier-installation).
-Do not point an older binary at a store a newer version has migrated.
+
+If the CLI is already paired, that version reads the host's board and refuses to
+export. Remove the `[host]` section from `config.toml` first, and pair again in
+step 5.
+
+Opening a board with 0.34.0-next.32 migrates it. Back up the data directory
+first if you might return to an older version, which cannot open a migrated
+board.
+
 If you already have a verified, up-to-date export and the comparison
 results from step 1, start at step 2.
 
@@ -111,7 +121,7 @@ Use [`--resume`](store-transfer.md#restore-a-board) only with the same
 complete export from that move. It skips identical records and refuses
 conflicts. It does not merge two boards.
 
-## 4. Remove `[store]` from the CLI's config
+## 4. Update the CLI and remove `[store]`
 
 Choose the installation the writers will use after the move. For steps
 4–7, use **that installation's** config and replace `mimir` in each CLI
@@ -119,30 +129,24 @@ command with its full executable path. If the original CLI is outside the
 host's version window, pair a compatible installation and repoint the
 writers to it. Pairing a different installation does not switch them over.
 
+If you installed 0.34.0-next.32 for the export, return to a version inside the
+host's window, such as the host's own:
+
+```sh
+mimir self-update <version>
+```
+
 Delete the `[store]` section, with every key under it, from the CLI's
-`config.toml`. A default SQLite install has no `[store]` to remove. A CLI that
-still sets `backend = "postgres"` or a `url` refuses to run and points here.
-
-`mimir pair` refuses while `[store]` is present. Its message names the config
-file, and the line after it lists the steps of this guide:
+`config.toml`. A default SQLite install has no `[store]` to remove.
+`mimir pair` refuses while the section is present, and names the file:
 
 ```text
-/home/ana/.config/mimir/config.toml declares [store]: this install owns a local board, and pairing would leave it behind
+/home/ana/.config/mimir/config.toml declares [store], and pairing would leave that board behind
 ```
 
-A default SQLite install keeps its board in `store.sqlite` instead, and
-`mimir pair` refuses while that file holds a project, archived projects
-included. Its message names the file:
-
-```text
-/home/ana/.local/share/mimir/store.sqlite holds this install's local board, and pairing would leave it behind
-```
-
-Step 5 passes `--leave-local-board` to pair anyway. An absent or empty
-`store.sqlite` needs no flag.
-
-The old store is not changed. The CLI no longer reads it after pairing. Keep it
-as a backup until step 7 confirms the board on the host.
+The old `store.sqlite` does not prevent pairing. `mimir pair` names it and
+leaves it unchanged. Keep it as a backup until step 7 confirms the board on
+the host.
 
 ## 5. Pair the CLI with the host
 
@@ -154,11 +158,10 @@ installations on one machine can share it. Pairing the second under the
 same name revokes the first installation's token.
 
 ```sh
-mimir pair https://box.tail1234.ts.net --device laptop-cli --leave-local-board
+mimir pair https://box.tail1234.ts.net --device laptop-cli
 ```
 
-Leave `--leave-local-board` off when `store.sqlite` is absent or holds no
-project. The CLI shows a code and waits:
+The CLI shows a code and waits:
 
 ```text
 pairing code K7QM-2P9D
@@ -239,6 +242,7 @@ longer an up-to-date backup.
 
 ## Source
 
-- [Local export and import](../../packages/cli/src/commands/store.ts)
+- [Unpaired refusals](../../packages/cli/src/app.ts)
+- [Transfer commands](../../packages/cli/src/commands/store.ts)
 - [Host administration commands](../../packages/host/src/admin/)
 - [CLI pairing](../../packages/cli/src/commands/pair.ts)

@@ -15,6 +15,7 @@ import { RemoteEngine } from '@mimir/wire/client';
 import { z } from 'zod';
 
 import { MIGRATIONS } from '../../core/src/store-sql/migrations';
+import { startBoardHost } from '../../sandbox/src/board-host';
 import { POSTGRES_IMAGE } from '../../sandbox/src/workflow';
 import {
   docker,
@@ -103,10 +104,18 @@ async function cli(installation: Installation, ...args: string[]): Promise<strin
   return result.stdout.trim();
 }
 
+/**
+ * Move a board onto the container's host. One installation writes the board on
+ * a source host. Another, which holds an old local store file and no pairing,
+ * then pairs with the container and finds the board there.
+ */
 async function moveToHost(container: string, base: string): Promise<string> {
-  const installation = createInstallation('');
+  const source = await startBoardHost(clientVersion);
+  const author = createInstallation('');
+  const moving = createInstallation('');
   try {
-    const ids = (...args: string[]) => cli(installation, ...args, '-f', 'ids');
+    await cli(author, ...source.pairArgs);
+    const ids = (...args: string[]) => cli(author, ...args, '-f', 'ids');
     await ids('create', 'project', 'Migration', '--key', 'MIG', '--yes');
     const initiative = await ids('create', 'initiative', 'Move', '--parent', 'MIG');
     const phase = await ids('create', 'phase', 'Transfer', '--parent', initiative);
@@ -155,40 +164,48 @@ async function moveToHost(container: string, base: string): Promise<string> {
       'Verify order',
     );
     await ids('start', delivery);
-    const order = () => ids('next', '-s', 'MIG', '--delivery', delivery);
+    const nextIn = ['next', '-s', 'MIG', '--delivery', delivery, '-f', 'ids'];
     const ranked = `${stop}\n${backup}`;
-    expect(await order()).toBe(ranked);
-    await cli(installation, 'store', 'export', 'board.json');
-    const board = await readFile(join(installation.cwd, 'board.json'), 'utf8');
-    const source = withoutStamp(JSON.parse(board) as StoreExport);
-    expect(source.artifacts[0]?.links).toEqual([backup, restore]);
-    expect(source.decisions[0]?.tasks).toEqual([backup, restore]);
-    expect(source.decisions[0]?.history.length).toBeGreaterThan(0);
-    expect(source.deliveries[0]?.history.length).toBeGreaterThan(0);
+    expect(await cli(author, ...nextIn)).toBe(ranked);
+    const exported = await source.export();
+    const board = JSON.stringify(exported);
+    expect(exported.artifacts[0]?.links).toEqual([backup, restore]);
+    expect(exported.decisions[0]?.tasks).toEqual([backup, restore]);
+    expect(exported.decisions[0]?.history.length).toBeGreaterThan(0);
+    expect(exported.deliveries[0]?.history.length).toBeGreaterThan(0);
     await importBoard(container, board);
 
-    const pairing = installation.spawn(['pair', base, '--device', 'moving', '--leave-local-board']);
+    const oldBoard = 'an old local board';
+    await writeFile(moving.storeFile, oldBoard);
+    const refused = await moving.run(nextIn);
+    expect(refused.exit).not.toBe(0);
+    expect(refused.stderr).toContain(moving.storeFile);
+
+    const pairing = moving.spawn(['pair', base, '--device', 'moving']);
     const [, code] = await pairing.stderrMatch(/pairing code ([0-9A-Z]{4}-[0-9A-Z]{4})/);
     await hostCli(container, ['approve', code ?? '']);
     const paired = await pairing.completed();
     expect(paired.exit, paired.stderr).toBe(0);
-    await cli(installation, 'doctor');
-    expect(await order()).toBe(ranked);
-    expect(await create('Check the host')).toBe('MIG-6');
-    expect(await ids('get', 'MIG-6')).toBe('MIG-6');
+    expect(paired.stderr).toContain(`${moving.storeFile} is left as it is`);
+    await cli(moving, 'doctor');
+    expect(await cli(moving, ...nextIn)).toBe(ranked);
+    const added = ['create', 'task', 'Check the host', '--parent', phase, '-f', 'ids'];
+    expect(await cli(moving, ...added)).toBe('MIG-6');
+    expect(await cli(moving, 'get', 'MIG-6', '-f', 'ids')).toBe('MIG-6');
     const remote = JSON.parse(await hostCli(container, ['store', 'export', '-'])) as StoreExport;
     expect(remote.nodes.map((node) => node.id)).toContain('MIG-6');
 
-    await writeFile(installation.configFile, '');
-    const original = await cli(installation, 'store', 'export', '-');
-    expect(withoutStamp(JSON.parse(original) as StoreExport)).toEqual(source);
+    expect(await readFile(moving.storeFile, 'utf8')).toBe(oldBoard);
+    expect(withoutStamp(await source.export())).toEqual(withoutStamp(exported));
     return board;
   } finally {
-    installation.dispose();
+    author.dispose();
+    moving.dispose();
+    await source.close();
   }
 }
 
-test('the host image migrates a standalone board to SQLite and Postgres and persists SQLite', async () => {
+test('the host image takes a moved board on SQLite and Postgres and persists SQLite', async () => {
   const name = `mimir-host-test-${randomUUID()}`;
   let image = `${name}:test`;
   let ownsImage = false;

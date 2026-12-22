@@ -93,13 +93,22 @@ edit a suggested prompt and start a thread from the brief.
 
 ## Try a handoff
 
-The standalone CLI stores your board locally in SQLite. The
-[installer](docs/guides/install-location.md) registers Mimir’s MCP server
-with Claude Code and Codex when it finds them.
+A host keeps the board, and the CLI and MCP server connect to it. Start one
+from a checkout of this repository with Docker Compose. It can run on the same
+machine as the CLI.
+
+```sh
+docker compose -f deploy/compose.yaml up -d --wait
+```
+
+The [installer](docs/guides/install-location.md) registers Mimir’s MCP server
+with Claude Code and Codex when it finds them. Pairing prints a code to approve
+in the console.
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsSL \
   https://raw.githubusercontent.com/dbtlr/mimir/main/install.sh | sh
+mimir pair http://localhost:64647
 mimir skills install
 ```
 
@@ -135,12 +144,12 @@ skill teaches them when to read a record and what to write back.
 [Set up a repository](docs/user/getting-started.md) or
 [follow a task through review](docs/user/working-with-agents.md).
 
-## Add the console or share a board across machines
+## Share a board across machines
 
-The CLI and MCP server work on their own. For the console, run the
-[Mimir host](docs/guides/host.md) with SQLite or PostgreSQL. If you already
-have a local board, [move it to the host](docs/guides/move-to-a-host.md)
-before connecting each CLI with `mimir pair`.
+The [Mimir host](docs/guides/host.md) serves the console and keeps the board in
+SQLite or PostgreSQL. Connect each machine’s CLI with `mimir pair`. If an
+earlier version kept a board on your machine,
+[move it to the host](docs/guides/move-to-a-host.md).
 
 Mimir is in 0.x and built for one person. **The console has no sign-in.**
 Keep it on localhost or a single-user tailnet. The installed console can
