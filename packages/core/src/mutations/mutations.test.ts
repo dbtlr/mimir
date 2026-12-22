@@ -242,6 +242,77 @@ test('move is rejected when re-parenting closes a derivation cycle', async () =>
   expect(moved.parent_id).toBe(initNId);
 });
 
+test('create refuses a first task that closes a derivation cycle through its container', async () => {
+  const b = await task('b'); // under A (initId)
+  const empty = await createInitiative(store, { projectId: await projectId(), title: 'Empty' });
+  const emptyId = await nodeIdOf(store, `MMR-${String(empty.seq)}`);
+  await depend(store, b, [emptyId]); // b awaits an empty container
+  await depend(store, emptyId, [await initId()]); // which awaits A: no loop while it is empty
+
+  await expectMimirError('validation', () => createTask(store, { parentId: emptyId, title: 'x' }));
+  const { nodes } = await store.loadWorkingSet();
+  expect(nodes.filter((node) => node.parent_id === emptyId)).toHaveLength(0);
+});
+
+test('a loop behind another open prerequisite is refused, by create and by depend', async () => {
+  const other = await task('other'); // under A (initId)
+  const initC = await createInitiative(store, { projectId: await projectId(), title: 'C' });
+  const cId = await nodeIdOf(store, `MMR-${String(initC.seq)}`);
+  const initY = await createInitiative(store, { projectId: await projectId(), title: 'Y' });
+  const yId = await nodeIdOf(store, `MMR-${String(initY.seq)}`);
+  const y = await createTask(store, { parentId: yId, title: 'y' });
+  const yTask = await nodeIdOf(store, `MMR-${String(y.seq)}`);
+  await depend(store, yTask, [cId]); // Y's task awaits the empty C
+
+  // C awaits an open task first, which settles C's word before Y is looked at.
+  await depend(store, cId, [other, yId]);
+  await expectMimirError('validation', () => createTask(store, { parentId: cId, title: 'x' }));
+
+  // The same edge, added to a container that already holds a task.
+  await undepend(store, cId, [yId]);
+  await createTask(store, { parentId: cId, title: 'x' });
+  await expectMimirError('validation', () => depend(store, cId, [yId]));
+});
+
+test('the refusal names the container whose dependency closes the loop', async () => {
+  const b = await task('b'); // under A (initId)
+  const initC = await createInitiative(store, { projectId: await projectId(), title: 'C' });
+  const cId = await nodeIdOf(store, `MMR-${String(initC.seq)}`);
+  const phase = await createPhase(store, { parentId: cId, title: 'Empty phase' });
+  const phaseIdInC = await nodeIdOf(store, `MMR-${String(phase.seq)}`);
+  await depend(store, b, [cId]);
+  await depend(store, cId, [await initId()]);
+
+  const refused = await createTask(store, { parentId: phaseIdInC, title: 'x' }).catch(
+    (error: unknown) => error,
+  );
+  expect(refused).toMatchObject({
+    hint: `${cId} waits on work that this task would hold up; remove that dependency of ${cId} first`,
+  });
+  await undepend(store, cId, [await initId()]);
+  expect((await createTask(store, { parentId: phaseIdInC, title: 'x' })).parent_id).toBe(
+    phaseIdInC,
+  );
+});
+
+test('a hidden loop already on the board does not let a write close an open one', async () => {
+  const at = async (title: string) => {
+    const node = await createInitiative(store, { projectId: await projectId(), title });
+    const id = await nodeIdOf(store, `MMR-${String(node.seq)}`);
+    const child = await createTask(store, { parentId: id, title: `${title} work` });
+    return { id, work: await nodeIdOf(store, `MMR-${String(child.seq)}`) };
+  };
+  const [release, setup, build] = [await at('Release'), await at('Setup'), await at('Build')];
+  await depend(store, build.work, [release.id]);
+  await depend(store, release.id, [setup.id]);
+  // An earlier version stored this edge: the loop hides behind the open wait on Setup.
+  await rawDep(store, release.id, build.id);
+
+  await expectMimirError('validation', () => depend(store, release.work, [build.id]));
+  const { edges } = await store.loadWorkingSet();
+  expect(edges.filter((edge) => edge.node_id === release.work)).toHaveLength(0);
+});
+
 test('a pre-existing derivation cycle in legacy data does not reject unrelated writes', async () => {
   // raw-write a container cycle the guards would now refuse (pre-guard data):
   // bypass the `depend` verb entirely via the writer primitive, which — like

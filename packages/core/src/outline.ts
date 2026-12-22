@@ -16,7 +16,7 @@ import { parsePriorityValue, parseSizeValue } from './field-spec';
 import type { Node } from './model';
 import { requireNode, stamp } from './mutations/common';
 import { normalizeSummary, refuseExcessMarkdown } from './mutations/data';
-import { addDependency, loadDependencyGraph } from './mutations/dependency';
+import { addDependency, loadDependencyGraph, refuseContainerLoop } from './mutations/dependency';
 import { applyHandlePatch } from './mutations/handles';
 import type { MainHandleFields } from './mutations/handles';
 import { refuseWrongKind } from './record-refusal';
@@ -180,6 +180,13 @@ async function writeOutline(w: StoreWriter, outline: Outline): Promise<OutlineVi
 
   const nameById = new Map([...nodes].map(([at, node]) => [node.id, entries[at]?.name]));
   const graph = await loadDependencyGraph(w);
+  if (parent !== undefined) {
+    // Every entry is under this parent, so its rollup reaches any loop they close.
+    const added = new Set([...nodes.values()].map(({ id }) => id));
+    await attempt(OUTLINE_PARENT, () => {
+      refuseContainerLoop(graph.set.ws, parent.id, added);
+    });
+  }
   for (const [at, waits] of prereqs.entries()) {
     const { id } = requireFiled(nodes, at);
     for (const prereq of waits) {

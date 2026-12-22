@@ -3,7 +3,7 @@ import type { DerivationSet } from '../derive';
 import { validation } from '../errors';
 import type { Dependency, Node } from '../model';
 import { refuseWrongKind } from '../record-refusal';
-import type { Store, StoreWriter } from '../store';
+import type { Store, StoreWriter, WorkingSet } from '../store';
 import { logTransition, reloadNode, renderNodeRef, requireNode, stamp } from './common';
 
 /**
@@ -118,6 +118,42 @@ export async function addDependency(
       to_value: onId,
     });
   }
+}
+
+/**
+ * Refuse new tasks under `parentId` that close a container loop: work outside
+ * waits on the container, and the container waits on that work, which stays
+ * harmless until the container holds a task (MMR-140). `after` holds the new
+ * nodes, `added`, and any edge they take is checked by {@link addDependency}.
+ */
+export function refuseContainerLoop(
+  after: WorkingSet,
+  parentId: string,
+  added: ReadonlySet<string>,
+): void {
+  const before = { ...after, nodes: after.nodes.filter((node) => !added.has(node.id)) };
+  if (writeIntroducesDerivationCycle(before, after, parentId)) {
+    const holder = loopHolder(before, after, parentId);
+    throw validation(
+      `a task under ${parentId} would close a derivation cycle through container rollups`,
+      `${holder} waits on work that this task would hold up; remove that dependency of ${holder} first`,
+    );
+  }
+}
+
+/**
+ * Which of `parentId` and the containers above it holds the dependency that closes
+ * the loop: the one whose edge, taken away, leaves no loop. With several loops no
+ * single edge does, so the nearest container that waits on anything is named.
+ */
+function loopHolder(before: WorkingSet, after: WorkingSet, parentId: string): string {
+  const lineage = lineageIds(deriveSet(after), parentId);
+  const held = lineage.flatMap((id) => after.edges.filter((edge) => edge.node_id === id));
+  const closing = held.find((edge) => {
+    const without = after.edges.filter((other) => other !== edge);
+    return !writeIntroducesDerivationCycle(before, { ...after, edges: without }, parentId);
+  });
+  return (closing ?? held[0])?.node_id ?? parentId;
 }
 
 export async function undepend(store: Store, id: string, onIds: string[]): Promise<Node> {

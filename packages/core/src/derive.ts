@@ -43,6 +43,11 @@ export type DerivationSet = {
    * feeds the transparency test without paying the child walk twice (MMR-204). */
   readonly rawMemo: Map<string, StatusWord>;
   readonly inFlight: Set<string>;
+  /**
+   * Visit every prerequisite, past the first unsettled one. A word needs only the
+   * first, but a loop behind a later one breaks reads once the first settles.
+   */
+  readonly visitsEveryPrereq?: true;
 };
 
 function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
@@ -103,6 +108,10 @@ export class DerivationCycleError extends MimirError {
   }
 }
 
+/** How far a derivation looks: to the first open prerequisite, as reads do, or at every one. */
+type PrereqWalk = 'every' | 'first';
+const WALKS: readonly PrereqWalk[] = ['first', 'every'];
+
 /**
  * Does deriving `nodeId`'s word over this snapshot hit a container-dependency
  * cycle? Archived projects are treated as **live** here: the read path skips an
@@ -110,11 +119,12 @@ export class DerivationCycleError extends MimirError {
  * archived container would lie dormant and detonate on unarchive — prevention
  * counts it as real.
  */
-function nodeHitsDerivationCycle(ws: WorkingSet, nodeId: string): boolean {
-  const set = deriveSet({
+function nodeHitsDerivationCycle(ws: WorkingSet, nodeId: string, walk: PrereqWalk): boolean {
+  const live = deriveSet({
     ...ws,
     projects: ws.projects.map((p) => (p.archived_at === null ? p : { ...p, archived_at: null })),
   });
+  const set: DerivationSet = walk === 'every' ? { ...live, visitsEveryPrereq: true } : live;
   const node = set.nodeById.get(nodeId);
   if (node === undefined) {
     return false;
@@ -132,23 +142,30 @@ function nodeHitsDerivationCycle(ws: WorkingSet, nodeId: string): boolean {
 
 /**
  * Would applying a write turn `nodeId`'s word underivable with a
- * container-dependency cycle? The depend/move guards call this with the
- * snapshot as loaded (`before`) and with the candidate edge or re-parent
- * applied (`after`), so prevention reuses the exact runtime detection in
- * {@link nodeStatusWord} — no parallel graph walk to drift.
+ * container-dependency cycle? The guards on depend, on move, and on a new task
+ * call this with the snapshot as loaded (`before`) and with the write applied
+ * (`after`), so prevention reuses the runtime detection in {@link nodeStatusWord},
+ * and no parallel graph walk can drift from it.
  *
  * Only the written node's word is derived: any cycle the write introduces
  * passes through it (a new edge gates the dependent's own subtree; a re-parent
  * rewires only the moved subtree's lineage), so the traversal stays local to
- * the affected subgraph. The `before` baseline keeps a pre-existing cycle in
- * legacy data from rejecting writes that don't make anything worse.
+ * the affected subgraph. Both walks are compared, each with itself: the full one
+ * finds a loop hidden behind an open prerequisite, and the one reads make still
+ * finds an open loop on a board that already hides another. The `before` baseline
+ * keeps a pre-existing cycle in legacy data from rejecting writes that don't make
+ * anything worse.
  */
 export function writeIntroducesDerivationCycle(
   before: WorkingSet,
   after: WorkingSet,
   nodeId: string,
 ): boolean {
-  return nodeHitsDerivationCycle(after, nodeId) && !nodeHitsDerivationCycle(before, nodeId);
+  return WALKS.some(
+    (walk) =>
+      nodeHitsDerivationCycle(after, nodeId, walk) &&
+      !nodeHitsDerivationCycle(before, nodeId, walk),
+  );
 }
 
 /**
@@ -373,8 +390,11 @@ export function unsettledPrereqs(set: DerivationSet, taskId: string): Node[] {
   return [...found.values()].toSorted((a, b) => compareNodeIds(a.id, b.id));
 }
 
-/** Does this task have ≥1 unsettled effective prerequisite? Stops at the first. */
+/** Does this task have ≥1 unsettled effective prerequisite? Stops at the first, unless the set visits them all. */
 export function hasUnsettledPrereq(set: DerivationSet, taskId: string): boolean {
+  if (set.visitsEveryPrereq === true) {
+    return [...walkUnsettledPrereqs(set, taskId)].length > 0;
+  }
   return !walkUnsettledPrereqs(set, taskId).next().done;
 }
 
