@@ -490,6 +490,26 @@ test('an open MCP session writes to the host the install is paired with now', as
   }
 });
 
+test('one start reads and writes the same host when the install is re-paired in between', async () => {
+  const other = await createTestStore(seedImage);
+  const hosts = [fixture, other].map((store) => new LocalEngine(store.store));
+  let asks = 0;
+  // Every ask after the first is answered by the other host, as a re-pairing would have it.
+  const work = engineWork(() => {
+    const engine = hosts[Math.min(asks, 1)];
+    asks += 1;
+    return engine === undefined ? Promise.reject(new Error('no host')) : Promise.resolve(engine);
+  });
+  try {
+    const run = await runArgv(createApp({ git: boundClone('MMR'), work }), ['start', taskId]);
+    expect(run.exitCode, run.stderr).toBe(0);
+    expect(await statusOn(fixture)).toBe('in_progress');
+    expect(await statusOn(other)).toBe('ready');
+  } finally {
+    await other.close();
+  }
+});
+
 test('a run that needs no work state reads no credentials', async () => {
   rmSync(credentialsFile);
   const run = await runArgv(remoteApp(), ['version']);

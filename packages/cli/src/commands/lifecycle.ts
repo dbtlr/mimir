@@ -631,11 +631,15 @@ function handleVerb(verb: 'queue' | 'start', ports: Ports) {
         throw new MimirUsageError(`${verb} requires an id (KEY-seq)`);
       }
       const presentation = presentationOf(host, options.ascii);
+      // The write goes to the host this read came from, even if the install is re-paired in between.
+      let writing = ports;
       const observed =
         verb === 'start' && ports.grammar.idKind(args.id) !== 'delivery'
-          ? await withListHint([args.id], async () =>
-              (await ports.engine()).getNode({ id: nodeToken(ports.grammar, args.id, 'task') }),
-            )
+          ? await withListHint([args.id], async () => {
+              const engine = await ports.engine();
+              writing = { ...ports, engine: () => Promise.resolve(engine) };
+              return engine.getNode({ id: nodeToken(ports.grammar, args.id, 'task') });
+            })
           : undefined;
       const startExpectation =
         observed === undefined
@@ -670,7 +674,7 @@ function handleVerb(verb: 'queue' | 'start', ports: Ports) {
         (message) => out.warn(message),
       );
       await out.results(
-        await runVerb(ports, {
+        await runVerb(writing, {
           handles,
           id: args.id,
           presentation,
