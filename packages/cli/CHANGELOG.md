@@ -59,7 +59,7 @@ mimir list --status terminal --limit 2   # newest finish first, abandoned includ
 **Steps.**
 
 1. Update the host before its paired clients.
-2. Refresh every open console tab after the host update: an open tab keeps its old bundle until its operator refreshes it.
+2. After the host update, select **Refresh now** on the update notice in every open console. Reloading the page keeps the earlier version.
 
 **Validation.** Abandon a task after finishing another, run `mimir list --status terminal --limit 1`, and check that the abandoned task comes first.
 
@@ -130,7 +130,7 @@ mimir inbox -s AUR      # entries in kind order
 
 1. Upgrade the host before paired clients. The change is additive, so the minimum client version stays.
 2. Treat `inbox` as a write wherever your client separates reads from writes: it opens and ends entries.
-3. Read `entries[].id` for the entry id, `subject` for the record to pass to `get`, and `decisions` for a bundle's decision ids.
+3. Read `entries[].id` for the entry id, `subject` for the record to pass to `get` (a decisions bundle's is its delivery, or its project when the decisions have none), and `decisions` for a bundle's decision ids, each of which `get` also reads.
 
 **Validation.** Run `mimir inbox -s AUR -f json` against a board with a task blocked on you. Check that the task appears as a `blocked` or `blocked_holding` row.
 
@@ -204,7 +204,7 @@ mimir projects    # after:  refuses until the install is paired with a host
 **Steps.** A paired install needs none. For an install that keeps its own board:
 
 1. Export the board before updating: `mimir store export board.json`. If you already updated, run `mimir self-update 0.34.0-next.32` first, the last version that can export it.
-2. Start a host and import the document with `mimir-host store import`, as `docs/guides/move-to-a-host.md` describes. The host can run on the same machine.
+2. Start a host and import the document with `mimir-host store import`, as `docs/guides/move-to-a-host.md` describes. Without `--apply` the import only previews what it would create, so run it again with `--apply` before you pair. The host can run on the same machine.
 3. Update the CLI, remove any `[store]` section from `config.toml`, and run `mimir pair <url>`.
 4. Drop `--leave-local-board` and `doctor --scope` from scripts, and run backups on the host with `mimir-host store export`.
 
@@ -239,7 +239,7 @@ mimir read AUR-q1    # after:  Marked read: decisions  AUR-q1  Ship it
 3. An implementation of the Engine interface adds `console.inbox` and drops `console.briefInbox`. A caller of `console.briefInbox` reads the rows of `console.inbox` whose `kind` is `brief`, each with the brief's id as `subject`, and gets the brief's pieces from `getBrief`.
 4. An Engine caller that shows decisions passes their ids as `decisions`. A bundle that was not marked comes back as it stood, so check the mark the call asked for: `read_at` after `inboxRead`, `dismissed_at` after `inboxDismiss`. It is `null` when the call set none and no earlier call had.
 
-**Validation.** Record a decision, run `mimir inbox`, record a second one, then run `mimir read` on the first and check that the reply lists both.
+**Validation.** Record a decision, run `mimir inbox`, record a second one on the same delivery (or leave both with no delivery), then run `mimir read` on the first and check that the reply lists both.
 
 - Store which client made each change, and add `caller` to every history entry of tasks, seeds, deliveries, and decisions. It is `device:<name>` for a paired device, `grant:<name>` for an access grant, `console`, `agent-run`, or null when none was recorded; `records` output prints it as `by <caller>` on task, delivery, and decision history (MMR-1130).
 - Change the transfer document to version 19, which carries `caller` on each history row. Versions 1 through 18 import with null (MMR-1130).
