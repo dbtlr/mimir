@@ -12,7 +12,8 @@ export const BRIEF_THEMES = [
 ] as const;
 
 /** What a refused brief id points to: a brief is read with `get` and written by the daily brief run. */
-export const BRIEF_HINT = 'a brief takes get, read, and dismiss; the daily brief run writes it';
+export const BRIEF_HINT =
+  "a brief is the operator's to read and dismiss; the daily brief run writes it";
 
 export type BriefTheme = (typeof BRIEF_THEMES)[number];
 

@@ -41,6 +41,7 @@ import {
 import { notFound, projectNotFound, validation } from '../errors';
 import { canonicalSetOrder } from '../export';
 import { parseIdentity, renderArtifactRef, renderDeliveryRef, renderSeedRef } from '../ids';
+import type { Identity } from '../ids';
 import type { Node } from '../model';
 import {
   isAwaiting,
@@ -641,6 +642,20 @@ export type GetOptions = {
 };
 
 /**
+ * Refuse a record beside the tree in a read of the tree: a kind error, not a
+ * fake `doesn't exist`. Each has a read of its own, which every client reaches
+ * under its own name, so the hint names the record and not a command.
+ */
+function refuseRecordBesideTree(id: string, kind: Identity['kind'] | undefined): void {
+  if (kind === 'artifact' || kind === 'delivery' || kind === 'seed') {
+    throw validation(
+      `${id} is ${kind === 'artifact' ? 'an' : 'a'} ${kind}, not a project or a task/phase/initiative`,
+      `read the ${kind} record instead: it has no place in the tree and no rollup`,
+    );
+  }
+}
+
+/**
  * `get <id>` — identity selection by the full grammar (MMR-32): a node
  * (`KEY-seq`) or a whole project (bare `KEY`), as one shared projection. Full
  * record: all bare fields + cheap facets by default (`history` stays opt-in).
@@ -664,20 +679,7 @@ export async function getNode(store: Store, id: string, opts: GetOptions = {}): 
       facets,
     );
   }
-  if (identity?.kind === 'artifact') {
-    throw validation(`${id} is an artifact, not a project or a task/phase/initiative`);
-  }
-  if (identity?.kind === 'delivery') {
-    throw validation(`${id} is a delivery, not a tree node — read it with get`);
-  }
-  if (identity?.kind === 'seed') {
-    // A seed id is a grooming record — reject it as a kind-error, not a fake
-    // `doesn't exist`. `get KEY-sN` is served by the seed reader (MMR-245/B4).
-    throw validation(
-      `${id} is a seed, not a task, phase, or initiative`,
-      'read it: mimir get (seed)',
-    );
-  }
+  refuseRecordBesideTree(id, identity?.kind);
   const node = findNodeInSet(set, id);
   if (node === undefined || set.archivedProjects.has(node.project_id)) {
     throw notFound(`${id} doesn't exist`);
@@ -726,20 +728,7 @@ export async function statusOfNode(store: Store, id: string): Promise<StatusView
     const { status, distribution } = statusOfProject(set, project.key);
     return { distribution, id: identity.key, status, type: 'project' };
   }
-  if (identity?.kind === 'artifact') {
-    throw validation(`${id} is an artifact, not a project or a task/phase/initiative`);
-  }
-  if (identity?.kind === 'delivery') {
-    throw validation(`${id} is a delivery, not a tree node — read it with get`);
-  }
-  if (identity?.kind === 'seed') {
-    // A seed id is a grooming record — reject it as a kind-error, not a fake
-    // `doesn't exist`. `get KEY-sN` is served by the seed reader (MMR-245/B4).
-    throw validation(
-      `${id} is a seed, not a task, phase, or initiative`,
-      'read it: mimir get (seed)',
-    );
-  }
+  refuseRecordBesideTree(id, identity?.kind);
   const node = findNodeInSet(set, id);
   if (node === undefined || set.archivedProjects.has(node.project_id)) {
     throw notFound(`${id} doesn't exist`);

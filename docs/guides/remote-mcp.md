@@ -11,8 +11,11 @@ An agent can work on a board with a URL and a token. It needs no checkout, no
 and an [access grant](access-grants.md) decides which projects the agent
 reaches and whether it can write.
 
-This is a preview with six tools. Their names can change in a later release. On
-a machine where you can install the CLI, `mimir mcp` offers the full set.
+The endpoint has 19 tools that cover the board's whole workflow. They replace the
+six tools of the preview: `start` and `annotate` are now actions of `task_status`
+and `note`, and answers are text instead of JSON. A client that calls a preview
+tool by name must change. On a machine where you can install the CLI,
+`mimir mcp` offers one tool for each command instead.
 
 ## Before you start
 
@@ -79,23 +82,51 @@ curl --fail-with-body --silent --show-error https://mimir.example.com/mcp \
 ## What the agent can do
 
 The host tells the agent how to begin when it connects, so you do not need to
-add instructions of your own.
+add instructions of your own. For the rules of a tool or an action, the agent
+calls `help`.
 
-| Tool | What it does | Grant |
+Both levels of grant see the tools that read:
+
+| Tool | What it does |
+| --- | --- |
+| `projects` | Lists the projects the grant reaches, or those of one Git remote. |
+| `overview` | Shows where one project stands. |
+| `next` | Lists a project's ready tasks, in the order to take them. |
+| `list` | Lists one `kind` of record: `tasks`, `seeds`, `artifacts`, `deliveries`, `decisions`, or `scratchpads`. |
+| `get` | Reads any record by its ID, a delivery's changes since an instant, or only a status. |
+| `tree` | Shows the work under a project, initiative, or phase. |
+| `search` | Finds records by words or ID. |
+| `help` | Explains a tool or one of its actions, with an example. |
+
+A `write` grant also sees the tools that write. Most take an `action`:
+
+| Tool | What it does | Actions |
 | --- | --- | --- |
-| `projects` | Lists the projects the grant reaches. | `read` or `write` |
-| `overview` | Shows where one project stands. | `read` or `write` |
-| `next` | Lists a project's ready tasks, in the order to take them. | `read` or `write` |
-| `get` | Reads one task, phase, initiative, or project by its id. | `read` or `write` |
-| `start` | Begins a task. | `write` |
-| `annotate` | Adds a note to a task, phase, or initiative. | `write` |
+| `create` | Files one record. | by `type`: `initiative`, `phase`, `task` |
+| `create_outline` | Files phases, tasks, and their dependencies in one call, or previews them. | |
+| `edit` | Changes the fields of a task, phase, or initiative, or a project's description and direction. | |
+| `task_status` | Moves a task through its life. | `queue`, `unqueue`, `start`, `submit`, `stage`, `return`, `done`, `abandon`, `reopen`, `block`, `unblock`, `park`, `unpark` |
+| `arrange` | Changes a record's parent, rank, or dependencies. | `move`, `reorder`, `depend`, `undepend` |
+| `note` | Adds notes, checklist items, and tags, and sets the grooming state. | `annotate`, `item_add`, `item_check`, `item_drop`, `tag`, `untag`, `groom` |
+| `seed` | Files and settles seeds. | `create`, `update`, `park`, `unpark`, `promote`, `reject`, `resolve`, `triage` |
+| `decision` | Records an answer and its outcome. | `decide`, `update`, `confirm`, `overturn` |
+| `delivery` | Runs an attempt to deliver a phase. | `create`, `update`, `start`, `submit`, `land`, `return`, `block`, `unblock`, `park`, `unpark`, `abandon`, `limitation`, `decline` |
+| `artifact` | Keeps a document with the work. | `attach`, `update` |
+| `scratchpad` | Keeps working notes across sessions. | `create`, `update`, `checkpoint`, `agenda_add`, `agenda_complete`, `agenda_supersede`, `freeze`, `discard` |
 
-A `read` grant's agent does not see `start` and `annotate`, and the host refuses
-them if it calls them anyway.
+A `read` grant's agent does not see the tools that write, and the host refuses
+them if it calls them anyway. No tool deletes a record. What
+[stays with the operator](access-grants.md#know-what-each-level-can-do), such as
+creating a project or reading the inbox, has no tool.
+
+Answers are the text the CLI prints, with every ID in full. Times are in UTC and
+say so. A read that prints or filters by time takes a `timeZone`, such as
+`Europe/Oslo`. Without one, a filter refuses a date with no time, because the
+host cannot know which day the agent means.
 
 The host does not know which session called it. For someone to resume the work
-later, the agent must send its own `harness`, `session`, and `host` with
-`start`.
+later, the agent must send its own `harness`, `session`, and `host` when it
+starts the task.
 
 History names the grant on each change of state the agent makes, such as
 starting a task, as `grant:<name>`. A note has no history row, so it names no
@@ -145,7 +176,7 @@ mimir.example.com {
 | `403` with `forbidden_origin` | A web page on another origin sent the request. Connect from a client outside the browser. |
 | `405` | The client sent something other than `POST`. The host opens no event stream, and clients go on without one. |
 | `406` or `415` | The request lacks the `Accept` or `Content-Type` header shown above. |
-| `413` | The request is larger than 1 MiB. Send a shorter note. |
+| `413` | The request is larger than 1 MiB. Send a shorter note or document. |
 
 For a `401`, Codex says that the server is not logged in and suggests
 `codex mcp login`. The host has no sign-in, so that command fails. Correct the

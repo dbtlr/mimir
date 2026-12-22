@@ -40,7 +40,8 @@ const CLAUDE_TOOL_PREFIX = `mcp__${MCP_SERVER}__`;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-function events(stream: string): Record<string, unknown>[] {
+/** The JSON objects of an event stream or session log, one per line. */
+export function events(stream: string): Record<string, unknown>[] {
   const parsed: Record<string, unknown>[] = [];
   for (const line of stream.split('\n')) {
     try {
@@ -55,8 +56,8 @@ function events(stream: string): Record<string, unknown>[] {
   return parsed;
 }
 
-const record = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {});
-const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+export const record = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {});
+export const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 const emptyTranscript = (): Transcript => ({ commands: [], finalText: '', skills: [], steps: [] });
 

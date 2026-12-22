@@ -1,21 +1,35 @@
 import { randomUUID } from 'node:crypto';
 
+import { encodeCaller } from '../../contract/src/index';
 import { LocalEngine } from '../../core/src/engine';
 import { pairingHost } from '../../core/src/testing/pairing-host';
 import { createTestStore } from '../../core/src/testing/store';
+import { createGrantAccess, padProjectIn } from '../../host/src/server/access-grant';
+import { createMcpHandler } from '../../host/src/server/mcp';
 import { createEngineHandler } from '../../wire/src/server';
 
 /**
  * One isolated board per run. Only this process owns the in-memory SQLite
  * store. The candidate must pair and use the same authenticated wire as a
  * deployed CLI. Advertise the newest build under test across an update.
+ * `/mcp` is the host's own endpoint, which answers only a token from `grant`.
  */
 export async function startBoardHost(version: string, virtualHost?: string) {
   const fixture = await createTestStore();
   try {
-    const { store, tokens } = fixture;
+    const { accessGrants, store, tokens } = fixture;
     const engine = new LocalEngine(store);
     const handle = createEngineHandler(() => engine, { verifyToken: tokens.verify, version });
+    const handleMcp = createMcpHandler({
+      authorize: createGrantAccess({
+        engineFor: (name) =>
+          new LocalEngine(store.withCaller(encodeCaller({ kind: 'grant', name }))),
+        padProject: padProjectIn(store),
+        verify: accessGrants.verify,
+      }),
+      log: (line) => process.stderr.write(`${line}\n`),
+      version,
+    });
     const device = randomUUID();
     let paired = false;
     const pair = pairingHost(
@@ -45,6 +59,9 @@ export async function startBoardHost(version: string, virtualHost?: string) {
         ) {
           return new Response(null, { status: 403 });
         }
+        if (url.pathname === '/mcp') {
+          return handleMcp(request);
+        }
         return url.pathname.startsWith('/trpc/') ? handle(request) : pair(request);
       },
       hostname: '127.0.0.1',
@@ -60,7 +77,11 @@ export async function startBoardHost(version: string, virtualHost?: string) {
       },
       engine,
       export: store.export,
+      /** Mint a write grant on these projects, and return its token. */
+      grant: async (projects: string[]): Promise<string> =>
+        (await accessGrants.create({ access: 'write', name: 'eval-agent', projects })).token,
       listener: server.url.origin,
+      mcpUrl: `${origin ?? server.url.origin}/mcp`,
       pairArgs: ['pair', origin ?? server.url.origin, '--device', device],
     };
   } catch (error) {

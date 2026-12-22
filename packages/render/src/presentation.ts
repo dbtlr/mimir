@@ -13,7 +13,14 @@ export type Presentation = {
   isTTY: boolean;
   /** The IANA zone timestamps render in. */
   zone: string;
+  /** False for a reader without the `mimir` command: a line then leaves out the one it points at. */
+  commands?: boolean;
 };
+
+/** The part of a line that points at a `mimir` command, or nothing for a reader who has none. */
+export function pointer(presentation: Presentation, text: string): string {
+  return presentation.commands === false ? '' : text;
+}
 
 /** Wrap `text` in an SGR color, or leave it bare when `plain`. */
 export function color(text: string, code: number, plain: boolean): string {

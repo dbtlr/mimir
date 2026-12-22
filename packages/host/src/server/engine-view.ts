@@ -1,5 +1,5 @@
 import { consoleSchemas, encodeCaller, engineSchemas } from '@mimir/contract';
-import type { Caller, Engine } from '@mimir/contract';
+import type { Caller, Engine, EngineInput } from '@mimir/contract';
 
 import type { Actor, MutationMarks } from './notifier';
 
@@ -9,12 +9,24 @@ import type { Actor, MutationMarks } from './notifier';
  * around each mutation the view tells the notifier it began, then succeeded or
  * failed. The contract's `kind` says which methods are mutations. The view tells
  * the notifier nothing about a mutation the contract flags `writes: 'attention'`,
- * because it changes no work state. The notifier is never awaited and a fault in
- * it never reaches the caller.
+ * because it changes no work state, nor about a call that only rehearses its write.
+ * The notifier is never awaited and a fault in it never reaches the caller.
  */
 
 type Call = (input: unknown) => Promise<unknown>;
 type Kinded = Record<string, { kind: string; writes?: 'attention' }>;
+
+/** The flag that makes a mutation run its checks and write nothing. */
+const REHEARSAL_FLAGS: Partial<Record<string, string>> = {
+  createOutline: 'preview',
+  triage: 'dryRun',
+} satisfies {
+  createOutline: keyof EngineInput<'createOutline'>;
+  triage: keyof EngineInput<'triage'>;
+};
+
+const flagged = (input: unknown, flag: string): boolean =>
+  typeof input === 'object' && input !== null && Reflect.get(input, flag) === true;
 
 /** Tell the notifier something; its fault never reaches the write. */
 function tell(mark: (actor: Actor) => void, actor: Actor): void {
@@ -25,8 +37,16 @@ function tell(mark: (actor: Actor) => void, actor: Actor): void {
   }
 }
 
-function markMutation(call: Call, actor: Actor, marks: MutationMarks): Call {
+function markMutation(
+  call: Call,
+  actor: Actor,
+  marks: MutationMarks,
+  rehearsal: string | undefined,
+): Call {
   return async (input) => {
+    if (rehearsal !== undefined && flagged(input, rehearsal)) {
+      return call(input);
+    }
     tell(marks.began, actor);
     try {
       const result = await call(input);
@@ -44,6 +64,7 @@ function wrapNamespace(
   schemas: Kinded,
   actor: Actor,
   marks: MutationMarks,
+  rehearsals: Partial<Record<string, string>> = {},
 ): Record<string, Call> {
   // A contract method name indexes the Engine; the schemas list only methods.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
@@ -53,7 +74,7 @@ function wrapNamespace(
     // Called on the target, so a method keeps its `this`.
     const call: Call = (input) => methods[name]!.call(target, input);
     const causesChange = schema.kind === 'mutation' && schema.writes !== 'attention';
-    view[name] = causesChange ? markMutation(call, actor, marks) : call;
+    view[name] = causesChange ? markMutation(call, actor, marks, rehearsals[name]) : call;
   }
   return view;
 }
@@ -78,7 +99,7 @@ export function createEngineView(
   marks: MutationMarks,
   schemas: ViewSchemas = CONTRACT_SCHEMAS,
 ): Engine {
-  const flat = wrapNamespace(engine, schemas.flat, actor, marks);
+  const flat = wrapNamespace(engine, schemas.flat, actor, marks, REHEARSAL_FLAGS);
   const namespaces: Record<string, Record<string, Call>> = {};
   for (const [name, namespaceSchemas] of Object.entries(schemas.namespaces)) {
     const target: unknown = Reflect.get(engine, name);

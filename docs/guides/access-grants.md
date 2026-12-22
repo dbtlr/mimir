@@ -8,8 +8,9 @@ description: Give a remote agent access to some projects, read-only or with writ
 
 An access grant is a named token for a remote MCP client. It reaches only the
 projects you name, at one level: `read` or `write`. Use one grant per agent, so
-history shows which agent made a change and you can revoke one without
-stopping the others.
+history shows which agent changed the state, parent, or dependencies of a record, and
+you can revoke one without stopping the others. Other edits, such as to a title,
+a description, tags, or notes, leave no row that names the grant.
 
 A paired device is different: it reaches the whole board. [Pair a device](pairing.md)
 for your own CLI, and grant access to an agent that needs less.
@@ -49,9 +50,8 @@ To change a grant's projects or level, create a new grant and revoke the old one
 ## Know what each level can do
 
 The table is the limit of what a grant allows. A client reaches the board
-through the host's [MCP endpoint](remote-mcp.md), which today offers four reads
-(`projects`, `overview`, `next`, `get`) and two writes (`start`, `annotate`), so
-it cannot yet do everything its level allows.
+through the host's [MCP endpoint](remote-mcp.md#what-the-agent-can-do), whose
+tools cover everything its level allows.
 
 | Action | `read` | `write` |
 | --- | --- | --- |
@@ -91,5 +91,5 @@ docker compose -f deploy/compose.yaml exec mimir mimir-host revoke judge
 ```
 
 The host checks the token on every call, so the client is refused on its next
-call, even in the middle of a session. The changes it made stay in history
-under its name.
+call, even in the middle of a session. The changes of state, parent, and
+dependencies it made stay in history under its name.

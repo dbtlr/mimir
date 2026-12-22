@@ -55,6 +55,40 @@ describe.each(sqliteOnly)('an id of the wrong kind is refused ($name)', (backend
     }
   });
 
+  test('a read of the tree refuses a record beside it, and says to read that record', async () => {
+    const f = await fixture(backend);
+    try {
+      for (const read of [
+        f.engine.getNode({ id: f.delivery }),
+        f.engine.status({ id: f.delivery }),
+      ]) {
+        expect(await errorOf(read)).toMatchObject({
+          code: 'validation',
+          hint: 'read the delivery record instead: it has no place in the tree and no rollup',
+          message: `${f.delivery} is a delivery, not a project or a task/phase/initiative`,
+        });
+      }
+    } finally {
+      await f.instance.close();
+    }
+  });
+
+  test('a task verb refuses a project or a delivery without naming a verb some callers lack', async () => {
+    const f = await fixture(backend);
+    try {
+      expect(await errorOf(f.engine.done({ id: 'WRK' }))).toMatchObject({
+        code: 'validation',
+        hint: 'name a task in it (KEY-seq)',
+      });
+      expect(await errorOf(f.engine.done({ id: f.delivery }))).toMatchObject({
+        code: 'validation',
+        hint: 'a delivery has its own start, submit, return, land, abandon, block, and park',
+      });
+    } finally {
+      await f.instance.close();
+    }
+  });
+
   test('depend refuses an on id that is not a node', async () => {
     const f = await fixture(backend);
     try {

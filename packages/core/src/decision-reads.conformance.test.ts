@@ -97,7 +97,7 @@ describe.each(sqliteOnly)('decision reads ($name)', (backend) => {
     for (const delivery of ['DEC-d9', 'OLD-d1', 'OTH-d1']) {
       expect(await errorOf(e.decisions({ delivery, project: 'DEC' }))).toMatchObject({
         code: 'validation',
-        hint: 'pass a same-project --delivery',
+        hint: 'name a delivery of the same project',
         message: `${delivery} must name a delivery in the same project`,
       });
     }
@@ -163,7 +163,7 @@ describe.each(sqliteOnly)('decision reads ($name)', (backend) => {
     for (const project of ['OLD', 'GONE']) {
       expect(await errorOf(e.decisions({ project }))).toMatchObject({
         code: 'not_found',
-        hint: `create it: mimir create project "Name" --key ${project} -y`,
+        hint: "'projects' lists the keys you can use; a new project is the operator's to create",
         message: `${project} doesn't exist`,
       });
     }

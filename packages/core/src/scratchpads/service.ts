@@ -4,7 +4,7 @@ import type { Scratchpad, ScratchpadAgendaItem } from '@mimir/contract';
 
 import type { ArtifactRecord, ArtifactStore } from '../artifacts/store';
 import { deriveSet } from '../derive';
-import { MimirError, conflict, notFound, validation } from '../errors';
+import { MimirError, notFound, projectArchived, validation } from '../errors';
 import { parseDeliveryRef, parseIdentity, renderDeliveryRef } from '../ids';
 import { normalizeSummary, resolveAttachTargetsInSet } from '../mutations/data';
 import type { Store } from '../store';
@@ -214,10 +214,7 @@ export function createScratchpadService(
         throw notFound(`project ${input.project} doesn't exist`);
       }
       if (project.archived_at !== null) {
-        throw conflict(
-          `project ${project.key} is archived — no changes are allowed`,
-          `unarchive it first: mimir unarchive ${project.key}`,
-        );
+        throw projectArchived(project.key);
       }
       const { anchors: links, delivery } = await resolveLinks(input.anchors ?? [], input.project);
       const timestamp = clock();

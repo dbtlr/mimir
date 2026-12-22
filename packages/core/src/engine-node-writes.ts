@@ -67,10 +67,10 @@ async function projectEcho(store: Store, project: Project) {
   return intentViews.node.parse(await projectViewOf(store, project, ECHO));
 }
 
-/** A project key is not a node id: point the caller at the project-scoped method. */
-function refuseProjectKey(id: string, instead: string) {
+/** A project key is not a node id: `hint` says what the caller can name or call instead. */
+function refuseProjectKey(id: string, hint: string) {
   if (parseIdentity(id)?.kind === 'project') {
-    throw validation(`${id} is a project, not a node`, `use ${instead} for a project`);
+    throw validation(`${id} is a project, not a node`, hint);
   }
 }
 
@@ -100,7 +100,7 @@ export async function createOutlineEngine(
 export async function updateEngine(store: Store, input: EngineInput<'update'>) {
   refuseDecisionOrBriefInput(input);
   const { id, ...fields } = parseStoredInput(engineSchemas.update.input, input);
-  refuseProjectKey(id, 'updateProject');
+  refuseProjectKey(id, 'use updateProject for a project');
   requireSeedUpstream(fields.upstream);
   if (fields.title !== undefined) {
     requireText(fields.title, 'title');
@@ -257,10 +257,13 @@ async function uniformEngine(store: Store, verb: UniformVerb, input: unknown) {
   refuseDecisionOrBriefInput(input);
   const args: UniformArgs = parseStoredInput(engineSchemas[verb].input, input);
   if (parseIdentity(args.id)?.kind === 'delivery') {
-    throw validation(`${args.id} is a delivery — use get or update`);
+    throw validation(
+      `${args.id} is a delivery, not a task`,
+      'a delivery has its own start, submit, return, land, abandon, block, and park',
+    );
   }
   if (spec.subject === 'task') {
-    refuseProjectKey(args.id, 'archive or unarchive');
+    refuseProjectKey(args.id, 'name a task in it (KEY-seq)');
   }
   const seedRun = seedOpFor(verb, args.id);
   if (seedRun !== undefined) {

@@ -35,9 +35,11 @@ describe.each(sqliteOnly)('membership ($name)', (backend) => {
         delivery.id,
       );
       expect(await refusalOf(queueTask(store, task.id, { session: 'reserved' }))).toContain(
-        '--delivery none',
+        'clear the delivery of',
       );
-      expect(await refusalOf(moveNode(store, task.id, phase.id))).toContain('--delivery none');
+      expect(await refusalOf(moveNode(store, task.id, phase.id))).toContain(
+        'clear the delivery of',
+      );
       await updateNode(store, task.id, { delivery: null });
       expect(await refusalOf(updateNode(store, task.id, { delivery: null }))).toContain(
         'not a member',
@@ -311,7 +313,7 @@ describe.each(sqliteOnly)('ending a member ($name)', (backend) => {
       const before = await store.export();
       const refusal = await refusalOf(engine.done({ id: task }));
       expect(refusal).toContain('lands');
-      expect(refusal).toContain(`update ${task} --delivery none`);
+      expect(refusal).toContain(`clear the delivery of ${task}`);
       const after = await store.export();
       expect(after.nodes).toEqual(before.nodes);
       expect(after.transitions).toEqual(before.transitions);

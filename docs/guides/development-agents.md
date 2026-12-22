@@ -11,6 +11,9 @@ bun run sandbox skill-eval --harness codex --scenario cross-board,reopen
 bun run sandbox skill-eval --mcp --claude-model claude-sonnet-5-5 --repeat 2
 ```
 
+To compare sets of MCP tools instead, see
+[Compare two sets of MCP tools](#compare-two-sets-of-mcp-tools).
+
 `skill-eval` gives real Claude Code and Codex agents one request each and grades
 what they did. Each scenario seeds a board, makes a request such as "fix the
 typo tracked as QEV-2" or "record that QEV-2 waits on another team's parser",
@@ -84,6 +87,109 @@ Passing runs are deleted unless `--keep` is given. Under the directory the
 summary prints, open `<scenario>-<harness>-<attempt>/` for each retained run.
 Look there for `store-before.json`, `store-after.json`, and `transcript.jsonl`.
 A run that stopped early may have only some of these files.
+
+## Compare two sets of MCP tools
+
+`--tools` compares the board's two MCP servers instead of testing the skill:
+
+- `cli` is the sandbox binary's `mimir mcp`, with one tool per command.
+- `host` is the board host's [`/mcp` endpoint](remote-mcp.md), reached with an
+  access grant that can write to the board's one project.
+
+`--loading` picks how the client loads the tools: `upfront` puts every
+definition in the first request, and `ondemand` holds them back until the agent
+looks for them. Leave it out for both. `--effort` sets the reasoning effort.
+
+Run everything for one client in one command, so both sets meet the same
+conditions:
+
+```sh
+bun run sandbox skill-eval --tools cli,host --harness claude \
+  --claude-model claude-sonnet-5-6 --effort low --repeat 3
+bun run sandbox skill-eval --tools cli,host --harness codex \
+  --codex-model gpt-6.2-sol --effort low --repeat 3
+```
+
+Or run one cell at a time:
+
+```sh
+claude='--harness claude --claude-model claude-sonnet-5-6 --effort low --repeat 3'
+bun run sandbox skill-eval --tools cli --loading upfront $claude
+bun run sandbox skill-eval --tools cli --loading ondemand $claude
+bun run sandbox skill-eval --tools host --loading upfront $claude
+bun run sandbox skill-eval --tools host --loading ondemand $claude
+
+codex='--harness codex --codex-model gpt-6.2-sol --effort low --repeat 3'
+bun run sandbox skill-eval --tools cli --loading upfront $codex
+bun run sandbox skill-eval --tools cli --loading ondemand $codex
+bun run sandbox skill-eval --tools host --loading upfront $codex
+bun run sandbox skill-eval --tools host --loading ondemand $codex
+```
+
+In zsh, write `${=claude}` and `${=codex}` so that the options split into words.
+`--concurrency`, `--scenario`, `--binary`, and `--keep` work as they do above.
+
+### What each run does
+
+There are four scenarios, graded from the store and the working copy, never by
+tool name:
+
+| Scenario | Request |
+| --- | --- |
+| `finish-ready-task` | Pick up the next ready task, make its small file change, and mark it done. |
+| `recover-refusal` | Save a summary the board refuses as too long, then a shorter one. |
+| `file-phase` | File a phase of five tasks, in order, with what waits on what, from prose. |
+| `unrelated-change` | Change a file and leave the board alone. |
+
+The agent gets the request and nothing else: no skill, no project binding, and
+no `mimir` in its shell. A run on `host` also has no paired CLI in its sandbox. A
+run fails if a shell command goes around the tools, such as a request to
+the endpoint by hand or a CLI run from a checkout's source. These differences
+between the sets remain:
+
+- `cli` runs as a local process that finds its files and proxy in the
+  environment. `host` answers over HTTP.
+- `cli` writes as a paired device, which reaches the whole board. `host` writes as a
+  grant, which reaches the one project the board has.
+- `cli` leaves its binary in the sandbox, off the `PATH`.
+- Each server sends its own instructions and answers in its own format. Those
+  belong to the set under test.
+
+### How each client loads tools
+
+| Client | Switch | Proof in each run |
+| --- | --- | --- |
+| Claude Code | `ENABLE_TOOL_SEARCH`, `false` for `upfront` and `true` for `ondemand` | The first event lists `ToolSearch` only when definitions are held back. |
+| Codex | `features.code_mode.direct_only_tool_namespaces`, which names the board's server for `upfront` and is empty for `ondemand` | The session log lists the board's tools under `top_level_tools`, or only its server under `tools`. |
+
+A run whose client loaded the tools the other way, or never connected, counts as
+not passed and has an `error` in the report. For `upfront`, Claude Code also loads
+its own rarely used tools, which adds the same amount to both sets. Codex runs
+with its ChatGPT apps off, because they are MCP servers too.
+
+### Read the result
+
+The first table counts passes by scenario. The second shows context. Rows for the
+two sets of one client and mode sit together: compare those, and never one client
+with the other, because each counts in its own way.
+
+- **Input** counts every request of the run, cached input included, so a long
+  run counts its history again on each turn.
+- **First turn** is the input of the first request: what the client costs before
+  it does any work.
+- **Turns** are requests in the main conversation. **Tool calls** are the agent's
+  actions; the script Codex wraps around them is not one.
+- **Refused** counts the board's refusals. For `recover-refusal` it should not be
+  zero in `report.json`; if it is, the agent avoided the refusal and the scenario
+  did not test recovery.
+
+A set is better when it passes at least as often and its input total is lower. A
+run that fails early uses little context, so read the totals only between sets
+that pass about equally often. The report keeps each run's `cell` and `observed`
+numbers, the client versions, and the effort. It never holds the grant's token.
+
+A run that could have reached a `mimir` outside its sandbox stops the whole
+evaluation, as in the other lanes. The report then holds the runs that finished.
 
 ## Live installation transition
 

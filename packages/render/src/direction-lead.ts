@@ -32,26 +32,35 @@ function capped(text: string): string {
 
 /**
  * The opening of one narrative: its first paragraph within the cap, followed by
- * a line naming `mimir get <id>` whenever anything was left out.
+ * a line that says where the rest is whenever anything was left out: the
+ * `mimir get <id>` that prints it, or the record alone for a reader without the command.
  */
-export function directionLead(text: string, id: string): string {
+export function directionLead(text: string, id: string, commands = true): string {
   const trimmed = text.trim();
   const [first = ''] = trimmed.split(PARAGRAPH_BREAK);
   const lead = capped(first.trimEnd());
   if (lead === trimmed) {
     return trimmed;
   }
-  return `${lead}\n\n(opening only — run 'mimir get ${id}' for the full direction)`;
+  const rest = commands
+    ? `run 'mimir get ${id}' for the full direction`
+    : `the full direction is on ${id}`;
+  return `${lead}\n\n(opening only — ${rest})`;
 }
 
 /** The direction block with every narrative cut to its opening; `count` is unchanged. */
-export function leadDirection(direction: OverviewDirection, projectId: string): OverviewDirection {
+export function leadDirection(
+  direction: OverviewDirection,
+  projectId: string,
+  commands = true,
+): OverviewDirection {
   return {
     containers: direction.containers.map((container) => ({
       ...container,
-      next: directionLead(container.next, container.id),
+      next: directionLead(container.next, container.id, commands),
     })),
     count: direction.count,
-    project: direction.project === null ? null : directionLead(direction.project, projectId),
+    project:
+      direction.project === null ? null : directionLead(direction.project, projectId, commands),
   };
 }

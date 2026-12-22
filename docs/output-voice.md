@@ -56,7 +56,7 @@ seeds — run 'mimir triage MMR'`).
   referred to inside a sentence: `did you mean 'status'?`. Structural
   operands are not prose and stay unquoted: transition and arrow operands
   (`todo → in_progress`), `·`-separated clauses, and a runnable command
-  after a statable-fix hint (`note: create it: mimir create project …`).
+  after a statable-fix hint (`note: turn it on first: mimir update MMR --briefed`).
 
 ## Tags: a two-tier grammar
 
@@ -114,7 +114,7 @@ One hint per error — the most specific rung that applies, never zero
 (first principle), never two:
 
 1. **The statable fix**, when the command knows it:
-   `note: create it: mimir create project …`
+   `note: turn it on first: mimir update MMR --briefed`
 2. **The near-match suggestion**, when an edit-distance candidate exists:
    `note: did you mean '--force'?`
 3. **The narrowest help pointer** otherwise: `note: run 'mimir <cmd> -h' for

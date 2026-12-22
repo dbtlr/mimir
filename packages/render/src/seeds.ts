@@ -6,7 +6,7 @@
 import type { SeedView, TriageReport } from '@mimir/contract';
 
 import { seedRows } from './feeds';
-import { arrow, bold, countLine, dimmed, okLine } from './presentation';
+import { arrow, bold, countLine, dimmed, okLine, pointer } from './presentation';
 import type { Presentation } from './presentation';
 import { renderSeedRecords } from './records';
 
@@ -68,7 +68,7 @@ export function renderTriageReport(report: TriageReport, p: Presentation): strin
   if (report.parked > 0) {
     out.push(
       '',
-      `${countLine(report.parked, 'parked seed')} — list them: mimir seeds -p ${report.board} --status parked`,
+      `${countLine(report.parked, 'parked seed')}${pointer(p, ` — list them: mimir seeds -p ${report.board} --status parked`)}`,
     );
   }
   out.push('', bold(`upstream resolutions (${String(res.length)})`, p.plain));
@@ -78,7 +78,9 @@ export function renderTriageReport(report: TriageReport, p: Presentation): strin
     const head = `${r.upstream} ${glyph} ${r.task} ${r.lifecycle}`;
     const reason = r.reason !== null && r.reason !== '' ? `: ${r.reason}` : '';
     const state = resolutionState(r.alreadyRecorded, report.dryRun);
-    const unblock = r.blocked ? ` · blocked ${glyph} suggest: mimir unblock ${r.task}` : '';
+    const unblock = r.blocked
+      ? ` · blocked${pointer(p, ` ${glyph} suggest: mimir unblock ${r.task}`)}`
+      : '';
     out.push(`${head}${reason}   ${state}${unblock}`);
   }
   // Skipped check-(c) tasks (corrupt anchor, read fault) are surfaced so the loss is visible.

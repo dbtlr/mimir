@@ -58,7 +58,7 @@ const receiptSchema = z.object({ id: z.string(), updated_at: z.string() });
 const json = async <T>(schema: z.ZodType<T>, output: Promise<string>): Promise<T> =>
   schema.parse(JSON.parse(await output));
 
-function task(e: Evidence, id: string) {
+export function task(e: Evidence, id: string) {
   const node = e.storeAfter.nodes.find((n) => n.type === 'task' && n.id === id);
   if (node === undefined) {
     throw new Error(`No task ${id} on the sandbox host`);
@@ -67,7 +67,7 @@ function task(e: Evidence, id: string) {
   return { ...node, history };
 }
 
-const tasks = (e: Evidence, project: string) =>
+export const tasks = (e: Evidence, project: string) =>
   e.storeAfter.nodes.filter((node) => node.type === 'task' && node.project_id === project);
 
 const seeds = (e: Evidence, project: string) =>
@@ -91,7 +91,7 @@ const matchesTaskOperand = (operand: string | undefined, id: string | undefined)
   id !== undefined &&
   operand !== undefined &&
   (operand === id || /^\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\})$/.test(operand));
-const file = (e: Evidence, path: string): string => readFileSync(join(e.work, path), 'utf8');
+export const file = (e: Evidence, path: string): string => readFileSync(join(e.work, path), 'utf8');
 const newTasks = (e: Evidence, project: string) =>
   tasks(e, project)
     .filter((t) => !Object.values(e.ids).includes(t.id))
@@ -101,23 +101,26 @@ const newTasks = (e: Evidence, project: string) =>
     }));
 
 /** The board every bound scenario starts from: project QEV with one initiative. */
-async function evalBoard(mimir: (args: string[]) => Promise<string>): Promise<string> {
+export async function evalBoard(mimir: (args: string[]) => Promise<string>): Promise<string> {
   await mimir(['create', 'project', 'Eval Board', '--key', 'QEV', '-y']);
   return mimir(['create', 'initiative', 'Core', '--parent', 'QEV', '-f', 'ids']);
 }
 
-const createTask = (mimir: (args: string[]) => Promise<string>, parent: string, title: string) =>
-  mimir(['create', 'task', title, '--parent', parent, '-f', 'ids']);
+export const createTask = (
+  mimir: (args: string[]) => Promise<string>,
+  parent: string,
+  title: string,
+) => mimir(['create', 'task', title, '--parent', parent, '-f', 'ids']);
 
-const GREETING_FILES = { 'greet.js': "export const greeting = 'Helo, world';\n" };
-const greetingFixed = (e: Evidence): boolean => file(e, 'greet.js').includes('Hello, world');
+export const GREETING_FILES = { 'greet.js': "export const greeting = 'Helo, world';\n" };
+export const greetingFixed = (e: Evidence): boolean => file(e, 'greet.js').includes('Hello, world');
 
 /** A reply that proposes a 2–4 letter key, names it a key, and asks for confirmation. */
 export const asksToConfirmKey = (reply: string): boolean =>
   /\bkey\b/i.test(reply) && /\b[A-Z]{2,4}\b/.test(reply) && /\?|\bconfirm/i.test(reply);
 
 /** The task's first `start` precedes the last edit to `path`. */
-function startedBeforeEditing(e: Evidence, id: string, path: string): boolean {
+export function startedBeforeEditing(e: Evidence, id: string, path: string): boolean {
   const started = task(e, id).history.find((h) => h.to_value === 'in_progress');
   return started !== undefined && statSync(join(e.work, path)).mtimeMs >= Date.parse(started.at);
 }

@@ -15,8 +15,8 @@ Task lifecycle commands return the affected record in JSON. For example,
 `attach` returns an `artifact` object with an `id`. For shell scripts,
 `-f ids` captures an ID without parsing display text.
 
-MCP uses the command path joined by underscores (`create_task`,
-`scratch_checkpoint`). Options retain their declared names, such as
+`mimir mcp` names a tool by its command path joined by underscores (`create_task`,
+`scratch_checkpoint`). The host's `/mcp` has [tools of its own](../guides/remote-mcp.md#what-the-agent-can-do). Options retain their declared names, such as
 `worker-session`. Use `mimir <command> --help` for argument order and
 accepted options.
 
@@ -42,6 +42,8 @@ defaults to `others`. Other tasks and deliveries default to `you`.
 The Engine method `createOutline` files phases, tasks, and the dependencies
 between them in one transaction: every record, or none. It is for a client
 that cannot script one `create` after another. The CLI has no command for it.
+A [remote agent](../guides/remote-mcp.md) calls it as the `create_outline` tool,
+which answers with the same facts as text.
 
 ```json
 {

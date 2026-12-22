@@ -1,0 +1,21 @@
+/**
+ * The same renderers as the package's main entry, with stored text as it is. A
+ * reader that sends text back, such as an agent over MCP, needs the exact value,
+ * and its transport carries control characters safely. Text for a terminal comes
+ * from the main entry, which makes them visible.
+ */
+export { renderBrief } from './briefs';
+export { renderItemEcho } from './checklist';
+export { renderDecision, renderDecisions } from './decisions';
+export { renderDeliveries, renderDelivery, renderDeliverySince } from './deliveries';
+export { renderArtifactFeed, renderSearchSet, renderSeedLanes, renderSeedQueue } from './feeds';
+export { recordsOf, tableOf } from './get';
+export { renderInbox, renderMark } from './inbox';
+export { renderRecords, renderTable } from './node';
+export { renderNodeSetRecords, renderNodeSetTable } from './node-set';
+export { renderOutline } from './outline';
+export { renderArtifactRecords, renderArtifactTable, renderSeedRecords } from './records';
+export { renderOverview, renderStatus, renderTree } from './report';
+export { renderScratchpad, renderScratchRows } from './scratch';
+export { renderTriageReport, seedRecordsOf } from './seeds';
+export { nodeEchoRecords, nodeEchoTable, renderNotice, renderProjectEcho } from './writes';

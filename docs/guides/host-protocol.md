@@ -160,10 +160,32 @@ body, and a `POST` that holds only notifications with `202` and no body. It
 opens no event stream. With a live grant, any other method returns `405` with `Allow: POST`. A
 body over 1 MiB returns `413`. Responses set `Cache-Control: no-store`.
 
-A tool takes its Engine method's input. The answer is the Engine's own output, in
-`structuredContent` and as JSON text. MCP requires an object there, so
-`projects`, whose output is a list, answers `{"projects": [...]}`. The listed
-schema of `overview` leaves out `asOf`, a date that a JSON argument cannot carry.
+`tools/list` returns the [tools](remote-mcp.md#what-the-agent-can-do) the grant's
+level can use: 8 for `read`, 19 for `write`. A tool that covers several operations
+takes the operation's name in `action`, or in `kind` for `list` and `type` for
+`create`. `get`, `projects`, and `edit` choose the operation from the other
+fields, such as the kind of ID. The listed schema is one flat object with every
+field any of the operations takes. For a tool with `action`, `kind`, or `type`, each
+description names the operations that take the field. The Engine parses the rest of the arguments under the chosen
+operation's own schema, so a field it does not take is refused. An instant, such
+as `since` or `expectedUpdatedAt`, is a string with a zone.
+
+`get` shows stored text exactly as it is stored, control characters included, so
+an agent can send back what it read. The rows of `list`, `next`, `search`, `tree`, and
+`overview` are for reading: they put a title on one line, collapse its spaces, and quote a
+tag that holds a space. A client that prints answers to a terminal must
+escape them.
+
+An answer is text in `content`, with no `structuredContent`:
+
+```json
+{
+  "content": [{ "type": "text", "text": "[ok] started ENG-2\nENG-2\n  type       task\n…" }]
+}
+```
+
+A scratchpad's `updated at` is the exact value its next write sends as
+`expectedUpdatedAt`, in UTC whatever the `timeZone`.
 
 A refused call is a tool result with `isError: true`. Its text is the message and
 the hint, and its `structuredContent` holds them with the code:
@@ -179,7 +201,11 @@ the hint, and its `structuredContent` holds them with the code:
 ```
 
 The codes and messages are the ones [`/trpc` gives](#read-an-error-from-the-engine-endpoint),
-`internal` included. A name that is not a tool is a JSON-RPC error, `-32602`.
+`internal` included. A tool words four refusals itself, as `validation`: an action
+it does not have, a field its answer could not honor, an instant it cannot read, and
+a time zone it does not know. `help`
+answers `not_found` for a tool or an action that does not exist. A name that is not a
+tool is a JSON-RPC error, `-32602`.
 
 ## Read an error from the Engine endpoint
 
@@ -222,5 +248,5 @@ check), `packages/host/src/server/pairing.ts` (the pairing routes and their limi
 `packages/core/src/tokens.ts` (pairing requests and device tokens),
 `packages/host/src/admin/` (`mimir-host`),
 `packages/wire/src/server.ts` (the `/trpc` error mapping),
-`packages/host/src/server/mcp.ts` and `mcp-tools.ts` (`/mcp`),
+`packages/host/src/server/mcp.ts`, `mcp-tools.ts`, and `mcp-listing.ts` (`/mcp`),
 `packages/host/src/start-routes/health.ts` (`/health`).

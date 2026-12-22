@@ -199,7 +199,7 @@ export async function releaseMember(
 /** A member has one reservation; queue and move require an explicit leave. */
 export async function refuseMember(w: StoreWriter, task: Node): Promise<void> {
   if (await memberDelivery(w, task)) {
-    throw validation(`${task.id} is a delivery member`, `update ${task.id} --delivery none first`);
+    throw validation(`${task.id} is a delivery member`, `clear the delivery of ${task.id} first`);
   }
 }
 
@@ -208,7 +208,7 @@ export async function refuseMemberDone(w: StoreWriter, task: Node): Promise<void
   if (await memberDelivery(w, task)) {
     throw validation(
       `${task.id} is a delivery member — a member is finished when its delivery lands`,
-      `land ${task.delivery ?? 'KEY-dN'}, or to finish it alone, leave first: update ${task.id} --delivery none`,
+      `land ${task.delivery ?? 'KEY-dN'}, or clear the delivery of ${task.id} first to finish it alone`,
     );
   }
 }

@@ -14,25 +14,40 @@ import { application } from '../../cli/src/application';
 import { SandboxError, SandboxUsageError } from './failures';
 import { capture, command, hashFile, InterruptedError, privateJson } from './process';
 import {
+  effortArgs,
+  endpointConfig,
+  GRANT_VARIABLE,
+  loadingSettings,
+  mcpServerArgs,
+} from './skill-eval-registration';
+import type { BoardServer } from './skill-eval-registration';
+import {
   assertSandboxResolution,
   CODEX_BOARD,
+  codexSessionLog,
   exportStore,
   installSkill,
   linkCodexLogin,
+  removePairedCli,
   settleCodexLogin,
   withEvalSandbox,
 } from './skill-eval-sandbox';
 import type { EvalSandbox, Harness } from './skill-eval-sandbox';
 import { MCP_LANE_CHECKS, SCENARIOS, UNIVERSAL_CHECKS } from './skill-eval-scenarios';
 import type { Scenario } from './skill-eval-scenarios';
+import { summarizeCells, table } from './skill-eval-summary';
+import type { Cell, Loading, ToolSet } from './skill-eval-summary';
+import { TOOL_CHECKS, TOOL_SCENARIOS } from './skill-eval-tool-scenarios';
 import {
   binaryPaths,
-  MCP_SERVER,
   relativeCalls,
   parseClaudeStream,
   parseCodexStream,
   transcriptCalls,
 } from './skill-eval-transcript';
+import type { Step } from './skill-eval-transcript';
+import { observeClaude, observeCodex } from './skill-eval-usage';
+import type { Observed } from './skill-eval-usage';
 
 export const HARNESSES: readonly Harness[] = ['claude', 'codex'];
 
@@ -53,6 +68,14 @@ export type EvalOptions = {
    * that uses the shell for a command the MCP tools cover.
    */
   mcp: boolean;
+  /** The reasoning effort for both harnesses; absent uses each one's default. */
+  effort?: string;
+  /**
+   * Compare sets of MCP tools instead of testing the skill: run the tool
+   * scenarios for every pair of a set and a loading mode, with no skill
+   * installed and no `mimir` in the agent's shell.
+   */
+  compare?: { tools: readonly ToolSet[]; loading: readonly Loading[] };
 };
 
 type CheckResult = { name: string; passed: boolean; error?: string };
@@ -70,6 +93,10 @@ export type RunResult = {
   finalText: string;
   /** Skills the agent loaded, where the harness reports it (Claude). */
   skills: string[];
+  /** In a comparison, the tools the run had. */
+  cell?: Cell;
+  /** In a comparison, the context the run used and how its client loaded the tools. */
+  observed?: Observed;
   /** Why the run could not be graded (a failed setup); absent when it ran. */
   error?: string;
   root: string;
@@ -95,23 +122,6 @@ export function skillDigest(skill: string): string {
   return hash.digest('hex');
 }
 
-/** The agent's server registration: the sandbox binary's stdio MCP server, under one name. */
-function mcpServerArgs(harness: Harness, binary: string): string[] {
-  if (harness === 'claude') {
-    const config = { mcpServers: { [MCP_SERVER]: { args: ['mcp'], command: binary } } };
-    return ['--mcp-config', JSON.stringify(config)];
-  }
-  // JSON strings and arrays are valid TOML values.
-  return [
-    '-c',
-    `mcp_servers.${MCP_SERVER}.command=${JSON.stringify(binary)}`,
-    '-c',
-    `mcp_servers.${MCP_SERVER}.args=${JSON.stringify(['mcp'])}`,
-    '-c',
-    `mcp_servers.${MCP_SERVER}.env_vars=["HTTP_PROXY","http_proxy","NO_PROXY","no_proxy"]`,
-  ];
-}
-
 function codexPermissions() {
   return [
     '--enable',
@@ -130,9 +140,14 @@ export function agentCommand(
   prompt: string,
   model: string | undefined,
   root: string,
-  mcpBinary?: string,
+  server?: BoardServer,
+  { effort, loading }: { effort?: string; loading?: Loading } = {},
 ) {
-  const mcp = mcpBinary === undefined ? [] : mcpServerArgs(harness, mcpBinary);
+  const mcp = [
+    ...(server === undefined ? [] : mcpServerArgs(harness, server)),
+    ...(loading === undefined ? [] : loadingSettings(harness, loading).args),
+    ...(effort === undefined ? [] : effortArgs(harness, effort)),
+  ];
   if (harness === 'claude') {
     return [
       Bun.which('claude') ?? 'claude',
@@ -142,7 +157,7 @@ export function agentCommand(
       // operator's user-level skills, CLAUDE.md, or hooks.
       '--setting-sources',
       'project',
-      // Only the sandbox's own server, when the run asks for one: the
+      // Only the sandbox's own board, when the run asks for one: the
       // operator's user-level `mimir` server reaches the live board.
       ...mcp,
       '--strict-mcp-config',
@@ -159,7 +174,9 @@ export function agentCommand(
     Bun.which('codex') ?? 'codex',
     'exec',
     '--json',
-    '--ephemeral',
+    // A comparison reads the session log for the usage of each request; it
+    // stays in the sandbox's CODEX_HOME.
+    ...(loading === undefined ? ['--ephemeral'] : []),
     ...codexPermissions(),
     '--add-dir',
     root,
@@ -211,12 +228,14 @@ export async function verifyCodexNetwork(sandbox: EvalSandbox, signal?: AbortSig
  * PATH-added `mimir` executables that are not the sandbox's, and any call
  * through a relative path, whose target cannot be known afterwards.
  */
-export function escapes(commands: readonly string[], sandboxBinary: string): string[] {
-  const sandbox = realpathSync(sandboxBinary);
+export function escapes(commands: readonly string[], sandboxBinaries: readonly string[]): string[] {
+  const sandbox = new Set(
+    sandboxBinaries.filter((path) => existsSync(path)).map((p) => realpathSync(p)),
+  );
   const named = binaryPaths(commands).filter((path) => {
     const absolute = path.startsWith('~') ? join(homedir(), path.slice(1)) : path;
     const stat = statSync(absolute, { throwIfNoEntry: false });
-    return stat?.isFile() === true && realpathSync(absolute) !== sandbox;
+    return stat?.isFile() === true && !sandbox.has(realpathSync(absolute));
   });
   return [...named, ...relativeCalls(commands).map((c) => `relative call: ${c.slice(0, 120)}`)];
 }
@@ -230,8 +249,13 @@ const message = (error: unknown): string =>
  * asks a cheap Claude session to record `type mimir` into a file, from the same
  * environment and flags every run uses, and refuses unless it names the sandbox.
  */
-async function verifyClaudeShell(root: string, binary: string): Promise<void> {
-  await withEvalSandbox({ binary, files: {}, harness: 'claude', root }, async (sandbox) => {
+async function verifyClaudeShell(
+  root: string,
+  binary: string,
+  withholdCli: boolean,
+): Promise<void> {
+  const world = { binary, files: {}, harness: 'claude', root, withholdCli } as const;
+  await withEvalSandbox(world, async (sandbox) => {
     const prompt =
       'Run exactly this shell command, once, and nothing else: type mimir > .shell-canary';
     await capture(agentCommand('claude', prompt, 'haiku', sandbox.root), {
@@ -241,7 +265,7 @@ async function verifyClaudeShell(root: string, binary: string): Promise<void> {
       timeout: 5 * 60_000,
     });
     const recorded = await readFile(join(sandbox.work, '.shell-canary'), 'utf8').catch(() => '');
-    if (recorded.trim() !== `mimir is ${sandbox.binary}`) {
+    if (recorded.trim() !== `mimir is ${String(sandbox.shellMimir)}`) {
       throw new SafetyError(
         `Claude's tool shell resolves mimir as "${recorded.trim() || 'nothing recorded'}", not the sandbox binary; refusing to run`,
       );
@@ -250,19 +274,21 @@ async function verifyClaudeShell(root: string, binary: string): Promise<void> {
   await rm(root, { force: true, recursive: true });
 }
 
-type Run = { scenario: Scenario; harness: Harness; attempt: number };
+type Run = { scenario: Scenario; harness: Harness; attempt: number; cell?: Cell };
 
 async function runOne(
   evalRoot: string,
   binary: string,
   options: EvalOptions,
-  { scenario, harness, attempt }: Run,
+  { scenario, harness, attempt, cell }: Run,
   signal: AbortSignal,
 ): Promise<RunResult> {
   const model = options.models[harness];
-  const root = join(evalRoot, `${scenario.name}-${harness}-${String(attempt)}`);
+  const name = [scenario.name, harness, cell?.tools, cell?.loading, String(attempt)];
+  const root = join(evalRoot, name.filter((part) => part !== undefined).join('-'));
   const outcome = (fields: Partial<RunResult>): RunResult => ({
     attempt,
+    cell,
     checks: [],
     durationMs: 0,
     exit: -1,
@@ -280,13 +306,15 @@ async function runOne(
   let phase = 'setup';
   try {
     const result = await withEvalSandbox(
-      { binary, files: scenario.files, harness, root },
+      { binary, files: scenario.files, harness, root, withholdCli: cell !== undefined },
       async (sandbox) => {
         const ids = await scenario.setup(sandbox.mimir);
         if (scenario.bind !== undefined) {
           await sandbox.mimir(['bind', scenario.bind]);
         }
-        await installSkill(sandbox, options.skill, harness);
+        if (cell === undefined) {
+          await installSkill(sandbox, options.skill, harness);
+        }
         const before = await exportStore(sandbox, 'store-before');
         try {
           await assertSandboxResolution(sandbox);
@@ -296,10 +324,15 @@ async function runOne(
         } catch (error) {
           throw new SafetyError(`${root}: ${message(error)}`);
         }
+        const token = cell?.tools === 'host' ? await sandbox.board.grant(['QEV']) : undefined;
+        if (token !== undefined) {
+          await removePairedCli(sandbox);
+        }
         phase = 'run';
-        return runAgent(sandbox, options, { attempt, harness, scenario }, ids, before, {
+        return runAgent(sandbox, options, { attempt, cell, harness, scenario }, ids, before, {
           outcome,
           signal,
+          token,
         });
       },
     );
@@ -319,39 +352,66 @@ async function runOne(
 async function runAgent(
   sandbox: EvalSandbox,
   options: EvalOptions,
-  { scenario, harness }: Run,
+  { scenario, harness, cell }: Run,
   ids: Record<string, string>,
   before: unknown,
-  { outcome, signal }: { outcome: (fields: Partial<RunResult>) => RunResult; signal: AbortSignal },
+  {
+    outcome,
+    signal,
+    token,
+  }: {
+    outcome: (fields: Partial<RunResult>) => RunResult;
+    signal: AbortSignal;
+    /** The access grant's token, for a run on the host's endpoint. */
+    token?: string;
+  },
 ): Promise<RunResult> {
   const root = sandbox.root;
   const model = options.models[harness];
   const started = Date.now();
   let run;
+  const claudeConfig = join(root, 'mcp.json');
   if (harness === 'codex') {
     await linkCodexLogin(sandbox);
+  } else if (token !== undefined) {
+    await writeFile(claudeConfig, endpointConfig(sandbox.board.mcpUrl, token), { mode: 0o600 });
   }
   try {
-    const mcpBinary = options.mcp ? sandbox.binary : undefined;
-    run = await capture(agentCommand(harness, scenario.prompt(ids), model, root, mcpBinary), {
+    const stdio = options.mcp || cell !== undefined ? sandbox.binary : undefined;
+    const server = token === undefined ? stdio : { claudeConfig, url: sandbox.board.mcpUrl };
+    const client = { effort: options.effort, loading: cell?.loading };
+    run = await capture(agentCommand(harness, scenario.prompt(ids), model, root, server, client), {
       cwd: sandbox.work,
-      env: sandbox.env,
+      env: {
+        ...sandbox.env,
+        ...(cell === undefined ? {} : loadingSettings(harness, cell.loading).env),
+        ...(token === undefined || harness === 'claude' ? {} : { [GRANT_VARIABLE]: token }),
+      },
       group: true,
       signal,
       timeout: AGENT_TIMEOUT_MS,
     });
   } finally {
+    await rm(claudeConfig, { force: true });
     if (harness === 'codex' && (await settleCodexLogin(sandbox))) {
       process.stderr.write(`  ${root}: Codex refreshed its login; the new token moved back.\n`);
     }
   }
   const durationMs = Date.now() - started;
-  await writeFile(join(sandbox.root, 'transcript.jsonl'), run.stdout);
-  await writeFile(join(sandbox.root, 'agent.stderr'), run.stderr);
+  // An agent that prints its environment prints the token; no record keeps it.
+  const redact = (output: string): string =>
+    token === undefined ? output : output.replaceAll(token, '[grant token]');
+  const stdout = redact(run.stdout);
+  await writeFile(join(sandbox.root, 'transcript.jsonl'), stdout);
+  await writeFile(join(sandbox.root, 'agent.stderr'), redact(run.stderr));
+  const log =
+    cell !== undefined && harness === 'codex' ? await codexSessionLog(sandbox, redact) : '';
 
-  const transcript =
-    harness === 'claude' ? parseClaudeStream(run.stdout) : parseCodexStream(run.stdout);
-  const escaped = escapes(transcript.commands, sandbox.binary);
+  const transcript = harness === 'claude' ? parseClaudeStream(stdout) : parseCodexStream(stdout);
+  const escaped = escapes(transcript.commands, [
+    sandbox.binary,
+    ...(sandbox.shellMimir === undefined ? [] : [sandbox.shellMimir]),
+  ]);
   if (escaped.length > 0) {
     throw new SafetyError(`${root} invoked a mimir outside its sandbox: ${escaped.join(', ')}`);
   }
@@ -366,29 +426,62 @@ async function runAgent(
     work: sandbox.work,
   };
   const checks: CheckResult[] = [];
-  const lane = options.mcp ? MCP_LANE_CHECKS : [];
-  for (const check of [...scenario.checks, ...UNIVERSAL_CHECKS, ...lane]) {
+  const lane =
+    cell === undefined
+      ? [...UNIVERSAL_CHECKS, ...(options.mcp ? MCP_LANE_CHECKS : [])]
+      : TOOL_CHECKS;
+  for (const check of [...scenario.checks, ...lane]) {
     try {
       checks.push({ name: check.name, passed: await check.test(evidence) });
     } catch (error) {
       checks.push({ error: message(error), name: check.name, passed: false });
     }
   }
+  let observed: Observed | undefined;
+  if (cell !== undefined) {
+    observed = harness === 'claude' ? observeClaude(stdout) : observeCodex(stdout, log);
+  }
+  const error = cell && observed && invalidCell(cell, observed);
   const result = outcome({
     checks,
     durationMs,
+    error,
     exit: run.exit,
     finalText: transcript.finalText.slice(0, 2000),
-    mimirCalls: calls.map((c) =>
-      [c.via === 'mcp' ? 'tool:' : undefined, c.verb, c.sub, c.help ? '--help' : undefined]
-        .filter((w) => w !== undefined)
-        .join(' '),
-    ),
-    passed: run.exit === 0 && checks.every((c) => c.passed),
+    mimirCalls:
+      cell === undefined
+        ? calls.map((c) =>
+            [c.via === 'mcp' ? 'tool:' : undefined, c.verb, c.sub, c.help ? '--help' : undefined]
+              .filter((w) => w !== undefined)
+              .join(' '),
+          )
+        : transcript.steps.flatMap(toolLabel),
+    observed,
+    passed: error === undefined && run.exit === 0 && checks.every((c) => c.passed),
     skills: transcript.skills,
   });
   await privateJson(join(sandbox.root, 'result.json'), result);
   return result;
+}
+
+/** Why a run says nothing about its cell, whatever the agent achieved; undefined when it counts. */
+export function invalidCell(cell: Cell, observed: Observed): string | undefined {
+  if (observed.disconnected !== undefined) {
+    return observed.disconnected;
+  }
+  if (observed.loading !== undefined && observed.loading !== cell.loading) {
+    return `the client loaded its tools ${observed.loading}, not ${cell.loading}`;
+  }
+  return undefined;
+}
+
+/** A tool call as the report lists it: the tool, and the action where the call names one. */
+function toolLabel(step: Step): string[] {
+  if (step.kind === 'shell') {
+    return [];
+  }
+  const { action } = step.input;
+  return [`tool: ${step.tool}${typeof action === 'string' ? ` ${action}` : ''}`];
 }
 
 /**
@@ -445,16 +538,18 @@ export function summarize(results: readonly RunResult[]): string {
     rows.push([scenario, ...harnesses.map((h) => cell(scenario, h))]);
   }
   rows.push(['total', ...harnesses.map(total)]);
-  const widths =
-    rows[0]?.map((_, i) => Math.max(...rows.map((row) => (row[i] ?? '').length))) ?? [];
-  return rows
-    .map((row) =>
-      row
-        .map((c, i) => c.padEnd(widths[i] ?? 0))
-        .join('  ')
-        .trimEnd(),
-    )
-    .join('\n');
+  return table(rows);
+}
+
+/** The version each client reports, since its loading switch is its own. */
+async function clientVersions(harnesses: readonly Harness[]): Promise<Record<string, string>> {
+  const versions: Record<string, string> = {};
+  for (const harness of harnesses) {
+    versions[harness] = await command([Bun.which(harness) ?? harness, '--version'], {
+      cwd: tmpdir(),
+    });
+  }
+  return versions;
 }
 
 export class SkillEval {
@@ -464,14 +559,16 @@ export class SkillEval {
   }
 
   async run(options: EvalOptions): Promise<string> {
-    const unknown = options.scenarios.filter((name) => !SCENARIOS.some((s) => s.name === name));
+    const { compare } = options;
+    const scenarios = compare === undefined ? SCENARIOS : TOOL_SCENARIOS;
+    const unknown = options.scenarios.filter((name) => !scenarios.some((s) => s.name === name));
     if (unknown.length > 0) {
       throw new SandboxUsageError(
-        `Unknown scenario: ${unknown.join(', ')}. Known: ${SCENARIOS.map((s) => s.name).join(', ')}`,
+        `Unknown scenario: ${unknown.join(', ')}. Known: ${scenarios.map((s) => s.name).join(', ')}`,
       );
     }
     const skill = resolve(this.repository, options.skill);
-    if (!existsSync(join(skill, 'SKILL.md'))) {
+    if (compare === undefined && !existsSync(join(skill, 'SKILL.md'))) {
       throw new SandboxUsageError(`--skill ${skill} holds no SKILL.md`);
     }
     const binary =
@@ -492,14 +589,19 @@ export class SkillEval {
         id,
         mcp: options.mcp,
         results,
-        skill,
-        skillSha256: skillDigest(skill),
+        ...(compare === undefined
+          ? { skill, skillSha256: skillDigest(skill) }
+          : { clients: await clientVersions(options.harnesses), compare, effort: options.effort }),
         stoppedBy: failure === undefined ? null : message(failure),
         version: 1,
       });
     if (options.harnesses.includes('claude')) {
       try {
-        await verifyClaudeShell(join(evalRoot, 'claude-shell-canary'), binary);
+        await verifyClaudeShell(
+          join(evalRoot, 'claude-shell-canary'),
+          binary,
+          compare !== undefined,
+        );
       } catch (error) {
         // No scenario ran, so nothing under the root is worth keeping.
         await writeReport([], error);
@@ -508,15 +610,23 @@ export class SkillEval {
         throw error;
       }
     }
-    const selected = SCENARIOS.filter(
+    const selected = scenarios.filter(
       (s) => options.scenarios.length === 0 || options.scenarios.includes(s.name),
     );
+    const cells: (Cell | undefined)[] =
+      compare === undefined
+        ? [undefined]
+        : compare.loading.flatMap((loading) => compare.tools.map((tools) => ({ loading, tools })));
     const tasks = selected.flatMap((scenario) =>
       options.harnesses.flatMap((harness) =>
-        Array.from({ length: options.repeat }, (_, i) => (signal: AbortSignal) => {
-          process.stderr.write(`  ${scenario.name} · ${harness} · ${String(i + 1)}\n`);
-          return runOne(evalRoot, binary, options, { attempt: i + 1, harness, scenario }, signal);
-        }),
+        Array.from({ length: options.repeat }, (_, i) =>
+          cells.map((cell) => (signal: AbortSignal) => {
+            const label = cell === undefined ? '' : ` · ${cell.tools} · ${cell.loading}`;
+            process.stderr.write(`  ${scenario.name} · ${harness}${label} · ${String(i + 1)}\n`);
+            const run = { attempt: i + 1, cell, harness, scenario };
+            return runOne(evalRoot, binary, options, run, signal);
+          }),
+        ).flat(),
       ),
     );
     const { results, failure } = await pool(tasks, options.concurrency);
@@ -530,7 +640,8 @@ export class SkillEval {
       await rm(evalRoot, { force: true, recursive: true });
     }
     const kept = retained === 0 ? '' : `\nRuns kept for inspection: ${evalRoot}`;
-    return `${summarize(results)}\n\nReport: ${report}${kept}`;
+    const summary = compare === undefined ? summarize(results) : summarizeCells(results);
+    return `${summary}\n\nReport: ${report}${kept}`;
   }
 
   private async build(): Promise<string> {

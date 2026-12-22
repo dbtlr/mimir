@@ -6,6 +6,7 @@ import { help } from '@loomcli/plugins/help';
 import { SandboxUsageError } from './failures';
 import { hostPort } from './host';
 import { HARNESSES, SkillEval } from './skill-eval';
+import { LOADINGS, TOOL_SETS } from './skill-eval-summary';
 import { Sandbox } from './workflow';
 
 if (Bun.version !== '1.4.5') {
@@ -21,6 +22,19 @@ const list = (value: string | undefined): string[] =>
     .split(',')
     .map((v) => v.trim())
     .filter((v) => v !== '');
+
+/** A comma-separated option whose entries must be `known`; every one of them when absent. */
+function choices<T extends string>(
+  value: string | undefined,
+  known: readonly T[],
+  name: string,
+): readonly T[] {
+  const named = list(value);
+  if (named.some((each) => !known.some((choice) => choice === each))) {
+    throw new SandboxUsageError(`--${name} must name ${known.join(' and/or ')}`);
+  }
+  return named.length === 0 ? known : known.filter((choice) => named.includes(choice));
+}
 
 /** A positive-integer option, or `fallback` when absent. */
 function count(value: string | undefined, fallback: number, name: string): number {
@@ -103,7 +117,28 @@ export const application = new Application('sandbox', {
           'Register the sandbox binary’s MCP server with each agent, and fail runs that use the shell where a tool covers the command.',
         type: 'boolean',
       })
+      .option('tools', {
+        description:
+          'Compare MCP tool sets instead of testing the skill: cli (mimir mcp), host (the host’s /mcp), or both comma-separated.',
+        type: 'string',
+      })
+      .option('loading', {
+        description:
+          'With --tools, how the client loads the tools: upfront, ondemand, or both comma-separated (default both).',
+        type: 'string',
+      })
+      .option('effort', {
+        description:
+          'Reasoning effort for both harnesses, such as low (default: the harness default).',
+        type: 'string',
+      })
       .action(async ({ options, out }) => {
+        if (options.tools === undefined && options.loading !== undefined) {
+          throw new SandboxUsageError('--loading needs --tools');
+        }
+        if (options.tools !== undefined && (options.mcp || options.skill !== undefined)) {
+          throw new SandboxUsageError('--tools runs without the skill; drop --mcp and --skill');
+        }
         const harnesses = list(options.harness);
         const chosen =
           harnesses.length === 0 ? HARNESSES : HARNESSES.filter((h) => harnesses.includes(h));
@@ -113,7 +148,15 @@ export const application = new Application('sandbox', {
         await out.print(
           await evals.run({
             binary: options.binary,
+            compare:
+              options.tools === undefined
+                ? undefined
+                : {
+                    loading: choices(options.loading, LOADINGS, 'loading'),
+                    tools: choices(options.tools, TOOL_SETS, 'tools'),
+                  },
             concurrency: count(options.concurrency, 4, 'concurrency'),
+            effort: options.effort,
             harnesses: chosen,
             keep: options.keep,
             mcp: options.mcp,

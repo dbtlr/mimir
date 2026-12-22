@@ -197,7 +197,7 @@ describe('delivery verbs', () => {
     const error = await errorOf(engine.deliveries({ project: 'ZZZ' }));
     expect(error.code).toBe('not_found');
     expect(error.message).toBe("ZZZ doesn't exist");
-    expect(error.hint).toContain('create project');
+    expect(error.hint).toContain("'projects' lists");
   });
 
   test('an archived project hides and freezes its deliveries', async () => {
