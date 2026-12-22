@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { application } from '../../cli/src/application';
 import { recordedPairing } from '../../core/src/credentials';
 import { SQLITE_FILE } from '../../core/src/store-sqlite/index';
-import { agentCommand } from './skill-eval';
+import { agentCommand, verifyCodexNetwork } from './skill-eval';
 import { exportStore, withEvalSandbox } from './skill-eval-sandbox';
 import { SCENARIOS } from './skill-eval-scenarios';
 import { parseCodexStream, transcriptCalls } from './skill-eval-transcript';
@@ -36,11 +36,17 @@ test.skipIf(!enabled)(
         expect(origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
         expect(sandbox.env.HTTP_PROXY).toBe(origin);
         const args = agentCommand('codex', 'test', undefined, root, sandbox.binary);
+        expect(args).toContain('allow_login_shell=false');
         const profile = args.find((arg) => arg.startsWith('permissions.eval='));
         const parsed = Bun.TOML.parse(profile ?? '') as {
-          permissions: { eval: { network: { domains: Record<string, string> } } };
+          permissions: {
+            eval: { network: { domains: Record<string, string>; allow_local_binding: boolean } };
+          };
         };
         expect(parsed.permissions.eval.network.domains).toEqual({ 'mimir.invalid': 'allow' });
+        expect(parsed.permissions.eval.network.allow_local_binding).toBe(
+          process.platform === 'linux',
+        );
         let visits = 0;
         const other = Bun.serve({
           fetch: () => {
@@ -59,6 +65,9 @@ test.skipIf(!enabled)(
         }
         const ids = await scenario.setup(sandbox.mimir);
         await sandbox.mimir(['bind', bind]);
+        if (Bun.which('codex')) {
+          await verifyCodexNetwork(sandbox);
+        }
         const before = await exportStore(sandbox, 'store-before');
 
         const command = `mimir start ${ids.started} --harness codex --session eval-solo-session`;

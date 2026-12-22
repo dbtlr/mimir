@@ -112,6 +112,19 @@ function mcpServerArgs(harness: Harness, binary: string): string[] {
   ];
 }
 
+function codexPermissions() {
+  return [
+    '--enable',
+    'network_proxy',
+    '-c',
+    'allow_login_shell=false',
+    '-c',
+    'default_permissions="eval"',
+    '-c',
+    `permissions.eval={extends=":workspace",network={enabled=true,enable_socks5=false,allow_local_binding=${String(process.platform === 'linux')},domains={"${CODEX_BOARD}"="allow"}}}`,
+  ];
+}
+
 export function agentCommand(
   harness: Harness,
   prompt: string,
@@ -147,12 +160,7 @@ export function agentCommand(
     'exec',
     '--json',
     '--ephemeral',
-    '--enable',
-    'network_proxy',
-    '-c',
-    'default_permissions="eval"',
-    '-c',
-    `permissions.eval={extends=":workspace",network={enabled=true,enable_socks5=false,allow_local_binding=true,domains={"${CODEX_BOARD}"="allow"}}}`,
+    ...codexPermissions(),
     '--add-dir',
     root,
     // CODEX_HOME lives in the sandbox, so no user-level server is configured.
@@ -165,6 +173,37 @@ export function agentCommand(
 /** A run that could reach a mimir other than its sandbox's: the whole evaluation stops. */
 export class SafetyError extends SandboxError {
   override name = 'SafetyError';
+}
+
+export async function verifyCodexNetwork(sandbox: EvalSandbox, signal?: AbortSignal) {
+  const codex = Bun.which('codex') ?? 'codex';
+  const probe = [codex, 'sandbox', ...codexPermissions(), '-P', 'eval', '--'];
+  const options = { cwd: sandbox.work, env: sandbox.env, group: true, signal, timeout: 30_000 };
+  const direct = await capture(
+    [
+      ...probe,
+      'curl',
+      '-q',
+      '--noproxy',
+      '*',
+      '--silent',
+      '--max-time',
+      '5',
+      sandbox.board.listener,
+    ],
+    options,
+  );
+  if (direct.exit !== 7) {
+    throw new SafetyError(
+      'Codex must refuse direct loopback connections. Check curl and the installed Codex sandbox.',
+    );
+  }
+  const result = await capture([...probe, sandbox.binary, 'projects', '-f', 'ids'], options);
+  if (result.exit !== 0) {
+    throw new SafetyError(
+      'Codex cannot reach the disposable board through its managed proxy. Refusing to widen loopback access.',
+    );
+  }
 }
 
 /**
@@ -250,7 +289,10 @@ async function runOne(
         await installSkill(sandbox, options.skill, harness);
         const before = await exportStore(sandbox, 'store-before');
         try {
-          await assertSandboxResolution(sandbox, harness);
+          await assertSandboxResolution(sandbox);
+          if (harness === 'codex') {
+            await verifyCodexNetwork(sandbox, signal);
+          }
         } catch (error) {
           throw new SafetyError(`${root}: ${message(error)}`);
         }

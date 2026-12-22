@@ -35,12 +35,11 @@ The candidate seeds the board. Bound scenarios run `mimir bind KEY` in a fresh
 Git working copy. The working copy lives outside the checkout so an enclosing
 clone cannot supply a binding. The skill is installed as a project skill.
 
-The agent's `PATH` starts with that
-installation and drops every directory that holds another `mimir`. Before the
-agent starts, the command checks that `mimir` resolves to the sandbox: on the
-agent's `PATH` without startup files for Claude, and in the login zsh that
-Codex uses. It also refuses a `mimir` alias or function in your interactive
-zsh. Before any Claude scenario, one short Claude session records
+The agent's `PATH` starts with that installation and drops every directory
+that holds another `mimir`. The evaluation checks the path in zsh without
+startup files and refuses a `mimir` alias or function in interactive zsh.
+Codex runs non-login shells so a login profile cannot reset the path.
+Before any Claude scenario, one short Claude session records
 `type mimir` from its real tool shell, and the evaluation refuses unless that
 names the sandbox binary. If that check fails, the report records why and no
 scenario runs. The
@@ -55,12 +54,21 @@ its login. Codex runs with its home directory and `CODEX_HOME` inside the
 sandbox, so user skills and the global `AGENTS.md` stay out. Only `auth.json`
 is linked in for the agent turn. If Codex refreshes its login during a run,
 the new file moves back to `~/.codex`, and no run keeps a copy. Use a Codex
-version with permission profiles and the managed network proxy. Codex strips
+version with permission profiles, `codex sandbox`, and the managed network
+proxy. Install `curl` for the network check. Codex strips
 ports from domain rules, so allowing `127.0.0.1` would also allow other local
 services. Instead, the evaluation allows only `mimir.invalid`. The run's
 board host handles HTTP requests for that reserved name directly, rejects
 other destinations and never forwards traffic. The CLI and stdio MCP server
 use the same per-run proxy settings.
+
+Before each Codex turn, the installed Codex sandbox must refuse a direct
+connection to the listener and let the paired CLI read the board through
+the proxy. The evaluation stops before linking the login if either check
+fails. Only Linux requests local binding inside the isolated network
+namespace. On macOS that permission would grant direct access to unrelated
+local ports, so a release that needs it to reach the board cannot run the
+evaluation. Do not enable it to work around a failed check.
 
 Agents vary from run to run. Compare two skill revisions with the same
 scenarios, models (`--claude-model`, `--codex-model`), and `--repeat`, never

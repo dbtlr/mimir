@@ -175,16 +175,14 @@ export async function installSkill(sandbox: EvalSandbox, skill: string, harness:
 
 /**
  * Refuse to run an agent unless its shell reaches the sandbox binary. `mimir`
- * must resolve on the agent's PATH to the sandbox (Codex's login zsh may reorder
- * PATH, so it is checked there), and the operator's interactive zsh setup must
+ * must resolve on the agent's PATH to the sandbox, and the interactive zsh setup must
  * define no `mimir` alias or function. Claude's actual tool shell is also probed
  * once per evaluation (`verifyClaudeShell` in skill-eval.ts).
  */
-export async function assertSandboxResolution(sandbox: EvalSandbox, harness: Harness) {
+export async function assertSandboxResolution(sandbox: EvalSandbox) {
   const run = (shell: string[], script: string) =>
     command([...shell, script], { cwd: sandbox.work, env: sandbox.env });
-  const pathShell = harness === 'codex' ? ['/bin/zsh', '-lc'] : ['/bin/zsh', '-fc'];
-  const resolved = (await run(pathShell, 'whence -p mimir')).split('\n').at(-1) ?? '';
+  const resolved = (await run(['/bin/zsh', '-fc'], 'whence -p mimir')).split('\n').at(-1) ?? '';
   if (resolved === '' || realpathSync(resolved) !== sandbox.binary) {
     throw new SandboxError(`mimir resolves to ${resolved || 'nothing'}, not the sandbox binary`);
   }
