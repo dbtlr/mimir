@@ -46,6 +46,10 @@ test('an unpaired install says how to pair', async () => {
   expect(existsSync(files.oldStoreFile)).toBe(false);
 });
 
+test('store on an unpaired install points to the command that has a store', async () => {
+  expect((await run('store', 'export', '-')).stderr).toContain('mimir-host store');
+});
+
 test('an old local board is named with the version that exports it and the guide', async () => {
   writeFileSync(files.oldStoreFile, 'an old board');
   for (const answer of await answers()) {

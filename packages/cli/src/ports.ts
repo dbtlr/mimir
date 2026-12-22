@@ -90,7 +90,7 @@ export type Installation = {
 };
 
 export type Ports = {
-  /** The Engine, opened on first ask, so help and usage errors never open the store. */
+  /** The Engine, asked for only when needed, so help and usage errors reach no host. */
   engine: () => Promise<Engine>;
   /** The clone's bound project, resolved on first ask; `notify` hears an auto-bind. */
   scope: (notify: (line: string) => void) => Promise<string | undefined>;

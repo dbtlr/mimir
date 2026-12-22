@@ -131,7 +131,7 @@ import { VERSION } from './version';
  * The host is every store's only owner, so no source here opens one.
  */
 export type WorkSource = {
-  /** The Engine, built on first ask; a config, credentials, or pairing refusal surfaces here. */
+  /** The Engine for one ask; a config, credentials, or pairing refusal surfaces here. */
   engine: () => Promise<Engine>;
   /** Client diagnostics, which read config and credentials before building the Engine. */
   diagnose: () => Promise<Diagnosis>;
@@ -192,7 +192,11 @@ const oldStoreAt = (file: string): string | undefined =>
   (statSync(file, { throwIfNoEntry: false })?.size ?? 0) > 0 ? file : undefined;
 
 /** The refusal for an install whose config yields no `[host]`, naming any local board an earlier version left. */
-function unpairedRefusal(configFile: string, oldStoreFile: string): MimirError {
+function unpairedRefusal(
+  configFile: string,
+  oldStoreFile: string,
+  next = 'run mimir pair <url>. To start a host first, see docs/guides/host.md',
+): MimirError {
   if (configDeclaresStore(configFile)) {
     return new MimirError(
       'invariant',
@@ -216,11 +220,7 @@ function unpairedRefusal(configFile: string, oldStoreFile: string): MimirError {
       `if that board already moved, run mimir pair <url>. Otherwise ${MOVE_BOARD}, then pair`,
     );
   }
-  return new MimirError(
-    'invariant',
-    'this install is not paired with a host',
-    'run mimir pair <url>. To start a host first, see docs/guides/host.md',
-  );
+  return new MimirError('invariant', 'this install is not paired with a host', next);
 }
 
 /** One client check's failure, as the finding `doctor` reports. */
@@ -249,7 +249,12 @@ export function unpairedSource(files: { configFile: string; oldStoreFile: string
       return Promise.resolve({ findings, lines: findings.map(findingLine), passed: [] });
     },
     engine: () => Promise.reject(refusal()),
-    storeRefusal: refusal,
+    storeRefusal: () =>
+      unpairedRefusal(
+        files.configFile,
+        files.oldStoreFile,
+        'to export or import a board, run mimir-host store on its host. To use the CLI, run mimir pair <url>',
+      ),
   };
 }
 
@@ -662,21 +667,12 @@ function machineOver(
   };
 }
 
-/** The ports over one source: one Engine, built lazily and shared by every ask once an ask succeeds. */
+/**
+ * The ports over one source. Each ask gets its Engine from the source and none
+ * is kept, so an open MCP session follows the pairing the install holds now.
+ */
 export function corePorts(source: CliSource): Ports {
-  let engine: Promise<Engine> | undefined;
-  const getEngine = (): Promise<Engine> => {
-    engine ??= (async () => {
-      try {
-        return await source.work.engine();
-      } catch (error) {
-        // A refusal is not kept: its fix may land while an MCP session is open.
-        engine = undefined;
-        throw error;
-      }
-    })();
-    return engine;
-  };
+  const getEngine = source.work.engine;
   const machine: Machine = {
     ...(source.machine === undefined
       ? unavailableMachine()

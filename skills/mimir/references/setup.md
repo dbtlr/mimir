@@ -30,9 +30,11 @@ The `store` commands refuse in the CLI. Backups run on the host with
   Never approve on their behalf.
 - **A board from an earlier version moves by hand.** When a refusal names an old
   `store.sqlite` or a `[store]` section, tell the user before you pair: pairing
-  copies nothing. Never delete the file or the section to get past the message.
-  If the board already moved, pair. If `[store]` names Postgres, run the host
-  against that database. Otherwise move the board in order:
+  copies nothing. Never delete the file, or remove the section while its board
+  has not moved, to get past the message. If the user confirms that the board
+  already moved, remove any `[store]` section and pair. If `[store]` names
+  Postgres, run the host against that database, then remove the section and
+  pair. Otherwise move the board in order:
   `mimir self-update 0.34.0-next.32`, the last version that can export it;
   `mimir store export board.json`; on the host's machine,
   `docker compose -f deploy/compose.yaml exec -T mimir mimir-host store import - < board.json`

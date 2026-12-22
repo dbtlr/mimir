@@ -441,6 +441,55 @@ test('an MCP session that refused for want of a pairing works once the install i
   }
 });
 
+/** A host on loopback over one test store. */
+const serve = (store: TestStore) =>
+  Bun.serve({
+    fetch: createEngineHandler(new LocalEngine(store.store), {
+      verifyToken: store.tokens.verify,
+      version: VERSION,
+    }),
+    hostname: '127.0.0.1',
+    port: 0,
+  });
+
+const statusOn = async (store: TestStore) =>
+  (await new LocalEngine(store.store).getNode({ id: taskId })).status;
+
+test('an open MCP session writes to the host the install is paired with now', async () => {
+  const files = {
+    configFile: join(dir, 'config.toml'),
+    credentialsFile,
+    oldStoreFile: join(dir, 'store.sqlite'),
+  };
+  const other = await createTestStore(seedImage);
+  const servers = [serve(fixture), serve(other)] as const;
+  const pairWith = ({ url }: { url: URL }) => {
+    writeCredentials(
+      { device: 'valhalla', issuedAt: '2026-10-20T12:00:00.000Z', origin: url.origin, token },
+      credentialsFile,
+    );
+    writeFileSync(files.configFile, `[host]\nurl = "${url.origin}"\n`);
+  };
+  const session = loomMcpSession(
+    createApp({ git: boundClone('MMR'), work: workStateSource(files) }),
+  );
+  try {
+    pairWith(servers[0]);
+    expect((await session.call('get', { id: taskId })).isError).toBe(false);
+    const before = await statusOn(fixture);
+
+    pairWith(servers[1]);
+    const started = await session.call('start', { id: taskId });
+    expect(started.isError, started.text).toBe(false);
+    expect(await statusOn(other)).toBe('in_progress');
+    expect(await statusOn(fixture)).toBe(before);
+  } finally {
+    await session.close();
+    await Promise.all(servers.map((server) => server.stop(true)));
+    await other.close();
+  }
+});
+
 test('a run that needs no work state reads no credentials', async () => {
   rmSync(credentialsFile);
   const run = await runArgv(remoteApp(), ['version']);
