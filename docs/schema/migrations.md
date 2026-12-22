@@ -101,3 +101,8 @@ every real instant.
   dismissed marks, and its end. It backfills nothing; the first inbox check opens
   an entry for each current member. A partial unique index allows one open entry
   for each subject and kind. The table never enters the transfer document.
+
+- `0033_inbox_kind_setting` adds the `inbox_kind_setting` table on both
+  backends: one row per inbox kind the operator has changed. It backfills
+  nothing, so every kind keeps its default. The table never enters the transfer
+  document.

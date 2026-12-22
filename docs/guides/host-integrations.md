@@ -80,3 +80,33 @@ opened again, and each browser then subscribes again by itself. A browser that
 does not report its subscription's key, and that turned notifications on
 before the console stored that key, can stay Off after its console is
 reopened; tap Turn on there.
+
+## Set badge and push for each inbox kind
+
+The host keeps a badge setting and a push setting for each inbox kind, once for
+the whole installation. Badge says whether the kind counts toward the app badge,
+and push whether a new entry notifies you outside the app. The badge count and
+push notifications do not follow these settings yet.
+
+| Kind                  | Badge | Push |
+| --------------------- | ----- | ---- |
+| `blocked_holding`     | on    | on   |
+| `blocked`             | on    | off  |
+| `delivery_stopped`    | on    | on   |
+| `decisions_milestone` | on    | on   |
+| `decisions`           | on    | off  |
+| `needs_answers`       | off   | off  |
+| `brief`               | off   | off  |
+
+In the host container, change them with `mimir-host`
+([how to run it](host-maintenance.md)):
+
+```sh
+mimir-host kinds list
+mimir-host kinds set brief push on
+mimir-host kinds reset brief
+```
+
+`set` changes one setting and leaves the other. `reset` returns both to the
+defaults. A change needs no restart. An unknown kind or value exits 2, lists the
+valid ones, and writes nothing.

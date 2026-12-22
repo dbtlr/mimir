@@ -94,6 +94,7 @@ lane('upgradeSchema builds the schema from empty, and the gate then passes', asy
           '0030_rankable_rank',
           '0031_delivery_block_owner',
           '0032_inbox_entry',
+          '0033_inbox_kind_setting',
         ],
         from: 0,
         to: SCHEMA_VERSION,

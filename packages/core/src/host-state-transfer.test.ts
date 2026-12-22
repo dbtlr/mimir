@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 
 import { createProject } from './create';
 import { createHostSecretStore } from './host-secrets';
+import { createKindSettingStore } from './kind-settings';
 import { createPushSubscriptionStore } from './push-subscriptions';
 import { createRunStore } from './runs';
 import type { AdmitRun } from './runs';
@@ -46,7 +47,7 @@ const admission = (id: string, runner: string): AdmitRun => ({
   trigger: 'console',
 });
 
-/** A store (with a project only when asked, so a fresh import can land) seeded with one device, one pending pairing, one secret, and one run, all named by `label`. */
+/** A store (with a project only when asked, so a fresh import can land) seeded with one device, one pending pairing, one secret, one kind setting, and one run, all named by `label`. */
 async function host(label: string, seedProject: boolean) {
   const handle = await createSqliteTestStore();
   open.push(handle);
@@ -59,12 +60,15 @@ async function host(label: string, seedProject: boolean) {
     db,
     dialect: sqliteDialect,
   });
+  const kindSettings = createKindSettingStore({ db, dialect: sqliteDialect });
   if (seedProject) {
     await createProject(store, { key: 'MMR', name: 'Mimir' });
   }
   const token = await pairTestDevice(tokens, `${label}-device`);
   const pending = await tokens.request(`${label}-pending`);
   await secrets.write(`${label}.oauth`, `v1.${label}-sealed`);
+  // Each host changes a different kind, so a setting that travelled would show.
+  await kindSettings.set(label === 'source' ? 'brief' : 'blocked', 'push', true);
   await runs.admit(admission(`${label}-run`, `${label}-runner`));
   await pushSubscriptions.subscribe(
     {
@@ -78,6 +82,7 @@ async function host(label: string, seedProject: boolean) {
   );
   return {
     db,
+    kindSettings,
     pending,
     pushSubscriptions,
     runs,
@@ -88,7 +93,7 @@ async function host(label: string, seedProject: boolean) {
   };
 }
 
-test('tokens, host secrets, and runs stay out of the transfer document, and an import leaves the target’s own intact', async () => {
+test('tokens, host secrets, kind settings, and runs stay out of the transfer document, and an import leaves the target’s own intact', async () => {
   const source = await host('source', true);
   const document = await source.store.export();
 
@@ -107,6 +112,8 @@ test('tokens, host secrets, and runs stay out of the transfer document, and an i
   // Push subscriptions: the endpoint.
   expect(exported).not.toContain('push.example/source');
   expect(exported).not.toContain('source-runner');
+  // Kind settings: the table has no section in the document.
+  expect(exported).not.toContain('inbox_kind_setting');
 
   const target = await host('target', false);
   const before = await target.tokens.list({ all: true });
@@ -115,6 +122,7 @@ test('tokens, host secrets, and runs stay out of the transfer document, and an i
     ...document,
     device_tokens: await source.db.selectFrom('device_tokens').selectAll().execute(),
     host_secrets: await source.db.selectFrom('host_secrets').selectAll().execute(),
+    inbox_kind_setting: await source.db.selectFrom('inbox_kind_setting').selectAll().execute(),
     pairing_requests: await source.db.selectFrom('pairing_requests').selectAll().execute(),
     push_subscriptions: await source.db.selectFrom('push_subscriptions').selectAll().execute(),
     runs: await source.db.selectFrom('runs').selectAll().execute(),
@@ -131,6 +139,7 @@ test('tokens, host secrets, and runs stay out of the transfer document, and an i
   });
   expect(await target.secrets.read('target.oauth')).toBe('v1.target-sealed');
   expect(await target.secrets.read('source.oauth')).toBeUndefined();
+  expect(await target.kindSettings.list()).toEqual([{ kind: 'blocked', push: true }]);
   expect((await target.runs.running())?.id).toBe('target-run');
   expect(await target.runs.get('source-run')).toBeUndefined();
   expect((await target.pushSubscriptions.list()).map((r) => r.endpoint)).toEqual([

@@ -3,6 +3,7 @@ import { configPath, DEFAULT_STORE_BACKEND, hostOrigin, readRuntimeConfig } from
 import type { DoctorBackend } from './doctor/contract';
 import { invariant } from './errors';
 import type { HostSecretStore } from './host-secrets';
+import type { KindSettingStore } from './kind-settings';
 import type { PushSubscriptionStore } from './push-subscriptions';
 import type { RunStore } from './runs';
 /**
@@ -33,6 +34,8 @@ export type BuiltStore = {
   secrets: HostSecretStore;
   /** Web Push subscriptions, outside work state and board transfers. */
   pushSubscriptions: PushSubscriptionStore;
+  /** Inbox kind settings, outside work state and board transfers. */
+  kindSettings: KindSettingStore;
   /** Host-owned agent-run records, outside work state and board transfers. */
   runs: RunStore;
   /** Host transport credentials, outside work state and board transfers. */
