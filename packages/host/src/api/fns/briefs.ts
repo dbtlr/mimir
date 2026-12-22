@@ -5,11 +5,12 @@ import { createServerFn } from '@tanstack/react-start';
 import { engine } from './engine';
 
 /*
- * The daily brief's server functions: the inbox, a project's latest
- * brief, one brief by its id, the read mark, the records a brief's pieces
- * cite, and the strip's counts. Each is one Engine method on the host's shared Engine, named after the method and validated by its contract input schema
- * through `parseEngineInput`. Reads are GETs and writes are POSTs; the cache
- * keys and every other query policy stay in brief-queries.ts.
+ * The daily brief's server functions: the inbox, a project's latest brief, one
+ * brief by its id, the records a brief's pieces cite, and the strip's counts.
+ * Each is one Engine method on the host's shared Engine, named after the method
+ * and validated by its contract input schema through `parseEngineInput`. Every
+ * one is a read, so a GET; the cache keys and every other query policy stay in
+ * brief-queries.ts.
  */
 
 /** Each active project's latest unread brief with pieces, newest saved first. */
@@ -32,13 +33,6 @@ export const getBrief = createServerFn({ method: 'GET' })
     parseEngineInput(engineSchemas.getBrief.input, input),
   )
   .handler(async ({ data }) => (await engine()).getBrief(data));
-
-/** Mark a brief read; marking a read brief again changes nothing. */
-export const markBriefRead = createServerFn({ method: 'POST' })
-  .validator((input: EngineInput<'markBriefRead'>) =>
-    parseEngineInput(engineSchemas.markBriefRead.input, input),
-  )
-  .handler(async ({ data }) => (await engine()).markBriefRead(data));
 
 /**
  * The records a brief's pieces cite, once each in reading order, with their

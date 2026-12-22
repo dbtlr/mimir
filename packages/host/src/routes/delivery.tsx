@@ -39,6 +39,7 @@ import { connectivity } from '../lib/connectivity';
 import { deliveryMainAction, runIsOver } from '../lib/delivery-run';
 import { useHolder } from '../lib/held-page';
 import { deliveryIdOf, deliveryPath, nodeLink } from '../lib/record-url';
+import { useMarkOpened } from '../lib/use-mark-opened';
 import { deliveryRoute } from '../router';
 import { NotFoundPage } from './not-found';
 
@@ -89,6 +90,12 @@ function DeliveryRecord({ id }: { id: string }) {
   const journal = useQuery({ ...deliveryJournalQuery(id), enabled: asked === 'journal' });
   const journalShown = asked === 'journal' && journal.data !== undefined;
   const conn = connectivity(journalShown ? [query, journal] : [query]);
+  // The page marks its own stop. Its Work tab counts the waiting decisions and its Journal folds
+  // them into the run's history, so their bundle is marked where they are read: the card's
+  // preview and the walkthrough, which covers the page.
+  useMarkOpened(query.data === undefined || mode === 'decisions' ? undefined : { subject: id }, [
+    query,
+  ]);
   const verbs = useDeliveryVerbs(query.data?.delivery, conn.offline);
   if (gone) {
     return <NotFoundPage projectKey={projectKey}>No record {id}.</NotFoundPage>;

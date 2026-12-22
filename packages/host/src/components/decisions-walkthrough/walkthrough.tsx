@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { useAnswerDecisions } from '../../api/delivery-mutations';
 import type { Connectivity } from '../../lib/connectivity';
 import { readDraft, pruneDrafts, removeDraft, writeDraft } from '../../lib/decision-drafts';
+import { useMarkOpened } from '../../lib/use-mark-opened';
+import type { OpenedRead } from '../../lib/use-mark-opened';
 import { OfflineBanner } from '../offline-banner';
 import { Walkthrough, WalkthroughBody, WalkthroughHeading } from '../patterns/walkthrough';
 import { CheckStep } from './check-step';
@@ -32,6 +34,8 @@ export type WalkRead = {
   failed: boolean;
   titles: ReadonlyMap<string, string>;
   conn: Connectivity;
+  /** The query the decisions came from, for their inbox entry's read mark. */
+  source: OpenedRead;
 };
 
 /** Which screen shows, so focus moves to its heading when it changes. */
@@ -104,6 +108,13 @@ export function DecisionsWalkthrough({
   const send = useAnswerDecisions();
   const set = scopeSet(scope);
   const writing = send.isPending;
+  // The walkthrough opens the decisions it was fixed on, not one that joined their bundle later.
+  useMarkOpened(
+    fixed === null || fixed.length === 0 || results !== null
+      ? undefined
+      : { decisions: fixed.map((d) => d.id), subject: set },
+    [read.source],
+  );
 
   // The set is fixed once, from a settled read: a decision that joins later waits for the next opening.
   if (fixed === null && read.decisions !== undefined && read.settled) {

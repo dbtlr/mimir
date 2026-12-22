@@ -11,6 +11,8 @@ import { isPlainClick } from '../lib/plain-click';
 import { trimBlankLines } from '../lib/preview-text';
 import { projectKeyOf } from '../lib/project-key';
 import { nodeLink } from '../lib/record-url';
+import { useMarkOpened } from '../lib/use-mark-opened';
+import type { OpenedRead, OpenedRecord } from '../lib/use-mark-opened';
 import { linkBackAction, useBackToOpener, useOpenerMark } from '../lib/walkthrough-mark';
 import { Crumbs } from './crumbs';
 import { LinkifiedText } from './linkified-text';
@@ -97,6 +99,29 @@ function liveDecisions(report: ReviewReport): Map<string, NeedsYouMember> {
   );
 }
 
+/**
+ * What the queue's current card opens: its stopped delivery, or its decision
+ * with the ones of the same bundle the queue has already shown, so the last
+ * card of a bundle marks it.
+ */
+function openedBy(row: NeedsYouMember, passed: readonly NeedsYouMember[]): OpenedRecord {
+  if (row.kind !== 'decision') {
+    return { subject: needsYouId(row) };
+  }
+  const { decision } = row;
+  const seen = passed.flatMap((each) =>
+    each.kind === 'decision' &&
+    each.decision.delivery === decision.delivery &&
+    each.decision.project_key === decision.project_key
+      ? [each.decision.id]
+      : [],
+  );
+  return {
+    decisions: [decision.id, ...seen],
+    subject: decision.delivery ?? decision.project_key,
+  };
+}
+
 export function FocusQueue({ offline }: { offline: boolean }) {
   // Its own observer, so opening the queue refetches a read gone stale.
   const review = useQuery(reviewQuery());
@@ -145,6 +170,7 @@ export function FocusQueue({ offline }: { offline: boolean }) {
   const nextId = fixed.slice(index + 1).find((id) => live.has(id.id));
   const next = nextId === undefined ? undefined : live.get(nextId.id);
   const position = index + 1;
+  const passed = fixed.slice(0, index).flatMap((id) => live.get(id.id) ?? []);
   return (
     // The page scrolls inside its main, as every page column does, so a long
     // card's actions come into view above the version footer.
@@ -188,6 +214,8 @@ export function FocusQueue({ offline }: { offline: boolean }) {
           <RecordCard
             key={needsYouId(current)}
             row={current}
+            opened={openedBy(current, passed)}
+            source={review}
             offline={offline}
             onSkip={() => setCursor(index + 1)}
           />
@@ -215,13 +243,19 @@ export function FocusQueue({ offline }: { offline: boolean }) {
  */
 function RecordCard({
   row,
+  opened,
+  source,
   offline,
   onSkip,
 }: {
   row: NeedsYouMember;
+  opened: OpenedRecord;
+  /** The review read the row came from. */
+  source: OpenedRead;
   offline: boolean;
   onSkip: () => void;
 }) {
+  useMarkOpened(opened, [source]);
   const cardRef = useRef<HTMLElement>(null);
   const skipRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -266,6 +300,7 @@ function FocusCard({
   const actionsRef = useRef<HTMLDivElement>(null);
   const projectKey = projectKeyOf(row.task.id);
   const node = useQuery(nodeQuery(row.task.id));
+  useMarkOpened(node.data === undefined ? undefined : { subject: row.task.id }, [node]);
   const tree = useQuery({ ...treeQuery(projectKey), refetchInterval: false });
 
   useLayoutEffect(() => {

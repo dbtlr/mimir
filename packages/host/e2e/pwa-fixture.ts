@@ -309,6 +309,11 @@ export class PwaFixture {
     await this.engine().block({ id, on: 'you', reason });
   }
 
+  /** The records a project's inbox lists now, by id, as the host's Engine reads it. */
+  async inbox(project: string): Promise<string[]> {
+    return (await this.engine().inbox({ project })).map((row) => row.subject);
+  }
+
   /** Lift a task's block, so a suite that needed it leaves the shared host as it found it. */
   async unblock(id: string): Promise<void> {
     await this.engine().unblock({ id });

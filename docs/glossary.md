@@ -244,10 +244,14 @@ note on a task that needs answers, a decision joining a bundle, and a project
 leaving the archive. A task that moves between `blocked` and `blocked_holding`
 and back between two checks keeps its mark. A bundle's entry, marked or not, also
 ends when every decision the bundle now holds joined after the entry began.
-Entries hold only these attention marks; the record's own state is never changed
-by them, and membership is derived from the board on each check. `read` and `dismiss` set the marks; a mark keeps its first
-value. A mark on a bundle covers it as it stands, unless the caller lists the
-decisions it showed: a bundle holding any other decision then takes no mark.
+Entries hold only these attention marks; the record's own state is never
+changed by them, and membership is derived from the board on each check. `read`
+and `dismiss` set the marks; a mark keeps its first value. The console sends
+`read` when the operator opens the entry's record: its preview, the inspector,
+its page, the focus queue, or a walkthrough, once the content shows on a
+visible page. A list never marks one. A mark on a bundle covers it as it
+stands, unless the caller lists the decisions it showed: a bundle holding any
+other decision then takes no mark.
 
 **Holding up other work**: A task blocked on the operator is holding up other
 work when any one of these holds: a dependent still waits on it (edges drawn on

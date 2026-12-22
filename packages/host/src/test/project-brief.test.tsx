@@ -8,13 +8,8 @@ import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 import type { BriefChanges } from '../api/brief-queries';
 import { briefRun, startBrief } from '../api/fns/agent';
 import type { BriefRunCard, BriefRunView } from '../api/fns/agent';
-import {
-  briefChanges,
-  briefRecords,
-  getBrief,
-  latestBrief,
-  markBriefRead,
-} from '../api/fns/briefs';
+import { readInboxEntry } from '../api/fns/attention';
+import { briefChanges, briefRecords, getBrief, latestBrief } from '../api/fns/briefs';
 import { updateProject } from '../api/fns/shell';
 import { toast } from '../components/patterns/notice';
 import { BriefTab } from '../components/project-brief';
@@ -112,7 +107,8 @@ function changes(counts = { seeds: 5, sessions: 2, tasks: 7 }): BriefChanges {
 
 /**
  * Serve `latest` as the project's latest brief, and each brief served so far
- * by its id; marking one read keeps it read, as the Engine does.
+ * by its id. Reading one through the inbox keeps it read, as the Engine does,
+ * and answers no entry, as for a brief that is not its project's latest.
  */
 function serveBrief(latest: EngineBrief | null, strip: BriefChanges | null = changes()) {
   const saved = new Map(latest === null ? [] : [[latest.id, latest]]);
@@ -127,13 +123,13 @@ function serveBrief(latest: EngineBrief | null, strip: BriefChanges | null = cha
   });
   vi.mocked(briefRecords).mockResolvedValue(RECORDS);
   vi.mocked(briefChanges).mockResolvedValue(strip);
-  vi.mocked(markBriefRead).mockImplementation(async ({ data }) => {
+  vi.mocked(readInboxEntry).mockImplementation(async ({ data }) => {
     const read = { ...(saved.get(data.id) ?? brief()), id: data.id, read_at: new Date() };
     saved.set(data.id, read);
     if (current?.id === data.id) {
       current = read;
     }
-    return read;
+    return null;
   });
   return {
     /** Save `next` as the project's latest brief. */
@@ -302,12 +298,18 @@ describe('the Brief tab on a desktop (MMR-868)', () => {
 
   it('marks the brief read by its own id once its pieces show', async () => {
     serveBrief(brief());
-    await renderTab();
+    const client = quietClient();
+    await renderTab({ client });
 
     await waitFor(() => {
-      expect(markBriefRead).toHaveBeenCalledWith({ data: { id: 'MMR-b2' } });
+      expect(readInboxEntry).toHaveBeenCalledWith({ data: { id: 'MMR-b2' } });
     });
-    expect(markBriefRead).toHaveBeenCalledTimes(1);
+    // The mark refreshes the brief and the project's latest, which the tab's dot reads.
+    await waitFor(() => {
+      expect(client.getQueryData<EngineBrief>(['briefs', 'one', 'MMR-b2'])?.read_at).not.toBeNull();
+      expect(client.getQueryData<EngineBrief>(['briefs', 'latest', 'MMR'])?.read_at).not.toBeNull();
+    });
+    expect(readInboxEntry).toHaveBeenCalledTimes(1);
   });
 
   it('marks nothing while the page’s host read is offline', async () => {
@@ -316,7 +318,7 @@ describe('the Brief tab on a desktop (MMR-868)', () => {
 
     await screen.findByRole('heading', { level: 3, name: 'The export runs out of memory' });
     await screen.findByText(/^Since Thursday's brief:/);
-    expect(markBriefRead).not.toHaveBeenCalled();
+    expect(readInboxEntry).not.toHaveBeenCalled();
   });
 
   it('never marks a brief that is already read', async () => {
@@ -324,7 +326,7 @@ describe('the Brief tab on a desktop (MMR-868)', () => {
     await renderTab();
 
     await screen.findByRole('heading', { level: 2, name: "Friday's brief" });
-    expect(markBriefRead).not.toHaveBeenCalled();
+    expect(readInboxEntry).not.toHaveBeenCalled();
   });
 
   it('says how to start briefs while the switch is off and there is none', async () => {

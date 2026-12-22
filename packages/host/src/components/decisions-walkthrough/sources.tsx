@@ -54,6 +54,7 @@ export function DeliveryDecisions({ id }: { id: string }) {
     decisions: data?.decisions,
     failed: data === undefined && query.isError,
     settled: !query.isStale || query.isError || query.isPaused,
+    source: query,
     titles: new Map(data?.members.map((member) => [member.id, member.title])),
   };
   return (
@@ -81,6 +82,7 @@ export function ProjectDecisions({ projectKey }: { projectKey: string }) {
     ),
     failed: work.data === undefined && work.isError,
     settled: !work.isStale || work.isError || work.isPaused,
+    source: work,
     titles: treeTitles(tree.data),
   };
   return (

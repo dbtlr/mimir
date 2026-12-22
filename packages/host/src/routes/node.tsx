@@ -35,6 +35,7 @@ import { useRememberRecord } from '../lib/recent-records';
 import { nodeIdOf } from '../lib/record-url';
 import { buildFeed } from '../lib/timeline';
 import type { NodeAnnotation } from '../lib/timeline';
+import { useMarkOpened } from '../lib/use-mark-opened';
 import { useMediaQuery } from '../lib/use-media-query';
 import { nodeRoute } from '../router';
 import { NotFoundPage } from './not-found';
@@ -77,6 +78,10 @@ function NodeRecord({ nodeId }: { nodeId: string }) {
   // The persister may restore an older read after mount, so freshness is by time, not isFetchedAfterMount.
   const [mountedAt] = useState(() => Date.now());
   const conn = connectivity([node, annotations]);
+  // The question walkthrough covers the page and marks the task itself.
+  const shown =
+    node.data?.type === 'task' && annotations.data !== undefined && mode !== 'questions';
+  useMarkOpened(shown ? { subject: nodeId } : undefined, [node, annotations]);
   useRememberRecord(
     node.data && {
       id: nodeId,
