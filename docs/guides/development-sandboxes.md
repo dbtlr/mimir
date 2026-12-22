@@ -43,7 +43,7 @@ an owned server and runs the real-Postgres conformance and concurrency cases.
 MCP binding, and skill grading without an agent login. Each board lives in a
 disposable host on an ephemeral `127.0.0.1` port. The host owns an in-memory
 SQLite store and approves one pairing for the candidate. The CLI and its stdio
-MCP server use the authenticated Engine API. These checks need no Docker,
+MCP server use the host's authenticated endpoints. These checks need no Docker,
 live installation, or database credentials.
 
 Postgres state lives under `.dev/sandboxes/<sandbox-id>`. Each Postgres sandbox has its own

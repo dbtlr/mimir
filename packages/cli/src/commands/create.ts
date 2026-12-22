@@ -7,13 +7,12 @@
 import { Command, FatalError } from '@loomcli/core';
 import type { StringOption } from '@loomcli/core';
 import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
-import { mcpCommand, mcpInput } from '@loomcli/plugins/mcp/extension';
 import { confirm } from '@loomcli/prompts';
 import { MimirError, PROJECT_KEY_PATTERN } from '@mimir/contract';
 
 import { DASH_TITLE_HINT, MimirUsageError } from '../failures';
 import { flagPair, parseUpstream, withListHint } from '../node-input';
-import { asciiOption, tagOption, text, writeHints } from '../options';
+import { asciiOption, tagOption, text } from '../options';
 import { parsePriority, parseSize } from '../parse';
 import type { Ports } from '../ports';
 import { presentationOf } from '../render/presentation';
@@ -78,96 +77,92 @@ function requireParentKind(
 }
 
 function projectCommand(ports: Ports) {
-  return (
-    new Command('project', {
-      description: 'Create a project. Its key is immutable, so creating one asks for confirmation.',
-      extensions: [
-        helpCommand({
-          examples: [
-            {
-              command: 'create project "Mimir" --key MMR -y',
-              note: 'confirm without a prompt',
-            },
-          ],
-        }),
-        mcpCommand({ annotations: writeHints }),
-      ],
+  return new Command('project', {
+    description: 'Create a project. Its key is immutable, so creating one asks for confirmation.',
+    extensions: [
+      helpCommand({
+        examples: [
+          {
+            command: 'create project "Mimir" --key MMR -y',
+            note: 'confirm without a prompt',
+          },
+        ],
+      }),
+    ],
+  })
+    .argument('name', {
+      description: "The project's name, or give it as --name.",
     })
-      .argument('name', {
-        description: "The project's name, or give it as --name.",
-      })
-      .option('key', {
-        description: 'The project key: two to four capital letters. It cannot change.',
-        extensions: [helpInput({ placeholder: 'KEY' })],
-        required: true,
-        type: 'string',
-      })
-      // Off MCP: a tool takes the name as its argument, and a tool lists one input per name.
-      .option('name', {
-        ...text("The project's name, when not given as the argument."),
-        extensions: [helpInput({ placeholder: 'text' }), mcpInput({ exclude: true })],
-      })
-      .option('desc', descOption)
-      .option('remote', text('The Git remote the project lives at.', 'url'))
-      .option('tag', tagOption)
-      .option('yes', {
-        description: 'Confirm without a prompt.',
-        short: 'y',
-        type: 'boolean',
-      })
-      .option('ascii', asciiOption)
-      .result<Notice>({ views: noticeViews })
-      .views({ records: noticeViews.records }, { default: 'records' })
-      .action(async (context) => {
-        const { args, host, interactive, options, out } = context;
-        if (args.name !== undefined && options.name !== undefined) {
-          throw new MimirUsageError('give the name as the argument or --name, not both');
-        }
-        const name = args.name ?? options.name;
-        if (name === undefined) {
+    .option('key', {
+      description: 'The project key: two to four capital letters. It cannot change.',
+      extensions: [helpInput({ placeholder: 'KEY' })],
+      required: true,
+      type: 'string',
+    })
+    .option('name', {
+      ...text("The project's name, when not given as the argument."),
+      extensions: [helpInput({ placeholder: 'text' })],
+    })
+    .option('desc', descOption)
+    .option('remote', text('The Git remote the project lives at.', 'url'))
+    .option('tag', tagOption)
+    .option('yes', {
+      description: 'Confirm without a prompt.',
+      short: 'y',
+      type: 'boolean',
+    })
+    .option('ascii', asciiOption)
+    .result<Notice>({ views: noticeViews })
+    .views({ records: noticeViews.records }, { default: 'records' })
+    .action(async (context) => {
+      const { args, host, interactive, options, out } = context;
+      if (args.name !== undefined && options.name !== undefined) {
+        throw new MimirUsageError('give the name as the argument or --name, not both');
+      }
+      const name = args.name ?? options.name;
+      if (name === undefined) {
+        throw new MimirUsageError(
+          'create project requires a name',
+          'create project "Name" --key KEY',
+        );
+      }
+      // The key is immutable, so creation is the one gated write: a prompt on a
+      // terminal, and -y/--yes where there is none.
+      if (!options.yes) {
+        if (!interactive) {
           throw new MimirUsageError(
-            'create project requires a name',
-            'create project "Name" --key KEY',
+            `create project ${options.key}: the key is immutable — confirmation required`,
+            're-run with -y/--yes to confirm',
           );
         }
-        // The key is immutable, so creation is the one gated write: a prompt on a
-        // terminal, and -y/--yes where there is none.
-        if (!options.yes) {
-          if (!interactive) {
-            throw new MimirUsageError(
-              `create project ${options.key}: the key is immutable — confirmation required`,
-              're-run with -y/--yes to confirm',
-            );
-          }
-          const proceed = await confirm(context, {
-            default: false,
-            message: `create project ${options.key} ("${name}") — the key is immutable. proceed?`,
-          });
-          if (!proceed) {
-            throw new FatalError('aborted');
-          }
-        }
-        // A key not shaped like one is a refusal of the key, not of the schema.
-        if (!PROJECT_KEY_PATTERN.test(options.key)) {
-          throw new MimirError('validation', `project key must match [A-Z]{2,4}: ${options.key}`);
-        }
-        const engine = await ports.engine();
-        const project = await engine.create({
-          description: options.desc,
-          key: options.key,
-          name,
-          remote: options.remote,
-          tags: tagsOf(options.tag),
-          type: 'project',
+        const proceed = await confirm(context, {
+          default: false,
+          message: `create project ${options.key} ("${name}") — the key is immutable. proceed?`,
         });
-        await out.results({
-          ids: project.id,
-          json: { project: { key: project.id, name: project.title } },
-          line: `created project ${project.id}`,
-          presentation: presentationOf(host, options.ascii),
-        });
-      })
-  );
+        if (!proceed) {
+          throw new FatalError('aborted');
+        }
+      }
+      // A key not shaped like one is a refusal of the key, not of the schema.
+      if (!PROJECT_KEY_PATTERN.test(options.key)) {
+        throw new MimirError('validation', `project key must match [A-Z]{2,4}: ${options.key}`);
+      }
+      const engine = await ports.engine();
+      const project = await engine.create({
+        description: options.desc,
+        key: options.key,
+        name,
+        remote: options.remote,
+        tags: tagsOf(options.tag),
+        type: 'project',
+      });
+      await out.results({
+        ids: project.id,
+        json: { project: { key: project.id, name: project.title } },
+        line: `created project ${project.id}`,
+        presentation: presentationOf(host, options.ascii),
+      });
+    });
 }
 
 function initiativeCommand(ports: Ports) {
@@ -182,7 +177,6 @@ function initiativeCommand(ports: Ports) {
           },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('title', { description: "The initiative's title." })
@@ -237,7 +231,6 @@ function phaseCommand(ports: Ports) {
           },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('title', { description: "The phase's title." })
@@ -320,7 +313,6 @@ function taskCommand(ports: Ports) {
           },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('title', { description: "The task's title." })

@@ -58,6 +58,5 @@ Each history row, on any record, names its `caller`: the
 
 Use `records` and `table` to read results. For scripts, request `-f ids`,
 `-f json`, or `-f jsonl` explicitly when the command supports it. Some
-reports change their default when piped. MCP uses named inputs, and each
-successful tool call answers a text view, never a JSON one. For the language of messages, see the
+reports change their default when piped. The MCP tools answer text, never JSON. For the language of messages, see the
 [output voice guide](output-voice.md).

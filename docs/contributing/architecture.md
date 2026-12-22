@@ -3,7 +3,8 @@
 [Contributing](../../CONTRIBUTING.md) · [Documentation](../README.md)
 
 The CLI, MCP server, and operator console use the same Engine.
-The CLI and its MCP server call the host over tRPC and never open a store.
+The CLI calls the host over tRPC, its MCP server passes requests to the host's `/device/mcp`,
+and neither opens a store.
 The host owns its store and serves the console.
 
 ## Contract and core
@@ -24,7 +25,7 @@ hold free text, a function that measures width. Relative ages
 read the system clock; it reads no environment, terminal, or system time zone.
 It depends on `contract` and `helpers` only. Its exported renderers apply the
 visible-control escape, so callers pass stored data as it is. `@mimir/render/exact`
-has the same renderers without the escape, for the host's `/mcp` answers. The glyphs and line
+has the same renderers without the escape, for the host's MCP answers. The glyphs and line
 shapes for text a caller words itself are in `@mimir/render/marks`, which escapes nothing.
 A presentation with `commands: false` leaves out pointers to `mimir` commands, for a
 reader who has none. The CLI
@@ -40,9 +41,10 @@ rules, and `bun test` checks that each application assembles with
 `assertAssembles`. A `views()` default must name a view supplied in that
 same call; re-supply the default view to preserve the existing format order.
 
-`packages/cli` (`@mimir/cli`) is the `mimir` binary: the CLI and the MCP
-server, both on Loom. Its commands are Loom declarations that call
-only the Engine; `src/app.ts` is the composition root and the only module that
+`packages/cli` (`@mimir/cli`) is the `mimir` binary: the CLI, on Loom, and the
+stdio bridge that `mimir mcp` runs. Its commands are Loom declarations that call
+only the Engine, and the bridge sends its requests to the host's `/device/mcp`.
+`src/app.ts` is the composition root and the only module that
 imports `@mimir/core`, which the lint rule enforces, and `src/main.ts` is the
 entry. The layering `contract ← core ← cli` is enforced by an oxlint rule:
 `@mimir/core` may not import `@mimir/cli`, and the CLI reaches core only through
@@ -62,7 +64,7 @@ the repository's `skills/` folder, which `loom build` carries into the binary.
 Start host. Start runs in SPA mode on Nitro's Bun preset. The client routes
 remain code-based in `src/router.tsx`, behind `src/start-router.tsx`.
 `src/start-routes` supplies Start's generated route tree, including the `/health`,
-`/trpc/$`, `/mcp`, and `/.well-known/$` server routes. The host imports `@mimir/wire/server`,
+`/trpc/$`, `/mcp`, `/device/mcp`, and `/.well-known/$` server routes. The host imports `@mimir/wire/server`,
 never `@mimir/cli`. One host runtime shares a store across the server bundles
 and builds one `LocalEngine` for each caller over it; `hostRuntime()` exposes
 the operator's view of the Engine for console server functions. Each host
@@ -80,7 +82,7 @@ Engine directly, so its check never signals itself.
 Prerendering ignores deployment configuration and uses a loopback-only request
 guard. Serving launchers still validate the complete runtime configuration.
 The final client assets and PWA output live in `packages/host/.output/public`.
-The service worker precaches that shell and excludes `/api`, `/auth`, `/mcp`,
+The service worker precaches that shell and excludes `/api`, `/auth`, `/mcp`, `/device/mcp`,
 `/trpc`, `/_serverFn`, `/health`, and `/.well-known` from navigation fallback.
 A new server route joins that list in `vite.config.ts` and the check in
 `scripts/assert-precache.ts`. The compiled `mimir`
@@ -128,7 +130,7 @@ handler serves the request with the Engine whose writes store
 `device:<name>` on their [history rows](../schema/history.md#callers). An
 [access grant](../guides/access-grants.md)'s token is refused there. The host's
 `authorizeGrant` admits it instead, and returns the grant's level with an Engine
-that checks the grant again on every method call. Each method's rule is in
+that checks the token again on every method call. Each method's rule is in
 `packages/host/src/server/access-grant-rules.ts`, including which part of it only a
 `manage` grant may use. The `/mcp` tool lists read that part from the same rule. Outside the version and bearer checks,
 `POST /auth/pairing/requests` files a pairing request and `POST /auth/pairing/poll`
@@ -138,16 +140,25 @@ Unexpected tRPC and server-function faults log structured diagnostics on stderr.
 omit stacks and replace internal library messages with a generic failure and doctor hint;
 domain errors retain their codes, messages, and hints.
 
-`/mcp` serves [remote agents](../guides/remote-mcp.md) through `authorizeGrant`
-alone (`src/server/mcp.ts`). It builds an MCP server for each request and keeps no
-session. `src/server/mcp-tools.ts` is the catalog: each tool groups operations, and each
+`/mcp` serves [remote agents](../guides/remote-mcp.md), and `/device/mcp` the `mimir mcp` of
+paired devices. One handler (`src/server/mcp.ts`) and one authority function
+(`src/server/access-grant.ts`) serve both, and the path says which kind of token they admit. A
+device's token has a `manage` grant's authority, with writes that store `device:<name>`.
+The handler builds an MCP server for each request and keeps no session.
+`src/server/mcp-tools.ts` is the catalog: each tool groups operations, and each
 operation names one Engine method and the text its answer prints
 (`src/server/mcp-answers.ts`, over `@mimir/render`). An operation's fields come
 from the method's contract schema. The listed schemas and `help`
 (`src/server/mcp-listing.ts`) are generated from the same table. The Engine parses
 the input, so a refusal has the same code and message as at `/trpc`. `src/server/mcp-listing.test.ts` checks each level: an Engine method the level may
 use fails it until an operation names it, and so does an operation the level may not use.
-This server is separate from `mimir mcp`, which Loom generates from the CLI's commands.
+
+`mimir mcp` (`packages/cli/src/mcp-bridge.ts`) is a stdio server with no tools of its own. It
+sends each request to `/device/mcp` once, with the pairing the install holds at that moment, and
+adds the clone's binding to the instructions. When the host cannot answer, it answers in the
+host's place with the remedy: a failed `tools/list` lists only a stand-in for `help`, because
+a client shows its agent nothing of a server without tools. Loom's `mcp()` plugin declares the command and
+its `install`, `uninstall`, and `config`; the bridge's middleware takes the serving over.
 
 The console remains unauthenticated: every reachable client can read and mutate
 the store through server functions. Publish local test ports on loopback

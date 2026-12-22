@@ -14,6 +14,7 @@ import { Route as McpRouteImport } from './start-routes/mcp'
 import { Route as DotwellKnownSplatRouteImport } from './start-routes/[.]well-known.$'
 import { Route as ApiSplatRouteImport } from './start-routes/api.$'
 import { Route as AuthSplatRouteImport } from './start-routes/auth.$'
+import { Route as DeviceMcpRouteImport } from './start-routes/device.mcp'
 import { Route as TrpcSplatRouteImport } from './start-routes/trpc.$'
 import { Route as AuthPairingPollRouteImport } from './start-routes/auth.pairing.poll'
 import { Route as AuthPairingRequestsRouteImport } from './start-routes/auth.pairing.requests'
@@ -44,6 +45,11 @@ const AuthSplatRoute = AuthSplatRouteImport.update({
   path: '/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DeviceMcpRoute = DeviceMcpRouteImport.update({
+  id: '/device/mcp',
+  path: '/device/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TrpcSplatRoute = TrpcSplatRouteImport.update({
   id: '/trpc/$',
   path: '/trpc/$',
@@ -71,6 +77,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/api/$': typeof ApiSplatRoute
   '/auth/$': typeof AuthSplatRoute
+  '/device/mcp': typeof DeviceMcpRoute
   '/trpc/$': typeof TrpcSplatRoute
   '/auth/pairing/poll': typeof AuthPairingPollRoute
   '/auth/pairing/requests': typeof AuthPairingRequestsRoute
@@ -82,6 +89,7 @@ export interface FileRoutesByTo {
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/api/$': typeof ApiSplatRoute
   '/auth/$': typeof AuthSplatRoute
+  '/device/mcp': typeof DeviceMcpRoute
   '/trpc/$': typeof TrpcSplatRoute
   '/auth/pairing/poll': typeof AuthPairingPollRoute
   '/auth/pairing/requests': typeof AuthPairingRequestsRoute
@@ -94,6 +102,7 @@ export interface FileRoutesById {
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/api/$': typeof ApiSplatRoute
   '/auth/$': typeof AuthSplatRoute
+  '/device/mcp': typeof DeviceMcpRoute
   '/trpc/$': typeof TrpcSplatRoute
   '/auth/pairing/poll': typeof AuthPairingPollRoute
   '/auth/pairing/requests': typeof AuthPairingRequestsRoute
@@ -107,6 +116,7 @@ export interface FileRouteTypes {
     | '/.well-known/$'
     | '/api/$'
     | '/auth/$'
+    | '/device/mcp'
     | '/trpc/$'
     | '/auth/pairing/poll'
     | '/auth/pairing/requests'
@@ -118,6 +128,7 @@ export interface FileRouteTypes {
     | '/.well-known/$'
     | '/api/$'
     | '/auth/$'
+    | '/device/mcp'
     | '/trpc/$'
     | '/auth/pairing/poll'
     | '/auth/pairing/requests'
@@ -129,6 +140,7 @@ export interface FileRouteTypes {
     | '/.well-known/$'
     | '/api/$'
     | '/auth/$'
+    | '/device/mcp'
     | '/trpc/$'
     | '/auth/pairing/poll'
     | '/auth/pairing/requests'
@@ -141,6 +153,7 @@ export interface RootRouteChildren {
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   ApiSplatRoute: typeof ApiSplatRoute
   AuthSplatRoute: typeof AuthSplatRoute
+  DeviceMcpRoute: typeof DeviceMcpRoute
   TrpcSplatRoute: typeof TrpcSplatRoute
   AuthPairingPollRoute: typeof AuthPairingPollRoute
   AuthPairingRequestsRoute: typeof AuthPairingRequestsRoute
@@ -184,6 +197,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/device/mcp': {
+      id: '/device/mcp'
+      path: '/device/mcp'
+      fullPath: '/device/mcp'
+      preLoaderRoute: typeof DeviceMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/trpc/$': {
       id: '/trpc/$'
       path: '/trpc/$'
@@ -221,6 +241,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   ApiSplatRoute: ApiSplatRoute,
   AuthSplatRoute: AuthSplatRoute,
+  DeviceMcpRoute: DeviceMcpRoute,
   TrpcSplatRoute: TrpcSplatRoute,
   AuthPairingPollRoute: AuthPairingPollRoute,
   AuthPairingRequestsRoute: AuthPairingRequestsRoute,

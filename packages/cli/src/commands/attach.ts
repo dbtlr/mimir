@@ -4,12 +4,11 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
-import { mcpCommand, mcpInput } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders, PROJECT_KEY_PATTERN, projectNotFound } from '@mimir/contract';
 
 import { MimirUsageError } from '../failures';
 import { contentText, splitCsv, withListHint } from '../node-input';
-import { asciiOption, tagOption, text, writeHints } from '../options';
+import { asciiOption, tagOption, text } from '../options';
 import type { Ports } from '../ports';
 import { presentationOf } from '../render/presentation';
 import { noticeViews } from '../render/writes';
@@ -30,7 +29,7 @@ export function attachCommand(ports: Ports) {
           },
           {
             command: 'attach MMR-16 --content "# Notes" --title "Notes"',
-            note: 'an inline body, as an MCP host sends it',
+            note: 'an inline body',
           },
           {
             command: 'attach --project MMR --title "Notes" < notes.md',
@@ -38,14 +37,12 @@ export function attachCommand(ports: Ports) {
           },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('id', { description: 'A node to link (KEY-seq).' })
     .option('file', {
       description: 'The document. Read from stdin when omitted.',
-      // Off MCP: a path would read any file on the server's machine; a tool sends `content`.
-      extensions: [helpInput({ placeholder: 'path' }), mcpInput({ exclude: true })],
+      extensions: [helpInput({ placeholder: 'path' })],
       stdin: true,
       type: 'content',
     })

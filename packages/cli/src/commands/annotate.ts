@@ -5,11 +5,10 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { mcpArgument, mcpCommand } from '@loomcli/plugins/mcp/extension';
 
 import { MimirUsageError } from '../failures';
 import { contentText, nodeToken, withListHint } from '../node-input';
-import { asciiOption, writeHints } from '../options';
+import { asciiOption } from '../options';
 import type { Ports } from '../ports';
 import { presentationOf } from '../render/presentation';
 import { nodeEcho, nodeEchoViews } from '../render/writes';
@@ -31,7 +30,6 @@ export function annotateCommand(ports: Ports) {
           },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('id', {
@@ -40,8 +38,6 @@ export function annotateCommand(ports: Ports) {
     })
     .argument('text', {
       description: 'The note. Read from stdin when omitted; - selects stdin.',
-      // A tool call has no stdin: its text is the note, and a text of `-` is refused as empty.
-      extensions: [mcpArgument({ description: 'The note.' })],
       variadic: true,
     })
     .stdin({ description: 'The note, when no text or - is given.' })

@@ -13,17 +13,24 @@ import { readHostConfig } from './config';
 import { guardEveryRoute, hostGuard } from './guard';
 import { openHost } from './host';
 
-/** A real host over a new store, serving `/mcp` behind its guards on a port of its own. */
+/** A real host over a new store, serving its MCP endpoints behind its guards on a port of its own. */
 export async function openMcpHost() {
   const root = await mkdtemp(join(tmpdir(), 'mimir-host-mcp-'));
   await writeMigratedSqliteFile(join(root, SQLITE_FILE));
   const host = await openHost(await readHostConfig({ MIMIR_DATA_DIR: root }), WINDOW_VERSION);
   const server = Bun.serve({
-    fetch: guardEveryRoute(host.handleMcp, Promise.resolve(hostGuard(undefined))),
+    fetch: guardEveryRoute(
+      (request) =>
+        new URL(request.url).pathname === '/device/mcp'
+          ? host.handleDeviceMcp(request)
+          : host.handleMcp(request),
+      Promise.resolve(hostGuard(undefined)),
+    ),
     hostname: '127.0.0.1',
     port: 0,
   });
   const endpoint = new URL('/mcp', server.url);
+  const deviceEndpoint = new URL('/device/mcp', server.url);
   return {
     close: async () => {
       await server.stop(true);
@@ -31,15 +38,16 @@ export async function openMcpHost() {
       await rm(root, { force: true, recursive: true });
     },
     /** An MCP client with nothing but the URL and a token. */
-    connect: async (token: string) => {
+    connect: async (token: string, url = endpoint) => {
       const client = new Client({ name: 'remote-agent', version: '1.0.0' });
       await client.connect(
-        new StreamableHTTPClientTransport(endpoint, {
+        new StreamableHTTPClientTransport(url, {
           requestInit: { headers: { authorization: `Bearer ${token}` } },
         }),
       );
       return client;
     },
+    deviceEndpoint,
     endpoint,
     host,
   };

@@ -40,7 +40,7 @@ Verify user-facing behavior against its owning surface before publishing:
 | Claim | Primary source |
 | --- | --- |
 | CLI commands and flags | `bun run mimir --help` and command help |
-| Agent tools | the commands in `packages/cli/src/commands` that opt in to `mcp` |
+| Agent tools | `packages/host/src/server/mcp-tools.ts`, which `mimir mcp` also serves |
 | Host routes | `packages/host/src/start-routes`, `packages/wire/src/server.ts`, and integration tests |
 | Console workflows | `packages/host/src/router.tsx`, components, and mutations |
 | Stored model and invariants | [Schema reference](schema-reference.md), store schema, and core mutations |

@@ -3,24 +3,20 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createApp } from './app';
 import { parityBoard, writableClone } from './testing/fixture';
 import type { ParityBoard } from './testing/fixture';
-import { loomMcpSession } from './testing/mcp';
-import type { McpSession } from './testing/mcp';
 import { runArgv } from './testing/run';
 import { engineWork } from './testing/work';
 
 /**
- * `next --delivery KEY-dN --within`: the flag reaches the
- * CLI views and the MCP tool, and refuses without a delivery before the store opens.
+ * `next --delivery KEY-dN --within`: the flag reaches the CLI views, and refuses
+ * without a delivery before the store opens.
  */
 let board: ParityBoard;
-let server: McpSession;
 let delivery: string;
 let outside: string;
 let members: string[];
 
 beforeAll(async () => {
   board = await parityBoard();
-  server = loomMcpSession(board.app('MMR'));
   const { engine } = board;
   const first = await engine.create({ parent: 'MMR', title: 'Within plan', type: 'initiative' });
   const other = await engine.create({
@@ -40,7 +36,6 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await server.close();
   await board.close();
 });
 
@@ -86,14 +81,4 @@ test('--within without --delivery is a usage error that opens no store', async (
   expect(run.exitCode).toBe(2);
   expect(run.stderr).toContain('--within needs --delivery');
   expect(opened).toBe(0);
-});
-
-test('the MCP next tool takes within, and refuses it without a delivery as a usage failure', async () => {
-  expect(Object.keys((await server.schema('next')).properties)).toContain('within');
-  const ok = await server.call('next', { delivery, within: true });
-  expect(ok.isError, ok.text).toBe(false);
-  expect(ok.text).toContain(outside);
-  const refused = await server.call('next', { scope: 'MMR', within: true });
-  expect(refused.isError).toBe(true);
-  expect(refused.text).toContain('--within needs --delivery');
 });

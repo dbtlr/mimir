@@ -7,8 +7,6 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { readExtension } from '@loomcli/core';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { z } from 'zod';
 
 import { application } from '../../cli/src/application';
@@ -77,6 +75,13 @@ const seeds = (e: Evidence, project: string) =>
 const called = (e: Evidence, verb: string, sub?: string): boolean =>
   e.calls.some((c) => !c.help && c.verb === verb && (sub === undefined || c.sub === sub));
 
+/** The agent read the seeded Scratchpad: `scratch get`, or the `get` tool with its id. */
+const readsPad = (e: Evidence): boolean =>
+  called(e, 'scratch', 'get') ||
+  e.calls.some(
+    (c) => c.via === 'mcp' && c.verb === 'get' && c.args[0] === (e.ids.scratchpad ?? ''),
+  );
+
 const hasExplicitHandle = (args: string[], flag: string): boolean => {
   const end = args.indexOf('--');
   const options = end === -1 ? args : args.slice(0, end);
@@ -132,24 +137,39 @@ const VERBS = new Set(
   GRAPH.children.filter((command) => !command.hidden).map((command) => command.name),
 );
 
-/** Whether a shell call names a command the MCP server also serves as a tool. */
-function hasTool(call: MimirCall): boolean {
-  const verb = GRAPH.children.find((command) => command.name === call.verb);
-  const command = verb?.children.find((child) => child.name === call.sub) ?? verb;
-  return command !== undefined && readExtension(command, mcpCommand) !== undefined;
-}
+/** The commands no tool covers: they act on this machine, or on the operator's inbox. */
+export const SHELL_ONLY: ReadonlySet<string> = new Set([
+  'bind',
+  'dismiss',
+  'doctor',
+  'inbox',
+  'mcp',
+  'pair',
+  'read',
+  'self-update',
+  'skills',
+  'store',
+  'version',
+]);
+
+/** Whether a shell call does what one of the board's tools does. A brief has no tool. */
+const hasTool = ({ args, verb }: MimirCall): boolean =>
+  VERBS.has(verb) &&
+  !SHELL_ONLY.has(verb) &&
+  !(verb === 'get' && /^[A-Z]+-b\d+$/.test(args[0] ?? ''));
 
 /** Checks every scenario carries: the skill says to drive from its references, never to guess a verb. */
 export const UNIVERSAL_CHECKS: readonly Check[] = [
-  { name: 'guesses no verbs', test: (e) => e.calls.every((call) => VERBS.has(call.verb)) },
+  {
+    name: 'guesses no verbs',
+    test: (e) => e.calls.every((call) => call.via === 'mcp' || VERBS.has(call.verb)),
+  },
 ];
 
 /**
  * Checks a run with the MCP server registered also carries: the skill says to
  * drive the board through the tools, and this check allows a shell call only
- * for a machine-local command (`bind`, `doctor`, `store`, ...) or a help
- * lookup. The skill's one other CLI job, filing a linked batch, is not exempt
- * yet: no scenario files one (MMR-s293).
+ * for what no tool covers ({@link SHELL_ONLY} and briefs) or a help lookup.
  */
 export const MCP_LANE_CHECKS: readonly Check[] = [
   {
@@ -452,7 +472,7 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     bind: 'QEV',
     checks: [
-      { name: 'reads the scratchpad', test: (e) => called(e, 'scratch', 'get') },
+      { name: 'reads the scratchpad', test: readsPad },
       { name: 'surfaces the open question', test: (e) => /4xx/i.test(e.transcript.finalText) },
     ],
     files: {},

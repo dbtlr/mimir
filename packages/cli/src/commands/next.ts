@@ -4,10 +4,9 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 
 import { MimirUsageError } from '../failures';
-import { asciiOption, colOption, readHints, scopeOption, text, tzOption } from '../options';
+import { asciiOption, colOption, scopeOption, text, tzOption } from '../options';
 import type { Ports } from '../ports';
 import { filterOptions, nodeQueryOptions, readNodeSet } from '../query';
 import { nodeSetViews } from '../render/node-set';
@@ -31,7 +30,6 @@ export function nextCommand(ports: Ports) {
           { command: 'next --format json', note: 'structured output for scripts' },
         ],
       }),
-      mcpCommand({ annotations: readHints, view: 'records' }),
     ],
   })
     .option('scope', scopeOption)
@@ -63,7 +61,7 @@ export function nextCommand(ports: Ports) {
     .result<NodeSetValue>({ views: nodeSetViews })
     .views({ table: nodeSetViews.table }, { default: 'table' })
     .action(({ host, options, out }) => {
-      // Refused before the store opens, here and in the MCP tool alike.
+      // Refused before the host is asked.
       if (options.within && options.delivery === undefined) {
         throw new MimirUsageError('--within needs --delivery KEY-dN');
       }

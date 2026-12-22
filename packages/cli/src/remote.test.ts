@@ -27,7 +27,6 @@ import { createEngineHandler } from '@mimir/wire/server';
 import { createApp, remoteSource, workStateSource } from './app';
 import type { HostSend, WorkSource } from './app';
 import { boundClone } from './testing/fixture';
-import { loomMcpSession } from './testing/mcp';
 import { runArgv } from './testing/run';
 import { engineWork } from './testing/work';
 import { VERSION } from './version';
@@ -82,6 +81,7 @@ beforeAll(async () => {
     work: {
       diagnose: () => activeRemote.diagnose(),
       engine: () => Promise.resolve(delegatedEngine),
+      mcp: (body, signal) => activeRemote.mcp(body, signal),
       storeRefusal: () => activeRemote.storeRefusal(),
     },
   });
@@ -411,84 +411,8 @@ test('a config with any [host] section takes its work state from the host', asyn
   }
 });
 
-test('an MCP session that refused for want of a pairing works once the install is paired', async () => {
-  const files = {
-    configFile: join(dir, 'config.toml'),
-    credentialsFile,
-    oldStoreFile: join(dir, 'store.sqlite'),
-  };
-  const server = Bun.serve({ fetch: hostFetch, hostname: '127.0.0.1', port: 0 });
-  const { origin } = server.url;
-  const session = loomMcpSession(
-    createApp({ git: boundClone('MMR'), work: workStateSource(files) }),
-  );
-  try {
-    const refused = await session.call('projects', {});
-    expect(refused.isError).toBe(true);
-    expect(refused.text).toContain('not paired with a host');
-
-    writeCredentials(
-      { device: 'valhalla', issuedAt: '2026-10-20T12:00:00.000Z', origin, token },
-      credentialsFile,
-    );
-    writeFileSync(files.configFile, `[host]\nurl = "${origin}"\n`);
-    const answered = await session.call('projects', {});
-    expect(answered.isError, answered.text).toBe(false);
-    expect(answered.text).toContain('MMR');
-  } finally {
-    await session.close();
-    await server.stop(true);
-  }
-});
-
-/** A host on loopback over one test store. */
-const serve = (store: TestStore) =>
-  Bun.serve({
-    fetch: createEngineHandler(() => new LocalEngine(store.store), {
-      verifyToken: store.tokens.verify,
-      version: VERSION,
-    }),
-    hostname: '127.0.0.1',
-    port: 0,
-  });
-
 const statusOn = async (store: TestStore) =>
   (await new LocalEngine(store.store).getNode({ id: taskId })).status;
-
-test('an open MCP session writes to the host the install is paired with now', async () => {
-  const files = {
-    configFile: join(dir, 'config.toml'),
-    credentialsFile,
-    oldStoreFile: join(dir, 'store.sqlite'),
-  };
-  const other = await createTestStore(seedImage);
-  const servers = [serve(fixture), serve(other)] as const;
-  const pairWith = ({ url }: { url: URL }) => {
-    writeCredentials(
-      { device: 'valhalla', issuedAt: '2026-10-20T12:00:00.000Z', origin: url.origin, token },
-      credentialsFile,
-    );
-    writeFileSync(files.configFile, `[host]\nurl = "${url.origin}"\n`);
-  };
-  const session = loomMcpSession(
-    createApp({ git: boundClone('MMR'), work: workStateSource(files) }),
-  );
-  try {
-    pairWith(servers[0]);
-    expect((await session.call('get', { id: taskId })).isError).toBe(false);
-    const before = await statusOn(fixture);
-
-    pairWith(servers[1]);
-    const started = await session.call('start', { id: taskId });
-    expect(started.isError, started.text).toBe(false);
-    expect(await statusOn(other)).toBe('in_progress');
-    expect(await statusOn(fixture)).toBe(before);
-  } finally {
-    await session.close();
-    await Promise.all(servers.map((server) => server.stop(true)));
-    await other.close();
-  }
-});
 
 test('one start reads and writes the same host when the install is re-paired in between', async () => {
   const other = await createTestStore(seedImage);

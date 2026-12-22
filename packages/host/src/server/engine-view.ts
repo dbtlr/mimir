@@ -121,7 +121,7 @@ export type EngineViews = {
   agentRuns: Engine;
   /** The console's server functions. */
   console: Engine;
-  /** The `/trpc` handler: the paired CLI or MCP server on `device`. */
+  /** The paired CLI on `device` at `/trpc`, and its `mimir mcp` at `/device/mcp`. */
   device: (device: string) => Engine;
   /** The T3 adapter's writes for a console action. */
   t3: Engine;
@@ -130,7 +130,7 @@ export type EngineViews = {
 /**
  * The one place that says which actor and which caller each consumer writes as:
  * the console and the T3 adapter are the operator, and write as `console`;
- * `/trpc`, access grants, and agent runs are `other`, and write as the device,
+ * paired devices, access grants, and agent runs are `other`, and write as the device,
  * as the grant, or as `agent-run`.
  * `engineFor` builds the Engine whose writes store a caller. One view per
  * caller, shared by its consumers.

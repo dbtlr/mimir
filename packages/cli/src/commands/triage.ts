@@ -4,11 +4,10 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders } from '@mimir/contract';
 
 import { MimirUsageError } from '../failures';
-import { asciiOption, scopeOption, writeHints } from '../options';
+import { asciiOption, scopeOption } from '../options';
 import type { Ports } from '../ports';
 import { presentationOf } from '../render/presentation';
 import { triageViews } from '../render/seeds';
@@ -30,7 +29,6 @@ export function triageCommand(ports: Ports) {
         ],
       }),
       // A pass without --dry-run writes annotations, so it is not read-only.
-      mcpCommand({ annotations: writeHints, view: 'records' }),
     ],
   })
     .argument('board', { description: 'The project to reconcile. Defaults to the clone binding.' })

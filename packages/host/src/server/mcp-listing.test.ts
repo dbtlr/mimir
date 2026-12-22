@@ -158,6 +158,31 @@ describe('the inventory', () => {
   });
 });
 
+describe('the shipped skill', () => {
+  test('names every tool, and every action, kind, and type each one takes', async () => {
+    const skill = await Bun.file(
+      new URL('../../../../skills/mimir/SKILL.md', import.meta.url),
+    ).text();
+    const rows = [...skill.matchAll(/^\| (`[^|]+) \| (.+) \|$/gm)].map(([, names, words]) => ({
+      names: [...(names ?? '').matchAll(/`(\w+)`/g)].map((match) => match[1] ?? ''),
+      words: words ?? '',
+    }));
+    expect(rows.flatMap(({ names }) => names).toSorted()).toEqual(
+      listTools('manage')
+        .map(({ name }) => name)
+        .toSorted(),
+    );
+    for (const { name, operations: grouped, selector } of CATALOG) {
+      const row = rows.find(({ names }) => names.includes(name))?.words ?? '';
+      const unnamed = Object.keys(grouped).filter((each) => !row.includes(`\`${each}\``));
+      expect({ name, unnamed: selector === undefined ? [] : unnamed }).toEqual({
+        name,
+        unnamed: [],
+      });
+    }
+  });
+});
+
 describe('a listed schema', () => {
   test('is one flat object without choices between shapes, and describes every field', () => {
     for (const { inputSchema, name } of listTools('manage')) {
@@ -270,8 +295,9 @@ describe('help', () => {
     }
   });
 
-  test('for a write says that it needs write access', async () => {
-    expect(await help({ tool: 'seed' })).toContain('needs a grant with write access');
-    expect(await help({ tool: 'list' })).not.toContain('write access');
+  test('for a write says that it needs write access, to a reader alone', async () => {
+    expect(await help({ tool: 'seed' }, 'read')).toContain('needs a grant with write access');
+    expect(await help({ tool: 'list' }, 'read')).not.toContain('write access');
+    expect(await help({ tool: 'seed' })).not.toContain('write access');
   });
 });

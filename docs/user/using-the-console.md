@@ -26,7 +26,7 @@ decisions it counts: open their card or choose **Review**. A read or dismissed e
 off the number while its record still waits on you: a blocked task that holds up
 no other work does once you open it, and a stopped delivery stays until it is
 cleared or dismissed. Dismiss an entry from its card on Home or on the
-[inbox page](#the-inbox). The CLI and MCP can read and dismiss entries too.
+[inbox page](#the-inbox). The CLI can read and dismiss entries too.
 
 ![Home shows two blocked tasks from the inbox, work in progress across projects, and what shipped this week.](../assets/console-overview.png)
 

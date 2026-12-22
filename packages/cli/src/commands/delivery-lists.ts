@@ -2,16 +2,15 @@
  * `limitation` and `decline`: the flat verbs that append to a delivery's two
  * lists. Each calls one Engine method and
  * echoes the delivery as `get` reads it. Blank text and a missing or blank
- * reason reach the Engine, which refuses them as `validation`, so the CLI and
- * MCP refuse alike.
+ * reason reach the Engine, which refuses them as `validation` for every
+ * client alike.
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { encodeDelivery } from '@mimir/contract';
 import type { DeliveryValue } from '@mimir/render';
 
-import { asciiOption, text, writeHints } from '../options';
+import { asciiOption, text } from '../options';
 import { flagOrWords, reasonWords } from '../parse';
 import type { Ports } from '../ports';
 import { deliveryEchoViews } from '../render/deliveries';
@@ -32,7 +31,6 @@ export function limitationVerb(ports: Ports) {
           },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('id', deliveryArgument)
@@ -69,7 +67,6 @@ export function declineVerb(ports: Ports) {
           },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('id', deliveryArgument)

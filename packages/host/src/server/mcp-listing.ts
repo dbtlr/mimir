@@ -219,9 +219,13 @@ function operationHelp(tool: CatalogTool, name: string, operation: Operation): s
 const ACCESS_NOTE = 'It writes, so it needs a grant with write access.';
 
 /** A tool's help: its one operation in full, or each of its operations in a line. */
-function toolHelp(tool: CatalogTool): string {
+function toolHelp(tool: CatalogTool, access: AccessLevel): string {
   const operations = Object.entries(tool.operations);
-  const intro = [tool.summary, tool.notes, isReadTool(tool) ? undefined : ACCESS_NOTE]
+  const intro = [
+    tool.summary,
+    tool.notes,
+    access !== 'read' || isReadTool(tool) ? undefined : ACCESS_NOTE,
+  ]
     .filter((part) => part !== undefined)
     .join(' ');
   const [only] = operations;
@@ -268,7 +272,7 @@ function help(access: AccessLevel, input: Args): string {
     );
   }
   if (action === undefined) {
-    return toolHelp(tool);
+    return toolHelp(tool, access);
   }
   const operation = Object.hasOwn(tool.operations, action) ? tool.operations[action] : undefined;
   if (operation === undefined) {

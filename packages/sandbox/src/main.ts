@@ -6,7 +6,7 @@ import { help } from '@loomcli/plugins/help';
 import { SandboxUsageError } from './failures';
 import { hostPort } from './host';
 import { HARNESSES, SkillEval } from './skill-eval';
-import { LOADINGS, TOOL_SETS } from './skill-eval-summary';
+import { LOADINGS } from './skill-eval-summary';
 import { Sandbox } from './workflow';
 
 if (Bun.version !== '1.4.5') {
@@ -119,8 +119,8 @@ export const application = new Application('sandbox', {
       })
       .option('tools', {
         description:
-          'Compare MCP tool sets instead of testing the skill: cli (mimir mcp), host (the host’s /mcp), or both comma-separated.',
-        type: 'string',
+          'Measure the host’s MCP tools instead of the skill: no skill, and no mimir in the agent’s shell.',
+        type: 'boolean',
       })
       .option('loading', {
         description:
@@ -133,10 +133,10 @@ export const application = new Application('sandbox', {
         type: 'string',
       })
       .action(async ({ options, out }) => {
-        if (options.tools === undefined && options.loading !== undefined) {
+        if (!options.tools && options.loading !== undefined) {
           throw new SandboxUsageError('--loading needs --tools');
         }
-        if (options.tools !== undefined && (options.mcp || options.skill !== undefined)) {
+        if (options.tools && (options.mcp || options.skill !== undefined)) {
           throw new SandboxUsageError('--tools runs without the skill; drop --mcp and --skill');
         }
         const harnesses = list(options.harness);
@@ -148,13 +148,6 @@ export const application = new Application('sandbox', {
         await out.print(
           await evals.run({
             binary: options.binary,
-            compare:
-              options.tools === undefined
-                ? undefined
-                : {
-                    loading: choices(options.loading, LOADINGS, 'loading'),
-                    tools: choices(options.tools, TOOL_SETS, 'tools'),
-                  },
             concurrency: count(options.concurrency, 4, 'concurrency'),
             effort: options.effort,
             harnesses: chosen,
@@ -164,6 +157,9 @@ export const application = new Application('sandbox', {
             repeat: count(options.repeat, 1, 'repeat'),
             scenarios: list(options.scenario),
             skill: options.skill ?? 'skills/mimir',
+            tools: options.tools
+              ? { loading: choices(options.loading, LOADINGS, 'loading') }
+              : undefined,
           }),
         );
       }),

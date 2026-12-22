@@ -15,9 +15,33 @@ when it finds them. If you skipped that step or added a client later,
 run `mimir mcp install`. To target one client, pass `--agent claude` or
 `--agent codex`. For another client, run `mimir mcp config`.
 
-The skill explains the workflow. MCP lets the agent run commands as tools
-such as `create_task` and `scratch_checkpoint`. The server uses the clone
-where it started. For a different project, specify the scope on the read.
+The skill explains the workflow. The MCP server gives the agent the host's
+[19 tools](../guides/remote-mcp.md#what-the-agent-can-do), such as `next`, `task_status`, and
+`note`. It uses [this machine's pairing](../guides/pairing.md), and its
+changes appear in history under the device's name. When it starts, it tells the agent
+which project the clone is bound to. The agent can still name any other project.
+
+The inbox and briefs stay with you: they have no tool, and are in the CLI and the
+console.
+
+### Fix the connection
+
+The agent sees a single tool, `help`, when the server cannot reach the board. The
+tool's description gives the cause. `mimir doctor` checks the pairing, the host, and the
+token, but not the address that serves the tools, `/device/mcp`.
+
+| Cause | Remedy |
+| --- | --- |
+| The machine is not paired | Run `mimir pair <url>`. |
+| The host cannot be reached | Start the host, or check this machine's network. |
+| The host refused the device's token | Pair again. Someone unpaired the device, or a newer pairing replaced its token. |
+| The host does not serve this machine's MCP server | [Update the host](../guides/host-maintenance.md#update-the-host-before-each-machines-agents). If it is up to date, make the proxy in front of it forward `/device/mcp`. |
+
+A server that was already running uses the new pairing at once. Claude Code
+loads the tools when the agent calls `help` again. For Codex, start a new session.
+
+If `mimir mcp install` says that the client already has a `mimir` server, someone added
+it by hand. Run `mimir mcp install --force` to replace it.
 
 ## Find work in progress
 

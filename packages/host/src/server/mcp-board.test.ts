@@ -227,6 +227,62 @@ describe('an agent with only MCP', () => {
   });
 });
 
+describe('a read gives the next step what it needs', () => {
+  test('a list and the ready queue carry each facet the call names, whole', async () => {
+    const { ids, project } = await fileOutline(['told', 'waits']);
+    const id = ids.told!;
+    await call(agent, 'edit', { description: 'How to do it.', id });
+    await call(agent, 'note', { action: 'annotate', content: 'Tried once; it hung.', id });
+    const attached = await call(agent, 'artifact', {
+      action: 'attach',
+      content: 'The body.',
+      links: [id],
+      title: 'Findings',
+    });
+    const artifact = read(attached, /(RUN-a\d+)/);
+    const facets = ['annotations', 'artifacts', 'deps', 'description'];
+    for (const answer of [
+      await call(agent, 'list', { facets, kind: 'tasks', project }),
+      await call(agent, 'next', { facets, project }),
+      await call(agent, 'get', { facets, id }),
+    ]) {
+      expect(answer).toContain('How to do it.');
+      expect(answer).toContain('Tried once; it hung.');
+      expect(answer).toMatch(new RegExp(`artifacts +${artifact} · Findings$`, 'm'));
+      expect(answer).toMatch(new RegExp(`blocking +${ids.waits!}`));
+    }
+    expect(await call(agent, 'get', { id: artifact })).toContain('The body.');
+  });
+
+  test('history gives each change its time and reason', async () => {
+    const { ids } = await fileOutline(['stuck']);
+    await move('block', ids.stuck!, { on: 'others', reason: 'waiting on the vendor' });
+    expect(await call(agent, 'get', { facets: ['history'], id: ids.stuck })).toMatch(
+      /\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC hold none \S+ blocked by grant:runner \S+ waiting on the vendor$/m,
+    );
+  });
+
+  test('a delivery shows who can clear its stop, and each event an id to drop repeats by', async () => {
+    const { ids } = await fileOutline(['stopped']);
+    const created = await call(agent, 'delivery', {
+      action: 'create',
+      phase: ids.phase,
+      title: 'External',
+    });
+    const id = read(created, /^id: (\S+)/m);
+    const stop = { action: 'block', id, on: 'others', reason: 'CI outage' };
+    expect(await call(agent, 'delivery', stop)).toContain('block_owner: others');
+    await call(agent, 'delivery', { action: 'unblock', id });
+    const whole = await call(agent, 'get', { id });
+    expect(whole).toMatch(/hold: none .+ stopped \(on others\)/);
+    expect(whole).toMatch(/hold: stopped .+ none \(on others\)/);
+    const since = await call(agent, 'get', { id, since: '2020-01-01T00:00:00Z' });
+    const events = [...since.matchAll(/ \[([^\]\s]+)\]$/gm)].map((match) => match[1]);
+    expect(events.length).toBeGreaterThan(1);
+    expect(new Set(events).size).toBe(events.length);
+  });
+});
+
 describe('a refusal an agent recovers from', () => {
   test('shows stored text as it is stored, so an edit or a guard can send it back', async () => {
     const project = read(await call(agent, 'projects'), /^([A-Z]{2,4}) /m);
@@ -296,7 +352,7 @@ describe('a refusal an agent recovers from', () => {
     expect(missing).toEqual({
       code: 'not_found',
       hints: [
-        "'projects' lists the keys you can use; creating a project takes the operator or a manage grant",
+        "'projects' lists the keys you can use; creating a project takes the operator, a paired device, or a manage grant",
       ],
       message: "NONE doesn't exist",
     });
@@ -307,6 +363,11 @@ describe('a refusal an agent recovers from', () => {
 
 /** Every project as the host itself reads it, the archived ones included. */
 const everyProject = () => mcp.host.engine.projects({ status: 'all' });
+/** Whether a project's brief and its pin are on. */
+const switchesOf = async (key: string) => {
+  const found = (await everyProject()).find(({ id }) => id === key);
+  return [found?.briefed, found?.pinned];
+};
 
 describe('an agent that runs the board', () => {
   const settings = {
@@ -353,6 +414,17 @@ describe('an agent that runs the board', () => {
     expect(await call(manager, 'projects')).toContain('NEW');
     const written = await mcp.host.engine.getNode({ facets: ['history'], id: ids.waits! });
     expect(written.history?.map(({ caller }) => caller)).toEqual(['grant:fleet']);
+  });
+
+  test('turns a switch off with false, and an edit of another field leaves both alone', async () => {
+    await mcp.host.engine.create({ key: 'SWT', name: 'Switches', type: 'project' });
+    await call(manager, 'edit', { briefed: true, id: 'SWT', pinned: true });
+    await call(manager, 'edit', { id: 'SWT', name: 'Renamed' });
+    expect(await switchesOf('SWT')).toEqual([true, true]);
+    await call(manager, 'edit', { id: 'SWT', pinned: false });
+    expect(await switchesOf('SWT')).toEqual([true, false]);
+    await call(manager, 'edit', { briefed: false, id: 'SWT' });
+    expect(await switchesOf('SWT')).toEqual([false, false]);
   });
 
   test('reads and changes a project that someone else created after its grant', async () => {

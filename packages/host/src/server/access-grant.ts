@@ -1,7 +1,7 @@
 import { engineSchemas, MimirError, parseEngineInput } from '@mimir/contract';
-import type { EngineMethods, EngineOutput } from '@mimir/contract';
+import type { CallerIdentity, EngineMethods, EngineOutput } from '@mimir/contract';
 import { isScratchpadId } from '@mimir/core';
-import type { AccessGrantStore, Store, VerifiedGrant } from '@mimir/core';
+import type { AccessGrantStore, GrantReach, Store, TokenStore } from '@mimir/core';
 
 import { doesNotExist, GRANT_RULES, managedPart } from './access-grant-rules';
 import type { EngineMethod, GrantRule, ParsedInput } from './access-grant-rules';
@@ -9,14 +9,16 @@ import { projectScope } from './project-scope';
 import type { ProjectScope } from './project-scope';
 
 /*
- * The authority of a remote client. A client presents an access grant's token,
+ * The authority of an MCP client. A client presents an access grant's token,
  * and gets the Engine held to that grant: its projects, its level, and the
- * rule for each method. The token is verified again on every method call, so a
- * client that keeps its Engine for a whole session loses it at the next call
- * after the operator revokes the grant or it expires.
+ * rule for each method. A paired device's token carries what a manage grant
+ * does. The endpoint says which of the two it admits, and refuses the other as
+ * it refuses a dead one. The token is verified again on every method call, so a client that
+ * keeps its Engine for a whole session loses it at the next call after the
+ * operator revokes the grant, unpairs the device, or the grant expires.
  */
 
-/** The one refusal of a credential that is no live grant, whatever is wrong with it. */
+/** The one refusal of a credential that is not live, whatever is wrong with it. */
 export class UnauthorizedError extends Error {
   override name = 'UnauthorizedError';
 
@@ -25,10 +27,16 @@ export class UnauthorizedError extends Error {
   }
 }
 
+/** Whose credential was verified: the caller its writes are stored as. */
+export type NamedClient = Extract<CallerIdentity, { name: string }>;
+/** The kind of token an endpoint admits. */
+export type CredentialKind = NamedClient['kind'];
+
 export type GrantAccessOptions = {
-  verify: AccessGrantStore['verify'];
-  /** The Engine whose writes are stored as this grant's. */
-  engineFor: (name: string) => EngineMethods;
+  verifyDevice: TokenStore['verify'];
+  verifyGrant: AccessGrantStore['verify'];
+  /** The Engine whose writes are stored as this client's. */
+  engineFor: (client: NamedClient) => EngineMethods;
   /** The project of the Scratchpad with this id, whether live or frozen into an artifact. */
   padProject: (id: string) => Promise<string | undefined>;
 };
@@ -42,35 +50,57 @@ export function padProjectIn(
     (await store.artifacts.findBySourceScratch(id))?.key;
 }
 
-/** What a live grant admits a request to. */
+/** The authority a live token carries, and the client that holds it. */
+type Authority = GrantReach & { client: NamedClient };
+
+/** What a live credential admits a request to. */
 export type GrantAccess = {
-  /** The grant's level, for what to offer the client. The Engine enforces it on every call. */
-  access: VerifiedGrant['access'];
+  /** The client's level, for what to offer it. The Engine enforces it on every call. */
+  access: Authority['access'];
   /** The Engine held to the grant. It has no `console` namespace. */
   engine: EngineMethods;
 };
 
 /**
- * Admit a request by its `Authorization: Bearer` token, or reject with
- * {@link UnauthorizedError}.
+ * Admit a request by its `Authorization: Bearer` token of the kind given, or
+ * reject with {@link UnauthorizedError}.
  */
 export function createGrantAccess(options: GrantAccessOptions) {
-  return async (request: Request): Promise<GrantAccess> => {
+  return async (request: Request, kind: CredentialKind): Promise<GrantAccess> => {
     const token = bearerOf(request);
-    const live = async (): Promise<VerifiedGrant> => {
-      const grant = token === null ? null : await options.verify(token);
-      if (grant === null) {
+    const live = async (): Promise<Authority> => {
+      const authority = token === null ? null : await authorityOf(token, kind, options);
+      if (authority === null) {
         throw new UnauthorizedError();
       }
-      return grant;
+      return authority;
     };
     const { access } = await live();
-    const engine = grantEngine(async (method, input) => {
-      const grant = await live();
-      return callAs(grant, options, method, input);
-    });
+    const engine = grantEngine(async (method, input) =>
+      callAs(await live(), options, method, input),
+    );
     return { access, engine };
   };
+}
+
+/** What a token carries now: a grant's own reach, or for a paired device a manage grant's. */
+async function authorityOf(
+  token: string,
+  kind: CredentialKind,
+  { verifyDevice, verifyGrant }: GrantAccessOptions,
+): Promise<Authority | null> {
+  if (kind === 'device') {
+    const name = await verifyDevice(token);
+    return name === null
+      ? null
+      : { access: 'manage', client: { kind, name }, projects: { every: true } };
+  }
+  const grant = await verifyGrant(token);
+  if (grant === null) {
+    return null;
+  }
+  const { name, ...reach } = grant;
+  return { ...reach, client: { kind, name } };
 }
 
 function bearerOf(request: Request): string | null {
@@ -93,7 +123,7 @@ function grantEngine(
 
 /** Run one method as `grant`: every refusal comes before the Engine is asked to do anything. */
 async function callAs<K extends EngineMethod>(
-  grant: VerifiedGrant,
+  grant: Authority,
   { engineFor, padProject }: GrantAccessOptions,
   method: K,
   input: unknown,
@@ -138,7 +168,7 @@ async function callAs<K extends EngineMethod>(
       throw doesNotExist(id);
     }
   }
-  const engine = engineFor(grant.name);
+  const engine = engineFor(grant.client);
   const output =
     rule.run === undefined
       ? // The method's input is what its schema parsed; the generic index loses that link.

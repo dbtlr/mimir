@@ -4,7 +4,6 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import {
   encodeBrief,
   encodeDecision,
@@ -18,7 +17,7 @@ import type { ExpandedRow, Presentation } from '@mimir/render';
 
 import { MimirUsageError } from '../failures';
 import { DATE_QUERY_VERBS } from '../flag-owners';
-import { asciiOption, colOption, readHints, text } from '../options';
+import { asciiOption, colOption, text } from '../options';
 import { parseFacets, parseSince, splitColumns } from '../parse';
 import type { Ports } from '../ports';
 import { idOf } from '../render/get';
@@ -158,7 +157,6 @@ export function getCommand(ports: Ports) {
           },
         ],
       }),
-      mcpCommand({ annotations: readHints }),
     ],
   })
     .argument('id', {

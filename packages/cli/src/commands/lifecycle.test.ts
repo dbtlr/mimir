@@ -28,7 +28,7 @@ const commandOf = (verb: string) => {
   return found;
 };
 
-test('every uniform verb declares its fact inputs, descriptions, and non-readOnly MCP hint', () => {
+test('every uniform verb declares its fact inputs and descriptions', () => {
   for (const verb of UNIFORM_VERBS) {
     const fact: OpFact = OP_FACTS[verb];
     const command = commandOf(verb);
@@ -45,8 +45,6 @@ test('every uniform verb declares its fact inputs, descriptions, and non-readOnl
     const [id] = command.arguments;
     const delivery = isDeliveryVerb(verb) ? DELIVERY_OP_FACTS[verb] : undefined;
     expect(id?.description?.includes('(KEY-dN)')).toBe(delivery !== undefined);
-    const mcp = command.extensions['@loomcli/plugins/mcp/command'];
-    expect(mcp).toMatchObject({ annotations: { readOnly: false } });
   }
 });
 

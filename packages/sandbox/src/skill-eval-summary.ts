@@ -1,22 +1,16 @@
-/** The summary of a tool comparison: passes and context, one row per client, mode, and tool set. */
+/** The summary of a run of the MCP tools: passes and context, one row per client and loading mode. */
 import type { Harness } from './skill-eval-sandbox';
 import type { Loading, Observed, Usage } from './skill-eval-usage';
 
 export type { Loading } from './skill-eval-usage';
 
-/** The board's tools as `mimir mcp` serves them, or as the host's `/mcp` does. */
-export type ToolSet = 'cli' | 'host';
-export const TOOL_SETS: readonly ToolSet[] = ['cli', 'host'];
 export const LOADINGS: readonly Loading[] = ['upfront', 'ondemand'];
 
-/** What one compared run was given. */
-export type Cell = { tools: ToolSet; loading: Loading };
-
-export type CellRun = {
+export type ToolRun = {
   scenario: string;
   harness: Harness;
   model: string;
-  cell?: Cell;
+  loading?: Loading;
   passed: boolean;
   error?: string;
   durationMs: number;
@@ -46,29 +40,24 @@ function median(values: readonly number[]): string {
   return sorted.length === 0 ? '-' : String(Math.round(sum(middle) / middle.length));
 }
 
-const passes = (runs: readonly CellRun[]): string =>
+const passes = (runs: readonly ToolRun[]): string =>
   runs.length === 0 ? '-' : `${runs.filter((run) => run.passed).length}/${runs.length}`;
 
-/** The two tool sets of one client and mode are neighbors, so that they read against each other. */
-export function summarizeCells(results: readonly CellRun[]): string {
+/** The two loading modes of one client are neighbors, so that they read against each other. */
+export function summarizeTools(results: readonly ToolRun[]): string {
   const clients = [...new Set(results.map((run) => `${run.harness}:${run.model}`))].toSorted();
   const scenarios = [...new Set(results.map((run) => run.scenario))];
   const cells = clients
     .flatMap((client) =>
-      LOADINGS.flatMap((loading) =>
-        TOOL_SETS.map((tools) => ({
-          head: [client, loading, tools],
-          runs: results.filter(
-            (run) =>
-              `${run.harness}:${run.model}` === client &&
-              run.cell?.loading === loading &&
-              run.cell.tools === tools,
-          ),
-        })),
-      ),
+      LOADINGS.map((loading) => ({
+        head: [client, loading],
+        runs: results.filter(
+          (run) => `${run.harness}:${run.model}` === client && run.loading === loading,
+        ),
+      })),
     )
     .filter(({ runs }) => runs.length > 0);
-  const head = ['client', 'loading', 'tools'];
+  const head = ['client', 'loading'];
 
   const success = [
     [...head, ...scenarios, 'passed'],
@@ -78,7 +67,7 @@ export function summarizeCells(results: readonly CellRun[]): string {
       passes(runs),
     ]),
   ];
-  const measures = (runs: readonly CellRun[]): string[] => {
+  const measures = (runs: readonly ToolRun[]): string[] => {
     const usages = runs.flatMap(({ observed }) => observed?.usage ?? []);
     const each = (key: keyof Usage) => usages.map((usage) => usage[key]);
     const total = (key: keyof Usage) => (usages.length === 0 ? '-' : String(sum(each(key))));
@@ -121,7 +110,7 @@ export function summarizeCells(results: readonly CellRun[]): string {
   const invalid = results.filter((run) => run.error !== undefined);
   if (invalid.length > 0) {
     notes.push(
-      `${invalid.length} runs did not finish, or did not test their cell, and count as not passed; see "error" in the report.`,
+      `${invalid.length} runs did not finish, or did not load the tools as asked, and count as not passed; see "error" in the report.`,
     );
   }
   return [table(success), table(context), notes.join('\n')].join('\n\n');

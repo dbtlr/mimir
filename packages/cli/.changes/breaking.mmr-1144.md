@@ -2,7 +2,7 @@
 
 ### Migration
 
-**Affected surface.** Implementations of the Engine interface and Engine clients that mirror the method table, which gain the mutation `createOutline`. No CLI command and no `mimir mcp` tool changes.
+**Affected surface.** Implementations of the Engine interface and Engine clients that mirror the method table, which gain the mutation `createOutline`. No CLI command changes.
 
 **Why.** Filing a phase took one call for each record, because each needs an ID an earlier call returned. A client that cannot script those calls could not file one, and an interruption left the phase half-filed.
 

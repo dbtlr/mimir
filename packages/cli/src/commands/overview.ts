@@ -7,13 +7,12 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders } from '@mimir/contract';
 import type { OverviewReport } from '@mimir/contract';
 import { leadDirection, renderOverview } from '@mimir/render';
 import type { Presentation } from '@mimir/render';
 
-import { asciiOption, readHints, scopeOption } from '../options';
+import { asciiOption, scopeOption } from '../options';
 import type { Ports } from '../ports';
 import { presentationOf } from '../render/presentation';
 import { recordViews } from '../render/views';
@@ -46,7 +45,6 @@ export function overviewCommand(ports: Ports) {
           { command: 'overview -f json', note: 'the composite envelope for scripts' },
         ],
       }),
-      mcpCommand({ annotations: readHints, view: 'records' }),
     ],
   })
     .option('scope', scopeOption)

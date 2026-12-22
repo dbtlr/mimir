@@ -15,9 +15,8 @@ Task lifecycle commands return the affected record in JSON. For example,
 `attach` returns an `artifact` object with an `id`. For shell scripts,
 `-f ids` captures an ID without parsing display text.
 
-`mimir mcp` names a tool by its command path joined by underscores (`create_task`,
-`scratch_checkpoint`). The host's `/mcp` has [tools of its own](../guides/remote-mcp.md#what-the-agent-can-do). Options retain their declared names, such as
-`worker-session`. Use `mimir <command> --help` for argument order and
+Agents write through the [MCP tools](../guides/remote-mcp.md#what-the-agent-can-do), which group
+these operations and name fields as the Engine does. Use `mimir <command> --help` for argument order and
 accepted options.
 
 ## Tasks and containers
@@ -159,7 +158,7 @@ the affected task IDs.
 
 ## Inbox marks
 
-`mimir read ID` and `mimir dismiss ID` (MCP tools `read` and `dismiss`) mark the
+`mimir read ID` and `mimir dismiss ID` mark the
 open inbox entry that a record's id names, and print what they marked. They take
 a task, a delivery, a decision, or a brief id; the ids that `mimir inbox -f ids`
 prints are exactly these. A project, seed, or artifact id is refused as the
@@ -181,8 +180,8 @@ takes exits 2 before anything is written.
   no mark, and the reply is the entry as it stands: the mark asked for, `read_at`
   or `dismissed_at`, is `null` unless an earlier call had set it. Listed ids the bundle no longer
   holds are fine. A list on a record that is not a decision, or one naming
-  something other than a decision, is `validation`. The CLI and MCP tools have
-  no such input, so their marks cover the bundle as it stands.
+  something other than a decision, is `validation`. The CLI has
+  no such input, so its marks cover the bundle as it stands.
 - Each verb first runs the inbox check, which writes entries and never a record,
   then marks the entry in a second transaction. A record with no open entry
   exits 0, says so, and sets no mark on any entry (`-f json` prints
@@ -233,7 +232,7 @@ The Engine uses `expected_updated_at` for changes to existing Scratchpads.
 branch, and session flags carry the run's handles. `start <id>` accepts a queued
 task, preserves main identity, and accepts explicit worker identity for a whole-task handoff. `unqueue <id> "reason"`
 returns the reservation to todo, clearing handles and logging what was cleared.
-Queue and unqueue are also uniform Engine methods and MCP tools; their required
+Queue and unqueue are also Engine methods and actions of the `task_status` MCP tool; their required
 session and reason inputs are validated on every surface. Queued work appears
 in `list --status queued`, the console's Now section, and stale hygiene, while
 `next` excludes it.

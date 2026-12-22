@@ -22,6 +22,10 @@ export async function handleMcp(request: Request) {
   return (await hostRuntime()).handleMcp(request);
 }
 
+export async function handleDeviceMcp(request: Request) {
+  return (await hostRuntime()).handleDeviceMcp(request);
+}
+
 export async function handlePairingRequest(request: Request) {
   return (await hostRuntime()).handlePairingRequest(request);
 }

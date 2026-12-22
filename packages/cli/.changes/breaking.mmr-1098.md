@@ -5,7 +5,7 @@
 
 ### Migration
 
-**Affected surface.** Agents and scripts that call the host's `/mcp` endpoint, which 0.34.0 added as a preview, and scripts that pass `promote --link` with a new task's fields. `mimir mcp` keeps its tools.
+**Affected surface.** Agents and scripts that call the host's `/mcp` endpoint, which 0.34.0 added as a preview, and scripts that pass `promote --link` with a new task's fields. `mimir mcp` moves to the same tools (MMR-1100).
 
 **Why.** The preview could start a task but not finish one, file work, or record a decision.
 

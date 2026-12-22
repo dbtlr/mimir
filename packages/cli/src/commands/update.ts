@@ -10,7 +10,6 @@
 import { Command } from '@loomcli/core';
 import type { SuppliedInputs } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import {
   BRIEF_HINT,
   encodeDecision,
@@ -40,7 +39,7 @@ import {
   withListHint,
   withProjectHint,
 } from '../node-input';
-import { asciiOption, text, writeHints } from '../options';
+import { asciiOption, text } from '../options';
 import { parsePriority, parseSeedKind, parseSize } from '../parse';
 import type { Ports } from '../ports';
 import { idOf } from '../render/get';
@@ -101,8 +100,7 @@ const PROJECT_ONLY_FLAGS = [
 const given = (value: unknown): boolean => value !== undefined && value !== false;
 
 /**
- * A project flag sent as an explicit false (`--no-pinned`, or an MCP caller's
- * `pinned: false`) names the flag as much as its `--not-` pair does, so every
+ * A project flag sent as an explicit false (`--no-pinned`) names the flag as much as its `--not-` pair does, so every
  * id that refuses the flag refuses this too.
  */
 const negatedProjectFlag = (flag: string, supplied: SuppliedInputs['options']): boolean =>
@@ -321,8 +319,8 @@ export function updateCommand(ports: Ports) {
   ) {
     refuseNodeOnlyFlags(options);
     refuseKind(options, 'project');
-    // A flag not given leaves its field alone; an explicit `pinned: false` or `briefed: false`
-    // (an MCP caller's) turns it off, like its `--not-` flag.
+    // A flag not given leaves its field alone; `--no-pinned` or `--no-briefed`
+    // turns it off, like its `--not-` flag.
     const pinned = flagPair(
       options.pinned,
       options['not-pinned'] === true || supplied.pinned === false ? true : undefined,
@@ -446,9 +444,6 @@ export function updateCommand(ports: Ports) {
             },
           ],
         }),
-        mcpCommand({
-          annotations: { ...writeHints, idempotent: true },
-        }),
       ],
     })
       .argument('id', {
@@ -501,7 +496,7 @@ export function updateCommand(ports: Ports) {
         type: 'boolean',
       })
       .option('name', text("A project's new name."))
-      // Both polarities keep an MCP caller's explicit false, which turns the field off.
+      // Both polarities, so `--no-pinned` turns the field off as `--not-pinned` does.
       .option('pinned', { description: 'Pin a project.', polarity: 'both', type: 'boolean' })
       .option('not-pinned', { description: 'Unpin a project.', type: 'boolean' })
       .option('briefed', {

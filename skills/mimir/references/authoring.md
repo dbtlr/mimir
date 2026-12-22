@@ -33,9 +33,10 @@ mimir create task "A discrete, verifiable outcome" --parent KEY-4 \
 ### Filing a linked batch
 
 A batch is one step that files many records whose ids feed each other: a phase,
-its tasks in rank order, and their dependency edges. Each create needs an id an
-earlier one returned, so tool calls would run one per turn. File a batch on the
-CLI, even when the MCP tools are listed, capturing each id with `-f ids`:
+its tasks in rank order, and their dependency edges. The `create_outline` tool
+files it in one call, whole or not at all: each entry has a temporary `name`
+that the others use in `parent` and `dependsOn`, and `preview` checks it without
+writing. On the CLI, capture each id with `-f ids`:
 
 ```sh
 PHASE=$(mimir create phase "Import streams large boards" --parent KEY-3 -f ids)
@@ -45,8 +46,7 @@ mimir depend "$STAGE" --on "$PARSE"
 ```
 
 Tasks rank in the order they are created, so create them in the order the work
-runs. A single create, or creates whose ids nothing else needs, go through the
-tools.
+runs.
 
 ## A task vs. a step
 
@@ -144,16 +144,14 @@ mimir annotate KEY-9 "Realized the parser must be rewritten; filed KEY-12."
   to correct one).
 - `update KEY --pinned` pins a project (`--not-pinned` unpins it); the console
   lists pinned projects first. Only a project takes it — a task, container,
-  seed, or artifact refuses the flag. The `update` tool takes `pinned: true`
-  to pin, and `pinned: false` or `not-pinned: true` to unpin.
+  seed, or artifact refuses the flag. The `edit` tool takes `pinned` as `true`
+  or `false`.
 - `update KEY --briefed` turns a project's brief switch on (`--not-briefed` turns
-  it off); a project starts off. Only a project takes it. The `update` tool takes
-  `briefed: true` to turn it on, and `briefed: false` or `not-briefed: true` to
-  turn it off.
+  it off); a project starts off. Only a project takes it. The `edit` tool takes
+  `briefed` as `true` or `false`.
 - `update KEY --remote <url>` sets a project's Git remote, stored normalized so
   ssh and https forms compare equal; a blank value clears it. `create project
-  --remote` sets it at creation. Only a project takes it. The `update` and
-  `create_project` tools take `remote`.
+  --remote` sets it at creation. Only a project takes it.
 - Re-tagging is idempotent — an existing tag is kept as-is. A tag application
   carries no note; put one-off rationale in `annotate` instead.
 - `annotate` appends a timestamped freeform note — the in-flight record of
@@ -182,8 +180,7 @@ mimir item drop KEY-9 2 "Covered by KEY-14"
 - A task in any status takes items, `done` and `abandoned` included. Items
   gate nothing: a task can be `done` with open items.
 - Only a task takes an item; a phase, initiative, project, seed, delivery, or
-  decision id is refused. The tools are `item_add`, `item_check`, and
-  `item_drop`.
+  decision id is refused.
 
 ## The direction narrative (`## Next`)
 
@@ -210,7 +207,7 @@ mimir update KEY-4 --clear-direction   # clear it
   shipped, and when, belongs in session summaries and the changelog: drop any
   fact that no longer steers the next choice.
 - **Clearing is explicit.** `--clear-direction` removes the section; the
-  `update` tool takes `clear-direction: true`. Mimir keeps no earlier version,
+  `edit` tool takes `next` as `null`. Mimir keeps no earlier version,
   so `--direction` text that is empty or only whitespace is refused and the
   stored text stays. `--desc` and `--clear-desc` follow the same rule for a
   description. Passing a text flag with its clear flag is a usage error.
@@ -227,7 +224,7 @@ mimir update KEY-4 --clear-direction   # clear it
   still replaces the text.
 
 - The flag is `--direction`, not `--next` (`self-update` selects a channel with `--channel next`).
-  The `update` tool takes `direction` too. Reads name it `next`: `--col next`
+  Everything else names it `next`: the `edit` tool's field, `--col next`,
   and the `next` key of `get -f json`. `overview` carries its opening under
   `direction`, because its own `next` key is the ready queue; `get` prints it
   whole.
@@ -293,7 +290,7 @@ is the conversation the user resumes. Without a nonblank `T3CODE_THREAD_ID`,
 multiple detected harnesses fill nothing and produce a note, but only when main
 fallback applies. When the main identity recorded is the T3 thread, a nonblank
 `T3CODE_ENVIRONMENT_ID` fills an omitted host.
-`update` and MCP never infer identity from their environment.
+`update` and the MCP tools never infer identity from their environment.
 
 `queue` records the main reservation. Starting queued work preserves its main
 identity and any worker assignment already made with `update`. It keeps the

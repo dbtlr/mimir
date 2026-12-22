@@ -1,15 +1,14 @@
 /**
  * `inbox`, `read`, and `dismiss`: one project's inbox, in kind order, through the Engine's `inbox`
- * method. The method runs the inbox check first, which writes entries, so the
- * MCP tool is annotated as a write like `triage`. `read` and `dismiss` mark one
+ * method. The method runs the inbox check first, which writes entries, so a
+ * read of the inbox is a write to the host. `read` and `dismiss` mark one
  * record's entry through the Engine and never change the record.
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import type { InboxValue, MarkValue } from '@mimir/render';
 
-import { asciiOption, scopeOption, writeHints } from '../options';
+import { asciiOption, scopeOption } from '../options';
 import type { Ports } from '../ports';
 import { inboxViews, markViews } from '../render/inbox';
 import { presentationOf } from '../render/presentation';
@@ -31,7 +30,6 @@ export function inboxCommand(ports: Ports) {
         ],
       }),
       // The check behind the read opens and ends entries, so it is not read-only.
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .option('scope', scopeOption)
@@ -62,7 +60,6 @@ function markCommand(ports: Ports, verb: 'read' | 'dismiss') {
           { command: 'inbox -f ids', note: 'the ids the rows take' },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('id', {

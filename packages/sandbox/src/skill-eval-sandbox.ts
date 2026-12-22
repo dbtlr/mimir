@@ -128,8 +128,8 @@ async function createAuthority(root: string) {
 
 /**
  * Build the run's world; `files` seeds the working copy and its first commit.
- * `withholdCli` keeps the candidate out of the agent's shell, for a run that
- * compares MCP tools alone.
+ * `withholdCli` keeps the candidate out of the agent's shell, for a run of
+ * the MCP tools alone.
  */
 export async function withEvalSandbox<T>(
   options: {

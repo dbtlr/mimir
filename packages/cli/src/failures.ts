@@ -110,7 +110,7 @@ export function createTitleGiven(
 ): boolean {
   const typeAt = words.indexOf('create') + 2;
   if (typeAt < 2) {
-    // The words do not hold the create path (a by-name call, an MCP server): the argv
+    // The words do not hold the create path (a by-name call): the argv
     // does not prove the title missing, so there is no dash hint to give.
     return true;
   }

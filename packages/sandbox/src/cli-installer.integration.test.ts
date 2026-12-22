@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   chmod,
@@ -15,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { mcpClient } from '../../cli/src/testing/mcp';
 import { readInstallationAt, registerInstallation } from '../../core/src/installation/index';
 import { scriptRecordDirectory } from '../../core/src/installation/script-record';
 import { SQLITE_FILE } from '../../core/src/store-sqlite/index';
@@ -203,6 +205,19 @@ async function boardTitle(target: string, env: Record<string, string>): Promise<
   return (JSON.parse(read.stdout) as { title: string }).title;
 }
 
+/** How many tools a registered command serves, started as a client starts it. */
+async function toolsServed(registered: string, env: Record<string, string>): Promise<number> {
+  const [command = '', ...args] = registered.split(' ');
+  const server = spawn(command, args, { cwd: root, env, stdio: ['pipe', 'pipe', 'inherit'] });
+  try {
+    const client = mcpClient(server.stdin, server.stdout);
+    await client.initialize();
+    return new Set((await client.tools()).map(({ name }) => name)).size;
+  } finally {
+    server.stdin.end();
+  }
+}
+
 async function loomRecord(env: Record<string, string>): Promise<unknown> {
   const directory = scriptRecordDirectory(env, process.platform) ?? '';
   return JSON.parse(await readFile(join(directory, 'install.json'), 'utf8'));
@@ -375,6 +390,15 @@ test.skipIf(!enabled)(
     await box.pair();
     expect(await boardTitle(box.target, box.env('redirected'))).toBe('The post-install board');
 
+    // The command the installer registered serves the tools, and still does after an
+    // update that registers nothing.
+    const registered = `${box.target} mcp`;
+    expect(await toolsServed(registered, env)).toBe(19);
+    const updated = await run([box.target, 'self-update'], env);
+    expect(updated.out).toContain('Updated mimir from 1.0.0 to 1.1.0.');
+    expect(await toolsServed(registered, env)).toBe(19);
+    expect((await calls('claude')).filter((call) => call.startsWith('mcp add'))).toHaveLength(1);
+
     // Skipping it runs nothing and says how to run it later.
     await rm(join(agents, 'claude.log'), { force: true });
     await rm(join(agents, 'codex.log'), { force: true });
@@ -389,6 +413,39 @@ test.skipIf(!enabled)(
   },
   // 120 s: the case runs the shell installer and the compiled CLI as real processes, several times.
   120_000,
+);
+
+test.skipIf(!enabled)(
+  'a server registered by hand stays until the operator runs the command the refusal names',
+  async () => {
+    const box = await sandbox('by-hand');
+    await installPrevious(box);
+    const agents = join(root, 'by-hand', 'agents');
+    await mkdir(agents);
+    // A stand-in Codex that already has a server named mimir.
+    const transport = { args: [], command: '/opt/mine', type: 'stdio' };
+    const existing = JSON.stringify({ name: 'mimir', transport });
+    await writeFile(
+      join(agents, 'codex'),
+      `#!/bin/sh\nprintf '%s\\n' "$*" >> "${agents}/codex.log"\ncase "$*" in 'mcp get'*) echo '${existing}' ;; esac\n`,
+      { mode: 0o755 },
+    );
+    const env = { ...box.env('home'), PATH: `${agents}:/usr/bin:/bin` };
+    const added = async () =>
+      (await readFile(join(agents, 'codex.log'), 'utf8')).includes(
+        `mcp add mimir -- ${box.target} mcp`,
+      );
+
+    const refused = await run([box.target, 'mcp', 'install'], env);
+    expect(refused.code, refused.out).toBe(1);
+    expect(refused.out).toContain('mimir mcp install --force');
+    expect(await added()).toBe(false);
+    const forced = await run([box.target, 'mcp', 'install', '--force'], env);
+    expect(forced.code, forced.out).toBe(0);
+    expect(await added()).toBe(true);
+  },
+  // 30 s: the case starts the compiled CLI three times.
+  30_000,
 );
 
 test.skipIf(!enabled)(

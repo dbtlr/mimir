@@ -6,13 +6,12 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders } from '@mimir/contract';
 import type { SeedView } from '@mimir/contract';
 import { renderSeedLanes, renderSeedQueue } from '@mimir/render';
 import type { Presentation } from '@mimir/render';
 
-import { asciiOption, filterOption, readHints, scopeOption, tzOption } from '../options';
+import { asciiOption, filterOption, scopeOption, tzOption } from '../options';
 import { parseDateFeed, parseSeedSort, parseSeedStatus, parseZone } from '../parse';
 import type { Ports } from '../ports';
 import { presentationOf } from '../render/presentation';
@@ -64,7 +63,6 @@ export function seedsCommand(ports: Ports) {
           },
         ],
       }),
-      mcpCommand({ annotations: readHints }),
     ],
   })
     .option('project', {

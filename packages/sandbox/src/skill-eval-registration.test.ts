@@ -7,9 +7,9 @@ import type { Harness } from './skill-eval-sandbox';
 import type { Loading } from './skill-eval-usage';
 
 const HOST: BoardServer = { claudeConfig: '/run/mcp.json', url: 'http://mimir.invalid/mcp' };
-const CLI: BoardServer = '/run/server/mimir';
+const BRIDGE: BoardServer = '/run/bin/mimir';
 
-const compared = (harness: Harness, server: BoardServer) =>
+const measured = (harness: Harness, server: BoardServer) =>
   agentCommand(harness, 'do it', 'some-model', '/run', server, {
     effort: 'low',
     loading: 'upfront',
@@ -22,20 +22,17 @@ const codexSettings = (args: readonly string[]) =>
 const claudeConfig = (args: readonly string[]) => args[args.indexOf('--mcp-config') + 1] ?? '';
 const codexLoading = (loading: Loading) => codexSettings(loadingSettings('codex', loading).args);
 
-test('Claude gets one server from the arguments, whichever set it is', () => {
-  const cli = compared('claude', CLI);
-  expect(JSON.parse(claudeConfig(cli))).toEqual({
-    mcpServers: { mimir: { args: ['mcp'], command: CLI } },
+test('Claude gets one server from the arguments, the bridge or the endpoint', () => {
+  const bridge = agentCommand('claude', 'do it', undefined, '/run', BRIDGE);
+  expect(JSON.parse(claudeConfig(bridge))).toEqual({
+    mcpServers: { mimir: { args: ['mcp'], command: BRIDGE } },
   });
-  const host = compared('claude', HOST);
+  const host = measured('claude', HOST);
   expect(claudeConfig(host)).toBe('/run/mcp.json');
-  for (const args of [cli, host]) {
+  for (const args of [bridge, host]) {
     expect(args).toContain('--strict-mcp-config');
-    expect(args.slice(args.indexOf('--effort'), args.indexOf('--effort') + 2)).toEqual([
-      '--effort',
-      'low',
-    ]);
   }
+  expect(host[host.indexOf('--effort') + 1]).toBe('low');
 });
 
 test('Claude’s endpoint file carries the grant’s token', () => {
@@ -51,7 +48,7 @@ test('Claude’s endpoint file carries the grant’s token', () => {
 });
 
 test('Codex reaches the endpoint by the proxy name, and keeps the token from its shell', () => {
-  const args = compared('codex', HOST);
+  const args = measured('codex', HOST);
   expect(codexSettings(args)).toMatchObject({
     mcp_servers: {
       mimir: {
@@ -80,7 +77,7 @@ test('each client’s loading switch is set in both modes', () => {
 });
 
 test('the skill lanes keep the arguments they had', () => {
-  const codex = agentCommand('codex', 'do it', undefined, '/run', CLI);
+  const codex = agentCommand('codex', 'do it', undefined, '/run', BRIDGE);
   expect(codex).toContain('--ephemeral');
   expect(codex).not.toContain('--disable');
   expect(codexSettings(codex)).not.toHaveProperty('features');

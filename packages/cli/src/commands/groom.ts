@@ -4,13 +4,12 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { GROOMING_VALUES } from '@mimir/contract';
 import { isMember } from '@mimir/helpers';
 
 import { MimirUsageError } from '../failures';
 import { nodeToken, splitCsv, withListHint } from '../node-input';
-import { asciiOption, writeHints } from '../options';
+import { asciiOption } from '../options';
 import { reasonWords } from '../parse';
 import type { Ports } from '../ports';
 import { presentationOf } from '../render/presentation';
@@ -35,9 +34,6 @@ export function groomCommand(ports: Ports) {
             note: 'blocked on a question',
           },
         ],
-      }),
-      mcpCommand({
-        annotations: { ...writeHints, idempotent: true },
       }),
     ],
   })

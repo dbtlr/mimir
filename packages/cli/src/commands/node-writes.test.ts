@@ -1,23 +1,19 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
-import { readExtension } from '@loomcli/core';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 
 import { createApp } from '../app';
 import { DASH_TITLE_HINT } from '../failures';
 import { boundClone, parityBoard } from '../testing/fixture';
 import type { ParityBoard } from '../testing/fixture';
-import { loomMcpSession } from '../testing/mcp';
 import { runArgv } from '../testing/run';
 import { engineWork } from '../testing/work';
 
 /**
  * What the parity cases cannot reach: input from stdin (the old CLI reads the
  * process's own), the words after `--`, the leading-dash hint on a parser
- * fault, the MCP opt-in, and that a wrong invocation never opens the store.
+ * fault, `update`'s paired flags, and that a wrong invocation never opens the store.
  */
 let board: ParityBoard;
 beforeAll(async () => {
@@ -25,33 +21,6 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await board.close();
-});
-
-const WRITES = [
-  ['create', 'project'],
-  ['create', 'initiative'],
-  ['create', 'phase'],
-  ['create', 'task'],
-  ['update'],
-  ['annotate'],
-  ['attach'],
-  ['depend'],
-  ['undepend'],
-  ['move'],
-  ['reorder'],
-  ['groom'],
-  ['tag'],
-  ['untag'],
-];
-
-test.each(WRITES)('%s opts in to MCP as a write', (...path) => {
-  let node = board.app().inspect().root;
-  for (const name of path) {
-    node = node.children.find((child) => child.name === name) ?? node;
-  }
-  const mcp = readExtension(node, mcpCommand);
-  expect(mcp?.annotations?.readOnly).toBe(false);
-  expect(mcp?.annotations?.openWorld).toBe(false);
 });
 
 test('annotate takes its text from stdin when none is typed', async () => {
@@ -89,22 +58,6 @@ test('annotate keeps "-" as literal text beside other words', async () => {
   expect(run.exitCode).toBe(0);
   const got = await board.engine.getNode({ facets: ['annotations'], id: 'MMR-3' });
   expect(got.annotations?.at(-1)?.content).toBe('a - b');
-});
-
-test('the annotate tool has no stdin: it refuses the text "-" and writes nothing', async () => {
-  const before = await board.engine.getNode({ facets: ['annotations'], id: 'MMR-3' });
-  const mcp = loomMcpSession(board.app());
-  try {
-    // The tool's own description of `text`: an agent has no stdin to be told about.
-    expect((await mcp.schema('annotate')).properties.text?.description).toBe('The note.');
-    const response = await mcp.call('annotate', { id: 'MMR-3', text: '-' });
-    expect(response.isError).toBe(true);
-    expect(response.text).toContain('annotate requires content');
-  } finally {
-    await mcp.close();
-  }
-  const after = await board.engine.getNode({ facets: ['annotations'], id: 'MMR-3' });
-  expect(after.annotations?.length).toBe(before.annotations?.length);
 });
 
 test('annotate with no text and no stdin is a usage error that opens no store', async () => {
@@ -177,7 +130,7 @@ test('attach takes the body inline with --content, and reads no stdin', async ()
   expect(got.title).toBe('Inline notes');
 });
 
-test('attach --content needs a title, as the old MCP attach did', async () => {
+test('attach --content needs a title', async () => {
   const run = await runArgv(board.app(), ['attach', 'MMR-5', '--content', 'body']);
   expect(run.exitCode).toBe(2);
   expect(run.stderr).toContain('attach from --content or stdin requires --title <text>');
@@ -284,7 +237,7 @@ test.each<{ argv: string[] }>([
 });
 
 test('a by-name create with an unknown option gets no dash hint', async () => {
-  const app = appFor(['mcp', 'serve']);
+  const app = appFor([]);
   // An untyped path, so the undeclared option reaches the run instead of the type checker.
   const createTask: readonly string[] = ['create', 'task'];
   const outcome = await app.invoke(createTask, {
@@ -425,4 +378,55 @@ test('a usage fault in a node write opens no store', async () => {
     expect(run.stderr).toContain(message);
   }
   expect(opened).toBe(false);
+});
+
+const update = (id: string, ...flags: string[]) => runArgv(board.app(), ['update', id, ...flags]);
+const switches = async () => {
+  const { briefed, pinned }: { briefed?: unknown; pinned?: unknown } = await board.engine.getNode({
+    id: 'MMR',
+  });
+  return { briefed, pinned };
+};
+const directionOf = async (id: string) =>
+  (await board.engine.getNode({ facets: ['next'], id })).next;
+
+describe('update, on a project', () => {
+  test.each(['pinned', 'briefed'] as const)(
+    '--%s and both spellings of its opposite',
+    async (flag) => {
+      for (const off of [`--not-${flag}`, `--no-${flag}`]) {
+        expect((await update('MMR', `--${flag}`)).exitCode).toBe(0);
+        expect((await switches())[flag]).toBe(true);
+        expect((await update('MMR', off)).exitCode).toBe(0);
+        expect((await switches())[flag]).toBe(false);
+      }
+      const both = await update('MMR', `--${flag}`, `--not-${flag}`);
+      expect(both.exitCode).toBe(2);
+      expect(both.stderr).toContain(`at most one of --${flag} | --not-${flag}`);
+    },
+  );
+
+  test.each([
+    ['--name', 'Renamed'],
+    ['--remote', 'git@example.com:mimir.git'],
+    ['--direction', 'A new course.'],
+    ['--desc', 'New prose.'],
+  ])('%s alone keeps the pin and the brief switch on', async (flag, value) => {
+    await board.engine.updateProject({ briefed: true, id: 'MMR', pinned: true });
+    expect((await update('MMR', flag, value)).exitCode).toBe(0);
+    expect(await switches()).toEqual({ briefed: true, pinned: true });
+  });
+});
+
+test('update clears a direction by its flag alone, and refuses a blank one or two answers', async () => {
+  await update('MMR-2', '--direction', 'Hold this.');
+  const blank = await update('MMR-2', '--direction', '');
+  expect(blank.exitCode).not.toBe(0);
+  expect(blank.stderr).toContain('clear-direction');
+  const both = await update('MMR-2', '--clear-desc', '--desc', 'x');
+  expect(both.exitCode).toBe(2);
+  expect(both.stderr).toContain('at most one of');
+  expect(await directionOf('MMR-2')).toBe('Hold this.');
+  expect((await update('MMR-2', '--clear-direction')).exitCode).toBe(0);
+  expect(await directionOf('MMR-2')).toBeUndefined();
 });
