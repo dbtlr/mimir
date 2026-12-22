@@ -94,7 +94,7 @@ beforeAll(async () => {
     recommended: 1,
     tasks: [blocked.id],
   });
-  const handle = createEngineHandler(local, {
+  const handle = createEngineHandler(() => local, {
     verifyToken: fixture.tokens.verify,
     version: WINDOW_VERSION,
   });

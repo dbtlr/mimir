@@ -96,6 +96,7 @@ lane('upgradeSchema builds the schema from empty, and the gate then passes', asy
           '0032_inbox_entry',
           '0033_inbox_kind_setting',
           '0034_push_muted_inbox_kinds',
+          '0035_history_caller',
         ],
         from: 0,
         to: SCHEMA_VERSION,

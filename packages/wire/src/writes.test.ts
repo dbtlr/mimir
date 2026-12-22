@@ -100,7 +100,7 @@ async function buildFixture(): Promise<Fixture> {
   const parked = await fileSeed(store, { kind: 'idea', project: 'ENG', title: 'Parked idea' });
   await parkSeed(store, parked.id);
   const local = new LocalEngine(store);
-  const handle = createEngineHandler(local, {
+  const handle = createEngineHandler(() => local, {
     verifyToken: fixture.tokens.verify,
     version: WINDOW_VERSION,
   });

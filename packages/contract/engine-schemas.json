@@ -4657,6 +4657,9 @@
                         "at": {
                           "$ref": "#/$defs/__schema17"
                         },
+                        "caller": {
+                          "type": ["string", "null"]
+                        },
                         "from": {
                           "type": ["string", "null"]
                         },
@@ -4667,7 +4670,7 @@
                           "type": ["string", "null"]
                         }
                       },
-                      "required": ["at", "from", "reason", "to"],
+                      "required": ["at", "caller", "from", "reason", "to"],
                       "additionalProperties": false
                     }
                   }
@@ -6639,6 +6642,9 @@
                   "type": "string",
                   "x-mimir-type": "Date"
                 },
+                "caller": {
+                  "type": ["string", "null"]
+                },
                 "from_value": {
                   "type": ["string", "null"]
                 },
@@ -6656,7 +6662,7 @@
                   "type": ["string", "null"]
                 }
               },
-              "required": ["at", "from_value", "kind", "reason", "task", "to_value"],
+              "required": ["at", "caller", "from_value", "kind", "reason", "task", "to_value"],
               "additionalProperties": false
             }
           },
@@ -7071,6 +7077,9 @@
                 }
               ]
             },
+            "caller": {
+              "type": ["string", "null"]
+            },
             "from_value": {
               "type": ["string", "null"]
             },
@@ -7088,7 +7097,16 @@
               "type": ["string", "null"]
             }
           },
-          "required": ["at", "block_owner", "from_value", "kind", "reason", "task", "to_value"],
+          "required": [
+            "at",
+            "block_owner",
+            "caller",
+            "from_value",
+            "kind",
+            "reason",
+            "task",
+            "to_value"
+          ],
           "additionalProperties": false
         }
       },
@@ -7577,6 +7595,9 @@
             "at": {
               "$ref": "#/$defs/__schema17"
             },
+            "caller": {
+              "type": ["string", "null"]
+            },
             "from": {
               "type": ["string", "null"]
             },
@@ -7615,7 +7636,7 @@
               "type": ["string", "null"]
             }
           },
-          "required": ["at", "from", "kind", "reason", "to"],
+          "required": ["at", "caller", "from", "kind", "reason", "to"],
           "additionalProperties": false
         }
       },
@@ -8144,6 +8165,9 @@
                 "at": {
                   "$ref": "#/$defs/__schema105"
                 },
+                "caller": {
+                  "type": ["string", "null"]
+                },
                 "from": {
                   "type": ["string", "null"]
                 },
@@ -8182,7 +8206,7 @@
                   "type": ["string", "null"]
                 }
               },
-              "required": ["at", "from", "kind", "reason", "to"],
+              "required": ["at", "caller", "from", "kind", "reason", "to"],
               "additionalProperties": false
             }
           },

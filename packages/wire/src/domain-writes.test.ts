@@ -15,7 +15,7 @@ beforeAll(async () => {
   fixture = await createTestStore();
   local = new LocalEngine(fixture.store);
   const token = await pairTestDevice(fixture.tokens, 'domain-writes');
-  const handle = createEngineHandler(local, {
+  const handle = createEngineHandler(() => local, {
     verifyToken: fixture.tokens.verify,
     version: WINDOW_VERSION,
   });

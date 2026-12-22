@@ -15,7 +15,7 @@ export async function startBoardHost(version: string, virtualHost?: string) {
   try {
     const { store, tokens } = fixture;
     const engine = new LocalEngine(store);
-    const handle = createEngineHandler(engine, { verifyToken: tokens.verify, version });
+    const handle = createEngineHandler(() => engine, { verifyToken: tokens.verify, version });
     const device = randomUUID();
     let paired = false;
     const pair = pairingHost(

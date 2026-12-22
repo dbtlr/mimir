@@ -3,6 +3,7 @@ import {
   checklistRecordSchema,
   deliveryFindingRecordSchema,
   decisionViewSchema,
+  decisionHistorySchema,
   AGENDA_ITEM_STATE_VALUES,
   BLOCK_OWNER_VALUES,
   GROOMING_VALUES,
@@ -17,6 +18,7 @@ import {
   deliveryRecordSchema,
   deliveryHistorySchema,
   deliveryFollowUpRecordSchema,
+  parseCaller,
 } from '@mimir/contract';
 import type { Hold } from '@mimir/contract';
 import { z } from 'zod';
@@ -44,8 +46,15 @@ const handles = z.object({
   worker_harness: text.optional(),
   worker_session: text.optional(),
 });
+// Absent before version 19, on every history row.
+const caller = text
+  .refine((value) => parseCaller(value) !== null, 'expected a caller')
+  .nullable()
+  .default(null);
+const deliveryHistory = deliveryHistorySchema.extend({ caller });
 const history = z.object({
   at: text,
+  caller,
   from: nullableText,
   handles: handles.optional(),
   kind: z.enum(['lifecycle', 'hold', 'dependency', 'move', 'archive']),
@@ -99,12 +108,13 @@ export const transferSchema = z.object({
   decisions: z
     .array(
       decisionViewSchema.extend({
+        history: z.array(decisionHistorySchema.extend({ caller })),
         option_details: z.array(z.string().nullable()).nullable().default(null),
       }),
     )
     .default([]),
   deliveries: z
-    .array(deliveryRecordSchema.extend({ history: z.array(deliveryHistorySchema) }))
+    .array(deliveryRecordSchema.extend({ history: z.array(deliveryHistory) }))
     .default([]),
   delivery_findings: z.array(deliveryFindingRecordSchema).default([]),
   delivery_follow_ups: z.array(deliveryFollowUpRecordSchema).default([]),
@@ -232,6 +242,7 @@ export const transferSchema = z.object({
       z.literal(15),
       z.literal(16),
       z.literal(17),
+      z.literal(18),
       z.literal(STORE_EXPORT_SCHEMA_VERSION),
     ])
     .transform((): typeof STORE_EXPORT_SCHEMA_VERSION => STORE_EXPORT_SCHEMA_VERSION),
@@ -276,6 +287,7 @@ export const transferSchema = z.object({
   transitions: z.array(
     z.object({
       at: text,
+      caller,
       from_value: nullableText,
       handles: handles.optional(),
       kind: z.enum(TRANSITION_KIND_VALUES),
@@ -297,7 +309,7 @@ export function recordsStop(row: {
 }
 
 // Keep the current format strict. Only older exports can omit these fields.
-const legacyHistory = deliveryHistorySchema.partial({ block_owner: true }).transform((row) => {
+const legacyHistory = deliveryHistory.partial({ block_owner: true }).transform((row) => {
   const { block_owner = recordsStop(row) ? 'you' : null } = row;
   return { ...row, block_owner };
 });

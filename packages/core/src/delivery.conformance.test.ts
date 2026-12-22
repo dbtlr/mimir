@@ -16,6 +16,7 @@ type HistoryRow = ExportedDelivery['history'][number];
 const lifecycleRow = (from: string, to: string, at: string): HistoryRow => ({
   at,
   block_owner: null,
+  caller: null,
   from_value: from,
   kind: 'lifecycle',
   reason: null,
@@ -26,6 +27,7 @@ const lifecycleRow = (from: string, to: string, at: string): HistoryRow => ({
 const member = (overrides: Partial<HistoryRow>): HistoryRow => ({
   at: minutesAgo(1),
   block_owner: null,
+  caller: null,
   from_value: null,
   kind: 'member',
   reason: null,
@@ -92,7 +94,7 @@ describe.each(sqliteOnly)('delivery record ($name)', (backend) => {
     try {
       await engine.deliveryBlock({ id: delivery.id, on: 'others', reason: 'CI outage' });
       const doc = await instance.store.export();
-      expect(doc.schema_version).toBe(18);
+      expect(doc.schema_version).toBe(19);
       await target.store.import(documentSource(doc), { dryRun: false, mode: 'fresh' });
       const restored = await new LocalEngine(target.store).getDelivery({ id: delivery.id });
       expect(restored.block_owner).toBe('others');
@@ -358,6 +360,7 @@ describe.each(sqliteOnly)('delivery record ($name)', (backend) => {
         {
           at: '2000-01-01T00:00:00.000Z',
           block_owner: null,
+          caller: null,
           from_value: 'none',
           kind: 'hold',
           reason: 'old pause',

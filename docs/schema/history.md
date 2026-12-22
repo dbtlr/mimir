@@ -17,6 +17,7 @@ The append-only history, written **in the same transaction** as the state change
 | `reason`      | text    | optional | the transition reason                                                             |
 | `handles`     | JSON    | optional | the resume handles the transition moved, as an object                             |
 | `at`          | text    | required | ISO-8601 UTC                                                                      |
+| `caller`      | text    | optional | the client that made the change (see [Callers](#callers))                         |
 
 A `CHECK` requires exactly one of `node_id` and `project_key`. `archive` is **project-keyed**; the other kinds are node-keyed.
 
@@ -26,6 +27,23 @@ A `CHECK` requires exactly one of `node_id` and `project_key`. `archive` is **pr
 - **The resume-handle echo**: a transition that _moves_ the handles records them in `handles`. `queue` and `start` record **the resulting handle state at the transition** (main identity and optional whole-task worker identity; start preserves established main identity); the clearing transitions (`done`/`abandon`, `unqueue`, `park`/`block`) record what they cleared. Claim succession therefore survives in the append-only log. `handles` is null when no handle moved.
 
 Indexes cover `(node_id, id)`, `(at, id)`, and `(project_key, id)`. Derived flip-times (`became_ready_at`, `recently_completed`) are computed from this feed against a caller-supplied cursor, **never stored**.
+
+## Callers
+
+Every history table (`transition_log`, `seed_history`, `decision_history`, and
+`delivery_history`) has a nullable `caller` column. The host sets it in the same
+insert as the row. No Engine input carries it.
+
+| Value           | Who wrote the change                                       |
+| --------------- | ---------------------------------------------------------- |
+| `device:<name>` | A paired device                                            |
+| `grant:<name>`  | An access grant. No command issues one yet.                |
+| `console`       | The console, including the T3 writes for a console action |
+| `agent-run`     | A host agent run. No write a run makes adds a history row. |
+
+A write made with no caller stores null, as do rows written before schema
+version 35. A test store, a fixture, and the `mimir-host` admin commands write
+with no caller.
 
 ## `annotation`
 

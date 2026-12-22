@@ -1,5 +1,6 @@
 import type {
   BlockOwner,
+  Caller,
   ChecklistItem,
   ExecutionHandles,
   Grooming,
@@ -299,6 +300,12 @@ export type StoreWriter = {
 };
 
 export type Store = {
+  /**
+   * The same data through the same connection, with `caller` stamped on every
+   * history row this Store's writes insert.
+   */
+  withCaller: (caller: Caller) => Store;
+
   /** The coarse bulk read every selection/derivation view starts from. */
   loadWorkingSet: () => Promise<WorkingSet>;
 

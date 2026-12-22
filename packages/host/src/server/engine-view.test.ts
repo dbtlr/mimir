@@ -151,20 +151,26 @@ describe('the views by consumer', () => {
   test.each([
     ['console', 'operator'],
     ['t3', 'operator'],
-    ['trpc', 'other'],
+    ['device', 'other'],
     ['agentRuns', 'other'],
   ] as const)('a write through the %s view is the %s actor', async (consumer, actor) => {
     const { marks, told } = recorder();
-    const views = createEngineViews(fakeEngine({ create: async () => ({}) }), marks);
-    await views[consumer].create({ key: 'MMR', name: 'x', type: 'project' });
+    const views = createEngineViews(() => fakeEngine({ create: async () => ({}) }), marks);
+    const view = consumer === 'device' ? views.device('laptop') : views[consumer];
+    await view.create({ key: 'MMR', name: 'x', type: 'project' });
     expect(told).toEqual([`began:${actor}`, `succeeded:${actor}`]);
   });
 
-  test('each actor has one view, shared by its consumers', () => {
-    const views = createEngineViews(fakeEngine({}), recorder().marks);
+  test('each caller has one view, built over its own Engine', () => {
+    const callers: string[] = [];
+    const views = createEngineViews((caller) => {
+      callers.push(caller);
+      return fakeEngine({});
+    }, recorder().marks);
     expect(views.t3).toBe(views.console);
-    expect(views.agentRuns).toBe(views.trpc);
-    expect(views.console).not.toBe(views.trpc);
+    expect(views.device('laptop')).toBe(views.device('laptop'));
+    expect(views.device('phone')).not.toBe(views.device('laptop'));
+    expect(callers).toEqual(['console', 'agent-run', 'device:laptop', 'device:phone']);
   });
 });
 

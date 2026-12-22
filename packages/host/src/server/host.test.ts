@@ -91,6 +91,10 @@ test('the host shares Engine reads and completions over tRPC', async () => {
     expect(await host.engine.getNode({ id: 'TST-2' })).toEqual(
       await remote.getNode({ id: 'TST-2' }),
     );
+    // Each side of the host writes under its own name.
+    await host.engine.reopen({ id: 'TST-2' });
+    const { history } = await host.engine.getNode({ facets: ['history'], id: 'TST-2' });
+    expect(history?.map((entry) => entry.caller)).toEqual(['device:host-test', 'console']);
   } finally {
     await server.stop(true);
     await host.close();

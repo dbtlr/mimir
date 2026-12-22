@@ -122,7 +122,7 @@ beforeAll(async () => {
     page_read_at: new Date('2020-01-01T00:00:00.000Z'),
     project: 'OTH',
   });
-  const handle = createEngineHandler(local, {
+  const handle = createEngineHandler(() => local, {
     verifyToken: fixture.tokens.verify,
     version: WINDOW_VERSION,
   });
@@ -216,8 +216,14 @@ const reads: { [K in ReadMethod]: ReadCase<K> } = {
     check: (seed) => {
       expect(seed.description).toBe('A rough idea');
       expect(seed.history).toEqual([
-        { at: expect.any(Date), from: 'new', reason: 'Wait for planning', to: 'parked' },
-        { at: expect.any(Date), from: 'parked', reason: null, to: 'new' },
+        {
+          at: expect.any(Date),
+          caller: null,
+          from: 'new',
+          reason: 'Wait for planning',
+          to: 'parked',
+        },
+        { at: expect.any(Date), caller: null, from: 'parked', reason: null, to: 'new' },
       ]);
       expect(seed.updatedAt).toBeInstanceOf(Date);
     },

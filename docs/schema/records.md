@@ -44,7 +44,7 @@ transitions are available.
 | `created_at`  | text      | required | ISO-8601 UTC                                                              |
 | `updated_at`  | text      | required | ISO-8601 UTC, every write                                                 |
 
-`seed_history` holds a seed's lifecycle transitions: `id` (append order), `seed_id` (foreign key), `kind` (the transition vocabulary), `from_value`, `to_value`, `reason`, and `at`. Seed transitions are **not** in `transition_log`: that feed is keyed to nodes and projects.
+`seed_history` holds a seed's lifecycle transitions: `id` (append order), `seed_id` (foreign key), `kind` (the transition vocabulary), `from_value`, `to_value`, `reason`, `at`, and [`caller`](history.md#callers). Seed transitions are **not** in `transition_log`: that feed is keyed to nodes and projects.
 
 **Lifecycle machine:** `new → parked | promoted | resolved | rejected`, `parked → new | promoted | resolved | rejected`, and `promoted → resolved | rejected`. `parked` is a seed set aside on purpose: it is not untriaged, and `unpark` returns it to `new`. `resolved`/`rejected` are terminal (a terminal seed is frozen — `patch`/`transition` refuse it); the terminal states are set only by explicit triager verbs, never derived from spawned work. `promote`/germinate moves a `new` or `parked` seed to `promoted` and appends the spawned node to `spawned` in one transaction. A park's reason is optional, so a `seed_history` reason may be null.
 

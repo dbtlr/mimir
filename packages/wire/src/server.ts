@@ -542,10 +542,11 @@ export function assertHostVersion(version: string) {
 
 /**
  * Enforce the version window and bearer credentials before Engine dispatch.
+ * A verified request is served by the Engine `engineFor` names for its device.
  * The mounting host applies Host filtering and cross-origin write checks first.
  */
 export function createEngineHandler(
-  engine: Engine,
+  engineFor: (device: string) => Engine,
   options: {
     version: string;
     endpoint?: string;
@@ -553,7 +554,13 @@ export function createEngineHandler(
   },
 ) {
   assertHostVersion(options.version);
-  const router = createEngineRouter(engine);
+  // One router per Engine, so a device's requests share one.
+  const routers = new WeakMap<Engine, ReturnType<typeof createEngineRouter>>();
+  const routerFor = (engine: Engine) => {
+    const router = routers.get(engine) ?? createEngineRouter(engine);
+    routers.set(engine, router);
+    return router;
+  };
   return async (req: Request) => {
     const context = {
       clientVersion: req.headers.get('x-mimir-version'),
@@ -572,11 +579,13 @@ export function createEngineHandler(
         }),
       );
     }
+    let device: string | null = null;
     try {
       const bearer = /^Bearer +([A-Za-z0-9\-._~+/]+=*)$/i.exec(
         req.headers.get('authorization') ?? '',
       );
-      if (!bearer || (await options.verifyToken(bearer[1] ?? '')) === null) {
+      device = bearer ? await options.verifyToken(bearer[1] ?? '') : null;
+      if (device === null) {
         return requestRefusal(
           req,
           context,
@@ -600,7 +609,7 @@ export function createEngineHandler(
         }
       },
       req,
-      router,
+      router: routerFor(engineFor(device)),
     });
   };
 }

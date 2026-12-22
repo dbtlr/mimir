@@ -1,4 +1,4 @@
-import type { DeliveryHistory } from '@mimir/contract';
+import type { Caller, DeliveryHistory } from '@mimir/contract';
 import type { Transaction } from 'kysely';
 
 import { now } from '../time';
@@ -29,12 +29,14 @@ export async function appendMemberEvent(
   delivery: string,
   task: string,
   event: 'joined' | 'left' | 'released' | 'abandoned',
+  caller: Caller | null,
 ): Promise<void> {
   const at = now();
   await appendDeliveryHistory(tx, delivery, [
     {
       at,
       block_owner: null,
+      caller,
       from_value: null,
       kind: 'member',
       reason: null,

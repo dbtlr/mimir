@@ -129,6 +129,7 @@ describe('seed verbs (intent)', () => {
         history: [
           {
             at: '2026-10-01T12:00:00.000Z',
+            caller: null,
             from: null,
             kind: 'archive',
             reason: null,
@@ -145,8 +146,14 @@ describe('seed verbs (intent)', () => {
         mode: 'fresh',
       });
       expect((await getSeed(target.store, seed.id)).history).toEqual([
-        { at: expect.any(String), from: 'new', reason: 'Wait for planning', to: 'parked' },
-        { at: expect.any(String), from: 'parked', reason: null, to: 'new' },
+        {
+          at: expect.any(String),
+          caller: null,
+          from: 'new',
+          reason: 'Wait for planning',
+          to: 'parked',
+        },
+        { at: expect.any(String), caller: null, from: 'parked', reason: null, to: 'new' },
       ]);
       expect((await target.store.export()).seeds).toEqual(seeds);
     } finally {

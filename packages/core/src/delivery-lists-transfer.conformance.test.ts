@@ -44,7 +44,7 @@ describe.each(sqliteOnly)('delivery lists and run journals transfer ($name)', (b
   });
 
   test('entries and journal deliveries export in order and round-trip', async () => {
-    expect(document.schema_version).toBe(18);
+    expect(document.schema_version).toBe(19);
     expect(document.delivery_findings.map((e) => [e.delivery, e.number, e.kind])).toEqual([
       [first, 1, 'limitation'],
       [first, 2, 'declined'],

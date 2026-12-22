@@ -168,6 +168,7 @@ function stop(n: number, owner: 'you' | 'others' | null, reason: string) {
   return {
     at: minutes(n),
     block_owner: owner,
+    caller: null,
     from_value: 'none',
     kind: 'hold' as const,
     reason,
@@ -180,6 +181,7 @@ const landedHistory = (to: 'landed' | 'abandoned') => [
   {
     at: new Date('2026-11-16T10:00:00Z'),
     block_owner: null,
+    caller: null,
     from_value: 'agreed',
     kind: 'lifecycle' as const,
     reason: null,
@@ -189,6 +191,7 @@ const landedHistory = (to: 'landed' | 'abandoned') => [
   {
     at: new Date('2026-11-16T11:30:00Z'),
     block_owner: null,
+    caller: null,
     from_value: 'milestone',
     kind: 'lifecycle' as const,
     reason: null,

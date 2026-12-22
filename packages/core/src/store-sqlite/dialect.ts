@@ -47,6 +47,7 @@ import { statements as deliveryBlockOwner } from './migrations/0031-delivery-blo
 import { statements as inboxEntry } from './migrations/0032-inbox-entry';
 import { statements as inboxKindSetting } from './migrations/0033-inbox-kind-setting';
 import { statements as pushMutedInboxKinds } from './migrations/0034-push-muted-inbox-kinds';
+import { statements as historyCaller } from './migrations/0035-history-caller';
 
 /**
  * The SQLite dialect of the shared SQL store — the local tier's
@@ -190,6 +191,7 @@ export const sqliteDialect: StoreDialect = {
     '0032_inbox_entry': inboxEntry,
     '0033_inbox_kind_setting': inboxKindSetting,
     '0034_push_muted_inbox_kinds': pushMutedInboxKinds,
+    '0035_history_caller': historyCaller,
   },
   // A local store migrates forward whenever it is opened, so a gap only shows to a reader
   // that skipped the opener.

@@ -2,6 +2,7 @@
  * Shared DTOs, enums, Engine schemas, and domain error identity.
  * No core, store, or transport imports: this is the bottom of the type stack.
  */
+export * from './caller';
 export * from './enums';
 export * from './dto';
 export * from './fields';

@@ -205,6 +205,7 @@ export type TransitionLogTable = {
   reason: string | null;
   handles: Stored<ExecutionHandles> | null;
   at: string;
+  caller: string | null;
 };
 
 export type SeedTable = {
@@ -230,6 +231,7 @@ export type SeedHistoryTable = {
   to_value: string | null;
   reason: string | null;
   at: string;
+  caller: string | null;
 };
 
 export type ScratchpadTable = {

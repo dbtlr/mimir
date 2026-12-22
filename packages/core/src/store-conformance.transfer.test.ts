@@ -258,7 +258,7 @@ describe.each(sqliteOnly)('$name', (backend) => {
     try {
       await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const exported = await target.store.export();
-      expect(exported.schema_version).toBe(18);
+      expect(exported.schema_version).toBe(19);
       expect(exported.nodes.map((n) => n.id)).toEqual(source.document.nodes.map((n) => n.id));
     } finally {
       await target.close();

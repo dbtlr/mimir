@@ -47,11 +47,13 @@ Start host. Start runs in SPA mode on Nitro's Bun preset. The client routes
 remain code-based in `src/router.tsx`, behind `src/start-router.tsx`.
 `src/start-routes` supplies Start's generated route tree, including the `/health`
 and `/trpc/$` server routes. The host imports `@mimir/wire/server`,
-never `@mimir/cli`. One host runtime shares a store and `LocalEngine` across the
-server bundles; `hostRuntime()` exposes the operator's view of the Engine for
-console server functions. Each host consumer that writes takes a named view
-from `createEngineViews` (`src/server/engine-view.ts`), never the raw Engine,
-because the view marks each mutation with its actor for the notifier. The
+never `@mimir/cli`. One host runtime shares a store across the server bundles
+and builds one `LocalEngine` for each caller over it; `hostRuntime()` exposes
+the operator's view of the Engine for console server functions. Each host
+consumer that writes takes a named view from `createEngineViews`
+(`src/server/engine-view.ts`), never the raw Engine, because the view fixes the
+caller its history rows store and marks each mutation with its actor for the
+notifier. The
 mutations the contract flags `writes: 'attention'` pass through unmarked: they
 write only the inbox's attention marks, so they are no cause of a change. The
 notifier is the one exception to the named view: its own `inbox` read goes to the
@@ -102,7 +104,9 @@ major and minor versions.
 Version refusals carry a `MimirError` and the CLI or host update remedy.
 After the version check, every tRPC procedure requires `Authorization: Bearer`
 with an active device token. Missing or invalid tokens receive a uniform
-`UNAUTHORIZED` transport error. Outside the version and bearer checks,
+`UNAUTHORIZED` transport error. The verified device becomes the caller: the
+handler serves the request with the Engine whose writes store
+`device:<name>` on their [history rows](../schema/history.md#callers). Outside the version and bearer checks,
 `POST /auth/pairing/requests` files a pairing request and `POST /auth/pairing/poll`
 collects `{device, token}` once the operator approves its code on the host. The
 host-wide creation limit refuses new requests after ten in a rolling ten minutes.

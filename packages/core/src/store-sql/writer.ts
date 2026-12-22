@@ -1,3 +1,4 @@
+import type { Caller } from '@mimir/contract';
 import type { Transaction } from 'kysely';
 
 import { conflict, invariant } from '../errors';
@@ -70,7 +71,11 @@ function newNodeRow(
   };
 }
 
-export function createSqlWriter(tx: Transaction<DB>, dialect: StoreDialect): StoreWriter {
+export function createSqlWriter(
+  tx: Transaction<DB>,
+  dialect: StoreDialect,
+  caller: Caller | null,
+): StoreWriter {
   const { bool, json } = dialect.codecs;
 
   const nodeExists = async (id: string): Promise<boolean> =>
@@ -82,7 +87,8 @@ export function createSqlWriter(tx: Transaction<DB>, dialect: StoreDialect): Sto
     undefined;
 
   return {
-    appendDeliveryMember: (delivery, task, event) => appendMemberEvent(tx, delivery, task, event),
+    appendDeliveryMember: (delivery, task, event) =>
+      appendMemberEvent(tx, delivery, task, event, caller),
     async appendTransition(row: NewTransitionRecord) {
       // Fail loud on an unresolvable target rather than dropping the row: a lost
       // transition is lost History. Creation is not a transition.
@@ -101,6 +107,7 @@ export function createSqlWriter(tx: Transaction<DB>, dialect: StoreDialect): Sto
         .insertInto('transition_log')
         .values({
           at: row.at,
+          caller,
           from_value: row.from_value,
           // The resume-handle echo rides only the boundary rows that move them.
           handles: row.handles === undefined ? null : json.encode(row.handles),

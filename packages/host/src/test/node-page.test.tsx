@@ -452,6 +452,7 @@ describe('task page (MMR-449)', () => {
         history: [
           {
             at: new Date('2026-06-04T09:00:00.000Z'),
+            caller: null,
             from: 'in_progress',
             handles: {
               harness: 'codex',

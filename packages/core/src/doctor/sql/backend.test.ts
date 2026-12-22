@@ -503,6 +503,11 @@ describe.each(arms)('$name', (arm) => {
           // 0025 adds this constraint by name; SQLite's rebuild of `runs` can run again as is.
           await sql.raw('ALTER TABLE runs DROP CONSTRAINT runs_groom_task_check').execute(f.db);
         }
+        // 0035 adds a caller to each history table; the step cannot add one twice.
+        for (const table of ['transition_log', 'seed_history', 'decision_history']) {
+          await sql.raw(`ALTER TABLE ${table} DROP COLUMN caller`).execute(f.db);
+        }
+        await sql.raw('ALTER TABLE delivery_history DROP COLUMN caller').execute(f.db);
         // 0033 adds the kind-setting table; the step cannot add it twice.
         await sql.raw('DROP TABLE inbox_kind_setting').execute(f.db);
         // 0032 adds the inbox entry table and its index; the step cannot add them twice.
@@ -534,6 +539,7 @@ describe.each(arms)('$name', (arm) => {
             '0032_inbox_entry',
             '0033_inbox_kind_setting',
             '0034_push_muted_inbox_kinds',
+            '0035_history_caller',
           ],
           from: 21,
           to: SCHEMA_VERSION,

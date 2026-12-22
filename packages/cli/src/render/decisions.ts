@@ -1,7 +1,7 @@
 import type { DecisionView } from '@mimir/contract';
 import { formatInstant } from '@mimir/helpers';
 
-import { hangingIndent } from './node';
+import { byCaller, hangingIndent } from './node';
 import { arrow } from './presentation';
 import type { Presentation } from './presentation';
 import { recordViews } from './views';
@@ -40,7 +40,7 @@ export function renderDecision(decision: DecisionView, p: Presentation): string 
     lines.push(
       'History',
       ...history.map((h) => {
-        const head = `${formatInstant(h.at, p.zone)} ${h.kind}: ${h.from_value ?? 'none'} ${arrow(p.plain)} ${h.to_value ?? 'none'}${h.task === null ? '' : ` ${h.task}`}`;
+        const head = `${formatInstant(h.at, p.zone)} ${h.kind}: ${h.from_value ?? 'none'} ${arrow(p.plain)} ${h.to_value ?? 'none'}${h.task === null ? '' : ` ${h.task}`}${byCaller(h.caller)}`;
         return h.reason === null ? head : hangingIndent(`${head}: `, h.reason);
       }),
     );

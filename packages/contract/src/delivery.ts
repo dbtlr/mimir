@@ -31,6 +31,7 @@ export const deliveryFields = {
 export const deliveryHistorySchema = z.strictObject({
   at: z.string(),
   block_owner: z.enum(BLOCK_OWNER_VALUES).nullable(),
+  caller: z.string().nullable(),
   from_value: z.string().nullable(),
   kind: z.enum(DELIVERY_HISTORY_KIND_VALUES),
   reason: z.string().nullable(),
@@ -307,6 +308,8 @@ export function encodeDeliverySince(view: EngineDeliverySince): DeliverySinceVie
 /* eslint-enable sort-keys */
 export type DeliveryRecord = z.output<typeof deliveryRecordSchema>;
 export type DeliveryHistory = z.output<typeof deliveryHistorySchema>;
+/** A history row a verb appends; the store stamps its caller. */
+export type NewDeliveryHistory = Omit<DeliveryHistory, 'caller'>;
 export type DeliveryView = z.output<typeof deliveryViewSchema>;
 export function deliverySchemas<P extends z.ZodType<string>>(project: P) {
   return {

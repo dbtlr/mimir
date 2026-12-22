@@ -110,7 +110,10 @@ export function transitionParts(entry: HistoryEntry): {
 }
 
 /** Human label + optional detail for a transition_log entry (mirrors the verbs that wrote it). */
-export function describeTransition(e: HistoryEntry): { label: string; detail?: string } {
+export function describeTransition(e: Omit<HistoryEntry, 'caller'>): {
+  label: string;
+  detail?: string;
+} {
   switch (e.kind) {
     case 'assignment': {
       // Its two sides are `transitionParts`' `reassigned`, sessions the timeline sets as parts.

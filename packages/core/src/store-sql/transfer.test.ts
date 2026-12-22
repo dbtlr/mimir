@@ -262,7 +262,14 @@ test('a transition that omits its reason resumes as a no-op', async () => {
   const reasonless = document({
     nodes: [task(1)],
     transitions: [
-      { at: STAMP, from_value: 'todo', kind: 'lifecycle', node_id: 'MMR-1', to_value: 'active' },
+      {
+        at: STAMP,
+        caller: null,
+        from_value: 'todo',
+        kind: 'lifecycle',
+        node_id: 'MMR-1',
+        to_value: 'active',
+      },
     ],
   });
   const store_ = await createPgliteTestStore();

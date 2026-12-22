@@ -116,7 +116,7 @@ function hostFetch(request: Request): Promise<Response> {
       Response.json({ minClient: MIN_CLIENT, schema: 1, status: 'ok', version: hostVersion }),
     );
   }
-  return createEngineHandler(new LocalEngine(fixture.store), {
+  return createEngineHandler(() => new LocalEngine(fixture.store), {
     verifyToken: fixture.tokens.verify,
     version: hostVersion,
   })(request);
@@ -129,7 +129,7 @@ const readsClone = (): never => {
 
 /** A host whose credential store fails: every request is an internal fault. */
 function faultyHost(request: Request): Promise<Response> {
-  return createEngineHandler(new LocalEngine(fixture.store), {
+  return createEngineHandler(() => new LocalEngine(fixture.store), {
     verifyToken: () => Promise.reject(new Error('the token store is down')),
     version: hostVersion,
   })(request);
@@ -444,7 +444,7 @@ test('an MCP session that refused for want of a pairing works once the install i
 /** A host on loopback over one test store. */
 const serve = (store: TestStore) =>
   Bun.serve({
-    fetch: createEngineHandler(new LocalEngine(store.store), {
+    fetch: createEngineHandler(() => new LocalEngine(store.store), {
       verifyToken: store.tokens.verify,
       version: VERSION,
     }),

@@ -373,6 +373,9 @@ function artifactsExpanded(artifacts: NonNullable<NodeView['artifacts']>): strin
   return artifacts.map((a) => `${a.id} · ${a.title}`).join('\n');
 }
 
+/** ` by <caller>` for a history line; nothing when the change named none. */
+export const byCaller = (caller: string | null): string => (caller === null ? '' : ` by ${caller}`);
+
 /** The facets a node shows when requested and non-empty, in display order. */
 function facetPairs(
   node: NodeView,
@@ -418,7 +421,7 @@ function facetPairs(
       'history',
       node.history
         .map((h) => {
-          const move = `${formatInstant(h.at, p.zone)} ${h.kind} ${h.from ?? '-'} ${arrow(p.plain)} ${h.to ?? '-'}`;
+          const move = `${formatInstant(h.at, p.zone)} ${h.kind} ${h.from ?? '-'} ${arrow(p.plain)} ${h.to ?? '-'}${byCaller(h.caller)}`;
           return h.reason === null ? move : `${move} ${dash} ${h.reason}`;
         })
         .join('\n'),

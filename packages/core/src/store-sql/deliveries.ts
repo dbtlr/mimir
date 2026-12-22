@@ -1,4 +1,9 @@
-import type { DeliveryFindingRecord, DeliveryHistory } from '@mimir/contract';
+import type {
+  Caller,
+  DeliveryFindingRecord,
+  DeliveryHistory,
+  NewDeliveryHistory,
+} from '@mimir/contract';
 import type { Kysely, Transaction } from 'kysely';
 
 import { ENDED_TASK_LIFECYCLES, joinable, joinDelivery } from '../deliveries/membership';
@@ -118,7 +123,15 @@ async function loadFindings(ex: Executor, id: string): Promise<DeliveryFindingRe
     .execute();
 }
 
-export function createSqlDeliveryStore(db: Kysely<DB>, dialect: StoreDialect): DeliveryStore {
+/** A verb's history rows, carrying the caller of the Store that writes them. */
+const byCaller = (history: readonly NewDeliveryHistory[], caller: Caller | null) =>
+  history.map((entry) => ({ ...entry, caller }));
+
+export function createSqlDeliveryStore(
+  db: Kysely<DB>,
+  dialect: StoreDialect,
+  caller: Caller | null,
+): DeliveryStore {
   return {
     async appendFinding(key, seq, entry) {
       await dialect.write(db, async (tx) => {
@@ -179,7 +192,7 @@ export function createSqlDeliveryStore(db: Kysely<DB>, dialect: StoreDialect): D
           .execute();
         // Membership rides the store writer, so the sweep and `update --delivery`
         // apply one join rule and log through one path, inside this transaction.
-        const w = createSqlWriter(tx, dialect);
+        const w = createSqlWriter(tx, dialect, caller);
         const delivery = { id, phase: input.phase };
         for (const taskId of tasks === undefined
           ? await w.listChildren(input.phase)
@@ -288,7 +301,7 @@ export function createSqlDeliveryStore(db: Kysely<DB>, dialect: StoreDialect): D
           return;
         }
         await writeFollowUps(tx, id, key, links, now());
-        await appendDeliveryHistory(tx, id, history);
+        await appendDeliveryHistory(tx, id, byCaller(history, caller));
       });
     },
     sinceSources: (key, seq) => readSinceSources(db, dialect, stemOf(key, seq)),
@@ -310,13 +323,13 @@ export function createSqlDeliveryStore(db: Kysely<DB>, dialect: StoreDialect): D
         if (stored === undefined) {
           throw notFound(`${id} doesn't exist`);
         }
-        const { patch, history } = await apply(stored, createSqlWriter(tx, dialect));
+        const { patch, history } = await apply(stored, createSqlWriter(tx, dialect, caller));
         await tx
           .updateTable('delivery')
           .set({ ...patch, updated_at: now() })
           .where('id', '=', id)
           .execute();
-        await appendDeliveryHistory(tx, id, history);
+        await appendDeliveryHistory(tx, id, byCaller(history, caller));
         const updated = await tx
           .selectFrom('delivery')
           .selectAll()

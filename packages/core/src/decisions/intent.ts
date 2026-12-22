@@ -57,7 +57,8 @@ function log(
   task: string | null = null,
   reason: string | null = null,
 ): DecisionHistory {
-  return { at: now(), from_value, kind, reason, task, to_value };
+  // The store puts the writer's caller on each row it appends.
+  return { at: now(), caller: null, from_value, kind, reason, task, to_value };
 }
 export function decide(store: Store, input: EngineInput<'decide'>): Promise<DecisionView> {
   return store.decisions.create(async (w) => {

@@ -1,4 +1,4 @@
-import type { DecisionHistory, DecisionView } from '@mimir/contract';
+import type { Caller, DecisionHistory, DecisionView } from '@mimir/contract';
 import type { Kysely } from 'kysely';
 
 import { carriesNoDetail, optionDetailsFault } from '../decisions/option-details';
@@ -135,6 +135,7 @@ function toStored(d: ExportedDecision): ExportedDecision {
       reason: h.reason,
       task: h.task,
       at: h.at,
+      caller: h.caller,
     })),
   };
   /* eslint-enable sort-keys */
@@ -169,6 +170,17 @@ async function load(
     options: loadedOptionsOf(id, row.options, dialect),
     tasks: tasks.map((r) => r.task),
   });
+}
+
+/** `value` with `caller` on each history row it appends to `prior`'s. */
+function withCallerOnNewRows(
+  value: DecisionView,
+  caller: Caller | null,
+  prior?: DecisionView,
+): DecisionView {
+  const kept = prior?.history.length ?? 0;
+  const history = value.history.map((entry, i) => (i < kept ? entry : { ...entry, caller }));
+  return { ...value, history };
 }
 
 /** Persist the row, owned links, and append-only history inside the caller's transaction. */
@@ -241,7 +253,11 @@ export async function insertExportedDecisions(
   );
 }
 
-export function createSqlDecisionStore(db: Kysely<DB>, dialect: StoreDialect): DecisionStore {
+export function createSqlDecisionStore(
+  db: Kysely<DB>,
+  dialect: StoreDialect,
+  caller: Caller | null,
+): DecisionStore {
   return {
     countForDelivery: async (delivery) => {
       const row = await db
@@ -262,14 +278,15 @@ export function createSqlDecisionStore(db: Kysely<DB>, dialect: StoreDialect): D
     },
     create: (prepare) =>
       dialect.write(db, async (tx) => {
-        const value = await prepare(createSqlWriter(tx, dialect));
+        const value = await prepare(createSqlWriter(tx, dialect, caller));
         const project = await lockActiveBoard(tx, value.project_key);
         await conflictWithMarks(tx, value.project_key);
         const seq = project.last_decision_seq + 1;
         if (seq > 2147483647) {
           throw validation('decision ids exhausted');
         }
-        const result = toStored({ ...value, id: `${value.project_key}-q${String(seq)}`, seq });
+        const id = `${value.project_key}-q${String(seq)}`;
+        const result = withCallerOnNewRows(toStored({ ...value, id, seq }), caller);
         await tx
           .updateTable('project')
           .set({ last_decision_seq: seq })
@@ -352,7 +369,9 @@ export function createSqlDecisionStore(db: Kysely<DB>, dialect: StoreDialect): D
             'record a new decision with decide',
           );
         }
-        const result = toStored(await apply(structuredClone(prior), createSqlWriter(tx, dialect)));
+        const writer = createSqlWriter(tx, dialect, caller);
+        const applied = toStored(await apply(structuredClone(prior), writer));
+        const result = withCallerOnNewRows(applied, caller, prior);
         await writeDecision(tx, dialect, result, prior);
         return result;
       }),

@@ -5,6 +5,7 @@ import type { HistoryEntry } from '../lib/timeline';
 
 const started: HistoryEntry = {
   at: new Date('2026-06-02T09:00:00.000Z'),
+  caller: null,
   from: 'todo',
   kind: 'lifecycle',
   reason: null,
@@ -12,6 +13,7 @@ const started: HistoryEntry = {
 };
 const parked: HistoryEntry = {
   at: new Date('2026-06-04T09:00:00.000Z'),
+  caller: null,
   from: 'none',
   kind: 'hold',
   reason: 'waiting on Saga',
