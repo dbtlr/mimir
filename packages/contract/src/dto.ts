@@ -253,6 +253,10 @@ export type Scratchpad = ScratchpadBody & {
   createdAt: string;
   updatedAt: string;
   freezingAt: string | null;
+  /** When the pad was discarded, or null while it is live. */
+  discardedAt: string | null;
+  /** Why it was discarded, when the caller said. */
+  discardReason: string | null;
 };
 
 /**

@@ -306,6 +306,8 @@ function viewSchemas<T extends z.ZodType>(instant: T) {
       anchors: z.array(z.string()),
       createdAt: instant,
       delivery: z.string().nullable(),
+      discardReason: z.string().nullable(),
+      discardedAt: instant.nullable(),
       freezingAt: instant.nullable(),
       id: z.string(),
       journal: z.array(z.object({ at: instant, content: z.string(), number: z.number() })),

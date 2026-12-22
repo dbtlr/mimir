@@ -9,7 +9,9 @@ export function isScratchpadId(value: string): boolean {
 
 export type ScratchpadStore = {
   create: (scratchpad: Scratchpad) => Promise<void>;
+  /** One pad by id, live or discarded. */
   load: (id: string) => Promise<Scratchpad | undefined>;
+  /** The live pads: a discarded one is left out. */
   list: (project?: string) => Promise<Scratchpad[]>;
   /** The live pad anchored to a delivery, or undefined. */
   forDelivery: (delivery: string) => Promise<Scratchpad | undefined>;

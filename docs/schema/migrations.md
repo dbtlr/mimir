@@ -122,3 +122,6 @@ every real instant.
 - `0036_access_grant` adds the `access_grant` table on both backends: one row
   per access grant ever created, with its projects, level, and token hash. The
   table never enters the transfer document.
+
+- `0037_discarded_scratchpad` adds nullable `discarded_at` and
+  `discard_reason` to `scratchpad` on both backends. Stored pads stay live.

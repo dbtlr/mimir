@@ -94,7 +94,7 @@ describe.each(sqliteOnly)('delivery record ($name)', (backend) => {
     try {
       await engine.deliveryBlock({ id: delivery.id, on: 'others', reason: 'CI outage' });
       const doc = await instance.store.export();
-      expect(doc.schema_version).toBe(19);
+      expect(doc.schema_version).toBe(20);
       await target.store.import(documentSource(doc), { dryRun: false, mode: 'fresh' });
       const restored = await new LocalEngine(target.store).getDelivery({ id: delivery.id });
       expect(restored.block_owner).toBe('others');

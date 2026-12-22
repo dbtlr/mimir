@@ -21,8 +21,8 @@ for commands.
 ## Versions and defaults
 
 - `schema_version` identifies the [document format](../../packages/core/src/export.ts),
-  independently of the database schema. Export writes version 19. Import
-  accepts versions 1 through 19.
+  independently of the database schema. Export writes version 20. Import
+  accepts versions 1 through 20.
 - `exported_at` is the time of export. It changes on a new export.
 - Older versions can omit newer collections and counters. Import supplies
   empty collections, zero counters, and null worker and delivery references
@@ -48,7 +48,7 @@ for commands.
 | `delivery_findings` | Limitations and declined findings ordered by project, delivery sequence, then number |
 | `delivery_follow_ups` | Links ordered by project, delivery sequence, then row order |
 | `briefs` | Briefs with pieces and read marks ordered by project and brief sequence |
-| `scratchpads` | Full Scratchpads, including the `delivery` of a run journal |
+| `scratchpads` | Full Scratchpads, discarded ones included, with the `delivery` of a run journal |
 | `bodySections` | Project and node descriptions and direction, including whether direction is present |
 | `transitions` | Transition log and session handles |
 
@@ -73,6 +73,11 @@ imports with null. A fresh import refuses a document whose history names a
 grant, as `grant:<name>`, when the target already holds a grant of that name,
 revoked or not. A resume is not checked, because the host's own grants may have
 written that history.
+
+Version 20 carries `discardedAt` and `discardReason` on each Scratchpad, so
+discarded pads and their reasons survive a transfer. A Scratchpad from an older
+document imports live. Import refuses a reason on a pad with no `discardedAt`,
+a blank reason, and a pad that is both discarded and freezing.
 
 A brief needs a unique ID matching its project and sequence, an existing
 project, and a nonblank model. The page read, save, and optional read mark

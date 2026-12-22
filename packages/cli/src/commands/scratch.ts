@@ -384,12 +384,16 @@ function scratchWriteCommands(ports: Ports) {
     });
 
   const discard = new Command('discard', {
-    description: 'Discard a scratchpad. A scratchpad with work in it needs --force.',
-    extensions: [mcpCommand({ annotations: { ...writeHints, destructive: true } })],
+    description:
+      'Discard a scratchpad: it leaves the lists, takes no more writes, and stays readable by id. Open agenda items need --force and --reason.',
+    extensions: [mcpCommand({ annotations: writeHints })],
   })
     .argument('id', { description: 'The scratchpad UUID.', required: true })
     .option('expected-updated-at', expectedOption)
-    .option('force', { description: 'Discard even if it has journal entries.', type: 'boolean' })
+    .option('force', {
+      description: 'Discard with agenda items still open. Needs --reason.',
+      type: 'boolean',
+    })
     .option('reason', text('Why it is discarded.'))
     .option('ascii', asciiOption)
     .result<ScratchEcho>({ views: scratchEchoViews })

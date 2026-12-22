@@ -19,7 +19,18 @@ const isDelivery = (token: string): boolean => parseIdentity(token)?.kind === 'd
 
 export type ScratchpadService = ReturnType<typeof createScratchpadService>;
 
+/** A discard is terminal, so it is checked before the freeze lock and the token. */
+function assertKept(scratchpad: Scratchpad): void {
+  if (scratchpad.discardedAt !== null) {
+    throw validation(
+      `${scratchpad.id} was discarded and accepts no more writes`,
+      'read it by its id; create a new scratchpad to continue the work',
+    );
+  }
+}
+
 function assertWorking(scratchpad: Scratchpad): void {
+  assertKept(scratchpad);
   if (scratchpad.freezingAt !== null) {
     throw validation(`${scratchpad.id} is freezing and cannot accept working mutations`);
   }
@@ -215,6 +226,8 @@ export function createScratchpadService(
         anchors: links,
         createdAt: timestamp,
         delivery,
+        discardReason: null,
+        discardedAt: null,
         freezingAt: null,
         id: uuid(),
         journal: [],
@@ -240,10 +253,15 @@ export function createScratchpadService(
           'settle the items or retry with force and a reason',
         );
       }
-      if (input.force === true && (input.reason?.trim() ?? '') === '') {
+      const reason = input.reason?.trim() || null;
+      if (input.force === true && reason === null) {
         throw validation('forced discard requires a reason');
       }
-      await scratchpads.delete(id, scratchpad.updatedAt);
+      const stamp = stampAfter(scratchpad.updatedAt);
+      await scratchpads.replace(
+        { ...scratchpad, discardReason: reason, discardedAt: stamp, updatedAt: stamp },
+        scratchpad.updatedAt,
+      );
     },
 
     async freeze(
@@ -263,6 +281,7 @@ export function createScratchpadService(
         }
         throw notFound(`${id} doesn't exist`);
       }
+      assertKept(scratchpad);
       assertGuard(scratchpad, input.expectedUpdatedAt);
 
       if (recovered === undefined && scratchpad.anchors.length > 0) {
@@ -308,6 +327,7 @@ export function createScratchpadService(
         throw validation('scratchpad title cannot be blank');
       }
       const scratchpad = await loadRequired(id);
+      assertKept(scratchpad);
       assertGuard(scratchpad, input.expectedUpdatedAt);
       let anchors = scratchpad.anchors;
       let delivery = scratchpad.delivery;

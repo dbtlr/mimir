@@ -45,7 +45,7 @@ test('the machine-local and installer commands are not tools', () => {
 /**
  * MCP reads a missing `readOnlyHint` as false and a missing `destructiveHint`
  * as true, and a client or proxy may filter on either without the other, so
- * every tool states both. The values themselves are pinned in `mcp-parity.txt`.
+ * every tool states both.
  */
 test('every tool declares a boolean readOnlyHint and destructiveHint', () => {
   expect(loomAnnotations.size).toBeGreaterThan(0);
@@ -56,4 +56,10 @@ test('every tool declares a boolean readOnlyHint and destructiveHint', () => {
     )
     .map(([name]) => name);
   expect(undeclared).toEqual([]);
+});
+
+// No tool erases a record: a discarded Scratchpad stays on record with its reason.
+test('no tool is marked destructive, scratch_discard included', () => {
+  expect(loomAnnotations.get('scratch_discard')).toMatchObject({ destructiveHint: false });
+  expect([...loomAnnotations].filter(([, hints]) => hints.destructiveHint !== false)).toEqual([]);
 });

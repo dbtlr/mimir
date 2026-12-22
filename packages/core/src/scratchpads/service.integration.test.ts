@@ -183,7 +183,7 @@ test('clearing stranded links preserves discard safeguards for open Agenda items
       force: true,
       reason: 'Episode abandoned',
     });
-    expect(await store.scratchpads.load(pad.id)).toBeUndefined();
+    expect((await store.scratchpads.load(pad.id))?.discardReason).toBe('Episode abandoned');
     expect(await store.artifacts.findBySourceScratch(pad.id)).toBeUndefined();
   } finally {
     await fixture.close();

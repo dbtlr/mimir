@@ -28,6 +28,8 @@ function toScratchpad(row: ScratchpadRow, dialect: StoreDialect): Scratchpad {
     anchors: list.decode(row.anchors),
     createdAt: row.created_at,
     delivery: row.delivery,
+    discardReason: row.discard_reason,
+    discardedAt: row.discarded_at,
     freezingAt: row.freezing_at,
     id: row.id,
     journal: json.decode(row.journal),
@@ -46,6 +48,8 @@ function toRow(pad: Scratchpad, dialect: StoreDialect): Insertable<ScratchpadTab
     anchors: list.encode(pad.anchors),
     created_at: pad.createdAt,
     delivery: pad.delivery,
+    discard_reason: pad.discardReason,
+    discarded_at: pad.discardedAt,
     freezing_at: pad.freezingAt,
     id: pad.id,
     journal: json.encode(pad.journal),
@@ -85,13 +89,14 @@ export async function insertScratchpads(
  * that holds it. Runs inside the write that would break it.
  */
 async function assertDeliveryFree(tx: Executor, pad: Scratchpad): Promise<void> {
-  if (pad.delivery === null) {
+  if (pad.delivery === null || pad.discardedAt !== null) {
     return;
   }
   const holder = await tx
     .selectFrom('scratchpad')
     .select('id')
     .where('delivery', '=', pad.delivery)
+    .where('discarded_at', 'is', null)
     .where('id', '!=', pad.id)
     .executeTakeFirst();
   if (holder !== undefined) {
@@ -152,6 +157,7 @@ export function createSqlScratchpadStore(db: Kysely<DB>, dialect: StoreDialect):
         .selectFrom('scratchpad')
         .selectAll()
         .where('delivery', '=', delivery)
+        .where('discarded_at', 'is', null)
         .orderBy('id')
         .executeTakeFirst();
       return row === undefined ? undefined : toScratchpad(row, dialect);
@@ -161,6 +167,7 @@ export function createSqlScratchpadStore(db: Kysely<DB>, dialect: StoreDialect):
       const rows = await db
         .selectFrom('scratchpad')
         .selectAll()
+        .where('discarded_at', 'is', null)
         .$if(project !== undefined, (qb) => qb.where('project_key', '=', project ?? ''))
         .execute();
       return rows.map((row) => toScratchpad(row, dialect)).toSorted(LIST_ORDER);
@@ -200,6 +207,8 @@ export function createSqlScratchpadStore(db: Kysely<DB>, dialect: StoreDialect):
             agenda: next.agenda,
             anchors: next.anchors,
             delivery: next.delivery,
+            discard_reason: next.discard_reason,
+            discarded_at: next.discarded_at,
             freezing_at: next.freezing_at,
             journal: next.journal,
             title: next.title,

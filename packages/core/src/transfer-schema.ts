@@ -243,6 +243,7 @@ export const transferSchema = z.object({
       z.literal(16),
       z.literal(17),
       z.literal(18),
+      z.literal(19),
       z.literal(STORE_EXPORT_SCHEMA_VERSION),
     ])
     .transform((): typeof STORE_EXPORT_SCHEMA_VERSION => STORE_EXPORT_SCHEMA_VERSION),
@@ -260,6 +261,9 @@ export const transferSchema = z.object({
       createdAt: text,
       // Absent in a document written before run journals (MMR-691).
       delivery: nullableText.default(null),
+      // Both absent before version 20 (MMR-1139).
+      discardReason: nullableText.default(null),
+      discardedAt: nullableText.default(null),
       freezingAt: nullableText,
       id: text.refine(isScratchpadId, 'expected a canonical scratchpad UUID'),
       journal: z.array(z.object({ at: text, content: text, number: integer })),

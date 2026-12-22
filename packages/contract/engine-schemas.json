@@ -9763,6 +9763,19 @@
           "delivery": {
             "type": ["string", "null"]
           },
+          "discardReason": {
+            "type": ["string", "null"]
+          },
+          "discardedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/__schema17"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "freezingAt": {
             "anyOf": [
               {
@@ -9794,6 +9807,8 @@
           "anchors",
           "createdAt",
           "delivery",
+          "discardReason",
+          "discardedAt",
           "freezingAt",
           "id",
           "journal",

@@ -68,4 +68,8 @@ mimir scratch freeze "$id" --summary "Recovery timeout investigation" \
 If you no longer need the work, use
 `mimir scratch discard "$id" --expected-updated-at "$stamp"` **instead
 of freezing**. An open Agenda prevents discard unless you explicitly
-supply `--force` and `--reason`.
+supply `--force` and `--reason`. Mimir keeps the reason whenever you give one.
+
+A discarded Scratchpad leaves `overview` and `scratch list`, but it is not
+erased. `mimir scratch get "$id"` still shows its Journal, Agenda, and links,
+with when and why you discarded it. You cannot change or resume it.

@@ -75,10 +75,14 @@ async function harness() {
       pads.delete(id);
     },
     forDelivery(delivery) {
-      return Promise.resolve([...pads.values()].find((pad) => pad.delivery === delivery));
+      return Promise.resolve(
+        [...pads.values()].find((pad) => pad.delivery === delivery && pad.discardedAt === null),
+      );
     },
     async list(project) {
-      return [...pads.values()].filter((pad) => project === undefined || pad.project === project);
+      return [...pads.values()].filter(
+        (pad) => pad.discardedAt === null && (project === undefined || pad.project === project),
+      );
     },
     async load(id) {
       const pad = pads.get(id);
@@ -365,7 +369,51 @@ describe('ScratchpadService', () => {
       force: true,
       reason: 'exploration abandoned',
     });
-    expect(h.pads.has(ID)).toBe(false);
+    expect(await h.service.get(ID)).toMatchObject({
+      agenda: added.agenda,
+      discardReason: 'exploration abandoned',
+    });
+  });
+
+  test.each([
+    { reason: ' superseded by a task ', stored: 'superseded by a task' },
+    { reason: ' \n ', stored: null },
+    { reason: undefined, stored: null },
+  ])('an unforced discard stores the reason $reason as $stored', async ({ reason, stored }) => {
+    const h = await harness();
+    const created = await h.service.create({ project: 'MMR', title: 'Shape' });
+    await h.service.discard(ID, { expectedUpdatedAt: created.updatedAt, reason });
+    const discarded = await h.service.get(ID);
+    expect(discarded.discardReason).toBe(stored);
+    expect(discarded.discardedAt).toBe(discarded.updatedAt);
+    expect(discarded.updatedAt > created.updatedAt).toBe(true);
+    expect(await h.service.list('MMR')).toEqual([]);
+  });
+
+  test('a discarded pad refuses every later write, saying it was discarded', async () => {
+    const h = await harness();
+    const created = await h.service.create({ project: 'MMR', title: 'Shape' });
+    await h.service.discard(ID, { expectedUpdatedAt: created.updatedAt });
+    const discarded = await h.service.get(ID);
+    // The stale token too: the discard is the answer, not a concurrency retry.
+    for (const expectedUpdatedAt of [discarded.updatedAt, created.updatedAt]) {
+      const guard = { expectedUpdatedAt };
+      const writes = [
+        () => h.service.checkpoint(ID, { ...guard, content: 'more' }),
+        () => h.service.agendaAdd(ID, { ...guard, content: 'more' }),
+        () => h.service.agendaComplete(ID, { ...guard, number: 1 }),
+        () => h.service.agendaSupersede(ID, { ...guard, number: 1, reason: 'no' }),
+        () => h.service.updateMetadata(ID, { ...guard, title: 'Again' }),
+        () => h.service.updateMetadata(ID, { ...guard, anchors: [] }),
+        () => h.service.freeze(ID, { ...guard, summary: 'Keep it' }),
+        () => h.service.discard(ID, guard),
+      ];
+      for (const write of writes) {
+        await rejection(write, /was discarded/);
+      }
+    }
+    expect(await h.service.get(ID)).toEqual(discarded);
+    expect(h.creates).toHaveLength(0);
   });
 
   test('freeze recovers a persisted marker when artifact creation failed', async () => {

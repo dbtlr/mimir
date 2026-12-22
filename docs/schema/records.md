@@ -62,14 +62,18 @@ A Scratchpad is temporary, project-anchored state for one unsettled work episode
 | `project_key` | text      | required | foreign key to `project.key`, the one required home      |
 | `title`       | text      | required | display title                                            |
 | `anchors`     | text list | required | same-project linked-work ids; default empty. No foreign key |
-| `delivery`    | text      | optional | the `KEY-dN` this pad is the run journal of; at most one live pad per delivery. No foreign key |
+| `delivery`    | text      | optional | the `KEY-dN` this pad is the run journal of; at most one live pad per delivery, and a discarded pad is not live. No foreign key |
 | `journal`     | JSON      | required | the Journal entries, an array                            |
 | `agenda`      | JSON      | required | the Agenda items, an array                               |
 | `freezing_at` | text      | optional | set while the idempotent freeze protocol runs            |
+| `discarded_at` | text     | optional | set by discard; canonical ISO-8601 UTC milliseconds      |
+| `discard_reason` | text   | optional | why it was discarded, trimmed; null when none or blank was given |
 | `created_at`  | text      | required | canonical ISO-8601 UTC milliseconds                      |
 | `updated_at`  | text      | required | canonical ISO-8601 UTC milliseconds                      |
 
 `created_at <= updated_at` is the only relational timestamp invariant. Journal timestamps use the same canonical representation, but their numbering — not wall-clock order — is authoritative; they need not be monotonic or equal `updated_at`. A row with `freezing_at` set remains readable so the service can recover an interrupted freeze.
+
+A row with `discarded_at` set is terminal. It keeps its Journal, Agenda, anchors, and delivery, is read only by its id, and refuses every later write. A freezing pad cannot be discarded, so a row never carries both `freezing_at` and `discarded_at`. Nothing erases a discarded pad.
 
 The service validates supplied anchors on create and metadata update, and before freeze stages a pad. Anchors must name existing work nodes in the same project. Because `anchors` is a list column with no foreign key, the database does not enforce this, and `mimir doctor` checks anchors. A staged pad with invalid anchors can clear or replace them only when no source Artifact exists. This guarded update clears `freezing_at` and advances `updated_at`. Other staged pads remain locked for freeze retry.
 

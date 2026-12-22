@@ -43,7 +43,7 @@ mimir scratch agenda add <uuid> "verify recovery path" --expected-updated-at <ts
 mimir scratch agenda complete <uuid> 1 --expected-updated-at <ts3>
 mimir scratch agenda supersede <uuid> 2 --reason "covered by MMR-377" --expected-updated-at <ts4>
 
-# then ONE of the two endings — never both (freeze deletes the document):
+# then ONE of the two endings — never both (each is terminal):
 mimir scratch freeze <uuid> --summary "Watcher plan" --expected-updated-at <ts5>   # episode settled
 mimir scratch discard <uuid> --expected-updated-at <ts5>                           # episode dead
 ```
@@ -69,7 +69,7 @@ confirmation, no further token.)
   pad that delivery's run journal. The pad keeps it apart from the node
   links, and a second delivery id, a delivery of another project, or a
   delivery that already has a live pad is refused (the last as `conflict`,
-  naming the pad). Freeze names the delivery on the artifact and links every
+  naming the pad; a discarded pad is not live). Freeze names the delivery on the artifact and links every
   task that was ever a member of it (`references/deliveries.md`).
 - `update` replaces title or linked work (`--link …` replaces the set;
   `--clear-links` empties it, the delivery included; a `--link` set without a
@@ -129,10 +129,15 @@ To keep links, use repeated `--link` flags with valid IDs instead of
 Other interrupted freezes remain locked for retry.
 
 **Discard** when the episode is dead and produced nothing durable. It refuses
-while Agenda items are open; `--force --reason "…"` overrides. The reason is
-demanded to make the override a deliberate act, not a reflex — it is **not
-recorded anywhere**: discard deletes the document and leaves no trace. An
-episode whose ending deserves a trace freezes instead.
+while Agenda items are open; `--force --reason "…"` overrides. A reason is
+**recorded** whenever you give one, forced or not, so say why the episode ended.
+
+A discarded pad stays on record with its Journal, Agenda, and links. It leaves
+`overview`, `scratch list`, and its delivery's `journal` line, so a new pad can
+link to that delivery. `scratch get <uuid>` still reads it, with `discarded_at`
+and `discard_reason`. It refuses every later write and cannot be resumed, and
+Mimir has no command that erases it. Freeze an episode whose content should
+become an Artifact.
 
 An episode ends in freeze when it settled or discard when it is dead; a
 checkpoint keeps it going. Settle it at its boundary, while the conversation

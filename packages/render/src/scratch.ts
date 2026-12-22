@@ -14,7 +14,7 @@ import type { Presentation } from './presentation';
  * absent: it is the optimistic-concurrency token a caller echoes back
  * byte-exact, so it stays the canonical UTC instant in every format.
  */
-const INSTANT_KEYS = new Set(['created_at', 'freezing_at']);
+const INSTANT_KEYS = new Set(['created_at', 'discarded_at', 'freezing_at']);
 
 function localizedJournalEntry(entry: unknown, zone: string): unknown {
   if (typeof entry !== 'object' || entry === null || !('at' in entry)) {

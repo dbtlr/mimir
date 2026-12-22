@@ -230,6 +230,8 @@ const pgliteAllowlist = [
   'packages/core/src/store-sql/push-muted-kinds.conformance.test.ts',
   // The Postgres migrator.
   'packages/core/src/store-postgres/migrator.test.ts',
+  // Which scratchpads are live, a WHERE clause in the shared SQL, proved on both backends.
+  'packages/core/src/scratchpad-discard.conformance.test.ts',
   // The caller column of each history table, added by each backend's DDL.
   'packages/wire/src/caller-history.test.ts',
 ];
