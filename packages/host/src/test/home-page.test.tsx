@@ -161,7 +161,7 @@ describe('Home at /', () => {
     expect(seeAll[1]).toHaveAttribute('href', '/p/MMR/tasks?show=in-flight');
   });
 
-  it('counts the deck’s cards beside the records the top-bar alert counts', async () => {
+  it('counts the deck’s cards beside the records they hold', async () => {
     await openHome(busy());
 
     const needs = section(/^Needs you/);

@@ -20,7 +20,8 @@ import { markState } from '../lib/walkthrough-mark';
 /*
  * `/needs-you` — the Needs you page: the whole needs-you set, the deck's cards grouped by project,
  * under Home's page head, and a bar at the bottom for Work through all. It
- * reads the review entry Home and the alert read, so the three never disagree.
+ * reads the review entry Home reads, so the two never disagree. The top-bar
+ * alert counts by its own rule and can read lower.
  * The page's area is its scroller with the bar under it, so nothing scrolls
  * beneath the bar, and the shell's version footer stays under both.
  */

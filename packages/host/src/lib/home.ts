@@ -45,7 +45,7 @@ export function homeDay(zone: string, now = Date.now()): string {
 export type HomeCounts = {
   /** The Needs you deck's cards. */
   cards: number;
-  /** The needs-you records those cards hold, the top-bar alert's count. */
+  /** The needs-you records those cards hold. */
   items: number;
   /** The tasks in Now. */
   running: number;

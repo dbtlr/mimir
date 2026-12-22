@@ -9,17 +9,14 @@ import { inboxBrief } from './brief-fixtures';
 import { serveBriefs } from './briefs-fns';
 import { serveBrowse } from './browse-fns';
 import { engineProject } from './engine-fixtures';
-import { blocked, question, report } from './needs-you-fixtures';
 import { serveNodes } from './node-fns';
-import { renderRoute, renderShell } from './router';
+import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
 import { stubViewport } from './viewport';
-import { serveViews } from './views-fns';
 
 vi.mock('../api/fns/nodes');
 vi.mock('../api/fns/shell');
 vi.mock('../api/fns/browse');
-vi.mock('../api/fns/views');
 vi.mock('../components/patterns/notice', () => ({
   NoticeHost: () => null,
   toast: { error: vi.fn(), success: vi.fn() },
@@ -28,8 +25,7 @@ vi.mock('../components/patterns/notice', () => ({
 /*
  * The inbox at `/inbox`: each project's latest unread brief, newest first, as a framed
  * Row group under Home's page head; a row opens its brief's page and the inbox
- * marks nothing read; an empty inbox says so in one line. An unread brief is
- * not a needs-you entry, so the top-bar alert and the app badge never count it.
+ * marks nothing read; an empty inbox says so in one line.
  */
 
 const PROJECTS = [
@@ -45,16 +41,10 @@ const UNREAD = [
   inboxBrief('MMR-b31', { pieces: 1, savedAt: new Date('2026-12-03T12:02:00.000Z') }),
 ];
 
-/** Two records need the operator, apart from any brief. */
-const NEEDS_YOU = report([question('MMR-731'), blocked('MMR-688')], {
-  names: { MMR: 'Mimir' },
-});
-
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2026-12-04T14:30:00.000Z'), shouldAdvanceTime: true });
   serveBrowse();
   serveShell({ projects: PROJECTS });
-  serveViews({ review: NEEDS_YOU });
   serveNodes({ nodes: PROJECTS });
   stubViewport('desktop');
 });
@@ -69,13 +59,6 @@ afterEach(() => {
 async function openInbox() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = await renderRoute([inboxRoute], '/inbox', client);
-  await screen.findByRole('heading', { level: 1, name: 'Inbox' });
-  return view;
-}
-
-async function openInboxInShell() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = await renderShell('/inbox', client);
   await screen.findByRole('heading', { level: 1, name: 'Inbox' });
   return view;
 }
@@ -156,34 +139,5 @@ describe('opening a brief', () => {
       expect(router.state.location.pathname).toBe('/p/LM/b12');
     });
     expect(markBriefRead).not.toHaveBeenCalled();
-  });
-});
-
-describe('an unread brief is not a needs-you entry', () => {
-  const setAppBadge = vi.fn(async (_count: number) => {});
-  const clearAppBadge = vi.fn(async () => {});
-
-  beforeEach(() => {
-    // jsdom has no Badging API; give its navigator one for the test.
-    Object.defineProperty(navigator, 'setAppBadge', { configurable: true, value: setAppBadge });
-    Object.defineProperty(navigator, 'clearAppBadge', { configurable: true, value: clearAppBadge });
-  });
-
-  afterEach(() => {
-    Reflect.deleteProperty(navigator, 'setAppBadge');
-    Reflect.deleteProperty(navigator, 'clearAppBadge');
-  });
-
-  it('leaves the top-bar alert and the app badge at the needs-you count', async () => {
-    serveBriefs({ inbox: UNREAD });
-    await openInboxInShell();
-    await expect(screen.findByRole('link', { name: '2 need you' })).resolves.toBeVisible();
-    await waitFor(() => {
-      expect(setAppBadge).toHaveBeenCalledWith(2);
-    });
-    await expect(within(await list()).findAllByRole('link')).resolves.toHaveLength(3);
-    expect(screen.getByRole('link', { name: '2 need you' })).toBeVisible();
-    expect(setAppBadge.mock.calls.every(([count]) => count === 2)).toBe(true);
-    expect(clearAppBadge).not.toHaveBeenCalled();
   });
 });

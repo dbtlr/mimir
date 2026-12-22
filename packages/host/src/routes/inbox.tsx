@@ -20,8 +20,8 @@ import { briefLink } from '../lib/record-url';
  * under Home's page head, as one framed Row group. A row names its project and
  * how many pieces wait, never a piece, so the inbox marks nothing read; a row
  * opens its brief's page (`/p/KEY/bN`), whose reader marks it. An unread
- * brief is not a needs-you entry: nothing here feeds the needs-you count, the
- * top-bar alert, or the app badge.
+ * brief is not a needs-you entry, so nothing here feeds the needs-you count. The
+ * top-bar alert and app badge count one only if the brief kind's badge is on.
  */
 
 /** One row per brief: the project's key and name, and the pieces and when they were written. */

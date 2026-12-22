@@ -22,6 +22,9 @@ test('a double press on a Needs you card opens its task at desktop widths', asyn
 
   // The host is shared across a worker's suites: a task left needing you renames Home's switcher.
   try {
+    // The top-bar alert counts it too, through the host's own inbox and kind settings.
+    await page.goto(`${fixture.origin}/needs-you`);
+    await expect(page.getByRole('link', { name: /^\d+ needs? you$/u })).toBeVisible();
     for (const width of [1024, 1440]) {
       await page.setViewportSize({ height: 900, width });
       for (const where of ['title', 'id'] as const) {

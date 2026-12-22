@@ -28,8 +28,8 @@ vi.mock('../api/fns/views');
 /*
  * The shell runs on server functions (MMR-537): its project lists, sidebar
  * tree, and palette search reach the Engine, and its version reads the host's
- * /health. The review report behind the attention alert and the switcher's
- * decision counts reach the Engine too (MMR-538), as does a project's record
+ * /health. The review report behind the switcher's decision counts reaches the
+ * Engine too (MMR-538), as does a project's record
  * behind its view counts beside the page (MMR-970). The pages are stubs: only
  * the chrome around them is under test.
  */

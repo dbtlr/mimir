@@ -704,7 +704,7 @@ export function NotificationsPage() {
             own
             disabled={busy}
             className={SETTINGS_CARD}
-            footnote="The badge still counts everything that needs you. New briefs never change it."
+            footnote="These switches don't change the app badge."
             everyOffText={EVERY_KIND_OFF_TEXT}
             onSaved={onKindSaved}
             onGone={() => {

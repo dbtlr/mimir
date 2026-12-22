@@ -11,6 +11,7 @@ import { RUNNER_TIMING } from './agent-runner';
 import type { RunQuery } from './agent-runner';
 import { hostAgentRunner } from './agent-runtime';
 import { agentStartupWarnings } from './agent-settings';
+import { readBadgeCount } from './badge-count';
 import { createBriefScheduler } from './brief-schedule';
 import type { BriefScheduler } from './brief-schedule';
 import { createBriefsAnnouncer } from './briefs-announcer';
@@ -194,6 +195,8 @@ export async function openHost(
       agent,
       // The agent runtime's console surface (MMR-633): the task card, Now, and Groom with agent.
       agentConsole: createAgentConsole({ agent, engine: views.console, log, runs: built.runs }),
+      // The alert's and app icon's count, read as the operator sees the inbox.
+      badgeCount: () => readBadgeCount(views.console, built.kindSettings),
       close: async () => {
         await scheduler?.stop();
         notifier.close();

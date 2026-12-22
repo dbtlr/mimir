@@ -30,6 +30,11 @@ export async function recordHealth(project: string | undefined): Promise<WireDoc
   return (await hostRuntime()).doctor(project);
 }
 
+/** The badge count: a host rule over the inbox and the kind settings, not an Engine method. */
+export async function badgeCount(): Promise<number> {
+  return (await hostRuntime()).badgeCount();
+}
+
 /**
  * The host's device-token store, narrowed to what the console's device pages
  * use (MMR-585): list, check, decide, and revoke. Like {@link recordHealth}, a

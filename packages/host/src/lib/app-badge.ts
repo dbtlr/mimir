@@ -2,11 +2,11 @@ import { useEffect } from 'react';
 
 import { applyAppBadge } from './badge';
 
-/** One successful read of the needs-you count; `readAt` tells two reads of one count apart. */
+/** One successful read of the badge count; `readAt` tells two reads of one count apart. */
 export type BadgeRead = { count: number; readAt: number };
 
 /**
- * Keep the app icon badge at the needs-you count. Each new read syncs it, even
+ * Keep the app icon badge at the badge count. Each new read syncs it, even
  * at an unchanged count, because a push may have moved the icon in between;
  * `undefined` (no read yet) leaves the icon alone.
  */
