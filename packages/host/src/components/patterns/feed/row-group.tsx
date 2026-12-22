@@ -90,11 +90,11 @@ export type RowGroupColumns = {
  * status dot), and `after` closes the group, inside its frame, with what is
  * set apart from its rows (a Lane fold of the finished parts).
  *
- * The inbox's options: a row's `detail` is a line under its name (MMR-869), and
- * an entry (`kind: 'entry'`, MMR-1124) is a work item in place of a door: it opens its
- * preview, so the group sits in a `FeedPreview`, and it can carry its own
- * Dismiss. Focus leaves with an entry by the console's rule, for which the
- * group's `FeedSection` marks its heading.
+ * A door's `detail` is a line under its name (MMR-869). An entry (`kind:
+ * 'entry'`, MMR-1124), the inbox's option, is a work item in place of a door:
+ * it opens its preview, so the group sits in a `FeedPreview`, and it can carry
+ * its own Dismiss. Focus leaves with an entry by the console's rule, for which
+ * the group's `FeedSection` marks its heading.
  */
 export function RowGroup({
   label,

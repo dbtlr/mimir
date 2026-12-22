@@ -1,54 +1,40 @@
 import { useQuery } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
 
-import { briefInboxQuery } from '../api/brief-queries';
-import type { InboxBrief } from '../api/brief-queries';
-import { browserTimeZone } from '../api/queries';
-import { projectsQuery } from '../api/shell-queries';
+import { inboxQuery, reviewQuery } from '../api/view-queries';
+import type { InboxPageRow } from '../api/view-queries';
+import { useHeldEntry } from '../components/inbox-hold';
+import { InboxList } from '../components/inbox-list';
+import { needsYouCards } from '../components/needs-you-deck-model';
 import { OfflineBanner } from '../components/offline-banner';
-import { Quiet } from '../components/patterns/feed/quiet';
-import { RowGroup } from '../components/patterns/feed/row-group';
-import type { RowGroupRow } from '../components/patterns/feed/row-group';
 import { RecordPending } from '../components/patterns/record-pending';
-import { briefDetail, briefSummary } from '../lib/brief-inbox';
 import { cn } from '../lib/cn';
 import { connectivity } from '../lib/connectivity';
+import { inboxSentence } from '../lib/inbox-words';
 import { PAGE_COLUMN } from '../lib/page-column';
-import { briefLink } from '../lib/record-url';
 
 /*
- * `/inbox` — the unread briefs: each active project's latest unread brief, newest first,
- * under Home's page head, as one framed Row group. A row names its project and
- * how many pieces wait, never a piece, so the inbox marks nothing read; a row
- * opens its brief's page (`/p/KEY/bN`), whose reader marks it. An unread
- * brief is not a needs-you entry, so nothing here feeds the needs-you count. The
- * top-bar alert and app badge count one only if the brief kind's badge is on.
+ * `/inbox`: every entry the inbox lists, of every kind and project, heaviest first, under Home's
+ * page head: the kinds that count toward the badge, then the rest. It reads
+ * the review entry the Needs you page reads for its rows' previews and for how
+ * many cards still wait once it is empty.
  */
 
-/** One row per brief: the project's key and name, and the pieces and when they were written. */
-function inboxRows(
-  briefs: readonly InboxBrief[],
-  names: ReadonlyMap<string, string> | undefined,
-): RowGroupRow[] {
-  const zone = browserTimeZone();
-  return briefs.map((brief) => ({
-    count: brief.pieces.length,
-    detail: briefDetail({ pieces: brief.pieces.length, savedAt: brief.saved_at }, zone),
-    id: brief.id,
-    key: brief.project_key,
-    // Blank until the project list lands, so the key is never painted twice.
-    name: names?.get(brief.project_key) ?? '',
-    shows: { kind: 'none' },
-    to: briefLink(brief.id),
-  }));
-}
+const NO_ROWS: readonly InboxPageRow[] = [];
 
 export function InboxPage() {
-  const inbox = useQuery(briefInboxQuery);
-  const projects = useQuery(projectsQuery);
-  const conn = connectivity([inbox]);
-  const briefs = inbox.data;
+  const inbox = useQuery(inboxQuery);
+  const review = useQuery(reviewQuery());
+  const conn = connectivity([inbox, review]);
+  const report = review.data;
+  const cards = useMemo(
+    () => new Map((report === undefined ? [] : needsYouCards(report)).map((c) => [c.key, c])),
+    [report],
+  );
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const rows = useHeldEntry(inbox.data ?? NO_ROWS, openKey, (key) => cards.has(key));
 
-  if (briefs === undefined) {
+  if (inbox.data === undefined) {
     return (
       <>
         <OfflineBanner {...conn} />
@@ -57,11 +43,7 @@ export function InboxPage() {
     );
   }
 
-  const empty = briefs.length === 0;
-  const names =
-    projects.data === undefined
-      ? undefined
-      : new Map(projects.data.map((project) => [project.id, project.title]));
+  const empty = rows.length === 0;
   return (
     <>
       <OfflineBanner {...conn} />
@@ -75,15 +57,17 @@ export function InboxPage() {
             <h1 className="m-0 text-page leading-9 font-bold text-ink-bright">Inbox</h1>
             {!empty && (
               <p className="mt-1 mb-0 max-w-[62ch] text-body text-pretty text-ink">
-                {briefSummary(briefs.length)}
+                {inboxSentence(rows.length)}
               </p>
             )}
           </header>
-          {empty ? (
-            <Quiet>No unread briefs.</Quiet>
-          ) : (
-            <RowGroup label="Unread briefs" framed rows={inboxRows(briefs, names)} />
-          )}
+          <InboxList
+            rows={rows}
+            cards={cards}
+            review={review}
+            offline={conn.offline}
+            onOpenKeyChange={setOpenKey}
+          />
         </div>
       </main>
     </>

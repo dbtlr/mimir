@@ -127,10 +127,9 @@ export function needsYouContent(card: NeedsYouCard): DeckCardContent {
 function MarkPreviewOpened({ card }: { card: NeedsYouCard }) {
   const review = useQuery({ ...reviewQuery(), enabled: false });
   useMarkOpened(
-    {
-      subject: card.id,
-      ...(card.action?.kind === 'review' ? { decisions: card.members } : {}),
-    },
+    card.action?.kind === 'review'
+      ? { decisions: card.members, subject: card.id }
+      : { says: { reason: card.detail ?? null }, subject: card.id },
     [review],
   );
   return null;
@@ -151,7 +150,8 @@ export function needsYouPreview(card: NeedsYouCard): Omit<Preview, 'action'> {
     reason:
       reason.strong === undefined ? (
         <>
-          {open.kind !== 'task' && <MarkPreviewOpened card={card} />}
+          {/* A stand-in's words come from the inbox row, not from the read a mark rests on. */}
+          {open.kind !== 'task' && card.unread === undefined && <MarkPreviewOpened card={card} />}
           {reason.text}
         </>
       ) : (

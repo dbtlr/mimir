@@ -51,9 +51,9 @@ cited in another brief.
 
 The CLI and MCP expose `getBrief` through `get`, and mark a brief read or
 dismissed through `read` and `dismiss`. The host also uses
-`latestBrief`, `markBriefRead`, and `saveBrief`. The console's inbox is `console.briefInbox`, a
-brief's strip is `console.briefChanges`, and the records it cites are
-`console.briefRecords`. Engine
+`latestBrief`, `markBriefRead`, and `saveBrief`. An unread brief is a row of the
+[inbox reads](reports.md#inbox), a brief's strip is `console.briefChanges`, and the
+records it cites are `console.briefRecords`. Engine
 dates are `Date` values; CLI `json` dates are ISO instants, and MCP prints them
 in the caller's zone.
 

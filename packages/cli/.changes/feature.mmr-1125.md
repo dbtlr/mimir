@@ -1,0 +1,1 @@
+- List every kind of inbox entry on the console's Inbox page, not unread briefs alone: blocked tasks, stopped deliveries, decisions, questions, and briefs, with those that count toward your badge first. Select an entry to preview its record and act on it, or dismiss it from the list. The sidebar's Inbox count covers every entry the page lists (MMR-1125).

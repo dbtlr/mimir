@@ -71,10 +71,10 @@ vi.mock('../api/fns/engine', () => ({
   setKindSetting: vi.fn(),
   t3Integration: vi.fn(),
 }));
-// The top bar's alert reads its count on every page, so every file gets a count
-// of zero by default; a test of the alert mocks the module itself
-// (`vi.mock('../api/fns/attention')`) and serves its own count. A page that shows
-// a record reads the inbox to mark its entry, so the inbox is empty by default too.
+// Every page reads the alert's count and the sidebar's inbox, and a page that shows a
+// record reads the inbox to mark its entry, so every file gets a count of zero and an
+// empty inbox by default; a test of any of them mocks the module itself
+// (`vi.mock('../api/fns/attention')`) and serves its own (inbox-fns.ts).
 // oxlint-disable-next-line vitest/require-hook
 vi.mock('../api/fns/attention', () => ({
   badgeCount: vi.fn(async () => 0),
@@ -108,14 +108,12 @@ vi.mock('../api/fns/agent', () => ({
   startBrief: vi.fn(),
   startGroom: vi.fn(),
 }));
-// Every page's sidebar reads the brief inbox, and every project page reads its
-// latest brief for the Brief tab's dot, so every file gets an empty inbox and
-// a project with no brief by default; a brief test mocks the module itself
-// (`vi.mock('../api/fns/briefs')`) and serves its own briefs (briefs-fns.ts).
+// Every project page reads its latest brief for the Brief tab's dot, so every
+// file gets a project with no brief by default; a brief test mocks the module itself
+// (`vi.mock('../api/fns/briefs')`) and serves its own briefs (brief-fixtures.ts).
 // oxlint-disable-next-line vitest/require-hook
 vi.mock('../api/fns/briefs', () => ({
   briefChanges: vi.fn(async () => null),
-  briefInbox: vi.fn(async () => []),
   briefRecords: vi.fn(async () => []),
   getBrief: vi.fn(),
   latestBrief: vi.fn(async () => null),

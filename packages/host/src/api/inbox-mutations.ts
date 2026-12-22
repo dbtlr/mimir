@@ -1,13 +1,36 @@
 import type { MarkedEntry } from '@mimir/contract';
 import { onlineManager, useMutation, useQueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 
 import { dismissInboxEntry, readInboxEntry } from './fns/attention';
+import { inboxQuery } from './view-queries';
 import type { InboxPageRow } from './view-queries';
 
 /*
  * The inbox's writes: read and dismiss. A mark changes no work state, so it
  * refreshes only the reads that show marks, not every write's reads.
  */
+
+/**
+ * The inbox as it stands, for a mark that rests on it; a cached read counts
+ * until it is `staleTime` old. Null when the browser dropped before the answer,
+ * as a read that waits out a drop must not send a mark on reconnect.
+ */
+export async function inboxForMark(
+  qc: QueryClient,
+  staleTime: number,
+): Promise<readonly InboxPageRow[] | null> {
+  let dropped = false;
+  const stop = onlineManager.subscribe((isOnline) => {
+    dropped ||= !isOnline;
+  });
+  try {
+    const rows = await qc.fetchQuery({ ...inboxQuery, staleTime });
+    return dropped ? null : rows;
+  } finally {
+    stop();
+  }
+}
 
 /** The reads a mark can change: the inbox, the badge count, and a brief's read mark. */
 const MARK_KEYS = [['inbox'], ['badge-count'], ['briefs']] as const;

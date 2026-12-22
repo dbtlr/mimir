@@ -8,7 +8,7 @@ import { plainText, previewEntries, splitDescription } from '../lib/preview-text
 import { ago, relativeTime } from '../lib/time';
 import { buildFeed, transitionParts } from '../lib/timeline';
 import type { AssignmentSide, FeedItem, NodeAnnotation, SessionHandle } from '../lib/timeline';
-import { useMarkOpened } from '../lib/use-mark-opened';
+import { taskWords, useMarkOpened } from '../lib/use-mark-opened';
 import { MarkdownBody } from './markdown-body';
 import { keyEntries } from './node-timeline';
 import type {
@@ -37,22 +37,27 @@ type LeadingReason = { text?: string };
  * an update that repeats the reason's text shows its label alone.
  */
 export function taskRecord(id: string, reason?: LeadingReason): PreviewRecordRead {
-  return (blocks) => <TaskRecordRead id={id} reason={reason} blocks={blocks} />;
+  return (blocks, open) => <TaskRecordRead id={id} reason={reason} blocks={blocks} open={open} />;
 }
 
 function TaskRecordRead({
   id,
   reason,
   blocks,
+  open,
 }: {
   id: string;
   reason: LeadingReason | undefined;
   blocks: (record: PreviewRecord) => ReactNode;
+  open: boolean;
 }) {
   const node = useQuery(nodeQuery(id));
   const annotations = useQuery(annotationsQuery(id));
+  // A record that lands while its preview slides away was never shown.
   useMarkOpened(
-    node.data === undefined || annotations.data === undefined ? undefined : { subject: id },
+    !open || node.data === undefined || annotations.data === undefined
+      ? undefined
+      : { says: taskWords(node.data, annotations.data.items), subject: id },
     [node, annotations],
   );
   if (node.data !== undefined && annotations.data !== undefined) {

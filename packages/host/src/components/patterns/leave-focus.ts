@@ -15,7 +15,8 @@ import { focusable, reachable, tabSequence } from './tab-sequence';
  *    (`ROW_TARGET`), else its first enabled action, else its first link; a
  *    decision row takes focus on the row itself;
  * 3. the list's heading, made focusable for it;
- * 4. the next control Tab would have reached from the control that left;
+ * 4. the next control Tab would have reached from the control that left, never one in a Notice,
+ *    which goes away by itself (`NOTICE_STACK`);
  * 5. the page's `<main>`.
  *
  * Focus the operator has moved elsewhere stays where it is. A list opts in by
@@ -36,6 +37,9 @@ export const ROW_LIST_HEADING = 'data-row-list-heading';
 
 /** Marks the control in a row where focus lands in place of its actions: an inbox entry's title, never its Dismiss. */
 export const ROW_TARGET = 'data-row-target';
+
+/** Marks the stack that shows the Notices. */
+export const NOTICE_STACK = 'data-notice-stack';
 
 export type LeaveFocusOptions = {
   /** An overlay opened from the control, such as a menu's content: focus inside it counts as the control's. */
@@ -133,7 +137,9 @@ export function leaveLanding(from: HTMLElement): () => HTMLElement | null {
   );
   const heading = list?.querySelector<HTMLElement>(`[${ROW_LIST_HEADING}]`) ?? null;
   const after = tabSequence(document).filter(
-    (element) => (from.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+    (element) =>
+      (from.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+      element.closest(`[${NOTICE_STACK}]`) === null,
   );
   return () =>
     (row === null ? undefined : nextRow(list, passed)) ??

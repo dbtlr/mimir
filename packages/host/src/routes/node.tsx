@@ -35,7 +35,7 @@ import { useRememberRecord } from '../lib/recent-records';
 import { nodeIdOf } from '../lib/record-url';
 import { buildFeed } from '../lib/timeline';
 import type { NodeAnnotation } from '../lib/timeline';
-import { useMarkOpened } from '../lib/use-mark-opened';
+import { taskWords, useMarkOpened } from '../lib/use-mark-opened';
 import { useMediaQuery } from '../lib/use-media-query';
 import { nodeRoute } from '../router';
 import { NotFoundPage } from './not-found';
@@ -79,9 +79,11 @@ function NodeRecord({ nodeId }: { nodeId: string }) {
   const [mountedAt] = useState(() => Date.now());
   const conn = connectivity([node, annotations]);
   // The question walkthrough covers the page and marks the task itself.
-  const shown =
-    node.data?.type === 'task' && annotations.data !== undefined && mode !== 'questions';
-  useMarkOpened(shown ? { subject: nodeId } : undefined, [node, annotations]);
+  const says =
+    node.data?.type === 'task' && annotations.data !== undefined && mode !== 'questions'
+      ? taskWords(node.data, annotations.data.items)
+      : undefined;
+  useMarkOpened(says && { says, subject: nodeId }, [node, annotations]);
   useRememberRecord(
     node.data && {
       id: nodeId,

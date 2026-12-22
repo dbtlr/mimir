@@ -36,7 +36,13 @@ afterEach(() => {
 });
 
 const rowOf = (kind: string) => INBOX_ROWS.find((row) => row.kind === kind)!;
-const TASK: OpenedRecord = { subject: rowOf('blocked').subject };
+/** A record whose view shows the words its row of `kind` waits on. */
+const shows = (kind: string): OpenedRecord => {
+  const { question, reason, subject } = rowOf(kind);
+  return { says: { question, reason }, subject };
+};
+const TASK = shows('blocked');
+const NO_ENTRY: OpenedRecord = { says: { reason: 'Not listed' }, subject: 'MMR-99' };
 
 /** A content read that landed now, unless `fields` says otherwise. */
 const read = (fields: Partial<OpenedRead> = {}): OpenedRead => ({
@@ -86,22 +92,22 @@ const marks = () => vi.mocked(readInboxEntry).mock.calls.map(([{ data }]) => dat
 describe('what an open record marks', () => {
   it('marks its unread entry once, through its polls, and one already read not at all', async () => {
     const heavy = rowOf('blocked_holding');
-    const view = open({ opened: { subject: heavy.subject } });
+    const view = open({ opened: shows('blocked_holding') });
     await waitFor(() => {
       expect(marks()).toStrictEqual([heavy.subject]);
     });
     await view.poll();
-    view.show({ opened: { subject: heavy.subject }, reads: [read()] });
+    view.show({ opened: shows('blocked_holding'), reads: [read()] });
     await settle();
     // Another view opens the entry, which stays in the inbox, read.
     expect(world.rows.find((row) => row.id === heavy.id)?.read_at).not.toBeNull();
-    open({ opened: { subject: heavy.subject } });
+    open({ opened: shows('blocked_holding') });
     await settle();
     expect(marks()).toStrictEqual([heavy.subject]);
   });
 
   it('sends nothing for a record with no entry, and asks the inbox once, not at each refresh', async () => {
-    const opened = { subject: 'MMR-99' };
+    const opened = NO_ENTRY;
     const view = open({ opened });
     await settle();
     expect(inboxPage).toHaveBeenCalled();
@@ -114,7 +120,7 @@ describe('what an open record marks', () => {
 
   it('tells a delivery’s stop from its decisions', async () => {
     const bundle = rowOf('decisions_milestone');
-    open({ opened: { subject: bundle.subject } });
+    open({ opened: { says: { reason: null }, subject: bundle.subject } });
     await settle();
     expect(readInboxEntry).not.toHaveBeenCalled();
     open({ opened: { decisions: bundle.decisions!, subject: bundle.subject } });
@@ -156,6 +162,43 @@ describe('what an open record marks', () => {
     });
   });
 
+  it('waits for the words of an entry that begins under the view, until the view shows them', async () => {
+    const view = open();
+    await waitFor(() => {
+      expect(marks()).toHaveLength(1);
+    });
+    // The inbox polls first: a new block, then a question, over the block the view still shows.
+    world.rows = [{ ...rowOf('blocked'), id: 40, reason: 'A new block' }];
+    await view.poll();
+    await settle();
+    expect(marks()).toHaveLength(1);
+    view.show({ opened: { says: { reason: 'A new block ' }, subject: TASK.subject } });
+    await waitFor(() => {
+      expect(marks()).toHaveLength(2);
+    });
+
+    const asks = { ...rowOf('needs_answers'), id: 41, subject: TASK.subject };
+    world.rows = [asks];
+    await view.poll();
+    await settle();
+    expect(marks()).toHaveLength(2);
+    view.show({ opened: { says: { question: asks.question }, subject: TASK.subject } });
+    await waitFor(() => {
+      expect(marks()).toHaveLength(3);
+    });
+  });
+
+  it('marks a wait with no words only where the view shows that wait', async () => {
+    world.rows = [{ ...rowOf('blocked'), reason: null }];
+    const view = open({ opened: { says: {}, subject: TASK.subject } });
+    await settle();
+    expect(readInboxEntry).not.toHaveBeenCalled();
+    view.show({ opened: { says: { reason: null }, subject: TASK.subject } });
+    await waitFor(() => {
+      expect(marks()).toHaveLength(1);
+    });
+  });
+
   it('marks a record that says itself it is unread without asking the inbox', async () => {
     open({ opened: { subject: 'MMR-b9', unread: true } });
     await waitFor(() => {
@@ -182,7 +225,7 @@ describe('an inbox the cache holds', () => {
   it('is believed when it is newer than the content, so nothing is read again', async () => {
     const now = Date.now();
     open(
-      { opened: { subject: 'MMR-99' }, reads: [read({ dataUpdatedAt: now - 1000 })] },
+      { opened: NO_ENTRY, reads: [read({ dataUpdatedAt: now - 1000 })] },
       { rows: INBOX_ROWS, updatedAt: now },
     );
     await settle();

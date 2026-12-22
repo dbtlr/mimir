@@ -1,11 +1,13 @@
-import { focusManager, onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { EngineNode } from '@mimir/contract';
+import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 
-import { useMarkInboxEntry } from '../api/inbox-mutations';
+import { inboxForMark, useMarkInboxEntry } from '../api/inbox-mutations';
 import { inboxQuery } from '../api/view-queries';
 import type { InboxPageRow } from '../api/view-queries';
 import { useBrowserOnline } from './connectivity';
+import type { NodeAnnotation } from './timeline';
 
 /*
  * Opening a record marks its inbox entry read. Each view that opens one (a
@@ -14,18 +16,36 @@ import { useBrowserOnline } from './connectivity';
  * links a record does.
  */
 
+/**
+ * The words a view shows for what its record waits on: the reason of a block or
+ * a stop, and the text of a question. One left out is not on screen; null is on
+ * screen as a wait that gives no words.
+ */
+export type OpenedWords = { reason?: string | null; question?: string | null };
+
 /** A record whose content a view shows. */
 export type OpenedRecord = {
   /** The task's, delivery's, or brief's id; for decisions, their delivery's id or project's key. */
   subject: string;
-  /** The decisions the view shows, when it opened decisions rather than one record. */
-  decisions?: readonly string[];
+} & (
+  | { says: OpenedWords; decisions?: undefined; unread?: undefined }
+  /** The decisions the view opened: each one it shows, or all a bundle's preview counts. */
+  | { decisions: readonly string[]; says?: undefined; unread?: undefined }
   /**
    * The record's own content says it is unread, so it is marked without
    * asking the inbox: a brief that is not its project's latest has no entry.
    */
-  unread?: true;
-};
+  | { unread: true; decisions?: undefined; says?: undefined }
+);
+
+/** The words a task's record shows, from its own read and its newest note. */
+export const taskWords = (
+  node: Pick<EngineNode, 'grooming' | 'hold' | 'holdReason'>,
+  notes: readonly NodeAnnotation[],
+): OpenedWords => ({
+  ...(node.hold === 'blocked' ? { reason: node.holdReason ?? null } : {}),
+  ...(node.grooming === 'needs_answers' ? { question: notes.at(-1)?.content ?? null } : {}),
+});
 
 /** A read the view's content came from. */
 export type OpenedRead = Pick<UseQueryResult, 'dataUpdatedAt' | 'fetchStatus' | 'isError'>;
@@ -45,20 +65,35 @@ const isCurrent = (read: OpenedRead) =>
   read.dataUpdatedAt > 0 && read.fetchStatus === 'idle' && !read.isError;
 
 /**
+ * Whether the view shows what the entry is about. The record and the inbox are
+ * read apart, so a view can still show an earlier block or question when the
+ * inbox already holds the entry of the next one.
+ */
+function saysEntry(row: InboxPageRow, says: OpenedWords): boolean {
+  const [shown, waits] =
+    row.kind === 'needs_answers' ? [says.question, row.question] : [says.reason, row.reason];
+  return shown !== undefined && (shown ?? '').trim() === (waits ?? '').trim();
+}
+
+/**
  * The unread entry that opening a record marks. A delivery's stop and its
  * decisions are two entries with one subject. A bundle that holds a decision
- * the view does not show is not one the operator has read.
+ * the view does not show, or a wait whose words it does not show, is not one
+ * the operator has read.
  */
 export function entryToMark(
   rows: readonly InboxPageRow[],
-  { subject, decisions }: OpenedRecord,
+  { subject, decisions, says }: OpenedRecord,
 ): InboxPageRow | undefined {
   return rows.find((row) => {
     if (row.read_at !== null) {
       return false;
     }
     return decisions === undefined
-      ? row.decisions === undefined && row.subject === subject
+      ? row.decisions === undefined &&
+          row.subject === subject &&
+          says !== undefined &&
+          saysEntry(row, says)
       : row.decisions !== undefined &&
           row.decisions.length > 0 &&
           row.decisions.every((id) => decisions.includes(id));
@@ -69,7 +104,7 @@ export function entryToMark(
  * Marks the inbox entry of the record a view shows, once per entry, while the
  * page is visible and `reads`, which its content came from, are current.
  * `opened` is undefined while the view shows no content. An entry that begins
- * while the view stays open is marked when the inbox's poll brings it. A mark
+ * while the view stays open is marked once the view shows its words. A mark
  * that fails is silent, and the next open sends it again.
  *
  * The cached inbox is trusted to hold no entry only when it was read after the
@@ -118,26 +153,17 @@ export function useMarkOpened(opened: OpenedRecord | undefined, reads: readonly 
       send('own');
       return;
     }
-    if (sendEntry(inbox.data ?? []) || asked.current === shown) {
+    const question = JSON.stringify([shown, opened.says]);
+    if (sendEntry(inbox.data ?? []) || asked.current === question) {
       return;
     }
-    asked.current = shown;
+    asked.current = question;
     const readAt = Math.max(...reads.map((read) => read.dataUpdatedAt));
     const ask = async () => {
-      // A read that waits out a drop must not mark on reconnect for a view that may have closed.
-      let dropped = false;
-      const stop = onlineManager.subscribe((isOnline) => {
-        dropped ||= !isOnline;
-      });
       try {
-        const rows = await qc.fetchQuery({ ...inboxQuery, staleTime: Date.now() - readAt });
-        if (!dropped) {
-          sendEntry(rows);
-        }
+        sendEntry((await inboxForMark(qc, Date.now() - readAt)) ?? []);
       } catch {
         // Silent, as a failed mark is: the poll or the next open finds the entry.
-      } finally {
-        stop();
       }
     };
     void ask();

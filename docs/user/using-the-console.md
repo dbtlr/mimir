@@ -17,10 +17,12 @@ At zero the button is not shown, even when the list holds items.
 It can be lower than the Needs you list: a task that needs answers, for
 example, is on the list but not counted by default. Opening a record in the
 console, in its preview, on its page, in the queue, or in its walkthrough, marks
-its entry read. Seeing it in a list does not. A read or dismissed entry can come
+its entry read. Seeing it in a list does not. A delivery’s page does not mark the
+decisions it counts: open their card or choose **Review**. A read or dismissed entry can come
 off the number while its record still waits on you: a blocked task that holds up
 no other work does once you open it, and a stopped delivery stays until it is
-cleared or dismissed. The CLI and MCP can read and dismiss entries too.
+cleared or dismissed. Dismiss an entry on the [inbox page](#the-inbox). The CLI
+and MCP can read and dismiss entries too.
 
 ![Home shows tasks waiting on you, work in progress across projects, and what shipped this week.](../assets/console-overview.png)
 
@@ -44,6 +46,19 @@ Bookmark `/needs-you` for the full list. **Back to the list** returns
 from focus mode. Once you settle an item it leaves the list. A task that
 still needs answers stays visible with its next question.
 
+### The inbox
+
+**Inbox** in the sidebar lists what asks for your attention across projects,
+heaviest first: blocked tasks, stopped deliveries, decisions, questions, and
+unread briefs. Entries that count toward your badge come first, then everything
+else. Select an entry to preview its record and act on it. A brief opens its
+own page.
+
+Choose **Dismiss** (✕) to take an entry off the inbox. You cannot undo it, but
+the record does not change: if it still waits on you, it stays on the Needs you
+page. An entry returns if its record needs you again or starts to hold up other
+work.
+
 ## Check progress
 
 - **Now** shows queued, active, under-review, and staged tasks. Open a task
@@ -54,7 +69,7 @@ still needs answers stays visible with its next question.
 
 For a single project, [open its Work page](console-projects.md).
 Use **Brief** to review observations about the project. An unread brief
-appears in the inbox separately from **Needs you**.
+appears in the [inbox](#the-inbox), not under **Needs you**.
 
 ## Settings
 

@@ -106,7 +106,10 @@ function liveDecisions(report: ReviewReport): Map<string, NeedsYouMember> {
  */
 function openedBy(row: NeedsYouMember, passed: readonly NeedsYouMember[]): OpenedRecord {
   if (row.kind !== 'decision') {
-    return { subject: needsYouId(row) };
+    return {
+      says: row.kind === 'delivery' ? { reason: row.delivery.hold_reason } : {},
+      subject: needsYouId(row),
+    };
   }
   const { decision } = row;
   const seen = passed.flatMap((each) =>
@@ -300,7 +303,19 @@ function FocusCard({
   const actionsRef = useRef<HTMLDivElement>(null);
   const projectKey = projectKeyOf(row.task.id);
   const node = useQuery(nodeQuery(row.task.id));
-  useMarkOpened(node.data === undefined ? undefined : { subject: row.task.id }, [node]);
+  // The question and the block's reason come from the review row, not from the task's own record.
+  useMarkOpened(
+    node.data === undefined
+      ? undefined
+      : {
+          says:
+            row.reason === 'blocked'
+              ? { reason: row.task.holdReason ?? null }
+              : { question: row.question },
+          subject: row.task.id,
+        },
+    [node],
+  );
   const tree = useQuery({ ...treeQuery(projectKey), refetchInterval: false });
 
   useLayoutEffect(() => {

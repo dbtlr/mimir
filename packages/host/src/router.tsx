@@ -40,8 +40,8 @@ import type { T3CallbackReason } from './server/t3-states';
  * project, `/p/KEY` the project's page, `/p/KEY/tasks` (and `/seeds`,
  * `/artifacts`) its browsers,
  * `/p/KEY/417` a work node's page, `/p/KEY/s41` a seed's page, `/p/KEY/a219`
- * an artifact's page, `/p/KEY/b4` a daily brief's page, and `/inbox` the
- * unread briefs. The board view is retired (MMR-487). Typed search params
+ * an artifact's page, `/p/KEY/b4` a daily brief's page, and `/inbox` every
+ * inbox entry. The board view is retired (MMR-487). Typed search params
  * carry that contract in the type system.
  */
 
@@ -78,7 +78,7 @@ export const needsYouRoute = createRoute({
 });
 
 /**
- * `/inbox` — each project's latest unread brief, newest first. It takes no search parameters.
+ * `/inbox` — every inbox entry, heaviest first. It takes no search parameters.
  */
 export const inboxRoute = createRoute({
   component: lazyRouteComponent(

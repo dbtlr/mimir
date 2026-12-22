@@ -34,7 +34,7 @@ afterAll(async () => {
   await fixture.close();
 });
 
-test('brief writes cross the wire with Date instants, and inbox/changes/refusals match', async () => {
+test('brief writes cross the wire with Date instants, and records/changes/refusals match', async () => {
   await createProject(fixture.store, { key: 'BRF', name: 'Briefs' });
   await updateProject(fixture.store, 'BRF', { briefed: true });
   const task = await local.create({ parent: 'BRF', title: 'Plan', type: 'initiative' });
@@ -58,7 +58,6 @@ test('brief writes cross the wire with Date instants, and inbox/changes/refusals
   });
   expect(saved.saved_at).toBeInstanceOf(Date);
   expect(await local.getBrief({ id: saved.id })).toEqual(saved);
-  expect(await remote.console.briefInbox({})).toEqual([saved]);
   expect(await remote.console.briefRecords({ id: saved.id })).toEqual([
     { id: task.id, kind: 'initiative', state: 'found', title: 'Plan' },
   ]);

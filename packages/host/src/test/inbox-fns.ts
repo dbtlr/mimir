@@ -73,6 +73,7 @@ export const INBOX_ROWS: InboxPageRow[] = [
     awaiting: true,
     awaiting_on: ['MMR-9'],
     id: 6,
+    question: '1. SQLite?\n2. Or PostgreSQL?',
     questions: 2,
     subject: 'MMR-8',
     title: 'Choose a database',

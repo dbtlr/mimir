@@ -94,9 +94,13 @@ export type PreviewRecord =
 /**
  * The feature's read of a task's record. The pattern reads no data: it hands
  * the read its blocks, and the read renders them with each state it reaches,
- * so the feature's queries run while the preview is open.
+ * so the feature's queries run while the preview is open. `open` turns false as
+ * the preview starts to close, while its content still slides away.
  */
-export type PreviewRecordRead = (blocks: (record: PreviewRecord) => ReactNode) => ReactNode;
+export type PreviewRecordRead = (
+  blocks: (record: PreviewRecord) => ReactNode,
+  open: boolean,
+) => ReactNode;
 
 /**
  * What a preview shows, from the
@@ -381,6 +385,7 @@ function PreviewContent({
 
   return (
     <PreviewFrame
+      open={open}
       preview={preview}
       headerClassName="pt-3 frame-pr-14 pb-4 frame-pl-5 md:pt-7 md:frame-pr-16 md:pb-5 md:frame-pl-8"
       header={
@@ -516,6 +521,7 @@ function useFocusAcrossSwap(
  * sets the inspector's tighter body insets.
  */
 export function PreviewFrame({
+  open = true,
   preview,
   header,
   headerClassName,
@@ -524,6 +530,8 @@ export function PreviewFrame({
   scrollerClassName,
   crowded,
 }: {
+  /** False while a closing drawer still shows its content. */
+  open?: boolean;
   preview: Preview;
   header: ReactNode;
   /** The header's insets. */
@@ -598,7 +606,10 @@ export function PreviewFrame({
               {preview.record === undefined ? (
                 <PreviewBlocks preview={preview} />
               ) : (
-                preview.record((record) => <PreviewBlocks preview={preview} record={record} />)
+                preview.record(
+                  (record) => <PreviewBlocks preview={preview} record={record} />,
+                  open,
+                )
               )}
             </PreviewBody>
           )}
