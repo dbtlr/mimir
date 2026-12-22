@@ -5,6 +5,8 @@ import { cn } from '../../../lib/cn';
 import { STATE_MARKS } from '../../../lib/state-marks';
 import { cardVariants } from '../../ui/card';
 import { StateMark } from '../../ui/state-mark';
+import { EntryRow } from './entry-row';
+import type { RowGroupEntry } from './entry-row';
 import { FEED_FOCUS_RING } from './link';
 import type { FeedLink } from './link';
 
@@ -17,6 +19,8 @@ export type RowGroupCount =
   | { kind: 'words'; text: string }
   | { kind: 'attention'; text: string }
   | { kind: 'none' };
+
+export type { RowGroupEntry } from './entry-row';
 
 /** One row in a row group: an optional key, a name, its count, and where it leads, if anywhere. */
 export type RowGroupRow = {
@@ -86,7 +90,11 @@ export type RowGroupColumns = {
  * status dot), and `after` closes the group, inside its frame, with what is
  * set apart from its rows (a Lane fold of the finished parts).
  *
- * The inbox's option (MMR-869): a row's `detail` is a line under its name.
+ * The inbox's options: a row's `detail` is a line under its name (MMR-869), and
+ * an entry (`kind: 'entry'`, MMR-1124) is a work item in place of a door: it opens its
+ * preview, so the group sits in a `FeedPreview`, and it can carry its own
+ * Dismiss. Focus leaves with an entry by the console's rule, for which the
+ * group's `FeedSection` marks its heading.
  */
 export function RowGroup({
   label,
@@ -99,7 +107,8 @@ export function RowGroup({
 }: {
   /** The list's accessible name ("Shipped by project"). */
   label: string;
-  rows: readonly RowGroupRow[];
+  /** Doors and plain rows, or entries, which have no count and no place in `columns`. */
+  rows: readonly (RowGroupRow | RowGroupEntry)[];
   /** The closing door; `shows: { kind: 'none' }` when its name already says its count ("All 12 tasks"). */
   more?: Pick<RowGroupRow, 'name' | 'count' | 'shows'> & { to: FeedLink };
   framed?: boolean;
@@ -113,23 +122,23 @@ export function RowGroup({
   /** What closes the group under its last row, inside its frame (not with `columns`). */
   after?: ReactNode;
 }) {
-  const shown = rows.filter((row) => keepZero || row.count > 0);
-  const layout: Layout = { columns, keyed: shown.some((row) => row.key !== undefined) };
+  const shown = rows.filter((row) => isEntry(row) || keepZero || row.count > 0);
+  const layout: Layout = {
+    columns,
+    keyed: shown.some((row) => !isEntry(row) && row.key !== undefined),
+  };
   // A plain row lines its count up with the doors' counts only when the group has doors.
   const besideDoors =
     columns === undefined &&
-    ((more !== undefined && more.count > 0) || shown.some((row) => row.to !== undefined));
+    ((more !== undefined && more.count > 0) ||
+      shown.some((row) => !isEntry(row) && row.to !== undefined));
   const items = (
     <>
       {shown.map((row) => (
         // Keyed by the row itself, so neither a row reaching zero nor a row
         // inserted or moved remounts a focused door and drops its focus.
         <li key={rowKey(row)} className={columns === undefined ? undefined : SUBGRID}>
-          {row.to === undefined ? (
-            <PlainRow row={row} layout={layout} besideDoors={besideDoors} />
-          ) : (
-            <Door row={row} to={row.to} layout={layout} />
-          )}
+          <GroupRow row={row} layout={layout} besideDoors={besideDoors} />
         </li>
       ))}
       {more !== undefined && more.count > 0 && (
@@ -143,7 +152,7 @@ export function RowGroup({
     return <ColumnsGroup label={label} columns={columns} items={items} />;
   }
   // With every row set apart into `after`, an empty list would only draw a stray hairline above it.
-  const empty = more === undefined && !rows.some((row) => keepZero || row.count > 0);
+  const empty = more === undefined && shown.length === 0;
   const list =
     empty && after !== undefined ? null : (
       <ul aria-label={label} className="m-0 list-none divide-y divide-line p-0">
@@ -165,6 +174,28 @@ export function RowGroup({
       {list}
       {after}
     </div>
+  );
+}
+
+const isEntry = (row: RowGroupRow | RowGroupEntry): row is RowGroupEntry => 'kind' in row;
+
+/** One row as what it is: an entry, a door, or with no destination a plain row. */
+function GroupRow({
+  row,
+  layout,
+  besideDoors,
+}: {
+  row: RowGroupRow | RowGroupEntry;
+  layout: Layout;
+  besideDoors: boolean;
+}) {
+  if (isEntry(row)) {
+    return <EntryRow entry={row} />;
+  }
+  return row.to === undefined ? (
+    <PlainRow row={row} layout={layout} besideDoors={besideDoors} />
+  ) : (
+    <Door row={row} to={row.to} layout={layout} />
   );
 }
 
@@ -233,7 +264,7 @@ function ColumnsGroup({
  * name. A row with neither has a fixed label ("Seeds to triage"), unique
  * within its group. Separate namespaces keep one kind from equalling another.
  */
-function rowKey(row: RowGroupRow): string {
+function rowKey(row: RowGroupRow | RowGroupEntry): string {
   if (row.id !== undefined) {
     return `id:${row.id}`;
   }

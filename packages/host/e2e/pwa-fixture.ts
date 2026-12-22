@@ -17,7 +17,7 @@ import { assertPrecache } from '../scripts/assert-precache';
 import { runHostCli } from '../scripts/host-cli';
 import { pairFixtureDevice } from '../scripts/pairing-client';
 
-const HOST_ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..');
+export const HOST_ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
  * The two builds' versions, prereleases of the source build's own version so
@@ -75,7 +75,7 @@ async function build(root: string, version: string, host?: string): Promise<void
 }
 
 /** A loopback port nothing is listening on. */
-async function freePort(): Promise<number> {
+export async function freePort(): Promise<number> {
   const probe = createNetServer();
   await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
   const address = probe.address();

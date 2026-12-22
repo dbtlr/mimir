@@ -9,6 +9,7 @@ import { StatusBadge } from '../components/ui/status-badge';
 import { ChoiceKit } from '../kit/choice';
 import { DeckKit } from '../kit/deck';
 import { FeedKit } from '../kit/feed';
+import { InboxEntriesKit } from '../kit/inbox-entries';
 import { NeedsYouDeckKit, NeedsYouListKit } from '../kit/needs-you-deck';
 import { OverlaysKit } from '../kit/overlays';
 import { PatternsKit } from '../kit/patterns';
@@ -248,6 +249,7 @@ export function KitPage() {
       <DeckKit />
       <NeedsYouDeckKit />
       <NeedsYouListKit />
+      <InboxEntriesKit />
       <QuestionWalkthroughKit />
     </main>
   );

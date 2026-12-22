@@ -90,6 +90,7 @@ export function FeedStatusLine({
   recordLink,
   recordLinkHandlers,
   project,
+  ownLineProject = false,
   age,
   className,
 }: {
@@ -108,6 +109,8 @@ export function FeedStatusLine({
    * projects (the Needs you deck), or where a seed was filed from (MMR-725).
    */
   project?: ReactNode;
+  /** Below 768 the project takes a second line of its own, beside a card's Dismiss. */
+  ownLineProject?: boolean;
   age?: string;
   className?: string;
 }) {
@@ -129,7 +132,9 @@ export function FeedStatusLine({
           ) : (
             <RecordIdLink recordId={recordId} link={recordLink} {...recordLinkHandlers} />
           ))}{' '}
-        {project !== undefined && <span>{project}</span>}
+        {project !== undefined && (
+          <span className={cn(ownLineProject && 'max-md:basis-full')}>{project}</span>
+        )}
       </span>{' '}
       {age !== undefined && <span className="shrink-0 whitespace-nowrap">{age}</span>}
     </div>

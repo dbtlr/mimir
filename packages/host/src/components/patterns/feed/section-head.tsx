@@ -3,6 +3,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { cn } from '../../../lib/cn';
+import { ROW_LIST, ROW_LIST_HEADING } from '../leave-focus';
 import { FEED_FOCUS_RING, FEED_LINK_TEXT } from './link';
 import type { FeedLink } from './link';
 
@@ -37,7 +38,11 @@ export function SectionHead({
       data-wrapped={wrapped ? '' : undefined}
       className={cn('mb-3 flex min-h-11 items-center gap-x-2 md:min-h-9', wrapped && 'flex-wrap')}
     >
-      <h2 id={id} className="m-0 min-w-0 text-section font-semibold text-ink-bright wrap-anywhere">
+      <h2
+        id={id}
+        className="m-0 min-w-0 rounded text-section font-semibold text-ink-bright wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent"
+        {...{ [ROW_LIST_HEADING]: '' }}
+      >
         <span data-slot="section-name" className={cn(pager !== undefined && 'whitespace-nowrap')}>
           {title}
           {count !== undefined && ' '}
@@ -161,7 +166,11 @@ function usePagerWrap(hasPager: boolean) {
   return { head, wrapped };
 }
 
-/** A feed section: its head, then its block. Sections sit 32px apart. */
+/**
+ * A feed section: its head, then its block. Sections sit 32px apart. The section
+ * is a row list to the console's focus rule (`leave-focus.ts`), so an entry that
+ * leaves its last place hands focus to the section's heading.
+ */
 export function FeedSection({
   title,
   count,
@@ -179,7 +188,11 @@ export function FeedSection({
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className={cn('mt-8 first:mt-0', className)}>
+    <section
+      aria-labelledby={id}
+      className={cn('mt-8 first:mt-0', className)}
+      {...{ [ROW_LIST]: '' }}
+    >
       <SectionHead id={id} title={title} count={count} seeAll={seeAll} pager={pager} />
       {children}
     </section>

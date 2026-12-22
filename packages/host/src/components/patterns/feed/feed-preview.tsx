@@ -12,6 +12,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 
+import { leaveLanding } from '../leave-focus';
 import { cardButton } from './card-button';
 import { PreviewPanel, openName } from './preview-panel';
 import type { Preview } from './preview-panel';
@@ -35,7 +36,7 @@ type FeedPreviewState = {
 const FeedPreviewContext = createContext<FeedPreviewState | null>(null);
 
 /**
- * A card's part in its feed's preview: whether this card is the selected one,
+ * A card's or an entry row's part in its feed's preview: whether this card is the selected one,
  * its tap, and where its preview's Open leads (the card's ID link, MMR-873).
  */
 export function useCardPreview(key: string): {
@@ -46,7 +47,7 @@ export function useCardPreview(key: string): {
   const card = useId();
   const state = useContext(FeedPreviewContext);
   if (state === null) {
-    throw new Error('A FeedCard opens its preview, so it sits inside a FeedPreview.');
+    throw new Error('A feed card or entry row opens its preview, so it sits inside a FeedPreview.');
   }
   const { selected, open, release, linkOf } = state;
   // The selected copy of a card can leave while another copy of its record stays,
@@ -123,6 +124,8 @@ export function FeedPreview({
   const opener = useRef<HTMLElement | null>(null);
   // The card's own button, once the card's action has closed the panel: the next surface's opener.
   const handedTo = useRef<HTMLElement | null>(null);
+  // Where the console's rule moves focus should the entry row that opened the panel leave under it.
+  const rowLanding = useRef<(() => HTMLElement | null) | null>(null);
   const href = useRouterState({ select: (state) => state.location.href });
   const [seenHref, setSeenHref] = useState(href);
   if (seenHref !== href) {
@@ -162,6 +165,7 @@ export function FeedPreview({
   const open = useCallback(({ card, key }: Selection, button: HTMLElement) => {
     opener.current = button;
     handedTo.current = null;
+    rowLanding.current = button.closest('[data-row-id]') === null ? null : leaveLanding(button);
     setSelected({ card, key });
     setShown({ card, key });
   }, []);
@@ -206,7 +210,7 @@ export function FeedPreview({
           if (usable(opener.current)) {
             return opener.current;
           }
-          return fallbackFocus?.() ?? null;
+          return fallbackFocus?.() ?? rowLanding.current?.() ?? null;
         }}
       />
     </FeedPreviewContext.Provider>

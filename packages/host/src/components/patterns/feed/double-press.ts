@@ -65,6 +65,7 @@ function watchPointer(
   first: FirstPress,
   counts: (target: Element | null) => boolean,
   take: (event: PointerEvent) => void,
+  slop = DOUBLE_PRESS_SLOP,
 ) {
   const stand = () => {
     document.removeEventListener('pointerdown', onDown, true);
@@ -73,8 +74,7 @@ function watchPointer(
   const onDown = (event: PointerEvent) => {
     stand();
     const near =
-      Math.abs(event.clientX - first.x) <= DOUBLE_PRESS_SLOP &&
-      Math.abs(event.clientY - first.y) <= DOUBLE_PRESS_SLOP;
+      Math.abs(event.clientX - first.x) <= slop && Math.abs(event.clientY - first.y) <= slop;
     const target = targetOf(event);
     if (near && first.item.isConnected && isPlainClick(event) && counts(target)) {
       take(event);
@@ -101,6 +101,19 @@ export function awaitDoublePress(
     claim(event);
     open();
   });
+}
+
+/** How far apart, in CSS pixels, two taps of a finger on one 44 target can land. */
+const TAP_SLOP = 44;
+
+/**
+ * Drop a nearby second press after a press that takes its own item off the
+ * page, as a Dismiss does: by then the next item, or its Dismiss, lies there.
+ * The press neither focuses nor opens what it landed on.
+ */
+export function dropSecondPress({ x, y }: { x: number; y: number }): void {
+  // The item leaves between the presses, so the page stands for it.
+  watchPointer({ item: document.body, x, y }, () => true, claim, TAP_SLOP);
 }
 
 /**
