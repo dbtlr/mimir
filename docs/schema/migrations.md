@@ -114,3 +114,11 @@ every real instant.
   `needs_answers`, `briefs` becomes `brief`, and `delivery_stopped` stays. The
   match is text, so a value that is not JSON stays as it was and never stops
   the upgrade.
+
+- `0035_history_caller` adds a nullable `caller` to `transition_log`,
+  `seed_history`, `decision_history`, and `delivery_history`: the client that
+  made each change. Earlier rows keep null.
+
+- `0036_access_grant` adds the `access_grant` table on both backends: one row
+  per access grant ever created, with its projects, level, and token hash. The
+  table never enters the transfer document.

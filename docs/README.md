@@ -18,7 +18,8 @@ a [host](guides/host.md), which also serves the console.
 ## Run Mimir
 
 The [operator guides](guides/README.md) cover installation, pairing, backups,
-and upgrades. If an earlier version kept a board on your machine,
+and upgrades. To limit a remote agent to some projects,
+[give it an access grant](guides/access-grants.md). If an earlier version kept a board on your machine,
 [move it to the host](guides/move-to-a-host.md). Pairing alone does not copy data.
 
 ## Look up a term or contract

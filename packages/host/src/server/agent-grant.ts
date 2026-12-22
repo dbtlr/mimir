@@ -5,11 +5,12 @@ import type {
   SdkMcpToolDefinition,
 } from '@anthropic-ai/claude-agent-sdk';
 import { engineSchemas, engineViews, GROOMING_VALUES, MimirError } from '@mimir/contract';
-import type { Engine, EngineNode, EngineTree, FacetName } from '@mimir/contract';
+import type { Engine, FacetName } from '@mimir/contract';
 import { parseIdentity } from '@mimir/core';
 import { z } from 'zod';
 
 import { CANCELLED_REASON } from './agent-gate';
+import { OUTSIDE_PROJECT, projectScope, scopedSet } from './project-scope';
 
 /** The grant's MCP server name; its tools reach the gate as `mcp__mimir__<tool>`. */
 export const GRANT_SERVER = 'mimir';
@@ -27,39 +28,6 @@ export const READ_TOOLS = [
 
 /** A groom run's grant: the project's reads, and writes on the run's own task. */
 export const GRANT_TOOLS = [...READ_TOOLS, 'annotate', 'groom', 'attach'] as const;
-
-/**
- * The Engine treats a query shaped like an id or a bare key (`OTH-3`, `oth`)
- * as a lookup in any project, and falls back to text search only when it names
- * nothing (core's `search/intent.ts`). The grant filters a foreign hit out, so
- * an empty answer would tell the run that the foreign record exists. A query
- * that would look outside the project is repeated once, which text search
- * reads as the same terms but the id lookup does not match, so the answer is
- * the project's own text search whether or not the foreign record exists.
- */
-const ID_SHAPED = /^([a-z]{2,4})(?:-[as]?\d+)?$/i;
-function textOnlyOutside(project: string, query: string): string {
-  const trimmed = query.trim();
-  const key = ID_SHAPED.exec(trimmed)?.[1]?.toUpperCase();
-  return key !== undefined && key !== project ? `${trimmed} ${trimmed}` : query;
-}
-
-/**
- * A list or feed with items outside the project removed, counting only what
- * it returns. A correct Engine already scopes these reads, so nothing is
- * removed and its counts stand; a wider answer must not show the foreign count.
- */
-function scopedSet<T, S extends { items: T[]; returned: number; total: number }>(
-  set: S,
-  items: T[],
-): S {
-  return {
-    ...set,
-    items,
-    returned: items.length,
-    total: set.total - (set.items.length - items.length),
-  };
-}
 
 /** A grant tool's full name, as it reaches the gate. */
 const fullName = (name: string) => `mcp__${GRANT_SERVER}__${name}`;
@@ -81,13 +49,6 @@ export const ATTACH_LIMITS = {
 export const NOTE_CHARACTERS = 20_000;
 /** How many notes and grooming states one run may write; task notes cannot be deleted. */
 export const NOTES_PER_RUN = 20;
-
-/**
- * What a read shows in place of a reference to a record in another project.
- * The reference stays, so a task awaiting a foreign blocker still reads as
- * awaiting on something; its id, title, and status do not.
- */
-export const OUTSIDE_PROJECT = 'outside this project';
 
 /** What a grant's reads are built from: the run's project, which every read is forced to. */
 export type ProjectReadOptions = { engine: Engine; project: string };
@@ -216,8 +177,7 @@ function refusalText(error: unknown): string {
  */
 function projectReads(options: ProjectReadOptions): SdkMcpToolDefinition[] {
   const { engine, project } = options;
-  const inProject = (record: string) => record === project || record.startsWith(`${project}-`);
-  const withinProject = (query: string) => textOnlyOutside(project, query);
+  const scope = projectScope((key) => key === project);
 
   /** Refuse unless `record` is a well-formed id in the run's project. */
   const projectId = (record: string) => {
@@ -227,64 +187,6 @@ function projectReads(options: ProjectReadOptions): SdkMcpToolDefinition[] {
     }
     return identity;
   };
-
-  /** A reference id, or the redaction marker when it names another project. */
-  const scopeId = (record: string) => (inProject(record) ? record : OUTSIDE_PROJECT);
-  /** A reference, or a bare marker standing in for one to another project. */
-  const scopeRef = <R extends { id: string; via?: string }>(ref: R): R | { id: string } =>
-    inProject(ref.id)
-      ? ref
-      : {
-          id: OUTSIDE_PROJECT,
-          // An inherited edge's ancestor is in the project even when its prerequisite is not.
-          ...(ref.via !== undefined && inProject(ref.via) ? { via: ref.via } : {}),
-        };
-
-  /** Redact every reference that names a record outside the project. */
-  const scopeNode = <N extends EngineNode | Omit<EngineTree, 'children'>>(node: N): N => ({
-    ...node,
-    ...(node.deps === undefined
-      ? {}
-      : {
-          deps: {
-            awaitingOn: node.deps.awaitingOn.map(scopeRef),
-            blocking: node.deps.blocking.map(scopeRef),
-            dependsOn: node.deps.dependsOn.map(scopeRef),
-          },
-        }),
-    ...(node.artifacts === undefined
-      ? {}
-      : {
-          artifacts: node.artifacts.map((artifact) =>
-            inProject(artifact.id)
-              ? artifact
-              : {
-                  createdAt: artifact.createdAt,
-                  id: OUTSIDE_PROJECT,
-                  tags: [],
-                  title: OUTSIDE_PROJECT,
-                },
-          ),
-        }),
-    ...(typeof node.upstream === 'string' ? { upstream: scopeId(node.upstream) } : {}),
-  });
-  // Children of another project are left out, not redacted: the tree is the project's own.
-  const scopeTree = (node: EngineTree): EngineTree => ({
-    ...scopeNode(node),
-    children: node.children.filter((child) => inProject(child.id)).map(scopeTree),
-  });
-  const scopeLinks = <A extends { links: string[] }>(artifact: A): A => ({
-    ...artifact,
-    links: artifact.links.map(scopeId),
-  });
-
-  const scopeSeed = <S extends { requester: string | null; spawned: string[] }>(found: S): S => ({
-    ...found,
-    // A requester is a project key; another board's key reads as the marker.
-    requester:
-      found.requester === null || found.requester === project ? found.requester : OUTSIDE_PROJECT,
-    spawned: found.spawned.map(scopeId),
-  });
 
   return [
     grantTool(
@@ -296,25 +198,25 @@ function projectReads(options: ProjectReadOptions): SdkMcpToolDefinition[] {
         if (identity.kind === 'artifact') {
           const artifact = await engine.getArtifact({ content: true, id: args.id });
           return artifact.project === project
-            ? scopeLinks(artifact)
+            ? scope.links(artifact)
             : refuse(`${args.id} is not in ${project}`);
         }
         if (identity.kind === 'seed') {
           const found = await engine.getSeed({ content: true, history: false, id: args.id });
           return found.project === project
-            ? scopeSeed(engineViews.seed.parse(found))
+            ? scope.seed(engineViews.seed.parse(found))
             : refuse(`${args.id} is not in ${project}`);
         }
         const node = await engine.getNode({ facets: GET_FACETS, id: args.id });
         if (node.type !== 'project' && node.home?.projectKey !== project) {
           refuse(`${args.id} is not in ${project}`);
         }
-        return scopeNode(node);
+        return scope.node(node);
       },
     ),
     grantTool('list', `List records in ${project}. ${REDACTION_NOTE}`, listInput, async (args) => {
       const set = await engine.list({ ...args, project });
-      return scopedSet(set, set.items.filter((node) => inProject(node.id)).map(scopeNode));
+      return scopedSet(set, set.items.filter((node) => scope.has(node.id)).map(scope.node));
     }),
     grantTool(
       'tree',
@@ -323,7 +225,7 @@ function projectReads(options: ProjectReadOptions): SdkMcpToolDefinition[] {
       async (args) => {
         const root = args.id ?? project;
         projectId(root);
-        return scopeTree(await engine.tree({ id: root }));
+        return scope.tree(await engine.tree({ id: root }));
       },
     ),
     grantTool(
@@ -331,11 +233,11 @@ function projectReads(options: ProjectReadOptions): SdkMcpToolDefinition[] {
       `Search the records of ${project} by id, title, or description.`,
       searchInput,
       async (args) => {
-        const set = await engine.search({ ...args, project, query: withinProject(args.query) });
+        const set = await engine.search({ ...args, project, query: scope.textQuery(args.query) });
         // A link hit names which record links the match, and an id query can reach
         // another project, so only direct in-project hits are kept and counted.
         const items = set.items.filter(
-          (hit) => hit.match !== 'link' && hit.project === project && inProject(hit.id),
+          (hit) => hit.match !== 'link' && hit.project === project && scope.has(hit.id),
         );
         return { ...set, items, returned: items.length, startsAt: 0, total: items.length };
       },
@@ -346,7 +248,10 @@ function projectReads(options: ProjectReadOptions): SdkMcpToolDefinition[] {
       artifactsInput,
       async (args) => {
         const set = await engine.artifacts({ ...args, project });
-        return scopedSet(set, set.items.filter((item) => item.project === project).map(scopeLinks));
+        return scopedSet(
+          set,
+          set.items.filter((item) => item.project === project).map(scope.links),
+        );
       },
     ),
     grantTool(
@@ -359,7 +264,7 @@ function projectReads(options: ProjectReadOptions): SdkMcpToolDefinition[] {
         }
         const artifact = await engine.getArtifact({ content: true, id: args.id });
         return artifact.project === project
-          ? scopeLinks(artifact)
+          ? scope.links(artifact)
           : refuse(`${args.id} is not in ${project}`);
       },
     ),
@@ -369,7 +274,7 @@ function projectReads(options: ProjectReadOptions): SdkMcpToolDefinition[] {
       seedsInput,
       async (args) => {
         const list = await engine.seeds({ ...args, project });
-        return list.filter((found) => found.project === project).map(scopeSeed);
+        return list.filter((found) => found.project === project).map(scope.seed);
       },
     ),
   ];

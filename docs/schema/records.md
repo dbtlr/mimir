@@ -1,4 +1,4 @@
-# Artifacts, Seeds, Scratchpads, tags, and briefs
+# Artifacts, Seeds, Scratchpads, tags, briefs, and access grants
 
 [Schema reference](../schema-reference.md) · [Documentation](../README.md)
 
@@ -112,6 +112,24 @@ One daily brief about one project. Project-anchored like a seed, its own `KEY-bN
 | `pieces`       | text    | required | JSON array (`jsonb` on Postgres) of 0 to 4 pieces in the writer's order, written once with the row |
 
 A piece is the contract's `briefPieceSchema`: `theme`, `title`, `brief`, `related_records`, `action_statement`, and `action_prompt`. `read_at` is the only column that changes after the row is written. Saving refuses an archived project first, then a project whose `briefed` switch is off, both inside the write, and then one validation refusal that lists every failure: a blank `model`, a `page_read_at` that is not a canonical instant or is after the save, and each check the brief fails.
+
+## `access_grant`
+
+A remote client's credential: the projects it reaches and at which level. The
+row stays after the grant is revoked. Creating a grant and a fresh import both
+refuse a name that would make history credit two grants; a resume import is not
+checked. It is host-only data and never enters the transfer document.
+
+| Column         | Type      | Null     | Allowed / default                                                  |
+| -------------- | --------- | -------- | ------------------------------------------------------------------ |
+| `name`         | text      | primary  | 1 to 128 printable characters, NFC, single-spaced                  |
+| `projects`     | text list | required | one or more project keys. No foreign key                           |
+| `access`       | text      | required | `read` or `write`                                                  |
+| `token_hash`   | text      | required | SHA-256 of the token, unique; the token itself is not stored       |
+| `created_at`   | text      | required | ISO-8601 UTC                                                       |
+| `expires_at`   | text      | optional | ISO-8601 UTC; the grant is refused from this instant               |
+| `last_used_at` | text      | optional | ISO-8601 UTC; written at most once every five minutes              |
+| `revoked_at`   | text      | optional | ISO-8601 UTC; set once                                             |
 
 ## `inbox_kind_setting`
 

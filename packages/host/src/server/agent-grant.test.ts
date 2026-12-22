@@ -25,9 +25,9 @@ import {
   grantToolNames,
   NOTE_CHARACTERS,
   NOTES_PER_RUN,
-  OUTSIDE_PROJECT,
 } from './agent-grant';
 import type { RunGrantOptions } from './agent-grant';
+import { OUTSIDE_PROJECT } from './project-scope';
 
 /*
  * The run grant is a run's whole board access. Every call goes

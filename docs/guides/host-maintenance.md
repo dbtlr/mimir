@@ -52,6 +52,9 @@ store, or a schema other than the image's, is refused and left unchanged.
 | `deny <code>` | Denies the request, or withdraws an approval the device has not collected. |
 | `unpair <device>` | Revokes the device's token, keeps its row, and discards its requests. |
 | `tokens [--all]` | Lists user, device, created, last used, and revoked. `--all` adds revoked tokens. |
+| `grant <name> --project <KEY> --access <read\|write> [--days <n>]` | Gives a remote client access to the named projects and prints its token once. See [Give a remote agent access to some projects](access-grants.md). |
+| `grants [--all]` | Lists access grants: level, projects, last used, created, and expiry. `--all` adds revoked grants. |
+| `revoke <name>` | Revokes an access grant from its client's next call. |
 | `doctor [-s KEY]` | Reports the record-health findings that the console shows. Exits 0 after a scan. |
 | `brief run <KEY>` | Writes the project's daily brief now as a brief run, waits for it, and prints what it saved. Exits 1 with the reason when it saves nothing. See [Write a project's daily brief](host-agents.md#write-a-projects-daily-brief). |
 | `kinds list`, `kinds set <kind> <badge\|push> <on\|off>`, `kinds reset <kind>` | Shows and changes the badge and push setting of each inbox kind. See [Set badge and push for each inbox kind](host-integrations.md#set-badge-and-push-for-each-inbox-kind). |
@@ -89,7 +92,7 @@ docker compose -f deploy/compose.yaml exec -T mimir mimir-host store import - --
 
 ### Back up a SQLite volume
 
-A volume archive includes device tokens and other host data. Protect it
+A volume archive includes hashes of device and access-grant tokens and other host data. Protect it
 accordingly. Stop the host before copying the database. Use a fresh
 archive name. These commands assume the default `mimir_data` volume.
 

@@ -1,3 +1,4 @@
+import type { AccessGrantStore } from './access-grants';
 import type { GlobalConfig } from './config';
 import { DEFAULT_STORE_BACKEND } from './config';
 import type { DoctorBackend } from './doctor/contract';
@@ -35,6 +36,8 @@ export type BuiltStore = {
   kindSettings: KindSettingStore;
   /** Host-owned agent-run records, outside work state and board transfers. */
   runs: RunStore;
+  /** Remote clients' access grants, outside work state and board transfers. */
+  accessGrants: AccessGrantStore;
   /** Host transport credentials, outside work state and board transfers. */
   tokens: TokenStore;
 };

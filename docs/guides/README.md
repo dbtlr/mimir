@@ -13,6 +13,7 @@
 
 ## Configure optional features
 
+- [Give a remote agent access to some projects](access-grants.md), read-only or with writes.
 - [Connect T3 Code](host-integrations.md#connect-t3-code) or [turn on Web Push](host-integrations.md#turn-on-web-push-notifications).
 - [Run agents](host-agents.md) to groom tasks and write daily briefs.
 - [Give agents access to private repositories](host-agents.md#clone-private-repositories).

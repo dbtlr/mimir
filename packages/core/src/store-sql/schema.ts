@@ -275,6 +275,18 @@ export type DeviceTokenTable = {
   revoked_at: string | null;
 };
 
+/** A remote client's grant: its projects, its level, and the hash of its token. */
+export type AccessGrantTable = {
+  name: string;
+  projects: Stored<string[]>;
+  access: 'read' | 'write';
+  token_hash: string;
+  created_at: string;
+  expires_at: string | null;
+  last_used_at: string | null;
+  revoked_at: string | null;
+};
+
 export type HostSecretTable = {
   name: string;
   ciphertext: string;
@@ -402,6 +414,7 @@ export type InboxKindSettingTable = {
 };
 
 export type DB = {
+  access_grant: AccessGrantTable;
   brief: BriefTable;
   brief_schedule_pass: BriefSchedulePassTable;
   checklist_item: ChecklistItemTable;

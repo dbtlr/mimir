@@ -1,7 +1,13 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 
 import type { Kysely, Selectable, Transaction } from 'kysely';
 
+import {
+  hashCredential,
+  newCredential,
+  normalizeClientName,
+  USAGE_INTERVAL_MS,
+} from './client-credential';
 import { conflict, validation } from './errors';
 import type { StoreDialect } from './store-sql/dialect';
 import type { DB } from './store-sql/schema';
@@ -9,14 +15,6 @@ import { now } from './time';
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const REQUEST_TTL_MS = 10 * 60 * 1000;
-const USAGE_INTERVAL_MS = 5 * 60 * 1000;
-const DEVICE_NAME_MAX = 128;
-/**
- * Characters that render as nothing or reorder text: every \p{C} (control, format, bidi,
- * surrogate, private use, unassigned), default-ignorables such as fillers and variation
- * selectors, line and paragraph separators, and the braille blank.
- */
-const NON_PRINTING = /[\p{C}\p{Default_Ignorable_Code_Point}\p{Zl}\p{Zp}\u2800]/u;
 /** Seconds a pairing client waits between polls. */
 export const PAIRING_POLL_INTERVAL = 2;
 
@@ -101,7 +99,7 @@ export function createTokenStore({
       let query = tx
         .updateTable('pairing_requests')
         .set(decision === 'approve' ? { approved_at: at } : { approved_at: null, denied_at: at })
-        .where('user_code_hash', '=', hash(code))
+        .where('user_code_hash', '=', hashCredential(code))
         .where('denied_at', 'is', null)
         .where('expires_at', '>', at);
       if (decision === 'approve') {
@@ -166,7 +164,7 @@ export function createTokenStore({
       const found = await db
         .selectFrom('pairing_requests')
         .select(['device', 'created_at', 'expires_at'])
-        .where('user_code_hash', '=', hash(code))
+        .where('user_code_hash', '=', hashCredential(code))
         .where('approved_at', 'is', null)
         .where('denied_at', 'is', null)
         .where('expires_at', '>', clockInstant())
@@ -176,7 +174,7 @@ export function createTokenStore({
         : { ...found, rotates: await holdsActiveToken(db, found.device) };
     },
     poll: async (pollSecret: string): Promise<PairingPoll> => {
-      const secretHash = hash(pollSecret);
+      const secretHash = hashCredential(pollSecret);
       // Most polls find an undecided request; answer those without a write transaction.
       const row = await db
         .selectFrom('pairing_requests')
@@ -201,7 +199,7 @@ export function createTokenStore({
      * instead, so another client cannot displace it before the poll.
      */
     request: (input: string): Promise<PairingRequest> => {
-      const device = normalizeDeviceName(input);
+      const device = normalizeClientName(input);
       if (device === null) {
         return Promise.reject(
           validation(
@@ -213,7 +211,7 @@ export function createTokenStore({
       return dialect.write(db, async (tx) => {
         const created_at = clockInstant();
         const code = Array.from(randomBytes(8), (byte) => CROCKFORD.charAt(byte % 32)).join('');
-        const pollSecret = randomBytes(32).toString('base64url');
+        const pollSecret = newCredential();
         const row = {
           approved_at: null,
           created_at,
@@ -221,8 +219,8 @@ export function createTokenStore({
           device,
           expires_at: new Date(Date.parse(created_at) + REQUEST_TTL_MS).toISOString(),
           id: crypto.randomUUID(),
-          poll_secret_hash: hash(pollSecret),
-          user_code_hash: hash(code),
+          poll_secret_hash: hashCredential(pollSecret),
+          user_code_hash: hashCredential(code),
         };
         await tx.deleteFrom('pairing_requests').where('expires_at', '<=', created_at).execute();
         const filed = await tx
@@ -254,7 +252,7 @@ export function createTokenStore({
      * Answers how many of each it removed.
      */
     revoke: (input: string): Promise<{ requests: number; tokens: number }> => {
-      const devices = [...new Set([input, normalizeDeviceName(input) ?? input])];
+      const devices = [...new Set([input, normalizeClientName(input) ?? input])];
       return dialect.write(db, async (tx) => {
         const requests = await tx
           .deleteFrom('pairing_requests')
@@ -273,7 +271,7 @@ export function createTokenStore({
       });
     },
     verify: async (token: string): Promise<string | null> => {
-      const tokenHash = hash(token);
+      const tokenHash = hashCredential(token);
       const row = await db
         .selectFrom('device_tokens')
         .select(['device', 'last_used_at'])
@@ -328,10 +326,6 @@ async function holdsActiveToken(executor: Kysely<DB> | Transaction<DB>, device: 
   return active !== undefined;
 }
 
-function hash(value: string): string {
-  return createHash('sha256').update(value).digest('hex');
-}
-
 // Rotate at mint: the device's prior token stops verifying when the new one is issued.
 async function mint(tx: Transaction<DB>, device: string, at: string): Promise<string> {
   await tx
@@ -340,7 +334,7 @@ async function mint(tx: Transaction<DB>, device: string, at: string): Promise<st
     .where('device', '=', device)
     .where('revoked_at', 'is', null)
     .execute();
-  const token = randomBytes(32).toString('base64url');
+  const token = newCredential();
   await tx
     .insertInto('device_tokens')
     .values({
@@ -349,7 +343,7 @@ async function mint(tx: Transaction<DB>, device: string, at: string): Promise<st
       id: crypto.randomUUID(),
       last_used_at: null,
       revoked_at: null,
-      token_hash: hash(token),
+      token_hash: hashCredential(token),
     })
     .execute();
   return token;
@@ -369,23 +363,4 @@ export function normalizePairingCode(code: string): string | null {
 /** Print a normalized code as `XXXX-XXXX`, the form clients display. */
 export function formatPairingCode(code: string): string {
   return `${code.slice(0, 4)}-${code.slice(4)}`;
-}
-
-/**
- * Normalize a device name to NFC, trimmed, with each run of spaces as one ASCII space;
- * refuse an empty, overlong, or non-printing name. Names that differ only in hidden
- * characters, composition, or spacing cannot pass for a paired device on an approval
- * card; look-alike letters from other scripts stay distinct.
- * Emoji that need a joiner or variation selector are refused with the rest.
- */
-export function normalizeDeviceName(name: string): string | null {
-  const normalized = name
-    .normalize('NFC')
-    .trim()
-    .replace(/\p{Zs}+/gu, ' ');
-  return normalized.length > 0 &&
-    normalized.length <= DEVICE_NAME_MAX &&
-    !NON_PRINTING.test(normalized)
-    ? normalized
-    : null;
 }

@@ -1,4 +1,4 @@
-import { MimirError, normalizeDeviceName } from '@mimir/core';
+import { MimirError, normalizeClientName } from '@mimir/core';
 import type { BuiltStore } from '@mimir/core';
 
 const WINDOW_MS = 10 * 60 * 1000;
@@ -67,7 +67,7 @@ export function createPairingHandlers({
         return refusal;
       }
       const name = stringField(await request.json().catch(() => null), 'device');
-      const device = name === null ? null : normalizeDeviceName(name);
+      const device = name === null ? null : normalizeClientName(name);
       if (device === null) {
         return Response.json(
           { error: 'invalid pairing request' },

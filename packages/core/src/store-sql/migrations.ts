@@ -48,6 +48,7 @@ export const MIGRATIONS = [
   { name: '0033_inbox_kind_setting', version: 33 },
   { name: '0034_push_muted_inbox_kinds', version: 34 },
   { name: '0035_history_caller', version: 35 },
+  { name: '0036_access_grant', version: 36 },
 ] as const;
 
 export type Migration = (typeof MIGRATIONS)[number];

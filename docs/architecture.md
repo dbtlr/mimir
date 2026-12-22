@@ -62,6 +62,17 @@ can use only the tools and records its job requires. Check the
 capability. A link to a different project gives context without expanding
 that grant.
 
+A remote client that is not a paired device reaches the board only through an
+[access grant](guides/access-grants.md): the projects it names, to read or to
+write. The host decides on every call from the grant itself. Nothing a client
+declares, such as a tool hint or a session id, gives or removes authority. A
+method with no rule is refused, and a record outside the grant answers as one
+that does not exist. A grant does not protect the console. The
+[access grant tests](../packages/host/src/server/access-grant.test.ts) take each
+Engine method from the contract, so a new method fails them until it has a
+rule. The [host test](../packages/host/src/server/host.test.ts) shows `/trpc`
+refusing a grant's token.
+
 A cached console page must show that its information may be stale. A
 reconnection must never replay an offline action against a board that may
 have changed. Check both the [offline banner](../packages/host/src/test/offline.test.tsx)

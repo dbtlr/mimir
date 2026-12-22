@@ -1,5 +1,5 @@
+import { normalizeClientName } from '../client-credential';
 import { healthOf } from '../health';
-import { normalizeDeviceName } from '../tokens';
 import type { TokenStore } from '../tokens';
 
 const noStore = { 'cache-control': 'no-store' };
@@ -27,7 +27,7 @@ export function pairingHost(
         : null;
     if (path === '/auth/pairing/requests') {
       const name = field('device');
-      const device = name === null ? null : normalizeDeviceName(name);
+      const device = name === null ? null : normalizeClientName(name);
       if (device === null) {
         return Response.json(
           { error: 'invalid pairing request' },

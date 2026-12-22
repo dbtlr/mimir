@@ -7,12 +7,7 @@ import { sqliteDialect } from './store-sqlite/dialect';
 import { createSqliteTestStore } from './store-sqlite/testing';
 import { refusalOf } from './testing/conformance';
 import { pairTestDevice } from './testing/store';
-import {
-  createTokenStore,
-  formatPairingCode,
-  normalizeDeviceName,
-  normalizePairingCode,
-} from './tokens';
+import { createTokenStore, formatPairingCode, normalizePairingCode } from './tokens';
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
@@ -493,36 +488,4 @@ test('normalizes only the eight-character code with an optional middle hyphen', 
 test('formats a normalized code for display with a middle hyphen', () => {
   expect(formatPairingCode('0111ABCD')).toBe('0111-ABCD');
   expect(normalizePairingCode(formatPairingCode('0111ABCD'))).toBe('0111ABCD');
-});
-
-test('normalizes a device name by trimming it and refuses empty, non-printing, or overlong names', () => {
-  expect(normalizeDeviceName('  Drews-MacBook-Pro.local ')).toBe('Drews-MacBook-Pro.local');
-  expect(normalizeDeviceName('laptop (work)')).toBe('laptop (work)');
-  expect(normalizeDeviceName('Café 笔记本')).toBe('Café 笔记本');
-  expect(normalizeDeviceName('cafe\u0301')).toBe('caf\u00E9');
-  expect(normalizeDeviceName('my\u00A0laptop')).toBe('my laptop');
-  expect(normalizeDeviceName('my  \u3000laptop')).toBe('my laptop');
-  expect(normalizeDeviceName('x'.repeat(128))).toBe('x'.repeat(128));
-  for (const input of [
-    '',
-    '  ',
-    'line\nbreak',
-    'nul\u0000',
-    'del\u007F',
-    'zero\u200Bwidth',
-    'byte\uFEFForder',
-    'pal\u202Epot',
-    'isolate\u2066',
-    'line\u2028separator',
-    'private\uE000',
-    'lone\uD800',
-    'grapheme\u034Fjoiner',
-    'hangul\u3164filler',
-    'variation\uFE0Fselector',
-    'variation\u{E0100}supplement',
-    'braille\u2800blank',
-    'x'.repeat(129),
-  ]) {
-    expect(normalizeDeviceName(input)).toBeNull();
-  }
 });

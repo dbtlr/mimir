@@ -106,7 +106,11 @@ After the version check, every tRPC procedure requires `Authorization: Bearer`
 with an active device token. Missing or invalid tokens receive a uniform
 `UNAUTHORIZED` transport error. The verified device becomes the caller: the
 handler serves the request with the Engine whose writes store
-`device:<name>` on their [history rows](../schema/history.md#callers). Outside the version and bearer checks,
+`device:<name>` on their [history rows](../schema/history.md#callers). An
+[access grant](../guides/access-grants.md)'s token is refused there. The host's
+`authorizeGrant` admits it instead, and returns an Engine that checks the grant
+again on every method call. Each method's rule is in
+`packages/host/src/server/access-grant-rules.ts`. Outside the version and bearer checks,
 `POST /auth/pairing/requests` files a pairing request and `POST /auth/pairing/poll`
 collects `{device, token}` once the operator approves its code on the host. The
 host-wide creation limit refuses new requests after ten in a rolling ten minutes.

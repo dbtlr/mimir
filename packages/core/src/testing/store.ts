@@ -1,3 +1,5 @@
+import { createAccessGrantStore } from '../access-grants';
+import type { AccessGrantStore } from '../access-grants';
 import type { ArtifactStore } from '../artifacts/store';
 import type { DoctorBackend } from '../doctor/contract';
 import { createSqlDoctorBackend } from '../doctor/sql/backend';
@@ -25,6 +27,7 @@ export type TestStore = {
   /** The SQL doctor over this store. */
   doctor: DoctorBackend;
   tokens: TokenStore;
+  accessGrants: AccessGrantStore;
   /** The database's bytes as they stand, which a later `createTestStore` copies. */
   image: () => Uint8Array;
   close: () => Promise<void>;
@@ -34,6 +37,7 @@ export type TestStore = {
 export async function createTestStore(image?: Uint8Array): Promise<TestStore> {
   const test_ = await createSqliteTestStore(image);
   return {
+    accessGrants: createAccessGrantStore({ db: test_.db, dialect: sqliteDialect }),
     artifacts: test_.store.artifacts,
     close: test_.close,
     doctor: createSqlDoctorBackend(test_.db, sqliteDialect),

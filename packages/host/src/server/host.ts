@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { buildStore, findingsProviderOf, LocalEngine, MimirError, SQLITE_FILE } from '@mimir/core';
 import { assertHostVersion, createEngineHandler } from '@mimir/wire/server';
 
+import { createGrantAccess, padProjectIn } from './access-grant';
 import { createAgentConsole } from './agent-console';
 import { RUNNER_TIMING } from './agent-runner';
 import type { RunQuery } from './agent-runner';
@@ -198,9 +199,16 @@ export async function openHost(
     // Started after boot and not awaited: a pass the host missed at the hour runs now, beside serving.
     void scheduler?.start();
     return {
+      // Remote clients' grants, and the Engine each one's token admits a request to.
+      accessGrants: built.accessGrants,
       agent,
       // The agent runtime's console surface (MMR-633): the task card, Now, and Groom with agent.
       agentConsole: createAgentConsole({ agent, engine: views.console, log, runs: built.runs }),
+      authorizeGrant: createGrantAccess({
+        engineFor: views.accessGrant,
+        padProject: padProjectIn(built.store),
+        verify: built.accessGrants.verify,
+      }),
       close: async () => {
         await scheduler?.stop();
         notifier.close();
