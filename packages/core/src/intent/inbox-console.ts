@@ -78,8 +78,7 @@ export async function readConsoleInbox(store: Store): Promise<ConsoleInboxRow[]>
       }
       case 'decisions_milestone':
       case 'decisions': {
-        // Always a list: a bundle settled as this ran has none left, and a mark by its
-        // subject alone would name its delivery's stop instead.
+        // Always a list, for the type: `listInbox` leaves out a bundle that holds none.
         return {
           decisions: row.decisions ?? [],
           tasks: records.tasks.get(row.subject) ?? [],

@@ -152,6 +152,36 @@ describe.each(sqliteOnly)('Engine inbox ($name)', (backend) => {
     expect((await errorOf(engine.inbox({ project: 'NOPE' }))).code).toBe('not_found');
   });
 
+  test("a bundle whose last decision settles as it is read is left out, and its delivery's stop stays", async () => {
+    const run = await engine.deliveryCreate({ phase: aaa, tasks: [], title: 'run' });
+    const only = await engine.decide({
+      class: 'other',
+      delivery: run.id,
+      options: ['Yes', 'No'],
+      question: 'Proceed?',
+      recommended: 1,
+    });
+    await engine.deliveryBlock({ id: run.id, reason: 'CI down' });
+    await engine.inbox({});
+    // The decision is settled after the read's check and before it loads the board.
+    const settling = new LocalEngine({
+      ...store,
+      inbox: {
+        ...store.inbox,
+        transact: async (fn) => {
+          const checked = await store.inbox.transact(fn);
+          await engine.confirm({ id: only.id });
+          return checked;
+        },
+      },
+    });
+
+    // The bundle's subject is its delivery's id, which names the stop: a row
+    // listing no decision would send a mark to the stop instead.
+    const rows = await settling.inbox({});
+    expect(rows.map((r) => [r.kind, r.subject])).toEqual([['delivery_stopped', run.id]]);
+  });
+
   test('an entry that took over from a lighter kind names it, even when the lighter entry was dismissed', async () => {
     const stuck = await task(aaa, 'stuck');
     const urgent = await task(aaa, 'urgent from the start');

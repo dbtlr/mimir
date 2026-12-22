@@ -137,9 +137,17 @@ function rowOf(
   return row;
 }
 
+const isBundleKind = (kind: InboxEntry['kind']): boolean =>
+  kind === 'decisions' || kind === 'decisions_milestone';
+
 /**
  * Run the check over every active project, then list the open entries that are
  * in the inbox, in kind order, each with its row, over one derivation of the board.
+ *
+ * A decisions entry whose bundle holds nothing now is left out. Its decisions
+ * settled, or its delivery changed kind, after the check ran, and the next check
+ * ends it. Its row could name only its subject, and a delivery's id names that
+ * delivery's stop, so a mark taken from the row would land on the stop.
  */
 export async function listInbox(
   store: Store,
@@ -153,7 +161,10 @@ export async function listInbox(
   ]);
   const memberByKey = new Map(members.map((m) => [`${m.kind}\u0000${m.subject}`, m]));
   const listed = open.filter(
-    (e) => isListed(e) && (opts.project === undefined || e.project_key === opts.project),
+    (e) =>
+      isListed(e) &&
+      (opts.project === undefined || e.project_key === opts.project) &&
+      !(isBundleKind(e.kind) && !memberByKey.get(`${e.kind}\u0000${e.subject}`)?.decisions?.length),
   );
   const replaced = await replacedKindsOf(store, listed);
   const rows = listed

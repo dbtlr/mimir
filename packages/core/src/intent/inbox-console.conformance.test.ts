@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createInitiative, createPhase, createProject, createTask } from '../create';
 import { LocalEngine } from '../engine';
 import { blockTask, depend, groomTasks, updateNode, updateProject } from '../mutations';
-import { errorOf, sqliteOnly } from '../testing/conformance';
+import { sqliteOnly } from '../testing/conformance';
 import type { Instance } from '../testing/conformance';
 import { nodeIdOf, projectIdOf } from '../testing/store';
 
@@ -121,38 +121,6 @@ describe.each(sqliteOnly)('Engine console.inbox ($name)', (backend) => {
     const row = await rowOf('AAA');
     expect(row?.decisions).toHaveLength(2);
     expect(row?.tasks?.toSorted()).toEqual([shared, other].toSorted());
-  });
-
-  test('a bundle whose last decision settles as it is read still says it is a bundle', async () => {
-    const run = await engine.deliveryCreate({ phase, tasks: [], title: 'run' });
-    const only = await engine.decide({
-      class: 'other',
-      delivery: run.id,
-      options: ['Yes', 'No'],
-      question: 'Proceed?',
-      recommended: 1,
-    });
-    await engine.deliveryBlock({ id: run.id, reason: 'CI down' });
-    await engine.inbox({});
-    // The decision is settled after the read's check and before it loads the board.
-    const settling = new LocalEngine({
-      ...store,
-      inbox: {
-        ...store.inbox,
-        transact: async (fn) => {
-          const checked = await store.inbox.transact(fn);
-          await engine.confirm({ id: only.id });
-          return checked;
-        },
-      },
-    });
-
-    const row = (await settling.console.inbox({})).find((r) => r.kind === 'decisions');
-    expect(row).toMatchObject({ decisions: [], subject: run.id });
-    // Its delivery's id names the stop, so a mark that lists no decision is refused.
-    expect(
-      await errorOf(engine.inboxDismiss({ decisions: row?.decisions, id: run.id })),
-    ).toMatchObject({ code: 'validation' });
   });
 
   test('a question carries its latest note and the prerequisites it waits on', async () => {
