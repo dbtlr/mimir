@@ -65,11 +65,14 @@ with single runs. The summary prints passes per scenario and harness. The
 report at `.dev/skill-evals/<eval-id>/report.json` records the skill and binary
 digests, each check's outcome, the `mimir` calls, the skills the agent loaded,
 and the final reply. The grader reads snapshots directly from the host.
-“Writes nothing” checks compare all stored facts except the export time.
+“Writes nothing” checks compare the [exported board data](../schema/transfer.md)
+before and after the run, ignoring only the export time. They do not cover
+device tokens or inbox entries.
 The host stops and its device credentials are removed even on failure.
-Passing runs are deleted unless `--keep` is given. For a retained run, inspect
-`store-before.json`, `store-after.json`, and `transcript.jsonl` in the directory
-the summary prints. A run that stopped early may have only some of these files.
+Passing runs are deleted unless `--keep` is given. Under the directory the
+summary prints, open `<scenario>-<harness>-<attempt>/` for each retained run.
+Look there for `store-before.json`, `store-after.json`, and `transcript.jsonl`.
+A run that stopped early may have only some of these files.
 
 ## Live installation transition
 
