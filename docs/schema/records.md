@@ -113,6 +113,18 @@ One daily brief about one project. Project-anchored like a seed, its own `KEY-bN
 
 A piece is the contract's `briefPieceSchema`: `theme`, `title`, `brief`, `related_records`, `action_statement`, and `action_prompt`. `read_at` is the only column that changes after the row is written. Saving refuses an archived project first, then a project whose `briefed` switch is off, both inside the write, and then one validation refusal that lists every failure: a blank `model`, a `page_read_at` that is not a canonical instant or is after the save, and each check the brief fails.
 
+## `inbox_kind_setting`
+
+The operator's badge and push setting for one inbox kind, once for the whole
+host. A kind has a row only after the operator changes it. It is host-only data
+and never enters the transfer document.
+
+| Column  | Type    | Null     | Allowed / default                          |
+| ------- | ------- | -------- | ------------------------------------------ |
+| `kind`  | text    | primary  | one of the seven inbox kinds               |
+| `badge` | boolean | optional | null takes the kind's default (`0`/`1` on SQLite) |
+| `push`  | boolean | optional | null takes the kind's default (`0`/`1` on SQLite) |
+
 ## `inbox_entry`
 
 One episode of a record in an inbox kind. The row stores the episode and the operator's marks, never the record's state: membership is derived from the board on each check. It is not a node, and it never enters the transfer document.

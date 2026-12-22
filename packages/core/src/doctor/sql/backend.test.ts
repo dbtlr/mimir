@@ -503,6 +503,8 @@ describe.each(arms)('$name', (arm) => {
           // 0025 adds this constraint by name; SQLite's rebuild of `runs` can run again as is.
           await sql.raw('ALTER TABLE runs DROP CONSTRAINT runs_groom_task_check').execute(f.db);
         }
+        // 0033 adds the kind-setting table; the step cannot add it twice.
+        await sql.raw('DROP TABLE inbox_kind_setting').execute(f.db);
         // 0032 adds the inbox entry table and its index; the step cannot add them twice.
         await sql.raw('DROP TABLE inbox_entry').execute(f.db);
         // Rewind both columns added by 0031 before replaying the migration chain.
@@ -530,6 +532,7 @@ describe.each(arms)('$name', (arm) => {
             '0030_rankable_rank',
             '0031_delivery_block_owner',
             '0032_inbox_entry',
+            '0033_inbox_kind_setting',
           ],
           from: 21,
           to: SCHEMA_VERSION,

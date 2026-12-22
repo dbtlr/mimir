@@ -392,6 +392,13 @@ export type InboxEntryTable = {
   ended_at: string | null;
 };
 
+/** The operator's settings for one inbox kind; a null setting takes its default. */
+export type InboxKindSettingTable = {
+  kind: InboxKind;
+  badge: Stored<boolean> | null;
+  push: Stored<boolean> | null;
+};
+
 export type DB = {
   brief: BriefTable;
   brief_schedule_pass: BriefSchedulePassTable;
@@ -411,6 +418,7 @@ export type DB = {
   };
   delivery_history: DeliveryHistoryTable;
   inbox_entry: InboxEntryTable;
+  inbox_kind_setting: InboxKindSettingTable;
   runs: RunTable;
   pairing_requests: PairingRequestTable;
   device_tokens: DeviceTokenTable;

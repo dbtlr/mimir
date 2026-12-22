@@ -4,7 +4,7 @@
  * <command>`), reads the host configuration, and opens the host's store as the
  * host left it: it never creates or migrates it, because the host migrates on
  * boot. Its commands administer pairing and device tokens, report
- * record health, and carry the transfer document. It has no `store upgrade`.
+ * record health, set the inbox kind settings, and carry the transfer document. It has no `store upgrade`.
  */
 import { join } from 'node:path';
 
@@ -34,6 +34,7 @@ import { agentStartupWarnings } from '../server/agent-settings';
 import { readHostConfig } from '../server/config';
 import { briefCommand } from './commands/brief';
 import { doctorCommand } from './commands/doctor';
+import { kindsCommand } from './commands/kinds';
 import { approveCommand, denyCommand, pendingCommand, unpairCommand } from './commands/pairing';
 import { tokensCommand } from './commands/tokens';
 import type { AdminPorts } from './ports';
@@ -109,6 +110,7 @@ export function adminPorts(source: AdminSource): AdminPorts {
       return start.started ? { ...start, cancel: () => runner.cancelRun(start.runId) } : start;
     },
     doctor: async (scope) => (await store()).doctor.facet(scope),
+    kindSettings: async () => (await store()).kindSettings,
     now: source.now ?? (() => new Date()),
     tokens: async () => (await store()).tokens,
     transfer: {
@@ -148,7 +150,7 @@ export function createAdminApp(source: AdminSource, shutdownTimeout?: number) {
   const ports = adminPorts(source);
   return new Application('mimir-host', {
     description:
-      "Administer the Mimir host: approve pairing, list and revoke device tokens, report record health, move the transfer document, and write a project's daily brief.",
+      "Administer the Mimir host: approve pairing, list and revoke device tokens, report record health, move the transfer document, set the inbox kind settings, and write a project's daily brief.",
     plugins: [failures(), help(), format({ short: 'f' })],
     ...(shutdownTimeout === undefined ? {} : { shutdown: { timeout: shutdownTimeout } }),
     version: VERSION,
@@ -160,6 +162,7 @@ export function createAdminApp(source: AdminSource, shutdownTimeout?: number) {
     .command(tokensCommand(ports))
     .command(doctorCommand(ports))
     .command(briefCommand(ports))
+    .command(kindsCommand(ports))
     .command(
       new Command('store', {
         description:

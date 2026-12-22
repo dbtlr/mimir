@@ -100,6 +100,8 @@ export type {
 } from './tokens';
 export { createHostSecretStore } from './host-secrets';
 export type { HostSecretStore } from './host-secrets';
+export { createKindSettingStore } from './kind-settings';
+export type { KindSettingName, KindSettingRecord, KindSettingStore } from './kind-settings';
 export { createPushSubscriptionStore } from './push-subscriptions';
 export type {
   PushSubscriptionMatch,

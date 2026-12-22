@@ -54,6 +54,7 @@ store, or a schema other than the image's, is refused and left unchanged.
 | `tokens [--all]` | Lists user, device, created, last used, and revoked. `--all` adds revoked tokens. |
 | `doctor [-s KEY]` | Reports the record-health findings that the console shows. Exits 0 after a scan. |
 | `brief run <KEY>` | Writes the project's daily brief now as a brief run, waits for it, and prints what it saved. Exits 1 with the reason when it saves nothing. See [Write a project's daily brief](host-agents.md#write-a-projects-daily-brief). |
+| `kinds list`, `kinds set <kind> <badge\|push> <on\|off>`, `kinds reset <kind>` | Shows and changes the badge and push setting of each inbox kind. See [Set badge and push for each inbox kind](host-integrations.md#set-badge-and-push-for-each-inbox-kind). |
 | `store export <file\|->` | Writes the transfer document. Refuses to overwrite a file. |
 | `store import <file\|-> [--apply] [--resume]` | Reads a transfer document. A preview unless `--apply`. |
 

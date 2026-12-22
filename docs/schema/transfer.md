@@ -6,7 +6,8 @@ A board export is one JSON document. It preserves record IDs, timestamps,
 and project counters across SQLite and PostgreSQL. Mimir recomputes
 derived values such as status and rollups. Host-only data stays on the
 host, including pairing requests, device tokens, integration secrets,
-push subscriptions, agent runs, and the morning brief schedule.
+push subscriptions, inbox kind settings, agent runs, and the morning brief
+schedule.
 
 Inbox entries are not host-only, but they stay out of the document too. An
 export carries none, and an import opens none. The next inbox check derives
