@@ -55,9 +55,18 @@ export function SettingsPage({
 export const SETTINGS_CARD =
   'divide-y divide-line overflow-hidden rounded-xl border border-line bg-well-850';
 
+/** A note under a group's card, saying what the group affects. */
+export const SETTINGS_NOTE = 'max-w-110 px-1 text-meta text-pretty text-ink-dim';
+
+/** The live lines under a note: what the group's switches answered. Empty, it takes back the group's gap. */
+export const SETTINGS_ANSWER = `flex flex-col gap-1 empty:-mt-1.5 ${SETTINGS_NOTE}`;
+
+/** What stands in a group's place takes the group's own gap from the one above: 32, of which the column gives 14. */
+export const SETTINGS_GROUP_GAP = 'mt-4.5';
+
 /**
  * A titled group of a Settings page: the microlabel, then its card and any
- * lines under it. A group of rows that can leave marks itself a row list
+ * lines under it, 20 below the page's title and 32 below another group. A group of rows that can leave marks itself a row list
  * (`rows`), so focus on a row that leaves moves to the next row, else this
  * heading.
  */
@@ -76,7 +85,7 @@ export function SettingsGroup({
   return (
     <section
       aria-label={title}
-      className="flex flex-col gap-1.5"
+      className="mt-1.5 flex flex-col gap-1.5 [section~&]:mt-4.5"
       {...(rows ? { [ROW_LIST]: '' } : {})}
     >
       <h2

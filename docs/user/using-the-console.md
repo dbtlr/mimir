@@ -56,11 +56,16 @@ appears in the inbox separately from **Needs you**.
 ## Settings
 
 Open **… → Settings**. **Appearance** sets the theme for this browser.
-Under **Notifications**, turn on alerts, choose which kinds to receive,
-and send a test. Choosing a kind there can only narrow what the host sends: a
-kind whose [push setting](../guides/host-integrations.md#set-badge-and-push-for-each-inbox-kind)
-is off sends nothing. On iPhone or iPad, open the console from the Home Screen
-first. [Set up Web Push](../guides/host-integrations.md#turn-on-web-push-notifications) if alerts are unavailable.
+**Notifications** sets what reaches you, in two steps:
+
+- **Every device** holds a [Badge and a Notify switch](../guides/host-integrations.md#set-badge-and-push-for-each-inbox-kind)
+  for each kind of inbox entry. Badge counts the kind on the app icon and the
+  top-bar button. Notify sends a notification for it.
+- **This device** turns notifications on for the browser you are using, and
+  sends a test. **Notify this device about** then lists the kinds with Notify on.
+  Turn one off there to silence it on this device only.
+
+On iPhone or iPad, open the console from the Home Screen first. [Set up Web Push](../guides/host-integrations.md#turn-on-web-push-notifications) if alerts are unavailable.
 
 **Devices** lists [pairing requests and paired CLIs](../guides/pairing.md).
 **Connections** manages [T3 Code](../guides/host-integrations.md#connect-t3-code).

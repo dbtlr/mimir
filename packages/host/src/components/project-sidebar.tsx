@@ -98,7 +98,7 @@ function SettingsGroupHeading({ children }: { children: string }) {
 
 /**
  * The Settings sidebar content (MMR-733): the way back to work, then the pages
- * in "This device" and "Host", with the pairing requests waiting beside Devices.
+ * in "Preferences" and "Host", with the pairing requests waiting beside Devices.
  */
 function SettingsBody({ onNavigate }: { onNavigate?: () => void }) {
   const waiting = useQuery(pendingPairingsQuery).data?.length;
@@ -107,7 +107,7 @@ function SettingsBody({ onNavigate }: { onNavigate?: () => void }) {
       <Link to="/" onClick={onNavigate} className={cn(SECTION_ROW, 'text-ink-dim')}>
         ← Back to work
       </Link>
-      <SettingsGroupHeading>This device</SettingsGroupHeading>
+      <SettingsGroupHeading>Preferences</SettingsGroupHeading>
       <SettingsLink to="/settings/notifications" label="Notifications" onNavigate={onNavigate} />
       <SettingsLink to="/settings/appearance" label="Appearance" onNavigate={onNavigate} />
       <SettingsGroupHeading>Host</SettingsGroupHeading>

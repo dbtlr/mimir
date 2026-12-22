@@ -16,7 +16,7 @@ import { useThisDevice } from '../lib/use-this-device';
 
 /**
  * `/settings` — the index: one row per settings page, in
- * "This device" and "Host", each showing how that page is set now. A pairing
+ * "Preferences" and "Host", each showing how that page is set now. A pairing
  * request waiting on the operator shows in the attention color. On a desktop
  * the sidebar lists the same pages beside it.
  */
@@ -85,7 +85,7 @@ export function SettingsIndexPage() {
   const notifications = notificationsValue(useThisDevice().state);
   return (
     <SettingsPage title="Settings" back={false}>
-      <Group title="This device">
+      <Group title="Preferences">
         <Row to="/settings/notifications" name="Notifications" value={notifications} />
         <Row to="/settings/appearance" name="Appearance" value={THEME_CHOICE_LABEL[choice]} />
       </Group>

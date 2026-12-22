@@ -1,5 +1,4 @@
-import { INBOX_KIND_VALUES } from '@mimir/contract';
-import type { InboxKind } from '@mimir/contract';
+import type { InboxClearing, InboxKind } from '@mimir/contract';
 
 import type {
   PushDevice,
@@ -26,7 +25,7 @@ export type Caption = { text: string; steps: string[] };
 export const KEY_UNUSABLE_TEXT =
   "Notifications are paused on every device. This host can't open its push key, usually because MIMIR_SECRET_KEY changed. Restore the previous value and restart the host. If the previous value is lost, reset the push key; each device subscribes again the next time its console opens.";
 
-/** Each kind's name, on a switch and in a row's meta line. */
+/** Each kind's name: a row's heading in the table for every device, a switch, a browser's meta line, and a failed save's sentence. */
 export const KIND_NAMES: Record<InboxKind, string> = {
   blocked: 'Other blocked tasks',
   blocked_holding: 'Blocked, holding up work',
@@ -37,26 +36,45 @@ export const KIND_NAMES: Record<InboxKind, string> = {
   needs_answers: 'Tasks that need answers',
 };
 
-/** What a row's meta line says of its muted kinds; nothing when it mutes none. */
-export function mutedText(muted: readonly InboxKind[]): string {
+/** How long a kind's entry stays in the inbox, under its name in the table for every device. */
+export const CLEARING_TEXT: Record<InboxClearing, string> = {
+  persistent: 'Until settled or dismissed',
+  read: 'Until opened or dismissed',
+};
+
+/** What the table says when a save failed and its switch returned; `column` is the switch's own. */
+export const kindSettingFailedText = (kind: InboxKind, column: string) =>
+  `${column} for “${KIND_NAMES[kind]}” couldn't be saved. Try again.`;
+
+/** In place of this browser's switches when no kind has Notify on. */
+export const NO_KIND_NOTIFIES_TEXT = 'No kind has Notify on, so this device gets no notifications.';
+/** In place of another browser's switches when no kind has Notify on. */
+export const THAT_NO_KIND_NOTIFIES_TEXT =
+  'No kind has Notify on, so that browser gets no notifications.';
+
+/**
+ * What a row's meta line says of the kinds it mutes among `kinds`, the ones with
+ * Notify on; nothing when it mutes none of them. A mute of any other kind is
+ * kept, but has no switch to undo it, so the line leaves it out.
+ */
+export function mutedText(mutedKinds: readonly InboxKind[], kinds: readonly InboxKind[]): string {
+  const muted = kinds.filter((kind) => mutedKinds.includes(kind));
   const [only] = muted;
   if (only === undefined) {
     return '';
   }
-  if (muted.length === 1) {
-    return `${KIND_NAMES[only]} off`;
-  }
-  return muted.length >= INBOX_KIND_VALUES.length
-    ? 'Every kind off'
-    : `${String(muted.length)} kinds off`;
+  const several = muted.length === kinds.length ? 'Every kind' : `${String(muted.length)} kinds`;
+  const subject = muted.length === 1 ? KIND_NAMES[only] : several;
+  // A no-break space, so a wrapped line never holds "off" alone.
+  return `${subject}\u00A0off`;
 }
 
-/** The line under this browser's switches when they mute every kind. */
+/** The line under this browser's switches when they mute every kind listed. */
 export const EVERY_KIND_OFF_TEXT =
-  'Every kind is off. This browser stays subscribed and still takes a test notification.';
-/** The line under another row's switches when they mute every kind. */
+  'Every kind here is off. This browser stays subscribed and still takes a test notification.';
+/** The line under another row's switches when they mute every kind listed. */
 export const THAT_EVERY_KIND_OFF_TEXT =
-  'Every kind is off. That browser stays subscribed and still takes a test notification.';
+  'Every kind here is off. That browser stays subscribed and still takes a test notification.';
 /** What a switch says when its save failed and it returned to its saved position. */
 export const KIND_SAVE_FAILED_TEXT = "The choice couldn't be saved.";
 /** What the page says when a save on this browser's own row found no row. */
@@ -269,10 +287,10 @@ export function resetRefusalText(answer: PushResetResult): string | undefined {
 const shortDay = (at: string) =>
   new Date(at).toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
 
-/** One subscribed browser's meta line, and whether it carries the old-key warning. */
+/** One subscribed browser's meta line, and whether it carries the old-key warning. `kinds` are those with Notify on. */
 export function deviceMeta(
   device: PushDevice,
-  options: { thisDevice: boolean; now?: number },
+  options: { kinds: readonly InboxKind[]; thisDevice: boolean; now?: number },
 ): { text: string; oldKey: boolean } {
   const now = options.now ?? Date.now();
   const parts: string[] = [];
@@ -294,7 +312,7 @@ export function deviceMeta(
   } else if (device.currentKey) {
     parts.push('no notification yet');
   }
-  const muted = mutedText(device.mutedKinds);
+  const muted = mutedText(device.mutedKinds, options.kinds);
   if (muted !== '') {
     parts.push(muted);
   }

@@ -847,7 +847,7 @@ describe('Settings sidebar (MMR-733)', () => {
     const nav = await settingsNav();
     expect(screen.getByRole('complementary', { name: 'Settings' })).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: '← Back to work' })).toHaveAttribute('href', '/');
-    expect(within(nav).getByText('This device')).toBeInTheDocument();
+    expect(within(nav).getByText('Preferences')).toBeInTheDocument();
     expect(within(nav).getByText('Host')).toBeInTheDocument();
     expect(
       SETTINGS_LINKS.map((name) =>

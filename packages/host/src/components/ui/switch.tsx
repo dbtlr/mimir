@@ -3,6 +3,9 @@ import type { ComponentProps } from 'react';
 
 import { mergeClassName } from './class-name';
 
+/** The look of a disabled switch on one held read-only while the page is offline, so it keeps focus. */
+export const SWITCH_HELD_OFFLINE = 'cursor-default opacity-60';
+
 /*
  * The Choice pattern uses a Switch for a setting that
  * applies as soon as it changes. It is 40 by 24 pixels, accent when on and

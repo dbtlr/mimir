@@ -96,7 +96,8 @@ export function notificationsValue(state: ThisDeviceState): string {
     case 'misconfigured':
     case 'key_unusable':
     case 'unsupported': {
-      return 'Unavailable';
+      // The page itself still holds each kind's badge and push for every device.
+      return 'Push unavailable';
     }
     case 'ios_needs_home_screen': {
       return 'Add to Home Screen';

@@ -1,12 +1,30 @@
 /**
  * The host's one reading of inbox kind settings: what the operator stored, over
- * the defaults in `INBOX_KINDS`. The badge count and the push channel read
+ * the defaults in `INBOX_KINDS`. The badge count, the push channel, the
+ * notifier, the inbox page, the admin command, and Settings › Notifications read
  * settings through this and derive none of their own. Every call reads the
- * store, so a change the admin command makes reaches a running host at once.
+ * store, so a change the admin command makes reaches a running host at once. The
+ * console's server-function module loads this file too, so it takes only types
+ * from core.
  */
-import { INBOX_KIND_VALUES, INBOX_KINDS } from '@mimir/contract';
+import { INBOX_KIND_VALUES, INBOX_KINDS, parseEngineInput } from '@mimir/contract';
 import type { InboxClearing, InboxKind } from '@mimir/contract';
-import type { KindSettingStore } from '@mimir/core';
+import type { KindSettingName, KindSettingStore } from '@mimir/core';
+import { z } from 'zod';
+
+/** The settings a kind has, by their stored names; the console labels `push` Notify. */
+export const KIND_SETTING_NAMES = ['badge', 'push'] as const satisfies readonly KindSettingName[];
+
+const changeSchema = z.strictObject({
+  kind: z.enum(INBOX_KIND_VALUES),
+  name: z.enum(KIND_SETTING_NAMES),
+  value: z.boolean(),
+});
+
+/** What the console's save takes: one setting of one kind. */
+export type KindSettingChange = z.output<typeof changeSchema>;
+export const parseKindSettingChange = (input: unknown): KindSettingChange =>
+  parseEngineInput(changeSchema, input);
 
 export type ResolvedKindSetting = {
   kind: InboxKind;

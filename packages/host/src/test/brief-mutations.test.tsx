@@ -3,9 +3,10 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { BRIEF_SWITCH_OFFLINE, useBriefSwitch, useMarkBriefRead } from '../api/brief-mutations';
+import { useBriefSwitch, useMarkBriefRead } from '../api/brief-mutations';
 import { markBriefRead } from '../api/fns/briefs';
 import { updateProject } from '../api/fns/shell';
+import { SWITCH_OFFLINE_TEXT } from '../lib/connectivity';
 import { inboxBrief } from './brief-fixtures';
 import { serveBriefs } from './briefs-fns';
 
@@ -114,7 +115,7 @@ describe('the brief switch', () => {
       result.current.mutate(true);
     });
     await waitFor(() => {
-      expect(result.current.error?.message).toBe(BRIEF_SWITCH_OFFLINE);
+      expect(result.current.error?.message).toBe(SWITCH_OFFLINE_TEXT);
     });
     expect(
       client

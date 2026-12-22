@@ -1,21 +1,33 @@
 import type { InboxKind } from '@mimir/contract';
-import { CancelledError, useQueryClient } from '@tanstack/react-query';
+import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement, RefObject } from 'react';
 
 import type { PushDevice, PushDeviceList } from '../api/fns/push';
+import { kindSettingsQuery } from '../api/kind-setting-queries';
 import { pushDevicesQuery, pushStatusQuery } from '../api/push-queries';
+import { KindSettingsTable } from '../components/kind-settings-table';
+import { OfflineBanner } from '../components/offline-banner';
 import { ACTION_MENU_ANCHORED_QUERY, ActionMenu } from '../components/patterns/action-menu';
 import type { ActionMenuEntry } from '../components/patterns/action-menu';
 import { ContentSheet } from '../components/patterns/content-sheet';
 import { DestructiveConfirm } from '../components/patterns/destructive-confirm';
-import { leaveLanding } from '../components/patterns/leave-focus';
+import { leaveLanding, useLeaveFocus } from '../components/patterns/leave-focus';
 import { KindSwitches } from '../components/push-kind-switches';
 import type { KindSwitchesProps } from '../components/push-kind-switches';
-import { SETTINGS_CARD, SettingsGroup, SettingsPage } from '../components/settings-page';
+import {
+  SETTINGS_ANSWER,
+  SETTINGS_CARD,
+  SETTINGS_GROUP_GAP,
+  SETTINGS_NOTE,
+  SettingsGroup,
+  SettingsPage,
+} from '../components/settings-page';
 import { ActionButton } from '../components/ui/action-button';
 import { Skeleton } from '../components/ui/skeleton';
 import { StateMark } from '../components/ui/state-mark';
+import { cn } from '../lib/cn';
+import { connectivity } from '../lib/connectivity';
 import { focusMain } from '../lib/focus-main';
 import {
   healSettled,
@@ -29,25 +41,30 @@ import { deviceLabel } from '../lib/push-identity';
 import {
   deviceMeta,
   EVERY_KIND_OFF_TEXT,
+  NO_KIND_NOTIFIES_TEXT,
   resetRefusalText,
   stateCaption,
   testResultText,
   THAT_BROWSER_GONE_TEXT,
   THAT_EVERY_KIND_OFF_TEXT,
+  THAT_NO_KIND_NOTIFIES_TEXT,
   THIS_BROWSER_GONE_TEXT,
 } from '../lib/push-text';
 import { canTurnOn } from '../lib/push-this-device';
 import { STATE_MARKS } from '../lib/state-marks';
+import { PHONE_TOUCH_TARGET } from '../lib/touch-target';
 import { useMediaQuery } from '../lib/use-media-query';
 import { usePushControl } from '../lib/use-push-control';
 import { withKind } from '../server/push-states';
 
 /**
- * `/settings/notifications` — this browser's Web Push control and every
- * subscribed browser. The row for this browser holds Turn
+ * `/settings/notifications` — each inbox kind's badge and push for every
+ * device, then this browser's Web Push control and every subscribed browser.
+ * "Every device" does not depend on push: it shows, and saves, with no push set
+ * up on the host. The row for this browser holds Turn
  * on or Turn off; its sentence, and the answer to each action, sit under the
  * group. While this browser is on, "Notify this device about" holds a switch
- * per inbox kind. Another browser's row opens its Action
+ * per kind with Notify on. Another browser's row opens its Action
  * menu: below `md` the row is a full-width button and the menu a sheet; from
  * `md` up the row has a ••• button and the menu is anchored to it, switching
  * where the pattern does. On a current-key row, "Choose what notifies…" opens
@@ -68,7 +85,7 @@ function RowText({ label, meta, oldKey }: { label: string; meta: string; oldKey?
       {meta !== '' && (
         <span className="flex min-w-0 items-center gap-1.5 text-meta text-ink-dim">
           {oldKey === true && <StateMark mark={STATE_MARKS.signal.warning} />}
-          <span className="truncate">{meta}</span>
+          <span className="min-w-0 wrap-anywhere">{meta}</span>
         </span>
       )}
     </span>
@@ -118,6 +135,7 @@ function ResetConfirm({
  */
 function RowActions({
   device,
+  kinds,
   trigger,
   open,
   onOpenChange,
@@ -126,6 +144,8 @@ function RowActions({
   onRemove,
 }: {
   device: PushDevice;
+  /** The kinds with Notify on; undefined until they are known, when there is nothing to choose from. */
+  kinds: readonly InboxKind[] | undefined;
   trigger: ReactElement;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -134,25 +154,25 @@ function RowActions({
   onRemove: (device: PushDevice) => void;
 }) {
   const entries: ActionMenuEntry[] = [];
+  if (device.currentKey && kinds !== undefined) {
+    entries.push({
+      key: 'choose',
+      kind: 'action',
+      label: 'Choose what notifies…',
+      onSelect: () => {
+        onChoose(device);
+      },
+    });
+  }
   if (device.currentKey) {
-    entries.push(
-      {
-        key: 'choose',
-        kind: 'action',
-        label: 'Choose what notifies…',
-        onSelect: () => {
-          onChoose(device);
-        },
+    entries.push({
+      key: 'test',
+      kind: 'action',
+      label: 'Send test notification',
+      onSelect: () => {
+        onTest(device);
       },
-      {
-        key: 'test',
-        kind: 'action',
-        label: 'Send test notification',
-        onSelect: () => {
-          onTest(device);
-        },
-      },
-    );
+    });
   }
   entries.push({
     destructive: true,
@@ -166,7 +186,7 @@ function RowActions({
   return (
     <ActionMenu
       title={device.label}
-      description={deviceMeta(device, { thisDevice: false }).text}
+      description={deviceMeta(device, { kinds: kinds ?? [], thisDevice: false }).text}
       trigger={trigger}
       entries={entries}
       finalFocus={afterRemoveFocus(device.endpoint)}
@@ -371,7 +391,10 @@ function KindsSurface({
       title={title}
       finalFocus={finalFocus}
     >
-      {device !== undefined && (
+      {device !== undefined && switches.kinds.length === 0 && (
+        <p className="text-body text-pretty text-ink">{THAT_NO_KIND_NOTIFIES_TEXT}</p>
+      )}
+      {device !== undefined && switches.kinds.length > 0 && (
         <KindSwitches
           {...switches}
           device={device}
@@ -381,6 +404,20 @@ function KindsSurface({
         />
       )}
     </ContentSheet>
+  );
+}
+
+/** The settings for every device, never read: the failure and its Retry, whose focus moves on once they land. */
+function SettingsUnread({ onRetry }: { onRetry: () => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  useLeaveFocus(row);
+  return (
+    <div ref={row} className="flex items-center gap-3">
+      <p className={SETTINGS_NOTE}>These settings couldn't be loaded.</p>
+      <ActionButton size="sm" variant="outline" className={PHONE_TOUCH_TARGET} onClick={onRetry}>
+        Retry
+      </ActionButton>
+    </div>
   );
 }
 
@@ -409,6 +446,14 @@ export function NotificationsPage() {
   const control = usePushControl();
   const { browser, busy, devices, identity, notice, reload, setNotice, state, status } = control;
   const { devicesFailed, retryDevices, subscription, subscriptionPending, whileBusy } = control;
+  const kindSettings = useQuery(kindSettingsQuery);
+  // Never read, and refused at least once: a poll reading again takes neither the failure nor the banner away.
+  const settingsUnread = kindSettings.data === undefined && kindSettings.errorUpdateCount > 0;
+  const conn = connectivity([
+    { dataUpdatedAt: kindSettings.dataUpdatedAt, isError: kindSettings.isError || settingsUnread },
+  ]);
+  // The kinds a device can narrow; undefined until the settings are read.
+  const notifyKinds = kindSettings.data?.filter((row) => row.push).map((row) => row.kind);
   const [rowNotes, setRowNotes] = useState<Record<string, string>>({});
   const [opened, setOpened] = useState<PushDevice | undefined>();
   const [resetOpen, setResetOpen] = useState(false);
@@ -629,248 +674,281 @@ export function NotificationsPage() {
   const label = deviceLabel(identity);
 
   return (
-    <SettingsPage title="Notifications">
-      <SettingsGroup title="This device">
-        <ul className={SETTINGS_CARD}>
-          <li className="flex min-h-14 items-center gap-3 px-4 py-2.5">
-            <RowText label="Notifications" meta={label} />
-            {canTurnOn(state) && (
-              <ActionButton disabled={busy} onClick={() => void control.turnOn()}>
-                Turn on
-              </ActionButton>
-            )}
+    <>
+      <OfflineBanner {...conn} />
+      <SettingsPage title="Notifications">
+        <SettingsGroup title="Every device">
+          {kindSettings.data !== undefined && (
+            <KindSettingsTable settings={kindSettings.data} offline={conn.offline} />
+          )}
+          {kindSettings.data === undefined &&
+            (settingsUnread ? (
+              <SettingsUnread onRetry={() => void kindSettings.refetch()} />
+            ) : (
+              // As tall as the table's caption row and seven kinds.
+              <Skeleton className="h-112 rounded-xl" />
+            ))}
+        </SettingsGroup>
+
+        <SettingsGroup title="This device">
+          <ul className={SETTINGS_CARD}>
+            <li className="flex min-h-14 items-center gap-3 px-4 py-2.5">
+              <RowText label="Notifications" meta={label} />
+              {canTurnOn(state) && (
+                <ActionButton
+                  className={PHONE_TOUCH_TARGET}
+                  disabled={busy}
+                  onClick={() => void control.turnOn()}
+                >
+                  Turn on
+                </ActionButton>
+              )}
+              {state.kind === 'on' && (
+                <ActionButton
+                  variant="outline"
+                  className={PHONE_TOUCH_TARGET}
+                  disabled={busy || ownSaving}
+                  onClick={() => void control.turnOff()}
+                >
+                  Turn off
+                </ActionButton>
+              )}
+            </li>
             {state.kind === 'on' && (
+              <li>
+                <button
+                  type="button"
+                  className="flex min-h-11 w-full items-center px-4 py-2.5 text-left text-meta text-accent hover:bg-well-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                  onClick={() => void onTestThis()}
+                >
+                  Send test notification
+                </button>
+              </li>
+            )}
+          </ul>
+          <div aria-live="polite" className={SETTINGS_ANSWER}>
+            {state.kind === 'loading' && <Skeleton className="h-4 w-2/3" />}
+            {notice !== undefined && (
+              <p className="font-medium text-ink-bright">
+                {notice.text}
+                {notice.link !== undefined && (
+                  <>
+                    {' '}
+                    <a href={notice.link} className="text-accent underline">
+                      {notice.link}
+                    </a>
+                  </>
+                )}
+              </p>
+            )}
+            {caption.text !== '' && <p>{caption.text}</p>}
+            {caption.steps.length > 0 && (
+              <ol className="ml-4 list-decimal">
+                {caption.steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            )}
+          </div>
+          {showReset && state.kind === 'key_unusable' && (
+            <div>
               <ActionButton
                 variant="outline"
-                disabled={busy || ownSaving}
-                onClick={() => void control.turnOff()}
+                disabled={ownSaving}
+                onClick={() => {
+                  setResetOpen(true);
+                }}
               >
-                Turn off
+                Reset push key…
               </ActionButton>
+            </div>
+          )}
+        </SettingsGroup>
+
+        {(ownRow !== undefined || canTurnOn(state)) && notifyKinds?.length === 0 && (
+          <p className={cn(SETTINGS_GROUP_GAP, 'px-1 text-body text-pretty text-ink')}>
+            {NO_KIND_NOTIFIES_TEXT}
+          </p>
+        )}
+        {ownRow !== undefined && notifyKinds !== undefined && notifyKinds.length > 0 && (
+          <SettingsGroup title="Notify this device about" rows>
+            <KindSwitches
+              device={ownRow}
+              kinds={notifyKinds}
+              own
+              disabled={busy}
+              offline={conn.offline}
+              className={SETTINGS_CARD}
+              footnote="Only kinds with Notify on above are listed. Turning one off here affects this device only."
+              everyOffText={EVERY_KIND_OFF_TEXT}
+              onSaved={onKindSaved}
+              onGone={() => {
+                onThisGone();
+              }}
+              onSavingChange={setOwnSaving}
+            />
+          </SettingsGroup>
+        )}
+
+        {listed !== undefined && (
+          <SettingsGroup title={`Subscribed browsers · ${String(listed.length)}`} rows>
+            {listed.length === 0 ? (
+              <p className="px-1 text-xs text-ink-dim">No browser is subscribed.</p>
+            ) : (
+              <ul className={SETTINGS_CARD}>
+                {listed.map((device) => {
+                  const mine = isMine(device);
+                  const meta = deviceMeta(device, { kinds: notifyKinds ?? [], thisDevice: mine });
+                  const rowNote = rowNotes[device.endpoint];
+                  const text = (
+                    <>
+                      <RowText label={device.label} meta={meta.text} oldKey={meta.oldKey} />
+                    </>
+                  );
+                  const noteLine = (
+                    <p aria-live="polite" className="px-4 pb-2.5 text-xs text-ink-dim empty:hidden">
+                      {rowNote}
+                    </p>
+                  );
+                  if (mine) {
+                    return (
+                      <li key={device.endpoint} data-row-id={device.endpoint}>
+                        <div className="flex min-h-14 items-center gap-3 px-4 py-2.5">{text}</div>
+                      </li>
+                    );
+                  }
+                  const holdFocus = subscriptionPending
+                    ? () => {
+                        returnFocusToRow(device.endpoint)();
+                      }
+                    : undefined;
+                  const rowActions = (trigger: ReactElement) => (
+                    <RowActions
+                      device={device}
+                      kinds={notifyKinds}
+                      trigger={trigger}
+                      open={opened?.endpoint === device.endpoint}
+                      onOpenChange={(next) => {
+                        setOpened(next ? device : undefined);
+                      }}
+                      onChoose={onChoose}
+                      onTest={(row) => void onTestRow(row)}
+                      onRemove={openRemove}
+                    />
+                  );
+                  return (
+                    <li key={device.endpoint} data-row-id={device.endpoint} data-row-actions="">
+                      {desktop ? (
+                        <div className="flex min-h-14 items-center gap-3 py-2.5 pr-3 pl-4">
+                          {text}
+                          {rowActions(
+                            <button
+                              type="button"
+                              data-push-row={device.endpoint}
+                              aria-label={`Actions for ${device.label}`}
+                              aria-disabled={subscriptionPending || undefined}
+                              onFocus={holdFocus}
+                              className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-ink-dim hover:bg-well-800 hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-accent aria-disabled:cursor-default aria-disabled:text-ink-faint aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-faint"
+                            >
+                              <span aria-hidden>•••</span>
+                            </button>,
+                          )}
+                        </div>
+                      ) : (
+                        rowActions(
+                          <button
+                            type="button"
+                            data-push-row={device.endpoint}
+                            aria-label={`${device.label}, ${meta.text}`}
+                            aria-disabled={subscriptionPending || undefined}
+                            onFocus={holdFocus}
+                            className="group flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-well-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-disabled:cursor-default aria-disabled:hover:bg-transparent"
+                          >
+                            {text}
+                            <span aria-hidden className="text-ink-faint">
+                              ›
+                            </span>
+                          </button>,
+                        )
+                      )}
+                      {noteLine}
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-          </li>
-          {state.kind === 'on' && (
-            <li>
-              <button
-                type="button"
-                className="flex min-h-11 w-full items-center px-4 py-2.5 text-left text-meta text-accent hover:bg-well-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
-                onClick={() => void onTestThis()}
-              >
-                Send test notification
-              </button>
-            </li>
-          )}
-        </ul>
-        <div aria-live="polite" className="flex flex-col gap-1.5 px-1 text-xs text-ink-dim">
-          {state.kind === 'loading' && <Skeleton className="h-4 w-2/3" />}
-          {notice !== undefined && (
-            <p className="font-medium text-ink-bright">
-              {notice.text}
-              {notice.link !== undefined && (
-                <>
-                  {' '}
-                  <a href={notice.link} className="text-accent underline">
-                    {notice.link}
-                  </a>
-                </>
-              )}
-            </p>
-          )}
-          {caption.text !== '' && <p>{caption.text}</p>}
-          {caption.steps.length > 0 && (
-            <ol className="ml-4 list-decimal">
-              {caption.steps.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ol>
-          )}
-        </div>
-        {showReset && state.kind === 'key_unusable' && (
+          </SettingsGroup>
+        )}
+        {listed === undefined && status?.state === 'ready' && !devicesFailed && (
+          <Skeleton className={cn(SETTINGS_GROUP_GAP, 'h-14')} />
+        )}
+        {listed === undefined && status?.state === 'ready' && devicesFailed && (
+          <div
+            className={cn(SETTINGS_GROUP_GAP, 'flex items-center gap-3 px-1 text-xs text-ink-dim')}
+          >
+            <p>The subscribed browsers couldn't be loaded.</p>
+            <ActionButton size="sm" variant="outline" onClick={retryDevices}>
+              Retry
+            </ActionButton>
+          </div>
+        )}
+
+        {showReset && state.kind !== 'key_unusable' && (
           <div>
-            <ActionButton
-              variant="outline"
+            <button
+              type="button"
+              className={TEXT_BUTTON}
               disabled={ownSaving}
               onClick={() => {
                 setResetOpen(true);
               }}
             >
               Reset push key…
-            </ActionButton>
+            </button>
           </div>
         )}
-      </SettingsGroup>
 
-      {ownRow !== undefined && (
-        <SettingsGroup title="Notify this device about">
-          <KindSwitches
-            device={ownRow}
-            own
-            disabled={busy}
-            className={SETTINGS_CARD}
-            footnote="These switches don't change the app badge."
-            everyOffText={EVERY_KIND_OFF_TEXT}
-            onSaved={onKindSaved}
-            onGone={() => {
-              onThisGone();
-            }}
-            onSavingChange={setOwnSaving}
-          />
-        </SettingsGroup>
-      )}
-
-      {listed !== undefined && (
-        <SettingsGroup title={`Subscribed browsers · ${String(listed.length)}`} rows>
-          {listed.length === 0 ? (
-            <p className="px-1 text-xs text-ink-dim">No browser is subscribed.</p>
-          ) : (
-            <ul className={SETTINGS_CARD}>
-              {listed.map((device) => {
-                const mine = isMine(device);
-                const meta = deviceMeta(device, { thisDevice: mine });
-                const rowNote = rowNotes[device.endpoint];
-                const text = (
-                  <>
-                    <RowText label={device.label} meta={meta.text} oldKey={meta.oldKey} />
-                  </>
-                );
-                const noteLine = (
-                  <p aria-live="polite" className="px-4 pb-2.5 text-xs text-ink-dim empty:hidden">
-                    {rowNote}
-                  </p>
-                );
-                if (mine) {
-                  return (
-                    <li key={device.endpoint} data-row-id={device.endpoint}>
-                      <div className="flex min-h-14 items-center gap-3 px-4 py-2.5">{text}</div>
-                    </li>
-                  );
-                }
-                const holdFocus = subscriptionPending
-                  ? () => {
-                      returnFocusToRow(device.endpoint)();
-                    }
-                  : undefined;
-                const rowActions = (trigger: ReactElement) => (
-                  <RowActions
-                    device={device}
-                    trigger={trigger}
-                    open={opened?.endpoint === device.endpoint}
-                    onOpenChange={(next) => {
-                      setOpened(next ? device : undefined);
-                    }}
-                    onChoose={onChoose}
-                    onTest={(row) => void onTestRow(row)}
-                    onRemove={openRemove}
-                  />
-                );
-                return (
-                  <li key={device.endpoint} data-row-id={device.endpoint} data-row-actions="">
-                    {desktop ? (
-                      <div className="flex min-h-14 items-center gap-3 py-2.5 pr-3 pl-4">
-                        {text}
-                        {rowActions(
-                          <button
-                            type="button"
-                            data-push-row={device.endpoint}
-                            aria-label={`Actions for ${device.label}`}
-                            aria-disabled={subscriptionPending || undefined}
-                            onFocus={holdFocus}
-                            className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-ink-dim hover:bg-well-800 hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-accent aria-disabled:cursor-default aria-disabled:text-ink-faint aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-faint"
-                          >
-                            <span aria-hidden>•••</span>
-                          </button>,
-                        )}
-                      </div>
-                    ) : (
-                      rowActions(
-                        <button
-                          type="button"
-                          data-push-row={device.endpoint}
-                          aria-label={`${device.label}, ${meta.text}`}
-                          aria-disabled={subscriptionPending || undefined}
-                          onFocus={holdFocus}
-                          className="group flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-well-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-disabled:cursor-default aria-disabled:hover:bg-transparent"
-                        >
-                          {text}
-                          <span aria-hidden className="text-ink-faint">
-                            ›
-                          </span>
-                        </button>,
-                      )
-                    )}
-                    {noteLine}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </SettingsGroup>
-      )}
-      {listed === undefined && status?.state === 'ready' && !devicesFailed && (
-        <Skeleton className="h-14" />
-      )}
-      {listed === undefined && status?.state === 'ready' && devicesFailed && (
-        <div className="flex items-center gap-3 px-1 text-xs text-ink-dim">
-          <p>The subscribed browsers couldn't be loaded.</p>
-          <ActionButton size="sm" variant="outline" onClick={retryDevices}>
-            Retry
-          </ActionButton>
-        </div>
-      )}
-
-      {showReset && state.kind !== 'key_unusable' && (
-        <div>
-          <button
-            type="button"
-            className={TEXT_BUTTON}
-            disabled={ownSaving}
-            onClick={() => {
-              setResetOpen(true);
-            }}
-          >
-            Reset push key…
-          </button>
-        </div>
-      )}
-
-      <RemoveConfirm
-        device={removing}
-        landing={removeLanding}
-        onClose={() => {
-          setRemoving(undefined);
-          setRemoveRunning(false);
-        }}
-        onConfirm={onRemoveRow}
-      />
-      <KindsSurface
-        device={
-          kindsFor === undefined
-            ? undefined
-            : (listed?.find((row) => row.endpoint === kindsFor.endpoint) ?? kindsFor)
-        }
-        opener={kindsOpener}
-        onClose={() => {
-          setKindsFor(undefined);
-        }}
-        switches={{
-          onGone: () => {
-            onThatGone(kindsOpening);
-          },
-          onSaved: onKindSaved,
-        }}
-      />
-      <ResetConfirm
-        open={resetOpen}
-        onOpenChange={(open) => {
-          setResetOpen(open);
-          if (!open) {
-            setResetRefusal(undefined);
+        <RemoveConfirm
+          device={removing}
+          landing={removeLanding}
+          onClose={() => {
+            setRemoving(undefined);
+            setRemoveRunning(false);
+          }}
+          onConfirm={onRemoveRow}
+        />
+        <KindsSurface
+          device={
+            kindsFor === undefined
+              ? undefined
+              : (listed?.find((row) => row.endpoint === kindsFor.endpoint) ?? kindsFor)
           }
-        }}
-        onConfirm={onReset}
-        commitDisabled={busy}
-        refusal={resetRefusal}
-      />
-    </SettingsPage>
+          opener={kindsOpener}
+          onClose={() => {
+            setKindsFor(undefined);
+          }}
+          switches={{
+            kinds: notifyKinds ?? [],
+            offline: conn.offline,
+            onGone: () => {
+              onThatGone(kindsOpening);
+            },
+            onSaved: onKindSaved,
+          }}
+        />
+        <ResetConfirm
+          open={resetOpen}
+          onOpenChange={(open) => {
+            setResetOpen(open);
+            if (!open) {
+              setResetRefusal(undefined);
+            }
+          }}
+          onConfirm={onReset}
+          commitDisabled={busy}
+          refusal={resetRefusal}
+        />
+      </SettingsPage>
+    </>
   );
 }

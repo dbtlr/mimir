@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 
 import { expect } from '@playwright/test';
-import type { Locator, Page, Route } from '@playwright/test';
+import type { Locator, Page, Request, Response, Route } from '@playwright/test';
 
 /*
  * What the browser suites share: reads of the page's geometry, and stand-ins
@@ -211,12 +211,12 @@ export async function dropWrites(page: Page, count: number): Promise<() => numbe
   return () => dropped;
 }
 
-/** A value the stand-in run carries. */
-type Plain = string | number | boolean | null | Date | { [key: string]: Plain };
+/** A value a stand-in answer carries. */
+type Plain = string | number | boolean | null | Date | Plain[] | { [key: string]: Plain };
 
 /**
  * `value` as the host serializes a server function's answer: seroval's cross
- * JSON, the shape `x-tss-serialized` names. Only the kinds a run view holds.
+ * JSON, the shape `x-tss-serialized` names. Only the kinds the stand-ins hold.
  */
 function crossJson(value: Plain, next: { id: number }): unknown {
   if (value === null) {
@@ -236,8 +236,93 @@ function crossJson(value: Plain, next: { id: number }): unknown {
   if (value instanceof Date) {
     return { i, s: value.toISOString(), t: 5 };
   }
+  if (Array.isArray(value)) {
+    return { a: value.map((entry) => crossJson(entry, next)), i, o: 0, t: 9 };
+  }
   const k = Object.keys(value);
   return { i, o: 0, p: { k, v: k.map((key) => crossJson(value[key] ?? null, next)) }, t: 10 };
+}
+
+/** Answer a server function's call with `result`, as the host serializes it. */
+const fulfill = (route: Route, result: Plain) =>
+  route.fulfill({
+    body: JSON.stringify(crossJson({ result }, { id: 0 })),
+    contentType: 'application/json',
+    headers: { 'x-tss-serialized': 'true' },
+  });
+
+/** The answer of a push read on a host with no push set up, as the fixture host is. */
+const PUSH_UNCONFIGURED = '"k":["state"],"v":[{"t":1,"s":"unconfigured"}]';
+
+/** A subscribed browser's row, with Stopped deliveries turned off for it. */
+const subscribed = (endpoint: string, label: string) => ({
+  createdAt: '2026-11-18T10:00:00.000Z',
+  currentKey: true,
+  endpoint,
+  label,
+  mutedKinds: ['delivery_stopped'],
+});
+
+/**
+ * Show Settings › Notifications on a browser that turned notifications on,
+ * beside one other subscribed browser. The fixture host has no push set up and
+ * a headless browser has no push service, so the page's two push reads and the
+ * browser's own subscription are stood in; every other read and every write
+ * reaches the host. Both reads answer alike there and a build names them by a
+ * hash, so they are told apart by order: the page asks for the status first.
+ * `open` loads the page once to learn them; load it again for the stand-ins.
+ */
+export async function servePushOn(
+  page: Page,
+  open: () => Promise<unknown>,
+  label: string,
+): Promise<void> {
+  const endpoint = 'https://push.example/this';
+  await page.addInitScript((held) => {
+    Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
+    Object.defineProperty(PushManager.prototype, 'getSubscription', {
+      value: async () => ({
+        endpoint: held,
+        getKey: () => null,
+        options: { applicationServerKey: null },
+      }),
+    });
+  }, endpoint);
+  const asked: string[] = [];
+  const unconfigured = new Set<string>();
+  const onResponse = async (response: Response) => {
+    const url = response.url();
+    if (!url.includes('/_serverFn/') || response.request().method() !== 'GET') {
+      return;
+    }
+    if (new URL(url).search === '' && (await response.text()).includes(PUSH_UNCONFIGURED)) {
+      unconfigured.add(url);
+    }
+  };
+  const onRequest = (request: Request) => asked.push(request.url());
+  page.on('request', onRequest);
+  page.on('response', onResponse);
+  await open();
+  await expect.poll(() => unconfigured.size).toBe(2);
+  page.off('request', onRequest);
+  page.off('response', onResponse);
+  const [status = '', devices = ''] = [...new Set(asked)].filter((url) => unconfigured.has(url));
+  await page.route(status, (route) =>
+    fulfill(route, {
+      consoleOrigin: 'https://mimir.example',
+      publicKey: 'BServedKey',
+      state: 'ready',
+    }),
+  );
+  await page.route(devices, (route) =>
+    fulfill(route, {
+      devices: [
+        subscribed(endpoint, label),
+        subscribed('https://push.example/other', 'Android · Chrome'),
+      ],
+      state: 'listed',
+    }),
+  );
 }
 
 /** The idle answer of the host's `agentActivity` read, which tells it from the other argument-less reads. */
@@ -271,43 +356,28 @@ export async function serveRunningAgent(
   url: string,
   run: { project: string; task: string; taskTitle: string },
 ): Promise<{ end: () => Promise<void> }> {
-  const body = JSON.stringify(
-    crossJson(
-      {
-        result: {
-          running: {
-            cancellable: true,
-            chargedTokens: 4_000_000,
-            endedAt: null,
-            heartbeatAt: new Date(),
-            id: 'run-fixture',
-            kind: 'groom',
-            model: 'claude-opus-5-5',
-            outcome: null,
-            project: run.project,
-            reservedTokens: 4_000_000,
-            stale: false,
-            startedAt: new Date(Date.now() - 4 * 60_000),
-            state: 'running',
-            stopDetail: null,
-            stoppedFromConsole: false,
-            stopping: false,
-            task: run.task,
-            taskTitle: run.taskTitle,
-            usedTokens: 360_000,
-          },
-        },
-      },
-      { id: 0 },
-    ),
-  );
-  const answer = async (route: Route) => {
-    await route.fulfill({
-      body,
-      contentType: 'application/json',
-      headers: { 'x-tss-serialized': 'true' },
-    });
+  const running = {
+    cancellable: true,
+    chargedTokens: 4_000_000,
+    endedAt: null,
+    heartbeatAt: new Date(),
+    id: 'run-fixture',
+    kind: 'groom',
+    model: 'claude-opus-5-5',
+    outcome: null,
+    project: run.project,
+    reservedTokens: 4_000_000,
+    stale: false,
+    startedAt: new Date(Date.now() - 4 * 60_000),
+    state: 'running',
+    stopDetail: null,
+    stoppedFromConsole: false,
+    stopping: false,
+    task: run.task,
+    taskTitle: run.taskTitle,
+    usedTokens: 360_000,
   };
+  const answer = (route: Route) => fulfill(route, { running });
   await page.route(url, answer);
   return { end: () => page.unroute(url, answer) };
 }

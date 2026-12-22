@@ -13,6 +13,9 @@ export function useBrowserOnline() {
   return useSyncExternalStore(subscribeOnline, isOnline, () => true);
 }
 
+/** What a page says when a switch flipped offline did not change. */
+export const SWITCH_OFFLINE_TEXT = "You're offline, so the switch didn't change.";
+
 /**
  * The offline read: unreachable-for-any-reason is ONE state,
  * derived from the queries on screen — any errored query means the server

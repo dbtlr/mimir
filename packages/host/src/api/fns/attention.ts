@@ -2,7 +2,17 @@ import { engineSchemas, parseEngineInput } from '@mimir/contract';
 import type { EngineInput } from '@mimir/contract';
 import { createServerFn } from '@tanstack/react-start';
 
-import { badgeCount as readBadgeCount, engine, inboxPage as readInboxPage } from './engine';
+import { parseKindSettingChange } from '../../server/kind-settings';
+import type { KindSettingChange } from '../../server/kind-settings';
+import {
+  badgeCount as readBadgeCount,
+  engine,
+  inboxPage as readInboxPage,
+  kindSettings as readKindSettings,
+  setKindSetting as storeKindSetting,
+} from './engine';
+
+export type { KindSettingChange, ResolvedKindSetting } from '../../server/kind-settings';
 
 /**
  * The count behind the top-bar alert and the app icon badge. A GET although the
@@ -27,3 +37,13 @@ export const dismissInboxEntry = createServerFn({ method: 'POST' })
     parseEngineInput(engineSchemas.inboxDismiss.input, input),
   )
   .handler(async ({ data }) => (await engine()).inboxDismiss(data));
+
+/** Every inbox kind's badge and push setting as they resolve now, for the whole host. */
+export const kindSettings = createServerFn({ method: 'GET' }).handler(async () =>
+  readKindSettings(),
+);
+
+/** Set one kind's badge or push for the whole host; the kind's other setting stays as it is. */
+export const setKindSetting = createServerFn({ method: 'POST' })
+  .validator((input: KindSettingChange) => parseKindSettingChange(input))
+  .handler(async ({ data }) => storeKindSetting(data));

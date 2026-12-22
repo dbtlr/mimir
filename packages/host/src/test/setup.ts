@@ -64,9 +64,11 @@ vi.mock('../api/fns/engine', () => ({
   deviceTokens: vi.fn(),
   engine: vi.fn(),
   inboxPage: vi.fn(),
+  kindSettings: vi.fn(),
   pushNotifications: vi.fn(),
   requestOrigin: vi.fn(),
   requestOriginHeader: vi.fn(),
+  setKindSetting: vi.fn(),
   t3Integration: vi.fn(),
 }));
 // The top bar's alert reads its count on every page, so every file gets a count
@@ -77,7 +79,9 @@ vi.mock('../api/fns/attention', () => ({
   badgeCount: vi.fn(async () => 0),
   dismissInboxEntry: vi.fn(),
   inboxPage: vi.fn(async () => []),
+  kindSettings: vi.fn(async () => []),
   readInboxEntry: vi.fn(),
+  setKindSetting: vi.fn(),
 }));
 // The Open in T3 origin is read wherever a task's agent context shows, so every
 // file gets the unconfigured T3 integration by default; a T3 test mocks the
