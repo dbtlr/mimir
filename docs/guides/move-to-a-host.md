@@ -148,10 +148,13 @@ as a backup until step 7 confirms the board on the host.
 
 Run `mimir pair` with the URL the CLI's machine reaches the host by, such as
 its `tailscale serve` name. When the CLI runs on the host's machine, the URL is
-`http://localhost:64647`.
+`http://localhost:64647`. Give each installation a unique `--device` name
+on that host. The default is the first part of the hostname, so two
+installations on one machine can share it. Pairing the second under the
+same name revokes the first installation's token.
 
 ```sh
-mimir pair https://box.tail1234.ts.net --leave-local-board
+mimir pair https://box.tail1234.ts.net --device laptop-cli --leave-local-board
 ```
 
 Leave `--leave-local-board` off when `store.sqlite` is absent or holds no
@@ -176,7 +179,7 @@ CLI reports the pairing:
 
 ```text
 ✔ Approved · 6.1s
-✓ paired as laptop with https://box.tail1234.ts.net (host 0.26.0)
+✓ paired as laptop-cli with https://box.tail1234.ts.net (host 0.26.0)
 ```
 
 It saves its device token in `credentials.toml` and the host's URL as
