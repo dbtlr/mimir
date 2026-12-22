@@ -12,9 +12,9 @@ import { listTools } from './mcp-listing';
 import { CATALOG } from './mcp-tools';
 
 /*
- * A remote agent's whole path to the board: an MCP client that holds a URL and
- * a bearer token, against a real host. ENG is granted; OTH is not, and its
- * titles say "secret", so no answer may hold that word. The grant's own rules
+ * An MCP client's whole path to the board: a URL and a bearer token, against a
+ * real host. ENG is granted; OTH is not, and its titles say "secret", so no
+ * grant's answer may hold that word. The grant's own rules
  * are proved in access-grant.test.ts, the catalog's in mcp-listing.test.ts, and
  * the life of a board in mcp-board.test.ts.
  */
@@ -118,8 +118,8 @@ test('an agent with only a URL and a token orients, starts a task, and carries o
 });
 
 /** Send one JSON-RPC message, as a client that speaks HTTP and nothing more. */
-const send = (body: unknown, headers: Record<string, string>, method = 'POST') =>
-  fetch(endpoint(), {
+const send = (body: unknown, headers: Record<string, string>, method = 'POST', url = endpoint()) =>
+  fetch(url, {
     headers: {
       accept: 'application/json, text/event-stream',
       'content-type': 'application/json',
@@ -168,23 +168,30 @@ const seen = async (response: Response) => ({
   type: response.headers.get('content-type'),
 });
 
-describe('a request without a live grant', () => {
-  test('gets one 401 whatever its credential, message, or method', async () => {
-    const revoked = await mint('revoked', 'write');
-    await host.accessGrants.revoke('revoked');
-    const expiring = await mint('expiring', 'write', {
+describe('a request without a live token', () => {
+  test.each([
+    ['/mcp', () => endpoint(), () => deviceToken],
+    ['/device/mcp', () => mcp.deviceEndpoint, () => writer],
+  ])('at %s gets one 401 whatever its credential, message, or method', async (path, url, other) => {
+    const revoked = await mint(`revoked${path}`, 'write');
+    await host.accessGrants.revoke(`revoked${path}`);
+    const unpaired = await pairTestDevice(host.tokens, 'unpaired');
+    await host.tokens.revoke('unpaired');
+    const expiring = await mint(`expiring${path}`, 'write', {
       expiresAt: new Date(Date.now() + 60_000).toISOString(),
     });
     const credentials: Record<string, string>[] = [
       {},
-      { authorization: writer },
-      { authorization: `Basic ${writer}` },
+      { authorization: other() },
+      { authorization: `Basic ${other()}` },
       bearer('wrong'),
-      bearer(deviceToken),
+      // A live token that the other endpoint admits.
+      bearer(other()),
+      bearer(unpaired),
       bearer(revoked),
       bearer(expiring),
       // A session id is no credential.
-      { 'mcp-session-id': writer },
+      { 'mcp-session-id': other() },
     ];
     const initialize = rpc('initialize', {
       capabilities: {},
@@ -196,10 +203,10 @@ describe('a request without a live grant', () => {
       setSystemTime(new Date(Date.now() + 60_000));
       for (const headers of credentials) {
         for (const message of [initialize, rpc('tools/list'), startCall, 'not json']) {
-          answers.push(await seen(await send(message, headers)));
+          answers.push(await seen(await send(message, headers, 'POST', url())));
         }
-        answers.push(await seen(await send(null, headers, 'GET')));
-        answers.push(await seen(await send(null, headers, 'DELETE')));
+        answers.push(await seen(await send(null, headers, 'GET', url())));
+        answers.push(await seen(await send(null, headers, 'DELETE', url())));
       }
     } finally {
       setSystemTime();
@@ -242,13 +249,22 @@ describe('a request without a live grant', () => {
       log: () => undefined,
       version: WINDOW_VERSION,
     });
-    const response = await handler(posted(startCall));
+    const response = await handler(posted(startCall), 'grant');
     expect(response.status).toBe(401);
     expect(response.headers.get('www-authenticate')).toBe('Bearer');
   });
 });
 
 describe('the tools', () => {
+  test('a paired device lists what a manage grant does, and its writes carry its name', async () => {
+    const client = await mcp.connect(deviceToken, mcp.deviceEndpoint);
+    expect(await toolNames(client)).toEqual(listTools('manage').map(({ name }) => name));
+    await call(client, 'task_status', { action: 'park', id: 'OTH-4', reason: 'Not yet' });
+    const { history } = await host.engine.getNode({ facets: ['history'], id: 'OTH-4' });
+    expect(history?.map(({ caller }) => caller)).toEqual(['device:laptop']);
+    await client.close();
+  });
+
   test('a read grant lists only reads, and every write is refused and changes nothing', async () => {
     const client = await connect(reader);
     const reads = await toolNames(client);
@@ -330,7 +346,7 @@ describe('an answer', () => {
         access: 'write',
         engine: { start: broken } as unknown as EngineMethods,
       }),
-    })(posted(startCall));
+    })(posted(startCall), 'grant');
     expect(running.status).toBe(200);
     expect(await running.json()).toMatchObject({
       result: {
@@ -341,7 +357,10 @@ describe('an answer', () => {
       },
     });
 
-    const admitting = await createMcpHandler({ ...options, authorize: broken })(posted(startCall));
+    const admitting = await createMcpHandler({ ...options, authorize: broken })(
+      posted(startCall),
+      'grant',
+    );
     expect(admitting.status).toBe(500);
     expect(await admitting.text()).not.toContain('disk');
 
@@ -354,6 +373,8 @@ describe('a granted request', () => {
   test('is refused when its body is over the limit, with or without a declared length', async () => {
     const over = note(MCP_BODY_BYTES);
     expect((await send(over, bearer(writer))).status).toBe(413);
+    const byDevice = await send(over, bearer(deviceToken), 'POST', mcp.deviceEndpoint);
+    expect(byDevice.status).toBe(413);
     const streamed = await fetch(endpoint(), {
       body: new Blob([over]).stream(),
       headers: {
@@ -370,10 +391,15 @@ describe('a granted request', () => {
   });
 
   test('is served by POST alone, with no session to open or close', async () => {
-    for (const method of ['GET', 'DELETE']) {
-      const response = await send(null, bearer(writer), method);
-      expect(response.status).toBe(405);
-      expect(response.headers.get('allow')).toBe('POST');
+    for (const [token, url] of [
+      [writer, endpoint()],
+      [deviceToken, mcp.deviceEndpoint],
+    ] as const) {
+      for (const method of ['GET', 'DELETE']) {
+        const response = await send(null, bearer(token), method, url);
+        expect(response.status).toBe(405);
+        expect(response.headers.get('allow')).toBe('POST');
+      }
     }
     const listed = await send(rpc('tools/list'), {
       ...bearer(reader),

@@ -6,13 +6,12 @@
 import { Command } from '@loomcli/core';
 import type { ViewContext } from '@loomcli/core';
 import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders } from '@mimir/contract';
 import type { ArtifactSummary, SetResult } from '@mimir/contract';
 import { renderArtifactFeed } from '@mimir/render';
 import type { Presentation } from '@mimir/render';
 
-import { asciiOption, filterOption, readHints, scopeOption, tzOption } from '../options';
+import { asciiOption, filterOption, scopeOption, tzOption } from '../options';
 import { parseDateFeed, parseLimit, parseOffset, parseZone } from '../parse';
 import type { Ports } from '../ports';
 import { printNote } from '../query';
@@ -54,7 +53,6 @@ export function artifactsCommand(ports: Ports) {
           { command: 'artifacts -f ids', note: 'the newest ids, for a get' },
         ],
       }),
-      mcpCommand({ annotations: readHints }),
     ],
   })
     .option('scope', scopeOption)

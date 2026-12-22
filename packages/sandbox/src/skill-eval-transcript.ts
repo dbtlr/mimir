@@ -5,8 +5,6 @@
  * (`--output-format stream-json`) and Codex (`exec --json`) each normalize to
  * the same {@link Transcript}.
  */
-import type { CommandNode } from '@loomcli/core';
-
 /** One action that can reach Mimir, in the order the agent took it. */
 export type Step =
   | { kind: 'shell'; command: string }
@@ -21,8 +19,8 @@ export type Transcript = {
   finalText: string;
 };
 
-/** One `mimir` call: a shell invocation, or an MCP tool call read as the CLI
- * words it stands for. `help` marks a `-h`/`--help` lookup, which reads usage
+/** One `mimir` call: a shell invocation, or an MCP tool call read in the CLI's
+ * words where they differ. `help` marks a `-h`/`--help` lookup, which reads usage
  * and acts on nothing. */
 export type MimirCall = {
   verb: string;
@@ -215,69 +213,39 @@ export function binaryPaths(commands: readonly string[]): string[] {
   return [...paths];
 }
 
-/**
- * The command a tool names. A tool is its command path joined with `_`, so
- * `create_task` is `create task` and `scratch_get` is `scratch get`.
- */
-function commandFor(tool: string, root: CommandNode): { path: string[]; node?: CommandNode } {
-  const split = tool.indexOf('_');
-  if (split !== -1) {
-    const verb = tool.slice(0, split);
-    const sub = tool.slice(split + 1);
-    const node = root.children
-      .find((child) => child.name === verb)
-      ?.children.find((child) => child.name === sub);
-    if (node !== undefined) {
-      return { node, path: [verb, sub] };
-    }
-  }
-  return { node: root.children.find((child) => child.name === tool), path: [tool] };
-}
-
 const word = (value: unknown): string =>
   typeof value === 'string' ? value : JSON.stringify(value);
+const kebab = (name: string): string =>
+  name.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 
 /**
- * A tool call as the CLI words it stands for: the command's arguments in
- * declared order, then each option as `--name value` (a list repeats it, a
- * true switch is the bare flag, a false one is left out). Scenario checks
- * then grade a tool call and a shell call alike.
+ * A tool call as a scenario check reads a shell call: the action, or the tool
+ * where it has none, as the verb; then the record; then each field as
+ * `--name value`, a list repeating it.
  */
-function toolCall(tool: string, input: Record<string, unknown>, root: CommandNode): MimirCall {
-  const { node, path } = commandFor(tool, root);
-  const positional = node?.arguments.map((argument) => argument.name) ?? [];
-  const args = positional.flatMap((name) => {
-    const value = input[name];
-    if (value === undefined) {
-      return [];
-    }
-    return Array.isArray(value) ? value.map(word) : [word(value)];
-  });
-  for (const [name, value] of Object.entries(input)) {
-    if (positional.includes(name) || value === false || value === undefined) {
-      continue;
-    }
-    if (value === true) {
-      args.push(`--${name}`);
-    } else {
-      for (const each of Array.isArray(value) ? value : [value]) {
-        args.push(`--${name}`, word(each));
-      }
-    }
-  }
+function toolCall(tool: string, input: Record<string, unknown>): MimirCall {
+  const { action, id, type, ...fields } = input;
+  const selected = typeof action === 'string' ? action : tool;
+  const [verb, sub] =
+    tool === 'scratchpad'
+      ? ['scratch', selected]
+      : [selected, typeof type === 'string' ? type : undefined];
+  const args = Object.entries(fields).flatMap(([name, value]) =>
+    (Array.isArray(value) ? value : [value]).flatMap((each) => [`--${kebab(name)}`, word(each)]),
+  );
   return {
-    args,
+    args: id === undefined ? args : [word(id), ...args],
     command: `${MCP_SERVER} tool ${tool} ${JSON.stringify(input)}`,
-    help: false,
-    sub: path[1],
-    verb: path[0] ?? tool,
+    help: tool === 'help',
+    sub,
+    verb,
     via: 'mcp',
   };
 }
 
 /** Every `mimir` call of a transcript, shell and MCP alike, in the order the agent made them. */
-export function transcriptCalls(transcript: Transcript, root: CommandNode): MimirCall[] {
+export function transcriptCalls(transcript: Transcript): MimirCall[] {
   return transcript.steps.flatMap((step) =>
-    step.kind === 'shell' ? mimirCalls([step.command]) : [toolCall(step.tool, step.input, root)],
+    step.kind === 'shell' ? mimirCalls([step.command]) : [toolCall(step.tool, step.input)],
   );
 }

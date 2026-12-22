@@ -11,8 +11,8 @@ bun run sandbox skill-eval --harness codex --scenario cross-board,reopen
 bun run sandbox skill-eval --mcp --claude-model claude-sonnet-5-5 --repeat 2
 ```
 
-To compare sets of MCP tools instead, see
-[Compare two sets of MCP tools](#compare-two-sets-of-mcp-tools).
+To measure the MCP tools without the skill, see
+[Measure the MCP tools](#measure-the-mcp-tools).
 
 `skill-eval` gives real Claude Code and Codex agents one request each and grades
 what they did. Each scenario seeds a board, makes a request such as "fix the
@@ -25,11 +25,11 @@ before it is embedded in a binary.
 
 By default no MCP server is registered, so the agents drive the board through
 the CLI. `--mcp` registers the sandbox binary's `mimir mcp` with each agent as
-its only MCP server, the `mimir` server. A tool call counts as a `mimir` call,
-read as the CLI words it stands for, so every scenario check grades it like a
-shell call. The lane also fails a run that uses the shell for a command a tool
-covers. Machine-local commands such as `bind` and `doctor`, and `--help`
-lookups, are allowed in the shell. The report records `mcp: true`, and its
+its only MCP server, the `mimir` server, which passes each call to the run's own host.
+A tool call counts as a `mimir` call, read by its action, so every scenario check
+grades it like a shell call. The lane also fails a run that uses the shell for a
+command a tool covers. The commands no tool covers, such as `bind`, `doctor`, and
+`inbox`, and `--help` lookups, are allowed in the shell. The report records `mcp: true`, and its
 `mimirCalls` mark tool calls with `tool:`. Compare revisions within one lane.
 
 Each run pairs a registered copy of the candidate (built from the checkout or
@@ -88,46 +88,25 @@ summary prints, open `<scenario>-<harness>-<attempt>/` for each retained run.
 Look there for `store-before.json`, `store-after.json`, and `transcript.jsonl`.
 A run that stopped early may have only some of these files.
 
-## Compare two sets of MCP tools
+## Measure the MCP tools
 
-`--tools` compares the board's two MCP servers instead of testing the skill:
-
-- `cli` is the sandbox binary's `mimir mcp`, with one tool per command.
-- `host` is the board host's [`/mcp` endpoint](remote-mcp.md), reached with an
-  access grant that can write to the board's one project.
+`--tools` measures the board's MCP tools instead of the skill. The agent connects to the
+board host's [`/mcp` endpoint](remote-mcp.md) with an access grant that can write to
+the board's one project. `mimir mcp` serves the same tools, so it has no run of its own.
 
 `--loading` picks how the client loads the tools: `upfront` puts every
 definition in the first request, and `ondemand` holds them back until the agent
 looks for them. Leave it out for both. `--effort` sets the reasoning effort.
 
-Run everything for one client in one command, so both sets meet the same
-conditions:
-
 ```sh
-bun run sandbox skill-eval --tools cli,host --harness claude \
+bun run sandbox skill-eval --tools --harness claude \
   --claude-model claude-sonnet-5-6 --effort low --repeat 3
-bun run sandbox skill-eval --tools cli,host --harness codex \
+bun run sandbox skill-eval --tools --harness codex \
   --codex-model gpt-6.2-sol --effort low --repeat 3
 ```
 
-Or run one cell at a time:
-
-```sh
-claude='--harness claude --claude-model claude-sonnet-5-6 --effort low --repeat 3'
-bun run sandbox skill-eval --tools cli --loading upfront $claude
-bun run sandbox skill-eval --tools cli --loading ondemand $claude
-bun run sandbox skill-eval --tools host --loading upfront $claude
-bun run sandbox skill-eval --tools host --loading ondemand $claude
-
-codex='--harness codex --codex-model gpt-6.2-sol --effort low --repeat 3'
-bun run sandbox skill-eval --tools cli --loading upfront $codex
-bun run sandbox skill-eval --tools cli --loading ondemand $codex
-bun run sandbox skill-eval --tools host --loading upfront $codex
-bun run sandbox skill-eval --tools host --loading ondemand $codex
-```
-
-In zsh, write `${=claude}` and `${=codex}` so that the options split into words.
-`--concurrency`, `--scenario`, `--binary`, and `--keep` work as they do above.
+To judge a change to the tools, run the same command in a checkout with the change and in one
+without it. `--concurrency`, `--scenario`, `--binary`, and `--keep` work as they do above.
 
 ### What each run does
 
@@ -141,19 +120,10 @@ tool name:
 | `file-phase` | File a phase of five tasks, in order, with what waits on what, from prose. |
 | `unrelated-change` | Change a file and leave the board alone. |
 
-The agent gets the request and nothing else: no skill, no project binding, and
-no `mimir` in its shell. A run on `host` also has no paired CLI in its sandbox. A
-run fails if a shell command goes around the tools, such as a request to
-the endpoint by hand or a CLI run from a checkout's source. These differences
-between the sets remain:
-
-- `cli` runs as a local process that finds its files and proxy in the
-  environment. `host` answers over HTTP.
-- `cli` writes as a paired device, which reaches the whole board. `host` writes as a
-  grant, which reaches the one project the board has.
-- `cli` leaves its binary in the sandbox, off the `PATH`.
-- Each server sends its own instructions and answers in its own format. Those
-  belong to the set under test.
+The agent gets the request and nothing else: no skill, no project binding, no
+`mimir` in its shell, and no paired CLI in its sandbox. A run fails if a shell command
+goes around the tools, such as a request to the endpoint by hand or a CLI run from a
+checkout's source.
 
 ### How each client loads tools
 
@@ -164,14 +134,14 @@ between the sets remain:
 
 A run whose client loaded the tools the other way, or never connected, counts as
 not passed and has an `error` in the report. For `upfront`, Claude Code also loads
-its own rarely used tools, which adds the same amount to both sets. Codex runs
+its own rarely used tools. Codex runs
 with its ChatGPT apps off, because they are MCP servers too.
 
 ### Read the result
 
-The first table counts passes by scenario. The second shows context. Rows for the
-two sets of one client and mode sit together: compare those, and never one client
-with the other, because each counts in its own way.
+The first table counts passes by scenario. The second shows context. Compare a client's
+rows with its own, and never one client with the other, because each counts in its own
+way.
 
 - **Input** counts every request of the run, cached input included, so a long
   run counts its history again on each turn.
@@ -183,9 +153,9 @@ with the other, because each counts in its own way.
   zero in `report.json`; if it is, the agent avoided the refusal and the scenario
   did not test recovery.
 
-A set is better when it passes at least as often and its input total is lower. A
-run that fails early uses little context, so read the totals only between sets
-that pass about equally often. The report keeps each run's `cell` and `observed`
+A change to the tools is better when it passes at least as often and its input total is
+lower. A run that fails early uses little context, so read the totals only between results
+that pass about equally often. The report keeps each run's `loading` and `observed`
 numbers, the client versions, and the effort. It never holds the grant's token.
 
 A run that could have reached a `mimir` outside its sandbox stops the whole

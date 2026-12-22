@@ -115,8 +115,8 @@ mimir inbox -s XX -f json    # another project's rows as { entries, total }
 
 `inbox` lists the entries that ask for the operator's attention: tasks blocked
 on you, deliveries stopped on you, provisional decisions, tasks that need
-answers, and unread briefs. It runs a check first, so a call writes entries
-(never a record) and the MCP tool is a write. Rows come in kind order
+answers, and unread briefs. It runs a check first, so a call writes entries,
+never a record. It has no MCP tool. Rows come in kind order
 (`blocked_holding`, `blocked`, `delivery_stopped`, `decisions_milestone`,
 `decisions`, `needs_answers`, `brief`), a `needs_answers` task that still awaits
 a prerequisite last, then newest first. Each row names its `subject` (the

@@ -16,6 +16,7 @@ export function engineWork(
   return {
     diagnose: () => Promise.resolve({ findings: [...findings], lines: findings.map(findingLine) }),
     engine,
+    mcp: () => Promise.reject(new Error('this test source has no MCP endpoint')),
     storeRefusal,
   };
 }

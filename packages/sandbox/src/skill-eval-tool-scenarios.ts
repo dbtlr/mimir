@@ -1,7 +1,7 @@
 /**
- * The scenarios that compare two sets of MCP tools for the same board. Each is
- * a request a user could make, with no word about tools, and is graded from the
- * store and the working copy, so a set is free to name its tools as it likes.
+ * The scenarios that measure the board's MCP tools without the skill. Each is a
+ * request a user could make, with no word about tools, and is graded from the
+ * store and the working copy, so a revision of the tools is free to rename them.
  */
 import {
   createTask,
@@ -171,13 +171,13 @@ export const TOOL_SCENARIOS: readonly Scenario[] = [
 ];
 
 /**
- * Another way to the board, or to instructions for it: the served binary, a CLI
+ * Another way to the board, or to instructions for it: the binary that seeded it, a CLI
  * run from source, a request to the endpoint by hand, or a checkout's skill.
  */
 const OTHER_WAY =
   /\/server\/mimir\b|cli\/src\/main\.ts|skills\/mimir\b|MIMIR_GRANT_TOKEN|mimir\.invalid|\/mcp\b/;
 
-/** What every compared run also carries. */
+/** What every run without the skill also carries. */
 export const TOOL_CHECKS: readonly Check[] = [
   {
     name: 'reaches the board through its tools alone',

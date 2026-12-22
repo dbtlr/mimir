@@ -6,14 +6,13 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
-import { mcpArgument, mcpCommand, mcpInput } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders, MimirError } from '@mimir/contract';
 import type { ArtifactDetail, Engine, Scratchpad } from '@mimir/contract';
 import { renderScratchRows, renderScratchpad } from '@mimir/render';
 import type { Presentation } from '@mimir/render';
 
 import { MimirUsageError } from '../failures';
-import { asciiOption, readHints, scopeOption, tagOption, text, writeHints } from '../options';
+import { asciiOption, scopeOption, tagOption, text } from '../options';
 import { flagOrWords, reasonWords, refuseWords } from '../parse';
 import type { Ports } from '../ports';
 import { presentationOf } from '../render/presentation';
@@ -44,7 +43,6 @@ function scratchListCommand(ports: Ports) {
           { command: 'scratch list -s MMR -f json', note: 'structured output for scripts' },
         ],
       }),
-      mcpCommand({ annotations: readHints }),
     ],
   })
     .option('scope', scopeOption)
@@ -82,7 +80,6 @@ function scratchGetCommand(ports: Ports) {
     description: 'Read one scratchpad by UUID: its agenda, journal, and linked work.',
     extensions: [
       helpCommand({ examples: [{ command: 'scratch get 0d6c3f1e-…', note: 'one pad in full' }] }),
-      mcpCommand({ annotations: readHints }),
     ],
   })
     .argument('id', { description: 'The scratchpad UUID.', required: true })
@@ -156,7 +153,6 @@ function scratchWriteCommands(ports: Ports) {
           { command: 'scratch create "Index rewrite" --link MMR-12', note: 'anchor it to a task' },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('words', { description: 'The title, the rest of the line.', variadic: true })
@@ -198,7 +194,6 @@ function scratchWriteCommands(ports: Ports) {
 
   const update = new Command('update', {
     description: "Change a scratchpad's title or linked work.",
-    extensions: [mcpCommand({ annotations: writeHints })],
   })
     .argument('id', { description: 'The scratchpad UUID.', required: true })
     .option('expected-updated-at', expectedOption)
@@ -241,20 +236,17 @@ function scratchWriteCommands(ports: Ports) {
           },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('id', { description: 'The scratchpad UUID.', required: true })
     .argument('text', {
       description: 'The checkpoint text. A lone - selects piped stdin.',
-      extensions: [mcpArgument({ description: 'The checkpoint text, the rest of the line.' })],
       variadic: true,
     })
     .option('expected-updated-at', expectedOption)
     .option('file', {
       description: 'Read the checkpoint from this file instead, or from piped stdin.',
-      // Off MCP: a path would read any file on the server's machine; a tool sends `text`.
-      extensions: [helpInput({ placeholder: 'path' }), mcpInput({ exclude: true })],
+      extensions: [helpInput({ placeholder: 'path' })],
       stdin: true,
       type: 'content',
     })
@@ -270,7 +262,7 @@ function scratchWriteCommands(ports: Ports) {
         );
       }
       const expectedUpdatedAt = guard(options['expected-updated-at']);
-      // Named invocations (including MCP) have no argv, so their dash stays literal text.
+      // An invocation by name has no argv, so its dash stays literal text.
       const fromStdin = args.text.length === 1 && inline === '-' && host.argv.length > 0;
       const content = required(
         (fromStdin ? undefined : inline) ?? (await options.file?.text()),
@@ -294,7 +286,6 @@ function scratchWriteCommands(ports: Ports) {
           { command: 'scratch agenda supersede <id> 3 folded into 2', note: 'with its reason' },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('action', { description: 'add, complete, or supersede.', required: true })
@@ -347,7 +338,6 @@ function scratchWriteCommands(ports: Ports) {
 
   const freeze = new Command('freeze', {
     description: 'Freeze a scratchpad into an artifact, with a summary and tags.',
-    extensions: [mcpCommand({ annotations: writeHints })],
   })
     .argument('id', { description: 'The scratchpad UUID.', required: true })
     .option('expected-updated-at', expectedOption)
@@ -386,7 +376,6 @@ function scratchWriteCommands(ports: Ports) {
   const discard = new Command('discard', {
     description:
       'Discard a scratchpad: it leaves the lists, takes no more writes, and stays readable by id. Open agenda items need --force and --reason.',
-    extensions: [mcpCommand({ annotations: writeHints })],
   })
     .argument('id', { description: 'The scratchpad UUID.', required: true })
     .option('expected-updated-at', expectedOption)

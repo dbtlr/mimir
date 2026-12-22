@@ -64,7 +64,7 @@ async function completeShell(): Promise<string> {
   await writeFile(resolve(root, 'workbox-test.js'), 'define([]);');
   await writeFile(
     resolve(root, 'sw.js'),
-    `${LOADER}define(["./workbox-test"],()=>{importScripts("${IMPORTED}");precacheAndRoute([${urls.map((url) => `{url:"${url}",revision:"1"}`).join(',')}],{});${String.raw`createHandlerBoundToURL("/_shell.html");denylist:[/^\/(api|auth|mcp|trpc|_serverFn|health|\.well-known)([/?]|$)/]`}});`,
+    `${LOADER}define(["./workbox-test"],()=>{importScripts("${IMPORTED}");precacheAndRoute([${urls.map((url) => `{url:"${url}",revision:"1"}`).join(',')}],{});${String.raw`createHandlerBoundToURL("/_shell.html");denylist:[/^\/(api|auth|device\/mcp|mcp|trpc|_serverFn|health|\.well-known)([/?]|$)/]`}});`,
   );
   return root;
 }
@@ -177,7 +177,16 @@ test('rejects navigation fallback to any HTML other than the prerendered shell',
   await expect(assertPrecache(root)).rejects.toThrow('navigation fallback must use /_shell.html');
 });
 
-const SERVER_PREFIXES = ['api', 'auth', 'mcp', 'trpc', '_serverFn', 'health', '.well-known'];
+const SERVER_PREFIXES = [
+  'api',
+  'auth',
+  'device/mcp',
+  'mcp',
+  'trpc',
+  '_serverFn',
+  'health',
+  '.well-known',
+];
 
 test.each(SERVER_PREFIXES)(
   'rejects navigation fallback that leaves the exact /%s server route unprotected',
@@ -185,13 +194,13 @@ test.each(SERVER_PREFIXES)(
     const root = await completeShell();
     const worker = await readFile(resolve(root, 'sw.js'), 'utf8');
     const exclusions = SERVER_PREFIXES.map((name) => {
-      const pattern = name.replace('.', String.raw`\.`);
+      const pattern = name.replace(/[./]/, String.raw`\$&`);
       return name === prefix ? `${pattern}\\/` : `${pattern}([/?]|$)`;
     }).join('|');
     await writeFile(
       resolve(root, 'sw.js'),
       worker.replace(
-        String.raw`/^\/(api|auth|mcp|trpc|_serverFn|health|\.well-known)([/?]|$)/`,
+        String.raw`/^\/(api|auth|device\/mcp|mcp|trpc|_serverFn|health|\.well-known)([/?]|$)/`,
         `/^\\/(${exclusions})/`,
       ),
     );

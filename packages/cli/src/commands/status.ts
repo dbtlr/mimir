@@ -1,18 +1,16 @@
 /**
  * `status <id>`: the rollup status word and distribution of a task, container,
  * or project, through the Engine's `status` read. It is structured data, so
- * `json` is its CLI default on every destination; its MCP tool answers
- * `records`, the text an agent reads.
+ * `json` is its default on every destination.
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders } from '@mimir/contract';
 import type { StatusView } from '@mimir/contract';
 import { renderStatus } from '@mimir/render';
 import type { Presentation } from '@mimir/render';
 
-import { asciiOption, readHints } from '../options';
+import { asciiOption } from '../options';
 import type { Ports } from '../ports';
 import { presentationOf } from '../render/presentation';
 import { recordViews } from '../render/views';
@@ -43,7 +41,6 @@ export function statusCommand(ports: Ports) {
       helpCommand({
         examples: [{ command: 'status MMR-3', note: 'the rollup of an initiative or phase' }],
       }),
-      mcpCommand({ annotations: readHints, view: 'records' }),
     ],
   })
     .argument('id', { description: 'KEY-seq or KEY.', required: true })

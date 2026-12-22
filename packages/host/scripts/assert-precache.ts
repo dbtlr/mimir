@@ -126,7 +126,8 @@ export async function assertPrecache(dist: string): Promise<string[]> {
     (match) => new RegExp(match[1] ?? '', match[2]),
   );
   const denied = (path: string) => exclusions.some((pattern) => pattern.test(path));
-  for (const prefix of ['api', 'auth', 'mcp', 'trpc', '_serverFn', 'health', '.well-known']) {
+  const prefixes = 'api auth device/mcp mcp trpc _serverFn health .well-known'.split(' ');
+  for (const prefix of prefixes) {
     for (const path of [`/${prefix}`, `/${prefix}?probe=1`, `/${prefix}/probe`]) {
       if (!denied(path)) {
         throw new Error(`service worker navigation fallback no longer excludes ${path}`);

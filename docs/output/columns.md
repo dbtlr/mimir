@@ -14,7 +14,7 @@ Artifact’s body. Repeat `--col` or separate names with commas.
 `--col` is the projection flag. Loom offers its `--fields` only on a command
 whose `json` view Loom appends, such as `status` and `skills`; Mimir's own
 `json` and `jsonl` views take `--col`, and `--fields` on them is an unknown
-option. The MCP tools take neither `-f` nor `--fields`.
+option. The MCP tools take `facets` in place of `--col`.
 
 ### Bare fields
 

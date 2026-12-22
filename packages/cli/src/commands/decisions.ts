@@ -1,6 +1,5 @@
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import {
   encodeDecision,
   DECISION_CLASS_VALUES,
@@ -13,7 +12,7 @@ import { renderDecisions } from '@mimir/render';
 import type { DecisionValue, Presentation } from '@mimir/render';
 
 import { MimirUsageError } from '../failures';
-import { asciiOption, readHints, text, writeHints } from '../options';
+import { asciiOption, text } from '../options';
 import type { Ports } from '../ports';
 import { decisionEchoViews } from '../render/decisions';
 import { presentationOf } from '../render/presentation';
@@ -73,7 +72,6 @@ export function decideCommand(ports: Ports) {
           },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('question', { description: 'The question answered.', required: true })
@@ -135,7 +133,6 @@ export function decisionAnswerCommand(ports: Ports, verb: 'confirm' | 'overturn'
       helpCommand({
         examples: [{ command: `${verb} MMR-q1 "Answer"`, note: 'settle the answer' }],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('id', { description: 'The decision (KEY-qN).', required: true })
@@ -184,7 +181,6 @@ export function decisionsCommand(ports: Ports) {
           },
         ],
       }),
-      mcpCommand({ annotations: readHints }),
     ],
   })
     .option('project', { ...text('The project key; defaults to the clone binding.'), short: 'p' })
@@ -211,7 +207,7 @@ export function decisionsCommand(ports: Ports) {
         throw new MimirUsageError('--status must be provisional, confirmed, overturned, or all');
       }
       // `--linked` only narrows; there is no "only unlinked" filter, so an explicit
-      // false (--no-linked, or MCP `linked: false`) is refused rather than ignored.
+      // false (--no-linked) is refused rather than ignored.
       if (supplied.options.linked !== undefined && !options.linked) {
         throw new MimirUsageError(
           '--linked takes no false value: omit it to leave links unfiltered',

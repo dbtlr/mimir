@@ -5,14 +5,13 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders } from '@mimir/contract';
 import type { SearchHit, SetResult } from '@mimir/contract';
 import { renderSearchSet } from '@mimir/render';
 import type { Presentation } from '@mimir/render';
 
 import { MimirUsageError } from '../failures';
-import { asciiOption, readHints, scopeOption } from '../options';
+import { asciiOption, scopeOption } from '../options';
 import { parseSearchLimit, reasonWords } from '../parse';
 import type { Ports } from '../ports';
 import { printNote } from '../query';
@@ -51,7 +50,6 @@ export function searchCommand(ports: Ports) {
           { command: 'search auth -n 5 -f json', note: 'structured output, five results' },
         ],
       }),
-      mcpCommand({ annotations: readHints }),
     ],
   })
     .argument('query', {

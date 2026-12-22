@@ -5,7 +5,6 @@
  */
 import type { BooleanOption, StringOption } from '@loomcli/core';
 import { helpInput } from '@loomcli/plugins/help/extension';
-import { mcpInput } from '@loomcli/plugins/mcp/extension';
 
 export const scopeOption = {
   description: 'The project to read. Defaults to the clone binding.',
@@ -22,10 +21,8 @@ export const colOption = {
   type: 'string',
 } satisfies StringOption;
 
-// Off MCP: a tool answers in JSON, which no glyph or color touches.
 export const asciiOption = {
   description: 'Print without color, in ASCII glyphs.',
-  extensions: [mcpInput({ exclude: true })],
   type: 'boolean',
 } satisfies BooleanOption;
 
@@ -62,23 +59,3 @@ export const tagOption = {
   short: 't',
   type: 'string',
 } satisfies StringOption;
-
-/** The MCP annotations of a read: it changes no record. */
-export const readHints = {
-  destructive: false,
-  openWorld: false,
-  readOnly: true,
-} as const;
-
-/**
- * The MCP annotations of a write that adds or changes records and loses no
- * record's content. A write that removes an edge or clears a field is still a
- * change: another call restores it. Freezing a scratchpad is a change too: it
- * deletes the pad only after its content is kept as an artifact. So is a
- * discard, which keeps the pad with its reason. No write is destructive.
- */
-export const writeHints = {
-  destructive: false,
-  openWorld: false,
-  readOnly: false,
-} as const;

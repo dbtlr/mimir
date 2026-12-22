@@ -1,4 +1,4 @@
-- Keep a discarded scratchpad on record instead of deleting it. It leaves `scratch list`, the overview, and its delivery's `journal`, refuses every later write, and `scratch get` still reads it. A reason is stored whenever one is given, and `scratch_discard` is no longer marked destructive (MMR-1139).
+- Keep a discarded scratchpad on record instead of deleting it. It leaves `scratch list`, the overview, and its delivery's `journal`, refuses every later write, and `scratch get` still reads it. A reason is stored whenever one is given (MMR-1139).
 - Add `discarded_at` and `discard_reason` to `scratch get` (`discardedAt` and `discardReason` on the Engine's scratchpad) (MMR-1139).
 - Change the transfer document to version 20, which carries each scratchpad's discard. Versions 1 through 19 import with every pad live (MMR-1139).
 

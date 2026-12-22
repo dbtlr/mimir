@@ -30,7 +30,7 @@ export const projectNotFound = (key: string): MimirError =>
   new MimirError(
     'not_found',
     `${key} doesn't exist`,
-    "'projects' lists the keys you can use; creating a project takes the operator or a manage grant",
+    "'projects' lists the keys you can use; creating a project takes the operator, a paired device, or a manage grant",
   );
 
 /** The long prose fields that clear only on `null`, never on blank text: a

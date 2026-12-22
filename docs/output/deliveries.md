@@ -11,7 +11,7 @@ in JSONL. Records and table formats show the record fields. The object carries
 `agreement`, `external_ref`, `branch`, `host`, `harness`, `session`,
 `time_cap_minutes`, `created_at`, `updated_at`, `elapsed_minutes`, and `history`.
 Nullable fields are explicit nulls. Engine timestamps are `Date` values; CLI
-`json` timestamps are ISO strings, and MCP prints them in the caller's zone. History entries carry `kind`, `from_value`,
+`json` timestamps are ISO strings, and MCP prints them in UTC unless the read passes `timeZone`. History entries carry `kind`, `from_value`,
 `to_value`, `block_owner`, `reason`, `task`, `at`, and `caller`. A stopped delivery shows
 who can clear the obstacle. Its hold history keeps that owner on both entry
 and release, even after the current owner returns to null. Other history
@@ -48,8 +48,8 @@ Task records carry nullable `delivery`. Delivery reads and write echoes carry
 `members`, an array of live task ids naming the delivery, in task sequence
 order. `deliveryCreate` accepts optional `tasks`: omission sweeps eligible
 tasks in the phase; an explicit list selects only those tasks atomically.
-Engine `update` accepts nullable `delivery` to join or leave. CLI and MCP
-`update --delivery none` sends null; repeatable `create delivery --task`
+Engine `update` accepts nullable `delivery` to join or leave. CLI
+`update --delivery none` sends null, and the MCP `edit` tool takes `delivery` as null; repeatable `create delivery --task`
 selects tasks. `done` on a member is a `validation` error whose hint names
 `land KEY-dN` first, then leaving with `update <task> --delivery none` to
 finish the task alone.
@@ -68,7 +68,7 @@ methods accept only the id. A blank optional reason is stored as null. Delivery
 start refuses task handle flags and skips shell identity fill.
 
 `block KEY-dN "reason" --on others` records an external wait. The optional
-`on` input to MCP `block` and Engine `deliveryBlock` accepts `you` (the
+`on` input to the MCP `delivery` tool's `block` action and to Engine `deliveryBlock` accepts `you` (the
 default) or `others`. Only deliveries stopped on `you` enter Needs you.
 To change the owner, unblock and block again. Unblocking or abandoning
 clears the owner. A pause has no owner and `park` refuses `--on`.
@@ -115,15 +115,15 @@ it ignored in project-key, then numeric-sequence order (`MMR-2` before
 `--within`. `records` prints an `ignores` line naming them on each row that
 ignored one, and `table` adds an `ignores` detail under each such row, as it
 shows a `--col` facet. `--within` without
-`--delivery` is a `usage` error (exit 2) in the CLI and MCP, raised before the
-store opens, so nothing is written; the Engine refuses it as `validation`.
+`--delivery` is a `usage` error (exit 2) in the CLI, raised before any request is
+sent; the Engine, and so the MCP tool, refuses it as `validation`.
 
 ## Delivery limitations, declined findings, and the run journal
 
 `limitation KEY-dN <text>` and `decline KEY-dN <finding> <reason>` each
 return the delivery as `get KEY-dN` reads it. The Engine methods
 `deliveryLimitation` and `deliveryDecline` return it with `Date` instants, and
-the MCP tools `limitation` and `decline` answer the `records` view. `decline` takes
+the MCP tool `delivery` answers with the text of the `records` view. `decline` takes
 the reason as trailing words or `--reason`; a blank text, a blank finding, and a
 missing or blank reason are `validation` on every transport.
 
@@ -154,7 +154,7 @@ frozen journal names, or `null`. The `scratch freeze` receipt carries it too.
 `get KEY-dN --since <instant>` answers the delivery's change feed. `--since` takes a zoned
 ISO 8601 timestamp (`Z` or an offset) and is accepted only on a delivery id. The
 Engine method is `deliverySince({ id, since })` and returns `Date` instants; the
-`get` MCP tool takes `since` and answers the `records` view, which ends each
+`get` MCP tool takes `since` and answers with the text of the `records` view, which ends each
 event line with the event's `id` in brackets. The `json` view:
 
 ```json

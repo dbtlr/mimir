@@ -4,13 +4,12 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { intentEncoders } from '@mimir/contract';
 import type { TreeView } from '@mimir/contract';
 import { renderTree } from '@mimir/render';
 import type { Presentation } from '@mimir/render';
 
-import { asciiOption, readHints } from '../options';
+import { asciiOption } from '../options';
 import type { Ports } from '../ports';
 import { presentationOf } from '../render/presentation';
 import { recordViews } from '../render/views';
@@ -41,7 +40,6 @@ export function treeCommand(ports: Ports) {
           { command: 'tree MMR-3', note: 'the subtree rooted at a phase or initiative' },
         ],
       }),
-      mcpCommand({ annotations: readHints }),
     ],
   })
     .argument('id', { description: 'KEY-seq or KEY.', required: true })

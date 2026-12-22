@@ -67,4 +67,4 @@ rule with `--clear-desc`. A change updates `updated_at`. Identical text
 leaves it untouched. A concurrent change that fails the compare-and-swap
 check requires a fresh read. Only `update` accepts direction.
 
-The prose is **uncapped**. Reads: `get KEY` / `get KEY-seq` carry it by default, and `--col next` names it explicitly. Bulk paths (`list`, `next`, `tree`) pass their own facet lists and exclude it. The CLI `overview` (and its MCP tool) prints only each narrative's opening: the first paragraph, cut at 600 characters, followed by a line naming `mimir get <id>` when anything was left out. The Engine's `overview` read still returns the narrative whole.
+The prose is **uncapped**. Reads: `get KEY` / `get KEY-seq` carry it by default, and `--col next` names it explicitly. Bulk paths (`list`, `next`, `tree`) pass their own facet lists and exclude it. `overview` prints only each narrative's opening, in the CLI and the MCP tool: the first paragraph, cut at 600 characters, and in the CLI a line naming `mimir get <id>` when anything was left out. The Engine's `overview` read still returns the narrative whole.

@@ -163,7 +163,7 @@ describe.each(sqliteOnly)('decision reads ($name)', (backend) => {
     for (const project of ['OLD', 'GONE']) {
       expect(await errorOf(e.decisions({ project }))).toMatchObject({
         code: 'not_found',
-        hint: "'projects' lists the keys you can use; creating a project takes the operator or a manage grant",
+        hint: "'projects' lists the keys you can use; creating a project takes the operator, a paired device, or a manage grant",
         message: `${project} doesn't exist`,
       });
     }

@@ -4,10 +4,9 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 
 import { idList, nodeToken, requireIdToken, withListHint } from '../node-input';
-import { asciiOption, writeHints } from '../options';
+import { asciiOption } from '../options';
 import type { Ports } from '../ports';
 import { presentationOf } from '../render/presentation';
 import { nodeEcho, nodeEchoViews } from '../render/writes';
@@ -15,7 +14,7 @@ import type { NodeEcho } from '../render/writes';
 
 type Direction = {
   verb: 'depend' | 'undepend';
-  /** What the command does, for its page and its MCP tool. */
+  /** What the command does, for its page. */
   description: string;
   /** What the note says follows the id. */
   note: string;
@@ -42,7 +41,6 @@ function dependenceCommand(ports: Ports, direction: Direction) {
     description: direction.description,
     extensions: [
       helpCommand({ examples: [{ command: direction.example, note: direction.description }] }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('id', { description: 'The task, phase, or initiative (KEY-seq).', required: true })

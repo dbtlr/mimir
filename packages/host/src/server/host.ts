@@ -142,11 +142,14 @@ export async function openHost(
       (caller) => engineOver(built.store.withCaller(caller)),
       notifier.marks,
     );
-    const authorizeGrant = createGrantAccess({
-      engineFor: views.accessGrant,
+    const authorize = createGrantAccess({
+      engineFor: ({ kind, name }) =>
+        kind === 'device' ? views.device(name) : views.accessGrant(name),
       padProject: padProjectIn(built.store),
-      verify: built.accessGrants.verify,
+      verifyDevice: built.tokens.verify,
+      verifyGrant: built.accessGrants.verify,
     });
+    const mcp = createMcpHandler({ authorize, log, version });
     const pairing = createPairingHandlers({ log, tokens: built.tokens });
     // An optional integration's bad setting warns and degrades; it never refuses startup.
     for (const warning of [
@@ -210,7 +213,7 @@ export async function openHost(
       agent,
       // The agent runtime's console surface (MMR-633): the task card, Now, and Groom with agent.
       agentConsole: createAgentConsole({ agent, engine: views.console, log, runs: built.runs }),
-      authorizeGrant,
+      authorizeGrant: (request: Request) => authorize(request, 'grant'),
       close: async () => {
         await scheduler?.stop();
         notifier.close();
@@ -219,8 +222,10 @@ export async function openHost(
       // The record-health facet: a host concern, not an Engine method.
       doctor: built.doctor.facet,
       engine: views.console,
+      // The MCP endpoint of a paired device's `mimir mcp`: the one remote agents use, for the other kind of token.
+      handleDeviceMcp: (request: Request) => mcp(request, 'device'),
       // The remote agents' MCP endpoint, served through their access grants alone.
-      handleMcp: createMcpHandler({ authorize: authorizeGrant, log, version }),
+      handleMcp: (request: Request) => mcp(request, 'grant'),
       handlePairingPoll: pairing.poll,
       handlePairingRequest: pairing.request,
       handleT3Callback: t3.callback,

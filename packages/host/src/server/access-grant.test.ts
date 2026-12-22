@@ -14,6 +14,7 @@ import type { TestStore } from '@mimir/core/testing';
 import { z } from 'zod';
 
 import { createGrantAccess, padProjectIn, UnauthorizedError } from './access-grant';
+import type { CredentialKind } from './access-grant';
 import { GRANT_RULES } from './access-grant-rules';
 import { OUTSIDE_PROJECT } from './project-scope';
 
@@ -55,14 +56,15 @@ const request = (authorization?: string) =>
 
 function access() {
   return createGrantAccess({
-    engineFor: (name) =>
-      new LocalEngine(fixture.store.withCaller(encodeCaller({ kind: 'grant', name }))),
+    engineFor: (client) => new LocalEngine(fixture.store.withCaller(encodeCaller(client))),
     padProject: padProjectIn(fixture.store),
-    verify: fixture.accessGrants.verify,
+    verifyDevice: fixture.tokens.verify,
+    verifyGrant: fixture.accessGrants.verify,
   });
 }
 
-const connect = async (token: string) => (await access()(request(`Bearer ${token}`))).engine;
+const connect = async (token: string, kind: CredentialKind = 'grant') =>
+  (await access()(request(`Bearer ${token}`), kind)).engine;
 
 async function grant(name: string, level: 'read' | 'write', projects: string[]) {
   const { token } = await fixture.accessGrants.create({ access: level, name, projects });
@@ -157,7 +159,7 @@ const rejection = async (run: () => Promise<unknown>): Promise<unknown> => {
 };
 
 describe('a credential', () => {
-  test('missing, malformed, wrong, a device token, revoked, or expired is one refusal', async () => {
+  test('missing, malformed, wrong, a device’s, revoked, or expired is one refusal', async () => {
     const device = await pairTestDevice(fixture.tokens, 'laptop');
     const revoked = await fixture.accessGrants.create({
       access: 'read',
@@ -185,7 +187,7 @@ describe('a credential', () => {
         `Bearer ${revoked.token}`,
         `Bearer ${expiring.token}`,
       ]) {
-        const refused = await rejection(() => access()(request(authorization)));
+        const refused = await rejection(() => access()(request(authorization), 'grant'));
         expect(refused).toBeInstanceOf(UnauthorizedError);
         expect(refused).toEqual(new UnauthorizedError());
       }
@@ -814,9 +816,10 @@ describe('a write with effects on another board', () => {
     const authorize = createGrantAccess({
       engineFor: () => faulty,
       padProject: padProjectIn(fixture.store),
-      verify: fixture.accessGrants.verify,
+      verifyDevice: fixture.tokens.verify,
+      verifyGrant: fixture.accessGrants.verify,
     });
-    const { engine: held } = await authorize(request(`Bearer ${token}`));
+    const { engine: held } = await authorize(request(`Bearer ${token}`), 'grant');
     expect((await held.triage({ board: 'ENG' })).failures).toEqual([
       { message: 'triage could not finish this task', task: 'ENG-3' },
     ]);
@@ -858,5 +861,35 @@ describe('a manage grant', () => {
         message: `${id} doesn't exist`,
       });
     }
+  });
+});
+
+describe('a paired device', () => {
+  test('has what a manage grant has, and writes under its own name whatever a grant is called', async () => {
+    const token = await pairTestDevice(fixture.tokens, 'manager');
+    const device = await connect(token, 'device');
+    const all = { status: 'all' } as const;
+    expect(await device.projects(all)).toEqual(await manager.projects(all));
+    for (const method of REFUSED) {
+      const input = { id: 'ENG-b1', project: 'ENG' };
+      expect(await errorOf(call(device, method, input))).toEqual(
+        await errorOf(call(manager, method, input)),
+      );
+    }
+
+    await device.create({ key: 'DEV', name: 'From a device', type: 'project' });
+    await device.create({ parent: 'DEV', title: 'Plan', type: 'initiative' });
+    const task = await device.create({ parent: 'DEV-1', title: 'Work', type: 'task' });
+    await device.start({ id: task.id });
+    await manager.submit({ id: task.id });
+    const { history } = await engine.getNode({ facets: ['history'], id: task.id });
+    expect(history?.map(({ caller }) => caller)).toEqual(['device:manager', 'grant:manager']);
+  });
+
+  test('is refused on its next call once it is unpaired', async () => {
+    const held = await connect(await pairTestDevice(fixture.tokens, 'session'), 'device');
+    await held.projects({});
+    await fixture.tokens.revoke('session');
+    expect(await rejection(() => held.projects({}))).toBeInstanceOf(UnauthorizedError);
   });
 });

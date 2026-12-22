@@ -1,13 +1,12 @@
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { blankProse, DELIVERY_INT_MAX, encodeDelivery, MimirError } from '@mimir/contract';
 import type { DeliveryView } from '@mimir/contract';
 import { renderDeliveries } from '@mimir/render';
 import type { DeliveryValue, Presentation } from '@mimir/render';
 
 import { MimirUsageError } from '../failures';
-import { asciiOption, readHints, text, writeHints } from '../options';
+import { asciiOption, text } from '../options';
 import type { Ports } from '../ports';
 import { deliveryEchoViews } from '../render/deliveries';
 import { presentationOf } from '../render/presentation';
@@ -72,7 +71,6 @@ export function createDeliveryCommand(ports: Ports) {
           },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('title', { description: 'The delivery title.' })
@@ -122,7 +120,6 @@ export function deliveriesCommand(ports: Ports) {
       helpCommand({
         examples: [{ command: 'deliveries --project MMR', note: 'read the project attempts' }],
       }),
-      mcpCommand({ annotations: readHints }),
     ],
   })
     .option('project', { ...text('The project key; defaults to the clone binding.'), short: 'p' })
@@ -151,7 +148,6 @@ export function landVerb(ports: Ports) {
     description: 'Land a milestone delivery and complete every staged member.',
     extensions: [
       helpCommand({ examples: [{ command: 'land MMR-d1', note: 'complete the milestone' }] }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('id', { description: 'The delivery (KEY-dN).', required: true })

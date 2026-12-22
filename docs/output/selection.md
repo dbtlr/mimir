@@ -73,7 +73,7 @@ incompatible operator, or invalid date is a usage error (exit 2).
 }
 ```
 
-Human formats render a `⚠` note line on stderr next to the `0 tasks` count. MCP (no stderr, no exit codes) folds `warnings` into the response payload beside the result.
+Human formats render a `⚠` note line on stderr next to the `0 tasks` count. The MCP tools print them after the result.
 
 ## Search by ID or text
 
@@ -88,4 +88,4 @@ JSON contains `results`, `returned`, `starts_at`, and `total`. A hit has
 `kind`, `id`, `project`, `title`, `updated_at`, `lifecycle`, `finished`,
 and `match` (`id`, `title`, `description`, or `link`). Only relevant
 hits include `link` or `snippet`. ID totals include returned links.
-MCP exposes `search` with `query`, `scope`, and `limit`.
+The `search` MCP tool takes `query`, `project`, and `limit`.

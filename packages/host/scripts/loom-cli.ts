@@ -1,3 +1,4 @@
+import { spawn as spawnChild } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { SQLITE_FILE } from '@mimir/core';
 
+import { mcpClient } from '../../cli/src/testing/mcp';
 import { isolatedEnvironment } from '../../sandbox/src/process';
 
 const entry = fileURLToPath(new URL('../../cli/src/main.ts', import.meta.url));
@@ -30,6 +32,8 @@ export type Installation = {
   credentialsFile: string;
   /** Kill every child still running, then remove the installation. */
   dispose: () => void;
+  /** Start `mimir mcp`; it ends with `dispose`, or when its `end` closes its input. */
+  mcp: () => ReturnType<typeof mcpClient> & { end: () => void };
   /** Run `mimir <args>` to completion. */
   run: (args: readonly string[]) => Promise<Completed>;
   spawn: (args: readonly string[]) => RunningCli;
@@ -64,7 +68,7 @@ export function createInstallation(config: string): Installation {
   );
   const env = { ...isolatedEnvironment(), MIMIR_SANDBOX_AUTHORITY: authority };
 
-  const children = new Set<Bun.Subprocess>();
+  const children = new Set<{ kill: (signal: 'SIGKILL') => unknown }>();
   const spawn = (args: readonly string[]) => {
     const child = Bun.spawn([process.execPath, entry, ...args], {
       cwd,
@@ -125,6 +129,15 @@ export function createInstallation(config: string): Installation {
         child.kill('SIGKILL');
       }
       rmSync(root, { force: true, recursive: true });
+    },
+    mcp: () => {
+      const child = spawnChild(process.execPath, [entry, 'mcp'], {
+        cwd,
+        env,
+        stdio: ['pipe', 'pipe', 'inherit'],
+      });
+      children.add(child);
+      return { ...mcpClient(child.stdin, child.stdout), end: () => child.stdin.end() };
     },
     run: (args) => watch(spawn(args)).completed(),
     spawn: (args) => watch(spawn(args)),

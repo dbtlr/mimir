@@ -38,11 +38,30 @@ the latest release. Backports to older minors are not guaranteed.
 | Latest minor | Yes       |
 | Older minors | No        |
 
+## What a token opens
+
+| Token | Endpoint | What it can do |
+| --- | --- | --- |
+| Paired device | `/trpc` | Everything the CLI can. |
+| Paired device | `/device/mcp` | Read and change every project, as a `manage` access grant can. No inbox or briefs. |
+| Access grant | `/mcp` | What the grant allows, in its projects. |
+
+Each endpoint refuses the other kind of token as it refuses a dead one. A proxy that
+forwards `/mcp` alone therefore admits access grants and no device token. Keep
+`/device/mcp` and `/trpc` on the private network. The console has no sign-in, and
+no token protects it.
+
+Each paired machine keeps its token in `credentials.toml`, which only its owner can
+read. If a token may have leaked, unpair the device: the host refuses the token on
+its next request.
+
 ## Scope
 
 In scope:
 
 - The `mimir` CLI binary and its MCP server (`mimir mcp`).
+- The host's authentication of device tokens and access grants, at `/trpc`,
+  `/device/mcp`, and `/mcp`.
 - The published shell installer (`install.sh`) and binary release artifacts.
 
 Out of scope:

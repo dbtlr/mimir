@@ -120,10 +120,11 @@ import { updateCommand } from './commands/update';
 import { versionCommand } from './commands/version';
 import { failures, MimirUsageError } from './failures';
 import type { Diagnosis, Machine } from './machine';
+import { LostAnswerError, mcpBridge } from './mcp-bridge';
+import type { McpSend } from './mcp-bridge';
 import { nodeTableColumns } from './node-table-columns';
 import type { Ports } from './ports';
 import { abortableSleep } from './sleep';
-import { refuseHttp, stdioMcp } from './stdio-mcp';
 import { VERSION } from './version';
 
 /**
@@ -133,6 +134,8 @@ import { VERSION } from './version';
 export type WorkSource = {
   /** The Engine for one ask; a config, credentials, or pairing refusal surfaces here. */
   engine: () => Promise<Engine>;
+  /** One MCP request to the host's `/device/mcp`, with the pairing the install holds now. */
+  mcp: McpSend;
   /** Client diagnostics, which read config and credentials before building the Engine. */
   diagnose: () => Promise<Diagnosis>;
   /** Why `mimir store` cannot act here, and what can. */
@@ -249,6 +252,7 @@ export function unpairedSource(files: { configFile: string; oldStoreFile: string
       return Promise.resolve({ findings, lines: findings.map(findingLine), passed: [] });
     },
     engine: () => Promise.reject(refusal()),
+    mcp: () => Promise.reject(refusal()),
     storeRefusal: () =>
       unpairedRefusal(
         files.configFile,
@@ -286,6 +290,34 @@ const isObject = (value: unknown): value is object => typeof value === 'object' 
 const isEnvelope = (body: unknown): boolean =>
   isObject(body) && (isObject(Reflect.get(body, 'result')) || isObject(Reflect.get(body, 'error')));
 
+/** The refusal of a token the host does not hold, with the command that gets a new one. */
+function refuseToken(origin: string, response: Response): void {
+  if (response.status === 401) {
+    throw new MimirError(
+      'invariant',
+      `the host at ${origin} refused this device's token`,
+      `mimir pair ${origin}`,
+    );
+  }
+}
+
+/** Refuse a redirect, which would carry the bearer token to wherever it points. */
+function refuseRedirect(origin: string, response: Response): void {
+  if (response.status < 300 || response.status >= 400) {
+    return;
+  }
+  // Only the target's origin is shown: the parser normalizes it, so a
+  // hostile Location header cannot write raw text to the terminal.
+  const target = urlOrigin(response.headers.get('location'));
+  throw new MimirError(
+    'invariant',
+    `the host at ${origin} redirected${target === undefined ? '' : ` to ${target}`}`,
+    target === undefined
+      ? 'set [host] url to the address the host serves, then pair with it'
+      : `if the host now serves ${target}, pair with it: mimir pair ${target}`,
+  );
+}
+
 /**
  * The wire's fetch: each request goes to the host as sent, and the transport
  * failures a CLI can act on become refusals with their remedy. A redirect is
@@ -293,7 +325,6 @@ const isEnvelope = (body: unknown): boolean =>
  * was issued by.
  */
 function hostFetch(origin: string, send: HostSend): WireFetch {
-  const pair = `mimir pair ${origin}`;
   return async (input, init) => {
     let response: Response;
     try {
@@ -305,21 +336,8 @@ function hostFetch(origin: string, send: HostSend): WireFetch {
         'check that the host is running and that this machine can reach it',
       );
     }
-    if (response.status === 401) {
-      throw new MimirError('invariant', `the host at ${origin} refused this device's token`, pair);
-    }
-    if (response.status >= 300 && response.status < 400) {
-      // Only the target's origin is shown: the parser normalizes it, so a
-      // hostile Location header cannot write raw text to the terminal.
-      const target = urlOrigin(response.headers.get('location'));
-      throw new MimirError(
-        'invariant',
-        `the host at ${origin} redirected${target === undefined ? '' : ` to ${target}`}`,
-        target === undefined
-          ? 'set [host] url to the address the host serves, then pair with it'
-          : `if the host now serves ${target}, pair with it: mimir pair ${target}`,
-      );
-    }
+    refuseToken(origin, response);
+    refuseRedirect(origin, response);
     if (response.status === 502 || response.status === 503 || response.status === 504) {
       throw new MimirError(
         'invariant',
@@ -355,6 +373,83 @@ function hostFetch(origin: string, send: HostSend): WireFetch {
     }
     return { json: () => Promise.resolve(body), ok: response.ok };
   };
+}
+
+/** The failures of a request that never reached a host, so nothing was carried out. */
+const NEVER_SENT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EHOSTUNREACH', 'ENETUNREACH']);
+
+/**
+ * Send one MCP request to the host's `/device/mcp`, once, and return the
+ * JSON-RPC answer. An answer that is not one becomes a refusal with its remedy.
+ * Only a host that has the path refuses the token there, so any other answer is
+ * from a host too old for the bridge, such as the console's page.
+ */
+function hostMcp({ origin, token }: { origin: string; token: string }, send: HostSend): McpSend {
+  return async (body, signal) => {
+    const request = new Request(`${origin}/device/mcp`, {
+      body,
+      headers: {
+        accept: 'application/json, text/event-stream',
+        authorization: `Bearer ${token}`,
+        // A connection kept from an earlier call may be dead by this one, which would lose it.
+        // Bun ignores `keepalive` on a Request, so the header says it.
+        connection: 'close',
+        'content-type': 'application/json',
+      },
+      method: 'POST',
+      redirect: 'manual',
+      signal,
+    });
+    let response: Response;
+    let text: string;
+    try {
+      response = await send(request);
+      text = await response.text();
+    } catch (error) {
+      // The code alone: a transport error's words can quote the request.
+      const code: unknown = error instanceof Error ? Reflect.get(error, 'code') : undefined;
+      const cause = typeof code === 'string' ? ` (${code})` : '';
+      const remedy = 'check that the host is running and that this machine can reach it';
+      if (typeof code === 'string' && NEVER_SENT.has(code)) {
+        throw new MimirError('invariant', `cannot reach the host at ${origin}${cause}`, remedy);
+      }
+      throw new LostAnswerError(`the host at ${origin} did not answer${cause}`, remedy);
+    }
+    refuseToken(origin, response);
+    refuseRedirect(origin, response);
+    if (response.status >= 500) {
+      throw new LostAnswerError(
+        `the host at ${origin} could not complete the request (HTTP ${String(response.status)})`,
+        'check that the host is running, and its logs if this persists',
+      );
+    }
+    if (response.status === 413) {
+      throw new MimirError(
+        'validation',
+        'the call is larger than the host accepts, so nothing was written',
+        'send a shorter text, or keep a long document outside the board and link it',
+      );
+    }
+    const answered = jsonObject(text);
+    if (answered !== undefined && 'jsonrpc' in answered) {
+      return answered;
+    }
+    throw new MimirError(
+      'invariant',
+      `the host at ${origin} does not serve MCP to paired devices (HTTP ${String(response.status)} at /device/mcp)`,
+      'update the host first, then retry. If it is up to date, a proxy in front of it must forward /device/mcp',
+    );
+  };
+}
+
+/** The object a JSON text holds, if it holds one. */
+function jsonObject(text: string): object | undefined {
+  try {
+    const value: unknown = JSON.parse(text);
+    return isObject(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -508,6 +603,8 @@ export function remoteSource(options: {
       };
     },
     engine,
+    mcp: async (body, signal) =>
+      hostMcp(readCredentials(origin(), options.credentialsFile), send)(body, signal),
     storeRefusal: () =>
       new MimirError(
         'invariant',
@@ -535,6 +632,7 @@ export function workStateSource(files: {
   return {
     diagnose: () => current().diagnose(),
     engine: () => current().engine(),
+    mcp: (body, signal) => current().mcp(body, signal),
     storeRefusal: () => current().storeRefusal(),
   };
 }
@@ -669,7 +767,7 @@ function machineOver(
 
 /**
  * The ports over one source. Each ask gets its Engine from the source and none
- * is kept, so an open MCP session follows the pairing the install holds now.
+ * is kept, so an open MCP session reads its binding from the host it is paired with now.
  */
 export function corePorts(source: CliSource): Ports {
   const getEngine = source.work.engine;
@@ -746,11 +844,9 @@ export function createApp(source: CliSource) {
         nodeTableColumns(ports.grammar),
         // --no-input: a scripted run answers every question from its flags.
         interaction(),
-        // `mimir mcp` serves the commands that opt in with mcpCommand,
-        // over stdio only: stdioMcp refuses --http, and refuseHttp
-        // answers 401 to any HTTP request.
-        mcp({ authorize: refuseHttp }),
-        stdioMcp(),
+        // Loom declares `mcp` and its install, uninstall, and config; the bridge serves it.
+        mcp({ authorize: () => false }),
+        mcpBridge({ binding: ports.machine.binding.check, send: source.work.mcp }),
         // The repository's skills/ folder, one subfolder per skill. A source run
         // reads it from disk; loom build carries it into the bundle or binary, so
         // the installed skill matches this binary (MMR-24).
@@ -798,15 +894,13 @@ export function createApp(source: CliSource) {
       .command(groomCommand(ports))
       .command(tagCommand(ports))
       .command(untagCommand(ports))
-      // MMR-553: the machine-local commands. None opts in to MCP: the old MCP
-      // server exposes the Engine alone, and these act on the machine.
+      // MMR-553: the machine-local commands.
       .command(bindCommand(ports))
       .command(doctorCommand(ports))
-      // MMR-579: pairing acts on the machine's config, so it opts out of MCP too.
       .command(pairCommand(ports))
       .command(storeCommand(ports))
       .command(versionCommand(ports))
-      // The installer's handshake, hidden from help and MCP.
+      // The installer's handshake, hidden from help.
       .command(installationProtocolCommand(ports))
       .command(installationInstallCommand(ports))
       // MMR-550: the fifteen uniform lifecycle verbs.

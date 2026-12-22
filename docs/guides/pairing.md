@@ -2,7 +2,9 @@
 
 [Run the Mimir host](host.md) · [All guides](README.md)
 
-Pair once per device to use the host’s board from the CLI and MCP.
+Pair once per device to use the host’s board from the CLI and from the agents on
+that device, whose MCP server uses the same pairing. A device's token opens `/trpc` and
+`/device/mcp` on the host, and never `/mcp`.
 **Pairing does not transfer a local board.** If an earlier version kept a
 board on this machine, [move it first](move-to-a-host.md).
 

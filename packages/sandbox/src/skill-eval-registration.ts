@@ -22,7 +22,7 @@ export function endpointConfig(url: string, token: string): string {
   return JSON.stringify({ mcpServers: { [MCP_SERVER]: server } });
 }
 
-/** The agent's registration of the board's server, under one name for every server. */
+/** The agent's registration of the board's server, under one name for either server. */
 export function mcpServerArgs(harness: Harness, server: BoardServer): string[] {
   if (harness === 'claude') {
     if (typeof server !== 'string') {

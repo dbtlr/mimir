@@ -19,6 +19,7 @@ export const application = createApp({
   work: {
     diagnose: () => Promise.reject(refusal()),
     engine: () => Promise.reject(refusal()),
+    mcp: () => Promise.reject(refusal()),
     storeRefusal: refusal,
   },
 });

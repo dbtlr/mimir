@@ -161,14 +161,13 @@ refusal. Field names follow the work page's convention above.
 
 `mimir inbox` and the Engine's `inbox` list one project's inbox in kind order.
 With the Engine's optional `project` omitted, the read covers every active
-project; the CLI and MCP name one project, as `-s KEY` or the clone binding. A
+project; the CLI names one project, as `-s KEY` or the clone binding. No MCP tool reads the inbox. A
 project that does not exist or is archived is `not_found`.
 
 The read is a mutation, not a query: it first runs the inbox check over every
 active project, which opens an entry for each record newly in a kind and ends
 the entry of each record that left it, and only then lists. A project argument
-narrows the rows, never the check. The check writes entries, never a record, so
-the MCP tool is annotated as a write, as `triage` is.
+narrows the rows, never the check. The check writes entries, never a record.
 
 A row is an open entry that is not dismissed. A read entry drops out when its
 kind clears on read (`blocked`, `decisions`, `needs_answers`, `brief`), and

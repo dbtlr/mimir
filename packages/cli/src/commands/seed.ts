@@ -5,12 +5,11 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { BRIEF_HINT, MimirError, intentEncoders, SEED_KIND_VALUES } from '@mimir/contract';
 import type { SeedKind } from '@mimir/contract';
 
 import { MimirUsageError } from '../failures';
-import { asciiOption, scopeOption, tagOption, text, writeHints } from '../options';
+import { asciiOption, scopeOption, tagOption, text } from '../options';
 import { parsePriority, parseSeedKind, parseSize, reasonWords } from '../parse';
 import type { Ports } from '../ports';
 import { presentationOf } from '../render/presentation';
@@ -66,7 +65,6 @@ export function seedCommand(ports: Ports) {
           },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('title', { description: 'The seed title, one quoted argument.', required: true })
@@ -135,7 +133,6 @@ export function promoteCommand(ports: Ports) {
           { command: 'promote MMR-s3 --link MMR-40', note: 'record work that already exists' },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('id', { description: 'The seed, KEY-sN.', required: true })
@@ -211,7 +208,6 @@ function settleCommand(ports: Ports, verb: 'reject' | 'resolve') {
               },
         ],
       }),
-      mcpCommand({ annotations: { ...writeHints, idempotent: false } }),
     ],
   })
     .argument('id', { description: 'The seed, KEY-sN.', required: true })

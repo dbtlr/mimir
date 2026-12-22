@@ -5,14 +5,14 @@ description: Start a private Mimir host on SQLite or PostgreSQL and connect your
 # Run the Mimir host
 
 Run the host for the operator console or to share a board across machines.
-The image includes the console, the Engine endpoint (`/trpc`), the MCP endpoint
-for remote agents (`/mcp`), and the `mimir-host` admin command. You need Docker
+The image includes the console, the Engine endpoint (`/trpc`), the MCP endpoints
+for remote agents (`/mcp`) and for paired machines (`/device/mcp`), and the `mimir-host` admin command. You need Docker
 Compose and a checkout of this repository. Run the examples from the repository root.
 
 ## Keep the console on a single-user tailnet
 
 **Anyone who can reach the console can read and change the whole board.**
-Pairing protects the CLI endpoint only, and [access grants](access-grants.md)
+Pairing protects `/trpc` and `/device/mcp` only, and [access grants](access-grants.md)
 protect `/mcp` only. Keep the default loopback mapping.
 For other devices, use [Tailscale Serve](#use-tailscale-serve) on a tailnet
 only you use. Never publish the console on a LAN or the internet, including

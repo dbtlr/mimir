@@ -3,11 +3,10 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand, helpInput } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { arrow } from '@mimir/render/marks';
 
 import { nodeToken, requireIdToken, withListHint } from '../node-input';
-import { asciiOption, writeHints } from '../options';
+import { asciiOption } from '../options';
 import type { Ports } from '../ports';
 import { presentationOf } from '../render/presentation';
 import { nodeEcho, nodeEchoViews } from '../render/writes';
@@ -25,7 +24,6 @@ export function moveCommand(ports: Ports) {
           },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('id', {
@@ -76,7 +74,6 @@ export function reorderCommand(ports: Ports) {
           },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('id', { description: 'The task (KEY-seq).', required: true })

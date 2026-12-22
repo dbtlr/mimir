@@ -7,14 +7,13 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import { encodeChecklist } from '@mimir/contract';
 import type { EngineChecklist } from '@mimir/contract';
 import type { ItemEcho, Presentation } from '@mimir/render';
 
 import { MimirUsageError } from '../failures';
 import { nodeToken } from '../node-input';
-import { asciiOption, text, writeHints } from '../options';
+import { asciiOption, text } from '../options';
 import { flagOrWords, reasonWords } from '../parse';
 import type { Ports } from '../ports';
 import { itemEchoViews } from '../render/checklist';
@@ -51,7 +50,6 @@ function itemAddCommand(ports: Ports) {
           },
         ],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('task', taskArgument)
@@ -77,7 +75,6 @@ function itemCheckCommand(ports: Ports) {
     description: 'Check an open item: it is done, for good.',
     extensions: [
       helpCommand({ examples: [{ command: 'item check MMR-12 2', note: 'item 2 is done' }] }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('task', taskArgument)
@@ -100,7 +97,6 @@ function itemDropCommand(ports: Ports) {
       helpCommand({
         examples: [{ command: 'item drop MMR-12 3 "Covered by MMR-14"', note: 'with its reason' }],
       }),
-      mcpCommand({ annotations: writeHints }),
     ],
   })
     .argument('task', taskArgument)

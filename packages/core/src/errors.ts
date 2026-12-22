@@ -26,7 +26,7 @@ export const conflict = (message: string, hint?: string): MimirError =>
 export const projectArchived = (key: string): MimirError =>
   conflict(
     `project ${key} is archived — no changes are allowed`,
-    'the operator, or an agent with a manage grant, can restore it with unarchive',
+    'the operator, a paired device, or a manage grant can restore it with unarchive',
   );
 export const invariant = (message: string, hint?: string): MimirError =>
   new MimirError('invariant', message, hint);

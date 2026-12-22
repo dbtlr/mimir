@@ -89,8 +89,8 @@ export type {
   AccessGrant,
   AccessGrantStore,
   AccessLevel,
+  GrantReach,
   NewAccessGrant,
-  VerifiedGrant,
 } from './access-grants';
 export { ACCESS_LEVELS } from './access-grants';
 export { normalizeClientName } from './client-credential';

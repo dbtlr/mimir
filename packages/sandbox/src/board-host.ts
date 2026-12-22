@@ -12,7 +12,8 @@ import { createEngineHandler } from '../../wire/src/server';
  * One isolated board per run. Only this process owns the in-memory SQLite
  * store. The candidate must pair and use the same authenticated wire as a
  * deployed CLI. Advertise the newest build under test across an update.
- * `/mcp` is the host's own endpoint, which answers only a token from `grant`.
+ * `/mcp` and `/device/mcp` are the host's own endpoints: the first answers only a
+ * token from `grant`, the second only the paired candidate's.
  */
 export async function startBoardHost(version: string, virtualHost?: string) {
   const fixture = await createTestStore();
@@ -22,10 +23,10 @@ export async function startBoardHost(version: string, virtualHost?: string) {
     const handle = createEngineHandler(() => engine, { verifyToken: tokens.verify, version });
     const handleMcp = createMcpHandler({
       authorize: createGrantAccess({
-        engineFor: (name) =>
-          new LocalEngine(store.withCaller(encodeCaller({ kind: 'grant', name }))),
+        engineFor: (client) => new LocalEngine(store.withCaller(encodeCaller(client))),
         padProject: padProjectIn(store),
-        verify: accessGrants.verify,
+        verifyDevice: tokens.verify,
+        verifyGrant: accessGrants.verify,
       }),
       log: (line) => process.stderr.write(`${line}\n`),
       version,
@@ -60,7 +61,10 @@ export async function startBoardHost(version: string, virtualHost?: string) {
           return new Response(null, { status: 403 });
         }
         if (url.pathname === '/mcp') {
-          return handleMcp(request);
+          return handleMcp(request, 'grant');
+        }
+        if (url.pathname === '/device/mcp') {
+          return handleMcp(request, 'device');
         }
         return url.pathname.startsWith('/trpc/') ? handle(request) : pair(request);
       },

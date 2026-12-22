@@ -14,8 +14,9 @@ reaches and whether it can read, write, or manage projects.
 The endpoint has 19 tools that cover the board's whole workflow. They replace the
 six tools of the preview: `start` and `annotate` are now actions of `task_status`
 and `note`, and answers are text instead of JSON. A client that calls a preview
-tool by name must change. On a machine where you can install the CLI,
-`mimir mcp` offers one tool for each command instead.
+tool by name must change. On a paired machine, `mimir mcp` serves these same
+tools with [the machine's pairing](../user/working-with-agents.md#connect-the-agent),
+so an agent there needs no grant.
 
 ## Before you start
 
@@ -174,6 +175,9 @@ mimir.example.com {
   console's empty page. With it, the host only ever receives `/mcp`.
 - Serve it over HTTPS. The token travels in a header on every request.
 - If you set [`MIMIR_HOSTS`](host.md#configure-the-host), add the proxy's name.
+- Forward no other path. `/mcp` admits access grants alone, so a proxy set up this way
+  does not admit a paired device's token. Those open `/device/mcp`, which `mimir mcp`
+  uses, and `/trpc`. Both belong on the private network.
 - From outside the network, open `https://mimir.example.com/` and check that it
   answers `404`, not the console.
 

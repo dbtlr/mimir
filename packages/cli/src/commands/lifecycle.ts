@@ -7,7 +7,6 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 import {
   BRIEF_HINT,
   DELIVERY_OP_FACTS,
@@ -36,7 +35,7 @@ import { arrow } from '@mimir/render/marks';
 
 import { MimirUsageError } from '../failures';
 import { nodeToken, withListHint, withProjectHint } from '../node-input';
-import { asciiOption, text, writeHints } from '../options';
+import { asciiOption, text } from '../options';
 import { reasonWords } from '../parse';
 import type { Ports } from '../ports';
 import { echoViews } from '../render/echo';
@@ -65,16 +64,10 @@ function deliveryMove(verb: DeliveryVerb): string {
   return `${op.axis === 'hold' ? 'hold ' : ''}${op.from.join('/')} → ${op.to}`;
 }
 
-/** Delivery-specific inputs, in the CLI's words and the agent's. */
-const DELIVERY_NOTES: Partial<Record<DeliveryVerb, { cli: string; agent: string }>> = {
-  block: {
-    agent: ' For deliveries, on defaults to you. Use others for external waits.',
-    cli: ', defaulting to --on you',
-  },
-  start: {
-    agent: ' It refuses every handle field and never fills identity from the shell.',
-    cli: '; task handle flags are refused',
-  },
+/** Delivery-specific inputs. */
+const DELIVERY_NOTES: Partial<Record<DeliveryVerb, string>> = {
+  block: ', defaulting to --on you',
+  start: '; task handle flags are refused',
 };
 
 /** The one-line description: the canonical summary, with its transition arrow, seed, and delivery notes. */
@@ -88,47 +81,10 @@ export function describeVerb(verb: UniformVerb): string {
       optional: ', with an optional reason',
       required: ', with a required reason',
     }[DELIVERY_OP_FACTS[verb].reason];
-    const note = DELIVERY_NOTES[verb]?.cli ?? '';
+    const note = DELIVERY_NOTES[verb] ?? '';
     delivery = ` Also takes a delivery (KEY-dN): ${deliveryMove(verb)}${reason}${note}.`;
   }
   return `${capitalized(op.summary)}${arrowOf(op)}.${seeds}${delivery}`;
-}
-
-/** What a delivery verb's `KEY-dN` does, for an agent: its move, reason, echo, and refusals. */
-function deliveryClauseForAgent(verb: DeliveryVerb): string {
-  const reason = {
-    none: '',
-    optional: ', optionally recording a reason in the delivery history',
-    required: ', requiring a reason recorded in the delivery history',
-  }[DELIVERY_OP_FACTS[verb].reason];
-  return ` A delivery id (KEY-dN) is accepted too: it moves the delivery ${deliveryMove(verb)}${reason}, keeps the delivery's handles, and echoes the whole delivery.${DELIVERY_NOTES[verb]?.agent ?? ''}`;
-}
-
-/** The description an agent reads: the summary with its reason, choice, echo, and seed clauses. */
-export function describeVerbForAgent(verb: UniformVerb): string {
-  const op = fact(verb);
-  const reason = {
-    none: '',
-    optional: ' Optionally records a reason on the transition.',
-    required: ' Requires a reason recorded on the transition.',
-  }[op.reason];
-  const required =
-    (op.requiredFields?.length ?? 0) > 0 ? ` Requires ${op.requiredFields?.join(', ')}.` : '';
-  const choice =
-    op.choice === undefined
-      ? ''
-      : ` Optional ${op.choice.name} (${op.choice.values.join('|')}): ${op.choice.summary}.`;
-  const echo = op.subject === 'project' ? 'Echoes the project.' : 'Echoes the updated node.';
-  const seeds =
-    op.seeds === true
-      ? ' A seed id (KEY-sN) is accepted too: it moves the seed between untriaged and parked and echoes the seed.'
-      : '';
-  const delivery = isDeliveryVerb(verb) ? deliveryClauseForAgent(verb) : '';
-  const ownership =
-    verb === 'start'
-      ? ' Preserves the main conversation. Explicit worker-session assigns a distinct whole-task owner; worker-harness is optional and is never inferred from the shell.'
-      : '';
-  return `${capitalized(op.summary)}${arrowOf(op)}.${reason}${required}${choice} ${echo}${seeds}${ownership}${delivery}`;
 }
 
 /** The worked examples: the one part of a verb's help the facts do not carry. */
@@ -445,17 +401,11 @@ async function runVerb(ports: Ports, call: Invocation): Promise<LifecycleEcho> {
   );
 }
 
-/** The `.command()` pieces every verb shares: its description, help, and MCP opt-in. */
+/** The `.command()` pieces every verb shares: its description and help. */
 function header(verb: UniformVerb) {
   return {
     description: describeVerb(verb),
-    extensions: [
-      helpCommand({ examples: EXAMPLES[verb] }),
-      mcpCommand({
-        annotations: { ...writeHints, idempotent: false },
-        description: describeVerbForAgent(verb),
-      }),
-    ],
+    extensions: [helpCommand({ examples: EXAMPLES[verb] })],
   };
 }
 

@@ -41,7 +41,7 @@ A write through `/trpc` stores the verified device as the
 cannot name its own caller.
 
 The host guard covers the console, its server functions under `/_serverFn`,
-`/health`, `/trpc`, `/mcp`, and the authentication routes.
+`/health`, `/trpc`, `/mcp`, `/device/mcp`, and the authentication routes.
 
 - `POST /auth/pairing/requests` and `POST /auth/pairing/poll` handle device pairing.
 - `GET /auth/t3/callback` receives the browser redirect when you
@@ -136,12 +136,16 @@ A newer patch on the same minor is allowed.
 
 `/mcp` speaks MCP over Streamable HTTP to clients that hold an
 [access grant](access-grants.md). To connect one, follow
-[Connect a remote agent over MCP](remote-mcp.md).
+[Connect a remote agent over MCP](remote-mcp.md). `/device/mcp` is the same endpoint for
+paired devices: `mimir mcp` is a stdio server that sends each request there once. A
+device's token has the authority of a `manage` grant, and the history rows its writes
+create carry `device:<name>`, from the token the host verified and never from the client.
 
-The host guard runs first, then the grant check, before the host reads the body.
-A request without a live grant returns `401` with `WWW-Authenticate: Bearer` and
-one body, whatever is wrong with the credential and whatever the method. A paired
-device's token is not a grant:
+Each path refuses the other's kind of token. The rest of this section holds for both.
+
+The host guard runs first, then the token check, before the host reads the body.
+A request without a live token of the path's kind returns `401` with `WWW-Authenticate: Bearer` and
+one body, whatever is wrong with the credential and whatever the method:
 
 ```json
 {
@@ -153,11 +157,13 @@ device's token is not a grant:
 }
 ```
 
+At `/device/mcp`, the `hint` asks for a paired device's token instead.
+
 The endpoint keeps no session. It sends no `Mcp-Session-Id`, ignores one it
-receives, and checks the grant again on each request, so a revoked grant's next
-request returns `401`. It answers each `POST` that holds a request with one JSON
+receives, and checks the token again on each request, so the next request after a grant is
+revoked or a device is unpaired returns `401`. It answers each `POST` that holds a request with one JSON
 body, and a `POST` that holds only notifications with `202` and no body. It
-opens no event stream. With a live grant, any other method returns `405` with `Allow: POST`. A
+opens no event stream. With a token the path admits, any other method returns `405` with `Allow: POST`. A
 body over 1 MiB returns `413`. Responses set `Cache-Control: no-store`.
 
 `tools/list` returns the [tools](remote-mcp.md#what-the-agent-can-do) the grant's
@@ -249,5 +255,5 @@ check), `packages/host/src/server/pairing.ts` (the pairing routes and their limi
 `packages/core/src/tokens.ts` (pairing requests and device tokens),
 `packages/host/src/admin/` (`mimir-host`),
 `packages/wire/src/server.ts` (the `/trpc` error mapping),
-`packages/host/src/server/mcp.ts`, `mcp-tools.ts`, and `mcp-listing.ts` (`/mcp`),
+`packages/host/src/server/mcp.ts`, `mcp-tools.ts`, and `mcp-listing.ts` (`/mcp` and `/device/mcp`),
 `packages/host/src/start-routes/health.ts` (`/health`).

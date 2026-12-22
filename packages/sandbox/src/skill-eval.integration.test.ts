@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { application } from '../../cli/src/application';
 import { recordedPairing } from '../../core/src/credentials';
 import { SQLITE_FILE } from '../../core/src/store-sqlite/index';
 import type { BoardHost } from './board-host';
@@ -90,7 +89,7 @@ test.skipIf(!enabled)(
           }),
         );
         const evidence = {
-          calls: transcriptCalls(transcript, application.inspect().root),
+          calls: transcriptCalls(transcript),
           ids,
           storeAfter: after,
           storeChanged: true,
@@ -120,7 +119,7 @@ type Answer = {
   file?: [string, string];
 };
 
-/** What a right answer to each compared scenario does to the board, then to the working copy. */
+/** What a right answer to each tool scenario does to the board, then to the working copy. */
 const ANSWERS: Record<string, Answer[]> = {
   'file-phase': [
     {
@@ -154,9 +153,9 @@ const ANSWERS: Record<string, Answer[]> = {
 };
 
 // Each case has its own sandbox and mostly waits on processes, so they run together.
-describe.concurrent('the tool comparison', () => {
+describe.concurrent('a run of the tools', () => {
   test.skipIf(!enabled).each(TOOL_SCENARIOS.map((scenario) => [scenario.name, scenario] as const))(
-    'the compared scenario %s passes a right answer and fails an untouched board',
+    'the scenario %s passes a right answer and fails an untouched board',
     async (name, scenario) => {
       const root = await mkdtemp(join(tmpdir(), 'mimir-eval-test-'));
       const binary = fileURLToPath(new URL('../../../dist/mimir', import.meta.url));

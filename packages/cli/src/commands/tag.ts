@@ -4,11 +4,10 @@
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
-import { mcpCommand } from '@loomcli/plugins/mcp/extension';
 
 import { MimirUsageError } from '../failures';
 import { splitCsv } from '../node-input';
-import { asciiOption, writeHints } from '../options';
+import { asciiOption } from '../options';
 import type { Ports } from '../ports';
 import { presentationOf } from '../render/presentation';
 import { noticeViews } from '../render/writes';
@@ -42,7 +41,6 @@ function taggingCommand(ports: Ports, tagging: Tagging) {
     description: tagging.description,
     extensions: [
       helpCommand({ examples: [{ command: tagging.example, note: tagging.description }] }),
-      mcpCommand({ annotations: { ...writeHints, idempotent: true } }),
     ],
   })
     .argument('ids', {
