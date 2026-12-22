@@ -1,25 +1,17 @@
 import type { ConsoleOutput, EngineBrief } from '@mimir/contract';
 import { queryOptions } from '@tanstack/react-query';
 
-import { briefChanges, briefInbox, briefRecords, getBrief, latestBrief } from './fns/briefs';
+import { briefChanges, briefRecords, getBrief, latestBrief } from './fns/briefs';
 
 /*
- * The daily brief's reads: the inbox, a project's latest brief, one
- * brief by its id, the records a brief's pieces cite, and the strip's counts.
- * Their key root, `briefs`, is one of the write keys, so every write refreshes
- * them: an archive takes a project's brief out of the inbox, a read mark takes
- * it out too, and a cited record's change reaches the brief that cites it.
- * The writes are in brief-mutations.ts.
+ * The daily brief's reads: a project's latest brief, one brief by its id, the
+ * records a brief's pieces cite, and the strip's counts. Their key root,
+ * `briefs`, is one of the write keys, so every write refreshes them: a read
+ * mark clears the Brief tab's dot, and a cited record's change reaches the brief
+ * that cites it. The inbox lists an unread brief through its own read
+ * (`inboxQuery`). The brief switch's write is in brief-mutations.ts, and the read
+ * mark is the inbox's own (inbox-mutations.ts).
  */
-
-/** One inbox entry: a project's latest unread brief, as the Engine returns it. */
-export type InboxBrief = ConsoleOutput<'briefInbox'>[number];
-
-/** The inbox: each active project's latest unread brief with pieces, newest first. */
-export const briefInboxQuery = queryOptions({
-  queryFn: () => briefInbox({ data: {} }),
-  queryKey: ['briefs', 'inbox'],
-});
 
 /** A project's latest brief, or null when it has none. The frame reads it for the tab's dot. */
 export const latestBriefQuery = (project: string) =>

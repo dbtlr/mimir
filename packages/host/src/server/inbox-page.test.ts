@@ -91,13 +91,16 @@ afterEach(async () => {
 const badged = async () =>
   (await readInboxPage(engine, kinds)).filter((row) => row.badge).map((row) => row.kind);
 
-test('the page lists one entry of each kind, counting a question rather than sending its note', async () => {
+test('the page lists one entry of each kind, with a question’s note and how many it asks', async () => {
   const rows = await readInboxPage(engine, kinds);
 
   expect(rows.map((row) => row.kind)).toEqual([...INBOX_KIND_VALUES]);
   const asked = rows.find((row) => row.kind === 'needs_answers');
-  expect(asked).toMatchObject({ awaiting_on: [], questions: 2 });
-  expect(asked).not.toHaveProperty('question');
+  expect(asked).toMatchObject({
+    awaiting_on: [],
+    question: '1. Which one?\n2. When?',
+    questions: 2,
+  });
   expect(rows.filter((row) => row.questions !== undefined)).toHaveLength(1);
 });
 

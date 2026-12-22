@@ -68,6 +68,22 @@ describe('an inbox mark', () => {
     ]);
   });
 
+  it('sends nothing on reconnect when the browser drops right after the mark starts', async () => {
+    const { client, mark } = renderMark();
+    mark('read', rowOf('blocked'));
+    onlineManager.setOnline(false);
+    await settle();
+    expect(
+      client
+        .getMutationCache()
+        .getAll()
+        .filter((each) => each.state.isPaused),
+    ).toHaveLength(0);
+    onlineManager.setOnline(true);
+    await settle();
+    expect(readInboxEntry).not.toHaveBeenCalled();
+  });
+
   it('tells a withheld mark from a landed one', async () => {
     const shown = rowOf('decisions_milestone');
     world.rows = [{ ...shown, decisions: ['MMR-q1', 'MMR-q2', 'MMR-q9'] }];

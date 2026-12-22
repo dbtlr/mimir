@@ -45,10 +45,10 @@ describe.each(sqliteOnly)('brief engine ($name)', (backend) => {
       expect(saved.read_at).toBeNull();
       expect(await engine.getBrief({ id: 'AAA-b1' })).toEqual(saved);
       expect(await engine.latestBrief({ project: 'AAA' })).toEqual(saved);
-      expect(await engine.console.briefInbox({})).toEqual([saved]);
+      expect((await engine.console.inbox({})).map((row) => row.subject)).toEqual([saved.id]);
       const read = await engine.markBriefRead({ id: 'AAA-b1' });
       expect(read.read_at).toBeInstanceOf(Date);
-      expect(await engine.console.briefInbox({})).toEqual([]);
+      expect(await engine.console.inbox({})).toEqual([]);
     } finally {
       await f.close();
     }
@@ -73,21 +73,21 @@ describe.each(sqliteOnly)('brief engine ($name)', (backend) => {
   });
 
   test('a save refuses in order: unknown, archived, switched off, then content', async () => {
-    const { engine, f, save, task } = await fixture();
+    const { f, save, task } = await fixture();
     try {
       const bad = { pieces: [piece(task, { title: '' })], project: 'AAA' };
       expect((await errorOf(save('NOPE', bad))).code).toBe('not_found');
       expect((await errorOf(save('OFF', bad))).code).toBe('conflict');
       await archiveProject(f.store, 'AAA');
       expect((await errorOf(save('AAA', bad))).code).toBe('conflict');
-      expect(await engine.console.briefInbox({})).toEqual([]);
+      expect(await f.store.briefs.latest('AAA')).toBeNull();
     } finally {
       await f.close();
     }
   });
 
   test('a bad theme is refused by the refusal order, not before it', async () => {
-    const { engine, f, save, task } = await fixture();
+    const { f, save, task } = await fixture();
     try {
       const badTheme = { pieces: [piece(task, { theme: 'mood' as never })], project: 'AAA' };
       expect((await errorOf(save('NOPE', badTheme))).code).toBe('not_found');
@@ -97,7 +97,7 @@ describe.each(sqliteOnly)('brief engine ($name)', (backend) => {
       expect(error.message).toContain('(theme_unknown)');
       await archiveProject(f.store, 'AAA');
       expect((await errorOf(save('AAA', badTheme))).code).toBe('conflict');
-      expect(await engine.console.briefInbox({})).toEqual([]);
+      expect(await f.store.briefs.latest('AAA')).toBeNull();
     } finally {
       await f.close();
     }

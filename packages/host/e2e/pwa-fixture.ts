@@ -283,6 +283,12 @@ export class PwaFixture {
     await this.engine().deliveryBlock(input);
   }
 
+  /** Take a delivery to its milestone, where its decisions stay in the inbox until settled. */
+  async milestone(id: string): Promise<void> {
+    await this.engine().deliveryStart({ id });
+    await this.engine().deliverySubmit({ id });
+  }
+
   /** Record a provisional decision, so a decisions walkthrough has a step to show, and answer its id. */
   async decide(input: EngineInput<'decide'>): Promise<{ id: string }> {
     const decided = await this.engine().decide(input);
@@ -331,6 +337,15 @@ export class PwaFixture {
    */
   async groom(id: string, state: 'groomed' | 'needs_answers', note?: string): Promise<void> {
     await this.engine().groom({ ids: [id], state, ...(note === undefined ? {} : { note }) });
+  }
+
+  /** Dismiss every entry the inbox lists, so a suite starts from an empty one whatever ran before it. */
+  async clearInbox(): Promise<void> {
+    const engine = this.engine();
+    for (const row of await engine.inbox({})) {
+      // oxlint-disable-next-line no-await-in-loop -- one write at a time on the shared store
+      await engine.inboxDismiss({ id: row.decisions?.[0] ?? row.subject });
+    }
   }
 
   /** A record's status word, as the host's Engine reads it now. */

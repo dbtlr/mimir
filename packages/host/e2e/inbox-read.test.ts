@@ -58,3 +58,46 @@ test('a light entry leaves the inbox and the badge once its preview opens, and i
     await fixture.unblock(left);
   }
 });
+
+test('a preview closed before its record loads marks nothing, though the record lands as it slides away', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'IBC', name: 'Inbox closed', type: 'project' });
+  const parent = await fixture.create({ parent: 'IBC', title: 'Core', type: 'initiative' });
+  const { id } = await fixture.create({
+    parent: parent.id,
+    title: 'Tapped by mistake',
+    type: 'task',
+  });
+  await fixture.blockOnYou(id, 'Approve the account');
+  try {
+    await page.setViewportSize({ height: 900, width: 1280 });
+    // The record's own reads wait until the preview has started to close.
+    const closing = Promise.withResolvers<void>();
+    await page.route('**/_serverFn/**', async (route) => {
+      const request = route.request();
+      if (request.method() === 'GET' && request.url().includes(id)) {
+        await closing.promise;
+      }
+      await route.continue();
+    });
+    await page.goto(`${fixture.origin}/needs-you`);
+    await page.getByRole('button', { exact: true, name: 'Tapped by mistake' }).click();
+    const preview = page.getByRole('dialog', { name: 'Tapped by mistake' });
+    await expect(preview.getByText('Loading this task’s details.')).toBeAttached();
+    // The slide is held still, so the record always lands during it.
+    await page.addStyleTag({
+      content: '[data-slot="drawer-content"] { transition-duration: 5s !important; }',
+    });
+    const landed = page.waitForResponse((response) => response.url().includes(id));
+    await preview.getByRole('button', { name: 'Close preview' }).click();
+    closing.resolve();
+    await landed;
+    await expect(preview.getByText('Loading this task’s details.')).toHaveCount(0);
+    await page.waitForTimeout(1500);
+    expect(await fixture.inbox('IBC')).toEqual([id]);
+  } finally {
+    await fixture.unblock(id);
+  }
+});

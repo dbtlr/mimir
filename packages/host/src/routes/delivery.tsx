@@ -90,12 +90,21 @@ function DeliveryRecord({ id }: { id: string }) {
   const journal = useQuery({ ...deliveryJournalQuery(id), enabled: asked === 'journal' });
   const journalShown = asked === 'journal' && journal.data !== undefined;
   const conn = connectivity(journalShown ? [query, journal] : [query]);
-  // The page marks its own stop. Its Work tab counts the waiting decisions and its Journal folds
-  // them into the run's history, so their bundle is marked where they are read: the card's
-  // preview and the walkthrough, which covers the page.
-  useMarkOpened(query.data === undefined || mode === 'decisions' ? undefined : { subject: id }, [
-    query,
-  ]);
+  // The page marks its own stop, never the decisions its Work tab counts and its Journal folds into
+  // the run's history. Their bundle is marked by its card's preview, the focus queue once each has
+  // shown, and the walkthrough, which covers the page.
+  useMarkOpened(
+    query.data === undefined || mode === 'decisions'
+      ? undefined
+      : {
+          says:
+            query.data.delivery.hold === 'stopped'
+              ? { reason: query.data.delivery.hold_reason }
+              : {},
+          subject: id,
+        },
+    [query],
+  );
   const verbs = useDeliveryVerbs(query.data?.delivery, conn.offline);
   if (gone) {
     return <NotFoundPage projectKey={projectKey}>No record {id}.</NotFoundPage>;

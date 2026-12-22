@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { cn } from '../../lib/cn';
 import { toast as sdkToast, ToastStack } from '../ui/toast';
+import { NOTICE_STACK } from './leave-focus';
 
 /*
  * Notice, the toast half: use it for an outcome whose ask
@@ -89,6 +90,7 @@ export function NoticeHost({
 }) {
   return (
     <ToastStack
+      {...{ [NOTICE_STACK]: '' }}
       className={cn(
         'max-md:top-[calc(var(--layer-top-bar-height,var(--top-bar-height,0px))+0.5rem)] md:bottom-[calc(var(--version-footer-height,0px)+1.25rem)] md:frame-left-5',
         offsetPastSidebar && 'lg:left-[calc(16rem+20px)]',

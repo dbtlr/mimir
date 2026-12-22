@@ -86,6 +86,8 @@ export function QuestionWalkthroughDemo({
     next: scenario === 'last' ? null : { count: 1, task: 'MMR-959' },
     question: live,
     settled: true,
+    // No read backs a sample, so nothing is marked.
+    source: { dataUpdatedAt: 0, fetchStatus: 'idle', isError: false },
   };
   return (
     <QuestionWalkthrough

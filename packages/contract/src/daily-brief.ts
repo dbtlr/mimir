@@ -83,8 +83,8 @@ export function encodeBrief(brief: EngineBrief): BriefView {
 }
 
 /**
- * The daily brief's flat Engine methods. The inbox, which spans every
- * project, is `console.briefInbox`.
+ * The daily brief's flat Engine methods. An unread brief is listed by the
+ * inbox reads, `inbox` and `console.inbox`.
  *
  * - `getBrief` reads one brief by `KEY-bN`; an unknown id or an archived project is not found.
  * - `latestBrief` reads a project's highest-sequence brief, or null when it has none; an

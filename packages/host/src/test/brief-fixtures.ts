@@ -1,9 +1,7 @@
-import type { BriefPiece } from '@mimir/contract';
-
-import type { InboxBrief } from '../api/brief-queries';
+import type { BriefPiece, EngineBrief } from '@mimir/contract';
 
 /*
- * Briefs as the Engine returns them, for the inbox's tests and the
+ * Briefs as the Engine returns them, for the unit tests and the
  * e2e harness pages, which cannot load vitest.
  */
 
@@ -20,10 +18,10 @@ function piece(n: number): BriefPiece {
 }
 
 /** An unread brief: `KEY-bN` with `pieces` pieces, saved at `savedAt`. */
-export function inboxBrief(
+export function unreadBrief(
   id: string,
   { pieces = 3, savedAt = new Date('2026-12-04T12:02:00.000Z') } = {},
-): InboxBrief {
+): EngineBrief {
   const [key = '', seq = ''] = id.split('-b');
   return {
     id,

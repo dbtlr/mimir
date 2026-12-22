@@ -101,8 +101,3 @@ export async function saveBrief(store: Store, input: EngineInput<'saveBrief'>): 
     project: input.project,
   });
 }
-
-/** Every active project's latest unread brief with pieces. */
-export function briefInbox(store: Store): Promise<BriefView[]> {
-  return store.briefs.inbox();
-}

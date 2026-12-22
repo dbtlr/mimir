@@ -219,4 +219,4 @@ last one was settled as the read ran.
 The console's server read over `console.inbox` adds `badge`, whether the row's
 kind has its badge on now, and sends `questions`, the number of questions in the
 note, in place of `question`.
-The console's `/inbox` page does not read this yet: it lists briefs only.
+The console's `/inbox` page lists these rows, grouped by `badge`.

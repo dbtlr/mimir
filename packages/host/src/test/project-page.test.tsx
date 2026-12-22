@@ -11,7 +11,7 @@ import { updateProject } from '../api/fns/shell';
 import { projectQuery } from '../api/node-queries';
 import { SeedCaptureProvider } from '../components/seed-capture';
 import { consoleRoutes } from '../router';
-import { inboxBrief } from './brief-fixtures';
+import { unreadBrief } from './brief-fixtures';
 import { serveBrowse } from './browse-fns';
 import { engineProject, engineTree } from './engine-fixtures';
 import { serveNodes } from './node-fns';
@@ -439,7 +439,7 @@ describe('desktop project views (MMR-970)', () => {
     'opens %s under the heading %s, with no project title or tab strip',
     async (url, view, main) => {
       serveProject();
-      vi.mocked(getBrief).mockResolvedValue(inboxBrief('MMR-b3'));
+      vi.mocked(getBrief).mockResolvedValue(unreadBrief('MMR-b3'));
       await renderRoute(consoleRoutes, url, quietClient(), SeedCaptureProvider);
 
       const mainAction = await screen.findByRole('button', { name: main });

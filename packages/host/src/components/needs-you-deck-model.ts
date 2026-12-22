@@ -67,9 +67,10 @@ export type NeedsYouCard = {
   at: Instant;
   action?: NeedsYouAction;
   /**
-   * A task the page's own read lists as needing you, held as a card while the
-   * review read has no card for it (MMR-992): its detail and action wait on
-   * that read, so the surface shows a loading or failed line and Open.
+   * A record the page's own read lists, held as a card while the review read
+   * has none for it: a task on a work page (MMR-992), or a task, a stopped
+   * delivery, or a bundle in the inbox. Its detail and action wait on that
+   * read, so the surface shows a loading or failed line and Open.
    */
   unread?: true;
   preview: {
@@ -114,6 +115,14 @@ function across(tasks: readonly string[]): string {
   return `Across ${counted(tasks.length, 'task', 'tasks')}.`;
 }
 
+/** Why a bundle's card is here, the preview's reason. */
+export function bundleReason(set: EntrySet, count: number): string {
+  const decisions = counted(count, 'provisional decision', 'provisional decisions');
+  return set.kind === 'delivery'
+    ? `This delivery has ${decisions}.`
+    : `This project has ${decisions} without a delivery.`;
+}
+
 /** A phase by its title, or its ID when no title is available. */
 function phaseFact(phase: { id: string; title: string | null }): NeedsYouFact {
   return { label: 'Phase', text: phase.title ?? phase.id };
@@ -140,9 +149,7 @@ function deliveryBundle(
     preview: {
       facts: entry === undefined ? taskFacts : [...taskFacts, phaseFact(entry.phase)],
       open: { id, kind: 'delivery' },
-      reason: {
-        text: `This delivery has ${counted(bundle.count, 'provisional decision', 'provisional decisions')}.`,
-      },
+      reason: { text: bundleReason(bundle.set, bundle.count) },
     },
     project,
     projectKey,
@@ -178,15 +185,23 @@ function projectBundle(
     preview: {
       facts: taskFacts,
       open: { key, kind: 'project' },
-      reason: {
-        text: `This project has ${counted(bundle.count, 'provisional decision', 'provisional decisions')} without a delivery.`,
-      },
+      reason: { text: bundleReason(bundle.set, bundle.count) },
     },
     project: name,
     projectKey: key,
     records: bundle.count,
     title: counted(bundle.count, 'open decision', 'open decisions'),
   };
+}
+
+/** Why a stopped delivery's card is here, the preview's reason, and the rest of what the stop said. */
+export function stopReason(said: string | null): Pick<NeedsYouCard['preview'], 'reason' | 'text'> {
+  const reason = said?.trim() ?? '';
+  if (reason === '') {
+    return { reason: { text: 'This delivery is stopped.' } };
+  }
+  const { first, rest } = firstSentence(reason);
+  return { reason: { text: first }, ...(rest === undefined ? {} : { text: rest }) };
 }
 
 function stoppedDelivery(
@@ -199,7 +214,6 @@ function stoppedDelivery(
   }: { facts: Facts; project: string; projectKey: string; waiting: number },
 ): NeedsYouCard {
   const reason = delivery.hold_reason?.trim() ?? '';
-  const split = reason === '' ? undefined : firstSentence(reason);
   const phase = facts.deliveries.find((each) => each.id === delivery.id)?.phase ?? {
     id: delivery.phase,
     title: null,
@@ -232,8 +246,7 @@ function stoppedDelivery(
     preview: {
       facts: [...decisions, phaseFact(phase)],
       open: { id: delivery.id, kind: 'delivery' },
-      reason: { text: split?.first ?? 'This delivery is stopped.' },
-      ...(split?.rest === undefined ? {} : { text: split.rest }),
+      ...stopReason(delivery.hold_reason),
     },
     project,
     projectKey,
@@ -263,10 +276,8 @@ function taskLead(row: TaskRow): NeedsYouLead {
 }
 
 /** Why a task's card is here, the preview reason's lead sentence. */
-function taskWhy(row: TaskRow): string {
-  return row.reason === 'needs_answers'
-    ? 'Needs an answer before it can start.'
-    : 'Blocked on you.';
+export function taskWhy(reason: TaskRow['reason']): string {
+  return reason === 'needs_answers' ? 'Needs an answer before it can start.' : 'Blocked on you.';
 }
 
 function taskCard(
@@ -298,7 +309,7 @@ function taskCard(
       facts: factsOfTask(task),
       open: { id: task.id, kind: 'task' },
       reason: {
-        strong: taskWhy(row),
+        strong: taskWhy(row.reason),
         ...(detail === undefined ? {} : { text: detail }),
       },
     },
@@ -354,7 +365,7 @@ function unreadTaskCard(row: TaskRow): NeedsYouCard {
     preview: {
       facts: factsOfTask(task),
       open: { id: task.id, kind: 'task' },
-      reason: { strong: taskWhy(row) },
+      reason: { strong: taskWhy(row.reason) },
     },
     projectKey: task.id.slice(0, task.id.indexOf('-')),
     records: 1,

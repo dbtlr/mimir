@@ -11,8 +11,9 @@ import { serveBrowse } from './browse-fns';
 import { deliveryPageFixture } from './delivery-fixtures';
 import { engineProject } from './engine-fixtures';
 import { INBOX_ROWS, serveInbox } from './inbox-fns';
+import type { InboxWorld } from './inbox-fns';
 import { decision, question, report, stopped } from './needs-you-fixtures';
-import { engineTask } from './node-fixtures';
+import { engineNote, engineTask } from './node-fixtures';
 import { serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
@@ -43,26 +44,39 @@ const entry = (id: number, kind: string, subject: string, decisions?: string[]):
   ...(decisions === undefined ? {} : { decisions }),
 });
 
+const STOP = 'CI is down.';
+const ASKED = 'Where does the pin live?';
+
 /** A question, a stopped delivery and its two decisions, and a project's decision with no delivery. */
 const ENTRIES = [
-  entry(1, 'delivery_stopped', 'MMR-d3'),
+  { ...entry(1, 'delivery_stopped', 'MMR-d3'), reason: STOP },
   entry(2, 'decisions', 'MMR-d3', ['MMR-q1', 'MMR-q2']),
   entry(3, 'decisions', 'MMR', ['MMR-q5']),
-  entry(4, 'needs_answers', TASK),
+  { ...entry(4, 'needs_answers', TASK), question: ASKED },
 ];
 const Q1 = decision('MMR-q1', { delivery: 'MMR-d3' });
 const Q2 = decision('MMR-q2', { delivery: 'MMR-d3' });
 const Q5 = decision('MMR-q5', {});
-const NEEDS = [stopped('MMR-d3', { reason: 'CI is down.' }), Q1, Q2, Q5, question(TASK)];
+const NEEDS = [stopped('MMR-d3', { reason: STOP }), Q1, Q2, Q5, question(TASK, ASKED)];
+
+let inbox: InboxWorld;
 
 beforeEach(() => {
   localStorage.clear();
   stubViewport('desktop');
-  const task = engineTask({ id: TASK, status: 'ready', title: `Task ${TASK}` });
-  serveInbox({ rows: ENTRIES });
+  const task = engineTask({
+    grooming: 'needs_answers',
+    id: TASK,
+    status: 'ready',
+    title: `Task ${TASK}`,
+  });
+  inbox = serveInbox({ rows: ENTRIES });
   vi.mocked(badgeCount).mockResolvedValue(ENTRIES.length);
   serveBrowse({ tasks: [task] });
-  serveNodes({ nodes: [engineProject({ id: 'MMR', title: 'Mimir' }), task] });
+  serveNodes({
+    nodes: [engineProject({ id: 'MMR', title: 'Mimir' }), task],
+    notes: { [TASK]: [engineNote(ASKED)] },
+  });
   serveShell({ projects: [engineProject({ id: 'MMR', title: 'Mimir' })] });
   serveViews({
     projects: { MMR: engineWork({ needsYou: NEEDS }) },
@@ -75,6 +89,7 @@ beforeEach(() => {
       { ...Q1.decision, history: [] },
       { ...Q2.decision, history: [] },
     ],
+    delivery: { ...page.delivery, hold: 'stopped', hold_reason: STOP },
   });
 });
 
@@ -84,12 +99,12 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const open = (path: string) =>
-  renderRoute(
-    consoleRoutes,
-    path,
-    new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5000 } } }),
-  );
+async function open(path: string) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 5000 } },
+  });
+  return { ...(await renderRoute(consoleRoutes, path, client)), client };
+}
 
 /** Let reads and marks in flight land. */
 const settle = async () =>
@@ -181,6 +196,41 @@ describe('opening a record marks its entry', () => {
   it('in a project’s decisions walkthrough, the ones that name no delivery', async () => {
     await open('/p/MMR?mode=decisions');
     await expect(marks()).resolves.toEqual([{ decisions: ['MMR-q5'], id: 'MMR-q5' }]);
+  });
+});
+
+/** The task asks something new, and the inbox and the review read both say so. */
+function askAgain(): string {
+  const next = 'Who pays for it?';
+  inbox.rows = [{ ...entry(9, 'needs_answers', TASK), question: next }];
+  vi.mocked(review).mockResolvedValue(report([question(TASK, next)]));
+  return next;
+}
+
+describe('a view that still shows the words of an earlier wait', () => {
+  it('leaves a question asked under its open walkthrough, which keeps the one it opened with', async () => {
+    const { client } = await open('/p/MMR/8?mode=questions');
+    await expect(marks()).resolves.toEqual([{ id: TASK }]);
+    const next = askAgain();
+    await act(async () => client.refetchQueries());
+    await expect(screen.findByText('This question no longer waits on you')).resolves.toBeVisible();
+    await settle();
+    expect(screen.queryByText(next)).toBeNull();
+    expect(readInboxEntry).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves it in the focus queue until the review read brings its words', async () => {
+    vi.mocked(review).mockResolvedValue(report([question(TASK, ASKED)]));
+    inbox.rows = [];
+    const { client } = await open('/?mode=focus');
+    await screen.findByText(ASKED);
+    const next = askAgain();
+    await act(async () => client.refetchQueries({ queryKey: ['inbox'] }));
+    await settle();
+    expect(readInboxEntry).not.toHaveBeenCalled();
+    await act(async () => client.refetchQueries());
+    await screen.findByText(next);
+    await expect(marks()).resolves.toEqual([{ id: TASK }]);
   });
 });
 

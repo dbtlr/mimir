@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import { checklistItemEngineSchema } from './checklist';
-import { briefEngineSchema } from './daily-brief';
 import { decisionViewSchema, decisionEngineSchema } from './decision';
 import { deliveryDetailEngineSchema, deliveryEngineSchema } from './delivery';
 import { consoleInboxRowSchema } from './engine-inbox';
@@ -181,13 +180,6 @@ export const consoleSchemas = {
         tasks: briefChangeCount('/p/$key/tasks', { status: z.literal('done') }),
       })
       .nullable(),
-  },
-  // The inbox: each active project's latest brief while it has pieces and is
-  // unread, newest saved first, at most one per project.
-  briefInbox: {
-    input: z.strictObject({}),
-    kind: 'query',
-    output: z.array(briefEngineSchema),
   },
   // The records a brief's pieces cite, once each in reading order: a record its
   // project holds now reads its kind and title; any other id, including one whose project

@@ -11,11 +11,11 @@ import { getNode } from '../api/fns/nodes';
 import { projects, tree } from '../api/fns/shell';
 import type { ReviewReport } from '../api/view-queries';
 import { subtreeOf } from '../lib/ancestry';
-import { inboxBrief } from './brief-fixtures';
-import { serveBriefs } from './briefs-fns';
+import { unreadBrief } from './brief-fixtures';
 import { serveBrowse } from './browse-fns';
 import { serveDevices } from './devices-fns';
 import { engineNode, engineProject, engineTree } from './engine-fixtures';
+import { INBOX_ROWS, serveInbox } from './inbox-fns';
 import { serveNodes } from './node-fns';
 import { servePush } from './push-fns';
 import { renderShell } from './router';
@@ -219,26 +219,26 @@ describe('sidebar names the current project', () => {
 /** The sidebar's links in order; the first is the row right after Jump to. */
 const sidebarLinks = async () => within(await sidebar()).findAllByRole('link');
 
-describe('sidebar’s Inbox (MMR-869)', () => {
-  const UNREAD = [inboxBrief('FLT-b4'), inboxBrief('LOM-b2'), inboxBrief('HND-b9')];
+describe('sidebar’s Inbox', () => {
+  const ENTRIES = INBOX_ROWS.slice(0, 3);
 
   afterEach(() => {
-    serveBriefs();
+    serveInbox({ rows: [] });
   });
 
   it.each([
     ['/', 'desktop'],
     ['/p/MMR', 'tablet'],
   ] as const)(
-    'leads the sidebar after Jump to on %s (%s), counting the unread briefs',
+    'leads the sidebar after Jump to on %s (%s), counting the entries the inbox lists',
     async (path, viewport) => {
       stubViewport(viewport);
       serveWorld();
-      serveBriefs({ inbox: UNREAD });
+      serveInbox({ rows: ENTRIES });
       await (viewport === 'desktop' ? renderAt(path) : renderDrawerAt(path));
       await waitFor(async () => {
         const [inbox] = await sidebarLinks();
-        expect(inbox).toHaveAccessibleName('Inbox, 3 unread');
+        expect(inbox).toHaveAccessibleName('Inbox, 3 entries');
       });
       const [inbox] = await sidebarLinks();
       expect(inbox).toHaveAttribute('href', '/inbox');
@@ -246,9 +246,9 @@ describe('sidebar’s Inbox (MMR-869)', () => {
     },
   );
 
-  it('shows no count while nothing is unread', async () => {
+  it('shows no count while the inbox is empty', async () => {
     serveWorld();
-    serveBriefs({ inbox: [] });
+    serveInbox({ rows: [] });
     await renderAt('/');
     const inbox = await within(await sidebar()).findByRole('link', { name: /^Inbox/ });
     expect(inbox).toHaveAccessibleName('Inbox');
@@ -257,9 +257,9 @@ describe('sidebar’s Inbox (MMR-869)', () => {
 
   it('is the page on the inbox, where Home neither is nor holds it', async () => {
     serveWorld();
-    serveBriefs({ inbox: UNREAD });
+    serveInbox({ rows: ENTRIES });
     await renderAt('/inbox');
-    const inbox = await within(await sidebar()).findByRole('link', { name: 'Inbox, 3 unread' });
+    const inbox = await within(await sidebar()).findByRole('link', { name: 'Inbox, 3 entries' });
     expect(inbox).toHaveAttribute('aria-current', 'page');
     await expect(pageMarks()).resolves.toHaveLength(1);
     const home = within(await sidebar()).getByRole('link', { name: /^Home/ });
@@ -267,15 +267,15 @@ describe('sidebar’s Inbox (MMR-869)', () => {
     expect(home).not.toHaveAttribute('aria-current');
   });
 
-  it('counts its briefs apart from what needs you', async () => {
+  it('counts its entries apart from what needs you', async () => {
     serveWorld([stripRow({ key: 'FLT', name: 'FLT title' }, { needsYou: 2 })]);
-    serveBriefs({ inbox: UNREAD });
+    serveInbox({ rows: ENTRIES });
     await renderAt('/');
     const nav = await sidebar();
     await expect(
-      within(nav).findByRole('link', { name: 'Inbox, 3 unread' }),
+      within(nav).findByRole('link', { name: 'Inbox, 3 entries' }),
     ).resolves.toBeVisible();
-    // The project's needs-you count stays the review's 2; the briefs add nothing to it.
+    // The project's needs-you count stays the review's 2; the inbox adds nothing to it.
     await expect(
       within(nav).findByRole('link', { name: /^FLT.*2 need you/ }),
     ).resolves.toBeVisible();
@@ -284,11 +284,11 @@ describe('sidebar’s Inbox (MMR-869)', () => {
   it('opens the inbox from the phone drawer and closes the drawer behind it', async () => {
     stubViewport('phone');
     serveWorld();
-    serveBriefs({ inbox: UNREAD });
+    serveInbox({ rows: ENTRIES });
     const testRouter = await renderAt('/');
     await userEvent.click(await screen.findByRole('button', { name: 'Open project menu' }));
     const drawer = await screen.findByRole('dialog', { name: 'All projects' });
-    await userEvent.click(await within(drawer).findByRole('link', { name: 'Inbox, 3 unread' }));
+    await userEvent.click(await within(drawer).findByRole('link', { name: 'Inbox, 3 entries' }));
     await waitFor(() => {
       expect(testRouter.state.location.pathname).toBe('/inbox');
     });
@@ -298,7 +298,7 @@ describe('sidebar’s Inbox (MMR-869)', () => {
   });
 
   it('is not in Settings’ sidebar, which lists Settings’ pages', async () => {
-    serveBriefs({ inbox: UNREAD });
+    serveInbox({ rows: ENTRIES });
     await renderAt('/settings');
     const nav = await screen.findByRole('navigation', { name: 'Settings' });
     expect(within(nav).queryByRole('link', { name: /^Inbox/ })).toBeNull();
@@ -599,7 +599,7 @@ describe('desktop project navigation (MMR-970)', () => {
         title: 'Mimir',
       }),
     );
-    vi.mocked(latestBrief).mockResolvedValue(inboxBrief('MMR-b3'));
+    vi.mocked(latestBrief).mockResolvedValue(unreadBrief('MMR-b3'));
     await renderAt('/p/MMR/tasks');
     await expect(viewLink('Seeds')).resolves.toHaveAccessibleName('Seeds, 4 open');
     await expect(viewLink('Artifacts')).resolves.toHaveAccessibleName('Artifacts, 2');

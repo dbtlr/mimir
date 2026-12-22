@@ -5,20 +5,13 @@ import { createServerFn } from '@tanstack/react-start';
 import { engine } from './engine';
 
 /*
- * The daily brief's server functions: the inbox, a project's latest brief, one
+ * The daily brief's server functions: a project's latest brief, one
  * brief by its id, the records a brief's pieces cite, and the strip's counts.
  * Each is one Engine method on the host's shared Engine, named after the method
  * and validated by its contract input schema through `parseEngineInput`. Every
  * one is a read, so a GET; the cache keys and every other query policy stay in
  * brief-queries.ts.
  */
-
-/** Each active project's latest unread brief with pieces, newest saved first. */
-export const briefInbox = createServerFn({ method: 'GET' })
-  .validator((input: ConsoleInput<'briefInbox'>) =>
-    parseEngineInput(consoleSchemas.briefInbox.input, input),
-  )
-  .handler(async ({ data }) => (await engine()).console.briefInbox(data));
 
 /** A project's latest brief, or null when it has none. */
 export const latestBrief = createServerFn({ method: 'GET' })

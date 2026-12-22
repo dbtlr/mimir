@@ -2,9 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
-import { briefInboxQuery } from '../api/brief-queries';
-import { reviewQuery } from '../api/view-queries';
+import { inboxQuery, reviewQuery } from '../api/view-queries';
 import { cn } from '../lib/cn';
+import { counted } from '../lib/inbox-words';
 import { INBOX_PATH } from '../lib/record-url';
 import { DRAWER_TAP_ROW } from '../lib/touch-target';
 import { ROW_CURRENT } from './sidebar-selection';
@@ -70,19 +70,19 @@ const DOOR_ICON = 'size-4 text-ink-dim';
 
 /**
  * Inbox follows Home and Needs you beside a desktop project page (MMR-970).
- * Elsewhere it follows Jump to. Its count of unread briefs stays neutral and disappears at
- * zero or while the read is pending.
+ * Elsewhere it follows Jump to. Its count of the entries the inbox lists stays
+ * neutral and disappears at zero or while the read is pending.
  */
 export function SidebarInbox({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
-  const unread = useQuery(briefInboxQuery).data?.length ?? 0;
+  const entries = useQuery(inboxQuery).data?.length ?? 0;
   return (
     <SidebarDoor
       to={INBOX_PATH}
       icon={<InboxIcon className={DOOR_ICON} />}
       label="Inbox"
-      count={unread}
-      // One name, "Inbox, 3 unread".
-      name={unread > 0 ? `Inbox, ${unread.toLocaleString('en-US')} unread` : 'Inbox'}
+      count={entries}
+      // One name, "Inbox, 3 entries".
+      name={entries > 0 ? `Inbox, ${counted(entries, 'entry', 'entries')}` : 'Inbox'}
       // 10 below, plus the sidebar's 2 row gap: 12 above the switcher, as below Jump to.
       className="mb-2.5"
       onNavigate={onNavigate}

@@ -8,6 +8,8 @@ import {
   writeQuestionDraft,
 } from '../../lib/question-drafts';
 import type { Instant } from '../../lib/time';
+import { useMarkOpened } from '../../lib/use-mark-opened';
+import type { OpenedRead } from '../../lib/use-mark-opened';
 import { OfflineBanner } from '../offline-banner';
 import type { PreviewAbout } from '../patterns/feed/preview-panel';
 import { Walkthrough, WalkthroughBody, WalkthroughHeading } from '../patterns/walkthrough';
@@ -40,6 +42,8 @@ export type QuestionRead = {
   /** No read has landed and the last one failed. */
   failed: boolean;
   conn: Connectivity;
+  /** The read the question came from, which marks its inbox entry read. */
+  source: OpenedRead;
   /** The first question in the needs-you order on another task, or null when none waits. */
   next: NextQuestion | null;
 };
@@ -138,6 +142,14 @@ export function QuestionWalkthrough({
     !sending &&
     read.question !== undefined &&
     (read.question === null || read.question !== fixed.question);
+
+  // The walkthrough opens the question it was fixed on, not one asked while it stays open.
+  useMarkOpened(
+    ready && !gone && sent === null
+      ? { says: { question: fixed.question }, subject: task }
+      : undefined,
+    [read.source],
+  );
 
   // The draft follows every change, so closing or losing the tab keeps it.
   useEffect(() => {

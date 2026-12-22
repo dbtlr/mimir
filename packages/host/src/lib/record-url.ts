@@ -6,7 +6,7 @@
 
 import type { SearchKind } from '@mimir/contract';
 
-/** The inbox of unread project briefs, a top-level page. */
+/** The inbox of every kind of entry across projects, a top-level page. */
 export const INBOX_PATH = '/inbox';
 
 const KEY = /^[A-Z]{2,4}$/;

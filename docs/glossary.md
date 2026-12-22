@@ -211,9 +211,9 @@ not dismissed, and that are not read entries of a kind that clears on read, in
 kind order. The `inbox` read checks every active project first, so it writes
 entries (never a record), then lists them for all projects or one. `console.inbox`
 lists every project's rows with the facts the console shows for each. The console's
-`/inbox` page does not read it: it still lists only briefs, for each active
-project its latest brief that has pieces while unread, newest first, through its
-own read. An unread brief is not part of the needs-you set.
+`/inbox` page lists them all in two groups: the kinds that count toward the app
+badge, then everything else. An unread brief is in the inbox but not part of the
+needs-you set.
 _Avoid_: brief feed, notifications
 
 **App badge**: The count on the installed app's icon, also shown by the
@@ -249,7 +249,10 @@ changed by them, and membership is derived from the board on each check. `read`
 and `dismiss` set the marks; a mark keeps its first value. The console sends
 `read` when the operator opens the entry's record: its preview, the inspector,
 its page, the focus queue, or a walkthrough, once the content shows on a
-visible page. A list never marks one. A mark on a bundle covers it as it
+visible page. A list never marks one, and a view that still shows an earlier
+block, stop, or question does not mark the entry of the next. A delivery's page
+marks its stop and not its decisions, which it only counts: their preview, the
+focus queue, and their walkthrough do. A mark on a bundle covers it as it
 stands, unless the caller lists the decisions it showed: a bundle holding any
 other decision then takes no mark.
 
