@@ -403,7 +403,7 @@ function stagingFix(task: Pick<Node, 'id' | 'lifecycle'>): string {
     under_review: `stage ${task.id}`,
   };
   const fix = steps[task.lifecycle ?? 'todo'] ?? `start ${task.id}, submit it, then stage it`;
-  return `${fix}, or update ${task.id} --delivery none`;
+  return `${fix}, or clear the delivery of ${task.id}`;
 }
 
 /**
@@ -501,16 +501,10 @@ export async function transitionDelivery(
       }
       if (verb === 'start') {
         if (members.length === 0) {
-          throw validation(
-            `${id} has no live member`,
-            `add a member with update <task> --delivery ${id}`,
-          );
+          throw validation(`${id} has no live member`, `set the delivery of a task to ${id} first`);
         }
         if (delivery.agreement === null || delivery.agreement.trim() === '') {
-          throw validation(
-            `${id} has no agreement`,
-            `set the agreement with update ${id} --agreement …`,
-          );
+          throw validation(`${id} has no agreement`, 'set its agreement first');
         }
       }
       if (verb === 'land') {
@@ -528,7 +522,7 @@ export async function transitionDelivery(
         if (members.length === 0) {
           throw validation(
             `${id} has no staged member`,
-            `add a member with update <task> --delivery ${id}, then submit and stage it`,
+            `set the delivery of a task to ${id}, then submit and stage it`,
           );
         }
         for (const task of members) {

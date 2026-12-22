@@ -1,5 +1,5 @@
 import { deriveSet, lineageIds } from '../derive';
-import { conflict, invariant, notFound, validation } from '../errors';
+import { invariant, notFound, projectArchived, validation } from '../errors';
 import type { Node } from '../model';
 import { isReady } from '../predicates';
 import { refuseWrongKind } from '../record-refusal';
@@ -33,10 +33,7 @@ export async function reloadNode(w: StoreWriter, id: string): Promise<Node> {
 export async function assertProjectActive(w: StoreWriter, projectId: string): Promise<void> {
   const project = await w.loadProject(projectId);
   if (project?.archived_at != null) {
-    throw conflict(
-      `project ${project.key} is archived — no changes are allowed`,
-      `unarchive it first: mimir unarchive ${project.key}`,
-    );
+    throw projectArchived(project.key);
   }
 }
 
@@ -105,7 +102,7 @@ export type ContainerHint = (rendered: string, readyIds: string[]) => string;
 const startContainerHint: ContainerHint = (rendered, readyIds) =>
   readyIds.length > 0
     ? `containers aren't started directly — start a ready task under it: ${readyIds.join(', ')}`
-    : `containers aren't started directly — no ready tasks under it; see its shape with 'mimir tree ${rendered}'`;
+    : `containers aren't started directly — no ready tasks under it; 'tree' shows what is there`;
 
 /**
  * Rank is task-only by design: one flat rank per project over tasks,
@@ -116,7 +113,7 @@ const startContainerHint: ContainerHint = (rendered, readyIds) =>
 export const reorderContainerHint: ContainerHint = (rendered, readyIds) =>
   readyIds.length > 0
     ? `only tasks carry rank — reorder a ready task under it instead: ${readyIds.join(', ')}`
-    : `only tasks carry rank — no ready tasks under it; see its shape with 'mimir tree ${rendered}'`;
+    : `only tasks carry rank — no ready tasks under it; 'tree' shows what is there`;
 
 /** Load a node, asserting it is a task (verbs that touch lifecycle/hold/rank). */
 export async function requireTask(

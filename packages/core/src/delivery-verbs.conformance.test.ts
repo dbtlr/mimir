@@ -330,11 +330,15 @@ describe.each(sqliteOnly)('delivery verbs ($name)', (backend) => {
     const f = await fixture();
     try {
       await f.engine.deliveryUpdate({ agreement: null, id: f.id });
-      expect(await refusalOf(f.engine.deliveryStart({ id: f.id }))).toContain('--agreement');
+      expect(await refusalOf(f.engine.deliveryStart({ id: f.id }))).toContain(
+        'set its agreement first',
+      );
       for (const task of f.tasks) {
         await f.engine.update({ delivery: null, id: task.id });
       }
-      expect(await refusalOf(f.engine.deliveryStart({ id: f.id }))).toContain('--delivery');
+      expect(await refusalOf(f.engine.deliveryStart({ id: f.id }))).toContain(
+        'set the delivery of a task to',
+      );
       expect(
         (await f.engine.getDelivery({ id: f.id })).history.every((r) => r.kind === 'member'),
       ).toBe(true);

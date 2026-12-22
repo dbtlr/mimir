@@ -83,19 +83,22 @@ describe.each(sqliteOnly)('decision rules ($name)', (backend) => {
       ];
       const faults = [
         ['a decision requires a nonblank question', 'pass a question'],
-        ['a decision requires at least two options', 'add another --option'],
-        ['an option is blank', 'pass nonblank --option text'],
+        ['a decision requires at least two options', 'give another option'],
+        ['an option is blank', 'give each option some text'],
         ['option number is out of range', 'name a listed option'],
         ['option number is out of range', 'name a listed option'],
-        ['a decision requires a project', 'pass --project KEY or --delivery KEY-dN'],
-        ['a task is named twice', 'name each --task or --untask once'],
+        ['a decision requires a project', 'name a project or a delivery'],
+        ['a task is named twice', 'name each task once'],
         [`${f.phase.id} must name a task in DEC`, 'pass a task in the decision project'],
         ['DEC-999 must name a task in DEC', 'pass a task in the decision project'],
         [
           `${f.delivery.id} must name a delivery in the same project`,
-          'pass a same-project --delivery',
+          'name a delivery of the same project',
         ],
-        ['DEC-d999 must name a delivery in the same project', 'pass a same-project --delivery'],
+        [
+          'DEC-d999 must name a delivery in the same project',
+          'name a delivery of the same project',
+        ],
       ];
       for (const [i, input] of calls.entries()) {
         const refusal = await refusalOf(f.e.decide(input));
@@ -141,14 +144,17 @@ describe.each(sqliteOnly)('decision rules ($name)', (backend) => {
     try {
       const d = await f.e.decide({ ...f.input, tasks: [f.a.id] });
       const faults = [
-        ['empty decision update', 'pass --task, --untask, or --delivery'],
-        [`${f.a.id} is already linked`, 'omit --task or use --untask'],
-        [`${f.b.id} is not linked`, 'omit --untask or use --task'],
-        ['a task is named twice', 'name each --task or --untask once'],
-        ['a task is named twice', 'name each --task or --untask once'],
-        ['task named under both --task and --untask', 'name each task once'],
-        ['DEC-d999 must name a delivery in the same project', 'pass a same-project --delivery'],
-        ['delivery is already set to that value', 'pass a different --delivery'],
+        ['empty decision update', 'name tasks to link or unlink, or a delivery'],
+        [`${f.a.id} is already linked`, 'leave it out, or unlink it'],
+        [`${f.b.id} is not linked`, 'leave it out, or link it'],
+        ['a task is named twice', 'name each task once'],
+        ['a task is named twice', 'name each task once'],
+        ['a task is both linked and unlinked', 'name each task once'],
+        [
+          'DEC-d999 must name a delivery in the same project',
+          'name a delivery of the same project',
+        ],
+        ['delivery is already set to that value', 'name a different delivery'],
       ];
       for (const [i, fields] of [
         {},
@@ -181,7 +187,7 @@ describe.each(sqliteOnly)('decision rules ($name)', (backend) => {
         f.delivery.id,
       ]);
       const refusal = await refusalOf(f.e.decisionUpdate({ delivery: 'DEC-d1', id: d.id }));
-      expect(refusal).toBe('delivery is already set to that value — pass a different --delivery');
+      expect(refusal).toBe('delivery is already set to that value — name a different delivery');
       expect(refusal).not.toContain('unexpected error');
       expect((await f.e.decisionUpdate({ delivery: null, id: d.id })).delivery).toBeNull();
     } finally {
@@ -221,8 +227,8 @@ describe.each(sqliteOnly)('decision rules ($name)', (backend) => {
       for (const answer of [{ option: 2 }, { note: 'Neither' }, { note: 'Move', option: 2 }]) {
         const d = await f.e.decide({ ...f.input, tasks: [f.b.id, f.a.id] });
         const faults = [
-          'overturn requires an answer — pass --option N or a note',
-          'overturn requires an answer — pass --option N or a note',
+          'overturn requires an answer — give an option number or a note',
+          'overturn requires an answer — give an option number or a note',
           'option is out of range — name a listed option',
           'option is out of range — name a listed option',
           'that is the answer taken — use confirm for the answer taken',

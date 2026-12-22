@@ -38,6 +38,7 @@ function fakeEngine(answers: Record<string, () => Promise<unknown>>) {
       task: () => answers.consoleTask!(),
     },
     create: () => answers.create!(),
+    createOutline: () => answers.createOutline!(),
     getNode: () => answers.getNode!(),
     inbox: () => answers.inbox!(),
     inboxDismiss: () => answers.inboxDismiss!(),
@@ -113,6 +114,26 @@ describe('an Engine view', () => {
     const { marks, told } = recorder();
     const view = createEngineView(fakeEngine({ triage: async () => ({}) }), 'other', marks);
     await view.triage({ board: 'MMR' });
+    expect(told).toEqual(['began:other', 'succeeded:other']);
+  });
+
+  test.each([
+    [
+      'an outline preview',
+      (view: Engine, dry: boolean) =>
+        view.createOutline({ entries: [], parent: 'MMR-1', preview: dry }),
+    ],
+    [
+      'a triage dry run',
+      (view: Engine, dry: boolean) => view.triage({ board: 'MMR', dryRun: dry }),
+    ],
+  ] as const)('%s writes nothing, so it is no cause of a change', async (_name, call) => {
+    const { marks, told } = recorder();
+    const answers = { createOutline: async () => ({}), triage: async () => ({}) };
+    const view = createEngineView(fakeEngine(answers), 'other', marks);
+    await call(view, true);
+    expect(told).toEqual([]);
+    await call(view, false);
     expect(told).toEqual(['began:other', 'succeeded:other']);
   });
 

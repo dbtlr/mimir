@@ -5,7 +5,17 @@
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, realpathSync } from 'node:fs';
-import { chmod, copyFile, cp, mkdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  copyFile,
+  cp,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -14,7 +24,7 @@ import { readSandboxAuthority } from '../../core/src/sandbox-authority';
 import { startBoardHost } from './board-host';
 import type { BoardHost } from './board-host';
 import { SandboxError } from './failures';
-import { command, isolatedEnvironment, privateJson } from './process';
+import { capture, command, isolatedEnvironment, privateJson } from './process';
 
 export type Harness = 'claude' | 'codex';
 export const CODEX_BOARD = 'mimir.invalid';
@@ -23,7 +33,10 @@ export type EvalSandbox = {
   board: BoardHost;
   root: string;
   work: string;
+  /** The candidate, paired to the board. */
   binary: string;
+  /** What `mimir` runs in the agent's shell; absent when that finds none. */
+  shellMimir?: string;
   env: NodeJS.ProcessEnv;
   /** Run the sandbox `mimir` in the working copy; resolves stdout, rejects on failure. */
   mimir: (args: string[]) => Promise<string>;
@@ -82,22 +95,19 @@ async function git(work: string, env: NodeJS.ProcessEnv, args: string[]): Promis
   });
 }
 
+/**
+ * A `mimir` that answers as a shell does for a missing command. Claude keeps the
+ * operator's HOME, whose shell profile can add the directory of a live `mimir`
+ * back to PATH. This one stands before it.
+ */
+const WITHHELD_CLI = '#!/bin/sh\necho "mimir: command not found" >&2\nexit 127\n';
+
 /** The operator's Codex login file. */
 const codexLogin = (): string =>
   join(process.env.CODEX_HOME ?? join(homedir(), '.codex'), 'auth.json');
 
-/** Build the run's world; `files` seeds the working copy and its first commit. */
-export async function withEvalSandbox<T>(
-  options: {
-    root: string;
-    binary: string;
-    harness: Harness;
-    files: Record<string, string>;
-  },
-  use: (sandbox: EvalSandbox) => Promise<T>,
-): Promise<T> {
-  await mkdir(options.root, { mode: 0o700, recursive: true });
-  const root = realpathSync(options.root);
+/** A local sandbox installation's directories under `root`, and the file that names them. */
+async function createAuthority(root: string) {
   const paths = {
     cache: join(root, 'cache', 'mimir'),
     config: join(root, 'config', 'mimir'),
@@ -113,8 +123,36 @@ export async function withEvalSandbox<T>(
     { mode: 0o600 },
   );
   readSandboxAuthority(authorityFile);
-  const binary = join(root, 'bin', 'mimir');
+  return { authorityFile, paths };
+}
+
+/**
+ * Build the run's world; `files` seeds the working copy and its first commit.
+ * `withholdCli` keeps the candidate out of the agent's shell, for a run that
+ * compares MCP tools alone.
+ */
+export async function withEvalSandbox<T>(
+  options: {
+    root: string;
+    binary: string;
+    harness: Harness;
+    files: Record<string, string>;
+    withholdCli?: boolean;
+  },
+  use: (sandbox: EvalSandbox) => Promise<T>,
+): Promise<T> {
+  await mkdir(options.root, { mode: 0o700, recursive: true });
+  const root = realpathSync(options.root);
+  const { authorityFile, paths } = await createAuthority(root);
+  const onPath = join(root, 'bin', 'mimir');
+  const withheld = options.withholdCli === true;
+  const binary = withheld ? join(root, 'server', 'mimir') : onPath;
+  const shellMimir = withheld && options.harness === 'codex' ? undefined : onPath;
   await mkdir(dirname(binary), { mode: 0o700 });
+  if (withheld && shellMimir !== undefined) {
+    await mkdir(dirname(shellMimir), { mode: 0o700 });
+    await writeFile(shellMimir, WITHHELD_CLI, { mode: 0o700 });
+  }
   installBinary({
     registration: { mode: 'sandbox', paths, sandboxAuthority: authorityFile },
     source: options.binary,
@@ -122,6 +160,11 @@ export async function withEvalSandbox<T>(
   });
 
   const env = agentEnvironment(root, options.harness);
+  if (withheld) {
+    // A CLI the agent runs from some checkout's source follows this variable, and
+    // so finds an installation without a pairing. The candidate has its receipt.
+    env.MIMIR_SANDBOX_AUTHORITY = (await createAuthority(join(root, 'unpaired'))).authorityFile;
+  }
   const work = join(root, 'work');
   for (const [path, content] of Object.entries(options.files)) {
     await mkdir(dirname(join(work, path)), { recursive: true });
@@ -149,7 +192,7 @@ export async function withEvalSandbox<T>(
       env.no_proxy = '';
     }
     await mimir(board.pairArgs);
-    return await use({ binary, board, env, mimir, root, work });
+    return await use({ binary, board, env, mimir, root, shellMimir, work });
   } finally {
     try {
       await board.close();
@@ -160,11 +203,43 @@ export async function withEvalSandbox<T>(
   }
 }
 
+/**
+ * Remove the candidate and its pairing once the board is seeded, so that an
+ * agent with the host's endpoint has no paired CLI anywhere in its sandbox.
+ */
+export async function removePairedCli(sandbox: EvalSandbox) {
+  if (sandbox.binary === sandbox.shellMimir) {
+    throw new SandboxError('the CLI is on the agent’s PATH; refusing to remove it');
+  }
+  await rm(dirname(sandbox.binary), { recursive: true });
+  await rm(join(sandbox.root, 'config', 'mimir', 'credentials.toml'));
+}
+
 /** Link the login only for the actual agent turn, after setup and shell checks. */
 export async function linkCodexLogin(sandbox: EvalSandbox) {
   if (existsSync(codexLogin())) {
     await symlink(codexLogin(), join(sandbox.root, 'codex-home', 'auth.json'));
   }
+}
+
+/**
+ * Read the session log of the run's Codex conversation, after redacting every log
+ * in place. Names start with the time, so a subagent's log sorts after it.
+ */
+export async function codexSessionLog(
+  sandbox: EvalSandbox,
+  redact: (log: string) => string,
+): Promise<string> {
+  const sessions = join(sandbox.root, 'codex-home', 'sessions');
+  const logs = await Array.fromAsync(new Bun.Glob('**/*.jsonl').scan(sessions)).catch(() => []);
+  let first = '';
+  for (const name of logs.toSorted((a, b) => a.localeCompare(b))) {
+    const path = join(sessions, name);
+    const log = redact(await readFile(path, 'utf8'));
+    await writeFile(path, log);
+    first ||= log;
+  }
+  return first;
 }
 
 /** Install the skill under test where the harness discovers project skills. */
@@ -174,21 +249,38 @@ export async function installSkill(sandbox: EvalSandbox, skill: string, harness:
 }
 
 /**
- * Refuse to run an agent unless its shell reaches the sandbox binary. `mimir`
- * must resolve on the agent's PATH to the sandbox, and the interactive zsh setup must
+ * Refuse to run an agent unless its shell reaches the sandbox's own `mimir`,
+ * which must be the one its PATH resolves, and the interactive zsh setup must
  * define no `mimir` alias or function. Claude's actual tool shell is also probed
  * once per evaluation (`verifyClaudeShell` in skill-eval.ts).
  */
 export async function assertSandboxResolution(sandbox: EvalSandbox) {
+  if (sandbox.shellMimir === undefined) {
+    await assertNoMimir(sandbox);
+    return;
+  }
   const run = (shell: string[], script: string) =>
     command([...shell, script], { cwd: sandbox.work, env: sandbox.env });
   const resolved = (await run(['/bin/zsh', '-fc'], 'whence -p mimir')).split('\n').at(-1) ?? '';
-  if (resolved === '' || realpathSync(resolved) !== sandbox.binary) {
+  if (resolved === '' || realpathSync(resolved) !== sandbox.shellMimir) {
     throw new SandboxError(`mimir resolves to ${resolved || 'nothing'}, not the sandbox binary`);
   }
   const kind = (await run(['/bin/zsh', '-ic'], 'whence -w mimir')).split('\n').at(-1) ?? '';
   if (kind !== 'mimir: command') {
     throw new SandboxError(`the interactive shell defines ${kind}; refusing to run`);
+  }
+}
+
+/** Refuse a run whose shells should know no `mimir` when any of them does. */
+async function assertNoMimir(sandbox: EvalSandbox) {
+  for (const flags of ['-fc', '-ic']) {
+    const { stdout } = await capture(['/bin/zsh', flags, 'whence -w mimir'], {
+      cwd: sandbox.work,
+      env: sandbox.env,
+    });
+    if (stdout.trim().split('\n').at(-1) !== 'mimir: none') {
+      throw new SandboxError('the CLI is withheld, but a shell finds a mimir; refusing to run');
+    }
   }
 }
 

@@ -22,12 +22,15 @@ export class MimirError extends Error {
   }
 }
 
-/** Canonical project-miss — token-as-subject; all transports emit the same hint. */
+/**
+ * Canonical project-miss — token-as-subject; all transports emit the same hint. It
+ * reaches agents that cannot create a project, so it names the read that helps anyone.
+ */
 export const projectNotFound = (key: string): MimirError =>
   new MimirError(
     'not_found',
     `${key} doesn't exist`,
-    `create it: mimir create project "Name" --key ${key} -y`,
+    "'projects' lists the keys you can use; a new project is the operator's to create",
   );
 
 /** The long prose fields that clear only on `null`, never on blank text: a

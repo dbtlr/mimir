@@ -456,7 +456,19 @@ export async function promoteSeed(
 ): Promise<{ seed: SeedView; created?: string; spawnedId: string }> {
   const ref = requireSeedRef(id);
   if (input.parent !== undefined && input.link !== undefined) {
-    throw validation('promote takes --parent (create) or --link (record existing), not both');
+    throw validation('promote takes a parent (to file a task) or a link (to record one), not both');
+  }
+  if (input.link !== undefined) {
+    const { description, priority, size, tags, title } = input;
+    const given = Object.entries({ description, priority, size, tags, title })
+      .filter(([, value]) => value !== undefined && value !== null)
+      .map(([name]) => name);
+    if (given.length > 0) {
+      throw validation(
+        `promote with a link takes no ${given.join(', ')}`,
+        `they describe a new task; change ${input.link} itself instead`,
+      );
+    }
   }
   const rec = await store.seeds.load(ref.key, ref.seq, { content: true });
   if (rec === undefined) {
@@ -487,7 +499,10 @@ export async function promoteSeed(
   if (input.link !== undefined) {
     const node = findNodeInSet(set, input.link);
     if (node === undefined || set.archivedProjects.has(node.project_id)) {
-      throw notFound(`${input.link} doesn't exist`, 'see what exists: mimir list -f ids');
+      throw notFound(
+        `${input.link} doesn't exist`,
+        'find its id with search, or list the tasks of its project',
+      );
     }
     createdStem = node.id;
     // ONE atomic seed write from ONE load: append the spawned link, cross
@@ -526,9 +541,7 @@ export async function promoteSeed(
     created = createdStem;
     createdNode = { ...task, id: createdStem };
   } else {
-    throw validation(
-      'promote requires --parent <node> (create) or --link <KEY-seq> (record existing)',
-    );
+    throw validation('promote needs a parent to file a task under, or a link to an existing task');
   }
   // Echo by reusing the mid-promote load (MMR-251/D2): resolution is project-scoped,
   // so the whole-store set already resolves every spawned ref; create mode just

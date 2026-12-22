@@ -23,8 +23,11 @@ a presentation (plain or styled, terminal or not, time zone), and, where columns
 hold free text, a function that measures width. Relative ages
 read the system clock; it reads no environment, terminal, or system time zone.
 It depends on `contract` and `helpers` only. Its exported renderers apply the
-visible-control escape, so callers pass stored data as it is. The glyphs and line
-shapes for text a caller words itself are in `@mimir/render/marks`, which escapes nothing. The CLI
+visible-control escape, so callers pass stored data as it is. `@mimir/render/exact`
+has the same renderers without the escape, for the host's `/mcp` answers. The glyphs and line
+shapes for text a caller words itself are in `@mimir/render/marks`, which escapes nothing.
+A presentation with `commands: false` leaves out pointers to `mimir` commands, for a
+reader who has none. The CLI
 keeps the Loom views, the `ids`, `json`, and `jsonl` projections, and the text of
 commands about this machine alone.
 
@@ -68,7 +71,8 @@ consumer that writes takes a named view from `createEngineViews`
 caller its history rows store and marks each mutation with its actor for the
 notifier. The
 mutations the contract flags `writes: 'attention'` pass through unmarked: they
-write only the inbox's attention marks, so they are no cause of a change. The
+write only the inbox's attention marks, so they are no cause of a change. An
+outline preview and a triage dry run write nothing, so they pass through too. The
 notifier is the one exception to the named view: its own `inbox` read goes to the
 Engine directly, so its check never signals itself.
 
@@ -135,10 +139,14 @@ domain errors retain their codes, messages, and hints.
 
 `/mcp` serves [remote agents](../guides/remote-mcp.md) through `authorizeGrant`
 alone (`src/server/mcp.ts`). It builds an MCP server for each request and keeps no
-session. Each tool in `src/server/mcp-tools.ts` names one Engine method and lists that
-method's contract schema. The Engine parses the input, so a refusal has the same
-code and message as at `/trpc`. This server is separate from `mimir mcp`, which
-Loom generates from the CLI's commands.
+session. `src/server/mcp-tools.ts` is the catalog: each tool groups operations, and each
+operation names one Engine method and the text its answer prints
+(`src/server/mcp-answers.ts`, over `@mimir/render`). An operation's fields come
+from the method's contract schema. The listed schemas and `help`
+(`src/server/mcp-listing.ts`) are generated from the same table. The Engine parses
+the input, so a refusal has the same code and message as at `/trpc`. An Engine method a
+grant may use fails `src/server/mcp-listing.test.ts` until an operation names it.
+This server is separate from `mimir mcp`, which Loom generates from the CLI's commands.
 
 The console remains unauthenticated: every reachable client can read and mutate
 the store through server functions. Publish local test ports on loopback

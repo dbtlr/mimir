@@ -24,7 +24,7 @@ async function deliveryOf(w: Pick<StoreWriter, 'loadDelivery'>, id: string, key?
   if (!delivery || (key !== undefined && key !== delivery.key)) {
     throw validation(
       `${id} must name a delivery in the same project`,
-      'pass a same-project --delivery',
+      'name a delivery of the same project',
     );
   }
   return { ...delivery, id: parsed ? renderDeliveryRef(parsed) : id };
@@ -32,13 +32,13 @@ async function deliveryOf(w: Pick<StoreWriter, 'loadDelivery'>, id: string, key?
 async function liveDeliveryOf(w: StoreWriter, id: string, key?: string) {
   const delivery = await deliveryOf(w, id, key);
   if (isTerminalDelivery(delivery.lifecycle)) {
-    throw validation(`${id} is terminal`, 'pass a nonterminal --delivery');
+    throw validation(`${id} is terminal`, 'name a delivery that is not landed or abandoned');
   }
   return delivery;
 }
 async function tasksOf(w: StoreWriter, ids: string[], key: string): Promise<string[]> {
   if (new Set(ids).size !== ids.length) {
-    throw validation('a task is named twice', 'name each --task or --untask once');
+    throw validation('a task is named twice', 'name each task once');
   }
   const tasks = [];
   for (const id of ids) {
@@ -66,10 +66,10 @@ export function decide(store: Store, input: EngineInput<'decide'>): Promise<Deci
       throw validation('a decision requires a nonblank question', 'pass a question');
     }
     if (input.options.length < 2) {
-      throw validation('a decision requires at least two options', 'add another --option');
+      throw validation('a decision requires at least two options', 'give another option');
     }
     if (input.options.some((s) => s.trim() === '')) {
-      throw validation('an option is blank', 'pass nonblank --option text');
+      throw validation('an option is blank', 'give each option some text');
     }
     if (
       input.option_details !== undefined &&
@@ -90,7 +90,7 @@ export function decide(store: Store, input: EngineInput<'decide'>): Promise<Deci
         : await liveDeliveryOf(w, input.delivery, input.project);
     const key = delivery?.key ?? input.project;
     if (!key) {
-      throw validation('a decision requires a project', 'pass --project KEY or --delivery KEY-dN');
+      throw validation('a decision requires a project', 'name a project or a delivery');
     }
     assertBoardActive(await w.loadProject(key), key);
     const tasks = await tasksOf(w, input.tasks ?? [], key);
@@ -139,21 +139,21 @@ export function updateDecision(
       (input.untasks?.length ?? 0) === 0 &&
       input.delivery === undefined
     ) {
-      throw validation('empty decision update', 'pass --task, --untask, or --delivery');
+      throw validation('empty decision update', 'name tasks to link or unlink, or a delivery');
     }
     const add = await tasksOf(w, input.tasks ?? [], d.project_key);
     const remove = await tasksOf(w, input.untasks ?? [], d.project_key);
     if (add.some((id) => remove.includes(id))) {
-      throw validation('task named under both --task and --untask', 'name each task once');
+      throw validation('a task is both linked and unlinked', 'name each task once');
     }
     for (const id of add) {
       if (d.tasks.includes(id)) {
-        throw validation(`${id} is already linked`, 'omit --task or use --untask');
+        throw validation(`${id} is already linked`, 'leave it out, or unlink it');
       }
     }
     for (const id of remove) {
       if (!d.tasks.includes(id)) {
-        throw validation(`${id} is not linked`, 'omit --untask or use --task');
+        throw validation(`${id} is not linked`, 'leave it out, or link it');
       }
     }
     const delivery =
@@ -162,7 +162,7 @@ export function updateDecision(
         : (await liveDeliveryOf(w, input.delivery, d.project_key)).id;
     if (delivery !== undefined) {
       if (delivery === d.delivery) {
-        throw validation('delivery is already set to that value', 'pass a different --delivery');
+        throw validation('delivery is already set to that value', 'name a different delivery');
       }
     }
     for (const id of remove) {
@@ -193,7 +193,7 @@ export function answerDecision(
     const note = prose(input.note);
     if (verb === 'overturn') {
       if (input.option === undefined && note === null) {
-        throw validation('overturn requires an answer', 'pass --option N or a note');
+        throw validation('overturn requires an answer', 'give an option number or a note');
       }
       if (input.option !== undefined && (input.option < 1 || input.option > d.options.length)) {
         throw validation('option is out of range', 'name a listed option');

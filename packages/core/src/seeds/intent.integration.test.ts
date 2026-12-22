@@ -379,6 +379,21 @@ describe('seed verbs (intent)', () => {
     expect(second.spawnedId).not.toBe(first.spawnedId);
   });
 
+  test('promote with a link refuses the fields of a new task, and records nothing', async () => {
+    const { phaseRef: parent } = await seedbed();
+    const idea = { kind: 'idea', project: 'MMR', requester: null } as const;
+    await fileSeed(store, { ...idea, title: 'First' });
+    await fileSeed(store, { ...idea, title: 'Second' });
+    const { created } = await promoteSeed(store, 'MMR-s1', { parent });
+    const link = created ?? '';
+    expect(
+      await rejectMessage(() =>
+        promoteSeed(store, 'MMR-s2', { link, priority: 'p0', title: 'Other' }),
+      ),
+    ).toContain('promote with a link takes no priority, title');
+    expect((await getSeed(store, 'MMR-s2')).lifecycle).toBe('new');
+  });
+
   test('promote --link records existing work without creating; --parent + --link conflict', async () => {
     const { phaseRef: parent } = await seedbed();
     const existing = await createTask(store, {

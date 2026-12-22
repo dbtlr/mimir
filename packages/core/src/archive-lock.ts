@@ -1,4 +1,4 @@
-import { conflict, projectNotFound } from './errors';
+import { projectArchived, projectNotFound } from './errors';
 import type { Project } from './model';
 
 /**
@@ -17,9 +17,6 @@ export function assertBoardActive<P extends Pick<Project, 'archived_at'>>(
     throw projectNotFound(key);
   }
   if (project.archived_at !== null) {
-    throw conflict(
-      `project ${key} is archived — no changes are allowed`,
-      `unarchive it first: mimir unarchive ${key}`,
-    );
+    throw projectArchived(key);
   }
 }

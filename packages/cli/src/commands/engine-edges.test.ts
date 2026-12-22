@@ -45,7 +45,7 @@ test('starting a phase with no ready descendants hints at the tree', async () =>
   expect(run.exitCode).toBe(1);
   const { error } = json(run.stderr) as { error: { hints: string[] } };
   expect(error.hints.join('\n')).toContain('no ready tasks under it');
-  expect(error.hints.join('\n')).toContain(`mimir tree ${phase.id}`);
+  expect(error.hints.join('\n')).toContain(`'tree' shows what is there`);
 });
 
 test('a task row with NULL grooming reads as not_groomed in rows, filters, and JSON', async () => {

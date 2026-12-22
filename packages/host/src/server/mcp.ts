@@ -13,7 +13,7 @@ import type { CallToolRequest, CallToolResult } from '@modelcontextprotocol/sdk/
 import { HostFaultError } from '../api/errors';
 import { UnauthorizedError } from './access-grant';
 import type { GrantAccess } from './access-grant';
-import { findTool, listTools, MCP_INSTRUCTIONS, runTool } from './mcp-tools';
+import { findTool, listTools, MCP_INSTRUCTIONS } from './mcp-listing';
 import { methodNotAllowed } from './pairing';
 
 /*
@@ -113,21 +113,17 @@ async function serve(request: Request, { fault, grant, version }: Serving): Prom
 }
 
 async function callTool(
-  { engine }: GrantAccess,
+  grant: GrantAccess,
   { arguments: input = {}, name }: CallToolRequest['params'],
 ): Promise<CallToolResult> {
   const tool = findTool(name);
   if (tool === undefined) {
     throw new McpError(ErrorCode.InvalidParams, `there is no tool named ${name}`);
   }
-  const output = await runTool(tool, engine, input);
-  return {
-    content: [{ text: JSON.stringify(output), type: 'text' }],
-    structuredContent: output,
-  };
+  return { content: [{ text: await tool(grant, input), type: 'text' }] };
 }
 
-/** A refused call, in the shape `mimir mcp` gives one: the Engine's code, message, and hints. */
+/** A refused call: the message and hint as text, and beside them the Engine's own code. */
 function refused(error: unknown): CallToolResult {
   const { code, hint, message } =
     error instanceof MimirError ? error : { code: 'internal', ...faultText() };

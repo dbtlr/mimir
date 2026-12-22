@@ -3,8 +3,9 @@
  * presentation. Every renderer here runs its arguments through the
  * visible-control escape, so a control character stored in a title or a body
  * reaches the reader as text. The modules behind this file render their input
- * as given, and compose each other that way, so nothing is escaped twice. The
- * glyphs and line shapes a caller words its own text with are in `./marks`.
+ * as given, and compose each other that way, so nothing is escaped twice. Two
+ * more entries escape nothing: `./exact` for a reader that sends text back, and
+ * `./marks` for the glyphs and line shapes a caller words its own text with.
  */
 import { renderBrief as brief } from './briefs';
 import { renderItemEcho as itemEcho } from './checklist';
@@ -28,6 +29,7 @@ import {
   renderNodeSetRecords as nodeSetRecords,
   renderNodeSetTable as nodeSetTable,
 } from './node-set';
+import { renderOutline as outline } from './outline';
 import {
   renderArtifactRecords as artifactRecords,
   renderArtifactTable as artifactTable,
@@ -69,6 +71,7 @@ export const renderMark = visibly(mark);
 export const renderNodeSetRecords = visibly(nodeSetRecords);
 export const renderNodeSetTable = visibly(nodeSetTable);
 export const renderNotice = visibly(notice);
+export const renderOutline = visibly(outline);
 export const renderOverview = visibly(overview);
 export const renderProjectEcho = visibly(projectEcho);
 export const renderRecords = visibly(records);

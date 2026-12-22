@@ -21,7 +21,7 @@ import {
   statusCell,
   taskRows,
 } from './node';
-import { arrow, bold, countLine, dimmed, oneLine } from './presentation';
+import { arrow, bold, countLine, dimmed, oneLine, pointer } from './presentation';
 import type { Presentation } from './presentation';
 
 /** A container's status suffix, ` (rollup over N direct children)`. */
@@ -128,7 +128,7 @@ export function renderOverview(report: OverviewReport, p: Presentation): string 
     // The list caps at 5 though the count is true: name the remainder.
     const hidden = directionCount - containers.length;
     if (hidden > 0) {
-      out.push(`  ${String(hidden)} more with direction — run 'mimir get <id>'`);
+      out.push(`  ${String(hidden)} more with direction${pointer(p, " — run 'mimir get <id>'")}`);
     }
   }
 
@@ -151,7 +151,7 @@ export function renderOverview(report: OverviewReport, p: Presentation): string 
 
   out.push(
     '',
-    `provisional decisions (${String(report.provisionalDecisions)}) — run 'mimir decisions -p ${id}'`,
+    `provisional decisions (${String(report.provisionalDecisions)})${pointer(p, ` — run 'mimir decisions -p ${id}'`)}`,
   );
   out.push('', `active scratchpads (${String(report.scratchpads.count)})`);
   const now = Date.now();
@@ -216,24 +216,28 @@ export function renderOverview(report: OverviewReport, p: Presentation): string 
     });
   };
   if (untriaged > 0) {
-    hygiene.push(`${countLine(untriaged, 'untriaged seed')} — run 'mimir triage ${id}'`);
+    hygiene.push(
+      `${countLine(untriaged, 'untriaged seed')}${pointer(p, ` — run 'mimir triage ${id}'`)}`,
+    );
     for (const seed of listings.untriaged) {
       const lede = oneLine(seed.lede ?? '');
       hygiene.push(`  ${seed.id}   ${oneLine(seed.title)}${lede === '' ? '' : ` · ${lede}`}`);
     }
   }
   if (blocked > 0) {
-    hygiene.push(`${String(blocked)} blocked — run 'mimir list -s ${id} --status blocked'`);
+    hygiene.push(
+      `${String(blocked)} blocked${pointer(p, ` — run 'mimir list -s ${id} --status blocked'`)}`,
+    );
     pushAttention(listings.blocked);
   }
   if (stale > 0) {
-    hygiene.push(`${String(stale)} stale — run 'mimir list -s ${id} --is stale'`);
+    hygiene.push(`${String(stale)} stale${pointer(p, ` — run 'mimir list -s ${id} --is stale'`)}`);
     pushAttention(listings.stale);
   }
   out.push(...(hygiene.length === 0 ? ['  nothing flagged'] : hygiene.map((line) => `  ${line}`)));
   if (parkedSeeds > 0) {
     out.push(
-      `  ${countLine(parkedSeeds, 'parked seed')} — list them: mimir seeds -p ${id} --status parked`,
+      `  ${countLine(parkedSeeds, 'parked seed')}${pointer(p, ` — list them: mimir seeds -p ${id} --status parked`)}`,
     );
   }
   return out.join('\n');

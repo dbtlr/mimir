@@ -1,46 +1,36 @@
 import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 import type { EngineMethods } from '@mimir/contract';
-import { SQLITE_FILE } from '@mimir/core';
-import {
-  errorOf,
-  pairTestDevice,
-  WINDOW_VERSION,
-  writeMigratedSqliteFile,
-} from '@mimir/core/testing';
+import { errorOf, pairTestDevice, WINDOW_VERSION } from '@mimir/core/testing';
 import { RemoteEngine } from '@mimir/wire/client';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { z } from 'zod';
+import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 
 import { UnauthorizedError } from './access-grant';
-import { readHostConfig } from './config';
-import { guardEveryRoute, hostGuard } from './guard';
-import { openHost } from './host';
 import { createMcpHandler, MCP_BODY_BYTES } from './mcp';
+import { call, openMcpHost, refusal } from './mcp-fixtures';
+import { listTools } from './mcp-listing';
+import { CATALOG } from './mcp-tools';
 
 /*
  * A remote agent's whole path to the board: an MCP client that holds a URL and
  * a bearer token, against a real host. ENG is granted; OTH is not, and its
  * titles say "secret", so no answer may hold that word. The grant's own rules
- * are proved in access-grant.test.ts.
+ * are proved in access-grant.test.ts, the catalog's in mcp-listing.test.ts, and
+ * the life of a board in mcp-board.test.ts.
  */
 
-type Host = Awaited<ReturnType<typeof openHost>>;
+type McpHost = Awaited<ReturnType<typeof openMcpHost>>;
 
-let root: string;
-let host: Host;
-let server: ReturnType<typeof Bun.serve>;
+let mcp: McpHost;
+let host: McpHost['host'];
 /** The Engine a paired device reaches through `/trpc`. */
 let device: RemoteEngine;
 let deviceToken: string;
 let writer: string;
 let reader: string;
 
-const endpoint = () => new URL('/mcp', server.url);
+const endpoint = () => mcp.endpoint;
+const connect = (token: string) => mcp.connect(token);
 
 const mint = async (
   name: string,
@@ -50,14 +40,8 @@ const mint = async (
   (await host.accessGrants.create({ access, name, projects: ['ENG'], ...more })).token;
 
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), 'mimir-host-mcp-'));
-  await writeMigratedSqliteFile(join(root, SQLITE_FILE));
-  host = await openHost(await readHostConfig({ MIMIR_DATA_DIR: root }), WINDOW_VERSION);
-  server = Bun.serve({
-    fetch: guardEveryRoute(host.handleMcp, Promise.resolve(hostGuard(undefined))),
-    hostname: '127.0.0.1',
-    port: 0,
-  });
+  mcp = await openMcpHost();
+  ({ host } = mcp);
   for (const [key, prefix] of [
     ['ENG', ''],
     ['OTH', 'secret '],
@@ -89,56 +73,7 @@ beforeAll(async () => {
   reader = await mint('judge', 'read');
 });
 
-afterAll(async () => {
-  await server.stop(true);
-  await host.close();
-  await rm(root, { force: true, recursive: true });
-});
-
-/** An MCP client with nothing but the URL and a token. */
-async function connect(token: string) {
-  const client = new Client({ name: 'remote-agent', version: '1.0.0' });
-  await client.connect(
-    new StreamableHTTPClientTransport(endpoint(), {
-      requestInit: { headers: { authorization: `Bearer ${token}` } },
-    }),
-  );
-  return client;
-}
-
-const answerSchema = z.object({
-  content: z.tuple([z.object({ text: z.string(), type: z.literal('text') })]),
-  isError: z.boolean().optional(),
-  structuredContent: z.record(z.string(), z.unknown()),
-});
-
-/** Call a tool: what a client that reads structured content gets, and one that reads only text. */
-async function call(client: Client, name: string, input: Record<string, unknown> = {}) {
-  const answer = answerSchema.parse(await client.callTool({ arguments: input, name }));
-  return {
-    isError: answer.isError === true,
-    structured: answer.structuredContent,
-    text: answer.content[0].text,
-  };
-}
-
-const failureSchema = z.object({
-  failure: z.strictObject({
-    code: z.string(),
-    hints: z.array(z.string()),
-    message: z.string(),
-  }),
-});
-
-/** Call a tool that must be refused, and return the failure it carries. */
-async function refusal(client: Client, name: string, input: Record<string, unknown>) {
-  const answer = await call(client, name, input);
-  expect(answer.isError, answer.text).toBe(true);
-  const { failure } = failureSchema.parse(answer.structured);
-  // The text says the same, for a client that reads no structured content.
-  expect(answer.text).toBe([failure.message, ...failure.hints].join('\n'));
-  return failure;
-}
+afterAll(() => mcp.close());
 
 const toolNames = async (client: Client) =>
   (await client.listTools()).tools.map(({ name }) => name);
@@ -146,42 +81,29 @@ const toolNames = async (client: Client) =>
 test('an agent with only a URL and a token orients, starts a task, and carries on after a refusal', async () => {
   const client = await connect(writer);
   const instructions = client.getInstructions() ?? '';
-  for (const tool of ['projects', 'overview', 'next', 'get', 'start']) {
+  for (const tool of ['projects', 'overview', 'next', 'get', 'task_status', 'help']) {
     expect(instructions).toContain(tool);
   }
-  expect(await toolNames(client)).toEqual([
-    'projects',
-    'overview',
-    'next',
-    'get',
-    'start',
-    'annotate',
-  ]);
 
   const projects = await call(client, 'projects');
-  expect(projects.structured).toMatchObject({ projects: [{ id: 'ENG' }] });
-  expect(projects.text).not.toContain('secret');
+  expect(projects).toContain('ENG');
+  expect(projects).not.toContain('secret');
+  expect(await call(client, 'overview', { project: 'ENG' })).toContain('ENG-2');
 
-  const overview = await call(client, 'overview', { project: 'ENG' });
-  expect(overview.isError).toBe(false);
-  expect(overview.text).toContain('ENG-2');
+  const next = await call(client, 'next', { limit: 1, project: 'ENG' });
+  expect(next).toStartWith('2 tasks\n\nENG-2 ');
+  expect(next).toEndWith('1 of 2 shown; raise limit for more');
+  expect(await call(client, 'get', { id: 'ENG-2' })).toContain('How to do it');
 
-  const next = await call(client, 'next', { project: 'ENG' });
-  expect(next.structured).toMatchObject({ items: [{ id: 'ENG-2' }, { id: 'ENG-4' }] });
-
-  const task = await call(client, 'get', { id: 'ENG-2' });
-  expect(task.structured).toMatchObject({ description: 'How to do it', lifecycle: 'todo' });
-
-  const started = await call(client, 'start', { harness: 'codex', id: 'ENG-2', session: 's-1' });
-  expect(started.structured).toMatchObject({
+  const started = await call(client, 'task_status', {
+    action: 'start',
     harness: 'codex',
     id: 'ENG-2',
-    lifecycle: 'in_progress',
     session: 's-1',
   });
-  expect((await call(client, 'annotate', { content: 'Under way', id: 'ENG-2' })).isError).toBe(
-    false,
-  );
+  expect(started).toStartWith('[ok] started ENG-2\nENG-2\n');
+  expect(started).toMatch(/session +s-1/);
+  await call(client, 'note', { action: 'annotate', content: 'Under way', id: 'ENG-2' });
   const { annotations, history } = await host.engine.getNode({
     facets: ['annotations', 'history'],
     id: 'ENG-2',
@@ -189,11 +111,9 @@ test('an agent with only a URL and a token orients, starts a task, and carries o
   expect(annotations).toMatchObject([{ content: 'Under way' }]);
   expect(history?.at(-1)).toMatchObject({ caller: 'grant:builder', to: 'in_progress' });
 
-  expect((await refusal(client, 'start', { id: 'ENG-2' })).message).toContain('in_progress');
-
-  expect((await call(client, 'next', { project: 'ENG' })).structured).toMatchObject({
-    items: [{ id: 'ENG-4' }],
-  });
+  const again = await refusal(client, 'task_status', { action: 'start', id: 'ENG-2' });
+  expect(again.message).toContain('in_progress');
+  expect(await call(client, 'next', { project: 'ENG' })).toStartWith('1 task\n\nENG-4 ');
   await client.close();
 });
 
@@ -225,13 +145,16 @@ const posted = (body: unknown) =>
     },
     method: 'POST',
   });
-const startCall = rpc('tools/call', { arguments: { id: 'ENG-4' }, name: 'start' });
+const startCall = rpc('tools/call', {
+  arguments: { action: 'start', id: 'ENG-4' },
+  name: 'task_status',
+});
 /** A note of this many characters, as a call's body. */
 const note = (length: number) =>
   JSON.stringify(
     rpc('tools/call', {
-      arguments: { content: 'x'.repeat(length), id: 'ENG-1' },
-      name: 'annotate',
+      arguments: { action: 'annotate', content: 'x'.repeat(length), id: 'ENG-1' },
+      name: 'note',
     }),
   );
 const broken = () => Promise.reject(new Error('disk /data is gone'));
@@ -295,7 +218,7 @@ describe('a request without a live grant', () => {
 
   test('is refused at the next request after the grant is revoked', async () => {
     const client = await connect(await mint('session', 'write'));
-    expect((await call(client, 'projects')).isError).toBe(false);
+    await call(client, 'projects');
     await host.accessGrants.revoke('session');
     for (const request of [
       () => client.listTools(),
@@ -326,19 +249,21 @@ describe('a request without a live grant', () => {
 });
 
 describe('the tools', () => {
-  test('a read grant lists the four reads, and its writes are refused and change nothing', async () => {
+  test('a read grant lists only reads, and every write is refused and changes nothing', async () => {
     const client = await connect(reader);
-    expect(await toolNames(client)).toEqual(['projects', 'overview', 'next', 'get']);
+    const reads = await toolNames(client);
+    expect(reads).toEqual(listTools('read').map(({ name }) => name));
     const before = await host.engine.getNode({ facets: ['annotations', 'history'], id: 'ENG-4' });
-    for (const [name, input] of [
-      ['start', { id: 'ENG-4' }],
-      ['annotate', { content: 'Not allowed', id: 'ENG-4' }],
-    ] as const) {
-      expect(await refusal(client, name, input)).toEqual({
-        code: 'validation',
-        hints: ['ask the operator for a grant with write access'],
-        message: 'this access grant is read-only; nothing was written',
-      });
+    const writes = CATALOG.filter(({ name }) => !reads.includes(name));
+    for (const { name, operations, selector } of writes) {
+      for (const [action, { example }] of Object.entries(operations)) {
+        const input = selector === undefined ? example : { [selector]: action, ...example };
+        expect(await refusal(client, name, input)).toEqual({
+          code: 'validation',
+          hints: ['ask the operator for a grant with write access'],
+          message: 'this access grant is read-only; nothing was written',
+        });
+      }
     }
     expect(await host.engine.getNode({ facets: ['annotations', 'history'], id: 'ENG-4' })).toEqual(
       before,
@@ -346,18 +271,9 @@ describe('the tools', () => {
     await client.close();
   });
 
-  test('each says whether it writes', async () => {
+  test('are the only names that answer: no Engine method, and nothing of the console', async () => {
     const client = await connect(writer);
-    const { tools } = await client.listTools();
-    expect(tools.filter((tool) => tool.annotations?.readOnlyHint !== true).map(({ name }) => name))
-      // The two that change the board.
-      .toEqual(['start', 'annotate']);
-    await client.close();
-  });
-
-  test('are the only names that answer: no other Engine method, and nothing of the console', async () => {
-    const client = await connect(writer);
-    for (const name of ['archive', 'create', 'getNode', 'console.review', 'constructor']) {
+    for (const name of ['archive', 'start', 'getNode', 'console.review', 'constructor']) {
       const refused: unknown = await client
         .callTool({ arguments: { id: 'ENG', project: 'ENG' }, name })
         .catch((error: unknown) => error);
@@ -368,17 +284,8 @@ describe('the tools', () => {
 });
 
 describe('an answer', () => {
-  test('is the Engine answer a paired client gets, in structured content and in text', async () => {
-    const client = await connect(reader);
-    const { structured, text } = await call(client, 'get', { id: 'ENG-3' });
-    const paired = await device.getNode({ id: 'ENG-3' });
-    expect(text).toBe(JSON.stringify(paired));
-    expect(JSON.parse(text)).toEqual(structured);
-    await client.close();
-  });
-
   test.each([
-    ['start', { id: 'ENG-3' }, () => device.start({ id: 'ENG-3' })],
+    ['task_status', { action: 'start', id: 'ENG-3' }, () => device.start({ id: 'ENG-3' })],
     ['get', { id: 'ENG-99' }, () => device.getNode({ id: 'ENG-99' })],
     ['get', { id: 'ENG-03' }, () => device.getNode({ id: 'ENG-03' })],
     // An argument the Engine does not take is refused, not dropped.
@@ -399,13 +306,14 @@ describe('an answer', () => {
     const client = await connect(writer);
     for (const [name, field, foreign, missing] of [
       ['get', 'id', 'OTH-2', 'OTH-99'],
-      ['start', 'id', 'OTH-2', 'OTH-99'],
+      ['task_status', 'id', 'OTH-2', 'OTH-99'],
       ['get', 'id', 'OTH', 'NONE'],
       ['overview', 'project', 'OTH', 'NONE'],
       ['next', 'project', 'OTH', 'NONE'],
     ] as const) {
-      const outside = await refusal(client, name, { [field]: foreign });
-      const absent = await refusal(client, name, { [field]: missing });
+      const action = name === 'task_status' ? { action: 'start' } : {};
+      const outside = await refusal(client, name, { ...action, [field]: foreign });
+      const absent = await refusal(client, name, { ...action, [field]: missing });
       expect(JSON.parse(JSON.stringify(outside).replaceAll(foreign, missing))).toEqual(absent);
     }
     await client.close();
@@ -472,8 +380,9 @@ describe('a granted request', () => {
     });
     expect(listed.headers.get('mcp-session-id')).toBeNull();
     expect(listed.headers.get('cache-control')).toBe('no-store');
-    expect((await listed.json()).result.tools).toHaveLength(4);
+    expect((await listed.json()).result.tools).toHaveLength(8);
   });
+
   test('is answered even when it carries its own cancellation', async () => {
     const response = await send(
       [
@@ -482,6 +391,6 @@ describe('a granted request', () => {
       ],
       bearer(reader),
     );
-    expect(await response.json()).toMatchObject({ id: 1, result: { structuredContent: {} } });
+    expect(await response.json()).toMatchObject({ id: 1, result: { content: [{ type: 'text' }] } });
   });
 });
