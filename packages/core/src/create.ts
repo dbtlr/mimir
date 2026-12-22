@@ -8,6 +8,7 @@ import { parseIdentity } from './ids';
 import type { Node, Project } from './model';
 import { assertProjectActive } from './mutations/common';
 import { normalizeSummary, refuseExcessMarkdown } from './mutations/data';
+import { refuseContainerLoop } from './mutations/dependency';
 import { applyHandlePatch } from './mutations/handles';
 import type { MainHandleFields } from './mutations/handles';
 import { appendRank } from './rank';
@@ -166,7 +167,7 @@ export type CreateTaskInput = {
 };
 
 export async function createTask(store: Store, input: CreateTaskInput): Promise<Node> {
-  return store.transact((w) => insertTask(w, input));
+  return store.transact((w) => insertCheckedTask(w, input));
 }
 
 /**
@@ -174,6 +175,27 @@ export async function createTask(store: Store, input: CreateTaskInput): Promise<
  * land the task in the same transaction as another write: `promote --parent`
  * creates its task inside the seed's germinate (MMR-952).
  */
+export async function insertCheckedTask(w: StoreWriter, input: CreateTaskInput): Promise<Node> {
+  const node = await insertTask(w, input);
+  // Only a container that waits on something can close a loop, so most creates load no board.
+  if (await lineageWaits(w, input.parentId)) {
+    refuseContainerLoop(await w.loadWorkingSet(), input.parentId, new Set([node.id]));
+  }
+  return node;
+}
+
+/** Whether `id` or a container above it waits on anything. */
+async function lineageWaits(w: StoreWriter, id: string | null): Promise<boolean> {
+  if (id === null) {
+    return false;
+  }
+  if ((await w.listPrereqsOf(id)).length > 0) {
+    return true;
+  }
+  return lineageWaits(w, (await w.loadNode(id))?.parent_id ?? null);
+}
+
+/** The insert alone. A caller that files several tasks checks them for a container loop together. */
 export async function insertTask(w: StoreWriter, input: CreateTaskInput): Promise<Node> {
   refuseExcessMarkdown(input.description);
   const parent = await w.loadNode(input.parentId);

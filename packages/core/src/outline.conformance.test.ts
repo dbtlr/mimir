@@ -379,6 +379,30 @@ describe.each(sqliteOnly)('the rules of an outline ($name)', (backend) => {
     }
   });
 
+  test('a loop that the first task of an empty phase closes', async () => {
+    const instance = await backend.make();
+    try {
+      await seed(instance.store);
+      const engine = new LocalEngine(instance.store);
+      await engine.create({ parent: 'OUT-1', title: 'Empty phase', type: 'phase' });
+      await engine.depend({ id: 'OUT-4', on: ['OUT-2'] });
+      await engine.depend({ id: 'OUT-3', on: ['OUT-4'] });
+      const before = await instance.store.export();
+      const refused = await errorOf(
+        engine.createOutline({
+          entries: [{ name: 'a', title: 'A', type: 'task' }],
+          parent: 'OUT-4',
+        }),
+      );
+      expect(refused.message).toBe(
+        "the outline has 1 problem:\nthe outline's parent: a task under OUT-4 would close a derivation cycle through container rollups; OUT-4 waits on work that this task would hold up; remove that dependency of OUT-4 first",
+      );
+      expect((await instance.store.export()).nodes).toEqual(before.nodes);
+    } finally {
+      await instance.close();
+    }
+  });
+
   test("the outline's own parent, together with what does not depend on it", async () => {
     const entries = [
       task('a', { dependsOn: ['b'], size: 'huge' }),

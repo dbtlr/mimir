@@ -11,7 +11,7 @@ import type {
 import { isMember } from '@mimir/helpers';
 
 import { assertBoardActive } from '../archive-lock';
-import { insertTask } from '../create';
+import { insertCheckedTask } from '../create';
 import { dateFilterWindows, withinWindow } from '../dates';
 import type { DateFilter } from '../dates';
 import type { DerivationSet } from '../derive';
@@ -438,7 +438,7 @@ export type PromoteSeedInput = {
 
 /**
  * `promote KEY-sN` — germinate the seed into work (MMR-245). Create mode
- * (`--parent`) creates a task via `insertTask` (inheriting its guarantees) with
+ * (`--parent`) creates a task via `insertCheckedTask` (inheriting its guarantees) with
  * the seed's title/description as defaults, inside the seed write, so the task
  * and its spawned link land together or not at all (MMR-952); link mode (`--link`) records an
  * existing node as spawned without creating. Either way it appends the spawned
@@ -516,7 +516,7 @@ export async function promoteSeed(
     // after unarchiving cannot duplicate the task.
     let task: Node | undefined;
     await store.seeds.germinate(ref.key, ref.seq, async (w) => {
-      task = await insertTask(w, taskInput);
+      task = await insertCheckedTask(w, taskInput);
       return renderId({ key, seq: task.seq });
     });
     if (task === undefined) {
