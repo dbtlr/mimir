@@ -14,11 +14,14 @@ stopping the others.
 A paired device is different: it reaches the whole board. [Pair a device](pairing.md)
 for your own CLI, and grant access to an agent that needs less.
 
-**The host has no route that accepts a grant's token yet.** `/trpc` serves
-paired devices only and refuses it. You can create, list, and revoke grants now.
+The client uses the token at the host's `/mcp` endpoint. After you create a
+grant, [connect the agent](remote-mcp.md). `/trpc` serves paired devices only
+and refuses the token.
 
 **A grant does not limit a client that can open the console.** The console has
-no login, so [keep it on a network the agent cannot reach](host.md#keep-the-console-on-a-single-user-tailnet).
+no login, so [keep it on a network the agent cannot reach](host.md#keep-the-console-on-a-single-user-tailnet),
+and [forward only `/mcp`](remote-mcp.md#reach-the-host-from-outside-a-private-network)
+to an agent outside it.
 
 ## Create a grant
 
@@ -44,6 +47,11 @@ The client sends the token with each request as `Authorization: Bearer <token>`.
 To change a grant's projects or level, create a new grant and revoke the old one.
 
 ## Know what each level can do
+
+The table is the limit of what a grant allows. A client reaches the board
+through the host's [MCP endpoint](remote-mcp.md), which today offers four reads
+(`projects`, `overview`, `next`, `get`) and two writes (`start`, `annotate`), so
+it cannot yet do everything its level allows.
 
 | Action | `read` | `write` |
 | --- | --- | --- |

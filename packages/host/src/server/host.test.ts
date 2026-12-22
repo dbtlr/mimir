@@ -113,7 +113,7 @@ test('an access grant writes under its own name, and its token opens nothing at 
       name: 'builder',
       projects: ['TST'],
     });
-    const granted = await host.authorizeGrant(
+    const { engine: granted } = await host.authorizeGrant(
       new Request('http://host.test/mcp', { headers: { authorization: `Bearer ${token}` } }),
     );
     await granted.start({ id: 'TST-2' });

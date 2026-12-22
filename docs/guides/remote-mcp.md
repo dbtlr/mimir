@@ -1,0 +1,158 @@
+---
+description: Connect an agent to the host's MCP endpoint with a URL and an access grant's token.
+---
+
+# Connect a remote agent over MCP
+
+[Give a remote agent access](access-grants.md) · [All guides](README.md)
+
+An agent can work on a board with a URL and a token. It needs no checkout, no
+`mimir` CLI, and no plugin. The host serves MCP over Streamable HTTP at `/mcp`,
+and an [access grant](access-grants.md) decides which projects the agent
+reaches and whether it can write.
+
+This is a preview with six tools. Their names can change in a later release. On
+a machine where you can install the CLI, `mimir mcp` offers the full set.
+
+## Before you start
+
+1. [Create an access grant](access-grants.md#create-a-grant) for the agent and
+   save its token.
+2. Find the address the agent can reach the host by. On the host's own machine
+   that is `http://localhost:64647/mcp`. For an agent outside your private
+   network, [set up a proxy](#reach-the-host-from-outside-a-private-network)
+   first.
+
+The examples below use `https://mimir.example.com/mcp`, and read the token from
+an environment variable:
+
+```sh
+export MIMIR_GRANT_TOKEN='paste the token here'
+```
+
+## Connect Claude Code
+
+```sh
+claude mcp add --transport http mimir https://mimir.example.com/mcp \
+  --header "Authorization: Bearer $MIMIR_GRANT_TOKEN"
+```
+
+Claude Code stores the token in its own configuration. Run `claude mcp list` to
+check the connection.
+
+## Connect Codex
+
+```sh
+codex mcp add mimir --url https://mimir.example.com/mcp \
+  --bearer-token-env-var MIMIR_GRANT_TOKEN
+```
+
+Codex stores the variable's name, not the token, so set the variable wherever
+you start Codex. The command writes this to `config.toml`:
+
+```toml
+[mcp_servers.mimir]
+url = "https://mimir.example.com/mcp"
+bearer_token_env_var = "MIMIR_GRANT_TOKEN"
+```
+
+## Connect another client
+
+Choose the Streamable HTTP transport, which some clients call `http`. Give it the
+URL and one header:
+
+```text
+Authorization: Bearer <token>
+```
+
+Turn off OAuth if the client offers it: the host has no sign-in flow. To check
+the URL and the token without a client, list the tools:
+
+```sh
+curl --fail-with-body --silent --show-error https://mimir.example.com/mcp \
+  --header "Authorization: Bearer $MIMIR_GRANT_TOKEN" \
+  --header 'Content-Type: application/json' \
+  --header 'Accept: application/json, text/event-stream' \
+  --data '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+## What the agent can do
+
+The host tells the agent how to begin when it connects, so you do not need to
+add instructions of your own.
+
+| Tool | What it does | Grant |
+| --- | --- | --- |
+| `projects` | Lists the projects the grant reaches. | `read` or `write` |
+| `overview` | Shows where one project stands. | `read` or `write` |
+| `next` | Lists a project's ready tasks, in the order to take them. | `read` or `write` |
+| `get` | Reads one task, phase, initiative, or project by its id. | `read` or `write` |
+| `start` | Begins a task. | `write` |
+| `annotate` | Adds a note to a task, phase, or initiative. | `write` |
+
+A `read` grant's agent does not see `start` and `annotate`, and the host refuses
+them if it calls them anyway.
+
+The host does not know which session called it. For someone to resume the work
+later, the agent must send its own `harness`, `session`, and `host` with
+`start`.
+
+History names the grant on each change of state the agent makes, such as
+starting a task, as `grant:<name>`. A note has no history row, so it names no
+caller. A refused call says what is wrong, with the same message a paired CLI
+gets. The agent can correct the call and carry on.
+
+## Reach the host from outside a private network
+
+**The port that serves `/mcp` also serves the console, which has no sign-in.**
+Anyone who can reach that port can read and change the whole board, whatever
+grants you create. [Keep the port private](host.md#keep-the-console-on-a-single-user-tailnet).
+For an agent outside your private network, put a proxy in front that forwards
+`/mcp` and nothing else.
+
+This Caddy example sends the host nothing but `/mcp`. A path Caddy reads as
+`/mcp` reaches the host as `/mcp`, and every other path gets a 404:
+
+```caddyfile
+mimir.example.com {
+	handle /mcp {
+		rewrite * /mcp
+		reverse_proxy 127.0.0.1:64647
+	}
+	handle {
+		respond 404
+	}
+}
+```
+
+- Match the exact path. A rule that forwards everything that starts with `/mcp`
+  can let `/mcp/../` through to the console.
+- Keep the `rewrite`. Caddy matches a path after it cleans it, and forwards the
+  path as the client sent it. Without the `rewrite`, a path that cleans to
+  `/mcp`, such as `/x%2F..%2Fmcp`, reaches the host as sent and returns the
+  console's empty page. With it, the host only ever receives `/mcp`.
+- Serve it over HTTPS. The token travels in a header on every request.
+- If you set [`MIMIR_HOSTS`](host.md#configure-the-host), add the proxy's name.
+- From outside the network, open `https://mimir.example.com/` and check that it
+  answers `404`, not the console.
+
+## Fix a connection
+
+| Answer | Cause |
+| --- | --- |
+| `401` | The host found no live grant for the token: it is missing, mistyped, revoked, or expired, or it is a paired device's token. The answer is the same for each. Run [`mimir-host grants`](access-grants.md#list-grants) to check the grant. |
+| `403` with `forbidden_host` | `MIMIR_HOSTS` is set and does not list the name in the URL. |
+| `403` with `forbidden_origin` | A web page on another origin sent the request. Connect from a client outside the browser. |
+| `405` | The client sent something other than `POST`. The host opens no event stream, and clients go on without one. |
+| `406` or `415` | The request lacks the `Accept` or `Content-Type` header shown above. |
+| `413` | The request is larger than 1 MiB. Send a shorter note. |
+
+For a `401`, Codex says that the server is not logged in and suggests
+`codex mcp login`. The host has no sign-in, so that command fails. Correct the
+token in `MIMIR_GRANT_TOKEN` and start Codex again. Claude Code says that the server
+rejected the `Authorization` header.
+
+A project or record outside the grant answers as one that does not exist. If the
+agent cannot find a project you expect, check the grant's projects.
+
+For the requests and responses, see [the host protocol](host-protocol.md#serve-remote-agents-over-mcp).

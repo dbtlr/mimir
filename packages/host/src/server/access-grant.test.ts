@@ -61,7 +61,7 @@ function access() {
   });
 }
 
-const connect = (token: string) => access()(request(`Bearer ${token}`));
+const connect = async (token: string) => (await access()(request(`Bearer ${token}`))).engine;
 
 async function grant(name: string, level: 'read' | 'write', projects: string[]) {
   const { token } = await fixture.accessGrants.create({ access: level, name, projects });
@@ -760,7 +760,7 @@ describe('a write with effects on another board', () => {
       padProject: padProjectIn(fixture.store),
       verify: fixture.accessGrants.verify,
     });
-    const held = await authorize(request(`Bearer ${token}`));
+    const { engine: held } = await authorize(request(`Bearer ${token}`));
     expect((await held.triage({ board: 'ENG' })).failures).toEqual([
       { message: 'triage could not finish this task', task: 'ENG-3' },
     ]);

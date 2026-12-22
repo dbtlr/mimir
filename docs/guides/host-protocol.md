@@ -41,7 +41,7 @@ A write through `/trpc` stores the verified device as the
 cannot name its own caller.
 
 The host guard covers the console, its server functions under `/_serverFn`,
-`/health`, `/trpc`, and the authentication routes.
+`/health`, `/trpc`, `/mcp`, and the authentication routes.
 
 - `POST /auth/pairing/requests` and `POST /auth/pairing/poll` handle device pairing.
 - `GET /auth/t3/callback` receives the browser redirect when you
@@ -49,6 +49,8 @@ The host guard covers the console, its server functions under `/_serverFn`,
   including `HEAD`, return `405` with `Allow: GET`.
 - Other paths under `/auth`, including the retired `/auth/pairing/redeem`,
   return `404` with the JSON error code `not_found`.
+- Every path under `/.well-known/` returns the same `404` and code. The host has no
+  sign-in for an MCP client to discover.
 
 ## Pair a device
 
@@ -130,6 +132,55 @@ neither header. The client must be at least as new as the host’s
 `minClient`. Its major and minor version pair cannot exceed the host’s.
 A newer patch on the same minor is allowed.
 
+## Serve remote agents over MCP
+
+`/mcp` speaks MCP over Streamable HTTP to clients that hold an
+[access grant](access-grants.md). To connect one, follow
+[Connect a remote agent over MCP](remote-mcp.md).
+
+The host guard runs first, then the grant check, before the host reads the body.
+A request without a live grant returns `401` with `WWW-Authenticate: Bearer` and
+one body, whatever is wrong with the credential and whatever the method. A paired
+device's token is not a grant:
+
+```json
+{
+  "error": {
+    "code": "unauthorized",
+    "hint": "send the token of a live access grant as Authorization: Bearer <token>; the operator creates one on the host",
+    "message": "unauthorized"
+  }
+}
+```
+
+The endpoint keeps no session. It sends no `Mcp-Session-Id`, ignores one it
+receives, and checks the grant again on each request, so a revoked grant's next
+request returns `401`. It answers each `POST` that holds a request with one JSON
+body, and a `POST` that holds only notifications with `202` and no body. It
+opens no event stream. With a live grant, any other method returns `405` with `Allow: POST`. A
+body over 1 MiB returns `413`. Responses set `Cache-Control: no-store`.
+
+A tool takes its Engine method's input. The answer is the Engine's own output, in
+`structuredContent` and as JSON text. MCP requires an object there, so
+`projects`, whose output is a list, answers `{"projects": [...]}`. The listed
+schema of `overview` leaves out `asOf`, a date that a JSON argument cannot carry.
+
+A refused call is a tool result with `isError: true`. Its text is the message and
+the hint, and its `structuredContent` holds them with the code:
+
+```json
+{
+  "failure": {
+    "code": "validation",
+    "hints": ["ask the operator for a grant with write access"],
+    "message": "this access grant is read-only; nothing was written"
+  }
+}
+```
+
+The codes and messages are the ones [`/trpc` gives](#read-an-error-from-the-engine-endpoint),
+`internal` included. A name that is not a tool is a JSON-RPC error, `-32602`.
+
 ## Read an error from the Engine endpoint
 
 A refused `/trpc` call carries the Mimir error under
@@ -171,4 +222,5 @@ check), `packages/host/src/server/pairing.ts` (the pairing routes and their limi
 `packages/core/src/tokens.ts` (pairing requests and device tokens),
 `packages/host/src/admin/` (`mimir-host`),
 `packages/wire/src/server.ts` (the `/trpc` error mapping),
+`packages/host/src/server/mcp.ts` and `mcp-tools.ts` (`/mcp`),
 `packages/host/src/start-routes/health.ts` (`/health`).
