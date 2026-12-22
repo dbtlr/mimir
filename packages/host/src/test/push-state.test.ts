@@ -30,14 +30,14 @@ const derive = (overrides: Partial<DeriveInput> = {}): ThisDeviceState =>
 describe('deriveThisDevice', () => {
   it.each<[string, Partial<DeriveInput>, ThisDeviceState['kind'], string]>([
     ['status still loading', { status: undefined }, 'loading', ''],
-    ['host not set up', { status: { state: 'unconfigured' } }, 'unconfigured', 'Unavailable'],
+    ['host not set up', { status: { state: 'unconfigured' } }, 'unconfigured', 'Push unavailable'],
     [
       'host set up wrong',
       { status: { problem: 'unset', setting: 'MIMIR_URL', state: 'misconfigured' } },
       'misconfigured',
-      'Unavailable',
+      'Push unavailable',
     ],
-    ['key unusable', { status: { state: 'key_unusable' } }, 'key_unusable', 'Unavailable'],
+    ['key unusable', { status: { state: 'key_unusable' } }, 'key_unusable', 'Push unavailable'],
     [
       'iPhone outside the Home Screen',
       { browser: { identity: iphone, permission: 'default', pushSupported: false } },
@@ -48,7 +48,7 @@ describe('deriveThisDevice', () => {
       'a browser without push',
       { browser: { identity: chrome, permission: 'unsupported', pushSupported: false } },
       'unsupported',
-      'Unavailable',
+      'Push unavailable',
     ],
     [
       'permission denied',
@@ -220,14 +220,16 @@ describe('deviceMeta', () => {
   const now = Date.parse('2026-11-19T11:00:00.000Z');
 
   it('marks this device and the old key, and dates a failure', () => {
-    expect(deviceMeta(mine, { now, thisDevice: true }).text).toBe('This device · delivered 2h ago');
+    expect(deviceMeta(mine, { kinds: [], now, thisDevice: true }).text).toBe(
+      'This device · delivered 2h ago',
+    );
     const old = device({
       currentKey: false,
       endpoint: 'x',
       lastFailure: 'HTTP 410',
       lastFailureAt: '2026-11-17T12:00:00.000Z',
     });
-    expect(deviceMeta(old, { now, thisDevice: false })).toStrictEqual({
+    expect(deviceMeta(old, { kinds: [], now, thisDevice: false })).toStrictEqual({
       oldKey: true,
       text: 'Old key · failed Nov 17: HTTP 410',
     });
@@ -237,18 +239,25 @@ describe('deviceMeta', () => {
 describe('mutedText', () => {
   it.each([
     [[], ''],
-    [['blocked_holding'], 'Blocked, holding up work off'],
-    [['blocked'], 'Other blocked tasks off'],
-    [['delivery_stopped'], 'Stopped deliveries off'],
-    [['decisions_milestone'], 'Decisions at milestone off'],
-    [['decisions'], 'Other decisions off'],
-    [['needs_answers'], 'Tasks that need answers off'],
-    [['brief'], 'Briefs off'],
-    [['blocked', 'decisions'], '2 kinds off'],
-    [INBOX_KIND_VALUES.slice(1), '6 kinds off'],
-    [INBOX_KIND_VALUES, 'Every kind off'],
+    [['blocked_holding'], 'Blocked, holding up work\u00A0off'],
+    [['blocked'], 'Other blocked tasks\u00A0off'],
+    [['delivery_stopped'], 'Stopped deliveries\u00A0off'],
+    [['decisions_milestone'], 'Decisions at milestone\u00A0off'],
+    [['decisions'], 'Other decisions\u00A0off'],
+    [['needs_answers'], 'Tasks that need answers\u00A0off'],
+    [['brief'], 'Briefs\u00A0off'],
+    [['blocked', 'decisions'], '2 kinds\u00A0off'],
+    [INBOX_KIND_VALUES.slice(1), '6 kinds\u00A0off'],
+    [INBOX_KIND_VALUES, 'Every kind\u00A0off'],
   ] as const)('%j reads %j', (muted, text) => {
-    expect(mutedText(muted)).toBe(text);
+    expect(mutedText(muted, INBOX_KIND_VALUES)).toBe(text);
+  });
+
+  it('counts only the kinds with Notify on', () => {
+    const notify = ['blocked_holding', 'delivery_stopped'] as const;
+    expect(mutedText(['blocked', 'brief'], notify)).toBe('');
+    expect(mutedText(['blocked', 'delivery_stopped'], notify)).toBe('Stopped deliveries\u00A0off');
+    expect(mutedText(['blocked_holding', 'delivery_stopped'], notify)).toBe('Every kind\u00A0off');
   });
 });
 

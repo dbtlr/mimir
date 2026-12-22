@@ -70,9 +70,9 @@ describe('the Settings index', () => {
     await expect(
       screen.findByRole('heading', { level: 1, name: 'Settings' }),
     ).resolves.toBeInTheDocument();
-    const device = screen.getByRole('region', { name: 'This device' });
+    const preferences = screen.getByRole('region', { name: 'Preferences' });
     expect(
-      within(device)
+      within(preferences)
         .getAllByRole('link')
         .map((l) => l.getAttribute('href')),
     ).toStrictEqual(['/settings/notifications', '/settings/appearance']);
@@ -152,7 +152,7 @@ describe('the Settings index', () => {
     await renderRoute(consoleRoutes, '/settings');
     await waitFor(async () => {
       await expect(row('/settings/notifications')).resolves.toHaveTextContent(
-        'NotificationsUnavailable',
+        'NotificationsPush unavailable',
       );
     });
   });

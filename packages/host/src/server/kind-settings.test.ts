@@ -4,7 +4,7 @@ import { INBOX_KIND_VALUES } from '@mimir/contract';
 import { createKindSettingStore, sqliteDialect } from '@mimir/core';
 import { createSqliteTestStore } from '@mimir/core/testing';
 
-import { resolveKindSettings } from './kind-settings';
+import { parseKindSettingChange, resolveKindSettings } from './kind-settings';
 
 const closes: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -45,4 +45,12 @@ test('every kind reads its default until set, keeps a set value, and returns to 
 
   await store.reset('blocked');
   expect(await blocked()).toEqual(unset);
+});
+
+test.each([
+  { kind: 'nope', name: 'badge', value: true },
+  { kind: 'brief', name: 'sound', value: true },
+  { kind: 'brief', name: 'push', value: 'on' },
+])('a console save of $kind $name $value is refused', (input) => {
+  expect(() => parseKindSettingChange(input)).toThrow();
 });

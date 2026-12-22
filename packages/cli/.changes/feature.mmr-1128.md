@@ -1,0 +1,3 @@
+- Set each inbox kind's badge and push for every device in the console, under Settings › Notifications. They are the settings `mimir-host kinds` changes, and they save whether or not Web Push is set up on the host (MMR-1128).
+- Change a device's own list on that page to hold only the kinds with Notify on. A kind you turn off for every device leaves the list, and the device's choice is kept for when it returns. Turn off forgets all of that device's choices (MMR-1128).
+- Rename the "This device" group in Settings to "Preferences" (MMR-1128).

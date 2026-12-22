@@ -15,13 +15,12 @@ import type { Presentation } from '@mimir/cli/src/render/presentation';
 import { jsonViews } from '@mimir/cli/src/render/views';
 import { INBOX_KIND_VALUES } from '@mimir/contract';
 import type { InboxKind } from '@mimir/contract';
-import type { KindSettingName, KindSettingStore } from '@mimir/core';
+import type { KindSettingStore } from '@mimir/core';
 
-import { resolveKindSettings } from '../../server/kind-settings';
+import { KIND_SETTING_NAMES, resolveKindSettings } from '../../server/kind-settings';
 import type { ResolvedKindSetting } from '../../server/kind-settings';
 import type { AdminPorts } from '../ports';
 
-const SETTING_NAMES: readonly KindSettingName[] = ['badge', 'push'];
 const VALUES = ['on', 'off'] as const;
 
 /** The argument as one of `valid`, or a usage error that lists them. */
@@ -122,7 +121,7 @@ export function kindsCommand(ports: AdminPorts) {
         .views({ records: changeViews.records }, { default: 'records', piped: 'json' })
         .action(async ({ args, host, out }) => {
           const kind = oneOf('inbox kind', args.kind, INBOX_KIND_VALUES);
-          const setting = oneOf('setting', args.setting, SETTING_NAMES);
+          const setting = oneOf('setting', args.setting, KIND_SETTING_NAMES);
           const value = oneOf('value', args.value, VALUES);
           const store = await ports.kindSettings();
           await store.set(kind, setting, value === 'on');

@@ -79,7 +79,8 @@ morning brief pass.
 
 Four kinds have push off until you turn it on: `blocked` (a task blocked on you
 that isn't holding up other work), `decisions` (decisions on a delivery that
-isn't at its milestone, or with no delivery), `needs_answers`, and `brief`:
+isn't at its milestone, or with no delivery), `needs_answers`, and `brief`. Turn
+on **Notify** for a kind in Settings › Notifications, or use `mimir-host`:
 
 ```sh
 mimir-host kinds set blocked push on
@@ -89,7 +90,9 @@ mimir-host kinds set brief push on
 ```
 
 Each browser can also turn kinds off for itself on the Notifications page,
-with one switch for each inbox kind.
+with one switch for each kind that has push on. When you turn a kind's push off,
+its switch leaves that list, and the browser's own choice is kept for when push
+is on again.
 
 | Kind                  | Device switch            |
 | --------------------- | ------------------------ |
@@ -102,7 +105,9 @@ with one switch for each inbox kind.
 | `brief`               | Briefs                   |
 
 A browser gets a notification when the kind has push on and that browser has not
-turned its switch off. A test notification ignores both. After a host update a
+turned its switch off. A device lists only the kinds with push on, and keeps its
+choice for a kind you turn off until you turn that kind on again. **Turn off**
+forgets every choice that device made. A test notification ignores both. After a host update a
 console can keep running the earlier version, even after a reload. Select
 **Refresh now** on its update notice before you change its switches.
 
@@ -141,8 +146,12 @@ reaches the icon at the next of either.
 | `needs_answers`       | off   | off  |
 | `brief`               | off   | off  |
 
-In the host container, change them with `mimir-host`
-([how to run it](host-maintenance.md)):
+In the console, change them in Settings › Notifications, under **Every device**.
+Each kind has a **Badge** switch and a **Notify** switch, which is its push
+setting. Both save even when Web Push is not set up on the host. In the host
+container, change the same settings with `mimir-host`
+([how to run it](host-maintenance.md)), and an open console shows the change
+within seconds:
 
 ```sh
 mimir-host kinds list

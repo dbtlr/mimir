@@ -229,7 +229,8 @@ brief. The kinds, heaviest first, are
 `blocked_holding`, `blocked`, `delivery_stopped`, `decisions_milestone`,
 `decisions`, `needs_answers`, and `brief`. A kind sets its sort order, whether
 an entry clears when read or stays until its state stops holding, and its
-default badge and push settings. The classifier derives a kind from board
+default badge and push settings, which the operator can change for the whole
+host. The classifier derives a kind from board
 facts; it is never stored on a record and never declared by anyone.
 
 **Inbox entry**: One stored episode of a record in an inbox kind: when it

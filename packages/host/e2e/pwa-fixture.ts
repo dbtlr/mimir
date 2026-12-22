@@ -112,6 +112,7 @@ export class PwaFixture {
   private host: ChildProcess | undefined;
   private readonly hostLines: string[] = [];
   private hostOrigin = '';
+  private hostEnv: NodeJS.ProcessEnv = {};
   private token = '';
   private storeFile = '';
   private root: string;
@@ -191,6 +192,7 @@ export class PwaFixture {
     delete env.TSS_PRERENDERING;
     delete env.MIMIR_DATABASE_URL;
     delete env.MIMIR_DATABASE_URL_FILE;
+    this.hostEnv = env;
     this.host = spawn('bun', [resolvePath(hostRoot, 'server/index.mjs')], {
       env,
       stdio: ['ignore', 'inherit', 'pipe'],
@@ -213,6 +215,11 @@ export class PwaFixture {
   /** What the host has logged to stderr so far, a line per entry. */
   hostLog(): readonly string[] {
     return [...this.hostLines];
+  }
+
+  /** Run `mimir-host kinds` over the host's store while it serves, as an operator does. */
+  async kinds(...args: string[]): Promise<void> {
+    await runHostCli(['kinds', ...args], this.hostEnv);
   }
 
   /** The host's Engine, as the fixture's own client. */

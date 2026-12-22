@@ -21,13 +21,14 @@ export function browserTimeZone(): string {
 }
 
 /**
- * Keep pairing codes, third-party responses, live agent state and push
- * configuration out of the offline cache. A restored entry could survive
+ * Keep pairing codes, third-party responses, live agent state, push
+ * configuration and the inbox kind settings out of the offline cache. A restored entry could survive
  * repeated reloads for a week.
  */
 export const UNPERSISTED_QUERY_KEY_ROOTS: ReadonlySet<string> = new Set([
   'agent',
   'devices',
+  'kind-settings',
   'push',
   'search',
   't3',

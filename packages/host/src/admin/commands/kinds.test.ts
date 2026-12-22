@@ -10,7 +10,7 @@ beforeEach(async () => {
 });
 afterEach(async () => fixture.close());
 
-/** What the serving host reads through its own handle on the store. */
+/** What the serving host reads through its own handle on the store, and answers Settings › Notifications with. */
 const hostReads = async (kind: string) =>
   (await resolveKindSettings(fixture.host.kindSettings)).find((row) => row.kind === kind);
 

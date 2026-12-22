@@ -4,6 +4,8 @@ import { getRequest } from '@tanstack/react-start/server';
 import type { AgentConsole } from '../../server/agent-console-states';
 import type { DeviceTokens } from '../../server/devices';
 import type { InboxPageRow } from '../../server/inbox-page';
+import { resolveKindSettings } from '../../server/kind-settings';
+import type { KindSettingChange, ResolvedKindSetting } from '../../server/kind-settings';
 import type { PushChannel } from '../../server/push-channel';
 import { hostRuntime } from '../../server/runtime';
 import type { T3Adapter } from '../../server/t3';
@@ -39,6 +41,16 @@ export async function badgeCount(): Promise<number> {
 /** The inbox page's rows: the same kind of host rule as the badge count. */
 export async function inboxPage(): Promise<InboxPageRow[]> {
   return (await hostRuntime()).inboxPage();
+}
+
+/** The inbox kind settings as the host reads them now, over the rows `mimir-host kinds` also writes. */
+export async function kindSettings(): Promise<ResolvedKindSetting[]> {
+  return resolveKindSettings((await hostRuntime()).kindSettings);
+}
+
+/** Store one setting of one kind, for the whole host. */
+export async function setKindSetting({ kind, name, value }: KindSettingChange): Promise<void> {
+  await (await hostRuntime()).kindSettings.set(kind, name, value);
 }
 
 /**

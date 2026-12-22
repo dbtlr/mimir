@@ -1,6 +1,7 @@
 import { onlineManager, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { toast } from '../components/patterns/notice';
+import { SWITCH_OFFLINE_TEXT } from '../lib/connectivity';
 import { briefQuery, latestBriefQuery } from './brief-queries';
 import { markBriefRead } from './fns/briefs';
 import { updateProject } from './fns/shell';
@@ -64,9 +65,6 @@ export function useMarkBriefRead(
   };
 }
 
-/** Why a switch flipped offline did not change. */
-export const BRIEF_SWITCH_OFFLINE = "You're offline, so the switch didn't change.";
-
 /**
  * Flip a project's brief switch. It stays pending until the project's read
  * has refetched, so the switch never shows the older value in between. A
@@ -80,7 +78,7 @@ export function useBriefSwitch(project: string) {
   return useMutation({
     mutationFn: async (briefed: boolean) => {
       if (!onlineManager.isOnline()) {
-        throw new Error(BRIEF_SWITCH_OFFLINE);
+        throw new Error(SWITCH_OFFLINE_TEXT);
       }
       return updateProject({ data: { briefed, id: project } });
     },
