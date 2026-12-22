@@ -44,28 +44,35 @@ const DEFAULT_SETTINGS = await resolveKindSettings({ list: async () => [] } as n
 /** A notifier on a fake clock, scripted reads, and recording channels. */
 function rig(initial: FixtureMember[] | Error = [], extraChannels: NotificationChannel[] = []) {
   let current: { review: ReviewRead; rows: InboxRow[] } | Error = new Error('unset');
-  /** The open entries by subject and kind: one that stays keeps its id, as the Engine's does. */
-  let openIds = new Map<string, number>();
+  let time = 10_000;
+  /** The wall clock is the monotonic one plus this; a test steps it alone. */
+  let wallOffset = 1_700_000_000_000;
+  /**
+   * The open entries by subject and kind: one that stays keeps its id and the
+   * instant it began, as the Engine's does.
+   */
+  let open = new Map<string, { id: number; started_at: string }>();
   let nextEntry = 1;
-  const set = (next: FixtureMember[] | Error) => {
+  const set = (next: FixtureMember[] | Error, beganAt = time + wallOffset) => {
     if (next instanceof Error) {
       current = next;
       return;
     }
-    const ids = new Map<string, number>();
+    const entries = new Map<string, { id: number; started_at: string }>();
     const rows = inboxOf(next).map((row) => {
       const key = `${row.kind}:${row.subject}`;
-      const id = openIds.get(key) ?? nextEntry++;
-      ids.set(key, id);
-      return Object.assign(row, { id });
+      const entry = open.get(key) ?? {
+        id: nextEntry++,
+        started_at: new Date(beganAt).toISOString(),
+      };
+      entries.set(key, entry);
+      return Object.assign(row, entry);
     });
-    openIds = ids;
+    open = entries;
     current = { review: reviewOf(next), rows };
   };
-  set(initial);
-  let time = 10_000;
-  /** The wall clock is the monotonic one plus this; a test steps it alone. */
-  let wallOffset = 1_700_000_000_000;
+  // The first members began a minute before the host started.
+  set(initial, time + wallOffset - 60_000);
   const timers: { at: number; handle: number; run: () => void }[] = [];
   let nextHandle = 1;
   const state = {
@@ -292,18 +299,30 @@ describe('boot', () => {
     expect(r.logs).toEqual([]);
   });
 
-  test('a failed boot read is logged, resolves, and the next successful read emits nothing', async () => {
-    const r = rig(new Error('store down'));
+  test('after a failed boot read, the next successful read emits the entries that began since boot and no older one', async () => {
+    const r = rig([task1]);
+    r.set(new Error('store down'));
     await r.notifier.boot();
     expect(r.lines()).toEqual([{ event: 'needs_you_check_fault' }]);
-    r.set([task1]);
-    r.write('other');
-    await r.advance(WINDOW_QUIET_MS);
-    expect(r.events).toEqual([]);
+    // MMR-2 began after the host started; MMR-1 was waiting before it did.
     r.set([task1, blockedTask('MMR-2')]);
     r.write('other');
     await r.advance(WINDOW_QUIET_MS);
     expect(r.events.map((event) => event.ids)).toEqual([['MMR-2']]);
+    // That read was remembered, so the check after it reports only what is new.
+    r.set([task1, blockedTask('MMR-2'), blockedTask('MMR-3')]);
+    r.write('other');
+    await r.advance(WINDOW_QUIET_MS);
+    expect(r.events.map((event) => event.ids)).toEqual([['MMR-2'], ['MMR-3']]);
+  });
+
+  test('an entry that began in the same millisecond as boot counts as begun since it', async () => {
+    const r = rig(new Error('store down'));
+    await r.notifier.boot();
+    r.set([task1]);
+    r.write('other');
+    await r.advance(WINDOW_QUIET_MS);
+    expect(r.events.map((event) => event.ids)).toEqual([['MMR-1']]);
   });
 });
 
@@ -725,7 +744,7 @@ describe('the limit on reads', () => {
     expect(r.events.map((event) => event.ids)).toEqual([['MMR-1']]);
   });
 
-  test('a boot read that settles past 30 seconds before its timer runs is a fault and remembers nothing', async () => {
+  test('a boot read that settles past 30 seconds before its timer runs is a fault, and the next read stands in for it', async () => {
     const r = rig([task1]);
     const held = r.holdNextRead();
     const booting = r.notifier.boot();
@@ -733,18 +752,12 @@ describe('the limit on reads', () => {
     held.release();
     await booting;
     expect(r.lines()).toEqual([{ event: 'needs_you_check_fault' }]);
-    // Nothing was remembered, so the next read is the first: it emits nothing
-    // even for a member the boot read did not see.
+    // Nothing was remembered, so the next read stands in for the boot read: it
+    // emits only the member that began since boot.
     r.set([task1, blockedTask('MMR-2')]);
     r.write('other');
     await r.advance(WINDOW_QUIET_MS);
-    expect(r.events).toEqual([]);
-    expect(r.lines()).toHaveLength(1);
-    // That read was remembered, so the check after it reports only what is new.
-    r.set([task1, blockedTask('MMR-2'), blockedTask('MMR-3')]);
-    r.write('other');
-    await r.advance(WINDOW_QUIET_MS);
-    expect(r.events.map((event) => event.ids)).toEqual([['MMR-3']]);
+    expect(r.events.map((event) => event.ids)).toEqual([['MMR-2']]);
   });
 
   test('an inbox read that settles past 30 seconds starts no review read', async () => {
@@ -862,40 +875,71 @@ describe('the cases a mutation could slip through', () => {
   });
 });
 
+/** A project with two tasks, an Engine, and a notifier whose windows the test closes by hand. */
+async function realRig() {
+  const fixture = await createTestStore();
+  const { store } = fixture;
+  await createProject(store, { key: 'ESC', name: 'Escalate' });
+  const initiative = await createInitiative(store, { projectId: 'ESC', title: 'Plan' });
+  const phase = await createPhase(store, { parentId: initiative.id, title: 'Phase' });
+  const task = await createTask(store, { parentId: phase.id, title: 'Wire it' });
+  const second = await createTask(store, { parentId: phase.id, title: 'Ship it' });
+  const engine = new LocalEngine(store);
+  const events: NotificationEvent[] = [];
+  const timers: (() => void)[] = [];
+  let faults = 0;
+  const notifier = createNotifier({
+    channels: [{ deliver: async (event) => void events.push(event) }],
+    clearTimer: () => {},
+    log: () => {},
+    monotonicNow: () => performance.now(),
+    reads: {
+      inbox: async () => {
+        if (faults > 0) {
+          faults -= 1;
+          throw new Error('store down');
+        }
+        return engine.inbox({});
+      },
+      kindSettings: async () => DEFAULT_SETTINGS,
+      review: (input) => engine.console.review(input),
+    },
+    setTimer: (run) => timers.push(run),
+    wallNow: Date.now,
+  });
+  return {
+    agent: createEngineView(engine, 'other', notifier.marks),
+    close: async () => {
+      notifier.close();
+      setSystemTime();
+      await fixture.close();
+    },
+    /** Fire the window, then yield until the check's reads have settled. */
+    closeWindow: async () => {
+      timers.splice(0).forEach((run) => run());
+      for (let turn = 0; turn < 60; turn += 1) {
+        await Bun.sleep(0);
+      }
+    },
+    engine,
+    events,
+    /** Make the notifier's next inbox read throw. */
+    failNextRead: () => {
+      faults += 1;
+    },
+    notifier,
+    second,
+    store,
+    task,
+  };
+}
+
 describe('over a real Engine', () => {
   test('a block that comes to hold up work pushes again, though its entry had been read', async () => {
-    const fixture = await createTestStore();
+    const r = await realRig();
     try {
-      const { store } = fixture;
-      await createProject(store, { key: 'ESC', name: 'Escalate' });
-      const initiative = await createInitiative(store, { projectId: 'ESC', title: 'Plan' });
-      const phase = await createPhase(store, { parentId: initiative.id, title: 'Phase' });
-      const task = await createTask(store, { parentId: phase.id, title: 'Wire it' });
-      const engine = new LocalEngine(store);
-      const events: NotificationEvent[] = [];
-      const timers: (() => void)[] = [];
-      const notifier = createNotifier({
-        channels: [{ deliver: async (event) => void events.push(event) }],
-        clearTimer: () => {},
-        log: () => {},
-        monotonicNow: () => performance.now(),
-        reads: {
-          inbox: () => engine.inbox({}),
-          kindSettings: async () => DEFAULT_SETTINGS,
-          review: (input) => engine.console.review(input),
-        },
-        setTimer: (run) => timers.push(run),
-        wallNow: Date.now,
-      });
+      const { agent, closeWindow, engine, events, notifier, store, task } = r;
       await notifier.boot();
-      const agent = createEngineView(engine, 'other', notifier.marks);
-      /** Fire the window, then yield until the check's reads have settled. */
-      const closeWindow = async () => {
-        timers.splice(0).forEach((run) => run());
-        for (let turn = 0; turn < 60; turn += 1) {
-          await Bun.sleep(0);
-        }
-      };
       // The store stamps the block and the read mark apart, or the check reads a re-entry.
       const start = Date.UTC(2026, 11, 20, 9);
       setSystemTime(new Date(start));
@@ -920,10 +964,29 @@ describe('over a real Engine', () => {
         title: 'Now holding up work: Wire it',
       });
       expect(events).toHaveLength(2);
-      notifier.close();
     } finally {
-      setSystemTime();
-      await fixture.close();
+      await r.close();
+    }
+  });
+
+  test('after a failed boot read, a block made since boot is pushed and an entry from before it is not', async () => {
+    const r = await realRig();
+    try {
+      const { agent, closeWindow, engine, events, notifier, second, task } = r;
+      // The Engine stamps an entry when a check opens it: one before boot, one after.
+      const start = Date.UTC(2026, 11, 20, 9);
+      setSystemTime(new Date(start));
+      await engine.block({ id: task.id, on: 'you', reason: 'Need a key' });
+      await engine.inbox({});
+      setSystemTime(new Date(start + 60_000));
+      r.failNextRead();
+      await notifier.boot();
+      setSystemTime(new Date(start + 120_000));
+      await agent.block({ id: second.id, on: 'you', reason: 'Need a host' });
+      await closeWindow();
+      expect(events.map((event) => event.ids)).toEqual([[second.id]]);
+    } finally {
+      await r.close();
     }
   });
 });

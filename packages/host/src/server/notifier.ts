@@ -46,7 +46,10 @@ export type NotifierOptions<Handle> = {
     review: (input: { asOf: Date; timeZone: 'UTC' }) => Promise<ReviewRead>;
   };
   setTimer: (run: () => void, ms: number) => Handle;
-  /** The wall clock: the review read's instant and the log lines' time, nothing else. */
+  /**
+   * The wall clock: the review read's instant, the log lines' time, and the
+   * instant boot began, which is compared with the entries' own wall-clock stamps.
+   */
   wallNow: () => number;
 };
 
@@ -58,7 +61,11 @@ export type MutationMarks = {
 };
 
 export type Notifier = {
-  /** Read the inbox once and remember its entries; emits nothing and never rejects. */
+  /**
+   * Read the inbox once and remember its entries; emits nothing and never
+   * rejects. When the read fails, the first check that succeeds stands in for
+   * it: an entry that began since boot is news, and an older one is remembered.
+   */
   boot: () => Promise<void>;
   /** Cancel the window and the waiting check, and ignore everything after. */
   close: () => void;
@@ -75,6 +82,8 @@ export function createNotifier<Handle>(options: NotifierOptions<Handle>): Notifi
   let retiredBefore = Number.NEGATIVE_INFINITY;
   let closed = false;
   let booted = false;
+  /** The wall-clock instant boot began; an entry stamped at or after it began since the host started. */
+  let bootBeganAt: number | null = null;
   let windowOpenedAt: number | null = null;
   let windowTimer: Handle | null = null;
   const limitTimers = new Set<Handle>();
@@ -130,8 +139,9 @@ export function createNotifier<Handle>(options: NotifierOptions<Handle>): Notifi
    * `live` still holds: the host is open and the check is within its limit.
    * The limit is also judged against the monotonic clock at each decision, so
    * an overdue result fails the check even when its limit timer has not run.
+   * The boot read (`boot`) only remembers.
    */
-  async function attempt(live: () => boolean): Promise<void> {
+  async function attempt(live: () => boolean, boot: boolean): Promise<void> {
     const startedAt = monotonicNow();
     const stillLive = (): boolean => {
       if (!live()) {
@@ -148,9 +158,13 @@ export function createNotifier<Handle>(options: NotifierOptions<Handle>): Notifi
     }
     const causes = causesNow();
     const previous = remembered;
+    // With nothing remembered, the boot read failed (or never ran), and this
+    // check stands in for it: only what began since boot is news.
+    const since = bootBeganAt ?? Number.POSITIVE_INFINITY;
+    const isNews = (row: InboxRow): boolean =>
+      previous === null ? Date.parse(row.started_at) >= since : !previous.has(row.id);
     // The morning pass announces briefs, so a brief's entry is never news here.
-    const entries =
-      previous === null ? [] : rows.filter((row) => row.kind !== 'brief' && !previous.has(row.id));
+    const entries = boot ? [] : rows.filter((row) => row.kind !== 'brief' && isNews(row));
     const withheld =
       entries.length > 0 && causes.size > 0 && [...causes].every((cause) => cause === RECIPIENT);
     let events: NotificationEvent[] = [];
@@ -175,7 +189,7 @@ export function createNotifier<Handle>(options: NotifierOptions<Handle>): Notifi
   }
 
   /** Run `attempt` under the read limit: past it the check fails and a late result is ignored. */
-  async function limited(): Promise<void> {
+  async function limited(boot: boolean): Promise<void> {
     const outrun = Promise.withResolvers<never>();
     let expired = false;
     const handle = setTimer(() => {
@@ -185,7 +199,7 @@ export function createNotifier<Handle>(options: NotifierOptions<Handle>): Notifi
     }, READ_LIMIT_MS);
     limitTimers.add(handle);
     try {
-      await Promise.race([attempt(() => !closed && !expired), outrun.promise]);
+      await Promise.race([attempt(() => !closed && !expired, boot), outrun.promise]);
     } finally {
       limitTimers.delete(handle);
       clearTimer(handle);
@@ -193,10 +207,10 @@ export function createNotifier<Handle>(options: NotifierOptions<Handle>): Notifi
   }
 
   /** Run one check; when a window closed meanwhile, run the one waiting check after it. */
-  async function runCheck(): Promise<void> {
+  async function runCheck(boot = false): Promise<void> {
     running = true;
     try {
-      await limited();
+      await limited(boot);
     } catch {
       if (!closed) {
         logEventLine('needs_you_check_fault');
@@ -252,7 +266,8 @@ export function createNotifier<Handle>(options: NotifierOptions<Handle>): Notifi
         return;
       }
       booted = true;
-      await runCheck();
+      bootBeganAt = wallNow();
+      await runCheck(true);
     },
     close: () => {
       closed = true;
