@@ -8,6 +8,7 @@ import { FACET_NAMES, LIST_FACET_NAMES } from './dto';
 import type { ConsoleEngine } from './engine-console';
 import { inboxSchemas } from './engine-inbox';
 import { nodeWriteSchemas } from './engine-node-writes';
+import { outlineSchemas } from './engine-outline';
 import { seedScratchSchemas } from './engine-seed-scratch';
 import { engineViews } from './engine-views';
 import { PRIORITY_VALUES, SEED_STATUS_SELECTOR_VALUES, SIZE_VALUES } from './enums';
@@ -23,6 +24,7 @@ import {
 export { engineViews, intentEncoders, intentViews } from './engine-views';
 export type { UniformArgs } from './engine-node-writes';
 export * from './engine-console';
+export * from './engine-outline';
 export type { ConsoleInboxRow, InboxRow, MarkedEntry } from './engine-inbox';
 
 export type EngineNode = z.output<typeof engineViews.node>;
@@ -179,6 +181,7 @@ export const engineSchemas = {
   ...briefSchemas(project),
   ...checklistSchemas(),
   ...nodeWriteSchemas(project),
+  ...outlineSchemas(),
   ...seedScratchSchemas(project),
 } as const;
 

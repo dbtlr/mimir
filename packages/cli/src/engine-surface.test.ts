@@ -172,11 +172,14 @@ test('every claimed CLI command and MCP tool is registered and runs through exis
 
 // The host serves the packed page and runs the daily brief's save, latest, and read mark.
 // None has a CLI command or MCP tool; `get KEY-bN` reads a brief.
+// `createOutline` is for an agent that reaches the host with MCP alone and cannot script its
+// creates; the CLI and its own MCP server file one record at a time (MMR-1144).
 const ENGINE_ONLY_METHODS = [
   'packedPage',
   'latestBrief',
   'markBriefRead',
   'saveBrief',
+  'createOutline',
 ] satisfies (keyof typeof engineSchemas)[];
 
 /** Spelling-blind form, so `node_work`, `nodeWork`, and `node-work` compare equal. */

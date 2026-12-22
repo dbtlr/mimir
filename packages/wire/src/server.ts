@@ -152,7 +152,7 @@ function uniformProcedures(engine: Engine): UniformProcedures {
   return Object.fromEntries(entries) as unknown as UniformProcedures;
 }
 
-/** The node writes' procedures (MMR-517): twelve explicit ones plus the derived uniform verbs. */
+/** The node writes' procedures (MMR-517): fourteen explicit ones plus the derived uniform verbs. */
 function nodeWriteProcedures(engine: Engine) {
   return {
     ...uniformProcedures(engine),
@@ -168,6 +168,10 @@ function nodeWriteProcedures(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.create.input, value))
       .output(engineSchemas.create.output)
       .mutation(({ input }) => engine.create(input)),
+    createOutline: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.createOutline.input, value))
+      .output(engineSchemas.createOutline.output)
+      .mutation(({ input }) => engine.createOutline(input)),
     depend: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.depend.input, value))
       .output(engineSchemas.depend.output)

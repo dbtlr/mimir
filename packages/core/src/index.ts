@@ -10,6 +10,7 @@ export * from './create';
 export * from './engine';
 export * from './field-spec';
 export * from './ops';
+export { outlineRecordIds } from './outline';
 export * from './mutations';
 export * from './derive';
 export * from './predicates';

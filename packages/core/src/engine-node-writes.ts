@@ -19,9 +19,9 @@ import type {
 
 import { createNode } from './create';
 import { deriveSet } from './derive';
-import { parseStoredInput } from './engine-input';
+import { parseStoredInput, requireSeedUpstream, requireText } from './engine-input';
 import { notFound, validation } from './errors';
-import { isSeedRef, parseIdentity } from './ids';
+import { parseIdentity } from './ids';
 import { buildNodeView, getArtifact, nodeViewById, projectViewOf } from './intent';
 import type { Project } from './model';
 import {
@@ -42,6 +42,7 @@ import {
 } from './mutations';
 import type { HandleFields } from './mutations';
 import { OPS, parseOpChoice, seedOpFor } from './ops';
+import { fileOutline } from './outline';
 import { refuseDecisionOrBriefInput } from './record-refusal';
 import { resolveEntityTokenInSet } from './resolve-set';
 import type { Store } from './store';
@@ -66,20 +67,6 @@ async function projectEcho(store: Store, project: Project) {
   return intentViews.node.parse(await projectViewOf(store, project, ECHO));
 }
 
-/** A blank required text is a refusal in the Engine, so every client gets the same one. */
-function requireText(value: string, what: string) {
-  if (value.trim() === '') {
-    throw validation(`${what} cannot be blank`);
-  }
-}
-
-/** The Engine takes `upstream` as a seed id or null; the CLI's 'none' sentinel stays in the CLI. */
-function requireSeedUpstream(upstream: string | null | undefined) {
-  if (typeof upstream === 'string' && !isSeedRef(upstream)) {
-    throw validation(`upstream expects a seed id (KEY-sN) or null to clear, got ${upstream}`);
-  }
-}
-
 /** A project key is not a node id: point the caller at the project-scoped method. */
 function refuseProjectKey(id: string, instead: string) {
   if (parseIdentity(id)?.kind === 'project') {
@@ -101,6 +88,13 @@ export async function createEngine(store: Store, input: EngineInput<'create'>) {
   requireText(parsed.title, 'title');
   const node = await createNode(store, parsed);
   return nodeEcho(store, node.id);
+}
+
+export async function createOutlineEngine(
+  store: Store,
+  input: EngineInput<'createOutline'>,
+): Promise<EngineOutput<'createOutline'>> {
+  return fileOutline(store, parseStoredInput(engineSchemas.createOutline.input, input));
 }
 
 export async function updateEngine(store: Store, input: EngineInput<'update'>) {
