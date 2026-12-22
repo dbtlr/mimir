@@ -611,7 +611,7 @@ test('a block made through /trpc is another actor, so the operator is told', asy
         count: 1,
         event: 'needs_you_event',
         ids: 'NTF-3',
-        kind: 'task_blocked',
+        kind: 'blocked_holding',
         target: '/p/NTF/3',
       },
     ]);
@@ -643,7 +643,7 @@ const groomingQuery: RunQuery = ({ options }) =>
     } as unknown as SDKMessage;
   })();
 
-test('an agent run that grooms a task to needs answers is another actor, so the operator is told', async () => {
+test('an agent run that grooms a task to needs answers is another actor, so the notifier emits its event', async () => {
   const root = await seededHostDir('mimir-host-agent-notifier-');
   const tokenFile = join(root, 'token');
   await writeFile(tokenFile, 'sk-ant-oat01-test\n');
@@ -683,7 +683,7 @@ test('an agent run that grooms a task to needs answers is another actor, so the 
       expect.objectContaining({
         event: 'needs_you_event',
         ids: 'NTF-3',
-        kind: 'task_needs_answers',
+        kind: 'needs_answers',
       }),
     ]);
   } finally {
@@ -973,6 +973,8 @@ test("the morning pass sends one push that opens the inbox to every browser that
       );
     }
     expect(await setup.push.setKind(muted, 'briefs', true)).toEqual({ state: 'saved' });
+    // Off by default: the operator turns the morning push on.
+    await setup.kindSettings.set('brief', 'push', true);
   } finally {
     await setup.close();
   }

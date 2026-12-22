@@ -200,8 +200,8 @@ describe('what counts as an entry', () => {
     r.write('other');
     await r.advance(WINDOW_QUIET_MS);
     expect(r.events.map((event) => [event.kind, event.ids])).toEqual([
-      ['task_blocked', ['MMR-1']],
-      ['decisions', ['MMR-q1', 'MMR-q2']],
+      ['blocked_holding', ['MMR-1']],
+      ['decisions_milestone', ['MMR-q1', 'MMR-q2']],
       ['delivery_stopped', ['MMR-d4']],
     ]);
   });

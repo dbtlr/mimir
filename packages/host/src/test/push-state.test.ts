@@ -169,9 +169,9 @@ describe('suggestsTurningOn (MMR-734)', () => {
 describe('stateCaption', () => {
   const now = Date.parse('2026-11-19T11:00:00.000Z');
 
-  it('says Turn on starts the morning push as well as what needs you', () => {
+  it('says Turn on sends what needs you, and promises no morning push, which is off by default', () => {
     expect(stateCaption({ kind: 'off' }, chrome, now).text).toMatch(
-      /^Turn on to get a notification on this device when something needs you, and one each morning that has new briefs\./,
+      /^Turn on to get a notification on this device when something needs you\./,
     );
   });
 

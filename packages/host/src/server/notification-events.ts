@@ -1,7 +1,6 @@
-import type { ConsoleOutput } from '@mimir/contract';
+import type { ConsoleOutput, InboxKind } from '@mimir/contract';
 
 import { deliveryPath, nodeLink } from '../lib/record-url';
-import type { NeedsYouEventKind } from './push-states';
 
 /*
  * The notifier's event building: a member of the needs-you set
@@ -9,14 +8,16 @@ import type { NeedsYouEventKind } from './push-states';
  * delivery-title read a decisions title may ask for.
  */
 
-/** An event's kind: one of the event table's kinds, listed once in `PUSH_EVENT_KINDS`. */
-export type NotificationKind = NeedsYouEventKind;
-
 /** One notification event: what a channel receives. */
 export type NotificationEvent = {
   body: string;
   ids: string[];
-  kind: NotificationKind;
+  /**
+   * The inbox kind the channel sends under. The notifier reads the needs-you
+   * set, which cannot tell the lighter kinds apart: every blocked task is
+   * `blocked_holding`, and every decisions bundle is `decisions_milestone`.
+   */
+  kind: InboxKind;
   /** The size of the needs-you set at the check that emitted the event. */
   needs_you: number;
   project: string;
@@ -115,7 +116,7 @@ function singleEvent(
     ...base,
     body: plainText(orFallback(blocked ? task.holdReason : row.question, task.id), BODY_LIMIT),
     ids: [task.id],
-    kind: blocked ? 'task_blocked' : 'task_needs_answers',
+    kind: blocked ? 'blocked_holding' : 'needs_answers',
     target: taskPath(task.id),
     title: plainText(orFallback(task.title, task.id), TITLE_LIMIT),
   };
@@ -169,7 +170,7 @@ export async function buildEvents(
       event: {
         body: '',
         ids: [],
-        kind: 'decisions',
+        kind: 'decisions_milestone',
         needs_you: needsYou,
         project: located.project,
         target: '',

@@ -68,6 +68,30 @@ iPhone or iPad, open the console from the Home Screen first. Open the console
 at the address `MIMIR_URL` names: the host refuses a subscription from any
 other.
 
+A notification is sent only for an inbox kind that has
+[push on](#set-badge-and-push-for-each-inbox-kind). The morning brief push and
+the push for a task that needs answers are off until you turn them on:
+
+```sh
+mimir-host kinds set brief push on
+mimir-host kinds set needs_answers push on
+```
+
+Each browser can also turn switches off for itself on the Notifications page.
+The switches don't yet match the inbox kinds one for one, so for now each kind
+follows one of them, and two kinds can share a switch:
+
+| Kind                               | Device switch            |
+| ---------------------------------- | ------------------------ |
+| `blocked_holding`, `blocked`       | Tasks blocked on you     |
+| `decisions_milestone`, `decisions` | Decisions to confirm     |
+| `needs_answers`                    | Tasks that need answers  |
+| `delivery_stopped`                 | Stopped deliveries       |
+| `brief`                            | New briefs each morning  |
+
+A browser gets a notification when the kind has push on and that browser has not
+turned its switch off. A test notification ignores both.
+
 When a setting is missing or wrong, the host still starts. It logs one
 warning for each problem, naming the setting but never its value, and sends
 no notification until you fix the setting and restart.
@@ -85,8 +109,9 @@ reopened; tap Turn on there.
 
 The host keeps a badge setting and a push setting for each inbox kind, once for
 the whole installation. Badge says whether the kind counts toward the app badge,
-and push whether a new entry notifies you outside the app. The badge count and
-push notifications do not follow these settings yet.
+and push whether a new entry notifies you outside the app. A push setting
+applies to the next notification. The badge count does not follow these settings
+yet.
 
 | Kind                  | Badge | Push |
 | --------------------- | ----- | ---- |

@@ -213,6 +213,9 @@ brief switch included, does not count, and neither does the brief itself.
   once runs can start. While another run holds the slot, the pass
   waits for it. A refused project is skipped; a refusal of the runtime, such
   as a spent daily budget, ends the pass, and each is logged.
+- **A notification, if you ask for one.** The pass can send one Web Push for the
+  new briefs. It is off by default; see
+  [Turn on Web Push notifications](host-integrations.md#turn-on-web-push-notifications).
 
 ## Clone private repositories
 
