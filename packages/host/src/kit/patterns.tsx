@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { OfflineBanner } from '../components/offline-banner';
 import { ActionMenu } from '../components/patterns/action-menu';
 import { Composer } from '../components/patterns/composer';
+import { CopyValue } from '../components/patterns/copy-value';
 import { DestructiveConfirm } from '../components/patterns/destructive-confirm';
 import {
   FormCheckRow,
@@ -41,6 +42,7 @@ import {
   WalkthroughRow,
 } from '../components/patterns/walkthrough';
 import { ActionButton } from '../components/ui/action-button';
+import { writeClipboard } from '../lib/clipboard';
 import { Sample, Section } from './section';
 
 /** The offline example's last sync, so the console's own banner reads "3m ago". */
@@ -51,6 +53,7 @@ export function PatternsKit() {
   return (
     <Section title="Patterns">
       <DestructiveConfirmSample />
+      <CopyValueSample />
       <ReasonSample label="reason · optional" required={false} commit="Park" />
       <ReasonSample label="reason · required" required commit="Reject" />
       <ReasonSample
@@ -89,6 +92,33 @@ function DestructiveConfirmSample() {
       >
         Its token stops working now, and any waiting request is discarded.
       </DestructiveConfirm>
+    </Sample>
+  );
+}
+
+function CopyValueSample() {
+  return (
+    <Sample label="copy value · a value, and a command on the machine ground">
+      <div className="w-80">
+        <CopyValue
+          label="Token"
+          value="EXAMPLE-mJ2vT5nXc7RkLb0aYhE4sPfZ1uGi3oKxNq8"
+          copyLabel="Copy token"
+          copy={writeClipboard}
+          help="Copy it now. It isn’t shown again."
+          solid
+        />
+      </div>
+      <div className="w-80">
+        <CopyValue
+          label="Connect command"
+          before="Run this where the agent runs."
+          value="codex mcp add mimir --url https://mimir.example.com/mcp"
+          copyLabel="Copy command"
+          copy={writeClipboard}
+          ground="machine"
+        />
+      </div>
     </Sample>
   );
 }

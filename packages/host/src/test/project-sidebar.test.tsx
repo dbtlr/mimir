@@ -15,6 +15,7 @@ import { unreadBrief } from './brief-fixtures';
 import { serveBrowse } from './browse-fns';
 import { serveDevices } from './devices-fns';
 import { engineNode, engineProject, engineTree } from './engine-fixtures';
+import { serveGrants } from './grants-fns';
 import { INBOX_ROWS, serveInbox } from './inbox-fns';
 import { decision, question, report, stopped } from './needs-you-fixtures';
 import { serveNodes } from './node-fns';
@@ -30,6 +31,7 @@ vi.mock('../api/fns/nodes');
 vi.mock('../api/fns/shell');
 vi.mock('../api/fns/browse');
 vi.mock('../api/fns/views');
+vi.mock('../api/fns/access-grants');
 vi.mock('../api/fns/devices');
 vi.mock('../api/fns/t3');
 vi.mock('../api/fns/push');
@@ -175,6 +177,7 @@ function serveWorld(review: ReviewReport = engineReview()) {
 beforeEach(() => {
   serveBrowse();
   serveDevices();
+  serveGrants();
   serveT3();
   servePush();
   serveViews();
@@ -881,7 +884,14 @@ describe('desktop project navigation (MMR-970)', () => {
 const settingsNav = () => screen.findByRole('navigation', { name: 'Settings' });
 
 describe('Settings sidebar (MMR-733)', () => {
-  const SETTINGS_LINKS = ['Notifications', 'Appearance', 'Devices', 'Connections', 'About'];
+  const SETTINGS_LINKS = [
+    'Notifications',
+    'Appearance',
+    'Devices',
+    'Access grants',
+    'Connections',
+    'About',
+  ];
   const current = (nav: HTMLElement) =>
     SETTINGS_LINKS.filter(
       (name) =>
@@ -907,6 +917,7 @@ describe('Settings sidebar (MMR-733)', () => {
       '/settings/notifications',
       '/settings/appearance',
       '/settings/devices',
+      '/settings/access-grants',
       '/settings/connections',
       '/settings/about',
     ]);

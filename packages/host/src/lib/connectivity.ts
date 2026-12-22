@@ -38,3 +38,18 @@ export function connectivity(queries: readonly ConnectivitySource[]): Connectivi
   const synced = queries.map((q) => q.dataUpdatedAt).filter((t) => t > 0);
   return { lastSync: synced.length > 0 ? Math.max(...synced) : null, offline };
 }
+
+/**
+ * Whether a read has nothing to show and nothing coming: it failed, or it is
+ * paused before its first answer while offline, so its place says it could not
+ * load. A read paused online (a retry waiting for the tab's focus) resumes.
+ */
+export function unread(read: {
+  isError: boolean;
+  isPending: boolean;
+  fetchStatus: string;
+}): boolean {
+  return (
+    read.isError || (read.isPending && read.fetchStatus === 'paused' && !onlineManager.isOnline())
+  );
+}

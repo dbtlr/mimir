@@ -40,7 +40,7 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 /** The routes the host answers itself rather than the app shell. */
-const SERVER_ROUTE = /^\/(api|trpc|_serverFn|auth\/pairing)(\/|$)/;
+const SERVER_ROUTE = /^\/(api|trpc|mcp|_serverFn|auth\/pairing)(\/|$)/;
 
 /** Request headers the proxy does not forward: the host checks them against its own origin. */
 const UNFORWARDED = new Set(['connection', 'host', 'origin', 'referer']);
@@ -99,7 +99,7 @@ async function bodyOf(request: IncomingMessage): Promise<string | undefined> {
  * Two console builds served from one origin, the way an upgraded host serves
  * its new build to a tab still running the old one. The app shell and assets
  * come from whichever build is current. The server routes (`/api`, `/trpc`,
- * and the server functions) reach a real host built from build A, over a
+ * `/mcp`, and the server functions) reach a real host built from build A, over a
  * scratch store holding {@link FIXTURE_PROJECT}. `/health` is answered here,
  * so a case can report a host version that differs from the bundle's.
  */
@@ -220,6 +220,11 @@ export class PwaFixture {
   /** Run `mimir-host kinds` over the host's store while it serves, as an operator does. */
   async kinds(...args: string[]): Promise<void> {
     await runHostCli(['kinds', ...args], this.hostEnv);
+  }
+
+  /** Run `mimir-host grant` or `revoke` over the host's store while it serves, as an operator does. */
+  async grants(...args: ['grant' | 'revoke', ...string[]]): Promise<void> {
+    await runHostCli(args, this.hostEnv);
   }
 
   /** The host's Engine, as the fixture's own client. */

@@ -18,6 +18,7 @@ import {
   ComboboxLabel,
   ComboboxList,
   ComboboxPlainTrigger,
+  ComboboxTrigger,
 } from '../ui/combobox';
 import {
   Command,
@@ -272,13 +273,20 @@ export type MultiRecordPickerProps = {
   searching?: boolean;
   /** The line shown when nothing matches the search. */
   emptyText: string;
+  /**
+   * A press on the box opens the list before anything is typed, and a chevron
+   * says so: for a list short enough to read whole (an access grant's
+   * Projects). `records` then answers an empty `query` with all of them.
+   */
+  openOnPress?: boolean;
   disabled?: boolean;
 };
 
 /**
  * Several records found by search (a task's Depends on): a multiple Combobox
  * whose chosen keys sit as chips in the box, before the text that searches.
- * The list opens while the box holds text; choosing a row toggles it and
+ * The list opens while the box holds text, or with `openOnPress` on a press;
+ * choosing a row toggles it and
  * clears the text, Backspace in the empty box removes the last chip, and each
  * chip's remove names its key.
  */
@@ -294,6 +302,7 @@ export function MultiRecordPicker({
   records,
   searching = false,
   emptyText,
+  openOnPress = false,
   disabled = false,
 }: MultiRecordPickerProps) {
   const helpId = useId();
@@ -315,7 +324,7 @@ export function MultiRecordPicker({
       onQueryChange={(next) => {
         onQueryChange(next);
       }}
-      open={open && query.trim() !== ''}
+      open={open && (openOnPress || query.trim() !== '')}
       onOpenChange={(next) => {
         setOpen(next);
       }}
@@ -329,7 +338,11 @@ export function MultiRecordPicker({
           {label}
           {optional && <FieldOptional />}
         </ComboboxLabel>
-        <ComboboxChips ref={setBox} size="field">
+        <ComboboxChips
+          ref={setBox}
+          size="field"
+          className={openOnPress ? 'relative pr-11' : undefined}
+        >
           {value.map((record) => (
             <ComboboxChip key={record.id} value={record.id} size="field">
               <span className="font-mono [font-size-adjust:var(--mono-adjust)]">{record.id}</span>
@@ -341,6 +354,12 @@ export function MultiRecordPicker({
             aria-invalid={failed ? true : undefined}
             aria-describedby={failed ? errorId : helpedId}
           />
+          {openOnPress && (
+            <ComboboxTrigger
+              aria-label={`Show ${label.toLowerCase()}`}
+              className="max-md:right-0 max-md:size-11"
+            />
+          )}
         </ComboboxChips>
         {failed && (
           <p id={errorId} className="max-w-[440px] text-meta leading-5 text-pretty text-state-red">
@@ -361,6 +380,8 @@ export function MultiRecordPicker({
         className={cn(
           'gap-1 border-ink-faint bg-well-800 p-1 light:shadow-menu',
           records.length > 0 && !searching && 'min-h-37 md:min-h-32',
+          // Six and a half rows, or five and a half of a phone's: the cut one says the list goes on.
+          openOnPress && 'max-h-[min(255px,var(--available-height))]',
         )}
       >
         <ComboboxEmpty>

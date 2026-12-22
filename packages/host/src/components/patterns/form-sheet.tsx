@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { createContext, useContext, useId, useRef } from 'react';
+import { createContext, useContext, useId, useLayoutEffect, useRef } from 'react';
 import type { ComponentProps, ReactNode, RefObject } from 'react';
 
 import { cn } from '../../lib/cn';
@@ -27,6 +27,7 @@ import { Input } from '../ui/input';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '../ui/tabs';
 import { Textarea } from '../ui/textarea';
 import { TokenInput } from '../ui/token-input';
+import { dropSecondPress } from './feed/double-press';
 import { BLOCK_PROPS } from './form-block';
 import { useFinalFocus } from './opener';
 import type { FinalFocus } from './opener';
@@ -53,7 +54,8 @@ import { SHEET_FOOTER_CLASS, SheetBody, SheetClose } from './sheet-chrome';
  *
  * A form that creates may offer a second commit that also opens what it made
  * (New task's Create & open), an outline button just before the commit, and
- * may stay open after the commit for the next record (Create another).
+ * may stay open after the commit for the next record (Create another). A form
+ * whose commit makes something shown only once turns to its `result` instead.
  */
 
 /** What a control in the body can take focus as, for the default first-field focus. */
@@ -109,7 +111,7 @@ export type FormSheetProps = {
   /** Return true to keep the sheet open after Escape dismisses an inner popup. */
   onEscape?: () => boolean;
   /** Names the form: "File a seed", "New project", "Launch in T3". */
-  title: string;
+  title: ReactNode;
   /**
    * The record the form acts on, under the title, only when it edits or acts on
    * an existing one: "Project key `MMR`", "`MMR-743` Form sheet pattern".
@@ -148,9 +150,20 @@ export type FormSheetProps = {
   initialFocus?: RefObject<HTMLElement | null>;
   /** Where focus goes on close, for an opener that is not a trigger the sheet knows. */
   finalFocus?: FinalFocus;
+  /**
+   * What the commit made, in the form's place, when it can be shown only once
+   * (an access grant's token). In the sheet, only Done and Close leave it:
+   * Escape, an outside press, a swipe, and Android's back do not. A browser's
+   * Back still leaves the page, and Forward can bring the step back. Pass
+   * `stayOpenOnCommit` with it, so the commit turns the sheet to it.
+   */
+  result?: FormSheetResult | undefined;
   /** The fields, in order: FormField, FormCheckRow, then any FormGroup. */
   children: ReactNode;
 };
+
+/** The step a Form sheet turns to once its commit made something: its own title, context line, and body. */
+export type FormSheetResult = { title: ReactNode; context?: ReactNode; children: ReactNode };
 
 export function FormSheet({
   open,
@@ -169,6 +182,7 @@ export function FormSheet({
   cancelLabel = 'Cancel',
   initialFocus,
   finalFocus,
+  result,
   children,
 }: FormSheetProps) {
   const desktop = useDrawerSide() === 'right';
@@ -179,8 +193,19 @@ export function FormSheet({
   const body = useRef<HTMLDivElement>(null);
   const commitButton = useRef<HTMLButtonElement>(null);
   const secondaryButton = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const noteId = useId();
   const { attach: attachBodyScroll, scrolled } = useScrollCue();
+  const shows = result !== undefined;
+  const shown = result ?? { children, context, title };
+
+  // The commit that held focus has gone. The title takes it, not the result's first
+  // button, so a held Enter presses nothing and a screen reader hears what was made.
+  useLayoutEffect(() => {
+    if (shows) {
+      heading.current?.focus({ preventScroll: true });
+    }
+  }, [shows]);
 
   const sendable = () => !busy && !disabled && onlineManager.isOnline();
 
@@ -207,9 +232,42 @@ export function FormSheet({
     return field;
   };
 
+  const header = (
+    <header
+      data-slot="form-sheet-header"
+      data-scrolled={scrolled ? '' : undefined}
+      className={cn(
+        'relative z-10 flex shrink-0 items-start gap-3 border-b border-line bg-well-850 pt-[calc(1.25rem+env(safe-area-inset-top))] frame-pr-2 pb-5 frame-pl-5 md:pt-7 md:frame-pr-6 md:frame-pl-8',
+        SCROLLED_HEAD,
+      )}
+    >
+      <div className="min-w-0 flex-1">
+        <DrawerTitle
+          ref={heading}
+          tabIndex={shows ? -1 : undefined}
+          className="rounded-sm text-header leading-7 font-semibold tracking-[-0.01em] wrap-anywhere text-ink-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {shown.title}
+        </DrawerTitle>
+        {shown.context !== undefined && (
+          <DrawerDescription className="mt-1 text-meta leading-5 text-ink-dim [&_.font-mono]:text-inherit">
+            {shown.context}
+          </DrawerDescription>
+        )}
+      </div>
+      <SheetClose disabled={busy} onClick={onClose} className="-my-2 md:-my-1" />
+    </header>
+  );
+  const sheetBody = (
+    <SheetBody body={body} slot="form-sheet-body" scrollerRef={attachBodyScroll}>
+      <FormSheetBusy.Provider value={busy}>{shown.children}</FormSheetBusy.Provider>
+    </SheetBody>
+  );
+
   return (
     <Drawer
       open={open}
+      dismissible={!shows}
       onOpenChange={(next, details) => {
         if (next) {
           return;
@@ -228,81 +286,84 @@ export function FormSheet({
         finalFocus={returnTo}
         className="gap-0 overflow-hidden p-0 data-[side=bottom]:pb-0"
       >
-        <form
-          noValidate
-          className="flex min-h-0 flex-1 flex-col"
-          onSubmit={(event) => {
-            event.preventDefault();
-            send();
-          }}
-        >
-          <header
-            data-slot="form-sheet-header"
-            data-scrolled={scrolled ? '' : undefined}
-            className={cn(
-              'relative z-10 flex shrink-0 items-start gap-3 border-b border-line bg-well-850 pt-[calc(1.25rem+env(safe-area-inset-top))] frame-pr-2 pb-5 frame-pl-5 md:pt-7 md:frame-pr-6 md:frame-pl-8',
-              SCROLLED_HEAD,
-            )}
-          >
-            <div className="min-w-0 flex-1">
-              <DrawerTitle className="text-header leading-7 font-semibold tracking-[-0.01em] wrap-anywhere text-ink-bright">
-                {title}
-              </DrawerTitle>
-              {context !== undefined && (
-                <DrawerDescription className="mt-1 text-meta leading-5 text-ink-dim [&_.font-mono]:text-inherit">
-                  {context}
-                </DrawerDescription>
-              )}
-            </div>
-            <SheetClose disabled={busy} onClick={onClose} className="-my-2 md:-my-1" />
-          </header>
-          <SheetBody body={body} slot="form-sheet-body" scrollerRef={attachBodyScroll}>
-            <FormSheetBusy.Provider value={busy}>{children}</FormSheetBusy.Provider>
-          </SheetBody>
-          <div data-slot="form-sheet-footer" className={SHEET_FOOTER_CLASS}>
-            {note !== undefined && (
-              <p
-                id={noteId}
-                className={cn(
-                  'basis-full text-meta leading-5 text-pretty md:mr-auto md:basis-auto md:pr-4',
-                  noteTone === 'error' ? 'text-state-red' : 'text-ink-dim',
-                )}
-              >
-                {note}
-              </p>
-            )}
-            {desktop && (
-              <ActionButton size="form" variant="formOutline" disabled={busy} onClick={onClose}>
-                {cancelLabel}
-              </ActionButton>
-            )}
-            {secondaryCommit !== undefined && (
+        {shows ? (
+          <>
+            {header}
+            {sheetBody}
+            <div data-slot="form-sheet-footer" className={SHEET_FOOTER_CLASS}>
               <ActionButton
-                ref={secondaryButton}
                 size="form"
                 variant="formOutline"
+                onClick={onClose}
+                className="max-md:flex-1"
+              >
+                Done
+              </ActionButton>
+            </div>
+          </>
+        ) : (
+          <form
+            noValidate
+            className="flex min-h-0 flex-1 flex-col"
+            onSubmit={(event) => {
+              event.preventDefault();
+              send();
+            }}
+          >
+            {header}
+            {sheetBody}
+            <div data-slot="form-sheet-footer" className={SHEET_FOOTER_CLASS}>
+              {note !== undefined && (
+                <p
+                  id={noteId}
+                  className={cn(
+                    'basis-full text-meta leading-5 text-pretty md:mr-auto md:basis-auto md:pr-4',
+                    noteTone === 'error' ? 'text-state-red' : 'text-ink-dim',
+                  )}
+                >
+                  {note}
+                </p>
+              )}
+              {desktop && (
+                <ActionButton size="form" variant="formOutline" disabled={busy} onClick={onClose}>
+                  {cancelLabel}
+                </ActionButton>
+              )}
+              {secondaryCommit !== undefined && (
+                <ActionButton
+                  ref={secondaryButton}
+                  size="form"
+                  variant="formOutline"
+                  aria-busy={busy}
+                  aria-describedby={note === undefined ? undefined : noteId}
+                  disabled={busy || disabled}
+                  onClick={sendSecondary}
+                  className="max-md:flex-1"
+                >
+                  {secondaryCommit.label}
+                </ActionButton>
+              )}
+              <ActionButton
+                ref={commitButton}
+                type="submit"
+                size="form"
                 aria-busy={busy}
                 aria-describedby={note === undefined ? undefined : noteId}
                 disabled={busy || disabled}
-                onClick={sendSecondary}
+                onClick={({ clientX: x, clientY: y, detail }) => {
+                  // The sheet stays, so a double press's second would land on what comes next:
+                  // on Done, which stands where this button did. A key's click has no detail.
+                  if (stayOpenOnCommit && detail > 0) {
+                    dropSecondPress({ x, y });
+                  }
+                }}
                 className="max-md:flex-1"
               >
-                {secondaryCommit.label}
+                {commitLabel}
               </ActionButton>
-            )}
-            <ActionButton
-              ref={commitButton}
-              type="submit"
-              size="form"
-              aria-busy={busy}
-              aria-describedby={note === undefined ? undefined : noteId}
-              disabled={busy || disabled}
-              className="max-md:flex-1"
-            >
-              {commitLabel}
-            </ActionButton>
-          </div>
-        </form>
+            </div>
+          </form>
+        )}
       </DrawerContent>
     </Drawer>
   );

@@ -81,6 +81,7 @@ describe('the one map of state marks', () => {
           'delivery.abandoned',
           'question.dropped',
           'seed.rejected',
+          'signal.expired',
           'task.abandoned',
         ],
         ring: ['seed.untriaged', 'signal.unused', 'task.new'],
