@@ -5,17 +5,19 @@ description: Start a private Mimir host on SQLite or PostgreSQL and connect your
 # Run the Mimir host
 
 Run the host for the operator console or to share a board across machines.
-The image includes the console, the Engine endpoint (`/trpc`), and the
-`mimir-host` admin command. You need Docker Compose and a checkout of this
-repository. Run the examples from the repository root.
+The image includes the console, the Engine endpoint (`/trpc`), the MCP endpoint
+for remote agents (`/mcp`), and the `mimir-host` admin command. You need Docker
+Compose and a checkout of this repository. Run the examples from the repository root.
 
 ## Keep the console on a single-user tailnet
 
 **Anyone who can reach the console can read and change the whole board.**
-Pairing protects the CLI endpoint only. Keep the default loopback mapping.
+Pairing protects the CLI endpoint only, and [access grants](access-grants.md)
+protect `/mcp` only. Keep the default loopback mapping.
 For other devices, use [Tailscale Serve](#use-tailscale-serve) on a tailnet
 only you use. Never publish the console on a LAN or the internet, including
-through Tailscale Funnel.
+through Tailscale Funnel. To let in an agent from outside the tailnet,
+[forward only `/mcp`](remote-mcp.md#reach-the-host-from-outside-a-private-network).
 
 ## Choose a store
 
@@ -210,7 +212,8 @@ To check current access, run `mimir projects` from a paired CLI.
 request and response formats, see the [host protocol](host-protocol.md).
 
 A paired device reaches the whole board. To limit a remote agent to some
-projects, [create an access grant](access-grants.md) instead.
+projects, [create an access grant](access-grants.md) instead, and
+[connect the agent over MCP](remote-mcp.md).
 
 ## Configure the host
 

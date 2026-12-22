@@ -45,8 +45,8 @@ the repository's `skills/` folder, which `loom build` carries into the binary.
 `packages/host` (`@mimir/host`) contains the operator console and the TanStack
 Start host. Start runs in SPA mode on Nitro's Bun preset. The client routes
 remain code-based in `src/router.tsx`, behind `src/start-router.tsx`.
-`src/start-routes` supplies Start's generated route tree, including the `/health`
-and `/trpc/$` server routes. The host imports `@mimir/wire/server`,
+`src/start-routes` supplies Start's generated route tree, including the `/health`,
+`/trpc/$`, `/mcp`, and `/.well-known/$` server routes. The host imports `@mimir/wire/server`,
 never `@mimir/cli`. One host runtime shares a store across the server bundles
 and builds one `LocalEngine` for each caller over it; `hostRuntime()` exposes
 the operator's view of the Engine for console server functions. Each host
@@ -63,8 +63,10 @@ Engine directly, so its check never signals itself.
 Prerendering ignores deployment configuration and uses a loopback-only request
 guard. Serving launchers still validate the complete runtime configuration.
 The final client assets and PWA output live in `packages/host/.output/public`.
-The service worker precaches that shell and excludes `/auth`, `/trpc`,
-`/_serverFn`, and `/health` from navigation fallback. The compiled `mimir`
+The service worker precaches that shell and excludes `/api`, `/auth`, `/mcp`,
+`/trpc`, `/_serverFn`, `/health`, and `/.well-known` from navigation fallback.
+A new server route joins that list in `vite.config.ts` and the check in
+`scripts/assert-precache.ts`. The compiled `mimir`
 binary does not embed them: the console ships only in the host image.
 
 To serve a built host outside Docker, run `bun run --cwd packages/host start`
@@ -108,8 +110,8 @@ with an active device token. Missing or invalid tokens receive a uniform
 handler serves the request with the Engine whose writes store
 `device:<name>` on their [history rows](../schema/history.md#callers). An
 [access grant](../guides/access-grants.md)'s token is refused there. The host's
-`authorizeGrant` admits it instead, and returns an Engine that checks the grant
-again on every method call. Each method's rule is in
+`authorizeGrant` admits it instead, and returns the grant's level with an Engine
+that checks the grant again on every method call. Each method's rule is in
 `packages/host/src/server/access-grant-rules.ts`. Outside the version and bearer checks,
 `POST /auth/pairing/requests` files a pairing request and `POST /auth/pairing/poll`
 collects `{device, token}` once the operator approves its code on the host. The
@@ -117,6 +119,13 @@ host-wide creation limit refuses new requests after ten in a rolling ten minutes
 Unexpected tRPC and server-function faults log structured diagnostics on stderr. tRPC replies
 omit stacks and replace internal library messages with a generic failure and doctor hint;
 domain errors retain their codes, messages, and hints.
+
+`/mcp` serves [remote agents](../guides/remote-mcp.md) through `authorizeGrant`
+alone (`src/server/mcp.ts`). It builds an MCP server for each request and keeps no
+session. Each tool in `src/server/mcp-tools.ts` names one Engine method and lists that
+method's contract schema. The Engine parses the input, so a refusal has the same
+code and message as at `/trpc`. This server is separate from `mimir mcp`, which
+Loom generates from the CLI's commands.
 
 The console remains unauthenticated: every reachable client can read and mutate
 the store through server functions. Publish local test ports on loopback

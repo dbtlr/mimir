@@ -21,6 +21,7 @@ import { createEngineViews } from './engine-view';
 import { gitCredentialsWarnings } from './git-credentials';
 import { readInboxPage } from './inbox-page';
 import { resolveKindSettings } from './kind-settings';
+import { createMcpHandler } from './mcp';
 import { createNotifier } from './notifier';
 import { createPairingHandlers } from './pairing';
 import { createPushChannel } from './push-channel';
@@ -141,6 +142,11 @@ export async function openHost(
       (caller) => engineOver(built.store.withCaller(caller)),
       notifier.marks,
     );
+    const authorizeGrant = createGrantAccess({
+      engineFor: views.accessGrant,
+      padProject: padProjectIn(built.store),
+      verify: built.accessGrants.verify,
+    });
     const pairing = createPairingHandlers({ log, tokens: built.tokens });
     // An optional integration's bad setting warns and degrades; it never refuses startup.
     for (const warning of [
@@ -204,11 +210,7 @@ export async function openHost(
       agent,
       // The agent runtime's console surface (MMR-633): the task card, Now, and Groom with agent.
       agentConsole: createAgentConsole({ agent, engine: views.console, log, runs: built.runs }),
-      authorizeGrant: createGrantAccess({
-        engineFor: views.accessGrant,
-        padProject: padProjectIn(built.store),
-        verify: built.accessGrants.verify,
-      }),
+      authorizeGrant,
       close: async () => {
         await scheduler?.stop();
         notifier.close();
@@ -217,6 +219,8 @@ export async function openHost(
       // The record-health facet: a host concern, not an Engine method.
       doctor: built.doctor.facet,
       engine: views.console,
+      // The remote agents' MCP endpoint, served through their access grants alone.
+      handleMcp: createMcpHandler({ authorize: authorizeGrant, log, version }),
       handlePairingPoll: pairing.poll,
       handlePairingRequest: pairing.request,
       handleT3Callback: t3.callback,

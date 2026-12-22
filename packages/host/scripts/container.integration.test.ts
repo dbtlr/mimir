@@ -265,6 +265,8 @@ test('the host image takes a moved board on SQLite and Postgres and persists SQL
       '/auth/pairing/requests',
       '/auth/pairing/poll',
       '/auth/t3/callback',
+      '/mcp',
+      '/.well-known/oauth-protected-resource',
       '/_serverFn/missing',
       '/health',
     ]) {

@@ -42,13 +42,20 @@ export function padProjectIn(
     (await store.artifacts.findBySourceScratch(id))?.key;
 }
 
+/** What a live grant admits a request to. */
+export type GrantAccess = {
+  /** The grant's level, for what to offer the client. The Engine enforces it on every call. */
+  access: VerifiedGrant['access'];
+  /** The Engine held to the grant. It has no `console` namespace. */
+  engine: EngineMethods;
+};
+
 /**
- * Admit a request by its `Authorization: Bearer` token: the Engine held to its
- * grant, or a rejection with {@link UnauthorizedError}. The Engine it returns
- * has no `console` namespace.
+ * Admit a request by its `Authorization: Bearer` token, or reject with
+ * {@link UnauthorizedError}.
  */
 export function createGrantAccess(options: GrantAccessOptions) {
-  return async (request: Request): Promise<EngineMethods> => {
+  return async (request: Request): Promise<GrantAccess> => {
     const token = bearerOf(request);
     const live = async (): Promise<VerifiedGrant> => {
       const grant = token === null ? null : await options.verify(token);
@@ -57,11 +64,12 @@ export function createGrantAccess(options: GrantAccessOptions) {
       }
       return grant;
     };
-    await live();
-    return grantEngine(async (method, input) => {
+    const { access } = await live();
+    const engine = grantEngine(async (method, input) => {
       const grant = await live();
       return callAs(grant, options, method, input);
     });
+    return { access, engine };
   };
 }
 

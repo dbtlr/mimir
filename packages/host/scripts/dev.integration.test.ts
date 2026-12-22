@@ -19,6 +19,21 @@ const viteEntry = fileURLToPath(new URL('../node_modules/vite/bin/vite.js', impo
 const generatedRoutes = new URL('../src/routeTree.gen.ts', import.meta.url);
 const scratch = fileURLToPath(new URL('../../../.scratch/', import.meta.url));
 
+/** The path of the server function that lists the paired devices, as the console calls it. */
+async function pairedDevicesPath(base: string): Promise<string> {
+  const source = await (await fetch(`${base}/src/api/fns/devices.ts`)).text();
+  // The development build's function id is its file and export name in base64url.
+  const id = [...source.matchAll(/createClientRpc\("([^"]+)"\)/g)]
+    .map((match) => match[1] ?? '')
+    .find((candidate) =>
+      Buffer.from(candidate, 'base64url').toString().includes('"pairedDevices_'),
+    );
+  if (id === undefined) {
+    throw new Error('the devices module names no pairedDevices server function');
+  }
+  return `/_serverFn/${id}`;
+}
+
 async function withDevHost(
   run: (host: { base: string; directory: string }) => Promise<void>,
 ): Promise<void> {
@@ -144,6 +159,21 @@ test('the development host serves and renders the kit with an isolated store', a
         error: { code: 'not_found' },
       });
     }
+    // The host has no sign-in to discover, so a probe for one gets a JSON 404, never the shell.
+    for (const path of [
+      '/.well-known/oauth-protected-resource',
+      '/.well-known/oauth-protected-resource/mcp',
+      '/.well-known/oauth-authorization-server',
+    ]) {
+      for (const method of ['GET', 'POST']) {
+        const probe = await fetch(`${base}${path}`, { method });
+        expect(probe.status, `${method} ${path}`).toBe(404);
+        expect(probe.headers.get('cache-control'), `${method} ${path}`).toBe('no-store');
+        expect(await probe.json(), `${method} ${path}`).toMatchObject({
+          error: { code: 'not_found' },
+        });
+      }
+    }
     // Pairing is a host route: neither a client version nor an existing token is needed.
     const post = (path: string, body: unknown) =>
       fetch(`${base}/auth/pairing/${path}`, {
@@ -198,6 +228,27 @@ test('the development host serves and renders the kit with an isolated store', a
       id: 'TST-2',
       lifecycle: 'done',
     });
+
+    // The same call that answers at its own path reaches nothing under /mcp.
+    for (const [path, headers, answer] of [
+      [
+        '/trpc/projects?input=%7B%22json%22%3A%7B%7D%7D',
+        { authorization: `Bearer ${paired.token}`, 'x-mimir-version': clientVersion },
+        'Start Engine fixture',
+      ],
+      [
+        await pairedDevicesPath(base),
+        { 'sec-fetch-site': 'same-origin', 'x-tsr-serverFn': 'true' },
+        'development fixture',
+      ],
+    ] satisfies [string, Record<string, string>, string][]) {
+      const direct = await fetch(`${base}${path}`, { headers });
+      expect(await direct.text(), path).toContain(answer);
+      for (const accept of ['*/*', 'application/json']) {
+        const nested = await fetch(`${base}/mcp${path}`, { headers: { ...headers, accept } });
+        expect(await nested.text(), `/mcp${path}`).not.toContain(answer);
+      }
+    }
 
     const document = await fetch(`${base}/kit`);
     expect(document.status).toBe(200);

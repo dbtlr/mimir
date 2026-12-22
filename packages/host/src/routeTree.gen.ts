@@ -10,6 +10,8 @@
 
 import { Route as rootRouteImport } from './start-routes/__root'
 import { Route as HealthRouteImport } from './start-routes/health'
+import { Route as McpRouteImport } from './start-routes/mcp'
+import { Route as DotwellKnownSplatRouteImport } from './start-routes/[.]well-known.$'
 import { Route as ApiSplatRouteImport } from './start-routes/api.$'
 import { Route as AuthSplatRouteImport } from './start-routes/auth.$'
 import { Route as TrpcSplatRouteImport } from './start-routes/trpc.$'
@@ -20,6 +22,16 @@ import { Route as AuthT3CallbackRouteImport } from './start-routes/auth.t3.callb
 const HealthRoute = HealthRouteImport.update({
   id: '/health',
   path: '/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
+  id: '/.well-known/$',
+  path: '/.well-known/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSplatRoute = ApiSplatRouteImport.update({
@@ -55,6 +67,8 @@ const AuthT3CallbackRoute = AuthT3CallbackRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/health': typeof HealthRoute
+  '/mcp': typeof McpRoute
+  '/.well-known/$': typeof DotwellKnownSplatRoute
   '/api/$': typeof ApiSplatRoute
   '/auth/$': typeof AuthSplatRoute
   '/trpc/$': typeof TrpcSplatRoute
@@ -64,6 +78,8 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/health': typeof HealthRoute
+  '/mcp': typeof McpRoute
+  '/.well-known/$': typeof DotwellKnownSplatRoute
   '/api/$': typeof ApiSplatRoute
   '/auth/$': typeof AuthSplatRoute
   '/trpc/$': typeof TrpcSplatRoute
@@ -74,6 +90,8 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/health': typeof HealthRoute
+  '/mcp': typeof McpRoute
+  '/.well-known/$': typeof DotwellKnownSplatRoute
   '/api/$': typeof ApiSplatRoute
   '/auth/$': typeof AuthSplatRoute
   '/trpc/$': typeof TrpcSplatRoute
@@ -85,6 +103,8 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/health'
+    | '/mcp'
+    | '/.well-known/$'
     | '/api/$'
     | '/auth/$'
     | '/trpc/$'
@@ -94,6 +114,8 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/health'
+    | '/mcp'
+    | '/.well-known/$'
     | '/api/$'
     | '/auth/$'
     | '/trpc/$'
@@ -103,6 +125,8 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/health'
+    | '/mcp'
+    | '/.well-known/$'
     | '/api/$'
     | '/auth/$'
     | '/trpc/$'
@@ -113,6 +137,8 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   HealthRoute: typeof HealthRoute
+  McpRoute: typeof McpRoute
+  DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   ApiSplatRoute: typeof ApiSplatRoute
   AuthSplatRoute: typeof AuthSplatRoute
   TrpcSplatRoute: typeof TrpcSplatRoute
@@ -128,6 +154,20 @@ declare module '@tanstack/react-router' {
       path: '/health'
       fullPath: '/health'
       preLoaderRoute: typeof HealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/$': {
+      id: '/.well-known/$'
+      path: '/.well-known/$'
+      fullPath: '/.well-known/$'
+      preLoaderRoute: typeof DotwellKnownSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/$': {
@@ -177,6 +217,8 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   HealthRoute: HealthRoute,
+  McpRoute: McpRoute,
+  DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   ApiSplatRoute: ApiSplatRoute,
   AuthSplatRoute: AuthSplatRoute,
   TrpcSplatRoute: TrpcSplatRoute,
