@@ -1,12 +1,12 @@
 import type { EngineNode } from '@mimir/contract';
-import { onlineManager, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useState } from 'react';
 
 import { usePendingPins } from '../api/shell-mutations';
 import { archivedProjectsQuery, projectsQuery } from '../api/shell-queries';
 import { cn } from '../lib/cn';
-import { connectivity } from '../lib/connectivity';
+import { connectivity, unread } from '../lib/connectivity';
 import type { SidebarContext } from '../lib/project-sidebar';
 import {
   ALL_PROJECTS_KEY,
@@ -323,17 +323,6 @@ export function ProjectPicker({
       </RecordSwitcher>
       <NewProjectSheet open={creating} onOpenChange={setCreating} />
     </>
-  );
-}
-
-/**
- * Whether a read has nothing to show and nothing coming: it failed, or it is
- * paused before its first answer while offline, so the list says it could not
- * load. A read paused online (a retry waiting for the tab's focus) resumes.
- */
-function unread(read: { isError: boolean; isPending: boolean; fetchStatus: string }): boolean {
-  return (
-    read.isError || (read.isPending && read.fetchStatus === 'paused' && !onlineManager.isOnline())
   );
 }
 

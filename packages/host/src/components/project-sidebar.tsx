@@ -39,6 +39,7 @@ type SettingsTo =
   | '/settings/notifications'
   | '/settings/appearance'
   | '/settings/devices'
+  | '/settings/access-grants'
   | '/settings/connections'
   | '/settings/about';
 
@@ -117,6 +118,7 @@ function SettingsBody({ onNavigate }: { onNavigate?: () => void }) {
         count={waiting}
         onNavigate={onNavigate}
       />
+      <SettingsLink to="/settings/access-grants" label="Access grants" onNavigate={onNavigate} />
       <SettingsLink to="/settings/connections" label="Connections" onNavigate={onNavigate} />
       <SettingsLink to="/settings/about" label="About" onNavigate={onNavigate} />
     </>

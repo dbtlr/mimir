@@ -27,6 +27,29 @@ no login, so [keep it on a network the agent cannot reach](host.md#keep-the-cons
 and [forward only `/mcp`](remote-mcp.md#reach-the-host-from-outside-a-private-network)
 to an agent outside it.
 
+## Manage grants in the console
+
+Open **… → Settings → Access grants** to list the grants, create one, or revoke
+one. The page works on the same grants as the commands below.
+
+1. Choose **New grant** and give the agent a name.
+2. Choose **Read**, **Write**, or **Manage**, and for Read or Write the projects
+   it reaches.
+3. Choose when it expires, then **Create grant**.
+4. Copy the token before you close the sheet. The console keeps it nowhere, so
+   nobody can see it again. Escape does not close this step.
+5. Copy the command for Claude Code or Codex, or the URL for another client. It
+   uses the address you opened the console at. An agent that reaches the host by
+   another address, such as [your proxy's](remote-mcp.md#reach-the-host-from-outside-a-private-network),
+   needs that address instead.
+
+**Copy token** needs a console served over HTTPS or opened at `localhost`.
+Elsewhere the browser refuses, and the page selects the token for you to copy.
+
+If the page says that the host did not confirm a new grant, look for it in the
+list. A grant whose token you never saw is no use: revoke it and create another
+with a new name.
+
 ## Create a grant
 
 Run `mimir-host` [inside the host container](host-maintenance.md#administer-the-host-with-mimir-host):

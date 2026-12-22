@@ -27,6 +27,17 @@ export function foldLabel(day: string, today: string): string {
   return `${part('weekday')}, ${part('day')} ${part('month')}`;
 }
 
+/** An instant's day as prose names it: "18 December", with the year when it is not this one. */
+export function dayName(at: Date, zone: string, now = Date.now()): string {
+  const year = dayOf(at.getTime(), zone).slice(0, 4);
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: zone,
+    year: year === dayOf(now, zone).slice(0, 4) ? undefined : 'numeric',
+  }).format(at);
+}
+
 /**
  * An instant as a record's facts read it, in the timeline's voice: "Today,
  * 14:52", "Yesterday, 09:05", "23 November, 09:14", with the year when it is
@@ -42,13 +53,7 @@ export function dayAndTime(at: Date, zone: string, now = Date.now()): string {
   if (day === dayBefore(today)) {
     return `Yesterday, ${time}`;
   }
-  const date = new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    timeZone: zone,
-    year: day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
-  }).format(at);
-  return `${date}, ${time}`;
+  return `${dayName(at, zone, now)}, ${time}`;
 }
 
 /**

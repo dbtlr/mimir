@@ -2,6 +2,7 @@ import type { Engine } from '@mimir/contract';
 import { getRequest } from '@tanstack/react-start/server';
 
 import type { AgentConsole } from '../../server/agent-console-states';
+import type { ConsoleGrantStore } from '../../server/console-grants';
 import type { DeviceTokens } from '../../server/devices';
 import type { InboxPageRow } from '../../server/inbox-page';
 import { resolveKindSettings } from '../../server/kind-settings';
@@ -55,6 +56,15 @@ export async function setKindSetting({ kind, name, value }: KindSettingChange): 
  */
 export async function deviceTokens(): Promise<DeviceTokens> {
   return (await hostRuntime()).tokens;
+}
+
+/**
+ * The host's access-grant store, narrowed to what the Access grants page uses:
+ * list, create, and revoke. Like {@link deviceTokens}, a host concern beside
+ * the Engine.
+ */
+export async function accessGrantStore(): Promise<ConsoleGrantStore> {
+  return (await hostRuntime()).accessGrants;
 }
 
 /** The host's log line sink, so a console function's events reach the same log as the adapters'. */

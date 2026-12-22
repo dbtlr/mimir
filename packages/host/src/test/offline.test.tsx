@@ -42,10 +42,11 @@ describe('shouldPersistQuery', () => {
     ).toBe(false);
   });
 
-  it('pairing codes and paired devices are never persisted (MMR-585)', () => {
+  it('pairing codes, paired devices, and access grants are never persisted (MMR-585, MMR-1131)', () => {
     for (const key of [
       ['devices', 'lookup', 'K7QM-2XRD'],
       ['devices', 'paired'],
+      ['access-grants'],
     ]) {
       expect(shouldPersistQuery({ queryKey: key, state: { data: [] } })).toBe(false);
     }

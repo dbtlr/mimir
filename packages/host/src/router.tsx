@@ -526,6 +526,16 @@ export const devicesRoute = createRoute({
   path: '/settings/devices',
 });
 
+/** `/settings/access-grants` — the remote agents that reach this board with a token (MMR-1131). */
+export const accessGrantsRoute = createRoute({
+  component: lazyRouteComponent(
+    warmable(async () => import('./routes/settings-access-grants')),
+    'AccessGrantsPage',
+  ),
+  getParentRoute: () => rootRoute,
+  path: '/settings/access-grants',
+});
+
 export type ConnectionsSearch = {
   /** The T3 Connect outcome the callback redirected with; unknown values are dropped. */
   t3?: T3CallbackReason;
@@ -710,6 +720,7 @@ export const consoleRoutes = [
   notificationsRoute,
   appearanceRoute,
   devicesRoute,
+  accessGrantsRoute,
   connectionsRoute,
   aboutRoute,
   legacyDevicesRoute,

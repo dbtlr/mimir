@@ -13,6 +13,7 @@ import { versionLabel } from '../lib/settings';
 import { PushBrowserContext } from '../lib/use-push-browser';
 import { consoleRoutes } from '../router';
 import { serveDevices } from './devices-fns';
+import { listedGrant, serveGrants } from './grants-fns';
 import { device as pushDevice, fakeBrowser, servePush, SERVED_KEY, SUBSCRIPTION } from './push-fns';
 import { renderRoute } from './router';
 import { serveT3 } from './t3-fns';
@@ -20,6 +21,7 @@ import { serveViews } from './views-fns';
 
 vi.mock('../api/fns/shell');
 vi.mock('../api/fns/views');
+vi.mock('../api/fns/access-grants');
 vi.mock('../api/fns/devices');
 vi.mock('../api/fns/t3');
 vi.mock('../api/fns/push');
@@ -47,6 +49,7 @@ beforeEach(() => {
   localStorage.clear();
   serveViews();
   serveDevices();
+  serveGrants();
   serveT3();
   servePush();
 });
@@ -81,7 +84,12 @@ describe('the Settings index', () => {
       within(host)
         .getAllByRole('link')
         .map((l) => l.getAttribute('href')),
-    ).toStrictEqual(['/settings/devices', '/settings/connections', '/settings/about']);
+    ).toStrictEqual([
+      '/settings/devices',
+      '/settings/access-grants',
+      '/settings/connections',
+      '/settings/about',
+    ]);
     expect(screen.queryByRole('link', { name: '← Settings' })).toBeNull();
   });
 
@@ -105,6 +113,16 @@ describe('the Settings index', () => {
     expect(within(await row('/settings/devices')).getByText('2 paired')).not.toHaveClass(
       'text-attention-foreground',
     );
+  });
+
+  it('counts the access grants that work', async () => {
+    serveGrants([listedGrant({ name: 'fleet' }), listedGrant({ name: 'judge' })]);
+    await renderRoute(consoleRoutes, '/settings');
+    await waitFor(async () => {
+      await expect(row('/settings/access-grants')).resolves.toHaveTextContent(
+        'Access grants2 active',
+      );
+    });
   });
 
   it.each<[string, T3Status, string]>([

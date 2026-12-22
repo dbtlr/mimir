@@ -12,14 +12,14 @@ import { ACTION_MENU_ANCHORED_QUERY, ActionMenu } from '../components/patterns/a
 import type { ActionMenuEntry } from '../components/patterns/action-menu';
 import { ContentSheet } from '../components/patterns/content-sheet';
 import { DestructiveConfirm } from '../components/patterns/destructive-confirm';
-import { leaveLanding, useLeaveFocus } from '../components/patterns/leave-focus';
+import { leaveLanding } from '../components/patterns/leave-focus';
 import { KindSwitches } from '../components/push-kind-switches';
 import type { KindSwitchesProps } from '../components/push-kind-switches';
 import {
   SETTINGS_ANSWER,
   SETTINGS_CARD,
   SETTINGS_GROUP_GAP,
-  SETTINGS_NOTE,
+  SettingsUnread,
   SettingsGroup,
   SettingsPage,
 } from '../components/settings-page';
@@ -407,20 +407,6 @@ function KindsSurface({
   );
 }
 
-/** The settings for every device, never read: the failure and its Retry, whose focus moves on once they land. */
-function SettingsUnread({ onRetry }: { onRetry: () => void }) {
-  const row = useRef<HTMLDivElement>(null);
-  useLeaveFocus(row);
-  return (
-    <div ref={row} className="flex items-center gap-3">
-      <p className={SETTINGS_NOTE}>These settings couldn't be loaded.</p>
-      <ActionButton size="sm" variant="outline" className={PHONE_TOUCH_TARGET} onClick={onRetry}>
-        Retry
-      </ActionButton>
-    </div>
-  );
-}
-
 /** `list` with one kind's change applied to the row for `endpoint`, every other row kept. */
 const withSavedKind =
   (endpoint: string, kind: InboxKind, muted: boolean) =>
@@ -683,7 +669,9 @@ export function NotificationsPage() {
           )}
           {kindSettings.data === undefined &&
             (settingsUnread ? (
-              <SettingsUnread onRetry={() => void kindSettings.refetch()} />
+              <SettingsUnread onRetry={() => void kindSettings.refetch()}>
+                These settings couldn't be loaded.
+              </SettingsUnread>
             ) : (
               // As tall as the table's caption row and seven kinds.
               <Skeleton className="h-112 rounded-xl" />

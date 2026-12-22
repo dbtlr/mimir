@@ -3,20 +3,26 @@ import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn';
 import { PAGE_COLUMN } from '../lib/page-column';
+import { PHONE_TOUCH_TARGET } from '../lib/touch-target';
 import { ROW_LIST, ROW_LIST_HEADING, useLeaveFocus } from './patterns/leave-focus';
 import { WayLink } from './patterns/way-link';
+import { ActionButton } from './ui/action-button';
 
 /**
  * A Settings sub-page's frame: a "← Settings" link back to
  * the index where the sidebar is not beside the page, the title, and one column
  * no wider than 900px. `subtitle` is a line of prose beside the title, in the
- * sans meta voice; `actions` sit at the title's right edge.
+ * sans meta voice; `actions` sit at the title's right edge. On a phone, with
+ * both, the actions stay beside the title and the subtitle goes 4 under it.
+ * `rows` makes the page one list of rows: focus on a row that leaves moves to
+ * the next row, else to the title.
  */
 export function SettingsPage({
   title,
   subtitle,
   actions,
   back = true,
+  rows = false,
   children,
 }: {
   title: string;
@@ -24,10 +30,16 @@ export function SettingsPage({
   actions?: ReactNode;
   /** False on the index itself, which has nowhere to go back to. */
   back?: boolean;
+  /** The page is one list whose rows can leave (Access grants). */
+  rows?: boolean;
   children: ReactNode;
 }) {
+  const acts = actions !== undefined;
   return (
-    <main className={cn(PAGE_COLUMN, 'flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-5')}>
+    <main
+      className={cn(PAGE_COLUMN, 'flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-5')}
+      {...(rows ? { [ROW_LIST]: '' } : {})}
+    >
       {back && (
         <WayLink
           link={{ to: '/settings' }}
@@ -42,9 +54,27 @@ export function SettingsPage({
         </WayLink>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="m-0 text-page leading-9 font-bold text-ink-bright">{title}</h1>
-        {subtitle !== undefined && <span className="text-meta text-ink-dim">{subtitle}</span>}
-        {actions !== undefined && <div className="ml-auto">{actions}</div>}
+        <h1
+          className={cn(
+            'm-0 text-page leading-9 font-bold text-ink-bright',
+            acts && 'max-md:flex-1',
+            rows && 'rounded-sm focus-visible:outline-2 focus-visible:outline-accent',
+          )}
+          {...(rows ? { [ROW_LIST_HEADING]: '' } : {})}
+        >
+          {title}
+        </h1>
+        {subtitle !== undefined && (
+          <span
+            className={cn(
+              'text-meta text-ink-dim',
+              acts && 'max-md:order-last max-md:-mt-2 max-md:basis-full',
+            )}
+          >
+            {subtitle}
+          </span>
+        )}
+        {acts && <div className="ml-auto">{actions}</div>}
       </div>
       {children}
     </main>
@@ -60,6 +90,26 @@ export const SETTINGS_NOTE = 'max-w-110 px-1 text-meta text-pretty text-ink-dim'
 
 /** The live lines under a note: what the group's switches answered. Empty, it takes back the group's gap. */
 export const SETTINGS_ANSWER = `flex flex-col gap-1 empty:-mt-1.5 ${SETTINGS_NOTE}`;
+
+/** A read that never landed: what couldn't load and its Retry, whose focus moves on once it lands. */
+export function SettingsUnread({
+  children,
+  onRetry,
+}: {
+  children: ReactNode;
+  onRetry: () => void;
+}) {
+  const row = useRef<HTMLDivElement>(null);
+  useLeaveFocus(row);
+  return (
+    <div ref={row} className="flex items-center gap-3">
+      <p className={SETTINGS_NOTE}>{children}</p>
+      <ActionButton size="sm" variant="outline" className={PHONE_TOUCH_TARGET} onClick={onRetry}>
+        Retry
+      </ActionButton>
+    </div>
+  );
+}
 
 /** What stands in a group's place takes the group's own gap from the one above: 32, of which the column gives 14. */
 export const SETTINGS_GROUP_GAP = 'mt-4.5';

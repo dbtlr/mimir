@@ -2,10 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
+import { accessGrantsQuery } from '../api/access-grant-queries';
 import { pairedDevicesQuery, pendingPairingsQuery } from '../api/device-queries';
 import { t3StatusQuery } from '../api/t3-queries';
 import { SETTINGS_CARD, SettingsGroup, SettingsPage } from '../components/settings-page';
 import { StateMark } from '../components/ui/state-mark';
+import { accessGrantsValue } from '../lib/access-grants';
 import { BUILD_VERSION } from '../lib/build-version';
 import { cn } from '../lib/cn';
 import { notificationsValue } from '../lib/push-this-device';
@@ -39,6 +41,7 @@ function Row({
     | '/settings/notifications'
     | '/settings/appearance'
     | '/settings/devices'
+    | '/settings/access-grants'
     | '/settings/connections'
     | '/settings/about';
   name: string;
@@ -76,6 +79,7 @@ export function SettingsIndexPage() {
   const { choice } = useTheme();
   const pending = useQuery(pendingPairingsQuery);
   const paired = useQuery(pairedDevicesQuery);
+  const grants = useQuery(accessGrantsQuery);
   const t3 = useQuery(t3StatusQuery);
   const devices = devicesValue({
     paired: paired.data?.length ?? 0,
@@ -95,6 +99,11 @@ export function SettingsIndexPage() {
           name="Devices"
           value={pending.data === undefined || paired.data === undefined ? '' : devices.text}
           tone={devices.attention ? 'attention' : undefined}
+        />
+        <Row
+          to="/settings/access-grants"
+          name="Access grants"
+          value={grants.data === undefined ? '' : accessGrantsValue(grants.data)}
         />
         <Row
           to="/settings/connections"

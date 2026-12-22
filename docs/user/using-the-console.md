@@ -90,6 +90,8 @@ Open **… → Settings**. **Appearance** sets the theme for this browser.
 On iPhone or iPad, open the console from the Home Screen first. [Set up Web Push](../guides/host-integrations.md#turn-on-web-push-notifications) if alerts are unavailable.
 
 **Devices** lists [pairing requests and paired CLIs](../guides/pairing.md).
+**Access grants** lists the [remote agents that reach this board with a token](../guides/access-grants.md#manage-grants-in-the-console).
+Create a grant there, or revoke one to stop its agent at once.
 **Connections** manages [T3 Code](../guides/host-integrations.md#connect-t3-code).
 **About** shows versions and links to **Record health** for store findings.
 

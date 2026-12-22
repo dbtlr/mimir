@@ -18,6 +18,7 @@ vi.mock('@tanstack/react-start', async (importOriginal) => {
 });
 
 vi.mock('../api/fns/engine', () => ({
+  accessGrantStore: vi.fn(),
   agentConsole: vi.fn(),
   deviceTokens: vi.fn(),
   engine: vi.fn(),

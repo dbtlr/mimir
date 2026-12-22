@@ -47,9 +47,17 @@ export type QuestionState = 'answered' | 'left-open' | 'dropped';
 
 /**
  * A state no record's lifecycle holds: the needs-you set, a pairing request,
- * the success, warning, and error signals, and a paired device never used.
+ * the success, warning, and error signals, a device or grant never used, and a
+ * grant past its expiry.
  */
-export type SignalState = 'needs-you' | 'pairing' | 'success' | 'warning' | 'error' | 'unused';
+export type SignalState =
+  | 'needs-you'
+  | 'pairing'
+  | 'success'
+  | 'warning'
+  | 'error'
+  | 'unused'
+  | 'expired';
 
 const mark = (shape: MarkShape, family: MarkFamily): StateMark => ({ family, shape });
 
@@ -85,6 +93,7 @@ export const STATE_MARKS = {
   },
   signal: {
     error: mark('diamond', 'red'),
+    expired: mark('dash', 'grey'),
     'needs-you': mark('solid', 'violet'),
     pairing: mark('solid', 'violet'),
     success: mark('solid', 'green'),

@@ -17,7 +17,7 @@ Every value is marked:
   project page, MMR-870 a brief piece's action and its drawer, MMR-871
   Refresh on the Brief tab, MMR-1124 the inbox entry's card and row,
   MMR-1125 the inbox page, MMR-1127 Home's Inbox, the alert, and the sidebar's
-  counts). The reason
+  counts, MMR-1131 Settings › Access grants). The reason
   given beside one says what the code did before.
 - **approved (MMR-…)**: ruled with that task's mock but not built yet. The
   reason beside it says what the code does until that task lands.
@@ -43,6 +43,7 @@ listed in [the host instructions](AGENTS.md#three-layers).
 | Inspect a feed card or a desktop table row | Modal Preview panel or non-modal Inspector |
 | Offer actions or guide a series of answers | Action menu or Walkthrough |
 | Offer a one-time prompt or report a result | Suggestion or Notice |
+| Give the operator text to take somewhere else | Copy value |
 | Navigate below the sidebar breakpoint | Navigation drawer |
 
 ### When to ask for confirmation
@@ -382,7 +383,8 @@ text and washes. Rules:
   `line-bright` edge it replaced measured 1.4:1 dark and 1.5:1 light).
   An outline button on the page surface (`well-900`), such as a record
   header's More and _Send back…_, every record page's phone chips, and
-  Settings › Devices' _Enter a code_ (MMR-912; its `line-bright` edge
+  Settings › Access grants' _New grant_, and Settings › Devices' _Enter a
+  code_ (MMR-912; its `line-bright` edge
   measured 1.4:1 dark and 1.5:1 light), takes a
   stronger `ink-dim` edge instead (**adopted (MMR-726)**).
   Checkbox and radio boxes already use `ink-dim` (existing).
@@ -441,7 +443,7 @@ delivery's member bar.
 
 | Family | Ring: not started | Ring with centre: lined up, to start (blue) or for a verdict (green) | Half: moving | Solid: arrived, settled (green) or reached you (violet) | Bars: held, waiting | Dash: dropped | Diamond: trouble, solid stops, outline warns |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Grey**: not in play, set aside | New (task), Untriaged (seed) | unused | unused | unused | Parked (task, seed), Paused (delivery) | Abandoned (task, delivery), Rejected (seed), Dropped (question), Overturned (decision) | unused |
+| **Grey**: not in play, set aside | New (task), Untriaged (seed) | unused | unused | unused | Parked (task, seed), Paused (delivery) | Abandoned (task, delivery), Rejected (seed), Dropped (question), Overturned (decision), Expired (access grant) | unused |
 | **Blue**: work ahead | Ready (task), Agreed (delivery) | Queued (task) | unused | unused | unused | unused | unused |
 | **Amber**: being done | unused | unused | In progress (task), Running (delivery); the amber half pulses | unused | Awaiting (task), Waiting on others (delivery) | unused | unused |
 | **Green**: acceptance | unused | Under review (task), Milestone (delivery) | Staged (task), Promoted (seed) | Done (task), Landed (delivery), Resolved (seed), Confirmed (decision), Answered (question), Success | unused | unused | unused |
@@ -626,9 +628,11 @@ one).
   at 40% with no wash. A findings count chip is ink.
 - **Settings › Notifications' old-key line** leads with the red outline
   diamond, and its words stay `ink-dim`.
-- **A Settings summary's ok value and a device in use** take the solid
-  green mark (Success) before ink words. A device never used takes the grey
-  ring.
+- **A Settings summary's ok value, and a device or an access grant in use,**
+  take the solid green mark (Success) before ink words. One never used takes
+  the grey ring. A grant past its expiry takes the grey dash, its name draws
+  in `ink-dim`, and its last line leads with the word Expired
+  (**adopted (MMR-1131)**).
 - **The offline banner** leads with the solid red diamond (Error).
 - **An invalid field's edge** is `state-red`, with no mark. Its error line
   under the control carries the words.
@@ -698,6 +702,10 @@ Recent, Priority, Oldest), though "Up next" runs past a word, as the picked
 mock drew it (**adopted (MMR-944)**). Its segments are sized to their labels
 on a phone by `fit`, as Show's are, so all four labels show whole at 320, and
 at 200% text the track wraps rather than clip a label.
+A sixth: the New grant sheet's token step takes the client as three segments
+(Claude Code, Codex, Other), though "Claude Code" runs past a word, as the
+picked mock drew it (**adopted (MMR-1131)**). Its segments are sized to their
+labels on a phone by `fit`, as Show's are.
 A form should not need a stacked choice
 list; where a Radio stacks, it follows these numbers:
 
@@ -742,6 +750,7 @@ fifth, four segments with "Up next" among them.
 | Title and context line | 4 | 4 | **adopted (MMR-743)** |
 | Buttons in a row | 12 | 12 | **adopted (MMR-743)**: `DialogFooter` is `gap-2` (8) |
 | Dialog (a question) | 20 all round, 16 between blocks | 24 all round, 16 between blocks | **proposed**: today `p-4 gap-3` |
+| A Destructive confirm with `roomy` (Revoke an access grant) | 20 all round, 16 between blocks, its text 13 / 20, its buttons 12 apart and 44 tall | the same, its buttons 36 tall | **adopted (MMR-1131)**: an answer of three sentences, and a button that names the grant. Its title and commit label take formatted text, so a grant's name stays in mono; the title wraps a long name and the button shortens it |
 
 Header and footer are separated from the body by a `line` hairline, and both
 stay put while the body scrolls. Nothing below a form's commit row scrolls.
@@ -826,6 +835,24 @@ ink change in the answers, so no row moves under a thumb. The question
 walkthrough's rows that open a box (_Answer it_, _Still needs answers_) are
 last in their group, so the box opens below every row and none moves.
 
+### Copy value
+
+Text the operator takes somewhere else: an access grant's token, or the command
+that connects an agent (**adopted (MMR-1131)**, `patterns/copy-value.tsx`).
+
+- The text stands whole, never cut, in a box of 8 radius and 12 padding with a
+  1px `line-bright` edge, 13 / 20 mono with `--mono-adjust`. A value sits on
+  `well-800` and breaks anywhere; a command sits on the machine ground of a
+  fenced code block (`machine`, `machine-ink`), dark in both themes.
+- Its label, or a line to read first, stands 8 above the box, and help 8 below.
+  The button follows 16 below: 44 tall, full width on a phone and content width
+  from `md`.
+- **The answer shows in place, not in a Notice,** which on a phone would cover
+  the sheet's Close. The button reads Copied for 2 seconds, at the width it had.
+  When the browser refuses its clipboard, as it does on a page served over plain
+  HTTP, the text is selected and a line in the danger ink says to copy it from
+  there.
+
 ### Toast (the Notice)
 
 | Where | Phone (< 768) | Desktop (≥ 768) | Mark |
@@ -864,6 +891,8 @@ A Notice that needs to stay longer than a banner would be a banner itself.
 | Inbox | `/inbox`: Home's page head ("Inbox", "10 entries, heaviest first." or "1 entry.", the hairline), then up to two feed sections 32 apart, "Counts toward your badge" and "Everything else", each hidden when empty, with its count and one framed Row group of entries (Feed blocks, Entry) in the inbox's order. A row's key is its project's, its mark is its card's, and its age counts from the entry's start. Its detail opens with its kind: "Blocked, holding up 3 tasks." ("Blocked, holding up work." with none to name) or "Blocked.", "Stopped.", "Decisions, at milestone." or "Decisions.", "Question.", or "Brief.", then the reason or the counts, with record IDs in mono. A row opens the preview its card opens on the Needs you page, with that card's action, and a walkthrough opened from there returns focus to the row; a brief opens its page. Until the review read brings a delivery's or a bundle's card, its preview shows the Preview panel's Loading or The read failed row for its facts, and no action. An entry that opening clears stays in its place until its preview closes, though the head and its group no longer count it. Dismiss is held offline and in flight. One that did not dismiss leaves the row and says so in a Notice: "Couldn’t dismiss Offline export.", or for a bundle that changed, "Event schema v2 wasn’t dismissed. Its decisions have changed." over the refreshed row, or for a record that has begun to wait on something else, "Pick a font wasn’t dismissed. It has changed." over its new entry. An entry whose record changes kind under its open preview stays in the group it was opened from until the preview closes. Empty: the title alone, then 32 below it the quiet line "Nothing in your inbox. 10 cards still need you." over the quiet door _Open Needs you_ (Feed blocks); with nothing in Needs you, "Nothing in your inbox." alone; until the review read lands, that line without the count, over the door | **adopted (MMR-869)**; every kind, in two groups, **adopted (MMR-1125)**: it listed unread briefs alone |
 | Groups on the Settings index and Settings › Notifications | the first group 20 under the page title and each next one 32 under the one above; the microlabel, 6 to the card, 6 to its note. A note is 13 / 20 `ink-dim`, 440 at most, 4 inside the card's edge, and so is what a switch answers under it, in a polite live region, a failed save in 500 `ink-bright`. What takes an empty group's place is a quiet line (Feed blocks) at the same 32 | **adopted (MMR-1128)**: groups were 14 apart, and a group read as part of the one above it |
 | Settings › Notifications | "Every device": one card holding a table, a 32 caption row of microlabels (Kind, Badge, Notify) over a row per inbox kind, its name `text-label` 500 `ink-bright` over how long its entry stays, 13 / 20 `ink-dim` ("Until settled or dismissed", "Until opened or dismissed"), 9 above and below, both balanced where they wrap. The two switches end their columns, the last on the card's 16 inset, 80 apart from centre to centre and 68 on a phone. Where the page is under 16rem wide (enlarged text on a phone), each name takes a row of its own, the Kind heading goes, and the two switches share the 44 row under the name, one at each 16 inset. Then "This device", then, while this browser is subscribed, "Notify this device about", a Choice row per kind with Notify on. With none on, the quiet line "No kind has Notify on, so this device gets no notifications." takes that group's place, and shows beside Turn on too. While the host does not answer, the switches are held at the disabled look and keep focus; settings never read show "These settings couldn't be loaded." and Retry, which stay through each poll. The sidebar and the Settings index list this page and Appearance under "Preferences" | **adopted (MMR-1128)** |
+| A Settings page's head | the title, the subtitle beside it, and the action at the right edge, 12 apart. On a phone a page with an action keeps it beside the title, and the subtitle takes its own line 4 under them | **adopted (MMR-1131)**: on a phone the subtitle followed the title and pushed the action to a line of its own (Settings › Devices) |
+| Settings › Access grants | one card, 14 under the head, a row per grant by name, 12 above and below (10 from `md`), 2 between its lines: a 16 mark column with the mark on the name's line, 8 to the name (`text-label` 600 mono, `ink-bright`), then two 13 / 20 `ink-dim` lines: the level (500 `ink-bright`) with its projects' keys in mono or "every project", then its last use and its expiry ("Used 4m ago. Expires 22 March 2027."), a use older than a week by its day, a day in another year with its year, the second sentence never broken. Revoke (`destructiveOutline`) stands 16 after them, centred on the row. An empty list is one line, "No remote agent has access.", 32 under the head; a list that never loaded says so with Retry | **adopted (MMR-1131)** |
 | Brief tab, from 768 | one column: the header's brief name (21 / 28, 700, `ink-bright`) over its meta line (13 / 20 `ink-dim`), the brief switch at the header's right with a refused write's reason in a polite 12 / 16, 500, `ink-bright` line under it, right-aligned in at most 240. Each piece is a grid row, the prose at most 600 and a 240 margin 48 right of it, 28 above and below with a `line` hairline over it; the lens leads (a 16 glyph in `ink-dim`, 8 to its name, 13 / 20, 600, `ink-bright`), the claim 8 below (21 / 28, 700), the support 12 below (Reading prose under Type: 16 / 25 `ink`, `text-wrap: pretty`). The strip closes it under a hairline, 16 below: "Since Thursday's brief:" (13 / 20 `ink-dim`, the previous brief named by the day it was written), then every count, zero included, as an underlined `accent-foreground` link, 500, comma separated and ending with a full stop, each mark 4 after its count so a focused count's ring clears it. A brief with no pieces closes with the strip the same way, under the quiet line | **adopted (MMR-868)** |
 | Margin citation list | from 768, the 240 margin behind a `line` rule, 16 inside it; "Rests on" (13 / 20 `ink-dim`, 6 above the rows); each row a button 6 above and below its ID (mono, `accent-foreground`, underlined) over its title (13 / 20 `ink`, clamped to two lines, `ink-bright` under the pointer): 52 tall with a one-line title, its title 40 at two lines. The row runs to the rule, so its ring and the selected wash with its 2 `accent` edge clear the ID by 16. Four rows show, the rest behind "N more records" (`ShowMoreButton`, `expanded`), aligned with the rows' IDs and running to the rule as the rows do, so its ring clears its words. On a phone it follows the support 20 below, as rows 44 tall at least with a `line` hairline over each, the ID in an 80 column, the ring 2 outside the row; three rows show. Opening or closing the rest keeps the focused disclosure in view, clear of a phone's pinned bar | **adopted (MMR-868)** |
 | Paged reader (a phone's brief) | the meta and position row (13 / 20 `ink-dim`, "1 of 4" with its index 600 `ink-bright`, tabular, a polite live region), the Walkthrough's segmented bar in its neutral tone 4 under it and 16 above the piece; the bottom bar, `well-850` with a `line` hairline over it, 12 inside, bleeds to the 14 gutter and rests on the scroller's bottom edge on every piece, short or long, once the reader's top is in view, at every viewport height (on a short landscape load it is below the fold with the reader, MMR-906): Previous and Next 44 square around the piece's action, which wraps its label in the slot. A control the page scrolls to (a focused citation) stops 7 above the bar's measured height (69 with a one-line action, taller when the action wraps), so it and its ring clear the bar | **adopted (MMR-868)** |
@@ -1500,6 +1529,9 @@ record's Artifacts tab lists its other artifacts.
 | A standalone link in rendered prose (the whole of its paragraph, list item, or table cell, or a reason that is only a URL) | padded above and below its line to 44 tall, and at least 44 wide; its block grows to hold it, so adjacent targets never overlap, and a long one wraps inside its box. A link inside a sentence keeps its inline text box | its text box | **adopted (MMR-1007)**: it kept its text box, about 18 tall |
 | A Settings sub-page's "← Settings" | a 16 line link; its hit area 44 tall, running 14 into the column's padding above and the gap below | 16, no hit area past it (to 1023; from `lg` the sidebar holds Settings and the link is gone) | **adopted (MMR-912)**: it took a 56 × 16 tap |
 | Settings › Devices' _Enter a code_ | 44 tall | 32 | **adopted (MMR-912)**: it was 32 on a phone |
+| Settings › Access grants' _New grant_ and _Revoke_ | 44 tall | 32 | **adopted (MMR-1131)** |
+| The chevron of a picker that opens on a press (`openOnPress`) | 44 square, at the box's right edge | 36 square, 4 in from it | **adopted (MMR-1131)** |
+| The list of a picker that opens on a press | at most 255 tall, so a longer list ends partway through a row and shows it goes on: five and a half rows | six and a half rows | **adopted (MMR-1131)** |
 | A brief's citation row | 44 min, a row under the piece | 52 with a one-line title, in the margin | **adopted (MMR-868)** |
 | Paged reader's Previous and Next | 44 square | (a phone's reader only) | **adopted (MMR-868)** |
 | A brief piece's action button | 44 tall, as wide as the bar between Previous and Next | 36 tall | **adopted (MMR-870)** |
@@ -1639,6 +1671,17 @@ phone, full screen                      desktop, 640 panel
   in a row (Create another, a checkbox row at the end of the body) keeps the
   sheet open after the commit and clears the draft for the next. New task
   keeps the selected Type and Parent. The second commit still closes the sheet.
+- **A result step** (**adopted (MMR-1131)**). A form whose commit makes
+  something that can be shown only once (New grant's token) turns, in the same
+  sheet, to a step that shows it: its own title and context line, its own body,
+  and one footer button, Done, an outline full width on a phone. While it
+  shows, only Done and Close in the sheet leave it. Escape, a press outside, a
+  swipe, and Android's back do nothing, since they would lose what cannot be
+  shown again. The second press of a double press on the commit does nothing
+  either: Done now stands there. A browser's Back still leaves the page. Forward
+  can bring the step back as it was, until Done or Close has cleared it.
+  Focus moves from the commit to the step's title, so a held Enter presses
+  nothing, and on close returns to the control that opened the form.
 - **Phone tab order.** With no Cancel on a phone, the last control of the body
   sits next to the commit in tab order: in Edit project, Tab from Remote
   lands on Save, and Shift+Tab from Save lands on Remote. An action that runs
@@ -1795,6 +1838,24 @@ The forms built on these numbers (MMR-743), for checking a build against them:
   confirm; its Notice holds 10 s with Undo, and the console returns to Home
   only while the operator is still on that project's pages when the archive
   lands (MMR-916).
+- **New grant** (**adopted (MMR-1131)**). Opened by New grant on Settings ›
+  Access grants. Name (mono; help "History credits its changes to
+  `grant:norn-review`. A name is never used twice.", which follows the name as
+  it is typed), Access (Read, Write, Manage; its help says what the chosen
+  level can do), Projects (the Record picker's multi shape with `openOnPress`),
+  and Expires (a Select: Never, or 30 days, 90 days, or 1 year with the day it
+  ends on). Manage reaches every project, so it takes Projects away, and
+  choosing another level brings the chosen ones back. It opens on Name with
+  Read chosen. Create grant waits for a name, and for a project unless the
+  level is Manage. The footer note is "The token shows once, right after
+  this." A refusal shows in the host's words at the field it names. An answer
+  that never came shows in the footer, as the grant may exist without anyone
+  holding its token. The result step is titled "Connect `norn-review`", with
+  "Write access to `MMR` and `NORN`" as its context line. It holds the token
+  (Copy value, its Copy token the sheet's one solid button), then the group
+  Connect the agent: the client, a line on what to do first, and the command
+  on the machine ground with Copy command. A console opened at a loopback
+  address adds that the address works only on this computer.
 - **Edit direction** (**adopted (MMR-818)**). Opened by _Edit direction…_ in
   a project's, initiative's, or phase's More; the context line is
   "`MMR-717` Record patterns", the saved title. One field, Direction (the

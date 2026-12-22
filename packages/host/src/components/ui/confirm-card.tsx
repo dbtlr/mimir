@@ -8,7 +8,7 @@ import { cardVariants } from './card';
 
 /** One of a confirm card's buttons. */
 export type ConfirmCardAction = {
-  label: string;
+  label: ReactNode;
   onClick: () => void;
   disabled?: boolean;
   /** The button's look; the confirm defaults to the solid action, the cancel to the outline. */
@@ -46,6 +46,12 @@ export type ConfirmCardProps = {
   surface?: 'card' | 'bare';
   /** Button density; defaults to `default` on a card and `sm` in a sheet or dialog footer. */
   size?: ActionButtonProps['size'];
+  /**
+   * Room for a thumb and a longer answer (DESIGN.md, Sheets, panels, dialogs):
+   * blocks 16 apart, buttons 12 apart and 44 tall on a phone (36 from `md`),
+   * and the text at 13 / 20.
+   */
+  roomy?: boolean;
   className?: string;
   /** The `card` frame, which can take focus (tabIndex -1) while its buttons are gone. */
   ref?: Ref<HTMLElement>;
@@ -70,6 +76,8 @@ function ActionOf({
       autoFocus={autoFocus}
       ref={ref}
       onClick={onClick}
+      // The button stays inside the card. A caller whose label can be long wraps the name in a `truncate` span.
+      className="max-w-full"
     >
       {label}
     </ActionButton>
@@ -92,24 +100,27 @@ export function ConfirmCard({
   confirm,
   cancel,
   surface = 'card',
+  roomy = false,
   size,
   className,
   ref,
 }: ConfirmCardProps) {
   const titleId = useId();
   const standalone = surface === 'card';
-  const density = size ?? (standalone ? 'default' : 'sm');
+  const place = standalone ? 'default' : 'sm';
+  const density = size ?? (roomy ? 'header' : place);
+  const text = roomy ? 'text-meta leading-5' : 'text-xs';
   const body = (
     <>
-      <Title id={titleId} className="text-sm font-semibold text-ink-bright">
+      <Title id={titleId} className="text-sm font-semibold wrap-anywhere text-ink-bright">
         {title}
       </Title>
-      {children !== undefined && <div className="text-xs text-ink-dim">{children}</div>}
-      <div aria-live="polite" className="text-xs font-medium text-ink-bright empty:hidden">
+      {children !== undefined && <div className={cn('text-ink-dim', text)}>{children}</div>}
+      <div aria-live="polite" className={cn('font-medium text-ink-bright empty:hidden', text)}>
         {notice}
       </div>
       {(confirm !== undefined || cancel !== undefined) && (
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className={cn('flex flex-wrap justify-end', roomy ? 'gap-3' : 'gap-2')}>
           {cancel !== undefined && (
             <ActionOf key={cancel.key} action={cancel} size={density} look="outline" />
           )}
@@ -121,14 +132,14 @@ export function ConfirmCard({
     </>
   );
   if (!standalone) {
-    return <div className={cn('flex flex-col gap-3', className)}>{body}</div>;
+    return <div className={cn('flex flex-col', roomy ? 'gap-4' : 'gap-3', className)}>{body}</div>;
   }
   return (
     <section
       ref={ref}
       tabIndex={-1}
       aria-labelledby={titleId}
-      className={cn('flex flex-col gap-3 p-4', cardVariants(), className)}
+      className={cn('flex flex-col p-4', roomy ? 'gap-4' : 'gap-3', cardVariants(), className)}
     >
       {body}
     </section>

@@ -17,10 +17,11 @@ export type DestructiveConfirmProps = {
   open: boolean;
   /** Called when the operator backs out, or after `onConfirm`'s promise resolves (see `closeOnCommit`). */
   onClose: () => void;
-  title: string;
+  title: ReactNode;
   /** What the action does and costs, in a sentence or two. */
   children: ReactNode;
-  commitLabel: string;
+  /** Names the act and what it ends. Wrap a name that can be long in a `truncate` span, which shortens it to the button's room. */
+  commitLabel: ReactNode;
   cancelLabel?: string;
   /**
    * Runs the action. An action that calls the host returns its promise (a
@@ -43,6 +44,8 @@ export type DestructiveConfirmProps = {
   notice?: ReactNode;
   /** The outcome that replaces the question and its buttons, leaving one Close. */
   answer?: ReactNode;
+  /** Room for a thumb and a longer answer, as `ConfirmCard`'s, inside 20 of padding. */
+  roomy?: boolean;
   /** Where focus goes on close, for an opener that is not a trigger the dialog knows. */
   finalFocus?: FinalFocus;
 };
@@ -68,6 +71,7 @@ export function DestructiveConfirm({
   pending = false,
   notice,
   answer,
+  roomy = false,
   finalFocus,
 }: DestructiveConfirmProps) {
   const returnTo = useFinalFocus(open, finalFocus);
@@ -88,9 +92,10 @@ export function DestructiveConfirm({
       }}
     >
       <AlertDialogBackdrop />
-      <AlertDialogContent finalFocus={returnTo}>
+      <AlertDialogContent finalFocus={returnTo} className={roomy ? 'p-5' : undefined}>
         <ConfirmCard
           surface="bare"
+          roomy={roomy}
           title={title}
           titleAs={AlertDialogTitle}
           notice={notice}
