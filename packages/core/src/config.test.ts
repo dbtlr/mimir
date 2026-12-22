@@ -178,12 +178,12 @@ test('hostOrigin is the origin of a usable [host] url', () => {
   );
 });
 
-test('hostOrigin refuses [host] beside [store] with both ways out', () => {
+test('hostOrigin refuses [host] beside [store] with the way out', () => {
   expect(() => hostOrigin({ host: { problem: 'with-store' }, store: {} }, '/cfg.toml')).toThrow(
     new MimirError(
       'invariant',
       '/cfg.toml holds both [host] and [store]',
-      'keep one: remove [store] to use the host, or remove [host] to use the local store',
+      'keep one: remove [store] to use the host. If a board still lives in that store, move it first (docs/guides/move-to-a-host.md)',
     ),
   );
 });

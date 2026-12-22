@@ -1,6 +1,7 @@
 /**
- * The CLI's global config: the `[store]` section that selects this install's
- * backend, or the `[host]` section that hands its store to a host.
+ * The CLI's global config: the `[host]` section names the host that owns the
+ * board. A `[store]` section is left from a version that opened its own store,
+ * and the CLI refuses while one is present.
  * The file is operator-edited; only pairing writes it, and only `[host] url`
  * (see config-write).
  */
@@ -24,9 +25,9 @@ export type StoreBackend = 'sqlite' | 'postgres';
 export const DEFAULT_STORE_BACKEND: StoreBackend = 'sqlite';
 
 /**
- * The installation selects a backend in `[store]`. The parser recognizes `sqlite`
- * (the local database file, and the default when the key is absent)
- * or `postgres`. `norn`, the retired markdown-vault backend, is its own
+ * A store's backend and connection. The host assembles one from its
+ * environment. In the CLI's config the parser recognizes `sqlite` (the default
+ * when the key is absent) or `postgres`. `norn`, the retired markdown-vault backend, is its own
  * problem so the refusal can name the way off it.
  * The fence is per install, NEVER per project: the working-set load is
  * deliberately whole-store because dependency edges cross project boundaries,
@@ -36,10 +37,9 @@ export const DEFAULT_STORE_BACKEND: StoreBackend = 'sqlite';
  */
 export type StoreConfig = {
   backend?: StoreBackend;
-  /** The Postgres connection URL (`postgres://user:pass@host/db`) — required by
-   * the `postgres` backend. The CLI opens no Postgres: a `url` (or the `postgres`
-   * backend) refuses there, and only the host reads it. The secret lives in this file on
-   * purpose: one install, one database, no env indirection. */
+  /** The Postgres connection URL (`postgres://user:pass@host/db`), required by
+   * the `postgres` backend. The host takes its own from its environment, never
+   * from the CLI's config file. */
   url?: string;
   /** Set when a config file exists but contributed nothing — callers may warn. */
   problem?: 'invalid-backend' | 'invalid-url' | 'malformed' | 'removed-backend';

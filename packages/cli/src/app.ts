@@ -191,13 +191,21 @@ const MOVE_BOARD = `export the board with the last version that can (mimir self-
 const oldStoreAt = (file: string): string | undefined =>
   (statSync(file, { throwIfNoEntry: false })?.size ?? 0) > 0 ? file : undefined;
 
-/** The refusal for an install with no `[host]`, naming any local board an earlier version left. */
+/** The refusal for an install whose config yields no `[host]`, naming any local board an earlier version left. */
 function unpairedRefusal(configFile: string, oldStoreFile: string): MimirError {
   if (configDeclaresStore(configFile)) {
     return new MimirError(
       'invariant',
       `${configFile} declares [store], and the CLI no longer opens a store of its own`,
       `if [store] names Postgres, run the host against that database (docs/guides/host.md). Otherwise ${MOVE_BOARD}. Then remove [store] and run mimir pair <url>`,
+    );
+  }
+  // `[store]` is absent here, so the file itself is what could not be read as TOML.
+  if (readConfig(configFile).store.problem === 'malformed') {
+    return new MimirError(
+      'invariant',
+      `${configFile} is not valid TOML`,
+      'fix its syntax, then run the command again',
     );
   }
   const old = oldStoreAt(oldStoreFile);
@@ -507,13 +515,23 @@ export function remoteSource(options: {
 /**
  * Where a run's work state comes from: the host when the config has a
  * `[host]` section, usable or not, so a broken one refuses with its own fix;
- * otherwise the refusal of an unpaired install.
+ * otherwise the refusal of an unpaired install. Each ask reads the config
+ * again, so an MCP session that outlives a pairing or a repair sees it.
  */
-export function workStateSource(
-  config: GlobalConfig,
-  files: { configFile: string; credentialsFile: string; oldStoreFile: string },
-): WorkSource {
-  return config.host === undefined ? unpairedSource(files) : remoteSource({ config, ...files });
+export function workStateSource(files: {
+  configFile: string;
+  credentialsFile: string;
+  oldStoreFile: string;
+}): WorkSource {
+  const current = (): WorkSource => {
+    const config = readRuntimeConfig(files.configFile);
+    return config.host === undefined ? unpairedSource(files) : remoteSource({ config, ...files });
+  };
+  return {
+    diagnose: () => current().diagnose(),
+    engine: () => current().engine(),
+    storeRefusal: () => current().storeRefusal(),
+  };
 }
 
 /** The clone and pairing services for a context that supplies none: every use is a usage error. */
@@ -644,11 +662,19 @@ function machineOver(
   };
 }
 
-/** The ports over one source: one Engine, opened lazily and shared by every ask. */
+/** The ports over one source: one Engine, built lazily and shared by every ask once an ask succeeds. */
 export function corePorts(source: CliSource): Ports {
   let engine: Promise<Engine> | undefined;
   const getEngine = (): Promise<Engine> => {
-    engine ??= source.work.engine();
+    engine ??= (async () => {
+      try {
+        return await source.work.engine();
+      } catch (error) {
+        // A refusal is not kept: its fix may land while an MCP session is open.
+        engine = undefined;
+        throw error;
+      }
+    })();
     return engine;
   };
   const machine: Machine = {
@@ -821,7 +847,7 @@ export async function runMimir(): Promise<number> {
     argv: () => handle.argv,
     git: gitPortAt(handle.cwd()),
     machine: { cwd: handle.cwd(), pair: files },
-    work: workStateSource(readRuntimeConfig(), files),
+    work: workStateSource(files),
   });
   return await app.run({ process: handle });
 }

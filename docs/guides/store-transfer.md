@@ -6,8 +6,9 @@ description: Export a host's store to a transfer document, import it elsewhere, 
 
 `mimir-host store export` and `mimir-host store import` move work state through
 one backend-neutral JSON document. The export is a backup of the host's store,
-and the import restores it or loads a board into a new store. Run both on the
-host, as [Back up the store](host-maintenance.md#back-up-the-store) describes.
+and the import restores it or loads a board into a new store. Run both in the
+host's container, whose file system is read-only, so pass the document through
+stdin and stdout. The commands below use `deploy/compose.yaml`.
 The CLI has no store. To carry a board out of one an earlier version kept,
 see [Move to a host](move-to-a-host.md).
 
@@ -20,7 +21,7 @@ devices again. Import preserves any credentials already held by the target host.
 `mimir-host store export` writes work state as one JSON document:
 
 ```sh
-mimir-host store export board.json
+docker compose -f deploy/compose.yaml exec -T mimir mimir-host store export - > board.json
 ```
 
 The [transfer document](../schema/transfer.md) preserves IDs, timestamps,
@@ -28,8 +29,12 @@ project counters, linked records, and history. This includes decisions,
 checklist items, deliveries, and briefs. Mimir recomputes derived values
 such as status. Keep this file private.
 
-Export refuses to overwrite an existing file. Name a new path, or remove the old
-backup first. The export writes to a temporary file beside the target, named
+The shell overwrites `board.json` and leaves a partial file when the export
+fails. [Back up the store](host-maintenance.md#back-up-the-store) shows a form
+that keeps a finished backup.
+
+Given a filename instead of `-`, export refuses to overwrite an existing file.
+It writes to a temporary file beside the target, named
 after it, such as `board.json.1a2b3c4d.partial`, and moves it into place only
 when the document is whole. So an export that fails or is interrupted before
 the document is whole, or is killed, never leaves a file at the backup's name.
@@ -38,16 +43,13 @@ without hard links, such as exFAT, the finished file is copied into place
 instead, and a kill during that copy can leave a truncated file at the backup's
 name; check a backup there by importing it with a preview.
 
-Use `-` in place of a filename to stream an export to stdout or an import
-from stdin.
-
 ## Restore a board
 
 To restore, start a host on an empty store, then import the file:
 
 ```sh
-mimir-host store import board.json
-mimir-host store import board.json --apply
+docker compose -f deploy/compose.yaml exec -T mimir mimir-host store import - < board.json
+docker compose -f deploy/compose.yaml exec -T mimir mimir-host store import - --apply < board.json
 ```
 
 Review the preview before running the second command. Preview checks the
@@ -60,8 +62,8 @@ To resume a partial import, use the same complete document with `--resume`.
 Mimir skips identical records and refuses a conflicting one.
 
 ```sh
-mimir-host store import board.json --resume
-mimir-host store import board.json --resume --apply
+docker compose -f deploy/compose.yaml exec -T mimir mimir-host store import - --resume < board.json
+docker compose -f deploy/compose.yaml exec -T mimir mimir-host store import - --resume --apply < board.json
 ```
 
 ## Moving from a Norn vault
@@ -82,8 +84,8 @@ Install the current release. Remove the `[store]` and `[vault]` sections from
 its config. Copy the document to the host, preview the import, then write it:
 
 ```sh
-mimir-host store import vault.json
-mimir-host store import vault.json --apply
+docker compose -f deploy/compose.yaml exec -T mimir mimir-host store import - < vault.json
+docker compose -f deploy/compose.yaml exec -T mimir mimir-host store import - --apply < vault.json
 ```
 
 [Pair the CLI](pairing.md) with the host.

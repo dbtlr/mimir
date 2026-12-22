@@ -27,6 +27,7 @@ import { createEngineHandler } from '@mimir/wire/server';
 import { createApp, remoteSource, workStateSource } from './app';
 import type { HostSend, WorkSource } from './app';
 import { boundClone } from './testing/fixture';
+import { loomMcpSession } from './testing/mcp';
 import { runArgv } from './testing/run';
 import { engineWork } from './testing/work';
 import { VERSION } from './version';
@@ -399,13 +400,44 @@ test('a config with any [host] section takes its work state from the host', asyn
     oldStoreFile: join(dir, 'store.sqlite'),
   };
   for (const [config, message] of [
-    [{ store: {} }, 'not paired with a host'],
-    [{ host: { problem: 'invalid-url' as const }, store: {} }, '[host]'],
+    ['', 'not paired with a host'],
+    ['[host]\nurl = "not a url"\n', '[host] is unusable (invalid-url)'],
   ] as const) {
-    const app = createApp({ git: boundClone('MMR'), work: workStateSource(config, files) });
+    writeFileSync(files.configFile, config);
+    const app = createApp({ git: boundClone('MMR'), work: workStateSource(files) });
     const run = await runArgv(app, ['projects']);
     expect(run.exitCode).toBe(1);
     expect(run.stderr).toContain(message);
+  }
+});
+
+test('an MCP session that refused for want of a pairing works once the install is paired', async () => {
+  const files = {
+    configFile: join(dir, 'config.toml'),
+    credentialsFile,
+    oldStoreFile: join(dir, 'store.sqlite'),
+  };
+  const server = Bun.serve({ fetch: hostFetch, hostname: '127.0.0.1', port: 0 });
+  const { origin } = server.url;
+  const session = loomMcpSession(
+    createApp({ git: boundClone('MMR'), work: workStateSource(files) }),
+  );
+  try {
+    const refused = await session.call('projects', {});
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain('not paired with a host');
+
+    writeCredentials(
+      { device: 'valhalla', issuedAt: '2026-10-20T12:00:00.000Z', origin, token },
+      credentialsFile,
+    );
+    writeFileSync(files.configFile, `[host]\nurl = "${origin}"\n`);
+    const answered = await session.call('projects', {});
+    expect(answered.isError, answered.text).toBe(false);
+    expect(answered.text).toContain('MMR');
+  } finally {
+    await session.close();
+    await server.stop(true);
   }
 });
 

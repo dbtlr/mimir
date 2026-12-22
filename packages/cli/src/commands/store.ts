@@ -265,7 +265,8 @@ export function importCommand(transfer: StoreTransfer, program = 'mimir') {
 
 export function storeCommand(ports: Ports) {
   return new Command('store', {
-    description: 'Operate on the store itself: export it or import a document.',
+    description:
+      'Refuses on every install: the host owns the store. Run mimir-host store on the host to export or import a board.',
   })
     .command(exportCommand(ports.machine.store))
     .command(importCommand(ports.machine.store));

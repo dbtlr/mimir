@@ -56,6 +56,12 @@ test('help never opens the store', async () => {
   expect(opened).toBe(false);
 });
 
+test('store --help sends the reader to the host, since the CLI has no store', async () => {
+  const run = await runArgv(board.app(), ['store', '--help']);
+  expect(run.exitCode).toBe(0);
+  expect(run.stdout.replaceAll(/\s+/g, ' ')).toContain('mimir-host store');
+});
+
 // Loom's piped view picks these commands' output by destination, and its
 // --format help names both defaults (MMR-826).
 test.each(['overview', 'triage', 'doctor', 'store export', 'store import'])(

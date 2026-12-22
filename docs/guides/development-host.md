@@ -7,7 +7,7 @@
 The host exposes `GET /health` with its build version and supported schema version,
 without querying the store. The container's Docker health check probes this route
 with Bun and honors `MIMIR_PORT`. Record diagnostics reach the console through its `doctor` server function,
-scoped to one project; they exclude CLI configuration permission findings.
+scoped to one project.
 
 ```sh
 bun run sandbox create

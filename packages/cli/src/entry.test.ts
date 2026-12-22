@@ -135,3 +135,20 @@ test('a [store] section is named with its way out and opens nothing', async () =
   expect(output).toContain(GUIDE);
   expect(contents(root)).toEqual(before);
 });
+
+test('a config that does not parse is named as the problem, not as a missing pairing', async () => {
+  const { authority, files, root } = install({
+    board: 'an old board',
+    config: '[host]\nurl = "http://127.0.0.1:9"\ndevice = laptop\n',
+  });
+  const before = contents(root);
+  const runs = await Promise.all([
+    run(authority, 'projects'),
+    run(authority, 'doctor', '-f', 'json'),
+  ]);
+  for (const { output } of runs) {
+    expect(output).toContain(`${files.config} is not valid TOML`);
+    expect(output).not.toContain('not paired');
+  }
+  expect(contents(root)).toEqual(before);
+});

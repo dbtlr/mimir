@@ -48,6 +48,10 @@ binary or an unmanaged install [does not inherit your board](install-location.md
 For a missing or mismatched installation record, follow
 [the installation recovery steps](install-location.md#upgrade-an-earlier-installation).
 
+If the CLI is already paired, that version reads the host's board and refuses to
+export. Remove the `[host]` section from `config.toml` first, and pair again in
+step 5.
+
 Opening a board with 0.34.0-next.32 migrates it. Back up the data directory
 first if you might return to an older version, which cannot open a migrated
 board.
