@@ -20,12 +20,23 @@ function latestMark(entry: InboxEntry): string | null {
  * mark: the record left the kind and returned (or a decision joined the bundle)
  * since the operator last looked, so the entry ends and a new unread one opens.
  * A tie in the same millisecond reopens, so a request is never hidden behind a
- * mark. An unmarked entry is left alone.
+ * mark. This rule leaves an unmarked entry alone.
  */
 function enteredSinceMark(entry: InboxEntry, member: InboxMember): boolean {
   const mark = latestMark(entry);
   return mark !== null && member.since !== undefined && member.since >= mark;
 }
+
+/**
+ * A bundle whose every decision joined after its entry began: the decisions the
+ * entry opened for have all left, so what it holds now is a new request, even
+ * when no mark was set. A bundle that still holds an earlier decision only grew.
+ * Compares instants, because an imported time may carry an offset.
+ */
+const holdsOnlyLaterDecisions = (entry: InboxEntry, member: InboxMember): boolean =>
+  member.decisions?.every(
+    (decision) => Date.parse(decision.joined_at) > Date.parse(entry.started_at),
+  ) ?? false;
 
 const idsOf = (entries: InboxEntry[]): string => entries.map((e) => e.id).join(',');
 
@@ -35,11 +46,11 @@ const idsOf = (entries: InboxEntry[]): string => entries.map((e) => e.id).join('
  * no longer a member, or whose marked record entered its current state at or
  * after its latest mark (a block, park or unpark, delivery stop, lifecycle
  * change or note on a task that needs answers, joining decision, or its project
- * leaving the archive), and opens an entry for each member that has none. That
- * catches a record that left the kind and returned between two checks by one of
- * those changes. When another check changed the
- * open entries after this one began, it writes nothing and starts over, up to
- * three times; after that it returns without writing, since the checks that won
+ * leaving the archive), or whose bundle holds only decisions that joined after it
+ * began, and opens an entry for each member that has none. That catches a record
+ * that left the kind and returned between two checks by one of those changes. When
+ * another check changed the open entries after this one began, it writes nothing
+ * and starts over, up to three times; after that it returns without writing, since the checks that won
  * keep the entries current. Stamps come from `now()`, the process clock that
  * stamps every other record, one per check. A check that finds nothing changed
  * writes nothing.
@@ -63,7 +74,11 @@ export async function checkInbox(
       for (const entry of open) {
         const key = keyOf(entry.subject, entry.kind);
         const member = byKey.get(key);
-        if (member === undefined || enteredSinceMark(entry, member)) {
+        if (
+          member === undefined ||
+          enteredSinceMark(entry, member) ||
+          holdsOnlyLaterDecisions(entry, member)
+        ) {
           await ops.end(entry.id, at);
           ended += 1;
         } else {

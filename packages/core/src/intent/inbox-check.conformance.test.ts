@@ -316,6 +316,22 @@ describe.each(sqliteOnly)('inbox check ($name)', (backend) => {
       expect(await entriesOf(store, 'TST')).toEqual([before as InboxEntry]);
     });
 
+    test('an unmarked bundle that emptied before another decision joined gets a new entry', async () => {
+      const first = await engine.decide(provisional('First?'));
+      clock(1);
+      await checkInbox(store);
+      const [before] = await entriesOf(store, 'TST');
+      clock(2);
+      await engine.confirm({ id: first.id });
+      await engine.decide(provisional('Second?'));
+      clock(3);
+      expect(await checkInbox(store)).toEqual({ ended: 1, opened: 1 });
+      const [fresh] = await entriesOf(store, 'TST');
+      expect(fresh?.id).toBeGreaterThan(before?.id ?? 0);
+      clock(4);
+      expect(await checkInbox(store)).toEqual({ ended: 0, opened: 0 });
+    });
+
     test('ends and reopens unread when an older provisional decision moves in after the mark', async () => {
       const d = await createDelivery(store, { phase, tasks: [await task('a')], title: 'live' });
       await engine.decide({ ...provisional('In the delivery?'), delivery: d.id });

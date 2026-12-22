@@ -290,7 +290,7 @@ export type PushSubscriptionTable = {
   last_success_at: string | null;
   last_failure_at: string | null;
   last_failure: string | null;
-  /** A JSON array of the event kinds this subscription mutes. */
+  /** A JSON array of the device switches this subscription mutes; the host maps inbox kinds onto them. */
   muted_kinds: Generated<string>;
 };
 

@@ -108,29 +108,29 @@ _Avoid_: answer dialog, grooming wizard
 **Needs-you set**: The records that wait on the operator: deliveries stopped on you,
 provisional decisions, tasks blocked on the operator, and tasks that need
 answers. The console lists it under "Needs you", narrowed to the page's scope
-on a work page. The notifier reads it across every active project. The
+on a work page. The
 **Inbox** sits over it: its entries record when each task, stopped delivery, or
 decisions bundle in the set began, and what the operator marked, and never
 change the records the set derives from.
 
-**Notification event**: What the host emits when a record enters the needs-you
-set, unless the check that found the entry has causes and every one of them is
-the recipient. The Engine's `inbox`, `inboxRead`, and `inboxDismiss` change no work
-state, so none of them is a cause. The event names the record,
-carries one line of its text, and gives the console path that opens it. A channel
-delivers it to a device, unless push is off for its inbox kind. A new brief is not a
-needs-you entry, so the push the morning brief pass sends is not a
-notification event.
+**Notification event**: What the host emits for a new inbox entry, unless the
+check that found it has causes and every one of them is the recipient. An entry
+that moves a record to a heavier inbox kind is a new one. The Engine's `inbox`,
+`inboxRead`, and `inboxDismiss` change no work state, so none of them is a
+cause. The event names the record, carries one line of its text and the app
+badge count, and gives the console path that opens it. A `brief` entry makes no
+event: the morning brief pass announces briefs with its own push.
 
-**Notifier**: The host module that compares the needs-you set across checks
-and emits a notification event for each new entry, unless the check that found
-it has causes and every one of them is the recipient.
+**Notifier**: The host module that compares the inbox's entries across checks
+and emits a notification event for each new one, apart from a brief's, unless
+the check that found it has causes and every one of them is the recipient.
 
 **Channel**: A way a notification event reaches a device, through
 `deliver(event)`. The Web Push channel encrypts each event to every subscribed
 browser, and also sends the morning brief pass's one push, which is not a
-notification event. It sends either only when push is on for the inbox kind,
-which for `brief` is off until the operator turns it on.
+notification event. It sends either only when push is on for the inbox kind and
+the browser has not muted that kind's device switch. It alone applies those two
+settings.
 
 **Checklist item**: A small, numbered item on a task that is added, then
 checked or dropped with a reason. Checked and dropped are final, and items
@@ -239,9 +239,10 @@ record entered its current state at or after the entry's latest mark. That
 covers a block, a park or unpark, a delivery stop, a lifecycle change or a new
 note on a task that needs answers, a decision joining a bundle, and a project
 leaving the archive. A task that moves between `blocked` and `blocked_holding`
-and back between two checks keeps its mark. Entries hold only these attention marks; the
-record's own state is never changed by them, and membership is derived from the
-board on each check. `read` and `dismiss` set the marks; a mark keeps its first
+and back between two checks keeps its mark. A bundle's entry, marked or not, also
+ends when every decision the bundle now holds joined after the entry began.
+Entries hold only these attention marks; the record's own state is never changed
+by them, and membership is derived from the board on each check. `read` and `dismiss` set the marks; a mark keeps its first
 value.
 
 **Holding up other work**: A task blocked on the operator is holding up other

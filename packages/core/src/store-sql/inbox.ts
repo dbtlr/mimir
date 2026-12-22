@@ -26,6 +26,16 @@ function opsOn(ex: Executor): InboxOps {
         .where('ended_at', 'is', null)
         .execute();
     },
+    listEnded: async ({ endedAt, kinds, subjects }) => {
+      const rows = await ex
+        .selectFrom('inbox_entry')
+        .selectAll()
+        .where('subject', 'in', subjects)
+        .where('kind', 'in', kinds)
+        .where('ended_at', 'in', endedAt)
+        .execute();
+      return rows.map((row) => toEntry(row));
+    },
     listOpen: async () => {
       const rows = await ex
         .selectFrom('inbox_entry')
@@ -77,6 +87,7 @@ export function createSqlInboxStore(db: Kysely<DB>, dialect: StoreDialect): Inbo
   const alone = opsOn(db);
   return {
     end: (id, at) => dialect.write(db, (tx) => opsOn(tx).end(id, at)),
+    listEnded: (filter) => alone.listEnded(filter),
     listOpen: () => alone.listOpen(),
     mark: (id, mark, at) => dialect.write(db, (tx) => opsOn(tx).mark(id, mark, at)),
     open: (input) => dialect.write(db, (tx) => opsOn(tx).open(input)),

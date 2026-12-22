@@ -1,33 +1,30 @@
-import type { ConsoleOutput, InboxKind } from '@mimir/contract';
+import type { ConsoleOutput, InboxKind, InboxRow } from '@mimir/contract';
 
 import { deliveryPath, nodeLink } from '../lib/record-url';
 
 /*
- * The notifier's event building: a member of the needs-you set
- * becomes an event kind, a text, and a target. Pure apart from the one
- * delivery-title read a decisions title may ask for.
+ * The notifier's event building: a new inbox entry becomes an event's kind,
+ * text, and target. Pure.
  */
 
 /** One notification event: what a channel receives. */
 export type NotificationEvent = {
+  /** The badge count at the check that emitted the event. */
+  badge_count: number;
   body: string;
+  /** The records the event is about: a bundle's decision ids, else the entry's subject. */
   ids: string[];
-  /**
-   * The inbox kind the channel sends under. The notifier reads the needs-you
-   * set, which cannot tell the lighter kinds apart: every blocked task is
-   * `blocked_holding`, and every decisions bundle is `decisions_milestone`.
-   */
+  /** The inbox kind the channel sends under. */
   kind: InboxKind;
-  /** The size of the needs-you set at the check that emitted the event. */
-  needs_you: number;
   project: string;
+  /** The inbox entry's subject: the record the event is about, or a bundle's delivery or project. */
+  subject: string;
   /** The console path that opens the record. */
   target: string;
   title: string;
 };
 
 export type ReviewRead = ConsoleOutput<'review'>;
-export type QueueEntry = ReviewRead['queue'][number];
 type NeedsYouRow = ReviewRead['needsYou'][number]['rows'][number];
 
 /** The UTF-16 range of the first half of a surrogate pair. */
@@ -37,8 +34,10 @@ const HIGH_SURROGATE_MAX = 56_319;
 export const TITLE_LIMIT = 100;
 export const BODY_LIMIT = 240;
 
-/** The identity of a member: its kind and its record's id. */
-export const entryKey = (entry: QueueEntry): string => `${entry.kind}:${entry.id}`;
+const MILESTONE_ENDING = ' at milestone';
+
+/** The records an entry is about. */
+export const recordIdsOf = (row: InboxRow): string[] => row.decisions ?? [row.subject];
 
 /** Collapse whitespace runs to one space, then cut a text over `limit` so it ends in an ellipsis inside it. */
 export function plainText(text: string, limit: number): string {
@@ -64,7 +63,19 @@ function taskPath(id: string): string {
   return `/p/${params.key}/${params.seq}`;
 }
 
-type Located = { project: string; row: NeedsYouRow };
+/** A record's own line in the review read: hold reason, question, or stop reason. */
+function ownWords(kind: InboxKind, row: NeedsYouRow | undefined): string | null | undefined {
+  if (row?.kind === 'delivery') {
+    return row.delivery.hold_reason;
+  }
+  if (row?.kind === 'decision') {
+    return row.decision.question;
+  }
+  if (row?.kind === 'task') {
+    return kind === 'needs_answers' ? row.question : row.task.holdReason;
+  }
+  return undefined;
+}
 
 function rowId(row: NeedsYouRow): string {
   if (row.kind === 'task') {
@@ -73,140 +84,77 @@ function rowId(row: NeedsYouRow): string {
   return row.kind === 'decision' ? row.decision.id : row.delivery.id;
 }
 
-function locate(review: ReviewRead): Map<string, Located> {
-  const found = new Map<string, Located>();
-  for (const group of review.needsYou) {
-    for (const row of group.rows) {
-      const id = rowId(row);
-      found.set(entryKey({ id, kind: row.kind }), { project: group.project.key, row });
-    }
-  }
-  return found;
+type Text = { body: string; target: string; title: string };
+
+/** A bundle's title, which counts its decisions and keeps its milestone ending through the cut. */
+function bundleTitle(row: InboxRow): string {
+  const count = recordIdsOf(row).length;
+  const lead = count > 1 ? `${count} decisions` : 'Decision';
+  // A bundle with no delivery has its project's key as its subject.
+  const on = row.subject === row.project ? row.project : orFallback(row.title, row.subject);
+  const ending = row.kind === 'decisions_milestone' ? MILESTONE_ENDING : '';
+  return `${plainText(`${lead} on ${on}`, TITLE_LIMIT - ending.length)}${ending}`;
 }
 
-type Draft = { event: NotificationEvent } | { decisions: DecisionGroup; event: NotificationEvent };
-
-type DecisionGroup = {
-  delivery: string | null;
-  members: string[];
-  project: string;
-  question: string;
-};
-
-function singleEvent(
-  project: string,
-  row: Exclude<NeedsYouRow, { kind: 'decision' }>,
-  needsYou: number,
-): NotificationEvent {
-  const base = { needs_you: needsYou, project };
-  if (row.kind === 'delivery') {
-    const { delivery } = row;
-    return {
-      ...base,
-      body: plainText(orFallback(delivery.hold_reason, delivery.id), BODY_LIMIT),
-      ids: [delivery.id],
-      kind: 'delivery_stopped',
-      target: deliveryPath(delivery.id),
-      title: plainText(orFallback(delivery.title, delivery.id), TITLE_LIMIT),
-    };
-  }
-  const { task } = row;
-  const blocked = row.reason === 'blocked';
-  return {
-    ...base,
-    body: plainText(orFallback(blocked ? task.holdReason : row.question, task.id), BODY_LIMIT),
-    ids: [task.id],
-    kind: blocked ? 'blocked_holding' : 'needs_answers',
-    target: taskPath(task.id),
-    title: plainText(orFallback(task.title, task.id), TITLE_LIMIT),
-  };
+/** The record's title, saying so when its block has come to hold up other work. */
+function recordTitle(row: InboxRow): string {
+  const title = orFallback(row.title, row.subject);
+  const escalated = row.kind === 'blocked_holding' && row.replaced_kind === 'blocked';
+  return plainText(escalated ? `Now holding up work: ${title}` : title, TITLE_LIMIT);
 }
 
 /**
- * Events for the entries, in the order given (the review's `queue` order). The
- * decision entries naming one delivery form one event, and those naming none
- * form one event per project; a decisions event takes the place of its first
- * member. An entry with no row in the read is skipped. `stillLive` is the
- * notifier's judgement of the check (open, within its limit; it may throw);
- * it is consulted after each title read, and once it says no, no further
- * title read starts and the events built so far are returned.
+ * The text and target of one entry. `records` is the review read by record id, in
+ * the review's queue order; a record it does not hold shows its id as the body.
  */
-export async function buildEvents(
-  entries: QueueEntry[],
-  review: ReviewRead,
-  readDeliveryTitle: (id: string) => Promise<string>,
-  stillLive: () => boolean,
-): Promise<NotificationEvent[]> {
-  const rows = locate(review);
-  const needsYou = review.queue.length;
-  const drafts: Draft[] = [];
-  const groups = new Map<string, DecisionGroup>();
-  for (const entry of entries) {
-    const located = rows.get(entryKey(entry));
-    if (located === undefined) {
-      continue;
-    }
-    const { row } = located;
-    if (row.kind !== 'decision') {
-      drafts.push({ event: singleEvent(located.project, row, needsYou) });
-      continue;
-    }
-    const { decision } = row;
-    const groupKey = decision.delivery ?? `project:${located.project}`;
-    const group = groups.get(groupKey);
-    if (group !== undefined) {
-      group.members.push(decision.id);
-      continue;
-    }
-    const created: DecisionGroup = {
-      delivery: decision.delivery,
-      members: [decision.id],
-      project: located.project,
-      question: decision.question,
+function textOf(row: InboxRow, records: ReadonlyMap<string, NeedsYouRow>): Text {
+  if (row.kind === 'decisions' || row.kind === 'decisions_milestone') {
+    const ids = recordIdsOf(row);
+    // The bundle's first decision in the review's own order.
+    const lead = [...records.keys()].find((id) => ids.includes(id)) ?? ids[0]!;
+    const path = row.subject === row.project ? `/p/${row.project}` : deliveryPath(row.subject);
+    return {
+      body: plainText(orFallback(ownWords(row.kind, records.get(lead)), lead), BODY_LIMIT),
+      target: `${path}?mode=decisions`,
+      title: bundleTitle(row),
     };
-    groups.set(groupKey, created);
-    drafts.push({
-      decisions: created,
-      event: {
-        body: '',
-        ids: [],
-        kind: 'decisions_milestone',
-        needs_you: needsYou,
-        project: located.project,
-        target: '',
-        title: '',
-      },
-    });
   }
-  const events: NotificationEvent[] = [];
-  for (const draft of drafts) {
-    events.push(
-      'decisions' in draft ? await decisionsEvent(draft, readDeliveryTitle) : draft.event,
-    );
-    if (!stillLive()) {
-      break;
-    }
-  }
-  return events;
+  return {
+    body: plainText(
+      orFallback(ownWords(row.kind, records.get(row.subject)), row.subject),
+      BODY_LIMIT,
+    ),
+    target: row.kind === 'delivery_stopped' ? deliveryPath(row.subject) : taskPath(row.subject),
+    title: recordTitle(row),
+  };
 }
 
-async function decisionsEvent(
-  { decisions, event }: Extract<Draft, { decisions: DecisionGroup }>,
-  readDeliveryTitle: (id: string) => Promise<string>,
-): Promise<NotificationEvent> {
-  const { delivery, members, project, question } = decisions;
-  let subject = project;
-  let target = `/p/${project}?mode=decisions`;
-  if (delivery !== null) {
-    subject = await readDeliveryTitle(delivery).catch(() => delivery);
-    target = `${deliveryPath(delivery)}?mode=decisions`;
-  }
-  const lead = members.length > 1 ? `${members.length} decisions` : 'Decision';
-  return {
-    ...event,
-    body: plainText(orFallback(question, members[0]!), BODY_LIMIT),
-    ids: members,
-    target,
-    title: plainText(`${lead} on ${orFallback(subject, delivery ?? project)}`, TITLE_LIMIT),
-  };
+/** The review read's rows by record id, in its queue order. */
+function recordsOf(review: ReviewRead): Map<string, NeedsYouRow> {
+  const rows = new Map(
+    review.needsYou.flatMap((group) => group.rows.map((row) => [rowId(row), row] as const)),
+  );
+  return new Map(
+    review.queue.flatMap(({ id }) => {
+      const row = rows.get(id);
+      return row === undefined ? [] : [[id, row] as const];
+    }),
+  );
+}
+
+/** One event for each entry, in the order given. A `brief` entry is the caller's to leave out. */
+export function buildEvents(
+  entries: readonly InboxRow[],
+  review: ReviewRead,
+  badgeCount: number,
+): NotificationEvent[] {
+  const records = recordsOf(review);
+  return entries.map((row) => ({
+    ...textOf(row, records),
+    badge_count: badgeCount,
+    ids: recordIdsOf(row),
+    kind: row.kind,
+    project: row.project,
+    subject: row.subject,
+  }));
 }

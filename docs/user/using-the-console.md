@@ -57,7 +57,9 @@ appears in the inbox separately from **Needs you**.
 
 Open **… → Settings**. **Appearance** sets the theme for this browser.
 Under **Notifications**, turn on alerts, choose which kinds to receive,
-and send a test. On iPhone or iPad, open the console from the Home Screen
+and send a test. Choosing a kind there can only narrow what the host sends: a
+kind whose [push setting](../guides/host-integrations.md#set-badge-and-push-for-each-inbox-kind)
+is off sends nothing. On iPhone or iPad, open the console from the Home Screen
 first. [Set up Web Push](../guides/host-integrations.md#turn-on-web-push-notifications) if alerts are unavailable.
 
 **Devices** lists [pairing requests and paired CLIs](../guides/pairing.md).

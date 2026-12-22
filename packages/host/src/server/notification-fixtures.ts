@@ -1,8 +1,11 @@
+import type { InboxKind, InboxRow } from '@mimir/contract';
+
 import type { ReviewRead } from './notification-events';
 
 /*
- * Review reads for the notifier's tests: only the fields the notifier uses,
- * built from short member descriptions. `queue` follows the order given.
+ * The notifier's two reads for its tests, built from short member descriptions:
+ * only the fields the notifier uses. A member is a record; the inbox holds one
+ * row per task or stopped delivery and one per decisions bundle.
  */
 
 export type FixtureMember = FixtureBody & {
@@ -11,6 +14,8 @@ export type FixtureMember = FixtureBody & {
 };
 
 type FixtureBody =
+  /** An unread brief: in the inbox, never in the needs-you read. */
+  | { brief: string; kind: 'brief' }
   | { delivery: { hold?: string | null; id: string; seq: number; title: string }; kind: 'delivery' }
   | {
       decision: { delivery: string | null; id: string; question: string };
@@ -23,14 +28,14 @@ type FixtureBody =
       task: { hold?: string | null; id: string; title: string };
     };
 
-function memberId(member: FixtureMember): string {
+function memberId(member: Exclude<FixtureMember, { kind: 'brief' }>): string {
   if (member.kind === 'delivery') {
     return member.delivery.id;
   }
   return member.kind === 'decision' ? member.decision.id : member.task.id;
 }
 
-function rowOf(member: FixtureMember, project: string) {
+function rowOf(member: Exclude<FixtureMember, { kind: 'brief' }>, project: string) {
   if (member.kind === 'delivery') {
     return {
       delivery: {
@@ -62,14 +67,54 @@ function rowOf(member: FixtureMember, project: string) {
   };
 }
 
+/** An inbox row without its entry id, which the reader of these fixtures assigns. */
+export type FixtureRow = Omit<InboxRow, 'id'>;
+
+const rowFields = (kind: InboxKind, project: string, subject: string, title: string) => ({
+  clearing: 'persistent' as const,
+  kind,
+  project,
+  read_at: null,
+  started_at: '2026-12-20T09:00:00.000Z',
+  subject,
+  title,
+});
+
+/** The inbox rows for `members`, in the order their records first appear. */
+export function inboxOf(members: FixtureMember[], project = 'MMR'): FixtureRow[] {
+  const rows = new Map<string, FixtureRow>();
+  for (const member of members) {
+    const key = member.project ?? project;
+    if (member.kind === 'brief') {
+      rows.set(member.brief, rowFields('brief', key, member.brief, key));
+    } else if (member.kind === 'decision') {
+      const subject = member.decision.delivery ?? key;
+      const bundle = rows.get(`decisions:${subject}`);
+      rows.set(`decisions:${subject}`, {
+        ...rowFields('decisions', key, subject, `Title of ${subject}`),
+        decisions: [...(bundle?.decisions ?? []), member.decision.id],
+      });
+    } else if (member.kind === 'delivery') {
+      const { id, title } = member.delivery;
+      rows.set(id, rowFields('delivery_stopped', key, id, title));
+    } else {
+      const { id, title } = member.task;
+      const kind = member.reason === 'blocked' ? 'blocked' : 'needs_answers';
+      rows.set(id, rowFields(kind, key, id, title));
+    }
+  }
+  return [...rows.values()];
+}
+
 /** The needs-you read for `members`; a member without its own project sits in `project`. */
 export function reviewOf(members: FixtureMember[], project = 'MMR'): ReviewRead {
   const groups = new Map<string, unknown[]>();
-  for (const member of members) {
+  const waiting = members.filter((member) => member.kind !== 'brief');
+  for (const member of waiting) {
     const key = member.project ?? project;
     groups.set(key, [...(groups.get(key) ?? []), rowOf(member, key)]);
   }
-  const queue = members.map((member) => ({
+  const queue = waiting.map((member) => ({
     id: memberId(member),
     kind: member.kind,
   }));

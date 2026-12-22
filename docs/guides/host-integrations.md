@@ -68,18 +68,30 @@ iPhone or iPad, open the console from the Home Screen first. Open the console
 at the address `MIMIR_URL` names: the host refuses a subscription from any
 other.
 
-A notification is sent only for an inbox kind that has
-[push on](#set-badge-and-push-for-each-inbox-kind). The morning brief push and
-the push for a task that needs answers are off until you turn them on:
+A notification is sent when the inbox gets a new entry of a kind that has
+[push on](#set-badge-and-push-for-each-inbox-kind), unless every change behind it
+was your own. The decisions on one delivery are a single entry: a decision that
+joins it sends nothing more until you mark the entry read or dismissed, every
+decision it opened with is settled, or the delivery reaches its milestone. A device keeps one
+notification for each record, so when a record moves to a heavier kind, the new
+notification replaces the earlier one. Briefs are announced together by the
+morning brief pass.
+
+Four kinds have push off until you turn it on: `blocked` (a task blocked on you
+that isn't holding up other work), `decisions` (decisions on a delivery that
+isn't at its milestone, or with no delivery), `needs_answers`, and `brief`:
 
 ```sh
-mimir-host kinds set brief push on
+mimir-host kinds set blocked push on
+mimir-host kinds set decisions push on
 mimir-host kinds set needs_answers push on
+mimir-host kinds set brief push on
 ```
 
 Each browser can also turn switches off for itself on the Notifications page.
 The switches don't yet match the inbox kinds one for one, so for now each kind
-follows one of them, and two kinds can share a switch:
+follows one of them, and two kinds can share a switch. A later release will
+match the switches to the kinds.
 
 | Kind                               | Device switch            |
 | ---------------------------------- | ------------------------ |
@@ -111,8 +123,11 @@ The host keeps a badge setting and a push setting for each inbox kind, once for
 the whole installation. Badge says whether the kind counts toward the app badge,
 and push whether a new entry notifies you outside the app. The console's
 top-bar alert and the app icon count the inbox entries you have not cleared of
-kinds whose badge is on. A push setting applies to the next notification. The
-badge number a push carries does not follow these settings yet.
+kinds whose badge is on. A push setting applies to the next notification. A push
+for a new inbox entry carries the same badge count; the morning brief push and a
+test push carry none. A device updates its icon only when such a push arrives or
+its console reads the count, so an entry of a kind with badge on and push off
+reaches the icon at the next of either.
 
 | Kind                  | Badge | Push |
 | --------------------- | ----- | ---- |
