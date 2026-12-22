@@ -196,4 +196,27 @@ line per entry: its kind, the id `read` and `dismiss` take, its title, and its
 marks, with a decisions bundle's decision ids on an indented line beneath it.
 The row's own `id` is the entry id, which no command takes and the default
 formats leave out.
-The console's `/inbox` page does not read this: it still lists briefs only.
+
+The Engine's `console.inbox` lists the same rows, in the same order, across
+every active project, and runs the same check first, so it is a mutation too.
+Each row adds `project_name` and the facts for its kind:
+
+| Field         | Kinds                                           | Value                                                        |
+| ------------- | ----------------------------------------------- | ------------------------------------------------------------ |
+| `reason`      | `blocked_holding`, `blocked`, `delivery_stopped` | The hold reason, or `null`                                   |
+| `held_up`     | `blocked_holding`                               | The ids of the distinct unfinished tasks that wait on it     |
+| `tasks`       | `decisions_milestone`, `decisions`              | The ids of the bundle's distinct linked tasks, none abandoned |
+| `question`    | `needs_answers`                                 | The latest note's text, or `null`                            |
+| `awaiting_on` | `needs_answers`                                 | The ids of the unsettled prerequisites                       |
+| `pieces`      | `brief`                                         | How many pieces the brief has                                |
+
+In `held_up`, a waiting phase or initiative stands for the unfinished tasks
+under it. The list is empty when the task holds up work only through its
+delivery or its priority, or when all that waits is a phase or initiative with
+no unfinished tasks. A decisions row always has `decisions` here, empty when the
+last one was settled as the read ran.
+
+The console's server read over `console.inbox` adds `badge`, whether the row's
+kind has its badge on now, and sends `questions`, the number of questions in the
+note, in place of `question`.
+The console's `/inbox` page does not read this yet: it lists briefs only.

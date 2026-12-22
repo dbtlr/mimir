@@ -204,6 +204,12 @@ test('inboxRead and inboxDismiss cross the wire: the marked entry, null for a re
   const task = await local.create({ parent: plan.id, title: 'Needs a key', type: 'task' });
   const quiet = await local.create({ parent: plan.id, title: 'Quiet', type: 'task' });
   await local.block({ id: task.id, on: 'you', reason: 'need a key' });
+  const listed = await remote.console.inbox({});
+  expect(listed.find((row) => row.subject === task.id)).toMatchObject({
+    project_name: 'Marks',
+    reason: 'need a key',
+  });
+  expect(await local.console.inbox({})).toEqual(listed);
   expect(await remote.inboxRead({ id: task.id })).toMatchObject({
     kind: 'blocked',
     read_at: expect.any(String),

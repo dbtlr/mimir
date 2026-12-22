@@ -190,14 +190,14 @@ test('every Engine method is claimed by the CLI or MCP surface or reserved for E
 });
 
 /** Console views whose name a project-scoped flat method also carries. */
-const SHARED_CONSOLE_NAMES: ReadonlySet<string> = new Set(['overview', 'search']);
+const SHARED_CONSOLE_NAMES: ReadonlySet<string> = new Set(['inbox', 'overview', 'search']);
 
 test('console methods are namespaced and registered on neither the CLI nor MCP', () => {
   const toolNames = new Set([...tools].map(flatName));
   const commandNames = new Set([...commands].map(flatName));
   for (const method of Object.keys(consoleSchemas)) {
-    // `console.overview` and `console.search` share their names with the
-    // `overview` and `search` tools; those run the project-scoped flat methods.
+    // `console.inbox`, `console.overview`, and `console.search` share their names with
+    // the `inbox`, `overview`, and `search` tools; those run the project-scoped flat methods.
     const shared = SHARED_CONSOLE_NAMES.has(method);
     expect(method in engineSchemas && !shared).toBe(false);
     if (!shared) {

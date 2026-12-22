@@ -33,6 +33,7 @@ export {
   inboxMembersOf,
 } from './inbox';
 export { type InboxCheckResult, checkInbox } from './inbox-check';
+export { readConsoleInbox } from './inbox-console';
 export { markInbox } from './inbox-mark';
 export { readInbox } from './inbox-read';
 export { type ReviewOptions, reviewOf } from './review';

@@ -33,6 +33,7 @@ function recorder() {
 function fakeEngine(answers: Record<string, () => Promise<unknown>>) {
   const engine = {
     console: {
+      inbox: () => answers.consoleInbox!(),
       review: () => answers.review!(),
       task: () => answers.consoleTask!(),
     },
@@ -91,6 +92,7 @@ describe('an Engine view', () => {
     const entry = { id: 1 };
     const view = createEngineView(
       fakeEngine({
+        consoleInbox: async () => [entry],
         inbox: async () => [entry],
         inboxDismiss: async () => entry,
         inboxRead: async () => entry,
@@ -102,6 +104,8 @@ describe('an Engine view', () => {
     expect(listed).toEqual([entry]);
     await view.inboxRead({ id: 'MMR-1' });
     await view.inboxDismiss({ id: 'MMR-1' });
+    const page: unknown = await view.console.inbox({});
+    expect(page).toEqual([entry]);
     expect(told).toEqual([]);
   });
 

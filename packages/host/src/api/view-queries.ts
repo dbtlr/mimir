@@ -1,7 +1,7 @@
 import type { ConsoleOutput } from '@mimir/contract';
 import { queryOptions } from '@tanstack/react-query';
 
-import { badgeCount } from './fns/attention';
+import { badgeCount, inboxPage } from './fns/attention';
 import {
   deliveryJournal,
   deliveryPage,
@@ -123,6 +123,18 @@ export const reviewQuery = () => {
 export const badgeCountQuery = queryOptions({
   queryFn: () => badgeCount(),
   queryKey: ['badge-count'],
+});
+
+/** One inbox entry as the console shows it: its row, facts, and whether its badge is on. */
+export type InboxPageRow = Awaited<ReturnType<typeof inboxPage>>[number];
+
+/**
+ * Every listed inbox entry, in inbox order. Its own key root, listed in the
+ * write keys, and the client's default poll, as for the badge count.
+ */
+export const inboxQuery = queryOptions({
+  queryFn: () => inboxPage(),
+  queryKey: ['inbox'],
 });
 
 /** What a work page is scoped to: a project's key, or a container's node id. */

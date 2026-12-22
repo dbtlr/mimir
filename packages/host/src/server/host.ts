@@ -19,6 +19,7 @@ import type { syncClone } from './clones';
 import type { HostConfig } from './config';
 import { createEngineViews } from './engine-view';
 import { gitCredentialsWarnings } from './git-credentials';
+import { readInboxPage } from './inbox-page';
 import { resolveKindSettings } from './kind-settings';
 import { createNotifier } from './notifier';
 import { createPairingHandlers } from './pairing';
@@ -211,6 +212,8 @@ export async function openHost(
       handlePairingRequest: pairing.request,
       handleT3Callback: t3.callback,
       handleTrpc: createEngineHandler(views.trpc, { verifyToken: built.tokens.verify, version }),
+      // The inbox page's rows, read as the operator sees the inbox.
+      inboxPage: () => readInboxPage(views.console, built.kindSettings),
       kindSettings: built.kindSettings,
       // The host's log line sink, for console functions that log beside the adapters.
       log,

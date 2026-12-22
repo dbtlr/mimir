@@ -23,7 +23,7 @@ import {
 export { engineViews, intentEncoders, intentViews } from './engine-views';
 export type { UniformArgs } from './engine-node-writes';
 export * from './engine-console';
-export type { InboxRow, MarkedEntry } from './engine-inbox';
+export type { ConsoleInboxRow, InboxRow, MarkedEntry } from './engine-inbox';
 
 export type EngineNode = z.output<typeof engineViews.node>;
 /** A node with its whole subtree nested under `children`, as `tree` returns it. */

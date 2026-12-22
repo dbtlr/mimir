@@ -12,6 +12,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query';
 const WRITE_KEYS: readonly (readonly string[])[] = [
   ['badge-count'],
   ['briefs'],
+  ['inbox'],
   ['node'],
   ['nodes'],
   ['projects'],

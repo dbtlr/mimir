@@ -27,9 +27,9 @@ import {
   classifyWork,
   cmpStr,
   isRunnable,
-  latestOf,
   nowRowsOf,
   projectKeyOf,
+  questionsOf,
   shippedRowsOf,
   workRowSource,
 } from './work';
@@ -166,17 +166,14 @@ export async function reviewOf(
   const buckets = classifyWork(set, tasks, { asOf, shippedWindow });
   const source = workRowSource(store, set, buckets);
 
-  const questions = await store.bodySections.readSectionsMany(
+  const questionOf = await questionsOf(
+    store,
     buckets.needsYou.filter((d) => d.reason === 'needs_answers').map((d) => d.node.id),
-    { annotations: true },
   );
   const taskRows: WorkNeedsYouRow[] = await Promise.all(
     buckets.needsYou.map(async ({ node, reason }) => ({
       kind: 'task',
-      question:
-        reason === 'needs_answers'
-          ? (latestOf(questions.get(node.id)?.annotations)?.content ?? null)
-          : null,
+      question: reason === 'needs_answers' ? questionOf(node.id) : null,
       reason,
       stale: buckets.staleIds.has(node.id),
       task: await source.viewOf(node),
