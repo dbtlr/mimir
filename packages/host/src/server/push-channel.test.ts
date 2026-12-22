@@ -2,12 +2,13 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import {
   createHostSecretStore,
+  createKindSettingStore,
   createPushSubscriptionStore,
   parseSecretKey,
   sealSecret,
   sqliteDialect,
 } from '@mimir/core';
-import type { HostSecretStore, PushSubscriptionStore } from '@mimir/core';
+import type { HostSecretStore, KindSettingStore, PushSubscriptionStore } from '@mimir/core';
 import { createSqliteTestStore } from '@mimir/core/testing';
 
 import type { NotificationEvent } from './notification-events';
@@ -40,7 +41,7 @@ const GOOGLE = 'https://fcm.googleapis.com/fcm/send/device-two';
 const EVENT: NotificationEvent = {
   body: 'Which store backs the cache?',
   ids: ['MMR-d1'],
-  kind: 'decisions',
+  kind: 'decisions_milestone',
   needs_you: 3,
   project: 'MMR',
   target: '/p/MMR/d1?mode=decisions',
@@ -58,6 +59,7 @@ type Rig = {
   channel: ReturnType<typeof createPushChannel>;
   secrets: HostSecretStore;
   subscriptions: PushSubscriptionStore;
+  kindSettings: KindSettingStore;
   service: ReturnType<typeof stubPushService>;
   lines: string[];
   events: () => Record<string, unknown>[];
@@ -70,6 +72,7 @@ async function rig(
     answers?: Record<string, StubPushAnswer>;
     secrets?: (real: HostSecretStore) => HostSecretStore;
     subscriptions?: (real: PushSubscriptionStore) => PushSubscriptionStore;
+    kindSettings?: (real: KindSettingStore) => KindSettingStore;
     timeoutMs?: number;
   } = {},
 ): Promise<Rig> {
@@ -77,21 +80,30 @@ async function rig(
   closes.push(sqlite.close);
   const realSecrets = createHostSecretStore({ db: sqlite.db, dialect: sqliteDialect });
   const realSubscriptions = createPushSubscriptionStore({ db: sqlite.db, dialect: sqliteDialect });
-  return withStores(realSecrets, realSubscriptions, options);
+  const realKindSettings = createKindSettingStore({ db: sqlite.db, dialect: sqliteDialect });
+  return withStores(
+    { kindSettings: realKindSettings, secrets: realSecrets, subscriptions: realSubscriptions },
+    options,
+  );
 }
 
 function withStores(
-  realSecrets: HostSecretStore,
-  realSubscriptions: PushSubscriptionStore,
+  real: {
+    secrets: HostSecretStore;
+    subscriptions: PushSubscriptionStore;
+    kindSettings: KindSettingStore;
+  },
   options: Parameters<typeof rig>[0] = {},
 ): Rig {
-  const secrets = options.secrets?.(realSecrets) ?? realSecrets;
-  const subscriptions = options.subscriptions?.(realSubscriptions) ?? realSubscriptions;
+  const secrets = options.secrets?.(real.secrets) ?? real.secrets;
+  const subscriptions = options.subscriptions?.(real.subscriptions) ?? real.subscriptions;
+  const kindSettings = options.kindSettings?.(real.kindSettings) ?? real.kindSettings;
   const service = stubPushService(options.answers);
   const lines: string[] = [];
   const channelOptions: PushChannelOptions = {
     clock: () => NOW,
     fetch: service.fetch,
+    kindSettings,
     log: (line) => lines.push(line),
     secrets,
     settings: options.settings ?? READY,
@@ -101,10 +113,11 @@ function withStores(
   return {
     channel: createPushChannel(channelOptions),
     events: () => lines.map((line) => JSON.parse(line) as Record<string, unknown>),
+    kindSettings: real.kindSettings,
     lines,
-    secrets: realSecrets,
+    secrets: real.secrets,
     service,
-    subscriptions: realSubscriptions,
+    subscriptions: real.subscriptions,
   };
 }
 
@@ -249,32 +262,50 @@ describe('delivering an event', () => {
     ]);
   });
 
-  test("a row that mutes the event's kind receives nothing, and every other row still does", async () => {
+  test("a kind with push on reaches every row but the ones muting its device switch, under the switch's tag", async () => {
+    const switches = [
+      ['blocked_holding', 'task_blocked'],
+      ['blocked', 'task_blocked'],
+      ['decisions_milestone', 'decisions'],
+      ['decisions', 'decisions'],
+      ['needs_answers', 'task_needs_answers'],
+      ['delivery_stopped', 'delivery_stopped'],
+      ['brief', 'briefs'],
+    ] as const;
     const r = await rig();
-    await subscribed(r, APPLE);
+    const browser = await subscribed(r, APPLE);
     await subscribed(r, GOOGLE);
-    expect(await r.channel.setKind(APPLE, 'decisions', true)).toEqual({ state: 'saved' });
-    await r.channel.deliver(EVENT);
-    expect(r.service.requests.map((request) => request.endpoint)).toEqual([GOOGLE]);
-    expect((await r.subscriptions.get(APPLE))?.lastSuccessAt).toBeUndefined();
-    await r.channel.deliver({ ...EVENT, ids: ['MMR-7'], kind: 'task_blocked', target: '/p/MMR/7' });
-    expect(r.service.requests.map((request) => request.endpoint).toSorted()).toEqual([
-      GOOGLE,
-      GOOGLE,
-      APPLE,
-    ]);
+    for (const [kind, key] of switches) {
+      await r.kindSettings.set(kind, 'push', true);
+      await r.channel.setKind(GOOGLE, key, true);
+      r.service.requests.length = 0;
+      await r.channel.deliver({ ...EVENT, kind });
+      expect(r.service.requests.map((request) => request.endpoint)).toEqual([APPLE]);
+      const body = await decryptPushBody(r.service.requests[0]!.body, browser);
+      expect(JSON.parse(body)).toMatchObject({ notification: { tag: `${key}:${EVENT.target}` } });
+      await r.channel.setKind(GOOGLE, key, false);
+    }
   });
 
-  test('a decisions event of many decisions follows the decisions choice, and muting every kind still takes a test push', async () => {
+  test('a kind with push off sends nothing, by default or as set, and a change applies at the next send', async () => {
+    const r = await rig();
+    await subscribed(r, APPLE);
+    await r.channel.deliver({ ...EVENT, kind: 'decisions' });
+    await r.kindSettings.set('decisions_milestone', 'push', false);
+    await r.channel.deliver(EVENT);
+    expect(r.service.requests).toEqual([]);
+    await r.kindSettings.reset('decisions_milestone');
+    await r.channel.deliver(EVENT);
+    expect(r.service.requests).toHaveLength(1);
+  });
+
+  test('a row that mutes every switch gets no event and still takes a test push', async () => {
     const r = await rig();
     await subscribed(r, APPLE);
     for (const kind of PUSH_EVENT_KINDS) {
       await r.channel.setKind(APPLE, kind, true);
     }
     await r.channel.deliver({ ...EVENT, ids: ['MMR-q1', 'MMR-q2', 'MMR-q3'] });
-    for (const kind of ['delivery_stopped', 'task_blocked', 'task_needs_answers'] as const) {
-      await r.channel.deliver({ ...EVENT, kind });
-    }
     expect(r.service.requests).toEqual([]);
     expect(await r.channel.sendTest(APPLE)).toEqual({ state: 'delivered' });
   });
@@ -429,7 +460,7 @@ describe('delivering an event', () => {
     ]);
   });
 
-  test('rejects when the table or the key cannot be read', async () => {
+  test('rejects when the settings, the table, or the key cannot be read', async () => {
     const tableDown = await rig({
       subscriptions: (real) => ({
         ...real,
@@ -450,12 +481,32 @@ describe('delivering an event', () => {
     });
     // oxlint-disable-next-line typescript/await-thenable -- Bun awaits async matchers at runtime.
     await expect(keyDown.channel.deliver(EVENT)).rejects.toThrow('database is locked');
+    const settingsDown = await rig({ kindSettings: (real) => ({ ...real, list: locked }) });
+    // oxlint-disable-next-line typescript/await-thenable -- Bun awaits async matchers at runtime.
+    await expect(settingsDown.channel.deliver(EVENT)).rejects.toThrow('database is locked');
   });
 });
 
+/** A rig whose operator turned the brief push on; it is off by default. */
+async function briefRig(options?: Parameters<typeof rig>[0]): Promise<Rig> {
+  const r = await rig(options);
+  await r.kindSettings.set('brief', 'push', true);
+  return r;
+}
+
 describe('announcing the morning briefs', () => {
-  test('one push says how many projects have a new brief, opens the inbox, and carries no badge', async () => {
+  test('nothing is sent until the brief kind has push on', async () => {
     const r = await rig();
+    await subscribed(r, APPLE);
+    await r.channel.announceBriefs(['MMR']);
+    expect(r.service.requests).toEqual([]);
+    await r.kindSettings.set('brief', 'push', true);
+    await r.channel.announceBriefs(['MMR']);
+    expect(r.service.requests).toHaveLength(1);
+  });
+
+  test('one push says how many projects have a new brief, opens the inbox, and carries no badge', async () => {
+    const r = await briefRig();
     const browser = await subscribed(r, APPLE);
     await r.channel.announceBriefs(['MMR', 'OPS', 'WEB']);
     expect(r.service.requests).toHaveLength(1);
@@ -474,7 +525,7 @@ describe('announcing the morning briefs', () => {
   });
 
   test('one project is named in the singular', async () => {
-    const r = await rig();
+    const r = await briefRig();
     const browser = await subscribed(r, APPLE);
     await r.channel.announceBriefs(['MMR']);
     const payload = JSON.parse(await decryptPushBody(r.service.requests[0]!.body, browser)) as {
@@ -484,7 +535,7 @@ describe('announcing the morning briefs', () => {
   });
 
   test('a browser that mutes briefs gets nothing, every other browser still does, and a needs-you kind still reaches it', async () => {
-    const r = await rig();
+    const r = await briefRig();
     await subscribed(r, APPLE);
     await subscribed(r, GOOGLE);
     expect(await r.channel.setKind(APPLE, 'briefs', true)).toEqual({ state: 'saved' });
@@ -500,7 +551,7 @@ describe('announcing the morning briefs', () => {
   });
 
   test('a browser that mutes every needs-you kind still gets the briefs push', async () => {
-    const r = await rig();
+    const r = await briefRig();
     await subscribed(r, APPLE);
     for (const kind of PUSH_EVENT_KINDS.filter((name) => name !== 'briefs')) {
       await r.channel.setKind(APPLE, kind, true);
@@ -510,11 +561,11 @@ describe('announcing the morning briefs', () => {
   });
 
   test('no projects send nothing, and an unconfigured channel sends nothing', async () => {
-    const r = await rig();
+    const r = await briefRig();
     await subscribed(r, APPLE);
     await r.channel.announceBriefs([]);
     expect(r.service.requests).toEqual([]);
-    const off = await rig({ settings: { enabled: false } });
+    const off = await briefRig({ settings: { enabled: false } });
     await off.channel.announceBriefs(['MMR']);
     expect(off.service.requests).toEqual([]);
   });
@@ -798,14 +849,14 @@ describe('the VAPID key', () => {
 
   test('two hosts on one store making a pair at once both use the one stored first', async () => {
     const first = await rig();
-    const second = withStores(first.secrets, first.subscriptions);
+    const second = withStores(first);
     const [a, b] = await Promise.all([publicKeyOf(first.channel), publicKeyOf(second.channel)]);
     expect(a).toBe(b);
   });
 
   test('every use reads the row: a key another host reset is used at once', async () => {
     const first = await rig();
-    const second = withStores(first.secrets, first.subscriptions);
+    const second = withStores(first);
     const before = await publicKeyOf(first.channel);
     const reset = await second.channel.resetKey();
     expect(reset).toEqual({ publicKey: expect.any(String), state: 'reset' });
@@ -950,7 +1001,7 @@ describe('the VAPID key', () => {
     const secondSettled = deferred<void>();
     const removals: { kept: string; stored: string | undefined }[] = [];
     let calls = 0;
-    const gated = withStores(r.secrets, r.subscriptions, {
+    const gated = withStores(r, {
       subscriptions: (real) => ({
         ...real,
         removeOtherKeys: async (kept) => {

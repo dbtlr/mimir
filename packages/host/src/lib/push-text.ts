@@ -169,8 +169,7 @@ export function stateCaption(
       );
     }
     case 'off': {
-      const turnOn =
-        'Turn on to get a notification on this device when something needs you, and one each morning that has new briefs.';
+      const turnOn = 'Turn on to get a notification on this device when something needs you.';
       return plain(
         isDesktop(identity)
           ? `${turnOn} Notifications arrive while ${identity.browser} is running.`

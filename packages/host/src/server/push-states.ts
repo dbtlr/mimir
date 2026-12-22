@@ -61,7 +61,8 @@ export type PushSendTestResult =
   | { state: 'key_unusable' };
 
 /**
- * The four needs-you event kinds followed by the morning brief push. A device may mute any of them.
+ * The device switches: the keys a device's stored mutes name. Each inbox kind
+ * follows one of them (`MUTE_KEY_OF`), and a device may mute any of them.
  */
 export const PUSH_EVENT_KINDS = [
   'delivery_stopped',
@@ -71,8 +72,6 @@ export const PUSH_EVENT_KINDS = [
   'briefs',
 ] as const;
 export type PushEventKind = (typeof PUSH_EVENT_KINDS)[number];
-/** The kinds a needs-you entry makes: every push kind but `briefs`. */
-export type NeedsYouEventKind = Exclude<PushEventKind, 'briefs'>;
 
 /** The known kinds among `names`, each once, in {@link PUSH_EVENT_KINDS} order. */
 export function orderedKinds(names: readonly string[]): PushEventKind[] {

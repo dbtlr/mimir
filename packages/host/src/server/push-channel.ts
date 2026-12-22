@@ -1,11 +1,19 @@
-import type { HostSecretStore, PushSubscriptionRecord, PushSubscriptionStore } from '@mimir/core';
+import type { InboxKind } from '@mimir/contract';
+import type {
+  HostSecretStore,
+  KindSettingStore,
+  PushSubscriptionRecord,
+  PushSubscriptionStore,
+} from '@mimir/core';
 
+import { resolveKindSettings } from './kind-settings';
 import type { NotificationEvent } from './notification-events';
 import type { NotificationChannel } from './notifier';
 import { normalizePushEndpoint, serializePushEndpoint } from './push-endpoint';
 import type { PushSubscribeInput } from './push-input';
 import { createVapidKeyring } from './push-key';
 import type { VapidKeyring } from './push-key';
+import { MUTE_KEY_OF } from './push-mute-keys';
 import { briefsPayload, eventPayload, testPayload } from './push-payload';
 import { isUsableSubscriptionKeys } from './push-protocol';
 import type { VapidKeys } from './push-protocol';
@@ -51,6 +59,8 @@ export type PushChannelOptions = {
   settings: PushSettings;
   secrets: HostSecretStore;
   subscriptions: PushSubscriptionStore;
+  /** Read at each send, so a changed push setting needs no restart. */
+  kindSettings: KindSettingStore;
   fetch?: PushFetch;
   log?: (line: string) => void;
   clock?: () => number;
@@ -98,7 +108,7 @@ const targetOf = ({ auth, endpoint, p256dh }: PushSubscriptionRecord): PushTarge
 });
 
 export function createPushChannel(options: PushChannelOptions) {
-  const { secrets, settings, subscriptions } = options;
+  const { kindSettings, secrets, settings, subscriptions } = options;
   const clock = options.clock ?? Date.now;
   const log = options.log ?? ((line: string) => console.error(line));
   const fetch: PushFetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
@@ -147,15 +157,20 @@ export function createPushChannel(options: PushChannelOptions) {
   };
 
   /**
-   * Send one kind's push to every row made for the current key that does not
-   * mute that kind, all at once. Sends nothing when the channel or its key is
-   * not ready; rejects only when the table or the key cannot be read.
+   * Send one inbox kind's push to every row made for the current key that does
+   * not mute the kind's device switch, all at once. Sends nothing when the
+   * kind's push setting is off, or when the channel or its key is not ready;
+   * rejects only when the settings, the table, or the key cannot be read.
    */
   const sendKind = async (
-    kind: PushEventKind,
+    kind: InboxKind,
     payload: (consoleUrl: string) => unknown,
   ): Promise<void> => {
     if ('state' in setup) {
+      return;
+    }
+    const resolved = await resolveKindSettings(kindSettings);
+    if (!resolved.some((setting) => setting.kind === kind && setting.push)) {
       return;
     }
     const key = await setup.keyring.current();
@@ -164,9 +179,10 @@ export function createPushChannel(options: PushChannelOptions) {
     }
     const rows = await subscriptions.list();
     const body = payload(setup.consoleUrl);
+    const muteKey = MUTE_KEY_OF[kind];
     await Promise.all(
       rows
-        .filter((row) => row.serverKey === key.keys.publicKey && !row.mutedKinds.includes(kind))
+        .filter((row) => row.serverKey === key.keys.publicKey && !row.mutedKinds.includes(muteKey))
         .map((row) => pushTo(setup.sender, row, key.keys, body)),
     );
   };
@@ -175,16 +191,16 @@ export function createPushChannel(options: PushChannelOptions) {
     /**
      * The morning pass's one push: the
      * projects that got a new brief, to every row that does not mute `briefs`.
-     * No projects send nothing.
+     * No projects send nothing, and neither does the `brief` kind with push off.
      */
     announceBriefs: async (projects: readonly string[]): Promise<void> => {
       if (projects.length === 0) {
         return;
       }
-      await sendKind('briefs', (consoleUrl) => briefsPayload(projects, consoleUrl));
+      await sendKind('brief', (consoleUrl) => briefsPayload(projects, consoleUrl));
     },
 
-    /** The notifier's channel: every row made for the current key that does not mute the event's kind, all at once. */
+    /** The notifier's channel: the event's push, under its inbox kind's setting and device switch. */
     deliver: (event: NotificationEvent): Promise<void> =>
       sendKind(event.kind, (consoleUrl) => eventPayload(event, consoleUrl)),
 

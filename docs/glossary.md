@@ -118,7 +118,7 @@ set, unless the check that found the entry has causes and every one of them is
 the recipient. The Engine's `inbox`, `inboxRead`, and `inboxDismiss` change no work
 state, so none of them is a cause. The event names the record,
 carries one line of its text, and gives the console path that opens it. A channel
-delivers it to a device. A new brief is not a
+delivers it to a device, unless push is off for its inbox kind. A new brief is not a
 needs-you entry, so the push the morning brief pass sends is not a
 notification event.
 
@@ -129,7 +129,8 @@ it has causes and every one of them is the recipient.
 **Channel**: A way a notification event reaches a device, through
 `deliver(event)`. The Web Push channel encrypts each event to every subscribed
 browser, and also sends the morning brief pass's one push, which is not a
-notification event.
+notification event. It sends either only when push is on for the inbox kind,
+which for `brief` is off until the operator turns it on.
 
 **Checklist item**: A small, numbered item on a task that is added, then
 checked or dropped with a reason. Checked and dropped are final, and items

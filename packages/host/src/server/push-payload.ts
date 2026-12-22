@@ -1,6 +1,7 @@
 import { INBOX_PATH } from '../lib/record-url';
 import { BODY_LIMIT, plainText } from './notification-events';
 import type { NotificationEvent } from './notification-events';
+import { MUTE_KEY_OF } from './push-mute-keys';
 
 /*
  * The Web Push payload: a Declarative Web
@@ -41,7 +42,7 @@ export function eventPayload(event: NotificationEvent, consoleUrl: string): Push
   return {
     app_badge: event.needs_you,
     notification: notification(
-      { body: event.body, tag: `${event.kind}:${event.target}`, title: event.title },
+      { body: event.body, tag: `${MUTE_KEY_OF[event.kind]}:${event.target}`, title: event.title },
       event.target,
       consoleUrl,
     ),

@@ -108,6 +108,7 @@ export async function openHost(
     // it is set up with no problem.
     const push = createPushChannel({
       ...(pushFetch === undefined ? {} : { fetch: pushFetch }),
+      kindSettings: built.kindSettings,
       log,
       secrets: built.secrets,
       settings: config.push,
@@ -205,6 +206,7 @@ export async function openHost(
       handlePairingRequest: pairing.request,
       handleT3Callback: t3.callback,
       handleTrpc: createEngineHandler(views.trpc, { verifyToken: built.tokens.verify, version }),
+      kindSettings: built.kindSettings,
       // The host's log line sink, for console functions that log beside the adapters.
       log,
       // The Web Push channel's console operations: a host concern beside the Engine.

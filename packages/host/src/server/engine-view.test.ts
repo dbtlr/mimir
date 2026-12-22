@@ -228,7 +228,7 @@ describe('views over a real Engine', () => {
         count: 2,
         event: 'needs_you_event',
         ids: second.id,
-        kind: 'task_blocked',
+        kind: 'blocked_holding',
         target: `/p/VEW/${second.id.split('-')[1]}`,
       });
       notifier.close();
