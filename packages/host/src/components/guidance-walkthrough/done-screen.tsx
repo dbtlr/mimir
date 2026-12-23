@@ -65,7 +65,7 @@ export function DoneScreen({
             <Quote className="text-body text-pretty whitespace-pre-line text-ink">{reason}</Quote>
           </Part>
         )}
-        {elsewhere && words !== '' && <UnsentWords words={words} />}
+        {words !== '' && <UnsentWords words={words} />}
         {change.follow_ups.length > 0 && (
           <Part label="Work that follows" ruled>
             <FollowUpLines rows={change.follow_ups} />

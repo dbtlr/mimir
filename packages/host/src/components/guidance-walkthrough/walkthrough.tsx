@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { refusedByHost } from '../../api/errors';
 import {
   useApproveChange,
   useDeclineChange,
@@ -116,7 +117,7 @@ function Review({
   const [step, setStep] = useState(0);
   const [read, setRead] = useState<ReadonlySet<number>>(new Set());
   const [dialog, setDialog] = useState<'send_back' | 'decline' | null>(null);
-  // The last ruling that got no answer or a refusal, and its words: it may have landed all the same.
+  // The last ruling that got no answer, and its words: it may have landed all the same.
   // `as` is null for words that were typed and never sent.
   const [tried, setTried] = useState<{ as: Ruled | null; words: string } | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -158,7 +159,10 @@ function Review({
     try {
       return await run();
     } catch (error) {
-      setTried({ as, words });
+      // A refused ruling did not land, and its words are still in their box.
+      if (!refusedByHost(error)) {
+        setTried({ as, words });
+      }
       setWriting(false);
       throw error;
     }
@@ -187,6 +191,9 @@ function Review({
     .filter((words) => words !== '' && !kept.has(words))
     .join('\n\n');
 
+  // A ruling that got no answer landed when the record ends as it asked, with its words.
+  const ruledHere = tried?.as === now.lifecycle && tried.words === (now.outcome_reason ?? '');
+
   let body: ReactNode;
   let screen: string;
   if (approved !== null || (shown && moved?.kind === 'closed')) {
@@ -194,8 +201,8 @@ function Review({
     body = (
       <DoneScreen
         change={approved ?? now}
-        elsewhere={approved === null && tried?.as !== now.lifecycle}
-        words={unsent}
+        elsewhere={approved === null && !ruledHere}
+        words={approved === null ? unsent : ''}
       />
     );
   } else if (shown) {

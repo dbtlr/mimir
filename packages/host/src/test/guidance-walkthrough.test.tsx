@@ -218,6 +218,25 @@ describe('a change that moves under it', () => {
     expect(screen.getByText(/It was approved while you were reading\./u)).toBeInTheDocument();
   });
 
+  it('says an approval refused because another landed first was not its own, with the note', async () => {
+    vi.mocked(guidanceApprove).mockImplementation(async () => {
+      serve(
+        waiting({ lifecycle: 'approved', outcome_reason: 'From my phone.', state: 'approved' }),
+      );
+      throw new MimirError('conflict', 'MMR-c1 is approved');
+    });
+    await open();
+    toCall();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Tell the CLI team.' } });
+    press('Approve both');
+    const result = await screen.findByRole('region', { name: 'Result' });
+    expect(result).toHaveTextContent('It was approved while you were reading.');
+    expect(result).toHaveTextContent('From my phone.');
+    expect(
+      within(result).getByRole('region', { name: 'What you wrote, which wasn’t sent' }),
+    ).toHaveTextContent('Tell the CLI team.');
+  });
+
   it('holds a reason being typed, says why, and keeps its words for the screen under it', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await open();
