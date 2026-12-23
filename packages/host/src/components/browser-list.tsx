@@ -25,6 +25,7 @@ const SEARCH_TEXT = 'text-[0.9375rem] leading-[1.375rem]';
 // Below 14rem the page gutters, field insets and icon leave too little room
 // for the full prompt at the reader's text size. Keep the searchable fields.
 const SHORT_PROMPT = {
+  'Search rules in force': 'Search rules',
   'Search titles': 'Title',
   'Search titles and IDs': 'Title or ID',
 };
