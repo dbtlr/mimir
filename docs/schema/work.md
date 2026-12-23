@@ -118,8 +118,8 @@ A guidance draft's `wording` is held to the same limits.
 - **Definitions:** at most 1,000 link-reference and footnote definitions in
   one description.
 
-The check scans the trimmed description without parsing it. It does not cap
-the length of ordinary text. Imports preserve existing descriptions. If a
+The check scans the text as it is stored, a description trimmed and a `wording` as
+sent, without parsing it. It does not cap the length of ordinary text. Imports preserve existing descriptions. If a
 stored description exceeds either limit, the console shows its source as
 plain text and explains why. Seed ledes and search excerpts use the source
 text too.

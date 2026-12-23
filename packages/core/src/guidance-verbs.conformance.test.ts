@@ -220,6 +220,12 @@ describe('a draft', () => {
     ['an edit over no draft', { action: 'reword', edit: 1, rule: 'GDN-g1' }, 'validation'],
     ['a retirement with text', { action: 'retire', rule: 'GDN-g1', title: 'x' }, 'validation'],
     [
+      'a new rule whose wording nests too deep after an indented fence',
+      adding('x', { wording: `    \`\`\`\n${'> '.repeat(33)}deep` }),
+      'validation',
+      'line 2',
+    ],
+    [
       'a new rule whose wording nests too deep',
       adding('x', { wording: `${'> '.repeat(33)}deep` }),
       'validation',
@@ -501,6 +507,12 @@ describe('a session', () => {
       { ...added, caller: 'device:laptop', session: 'b', to_value: 'removed' },
     ]);
   });
+});
+
+test('a wording that opens with indented code is measured and kept as sent', async () => {
+  const wording = `    ${'> '.repeat(33)}code`;
+  const change = await draft('GDN-c4', { action: 'reword', rule: 'GDN-g1', wording });
+  expect(draftOf(change, 'GDN-g1')?.wording).toBe(wording);
 });
 
 describe('taking a rule out', () => {

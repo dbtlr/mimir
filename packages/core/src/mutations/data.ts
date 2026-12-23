@@ -110,10 +110,9 @@ export function refuseExcessMarkdown(text: string | null | undefined, field = 'd
   if (typeof text !== 'string') {
     return;
   }
-  // Match a description as the store returns it, trimmed: leading spaces can turn a quote
-  // into code. A guidance wording is stored as sent, so one that opens with indented code
-  // can be refused for marks that are not quotes.
-  const excess = markdownExcess(text.trim());
+  // Measure what the store returns: leading spaces can turn a quote or a fence into code.
+  // A description is stored trimmed, and a guidance draft's wording as sent.
+  const excess = markdownExcess(field === 'description' ? text.trim() : text);
   if (excess === undefined) {
     return;
   }
