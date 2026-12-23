@@ -154,7 +154,7 @@ for (const view of [
       await page.keyboard.press('Enter');
       await expect(card).toContainText('Approve the account.');
       await expect(notice).toHaveCount(0);
-      await expect(card.locator('[data-slot="feed-card-action"]')).toHaveCount(0);
+      await expect(card.getByRole('button', { name: /^Reply to / })).toBeVisible();
       await expect(page.locator(':focus')).toHaveAttribute('data-slot', 'feed-card-target');
     } finally {
       // A task left needing you would rename Home's switcher for the suites that follow.

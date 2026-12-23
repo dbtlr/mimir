@@ -41,8 +41,7 @@ async function openEdit(page: Page, scope: Locator | Page) {
 async function appendAndSave(page: Page, note: string) {
   const sheet = page.getByRole('dialog', { name: 'Edit seed' });
   const description = sheet.getByRole('textbox', { name: /Description/ });
-  await description.press('End');
-  await description.pressSequentially(note);
+  await description.fill(`${await description.inputValue()}${note}`);
   await sheet.getByRole('button', { name: 'Save' }).click();
   return description;
 }
