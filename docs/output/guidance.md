@@ -91,12 +91,13 @@ With `history`, the answer adds the change's rows as `history`, its removed draf
 | `follow_ups` | The [work the change calls for](../schema/guidance.md#follow-ups), tasks first. Each has `id`, `title`, and `status`: a task's derived status word, or a seed's lifecycle. A record in an archived project is left out |
 | `approved_since` | For an open change with a finished check that was not sent back, the changes approved since the highest-numbered one started, oldest first: `change`, `guidance_number`, and `rules`. Otherwise empty |
 
-An answer to an [access grant](../guides/access-grants.md) hides the ID, title, and status of a
-follow-up in a project the grant does not cover, as a delivery's does.
+An answer to an [access grant](../guides/access-grants.md#know-what-each-level-can-do) hides the ID, title, and
+status of a follow-up in a project the grant does not cover, as a delivery's does. It hides the
+ID in the `history` rows too, in the values before and after.
 
 Text output leads with the state in words, and says who checked which revision, with the
 check's harness and host when it has them. It prints `follow-up: <id> <status> <title>` for
-each link. A
+each follow-up it lists. A
 change in `needs_check` whose current check has finished lacks only answers, so its text
 reads "checked, with findings to answer", as does the refusal of a ruling on it. Each
 draft of an approved change is labelled with what it became, `settled as v2` or
@@ -215,7 +216,7 @@ in any lifecycle and no `session`. The answer is the whole change, with its `rev
 1. `guidanceStartCheck` answers with the change as the check will be held to it. The
    new check is first in `checks`, and its `number` is what the next call names. In T3,
    `session` is the thread's ID, `harness` is `t3`, and `host` is the environment's ID.
-   With all three, the console links to the thread.
+   With all three, a console whose host has T3 Code set up links to the thread.
 2. The reader tries the drafts on cases, and reads the rules in force that they touch.
 3. `guidanceFinishCheck` records the cases and findings. A check of text that has since
    moved on is still recorded, and `current` is false.

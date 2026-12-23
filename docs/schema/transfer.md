@@ -95,7 +95,7 @@ versions, retirements, and approved changes as the document states them. The che
 `guidance_history` too. Import refuses, and `mimir-host doctor` reports:
 
 - an ID that does not match its project and sequence, or a reference to a missing
-  record or one in another project;
+  record or one in another project, except a follow-up seed, which can be in any;
 - versions that skip a number, a retired rule with no version, and a version whose
   change is not approved;
 - a draft whose text or `base_version` disagrees with its `action`, a `held` draft
