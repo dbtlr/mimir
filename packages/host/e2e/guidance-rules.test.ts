@@ -170,6 +170,54 @@ test('Propose opens on its title and Retire on its reason, and each gives focus 
   await expect(more).toBeFocused();
 });
 
+/** Whether each picker on a sheet ends inside a 320 wide phone. */
+const pickersFit = (sheet: Locator) =>
+  sheet
+    .locator('[data-slot="select-trigger"]')
+    .evaluateAll((all) => all.map((picker) => picker.getBoundingClientRect().right <= 320));
+
+test('the pickers of each sheet keep inside a narrow phone at 200% text', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await seed(fixture);
+  await setTextSize(page, 32);
+  await page.setViewportSize({ height: 844, width: 320 });
+  await page.goto(`${fixture.origin}/p/${KEY}/guidance`);
+  const propose = page.getByRole('button', { name: 'Propose a rule' });
+  expect(await pickersFit(await openSheet(page, propose, 'Propose a rule'))).toEqual([true, true]);
+  // Edit and Retire share the one Change picker.
+  await page.goto(`${fixture.origin}${pathOf(FREE)}`);
+  const edit = page.getByRole('button', { name: 'Edit wording' });
+  expect(await pickersFit(await openSheet(page, edit, 'Edit wording'))).toEqual([true]);
+});
+
+test('the change that settled a version takes a thumb over every line of its title', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const { ruleWithHistory } = await seed(fixture);
+  await page.setViewportSize(PHONE);
+  await page.goto(`${fixture.origin}${pathOf(ruleWithHistory)}?tab=history`);
+  const link = page.getByRole('link', { name: 'Explain current behavior where it lives' });
+  await expect(link).toBeVisible();
+  await link.scrollIntoViewIfNeeded();
+  // Each line of the title, with the presses at its top and bottom edge that miss it.
+  const lines = await link.evaluate((el) =>
+    [...el.getClientRects()].map(({ bottom, height, left, top, width }) => ({
+      height,
+      missed: [top + 1, bottom - 1].filter(
+        (y) => document.elementFromPoint(left + width / 2, y) !== el,
+      ).length,
+    })),
+  );
+  expect(lines.length).toBeGreaterThan(1);
+  for (const { height, missed } of lines) {
+    expect(height).toBeGreaterThanOrEqual(44);
+    expect(missed).toBe(0);
+  }
+});
+
 test('a save that meets a newer draft shows it in view, and goes over it only on a second press', async ({
   page,
   pwaFixture: fixture,

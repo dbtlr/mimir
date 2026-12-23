@@ -101,8 +101,11 @@ function SettledIn({
           )}{' '}
         </>
       )}
-      in{' '}
-      <Link {...changeLink(change)} className={INLINE_LINK}>
+      in {/* Padding on an inline link widens its target on every line and moves no text. */}
+      <Link
+        {...changeLink(change)}
+        className={cn(INLINE_LINK, 'max-md:-mx-2 max-md:px-2 max-md:py-3.5')}
+      >
         {row?.title ?? change}
       </Link>
       .
