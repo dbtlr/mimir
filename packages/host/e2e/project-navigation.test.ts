@@ -242,19 +242,19 @@ test('long names truncate in place and a short window scrolls the sidebar alone'
   }
 });
 
-test('the views and heading stand while the project loads, at every desktop width', async ({
-  page,
-  pwaFixture: fixture,
-}) => {
-  await seed(fixture);
-  let loading = Promise.withResolvers<void>();
-  await page.route('**/_serverFn/**', async (route) => {
-    await loading.promise;
-    await route.continue();
-  });
-  for (const width of [1024, 1440]) {
+// A page of its own for each width, so no visit starts from the copy an earlier one kept.
+for (const width of [1024, 1440]) {
+  test(`the views and heading stand while the project loads, at ${String(width)}`, async ({
+    page,
+    pwaFixture: fixture,
+  }) => {
+    await seed(fixture);
+    const loading = Promise.withResolvers<void>();
+    await page.route('**/_serverFn/**', async (route) => {
+      await loading.promise;
+      await route.continue();
+    });
     await page.setViewportSize({ height: 900, width });
-    loading = Promise.withResolvers<void>();
     const sidebar = sidebarOf(page);
     try {
       await page.goto(`${fixture.origin}/p/NAV/tasks`, { waitUntil: 'domcontentloaded' });
@@ -275,8 +275,8 @@ test('the views and heading stand while the project loads, at every desktop widt
       'width',
       `${String(width - 256 - 40)}px`,
     );
-  }
-});
+  });
+}
 
 test('a phone keeps the drawer’s container list and the project’s header and tabs', async ({
   page,
