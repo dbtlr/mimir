@@ -97,6 +97,9 @@ function JoinedOrLeft({ moved, rule }: { moved: MovedRule; rule: ChangeRule }) {
         This rule joined the change after you opened it.
         {retires && ' The change would retire it.'}
       </p>
+      {(retires || rule.base != null) && (
+        <MarkKey marks={[retires ? 'removed' : 'added']} className="mt-3" />
+      )}
       <Part label={retires ? 'It says now' : 'It would say'}>
         <MarkedWording
           against={retires ? '' : (rule.base?.wording ?? text)}

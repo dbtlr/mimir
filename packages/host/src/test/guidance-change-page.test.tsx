@@ -115,7 +115,8 @@ describe('the Wording tab', () => {
     expect(
       screen.getByRole('heading', { name: 'New rule. Approving puts it in force' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('list', { name: 'Marks' })).toBeNull();
+    // The key names the one mark on the page: the retired rule's words are struck out.
+    expect(screen.getByRole('list', { name: 'Marks' })).toHaveTextContent(/^Removed$/u);
     expect(screen.getByRole('link', { name: 'Review both rules' })).toBeInTheDocument();
     open.unmount();
 
@@ -123,6 +124,7 @@ describe('the Wording tab', () => {
     await show({ ...closed, state: 'declined' }, { rules });
     await screen.findByRole('heading', { name: 'Still in force, v1' });
     expect(screen.getByRole('heading', { name: 'Proposed, never in force' })).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Marks' })).toBeNull();
     expect(screen.getByRole('region', { name: 'You declined it' })).toHaveTextContent(
       'Not yet.Nothing here took effect. Both rules can be changed again.',
     );

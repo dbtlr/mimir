@@ -18,6 +18,9 @@ import { Mono } from './mono';
 import { cardVariants } from './ui/card';
 import { StateMark } from './ui/state-mark';
 
+/** An inline link with a phone's target: padding widens it on every line and moves no text. */
+const TAP_LINK = cn(INLINE_LINK, 'max-md:-mx-2 max-md:px-2 max-md:py-3.5');
+
 type Version = NonNullable<EngineRule['versions']>[number];
 
 /** How many versions a rule's history shows: its own, and those of the rules it took over from. */
@@ -101,11 +104,8 @@ function SettledIn({
           )}{' '}
         </>
       )}
-      in {/* Padding on an inline link widens its target on every line and moves no text. */}
-      <Link
-        {...changeLink(change)}
-        className={cn(INLINE_LINK, 'max-md:-mx-2 max-md:px-2 max-md:py-3.5')}
-      >
+      in{' '}
+      <Link {...changeLink(change)} className={TAP_LINK}>
         {row?.title ?? change}
       </Link>
       .
@@ -203,7 +203,7 @@ export function RuleHistory({ rule }: { rule: EngineRule }) {
             word="Replaced"
             version={
               <>
-                <Link {...ruleLink(from.id)} className={INLINE_LINK}>
+                <Link {...ruleLink(from.id)} className={TAP_LINK}>
                   <Mono>{from.id}</Mono>
                 </Link>{' '}
                 <Mono>v{each.version}</Mono>

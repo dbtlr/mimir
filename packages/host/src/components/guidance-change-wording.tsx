@@ -190,6 +190,9 @@ function AddedRule({
   );
 }
 
+/** Whether what the change does to its rules happens, or still can. */
+const takesEffect = (lifecycle: Lifecycle) => lifecycle === 'open' || lifecycle === 'approved';
+
 /** The one card of a rule the change retires: struck through while that is what happens to it. */
 function RetiredRule({
   base,
@@ -200,7 +203,7 @@ function RetiredRule({
   lifecycle: Lifecycle;
   current: boolean;
 }) {
-  const goes = lifecycle === 'open' || lifecycle === 'approved';
+  const goes = takesEffect(lifecycle);
   return (
     <WordingCard head={retiredHead(lifecycle, base, current)} wide>
       <MarkedWording against={goes ? '' : base.wording} show="removed">
@@ -289,6 +292,9 @@ export function ChangeWording({
 }) {
   const [whole, setWhole] = useState(false);
   const compared = rules.some(({ draft }) => draft.action === 'reword');
+  const struck =
+    compared ||
+    (takesEffect(change.lifecycle) && rules.some(({ draft }) => draft.action === 'retire'));
   const checkedOf = (rule: string) =>
     read?.drafts.find((draft) => draft.rule === rule)?.wording ?? undefined;
   const late = rules.some(({ draft }) => {
@@ -301,11 +307,12 @@ export function ChangeWording({
   });
   return (
     <div className="mt-6">
-      {(compared || late) && (
+      {(struck || late) && (
         <MarkKey
           className="mb-4"
           marks={[
-            ...(compared ? (['added', 'removed'] as const) : []),
+            ...(compared ? (['added'] as const) : []),
+            ...(struck ? (['removed'] as const) : []),
             ...(late ? (['late'] as const) : []),
           ]}
         />
