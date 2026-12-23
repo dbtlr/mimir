@@ -5,6 +5,7 @@ import { parseSecretKey } from '@mimir/core';
 
 import { writeDecisionAnswers } from './decision-answer-writes';
 import { createT3Adapter } from './t3';
+import type { T3AdapterOptions } from './t3';
 import type { T3Settings } from './t3-settings';
 import { memorySecrets, stubT3 } from './t3-stub';
 import { decisionTarget } from './t3-wake';
@@ -47,7 +48,7 @@ async function setup(options: { hold?: Hold; decisionDelivery?: string | null } 
       return { harness: 't3', hold: state.hold, host: 'env-valhalla', id, session: 'thread-1' };
     },
     getNode: async ({ id }: { id: string }) => ({ id, remote: null }),
-  } as unknown as Pick<Engine, 'getBrief' | 'getNode' | 'getDelivery' | 'getDecision' | 'queue'>;
+  } as unknown as T3AdapterOptions['engine'];
   const adapter = createT3Adapter({
     engine,
     fetch: stub.fetch,
