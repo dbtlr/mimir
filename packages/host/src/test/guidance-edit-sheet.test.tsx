@@ -293,6 +293,26 @@ describe('a save that meets a newer draft', () => {
   });
 });
 
+const proposed = (over: Parameters<typeof draft>[0] = {}) =>
+  rule({
+    draft: draft({ action: 'add', base_version: null, ...over }),
+    held_by: 'MMR-c1',
+    state: 'proposed',
+    version: null,
+  });
+
+test('a proposed rule’s newer title and why show before a save goes over them', async () => {
+  serve([proposed()]);
+  await openSheet();
+  type(screen.getByRole('textbox', { name: 'Title' }), 'My title');
+  vi.mocked(guidanceDraft).mockRejectedValueOnce(new MimirError('conflict', 'at edit 2, not 1'));
+  serve([proposed({ edit: 2, title: 'An agent’s title', why: 'An agent said why.' })]);
+  await press();
+  const card = await screen.findByRole('region', { name: /draft changed while/u });
+  expect(card).toHaveTextContent('An agent’s title');
+  expect(card).toHaveTextContent('An agent said why.');
+});
+
 describe('typed text', () => {
   it('survives a close and comes back until it is cleared, which can be undone', async () => {
     serve([heldRule()]);

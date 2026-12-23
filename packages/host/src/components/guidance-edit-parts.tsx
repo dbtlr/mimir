@@ -172,6 +172,15 @@ function NewerPart({ label, children }: { label: string; children: ReactNode }) 
   );
 }
 
+/** A field of plain words, as it reads now. */
+function NewerLine({ label, children }: { label: string; children: string }) {
+  return (
+    <NewerPart label={label}>
+      <p className="m-0 text-body leading-[23px] text-ink">{children}</p>
+    </NewerPart>
+  );
+}
+
 /**
  * What moved while the operator wrote: the newer words, marked against the ones
  * they replaced, above the text typed, which stays as it was. It takes focus as
@@ -193,6 +202,7 @@ export function MovedCard({ moved, onDiscard }: { moved: Moved; onDiscard?: () =
         dot={<StateMark mark={STATE_MARKS.signal.warning} />}
       >
         <BannerText>{moved.says}</BannerText>
+        {newer?.title !== undefined && <NewerLine label="The title now">{newer.title}</NewerLine>}
         {newer?.wording !== undefined && (
           <NewerPart label="The wording now">
             <MarkKey className="mb-2" />
@@ -202,10 +212,9 @@ export function MovedCard({ moved, onDiscard }: { moved: Moved; onDiscard?: () =
           </NewerPart>
         )}
         {newer?.applies_to !== undefined && (
-          <NewerPart label="Applies to, now">
-            <p className="m-0 text-body leading-[23px] text-ink">{newer.applies_to}</p>
-          </NewerPart>
+          <NewerLine label="Applies to, now">{newer.applies_to}</NewerLine>
         )}
+        {newer?.why !== undefined && <NewerLine label="Why it exists, now">{newer.why}</NewerLine>}
         {newer?.reason !== undefined && (
           <NewerPart label="The reason now">
             <MarkdownBody size="body">{newer.reason}</MarkdownBody>

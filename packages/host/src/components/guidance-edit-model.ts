@@ -119,7 +119,7 @@ export type Moved = {
   title: string;
   says: string;
   /** The text that is newer than the one the sheet opened on, with the text it replaced. */
-  newer?: { applies_to?: string; against: string; reason?: string; wording?: string } | undefined;
+  newer?: (Partial<RuleText> & { against: string; reason?: string }) | undefined;
   /** Whether saving now replaces words somebody else saved. */
   replaces: boolean;
   /** Set when nothing is left to save over, so the text can only be copied. */
@@ -149,9 +149,8 @@ function newerText(before: EditBase, now: EditBase): Moved['newer'] {
     return undefined;
   }
   return {
+    ...Object.fromEntries(moved.map((field) => [field, now.text[field]])),
     against: before.text.wording,
-    ...(moved.includes('wording') ? { wording: now.text.wording } : {}),
-    ...(moved.includes('applies_to') ? { applies_to: now.text.applies_to } : {}),
   };
 }
 
