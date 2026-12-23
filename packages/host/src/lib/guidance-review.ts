@@ -279,7 +279,7 @@ export function movedNotice(
   if (next.kind === 'gaps' && now.state === 'needs_check') {
     return {
       next,
-      text: `${changed}, and a new check has ${gapsHeading(openGaps(now).length).toLowerCase()}.`,
+      text: `${changed}. The change has ${gapsHeading(openGaps(now).length).toLowerCase()}.`,
       title: 'Changed while you were reading',
     };
   }

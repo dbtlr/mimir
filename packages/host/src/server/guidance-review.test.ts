@@ -109,7 +109,7 @@ describe('what the refused screen says and offers', () => {
     const found = check({ findings: [finding()], number: 2, revision: 2 });
     expect(edited({ checks: [found, check()], state: 'needs_check' })).toEqual({
       next: { kind: 'gaps', label: 'Answer the gap' },
-      text: 'Nothing was approved. One word changed while you were reading, and a new check has one gap to answer.',
+      text: 'Nothing was approved. One word changed while you were reading. The change has one gap to answer.',
       title: 'Changed while you were reading',
     });
   });

@@ -90,7 +90,11 @@ const isEmpty = ({ kind, reasons, text }: Typed): boolean =>
 
 const kept = keptText<Typed>();
 
-/** The saves that got no answer, kept past a close as the text is, so a later one still finds what landed. */
+/**
+ * The saves that got no answer, kept past a close as the text is, so a later one
+ * still finds what landed. An emptied form forgets them: what is typed next is
+ * another rule, never new words for the one that landed.
+ */
 const unanswered = keptText<readonly Sent[]>();
 
 export type GuidanceProposeSheetProps = {
@@ -114,7 +118,7 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
   const qc = useQueryClient();
   const [recalled] = useState(() => kept.recall(projectKey));
   const [form, setForm] = useState(recalled ?? EMPTY);
-  const [cleared, setCleared] = useState<Typed>();
+  const [cleared, setCleared] = useState<{ form: Typed; sends: readonly Sent[] }>();
   const [moved, setMoved] = useState<{ said: Moved; turn: number }>();
   const [failure, setFailure] = useState<string>();
   const titleBox = useRef<HTMLInputElement>(null);
@@ -131,6 +135,7 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
     setForm(next);
     if (isEmpty(next)) {
       kept.drop(projectKey);
+      unanswered.drop(projectKey);
     } else {
       kept.keep(projectKey, next);
     }
@@ -302,7 +307,7 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
       {recalled !== undefined && moved === undefined && cleared === undefined && (
         <KeptLine
           onStartOver={() => {
-            setCleared(form);
+            setCleared({ form, sends: unanswered.recall(projectKey) ?? [] });
             update(EMPTY);
           }}
         />
@@ -311,7 +316,8 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
         <KeptLine
           onUndo={() => {
             setCleared(undefined);
-            update(cleared);
+            update(cleared.form);
+            unanswered.keep(projectKey, cleared.sends);
           }}
         />
       )}

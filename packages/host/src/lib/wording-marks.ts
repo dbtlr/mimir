@@ -69,9 +69,13 @@ const INLINE = new Set(['strong', 'emphasis', 'delete', 'link']);
 const ATOMS = new Set(['footnoteReference', 'image']);
 const TEXTS = new Set(['text', 'inlineCode', 'code', 'html']);
 
-/** A word as it reads; an image reads as its alternative text, and a footnote's number has none. */
-const textOf = ({ from, leaf, to }: Word): string =>
-  ATOMS.has(leaf.type) ? (leaf.alt ?? '') : (leaf.value ?? '').slice(from, to);
+/** A word as it reads; an image reads as its alternative text, and a footnote's number as it was written. */
+const textOf = ({ from, leaf, to }: Word): string => {
+  if (leaf.type === 'footnoteReference') {
+    return `[^${leaf.identifier ?? ''}]`;
+  }
+  return ATOMS.has(leaf.type) ? (leaf.alt ?? '') : (leaf.value ?? '').slice(from, to);
+};
 
 const SENTENCE_END = /[.!?:;…]["'”’)\]]*$/u;
 
@@ -689,8 +693,8 @@ function weaveRemoved(
   for (const word of removed) {
     const { leaf } = word;
     if (leaf.type === 'footnoteReference' && !notes.has(leaf.identifier)) {
+      leaf.value = textOf(word);
       leaf.type = 'text';
-      leaf.value = `[^${leaf.identifier ?? ''}]`;
       word.to = leaf.value.length;
     }
   }

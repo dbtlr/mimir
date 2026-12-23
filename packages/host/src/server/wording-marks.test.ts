@@ -300,6 +300,11 @@ describe('a passage for a sentence', () => {
       before: 'refuse when they have no host to reach.',
     });
     expect(changedPassage(IS, IS)).toBeUndefined();
+    const notes = '\n\n[^a]: Only today.\n\n[^b]: Every week.';
+    expect(changedPassage(`Do it.[^a]${notes}`, `Do it.[^b]${notes}`)).toEqual({
+      after: '[^b]',
+      before: '[^a]',
+    });
   });
 });
 

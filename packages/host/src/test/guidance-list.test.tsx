@@ -249,6 +249,47 @@ describe('Propose a rule', () => {
     expect(guidanceOpen).toHaveBeenCalledOnce();
   });
 
+  it('still finds the rule that landed once Start over is undone', async () => {
+    vi.mocked(guidanceOpen).mockRejectedValue(new Error('Failed to fetch'));
+    await fill();
+    await save();
+    await screen.findByText(/may have saved/u);
+    serveProposed({ session: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Propose a rule' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start over' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
+    await save();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(guidanceOpen).toHaveBeenCalledOnce();
+  });
+
+  it('proposes another rule after Start over, and leaves the one that landed alone', async () => {
+    vi.mocked(guidanceOpen).mockRejectedValueOnce(new Error('Failed to fetch'));
+    vi.mocked(guidanceOpen).mockResolvedValue(change({ id: 'MMR-c3' }));
+    await fill();
+    await save();
+    await screen.findByText(/may have saved/u);
+    serveProposed({ session: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Propose a rule' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start over' }));
+    type('Title', 'Keep one tile');
+    type('Wording', 'The tile is fixed artwork.');
+    type('Applies to', 'The brand');
+    type('Why it exists', 'It drifted.');
+    type('Why it’s changing', 'We redrew it.');
+    fireEvent.click(screen.getByRole('combobox', { name: 'Kind' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Branding' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
+    await save();
+    expect(guidanceDraft).not.toHaveBeenCalled();
+    expect(guidanceOpen).toHaveBeenCalledTimes(2);
+  });
+
   it('saves words edited after a lost answer over the proposal that landed', async () => {
     vi.mocked(guidanceOpen).mockRejectedValue(new Error('Failed to fetch'));
     vi.mocked(guidanceDraft).mockResolvedValue(change({ id: 'MMR-c2' }));
