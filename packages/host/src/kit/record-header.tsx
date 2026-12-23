@@ -24,11 +24,10 @@ import { Section } from './section';
  */
 
 const project: TrailStep = {
-  key: 'MMR',
   label: 'Mimir',
   to: { params: { key: 'MMR' }, to: '/p/$key' },
 };
-const step = (id: string, label: string): TrailStep => ({ key: id, label, to: nodeLink(id) });
+const step = (id: string, label: string): TrailStep => ({ label, to: nodeLink(id) });
 
 const LONG_TRAIL = [
   project,

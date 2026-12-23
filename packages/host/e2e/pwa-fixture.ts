@@ -367,6 +367,11 @@ export class PwaFixture {
     await this.engine().deliveryBlock(input);
   }
 
+  /** Lift a delivery's stop, so a suite that needed it leaves the shared host as it found it. */
+  async resumeDelivery(id: string): Promise<void> {
+    await this.engine().deliveryUnblock({ id });
+  }
+
   /** Take a delivery to its milestone, where its decisions stay in the inbox until settled. */
   async milestone(id: string): Promise<void> {
     await this.engine().deliveryStart({ id });
@@ -387,6 +392,11 @@ export class PwaFixture {
   /** Move a task through one verb on the host's Engine, so a list holds more than one status. */
   async move(verb: 'start' | 'submit' | 'park' | 'done', id: string): Promise<void> {
     await this.engine()[verb]({ id });
+  }
+
+  /** Move a record under another parent, as another session does. */
+  async reparent(id: string, to: string): Promise<void> {
+    await this.engine().move({ id, to });
   }
 
   /** Add a note to a record, so its preview leads with that note. */

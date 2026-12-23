@@ -8,6 +8,7 @@ import { DRAWER_DESKTOP_QUERY } from '../ui/drawer';
 import { FEED_FOCUS_RING } from './feed/link';
 import type { FeedLink } from './feed/link';
 import { FeedStatusLine } from './feed/status-line';
+import { useLeaveFocus } from './leave-focus';
 import { WayLink } from './way-link';
 
 /*
@@ -21,7 +22,7 @@ import { WayLink } from './way-link';
  */
 
 /** One ancestor in the trail: its name and where it leads. */
-export type TrailStep = { key: string; label: string; to: FeedLink };
+export type TrailStep = { label: string; to: FeedLink };
 
 const NO_TRAIL: readonly TrailStep[] = [];
 
@@ -48,64 +49,105 @@ const TRAIL_LINK = cn(
   FEED_FOCUS_RING,
 );
 
+/** The first ancestor the fold stands for, once the trail shows it. */
+const firstMiddle = (trail: HTMLElement) => trail.querySelector<HTMLElement>('[data-middle]');
+
+/** Whether a trail showing every step squeezes a middle one past its floor, or runs over. */
+function trailOverflows(trail: HTMLElement) {
+  const squeezed = [...trail.querySelectorAll<HTMLElement>('[data-middle] > span')].some(
+    (label) => label.clientWidth + 1 < Math.min(MIDDLE_MIN, label.scrollWidth),
+  );
+  return squeezed || trail.scrollWidth > trail.clientWidth + 1;
+}
+
 /**
  * Whether a desktop trail's middle ancestors have given way past their floor,
- * so the trail folds them. It folds at the width it overflowed at and unfolds
- * once the trail is wider than that again. A web font that swaps in after a
- * measurement resizes every step but not the trail, so the trail unfolds and
- * measures again in the same task, before the next paint (MMR-1010).
+ * so the trail folds them. Only a whole trail can be measured, so a folded one
+ * unfolds, measures, and folds again in one task, before the next paint. A
+ * whole trail measures on every resize and a folded one only when it gains
+ * room. Both measure when a web font swaps in and resizes every step but not
+ * the trail (MMR-1010), and when its `names` change under it: a record moved to
+ * another parent, or a renamed ancestor (MMR-1038).
  */
-function useTrailOverflow(trail: RefObject<HTMLElement | null>, measured: boolean) {
-  const [foldedAt, setFoldedAt] = useState<number | null>(null);
+function useTrailOverflow(trail: RefObject<HTMLElement | null>, measured: boolean, names: string) {
+  const [folded, setFolded] = useState(false);
   useLayoutEffect(() => {
     const element = trail.current;
     if (!measured || element === null) {
       return undefined;
     }
+    let foldedAt: number | null = null;
+    let left = false;
     const measure = () => {
       const width = element.clientWidth;
-      if (width === 0) {
+      if (left || width === 0) {
         return;
       }
-      setFoldedAt((at) => {
-        if (at !== null) {
-          return width > at ? null : at;
-        }
-        const squeezed = [...element.querySelectorAll<HTMLElement>('[data-middle] > span')].some(
-          (label) => label.clientWidth + 1 < Math.min(MIDDLE_MIN, label.scrollWidth),
-        );
-        return squeezed || element.scrollWidth > width + 1 ? width : null;
-      });
-    };
-    measure();
-    const fonts = typeof document === 'undefined' ? undefined : document.fonts;
-    const remeasure = () => {
-      // Measuring briefly removes the fold button, even when the trail still overflows.
-      const hadFocus = element.querySelector('button:focus') !== null;
+      // Measuring removes the fold's button, even when the trail still overflows, and folding
+      // removes the middle steps: focus on either goes to what stands in its place.
+      const held = element.contains(document.activeElement) ? document.activeElement : null;
       flushSync(() => {
-        setFoldedAt(null);
+        setFolded(false);
       });
-      flushSync(measure);
-      if (hadFocus) {
-        element.querySelector('button')?.focus({ preventScroll: true });
+      const overflows = trailOverflows(element);
+      foldedAt = overflows ? width : null;
+      flushSync(() => {
+        setFolded(overflows);
+      });
+      if (held?.isConnected === false) {
+        (element.querySelector('button') ?? firstMiddle(element))?.focus({ preventScroll: true });
       }
     };
-    fonts?.addEventListener('loadingdone', remeasure);
+    // React cannot flush inside this effect; a microtask still runs before the paint.
+    queueMicrotask(measure);
+    const { fonts } = document;
+    fonts?.addEventListener('loadingdone', measure);
     const observer =
-      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(() => {
+            if (foldedAt === null || element.clientWidth > foldedAt) {
+              measure();
+            }
+          });
     observer?.observe(element);
     return () => {
-      fonts?.removeEventListener('loadingdone', remeasure);
+      left = true;
+      fonts?.removeEventListener('loadingdone', measure);
       observer?.disconnect();
     };
-  }, [trail, measured]);
-  return measured && foldedAt !== null;
+    // `names` is not read: a change of them is what asks for a new measurement.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
+  }, [trail, measured, names]);
+  return measured && folded;
 }
 
 function TrailSeparator() {
   return (
     <span aria-hidden className="shrink-0 text-ink-faint">
       /
+    </span>
+  );
+}
+
+/**
+ * One place in the trail and what stands in it. A place that goes, as when a
+ * record moves up a level, hands the focus it held to the trail's parent.
+ */
+function TrailPlace({
+  trail,
+  children,
+}: {
+  trail: RefObject<HTMLElement | null>;
+  children: ReactNode;
+}) {
+  const place = useRef<HTMLSpanElement>(null);
+  useLeaveFocus(place, {
+    finalFocus: () => [...(trail.current?.querySelectorAll('a') ?? [])].at(-1) ?? null,
+  });
+  return (
+    <span ref={place} className="contents">
+      {children}
     </span>
   );
 }
@@ -131,14 +173,16 @@ function projectStep(middlesShown: boolean, expanded: boolean) {
  * On a phone the ones between the project and the parent fold into "…"; on
  * desktop they give way first, each to 120px, then fold. Beside the parent
  * alone, the project truncates first, to 120px. The parent keeps its whole
- * name until it alone overflows. "…" shows the folded ones.
+ * name until it alone overflows. "…" shows the folded ones and hands the focus
+ * to the first of them.
  */
 function RecordTrail({ steps }: { steps: readonly TrailStep[] }) {
   const desktop = useMediaQuery(DRAWER_DESKTOP_QUERY);
   const [expanded, setExpanded] = useState(false);
   const nav = useRef<HTMLElement>(null);
   const middles = steps.length - 2;
-  const overflowing = useTrailOverflow(nav, desktop && middles > 0 && !expanded);
+  const names = steps.map((step) => step.label).join('\n');
+  const overflowing = useTrailOverflow(nav, desktop && middles > 0 && !expanded, names);
   const folded = middles > 0 && !expanded && (!desktop || overflowing);
   const first = steps[0];
   const last = steps.at(-1);
@@ -158,8 +202,10 @@ function RecordTrail({ steps }: { steps: readonly TrailStep[] }) {
       {shown.map((step, index) => {
         const middle = index > 0 && index < shown.length - 1;
         const parent = index === shown.length - 1 && index > 0;
+        // Keyed by its place, not its record, so an ancestor that replaces another keeps the focus.
+        const place = parent ? 'parent' : `step-${String(index)}`;
         return (
-          <span key={step.key} className="contents">
+          <TrailPlace key={place} trail={nav}>
             {index > 0 && <TrailSeparator />}
             {folded && parent && (
               <>
@@ -167,7 +213,13 @@ function RecordTrail({ steps }: { steps: readonly TrailStep[] }) {
                   type="button"
                   aria-label={`Show ${String(middles)} more ${middles === 1 ? 'ancestor' : 'ancestors'}`}
                   onClick={() => {
-                    setExpanded(true);
+                    // The button leaves with the fold, so the focus goes to the first step it showed.
+                    flushSync(() => {
+                      setExpanded(true);
+                    });
+                    if (nav.current !== null) {
+                      firstMiddle(nav.current)?.focus();
+                    }
                   }}
                   className={cn(HIT_AREA, 'shrink-0 rounded-sm text-ink-dim', FEED_FOCUS_RING)}
                 >
@@ -190,7 +242,7 @@ function RecordTrail({ steps }: { steps: readonly TrailStep[] }) {
             >
               <span className="truncate">{step.label}</span>
             </WayLink>
-          </span>
+          </TrailPlace>
         );
       })}
     </nav>

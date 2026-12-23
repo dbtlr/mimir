@@ -22,9 +22,9 @@ import { Section } from './section';
  */
 
 const TRAIL: TrailStep[] = [
-  { key: 'MMR', label: 'Mimir', to: { params: { key: 'MMR' }, to: '/p/$key' } },
-  { key: 'MMR-356', label: 'Maintenance & releases', to: nodeLink('MMR-356') },
-  { key: 'MMR-717', label: 'Seed triage fixes, November 2026', to: nodeLink('MMR-717') },
+  { label: 'Mimir', to: { params: { key: 'MMR' }, to: '/p/$key' } },
+  { label: 'Maintenance & releases', to: nodeLink('MMR-356') },
+  { label: 'Seed triage fixes, November 2026', to: nodeLink('MMR-717') },
 ];
 
 const noop = () => {};

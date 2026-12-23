@@ -78,7 +78,6 @@ function artifactTrail(
   tree: EngineTree | undefined,
 ): { trail: TrailStep[]; holder: string | undefined } {
   const project: TrailStep = {
-    key: projectKey,
     label: projectLabel,
     to: { params: { key: projectKey }, to: '/p/$key' },
   };
@@ -95,10 +94,7 @@ function artifactTrail(
     (lone === undefined ? [] : [{ id: lone.id, label: lone.title ?? lone.id }]);
   return {
     holder: path.at(-1)?.id,
-    trail: [
-      project,
-      ...path.map((step) => ({ key: step.id, label: step.label, to: nodeLink(step.id) })),
-    ],
+    trail: [project, ...path.map((step) => ({ label: step.label, to: nodeLink(step.id) }))],
   };
 }
 

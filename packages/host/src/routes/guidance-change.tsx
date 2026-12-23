@@ -93,8 +93,8 @@ type ChangeTab = 'wording' | NonNullable<ChangeSearch['tab']>;
 
 /** The trail above a change: its project, then the project's Guidance; none from 1024, where the sidebar names both. */
 const changeTrail = (project: string, title: string): TrailStep[] => [
-  { key: project, label: title, to: { params: { key: project }, to: '/p/$key' } },
-  { key: 'guidance', label: 'Guidance', to: { params: { key: project }, to: '/p/$key/guidance' } },
+  { label: title, to: { params: { key: project }, to: '/p/$key' } },
+  { label: 'Guidance', to: { params: { key: project }, to: '/p/$key/guidance' } },
 ];
 
 /** A tab's count, none for an empty tab. */

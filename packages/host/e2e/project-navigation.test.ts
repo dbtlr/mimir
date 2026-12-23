@@ -178,9 +178,11 @@ test('the outline’s disclosures take the keyboard without navigating', async (
   const sidebar = sidebarOf(page);
   await expect.poll(() => marks(sidebar)).toStrictEqual(['Details: page']);
 
+  // The view links are ready before the outline, whose tree is its own read.
+  const toggle = sidebar.getByRole('button', { name: 'Phases of Core Experience' });
+  await expect(toggle).toBeVisible();
   await sideLink(page, 'Details').focus();
   await page.keyboard.press('Tab');
-  const toggle = sidebar.getByRole('button', { name: 'Phases of Core Experience' });
   await expect(toggle).toBeFocused();
   await expect(toggle).toHaveCSS('outline-style', 'solid');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');

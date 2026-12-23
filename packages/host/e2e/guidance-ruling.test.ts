@@ -225,7 +225,7 @@ for (const { colorScheme, height, name, width } of SIZES) {
     page,
     pwaFixture: fixture,
   }) => {
-    const who = await cast(fixture, `GR${at}`);
+    const who = await cast(fixture, `GRL${at}`);
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await page.setViewportSize({ height, width });
     await page.goto(`${fixture.origin}${recordPath(who.rule)}`);
