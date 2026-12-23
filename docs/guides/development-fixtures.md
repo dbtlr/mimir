@@ -16,7 +16,8 @@ MIMIR_DATA_DIR=.dev/fixtures/guidance bun run dev:ui
 Pass a path to write the store somewhere else; keep the name `store.sqlite`,
 which is what the host opens. The command never replaces a store, so remove the
 last one first. The browser suites file the same board on their own host with
-`pwaFixture.guidance(key, name)`.
+`pwaFixture.guidance(key, name)`, and take what waits on the operator off the
+Needs you list with `pwaFixture.settleGuidance(key)` when they are done.
 
 ## Print a project's packed page
 

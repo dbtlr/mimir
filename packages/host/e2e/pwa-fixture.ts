@@ -239,10 +239,24 @@ export class PwaFixture {
     });
   }
 
-  /** File a project whose guidance is in every state, and say which change is in which. */
+  /**
+   * File a project whose guidance is in every state, and say which change is in
+   * which. Two of them wait on the operator, so a suite calls `settleGuidance`
+   * once it is done: other suites read the Needs you list.
+   */
   async guidance(key: string, name: string): Promise<GuidanceBoard> {
     const engine = this.engine();
     return seedGuidanceConsole({ agent: engine, key, name, operator: engine });
+  }
+
+  /** Take what still waits on the operator in a guidance board off the Needs you list, by declining it. */
+  async settleGuidance(key: string): Promise<void> {
+    const engine = this.engine();
+    for (const { id, revision, state } of await engine.guidanceChanges({ project: key })) {
+      if (state === 'awaiting_operator') {
+        await engine.guidanceDecline({ id, reason: 'The suite is done with it.', revision });
+      }
+    }
   }
 
   /** File a record on the host through its Engine, and answer its id. */

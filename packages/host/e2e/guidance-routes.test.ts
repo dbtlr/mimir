@@ -16,6 +16,12 @@ const seed = async (fixture: PwaFixture): Promise<GuidanceBoard> => {
   return board;
 };
 
+test.afterAll(async ({ pwaFixture: fixture }) => {
+  if (board !== undefined) {
+    await fixture.settleGuidance('GDR');
+  }
+});
+
 test('a change and a rule open from their bare IDs, under the Guidance view and its count', async ({
   page,
   pwaFixture: fixture,
@@ -31,7 +37,7 @@ test('a change and a rule open from their bare IDs, under the Guidance view and 
   await expect(main.getByText('Your call')).toBeVisible();
   const view = page
     .getByRole('complementary', { name: 'Project' })
-    .getByRole('link', { name: 'Guidance, 10 in force' });
+    .getByRole('link', { name: /^Guidance ?, 10 in force$/u });
   await expect(view).toHaveAttribute('aria-current', 'true');
 
   await page.goto(`${fixture.origin}/${ruleWithHistory}`);
@@ -45,7 +51,7 @@ test('a phone keeps Guidance in the project’s tabs, and a change that waits op
   page,
   pwaFixture: fixture,
 }) => {
-  const { awaitingTwoRewords } = await seed(fixture);
+  const { awaitingAddAndRetire } = await seed(fixture);
   await page.setViewportSize({ height: 844, width: 390 });
   await page.goto(`${fixture.origin}/p/GDR/guidance`);
   await expect(page.getByRole('tab', { name: 'Guidance 10', selected: true })).toBeInViewport();
@@ -53,11 +59,10 @@ test('a phone keeps Guidance in the project’s tabs, and a change that waits op
   await page.goto(`${fixture.origin}/p/GDR`);
   await page
     .getByRole('main')
-    .getByRole('button', { name: /Only a host owns a board’s store/u })
-    .first()
+    .getByRole('button', { exact: true, name: 'Reading an entry never changes the work' })
     .click();
   const preview = page.getByRole('dialog');
   await expect(preview.getByText('from the CLI')).toHaveCount(0);
   await preview.getByRole('link', { name: /^Open/u }).click();
-  await expect(page).toHaveURL(`${fixture.origin}/p/GDR/${awaitingTwoRewords.slice(4)}`);
+  await expect(page).toHaveURL(`${fixture.origin}/p/GDR/${awaitingAddAndRetire.slice(4)}`);
 });
