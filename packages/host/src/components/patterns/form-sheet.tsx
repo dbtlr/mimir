@@ -138,6 +138,12 @@ export type FormSheetProps = {
   stayOpenOnCommit?: boolean;
   /** The form cannot be sent yet: its required fields are empty. */
   commitDisabled?: boolean;
+  /**
+   * Holds the commit while the console is offline, in place of disabling it:
+   * `aria-disabled`, still focusable and doing nothing, so focus on it survives
+   * the drop. The caller's `note` says why (Reason's `commitHeld`).
+   */
+  commitHeld?: boolean;
   /** A call the caller runs outside the commit is in flight: the commit disables and the sheet holds. */
   pending?: boolean;
   /** One line on what the commit leads to; it sits with the commit and describes it. */
@@ -176,6 +182,7 @@ export function FormSheet({
   secondaryCommit,
   stayOpenOnCommit = false,
   commitDisabled = false,
+  commitHeld,
   pending = false,
   note,
   noteTone = 'default',
@@ -188,7 +195,8 @@ export function FormSheet({
   const desktop = useDrawerSide() === 'right';
   const returnTo = useFinalFocus(open, finalFocus);
   const online = useBrowserOnline();
-  const disabled = commitDisabled || !online;
+  // A caller that holds the commit offline keeps it focusable; every other form disables it.
+  const disabled = commitDisabled || (commitHeld === undefined && !online);
   const { busy, commit } = useOpening(open, pending, disabled);
   const body = useRef<HTMLDivElement>(null);
   const commitButton = useRef<HTMLButtonElement>(null);
@@ -207,7 +215,7 @@ export function FormSheet({
     }
   }, [shows]);
 
-  const sendable = () => !busy && !disabled && onlineManager.isOnline();
+  const sendable = () => !busy && !disabled && commitHeld !== true && onlineManager.isOnline();
 
   const send = () => {
     if (!sendable()) {
@@ -348,6 +356,7 @@ export function FormSheet({
                 type="submit"
                 size="form"
                 aria-busy={busy}
+                aria-disabled={commitHeld === true ? true : undefined}
                 aria-describedby={note === undefined ? undefined : noteId}
                 disabled={busy || disabled}
                 onClick={({ clientX: x, clientY: y, detail }) => {
