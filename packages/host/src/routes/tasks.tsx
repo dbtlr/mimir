@@ -1,11 +1,12 @@
 import type { EngineNode, StatusSelector, TaskStatusWord } from '@mimir/contract';
 import { STATUS_SELECTOR_VALUES } from '@mimir/contract';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
 import type { ReactElement, ReactNode, RefObject } from 'react';
 
 import { FINISHED_PAGE_SIZE, isFinishedSelection, tasksBrowserQuery } from '../api/browse-queries';
+import { nodeQuery } from '../api/node-queries';
 import { browserTimeZone } from '../api/queries';
 import { BrowserSearch } from '../components/browser-list';
 import { GroomingChip } from '../components/grooming-chip';
@@ -47,7 +48,7 @@ import { TaskInspectorActions } from '../components/task-actions';
 import { TaskFilterSheet } from '../components/task-filter-sheet';
 import { taskRecord } from '../components/task-preview-record';
 import { TaskReplyField, useTaskReply } from '../components/task-reply';
-import type { InspectedReply } from '../components/task-reply';
+import type { ShownReply } from '../components/task-reply';
 import { IconButton } from '../components/ui/icon-button';
 import { SortIcon } from '../components/ui/icons';
 import { Skeleton } from '../components/ui/skeleton';
@@ -57,6 +58,7 @@ import { foldByDay } from '../lib/day-folds';
 import { byFinishedOrder, finishedAtOf } from '../lib/finished-order';
 import { visibleGrooming } from '../lib/grooming';
 import { nodeLink } from '../lib/record-url';
+import { hasUnsentReply, useUnsentReplies } from '../lib/reply-drafts';
 import { STATUS_META, TASK_STATUS_ORDER } from '../lib/status';
 import {
   PRESET_LABEL,
@@ -185,7 +187,7 @@ function taskFacts(node: EngineNode): PreviewFact[] {
  * no age; the record's newest note carries its own. A task blocked on you leads
  * with the block's reason, as its card's preview does, and takes a reply.
  */
-function taskInspection(node: EngineNode, reply: InspectedReply | undefined): Preview {
+function taskInspection(node: EngineNode, reply: ShownReply | undefined): Preview {
   return {
     facts: taskFacts(node),
     id: node.id,
@@ -197,7 +199,7 @@ function taskInspection(node: EngineNode, reply: InspectedReply | undefined): Pr
           reason: blockedReason(reply.task, reply.answers),
           record: taskRecord(node.id, { text: reply.task.reason }),
           // The button sits with the panel's actions.
-          reply: { button: null, field: <TaskReplyField {...reply} /> },
+          reply: { button: null, field: <TaskReplyField {...reply} />, kept: !reply.answers },
         }),
     title: node.title,
   };
@@ -217,7 +219,7 @@ function InspectedTaskActions({
   sent,
 }: {
   node: EngineNode;
-  reply: InspectedReply | undefined;
+  reply: ShownReply | undefined;
   leaveTo: RefObject<HTMLElement | null>;
   sent: (key: string) => (succeeded: boolean) => void;
 }) {
@@ -479,6 +481,7 @@ function TasksList({ project }: { project: string }) {
       from,
     );
   };
+  useUnsentReplies();
   const inspection = useFeedInspection(
     useMemo(() => live.map((node) => node.id), [live]),
     table,
@@ -486,6 +489,7 @@ function TasksList({ project }: { project: string }) {
       ...(kept === undefined ? {} : { initial: kept }),
       // A write from the inspector waits for the list's read before it keeps or moves the selection (MMR-976).
       freshAt: () => qc.getQueryState(listKey)?.dataUpdatedAt ?? 0,
+      keeps: hasUnsentReply,
       listedAt: tasks.dataUpdatedAt,
       onLeave: (from, view) => {
         keepList(view, from);
@@ -508,9 +512,16 @@ function TasksList({ project }: { project: string }) {
   if (listedTask !== undefined && listedTask !== heldTask) {
     setHeldTask(listedTask);
   }
-  const inspected =
-    listedTask ??
-    (heldTask !== undefined && heldTask.id === inspection.shown ? heldTask : undefined);
+  const held =
+    listedTask === undefined && heldTask !== undefined && heldTask.id === inspection.shown
+      ? heldTask
+      : undefined;
+  // Kept for its unsent reply, the task is read on its own: its block may be gone.
+  const { data: away } = useQuery({
+    ...nodeQuery(held?.id ?? ''),
+    enabled: held !== undefined && hasUnsentReply(held.id),
+  });
+  const inspected = listedTask ?? (held === undefined ? undefined : { ...held, ...away });
   // While the inspector offers Stage, Start or Unblock, New task steps back to an outline (MMR-974).
   const reply = useTaskReply(inspected);
   const inspectorLeads =

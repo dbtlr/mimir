@@ -295,8 +295,62 @@ describe('tasksPage inspector actions', () => {
     await user.click(within(panel).getByRole('button', { name: 'Reply and unblock' }));
     await waitFor(() => {
       expect(unblock).toHaveBeenCalledExactlyOnceWith({
-        data: { attempt: expect.any(String), id: 'MMR-20', reason: 'SQLite' },
+        data: {
+          attempt: expect.any(String),
+          id: 'MMR-20',
+          reason: 'SQLite',
+          request: 'Which store?',
+        },
       });
+    });
+  });
+
+  it('keeps a reply its block was cleared without, above the actions the task has now', async () => {
+    const waiting = {
+      blockOwner: 'you' as const,
+      hold: 'blocked' as const,
+      holdReason: 'Which store?',
+      lifecycle: 'under_review' as const,
+      status: 'blocked' as const,
+    };
+    const client = quietClient();
+    const user = await openDesktop('desktop', lone(waiting), client);
+    await user.click(await screen.findByRole('button', { name: 'Lone task' }));
+    const panel = await inspector('Lone task');
+    await user.type(within(panel).getByRole('textbox', { name: /^Your reply/u }), 'SQLite');
+
+    // The block is cleared elsewhere, and the row leaves the list with it.
+    serveBrowse({ tasks: [] });
+    const after = lone({ lifecycle: 'under_review', status: 'under_review' });
+    serveNodes({
+      nodes: [
+        engineContainer({
+          id: 'MMR',
+          parent: null,
+          status: 'in_progress',
+          title: 'Mimir',
+          type: 'project',
+        }),
+        ...after,
+      ],
+    });
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+    await waitFor(() => {
+      expect(footerNames(panel)).toStrictEqual([
+        'Discard reply',
+        'Stage',
+        'Mark done',
+        'Send back…',
+        'More actions for MMR-20',
+      ]);
+    });
+    expect(within(panel).getByRole('textbox', { name: /^Your reply/u })).toHaveValue('SQLite');
+
+    await user.click(within(panel).getByRole('button', { name: 'Discard reply' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('complementary', { name: 'Lone task' })).toBeNull();
     });
   });
 

@@ -9,12 +9,7 @@ import { nodeLink } from '../lib/record-url';
 import { useUnsentReplies } from '../lib/reply-drafts';
 import { scopeCards } from '../lib/scoped-work';
 import { useDeckReturn } from './deck-return';
-import {
-  needsYouContent,
-  needsYouPreview,
-  unsentReplyPreview,
-  useNeedsYouActions,
-} from './needs-you-cards';
+import { needsYouContent, shownPreview, useNeedsYouActions } from './needs-you-cards';
 import type { NeedsYouWrites } from './needs-you-cards';
 import { needsYouCards, unshownItems, withKnownTasks } from './needs-you-deck-model';
 import type { NeedsYouCard } from './needs-you-deck-model';
@@ -237,7 +232,7 @@ export function NeedsYouDeckView({
       items={unshown}
       preview={(key) => {
         const card = previews.get(key);
-        return card === undefined ? unsentReplyPreview(key) : needsYouPreview(card);
+        return shownPreview(key, card);
       }}
       quiet={quiet}
       offline={offline}

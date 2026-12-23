@@ -51,8 +51,8 @@ export function ReplyField({
 }
 
 /**
- * The reply's button. Its label follows the box, and from `md` it keeps the
- * width of `widest`, so typing moves no button beside it.
+ * The reply's button. Its label follows the box, and it keeps the room of
+ * `widest`, wrapped or not, so typing moves no button beside it.
  */
 export function ReplyButton({
   label,
@@ -73,12 +73,12 @@ export function ReplyButton({
       aria-disabled={held ? true : undefined}
       className={cn('min-w-0 text-center whitespace-normal', className)}
     >
-      {/* The widest label sits under the shown one, unseen, unread and with no height. */}
+      {/* The widest label shares the shown one's cell, unseen and unread. */}
       <span
         data-widest={widest}
-        className="flex flex-col items-center after:invisible after:h-0 after:overflow-hidden after:content-[attr(data-widest)] max-md:after:hidden"
+        className="grid items-center after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-widest)]"
       >
-        {label}
+        <span className="col-start-1 row-start-1">{label}</span>
       </span>
     </ActionButton>
   );

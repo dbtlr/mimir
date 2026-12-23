@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 import { nodeQuery } from '../api/node-queries';
 import { reviewQuery } from '../api/view-queries';
 import { deliveryLink, nodeLink } from '../lib/record-url';
-import { unsentReply } from '../lib/reply-drafts';
+import { hasUnsentReply, keptReply } from '../lib/reply-drafts';
+import type { ReplyDraft } from '../lib/reply-drafts';
 import { STATE_MARKS } from '../lib/state-marks';
 import type { StateMark as StateMarkValue } from '../lib/state-marks';
 import { relativeTime } from '../lib/time';
@@ -27,7 +28,7 @@ import { PreviewRelation } from './patterns/feed/preview-panel';
 import type { Preview } from './patterns/feed/preview-panel';
 import { taskRecord } from './task-preview-record';
 import { TaskReplyButton, TaskReplyField } from './task-reply';
-import type { ReplyTask } from './task-reply';
+import type { ReplyTask, ShownReply } from './task-reply';
 import { StateBadge, StatusBadge } from './ui/status-badge';
 
 /*
@@ -160,41 +161,53 @@ export function blockedReason({ reason }: Pick<ReplyTask, 'reason'>, waits = tru
 }
 
 /** A task's reply for its preview, which stays open while it holds words nobody has sent. */
-function previewReply(task: ReplyTask, answers: boolean): Pick<Preview, 'reply' | 'stays'> {
+function previewReply(shown: ShownReply): Pick<Preview, 'reply' | 'stays'> {
   return {
     reply: {
       button: (
         <TaskReplyButton
-          task={task}
-          answers={answers}
+          {...shown}
           className="max-md:h-auto max-md:min-h-11 max-md:px-3 max-md:py-2.5"
         />
       ),
-      field: <TaskReplyField task={task} answers={answers} />,
+      field: <TaskReplyField {...shown} />,
     },
-    stays: unsentReply(task.id) !== undefined,
+    stays: hasUnsentReply(shown.task.id),
   };
 }
 
-/**
- * The preview of a task whose card has left, its block cleared elsewhere,
- * while a reply typed for it is unsent; nothing once the reply is discarded.
- */
-export function unsentReplyPreview(id: string): Omit<Preview, 'action'> | undefined {
-  const draft = unsentReply(id);
-  if (draft === undefined) {
-    return undefined;
-  }
-  const task = { ...draft, id };
+/** The preview of a task that holds words for a request cleared without them. */
+function keptReplyPreview(id: string, kept: ReplyDraft, hides: boolean): Omit<Preview, 'action'> {
+  const task = { ...kept, id };
   return {
     id,
     lead: null,
     open: nodeLink(id),
     reason: blockedReason(task, false),
-    record: taskRecord(id, { text: draft.reason }),
-    title: draft.title,
-    ...previewReply(task, false),
+    record: taskRecord(id, { text: kept.reason }),
+    title: kept.title,
+    ...previewReply({ answers: false, hides, task }),
   };
+}
+
+/**
+ * The preview a surface shows for `key`: its card's, unless the task holds
+ * words for a request it no longer waits with, which stay in view until they
+ * are discarded, whether the card has left or now asks something else.
+ */
+export function shownPreview(
+  key: string,
+  card: NeedsYouCard | undefined,
+): Omit<Preview, 'action'> | undefined {
+  // A stand-in card says nothing of the request, so it cannot tell a kept reply from a current one.
+  const kept =
+    card?.unread === undefined
+      ? keptReply(key, card?.action?.kind === 'reply' ? card.action.task.reason : undefined)
+      : undefined;
+  if (kept !== undefined) {
+    return keptReplyPreview(key, kept, card !== undefined);
+  }
+  return card === undefined ? undefined : needsYouPreview(card);
 }
 
 /** A card's preview, less the action the surface's card-action hook adds. */
@@ -209,7 +222,9 @@ export function needsYouPreview(card: NeedsYouCard): Omit<Preview, 'action'> {
     project: card.project,
     // A task's card has a reason, which leads its record: each note is an update.
     ...(open.kind === 'task' ? { record: taskRecord(open.id, reason) } : {}),
-    ...(card.action?.kind === 'reply' ? previewReply(card.action.task, true) : {}),
+    ...(card.action?.kind === 'reply'
+      ? previewReply({ answers: true, task: card.action.task })
+      : {}),
     reason: card.action?.kind === 'reply' ? blockedReason(card.action.task) : saidReason(card),
     text,
     title: card.title,

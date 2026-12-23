@@ -102,8 +102,11 @@ export type PreviewRecordRead = (
   open: boolean,
 ) => ReactNode;
 
-/** A reply's two parts, each reading its own state. */
-export type PreviewReply = { field: ReactNode; button: ReactNode };
+/**
+ * A reply's two parts, each reading its own state. `kept` words can no longer
+ * be sent, so the inspector keeps the record's own actions beside them.
+ */
+export type PreviewReply = { field: ReactNode; button: ReactNode; kept?: boolean };
 
 /**
  * What a preview shows, from the
@@ -476,8 +479,9 @@ function PreviewContent({
           className={cn(
             'relative z-10 grid shrink-0 gap-3 bg-well-850 frame-px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:flex md:justify-end md:frame-px-8 md:pt-4 md:pb-[calc(1rem+env(safe-area-inset-bottom))]',
             CONTINUES_FOOT,
-            // Under a pinned reply its buttons sit 16 below the help, with no line between.
-            replyPinned ? 'pt-4' : 'border-t border-line pt-3',
+            // Under a pinned reply its buttons sit 16 below the help, with no line between. It
+            // stands no taller than with its line, or unpinning would make room to pin again.
+            replyPinned ? 'pt-[13px]' : 'border-t border-line pt-3',
             action === undefined && reply === undefined ? 'grid-cols-1' : 'grid-cols-2',
           )}
         >
@@ -1085,11 +1089,11 @@ function PreviewReplyField({ reply, compact }: { reply: BodyReply; compact: bool
       className={cn(
         reply.pinned
           ? cn(
-              'sticky bottom-0 z-10 mt-auto border-t border-line bg-well-850 pt-3',
+              'sticky bottom-0 z-10 mt-auto border-t border-line bg-well-850 pt-3 pb-[3px]',
               CONTINUES_FOOT,
               compact
                 ? '-mx-4 px-4'
-                : 'mr-[calc(-1.25rem-var(--frame-inset-right))] ml-[calc(-1.25rem-var(--frame-inset-left))] frame-px-5 md:mr-[calc(-2rem-var(--frame-inset-right))] md:ml-[calc(-2rem-var(--frame-inset-left))] md:frame-px-8 md:pt-4',
+                : 'mr-[calc(-1.25rem-var(--frame-inset-right))] ml-[calc(-1.25rem-var(--frame-inset-left))] frame-px-5 md:mr-[calc(-2rem-var(--frame-inset-right))] md:ml-[calc(-2rem-var(--frame-inset-left))] md:frame-px-8 md:pt-4 md:pb-0',
             )
           : 'order-1 pt-4',
       )}

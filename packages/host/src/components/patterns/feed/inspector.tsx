@@ -92,6 +92,8 @@ export type InspectionOptions = {
    */
   listedAt?: number;
   freshAt?: () => number;
+  /** Whether the panel must stay on a row that has left the list, as while it holds unsent words. */
+  keeps?: (key: string) => boolean;
   /** The view's filters, sort and search; a change while a write is pending cancels its advance. */
   scope?: string;
 };
@@ -138,7 +140,8 @@ function handledElsewhere(event: KeyboardEvent): boolean {
  * selection is a key, not a position, so a sort, a filter or a refetch that
  * moves the row keeps it; while the selected row is not listed, the panel
  * shows nothing, and it shows the row again once it is, except that a write
- * sent from the panel (`sent`) holds its row there until the write settles.
+ * sent from the panel (`sent`) holds its row there until the write settles,
+ * and so does a row the feed `keeps`.
  * After it succeeds the selection stays while the row is listed, or moves to
  * the row that followed it at the send (MMR-976). ↑ and ↓ on a row move
  * the selection by key and update an open panel, leaving a closed one closed
@@ -162,7 +165,8 @@ export function useFeedInspection(
   const toggleRef = useRef<HTMLButtonElement>(null);
   // A write sent from the panel holds its row there until it settles.
   const holding = landing !== null && landing.acted === selected && landing.scope === options.scope;
-  const listed = selected !== null && (holding || keys.includes(selected));
+  const listed =
+    selected !== null && (holding || keys.includes(selected) || options.keeps?.(selected) === true);
   const shown = enabled && open && listed ? selected : null;
   const first = keys[0];
   // A filter can hide the panel while we remember its task. A new gesture
@@ -599,7 +603,8 @@ function InspectorActions({
       className={cn(
         'relative z-10 grid shrink-0 gap-3 bg-well-850 px-4 pb-3',
         reply ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-2',
-        replyPinned ? 'pt-4' : 'border-t border-line pt-3',
+        // As tall in both, or unpinning would make room to pin again (PreviewContent's footer).
+        replyPinned ? 'pt-[13px]' : 'border-t border-line pt-3',
         CONTINUES_FOOT,
       )}
     >
@@ -715,7 +720,7 @@ export function FeedInspectorPanel({
           hasActions ? (
             <InspectorActions
               continues={continues}
-              reply={preview.reply !== undefined}
+              reply={preview.reply !== undefined && preview.reply.kept !== true}
               replyPinned={replyPinned}
             >
               {actions}

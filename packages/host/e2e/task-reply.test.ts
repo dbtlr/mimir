@@ -58,6 +58,11 @@ async function openPreview(page: Page, fixture: PwaFixture, id: string): Promise
   return panel;
 }
 
+/** Wait until a press where the last one landed is a new press, not a double press's second. */
+const pastDoublePress = (page: Page) => page.waitForTimeout(600);
+/** Sixteen window heights about `middle`. */
+const around = (middle: number) => Array.from({ length: 16 }, (_, i) => middle - 8 + i);
+
 const box = (surface: Locator) => surface.getByRole('textbox', { name: /^Your reply/u });
 const footer = (panel: Locator) => panel.locator('[data-slot="preview-footer"]');
 const field = (panel: Locator) => panel.locator('[data-slot="preview-reply"]');
@@ -70,8 +75,8 @@ const bottom = async (target: Locator) => {
 const edges = async (buttons: Locator[]) =>
   Promise.all(
     buttons.map(async (button) => {
-      const { width, x, y } = await boxOf(button);
-      return { width, x, y };
+      const { height, width, x, y } = await boxOf(button);
+      return { height, width, x, y };
     }),
   );
 
@@ -132,6 +137,19 @@ test('typing moves no button beside the reply’s', async ({ page, pwaFixture: f
       await shot(page, SHOTS, 'preview-1280-typed');
     });
 
+    await test.step('in the preview at 320, where the longer label wraps', async () => {
+      await page.setViewportSize({ height: 700, width: 320 });
+      const panel = await openPreview(page, fixture, id);
+      const buttons = [
+        panel.getByRole('link', { name: `Open ${id}` }),
+        footer(panel).getByRole('button'),
+      ];
+      const before = await edges(buttons);
+      await box(panel).fill('SQLite');
+      await expect(footer(panel).getByRole('button', { name: 'Reply and unblock' })).toBeVisible();
+      expect(await edges(buttons)).toStrictEqual(before);
+    });
+
     for (const [name, width] of [
       ['a phone', 390],
       ['a desktop', 1280],
@@ -180,6 +198,149 @@ test('a short window gives the body its least view before it pins the reply', as
   });
 });
 
+test('no window height sends the reply back and forth between its two places', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await page.setViewportSize({ height: 900, width: 1280 });
+  await withBlock(fixture, 'RPF', async (id) => {
+    /** How often the field changes place at each height, and the heights it pins at. */
+    const sweep = async (panel: Locator, width: number, heights: readonly number[]) => {
+      const pinned: boolean[] = [];
+      for (const height of heights) {
+        await page.setViewportSize({ height, width });
+        // Two frames settle one change; a field that never settles changes on every frame.
+        const changes = await field(panel).evaluate(
+          (el) =>
+            new Promise<number>((resolve) => {
+              let seen = 0;
+              const observer = new MutationObserver((records) => {
+                seen += records.length;
+              });
+              observer.observe(el, { attributeFilter: ['data-pinned'] });
+              setTimeout(() => {
+                observer.disconnect();
+                resolve(seen);
+              }, 120);
+            }),
+        );
+        expect(changes, `changes at ${String(height)}`).toBeLessThanOrEqual(1);
+        pinned.push((await field(panel).getAttribute('data-pinned')) !== null);
+      }
+      // The sweep crosses the height where the field moves.
+      expect(new Set(pinned).size).toBe(2);
+    };
+    const phone = await openPreview(page, fixture, id);
+    await sweep(phone, 390, around(440));
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await page.goto(`${fixture.origin}/p/RPF/tasks`);
+    await page.getByRole('button', { exact: true, name: 'Pick the store' }).click();
+    const inspector = page.getByRole('complementary', { name: 'Pick the store' });
+    await expect(inspector.getByText('Paragraph 1 of what')).toBeAttached();
+    await sweep(inspector, 1280, around(578));
+  });
+});
+
+test('a double press clears one task in the queue, and discards nothing in the preview', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await page.setViewportSize({ height: 900, width: 1280 });
+  /** Press twice at `target`, as a double click does. */
+  const pressTwice = async (target: Locator, between: () => Promise<unknown>) => {
+    const { height, width, x, y } = await boxOf(target);
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.down({ clickCount: 1 });
+    await page.mouse.up({ clickCount: 1 });
+    await between();
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.up({ clickCount: 2 });
+  };
+  await withBlock(fixture, 'RPG', async (first) => {
+    await withBlock(fixture, 'RPH', async (second) => {
+      await page.goto(`${fixture.origin}/?mode=focus`);
+      const actions = page.getByRole('group', { name: /^Actions for RP[GH]-\d+$/u });
+      await expect(actions).toBeVisible();
+      const lead =
+        (await actions.getAttribute('aria-label'))?.endsWith(first) === true ? first : second;
+      const next = lead === first ? second : first;
+      await pressTwice(actions.getByRole('button', { name: 'Unblock' }), () =>
+        expect(page.getByRole('group', { name: `Actions for ${next}` })).toBeVisible(),
+      );
+      await expect.poll(() => fixture.status(lead)).toBe('ready');
+      await expect(page.getByRole('group', { name: `Actions for ${next}` })).toBeVisible();
+      expect(await fixture.status(next)).toBe('blocked');
+
+      const panel = await openPreview(page, fixture, next);
+      await box(panel).fill('SQLite');
+      await fixture.unblock(next);
+      await pressTwice(panel.getByRole('button', { name: 'Reply and unblock' }), () =>
+        expect(panel.getByRole('button', { name: 'Discard reply' })).toBeVisible(),
+      );
+      await expect(box(panel)).toHaveValue('SQLite');
+
+      // A later press on Discard is meant, and can be undone.
+      await pastDoublePress(page);
+      await panel.getByRole('button', { name: 'Discard reply' }).click();
+      await expect(panel).toHaveCount(0);
+      await page.getByRole('button', { name: 'Undo' }).click();
+      await page.goto(`${fixture.origin}/needs-you`);
+    });
+  });
+});
+
+test('a reply never clears a request it does not answer', async ({ page, pwaFixture: fixture }) => {
+  await page.setViewportSize({ height: 900, width: 1280 });
+  await withBlock(fixture, 'RPI', async (id) => {
+    const panel = await openPreview(page, fixture, id);
+    await box(panel).fill('Yes, SQLite');
+    await fixture.unblock(id);
+    await fixture.blockOnYou(id, 'May I drop the production table?');
+    await panel.getByRole('button', { name: 'Reply and unblock' }).click();
+    await expect(
+      page.getByText(`${id} now waits on something new, so nothing was sent.`),
+    ).toBeVisible();
+    expect(await fixture.status(id)).toBe('blocked');
+    // The words stay with the request they answer, over the new one until they are discarded.
+    await expect(reason(panel)).toContainText('Was blocked on you. Which store');
+    await expect(box(panel)).toHaveValue('Yes, SQLite');
+    await pastDoublePress(page);
+    await panel.getByRole('button', { name: 'Discard reply' }).click();
+    await expect(reason(panel)).toContainText('May I drop the production table?');
+    await expect(box(panel)).toHaveValue('');
+  });
+});
+
+test('a reply from the inspector leaves focus on More, and unsent words keep it open', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await page.setViewportSize({ height: 900, width: 1280 });
+  await withBlock(fixture, 'RPJ', async (id) => {
+    const inspect = async (path: string) => {
+      await page.goto(`${fixture.origin}${path}`);
+      await page.getByRole('button', { exact: true, name: 'Pick the store' }).click();
+      return page.getByRole('complementary', { name: 'Pick the store' });
+    };
+    const inspector = await inspect('/p/RPJ/tasks');
+    await box(inspector).fill('SQLite');
+    await inspector.getByRole('button', { name: 'Reply and unblock' }).click();
+    await expect(inspector.getByRole('button', { name: 'Start' })).toBeVisible();
+    await expect(inspector.getByRole('button', { name: `More actions for ${id}` })).toBeFocused();
+
+    // From a list of blocked tasks, which the task leaves with its block.
+    await fixture.blockOnYou(id, REASON);
+    const blocked = await inspect('/p/RPJ/tasks?status=blocked');
+    await box(blocked).fill('Oslo');
+    await fixture.unblock(id);
+    await expect(page.getByText('No tasks match.')).toBeVisible({ timeout: 30_000 });
+    await expect(blocked.getByText('cleared without your reply')).toBeVisible();
+    await expect(box(blocked)).toHaveValue('Oslo');
+    await expect(blocked.getByRole('button', { name: 'Start' })).toBeVisible();
+    await shot(page, SHOTS, 'inspector-1280-kept');
+  });
+});
+
 test('a dropped write keeps the reply and the button’s focus, and the next press sends it', async ({
   page,
   pwaFixture: fixture,
@@ -194,6 +355,7 @@ test('a dropped write keeps the reply and the button’s focus, and the next pre
     await expect.poll(dropped).toBe(1);
     await expect(send).toBeFocused();
     await expect(box(panel)).toHaveValue('SQLite');
+    await pastDoublePress(page);
     await send.click();
     await expect(panel).toHaveCount(0);
     await expect.poll(() => fixture.status(id)).toBe('ready');
@@ -210,12 +372,13 @@ test('a reply to a block cleared elsewhere stays, in a preview that holds the fo
     await box(panel).fill('SQLite');
     await fixture.unblock(id);
     await panel.getByRole('button', { name: 'Reply and unblock' }).click();
-    await expect(panel.getByText('so your reply was not sent')).toBeVisible();
+    await expect(panel.getByText('cleared without your reply')).toBeVisible();
     await expect(box(panel)).toHaveValue('SQLite');
     await expect(reason(panel)).toContainText('Which store should the first release use?');
     // Not on Discard, where a held key would drop the words.
     await expect(panel).toBeFocused();
     await shot(page, SHOTS, 'preview-1280-unsent');
+    await pastDoublePress(page);
 
     await panel.getByRole('button', { name: 'Discard reply' }).click();
     await expect(panel).toHaveCount(0);

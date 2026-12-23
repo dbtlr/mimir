@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
+import { useClearing } from '../api/node-mutations';
 import { browserTimeZone } from '../api/queries';
 import { dayAndTime } from '../lib/day-folds';
 import { useFocusHandoff } from '../lib/focus-main';
@@ -33,7 +34,7 @@ import {
 import { recordTrail } from './record-head';
 import { OpenEndedBadge, StaleBadge } from './signal-badges';
 import { TaskReplyButton, TaskReplyField, replyTaskOf, useTaskReply } from './task-reply';
-import type { InspectedReply, ReplyTask } from './task-reply';
+import type { ReplyTask, ShownReply } from './task-reply';
 import { Badge } from './ui/badge';
 import { StateMark, StatusMark } from './ui/state-mark';
 import { StatusBadge } from './ui/status-badge';
@@ -243,7 +244,8 @@ function HoldBanner({
           </p>
         </BannerText>
       )}
-      {reply !== undefined && <BannerReply {...reply} leaveTo={unsent} />}
+      {/* Keyed by its request, so words typed as the next one arrives never run on into it. */}
+      {reply !== undefined && <BannerReply key={reply.task.reason} {...reply} leaveTo={unsent} />}
     </StateBanner>
   );
 }
@@ -253,7 +255,7 @@ function BannerReply({
   task,
   answers,
   leaveTo,
-}: InspectedReply & { leaveTo?: RefObject<HTMLElement | null> }) {
+}: ShownReply & { leaveTo?: RefObject<HTMLElement | null> }) {
   const block = useRef<HTMLDivElement>(null);
   // Clearing the block takes the banner away, and the focus it held.
   useFocusHandoff({ block, to: leaveTo });
@@ -267,10 +269,14 @@ function BannerReply({
   );
 }
 
-/** What was typed for a block since cleared elsewhere: the request, the words, and a way to drop them. */
+/**
+ * What was typed for a block since cleared without it: the request, the words,
+ * and a way to drop them. While its own write still runs, it is being sent.
+ */
 function UnsentReplyBanner({ task, ref }: { task: ReplyTask; ref: RefObject<HTMLElement | null> }) {
+  const sending = useClearing(task.id) === task.reason;
   return (
-    <StateBanner ref={ref} title="Unsent reply">
+    <StateBanner ref={ref} title={sending ? 'Sending your reply' : 'Unsent reply'}>
       <BannerText>
         <p>{blockedReason(task, false)}</p>
       </BannerText>

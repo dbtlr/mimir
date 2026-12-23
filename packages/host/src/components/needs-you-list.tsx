@@ -2,12 +2,7 @@ import { useImperativeHandle, useMemo, useRef } from 'react';
 import type { Ref } from 'react';
 
 import { useUnsentReplies } from '../lib/reply-drafts';
-import {
-  needsYouContent,
-  needsYouPreview,
-  unsentReplyPreview,
-  useNeedsYouActions,
-} from './needs-you-cards';
+import { needsYouContent, shownPreview, useNeedsYouActions } from './needs-you-cards';
 import type { NeedsYouWrites } from './needs-you-cards';
 import type { NeedsYouCard, NeedsYouSection } from './needs-you-deck-model';
 import { FeedCardList } from './patterns/feed/card-list';
@@ -73,10 +68,8 @@ export function NeedsYouListView({
       ref={list}
       sections={listSections}
       preview={(key) => {
-        const card = previews.get(key);
-        return card === undefined
-          ? unsentReplyPreview(key)
-          : { ...needsYouPreview(card), project: undefined };
+        const shown = shownPreview(key, previews.get(key));
+        return shown === undefined ? undefined : { ...shown, project: undefined };
       }}
       quiet="Nothing needs you."
       offline={offline}

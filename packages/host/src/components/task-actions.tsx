@@ -21,7 +21,7 @@ import { RecordMore, moreEntries } from './record-head';
 import { T3LaunchSettingsHost, canLaunchOnT3, useT3LaunchEntries } from './t3-launch-control';
 import { TaskEditSheet } from './task-edit-sheet';
 import { TaskReplyButton } from './task-reply';
-import type { InspectedReply } from './task-reply';
+import type { ShownReply } from './task-reply';
 import { ActionButton } from './ui/action-button';
 import type { ActionButtonProps } from './ui/action-button';
 
@@ -124,6 +124,8 @@ function useTaskActions({
     verb: VerbSpec;
     opener: Element | null;
     open: boolean;
+    /** The block's reason as the page showed it, which an Unblock names. */
+    request: string;
   }>();
   const [editing, setEditing] = useState<string>();
   const moreRef = useRef<HTMLButtonElement | null>(null);
@@ -145,7 +147,13 @@ function useTaskActions({
       return;
     }
     if (v.needsReason) {
-      setReason({ id, open: true, opener: document.activeElement, verb: v });
+      setReason({
+        id,
+        open: true,
+        opener: document.activeElement,
+        request: node.holdReason?.trim() ?? '',
+        verb: v,
+      });
     } else {
       void sendQuietly({ verb: v.verb });
     }
@@ -195,7 +203,11 @@ function useTaskActions({
                 return;
               }
               const { verb } = asking.verb;
-              await send(text === '' ? { verb } : { reason: text, verb });
+              await send({
+                verb,
+                ...(text === '' ? {} : { reason: text }),
+                ...(verb === 'unblock' ? { request: asking.request } : {}),
+              });
             },
           },
         ]}
@@ -332,18 +344,42 @@ type InspectorActionsProps = {
   offline: boolean;
   /** The inspector's toggle, which takes focus from a reason dialog whose task left the list. */
   leaveTo: RefObject<HTMLElement | null>;
-  /** The reply the task takes, whose button leads in place of the main actions. */
-  reply?: InspectedReply;
+  /**
+   * The reply the panel shows. Its button leads in place of the main actions
+   * while the block waits for it, and above them once it cannot be sent.
+   */
+  reply?: ShownReply;
   /** The inspection told of each write sent, so it can keep or move the selection (MMR-976). */
   sent?: (key: string) => (succeeded: boolean) => void;
 };
 
+/** The reply's button in the footer, which hands the focus it held to More as it leaves. */
+function ReplyCell({
+  reply,
+  moreRef,
+  sent,
+}: {
+  reply: ShownReply;
+  moreRef: TaskActionModel['moreRef'];
+  sent: InspectorActionsProps['sent'];
+}) {
+  const cell = useRef<HTMLSpanElement>(null);
+  useFocusHandoff({ block: cell, to: moreRef });
+  return (
+    <span ref={cell} className={cn('grid', !reply.answers && 'col-span-2')}>
+      <TaskReplyButton {...reply} size="panel" sent={sent} />
+    </span>
+  );
+}
+
 function InspectorActions({ node, offline, leaveTo, reply, sent }: InspectorActionsProps) {
   const model = useTaskActions({ leaveTo, node, offline, sent, tree: 'read' });
-  const main = reply === undefined ? model.main : [];
+  const main = reply?.answers === true ? [] : model.main;
   return (
     <>
-      {reply !== undefined && <TaskReplyButton {...reply} size="panel" sent={sent} />}
+      {reply !== undefined && (
+        <ReplyCell key={String(reply.answers)} reply={reply} moreRef={model.moreRef} sent={sent} />
+      )}
       {main.map(({ verb, label }, index) => (
         <MainAction
           key={verb.verb}

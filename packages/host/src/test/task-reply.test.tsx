@@ -1,6 +1,6 @@
 import type { EngineNode } from '@mimir/contract';
 import { onlineManager, QueryClient } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -35,12 +35,20 @@ vi.mock('../api/fns/views');
 vi.mock('../api/fns/deliveries');
 vi.mock('../components/patterns/notice', () => ({
   NoticeHost: () => null,
-  toast: { error: vi.fn(), info: vi.fn(), success: vi.fn(), warning: vi.fn() },
+  toast: Object.assign(vi.fn(), {
+    error: vi.fn(),
+    info: vi.fn(),
+    success: vi.fn(),
+    warning: vi.fn(),
+  }),
 }));
 
 const REASON = 'Which store should it use?';
 const ATTEMPT = expect.stringMatching(/^[A-Za-z0-9_-]{16,64}$/u) as string;
-const NOT_SENT = 'This block was cleared elsewhere, so your reply was not sent.';
+const NOT_SENT = 'This block was cleared without your reply.';
+const WAITS_AGAIN = `${NOT_SENT} Discard it to see what the task waits on now.`;
+/** What an unblock of the task sends, beside the words. */
+const SENT = { attempt: ATTEMPT, id: 'MMR-7', request: REASON };
 
 /** A task blocked on you, as its own record reads. */
 const waiting = (extra: Partial<EngineNode> = {}) =>
@@ -123,7 +131,7 @@ describe('sending', () => {
     expect(within(panel).getByText('Clears the block.')).toBeVisible();
     await userEvent.click(button(panel, 'Unblock'));
     await waitFor(() => {
-      expect(unblock).toHaveBeenCalledExactlyOnceWith({ data: { attempt: ATTEMPT, id: 'MMR-7' } });
+      expect(unblock).toHaveBeenCalledExactlyOnceWith({ data: SENT });
     });
     expect(noticed('success')).toBe('MMR-7 is unblocked.');
   });
@@ -135,7 +143,7 @@ describe('sending', () => {
     await userEvent.click(button(panel, 'Reply and unblock'));
     await waitFor(() => {
       expect(unblock).toHaveBeenCalledExactlyOnceWith({
-        data: { attempt: ATTEMPT, id: 'MMR-7', reason: 'Use SQLite.' },
+        data: { ...SENT, reason: 'Use SQLite.' },
       });
     });
     // The same request asked again is a new one.
@@ -230,12 +238,20 @@ describe('an unsent reply', () => {
     expect(box(await preview('Task MMR-7'))).toHaveValue('SQLite');
   });
 
-  it('is not offered to a later block that asks something else', async () => {
+  it('stays in the preview over what the task waits on next, a new block or a question', async () => {
     const { panel, refetch } = await openPreview();
     await userEvent.type(box(panel), 'SQLite');
+    for (const next of [blocked('MMR-7', 'Which region?'), question('MMR-7')]) {
+      await refetch({ review: report([next]) });
+      await expect(within(panel).findByText(WAITS_AGAIN)).resolves.toBeVisible();
+      expect(box(panel)).toHaveValue('SQLite');
+      expect(panel).toHaveTextContent(`Was blocked on you. ${REASON}`);
+      expect(within(panel).queryByRole('button', { name: 'Answer MMR-7' })).toBeNull();
+    }
     await refetch({ review: report([blocked('MMR-7', 'Which region?')]) });
+    await userEvent.click(button(panel, 'Discard reply'));
     await waitFor(() => {
-      expect(panel).toHaveTextContent('Which region?');
+      expect(panel).toHaveTextContent('Blocked on you. Which region?');
     });
     expect(box(panel)).toHaveValue('');
   });
@@ -253,6 +269,43 @@ describe('an unsent reply', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
     expect(unblock).not.toHaveBeenCalled();
+  });
+
+  it('comes back when its discard is undone', async () => {
+    await open('/p/MMR/7');
+    await userEvent.type(
+      box(await screen.findByRole('region', { name: 'Blocked on you' })),
+      'SQLite',
+    );
+    cleanup();
+    await open('/p/MMR/7', { node: waiting({ hold: 'none', status: 'ready' }) });
+    const unsent = await screen.findByRole('region', { name: 'Unsent reply' });
+    await userEvent.click(button(unsent, 'Discard reply'));
+    expect(screen.queryByRole('region', { name: 'Unsent reply' })).toBeNull();
+    const undo = vi.mocked(toast).mock.calls[0]?.[1]?.action;
+    expect(undo?.label).toBe('Undo');
+    act(() => {
+      undo?.onClick();
+    });
+    expect(box(await screen.findByRole('region', { name: 'Unsent reply' }))).toHaveValue('SQLite');
+  });
+
+  it('is being sent, not unsent, while the write that cleared its block has yet to answer', async () => {
+    const { panel, refetch } = await openPreview();
+    const answer = Promise.withResolvers<Awaited<ReturnType<typeof unblock>>>();
+    vi.mocked(unblock).mockReturnValueOnce(answer.promise);
+    await userEvent.type(box(panel), 'SQLite');
+    await userEvent.click(button(panel, 'Reply and unblock'));
+    await refetch({ node: waiting({ hold: 'none', status: 'ready' }), review: CLEARED });
+    expect(within(panel).queryByText(NOT_SENT)).toBeNull();
+    expect(button(panel, 'Reply and unblock')).toHaveAttribute('aria-disabled', 'true');
+    await act(async () => {
+      answer.resolve({ record: waiting(), wake: { state: 'sent' } });
+      await answer.promise;
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
   });
 
   it('holds nothing open when the box is empty or blank', async () => {
@@ -275,7 +328,7 @@ describe('the task’s page', () => {
     await userEvent.click(button(banner, 'Reply and unblock'));
     await waitFor(() => {
       expect(unblock).toHaveBeenCalledExactlyOnceWith({
-        data: { attempt: ATTEMPT, id: 'MMR-7', reason: 'SQLite' },
+        data: { ...SENT, reason: 'SQLite' },
       });
     });
   });
@@ -297,6 +350,36 @@ describe('the task’s page', () => {
     expect(screen.queryByRole('region', { name: 'Unsent reply' })).toBeNull();
   });
 
+  it('keeps the words typed for one request beside the next one', async () => {
+    const { refetch } = await open('/p/MMR/7');
+    const banner = await screen.findByRole('region', { name: 'Blocked on you' });
+    await userEvent.type(box(banner), 'SQLite');
+    await refetch({ node: waiting({ holdReason: 'Which region?' }) });
+    const unsent = await screen.findByRole('region', { name: 'Unsent reply' });
+    await userEvent.type(box(screen.getByRole('region', { name: 'Blocked on you' })), 'Oslo');
+    expect(box(unsent)).toHaveValue('SQLite');
+    expect(box(screen.getByRole('region', { name: 'Blocked on you' }))).toHaveValue('Oslo');
+  });
+
+  it('keeps the words typed beside More when More clears the block without them', async () => {
+    const { refetch } = await open('/p/MMR/7');
+    await userEvent.type(
+      box(await screen.findByRole('region', { name: 'Blocked on you' })),
+      'SQLite',
+    );
+    await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Unblock…' }));
+    await userEvent.click(
+      button(await screen.findByRole('dialog', { name: 'Unblock' }), 'Confirm'),
+    );
+    await waitFor(() => {
+      expect(unblock).toHaveBeenCalledExactlyOnceWith({ data: SENT });
+    });
+    await refetch({ node: waiting({ hold: 'none', holdReason: null, status: 'ready' }) });
+    const unsent = await screen.findByRole('region', { name: 'Unsent reply' });
+    expect(box(unsent)).toHaveValue('SQLite');
+  });
+
   it('clears a block on others from More, with the reply optional', async () => {
     await open('/p/MMR/7', { node: waiting({ blockOwner: 'others' }) });
     await userEvent.click(await screen.findByRole('button', { name: /^More actions for / }));
@@ -305,7 +388,7 @@ describe('the task’s page', () => {
     expect(within(dialog).getByRole('textbox', { name: /^Your reply/u })).toBeVisible();
     await userEvent.click(button(dialog, 'Confirm'));
     await waitFor(() => {
-      expect(unblock).toHaveBeenCalledExactlyOnceWith({ data: { attempt: ATTEMPT, id: 'MMR-7' } });
+      expect(unblock).toHaveBeenCalledExactlyOnceWith({ data: SENT });
     });
   });
 });

@@ -1199,7 +1199,7 @@ opens the preview.
 | Label | "Your reply" as a Field label, "optional" 8 after it (A form) | same |
 | Box | Textarea `grow`: 44 at one line, 110 at four, then it scrolls. No placeholder | same |
 | Help | 8 under the box. Empty: "Clears the block and tells the agent’s T3 thread." With text: "Saves your reply and tells the agent’s T3 thread." With no T3 thread on record, or a host not set up for T3: "Clears the block." and "Saves your reply and clears the block." A connection that has expired or cannot be reached keeps the first pair, and the Notice reports it after the send | same |
-| Button | 16 under the help, the surface's one solid: _Unblock_ with an empty box, _Reply and unblock_ with text. 44 tall; its label wraps inside it | the height of its surface's buttons. It reserves the longer label's width, so typing moves no button beside it |
+| Button | 16 under the help, the surface's one solid: _Unblock_ with an empty box, _Reply and unblock_ with text. 44 tall, or taller when its label wraps inside it. It reserves the longer label's room, wrapped or not, so typing moves no button beside it | the height of its surface's buttons, and the same reserve |
 | In the preview | pinned in the footer above Open and the button, which keep their two equal tracks, 16 under the help | the same, the buttons right-aligned at content width |
 | In the preview, crowded | while the phone keyboard is open on the box, or when the pinned field would leave the body less than its least view (Preview panel, Height), the field sits in the scrolling body, 16 under the reason and above the blocks that follow it, and the buttons stay pinned | the least-view rule alone; the inspector follows it too |
 | In the banner | 16 under the reason; the button fills the card | 16 under the reason; the button at content width |
@@ -1210,20 +1210,35 @@ Rules:
 - **One write clears the block and saves the reply.** While it runs the box is
   read-only and the button is held. A refusal keeps the text, says why in a
   Notice, and returns focus to the button.
-- **An unsent reply stays with its task** when the preview closes, on Skip,
-  and when another row is picked. It never shows on another task. It lasts
-  until it is sent or the page reloads.
-- **A block cleared elsewhere never takes typed words away.** When the task
-  stops being blocked on you while its box holds text, whether a refusal or a
-  refresh says so, the surface showing the box stays: the preview does not
-  close, and the banner, the queue's card and the inspector's footer keep the
-  box, its text still selectable. The reason leads with "Was blocked on you",
-  and the label drops "optional". The help line reads "This block was cleared
-  elsewhere, so your reply was not sent." and the button gives way to _Discard
-  reply_, an outline. Closing the preview, Skip or another row leaves the text
+- **A reply belongs to the request it answers.** The write names the reason the
+  console showed, and the host refuses to clear a block that now has another:
+  "`AUR-15` now waits on something new, so nothing was sent." The next request
+  starts with an empty box.
+- **An unsent reply stays with its task** when the preview closes, on Skip, and
+  when another row is picked. It never shows on another task. It lasts until it
+  is sent or discarded, or the page reloads. Clearing the block from More
+  without it leaves it unsent.
+- **A block cleared without it never takes typed words away.** When the task
+  stops waiting with that request while its box holds text, whether a refusal
+  or a refresh says so, the surface showing the box stays: the preview does not
+  close, the queue keeps its card, with its trail and description, and the
+  inspector keeps its panel, even once the row has left the list. The text
+  stays selectable, the reason leads with "Was blocked on you", and the label
+  drops "optional". The help line reads "This block was cleared without your
+  reply." and the button gives way to _Discard reply_, an outline; in the
+  inspector it takes a row of its own over the actions the task has now. Where
+  the task already waits on something else, a new block or a question, these
+  words stand in its place and the help line adds "Discard it to see what the
+  task waits on now." Closing the preview, Skip or another row leaves the text
   on the task's page, above its description in a neutral banner titled "Unsent
-  reply" with no state mark, until it is discarded or the page reloads. An
-  empty box leaves as any settled task does.
+  reply" with no state mark. An empty box leaves as any settled task does.
+- **_Discard reply_ can be undone.** It stands where the send button stood, so
+  its Notice, "Discarded your reply to `AUR-15`", offers _Undo_. A double
+  press's second press after a send does nothing, whatever has taken the
+  button's place.
+- **A reply is being sent until its write answers,** which a slow T3 can hold
+  past a refresh that already shows the block cleared. Until then the box and
+  the button stay held, and nothing calls it unsent.
 - **Offline holds the button,** `aria-disabled` as every held write, and
   leaves the box open to type in.
 - **After it lands** the card leaves as a settled card does (Focus and
@@ -1499,7 +1514,7 @@ State banner when a brief run did not finish.
 
 | Part | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |
-| State banner | on a task, Work's first block, 24 above the description, one at most; on every page that shows it, the Card block's surface (`well-850`, 1px `line` edge, 10 radius, `shadow-card` in light), 12 top, 16 sides and bottom. Its head: the state's 10 mark, 8 to the title (15 / 22, 600, `ink-bright`), its age `text-meta` `ink-dim` at the right. Prose 14 / 23 ink, 8 below the head; a label over it ("Latest note") `text-meta` `ink-dim`, 12 below the head and 2 above its text. Facts 16 below the prose under a `line` hairline, the first fact 16 under it; a button 16 below them | same | **adopted (MMR-728)** |
+| State banner | on a task, Work's first block, 24 above the description, one at most for the task's state, with an Unsent reply (Reply) above it while one is kept; on every page that shows it, the Card block's surface (`well-850`, 1px `line` edge, 10 radius, `shadow-card` in light), 12 top, 16 sides and bottom. Its head: the state's 10 mark, 8 to the title (15 / 22, 600, `ink-bright`), its age `text-meta` `ink-dim` at the right. Prose 14 / 23 ink, 8 below the head; a label over it ("Latest note") `text-meta` `ink-dim`, 12 below the head and 2 above its text. Facts 16 below the prose under a `line` hairline, the first fact 16 under it; a button 16 below them | same | **adopted (MMR-728)** |
 | Banner states | Agent at work, only while a run is live (in progress with a session): the latest note, clamped to 3 whole lines with no fade, its links out of the tab order and its code blocks and tables clipped rather than scrolled, so nothing below the clamp takes focus (the Timeline holds the note whole), its age, Harness, Worker (its harness and session), and Branch as Details › Run labels them, then Open in T3, an outline with an `ink-faint` edge (on the card). Submitted for review: the summary written since the submit, its age, and the external ref as a link fact ("Pull request", "PR #653"); with no external ref, no facts. A hold: Blocked on you takes Blocked's red diamond, since a lifecycle state keeps its hue, and the card's edge in `attention` at 35%, which carries the ask, and holds the Reply under its reason (**adopted (MMR-959)**: the header's Unblock took no words); Blocked on others and Parked keep the neutral card with the state mark. A park with no reason has no banner. A task that needs answers: "Question" after the violet Needs you mark, on the same attention edge, over the note that asks it, whole, with its age, and _Answer…_ 16 below it, the walkthrough's door, an outline with an `ink-faint` edge (on the card); the Groom with agent card, where there is one, follows it. An ungroomed task's Groom with agent card takes the banner's place | same; from 1024, beside the record margin, Agent at work keeps its head and the latest note, its Harness, Worker, Branch and Open in T3 being the margin's Run group's, and Submitted for review leaves out a summary that only repeats the header's (compared with white space folded), keeping its head and the pull request | **adopted (MMR-728)**; from 1024 **adopted (MMR-980)**; Question **adopted (MMR-1126)** |
 | Description (Work) | the task's description as `text-body` prose, 70ch at most; with none, "No description." in `text-body` ink | same | **adopted (MMR-728)** |
 | Depends on, Blocks (Work) | a `line` hairline 24 under the description, then the Details section head 24 under it; 28 between the two sections. Each a relation row in its stacked form: the state mark centred in a 16 column, 8 to the title (`text-title`, 500, `ink-bright`, two lines at most on a phone), then 2 below it the ID in 13 mono and the status word, 8 apart around a "·", `text-meta` `ink-dim` with the word in `ink-bright` 600; at least 44 tall, a `line` hairline above | the title one line; at least 36 tall | **adopted (MMR-728)**: the Relation row's stacked form (Record header) |

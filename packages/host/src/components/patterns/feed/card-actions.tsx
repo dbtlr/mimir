@@ -172,7 +172,8 @@ export function useCardActions<Card extends ActionCard>({
         card === undefined ||
         base === undefined ||
         action === undefined ||
-        action.kind === 'preview'
+        // A preview with a reply answers with it: the reply's button is its one solid.
+        base.reply !== undefined
       ) {
         return base;
       }

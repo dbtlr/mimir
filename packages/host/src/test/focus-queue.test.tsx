@@ -280,13 +280,16 @@ describe('the focus queue at /?mode=focus', () => {
           attempt: expect.any(String),
           id: 'MMR-52',
           reason: 'It is in the vault',
+          request: 'Needs an API token',
         },
       });
     });
   });
 
   it('keeps a block cleared elsewhere while its reply is unsent, and moves on once it is discarded', async () => {
-    const { poll } = serve(needsYou(block, question));
+    const { poll } = serve(needsYou(block, question), {
+      details: { 'MMR-52': { node: { description: 'Sign in as the reviewer.' } } },
+    });
     const client = reviewClient();
     await renderRoute(consoleRoutes, '/?mode=focus', client);
     await cardFor(block);
@@ -296,11 +299,14 @@ describe('the focus queue at /?mode=focus', () => {
     await act(async () => {
       await client.invalidateQueries({ queryKey: ['review'] });
     });
-    await screen.findByText('This block was cleared elsewhere, so your reply was not sent.');
+    await screen.findByText('This block was cleared without your reply.');
     expect(replyBox()).toHaveValue('It is in the vault');
     expect(screen.getByRole('region', { name: 'Screenshot a signed-in page' })).toHaveTextContent(
       'Was blocked on youNeeds an API token',
     );
+    // The card keeps the rest of what it said of the task.
+    expect(screen.getByRole('navigation', { name: 'Path' })).toHaveTextContent('Review page');
+    expect(screen.getByText('Sign in as the reviewer.')).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Discard reply' }));
     await expect(cardFor(question)).resolves.toBeVisible();

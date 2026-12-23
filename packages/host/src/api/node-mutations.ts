@@ -4,7 +4,7 @@ import { onlineManager, useMutation, useMutationState } from '@tanstack/react-qu
 import type { Mutation, MutationFilters } from '@tanstack/react-query';
 
 import { toast } from '../components/patterns/notice';
-import { dropReplyDraft } from '../lib/reply-drafts';
+import { replySent } from '../lib/reply-drafts';
 import { newAttempt } from '../lib/t3-attempt';
 import type { TransitionVerb } from '../lib/transitions';
 import {
@@ -56,6 +56,8 @@ const VERB_FNS = {
 export type TransitionInput = {
   verb: TransitionVerb;
   reason?: string;
+  /** An unblock's: the reason the task was shown blocked with, which the host refuses to clear another for. */
+  request?: string;
 };
 
 /** Why a verb was not sent: the browser is offline (no offline write queue). */
@@ -93,6 +95,18 @@ export const taskWrites = (id: string): MutationFilters => ({
   predicate: (mutation) => writtenTask(mutation) === id,
 });
 
+/** The request a write in flight is clearing from the task `id`, as its console showed it. */
+export function useClearing(id: string): string | undefined {
+  const [request] = useMutationState({
+    filters: { mutationKey: transitionKey(id), status: 'pending' },
+    select: ({ state: { variables } }) =>
+      typeof variables === 'object' && variables !== null && 'request' in variables
+        ? String(variables.request)
+        : undefined,
+  });
+  return request;
+}
+
 /** The tasks with a write in flight, from any control, for a list that holds each card's action. */
 export function useTasksWriting(): ReadonlySet<string> {
   const ids = useMutationState({ filters: { status: 'pending' }, select: writtenTask });
@@ -112,11 +126,11 @@ export function useTransition(id: string) {
   const invalidate = useInvalidateOnWrite();
   const announce = useWakeAnnouncer();
   return useMutation({
-    mutationFn: async ({ verb, reason }: TransitionInput) => {
+    mutationFn: async ({ verb, reason, request }: TransitionInput) => {
       requireOnlineTransition();
       if (verb === 'unblock') {
         const { wake } = await unblock({
-          data: { id, ...reasonBody(reason), attempt: newAttempt() },
+          data: { id, ...reasonBody(reason), attempt: newAttempt(), request },
         });
         return wake;
       }
@@ -131,10 +145,12 @@ export function useTransition(id: string) {
       toast.error(err.message);
     },
     onSettled: invalidate,
-    onSuccess: (wake) => {
+    onSuccess: (wake, { reason = '', request }) => {
       if (wake !== undefined) {
         // Before the refetches land, so the reply just sent never reads as one the block left behind.
-        dropReplyDraft(id);
+        if (request !== undefined) {
+          replySent(id, request, reason);
+        }
         announce(wake, id);
       }
     },

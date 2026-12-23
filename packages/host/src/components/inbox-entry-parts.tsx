@@ -6,7 +6,7 @@ import { useBrowserOnline } from '../lib/connectivity';
 import type { InboxWords } from '../lib/inbox-words';
 import { useUnsentReplies } from '../lib/reply-drafts';
 import { inboxEntryKey, unreadEntryCard } from './inbox-cards';
-import { needsYouPreview, unsentReplyPreview } from './needs-you-cards';
+import { needsYouPreview, shownPreview } from './needs-you-cards';
 import type { NeedsYouCard } from './needs-you-deck-model';
 import type { Preview, PreviewRecord } from './patterns/feed/preview-panel';
 
@@ -66,10 +66,10 @@ export function useEntryPreviews({
   return (key) => {
     const card = cards.get(key);
     if (card !== undefined) {
-      return needsYouPreview(card);
+      return shownPreview(key, card);
     }
     const row = listed.get(key);
     const unread = row === undefined ? undefined : unreadEntryCard(row);
-    return unread === undefined ? unsentReplyPreview(key) : unreadPreview(unread, read);
+    return unread === undefined ? shownPreview(key, undefined) : unreadPreview(unread, read);
   };
 }
