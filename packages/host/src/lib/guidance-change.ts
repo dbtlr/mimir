@@ -205,7 +205,9 @@ export function checkSummary(change: Pick<EngineChange, 'checks'>): string | und
   return [
     `A fresh agent ${casesSummary(latest)}.`,
     found === undefined ? undefined : `It found ${found}.`,
-    before === undefined ? undefined : `Earlier checks found ${before}.`,
+    before === undefined
+      ? undefined
+      : `${earlier.length === 1 ? 'An earlier check' : 'Earlier checks'} found ${before}.`,
   ]
     .filter((line) => line !== undefined)
     .join(' ');
