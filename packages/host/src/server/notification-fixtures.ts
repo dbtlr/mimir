@@ -21,6 +21,7 @@ type FixtureBody =
       decision: { delivery: string | null; id: string; question: string };
       kind: 'decision';
     }
+  | { change: { id: string; rules: string[]; title: string }; kind: 'guidance_change' }
   | {
       kind: 'task';
       question?: string | null;
@@ -31,6 +32,9 @@ type FixtureBody =
 function memberId(member: Exclude<FixtureMember, { kind: 'brief' }>): string {
   if (member.kind === 'delivery') {
     return member.delivery.id;
+  }
+  if (member.kind === 'guidance_change') {
+    return member.change.id;
   }
   return member.kind === 'decision' ? member.decision.id : member.task.id;
 }
@@ -57,6 +61,9 @@ function rowOf(member: Exclude<FixtureMember, { kind: 'brief' }>, project: strin
       kind: 'decision',
       workBuiltOnIt: false,
     };
+  }
+  if (member.kind === 'guidance_change') {
+    return { change: { ...member.change, project }, kind: 'guidance_change' };
   }
   return {
     kind: 'task',
@@ -97,6 +104,9 @@ export function inboxOf(members: FixtureMember[], project = 'MMR'): FixtureRow[]
     } else if (member.kind === 'delivery') {
       const { id, title } = member.delivery;
       rows.set(id, rowFields('delivery_stopped', key, id, title));
+    } else if (member.kind === 'guidance_change') {
+      const { id, title } = member.change;
+      rows.set(id, rowFields('guidance_change', key, id, title));
     } else {
       const { id, title } = member.task;
       const kind = member.reason === 'blocked' ? 'blocked' : 'needs_answers';
@@ -139,6 +149,9 @@ export const decision = (
   question = 'Which store?',
   project?: string,
 ) => ({ decision: { delivery, id, question }, kind: 'decision', project }) satisfies FixtureMember;
+
+export const guidanceChange = (id: string, rules: string[], title = 'Keep cells whole') =>
+  ({ change: { id, rules, title }, kind: 'guidance_change' }) satisfies FixtureMember;
 
 export const blockedTask = (
   id: string,

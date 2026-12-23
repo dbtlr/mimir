@@ -44,6 +44,7 @@ import { presentationOf } from '../render/presentation';
 import type { PresentationHost } from '../render/presentation';
 import { seedEcho } from '../render/seeds';
 import { nodeEcho } from '../render/writes';
+import { revisionOption, ruleOnChange } from './guidance-rulings';
 
 const fact = (verb: UniformVerb): OpFact => OP_FACTS[verb];
 
@@ -70,6 +71,12 @@ const DELIVERY_NOTES: Partial<Record<DeliveryVerb, string>> = {
   start: '; task handle flags are refused',
 };
 
+/** What a verb also does to a guidance change; only `return` takes one. */
+const CHANGE_NOTES: Partial<Record<UniformVerb, string>> = {
+  return:
+    ' On a guidance change (KEY-cN), send it back for a new check, with --revision: that ruling is the operator’s.',
+};
+
 /** The one-line description: the canonical summary, with its transition arrow, seed, and delivery notes. */
 export function describeVerb(verb: UniformVerb): string {
   const op = fact(verb);
@@ -84,7 +91,7 @@ export function describeVerb(verb: UniformVerb): string {
     const note = DELIVERY_NOTES[verb] ?? '';
     delivery = ` Also takes a delivery (KEY-dN): ${deliveryMove(verb)}${reason}${note}.`;
   }
-  return `${capitalized(op.summary)}${arrowOf(op)}.${seeds}${delivery}`;
+  return `${capitalized(op.summary)}${arrowOf(op)}.${seeds}${delivery}${CHANGE_NOTES[verb] ?? ''}`;
 }
 
 /** The worked examples: the one part of a verb's help the facts do not carry. */
@@ -111,7 +118,13 @@ const EXAMPLES: Record<UniformVerb, { command: string; note: string }[]> = {
     },
   ],
   reopen: [{ command: 'reopen MMR-3', note: 'back to in_progress' }],
-  return: [{ command: 'return MMR-3 "needs tests"', note: 'send it back with a reason' }],
+  return: [
+    { command: 'return MMR-3 "needs tests"', note: 'send it back with a reason' },
+    {
+      command: 'return MMR-c1 "Say which parsers" --revision 4',
+      note: 'a guidance change, at the revision you read',
+    },
+  ],
   stage: [
     { command: 'stage MMR-3', note: 'review passed; accepted on its branch, not yet on main' },
   ],
@@ -469,6 +482,35 @@ function reasonedTask(verb: UniformVerb, ports: Ports) {
     });
 }
 
+/** `return` takes a task, a delivery, or, with the revision the operator read, a guidance change. */
+function returnCommand(ports: Ports) {
+  return new Command('return', header('return'))
+    .argument('id', {
+      description: 'The task (KEY-seq), the delivery (KEY-dN), or the guidance change (KEY-cN).',
+      required: true,
+    })
+    .argument('reason', reasonArgumentFor('return'))
+    .option('revision', revisionOption)
+    .option('ascii', asciiOption)
+    .result<LifecycleEcho>({ views: echoViews })
+    .views({ records: echoViews.records }, { default: 'records' })
+    .action(async ({ args, host, options, out }) => {
+      const presentation = presentationOf(host, options.ascii);
+      const { id } = args;
+      const reason = reasonWords(args.reason);
+      const change = await ruleOnChange(ports, 'return', {
+        id,
+        reason,
+        revision: options.revision,
+      });
+      await out.results(
+        change === undefined
+          ? await runVerb(ports, { id, presentation, reason, verb: 'return' })
+          : { change, presentation },
+      );
+    });
+}
+
 /** A project verb: `archive` takes a reason, `unarchive` takes none. */
 function projectVerb(verb: UniformVerb, ports: Ports) {
   const base = new Command(verb, header(verb)).argument('key', {
@@ -668,7 +710,7 @@ export const startVerb = (ports: Ports) => handleVerb('start', ports);
 export const blockVerb = blockCommand;
 export const submitVerb = (ports: Ports) => plainTask('submit', ports);
 export const stageVerb = (ports: Ports) => plainTask('stage', ports);
-export const returnVerb = (ports: Ports) => reasonedTask('return', ports);
+export const returnVerb = returnCommand;
 export const doneVerb = (ports: Ports) => plainTask('done', ports);
 export const abandonVerb = (ports: Ports) => reasonedTask('abandon', ports);
 export const reopenVerb = (ports: Ports) => reasonedTask('reopen', ports);

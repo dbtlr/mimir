@@ -75,7 +75,7 @@ has no CLI or MCP form yet. The field names below are the report's snake_case
 specification names; the Engine returns them in camelCase (`needsYou`,
 `goingCold`, `startedAt`, `submittedAt`) with `Date` instants.
 
-The envelope is one composite object. Rows are tasks (`needs_you` also holds delivery and decision rows), and no section is
+The envelope is one composite object. Rows are tasks (`needs_you` also holds delivery, decision, and guidance change rows), and no section is
 capped. A row appears in the first section that claims it: `now`, `needs_you`,
 `frontier`, `shipped`. `going_cold` is the one exception and repeats tasks the
 other sections show. Parked tasks have no row. Every task row is the lean node
@@ -91,14 +91,18 @@ never stale, so it is always false on `shipped` rows).
   (`[{ id, title }]`, the active Scratchpads anchored to the task). The agent
   context (`harness`, `session`, optional `worker_harness`/`worker_session`, `branch`, `host`, `external_ref`) is on the
   task object.
-- `needs_you`: rows of three kinds, told apart by `kind`. A `delivery` row is
+- `needs_you`: rows of four kinds, told apart by `kind`. A `delivery` row is
   a delivery stopped on `you`. A `decision` row is a provisional decision, with
   `work_built_on_it`. A `task` row is a block owned by `you` or a todo task
   whose grooming is `needs_answers`; a task under review is in `now`, not
   here. A task row adds `reason` (`blocked` or `needs_answers`) and `question`
-  (the task's latest note for `needs_answers`, otherwise `null`). Rows come in
-  five ranks: deliveries stopped on `you`, decisions with work built on them, blocks,
-  questions, then the other decisions. Within a rank they run newest first,
+  (the task's latest note for `needs_answers`, otherwise `null`). A
+  `guidance_change` row is a change that awaits the operator's ruling, as
+  `change: { id, project, seq, title, revision, rules, awaiting_since }`, where `rules`
+  holds the IDs of its rules. It belongs to the project, so a phase's or an
+  initiative's report leaves it out. Rows come in
+  six ranks: deliveries stopped on `you`, decisions with work built on them, blocks,
+  guidance changes, questions, then the other decisions. Within a rank they run newest first,
   then lowest sequence, then project.
 - `frontier`: todo, un-held tasks, plus the blocked-on-others list. `runnable`
   and `next_to_unlock` hold groomed tasks that are ready or await only
@@ -130,13 +134,13 @@ and places the `shipped` window. A missing or unknown zone is a `validation`
 refusal. Field names follow the work page's convention above.
 
 - `needs_you`: per project with any, the work page's `needs_you` rows (tasks,
-  deliveries stopped on `you`, and decisions), projects in urgency order (leading
+  deliveries stopped on `you`, decisions, and guidance changes), projects in urgency order (leading
   reason, then newest, then key).
 - `needs_you_facts`: what the Needs you deck shows that the rows do not carry:
   each shown delivery's title and phase, and each decision bundle's linked
   tasks that are not abandoned.
 - `queue`: every needs-you member as `{ kind, id }`, `kind` one of `delivery`,
-  `decision`, or `task`, in the shared focus-queue order across projects.
+  `decision`, `guidance_change`, or `task`, in the shared focus-queue order across projects.
 - `now`, `shipped`: the work page's `now` and `shipped` rows across every
   active project. One set of section rules and row builders serves both, so a
   project's rows here equal its work report's rows. Across projects, `now`
@@ -172,7 +176,7 @@ narrows the rows, never the check. The check writes entries, never a record.
 A row is an open entry that is not dismissed. A read entry drops out when its
 kind clears on read (`blocked`, `decisions`, `needs_answers`, `brief`), and
 stays when its kind is persistent (`blocked_holding`, `delivery_stopped`,
-`decisions_milestone`). A decisions entry whose bundle holds no decision when
+`decisions_milestone`, `guidance_change`). A decisions entry whose bundle holds no decision when
 the board is read is left out: its last decision settled, or its delivery
 changed kind, after the check ran, and the next check ends it. Rows sort by kind
 order, heaviest first. Within
@@ -181,9 +185,9 @@ newest `started_at` leads, then the lower entry id.
 
 Each row carries `id` (the entry id), `kind`, `clearing`, `project`, `subject`,
 `title`, `started_at`, and `read_at` (`null` while unread). `subject` is the
-record's id: a task, a stopped delivery, a brief, or, for a decisions bundle,
+record's id: a task, a stopped delivery, a guidance change, a brief, or, for a decisions bundle,
 its delivery id, or the project key when the decisions have no delivery.
-`title` is one line: the task's or delivery's title, a bundle's delivery title
+`title` is one line: the task's, delivery's, or guidance change's title, a bundle's delivery title
 or its project's name, or a brief's project name. A decisions bundle adds
 `decisions`, its provisional decision ids. A `needs_answers` row adds
 `awaiting`. A `blocked_holding` or `decisions_milestone` row whose entry took
@@ -208,6 +212,7 @@ Each row adds `project_name` and the facts for its kind:
 | `reason`      | `blocked_holding`, `blocked`, `delivery_stopped` | The hold reason, or `null`                                   |
 | `held_up`     | `blocked_holding`                               | The ids of the distinct unfinished tasks that wait on it     |
 | `tasks`       | `decisions_milestone`, `decisions`              | The ids of the bundle's distinct linked tasks, none abandoned |
+| `rules`       | `guidance_change`                               | The ids of the rules the change holds                        |
 | `question`    | `needs_answers`                                 | The latest note's text, or `null`                            |
 | `awaiting_on` | `needs_answers`                                 | The ids of the unsettled prerequisites                       |
 | `pieces`      | `brief`                                         | How many pieces the brief has                                |

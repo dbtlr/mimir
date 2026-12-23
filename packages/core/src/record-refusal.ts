@@ -7,9 +7,9 @@ import type { Identity } from './ids';
 /** The hint a refused delivery id carries: the verbs that do act on one. */
 export const DELIVERY_HINT = 'read it with get KEY-dN and change its terms with update KEY-dN';
 
-/** The hint a refused guidance id carries: a rule or a change takes only the guidance reads and writes. */
+/** The hint a refused guidance id carries: a rule or a change takes only the guidance reads and writes, and a change the inbox marks. */
 export const GUIDANCE_HINT =
-  'guidance has reads and writes of its own, and no other verb takes its id';
+  'guidance has reads and writes of its own, and this is not one of them';
 
 const DECISION_HINT = 'use get, update, confirm, or overturn; decide records a new decision';
 const ARTIFACT_HINT = 'an artifact takes get and update; attach adds one';
@@ -87,12 +87,12 @@ export function refuseGuidanceInput(input: unknown): void {
 }
 
 /** The hint a refused id carries when a verb takes only the records that have inbox entries. */
-const INBOX_RECORD_HINT = 'name a task, delivery, decision, or brief (see mimir inbox -f ids)';
+const INBOX_RECORD_HINT =
+  'name a task, delivery, decision, guidance change, or brief (see mimir inbox -f ids)';
 
 /** The kinds of record that never have an inbox entry. */
 const NO_INBOX_ENTRY: ReadonlySet<Identity['kind']> = new Set([
   'artifact',
-  'guidance_change',
   'guidance_rule',
   'project',
   'seed',

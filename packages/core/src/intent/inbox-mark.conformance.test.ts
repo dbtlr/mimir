@@ -287,7 +287,7 @@ describe.each(sqliteOnly)('Engine inboxRead and inboxDismiss ($name)', (backend)
       const refused = await errorOf(engine.inboxRead({ id }));
       expect(refused.code).toBe('validation');
       expect(refused.message).toContain(id);
-      expect(refused.hint).toContain('task, delivery, decision, or brief');
+      expect(refused.hint).toContain('task, delivery, decision, guidance change, or brief');
       expect((await errorOf(engine.inboxDismiss({ id }))).code).toBe('validation');
     }
     expect(await store.inbox.listOpen()).toEqual([]);

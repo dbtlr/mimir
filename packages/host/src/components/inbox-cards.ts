@@ -1,8 +1,8 @@
 import type { InboxPageRow } from '../api/view-queries';
-import { inboxWords } from '../lib/inbox-words';
+import { guidanceChangeRuling, inboxWords } from '../lib/inbox-words';
 import { entryName } from './decisions-entry';
 import type { EntrySet } from './decisions-entry';
-import { bundleReason, stopReason, taskWhy } from './needs-you-deck-model';
+import { bundleReason, GUIDANCE_CHANGE_REASON, stopReason, taskWhy } from './needs-you-deck-model';
 import type { NeedsYouCard } from './needs-you-deck-model';
 
 /*
@@ -82,6 +82,18 @@ export function unreadEntryCard(row: InboxPageRow): NeedsYouCard | undefined {
         members,
         preview: { facts: [], open: set, reason: { text: bundleReason(set, members.length) } },
         records: members.length,
+      };
+    }
+    case 'guidance_change': {
+      return {
+        ...record,
+        lead: { kind: 'attention', word: 'Your call' },
+        preview: {
+          facts: [],
+          open: { key: row.project, kind: 'project' },
+          reason: { text: GUIDANCE_CHANGE_REASON },
+          text: guidanceChangeRuling(row.subject),
+        },
       };
     }
     case 'brief': {

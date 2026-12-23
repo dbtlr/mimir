@@ -1,3 +1,4 @@
+/* oxlint-disable no-map-spread -- each fixture is an independent copy of an exported document. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { engineSchemas } from '@mimir/contract';
@@ -8,7 +9,7 @@ import type { StoreExport } from './export';
 import { bootPglite } from './store-postgres/testing';
 import { backends, refusalOf, sqliteInstance, withoutStamp } from './testing/conformance';
 import type { Instance } from './testing/conformance';
-import { settleGuidanceChange } from './testing/guidance';
+import { approveGuidanceChange, checkGuidanceChange, cleanCase } from './testing/guidance';
 import { addingRule, seedGuidanceBoard } from './testing/guidance-board';
 import { documentSource } from './transfer-source';
 import { parseTransferDocument } from './transfer-validate';
@@ -64,7 +65,7 @@ describe.each(backends)('guidance transfer ($name)', ({ make, name }) => {
   });
 
   test('the document states every rule, change, link and log row in its order', () => {
-    expect(document.schema_version).toBe(21);
+    expect(document.schema_version).toBe(22);
     expect(document.projects.map(({ counters, key }) => [key, counters])).toMatchObject([
       ['GDN', { guidance_change: 7, guidance_rule: 10 }],
       ['OTH', { guidance_change: 1, guidance_rule: 1 }],
@@ -104,6 +105,35 @@ describe.each(backends)('guidance transfer ($name)', ({ make, name }) => {
       ['GDN-g3', 'held', 1],
       ['GDN-g9', 'held', 1],
       ['GDN-g2', 'held', 3],
+    ]);
+    expect(document.projects.map(({ guidance_number }) => guidance_number)).toEqual([3, 0]);
+    expect(document.guidance_changes.map(({ guidance_number }) => guidance_number)).toEqual([
+      1,
+      2,
+      3,
+      ...Array.from({ length: 5 }, () => null),
+    ]);
+    expect(document.guidance_changes[4]?.checks).toMatchObject([
+      {
+        caller: 'device:reader',
+        cases: [{ as_intended: true }],
+        findings: [{ answer: 'left_open', answer_caller: 'grant:guide', answer_session: 's3' }],
+        guidance_number: 3,
+        number: 1,
+        revision: 1,
+        snapshot: { drafts: [{ rule: 'GDN-g2' }, { rule: 'GDN-g3' }, { rule: 'GDN-g9' }] },
+      },
+      {
+        findings: [
+          { answer: 'fixed', answer_caller: 'console', answer_session: null },
+          { answer: null, answered_at: null, text: 'g3 is used' },
+        ],
+        number: 2,
+        revision: 2,
+      },
+    ]);
+    expect(document.guidance_changes[6]?.checks).toMatchObject([
+      { cases: null, finished_at: null, session: 's8' },
     ]);
     expect(document.guidance_relations).toEqual([
       { related_id: 'GDN-g2', rule_id: 'GDN-g1' },
@@ -208,6 +238,10 @@ describe('a guidance document', () => {
     const document = source();
     const shuffled = {
       ...document,
+      guidance_changes: document.guidance_changes.map((change) => ({
+        ...change,
+        checks: change.checks.toReversed(),
+      })),
       guidance_relations: document.guidance_relations.toReversed(),
       guidance_rules: document.guidance_rules.map((rule) => ({
         ...rule,
@@ -229,6 +263,11 @@ describe('a guidance document', () => {
     const edits: [string, (document: StoreExport) => void][] = [
       ['GDN-c4', (d) => Object.assign(d.guidance_changes[3]?.drafts[0] ?? {}, { why: 'Else' })],
       ['GDN-c4', (d) => Object.assign(d.guidance_changes[3] ?? {}, { reason: 'Else' })],
+      ['GDN-c5', (d) => Object.assign(d.guidance_changes[4]?.checks[0] ?? {}, { session: 'x' })],
+      [
+        'GDN-c5',
+        (d) => Object.assign(d.guidance_changes[4]?.checks[1]?.findings[1] ?? {}, { text: 'Else' }),
+      ],
       ['GDN-g1', (d) => Object.assign(d.guidance_rules[0]?.versions[0] ?? {}, { why: 'Else' })],
       ['GDN-g1', (d) => Object.assign(d.guidance_rules[0] ?? {}, { sources: [] })],
       ['GDN-g4', (d) => Object.assign(d, { guidance_relations: d.guidance_relations.slice(0, 2) })],
@@ -258,6 +297,31 @@ describe('a guidance document', () => {
     expect(withoutStamp(await to.store.export())).toEqual(before);
   });
 
+  test('that holds an approval the target lacks raises its guidance number, and none lowers it', async () => {
+    const from = await target(sqliteInstance);
+    const e = new LocalEngine(from.store);
+    await e.create({ key: 'GDN', name: 'Guidance', type: 'project' });
+    const approving = async (name: string) => {
+      const { id } = await e.guidanceOpen({
+        drafts: [addingRule(name)],
+        project: 'GDN',
+        reason: 'r',
+        session: 's',
+        title: 't',
+      });
+      await approveGuidanceChange(from, id);
+      return from.store.export();
+    };
+    const earlier = await approving('one');
+    const later = await approving('two');
+    const to = await target(sqliteInstance);
+    await to.store.import(documentSource(earlier), fresh);
+    expect(await to.store.import(documentSource(later), resume)).toMatchObject({ created: 2 });
+    expect(withoutStamp(await to.store.export())).toEqual(withoutStamp(later));
+    expect(await to.store.import(documentSource(earlier), resume)).toMatchObject({ created: 0 });
+    expect((await to.store.export()).projects[0]?.guidance_number).toBe(2);
+  });
+
   test('whose counters lag is written with counters that cover its records', async () => {
     const document = source();
     for (const { counters } of document.projects) {
@@ -283,7 +347,7 @@ describe('a guidance document', () => {
 
 /** Every write the Engine can make to guidance, in an order that makes each one land. */
 test('a board exports a document import accepts after every guidance write', async () => {
-  const { db, store } = await target(sqliteInstance);
+  const { store } = await target(sqliteInstance);
   const e = new LocalEngine(store);
   const session = 's';
   await e.create({ key: 'GDN', name: 'Guidance', type: 'project' });
@@ -295,7 +359,7 @@ test('a board exports a document import accepts after every guidance write', asy
       'guidanceEditRule',
       () => e.guidanceEditRule({ id: 'GDN-g1', relate: ['GDN-g2'], tag: ['a'] }),
     ],
-    ['guidanceEditChange', () => e.guidanceEditChange({ id: 'GDN-c1', title: 'Again' })],
+    ['guidanceEditChange', () => e.guidanceEditChange({ id: 'GDN-c1', session, title: 'Again' })],
     [
       'guidanceDraft',
       () =>
@@ -306,7 +370,41 @@ test('a board exports a document import accepts after every guidance write', asy
       'guidanceDraft',
       () => e.guidanceDraft({ draft: { action: 'add', rule: 'GDN-g3' }, id: 'GDN-c1', session }),
     ],
-    ['settle', () => settleGuidanceChange({ db }, 'GDN-c1')],
+    ['guidanceStartCheck', () => e.guidanceStartCheck({ id: 'GDN-c1', session: 'r' })],
+    [
+      'guidanceFinishCheck',
+      () =>
+        e.guidanceFinishCheck({
+          cases: [cleanCase],
+          check: 1,
+          findings: ['One', 'Two'],
+          id: 'GDN-c1',
+          session: 'r',
+        }),
+    ],
+    [
+      'guidanceAnswer',
+      () =>
+        e.guidanceAnswer({
+          answer: 'left_open',
+          check: 1,
+          finding: 1,
+          id: 'GDN-c1',
+          reason: 'So be it',
+          session,
+        }),
+    ],
+    [
+      'guidanceEditChange',
+      () => e.guidanceEditChange({ id: 'GDN-c1', reason: 'Clearer', session }),
+    ],
+    [
+      'guidanceAnswer',
+      () => e.guidanceAnswer({ answer: 'fixed', check: 1, finding: 2, id: 'GDN-c1', session }),
+    ],
+    ['check', () => checkGuidanceChange({ store }, 'GDN-c1')],
+    ['guidanceSendBack', () => e.guidanceSendBack({ id: 'GDN-c1', reason: 'Why?', revision: 6 })],
+    ['guidanceApprove', () => approveGuidanceChange({ store }, 'GDN-c1', { note: 'Good' })],
     [
       'guidanceOpen',
       () =>
@@ -339,11 +437,11 @@ test('a board exports a document import accepts after every guidance write', asy
           session,
         }),
     ],
-    ['guidanceDecline', () => e.guidanceDecline({ id: 'GDN-c2', reason: 'No' })],
+    ['guidanceDecline', () => e.guidanceDecline({ id: 'GDN-c2', reason: 'No', revision: 4 })],
     ['guidanceOpen', () => opening([{ action: 'add', replaces: null, rule: 'GDN-g4' }])],
     ['guidanceWithdraw', () => e.guidanceWithdraw({ id: 'GDN-c3', reason: 'Later' })],
     ['guidanceOpen', () => opening([{ action: 'retire', rule: 'GDN-g1' }])],
-    ['settle', () => settleGuidanceChange({ db }, 'GDN-c4')],
+    ['guidanceApprove', () => approveGuidanceChange({ store }, 'GDN-c4')],
     ['guidanceOpen', () => opening([{ action: 'reword', replaces: 'GDN-g1', rule: 'GDN-g3' }])],
     ['archive', () => e.archive({ id: 'GDN' })],
   ];

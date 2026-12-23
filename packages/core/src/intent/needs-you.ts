@@ -25,6 +25,9 @@ export function needsYouId(row: WorkNeedsYouRow): string {
     case 'delivery': {
       return row.delivery.id;
     }
+    case 'guidance_change': {
+      return row.change.id;
+    }
     default: {
       const unexpected: never = row;
       return unexpected;
@@ -37,10 +40,13 @@ export function needsYouRank(row: WorkNeedsYouRow): number {
       return 0;
     }
     case 'decision': {
-      return row.workBuiltOnIt ? 1 : 4;
+      return row.workBuiltOnIt ? 1 : 5;
     }
     case 'task': {
-      return row.reason === 'blocked' ? 2 : 3;
+      return row.reason === 'blocked' ? 2 : 4;
+    }
+    case 'guidance_change': {
+      return 3;
     }
     default: {
       const unexpected: never = row;
@@ -59,6 +65,9 @@ export function needsYouClock(row: WorkNeedsYouRow): string {
     case 'delivery': {
       return row.delivery.updated_at;
     }
+    case 'guidance_change': {
+      return row.change.awaiting_since;
+    }
     default: {
       const unexpected: never = row;
       return unexpected;
@@ -75,6 +84,9 @@ function sequence(row: WorkNeedsYouRow): number {
     }
     case 'delivery': {
       return row.delivery.seq;
+    }
+    case 'guidance_change': {
+      return row.change.seq;
     }
     default: {
       const unexpected: never = row;
@@ -93,6 +105,9 @@ export function needsYouProject(row: WorkNeedsYouRow): string {
     case 'delivery': {
       return row.delivery.project;
     }
+    case 'guidance_change': {
+      return row.change.project;
+    }
     default: {
       const unexpected: never = row;
       return unexpected;
@@ -105,7 +120,7 @@ function compare(a: string, b: string): number {
   }
   return a > b ? 1 : 0;
 }
-/** The five kinds, each by its own newest clock, lowest sequence, then project. */
+/** The six ranks, each by its own newest clock, lowest sequence, then project. */
 export const byNeedsYouRowOrder = (a: WorkNeedsYouRow, b: WorkNeedsYouRow): number =>
   needsYouRank(a) - needsYouRank(b) ||
   compare(needsYouClock(b), needsYouClock(a)) ||
@@ -164,8 +179,8 @@ export function needsYouFactsOf(
 }
 
 /**
- * Deliveries stopped on the operator and provisional decisions: two cross-project store
- * reads per call, taken after the work snapshot. Only projects active in that
+ * Deliveries stopped on the operator, provisional decisions, and guidance changes that
+ * await a ruling: three cross-project store reads per call, taken after the work snapshot. Only projects active in that
  * snapshot's `set` contribute, so these rows agree with the snapshot's task rows
  * even when a project is archived between the reads; `scope` narrows to one
  * project and, unless `all`, to the given phases and tasks.
@@ -180,9 +195,10 @@ export async function recordNeedsYou(
     all: boolean;
   },
 ): Promise<WorkNeedsYouRow[]> {
-  const [deliveries, decisions] = await Promise.all([
+  const [deliveries, decisions, changes] = await Promise.all([
     store.deliveries.listStopped(),
     store.decisions.listProvisional(),
+    store.guidance.listAwaiting(),
   ]);
   const active = (key: string) => set.projectByKey.get(key)?.archived_at === null;
   const inPhase = (phase: string) => scope === undefined || scope.all || scope.phases.has(phase);
@@ -220,6 +236,15 @@ export async function recordNeedsYou(
       continue;
     }
     rows.push({ decision, kind: 'decision', workBuiltOnIt: workBuiltOnIt(set, decision) });
+  }
+  // A change belongs to its project, so no phase or initiative shows it.
+  for (const change of changes) {
+    if (
+      active(change.project) &&
+      (scope === undefined || (scope.all && scope.project === change.project))
+    ) {
+      rows.push({ change, kind: 'guidance_change' });
+    }
   }
   return rows;
 }

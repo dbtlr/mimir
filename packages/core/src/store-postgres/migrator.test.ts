@@ -84,6 +84,7 @@ test('an upgrade names the migrations it applied and lands the current version',
         '0037_discarded_scratchpad',
         '0038_manage_grant',
         '0039_guidance',
+        '0040_guidance_check',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -388,11 +389,93 @@ test('0039_guidance adds its tables and counters to a populated store and change
     expect(await readSchemaVersion(db)).toBe(38);
     await sql`drop table guidance_history`.execute(db);
 
-    expect((await upgradeSchema(db)).applied).toEqual(['0039_guidance']);
+    expect((await upgradeSchema(db)).applied).toEqual(['0039_guidance', '0040_guidance_check']);
     expect(await rows()).toEqual([
-      { ...project, last_guidance_change_seq: 0, last_guidance_rule_seq: 0 },
+      { ...project, guidance_number: 0, last_guidance_change_seq: 0, last_guidance_rule_seq: 0 },
       node,
     ]);
+  } finally {
+    await db.destroy();
+  }
+});
+
+/** Guidance and inbox rows as a store at version 39 holds them: an import could bring approved changes. */
+const AT_39 = [
+  `INSERT INTO project (key, name, created_at, updated_at) VALUES ('GDN', 'Board', 't', 't'), ('OTH', 'Other', 't', 't')`,
+  `INSERT INTO guidance_rule (id, project_key, seq, kind, created_at, updated_at) VALUES ('GDN-g1', 'GDN', 1, 'principle', 't', 't')`,
+  `INSERT INTO guidance_change (id, project_key, seq, title, reason, lifecycle, revision, outcome_reason, created_at, updated_at)
+   VALUES ('GDN-c1', 'GDN', 1, 'x', 'x', 'approved', 1, NULL, 't', '2026-03-01T00:00:00.000Z'),
+          ('GDN-c2', 'GDN', 2, 'x', 'x', 'approved', 1, NULL, 't', '2026-02-01T00:00:00.000Z'),
+          ('GDN-c3', 'GDN', 3, 'x', 'x', 'approved', 1, NULL, 't', '2026-02-01T00:00:00.000Z'),
+          ('GDN-c4', 'GDN', 4, 'x', 'x', 'declined', 1, 'no', 't', '2026-01-01T00:00:00.000Z'),
+          ('OTH-c1', 'OTH', 1, 'x', 'x', 'approved', 1, NULL, 't', '2026-09-01T00:00:00.000Z')`,
+  `INSERT INTO guidance_history (change_id, rule_id, kind, to_value, session, caller, at)
+   VALUES ('GDN-c1', 'GDN-g1', 'member', 'added', 's', 'console', 't'), (NULL, 'GDN-g1', 'field', 'b', NULL, NULL, 't')`,
+  `INSERT INTO inbox_entry (project_key, subject, kind, started_at, read_at, dismissed_at, ended_at)
+   VALUES ('GDN', 'GDN-1', 'blocked', 't', 'r', 'd', 'e'), ('GDN', 'GDN-1', 'blocked', 't2', NULL, NULL, NULL),
+          ('GDN', 'GDN-b1', 'brief', 't3', NULL, NULL, NULL)`,
+];
+
+test('0040_guidance_check numbers approvals, keeps every stored row, and admits the new kinds', async () => {
+  const db = await freshDb();
+  try {
+    for (const migration of MIGRATIONS.filter((m) => m.version <= 39)) {
+      for (const statement of postgresDialect.migrations[migration.name]) {
+        await sql.raw(statement).execute(db);
+      }
+      await sql`insert into schema_version (version, applied_at) values (${migration.version}, 't')`.execute(
+        db,
+      );
+    }
+    for (const statement of AT_39) {
+      await sql.raw(statement).execute(db);
+    }
+    const rows = async () => [
+      (await sql`select * from guidance_history order by id`.execute(db)).rows,
+      (await sql`select * from inbox_entry order by id`.execute(db)).rows,
+    ];
+    const before = await rows();
+
+    expect((await upgradeSchema(db)).applied).toEqual(['0040_guidance_check']);
+    expect(await rows()).toEqual(before);
+    expect(
+      (await sql`select id, guidance_number as n from guidance_change order by id`.execute(db))
+        .rows,
+    ).toEqual([
+      { id: 'GDN-c1', n: 3 },
+      { id: 'GDN-c2', n: 1 },
+      { id: 'GDN-c3', n: 2 },
+      { id: 'GDN-c4', n: null },
+      { id: 'OTH-c1', n: 1 },
+    ]);
+    expect(
+      (await sql`select key, guidance_number as n from project order by key`.execute(db)).rows,
+    ).toEqual([
+      { key: 'GDN', n: 3 },
+      { key: 'OTH', n: 1 },
+    ]);
+    await sql`insert into inbox_entry (project_key, subject, kind, started_at) values ('GDN', 'GDN-c4', 'guidance_change', 't')`.execute(
+      db,
+    );
+    await sql`insert into inbox_kind_setting (kind, push) values ('guidance_change', true)`.execute(
+      db,
+    );
+    await sql`insert into guidance_history (change_id, kind, to_value, at) values ('GDN-c4', 'sent_back', '1', 't')`.execute(
+      db,
+    );
+    const refused = async (statement: string) =>
+      String(
+        await sql
+          .raw(statement)
+          .execute(db)
+          .catch((error: unknown) => error),
+      );
+    expect(
+      await refused("UPDATE guidance_change SET guidance_number = 9 WHERE id = 'GDN-c4'"),
+    ).toContain('violates check constraint');
+    expect(
+      await refused("UPDATE guidance_change SET guidance_number = 1 WHERE id = 'GDN-c1'"),
+    ).toContain('violates unique constraint');
   } finally {
     await db.destroy();
   }

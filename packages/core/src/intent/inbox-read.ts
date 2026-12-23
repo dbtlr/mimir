@@ -76,15 +76,15 @@ async function replacedKindsOf(
 /**
  * The one title line for an entry's record: the task's or delivery's title; a
  * decisions bundle's delivery title, or the project's name when it has no
- * delivery; a brief's project name. Whitespace runs, line breaks included,
+ * delivery; a guidance change's title; a brief's project name. Whitespace runs, line breaks included,
  * collapse to one space, so a row is one line on every surface.
  */
-function titleOf(set: DerivationSet, entry: InboxEntry): string {
-  return recordTitleOf(set, entry).replaceAll(/\s+/gu, ' ').trim();
+function titleOf(set: DerivationSet, entry: InboxEntry, member?: InboxMember): string {
+  return recordTitleOf(set, entry, member).replaceAll(/\s+/gu, ' ').trim();
 }
 
 /** The record's stored title or name, which may hold line breaks. */
-function recordTitleOf(set: DerivationSet, entry: InboxEntry): string {
+function recordTitleOf(set: DerivationSet, entry: InboxEntry, member?: InboxMember): string {
   const projectName = set.projectByKey.get(entry.project_key)?.name ?? entry.project_key;
   switch (entry.kind) {
     case 'blocked_holding':
@@ -98,6 +98,9 @@ function recordTitleOf(set: DerivationSet, entry: InboxEntry): string {
     case 'decisions_milestone':
     case 'decisions': {
       return set.ws.deliveries.get(entry.subject)?.title ?? projectName;
+    }
+    case 'guidance_change': {
+      return member?.title ?? entry.subject;
     }
     case 'brief': {
       return projectName;
@@ -123,7 +126,7 @@ function rowOf(
     read_at: entry.read_at,
     started_at: entry.started_at,
     subject: entry.subject,
-    title: titleOf(set, entry),
+    title: titleOf(set, entry, member),
   };
   if (entry.kind === 'needs_answers') {
     row.awaiting = member?.awaiting === true;

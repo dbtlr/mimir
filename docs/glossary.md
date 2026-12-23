@@ -127,8 +127,9 @@ _Avoid_: guideline, policy, ADR
 never rewritten. The newest is the one in force until the rule is retired.
 
 **Change**: One or more rules to add, reword, or retire together, `KEY-cN`, with one
-reason. It is open until it is approved, declined, or withdrawn. The operator declines
-a change. An agent, or the console, withdraws one, which is not a ruling.
+reason. It is open until it is approved, declined, or withdrawn. The operator approves
+or declines a change, or sends it back. An agent, or the console, withdraws one, which
+is not a ruling.
 _Avoid_: proposal, change set
 
 **Draft**: The proposed text of one rule in an open change. The change holds the rule
@@ -137,6 +138,22 @@ draft never alters the version in force.
 
 **Revision**: A change's number for the exact text and set of rules a reader saw. It
 goes up on each edit that a check of the change would have to read again.
+
+**Check**: A fresh agent session's test of a change's exact text: the cases it tried,
+how it read each, and what it found. It counts until the change's revision moves or
+the operator sends the change back. A session that edited the change cannot check it.
+_Avoid_: review, audit
+
+**Finding**: A problem a check of a change found. It is answered as fixed or as left
+open with a reason, and one without an answer keeps the change from the operator. Not a
+**Declined finding**, which belongs to a delivery.
+
+**Ruling**: The operator's answer to a change: approve it, send it back, or decline it.
+It covers the whole change, and it names the revision that was shown. Only a decline
+can come before a check.
+
+**Guidance number**: How many changes a project has approved. Each approval moves it
+once, so it tells a reader whether the rules have changed since an earlier read.
 
 **Decisions walkthrough**: The console flow that takes the operator through a
 set of provisional decisions, a delivery's or a project's decisions without a
@@ -150,11 +167,11 @@ makes the grooming call and records both with one Send.
 _Avoid_: answer dialog, grooming wizard
 
 **Needs-you set**: The records that wait on the operator: deliveries stopped on you,
-provisional decisions, tasks blocked on the operator, and tasks that need
-answers. The console lists it under "Needs you", narrowed to the page's scope
+provisional decisions, guidance changes checked and awaiting a ruling, tasks blocked on
+the operator, and tasks that need answers. The console lists it under "Needs you", narrowed to the page's scope
 on a work page. The
-**Inbox** sits over it: its entries record when each task, stopped delivery, or
-decisions bundle in the set began, and what the operator marked, and never
+**Inbox** sits over it: its entries record when each task, stopped delivery, guidance
+change, or decisions bundle in the set began, and what the operator marked, and never
 change the records the set derives from.
 
 **Notification event**: What the host emits for a new inbox entry, unless the
@@ -271,10 +288,10 @@ lower than the needs-you set.
 
 **Inbox kind**: The class core derives for each thing the operator may need to
 see: a needs-you task or delivery, a bundle of provisional decisions (one per
-delivery, or one per project for decisions with no delivery), or an unread
-brief. The kinds, heaviest first, are
+delivery, or one per project for decisions with no delivery), a guidance change that
+awaits a ruling, or an unread brief. The kinds, heaviest first, are
 `blocked_holding`, `blocked`, `delivery_stopped`, `decisions_milestone`,
-`decisions`, `needs_answers`, and `brief`. A kind sets its sort order, whether
+`decisions`, `guidance_change`, `needs_answers`, and `brief`. A kind sets its sort order, whether
 an entry clears when read or stays until its state stops holding, and its
 default badge and push settings, which the operator can change for the whole
 host. The classifier derives a kind from board
@@ -287,8 +304,8 @@ kind gets a new unread entry. A record that left and returned between two
 checks gets one too when its return is recorded: a marked entry ends when its
 record entered its current state at or after the entry's latest mark. That
 covers a block, a park or unpark, a delivery stop, a lifecycle change or a new
-note on a task that needs answers, a decision joining a bundle, and a project
-leaving the archive. A task that moves between `blocked` and `blocked_holding`
+note on a task that needs answers, a guidance change coming to await a ruling, a
+decision joining a bundle, and a project leaving the archive. A task that moves between `blocked` and `blocked_holding`
 and back between two checks keeps its mark. A bundle's entry, marked or not, also
 ends when every decision the bundle now holds joined after the entry began.
 Entries hold only these attention marks; the record's own state is never

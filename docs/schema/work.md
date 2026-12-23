@@ -22,6 +22,7 @@ to group projects.
 | `last_brief_seq`    | integer | required | brief sequence counter, default 0                                                         |
 | `last_guidance_rule_seq` | integer | required | guidance rule sequence counter, default 0 |
 | `last_guidance_change_seq` | integer | required | guidance change sequence counter, default 0 |
+| `guidance_number` | integer | required | how many guidance changes the project has approved, default 0 |
 | `next_present`      | boolean | required | whether the `## Next` narrative is set, default false                                     |
 | `next_text`         | text    | optional | the narrative prose                                                                       |
 | `pinned`            | boolean | required | the operator's "keep at hand" mark, default false; the console lists pinned projects first |

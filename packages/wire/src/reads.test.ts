@@ -21,7 +21,7 @@ import {
   createTestStore,
   errorOf,
   pairTestDevice,
-  settleGuidanceChange,
+  approveGuidanceChange,
   WINDOW_VERSION,
 } from '@mimir/core/testing';
 import type { TestStore } from '@mimir/core/testing';
@@ -125,7 +125,7 @@ beforeAll(async () => {
     session: 'reads-test',
     title: 'Rule on reads',
   });
-  await settleGuidanceChange(fixture, 'OTH-c1');
+  await approveGuidanceChange(fixture, 'OTH-c1');
   await updateProject(store, 'OTH', { briefed: true });
   await local.saveBrief({
     brief: {

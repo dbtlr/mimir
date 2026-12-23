@@ -45,8 +45,8 @@ export type VerifiedGrant = GrantReach & { name: string };
 
 /**
  * Access grants, one row per grant ever created. Revoking keeps the row. Creating
- * a grant and a fresh import both refuse a name that would make history credit two
- * grants; a resume import is not checked. Like device tokens, these rows stay
+ * a grant and a fresh import both refuse a name that would make history, a guidance
+ * check, or an answer to a finding credit two grants; a resume import is not checked. Like device tokens, these rows stay
  * outside the Engine and the Store transfer.
  */
 export type AccessGrantStore = {
@@ -215,21 +215,24 @@ const nameTaken = (name: string) =>
     'choose another name; the name of a revoked grant is not reused',
   );
 
-const HISTORY_TABLES = [
+/** Every table whose rows name the client that wrote them. */
+const CALLER_TABLES = [
   'transition_log',
   'seed_history',
   'decision_history',
   'delivery_history',
   'guidance_history',
+  'guidance_check',
 ] as const;
 
 /**
- * Whether any history row names a grant called `name` as its caller. A board
+ * Whether any history row, guidance check, or answer to a finding names a grant
+ * called `name` as its caller. A board
  * imported from another host brings that history without the grant's own row.
  */
 async function historyCredits(tx: Executor, name: string): Promise<boolean> {
   const caller = encodeCaller({ kind: 'grant', name });
-  for (const table of HISTORY_TABLES) {
+  for (const table of CALLER_TABLES) {
     const row = await tx
       .selectFrom(table)
       .select('caller')
@@ -240,7 +243,13 @@ async function historyCredits(tx: Executor, name: string): Promise<boolean> {
       return true;
     }
   }
-  return false;
+  const answered = await tx
+    .selectFrom('guidance_finding')
+    .select('answer_caller')
+    .where('answer_caller', '=', caller)
+    .limit(1)
+    .executeTakeFirst();
+  return answered !== undefined;
 }
 
 async function requireActiveProjects(tx: Executor, keys: readonly string[]): Promise<void> {

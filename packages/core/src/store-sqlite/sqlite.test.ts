@@ -9,8 +9,13 @@ import { setImmediate as nextMacrotask } from 'node:timers/promises';
 import { sql } from 'kysely';
 
 import { createInitiative, createPhase, createProject, createTask } from '../create';
+import { LocalEngine } from '../engine';
+import type { StoreDialect } from '../store-sql/dialect';
 import { MIGRATIONS } from '../store-sql/migrations';
 import { SCHEMA_VERSION } from '../store-sql/migrator';
+import { createSqlStore } from '../store-sql/store';
+import { checkGuidanceChange } from '../testing/guidance';
+import { addingRule } from '../testing/guidance-board';
 import { pairTestDevice } from '../testing/store';
 import { createTokenStore } from '../tokens';
 import { openExistingSqlite, openSqlite, SQLITE_FILE } from './client';
@@ -109,6 +114,7 @@ test('opening a new file creates it, migrates it, and puts it in WAL mode', asyn
         '0037_discarded_scratchpad',
         '0038_manage_grant',
         '0039_guidance',
+        '0040_guidance_check',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -926,13 +932,144 @@ test('0039_guidance adds its tables and counters to a populated store and change
 
   const handle = await openSqlite(path);
   try {
-    expect(handle.upgrade.applied).toEqual(['0039_guidance']);
+    expect(handle.upgrade.applied).toEqual(['0039_guidance', '0040_guidance_check']);
     expect(rows()).toEqual([
-      { ...project, last_guidance_change_seq: 0, last_guidance_rule_seq: 0 },
+      { ...project, guidance_number: 0, last_guidance_change_seq: 0, last_guidance_rule_seq: 0 },
       node,
     ]);
   } finally {
     await handle.close();
     old.close();
+  }
+});
+
+/** Guidance and inbox rows as a store at version 39 holds them: an import could bring approved changes. */
+const AT_39 = [
+  `INSERT INTO project (key, name, created_at, updated_at) VALUES ('GDN', 'Board', 't', 't'), ('OTH', 'Other', 't', 't')`,
+  `INSERT INTO guidance_rule (id, project_key, seq, kind, created_at, updated_at) VALUES ('GDN-g1', 'GDN', 1, 'principle', 't', 't')`,
+  `INSERT INTO guidance_change (id, project_key, seq, title, reason, lifecycle, revision, outcome_reason, created_at, updated_at)
+   VALUES ('GDN-c1', 'GDN', 1, 'x', 'x', 'approved', 1, NULL, 't', '2026-03-01T00:00:00.000Z'),
+          ('GDN-c2', 'GDN', 2, 'x', 'x', 'approved', 1, NULL, 't', '2026-02-01T00:00:00.000Z'),
+          ('GDN-c3', 'GDN', 3, 'x', 'x', 'approved', 1, NULL, 't', '2026-02-01T00:00:00.000Z'),
+          ('GDN-c4', 'GDN', 4, 'x', 'x', 'declined', 1, 'no', 't', '2026-01-01T00:00:00.000Z'),
+          ('OTH-c1', 'OTH', 1, 'x', 'x', 'approved', 1, NULL, 't', '2026-09-01T00:00:00.000Z')`,
+  `INSERT INTO guidance_history (change_id, rule_id, kind, to_value, session, caller, at)
+   VALUES ('GDN-c1', 'GDN-g1', 'member', 'added', 's', 'console', 't'), (NULL, 'GDN-g1', 'field', 'b', NULL, NULL, 't')`,
+  `INSERT INTO inbox_entry (project_key, subject, kind, started_at, read_at, dismissed_at, ended_at)
+   VALUES ('GDN', 'GDN-1', 'blocked', 't', 'r', 'd', 'e'), ('GDN', 'GDN-1', 'blocked', 't2', NULL, NULL, NULL),
+          ('GDN', 'GDN-b1', 'brief', 't3', NULL, NULL, NULL)`,
+];
+
+test('0040_guidance_check numbers approvals and keeps every row and id of the tables it rebuilds', async () => {
+  const old = new Database(path, { create: true });
+  for (const migration of MIGRATIONS.filter((m) => m.version <= 39)) {
+    for (const statement of sqliteDialect.migrations[migration.name]) {
+      old.run(statement);
+    }
+    old.run(
+      `INSERT INTO schema_version (version, applied_at) VALUES (${String(migration.version)}, 't')`,
+    );
+  }
+  for (const statement of AT_39) {
+    old.run(statement);
+  }
+  old.run("INSERT INTO inbox_kind_setting (kind, badge, push) VALUES ('brief', 1, NULL)");
+  // An id used and then freed must stay used.
+  old.run("DELETE FROM inbox_entry WHERE subject = 'GDN-b1'");
+  const rows = () =>
+    ['guidance_history', 'inbox_entry', 'inbox_kind_setting'].map((table) =>
+      old.query(`SELECT * FROM ${table}`).all(),
+    );
+  const before = rows();
+  const objects = () =>
+    old
+      .query("SELECT name FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY name")
+      .all()
+      .map((row) => String((row as { name: unknown }).name));
+  const names = objects();
+
+  const handle = await openSqlite(path);
+  try {
+    expect(handle.upgrade.applied).toEqual(['0040_guidance_check']);
+    expect(rows()).toEqual(before);
+    expect(objects()).toEqual(
+      [...names, 'guidance_check', 'guidance_finding', 'idx_guidance_change_number'].toSorted(),
+    );
+    expect(old.query('SELECT id, guidance_number AS n FROM guidance_change').all()).toEqual([
+      { id: 'GDN-c1', n: 3 },
+      { id: 'GDN-c2', n: 1 },
+      { id: 'GDN-c3', n: 2 },
+      { id: 'GDN-c4', n: null },
+      { id: 'OTH-c1', n: 1 },
+    ]);
+    expect(old.query('SELECT key, guidance_number AS n FROM project').all()).toEqual([
+      { key: 'GDN', n: 3 },
+      { key: 'OTH', n: 1 },
+    ]);
+    old.run(
+      `INSERT INTO inbox_entry (project_key, subject, kind, started_at) VALUES ('GDN', 'GDN-c4', 'guidance_change', 't')`,
+    );
+    expect(old.query('SELECT max(id) AS id FROM inbox_entry').get()).toEqual({ id: 4 });
+    old.run(
+      `INSERT INTO guidance_history (change_id, kind, to_value, at) VALUES ('GDN-c4', 'sent_back', '1', 't')`,
+    );
+    old.run("INSERT INTO inbox_kind_setting (kind, push) VALUES ('guidance_change', 1)");
+    expect(() =>
+      old.run("UPDATE guidance_change SET guidance_number = 9 WHERE id = 'GDN-c4'"),
+    ).toThrow(/CHECK constraint failed/);
+    expect(() =>
+      old.run("UPDATE guidance_change SET guidance_number = 1 WHERE id = 'GDN-c1'"),
+    ).toThrow(/UNIQUE constraint failed/);
+  } finally {
+    await handle.close();
+    old.close();
+  }
+});
+
+test('a reader beside an approval sees the whole old guidance until it commits, and then the whole new', async () => {
+  const [writer, reader] = [await openSqlite(path), await openSqlite(path)];
+  try {
+    const store = createSqliteStore(writer.db);
+    const e = new LocalEngine(store);
+    await e.create({ key: 'GDN', name: 'Guidance', type: 'project' });
+    await e.guidanceOpen({
+      drafts: [addingRule('one'), addingRule('two')],
+      project: 'GDN',
+      reason: 'r',
+      session: 's',
+      title: 't',
+    });
+    await checkGuidanceChange({ store }, 'GDN-c1');
+    const whole = async () => {
+      const { exported_at: _at, ...document } = await createSqliteStore(reader.db).export();
+      return document;
+    };
+    const before = await whole();
+    // The approval has made its last write, and commits only once the reader has read.
+    const { promise: written, resolve: wrote } = Promise.withResolvers<void>();
+    const { promise: released, resolve: release } = Promise.withResolvers<void>();
+    const held: StoreDialect = {
+      ...sqliteDialect,
+      write: (db, fn) =>
+        sqliteDialect.write(db, async (tx) => {
+          const value = await fn(tx);
+          wrote();
+          await released;
+          return value;
+        }),
+    };
+    const approval = { id: 'GDN-c1', revision: 1, settled_checks: 1 };
+    const approved = new LocalEngine(createSqlStore(writer.db, held)).guidanceApprove(approval);
+    await written;
+    expect(await whole()).toEqual(before);
+    release();
+    await approved;
+    const after = await whole();
+    expect(after.projects).toMatchObject([{ guidance_number: 1 }]);
+    expect(after.guidance_changes).toMatchObject([{ guidance_number: 1, lifecycle: 'approved' }]);
+    expect(after.guidance_rules.map(({ versions }) => versions.length)).toEqual([1, 1]);
+  } finally {
+    await reader.close();
+    await writer.close();
   }
 });

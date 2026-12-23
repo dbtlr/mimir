@@ -20,7 +20,11 @@ import { isTerminalDelivery } from './deliveries/store';
 import { deliveryFindingFaults, journalFaults } from './deliveries/validate';
 import { validation } from './errors';
 import type { StoreExport } from './export';
-import { READABLE_STORE_EXPORT_SCHEMA_VERSIONS, canonicalSetOrder } from './export';
+import {
+  READABLE_STORE_EXPORT_SCHEMA_VERSIONS,
+  canonicalSetOrder,
+  canonicalStringOrder,
+} from './export';
 import { guidanceFaults } from './guidance/validate';
 import {
   isSeedRef,
@@ -38,6 +42,7 @@ import {
   legacyTransferSchema,
   recordsStop,
   transferSchema,
+  transferSchemaBeforeChecks,
   transferSchemaBeforeGuidance,
 } from './transfer-schema';
 
@@ -176,12 +181,16 @@ function schemaOf(version: number) {
   if (version < 18) {
     return legacyTransferSchema;
   }
-  return version < 21 ? transferSchemaBeforeGuidance : transferSchema;
+  if (version < 21) {
+    return transferSchemaBeforeGuidance;
+  }
+  return version < 22 ? transferSchemaBeforeChecks : transferSchema;
 }
 
 /** Parse once at each Store import boundary, before target access or writes. */
 export function parseTransferDocument(input: unknown): StoreExport {
   let schema: ReturnType<typeof schemaOf> = transferSchema;
+  let numbered = true;
   if (typeof input === 'object' && input !== null && 'schema_version' in input) {
     const version = input.schema_version;
     if (!READABLE_STORE_EXPORT_SCHEMA_VERSIONS.some((v) => v === version)) {
@@ -191,6 +200,7 @@ export function parseTransferDocument(input: unknown): StoreExport {
       );
     }
     schema = schemaOf(Number(version));
+    numbered = Number(version) >= 22;
   }
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
@@ -200,7 +210,8 @@ export function parseTransferDocument(input: unknown): StoreExport {
     );
   }
   assertNoNul(parsed.data);
-  const document = withRankableRanks(withCanonicalUpstreams(parsed.data));
+  const stated = numbered ? parsed.data : withGuidanceNumbers(parsed.data);
+  const document = withRankableRanks(withCanonicalUpstreams(stated));
   assertSingleValuedIdentities(document);
   assertReferences(document);
   assertAcyclic(document);
@@ -289,6 +300,35 @@ function withStoredTags(document: StoreExport): StoreExport {
     tags: canonicalSetOrder(storedTags(rule.tags)),
   }));
   return { ...document, artifacts, guidance_rules, tags };
+}
+
+/**
+ * Number the approved changes of a document written before they had numbers, as
+ * migration `0040_guidance_check` numbers a store's: in each project by when they
+ * closed, then by sequence. The project's number is the last of them.
+ */
+function withGuidanceNumbers(document: StoreExport): StoreExport {
+  const last = new Map<string, number>();
+  const numbers = new Map<string, number>();
+  const approved = document.guidance_changes
+    .filter(({ lifecycle }) => lifecycle === 'approved')
+    .toSorted((a, b) => canonicalStringOrder(a.updated_at, b.updated_at) || a.seq - b.seq);
+  for (const { id, project_key } of approved) {
+    const number = (last.get(project_key) ?? 0) + 1;
+    last.set(project_key, number);
+    numbers.set(id, number);
+  }
+  return {
+    ...document,
+    guidance_changes: document.guidance_changes.map((change) => ({
+      ...change,
+      guidance_number: numbers.get(change.id) ?? null,
+    })),
+    projects: document.projects.map((project) => ({
+      ...project,
+      guidance_number: last.get(project.key) ?? 0,
+    })),
+  };
 }
 
 /**

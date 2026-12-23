@@ -14,6 +14,7 @@ import {
   GUIDANCE_CHANGE_LIFECYCLE_VALUES,
   GUIDANCE_DRAFT_ACTION_VALUES,
   GUIDANCE_DRAFT_STATE_VALUES,
+  GUIDANCE_FINDING_ANSWER_VALUES,
   GUIDANCE_HISTORY_KIND_VALUES,
   GUIDANCE_RULE_KIND_VALUES,
   SEED_KIND_VALUES,
@@ -23,6 +24,8 @@ import {
   deliveryRecordSchema,
   deliveryHistorySchema,
   deliveryFollowUpRecordSchema,
+  guidanceCaseSchema,
+  guidanceSnapshotSchema,
   parseCaller,
 } from '@mimir/contract';
 import type { Hold } from '@mimir/contract';
@@ -107,6 +110,44 @@ const guidanceDraft = z.object({
   wording: nullableText,
 });
 
+const guidanceCheck = z.object({
+  caller: requiredCaller,
+  cases: z.array(guidanceCaseSchema).nullable(),
+  findings: z.array(
+    z.object({
+      answer: z.enum(GUIDANCE_FINDING_ANSWER_VALUES).nullable(),
+      answer_caller: requiredCaller,
+      answer_reason: nullableText,
+      answer_session: nullableText,
+      answered_at: nullableText,
+      number: positive,
+      text,
+    }),
+  ),
+  finished_at: nullableText,
+  guidance_number: integer.nonnegative(),
+  number: positive,
+  revision: positive,
+  session: text,
+  snapshot: guidanceSnapshotSchema,
+  started_at: text,
+});
+const guidanceChange = z.object({
+  checks: z.array(guidanceCheck),
+  created_at: text,
+  drafts: z.array(guidanceDraft),
+  guidance_number: positive.nullable(),
+  id: text,
+  lifecycle: z.enum(GUIDANCE_CHANGE_LIFECYCLE_VALUES),
+  outcome_reason: nullableText,
+  project_key: key,
+  reason: text,
+  revision: positive,
+  seq: positive,
+  title: text,
+  updated_at: text,
+});
+
 const counters = z.object({
   artifact: integer,
   brief: integer.nonnegative().default(0),
@@ -124,6 +165,7 @@ const project = z.object({
   counters,
   created_at: text,
   description: nullableText,
+  guidance_number: integer.nonnegative(),
   key,
   name: text,
   // Absent in a document written before the field existed (MMR-493), and then unpinned.
@@ -177,21 +219,7 @@ export const transferSchema = z.object({
   delivery_follow_ups: z.array(deliveryFollowUpRecordSchema).default([]),
   edges: z.array(z.object({ depends_on_node_id: text, node_id: text })),
   exported_at: text,
-  guidance_changes: z.array(
-    z.object({
-      created_at: text,
-      drafts: z.array(guidanceDraft),
-      id: text,
-      lifecycle: z.enum(GUIDANCE_CHANGE_LIFECYCLE_VALUES),
-      outcome_reason: nullableText,
-      project_key: key,
-      reason: text,
-      revision: positive,
-      seq: positive,
-      title: text,
-      updated_at: text,
-    }),
-  ),
+  guidance_changes: z.array(guidanceChange),
   guidance_history: z.array(
     z.object({
       at: text,
@@ -313,6 +341,7 @@ export const transferSchema = z.object({
       z.literal(18),
       z.literal(19),
       z.literal(20),
+      z.literal(21),
       z.literal(STORE_EXPORT_SCHEMA_VERSION),
     ])
     .transform((): typeof STORE_EXPORT_SCHEMA_VERSION => STORE_EXPORT_SCHEMA_VERSION),
@@ -401,14 +430,28 @@ const before = <T>(value: () => T) =>
     .optional()
     .transform((): T => value());
 
+/** A project as a version without guidance numbers states it; `withGuidanceNumbers` counts them. */
+const projectBeforeChecks = project.extend({ guidance_number: before(() => 0) });
+
+/** Version 21, written before the checks of a guidance change (MMR-1104). */
+export const transferSchemaBeforeChecks = transferSchema.extend({
+  guidance_changes: z.array(
+    guidanceChange.extend({
+      checks: before((): StoreExport['guidance_changes'][number]['checks'] => []),
+      guidance_number: before((): number | null => null),
+    }),
+  ),
+  projects: z.array(projectBeforeChecks),
+}) satisfies z.ZodType<StoreExport>;
+
 /** Versions 1 to 20, written before guidance (MMR-1103). */
-export const transferSchemaBeforeGuidance = transferSchema.extend({
+export const transferSchemaBeforeGuidance = transferSchemaBeforeChecks.extend({
   guidance_changes: before((): StoreExport['guidance_changes'] => []),
   guidance_history: before((): StoreExport['guidance_history'] => []),
   guidance_relations: before((): StoreExport['guidance_relations'] => []),
   guidance_rules: before((): StoreExport['guidance_rules'] => []),
   projects: z.array(
-    project.extend({
+    projectBeforeChecks.extend({
       counters: counters.extend({
         guidance_change: before(() => 0),
         guidance_rule: before(() => 0),

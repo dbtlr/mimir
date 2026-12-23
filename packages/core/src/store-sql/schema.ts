@@ -10,10 +10,13 @@ import type {
   DeliveryLifecycle,
   ExecutionHandles,
   Grooming,
+  GuidanceCase,
   GuidanceChangeLifecycle,
   GuidanceDraftView,
+  GuidanceFindingView,
   GuidanceHistory,
   GuidanceRuleKind,
+  GuidanceSnapshot,
   GuidanceVersionView,
   Hold,
   InboxKind,
@@ -115,6 +118,7 @@ export type ProjectTable = {
   last_brief_seq: Generated<number>;
   last_guidance_rule_seq: Generated<number>;
   last_guidance_change_seq: Generated<number>;
+  guidance_number: Generated<number>;
   next_present: Generated<Stored<boolean>>;
   next_text: string | null;
   created_at: string;
@@ -439,6 +443,7 @@ export type GuidanceChangeTable = {
   reason: string;
   lifecycle: GuidanceChangeLifecycle;
   revision: number;
+  guidance_number: number | null;
   outcome_reason: string | null;
   created_at: string;
   updated_at: string;
@@ -449,6 +454,25 @@ export type GuidanceDraftTable = Omit<GuidanceDraftView, 'rule'> & {
   id: RowId;
   change_id: string;
   rule_id: string;
+};
+
+/** One reading of a change's exact text (MMR-1104); `cases` is set exactly when it finished. */
+export type GuidanceCheckTable = {
+  change_id: string;
+  number: number;
+  revision: number;
+  guidance_number: number;
+  snapshot: Stored<GuidanceSnapshot>;
+  session: string;
+  caller: string | null;
+  started_at: string;
+  finished_at: string | null;
+  cases: Stored<GuidanceCase[]> | null;
+};
+
+export type GuidanceFindingTable = GuidanceFindingView & {
+  change_id: string;
+  check_number: number;
 };
 
 /** The operator's settings for one inbox kind; a null setting takes its default. */
@@ -478,7 +502,9 @@ export type DB = {
   };
   delivery_history: DeliveryHistoryTable;
   guidance_change: GuidanceChangeTable;
+  guidance_check: GuidanceCheckTable;
   guidance_draft: GuidanceDraftTable;
+  guidance_finding: GuidanceFindingTable;
   guidance_history: GuidanceHistory & { id: RowId };
   /** One row per pair of related rules, the lower sequence in `rule_id`. */
   guidance_relation: { rule_id: string; related_id: string };

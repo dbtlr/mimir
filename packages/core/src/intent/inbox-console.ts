@@ -33,9 +33,9 @@ function heldUpBy(set: DerivationSet, node: Node): string[] {
 }
 
 /**
- * What the review read holds about the stopped deliveries and the decisions
- * bundles, by each row's subject: a delivery's hold reason, and a bundle's live
- * linked tasks.
+ * What the review read holds about the stopped deliveries, the decisions bundles,
+ * and the guidance changes that await a ruling, by each row's subject: a
+ * delivery's hold reason, a bundle's live linked tasks, and a change's rules.
  */
 async function recordFactsOf(store: Store, set: DerivationSet) {
   const records = await recordNeedsYou(store, set);
@@ -43,6 +43,11 @@ async function recordFactsOf(store: Store, set: DerivationSet) {
     reasons: new Map(
       records.flatMap((record) =>
         record.kind === 'delivery' ? [[record.delivery.id, record.delivery.hold_reason]] : [],
+      ),
+    ),
+    rules: new Map(
+      records.flatMap((record) =>
+        record.kind === 'guidance_change' ? [[record.change.id, record.change.rules]] : [],
       ),
     ),
     tasks: new Map(
@@ -83,6 +88,9 @@ export async function readConsoleInbox(store: Store): Promise<ConsoleInboxRow[]>
           decisions: row.decisions ?? [],
           tasks: records.tasks.get(row.subject) ?? [],
         };
+      }
+      case 'guidance_change': {
+        return { rules: records.rules.get(row.subject) ?? [] };
       }
       case 'needs_answers': {
         return {

@@ -54,6 +54,18 @@ function consoleViewSchemas<T extends z.ZodType>(instant: T) {
       }),
       kind: z.literal('delivery'),
     }),
+    z.object({
+      change: z.object({
+        awaiting_since: instant,
+        id: z.string(),
+        project: z.string(),
+        revision: z.number(),
+        rules: z.array(z.string()),
+        seq: z.number(),
+        title: z.string(),
+      }),
+      kind: z.literal('guidance_change'),
+    }),
   ]);
   const frontierRow = z.object({
     awaitingOn: z.array(z.string()),
@@ -102,7 +114,12 @@ function consoleViewSchemas<T extends z.ZodType>(instant: T) {
           waitingOnOthers: z.number(),
         }),
       ),
-      queue: z.array(z.object({ id: z.string(), kind: z.enum(['delivery', 'decision', 'task']) })),
+      queue: z.array(
+        z.object({
+          id: z.string(),
+          kind: z.enum(['delivery', 'decision', 'guidance_change', 'task']),
+        }),
+      ),
       shipped: z.array(tagged(shippedRow.shape)),
     }),
     work: z.object({

@@ -18,12 +18,12 @@ const command = (cli: string, ...methods: string[]): Surface => ({
   methods: methods.length > 0 ? methods : [cli],
 });
 
-/** The uniform verbs that also answer a seed id, through a seed-typed Engine method. */
+/** The uniform verbs that also answer an id of another kind, through that record's own Engine method. */
 const SEED_VARIANT: Readonly<Record<string, readonly string[]>> = {
   abandon: ['deliveryAbandon'],
   block: ['deliveryBlock'],
   park: ['seedPark', 'deliveryPark'],
-  return: ['deliveryReturn'],
+  return: ['deliveryReturn', 'guidanceSendBack'],
   start: ['deliveryStart'],
   submit: ['deliverySubmit'],
   unblock: ['deliveryUnblock'],
@@ -101,7 +101,9 @@ const SURFACES: readonly Surface[] = [
   command('triage'),
   // The delivery lists (MMR-691): one flat verb per Engine method.
   command('limitation', 'deliveryLimitation'),
-  command('decline', 'deliveryDecline'),
+  command('decline', 'deliveryDecline', 'guidanceDecline'),
+  // The operator's rulings on a guidance change; `return` and `decline` take one too (MMR-1104).
+  command('approve', 'guidanceApprove'),
   // Scratchpad writes. `scratch agenda` takes the action as an argument.
   // The checklist group: one subcommand per Engine method.
   command('item add', 'itemAdd'),
@@ -143,18 +145,20 @@ test('every claimed command is registered and runs through existing Engine metho
 // None has a command; `get KEY-bN` reads a brief.
 // `createOutline` is for an agent that reaches the host with MCP alone and cannot script its
 // creates; the CLI files one record at a time (MMR-1144).
-// Guidance is listed and drafted over MCP; the CLI reads one rule or change with `get`, and a
-// ruling on a change is the operator's (MMR-1103).
+// Guidance is listed, drafted, and checked over MCP; the CLI reads one rule or change with `get`
+// and carries the operator's rulings (MMR-1103, MMR-1104).
 const ENGINE_ONLY_METHODS = [
   'packedPage',
+  'guidanceAnswer',
   'guidanceChanges',
-  'guidanceDecline',
   'guidanceDraft',
   'guidanceEditChange',
   'guidanceEditRule',
+  'guidanceFinishCheck',
   'guidanceOpen',
   'guidanceRemove',
   'guidanceRules',
+  'guidanceStartCheck',
   'guidanceWithdraw',
   'latestBrief',
   'markBriefRead',

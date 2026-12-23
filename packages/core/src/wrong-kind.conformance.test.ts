@@ -182,7 +182,12 @@ describe.each(sqliteOnly)('an id of the wrong kind is refused ($name)', (backend
         );
       const refused = Object.fromEntries(Object.keys(calls).map((name) => [name, 'validation']));
       expect(await codes('WRK-g1')).toEqual(refused);
-      expect(await codes('WRK-c1')).toEqual(refused);
+      // The inbox marks a change, so an id that names none is not found there.
+      expect(await codes('WRK-c1')).toEqual({
+        ...refused,
+        inboxDismiss: 'not_found',
+        inboxRead: 'not_found',
+      });
     } finally {
       await f.instance.close();
     }

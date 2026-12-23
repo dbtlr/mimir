@@ -276,7 +276,7 @@ const GET: CatalogTool = {
     draft: 'Rule: true to add the draft an open change holds, which is not in force.',
     facets: 'The parts to read in place of the usual ones, such as history.',
     history:
-      'Rule or change: true to add its history, and a rule’s versions or a change’s removed drafts.',
+      'Rule or change: true to add its history, and a rule’s versions or a change’s removed drafts and the text each check read.',
     id: 'ENG-12 (task, phase, initiative), ENG (project), ENG-a1 (artifact), ENG-s1 (seed), ENG-d1 (delivery), ENG-q1 (decision), ENG-g1 (rule), ENG-c1 (change to the rules), or a scratchpad UUID.',
     since: 'Also list what changed after this zoned timestamp. Pass the answer’s as_of next time.',
     timeZone: TIME_ZONE,
@@ -312,7 +312,7 @@ const GET: CatalogTool = {
     }),
     guidance_change: operation('getGuidanceChange', {
       example: { id: 'ENG-c1' },
-      says: 'ENG-c1: a change to the rules, with each draft and the edit number its next save needs.',
+      says: 'ENG-c1: a change to the rules: where it stands, each draft with the edit number its next save needs, and each check with its findings.',
       text: changeText,
       zoned: true,
     }),
@@ -827,8 +827,18 @@ const DRAFT_FIELDS = {
   wording: 'The rule, in Markdown.',
 };
 
+/** The words for each case a check tried. */
+const CASE_FIELDS = {
+  as_intended: 'false when that is not what the change intends; then add a finding.',
+  case: 'The situation you tried.',
+  reading: 'How the drafted wording was read there.',
+};
+
 const GUIDANCE: CatalogTool = {
   fields: {
+    answer: 'fixed (an edit after that check dealt with it) or left_open (with a reason).',
+    cases: { fields: CASE_FIELDS, text: 'Each situation you tried the wording on; at least one.' },
+    check: 'Number of the check, as the change lists it.',
     draft: {
       fields: DRAFT_FIELDS,
       text: 'A rule to add to the change, or a save over its draft: rule, edit, and the fields that change.',
@@ -837,13 +847,16 @@ const GUIDANCE: CatalogTool = {
       fields: { ...DRAFT_FIELDS, edit: 'Not here: a new change holds no draft yet.' },
       text: 'One for each rule. A new rule needs action add, kind, title, wording, applies_to, and why.',
     },
+    finding: 'Number of the finding in that check.',
+    findings: 'Each problem you found, as text; an empty list for none.',
     id: 'Change, such as ENG-c1; for edit_rule, a rule, such as ENG-g1.',
     kind: 'What the rule is about.',
     project: PROJECT,
-    reason: 'Why the rules change, or why it is withdrawn.',
+    reason: 'Why the rules change, why it is withdrawn, or why a finding is left open.',
     relate: 'Rules to link as related.',
     rule: 'Rule to take out.',
-    session: 'Required: your session id. The change keeps each session that edited it.',
+    session:
+      'Required: your session id. A session that edited a change cannot check it, and only the one that started a check finishes it.',
     source: 'Tasks and artifacts to add as where it came from.',
     tag: 'Tags to add.',
     title: 'One line.',
@@ -852,8 +865,21 @@ const GUIDANCE: CatalogTool = {
     untag: 'Tags to remove.',
   },
   name: 'guidance',
-  notes: 'A draft is never in force. Declining a change is the operator’s.',
+  notes:
+    'A draft is never in force until the operator approves its change, which first needs a finished check and an answer to every finding. Approving a change, sending it back, and declining it are the operator’s: no tool does them.',
   operations: {
+    answer: operation('guidanceAnswer', {
+      example: {
+        answer: 'left_open',
+        check: 1,
+        finding: 1,
+        id: 'ENG-c1',
+        reason: 'Only parsers write cells',
+        session: 's-91',
+      },
+      says: 'Answer a finding, once. A finding with no answer keeps the change from the operator, whichever check found it.',
+      text: changeText,
+    }),
     draft: operation('guidanceDraft', {
       example: {
         draft: { edit: 1, rule: 'ENG-g1', wording: 'Never trim or pad a cell.' },
@@ -864,7 +890,7 @@ const GUIDANCE: CatalogTool = {
       text: changeText,
     }),
     edit_change: operation('guidanceEditChange', {
-      example: { id: 'ENG-c1', title: 'Keep cells whole' },
+      example: { id: 'ENG-c1', session: 's-91', title: 'Keep cells whole' },
       says: 'Change an open change’s title or reason.',
       text: changeText,
     }),
@@ -872,6 +898,19 @@ const GUIDANCE: CatalogTool = {
       example: { id: 'ENG-g1', tag: ['parser'] },
       says: 'Change a rule’s kind, tags, and links. They need no draft.',
       text: ruleText,
+    }),
+    finish_check: operation('guidanceFinishCheck', {
+      example: {
+        cases: [
+          { as_intended: false, case: 'A cell of only spaces', reading: 'Unclear: is it empty?' },
+        ],
+        check: 1,
+        findings: ['It does not say what a blank cell is'],
+        id: 'ENG-c1',
+        session: 's-92',
+      },
+      says: 'Record what your check tried and found. It cannot be changed after.',
+      text: changeText,
     }),
     open: operation('guidanceOpen', {
       example: {
@@ -898,14 +937,20 @@ const GUIDANCE: CatalogTool = {
       says: 'Take a rule out of an open change. To drop its only rule, withdraw the change.',
       text: changeText,
     }),
+    start_check: operation('guidanceStartCheck', {
+      example: { id: 'ENG-c1', session: 's-92' },
+      says: 'Start a check of the change as it stands, from a session that did not edit it. Then try each draft on cases, beside the rules in force it touches, and finish_check with the number it gives.',
+      text: changeText,
+    }),
     withdraw: operation('guidanceWithdraw', {
       example: { id: 'ENG-c1', reason: 'Opened by mistake' },
-      says: 'Take an open change back without a ruling (open -> withdrawn). Its drafts stay on record and its rules are free.',
+      says: 'Take an open change back without a ruling (open -> withdrawn). Its drafts stay on record and its rules are free. Refused once it awaits the operator.',
       text: changeText,
     }),
   },
   selector: 'action',
-  summary: 'Draft changes to the project’s rules: what it has settled for all of its work.',
+  summary:
+    'Draft and check changes to the project’s rules: what it has settled for all of its work.',
 };
 
 const DELIVERY: CatalogTool = {

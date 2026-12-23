@@ -5,12 +5,16 @@
  */
 import type {
   GuidanceChangeRow,
+  GuidanceChangeState,
   GuidanceChangeView,
+  GuidanceCheckView,
   GuidanceDraftView,
+  GuidanceFindingView,
   GuidanceHistory,
   GuidanceRuleRow,
   GuidanceRuleState,
   GuidanceRuleView,
+  GuidanceSnapshot,
   GuidanceVersionView,
 } from '@mimir/contract';
 import { formatInstant } from '@mimir/helpers';
@@ -23,6 +27,16 @@ const STATE_WORDS: Record<GuidanceRuleState, string> = {
   in_force: 'in force',
   proposed: 'proposed',
   retired: 'retired',
+};
+
+const CHANGE_STATE_WORDS: Record<GuidanceChangeState, string> = {
+  approved: 'approved',
+  awaiting_operator: "awaits the operator's ruling",
+  being_checked: 'being checked',
+  changed_since_check: 'changed after its check',
+  declined: 'declined',
+  needs_check: 'needs a check',
+  withdrawn: 'withdrawn',
 };
 
 type Field = readonly [name: string, value: string | readonly string[] | null | undefined];
@@ -61,10 +75,21 @@ const versionFields = (version: GuidanceVersionView, p: Presentation): Field[] =
 ];
 
 /** What a draft does, and to which version. */
-const draftAction = ({ action, base_version }: GuidanceDraftView): string =>
+const draftAction = ({
+  action,
+  base_version,
+}: Pick<GuidanceDraftView, 'action' | 'base_version'>): string =>
   base_version === null
     ? action
     : `${action === 'reword' ? 'reword of' : action} v${String(base_version)}`;
+
+const draftFields = (draft: Omit<GuidanceSnapshot['drafts'][number], 'action'>): Field[] => [
+  ['title', draft.title],
+  ['wording', draft.wording],
+  ['applies_to', draft.applies_to],
+  ['why', draft.why],
+  ['replaces', draft.replaces],
+];
 
 /** A draft with the `edit` its next save names. It is never in force, so its first line says draft. */
 function draftText(draft: GuidanceDraftView, p: Presentation): string {
@@ -72,16 +97,16 @@ function draftText(draft: GuidanceDraftView, p: Presentation): string {
   return [
     bold(clauses(draft.rule, label, draftAction(draft), `edit ${String(draft.edit)}`), p.plain),
     ...fieldLines([
-      ['title', draft.title],
-      ['wording', draft.wording],
-      ['applies_to', draft.applies_to],
-      ['why', draft.why],
-      ['replaces', draft.replaces],
+      ...draftFields(draft),
       ['created_at', formatInstant(draft.created_at, p.zone)],
       ['updated_at', formatInstant(draft.updated_at, p.zone)],
     ]),
   ].join('\n');
 }
+
+/** The client a row was written through, and the agent session it named. */
+const byWhom = (caller: string | null, session: string | null): string =>
+  `${byCaller(caller)}${session === null ? '' : `, session ${oneLine(session)}`}`;
 
 const inChange = ({ change_id }: GuidanceHistory): string =>
   change_id === null ? '' : ` in ${change_id}`;
@@ -98,8 +123,7 @@ function historyText(
       row.from_value === null
         ? (row.to_value ?? 'none')
         : `${row.from_value} ${arrow(p.plain)} ${row.to_value ?? 'none'}`;
-    const session = row.session === null ? '' : `, session ${oneLine(row.session)}`;
-    const head = `${formatInstant(row.at, p.zone)} ${row.kind}: ${move}${beside(row)}${byCaller(row.caller)}${session}`;
+    const head = `${formatInstant(row.at, p.zone)} ${row.kind}: ${move}${beside(row)}${byWhom(row.caller, row.session)}`;
     return row.reason === null ? head : hangingIndent(`${head}: `, row.reason);
   });
   return ['History', ...lines].join('\n');
@@ -167,25 +191,118 @@ export function renderGuidanceRule(rule: GuidanceRuleView, p: Presentation): str
   ].join('\n\n');
 }
 
+/** The exact text a check read, which a later edit may have moved on from. */
+function snapshotText(number: number, { drafts, reason, title }: GuidanceSnapshot): string {
+  return [
+    `What check ${String(number)} read`,
+    ...fieldLines([
+      ['title', title],
+      ['reason', reason],
+    ]),
+    ...drafts.flatMap((draft) => [
+      clauses(draft.rule, draftAction(draft)),
+      ...fieldLines(draftFields(draft).map(([name, value]) => [`  ${name}`, value])),
+    ]),
+  ].join('\n');
+}
+
+const FINDING_WORDS = { fixed: 'fixed', left_open: 'left open' } as const;
+
+/** A finding with its answer, or the word that says the change waits for one. */
+function findingLines(finding: GuidanceFindingView, p: Presentation): string[] {
+  const { answer, answered_at } = finding;
+  const answered =
+    answered_at === null
+      ? null
+      : `${formatInstant(answered_at, p.zone)}${byWhom(finding.answer_caller, finding.answer_session)}`;
+  const label = answer === null ? 'needs an answer' : FINDING_WORDS[answer];
+  return fieldLines([
+    [`finding ${String(finding.number)} (${label})`, finding.text],
+    ['  reason', finding.answer_reason],
+    ['  answered_at', answered],
+  ]);
+}
+
+/** One check: what it read, whether it still counts, the cases it tried, and what it found. */
+function checkText(check: GuidanceCheckView, p: Presentation): string {
+  const { cases, finished_at, findings, number, snapshot } = check;
+  const head = clauses(
+    `check ${String(number)}`,
+    `of revision ${String(check.revision)}`,
+    finished_at === null ? 'not finished' : 'finished',
+    check.current ? undefined : 'no longer counts',
+  );
+  return [
+    bold(head, p.plain),
+    ...fieldLines([
+      [
+        'started_at',
+        `${formatInstant(check.started_at, p.zone)}${byWhom(check.caller, check.session)}`,
+      ],
+      ['finished_at', finished_at === null ? null : formatInstant(finished_at, p.zone)],
+      ['guidance_number', String(check.guidance_number)],
+    ]),
+    ...(cases ?? []).flatMap((tried, index) =>
+      fieldLines([
+        [
+          `case ${String(index + 1)} (${tried.as_intended ? 'read as intended' : 'not read as intended'})`,
+          tried.case,
+        ],
+        ['  reading', tried.reading],
+      ]),
+    ),
+    ...(finished_at !== null && findings.length === 0 ? ['findings: none'] : []),
+    ...findings.flatMap((finding) => findingLines(finding, p)),
+    ...(snapshot === undefined ? [] : [snapshotText(number, snapshot)]),
+  ].join('\n');
+}
+
+/** Who sent the change back last, and which checks stopped counting. */
+const sentBack = ({ sent_back }: GuidanceChangeView, p: Presentation): string | null =>
+  sent_back === null
+    ? null
+    : `${formatInstant(sent_back.at, p.zone)}, which ended check ${String(sent_back.check)} and any before it: ${sent_back.reason}`;
+
 const revisionOf = ({ revision }: { revision: number }): string => `revision ${String(revision)}`;
 
-/** A change with each of its drafts, then its removed drafts and history when they were asked for. */
+/**
+ * Where a change stands. `needs_check` also covers a change whose text has a finished
+ * check with a finding nobody answered, and another check would not move that one on.
+ */
+const standing = ({ checks, state }: GuidanceChangeView): string =>
+  state === 'needs_check' && checks.some(({ current, finished_at }) => current && finished_at)
+    ? 'checked, with findings to answer'
+    : CHANGE_STATE_WORDS[state];
+
+/**
+ * A change with each of its drafts and checks, then its removed drafts and history when
+ * they were asked for. Its first line says where it stands and which revision that is.
+ */
 export function renderGuidanceChange(change: GuidanceChangeView, p: Presentation): string {
   const { drafts, history, removed_drafts = [] } = change;
   const record = [
-    bold(clauses(change.id, change.lifecycle, revisionOf(change)), p.plain),
+    bold(clauses(change.id, standing(change), revisionOf(change)), p.plain),
     ...fieldLines([
       ['title', change.title],
       ['reason', change.reason],
       ['outcome_reason', change.outcome_reason],
+      ['guidance_number', change.guidance_number === null ? null : String(change.guidance_number)],
+      ['sent_back', sentBack(change, p)],
+      [
+        'approved_since',
+        change.approved_since.map(({ change: id, rules }) => `${id} (${rules.join(', ')})`),
+      ],
       ['sessions', change.sessions],
+      ['settled_checks', String(change.settled_checks)],
       ['created_at', formatInstant(change.created_at, p.zone)],
       ['updated_at', formatInstant(change.updated_at, p.zone)],
     ]),
   ].join('\n');
   return [
     record,
-    ...[...drafts, ...removed_drafts].map((draft) => draftText(draft, p)),
+    ...drafts.map((draft) => draftText(draft, p)),
+    ...change.checks.map((check) => checkText(check, p)),
+    ...removed_drafts.map((draft) => draftText(draft, p)),
     ...(history === undefined ? [] : [historyText(history, onRule, p)]),
   ].join('\n\n');
 }
@@ -223,6 +340,10 @@ export const renderGuidanceRules = (rules: readonly GuidanceRuleRow[], p: Presen
     })),
   );
 
+/** Where a row says its change stands. A row has no checks to tell the two needs apart. */
+const rowStanding = (state: GuidanceChangeRow['state']): string =>
+  state === 'needs_check' ? 'needs a check or an answer' : CHANGE_STATE_WORDS[state];
+
 /** Changes as a list, each with the rules it holds. */
 export const renderGuidanceChanges = (
   changes: readonly GuidanceChangeRow[],
@@ -236,6 +357,11 @@ export const renderGuidanceChanges = (
         ['created_at', formatInstant(change.created_at, p.zone)],
         ['updated_at', formatInstant(change.updated_at, p.zone)],
       ],
-      head: clauses(change.id, change.lifecycle, revisionOf(change), oneLine(change.title)),
+      head: clauses(
+        change.id,
+        rowStanding(change.state),
+        revisionOf(change),
+        oneLine(change.title),
+      ),
     })),
   );

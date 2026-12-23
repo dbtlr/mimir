@@ -96,6 +96,13 @@ export function inboxWords(row: InboxPageRow): InboxWords {
         title: isProjectBundle(row) ? openDecisions(row) : title,
       };
     }
+    case 'guidance_change': {
+      return {
+        detail: [`Your call on ${counted(row.rules?.length ?? 0, 'rule')}.`],
+        lead: 'Guidance change.',
+        title,
+      };
+    }
     case 'needs_answers': {
       return { detail: questionDetail(row), lead: 'Question.', title };
     }
@@ -109,17 +116,29 @@ export function inboxWords(row: InboxPageRow): InboxWords {
   }
 }
 
+/** Where the operator rules on a guidance change, since the console has no page for one. */
+export const guidanceChangeRuling = (id: string): string =>
+  `Read it with mimir get ${id}, then approve, return, or decline it from the CLI.`;
+
 /** What a card of an entry adds to its needs-you card, whose status line already names the kind. */
 export type InboxCardWords = { lead?: string; detail?: InboxWords['detail'] };
 
 /**
- * A heavy entry's weight, the bold words its card's detail opens with. A
- * milestone's bundle also says what it holds, as its row does.
+ * The bold words a card's detail opens with: a heavy entry's weight, or what a
+ * guidance change is. A milestone's bundle also says what it holds, as its row
+ * does, and a change how many rules it holds.
  */
 export function inboxCardWords(row: InboxPageRow): InboxCardWords {
   const waiting = row.held_up?.length ?? 0;
   if (row.kind === 'blocked_holding') {
     return { lead: `Holding up ${waiting === 0 ? 'work' : counted(waiting, 'task')}.` };
+  }
+  // Its status line says "Your call", so the detail says of what.
+  if (row.kind === 'guidance_change') {
+    return {
+      detail: [`${counted(row.rules?.length ?? 0, 'rule')}.`],
+      lead: inboxWords(row).lead,
+    };
   }
   return row.kind === 'decisions_milestone'
     ? { detail: inboxWords(row).detail, lead: 'At milestone.' }

@@ -840,7 +840,21 @@ export type WorkNeedsYouRow =
         updated_at: string;
         seq: number;
       };
-    };
+    }
+  | { kind: 'guidance_change'; change: AwaitingGuidanceChange };
+
+/** A guidance change that awaits the operator's ruling. It belongs to its project, not to a phase. */
+export type AwaitingGuidanceChange = {
+  id: string;
+  project: string;
+  seq: number;
+  title: string;
+  revision: number;
+  /** The ids of the rules it holds, in the order they joined. */
+  rules: string[];
+  /** When it came to await the ruling. */
+  awaiting_since: string;
+};
 
 /**
  * A frontier row: a task that is ready or awaiting. In `runnable` and
@@ -923,7 +937,7 @@ export type WorkReport = {
 /** A project as the review page names it. */
 export type ReviewProjectRef = { key: string; name: string };
 
-/** One project’s needs-you rows in the shared five-kind order. */
+/** One project’s needs-you rows in the shared order of six ranks. */
 export type ReviewNeedsYouGroup = {
   project: ReviewProjectRef;
   rows: WorkNeedsYouRow[];
@@ -985,7 +999,7 @@ export type ReviewReport = {
       tasks: string[];
     }[];
   };
-  /** Every member’s kind and id in the shared five-kind order. */
+  /** Every member’s kind and id in the shared needs-you order. */
   queue: { kind: WorkNeedsYouRow['kind']; id: string }[];
   /** Every active project: pinned first, then newest activity first, then key. */
   projects: ReviewProject[];

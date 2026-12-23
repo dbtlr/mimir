@@ -6,7 +6,7 @@ import type { NewAccessGrant } from '@mimir/core';
 import {
   createTestStore,
   pairTestDevice,
-  settleGuidanceChange,
+  approveGuidanceChange,
   WINDOW_VERSION,
 } from '@mimir/core/testing';
 import type { TestStore } from '@mimir/core/testing';
@@ -91,7 +91,7 @@ async function openChange(client = writer) {
     session: 's-1',
     title: 'Whole cells',
   });
-  const change = /^(ENG-c\d+) · open · revision 1$/m.exec(text)?.[1];
+  const change = /^(ENG-c\d+) · needs a check · revision 1$/m.exec(text)?.[1];
   const rule = /^(ENG-g\d+) · draft · add · edit 1$/m.exec(text)?.[1];
   if (change === undefined || rule === undefined) {
     throw new Error(`the answer does not show both ids:\n${text}`);
@@ -112,7 +112,7 @@ test('a second session reads the draft and saves over it, and a stale save gets 
     draft: over(edit, 'Keep each cell as it is.'),
     session: 's-2',
   });
-  expect(saved).toStartWith(`${change} · open · revision 2\n`);
+  expect(saved).toStartWith(`${change} · needs a check · revision 2\n`);
   expect(saved).toContain('\nsessions: s-1, s-2\n');
   expect(saved).toContain(`\n${rule} · draft · add · edit 2\n`);
 
@@ -137,7 +137,9 @@ test('a read grant reads a draft and the lists, and is refused the write', async
   expect(await call(reader, 'get', { draft: true, id: rule })).toContain('Never trim a cell.');
   expect(await call(reader, 'get', { id: change })).toContain('Never trim a cell.');
   const list = { project: 'ENG' };
-  expect(await call(reader, 'list', { ...list, kind: 'changes' })).toContain(`\n${change} · open`);
+  expect(await call(reader, 'list', { ...list, kind: 'changes' })).toContain(
+    `\n${change} · needs a check or an answer`,
+  );
   expect(await call(reader, 'list', { ...list, kind: 'rules', state: 'proposed' })).toContain(
     `\n${rule} · proposed`,
   );
@@ -155,7 +157,7 @@ test('a read grant reads a draft and the lists, and is refused the write', async
 
 test('a rule in force is read and listed without the draft a change holds', async () => {
   const { change, rule } = await openChange();
-  await settleGuidanceChange(fixture, change);
+  await approveGuidanceChange(fixture, change);
   await call(writer, 'guidance', {
     action: 'open',
     drafts: [{ action: 'reword', rule, wording: 'Not yet.' }],
@@ -172,15 +174,54 @@ test('a rule in force is read and listed without the draft a change holds', asyn
   expect(await call(reader, 'list', { ...inForce, ruleKind: 'branding' })).toBe('0 rules');
 });
 
-test('no grant and no paired device can decline a change, and each that writes can withdraw one', async () => {
+test('a second session checks a change, its finding is answered, and it then awaits the operator', async () => {
+  const { change } = await openChange();
+  const starting = { action: 'start_check', id: change };
+  expect(await refusal(writer, 'guidance', { ...starting, session: 's-1' })).toMatchObject({
+    code: 'validation',
+    message: `session s-1 edited ${change}, so it cannot check it`,
+  });
+  const started = await call(writer, 'guidance', { ...starting, session: 's-2' });
+  expect(started).toStartWith(`${change} · being checked · revision 1\n`);
+  const check = Number(/^check (\d+) · of revision 1 · not finished$/m.exec(started)?.[1]);
+  const finished = await call(writer, 'guidance', {
+    action: 'finish_check',
+    cases: [{ as_intended: false, case: 'A blank cell', reading: 'Dropped' }],
+    check,
+    findings: ['Blank cells are unclear'],
+    id: change,
+    session: 's-2',
+  });
+  expect(finished).toStartWith(`${change} · checked, with findings to answer · revision 1\n`);
+  expect(finished).toContain('\nfinding 1 (needs an answer): Blank cells are unclear');
+  const answered = await call(writer, 'guidance', {
+    action: 'answer',
+    answer: 'left_open',
+    check,
+    finding: 1,
+    id: change,
+    reason: 'A parser never writes one',
+    session: 's-1',
+  });
+  expect(answered).toStartWith(`${change} · awaits the operator's ruling · revision 1\n`);
+  expect(answered).toMatch(/answered_at: .* by grant:writer, session s-1/);
+  const withdrawing = { action: 'withdraw', id: change, reason: 'Never mind' };
+  expect((await refusal(writer, 'guidance', withdrawing)).code).toBe('conflict');
+});
+
+test('no grant and no paired device can rule on a change, and each that writes can withdraw one', async () => {
   for (const client of [writer, manager, device]) {
     const { change } = await openChange(client);
     const closing = { id: change, reason: 'Opened by mistake' };
-    expect(await refusal(client, 'guidance', { action: 'decline', ...closing })).toEqual({
-      code: 'validation',
-      hints: ['action is one of: draft, edit_change, edit_rule, open, remove, withdraw'],
-      message: 'guidance has no action "decline"',
-    });
+    for (const action of ['approve', 'send_back', 'decline']) {
+      expect(await refusal(client, 'guidance', { action, revision: 1, ...closing })).toEqual({
+        code: 'validation',
+        hints: [
+          'action is one of: answer, draft, edit_change, edit_rule, finish_check, open, remove, start_check, withdraw',
+        ],
+        message: `guidance has no action "${action}"`,
+      });
+    }
     expect((await engine.getGuidanceChange({ id: change })).lifecycle).toBe('open');
     expect(await call(client, 'guidance', { action: 'withdraw', ...closing })).toStartWith(
       `${change} · withdrawn · `,

@@ -48,6 +48,16 @@ export const FLAG_OWNERS: readonly FlagOwner[] = [
     hint: `'--on' names the owner at block (you|others), the prerequisites at depend/undepend, and a date filter at ${DATE_QUERY_VERBS.join(', ')}`,
     owner: ['block', 'depend', 'undepend', ...DATE_QUERY_VERBS],
   },
+  {
+    flag: 'revision',
+    hint: `'--revision' names the revision of a guidance change you read; use it with approve, return, or decline`,
+    owner: ['approve', 'return', 'decline'],
+  },
+  {
+    flag: 'checks',
+    hint: `'--checks' names how many settled checks of a guidance change you read; use it with approve`,
+    owner: ['approve'],
+  },
   // Retired as a list window; `get KEY-dN --since` is the delivery change feed.
   {
     flag: 'since',

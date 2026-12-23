@@ -10,43 +10,23 @@ import { storedTags } from '@mimir/contract';
 
 import { requireText } from '../engine-input';
 import { notFound, projectNotFound, validation } from '../errors';
-import { parseChangeRef, parseIdentity, parseRuleRef } from '../ids';
+import { parseIdentity } from '../ids';
 import type { Store } from '../store';
 import { now } from '../time';
 import { newRule, planDraft, requireTitle } from './drafts';
 import type { DraftContent } from './drafts';
 import { orderedLinks } from './links';
 import {
-  closedChange,
   heldElsewhere,
   missing,
   neverInForce,
   notHeld,
   onlyRule,
-  sessionFromConsole,
-  sessionMissing,
   staysInForce,
   stillReplaced,
 } from './refusals';
+import { answer, changeRef, openChange, ruleRef, sessionOf } from './scope';
 import type { GuidanceWriter, StoredChange, StoredDraft, StoredRule } from './store';
-
-type Ref = { id: string; project: string };
-
-function ruleRef(id: string): Ref {
-  const ref = parseRuleRef(id);
-  if (ref === null) {
-    throw validation(`${id} is not a guidance rule`, 'use a KEY-gN id');
-  }
-  return { id, project: ref.key };
-}
-
-function changeRef(id: string): Ref {
-  const ref = parseChangeRef(id);
-  if (ref === null) {
-    throw validation(`${id} is not a guidance change`, 'use a KEY-cN id');
-  }
-  return { id, project: ref.key };
-}
 
 /** A rule named inside a write on `project`'s board, which must be on it too. */
 async function ruleIn(w: GuidanceWriter, project: string, id: string): Promise<StoredRule> {
@@ -73,43 +53,6 @@ async function requireSource(w: GuidanceWriter, project: string, id: string): Pr
   if (record !== 'task' && record !== 'artifact') {
     throw validation(`${id} is a ${record}, not a task or an artifact`);
   }
-}
-
-/**
- * The session a write to a draft or to a change's rules is stored with. The
- * console's writes are the operator's and name none; every other caller, one
- * with no name included, must say which session made the edit.
- */
-function sessionOf(store: Store, session: string | undefined): string | null {
-  if (store.guidance.caller === 'console') {
-    if (session !== undefined) {
-      throw sessionFromConsole();
-    }
-    return null;
-  }
-  if (session === undefined || session.trim() === '') {
-    throw sessionMissing();
-  }
-  return session;
-}
-
-async function openChange(w: GuidanceWriter, id: string): Promise<StoredChange> {
-  const change = await w.loadChange(id);
-  if (change === undefined) {
-    throw missing(id);
-  }
-  if (change.lifecycle !== 'open') {
-    throw closedChange(id, change.lifecycle);
-  }
-  return change;
-}
-
-async function answer<T>(read: Promise<T | undefined>, id: string): Promise<T> {
-  const value = await read;
-  if (value === undefined) {
-    throw missing(id);
-  }
-  return value;
 }
 
 /** One write to a change's drafts: where it lands, who made it, and when. */
@@ -354,8 +297,9 @@ function fieldEdit<T extends object>(
 
 export function editGuidanceChange(
   store: Store,
-  { id, reason, title }: EngineInput<'guidanceEditChange'>,
+  { id, reason, title, ...input }: EngineInput<'guidanceEditChange'>,
 ): Promise<GuidanceChangeView> {
+  const session = sessionOf(store, input.session);
   const ref = changeRef(id);
   if (title === undefined && reason === undefined) {
     throw validation('empty change edit', 'pass a title, a reason, or both');
@@ -373,7 +317,7 @@ export function editGuidanceChange(
     if (edit !== null) {
       const at = now();
       await w.updateChange(id, { ...next, revision: change.revision + 1, updated_at: at });
-      await w.appendHistory({ ...edit, at, change_id: id, kind: 'field' });
+      await w.appendHistory({ ...edit, at, change_id: id, kind: 'field', session });
     }
     return answer(w.readChange(id), id);
   });
@@ -425,31 +369,6 @@ export function editGuidanceRule(
       await w.appendHistory({ ...edit, at, kind: 'field', rule_id: id });
     }
     return answer(w.readRule(id), id);
-  });
-}
-
-/** End a change without settling it: the ruling differs, what it does to the drafts does not. */
-export function closeGuidance(
-  store: Store,
-  lifecycle: 'declined' | 'withdrawn',
-  { id, reason }: { id: string; reason: string },
-): Promise<GuidanceChangeView> {
-  const ref = changeRef(id);
-  requireText(reason, 'reason');
-  return store.guidance.write(ref, async (w) => {
-    await openChange(w, id);
-    const at = now();
-    await w.closeDrafts(id, at);
-    await w.updateChange(id, { lifecycle, outcome_reason: reason, updated_at: at });
-    await w.appendHistory({
-      at,
-      change_id: id,
-      from_value: 'open',
-      kind: 'lifecycle',
-      reason,
-      to_value: lifecycle,
-    });
-    return answer(w.readChange(id), id);
   });
 }
 

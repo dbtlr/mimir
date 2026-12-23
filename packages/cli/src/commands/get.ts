@@ -180,7 +180,7 @@ export function getCommand(ports: Ports) {
           { command: 'get MMR-s1', note: 'a seed, with its description' },
           { command: 'get MMR-d1', note: 'a delivery, with its history' },
           { command: 'get MMR-g1', note: 'a guidance rule: the version in force' },
-          { command: 'get MMR-c1', note: 'a change to the guidance, with its drafts' },
+          { command: 'get MMR-c1', note: 'a change to the guidance, with its drafts and checks' },
           { command: 'get MMR-b1', note: 'a daily brief, with its pieces and when it was read' },
           {
             command: 'get MMR-d1 --since 2026-11-16T09:00:00Z',

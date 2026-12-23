@@ -71,7 +71,8 @@ const OPERATORS_BRIEFS: RefusedRule = {
 const OPERATORS_INBOX: RefusedRule = { refused: 'the inbox and its marks belong to the operator' };
 
 const OPERATORS_RULING: RefusedRule = {
-  refused: "declining a guidance change is the operator's ruling; withdraw takes a change back",
+  refused:
+    "a ruling on a guidance change (approve, send back, or decline) is the operator's; withdraw takes a change back before it awaits one",
 };
 
 const byId = (input: { id: string }): Names => [input.id];
@@ -245,6 +246,8 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
   getSeed: { names: byId, redact: (scope, output) => scope.seedDetail(output) },
   groom: { names: byIds, redact: asNodes },
   // Every record a rule, a version, or a draft names is in the rule's own project.
+  guidanceAnswer: onRecord,
+  guidanceApprove: OPERATORS_RULING,
   guidanceChanges: { names: byProject, redact: unchanged },
   guidanceDecline: OPERATORS_RULING,
   guidanceDraft: { names: (input) => [input.id, ...draftNames(input.draft)], redact: unchanged },
@@ -259,12 +262,15 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
     ],
     redact: unchanged,
   },
+  guidanceFinishCheck: onRecord,
   guidanceOpen: {
     names: (input) => [input.project, ...input.drafts.flatMap(draftNames)],
     redact: unchanged,
   },
   guidanceRemove: { names: (input) => [input.id, input.rule], redact: unchanged },
   guidanceRules: { names: byProject, redact: unchanged },
+  guidanceSendBack: OPERATORS_RULING,
+  guidanceStartCheck: onRecord,
   guidanceWithdraw: onRecord,
   inbox: OPERATORS_INBOX,
   inboxDismiss: OPERATORS_INBOX,

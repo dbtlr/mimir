@@ -1,16 +1,23 @@
 import type {
+  AwaitingGuidanceChange,
   Caller,
   EngineInput,
   GuidanceChangeRow,
   GuidanceChangeView,
   GuidanceDraftAction,
+  GuidanceCase,
   GuidanceDraftState,
+  GuidanceFindingAnswer,
   GuidanceHistory,
   GuidanceRuleKind,
   GuidanceRuleRow,
   GuidanceRuleView,
+  GuidanceSnapshot,
   GuidanceVersionView,
 } from '@mimir/contract';
+
+import type { ChangeLogRow } from './changed-since';
+import type { CheckFacts, Standing } from './state';
 
 /** What a draft proposes. A `retire` draft carries no text and no `replaces`. */
 export type DraftText = {
@@ -24,6 +31,8 @@ export type DraftText = {
 export type StoredDraft = DraftText & {
   id: number;
   action: GuidanceDraftAction;
+  /** The version in force when it was drafted; null for a rule that has none. */
+  base_version: number | null;
   change_id: string;
   edit: number;
   rule_id: string;
@@ -48,6 +57,14 @@ export type StoredChange = Pick<
   'id' | 'lifecycle' | 'reason' | 'revision' | 'title'
 >;
 
+/** A check as a write decides by it, without what it read or tried. */
+export type StoredCheck = Omit<CheckFacts, 'findings'> & {
+  session: string;
+  findings: { answered_at: string | null; number: number }[];
+};
+/** Where a change stands, with the checks that say so in number order. */
+export type StoredStanding = Omit<Standing, 'checks'> & { checks: StoredCheck[] };
+
 /** A rule's links as sets, each in the order an answer lists it. */
 export type RuleLinks = Pick<GuidanceRuleView, 'related' | 'sources' | 'tags'>;
 
@@ -70,6 +87,12 @@ export type GuidanceWriter = {
   loadChange: (id: string) => Promise<StoredChange | undefined>;
   /** The drafts the change holds, in the order their rules joined. */
   heldDrafts: (change: string) => Promise<StoredDraft[]>;
+  /** The change's checks, and the last one the operator's latest send-back ended. */
+  loadStanding: (change: StoredChange) => Promise<StoredStanding>;
+  /** The change's own log, in the order it was written. */
+  loadLog: (change: string) => Promise<ChangeLogRow[]>;
+  /** The distinct sessions that edited the change. */
+  editingSessions: (change: string) => Promise<string[]>;
   loadLinks: (rule: string) => Promise<RuleLinks>;
   /** The record a source id names in this project, or undefined when there is none. */
   sourceRecord: (id: string) => Promise<SourceRecord | undefined>;
@@ -84,11 +107,38 @@ export type GuidanceWriter = {
    */
   insertDraft: (
     row: DraftText &
-      Pick<StoredDraft, 'action' | 'change_id' | 'rule_id'> & {
-        at: string;
-        base_version: number | null;
-      },
+      Pick<StoredDraft, 'action' | 'base_version' | 'change_id' | 'rule_id'> & { at: string },
   ) => Promise<void>;
+  /** Start a check under the project's present guidance number. */
+  insertCheck: (row: {
+    at: string;
+    change_id: string;
+    number: number;
+    revision: number;
+    session: string;
+    snapshot: GuidanceSnapshot;
+  }) => Promise<void>;
+  /** Record what a check tried and found; its findings count up from 1. */
+  finishCheck: (row: {
+    at: string;
+    cases: GuidanceCase[];
+    change_id: string;
+    findings: string[];
+    number: number;
+  }) => Promise<void>;
+  answerFinding: (row: {
+    answer: GuidanceFindingAnswer;
+    at: string;
+    change_id: string;
+    check: number;
+    finding: number;
+    reason: string | null;
+    session: string | null;
+  }) => Promise<void>;
+  /** Put a draft's text in force as its rule's next version. */
+  insertVersion: (row: GuidanceVersionView & { rule_id: string }) => Promise<void>;
+  /** Move the project's guidance number on by one, and return it. */
+  nextGuidanceNumber: () => Promise<number>;
   saveDraft: (
     id: number,
     row: DraftText & Pick<StoredDraft, 'action' | 'edit'> & { at: string },
@@ -100,10 +150,16 @@ export type GuidanceWriter = {
   updateChange: (
     id: string,
     patch: Partial<
-      Pick<GuidanceChangeView, 'lifecycle' | 'outcome_reason' | 'reason' | 'revision' | 'title'>
+      Pick<
+        GuidanceChangeView,
+        'guidance_number' | 'lifecycle' | 'outcome_reason' | 'reason' | 'revision' | 'title'
+      >
     > & { updated_at: string },
   ) => Promise<void>;
-  updateRule: (id: string, patch: { kind?: GuidanceRuleKind; updated_at: string }) => Promise<void>;
+  updateRule: (
+    id: string,
+    patch: { kind?: GuidanceRuleKind; retired_at?: string; updated_at: string },
+  ) => Promise<void>;
   /** Make the rule's links what `next` says, given what they are. */
   replaceLinks: (rule: string, prior: RuleLinks, next: RuleLinks) => Promise<void>;
   appendHistory: (row: NewGuidanceHistory) => Promise<void>;
@@ -132,4 +188,6 @@ export type GuidanceStore = {
   readChange: (id: string, options?: ChangeReadOptions) => Promise<GuidanceChangeView | undefined>;
   listRules: (input: EngineInput<'guidanceRules'>) => Promise<GuidanceRuleRow[]>;
   listChanges: (input: EngineInput<'guidanceChanges'>) => Promise<GuidanceChangeRow[]>;
+  /** The changes on every active board that await the operator's ruling. */
+  listAwaiting: () => Promise<AwaitingGuidanceChange[]>;
 };

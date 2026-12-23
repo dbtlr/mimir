@@ -1,11 +1,11 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
 
 import type { EngineInput } from '@mimir/contract';
 
 import { LocalEngine } from './engine';
 import { errorOf, sqliteOnly } from './testing/conformance';
 import type { Instance } from './testing/conformance';
-import { settleGuidanceChange } from './testing/guidance';
+import { approveGuidanceChange } from './testing/guidance';
 
 const session = 'agent-1';
 const FIRST = '2026-01-01T00:00:00.000Z';
@@ -37,14 +37,17 @@ describe.each(sqliteOnly)('guidance reads ($name)', (backend) => {
     await opening([adding('Old')], 'OLD');
     await e.archive({ id: 'OLD' });
     await opening([adding('First'), adding('Second')]);
-    await settleGuidanceChange(f, 'GDN-c1', FIRST);
+    setSystemTime(new Date(FIRST));
+    await approveGuidanceChange(f, 'GDN-c1');
     await opening([
       { action: 'reword', replaces: 'GDN-g2', rule: 'GDN-g1', title: 'First, again' },
       { action: 'retire', rule: 'GDN-g2' },
     ]);
-    await settleGuidanceChange(f, 'GDN-c2', SECOND);
+    setSystemTime(new Date(SECOND));
+    await approveGuidanceChange(f, 'GDN-c2');
+    setSystemTime();
     await opening([adding('Third')]);
-    await e.guidanceDecline({ id: 'GDN-c3', reason: 'No' });
+    await e.guidanceDecline({ id: 'GDN-c3', reason: 'No', revision: 1 });
     await opening([{ action: 'reword', rule: 'GDN-g1', title: 'Drafted' }]);
   });
   afterAll(async () => {

@@ -102,7 +102,9 @@ type RecordTarget =
   | ReturnType<typeof nodeLink>
   | ReturnType<typeof seedLink>
   | { to: '/p/$key/d{$seq}'; params: { key: string; seq: string } }
-  | ReturnType<typeof artifactLink>;
+  | ReturnType<typeof artifactLink>
+  // A record with no page of its own, such as a guidance change, opens its project's.
+  | { to: '/p/$key'; params: { key: string } };
 
 /**
  * One row of a browser: an optional leading mark (a status dot), then the id

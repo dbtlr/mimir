@@ -114,11 +114,11 @@ mimir inbox -s XX -f json    # another project's rows as { entries, total }
 ```
 
 `inbox` lists the entries that ask for the operator's attention: tasks blocked
-on you, deliveries stopped on you, provisional decisions, tasks that need
-answers, and unread briefs. It runs a check first, so a call writes entries,
+on you, deliveries stopped on you, provisional decisions, guidance changes that
+await a ruling, tasks that need answers, and unread briefs. It runs a check first, so a call writes entries,
 never a record. It has no MCP tool. Rows come in kind order
 (`blocked_holding`, `blocked`, `delivery_stopped`, `decisions_milestone`,
-`decisions`, `needs_answers`, `brief`), a `needs_answers` task that still awaits
+`decisions`, `guidance_change`, `needs_answers`, `brief`), a `needs_answers` task that still awaits
 a prerequisite last, then newest first. Each row names its `subject` (the
 record's id, for `get`), a one-line `title`, and a decisions bundle's decision
 ids. A `blocked_holding` row that took over from the same record's `blocked`
@@ -132,12 +132,12 @@ mimir read MMR-12      # mark that record's entry read
 mimir dismiss MMR-12   # dismiss it; allowed on every kind
 ```
 
-`read` and `dismiss` take a task, delivery, decision, or brief id. A task names
+`read` and `dismiss` take a task, delivery, decision, guidance change, or brief id. A task names
 its blocked or needs-answers entry, a delivery its stopped entry, a decision
-the bundle that holds it, and a brief its own entry. A mark on a bundle covers
+the bundle that holds it, and a guidance change or a brief its own entry. A mark on a bundle covers
 every decision in it, and the reply lists the bundle's ids, so check that the
-operator has seen each one. A project, seed, or
-artifact id is refused as the wrong kind. Each runs the inbox check, then marks
+operator has seen each one. A project, seed,
+artifact, or guidance rule id is refused as the wrong kind. Each runs the inbox check, then marks
 the entry; a second mark keeps the first value, and the record never changes (no
 history, no status). A record with no open entry exits 0 and prints that it has
 none. `read` on a brief also sets the brief's own read mark.

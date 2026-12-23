@@ -92,7 +92,7 @@ describe.each(backends)('history callers ($name)', (backend) => {
       session: 's-1',
       title: 'Rules',
     });
-    await consoleEngine.guidanceDecline({ id: change.id, reason: 'No' });
+    await consoleEngine.guidanceDecline({ id: change.id, reason: 'No', revision: 1 });
 
     // The echo of a write reads as a later read does.
     expect(callers(decided.history)).toEqual(['device:laptop']);

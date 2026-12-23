@@ -247,7 +247,7 @@ describe('mutedText', () => {
     [['needs_answers'], 'Tasks that need answers\u00A0off'],
     [['brief'], 'Briefs\u00A0off'],
     [['blocked', 'decisions'], '2 kinds\u00A0off'],
-    [INBOX_KIND_VALUES.slice(1), '6 kinds\u00A0off'],
+    [INBOX_KIND_VALUES.slice(1), '7 kinds\u00A0off'],
     [INBOX_KIND_VALUES, 'Every kind\u00A0off'],
   ] as const)('%j reads %j', (muted, text) => {
     expect(mutedText(muted, INBOX_KIND_VALUES)).toBe(text);

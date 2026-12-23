@@ -1,6 +1,7 @@
 import type { StatusWord } from '@mimir/contract';
 
 import type { ReviewReport } from '../api/view-queries';
+import { guidanceChangeRuling } from '../lib/inbox-words';
 import type { Instant } from '../lib/time';
 import { entryLabel, entryName, groupEntryLabel } from './decisions-entry';
 import type { EntrySet } from './decisions-entry';
@@ -16,6 +17,7 @@ import type { EntrySet } from './decisions-entry';
 type NeedsYouRow = ReviewReport['needsYou'][number]['rows'][number];
 type DecisionRow = Extract<NeedsYouRow, { kind: 'decision' }>;
 type DeliveryRow = Extract<NeedsYouRow, { kind: 'delivery' }>;
+type GuidanceChangeRow = Extract<NeedsYouRow, { kind: 'guidance_change' }>;
 type TaskRow = Extract<NeedsYouRow, { kind: 'task' }>;
 type Facts = ReviewReport['needsYouFacts'];
 
@@ -25,7 +27,7 @@ type Facts = ReviewReport['needsYouFacts'];
  * card carries no _Needs answers_ chip (MMR-752).
  */
 export type NeedsYouLead =
-  | { kind: 'attention'; word: 'Decisions' | 'Question' | 'Stopped' }
+  | { kind: 'attention'; word: 'Decisions' | 'Question' | 'Stopped' | 'Your call' }
   | { kind: 'status'; status: StatusWord };
 
 /** Where the preview's Open leads. */
@@ -48,7 +50,7 @@ export type NeedsYouAction =
 
 /** One card of the deck and its preview. */
 export type NeedsYouCard = {
-  /** The card's identity: a task's or stopped delivery's ID, or a bundle's set (`entryName`). */
+  /** The card's identity: a task's, stopped delivery's, or guidance change's ID, or a bundle's set (`entryName`). */
   key: string;
   lead: NeedsYouLead;
   /** The ID on the status line: the record's, a delivery's for its bundle, or a project's key. */
@@ -255,6 +257,37 @@ function stoppedDelivery(
   };
 }
 
+/** Why a guidance change's card is here, the preview's reason. */
+export const GUIDANCE_CHANGE_REASON = 'This guidance change waits on your ruling.';
+
+/** A guidance change that awaits a ruling. Its Open leads to the project, until a change has a page. */
+function guidanceChange(
+  { change }: GuidanceChangeRow,
+  { project, projectKey }: { project: string; projectKey: string },
+): NeedsYouCard {
+  return {
+    at: change.awaiting_since,
+    detail: `Guidance change. ${counted(change.rules.length, 'rule', 'rules')}.`,
+    id: change.id,
+    key: change.id,
+    lead: { kind: 'attention', word: 'Your call' },
+    members: [change.id],
+    preview: {
+      facts: [
+        { ids: change.rules, label: 'Rules' },
+        { label: 'Revision', text: String(change.revision) },
+      ],
+      open: { key: projectKey, kind: 'project' },
+      reason: { text: GUIDANCE_CHANGE_REASON },
+      text: guidanceChangeRuling(change.id),
+    },
+    project,
+    projectKey,
+    records: 1,
+    title: change.title,
+  };
+}
+
 /** A task's facts: its parent, its size, and its priority, each when it has one. */
 function factsOfTask(task: TaskRow['task']): NeedsYouFact[] {
   return [
@@ -386,6 +419,9 @@ function rowId(row: NeedsYouRow): string {
     case 'delivery': {
       return row.delivery.id;
     }
+    case 'guidance_change': {
+      return row.change.id;
+    }
     default: {
       const unexpected: never = row;
       return unexpected;
@@ -401,7 +437,7 @@ function setOf({ decision }: DecisionRow): EntrySet {
 }
 
 type Placed =
-  | { kind: 'row'; row: DeliveryRow | TaskRow; project: string }
+  | { kind: 'row'; row: DeliveryRow | GuidanceChangeRow | TaskRow; project: string }
   | { kind: 'bundle'; bundle: Bundle; project: string };
 
 /**
@@ -457,6 +493,9 @@ export function needsYouCards(report: ReviewReport): NeedsYouCard[] {
     if (row.kind === 'delivery') {
       const waiting = bundles.get(entryName({ id: row.delivery.id, kind: 'delivery' }))?.count ?? 0;
       return stoppedDelivery(row, { facts, project, projectKey: each.project, waiting });
+    }
+    if (row.kind === 'guidance_change') {
+      return guidanceChange(row, { project, projectKey: each.project });
     }
     return taskCard(row, { project, projectKey: each.project });
   });

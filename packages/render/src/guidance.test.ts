@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type {
+  GuidanceCheckView,
   GuidanceChangeView,
   GuidanceDraftView,
   GuidanceHistory,
@@ -114,18 +115,69 @@ const row: GuidanceHistory = {
   to_value: 'added',
 };
 const change: GuidanceChangeView = {
+  approved_since: [],
+  checks: [],
   created_at: FIRST,
   drafts: [reword, retire],
+  guidance_number: null,
   id: 'ENG-c4',
   lifecycle: 'open',
   outcome_reason: null,
   project_key: 'ENG',
   reason: 'Two readers trimmed it.',
   revision: 5,
+  sent_back: null,
   seq: 4,
   sessions: ['s-1', 's-2'],
+  settled_checks: 0,
+  state: 'needs_check',
   title: 'Keep text whole',
   updated_at: SECOND,
+};
+
+const check: GuidanceCheckView = {
+  caller: 'grant:builder',
+  cases: [
+    { as_intended: true, case: 'A tab', reading: 'It is kept.' },
+    { as_intended: false, case: 'A blank cell', reading: 'It is dropped,\nor kept.' },
+  ],
+  current: true,
+  findings: [
+    {
+      answer: null,
+      answer_caller: null,
+      answer_reason: null,
+      answer_session: null,
+      answered_at: null,
+      number: 1,
+      text: 'Blank cells are unclear',
+    },
+    {
+      answer: 'left_open',
+      answer_caller: 'console',
+      answer_reason: 'So be it',
+      answer_session: null,
+      answered_at: SECOND,
+      number: 2,
+      text: 'It is long',
+    },
+  ],
+  finished_at: SECOND,
+  guidance_number: 3,
+  number: 2,
+  revision: 5,
+  session: 's-9',
+  started_at: FIRST,
+};
+const crashed: GuidanceCheckView = {
+  ...check,
+  cases: null,
+  current: false,
+  findings: [],
+  finished_at: null,
+  number: 1,
+  revision: 4,
+  session: 's-8',
 };
 
 const lines = (...text: string[]) => text.join('\n');
@@ -236,10 +288,11 @@ describe('a change', () => {
   test('gives its revision, and each draft with the edit the next save names', () => {
     expect<string>(renderGuidanceChange(change, mcp)).toBe(
       lines(
-        'ENG-c4 · open · revision 5',
+        'ENG-c4 · needs a check · revision 5',
         'title: Keep text whole',
         'reason: Two readers trimmed it.',
         'sessions: s-1, s-2',
+        'settled_checks: 0',
         'created_at: 2026-01-01 00:00 UTC',
         'updated_at: 2026-02-01 00:00 UTC',
         '',
@@ -258,6 +311,84 @@ describe('a change', () => {
     );
   });
 
+  test('says who checked which revision, what each tried and found, and what still needs an answer', () => {
+    const text = renderGuidanceChange(
+      {
+        ...change,
+        approved_since: [
+          { change: 'ENG-c6', guidance_number: 4, rules: ['ENG-g7', 'ENG-g8'] },
+          { change: 'ENG-c5', guidance_number: 5, rules: ['ENG-g9'] },
+        ],
+        checks: [check, crashed],
+        sent_back: { at: FIRST, check: 1, reason: 'Say which' },
+        settled_checks: 1,
+      },
+      mcp,
+    );
+    expect(text).toContain(
+      lines(
+        '',
+        'sent_back: 2026-01-01 00:00 UTC, which ended check 1 and any before it: Say which',
+        'approved_since: ENG-c6 (ENG-g7, ENG-g8), ENG-c5 (ENG-g9)',
+        'sessions: s-1, s-2',
+        'settled_checks: 1',
+        '',
+      ),
+    );
+    expect(text).toEndWith(
+      lines(
+        'check 2 · of revision 5 · finished',
+        'started_at: 2026-01-01 00:00 UTC by grant:builder, session s-9',
+        'finished_at: 2026-02-01 00:00 UTC',
+        'guidance_number: 3',
+        'case 1 (read as intended): A tab',
+        '  reading: It is kept.',
+        'case 2 (not read as intended): A blank cell',
+        '  reading: It is dropped,',
+        '           or kept.',
+        'finding 1 (needs an answer): Blank cells are unclear',
+        'finding 2 (left open): It is long',
+        '  reason: So be it',
+        '  answered_at: 2026-02-01 00:00 UTC by console',
+        '',
+        'check 1 · of revision 4 · not finished · no longer counts',
+        'started_at: 2026-01-01 00:00 UTC by grant:builder, session s-8',
+        'guidance_number: 3',
+      ),
+    );
+    const clean = renderGuidanceChange({ ...change, checks: [{ ...check, findings: [] }] }, mcp);
+    expect(clean).toEndWith('\nfindings: none');
+  });
+
+  test('with its history gives the exact text each check read', () => {
+    const { created_at: _c, edit: _e, state: _s, updated_at: _u, ...read } = reword;
+    const snapshot = { drafts: [read], reason: 'Two readers', title: 'Keep text' };
+    expect(renderGuidanceChange({ ...change, checks: [{ ...crashed, snapshot }] }, mcp)).toEndWith(
+      lines(
+        'guidance_number: 3',
+        'What check 1 read',
+        'title: Keep text',
+        'reason: Two readers',
+        'ENG-g1 · reword of v2',
+        '  title: Print text as stored',
+        '  wording: Leave it alone.',
+        '  applies_to: Every answer',
+        '  why: Agents send it back',
+      ),
+    );
+  });
+
+  test('leads with where it stands', () => {
+    const states = ['being_checked', 'changed_since_check', 'awaiting_operator'] as const;
+    expect(
+      states.map((state) => renderGuidanceChange({ ...change, state }, cli).split('\n')[0]),
+    ).toEqual([
+      'ENG-c4 · being checked · revision 5',
+      'ENG-c4 · changed after its check · revision 5',
+      "ENG-c4 · awaits the operator's ruling · revision 5",
+    ]);
+  });
+
   test('once closed says how and why, and shows a removed draft apart from the rest', () => {
     const closed = { from_value: 'open', kind: 'lifecycle' as const, to_value: 'withdrawn' };
     const text = renderGuidanceChange(
@@ -268,6 +399,7 @@ describe('a change', () => {
         lifecycle: 'withdrawn',
         outcome_reason: 'Not needed',
         removed_drafts: [{ ...retire, state: 'removed' }],
+        state: 'withdrawn',
       },
       mcp,
     );
@@ -329,19 +461,19 @@ describe('a list', () => {
     expect<string>(renderGuidanceRules([], mcp)).toBe('0 rules');
   });
 
-  test('of changes gives each its lifecycle, its revision, and its rules', () => {
-    const { created_at, id, lifecycle, revision, title, updated_at } = change;
+  test('of changes gives each its state, its revision, and its rules', () => {
+    const { created_at, id, lifecycle, revision, state, title, updated_at } = change;
     const rules = ['ENG-g1', 'ENG-g2'];
     expect<string>(
       renderGuidanceChanges(
-        [{ created_at, id, lifecycle, revision, rules, title, updated_at }],
+        [{ created_at, id, lifecycle, revision, rules, state, title, updated_at }],
         mcp,
       ),
     ).toBe(
       lines(
         '1 change',
         '',
-        'ENG-c4 · open · revision 5 · Keep text whole',
+        'ENG-c4 · needs a check or an answer · revision 5 · Keep text whole',
         '  rules: ENG-g1, ENG-g2',
         '  created_at: 2026-01-01 00:00 UTC',
         '  updated_at: 2026-02-01 00:00 UTC',

@@ -26,7 +26,7 @@ export const inboxRowSchema = z.object({
   started_at: z.string(),
   /** The record's id (a bundle's delivery id, or its project key when it has no delivery). */
   subject: z.string(),
-  /** One line: the task's or delivery's title, or the project's name. */
+  /** One line: the task's, delivery's, or guidance change's title, or the project's name. */
   title: z.string(),
 });
 export type InboxRow = z.output<typeof inboxRowSchema>;
@@ -47,6 +47,8 @@ export const consoleInboxRowSchema = inboxRowSchema.extend({
   question: z.string().nullable().optional(),
   /** `blocked_holding`, `blocked`, and `delivery_stopped`: the hold reason, or null. */
   reason: z.string().nullable().optional(),
+  /** `guidance_change`: the ids of the rules the change holds. */
+  rules: z.array(z.string()).optional(),
   /** Both decision kinds: the bundle's distinct linked tasks, none abandoned. */
   tasks: z.array(z.string()).optional(),
 });
@@ -65,7 +67,7 @@ export type MarkedEntry = z.output<typeof markedEntrySchema>;
  * spreads it into the table).
  */
 export function inboxSchemas<P extends z.ZodType<string>>(project: P) {
-  // `read` and `dismiss` take one record id (a task, delivery, decision, or brief) and mark that
+  // `read` and `dismiss` take one record id (a task, delivery, decision, guidance change, or brief) and mark that
   // record's open entry, which they return, or null when it has none (and then write nothing).
   // `decisions` is the ids of the decisions the caller showed, taken only when `id` names a
   // decision. A bundle that holds a provisional decision outside the list is not marked: the call

@@ -7,9 +7,11 @@ import type {
   DeliveryRecord,
   DeliveryHistory,
   GuidanceChangeView,
+  GuidanceCheckView,
   GuidanceDraftView,
   GuidanceHistory,
   GuidanceRuleView,
+  GuidanceSnapshot,
   GuidanceVersionView,
   HistoryEntry,
   Scratchpad,
@@ -66,10 +68,19 @@ export type ExportedGuidanceRule = Pick<
   'created_at' | 'id' | 'kind' | 'project_key' | 'retired_at' | 'seq' | 'tags' | 'updated_at'
 > & { sources: ExportedGuidanceSource[]; versions: GuidanceVersionView[] };
 
-/** A guidance change with every draft it was given, removed ones included, in the order they joined. */
+/** One check of a guidance change with its findings, in number order, and the exact text it read. */
+export type ExportedGuidanceCheck = Omit<GuidanceCheckView, 'current' | 'snapshot'> & {
+  snapshot: GuidanceSnapshot;
+};
+
+/**
+ * A guidance change with every draft it was given, removed ones included, in the
+ * order they joined, and every check of it.
+ */
 export type ExportedGuidanceChange = Pick<
   GuidanceChangeView,
   | 'created_at'
+  | 'guidance_number'
   | 'id'
   | 'lifecycle'
   | 'outcome_reason'
@@ -79,7 +90,7 @@ export type ExportedGuidanceChange = Pick<
   | 'seq'
   | 'title'
   | 'updated_at'
-> & { drafts: GuidanceDraftView[] };
+> & { checks: ExportedGuidanceCheck[]; drafts: GuidanceDraftView[] };
 
 /** Two related rules, the lower sequence in `rule_id`. */
 export type ExportedGuidanceRelation = { rule_id: string; related_id: string };
@@ -89,7 +100,7 @@ export type ExportedGuidanceRelation = { rule_id: string; related_id: string };
  * older binary refuses a document it would read lossily. Compatibility and
  * defaults are documented in docs/schema/transfer.md.
  */
-export const STORE_EXPORT_SCHEMA_VERSION = 21;
+export const STORE_EXPORT_SCHEMA_VERSION = 22;
 
 /**
  * Every version this binary imports. A version-1 document predates `grooming`
@@ -103,7 +114,8 @@ export const STORE_EXPORT_SCHEMA_VERSION = 21;
  * than version 19 predates `caller`, so each history row imports with none; one
  * older than version 20 predates discarded scratchpads, so each pad imports
  * live; one older than version 21 predates guidance, so it imports with none
- * and zero guidance counters. At every version, a done or abandoned task imports unheld (MMR-616): a `blocked`
+ * and zero guidance counters; one older than version 22 predates checks, so each
+ * change imports with none, and its approved changes are numbered by when they closed. At every version, a done or abandoned task imports unheld (MMR-616): a `blocked`
  * or `parked` hold an older binary's terminal verbs left is released, as is a
  * stray reason beside no hold.
  */
@@ -128,6 +140,7 @@ export const READABLE_STORE_EXPORT_SCHEMA_VERSIONS: readonly number[] = [
   18,
   19,
   20,
+  21,
   STORE_EXPORT_SCHEMA_VERSION,
 ];
 
@@ -153,6 +166,8 @@ export type ExportedCounters = {
 /** A project row plus its allocation state. */
 export type ExportedProject = Project & {
   counters: ExportedCounters;
+  /** How many guidance changes the project has approved. */
+  guidance_number: number;
 };
 
 /**
@@ -221,7 +236,7 @@ export type StoreExport = {
   /** A delivery's limitations and declined findings, in project-key, delivery-sequence, then number order. */
   delivery_findings: readonly DeliveryFindingRecord[];
   delivery_follow_ups: readonly DeliveryFollowUpRecord[];
-  /** Guidance changes with their drafts, in project-key then change-sequence order. */
+  /** Guidance changes with their drafts and checks, in project-key then change-sequence order. */
   guidance_changes: readonly ExportedGuidanceChange[];
   /** The guidance log in insertion order: that order is the stored fact. */
   guidance_history: readonly GuidanceHistory[];

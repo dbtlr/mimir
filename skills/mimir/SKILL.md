@@ -42,7 +42,7 @@ This skill's examples are CLI commands. Each board command is one call to one of
 | `seed` | `create` (`seed`), `update`, `park`, `unpark`, `promote`, `reject`, `resolve`, `triage`. |
 | `decision` | `decide`, `update`, `confirm`, `overturn`. |
 | `delivery` | `create`, `update`, `start`, `submit`, `land`, `return`, `block`, `unblock`, `park`, `unpark`, `abandon`, `limitation`, `decline`. |
-| `guidance` | None: it drafts changes to the project's rules with `open`, `draft`, `remove`, `edit_rule`, `edit_change`, `withdraw`. |
+| `guidance` | None: it drafts changes to the project's rules with `open`, `draft`, `remove`, `edit_rule`, `edit_change`, `withdraw`, and checks them with `start_check`, `finish_check`, `answer`. |
 | `artifact` | `attach`, `update`. |
 | `scratchpad` | Under `scratch`: `create`, `update`, `checkpoint`, `agenda_add` (`agenda add`), `agenda_complete` (`agenda complete`), `agenda_supersede` (`agenda supersede`), `freeze`, `discard`. |
 
@@ -61,7 +61,8 @@ the `action`. What the tools do differently:
   read the record before you repeat it.
 
 These jobs have no tool, so run them in the shell: `inbox`, `read`, `dismiss`,
-and `get KEY-bN`, which belong to the operator, and the commands that act on this
+`get KEY-bN`, and the rulings on a guidance change (`approve`, and `return` or
+`decline` on a `KEY-cN`), which belong to the operator, and the commands that act on this
 machine, `bind`, `pair`, `doctor`, `store`, `version`, `skills`, `self-update`,
 and `mcp`.
 
@@ -96,7 +97,7 @@ and `mcp`.
 `inbox` lists what asks for the operator's attention, heaviest kind first. It
 checks the board before it lists, so a call writes inbox entries, never a
 record. `read ID` and `dismiss ID` mark the entry a task, delivery, decision,
-or brief id names. The marks are the operator's: read means the operator
+guidance change, or brief id names. The marks are the operator's: read means the operator
 opened the record, so run one when the operator asks for it.
 `references/querying.md` covers the rows and the ids the verbs take.
 
@@ -250,7 +251,8 @@ defaults to `others`. Triage annotates the task when the seed settles.
 ## Guidance
 
 A project's **guidance** is what it has settled for all of its work, kept as
-rules (`KEY-gN`). A rule in force governs the work it applies to. A draft, a replaced
+rules (`KEY-gN`). A rule in force governs the work it applies to. It changes only when the operator approves a
+change, which puts every rule the change holds in force at once. A draft, a replaced
 version, or a retired rule does not, and every answer labels it as such.
 
 - **Read it.** The `list` tool with `kind` `rules` shows the rules in force, and
@@ -265,9 +267,27 @@ version, or a retired rule does not, and every answer labels it as such.
   and a `draft` that has the `rule`, the `edit` number you read, and the fields
   that change. When the draft has moved on, the refusal gives the newer text:
   work your edit into it and save over its `edit`.
-- **Close a change opened by mistake** with `withdraw` and a reason. Declining one
-  is the operator's, and no tool does it. No tool puts a draft in force yet, so a
-  rule you draft stays proposed.
+- **Check a change from a fresh session.** A change reaches the operator only after a
+  check of its exact text. The session that edited a change cannot check it, so hand the
+  check to another one, and never pass another session's id as your own: Mimir cannot
+  prove the id, so a false one leaves the operator trusting a check nobody made.
+  1. `start_check` answers with the change and the check's number.
+  2. Try each draft on real cases, hard ones included. Read the rules in force it touches.
+  3. `finish_check` records each case, how the wording read there, whether that is what
+     the change intends, and each finding. An empty list of findings says there were none.
+- **Answer every finding** with `answer`: `fixed` once an edit dealt with it, or
+  `left_open` with the reason the wording stays. Either session can answer. An edit to a
+  draft, the set of rules, or the change's title or reason needs a new check. An edit to a
+  rule's tags or links does not.
+- **Leave the ruling to the operator.** Approving a change, sending it back, and declining
+  it are the operator's. Never run `mimir approve`, or `mimir return` or `mimir decline`
+  on a `KEY-cN`, unless the operator asks for that ruling on that change. The CLI cannot
+  tell you from them, so this instruction is what holds. Say that the change awaits their
+  ruling, and name its ID. When they do ask, read the change first and pass what it shows,
+  such as `mimir approve KEY-c1 --revision 4 --checks 2`. If the ruling is refused because
+  the change moved on, show the operator what changed and ask again.
+- **Close a change opened by mistake** with `withdraw` and a reason. One that awaits the
+  operator cannot be withdrawn: ask them to decline it or send it back.
 
 ## Scratchpad writes
 

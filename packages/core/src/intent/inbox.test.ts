@@ -14,7 +14,9 @@ const blocked = (over: Partial<Extract<InboxFacts, { source: 'blocked' }>> = {})
 });
 
 test('the kind table lists each kind once, in its order, with the spec defaults', () => {
-  expect(INBOX_KIND_VALUES.map((kind) => INBOX_KINDS[kind].order)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  expect(INBOX_KIND_VALUES.map((kind) => INBOX_KINDS[kind].order)).toEqual([
+    0, 1, 2, 3, 4, 5, 6, 7,
+  ]);
   expect(
     INBOX_KIND_VALUES.map((kind) => {
       const { badge, clearing, push } = INBOX_KINDS[kind];
@@ -26,6 +28,7 @@ test('the kind table lists each kind once, in its order, with the spec defaults'
     ['delivery_stopped', 'persistent', true, true],
     ['decisions_milestone', 'persistent', true, true],
     ['decisions', 'read', true, false],
+    ['guidance_change', 'persistent', true, false],
     ['needs_answers', 'read', false, false],
     ['brief', 'read', false, false],
   ]);
