@@ -47,6 +47,13 @@ export const guidanceRulesQuery = (project: string, state: RuleState = 'in_force
     queryKey: ['guidance', 'rules', project, state],
   });
 
+/** The rules in force that took over from this one, which a retired rule's page names. */
+export const guidanceReplacementsQuery = (project: string, rule: string) =>
+  queryOptions({
+    queryFn: () => guidanceRules({ data: { project, replaces: rule } }),
+    queryKey: ['guidance', 'rules', project, 'replaces', rule],
+  });
+
 /** A project's changes, oldest first: the open ones unless `lifecycle` asks for others. */
 export const guidanceChangesQuery = (project: string, lifecycle: ChangeLifecycle = 'open') =>
   queryOptions({

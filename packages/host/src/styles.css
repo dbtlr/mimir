@@ -715,6 +715,32 @@ body {
   }
 }
 
+/*
+ * Guidance's rules in force: ID, Rule, Kind, Applies to and Settled, on the
+ * wide Tasks table's insets at every width. A rule's title wraps rather than cut, so a row's 52 is
+ * its least height. Below 40rem of list: the ID and Settled, the title, then
+ * the kind and what it applies to.
+ */
+[data-columns='rule'] .feed-table-tracks {
+  grid-template-columns: 5rem minmax(0, 1fr) 5.25rem minmax(8rem, 20%) 7rem;
+  column-gap: 0.75rem;
+  padding-inline: 1rem;
+}
+[data-columns='rule'] .feed-table-row {
+  height: auto;
+  min-height: 3.25rem;
+  padding-block: 0.5rem;
+}
+@container workspace (width < 40rem) {
+  [data-columns='rule'] .feed-table-tracks {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  [data-columns='rule'] [data-col='age'] {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+
 /* micro-label: the control-room caption idiom — 12/600, tracked 0.1em (MMR-718).
    Layered as a component so single-purpose utility overrides (the authoring
    type selector's mixed-case pills) can win —

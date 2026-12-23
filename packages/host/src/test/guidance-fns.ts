@@ -5,6 +5,7 @@ import {
   getGuidanceRule,
   guidanceChanges,
   guidanceRules,
+  guidanceSearch,
 } from '../api/fns/guidance';
 import type { EngineChange, EngineRule } from '../api/guidance-queries';
 
@@ -52,6 +53,7 @@ export function serveGuidance({
       .filter(
         (each) =>
           each.project_key === data.project &&
+          (data.replaces === undefined || each.version?.replaces === data.replaces) &&
           (data.state === 'all' || each.state === (data.state ?? 'in_force')),
       )
       .map(({ current_version, held_by, id, kind, state, tags, version, draft }) => ({
@@ -66,4 +68,27 @@ export function serveGuidance({
         title: version?.title ?? draft?.title ?? id,
       })),
   }));
+  vi.mocked(guidanceSearch).mockImplementation(async ({ data }) => {
+    const hits = rules.flatMap(({ current_version, id, kind, project_key, state, version }) =>
+      project_key === data.project &&
+      state === 'in_force' &&
+      version !== null &&
+      `${version.title} ${version.wording}`.toLowerCase().includes(data.query.toLowerCase())
+        ? [
+            {
+              applies_to: version.applies_to,
+              change: version.change_id,
+              current_version,
+              kind,
+              match: 'text' as const,
+              rule: id,
+              status: 'in_force' as const,
+              title: version.title,
+              version: version.version,
+            },
+          ]
+        : [],
+    );
+    return { guidance_number: 1, hits, rules_in_force: rules.length, total: hits.length };
+  });
 }

@@ -1591,6 +1591,25 @@ on the state banner, rather than in the header.
 | Edit | More › Edit opens the Form sheet "Edit seed": Title, Kind (a Segmented Control: Idea, Bug, Feature), Description (optional, Write and Preview); Save sends only what changed, with what those fields held when the sheet opened. When one of them has changed elsewhere since, the Engine refuses the whole save: its refusal toasts, naming the changed fields, and the sheet stays open on the draft. The desktop Seeds inspector's Edit is the same sheet | same | **adopted (MMR-814)**: was the inline form in the page body; the guard **adopted (MMR-990)**: a save made over a cached or since-replaced description overwrote the newer text |
 | Sidebar | the project keeps the ring, since a seed has no container | same | **adopted (MMR-814)** |
 
+#### Guidance list and rule page
+
+**Adopted (MMR-1106).** The list is in `src/routes/guidance.tsx` and a rule's
+page in `src/routes/guidance-rule.tsx`. A rule and a change are records with
+pages of their own, so a row leads there and there is no inspector.
+
+| Part | Below 1024 | From 1024 | Mark |
+| --- | --- | --- | --- |
+| Main action | _Propose a rule_ at the count line's right (Count-line action) | the view heading's solid action, as desktop Seeds' File a seed | **adopted (MMR-1106)** |
+| Count line | "12 rules in force. 1 change waits on you."; "3 of 12 rules in force" while a search or Filter narrows it | same | **adopted (MMR-1106)** |
+| Changes | above In force, the ones that wait on you first: Card grid cards with the state's mark and word, the ID, and when it came to stand there ("Checked 14:20"); the title; a 13 / 20 line that names each rule and what the change does to it, a rule's title in `ink-bright` 500; then _Open the change_, a 44 outline. A change that waits on you takes the `attention` edge at 35% | the button 36 | **adopted (MMR-1106)** |
+| In force | feed cards: the ID and the day it settled, the title, then its kind and what it applies to | one framed table: ID, Rule, Kind, Applies to, Settled, in 80, the title, 84, at least 128 or 20%, and 112, 12 apart with 16 insets. A title is never cut, so a row grows from its least 52; Applies to ends in an ellipsis. The title is the row's one link, stretched over it. Below 40rem of list a row stacks: the ID and Settled, the title, the kind and Applies to | **adopted (MMR-1106)** |
+| Search and Filter | reach the rules in force alone, so the changes and the Retired fold step aside while either is on. Filter holds Kind (pills) and Tag (one, or Any) | same | **adopted (MMR-1106)** |
+| Retired | a closed fold after the list, its titles `ink-dim`; Back restores it, the scroll and the row | same | **adopted (MMR-1106)** |
+| Rule header | the trail (project, Guidance), the state, the kind, the ID and its version in force; _Edit wording_, or _Edit the draft_ while an open change holds one, an outline with the pencil glyph; then More: _Retire this rule…_ and Copy link | no trail | **adopted (MMR-1106)** |
+| Wording | the State banner of the change that holds the rule, in that change's tone, then the wording in force at reading size. A proposed rule shows its proposed wording. A retired rule shows none: its banner says why, and what took over | same | **adopted (MMR-1106)** |
+| History | the version in force first, on a card with why it changed; then each past version on the recessed card, its words `ink-dim`, with the days it held; then the rules it took over from. Past wording shows nowhere else on a rule | same | **adopted (MMR-1106)** |
+| Details | a tab: Applies to, Why it exists, Came from, Record | the record margin beside both tabs | **adopted (MMR-1106)** |
+
 #### Artifact page
 
 An artifact's page (MMR-815) is a reading surface under the Record header in
@@ -1972,6 +1991,25 @@ The forms built on these numbers (MMR-743), for checking a build against them:
   Connect the agent: the client, a line on what to do first, and the command
   on the machine ground with Copy command. A console opened at a loopback
   address adds that the address works only on this computer.
+- **A guidance rule** (**adopted (MMR-1106)**). _Edit wording_ and _Edit the
+  draft_ open one form: Wording (Write and What changed), Applies to, Change (a
+  Select: New change, then the open ones) and Why it's changing. A proposed
+  rule adds Title and Why it exists, with Preview in place of What changed.
+  _Propose a rule_ has those fields and Kind, with Change and the reason after
+  a hairline. _Retire this rule_ quotes the wording in force behind a 2px
+  `line-bright` rule, then asks for the change and the reason. The commit is
+  Save draft. While an open change holds the rule, Change shows it and cannot
+  move, and its help says so. Three rules are this form's own:
+  - **Typed text outlives the sheet.** Escape, a press outside, or Cancel keeps
+    it until it is saved or the page reloads. The next opening shows it under
+    "You typed this earlier and didn't save it." with _Start over_, which offers
+    _Undo_.
+  - **A save never replaces unseen words.** When the draft, the reason, or the
+    version in force has moved on, the save stops. A warning banner above the
+    fields takes focus and shows the newer words, marked, and the commit reads
+    _Save over it_ when pressing it again would replace them.
+  - **Offline holds the commit** with `aria-disabled` rather than disabling it
+    (`commitHeld`), so it keeps focus, and the footer note says why.
 - **Edit direction** (**adopted (MMR-818)**). Opened by _Edit direction…_ in
   a project's, initiative's, or phase's More; the context line is
   "`MMR-717` Record patterns", the saved title. One field, Direction (the
