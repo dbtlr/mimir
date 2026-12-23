@@ -46,7 +46,7 @@ function checkRecordColumns(id: string, kind: IdKind | undefined, columns: reado
   const refused = columns.find((col) => col !== '' && !accepted.includes(col));
   if (refused !== undefined) {
     throw new MimirUsageError(
-      `'${refused}' is not ${kind === 'artifact' ? 'an' : 'a'} ${kind} column`,
+      `'${refused}' is not ${kind === 'artifact' ? 'an' : 'a'} ${kind.replace('_', ' ')} column`,
       accepted.length > 0
         ? `${id} reads only: ${accepted.join(', ')}`
         : `${id} takes no --col; leave it out to read the record`,

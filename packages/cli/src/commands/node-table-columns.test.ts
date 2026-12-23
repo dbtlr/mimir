@@ -263,6 +263,8 @@ test.each([
   ['MMR-s1', 'seed', 'MMR-s1 takes no --col'],
   ['MMR-d1', 'delivery', 'MMR-d1 takes no --col'],
   ['MMR-q1', 'decision', 'MMR-q1 takes no --col'],
+  ['MMR-g1', 'guidance rule', 'MMR-g1 takes no --col'],
+  ['MMR-c1', 'guidance change', 'MMR-c1 takes no --col'],
   ['MMR-b1', 'brief', 'MMR-b1 takes no --col'],
 ])('get %s refuses a column no %s shows before it asks the host', async (id, kind, hint) => {
   let opened = false;

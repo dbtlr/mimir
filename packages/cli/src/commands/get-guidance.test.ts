@@ -73,6 +73,4 @@ test.each([
   const json = await read(id, '-f', 'json');
   expect(JSON.parse(json)).toMatchObject({ id, ...fields });
   expect(await read(id, '-f', 'jsonl')).toBe(json);
-  // A column adds nothing to it, as to a decision.
-  expect(await read(id, '-f', 'json', '--col', 'history')).toBe(json);
 });
