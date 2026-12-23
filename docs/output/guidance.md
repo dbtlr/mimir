@@ -20,6 +20,7 @@ write takes and returns.
 | `guidanceRemove` | `guidance` with `action` `remove` | None |
 | `guidanceEditRule` | `guidance` with `action` `edit_rule` | None |
 | `guidanceEditChange` | `guidance` with `action` `edit_change` | None |
+| `guidanceFollowUps` | `guidance` with `action` `follow_ups` | None |
 | `guidanceWithdraw` | `guidance` with `action` `withdraw` | None |
 | `guidanceStartCheck` | `guidance` with `action` `start_check` | None |
 | `guidanceFinishCheck` | `guidance` with `action` `finish_check` | None |
@@ -72,7 +73,7 @@ not in force: `draft`, `replaced by v3` with the number of the current version, 
 `getGuidanceChange` takes `id` and an optional `history: true`. It returns `id`,
 `project_key`, `seq`, `title`, `reason`, `lifecycle`, `state`, `revision`,
 `guidance_number`, `outcome_reason`, `created_at`, `updated_at`, `sessions`, `drafts`,
-`checks`, `settled_checks`, `sent_back`, and `approved_since`. `state` is the
+`checks`, `settled_checks`, `sent_back`, `approved_since`, and `follow_ups`. `state` is the
 [derived state](../schema/guidance.md#a-changes-state). `sessions` lists the distinct
 sessions that edited it, first edit first. `drafts` lists its rules in the order
 they joined: for an open change the held ones, and for a closed change the ones it
@@ -83,13 +84,20 @@ With `history`, the answer adds the change's rows as `history`, its removed draf
 
 | Field | Contents |
 | --- | --- |
-| `checks` | Highest number first. Each has `number`, `revision`, `guidance_number`, `current`, `session`, `caller`, `started_at`, `finished_at`, `cases`, and `findings`. `current` says whether it still counts. `cases` is null until it finishes |
+| `checks` | Highest number first. Each has `number`, `revision`, `guidance_number`, `current`, `session`, `caller`, `harness`, `host`, `started_at`, `finished_at`, `cases`, and `findings`. `current` says whether it still counts. `cases` is null until it finishes |
 | `findings` | In order, each with `number`, `text`, `answer`, `answer_reason`, `answer_session`, `answer_caller`, and `answered_at` |
 | `settled_checks` | How many of its checks are finished with an answer to every finding. An approval names it |
 | `sent_back` | The latest time it was sent back: `at`, `reason`, and `check`, the last check that stopped counting. Null when it never was |
+| `follow_ups` | The [work the change calls for](../schema/guidance.md#follow-ups), tasks first. Each has `id`, `title`, and `status`: a task's derived status word, or a seed's lifecycle. A record in an archived project is left out |
 | `approved_since` | For an open change with a finished check that was not sent back, the changes approved since the highest-numbered one started, oldest first: `change`, `guidance_number`, and `rules`. Otherwise empty |
 
-Text output leads with the state in words, and says who checked which revision. A
+An answer to an [access grant](../guides/access-grants.md#know-what-each-level-can-do) hides the ID, title, and
+status of a follow-up in a project the grant does not cover, as a delivery's does. It hides the
+ID in the `history` rows too, in the values before and after.
+
+Text output leads with the state in words, and says who checked which revision, with the
+check's harness and host when it has them. It prints `follow-up: <id> <status> <title>` for
+each follow-up it lists. A
 change in `needs_check` whose current check has finished lacks only answers, so its text
 reads "checked, with findings to answer", as does the refusal of a ruling on it. Each
 draft of an approved change is labelled with what it became, `settled as v2` or
@@ -168,7 +176,8 @@ rule. The answer carries each draft's `edit`, which the next save needs.
 | `guidanceEditRule` | `id` (the rule) and any of `kind`, `tag`, `untag`, `relate`, `unrelate`, `source`, `unsource` |
 | `guidanceEditChange` | `id` (the change), `title`, `reason`, or both, and `session` |
 | `guidanceWithdraw` | `id` (the change), `reason` |
-| `guidanceStartCheck` | `id` (the change), `session` |
+| `guidanceFollowUps` | `id` (the change), and `follow_ups`, `unfollow_ups`, or both: the IDs of the tasks and seeds to link and unlink |
+| `guidanceStartCheck` | `id` (the change), `session`, and optional `harness` and `host` |
 | `guidanceFinishCheck` | `id` (the change), `check` (its number), `cases` (one or more), `findings` (none or more texts), `session` |
 | `guidanceAnswer` | `id` (the change), `check`, `finding` (its number), `answer` (`fixed` or `left_open`), `reason` (required for `left_open`, a note on `fixed`), `session` |
 | `guidanceApprove` | `id` (the change), `revision`, `settled_checks`, and optional `note` |
@@ -196,10 +205,18 @@ A `draft` is one of these:
 required except from the console, which must leave it out
 ([Sessions](../schema/guidance.md#sessions)).
 
+### Link the work that follows
+
+`guidanceFollowUps` writes every link and unlink it names, or nothing. It takes a change
+in any lifecycle and no `session`. The answer is the whole change, with its `revision` and
+`state` as they were.
+
 ### Check a change
 
 1. `guidanceStartCheck` answers with the change as the check will be held to it. The
-   new check is first in `checks`, and its `number` is what the next call names.
+   new check is first in `checks`, and its `number` is what the next call names. In T3,
+   `session` is the thread's ID, `harness` is `t3`, and `host` is the environment's ID.
+   With all three, a console whose host has T3 Code set up links to the thread.
 2. The reader tries the drafts on cases, and reads the rules in force that they touch.
 3. `guidanceFinishCheck` records the cases and findings. A check of text that has since
    moved on is still recorded, and `current` is false.
@@ -246,6 +263,10 @@ delivery.
 | A case not read as intended, with no finding | `validation` | Which case |
 | `fixed` while the check's revision is still the change's | `validation` | Its hint is to edit the draft, or leave the finding open with a reason |
 | A check or a finding that does not exist | `not_found` | Its number |
+| A blank `harness` or `host` | `validation` | Which field |
+| A follow-up that does not exist, or whose project is archived | `not_found` | Its ID |
+| A follow-up that is not a task or seed, or a task in another project | `validation` | Its ID and what it is |
+| A link that already stands, an unlink of one that does not, an ID named twice, or no ID at all | `validation` | The ID, or that one is needed |
 
 A ruling that could be refused for more than one of these is refused for the first: the
 change is closed, the revision differs, the state does not allow it, or another check

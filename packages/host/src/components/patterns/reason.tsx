@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { cn } from '../../lib/cn';
 import { ActionButton } from '../ui/action-button';
 import type { ActionButtonProps } from '../ui/action-button';
 import {
@@ -69,8 +70,12 @@ export type ReasonProps = {
   closeOnCommit?: boolean;
   /** A call the caller runs is in flight: commits disable and the dialog holds. */
   pending?: boolean;
+  /** Room for a thumb, as Destructive confirm's: 20 of padding, and buttons 44 tall on a phone and 36 from 768. */
+  roomy?: boolean;
   /** Where focus goes on close, for an opener that is not a trigger the dialog knows. */
   finalFocus?: FinalFocus;
+  /** Hears each edit of the text, for a caller that keeps the words when it must hold the commit. */
+  onType?: (text: string) => void;
 };
 
 /**
@@ -96,7 +101,9 @@ export function Reason({
   commitHeld = false,
   closeOnCommit = true,
   pending = false,
+  roomy = false,
   finalFocus,
+  onType,
 }: ReasonProps) {
   const returnTo = useFinalFocus(open, finalFocus);
   const { busy, commit, key } = useOpening(open, pending, commitDisabled);
@@ -115,7 +122,7 @@ export function Reason({
       }}
     >
       <DialogBackdrop />
-      <DialogContent finalFocus={returnTo}>
+      <DialogContent finalFocus={returnTo} className={roomy ? 'p-5' : undefined}>
         <ReasonBody
           // Each opening remounts the body, so it starts with an empty box even when the dialog
           // reopens during its exit transition, before the body unmounted.
@@ -131,7 +138,9 @@ export function Reason({
           closeOnCommit={closeOnCommit}
           busy={busy}
           commit={commit}
+          roomy={roomy}
           onClose={onClose}
+          onType={onType}
         >
           {children}
         </ReasonBody>
@@ -154,8 +163,10 @@ function ReasonBody({
   closeOnCommit,
   busy,
   commit,
+  roomy,
   onClose,
-}: Pick<ReasonProps, 'title' | 'description' | 'lead' | 'label' | 'children'> & {
+  onType,
+}: Pick<ReasonProps, 'title' | 'description' | 'lead' | 'label' | 'children' | 'onType'> & {
   required: boolean;
   commits: ReasonCommit[];
   commitDisabled: boolean;
@@ -163,8 +174,10 @@ function ReasonBody({
   closeOnCommit: boolean;
   busy: boolean;
   commit: ReturnType<typeof useOpening>['commit'];
+  roomy: boolean;
   onClose: () => void;
 }) {
+  const size = roomy ? 'header' : 'sm';
   const [text, setText] = useState('');
   const trimmed = text.trim();
   return (
@@ -183,7 +196,10 @@ function ReasonBody({
           autoFocus
           value={text}
           readOnly={busy}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            onType?.(event.target.value);
+          }}
         />
       </Field>
       {children !== undefined && (
@@ -191,14 +207,14 @@ function ReasonBody({
           {children}
         </fieldset>
       )}
-      <DialogFooter className="flex-wrap">
-        <DialogClose disabled={busy} render={<ActionButton size="sm" variant="outline" />}>
+      <DialogFooter className={cn('flex-wrap', roomy && 'gap-3')}>
+        <DialogClose disabled={busy} render={<ActionButton size={size} variant="outline" />}>
           Cancel
         </DialogClose>
         {commits.map((entry) => (
           <ActionButton
             key={entry.label}
-            size="sm"
+            size={size}
             variant={entry.variant}
             aria-busy={busy}
             aria-disabled={commitHeld ? true : undefined}

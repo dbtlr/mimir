@@ -67,7 +67,7 @@ export function InboxIcon({ className }: IconProps) {
 
 /*
  * Desktop project navigation's glyphs (MMR-970): Home, Needs you, and a
- * project's six views, each beside its sidebar link.
+ * project's seven views, each beside its sidebar link.
  */
 
 export function HomeIcon({ className }: IconProps) {
@@ -119,6 +119,15 @@ export function SeedsIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
       <path d="M12 20.5V12M12 15.5C12 10 8 8.5 4.5 8.5c0 5 3 7 7.5 7ZM12 12c0-5 2.75-7.5 7.5-7.5 0 5.5-3 7.5-7.5 7.5Z" />
+    </Icon>
+  );
+}
+
+/** Guidance: an open book, the rules a project works by. */
+export function GuidanceIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 6.5C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5ZM12 6.5v13" />
     </Icon>
   );
 }
@@ -221,6 +230,14 @@ export function PlusIcon({ className }: IconProps) {
   );
 }
 
+export function PencilIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M21.17 6.81a1 1 0 0 0-3.98-3.98L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5zM15 5l4 4" />
+    </Icon>
+  );
+}
+
 export function SettingsIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
@@ -260,6 +277,15 @@ export function ExternalIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
       <path d="M8 16 16 8m-7 0h7v7" />
+    </Icon>
+  );
+}
+
+/** Two sheets, one over the other: a button that copies text. */
+export function CopyIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M9 9h11v11H9zM15 9V4H4v11h5" />
     </Icon>
   );
 }

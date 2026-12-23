@@ -3,7 +3,7 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn';
-import type { artifactLink, nodeLink, seedLink } from '../lib/record-url';
+import type { artifactLink, changeLink, nodeLink, ruleLink, seedLink } from '../lib/record-url';
 import { useMediaQuery } from '../lib/use-media-query';
 import { CardGrid } from './patterns/feed/card-grid';
 import { SearchIcon } from './ui/icons';
@@ -25,6 +25,7 @@ const SEARCH_TEXT = 'text-[0.9375rem] leading-[1.375rem]';
 // Below 14rem the page gutters, field insets and icon leave too little room
 // for the full prompt at the reader's text size. Keep the searchable fields.
 const SHORT_PROMPT = {
+  'Search rules in force': 'Search rules',
   'Search titles': 'Title',
   'Search titles and IDs': 'Title or ID',
 };
@@ -103,8 +104,8 @@ type RecordTarget =
   | ReturnType<typeof seedLink>
   | { to: '/p/$key/d{$seq}'; params: { key: string; seq: string } }
   | ReturnType<typeof artifactLink>
-  // A record with no page of its own, such as a guidance change, opens its project's.
-  | { to: '/p/$key'; params: { key: string } };
+  | ReturnType<typeof changeLink>
+  | ReturnType<typeof ruleLink>;
 
 /**
  * One row of a browser: an optional leading mark (a status dot), then the id

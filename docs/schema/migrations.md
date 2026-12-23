@@ -143,3 +143,7 @@ every real instant.
   `guidance_history` and the `guidance_change` kind in `inbox_entry` and
   `inbox_kind_setting`. SQLite rebuilds those three tables, and every stored row keeps
   its ID and values.
+
+- `0041_guidance_follow_up` adds the `guidance_follow_up` table, and `harness` and `host`
+  to `guidance_check`, on both backends. It backfills nothing, so each existing check has
+  null for both.

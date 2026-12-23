@@ -135,12 +135,12 @@ describe('project page (MMR-450, MMR-470, MMR-726)', () => {
     expect(screen.queryByRole('link', { name: /board/i })).toBeNull();
   });
 
-  it('tabs Work, Brief, Tasks, and Details, hiding Seeds and Artifacts while it has none', async () => {
+  it('tabs Work, Brief, Tasks, Guidance, and Details, hiding Seeds and Artifacts while it has none', async () => {
     serveProject();
     await renderRoute(consoleRoutes, '/p/MMR', quietClient());
 
     await screen.findByRole('tablist', { name: 'Record views' });
-    expect(tabNames()).toStrictEqual(['Work ', 'Brief ', 'Tasks ', 'Details ']);
+    expect(tabNames()).toStrictEqual(['Work ', 'Brief ', 'Tasks ', 'Guidance ', 'Details ']);
   });
 
   // The rollup tallies the project's roots, not its tasks: an empty initiative counts there,
@@ -169,6 +169,7 @@ describe('project page (MMR-450, MMR-470, MMR-726)', () => {
       'Brief ',
       'Tasks ',
       'Seeds 1',
+      'Guidance ',
       'Artifacts 1',
       'Details ',
     ]);
@@ -179,7 +180,14 @@ describe('project page (MMR-450, MMR-470, MMR-726)', () => {
     await renderRoute(consoleRoutes, '/p/MMR', quietClient());
 
     await screen.findByRole('tab', { name: /Seeds/ });
-    expect(tabNames()).toStrictEqual(['Work ', 'Brief ', 'Tasks ', 'Seeds ', 'Details ']);
+    expect(tabNames()).toStrictEqual([
+      'Work ',
+      'Brief ',
+      'Tasks ',
+      'Seeds ',
+      'Guidance ',
+      'Details ',
+    ]);
   });
 
   // The tab row reads the project's seed tally; the seed list loads only on the Seeds tab (MMR-787).
@@ -534,6 +542,7 @@ describe('desktop project views (MMR-970)', () => {
       'Work',
       'Brief',
       'Tasks',
+      'Guidance',
       'Details',
     ]);
   });

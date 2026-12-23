@@ -116,6 +116,10 @@ export function hangingIndent(head: string, value: string): string {
   return `${head}${value.split('\n').join(`\n${indent}`)}`;
 }
 
+/** One line for a task or seed that a delivery or a guidance change links as follow-up work. */
+export const followUpLine = (link: { id: string; status: string; title: string }): string =>
+  hangingIndent('follow-up: ', `${link.id} ${link.status} ${link.title}`);
+
 /** The `--col annotations` expansion: each entry's timestamp leads its content, one entry per line. */
 function annotationsExpanded(annotations: readonly AnnotationView[], zone: string): string {
   const lines: string[] = [];

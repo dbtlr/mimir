@@ -1,15 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 
 import { MimirError } from '@mimir/contract';
-import type { BriefPiece, Engine } from '@mimir/contract';
+import type { BriefPiece } from '@mimir/contract';
 import { parseSecretKey, sealSecret } from '@mimir/core';
 
 import { createT3Adapter, T3_SECRET_NAME } from './t3';
 import type { T3AdapterOptions } from './t3';
-import { parseT3LaunchInput, parseT3PieceLaunchInput } from './t3-input';
+import { parseT3LaunchInput, parseT3PieceLaunchInput, parseT3ChangeLaunchInput } from './t3-input';
 import { ATTEMPT_CAP, choiceKey, invalidField, isLaunchBranch } from './t3-launch';
 import type { T3Settings } from './t3-settings';
-import { T3_PIECE_MESSAGE_LIMIT } from './t3-states';
+import { T3_MESSAGE_LIMIT } from './t3-states';
 import type {
   T3ChoiceField,
   T3LaunchField,
@@ -152,7 +152,8 @@ function briefPiece(statement: string | null, prompt: string | null): BriefPiece
  * An Engine with the methods the launch uses. `queue` refuses as core
  * does; `refuseNext` makes the next queue throw, and `beforeQueue` lets a
  * test move the task first (the agent starting it). `getBrief` reads
- * {@link BRIEFS} and refuses an unknown id as core does.
+ * {@link BRIEFS} and refuses an unknown id as core does. MMR-c1 is an open
+ * guidance change, and every other change has closed.
  */
 function fakeEngine(tasks: FakeTask[], deliveries: Record<string, string> = {}) {
   const remotes: Record<string, string | null> = { BRF: null, MMR: 'github.com/dbtlr/mimir' };
@@ -170,6 +171,12 @@ function fakeEngine(tasks: FakeTask[], deliveries: Record<string, string> = {}) 
       return { id, ...brief };
     },
     getDelivery: async ({ id }: { id: string }) => ({ id, lifecycle: deliveries[id] ?? 'agreed' }),
+    getGuidanceChange: async ({ id }: { id: string }) => ({
+      id,
+      lifecycle: id === 'MMR-c1' ? 'open' : 'approved',
+      project_key: 'MMR',
+      title: 'Only a host owns a store',
+    }),
     getNode: async ({ id }: { id: string }) => {
       control.reads += 1;
       if (/^[A-Z]{2,4}$/.test(id)) {
@@ -211,10 +218,7 @@ function fakeEngine(tasks: FakeTask[], deliveries: Record<string, string> = {}) 
   };
   return {
     control,
-    engine: engine as unknown as Pick<
-      Engine,
-      'getBrief' | 'getNode' | 'getDelivery' | 'getDecision' | 'queue'
-    >,
+    engine: engine as unknown as T3AdapterOptions['engine'],
     nodes,
     queued,
   };
@@ -269,7 +273,9 @@ function harness(
     adapter.launch(parseT3LaunchInput(choice(change)));
   const launchPiece = (change: Record<string, unknown> = {}) =>
     adapter.launchPiece(parseT3PieceLaunchInput(pieceChoice(change)));
-  return { adapter, clock, fake, launch, launchPiece, logs, secrets, stub };
+  const launchChange = (change: Record<string, unknown> = {}) =>
+    adapter.launchChange(parseT3ChangeLaunchInput(changeChoice(change)));
+  return { adapter, clock, fake, launch, launchChange, launchPiece, logs, secrets, stub };
 }
 
 /** A well-formed choice that Valhalla offers. */
@@ -295,6 +301,12 @@ function choice(change: Record<string, unknown> = {}) {
 function pieceChoice(change: Record<string, unknown> = {}) {
   const { task: _task, ...rest } = choice({ workspace: { type: 'worktree' } });
   return { ...rest, brief: 'MMR-b2', message: PIECE_PROMPT, piece: 1, ...change };
+}
+
+/** A well-formed send of MMR-c1, an open change, that Valhalla offers. */
+function changeChoice(change: Record<string, unknown> = {}) {
+  const { task: _task, ...rest } = choice({ workspace: { type: 'worktree' } });
+  return { ...rest, change: 'MMR-c1', message: 'Check MMR-c1.', ...change };
 }
 
 const invalid = (field: T3LaunchField): T3LaunchResult => ({ field, state: 'invalid' });
@@ -1185,14 +1197,14 @@ describe("a piece's start", () => {
     const h = harness();
     const reads = h.fake.control.reads;
 
-    for (const message of ['', ' \n\t ', '\u200B\uFEFF', 'x'.repeat(T3_PIECE_MESSAGE_LIMIT + 1)]) {
+    for (const message of ['', ' \n\t ', '\u200B\uFEFF', 'x'.repeat(T3_MESSAGE_LIMIT + 1)]) {
       expect(await h.launchPiece({ message })).toEqual({ field: 'message', state: 'invalid' });
     }
     expect(h.fake.control.reads).toBe(reads);
     expect(calledTools(h)).toEqual([]);
 
     // The limit counts code points, so an emoji is one.
-    expect(await h.launchPiece({ message: '😀'.repeat(T3_PIECE_MESSAGE_LIMIT) })).toMatchObject({
+    expect(await h.launchPiece({ message: '😀'.repeat(T3_MESSAGE_LIMIT) })).toMatchObject({
       state: 'launched',
     });
   });
@@ -1267,5 +1279,48 @@ describe("a piece's start", () => {
     const logs = runs.flatMap((run) => run.logs).join('\n');
     expect(logs).not.toContain('Triage MMR-s178');
     expect(logs).not.toContain('Fix the board export');
+  });
+});
+
+describe('sending a guidance change to an agent', () => {
+  const started = {
+    environmentId: 'env-valhalla',
+    label: 'Valhalla',
+    state: 'launched',
+    threadId: 'thread-1',
+  } as const;
+
+  // A piece's start proves the shared rules: the text's checks, the attempt, the choice, and T3's refusals.
+  test('starts a thread titled with the change, its first message the text exactly, and files nothing', async () => {
+    const h = harness();
+    const message = 'Check MMR-c1, please.\n\nSay what it forbids.  ';
+
+    expect(await h.launchChange({ message })).toEqual(started);
+
+    expect(h.stub.launches).toHaveLength(1);
+    expect(h.stub.launches[0]).toMatchObject({
+      clientRequestId: 'mimir:MMR-c1:attempt-0000000001',
+      message,
+      projectId: 'p-mimir',
+      title: 'MMR-c1 Only a host owns a store',
+    });
+    expect(h.fake.queued).toEqual([]);
+  });
+
+  test('a closed change reads invalid naming change, before T3', async () => {
+    const h = harness();
+
+    expect(await h.launchChange({ change: 'MMR-c2' })).toEqual({
+      field: 'change',
+      state: 'invalid',
+    });
+    expect(calledTools(h)).toEqual([]);
+  });
+
+  test('a blank message reads invalid naming message', async () => {
+    expect(await harness().launchChange({ message: ' \n' })).toEqual({
+      field: 'message',
+      state: 'invalid',
+    });
   });
 });

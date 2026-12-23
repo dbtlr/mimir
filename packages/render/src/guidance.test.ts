@@ -121,6 +121,7 @@ const change: GuidanceChangeView = {
   checks: [],
   created_at: FIRST,
   drafts: [reword, retire],
+  follow_ups: [],
   guidance_number: null,
   id: 'ENG-c4',
   lifecycle: 'open',
@@ -166,6 +167,8 @@ const check: GuidanceCheckView = {
   ],
   finished_at: SECOND,
   guidance_number: 3,
+  harness: 't3',
+  host: 'env-1',
   number: 2,
   revision: 5,
   session: 's-9',
@@ -177,6 +180,8 @@ const crashed: GuidanceCheckView = {
   current: false,
   findings: [],
   finished_at: null,
+  harness: null,
+  host: null,
   number: 1,
   revision: 4,
   session: 's-8',
@@ -373,6 +378,8 @@ describe('a change', () => {
       lines(
         'check 2 · of revision 5 · finished',
         'started_at: 2026-01-01 00:00 UTC by grant:builder, session s-9',
+        'harness: t3',
+        'host: env-1',
         'finished_at: 2026-02-01 00:00 UTC',
         'guidance_number: 3',
         'case 1 (read as intended): A tab',
@@ -408,6 +415,23 @@ describe('a change', () => {
         '  wording: Leave it alone.',
         '  applies_to: Every answer',
         '  why: Agents send it back',
+      ),
+    );
+  });
+
+  test('lists the work it calls for under its own fields', () => {
+    const follow_ups = [
+      { id: 'ENG-12', status: 'ready', title: 'Fix the parser' },
+      { id: 'OPS-s1', status: 'new', title: 'Say so\nin the docs' },
+    ];
+    expect(renderGuidanceChange({ ...change, follow_ups }, mcp)).toContain(
+      lines(
+        'updated_at: 2026-02-01 00:00 UTC',
+        'follow-up: ENG-12 ready Fix the parser',
+        'follow-up: OPS-s1 new Say so',
+        '           in the docs',
+        '',
+        'ENG-g1 · draft',
       ),
     );
   });

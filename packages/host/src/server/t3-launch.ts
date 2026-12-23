@@ -11,7 +11,7 @@ import type { T3ChoiceField, T3LaunchedThread, T3System } from './t3-states';
 export const ATTEMPT_TTL_MS = 24 * 60 * 60 * 1000;
 export const ATTEMPT_CAP = 256;
 
-/** The launch choice an attempt is bound to: every choice field, never the task, the piece, or the attempt. */
+/** The launch choice an attempt is bound to: every choice field, never the task, the piece, the change, or the attempt. */
 export function choiceKey(input: T3LaunchChoiceRequest): string {
   const { model, workspace } = input;
   return JSON.stringify({

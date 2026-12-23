@@ -85,6 +85,7 @@ test('an upgrade names the migrations it applied and lands the current version',
         '0038_manage_grant',
         '0039_guidance',
         '0040_guidance_check',
+        '0041_guidance_follow_up',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -389,7 +390,11 @@ test('0039_guidance adds its tables and counters to a populated store and change
     expect(await readSchemaVersion(db)).toBe(38);
     await sql`drop table guidance_history`.execute(db);
 
-    expect((await upgradeSchema(db)).applied).toEqual(['0039_guidance', '0040_guidance_check']);
+    expect((await upgradeSchema(db)).applied).toEqual([
+      '0039_guidance',
+      '0040_guidance_check',
+      '0041_guidance_follow_up',
+    ]);
     expect(await rows()).toEqual([
       { ...project, guidance_number: 0, last_guidance_change_seq: 0, last_guidance_rule_seq: 0 },
       node,
@@ -436,7 +441,10 @@ test('0040_guidance_check numbers approvals, keeps every stored row, and admits 
     ];
     const before = await rows();
 
-    expect((await upgradeSchema(db)).applied).toEqual(['0040_guidance_check']);
+    expect((await upgradeSchema(db)).applied).toEqual([
+      '0040_guidance_check',
+      '0041_guidance_follow_up',
+    ]);
     expect(await rows()).toEqual(before);
     expect(
       (await sql`select id, guidance_number as n from guidance_change order by id`.execute(db))
@@ -476,6 +484,53 @@ test('0040_guidance_check numbers approvals, keeps every stored row, and admits 
     expect(
       await refused("UPDATE guidance_change SET guidance_number = 1 WHERE id = 'GDN-c1'"),
     ).toContain('violates unique constraint');
+  } finally {
+    await db.destroy();
+  }
+});
+
+/** What a store at version 40 adds to {@link AT_39}: a check, and the records a change can link. */
+const AT_40 = [
+  `INSERT INTO guidance_check (change_id, number, revision, guidance_number, snapshot, session, started_at)
+   VALUES ('GDN-c4', 1, 1, 0, '{}', 's', 't')`,
+  `INSERT INTO node (id, project_key, type, seq, title, created_at, updated_at) VALUES ('GDN-1', 'GDN', 'task', 1, 'x', 't', 't')`,
+  `INSERT INTO seed (id, project_key, seq, kind, title, lifecycle, created_at, updated_at) VALUES ('OTH-s1', 'OTH', 1, 'idea', 'x', 'new', 't', 't')`,
+];
+
+test('0041_guidance_follow_up keeps each check without a place it ran, and links one record a row, once', async () => {
+  const db = await freshDb();
+  try {
+    for (const migration of MIGRATIONS.filter((m) => m.version <= 40)) {
+      for (const statement of postgresDialect.migrations[migration.name]) {
+        await sql.raw(statement).execute(db);
+      }
+      await sql`insert into schema_version (version, applied_at) values (${migration.version}, 't')`.execute(
+        db,
+      );
+    }
+    for (const statement of [...AT_39, ...AT_40]) {
+      await sql.raw(statement).execute(db);
+    }
+    const checks = async () => (await sql<object>`select * from guidance_check`.execute(db)).rows;
+    const [before = {}] = await checks();
+
+    expect((await upgradeSchema(db)).applied).toEqual(['0041_guidance_follow_up']);
+    expect(await checks()).toEqual([{ ...before, harness: null, host: null }]);
+    const link = (values: string) =>
+      sql
+        .raw(`INSERT INTO guidance_follow_up (change_id, task, seed) VALUES ${values}`)
+        .execute(db);
+    await link("('GDN-c4', 'GDN-1', NULL), ('GDN-c4', NULL, 'OTH-s1'), ('GDN-c1', 'GDN-1', NULL)");
+    for (const [values, constraint] of [
+      ["('GDN-c4', 'GDN-1', NULL)", 'unique'],
+      ["('GDN-c4', NULL, 'OTH-s1')", 'unique'],
+      ["('GDN-c1', 'GDN-1', 'OTH-s1')", 'check'],
+      ["('GDN-c1', NULL, NULL)", 'check'],
+      ["('GDN-c1', NULL, 'OTH-s9')", 'foreign key'],
+    ] as const) {
+      const refused = await link(values).catch((error: unknown) => error);
+      expect(String(refused), values).toContain(`violates ${constraint} constraint`);
+    }
   } finally {
     await db.destroy();
   }

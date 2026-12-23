@@ -417,6 +417,7 @@ export function Fold({
   onOpenChange,
   triggerRef,
   panel,
+  section = false,
   children,
 }: {
   label: string;
@@ -426,6 +427,8 @@ export function Fold({
   triggerRef?: Ref<HTMLButtonElement>;
   /** Handlers on the panel that holds `children`. */
   panel?: Pick<ComponentProps<typeof CollapsiblePanel>, 'onBlur'>;
+  /** A part of a record's page rather than a row of a list: its label is a section heading, its chevron after it. */
+  section?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -439,8 +442,13 @@ export function Fold({
       <CollapsibleTrigger
         ref={triggerRef}
         animated={false}
-        // Like a row: the ring drawn inside, and a fill on hover.
-        className="-mx-1 min-h-11 w-[calc(100%+0.5rem)] gap-2 px-1 py-0 text-label font-medium text-ink hover:bg-well-800 hover:text-ink-bright focus-visible:-outline-offset-2 md:min-h-9"
+        chevron={section ? 'end' : 'start'}
+        className={
+          section
+            ? 'min-h-11 w-fit py-0 text-base leading-6 hover:text-ink-bright md:min-h-9'
+            : // Like a row: the ring drawn inside, and a fill on hover.
+              '-mx-1 min-h-11 w-[calc(100%+0.5rem)] gap-2 px-1 py-0 text-label font-medium text-ink hover:bg-well-800 hover:text-ink-bright focus-visible:-outline-offset-2 md:min-h-9'
+        }
       >
         {label}{' '}
         <span className="text-meta font-normal text-ink-dim">{count.toLocaleString('en-US')}</span>

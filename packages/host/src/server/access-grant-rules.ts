@@ -178,6 +178,11 @@ const onPad = {
 /** A method on one task or container that answers with it. */
 const onNode = { names: byId, redact: asNode };
 const onSeed = { names: byId, redact: asSeed };
+const asChange = (
+  scope: ProjectScope,
+  output: EngineOutput<'getGuidanceChange'>,
+): EngineOutput<'getGuidanceChange'> => scope.guidanceChange(output);
+const onChange = { names: byId, redact: asChange };
 /** A method on one record whose answer names only its own project's records. */
 const onRecord = { names: byId, redact: unchanged };
 
@@ -240,18 +245,19 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
   getBrief: OPERATORS_BRIEFS,
   getDecision: onRecord,
   getDelivery: { names: byId, redact: (scope, output) => scope.delivery(output) },
-  getGuidanceChange: onRecord,
+  getGuidanceChange: onChange,
   getGuidanceRule: onRecord,
   getNode: onNode,
   getSeed: { names: byId, redact: (scope, output) => scope.seedDetail(output) },
   groom: { names: byIds, redact: asNodes },
-  // Every record a rule, a version, or a draft names is in the rule's own project.
-  guidanceAnswer: onRecord,
+  // Every record a rule, a version, or a draft names is in the rule's own project. Only a
+  // change's follow-ups can name a seed of another one.
+  guidanceAnswer: onChange,
   guidanceApprove: OPERATORS_RULING,
   guidanceChanges: { names: byProject, redact: unchanged },
   guidanceDecline: OPERATORS_RULING,
-  guidanceDraft: { names: (input) => [input.id, ...draftNames(input.draft)], redact: unchanged },
-  guidanceEditChange: onRecord,
+  guidanceDraft: { names: (input) => [input.id, ...draftNames(input.draft)], redact: asChange },
+  guidanceEditChange: onChange,
   guidanceEditRule: {
     names: (input) => [
       input.id,
@@ -262,20 +268,24 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
     ],
     redact: unchanged,
   },
-  guidanceFinishCheck: onRecord,
+  guidanceFinishCheck: onChange,
+  guidanceFollowUps: {
+    names: (input) => [input.id, ...(input.follow_ups ?? []), ...(input.unfollow_ups ?? [])],
+    redact: asChange,
+  },
   guidanceOpen: {
     names: (input) => [input.project, ...input.drafts.flatMap(draftNames)],
-    redact: unchanged,
+    redact: asChange,
   },
-  guidanceRemove: { names: (input) => [input.id, input.rule], redact: unchanged },
+  guidanceRemove: { names: (input) => [input.id, input.rule], redact: asChange },
   guidanceRules: {
     names: (input) => [input.project, input.related, input.replaces],
     redact: unchanged,
   },
   guidanceSearch: { names: byProject, redact: unchanged },
   guidanceSendBack: OPERATORS_RULING,
-  guidanceStartCheck: onRecord,
-  guidanceWithdraw: onRecord,
+  guidanceStartCheck: onChange,
+  guidanceWithdraw: onChange,
   inbox: OPERATORS_INBOX,
   inboxDismiss: OPERATORS_INBOX,
   inboxRead: OPERATORS_INBOX,

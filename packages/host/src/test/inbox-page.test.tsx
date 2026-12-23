@@ -146,7 +146,7 @@ describe('opening an entry', () => {
     });
   });
 
-  it('shows a guidance change with how to rule on it, marks it, and opens its project', async () => {
+  it('shows a guidance change with the rules it holds, marks it, and opens its page', async () => {
     const reviewed = report([guidanceChange('MMR-c1', { rules: ['MMR-g1', 'MMR-g2'] })]);
     await openInbox({ reviewed, rows: [GUIDANCE_CHANGE_ROW] });
     expect(linesOf(/^Counts toward your badge/u)).toStrictEqual([
@@ -154,12 +154,11 @@ describe('opening an entry', () => {
     ]);
     const panel = await previewOf('Keep cells whole');
     expect(within(panel).getByText('Your call')).toBeVisible();
-    expect(
-      within(panel).getByText(
-        'Read it with mimir get MMR-c1, then approve, return, or decline it from the CLI.',
-      ),
-    ).toBeVisible();
-    expect(within(panel).getByRole('link', { name: /^Open/u })).toHaveAttribute('href', '/p/MMR');
+    expect(within(panel).getByText('MMR-g2')).toBeVisible();
+    expect(within(panel).getByRole('link', { name: /^Open/u })).toHaveAttribute(
+      'href',
+      '/p/MMR/c1',
+    );
     await waitFor(() => {
       expect(readInboxEntry).toHaveBeenCalledWith({ data: { id: 'MMR-c1' } });
     });

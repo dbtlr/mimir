@@ -11,6 +11,7 @@ describe('projectSwitchTarget', () => {
     ['/p/A', '/p/$key'],
     ['/p/A/tasks', '/p/$key/tasks'],
     ['/p/A/seeds', '/p/$key/seeds'],
+    ['/p/A/guidance', '/p/$key/guidance'],
     ['/p/A/artifacts', '/p/$key/artifacts'],
   ])('%s keeps its section: %s', (pathname, to) => {
     expect(projectSwitchTarget(pathname, 'B')).toStrictEqual({ params: { key: 'B' }, to });

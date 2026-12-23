@@ -17,7 +17,7 @@ Every value is marked:
   project page, MMR-870 a brief piece's action and its drawer, MMR-871
   Refresh on the Brief tab, MMR-1124 the inbox entry's card and row,
   MMR-1125 the inbox page, MMR-959 the reply to a block, MMR-1127 Home's Inbox, the alert, and the sidebar's
-  counts, MMR-1131 Settings › Access grants). The reason
+  counts, MMR-1131 Settings › Access grants, MMR-1106 guidance). The reason
   given beside one says what the code did before.
 - **approved (MMR-…)**: ruled with that task's mock but not built yet. The
   reason beside it says what the code does until that task lands.
@@ -444,12 +444,12 @@ delivery's member bar.
 
 | Family | Ring: not started | Ring with centre: lined up, to start (blue) or for a verdict (green) | Half: moving | Solid: arrived, settled (green) or reached you (violet) | Bars: held, waiting | Dash: dropped | Diamond: trouble, solid stops, outline warns |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Grey**: not in play, set aside | New (task), Untriaged (seed) | unused | unused | unused | Parked (task, seed), Paused (delivery) | Abandoned (task, delivery), Rejected (seed), Dropped (question), Overturned (decision), Expired (access grant) | unused |
-| **Blue**: work ahead | Ready (task), Agreed (delivery) | Queued (task) | unused | unused | unused | unused | unused |
-| **Amber**: being done | unused | unused | In progress (task), Running (delivery); the amber half pulses | unused | Awaiting (task), Waiting on others (delivery) | unused | unused |
-| **Green**: acceptance | unused | Under review (task), Milestone (delivery) | Staged (task), Promoted (seed) | Done (task), Landed (delivery), Resolved (seed), Confirmed (decision), Answered (question), Success | unused | unused | unused |
-| **Red**: wrong | unused | unused | unused | unused | unused | unused | solid: Blocked (task), Error. Outline: Warning |
-| **Violet**: needs you | unused | unused | unused | Needs you, Ready to resolve (seed), Provisional (decision), a pairing request | Stopped (delivery), Left open (question) | unused | unused |
+| **Grey**: not in play, set aside | New (task), Untriaged (seed), Proposed (rule) | unused | unused | unused | Parked (task, seed), Paused (delivery) | Abandoned (task, delivery), Rejected (seed), Dropped (question), Overturned (decision), Expired (access grant), Declined and Withdrawn (change), Retired (rule), Replaced (a rule's past version) | unused |
+| **Blue**: work ahead | Ready (task), Agreed (delivery), Needs a check (change) | Queued (task) | unused | unused | unused | unused | unused |
+| **Amber**: being done | unused | unused | In progress (task), Running (delivery), Being checked (change); the amber half pulses | unused | Awaiting (task), Waiting on others (delivery) | unused | unused |
+| **Green**: acceptance | unused | Under review (task), Milestone (delivery), Checked (a change's check) | Staged (task), Promoted (seed) | Done (task), Landed (delivery), Resolved (seed), Confirmed (decision), Answered (question), Approved (change), In force (rule, version), As intended (a check's case), Success | unused | unused | unused |
+| **Red**: wrong | unused | unused | unused | unused | unused | unused | solid: Blocked (task), Error. Outline: Warning, Changed after its check and gaps to answer (change), Not as intended (a check's case) |
+| **Violet**: needs you | unused | unused | unused | Needs you, Ready to resolve (seed), Provisional (decision), Your call (change), a pairing request | Stopped (delivery), Left open (question) | unused | unused |
 | **Bar segment** in a delivery's member bar | edge only | edge, dashed centre line | diagonal hatch | solid fill | upright stripes | low strip, no edge | cross-hatch |
 
 The amber half is the one state mark that moves: it pulses
@@ -538,14 +538,19 @@ themes. Every same-shape pair in the set today, with its lowest figure:
 
 | Shape | Pair | Where they meet | Lowest |
 | --- | --- | --- | --- |
-| Ring | New and Ready (grey, blue) | Tasks table, sidebar | 10.4, protanopia, light |
+| Ring | New and Ready, Proposed and Needs a check (grey, blue) | Tasks table, sidebar, a change's rules | 10.4, protanopia, light |
 | Ring with centre | Queued and Under review (blue, green) | Tasks table, a delivery's bar | 14.6, tritanopia, light |
 | Half | In progress and Staged (amber, green) | Tasks table, a delivery's bar | 15.7, protanopia, light |
 | Bars | Awaiting and Parked, Waiting on others and Paused (amber, grey) | Tasks table, a delivery's hold | 12.8, tritanopia, light |
 | Bars | Paused and Stopped (grey, violet) | a delivery's hold | 10.9, tritanopia, light |
 | Bars | Waiting on others and Stopped (amber, violet) | a delivery's hold | 15.3, tritanopia, dark |
-| Solid | Done and Needs you, Resolved and Ready to resolve, Confirmed and Provisional (green, violet) | Home, seed lanes, decision rows | 11.4, tritanopia, light |
+| Solid | Done and Needs you, Resolved and Ready to resolve, Confirmed and Provisional, In force and Your call (green, violet) | Home, seed lanes, decision rows, a rule and its change | 11.4, tritanopia, light |
 | Diamond | Blocked or Error and Warning (red, red) | signals | one hue; the fill separates them |
+
+Two states of one record may share a mark whole, shape and hue, when both ask
+the same of the reader and never show together, and the word beside the mark
+tells them apart: Changed after its check and gaps to answer, Declined and
+Withdrawn (**adopted (MMR-1106)**).
 
 Hue pairs that merge under a simulation never share a shape. Red and green
 fall to 4.1 under protanopia in light, but Blocked is a diamond and Done a
@@ -577,7 +582,7 @@ Exceptions:
   (Color roles), and it marks no state.
 - **Violet marks a state whose meaning is that it waits on the operator**:
   for example Needs you, Ready to resolve, a pairing request, Provisional,
-  Stopped, and Left open. A delivery's stop is violet unless its
+  a guidance change's Your call, Stopped, and Left open. A delivery's stop is violet unless its
   owner is `others`: that one reads _Waiting on others_ after amber bars, the
   mark of an Awaiting task, and a stop with no recorded owner reads _Stopped_ (**adopted (MMR-1129)**: every stop was violet). A
   lifecycle state keeps its lifecycle hue even
@@ -626,7 +631,8 @@ one).
 - **Doctor and Record health findings, and the pairing page's notice that
   approving replaces a device's token,** lead with the red outline diamond,
   Warning. Their words are ink, and a banner keeps a 1px `state-red` edge
-  at 40% with no wash. A findings count chip is ink.
+  at 40% with no wash. A State banner takes the same edge with its `warning`
+  tone (**adopted (MMR-1106)**). A findings count chip is ink.
 - **Settings › Notifications' old-key line** leads with the red outline
   diamond, and its words stay `ink-dim`.
 - **A Settings summary's ok value, and a device or an access grant in use,**
@@ -641,6 +647,44 @@ one).
 - **The Brief tab's unread dot** stays a 7px `accent` dot. It is not a
   state: it marks a navigation target with something new to read, as a
   link would (Pages).
+
+## Changed words
+
+Where the console shows how a text changed, such as a guidance rule's proposed
+wording against the wording in force, it marks the words. A mark has no hue,
+because teal, green, and violet each say something else here: it differs by
+wash, line, and weight (**adopted (MMR-1106)**). `MarkedWording` draws the text
+and `MarkKey` the key.
+
+| Mark | Look | Mark |
+| --- | --- | --- |
+| Added (`ins`) | an `ink-bright` wash, 12% dark and 8% light, 2 radius and 1 at each side; the words `ink-bright` over a 1px `ink-dim` underline, 3 below them | **adopted (MMR-1106)** |
+| Removed (`del`) | the words `ink-dim`, struck through in `ink-dim`; no wash | **adopted (MMR-1106)** |
+| Edited after the check (`ins`) | an `ink-bright` wash, 22% dark and 18% light, 2 radius and 3 at each side; the words `ink-bright`, 600, over a 1px wavy `ink-bright` underline, 2 below them. It marks the late words alone and stands over Added | **adopted (MMR-1106)** |
+| The key | above the text wherever marks show: each mark's name in its own look, 13 / 20, 16 apart and wrapping, with only the marks the text can hold | **adopted (MMR-1106)** |
+| A quotation | what changed, to the ends of its sentence, or 8 words of a long one. "…" stands for 6 or more unchanged words, and a shorter stretch is quoted. A table or a code block shows whole, and a list item keeps its number | **adopted (MMR-1106)** |
+
+- **A passage reads as one change.** Fewer unchanged words between two changes
+  than either change holds join them. A whole unchanged sentence never does.
+- **The words are compared as they render.** A word whose emphasis, heading
+  level, or link address changed counts as changed, as does a reference to
+  another footnote, and a mark sits inside the formatting, never across it.
+- **Both texts in one** strikes the removed words before the ones that took
+  their place. A paragraph or list item that went stays a struck block of its own.
+  A removed link is plain words, followed by its old address when the text no
+  longer leads there. Words removed at either end of a link stand outside it,
+  so its underline never runs under them.
+- **Fenced code is dark in both themes**, so a mark inside it takes the dark
+  theme's `ink-bright` and `ink-dim` (`machine-ink-bright`, `machine-ink-dim`).
+- **A new layout for the same words** (nesting, a list's kind, a quote, a
+  paragraph break) has no mark. The screen shows both texts and says only the
+  layout changed. It says the wording stays the same only when the stored texts
+  are equal.
+- **Each run is named for a screen reader** at its start and end, in every
+  paragraph it crosses: "added" and "end of added", "removed" and "end of
+  removed", "edited after the check" and "end of edit".
+- **A very long text is not compared word by word.** Past the comparison's
+  budget, a stretch with no sentence in common reads as replaced.
 
 ## Spacing
 
@@ -750,6 +794,7 @@ fifth, four segments with "Up next" among them.
 | Footer note | one line, 13/20 `ink-dim`, directly above the full-width commit inside the bottom bar, 8 above it | left of the footer, vertically centred on Cancel and the commit, at least 16 clear of Cancel | **adopted (MMR-743)**: today in the body; the source keeps it in the footer row |
 | Title and context line | 4 | 4 | **adopted (MMR-743)** |
 | Buttons in a row | 12 | 12 | **adopted (MMR-743)**: `DialogFooter` is `gap-2` (8) |
+| A Reason with `roomy` (Send back, Decline a guidance change) | 20 all round, its buttons 12 apart and 44 tall | the same, its buttons 36 tall | **adopted (MMR-1106)**: its buttons are 28 in 12px without it |
 | Dialog (a question) | 20 all round, 16 between blocks | 24 all round, 16 between blocks | **proposed**: today `p-4 gap-3` |
 | A Destructive confirm with `roomy` (Revoke an access grant) | 20 all round, 16 between blocks, its text 13 / 20, its buttons 12 apart and 44 tall | the same, its buttons 36 tall | **adopted (MMR-1131)**: an answer of three sentences, and a button that names the grant. Its title and commit label take formatted text, so a grant's name stays in mono; the title wraps a long name and the button shortens it |
 
@@ -828,6 +873,10 @@ the foot of a step or of the check step.
 | Body | 24 top, 32 bottom, 20 sides | 32 top, 40 bottom, 48 sides, one 600 column | existing |
 | Sides under a notch | the fixed top, the body, and the reply bar add each side's safe-area inset to their side padding | the same, except that beside a rail the body and reply bar take the right inset only, and the rail takes the left | **adopted (MMR-947)** |
 | Reply bar | 12 top, 12 + `env(safe-area-inset-bottom)` bottom; the effect line, 8 to the note on its own row, 8 to Back with the button filling the row beside it | 16 top, 16 + `env(safe-area-inset-bottom)` bottom; the effect line, 8 to one row: Back, the note, and the button, at least 220 wide, 8 apart. The note keeps its one 44 line: where its column there would be narrower than its placeholder on one line (beside the rail on a narrow desktop, about 127 at 844 and 171 at 768, or a phone held sideways), it takes the phone's own row above Back and the button, which stays content width at the right. The bar is then 52 taller, and its placeholder never wraps | **adopted (MMR-947)**: the note squeezed to 121 beside a rail held sideways, its placeholder wrapped to three lines, and the bar grew to 149, 38% of the screen |
+| Reply bar with no Back | on a screen with nothing to go back to, such as a refused approval: no note, and the button fills the row | the button keeps its width and its place at the right of the 600 column | **adopted (MMR-1106)** |
+| A guidance change's steps | one screen a rule: its kind, ID, and Applies to, 12 to its title; the whole proposed wording at the reading size (16 / 25), then what it says now, cut to what changed, behind a 2px `line-bright` rule, then the reason; each label 13 / 20 600 `ink-dim`, 24 above and 8 below. Then what the check found, and the call, whose two ways out sit in the body away from the commit | same | **adopted (MMR-1106)** |
+| A ruling refused because the change moved | the steps, the rail, and Back go; a warning banner says what moved and that nothing was approved, over each rule that moved with its late words marked, and the bar holds the one thing to do next. Words typed and not sent stay on the screen, with a button that copies them | same | **adopted (MMR-1106)** |
+| The rail's closing step | (no rail) | the last entry, named and marked by the walkthrough: "Check and send" with the send glyph for decisions and questions, "Your call" for a guidance change | **adopted (MMR-1106)**: the rail named it "Check and send" everywhere |
 | An option's detail | 4 under its option's text: 13 / 20 `ink-dim`, whole, never clamped, with no control to open it; measure 440, `text-wrap: pretty`; its line breaks show | same; the measure takes effect once the column is wider than 440, from a viewport of about 880 beside the rail | **adopted (MMR-875)**: it clamped to 2 lines (3 on desktop) until its option was selected |
 | Scroll cue | once the body has scrolled, the fixed top takes the pinned header's shadow, and its closing hairline steps from `line` to `ink-ghost` in dark and `line-bright` in light (MMR-938). While the body runs on below the reply bar, the reply bar's hairline steps from `line` to `ink-ghost` in dark and `line-bright` in light, and its top edge takes the upward shadow. A body that fits shows neither, and a screen with no reply bar (done, empty, loading) shows the fixed top's cue alone, its shadow and its stepped hairline | same | **adopted (MMR-875)**: `useScrollCue`, as the preview panel |
 
@@ -937,7 +986,10 @@ seed and artifact pages. The drawer keeps the previous rules.
   its list is the current page. A delivery rings its phase alone. Archived and
   unavailable projects have no project links, outline or selection.
   Seeds and Artifacts select their section even without a containing
-  outline row.
+  outline row. The views are Work, Brief, Tasks, Seeds, Guidance, Artifacts,
+  and Details, in that order. Guidance counts the rules in force, a rule and a
+  guidance change select it, and below 1024 its tab always shows, since its
+  page is where the first rule is proposed (**adopted (MMR-1106)**).
 - Use the desktop record title and action sizes for the view heading.
   Keep 24 to the content below the header. Preserve the project summary's
   reading measure on Details. Record-specific tabs keep the rules below.
@@ -1180,7 +1232,7 @@ preview panel uses.
 | Count in words | a named option: the caller's words in place of the head's count ("5 on your badge"), when the pager's total alone would not say what the deck holds | same | **adopted (MMR-1124)** |
 | Dismiss | a named option, for a deck of inbox entries: the Card block's Dismiss on each card, held while the deck is offline. A dismissed card's focus follows Focus and motion | same | **adopted (MMR-1124)** |
 | Card button | an outline, the Card block's (1px `ink-faint` edge, `ink-bright` label), for every kind; on the selected card its edge steps to `ink-dim` (Preview panel, The selected card); never solid, never the attention outline; the preview carries the solid (Preview panel, The card's action). A write button (_Clear stop_), offline or with its write in flight, and its preview's footer action are `aria-disabled`, still focusable and doing nothing, never natively disabled; the card's is drawn as a disabled outline (Color roles: its edge at 40%, its label `ink-dim` at full opacity) | same | **adopted (MMR-721)**; the disabled outline **adopted (MMR-936)**; _Answer…_ is navigation to the question walkthrough, live offline **adopted (MMR-958)** |
-| A guidance change | the card of a guidance change that awaits a ruling: its status line _Your call_ after the Needs you mark, the change's ID, and the project's name; its title is the change's; its detail "Guidance change. 2 rules." It has no button, because the console cannot rule on one yet. Its preview says "This guidance change waits on your ruling.", then how to read it and rule on it from the CLI, with the facts Rules (IDs in mono) and Revision, and its Open leads to the project page | same | **adopted (MMR-1104)** |
+| A guidance change | the card of a guidance change that awaits a ruling: its status line _Your call_ after the Needs you mark, the change's ID, and the project's name; its title is the change's; its detail "Guidance change. 2 rules." It has no button, because the change is ruled on from its own page. Its preview says "This guidance change waits on your ruling.", with the facts Rules (IDs in mono) and Revision, and its Open leads to the change's page | same | **adopted (MMR-1104)**; its page **adopted (MMR-1106)**: Open led to the project, and the preview sent the operator to the CLI |
 | A project's bundle | the card for a project's decisions with no delivery: its status line _Decisions_, the key, and the project's name as before; its title counts what it holds, "2 open decisions" ("1 open decision"); its detail says the delivery is missing, then counts the tasks: "No delivery yet. Across 2 tasks." ("Across 1 task."), or "No delivery yet. No tasks linked." with none. The same title and detail show in Home's Inbox, the Needs you page, and the Work tab; the sidebar's Needs you slot shows the card's lead word and own title, never its detail (Pages, Sidebar's Needs you); the slot's row, the lead word _Decisions_ then "2 open decisions", repeats the kind word by that rule and stays | same | **adopted (MMR-942)**: the title read "Mimir decisions without a delivery", which the slot cut to "Decisions  Mimir decisions with…" |
 | One card | fills the width between the gutters; no peek, no pager | one page: no range or arrows (likewise for four or fewer) | **adopted (MMR-721)** |
 | No cards | the quiet line "Nothing needs you." in the section's place, with no head (Quiet line), and under it a quiet door when the caller gives one | same | **adopted (MMR-721)**; the door **adopted (MMR-1127)** |
@@ -1550,6 +1602,51 @@ on the state banner, rather than in the header.
 | Edit | More › Edit opens the Form sheet "Edit seed": Title, Kind (a Segmented Control: Idea, Bug, Feature), Description (optional, Write and Preview); Save sends only what changed, with what those fields held when the sheet opened. When one of them has changed elsewhere since, the Engine refuses the whole save: its refusal toasts, naming the changed fields, and the sheet stays open on the draft. The desktop Seeds inspector's Edit is the same sheet | same | **adopted (MMR-814)**: was the inline form in the page body; the guard **adopted (MMR-990)**: a save made over a cached or since-replaced description overwrote the newer text |
 | Sidebar | the project keeps the ring, since a seed has no container | same | **adopted (MMR-814)** |
 
+#### Guidance list and rule page
+
+**Adopted (MMR-1106).** The list is in `src/routes/guidance.tsx` and a rule's
+page in `src/routes/guidance-rule.tsx`. A rule and a change are records with
+pages of their own, so a row leads there and there is no inspector.
+
+| Part | Below 1024 | From 1024 | Mark |
+| --- | --- | --- | --- |
+| Main action | _Propose a rule_ at the count line's right (Count-line action) | the view heading's solid action, as desktop Seeds' File a seed | **adopted (MMR-1106)** |
+| Count line | "12 rules in force. 1 change waits on you."; "3 of 12 rules in force" while a search or Filter narrows it | same | **adopted (MMR-1106)** |
+| Changes | above In force, the ones that wait on you first: Card grid cards with the state's mark and word, the ID, and when it came to stand there ("Checked 14:20"); the title; a 13 / 20 line that names each rule and what the change does to it, a rule's title in `ink-bright` 500; then _Open the change_, a 44 outline. A change that waits on you takes the `attention` edge at 35% | the button 36 | **adopted (MMR-1106)** |
+| In force | feed cards: the ID and the day it settled, the title, then its kind and what it applies to | one framed table: ID, Rule, Kind, Applies to, Settled, in 80, the title, 84, at least 128 or 20%, and 112, 12 apart with 16 insets. A title is never cut, so a row grows from its least 52; Applies to ends in an ellipsis. The title is the row's one link, stretched over it. Below 40rem of list a row stacks: the ID and Settled, the title, the kind and Applies to | **adopted (MMR-1106)** |
+| Search and Filter | reach the rules in force alone, so the changes and the Retired fold step aside while either is on. Filter holds Kind (pills) and Tag (one, or Any) | same | **adopted (MMR-1106)** |
+| Retired | a closed fold after the list, its titles `ink-dim`; Back restores it, the scroll and the row | same | **adopted (MMR-1106)** |
+| Rule header | the trail (project, Guidance), the state, the kind, the ID and its version in force; _Edit wording_, or _Edit the draft_ while an open change holds one, an outline with the pencil glyph; then More: _Retire this rule…_ and Copy link | no trail | **adopted (MMR-1106)** |
+| Wording | the State banner of the change that holds the rule, in that change's tone, then the wording in force at reading size. A proposed rule shows its proposed wording. A retired rule shows none: its banner says why, and what took over | same | **adopted (MMR-1106)** |
+| History | the version in force first, on a card with why it changed; then each past version on the recessed card, its words `ink-dim`, with the days it held; then the rules it took over from. Past wording shows nowhere else on a rule | same | **adopted (MMR-1106)** |
+| Details | a tab: Applies to, Why it exists, Came from, Record | the record margin beside both tabs | **adopted (MMR-1106)** |
+
+#### Guidance change page
+
+A guidance change's page is the record header over Wording, Check, and Work
+that follows, in `src/routes/guidance-change.tsx`. The page is for reading,
+answering, and linking; a change is approved only in its walkthrough. The
+card at the top of Wording is the State banner, and each view has one solid
+button at most: the header's, or the card's when the card asks for something.
+
+| Part | Phone (< 768) | Desktop (≥ 768) | Mark |
+| --- | --- | --- | --- |
+| Trail | the project, then Guidance | same; none from 1024, where the sidebar names both | **adopted (MMR-1106)** |
+| Actions | _Review both rules_ (_Review the rule_, _Review all three rules_) while it is your call, and _Send for a new check_ once an edit moved it past its check with no gap to answer; then More: Edit the wording, Send with settings while the message shows, Copy link, and Decline this change behind the red hairline while it is open | same | **adopted (MMR-1106)** |
+| State card | what the state asks: the message to the agent (Needs a check, You sent it back), who has the check, the gaps to answer or the late edit in the warning tone, Checked with a text button to the check, or how it closed with its reason. The message box is at most 600 wide, and its buttons sit 16 under it | same | **adopted (MMR-1106)** |
+| A check with no answer | from an hour after it started, "No answer yet", how long an agent has had it, and _Send to another agent_, an outline while a gap is open, whose card has the solid button | same | **adopted (MMR-1106)** |
+| A reworded rule | its title 16 / 24 600 `ink-bright`, 2 to its ID and Applies to in the meta voice, 12 to two cards 12 apart, the wording in force first; 32 between rules. Each card is the Card block's surface, 12 top, 16 sides and bottom, headed 13 / 20 600 `ink-dim` | the cards side by side, 16 apart and equally tall | **adopted (MMR-1106)** |
+| A rule added or retired | one full-width card headed by what approving does, its text at most 70ch; a retired rule's wording is struck through | same | **adopted (MMR-1106)** |
+| Show all of it | a text button under the rules, 14 / 20 500 `accent-foreground`, underlined, its hit area 44 tall; it turns into _Show only what changed_ | its hit area 36 tall | **adopted (MMR-1106)** |
+| Gaps to answer | one card in the warning tone over the check's cases. With one gap, its words, then its answers in a row. With more, the edit button and its help lead, and each gap follows under a `line` hairline, 16 above and below, with its own answers | same | **adopted (MMR-1106)** |
+| A case | a row between `line` hairlines: its mark in a 16 column, the case 16 / 22 500 `ink-bright`, and under it the words _As intended_ or _Not as intended_ with how it was read | same | **adopted (MMR-1106)** |
+| Earlier checks | a fold headed 16 / 24 600 `ink-bright`, its count, then its chevron; closed until opened. Each check's time and gaps, 24 apart, a gap behind a 2px `line-bright` rule | its trigger 36 tall | **adopted (MMR-1106)** |
+| Work that follows | relation rows in the stacked form, each with a quiet More that unlinks it, then _Link a task or seed_ 20 under them | same | **adopted (MMR-1106)** |
+
+A state that changes while the page is open is announced politely and moves no
+focus. A gap answered hands focus to the card, and the last one to the tab's
+heading.
+
 #### Artifact page
 
 An artifact's page (MMR-815) is a reading surface under the Record header in
@@ -1581,7 +1678,7 @@ record's Artifacts tab lists its other artifacts.
 | Textarea | 3 lines: 88 (22 × 3 + 22 padding); grows by line | same | existing line height; height **adopted (MMR-743)** |
 | Textarea `grow` (Composer, Walkthrough note, Reply) | 1 line: 44; grows to 4 lines, 110 (22 × 4 + 22), then scrolls. Both are border-box heights: the 22 is 20 of padding and the 1px top and bottom borders, so `clientHeight` reads 108 at the cap | same | **adopted (MMR-744)**: `max-h-[110px]` |
 | Textarea `grow` in a form (`FormGrowTextArea`) | a task's Summary: 1 line, 44, growing to 3 lines, 88, then scrolling; with no line cap (the Description editor, `FormProseEditor`, which composes it), it starts at 3 lines, 88, and grows with its text, never scrolling inside itself | same | **adopted (MMR-731)** |
-| Joined tabs (`TabsList joined`: Write and Preview on the Description editor) | a row on the editor's top edge: the control's 1px `ink-faint` edge on three sides, 6 top radius, `well-850`, 4 inside its sides, no hairline of its own; each tab 44 tall, its label 12 inside each side, 14 / 20 500 `ink-dim`, selected 600 `ink-bright` over a 2px `accent` underline. The editor under it has square top corners. Preview takes the editor's place: `well-850`, a 1px `line-bright` edge (`state-red` while the field is invalid), square top corners, 12 top and bottom, 16 sides, the prose `text-body`, at least 88 tall | each tab 36 tall | **adopted (MMR-731)** |
+| Joined tabs (`TabsList joined`: Write and Preview on the Description editor) | a row on the editor's top edge: the control's 1px `ink-faint` edge on three sides, 6 top radius, `well-850`, 4 inside its sides, no hairline of its own; each tab 44 tall, its label 12 inside each side, 14 / 20 500 `ink-dim`, selected 600 `ink-bright` over a 2px `accent` underline. The editor under it has square top corners. The second tab reads Preview unless the form names it, as a rule's Wording names it _What changed_ (**adopted (MMR-1106)**). Preview takes the editor's place: `well-850`, a 1px `line-bright` edge (`state-red` while the field is invalid), square top corners, 12 top and bottom, 16 sides, the prose `text-body`, at least 88 tall | each tab 36 tall | **adopted (MMR-731)** |
 | Token Input field (`FormTokenInput`, a form's tags) | the text field's edge and ground; chips 32 tall, full radius, `well-800` with a 1px `line-bright` inset ring, 12 left padding, 14 / 20 `ink-bright`; each chip's remove a 32 square with a 14 glyph in `ink-dim`, taking a 44 tap area; rows at least 44 apart (45 in Chromium, where the chip's middle alignment adds a pixel), so wrapped rows' tap areas never overlap, which makes the field about 47 tall with one row of chips | rows 38 apart, the field 44 with one row; the remove its 32 square | **adopted (MMR-731)** |
 | Segmented segment text | 14 / 20, 500, `text-label`, sentence case (a provider's values keep their own case) | same | **adopted (MMR-743)**: today the 10.5px uppercase microlabel |
 | Choice row (radio, checkbox, switch) | 44 min | 36 min | 44 existing for Switch rows; 36 **adopted (MMR-743)** |
@@ -1931,6 +2028,25 @@ The forms built on these numbers (MMR-743), for checking a build against them:
   Connect the agent: the client, a line on what to do first, and the command
   on the machine ground with Copy command. A console opened at a loopback
   address adds that the address works only on this computer.
+- **A guidance rule** (**adopted (MMR-1106)**). _Edit wording_ and _Edit the
+  draft_ open one form: Wording (Write and What changed), Applies to, Change (a
+  Select: New change, then the open ones) and Why it's changing. A proposed
+  rule adds Title and Why it exists, with Preview in place of What changed.
+  _Propose a rule_ has those fields and Kind, with Change and the reason after
+  a hairline. _Retire this rule_ quotes the wording in force behind a 2px
+  `line-bright` rule, then asks for the change and the reason. The commit is
+  Save draft. While an open change holds the rule, Change shows it and cannot
+  move, and its help says so. Three rules are this form's own:
+  - **Typed text outlives the sheet.** Escape, a press outside, or Cancel keeps
+    it until it is saved or the page reloads. The next opening shows it under
+    "You typed this earlier and didn't save it." with _Start over_, which offers
+    _Undo_.
+  - **A save never replaces unseen words.** When the draft, the reason, or the
+    version in force has moved on, the save stops. A warning banner above the
+    fields takes focus and shows the newer words, marked, and the commit reads
+    _Save over it_ when pressing it again would replace them.
+  - **Offline holds the commit** with `aria-disabled` rather than disabling it
+    (`commitHeld`), so it keeps focus, and the footer note says why.
 - **Edit direction** (**adopted (MMR-818)**). Opened by _Edit direction…_ in
   a project's, initiative's, or phase's More; the context line is
   "`MMR-717` Record patterns", the saved title. One field, Direction (the

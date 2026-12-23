@@ -1,5 +1,4 @@
-import { SEED_LIFECYCLE_VALUES } from '@mimir/contract';
-import type { ConsoleOutput, EngineDelivery, SeedLifecycle } from '@mimir/contract';
+import type { ConsoleOutput, EngineDelivery } from '@mimir/contract';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useMemo } from 'react';
@@ -16,12 +15,11 @@ import {
   runTime,
 } from '../lib/delivery-run';
 import type { JournalEntry } from '../lib/delivery-run';
-import { artifactLink, nodeLink, seedLink } from '../lib/record-url';
+import { followUpRow } from '../lib/follow-up';
+import { artifactLink } from '../lib/record-url';
 import { latestMoveFirst } from '../lib/scoped-work';
-import { seedLaneWord } from '../lib/seed-page';
-import { capitalized } from '../lib/sentence-case';
-import { STATE_MARKS, seedState, statusMark } from '../lib/state-marks';
-import { STATUS_META, isStatusWord } from '../lib/status';
+import { STATE_MARKS, statusMark } from '../lib/state-marks';
+import { STATUS_META } from '../lib/status';
 import { t3ThreadLink } from '../lib/t3-link';
 import { ago } from '../lib/time';
 import { shippedTime } from '../lib/work-page';
@@ -102,33 +100,6 @@ function HoldBanner({ delivery: d }: { delivery: EngineDelivery }) {
   );
 }
 
-/** Whether a follow-up is a seed, by its ID, rather than a task. */
-function isSeedRef(id: string): boolean {
-  return /-s\d+$/u.test(id);
-}
-
-/**
- * A seed follow-up's lane in the seed page's words ("Untriaged", not "New"),
- * with its mark. The row carries no ready-to-resolve verdict, so a promoted
- * seed reads Promoted.
- */
-function followUpSeed(lifecycle: string) {
-  if (!isSeedLifecycle(lifecycle)) {
-    return { word: capitalized(lifecycle) };
-  }
-  const standing = { lifecycle, readyToResolve: false };
-  return { mark: STATE_MARKS.seed[seedState(standing)], word: seedLaneWord(standing) };
-}
-
-function isSeedLifecycle(word: string): word is SeedLifecycle {
-  return SEED_LIFECYCLE_VALUES.some((lifecycle) => lifecycle === word);
-}
-
-/** A follow-up's page: a seed's or a task's. */
-function followUpLink(id: string) {
-  return isSeedRef(id) ? seedLink(id) : nodeLink(id);
-}
-
 /** The mark before a checklist item's text, by its state. */
 const ITEM_MARK = { checked: '✓', dropped: '−', open: '○' } as const;
 
@@ -140,36 +111,26 @@ function FollowUps({ rows }: { rows: DeliveryRead['followUps'] }) {
   return (
     <FeedSection title="Follow-ups" count={rows.length}>
       <div>
-        {rows.map((row) => {
-          // A seed's lifecycle shares words with task statuses (new, parked) but draws its lane's mark.
-          const seed = isSeedRef(row.id);
-          const status = !seed && isStatusWord(row.status) ? row.status : undefined;
-          return (
-            <div key={row.id}>
-              <RelationRow
-                stacked
-                refNode={{ id: row.id, status, title: row.title }}
-                to={followUpLink(row.id)}
-                {...(seed ? followUpSeed(row.status) : {})}
-              />
-              {row.items.length > 0 && (
-                <ul className="m-0 mb-2 list-none space-y-1 p-0 pl-6 text-meta text-ink-dim">
-                  {row.items.map((item) => (
-                    <li key={item.number} className="flex gap-2 wrap-anywhere">
-                      <span aria-hidden className="w-3 shrink-0">
-                        {ITEM_MARK[item.state]}
-                      </span>
-                      <span className={item.state === 'open' ? 'text-ink' : undefined}>
-                        {item.content}
-                        <span className="sr-only">, {item.state}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          );
-        })}
+        {rows.map((row) => (
+          <div key={row.id}>
+            <RelationRow stacked {...followUpRow(row)} />
+            {row.items.length > 0 && (
+              <ul className="m-0 mb-2 list-none space-y-1 p-0 pl-6 text-meta text-ink-dim">
+                {row.items.map((item) => (
+                  <li key={item.number} className="flex gap-2 wrap-anywhere">
+                    <span aria-hidden className="w-3 shrink-0">
+                      {ITEM_MARK[item.state]}
+                    </span>
+                    <span className={item.state === 'open' ? 'text-ink' : undefined}>
+                      {item.content}
+                      <span className="sr-only">, {item.state}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))}
       </div>
     </FeedSection>
   );

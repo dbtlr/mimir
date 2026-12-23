@@ -416,6 +416,10 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.guidanceFinishCheck.input, value))
       .output(engineSchemas.guidanceFinishCheck.output)
       .mutation(({ input }) => engine.guidanceFinishCheck(input)),
+    guidanceFollowUps: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.guidanceFollowUps.input, value))
+      .output(engineSchemas.guidanceFollowUps.output)
+      .mutation(({ input }) => engine.guidanceFollowUps(input)),
     guidanceOpen: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.guidanceOpen.input, value))
       .output(engineSchemas.guidanceOpen.output)

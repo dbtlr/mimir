@@ -2,16 +2,23 @@ import { createServerFn } from '@tanstack/react-start';
 
 import {
   parseT3CatalogInput,
+  parseT3ChangeLaunchInput,
   parseT3LaunchInput,
   parseT3PieceLaunchInput,
 } from '../../server/t3-input';
 import type { T3CatalogInput } from '../../server/t3-input';
-import type { T3LaunchInput, T3PieceLaunchInput } from '../../server/t3-states';
+import type {
+  T3ChangeLaunchInput,
+  T3LaunchInput,
+  T3PieceLaunchInput,
+} from '../../server/t3-states';
 import { requestOrigin, t3Integration } from './engine';
 
 export type {
   T3CallbackReason,
   T3Catalog,
+  T3ChangeLaunchInput,
+  T3ChangeLaunchResult,
   T3ConnectResult,
   T3LaunchInput,
   T3LaunchResult,
@@ -63,6 +70,14 @@ export const launchT3 = createServerFn({ method: 'POST' })
 export const launchPieceT3 = createServerFn({ method: 'POST' })
   .validator((input: T3PieceLaunchInput) => parseT3PieceLaunchInput(input))
   .handler(async ({ data }) => (await t3Integration()).launchPiece(data));
+
+/**
+ * Send a guidance change to an agent in a new T3 thread, on the terms of
+ * {@link launchPieceT3}: the text the operator sent is its first message.
+ */
+export const launchChangeT3 = createServerFn({ method: 'POST' })
+  .validator((input: T3ChangeLaunchInput) => parseT3ChangeLaunchInput(input))
+  .handler(async ({ data }) => (await t3Integration()).launchChange(data));
 
 /** The Open in T3 origin: `MIMIR_T3_URL` when the feature is configured, else null. */
 export const t3Origin = createServerFn({ method: 'GET' }).handler(async () =>

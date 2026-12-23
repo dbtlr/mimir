@@ -21,6 +21,11 @@ const reworded = row('field', {
   to_value: '{"reason":"b","title":"c"}',
 });
 
+const linked = row('field', {
+  from_value: '{"follow_ups":[]}',
+  to_value: '{"follow_ups":["GDN-3"]}',
+});
+
 /** A change that opened with g1 and g2 at revision 1; each row after those is one revision. */
 const log = [
   joined('GDN-g1'),
@@ -32,6 +37,16 @@ const log = [
   left('GDN-g2'), // 5
   retitled, // 6
 ];
+
+test('a link to follow-up work is no edit, however many follow one', () => {
+  const edited = [joined('GDN-g1'), saved('GDN-g1'), linked, linked];
+  expect(changedSince(edited, { named: 1, revision: 2 })).toEqual(['GDN-g1 edited']);
+  const between = [joined('GDN-g1'), linked, retitled, linked, saved('GDN-g1'), linked];
+  expect(changedSince(between, { named: 1, revision: 3 })).toEqual([
+    'GDN-g1 edited',
+    'title edited',
+  ]);
+});
 
 test.each<[number, string[]]>([
   [1, ['GDN-g1 edited', 'GDN-g3 added', 'GDN-g2 removed', 'title edited']],

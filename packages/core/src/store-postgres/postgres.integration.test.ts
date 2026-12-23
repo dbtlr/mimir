@@ -106,6 +106,7 @@ lane('upgradeSchema builds the schema from empty, and the gate then passes', asy
           '0038_manage_grant',
           '0039_guidance',
           '0040_guidance_check',
+          '0041_guidance_follow_up',
         ],
         from: 0,
         to: SCHEMA_VERSION,

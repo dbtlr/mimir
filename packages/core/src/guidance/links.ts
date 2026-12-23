@@ -28,6 +28,18 @@ export function orderedLinks({ related, sources, tags }: RuleLinks): RuleLinks {
   };
 }
 
+/**
+ * A change's linked work in the order every answer, history row and export lists
+ * it: tasks by sequence, then seeds by project and sequence.
+ */
+export const orderedFollowUps = (ids: readonly string[]): string[] =>
+  ids.toSorted(
+    (a, b) =>
+      Number(isTask(b)) - Number(isTask(a)) ||
+      canonicalStringOrder(projectOf(a), projectOf(b)) ||
+      sequence(a) - sequence(b),
+  );
+
 /** Exported sources in the order {@link orderedLinks} gives them. */
 export const orderedSources = (sources: readonly ExportedGuidanceSource[]) =>
   sources.toSorted((a, b) => bySource(a.task ?? a.artifact ?? '', b.task ?? b.artifact ?? ''));

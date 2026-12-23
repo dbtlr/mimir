@@ -5,8 +5,7 @@ import type { ReactNode } from 'react';
 import type { NeedsYouMember, NeedsYouTask } from '../api/view-queries';
 import { visibleGrooming } from '../lib/grooming';
 import type { Groomable } from '../lib/grooming';
-import { guidanceChangeRuling } from '../lib/inbox-words';
-import { deliveryLink, nodeLink } from '../lib/record-url';
+import { changeLink, deliveryLink, nodeLink } from '../lib/record-url';
 import { RETURN_TARGET_ATTRIBUTE } from '../lib/return-target';
 import { capitalized } from '../lib/sentence-case';
 import { PHONE_TOUCH_TARGET } from '../lib/touch-target';
@@ -15,6 +14,7 @@ import { BrowserRow } from './browser-list';
 import { DecisionActions } from './decision-actions';
 import { GroomingBadge } from './grooming-chip';
 import { AttentionLead } from './needs-you-cards';
+import { guidanceChangeWords } from './needs-you-deck-model';
 import { SizeBadge, StaleBadge } from './signal-badges';
 import { actionButtonVariants } from './ui/action-button';
 import { StatusMark } from './ui/state-mark';
@@ -121,7 +121,7 @@ function TaskNeedsYouRow({
   );
 }
 
-/** A guidance change that awaits a ruling. It has no page of its own, so its title opens the project's. */
+/** A guidance change that awaits a ruling, which its page takes. */
 function GuidanceChangeRow({
   change,
 }: {
@@ -130,11 +130,11 @@ function GuidanceChangeRow({
   return (
     <div className={ATTENTION_RULE}>
       <BrowserRow
-        to={{ params: { key: change.project }, to: '/p/$key' }}
+        to={changeLink(change.id)}
         id={change.id}
         title={change.title}
         beforeTitle={<AttentionLead word="Your call" />}
-        meta={<p className="text-meta text-ink-dim">{guidanceChangeRuling(change.id)}</p>}
+        meta={<p className="text-meta text-ink-dim">{guidanceChangeWords(change.rules.length)}</p>}
       />
     </div>
   );

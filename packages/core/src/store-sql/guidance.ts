@@ -19,6 +19,7 @@ import type {
 import { sql } from 'kysely';
 import type { Kysely, Selectable, SqlBool, Transaction } from 'kysely';
 
+import { deriveSet } from '../derive';
 import { invariant, MimirError } from '../errors';
 import { canonicalSetOrder } from '../export';
 import type {
@@ -27,9 +28,15 @@ import type {
   ExportedGuidanceRule,
   StoreExport,
 } from '../export';
+import { describeFollowUps } from '../follow-ups';
 import type { ChangeLogRow } from '../guidance/changed-since';
 import { inJoinOrder } from '../guidance/join-order';
-import { orderedLinks, orderedRelations, orderedSources } from '../guidance/links';
+import {
+  orderedFollowUps,
+  orderedLinks,
+  orderedRelations,
+  orderedSources,
+} from '../guidance/links';
 import { missing } from '../guidance/refusals';
 import { stateOfChange } from '../guidance/state';
 import type {
@@ -46,6 +53,7 @@ import { parseIdentity, renderChangeRef, renderRuleRef } from '../ids';
 import { lockActiveBoard } from './archive-lock';
 import { inLists, insertBatched } from './batch';
 import type { StoreDialect } from './dialect';
+import { checkedFollowUps, followUpColumns } from './follow-up-links';
 import {
   checkRecordsOf,
   createCheckWriter,
@@ -60,6 +68,7 @@ import { nextSeq } from './next-seq';
 import type { DB, Executor, GuidanceDraftTable } from './schema';
 import { toRowId } from './schema';
 import { titleHolds } from './search';
+import { loadWorkingSet } from './working-set';
 
 type DraftRow = Selectable<GuidanceDraftTable>;
 
@@ -317,6 +326,35 @@ async function sessionsOf(ex: Executor, change: string): Promise<string[]> {
   return rows.flatMap(({ session }) => session ?? []);
 }
 
+/** The ids of a change's links, those in an archived project included. */
+const linkedIds = (links: readonly { seed: string | null; task: string | null }[]): string[] =>
+  orderedFollowUps(links.flatMap(({ seed, task }) => task ?? seed ?? []));
+
+/** The work a change calls for, as a read lists it. Only a seed can be in another, archived project. */
+async function followUpsOf(
+  ex: Executor,
+  dialect: StoreDialect,
+  change: string,
+): Promise<GuidanceChangeView['follow_ups']> {
+  const links = await ex
+    .selectFrom('guidance_follow_up as link')
+    .leftJoin('seed', 'seed.id', 'link.seed')
+    .leftJoin('project', 'project.key', 'seed.project_key')
+    .select(['link.task', 'link.seed', 'seed.title', 'seed.lifecycle'])
+    .where('link.change_id', '=', change)
+    .where('project.archived_at', 'is', null)
+    .execute();
+  const seeds = new Map(
+    links.flatMap(({ lifecycle, seed, title }) =>
+      seed === null || lifecycle === null || title === null ? [] : [[seed, { lifecycle, title }]],
+    ),
+  );
+  return describeFollowUps(
+    linkedIds(links).map((id) => ({ id, seed: seeds.get(id) ?? null })),
+    async () => deriveSet(await loadWorkingSet(ex, dialect)),
+  );
+}
+
 const isRemoved = (draft: DraftRow): boolean => draft.state === 'removed';
 
 async function readChange(
@@ -347,6 +385,7 @@ async function readChange(
     ...row,
     ...(await readChecks(ex, dialect, row, { snapshots: history === true })),
     drafts: drafts.filter((draft) => !isRemoved(draft)).map(draftView),
+    follow_ups: await followUpsOf(ex, dialect, id),
     sessions: await sessionsOf(ex, id),
     ...(history === true
       ? {
@@ -806,6 +845,35 @@ function createGuidanceWriter(
         .where('state', '=', 'held')
         .execute();
     },
+    editFollowUps: async (change, links) => {
+      const standing = () =>
+        tx
+          .selectFrom('guidance_follow_up')
+          .select(['task', 'seed'])
+          .where('change_id', '=', change)
+          .execute();
+      const before = linkedIds(await standing());
+      const { follow, unfollow } = await checkedFollowUps(
+        tx,
+        { id: change, project },
+        links,
+        before,
+      );
+      for (const id of unfollow) {
+        await tx
+          .deleteFrom('guidance_follow_up')
+          .where('change_id', '=', change)
+          .where((eb) => eb.or([eb('task', '=', id), eb('seed', '=', id)]))
+          .execute();
+      }
+      for (const id of follow) {
+        await tx
+          .insertInto('guidance_follow_up')
+          .values({ ...followUpColumns(id), change_id: change })
+          .execute();
+      }
+      return { after: linkedIds(await standing()), before };
+    },
     editingSessions: (change) => sessionsOf(tx, change),
     heldDrafts: async (change) => {
       const rows = await tx
@@ -1046,10 +1114,15 @@ export async function exportGuidanceChanges(
     (row) => row.change_id,
   );
   const checks = await exportGuidanceChecks(ex, dialect);
+  const links = Map.groupBy(
+    await ex.selectFrom('guidance_follow_up').selectAll().execute(),
+    (row) => row.change_id,
+  );
   return changes.map((change) =>
     Object.assign(change, {
       checks: checks.get(change.id) ?? [],
       drafts: (drafts.get(change.id) ?? []).map(draftView),
+      follow_ups: linkedIds(links.get(change.id) ?? []),
     }),
   );
 }
@@ -1066,6 +1139,7 @@ export async function orphanGuidanceRows(
   ex: Executor,
 ): Promise<{ owner: string; record: 'change' | 'check' | 'rule'; table: string }[]> {
   const ofRule = ['guidance_version', 'guidance_tag', 'guidance_source'] as const;
+  const ofChange = ['guidance_draft', 'guidance_check', 'guidance_follow_up'] as const;
   const orphans: { owner: string; record: 'change' | 'rule'; table: string }[] = [];
   for (const table of ofRule) {
     const rows = await ex
@@ -1078,22 +1152,19 @@ export async function orphanGuidanceRows(
       ...rows.map(({ rule_id }) => ({ owner: rule_id, record: 'rule' as const, table })),
     );
   }
-  const drafts = await ex
-    .selectFrom('guidance_draft')
-    .select('change_id')
-    .where('change_id', 'not in', (eb) =>
-      eb.selectFrom('guidance_change').select('guidance_change.id'),
-    )
-    .orderBy('id')
-    .execute();
-  const checks = await ex
-    .selectFrom('guidance_check')
-    .select('change_id')
-    .where('change_id', 'not in', (eb) =>
-      eb.selectFrom('guidance_change').select('guidance_change.id'),
-    )
-    .orderBy('change_id')
-    .execute();
+  for (const table of ofChange) {
+    const rows = await ex
+      .selectFrom(table)
+      .select('change_id')
+      .where('change_id', 'not in', (eb) =>
+        eb.selectFrom('guidance_change').select('guidance_change.id'),
+      )
+      .orderBy('change_id')
+      .execute();
+    orphans.push(
+      ...rows.map(({ change_id }) => ({ owner: change_id, record: 'change' as const, table })),
+    );
+  }
   const findings = await ex
     .selectFrom('guidance_finding')
     .select('guidance_finding.change_id')
@@ -1112,16 +1183,6 @@ export async function orphanGuidanceRows(
     .execute();
   return [
     ...orphans,
-    ...drafts.map(({ change_id }) => ({
-      owner: change_id,
-      record: 'change' as const,
-      table: 'guidance_draft',
-    })),
-    ...checks.map(({ change_id }) => ({
-      owner: change_id,
-      record: 'change' as const,
-      table: 'guidance_check',
-    })),
     ...findings.map(({ change_id }) => ({
       owner: change_id,
       record: 'check' as const,
@@ -1154,7 +1215,9 @@ export async function insertExportedGuidance(
     (chunk) => ex.insertInto('guidance_rule').values(chunk).execute(),
   );
   await insertBatched(
-    guidance_changes.map(({ checks: _checks, drafts: _drafts, ...change }) => change),
+    guidance_changes.map(
+      ({ checks: _checks, drafts: _drafts, follow_ups: _links, ...change }) => change,
+    ),
     maxParameters,
     (chunk) => ex.insertInto('guidance_change').values(chunk).execute(),
   );
@@ -1190,5 +1253,20 @@ export async function insertExportedGuidance(
   );
   await insertBatched(guidance_history, maxParameters, (chunk) =>
     ex.insertInto('guidance_history').values(chunk).execute(),
+  );
+}
+
+/** Link imported changes to their work, once the tasks and seeds they name are written. */
+export async function insertExportedGuidanceFollowUps(
+  ex: Executor,
+  dialect: StoreDialect,
+  changes: readonly ExportedGuidanceChange[],
+): Promise<void> {
+  await insertBatched(
+    changes.flatMap(({ follow_ups, id }) =>
+      follow_ups.map((linked) => ({ ...followUpColumns(linked), change_id: id })),
+    ),
+    dialect.maxParameters,
+    (chunk) => ex.insertInto('guidance_follow_up').values(chunk).execute(),
   );
 }

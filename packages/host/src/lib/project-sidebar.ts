@@ -7,7 +7,10 @@ import { nodeIdOf } from './record-url';
  */
 
 /** A project's sections, the routes the switcher keeps when it changes project. */
-export type SidebarSection = 'work' | 'tasks' | 'seeds' | 'artifacts';
+export type SidebarSection = 'work' | (typeof SECTION_SEGMENTS)[number];
+
+/** The sections with a path of their own under the project's. */
+const SECTION_SEGMENTS = ['tasks', 'seeds', 'guidance', 'artifacts'] as const;
 
 /**
  * What the sidebar frames (MMR-505): a project, on its own `/p/KEY/…` pages,
@@ -47,15 +50,13 @@ export function sectionOfPath(pathname: string): SidebarSection | undefined {
   if (segment === undefined) {
     return 'work';
   }
-  return segment === 'tasks' || segment === 'seeds' || segment === 'artifacts'
-    ? segment
-    : undefined;
+  return SECTION_SEGMENTS.find((section) => section === segment);
 }
 
 /**
  * Where a project page sits (MMR-730): the project's own page (`/p/MMR`,
  * whatever its tab), a node's page (`/p/MMR/417`), or a page the project holds
- * that names no node (its lists, a seed, an artifact, a delivery). A held page
+ * that names no node (its lists, a seed, an artifact, a delivery, a rule). A held page
  * carries the `holder` it published (`useHolder`, MMR-815); the path alone
  * cannot say what holds it. Undefined off a project.
  */

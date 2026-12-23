@@ -82,6 +82,7 @@ describe('the project browsers are routes under their project (MMR-495)', () => 
   it.each([
     ['tasks', 'Tasks'],
     ['seeds', 'Seeds'],
+    ['guidance', 'Guidance'],
     ['artifacts', 'Artifacts'],
   ])('/p/KEY/%s renders its browser as a tab of its project', async (view, tab) => {
     const { router: testRouter } = await renderAt(`/p/NRN/${view}`);
@@ -92,11 +93,14 @@ describe('the project browsers are routes under their project (MMR-495)', () => 
     expect(testRouter.state.location.pathname).toBe(`/p/NRN/${view}`);
   });
 
-  it.each(['tasks', 'seeds', 'artifacts'])('/p/mmr/%s moves to the canonical key', async (view) => {
-    const { router: testRouter } = await renderAt(`/p/mmr/${view}?q=wire`);
-    const location = await settledAt(testRouter, `/p/MMR/${view}`);
-    expect(location.search).toEqual({ q: 'wire' });
-  });
+  it.each(['tasks', 'seeds', 'guidance', 'artifacts'])(
+    '/p/mmr/%s moves to the canonical key',
+    async (view) => {
+      const { router: testRouter } = await renderAt(`/p/mmr/${view}?q=wire`);
+      const location = await settledAt(testRouter, `/p/MMR/${view}`);
+      expect(location.search).toEqual({ q: 'wire' });
+    },
+  );
 
   it('keeps typed filters on the scoped routes', async () => {
     const { router: testRouter } = await renderAt('/p/MMR/tasks?status=blocked&q=wire');

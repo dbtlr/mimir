@@ -192,6 +192,10 @@ export class RemoteEngine extends UniformEngineBase implements Engine {
     return domainResult(this.client.guidanceEditRule.mutate(input));
   }
 
+  guidanceFollowUps(input: EngineInput<'guidanceFollowUps'>) {
+    return domainResult(this.client.guidanceFollowUps.mutate(input));
+  }
+
   guidanceOpen(input: EngineInput<'guidanceOpen'>) {
     return domainResult(this.client.guidanceOpen.mutate(input));
   }

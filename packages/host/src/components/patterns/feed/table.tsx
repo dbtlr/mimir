@@ -41,15 +41,37 @@ const TRACKS = 'feed-table-tracks';
 
 /**
  * Which columns a table lays out: a task's (ID, Task, Parent, Status,
- * Updated), or a seed's (ID, Seed, Kind, Lane, What came of it, Filed).
+ * Updated), a seed's (ID, Seed, Kind, Lane, What came of it, Filed), or a
+ * guidance rule's (ID, Rule, Kind, Applies to, Settled), whose rows lead to
+ * their pages (`FeedTableRuleRow`).
  */
-export type FeedTableColumns = 'task' | 'seed';
+export type FeedTableColumns = 'task' | 'seed' | 'rule';
 
 /** The rows read their table's columns, so a row draws the cells its captions name. */
 const ColumnsContext = createContext<FeedTableColumns>('task');
 
 /** The age column's name, which the captions show and each row's age cell says to assistive technology. */
-const AGE_LABEL: Record<FeedTableColumns, string> = { seed: 'Filed', task: 'Updated' };
+const AGE_LABEL: Record<FeedTableColumns, string> = {
+  rule: 'Settled',
+  seed: 'Filed',
+  task: 'Updated',
+};
+
+/** The captions between the ID and the age, by what a table lists. */
+const CAPTIONS: Record<FeedTableColumns, readonly { label: string; col?: string }[]> = {
+  rule: [
+    { label: 'Rule' },
+    { col: 'kind', label: 'Kind' },
+    { col: 'applies', label: 'Applies to' },
+  ],
+  seed: [
+    { label: 'Seed' },
+    { col: 'kind', label: 'Kind' },
+    { col: 'status', label: 'Lane' },
+    { col: 'outcome', label: 'What came of it' },
+  ],
+  task: [{ label: 'Task' }, { col: 'parent', label: 'Parent' }, { col: 'status', label: 'Status' }],
+};
 
 /**
  * The rows in the table's frame: the card surface, a `line` hairline between
@@ -79,20 +101,11 @@ export function FeedTable({
           className={cn(TRACKS, 'h-9 border-b border-line bg-well-800 microlabel text-ink-dim')}
         >
           <span>ID</span>
-          {columns === 'seed' ? (
-            <>
-              <span>Seed</span>
-              <span data-col="kind">Kind</span>
-              <span data-col="status">Lane</span>
-              <span data-col="outcome">What came of it</span>
-            </>
-          ) : (
-            <>
-              <span>Task</span>
-              <span data-col="parent">Parent</span>
-              <span data-col="status">Status</span>
-            </>
-          )}
+          {CAPTIONS[columns].map(({ col, label }) => (
+            <span key={label} data-col={col}>
+              {label}
+            </span>
+          ))}
           <span data-col="age" className="text-right">
             {AGE_LABEL[columns]}
           </span>
@@ -382,6 +395,79 @@ export function FeedTableRow({
       >
         <span className="sr-only">{AGE_LABEL[columns]} </span>
         {age}
+      </span>
+    </li>
+  );
+}
+
+/**
+ * A guidance rule's row, which leads to its page and is not inspected: the
+ * title is the row's one link, stretched over it. The title is never cut, so
+ * the row grows with it; what the rule applies to ends in an ellipsis.
+ */
+export function FeedTableRuleRow({
+  id,
+  to,
+  title,
+  kind,
+  applies,
+  settled,
+  cold = false,
+}: {
+  id: string;
+  to: FeedLink;
+  title: string;
+  kind: string;
+  applies: string;
+  /** The day its version settled ("18 December"). */
+  settled: string;
+  /** A row set back, its title demoted to ink-dim: a retired rule. */
+  cold?: boolean;
+}) {
+  const cells = useId();
+  return (
+    <li
+      data-slot="feed-table-row"
+      data-key={id}
+      className={cn(TRACKS, 'feed-table-row relative transition-colors hover:bg-well-800')}
+    >
+      <span
+        id={`${cells}-id`}
+        data-slot="feed-table-id"
+        className="font-mono text-mono-id whitespace-nowrap text-ink-dim"
+      >
+        {id}
+      </span>
+      <span data-slot="feed-table-title" className="min-w-0">
+        <Link
+          {...to}
+          aria-describedby={`${cells}-id ${cells}-kind ${cells}-applies`}
+          className={cn(
+            'text-title font-medium text-pretty wrap-anywhere outline-none',
+            "after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-solid focus-visible:after:outline-accent",
+            cold ? 'text-ink-dim' : 'text-ink-bright',
+          )}
+        >
+          {title}
+        </Link>
+      </span>
+      <span
+        id={`${cells}-kind`}
+        data-col="kind"
+        className="text-meta whitespace-nowrap text-ink-dim"
+      >
+        {kind}
+      </span>
+      <span
+        id={`${cells}-applies`}
+        data-col="applies"
+        className="min-w-0 truncate text-meta text-ink-dim"
+      >
+        {applies}
+      </span>
+      <span data-col="age" className="text-right text-meta whitespace-nowrap text-ink-dim">
+        <span className="sr-only">{AGE_LABEL.rule} </span>
+        {settled}
       </span>
     </li>
   );

@@ -3,8 +3,22 @@ import { useEffect, useRef } from 'react';
 
 import { toast } from '../components/patterns/notice';
 import { leaveFor } from '../lib/leave-for';
-import { connectT3, launchPieceT3, launchT3, t3Catalog, t3Origin, t3Status } from './fns/t3';
-import type { T3ConnectResult, T3LaunchInput, T3LaunchResult, T3PieceLaunchInput } from './fns/t3';
+import {
+  connectT3,
+  launchChangeT3,
+  launchPieceT3,
+  launchT3,
+  t3Catalog,
+  t3Origin,
+  t3Status,
+} from './fns/t3';
+import type {
+  T3ChangeLaunchInput,
+  T3ConnectResult,
+  T3LaunchInput,
+  T3LaunchResult,
+  T3PieceLaunchInput,
+} from './fns/t3';
 import { useInvalidateOnWrite } from './mutations';
 
 /*
@@ -90,21 +104,29 @@ export function useLaunchT3(
 }
 
 /**
- * Start a daily brief piece's action in a new T3 thread. The caller reads every answer from
- * `mutateAsync`; the catalog
+ * A start that carries the operator's own message. The caller reads every
+ * answer from `mutateAsync`; the catalog
  * refreshes after any answer, since a refusal may mean T3's offer changed.
  * Nothing on the board changes, so no board read refreshes.
  */
-export function useLaunchPieceT3() {
+function useMessageLaunch<Input, Answer>(launch: (input: Input) => Promise<Answer>) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: T3PieceLaunchInput) => sendOnline(() => launchPieceT3({ data: input })),
+    mutationFn: (input: Input) => sendOnline(() => launch(input)),
     networkMode: 'always',
     onSettled: async () => {
       await qc.invalidateQueries({ queryKey: ['t3', 'catalog'] });
     },
   });
 }
+
+/** Start a daily brief piece's action in a new T3 thread. */
+export const useLaunchPieceT3 = () =>
+  useMessageLaunch((input: T3PieceLaunchInput) => launchPieceT3({ data: input }));
+
+/** Send a guidance change to an agent in a new T3 thread. */
+export const useLaunchChangeT3 = () =>
+  useMessageLaunch((input: T3ChangeLaunchInput) => launchChangeT3({ data: input }));
 
 /**
  * Connect (or Reconnect) T3. An authorization URL sends the browser to T3's

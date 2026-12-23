@@ -25,6 +25,31 @@ export function groupHits(hits: readonly EngineSearchHit[]): HitGroup[] {
   })).filter((group) => group.hits.length > 0);
 }
 
+/** The records the search leaves out, by the letter in their ID. */
+const UNSEARCHED = {
+  B: 'Brief',
+  C: 'Guidance change',
+  D: 'Delivery',
+  G: 'Guidance rule',
+} as const;
+
+/**
+ * The record a whole ID names when the search never answers it, so its page
+ * opens by grammar alone, as a bare ID in the address bar does. The page says
+ * so when there is no such record.
+ */
+export function unsearchedRecord(query: string): { id: string; type: string } | undefined {
+  const [, key, letter, seq] =
+    /^([A-Z]{2,4})-([BCDG])(\d+)$/.exec(query.trim().toUpperCase()) ?? [];
+  if (key === undefined || seq === undefined) {
+    return undefined;
+  }
+  const type = Object.entries(UNSEARCHED).find(([each]) => each === letter)?.[1];
+  return type === undefined
+    ? undefined
+    : { id: `${key}-${(letter ?? '').toLowerCase()}${seq}`, type };
+}
+
 /** What a linked record is to the record an ID query found, in reading words. */
 export const LINK_LABEL: Record<SearchLink, string> = {
   artifact: 'artifact',

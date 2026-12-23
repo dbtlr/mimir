@@ -53,6 +53,7 @@ export const MIGRATIONS = [
   { name: '0038_manage_grant', version: 38 },
   { name: '0039_guidance', version: 39 },
   { name: '0040_guidance_check', version: 40 },
+  { name: '0041_guidance_follow_up', version: 41 },
 ] as const;
 
 export type Migration = (typeof MIGRATIONS)[number];

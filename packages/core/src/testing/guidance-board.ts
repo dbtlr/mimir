@@ -31,7 +31,9 @@ export const addingRule = (name: string, more: Partial<DraftInput> = {}): DraftI
  *   force.
  * - c5 was checked twice. The operator sent it back after the first check, whose
  *   one finding was left open. The second read it before its last edit, and one
- *   of its two findings has no answer. c7 has a check that never finished.
+ *   of its two findings has no answer. c7 has a check that never finished,
+ *   which says where it ran.
+ * - c4 links two tasks and OTH's seed as the work that follows.
  * - OTH-g1 and OTH-c1 are a second project's, written between GDN's.
  */
 export async function seedGuidanceBoard({ store }: Pick<Instance, 'store'>) {
@@ -115,7 +117,10 @@ export async function seedGuidanceBoard({ store }: Pick<Instance, 'store'>) {
   await agent.guidanceRemove({ id: 'GDN-c7', rule: 'GDN-g10', session: 's6' });
   await agent.guidanceRemove({ id: 'GDN-c7', rule: 'GDN-g6', session: 's6' });
 
-  await agent.guidanceStartCheck({ id: 'GDN-c7', session: 's8' });
+  await agent.guidanceStartCheck({ harness: 't3', host: 'env-1', id: 'GDN-c7', session: 's8' });
+
+  await console_.seedCreate({ kind: 'idea', project: 'OTH', title: 'Ask' });
+  await agent.guidanceFollowUps({ follow_ups: ['OTH-s1', 'GDN-4', 'GDN-3'], id: 'GDN-c4' });
 
   // Tags and links given out of order: a document lists each in one order.
   await console_.guidanceEditRule({

@@ -215,7 +215,9 @@ describe('a listed schema', () => {
 describe('the guidance tool', () => {
   test('says when a session and an edit are needed, and describes each field of a draft', () => {
     const fields = listedFields('write', 'guidance') as Record<string, JsonSchema>;
-    expect(fields.session?.description).toMatch(/Required.*\[all but edit_rule, withdraw\]$/);
+    expect(fields.session?.description).toMatch(
+      /^Required.*\[answer, draft, edit_change, finish_check, open, remove, start_check\]$/,
+    );
     for (const draft of [fields.draft, fields.drafts?.items]) {
       const inside = Object.entries(draft?.properties ?? {});
       expect(inside.map(([name]) => name)).toContain('applies_to');

@@ -1,6 +1,6 @@
 import type { ConsoleOutput, InboxKind, InboxRow } from '@mimir/contract';
 
-import { deliveryPath, nodeLink } from '../lib/record-url';
+import { changePath, deliveryPath, nodeLink } from '../lib/record-url';
 
 /*
  * The notifier's event building: a new inbox entry becomes an event's kind,
@@ -63,10 +63,10 @@ function taskPath(id: string): string {
   return `/p/${params.key}/${params.seq}`;
 }
 
-/** The console path a record's event opens. A guidance change has no page, so it opens its project's. */
-function targetOf({ kind, project, subject }: InboxRow): string {
+/** The console path a record's event opens. */
+function targetOf({ kind, subject }: InboxRow): string {
   if (kind === 'guidance_change') {
-    return `/p/${project}`;
+    return changePath(subject);
   }
   return kind === 'delivery_stopped' ? deliveryPath(subject) : taskPath(subject);
 }

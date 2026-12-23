@@ -65,7 +65,7 @@ describe.each(backends)('guidance transfer ($name)', ({ make, name }) => {
   });
 
   test('the document states every rule, change, link and log row in its order', () => {
-    expect(document.schema_version).toBe(22);
+    expect(document.schema_version).toBe(23);
     expect(document.projects.map(({ counters, key }) => [key, counters])).toMatchObject([
       ['GDN', { guidance_change: 7, guidance_rule: 10 }],
       ['OTH', { guidance_change: 1, guidance_rule: 1 }],
@@ -133,7 +133,14 @@ describe.each(backends)('guidance transfer ($name)', ({ make, name }) => {
       },
     ]);
     expect(document.guidance_changes[6]?.checks).toMatchObject([
-      { cases: null, finished_at: null, session: 's8' },
+      { cases: null, finished_at: null, harness: 't3', host: 'env-1', session: 's8' },
+    ]);
+    expect(document.guidance_changes.map(({ follow_ups }) => follow_ups)).toEqual([
+      [],
+      [],
+      [],
+      ['GDN-3', 'GDN-4', 'OTH-s1'],
+      ...Array.from({ length: 4 }, () => []),
     ]);
     expect(document.guidance_relations).toEqual([
       { related_id: 'GDN-g2', rule_id: 'GDN-g1' },
@@ -241,6 +248,7 @@ describe('a guidance document', () => {
       guidance_changes: document.guidance_changes.map((change) => ({
         ...change,
         checks: change.checks.toReversed(),
+        follow_ups: change.follow_ups.toReversed(),
       })),
       guidance_relations: document.guidance_relations.toReversed(),
       guidance_rules: document.guidance_rules.map((rule) => ({
@@ -263,6 +271,7 @@ describe('a guidance document', () => {
     const edits: [string, (document: StoreExport) => void][] = [
       ['GDN-c4', (d) => Object.assign(d.guidance_changes[3]?.drafts[0] ?? {}, { why: 'Else' })],
       ['GDN-c4', (d) => Object.assign(d.guidance_changes[3] ?? {}, { reason: 'Else' })],
+      ['GDN-c4', (d) => Object.assign(d.guidance_changes[3] ?? {}, { follow_ups: ['GDN-3'] })],
       ['GDN-c5', (d) => Object.assign(d.guidance_changes[4]?.checks[0] ?? {}, { session: 'x' })],
       [
         'GDN-c5',
@@ -351,6 +360,7 @@ test('a board exports a document import accepts after every guidance write', asy
   const e = new LocalEngine(store);
   const session = 's';
   await e.create({ key: 'GDN', name: 'Guidance', type: 'project' });
+  await e.seedCreate({ kind: 'idea', project: 'GDN', title: 'Ask' });
   const opening = (drafts: Parameters<LocalEngine['guidanceOpen']>[0]['drafts']) =>
     e.guidanceOpen({ drafts, project: 'GDN', reason: 'r', session, title: 't' });
   const steps: [string, () => Promise<unknown>][] = [
@@ -365,6 +375,7 @@ test('a board exports a document import accepts after every guidance write', asy
       () =>
         e.guidanceDraft({ draft: { edit: 1, rule: 'GDN-g1', why: 'Else' }, id: 'GDN-c1', session }),
     ],
+    ['guidanceFollowUps', () => e.guidanceFollowUps({ follow_ups: ['GDN-s1'], id: 'GDN-c1' })],
     ['guidanceRemove', () => e.guidanceRemove({ id: 'GDN-c1', rule: 'GDN-g3', session })],
     [
       'guidanceDraft',

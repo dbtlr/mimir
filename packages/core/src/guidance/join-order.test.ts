@@ -22,6 +22,7 @@ const change = (seq: number, rules: string[]): StoreExport['guidance_changes'][n
   checks: [],
   created_at: at,
   drafts: rules.map(draft),
+  follow_ups: [],
   guidance_number: null,
   id: `GDN-c${String(seq)}`,
   lifecycle: 'open',

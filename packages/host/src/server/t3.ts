@@ -10,7 +10,12 @@ import { logEvent } from './log-event';
 import { isLoopbackHostname } from './origin-settings';
 import { openMcpSession, T3RequestError } from './t3-http';
 import type { McpSession, T3Fetch, T3Http } from './t3-http';
-import type { T3LaunchChoiceRequest, T3LaunchRequest, T3PieceLaunchRequest } from './t3-input';
+import type {
+  T3ChangeLaunchRequest,
+  T3LaunchChoiceRequest,
+  T3LaunchRequest,
+  T3PieceLaunchRequest,
+} from './t3-input';
 import { choiceKey, createAttemptRegistry, createTaskLocks, invalidField } from './t3-launch';
 import {
   authorizationUrl,
@@ -23,7 +28,7 @@ import {
   T3_OPERATE_SCOPE,
 } from './t3-oauth';
 import type { T3Settings } from './t3-settings';
-import { T3_PIECE_MESSAGE_LIMIT, T3_RUNTIME_MODES } from './t3-states';
+import { T3_MESSAGE_LIMIT, T3_RUNTIME_MODES } from './t3-states';
 import type {
   T3CallbackReason,
   T3Catalog,
@@ -32,6 +37,7 @@ import type {
   T3LaunchedThread,
   T3LaunchResult,
   T3Origin,
+  T3ChangeLaunchResult,
   T3PieceLaunchResult,
   T3Provider,
   T3RuntimeMode,
@@ -73,10 +79,13 @@ export type T3AdapterOptions = {
   settings: T3Settings;
   secrets: HostSecretStore;
   /**
-   * The Engine reads the catalog, launch, piece start, and wake use, and the
-   * queue write a launch ends with.
+   * The Engine reads the catalog, launch, the starts with the operator's own
+   * message, and wake use, and the queue write a launch ends with.
    */
-  engine: Pick<Engine, 'getBrief' | 'getNode' | 'getDelivery' | 'getDecision' | 'queue'>;
+  engine: Pick<
+    Engine,
+    'getBrief' | 'getGuidanceChange' | 'getNode' | 'getDelivery' | 'getDecision' | 'queue'
+  >;
   /** The host build, sent as the MCP client version. */
   version: string;
   fetch?: T3Fetch;
@@ -368,11 +377,14 @@ const readPeer = async (
 
 const launchSchema = z.looseObject({ threadId: z.string().min(1) });
 
-/** What starting a thread answers short of a thread, for a task's launch and a piece's start alike. */
+/** What starting a thread answers short of a thread, whatever it starts for. */
 type ThreadRefusal =
   | T3Unavailable
   | { state: 'invalid'; field: T3ChoiceField }
   | { state: 'refused' };
+
+/** What a start with the operator's own message is for: the thread's title, and the project whose repository it works in. */
+type MessageSubject = { title: string; project: string };
 
 /** A new thread's request id, first message, and title. */
 type ThreadOpening = { clientRequestId: string; message: string; title: string };
@@ -732,9 +744,10 @@ export function createT3Adapter(options: T3AdapterOptions) {
   };
 
   /**
-   * Steps 2 and 3 of a launch, shared with a piece's start: check the choice
-   * against the system read fresh, remember the attempt as sent to its
-   * target (a task, or a brief's piece), and create the thread, or find the
+   * Steps 2 and 3 of a launch, shared with a start that carries the operator's
+   * message: check the choice against the system read fresh, remember the
+   * attempt as sent to its target (a task, a brief's piece, or a guidance
+   * change), and create the thread, or find the
    * one this attempt already made.
    */
   const startThread = async (
@@ -777,53 +790,69 @@ export function createT3Adapter(options: T3AdapterOptions) {
   };
 
   /**
-   * A piece's start: check the text (not
-   * blank, no hidden characters, within the limit), read the
-   * piece, answer a known attempt's thread, then steps 2 and 3 with the
-   * operator's text as the first message and the action statement as the
-   * title. The attempt is bound to the brief, the piece, the choice, and the
-   * text, so a changed text is a new attempt. Nothing is written to the board.
+   * A start with the operator's own message: check the text (not blank, no
+   * hidden characters, within the limit), read what it is for, answer a known
+   * attempt's thread, then steps 2 and 3 with that text as the first message.
+   * The attempt is bound to the target, the choice, and the text, so a changed
+   * text is a new attempt. `subject` reads the record, or answers the field
+   * that has nothing to start. Nothing is written to the board.
    */
-  const startPiece = async (
+  const startMessage = async <Field extends 'change' | 'piece'>(
     setup: Ready,
     connection: Connection,
-    input: T3PieceLaunchRequest,
-  ): Promise<T3PieceLaunchResult> => {
-    const target = `${input.brief}:${String(input.piece)}`;
+    input: T3LaunchChoiceRequest & { attempt: string; message: string },
+    target: string,
+    subject: () => Promise<MessageSubject | { missing: Field }>,
+  ): Promise<
+    | ThreadRefusal
+    | { state: 'invalid'; field: Field | 'message' }
+    | ({ state: 'launched' } & T3LaunchedThread)
+  > => {
     const choice = JSON.stringify([choiceKey(input), input.message]);
     if (attempts.conflicts(input.attempt, target, choice)) {
       return { field: 'attempt', state: 'invalid' };
     }
-    // Hidden characters reach the agent but not the operator's eyes in the drawer.
+    // Hidden characters reach the agent but not the operator's eyes in the field.
     if (
       isBlankText(input.message) ||
       hasHiddenCharacters(input.message) ||
-      codePointLength(input.message) > T3_PIECE_MESSAGE_LIMIT
+      codePointLength(input.message) > T3_MESSAGE_LIMIT
     ) {
       return { field: 'message', state: 'invalid' };
     }
-    const brief = await engine.getBrief({ id: input.brief });
-    const title = brief.pieces[input.piece - 1]?.action_statement ?? null;
-    if (title === null) {
-      return { field: 'piece', state: 'invalid' };
+    const about = await subject();
+    if ('missing' in about) {
+      return { field: about.missing, state: 'invalid' };
     }
     const known = attempts.thread(input.attempt);
     if (known !== undefined) {
       return { state: 'launched', ...known };
     }
-    const { remote } = await engine.getNode({ id: brief.project_key });
+    const { remote } = await engine.getNode({ id: about.project });
     const thread = await startThread(setup, connection, {
       choice,
       input,
       opening: {
         clientRequestId: `mimir:${target}:${input.attempt}`,
         message: input.message,
-        title,
+        title: about.title,
       },
       remote,
       target,
     });
     return 'state' in thread ? thread : { state: 'launched', ...thread };
+  };
+
+  /** Run a start that needs T3 set up and connected, or answer which of the two is missing. */
+  const whenConnected = async <T>(
+    start: (setup: Ready, connection: Connection) => Promise<T>,
+  ): Promise<T | T3Unavailable> => {
+    const setup = ready();
+    if ('state' in setup) {
+      return setup;
+    }
+    const connection = await readConnection(setup);
+    return 'state' in connection ? connection : start(setup, connection);
   };
 
   type Wake = {
@@ -1042,33 +1071,44 @@ export function createT3Adapter(options: T3AdapterOptions) {
      * create the thread under `mimir:<task>:<attempt>`, then queue. One launch
      * per task runs at a time; each refusal comes before anything after it.
      */
-    launch: async (input: T3LaunchRequest): Promise<T3LaunchResult> => {
-      const setup = ready();
-      if ('state' in setup) {
-        return setup;
-      }
-      const connection = await readConnection(setup);
-      if ('state' in connection) {
-        return connection;
-      }
-      return oneLaunchPerTask(input.task, async () => launchTask(setup, connection, input));
-    },
+    launch: async (input: T3LaunchRequest): Promise<T3LaunchResult> =>
+      whenConnected(async (setup, connection) =>
+        oneLaunchPerTask(input.task, async () => launchTask(setup, connection, input)),
+      ),
+
+    /**
+     * Send a guidance change to an agent in a new T3 thread: the operator's
+     * text as the first message, under `mimir:<change>:<attempt>`, titled with
+     * the change. A closed change has nothing left to check. Nothing is filed.
+     */
+    launchChange: async (input: T3ChangeLaunchRequest): Promise<T3ChangeLaunchResult> =>
+      whenConnected(async (setup, connection) =>
+        startMessage<'change'>(setup, connection, input, input.change, async () => {
+          const change = await engine.getGuidanceChange({ id: input.change });
+          return change.lifecycle === 'open'
+            ? { project: change.project_key, title: `${change.id} ${change.title}` }
+            : { missing: 'change' };
+        }),
+      ),
 
     /**
      * Start a daily brief piece's action in a new T3 thread: the operator's text as the first message, under
-     * `mimir:<brief>:<piece>:<attempt>`. Nothing is queued or filed.
+     * `mimir:<brief>:<piece>:<attempt>`, titled with the action statement. Nothing is queued or filed.
      */
-    launchPiece: async (input: T3PieceLaunchRequest): Promise<T3PieceLaunchResult> => {
-      const setup = ready();
-      if ('state' in setup) {
-        return setup;
-      }
-      const connection = await readConnection(setup);
-      if ('state' in connection) {
-        return connection;
-      }
-      return startPiece(setup, connection, input);
-    },
+    launchPiece: async (input: T3PieceLaunchRequest): Promise<T3PieceLaunchResult> =>
+      whenConnected(async (setup, connection) =>
+        startMessage<'piece'>(
+          setup,
+          connection,
+          input,
+          `${input.brief}:${String(input.piece)}`,
+          async () => {
+            const brief = await engine.getBrief({ id: input.brief });
+            const title = brief.pieces[input.piece - 1]?.action_statement ?? null;
+            return title === null ? { missing: 'piece' } : { project: brief.project_key, title };
+          },
+        ),
+      ),
 
     /** The Open in T3 origin: `MIMIR_T3_URL` when configured; it reads no secret and calls nothing. */
     origin: (): T3Origin => ({

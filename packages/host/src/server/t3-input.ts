@@ -67,3 +67,14 @@ const pieceLaunchSchema = launchSchema.omit({ task: true }).extend({
 export type T3PieceLaunchRequest = z.output<typeof pieceLaunchSchema>;
 export const parseT3PieceLaunchInput = (input: unknown): T3PieceLaunchRequest =>
   parseEngineInput(pieceLaunchSchema, input);
+
+/** A guidance change sent to an agent: the launch's choice and attempt, the change, and the text, on a piece's terms. */
+const changeLaunchSchema = launchSchema.omit({ task: true }).extend({
+  change: z.string().min(1),
+  message: z.string(),
+});
+
+/** A change's send as the adapter receives it, widened as {@link T3LaunchRequest} is. */
+export type T3ChangeLaunchRequest = z.output<typeof changeLaunchSchema>;
+export const parseT3ChangeLaunchInput = (input: unknown): T3ChangeLaunchRequest =>
+  parseEngineInput(changeLaunchSchema, input);

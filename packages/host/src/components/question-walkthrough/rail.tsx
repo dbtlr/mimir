@@ -1,7 +1,7 @@
 import type { Grooming } from '@mimir/contract';
 
-import { CheckGlyph, DashGlyph } from '../decisions-walkthrough/icons';
-import { StepRail } from '../decisions-walkthrough/rail';
+import { CheckGlyph, DashGlyph, SendGlyph } from '../decisions-walkthrough/icons';
+import { StepRail } from '../patterns/step-rail';
 import { isAnswered, outcomeOf } from './model';
 import type { QuestionChoice } from './model';
 import { OutcomeWord } from './parts';
@@ -34,7 +34,9 @@ export function QuestionRail({
     <StepRail
       label="Questions"
       step={step}
-      closing={closing}
+      closing={
+        closing && { label: 'Check and send', mark: <SendGlyph size={12} />, ready: closing.ready }
+      }
       onGo={onGo}
       entries={steps.map((question, index) => {
         const choice = choices[index]!;

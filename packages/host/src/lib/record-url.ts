@@ -15,9 +15,8 @@ export const NEEDS_YOU_PATH = '/needs-you';
 const KEY = /^[A-Z]{2,4}$/;
 const NODE_SUFFIX = /^\d+$/;
 const BARE_NODE = /^([A-Z]{2,4})-(\d+)$/;
-const BARE_SEED = /^([A-Z]{2,4})-S(\d+)$/;
-const BARE_ARTIFACT = /^([A-Z]{2,4})-A(\d+)$/;
-const BARE_BRIEF = /^([A-Z]{2,4})-B(\d+)$/;
+/** A record id with a letter before its number: a seed's, an artifact's, and so on. */
+const BARE_LETTERED = /^([A-Z]{2,4})-([ABCDGS])(\d+)$/;
 
 /** Router target for a work node's page: `nodeLink('MMR-417')` → `/p/MMR/417`. */
 export function nodeLink(id: string) {
@@ -103,7 +102,8 @@ export function artifactIdOf(key: string, seq: string): string | undefined {
 /**
  * Where an unmatched path that is a bare ID or project key goes, judged by
  * grammar alone and in any case: `/mmr-417` → `/p/MMR/417`, `/mmr-s41` →
- * `/p/MMR/s41`, `/mmr-a219` → `/p/MMR/a219`, `/mmr-b4` → `/p/MMR/b4`, `/MMR` → `/p/MMR`.
+ * `/p/MMR/s41`, and the same for an artifact, a brief, a delivery, a rule (`/mmr-g7` →
+ * `/p/MMR/g7`), and a guidance change; `/MMR` → `/p/MMR`.
  * The record page owns the not-found state when no such record exists.
  */
 export function bareIdRedirect(segment: string) {
@@ -114,16 +114,31 @@ export function bareIdRedirect(segment: string) {
   if (BARE_NODE.test(upper)) {
     return nodeLink(upper);
   }
-  const seed = BARE_SEED.exec(upper);
-  if (seed !== null) {
-    return seedLink(`${seed[1] ?? ''}-s${seed[2] ?? ''}`);
+  const [, key, letter, seq] = BARE_LETTERED.exec(upper) ?? [];
+  if (key === undefined || letter === undefined) {
+    return undefined;
   }
-  const brief = BARE_BRIEF.exec(upper);
-  if (brief !== null) {
-    return briefLink(`${brief[1] ?? ''}-b${brief[2] ?? ''}`);
+  const id = `${key}-${letter.toLowerCase()}${seq ?? ''}`;
+  switch (letter) {
+    case 'A': {
+      return artifactLink(id);
+    }
+    case 'B': {
+      return briefLink(id);
+    }
+    case 'C': {
+      return changeLink(id);
+    }
+    case 'D': {
+      return deliveryLink(id);
+    }
+    case 'G': {
+      return ruleLink(id);
+    }
+    default: {
+      return seedLink(id);
+    }
   }
-  const artifact = BARE_ARTIFACT.exec(upper);
-  return artifact === null ? undefined : artifactLink(`${artifact[1] ?? ''}-a${artifact[2] ?? ''}`);
 }
 
 /** Router target for a daily brief's page: `briefLink('MMR-b4')` → `/p/MMR/b4`. */
@@ -162,4 +177,46 @@ export function deliveryPath(id: string): string {
 export function deliveryIdOf(key: string, seq: string): string | undefined {
   const upper = key.toUpperCase();
   return KEY.test(upper) && NODE_SUFFIX.test(seq) ? `${upper}-d${seq}` : undefined;
+}
+
+/** Router target for a guidance rule's page: `ruleLink('MMR-g7')` → `/p/MMR/g7`. */
+export function ruleLink(id: string) {
+  const dash = id.indexOf('-');
+  return {
+    params: { key: id.slice(0, dash), seq: id.slice(dash + 2) },
+    to: '/p/$key/g{$seq}' as const,
+  };
+}
+
+/** A rule page's path as text, for copying and display: `/p/MMR/g7`. */
+export function rulePath(id: string): string {
+  const { params } = ruleLink(id);
+  return `/p/${params.key}/g${params.seq}`;
+}
+
+/** The rule id a rule path names (`g7` arrives as `7`), or undefined off the grammar. */
+export function ruleIdOf(key: string, seq: string): string | undefined {
+  const upper = key.toUpperCase();
+  return KEY.test(upper) && NODE_SUFFIX.test(seq) ? `${upper}-g${seq}` : undefined;
+}
+
+/** Router target for a guidance change's page: `changeLink('MMR-c1')` → `/p/MMR/c1`. */
+export function changeLink(id: string) {
+  const dash = id.indexOf('-');
+  return {
+    params: { key: id.slice(0, dash), seq: id.slice(dash + 2) },
+    to: '/p/$key/c{$seq}' as const,
+  };
+}
+
+/** A change page's path as text, for copying and display: `/p/MMR/c1`. */
+export function changePath(id: string): string {
+  const { params } = changeLink(id);
+  return `/p/${params.key}/c${params.seq}`;
+}
+
+/** The change id a change path names (`c1` arrives as `1`), or undefined off the grammar. */
+export function changeIdOf(key: string, seq: string): string | undefined {
+  const upper = key.toUpperCase();
+  return KEY.test(upper) && NODE_SUFFIX.test(seq) ? `${upper}-c${seq}` : undefined;
 }

@@ -37,6 +37,7 @@ export function scopedSet<T, S extends { items: T[]; returned: number; total: nu
 
 type Seed = { requester: string | null; spawned: string[] };
 type DeliveryDetail = EngineOutput<'getDelivery'>;
+type GuidanceChange = EngineOutput<'getGuidanceChange'>;
 type Overview = EngineOutput<'overview'>;
 type HistoryValues = { from: string | null; kind: string; to: string | null };
 
@@ -176,14 +177,47 @@ export function projectScope(holds: (key: string) => boolean) {
     ),
   });
 
-  /** A delivery's follow-up may be a seed on any board. */
+  /** A follow-up of a delivery or a guidance change may be a seed on any board. */
+  const followUp = <F extends { id: string; status: string; title: string }>(entry: F): F =>
+    has(entry.id)
+      ? entry
+      : { ...entry, id: OUTSIDE_PROJECT, status: OUTSIDE_PROJECT, title: OUTSIDE_PROJECT };
+
   const delivery = (found: DeliveryDetail): DeliveryDetail => ({
     ...found,
-    follow_ups: found.follow_ups.map((entry) =>
-      has(entry.id)
-        ? entry
-        : { ...entry, id: OUTSIDE_PROJECT, status: OUTSIDE_PROJECT, title: OUTSIDE_PROJECT },
-    ),
+    follow_ups: found.follow_ups.map(followUp),
+  });
+
+  /** One side of a `field` row of a change's log, whose `follow_ups` are the linked ids. */
+  const editedFields = (value: string | null): string | null => {
+    if (value === null || !value.includes('follow_ups')) {
+      return value;
+    }
+    const fields: unknown = JSON.parse(value);
+    return typeof fields === 'object' &&
+      fields !== null &&
+      'follow_ups' in fields &&
+      Array.isArray(fields.follow_ups)
+      ? JSON.stringify({ ...fields, follow_ups: fields.follow_ups.map((each) => id(String(each))) })
+      : value;
+  };
+
+  const guidanceChange = (found: GuidanceChange): GuidanceChange => ({
+    ...found,
+    follow_ups: found.follow_ups.map(followUp),
+    ...(found.history === undefined
+      ? {}
+      : {
+          history: found.history.map((row) =>
+            row.kind === 'field'
+              ? {
+                  ...row,
+                  from_value: editedFields(row.from_value),
+                  to_value: editedFields(row.to_value),
+                }
+              : row,
+          ),
+        }),
   });
 
   const deliverySince = (found: EngineOutput<'deliverySince'>): EngineOutput<'deliverySince'> => ({
@@ -249,6 +283,7 @@ export function projectScope(holds: (key: string) => boolean) {
   return {
     delivery,
     deliverySince,
+    guidanceChange,
     has,
     id,
     links,

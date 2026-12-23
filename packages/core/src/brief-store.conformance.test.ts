@@ -263,7 +263,7 @@ describe.each(sqliteOnly)('brief store ($name)', (backend) => {
 
   test('export carries briefs in project then seq order and the counter', async () => {
     const document = await seeded();
-    expect(document.schema_version).toBe(22);
+    expect(document.schema_version).toBe(23);
     expect(document.briefs.map((b) => b.id)).toEqual(['AAA-b1', 'AAA-b2', 'BBB-b1']);
     expect(document.projects.map((p) => [p.key, p.counters.brief])).toEqual([
       ['AAA', 2],

@@ -1800,6 +1800,39 @@
             "required": ["kind", "schema"],
             "additionalProperties": false
           },
+          "guidanceFollowUps": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "mutation"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "follow_ups": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "unfollow_ups": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": ["id"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "schema"],
+            "additionalProperties": false
+          },
           "guidanceOpen": {
             "type": "object",
             "properties": {
@@ -1971,6 +2004,12 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "harness": {
+                    "type": "string"
+                  },
+                  "host": {
+                    "type": "string"
+                  },
                   "id": {
                     "type": "string"
                   },
@@ -3816,6 +3855,7 @@
           "guidanceEditChange",
           "guidanceEditRule",
           "guidanceFinishCheck",
+          "guidanceFollowUps",
           "guidanceOpen",
           "guidanceRemove",
           "guidanceRules",
@@ -6302,6 +6342,20 @@
             "required": ["kind", "schema"],
             "additionalProperties": false
           },
+          "guidanceFollowUps": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "mutation"
+              },
+              "schema": {
+                "$ref": "#/$defs/__schema150"
+              }
+            },
+            "required": ["kind", "schema"],
+            "additionalProperties": false
+          },
           "guidanceOpen": {
             "type": "object",
             "properties": {
@@ -7851,6 +7905,7 @@
           "guidanceEditChange",
           "guidanceEditRule",
           "guidanceFinishCheck",
+          "guidanceFollowUps",
           "guidanceOpen",
           "guidanceRemove",
           "guidanceRules",
@@ -11317,6 +11372,12 @@
                 "guidance_number": {
                   "$ref": "#/$defs/__schema153"
                 },
+                "harness": {
+                  "type": ["string", "null"]
+                },
+                "host": {
+                  "type": ["string", "null"]
+                },
                 "number": {
                   "$ref": "#/$defs/__schema151"
                 },
@@ -11401,6 +11462,8 @@
                 "findings",
                 "finished_at",
                 "guidance_number",
+                "harness",
+                "host",
                 "number",
                 "revision",
                 "session",
@@ -11416,6 +11479,25 @@
             "type": "array",
             "items": {
               "$ref": "#/$defs/__schema154"
+            }
+          },
+          "follow_ups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "status", "title"],
+              "additionalProperties": false
             }
           },
           "guidance_number": {
@@ -11508,6 +11590,7 @@
           "checks",
           "created_at",
           "drafts",
+          "follow_ups",
           "guidance_number",
           "id",
           "lifecycle",

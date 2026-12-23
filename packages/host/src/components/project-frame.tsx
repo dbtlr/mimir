@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 
 import { latestBriefQuery } from '../api/brief-queries';
 import { isNotFound } from '../api/errors';
+import { guidanceRulesQuery } from '../api/guidance-queries';
 import { projectQuery } from '../api/node-queries';
 import { connectivity } from '../lib/connectivity';
 import type { ConnectivitySource } from '../lib/connectivity';
@@ -33,17 +34,30 @@ export function briefUnread(brief: EngineBrief | null | undefined): boolean {
 /** A project view with its count and unread dot, and whether it holds anything to show. */
 export type ProjectViewEntry = RecordTab<ProjectView> & { filled: boolean };
 
+/** What a project's views show that its own record does not carry. */
+export type ProjectViewFacts = {
+  /** The latest brief waits to be read (`briefUnread`). */
+  unread?: boolean;
+  /** How many rules are in force, once the read has answered. */
+  rules?: number | undefined;
+};
+
 /**
- * A project's six views in order:
- * Work, Brief, Tasks, Seeds, Artifacts, Details. Brief carries a dot while the
- * latest brief is unread (`briefUnread`). Seeds reads the record's seed tally
- * (MMR-787) and counts the open ones; Artifacts counts what is frozen to the
- * project. `filled` says whether the view holds anything: Tasks while the
- * project holds a task, Seeds while any seed exists, settled ones included,
- * and Artifacts while anything is frozen to it; Work, Brief, and Details once
- * the project's record has arrived.
+ * A project's views in order:
+ * Work, Brief, Tasks, Seeds, Guidance, Artifacts, Details. Brief carries a dot
+ * while the latest brief is unread. Seeds reads the record's seed tally
+ * (MMR-787) and counts the open ones; Guidance counts the rules in force;
+ * Artifacts counts what is frozen to the project. `filled` says whether the
+ * view holds anything: Tasks while the project holds a task, Seeds while any
+ * seed exists, settled ones included, and Artifacts while anything is frozen
+ * to it; Work, Brief, Guidance, and Details once the project's record has
+ * arrived. Guidance does not wait for a rule, since its page is where the
+ * first one is proposed.
  */
-export function projectViews(project: EngineNode | undefined, unread = false): ProjectViewEntry[] {
+export function projectViews(
+  project: EngineNode | undefined,
+  { rules = 0, unread = false }: ProjectViewFacts = {},
+): ProjectViewEntry[] {
   // The leaf tally, not the rollup: the rollup counts roots and drops an idle open-ended one.
   const tasks = Object.values(project?.leafCounts ?? {}).some((count) => count > 0);
   const artifacts = project?.artifacts?.length ?? project?.artifactCount ?? 0;
@@ -59,6 +73,12 @@ export function projectViews(project: EngineNode | undefined, unread = false): P
       value: 'seeds',
     },
     {
+      count: rules > 0 ? rules : undefined,
+      filled: project !== undefined,
+      label: 'Guidance',
+      value: 'guidance',
+    },
+    {
       count: artifacts > 0 ? artifacts : undefined,
       filled: artifacts > 0,
       label: 'Artifacts',
@@ -71,16 +91,16 @@ export function projectViews(project: EngineNode | undefined, unread = false): P
 /**
  * A project's tabs below 1024:
  * the views that hold something (`projectViews`). Brief always shows, since it
- * holds the brief switch, and Details always shows. The tab being shown always
- * shows, and is the only one while the project's record has not arrived. From
- * 1024 the sidebar lists all six instead.
+ * holds the brief switch, and so do Guidance and Details. The tab being shown
+ * always shows, and is the only one while the project's record has not arrived.
+ * From 1024 the sidebar lists every view instead.
  */
 export function projectTabs(
   project: EngineNode | undefined,
   current: ProjectTab,
-  unread = false,
+  facts?: ProjectViewFacts,
 ): RecordTab<ProjectTab>[] {
-  return projectViews(project, unread)
+  return projectViews(project, facts)
     .filter((tab) => tab.filled || tab.value === current)
     .map(({ filled: _filled, ...tab }) => tab);
 }
@@ -142,7 +162,7 @@ function workspaceOf(tab: ProjectTab, working: boolean, beside: boolean): boolea
 /**
  * A project's page around one of its tabs: the record header and the tab row,
  * with the tab's content below. `/p/KEY` (Work, Details) and the project's
- * browsers (`/p/KEY/tasks`, `/seeds`, `/artifacts`) all render in it, so a
+ * browsers (`/p/KEY/tasks`, `/seeds`, `/guidance`, `/artifacts`) all render in it, so a
  * project reads as one page whichever tab is open. The frame owns the
  * page's two states that are not the page: a project the server answers 404
  * for (archived or gone), or a key that reads back as another kind
@@ -189,6 +209,11 @@ export function ProjectFrame({
     ...latestBriefQuery(projectKey),
     enabled: archived === undefined && project.data?.type === 'project',
   });
+  // The Guidance tab's count; a miss only drops the count, as the brief's drops the dot.
+  const rules = useQuery({
+    ...guidanceRulesQuery(projectKey),
+    enabled: archived === undefined && project.data?.type === 'project',
+  });
   // A node id in the project segment (`/p/MMR-5/tasks`) names no project either.
   const notProject = project.data !== undefined && project.data.type !== 'project';
   const navigate = useNavigate();
@@ -200,7 +225,10 @@ export function ProjectFrame({
   const conn = connectivity([project, ...reads]);
   const { offline } = conn;
 
-  const tabs = projectTabs(project.data, tab, briefUnread(brief.data));
+  const tabs = projectTabs(project.data, tab, {
+    rules: rules.data?.rules.length,
+    unread: briefUnread(brief.data),
+  });
   const view = beside ? tabs.find((entry) => entry.value === tab)?.label : undefined;
   const workspace = workspaceOf(tab, working, beside);
   return (

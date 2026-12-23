@@ -126,6 +126,8 @@ const guidanceCheck = z.object({
   ),
   finished_at: nullableText,
   guidance_number: integer.nonnegative(),
+  harness: nullableText,
+  host: nullableText,
   number: positive,
   revision: positive,
   session: text,
@@ -136,6 +138,7 @@ const guidanceChange = z.object({
   checks: z.array(guidanceCheck),
   created_at: text,
   drafts: z.array(guidanceDraft),
+  follow_ups: z.array(text),
   guidance_number: positive.nullable(),
   id: text,
   lifecycle: z.enum(GUIDANCE_CHANGE_LIFECYCLE_VALUES),
@@ -342,6 +345,7 @@ export const transferSchema = z.object({
       z.literal(19),
       z.literal(20),
       z.literal(21),
+      z.literal(22),
       z.literal(STORE_EXPORT_SCHEMA_VERSION),
     ])
     .transform((): typeof STORE_EXPORT_SCHEMA_VERSION => STORE_EXPORT_SCHEMA_VERSION),
@@ -433,10 +437,26 @@ const before = <T>(value: () => T) =>
 /** A project as a version without guidance numbers states it; `withGuidanceNumbers` counts them. */
 const projectBeforeChecks = project.extend({ guidance_number: before(() => 0) });
 
+/** A change as version 22 states it. */
+const changeBeforeFollowUps = guidanceChange.extend({
+  checks: z.array(
+    guidanceCheck.extend({
+      harness: before((): string | null => null),
+      host: before((): string | null => null),
+    }),
+  ),
+  follow_ups: before((): string[] => []),
+});
+
+/** Version 22, written before a change linked its work and a check said where it ran (MMR-1106). */
+export const transferSchemaBeforeFollowUps = transferSchema.extend({
+  guidance_changes: z.array(changeBeforeFollowUps),
+}) satisfies z.ZodType<StoreExport>;
+
 /** Version 21, written before the checks of a guidance change (MMR-1104). */
-export const transferSchemaBeforeChecks = transferSchema.extend({
+export const transferSchemaBeforeChecks = transferSchemaBeforeFollowUps.extend({
   guidance_changes: z.array(
-    guidanceChange.extend({
+    changeBeforeFollowUps.extend({
       checks: before((): StoreExport['guidance_changes'][number]['checks'] => []),
       guidance_number: before((): number | null => null),
     }),

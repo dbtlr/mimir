@@ -11,6 +11,8 @@ import { engineArtifactRecord, seedIn } from './browse-fixtures';
 import { serveBrowse } from './browse-fns';
 import { deliveryPageFixture } from './delivery-fixtures';
 import { engineProject, engineTree } from './engine-fixtures';
+import { change, check, rule } from './guidance-fixtures';
+import { serveGuidance } from './guidance-fns';
 import { engineTask } from './node-fixtures';
 import { serveNodes } from './node-fns';
 import { renderShell } from './router';
@@ -20,6 +22,7 @@ import { serveViews } from './views-fns';
 
 vi.mock('../api/fns/briefs');
 vi.mock('../api/fns/browse');
+vi.mock('../api/fns/guidance');
 vi.mock('../api/fns/nodes');
 vi.mock('../api/fns/shell');
 vi.mock('../api/fns/views');
@@ -55,6 +58,9 @@ const ARTIFACT = engineArtifactRecord({
   title: 'Loose note',
 });
 
+/** Waits on a ruling, so its address keeps the walkthrough it asks for. */
+const CHANGE = change({ checks: [check()], settled_checks: 1, state: 'awaiting_operator' });
+
 beforeEach(() => {
   stubViewport('desktop');
   serveViews();
@@ -68,6 +74,7 @@ beforeEach(() => {
       ]),
     },
   });
+  serveGuidance({ changes: [CHANGE], rules: [rule()] });
   serveBrowse({ records: { [ARTIFACT.id]: ARTIFACT }, seeds: [SEED] });
   serveNodes({ nodes: [MIMIR, TASK] });
   vi.mocked(deliveryPage).mockResolvedValue(deliveryPageFixture());
@@ -110,6 +117,8 @@ describe('a record address with a trailing slash', () => {
     ['task', '/p/MMR/417/', '/p/MMR/417', TASK.title],
     ['seed', '/p/MMR/s23/', '/p/MMR/s23', SEED.title],
     ['artifact', '/p/MMR/a9/', '/p/MMR/a9', ARTIFACT.title],
+    ['guidance rule', '/p/MMR/g7/', '/p/MMR/g7', 'One board across clients'],
+    ['guidance change', '/p/MMR/c1/', '/p/MMR/c1', CHANGE.title],
   ])(
     'renders the %s and replaces its entry with the canonical address once',
     async (_kind, slashed, canonical, title) => {
@@ -141,6 +150,17 @@ describe('a record address with a trailing slash', () => {
 
     await waitFor(() => expect(router.state.location.href).toBe('/p/MMR/s23?tab=details'));
     expect(moves).toStrictEqual(['replace /p/MMR/s23?tab=details']);
+  });
+
+  it.each([
+    ['/p/mmr/G007?tab=history', '/p/MMR/g7?tab=history'],
+    ['/p/mmr/C01?mode=review&tab=check', '/p/MMR/c1?mode=review&tab=check'],
+    ['/p/MMR/c1?mode=decisions&tab=details', '/p/MMR/c1'],
+  ])('settles %s on its canonical address and the search it carries', async (typed, canonical) => {
+    const { router } = await open(typed, async () =>
+      screen.findByRole('heading', { level: 1, name: /board/u }),
+    );
+    await waitFor(() => expect(router.state.location.href).toBe(canonical));
   });
 
   it('moves a non-canonical spelling with a slash in one replace', async () => {

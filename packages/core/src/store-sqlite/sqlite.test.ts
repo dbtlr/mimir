@@ -115,6 +115,7 @@ test('opening a new file creates it, migrates it, and puts it in WAL mode', asyn
         '0038_manage_grant',
         '0039_guidance',
         '0040_guidance_check',
+        '0041_guidance_follow_up',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -932,7 +933,11 @@ test('0039_guidance adds its tables and counters to a populated store and change
 
   const handle = await openSqlite(path);
   try {
-    expect(handle.upgrade.applied).toEqual(['0039_guidance', '0040_guidance_check']);
+    expect(handle.upgrade.applied).toEqual([
+      '0039_guidance',
+      '0040_guidance_check',
+      '0041_guidance_follow_up',
+    ]);
     expect(rows()).toEqual([
       { ...project, guidance_number: 0, last_guidance_change_seq: 0, last_guidance_rule_seq: 0 },
       node,
@@ -990,10 +995,16 @@ test('0040_guidance_check numbers approvals and keeps every row and id of the ta
 
   const handle = await openSqlite(path);
   try {
-    expect(handle.upgrade.applied).toEqual(['0040_guidance_check']);
+    expect(handle.upgrade.applied).toEqual(['0040_guidance_check', '0041_guidance_follow_up']);
     expect(rows()).toEqual(before);
     expect(objects()).toEqual(
-      [...names, 'guidance_check', 'guidance_finding', 'idx_guidance_change_number'].toSorted(),
+      [
+        ...names,
+        'guidance_check',
+        'guidance_finding',
+        'guidance_follow_up',
+        'idx_guidance_change_number',
+      ].toSorted(),
     );
     expect(old.query('SELECT id, guidance_number AS n FROM guidance_change').all()).toEqual([
       { id: 'GDN-c1', n: 3 },
@@ -1020,6 +1031,49 @@ test('0040_guidance_check numbers approvals and keeps every row and id of the ta
     expect(() =>
       old.run("UPDATE guidance_change SET guidance_number = 1 WHERE id = 'GDN-c1'"),
     ).toThrow(/UNIQUE constraint failed/);
+  } finally {
+    await handle.close();
+    old.close();
+  }
+});
+
+/** What a store at version 40 adds to {@link AT_39}: a check, and the records a change can link. */
+const AT_40 = [
+  `INSERT INTO guidance_check (change_id, number, revision, guidance_number, snapshot, session, started_at)
+   VALUES ('GDN-c4', 1, 1, 0, '{}', 's', 't')`,
+  `INSERT INTO node (id, project_key, type, seq, title, created_at, updated_at) VALUES ('GDN-1', 'GDN', 'task', 1, 'x', 't', 't')`,
+  `INSERT INTO seed (id, project_key, seq, kind, title, lifecycle, created_at, updated_at) VALUES ('OTH-s1', 'OTH', 1, 'idea', 'x', 'new', 't', 't')`,
+];
+
+test('0041_guidance_follow_up keeps each check without a place it ran, and links one record a row, once', async () => {
+  const old = new Database(path, { create: true });
+  for (const migration of MIGRATIONS.filter((m) => m.version <= 40)) {
+    for (const statement of sqliteDialect.migrations[migration.name]) {
+      old.run(statement);
+    }
+    old.run(
+      `INSERT INTO schema_version (version, applied_at) VALUES (${String(migration.version)}, 't')`,
+    );
+  }
+  for (const statement of [...AT_39, ...AT_40]) {
+    old.run(statement);
+  }
+  const checks = () => old.query<object, []>('SELECT * FROM guidance_check').all();
+  const [before = {}] = checks();
+
+  const handle = await openSqlite(path);
+  try {
+    expect(handle.upgrade.applied).toEqual(['0041_guidance_follow_up']);
+    expect(checks()).toEqual([{ ...before, harness: null, host: null }]);
+    old.run('PRAGMA foreign_keys = ON');
+    const link = (values: string) => () =>
+      old.run(`INSERT INTO guidance_follow_up (change_id, task, seed) VALUES ${values}`);
+    link("('GDN-c4', 'GDN-1', NULL), ('GDN-c4', NULL, 'OTH-s1'), ('GDN-c1', 'GDN-1', NULL)")();
+    expect(link("('GDN-c4', 'GDN-1', NULL)")).toThrow(/UNIQUE constraint failed/);
+    expect(link("('GDN-c4', NULL, 'OTH-s1')")).toThrow(/UNIQUE constraint failed/);
+    expect(link("('GDN-c1', 'GDN-1', 'OTH-s1')")).toThrow(/CHECK constraint failed/);
+    expect(link("('GDN-c1', NULL, NULL)")).toThrow(/CHECK constraint failed/);
+    expect(link("('GDN-c1', NULL, 'OTH-s9')")).toThrow(/FOREIGN KEY constraint failed/);
   } finally {
     await handle.close();
     old.close();

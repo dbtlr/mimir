@@ -16,6 +16,8 @@ import { RemoteEngine } from '@mimir/wire/client';
 import { assertPrecache } from '../scripts/assert-precache';
 import { runHostCli } from '../scripts/host-cli';
 import { pairFixtureDevice } from '../scripts/pairing-client';
+import { seedGuidanceConsole } from './guidance-board';
+import type { GuidanceBoard } from './guidance-board';
 
 export const HOST_ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -222,9 +224,9 @@ export class PwaFixture {
     await runHostCli(['kinds', ...args], this.hostEnv);
   }
 
-  /** Run `mimir-host grant` or `revoke` over the host's store while it serves, as an operator does. */
-  async grants(...args: ['grant' | 'revoke', ...string[]]): Promise<void> {
-    await runHostCli(args, this.hostEnv);
+  /** Run `mimir-host grant` or `revoke` over the host's store while it serves, as an operator does, and answer what it prints. */
+  async grants(...args: ['grant' | 'revoke', ...string[]]): Promise<string> {
+    return runHostCli(args, this.hostEnv);
   }
 
   /** The host's Engine, as the fixture's own client. */
@@ -235,6 +237,83 @@ export class PwaFixture {
       // The fixture's own client, not a console build: it must sit inside the host's window.
       version: VERSION,
     });
+  }
+
+  /**
+   * File a project whose guidance is in every state, and say which change is in
+   * which. Two of them wait on the operator, so a suite calls `settleGuidance`
+   * once it is done: other suites read the Needs you list.
+   */
+  async guidance(key: string, name: string): Promise<GuidanceBoard> {
+    const engine = this.engine();
+    return seedGuidanceConsole({ agent: engine, key, name, operator: engine });
+  }
+
+  /** Put a new rule in force through a checked change, and answer its id. */
+  async settleRule(project: string, title: string): Promise<string> {
+    const engine = this.engine();
+    const draft = {
+      action: 'add' as const,
+      applies_to: 'Every client',
+      kind: 'product' as const,
+      title,
+      why: 'A suite needs it.',
+      wording: 'Say which host a board is on.',
+    };
+    const { drafts, id } = await engine.guidanceOpen({
+      drafts: [draft],
+      project,
+      reason: 'A suite needs it.',
+      session: 'suite-writer',
+      title: `Add: ${title}`.slice(0, 60),
+    });
+    const session = 'suite-check';
+    await engine.guidanceStartCheck({ id, session });
+    const { revision, settled_checks } = await engine.guidanceFinishCheck({
+      cases: [{ as_intended: true, case: 'A client opens a board', reading: 'It names the host.' }],
+      check: 1,
+      findings: [],
+      id,
+      session,
+    });
+    await engine.guidanceApprove({ id, revision, settled_checks });
+    return drafts[0]?.rule ?? '';
+  }
+
+  /** Save over the draft an open change holds of a rule, as an agent on another machine does. */
+  async redraft(rule: string, wording: string): Promise<void> {
+    const engine = this.engine();
+    const { draft, held_by } = await engine.getGuidanceRule({ draft: true, id: rule });
+    if (draft == null || held_by === null) {
+      throw new Error(`no open change holds ${rule}`);
+    }
+    await engine.guidanceDraft({
+      draft: { edit: draft.edit, rule, wording },
+      id: held_by,
+      session: 'another-agent',
+    });
+  }
+
+  /** The wording an open change holds for a rule, as the host's Engine reads it now. */
+  async drafted(rule: string): Promise<string | null> {
+    return (await this.engine().getGuidanceRule({ draft: true, id: rule })).draft?.wording ?? null;
+  }
+
+  /** Approve a guidance change as it stands, as the operator does from their own CLI. */
+  async approveChange(id: string): Promise<void> {
+    const engine = this.engine();
+    const { revision, settled_checks } = await engine.getGuidanceChange({ id });
+    await engine.guidanceApprove({ id, revision, settled_checks });
+  }
+
+  /** Take what still waits on the operator in a guidance board off the Needs you list, by declining it. */
+  async settleGuidance(key: string): Promise<void> {
+    const engine = this.engine();
+    for (const { id, revision, state } of await engine.guidanceChanges({ project: key })) {
+      if (state === 'awaiting_operator') {
+        await engine.guidanceDecline({ id, reason: 'The suite is done with it.', revision });
+      }
+    }
   }
 
   /** File a record on the host through its Engine, and answer its id. */

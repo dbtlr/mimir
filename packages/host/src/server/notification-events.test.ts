@@ -95,7 +95,7 @@ describe('the text of each kind', () => {
       row('guidance_change', 'MMR-c4', 'Keep cells whole'),
       'Keep cells whole',
       'Guidance change. Your call on 2 rules.',
-      '/p/MMR',
+      '/p/MMR/c4',
     ],
   ])('%s', (_name, entry, title, body, target) => {
     expect(eventFor(entry)).toMatchObject({ badge_count: 4, body, target, title });

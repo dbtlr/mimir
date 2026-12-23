@@ -151,8 +151,8 @@ export type T3LaunchResult =
   | ({ state: 'launched' } & T3LaunchedThread)
   | ({ state: 'not_queued'; message: string } & T3LaunchedThread);
 
-/** The most code points a piece's start may send as its first message. */
-export const T3_PIECE_MESSAGE_LIMIT = 8000;
+/** The most code points a thread's first message may hold, when the operator writes it: a brief piece's, or a guidance change's. */
+export const T3_MESSAGE_LIMIT = 8000;
 
 /**
  * A daily brief piece's start: the brief, the
@@ -178,6 +178,25 @@ export type T3PieceLaunchField = T3ChoiceField | 'brief' | 'message' | 'piece';
 export type T3PieceLaunchResult =
   | T3Unavailable
   | { state: 'invalid'; field: T3PieceLaunchField }
+  | { state: 'refused' }
+  | ({ state: 'launched' } & T3LaunchedThread);
+
+/**
+ * A guidance change sent to an agent: the change, the text the operator sent,
+ * and a launch choice. Nothing on the board records it.
+ */
+export type T3ChangeLaunchInput = Omit<T3LaunchInput, 'task'> & {
+  change: string;
+  message: string;
+};
+
+/** The input field an `invalid` send names; `change` is one that has closed. */
+export type T3ChangeLaunchField = T3ChoiceField | 'change' | 'message';
+
+/** What sending a change answers, on the terms of {@link T3PieceLaunchResult}. */
+export type T3ChangeLaunchResult =
+  | T3Unavailable
+  | { state: 'invalid'; field: T3ChangeLaunchField }
   | { state: 'refused' }
   | ({ state: 'launched' } & T3LaunchedThread);
 

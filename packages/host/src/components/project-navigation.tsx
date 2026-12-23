@@ -5,6 +5,7 @@ import type { ComponentType } from 'react';
 
 import { latestBriefQuery } from '../api/brief-queries';
 import { isNotFound } from '../api/errors';
+import { guidanceRulesQuery } from '../api/guidance-queries';
 import { nodeQuery, projectQuery } from '../api/node-queries';
 import { cn } from '../lib/cn';
 import { useHolderOf } from '../lib/held-page';
@@ -21,6 +22,7 @@ import {
   BriefIcon,
   ChevronRightIcon,
   DetailsIcon,
+  GuidanceIcon,
   SeedsIcon,
   SettingsIcon,
   TasksIcon,
@@ -30,7 +32,7 @@ import { Skeleton } from './ui/skeleton';
 
 /*
  * Desktop project navigation: beside a project
- * page, under the switcher, the project's six views, then an outline of its
+ * page, under the switcher, the project's views, then an outline of its
  * initiatives and their phases. The route decides the marks: one selected view
  * when the page has one, and in the outline the container that is the page or
  * the one that holds the record it shows. A known archived or unavailable
@@ -42,6 +44,7 @@ const VIEW_ICON: Record<ProjectView, ComponentType<{ className?: string }>> = {
   artifacts: ArtifactsIcon,
   brief: BriefIcon,
   details: DetailsIcon,
+  guidance: GuidanceIcon,
   seeds: SeedsIcon,
   tasks: TasksIcon,
   work: WorkIcon,
@@ -52,6 +55,9 @@ const ROW_ICON = 'size-4 text-ink-dim group-aria-[current]:text-accent-foregroun
 
 /** The count at a row's right edge, which the row's name says in words. */
 const ROW_COUNT = 'ml-auto text-meta font-normal text-ink-dim';
+
+/** What a view's count counts, where the view's own name does not say it. */
+const COUNTED: Partial<Record<ProjectView, string>> = { guidance: ' in force', seeds: ' open' };
 
 /**
  * One of the project's views. The route decides its mark, not the router: a
@@ -74,10 +80,8 @@ function ViewLink({
   if (selected?.value === view.value) {
     current = selected.page ? 'page' : 'true';
   }
-  let said = '';
-  if (view.count !== undefined) {
-    said = view.value === 'seeds' ? `, ${String(view.count)} open` : `, ${String(view.count)}`;
-  }
+  const said =
+    view.count === undefined ? '' : `, ${String(view.count)}${COUNTED[view.value] ?? ''}`;
   return (
     <a {...linkProps} aria-current={current} className={cn(SIDEBAR_ROW, ROW_SELECTED, 'group')}>
       <Icon className={ROW_ICON} />
@@ -277,6 +281,10 @@ export function ProjectNavigation({ projectKey }: { projectKey: string }) {
     ...latestBriefQuery(projectKey),
     enabled: !gone && project.data?.type === 'project',
   });
+  const rules = useQuery({
+    ...guidanceRulesQuery(projectKey),
+    enabled: !gone && project.data?.type === 'project',
+  });
   if (gone) {
     return null;
   }
@@ -287,7 +295,10 @@ export function ProjectNavigation({ projectKey }: { projectKey: string }) {
     tab,
     tree: tree.data,
   });
-  const views = projectViews(project.data, briefUnread(brief.data));
+  const views = projectViews(project.data, {
+    rules: rules.data?.rules.length,
+    unread: briefUnread(brief.data),
+  });
   return (
     <>
       <div className="flex flex-col gap-px">

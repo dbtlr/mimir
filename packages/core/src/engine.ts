@@ -53,6 +53,7 @@ import {
   draftGuidance,
   editGuidanceChange,
   editGuidanceRule,
+  followUpGuidance,
   listGuidanceChanges,
   listGuidanceRules,
   openGuidance,
@@ -225,6 +226,11 @@ export class LocalEngine extends UniformEngineBase implements Engine {
   async guidanceEditChange(input: EngineInput<'guidanceEditChange'>) {
     const args = parseStoredInput(engineSchemas.guidanceEditChange.input, input);
     return guidanceIntentViews.change.parse(await editGuidanceChange(this.store, args));
+  }
+
+  async guidanceFollowUps(input: EngineInput<'guidanceFollowUps'>) {
+    const args = parseStoredInput(engineSchemas.guidanceFollowUps.input, input);
+    return guidanceIntentViews.change.parse(await followUpGuidance(this.store, args));
   }
 
   async guidanceWithdraw(input: EngineInput<'guidanceWithdraw'>) {

@@ -1,19 +1,26 @@
 import type { EngineTree } from '@mimir/contract';
 
 import { sharedPathOf } from './ancestry';
-import { projectSegments } from './project-sidebar';
+import { projectSegments, sectionOfPath } from './project-sidebar';
 import { nodeIdOf } from './record-url';
 
 /*
  * Desktop project navigation: from 1024 the
- * sidebar beside a project page lists the project's six views and an outline
+ * sidebar beside a project page lists the project's views and an outline
  * of its initiatives and their phases. This module reads, from the route and
  * the project's tree, which view is selected and which outline row is the page
  * or holds it.
  */
 
-/** A project's six views, in the sidebar's order. */
-export type ProjectView = 'work' | 'brief' | 'tasks' | 'seeds' | 'artifacts' | 'details';
+/** A project's views, in the sidebar's order. */
+export type ProjectView =
+  | 'work'
+  | 'brief'
+  | 'tasks'
+  | 'seeds'
+  | 'guidance'
+  | 'artifacts'
+  | 'details';
 
 /** A view's route: Work, Brief, and Details are `/p/KEY` and its `?tab=`; the rest their own paths. */
 export function projectViewTarget(projectKey: string, view: ProjectView) {
@@ -109,18 +116,23 @@ export function projectLocationOf({
     const value = tab === 'brief' || tab === 'details' ? tab : 'work';
     return { view: { page: true, value } };
   }
-  if (segment === 'tasks' || segment === 'seeds' || segment === 'artifacts') {
-    return { view: { page: true, value: segment } };
+  const section = sectionOfPath(pathname);
+  if (section !== undefined) {
+    return { view: { page: true, value: section } };
   }
   const pathTo = (id: string | undefined) =>
     id === undefined || tree === undefined ? [] : (sharedPathOf(tree, [id]) ?? []);
-  const kind = /^([sabd])\d+$/.exec(segment)?.[1];
+  const kind = /^([sabdgc])\d+$/.exec(segment)?.[1];
   switch (kind) {
     case 's': {
       return { view: { page: false, value: 'seeds' } };
     }
     case 'b': {
       return { view: { page: false, value: 'brief' } };
+    }
+    case 'c':
+    case 'g': {
+      return { view: { page: false, value: 'guidance' } };
     }
     case 'a': {
       return {

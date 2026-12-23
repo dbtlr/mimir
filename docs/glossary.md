@@ -228,10 +228,11 @@ the delivery with `limitation`.
 **Declined finding**: A review finding a delivery chose not to act on,
 recorded with its reason by `decline`.
 
-**Follow-up**: A task in the delivery's project, or a seed on any board, that
-a delivery links because the attempt gave rise to it, such as work filed from
-a review or a cleanup task. The link is a reference with no role and gates
-nothing.
+**Follow-up**: A task in the same project, or a seed on any board, that a delivery
+or a guidance change links because it gave rise to the work, such as a task filed
+from a review or one that brings the code into line with a new rule. The console
+calls a change's follow-ups the work that follows. The link is a reference with no
+role and gates nothing.
 
 **Discarded Scratchpad**: A Scratchpad its episode ended without keeping an
 artifact. It stays on record with when and why, is read by its id alone, and

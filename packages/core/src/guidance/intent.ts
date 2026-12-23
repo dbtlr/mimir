@@ -323,6 +323,30 @@ export function editGuidanceChange(
   });
 }
 
+/** Link or unlink the work a change calls for. No check reads it, so the revision stays. */
+export function followUpGuidance(
+  store: Store,
+  { follow_ups: follow = [], id, unfollow_ups: unfollow = [] }: EngineInput<'guidanceFollowUps'>,
+): Promise<GuidanceChangeView> {
+  const ref = changeRef(id);
+  if (follow.length + unfollow.length === 0) {
+    throw validation('no follow-up to link or unlink', 'pass follow_ups, unfollow_ups, or both');
+  }
+  return store.guidance.write(ref, async (w) => {
+    if ((await w.loadChange(id)) === undefined) {
+      throw missing(id);
+    }
+    const { after, before } = await w.editFollowUps(id, { follow, unfollow });
+    const edit = fieldEdit({ follow_ups: before }, { follow_ups: after });
+    if (edit !== null) {
+      const at = now();
+      await w.updateChange(id, { updated_at: at });
+      await w.appendHistory({ ...edit, at, change_id: id, kind: 'field' });
+    }
+    return answer(w.readChange(id), id);
+  });
+}
+
 /** What one list becomes: `add` joined, `remove` taken out, naming nothing in both. */
 function amended(
   prior: readonly string[],

@@ -155,6 +155,7 @@ const ENGINE_ONLY_METHODS = [
   'guidanceEditChange',
   'guidanceEditRule',
   'guidanceFinishCheck',
+  'guidanceFollowUps',
   'guidanceOpen',
   'guidanceRemove',
   'guidanceRules',

@@ -25,7 +25,7 @@ import {
   STORE_EXPORT_SCHEMA_VERSION,
 } from '../export';
 import { inJoinOrder } from '../guidance/join-order';
-import { orderedRelations, orderedSources } from '../guidance/links';
+import { orderedFollowUps, orderedRelations, orderedSources } from '../guidance/links';
 import { renderArtifactRef, renderSeedRef } from '../ids';
 import type { Node } from '../model';
 import { nulRefusal } from '../mutations/stored-text';
@@ -54,6 +54,7 @@ import {
   exportGuidanceRelations,
   exportGuidanceRules,
   insertExportedGuidance,
+  insertExportedGuidanceFollowUps,
 } from './guidance';
 import { openBodyStaging } from './import-staging';
 import type { BodyStaging } from './import-staging';
@@ -496,11 +497,12 @@ function bundlesOf(
         change.id,
         {
           ...change,
-          // A document may list these in any order; the store reads them by number.
+          // A document may list any of these in another order than the store reads them in.
           checks: byNumber(change.checks).map(({ findings: found, ...check }) => ({
             check,
             findings: byNumber(found),
           })),
+          follow_ups: orderedFollowUps(change.follow_ups),
           history: guidanceLog.get(change.id) ?? [],
         },
       ]),
@@ -1025,6 +1027,7 @@ async function applyImport(
     }
   }
   await insertExportedSeeds(tx, dialect, seeds);
+  await insertExportedGuidanceFollowUps(tx, dialect, newChanges);
   // Batched in exported order, so the new row ids follow it.
   await insertBatched(
     document.delivery_follow_ups.flatMap(({ delivery, ...link }) =>

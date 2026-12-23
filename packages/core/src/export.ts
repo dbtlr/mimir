@@ -75,7 +75,7 @@ export type ExportedGuidanceCheck = Omit<GuidanceCheckView, 'current' | 'snapsho
 
 /**
  * A guidance change with every draft it was given, removed ones included, in the
- * order they joined, and every check of it.
+ * order they joined, every check of it, and the ids of the work it links.
  */
 export type ExportedGuidanceChange = Pick<
   GuidanceChangeView,
@@ -90,7 +90,7 @@ export type ExportedGuidanceChange = Pick<
   | 'seq'
   | 'title'
   | 'updated_at'
-> & { checks: ExportedGuidanceCheck[]; drafts: GuidanceDraftView[] };
+> & { checks: ExportedGuidanceCheck[]; drafts: GuidanceDraftView[]; follow_ups: string[] };
 
 /** Two related rules, the lower sequence in `rule_id`. */
 export type ExportedGuidanceRelation = { rule_id: string; related_id: string };
@@ -100,7 +100,7 @@ export type ExportedGuidanceRelation = { rule_id: string; related_id: string };
  * older binary refuses a document it would read lossily. Compatibility and
  * defaults are documented in docs/schema/transfer.md.
  */
-export const STORE_EXPORT_SCHEMA_VERSION = 22;
+export const STORE_EXPORT_SCHEMA_VERSION = 23;
 
 /**
  * Every version this binary imports. A version-1 document predates `grooming`
@@ -115,7 +115,9 @@ export const STORE_EXPORT_SCHEMA_VERSION = 22;
  * older than version 20 predates discarded scratchpads, so each pad imports
  * live; one older than version 21 predates guidance, so it imports with none
  * and zero guidance counters; one older than version 22 predates checks, so each
- * change imports with none, and its approved changes are numbered by when they closed. At every version, a done or abandoned task imports unheld (MMR-616): a `blocked`
+ * change imports with none, and its approved changes are numbered by when they closed;
+ * one older than version 23 predates guidance follow-ups and where a check ran, so
+ * each change imports with no links and each check with neither. At every version, a done or abandoned task imports unheld (MMR-616): a `blocked`
  * or `parked` hold an older binary's terminal verbs left is released, as is a
  * stray reason beside no hold.
  */
@@ -141,6 +143,7 @@ export const READABLE_STORE_EXPORT_SCHEMA_VERSIONS: readonly number[] = [
   19,
   20,
   21,
+  22,
   STORE_EXPORT_SCHEMA_VERSION,
 ];
 

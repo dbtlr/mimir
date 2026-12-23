@@ -84,6 +84,7 @@ export function filterProjects<T extends Pick<EngineNode, 'id' | 'title'>>(
 
 const SECTION_ROUTES = {
   artifacts: '/p/$key/artifacts',
+  guidance: '/p/$key/guidance',
   seeds: '/p/$key/seeds',
   tasks: '/p/$key/tasks',
   work: '/p/$key',
