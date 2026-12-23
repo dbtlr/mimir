@@ -3,17 +3,17 @@ import { RemoteEngine } from '@mimir/wire/client';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { z } from 'zod';
 
-import { recordPath, setTextSize, shot, sideways } from './helpers';
+import { atRest, recordPath, setTextSize, shot, sideways } from './helpers';
 import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
 /*
- * The whole errand of a guidance change, over the real host: agents draft and
- * check through MCP clients of their own, holding a write grant, and the
- * operator answers and rules in the browser. Then what happens to a ruling
+ * The whole errand of a guidance change, over the real host: the operator
+ * drafts, answers, and rules in the browser, and an agent checks through an MCP
+ * client of its own, holding a write grant. Then what happens to a ruling
  * when the change moves while it is being read. The screens' own rules are
  * guidance-change's and src/test/guidance-walkthrough.test.tsx's.
  */
@@ -168,7 +168,7 @@ async function save({ writer }: Cast, id: string, rule: string, wording: string)
   });
 }
 
-/** Runs the page's next poll now. */
+/** Runs the page's next poll now. The jump leaves a sheet's closing slide unfinished, so no sheet follows it. */
 const poll = (page: Page) => page.clock.fastForward(10_001);
 
 async function openChange(page: Page, fixture: PwaFixture, id: string) {
@@ -177,12 +177,33 @@ async function openChange(page: Page, fixture: PwaFixture, id: string) {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
+/** Types new wording into the edit sheet the control opens, with the reason when it is asked for, and saves. */
+async function editWording(page: Page, opener: string, wording: string, reason?: string) {
+  await page.getByRole('button', { exact: true, name: opener }).click();
+  const sheet = page.getByRole('dialog', { name: /^Edit (?:wording|the draft)$/u });
+  await atRest(sheet);
+  await sheet.getByRole('textbox', { name: 'Wording' }).fill(wording);
+  if (reason !== undefined) {
+    await sheet.getByRole('textbox', { name: 'Why it’s changing' }).fill(reason);
+  }
+  await sheet.getByRole('button', { name: 'Save draft' }).click();
+  await expect(sheet).toHaveCount(0);
+}
+
+/** Reloads until the page has read the change again: it shows the copy it kept for its first five seconds. */
+const reloadUntil = (page: Page, shown: Locator) =>
+  expect(async () => {
+    await page.reload();
+    await expect(shown).toBeVisible({ timeout: 1500 });
+  }).toPass();
+
 /** Opens the walkthrough from the page and reads to its last step with the keyboard. */
 async function readToTheCall(page: Page) {
   await page.getByRole('link', { name: 'Review the rule' }).focus();
   await page.keyboard.press('Enter');
   const walk = page.getByRole('dialog');
-  await expect(walk.getByRole('heading', { name: 'One owner for each store' })).toBeFocused();
+  const rule = walk.getByRole('region', { name: 'One owner for each store' });
+  await expect(rule.getByRole('heading', { name: 'One owner for each store' })).toBeFocused();
   await walk.getByRole('button', { name: 'Go to the check' }).focus();
   await page.keyboard.press('Enter');
   await expect(walk.getByRole('heading', { name: 'What the check found' })).toBeFocused();
@@ -195,31 +216,33 @@ async function readToTheCall(page: Page) {
 for (const { colorScheme, height, name, width } of SIZES) {
   const at = name === 'phone' ? 'P' : 'D';
 
-  test(`on a ${name}, a draft an agent wrote is checked, answered, ruled on, and in force`, async ({
+  test(`on a ${name}, a draft saved in the console is checked by an agent, ruled on, and in force`, async ({
     page,
     pwaFixture: fixture,
   }) => {
     const who = await cast(fixture, `GR${at}`);
-    const id = await reword(who, 'Only a host owns a store');
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await page.setViewportSize({ height, width });
-    await openChange(page, fixture, id);
+    await page.goto(`${fixture.origin}${recordPath(who.rule)}`);
+    await editWording(page, 'Edit wording', NAMES_ONE, 'The host is the one owner.');
+    await page.getByRole('button', { name: 'Open the change' }).click();
+    await expect(page).toHaveURL(/\/c2$/u);
+    const id = `${who.key}-c2`;
     const main = page.getByRole('main');
     await expect(main.getByRole('region', { name: 'Get this checked' })).toBeVisible();
 
     const number = await start(who, id);
-    await poll(page);
-    await expect(main.getByRole('region', { name: 'An agent is checking this' })).toBeVisible();
+    await reloadUntil(page, main.getByRole('region', { name: 'An agent is checking this' }));
     await finish(who, id, number, ['It names PostgreSQL alone.']);
-    await poll(page);
-    await main.getByRole('button', { name: 'Answer the gap' }).click();
+    const answer = main.getByRole('button', { name: 'Answer the gap' });
+    await reloadUntil(page, answer);
+    await answer.click();
     await expect(main.getByRole('region', { name: 'One gap to answer' })).toContainText(
       'It names PostgreSQL alone.',
     );
     await shot(page, SHOTS, `${name}-one-gap`);
 
-    await save(who, id, who.rule, NAMES_BOTH);
-    await poll(page);
+    await editWording(page, 'Edit the wording', NAMES_BOTH);
     const fixed = main.getByRole('button', { name: /^Mark it fixed/u });
     await expect(fixed).toBeVisible();
     await shot(page, SHOTS, `${name}-after-an-edit`);
@@ -227,6 +250,9 @@ for (const { colorScheme, height, name, width } of SIZES) {
     await expect(main.getByText('One gap, now fixed')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Send for a new check' })).toBeVisible();
 
+    // From here the page is left open, and its own polling brings the news.
+    await page.clock.install();
+    await page.reload();
     const held = page.getByRole('tab', { name: 'Check' });
     await held.focus();
     await check(who, id);
