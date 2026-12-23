@@ -115,6 +115,8 @@ function useTrailOverflow(trail: RefObject<HTMLElement | null>, measured: boolea
       fonts?.removeEventListener('loadingdone', measure);
       observer?.disconnect();
     };
+    // `names` is not read: a change of them is what asks for a new measurement.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [trail, measured, names]);
   return measured && folded;
 }

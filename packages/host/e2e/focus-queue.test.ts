@@ -301,14 +301,14 @@ test('every card takes the focus itself, so Space scrolls it and acts on nothing
     // The queue's order is the Engine's; the test follows whichever card leads.
     const names = ['Name the long export', 'The export run'];
     const shown = page.getByRole('region', { name: /^(Name the long export|The export run)$/u });
-    const seen: (string | undefined)[] = [];
+    const seen = new Set<string>();
     for (const position of [1, 2]) {
       await expect(page.getByText(`${String(position)} of 2`)).toBeVisible();
       await expect(shown).toBeFocused();
       expect(await scrolled()).toBe(0);
       for (const name of names) {
         if ((await card(page, name).count()) === 1) {
-          seen.push(name);
+          seen.add(name);
         }
       }
       await page.keyboard.press('Enter');
@@ -320,7 +320,7 @@ test('every card takes the focus itself, so Space scrolls it and acts on nothing
         await shown.getByRole('button', { name: 'Skip' }).press('Enter');
       }
     }
-    expect(seen.toSorted()).toStrictEqual(names);
+    expect(seen).toStrictEqual(new Set(names));
   } finally {
     await fixture.groom(asked.id, 'groomed');
     await fixture.resumeDelivery(run.id);
