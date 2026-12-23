@@ -1,6 +1,8 @@
 import {
   DECISION_LIFECYCLE_VALUES,
   DELIVERY_OP_FACTS,
+  GUIDANCE_CHANGE_LIFECYCLE_VALUES,
+  GUIDANCE_RULE_STATE_VALUES,
   OP_FACTS,
   PRIORITY_VALUES,
   SEED_STATUS_SELECTOR_VALUES,
@@ -14,6 +16,8 @@ import {
   artifactText,
   artifactWritten,
   artifactsText,
+  changesText,
+  changeText,
   decisionText,
   decisionsText,
   deliveriesText,
@@ -31,6 +35,8 @@ import {
   projectsText,
   projectWritten,
   promotedText,
+  rulesText,
+  ruleText,
   scratchpadText,
   scratchpadWritten,
   scratchpadsText,
@@ -49,8 +55,8 @@ import { operation } from './mcp-catalog';
 import type { Args, CatalogTool, FieldDoc } from './mcp-catalog';
 
 /*
- * The remote catalog: 19 tools grouped by what an agent wants to do. `help` is
- * the nineteenth, made from this table in mcp-listing.ts. An operation names an
+ * The remote catalog: 20 tools grouped by what an agent wants to do. `help` is
+ * the twentieth, made from this table in mcp-listing.ts. An operation names an
  * Engine method, whose contract schema supplies its fields; this table supplies
  * the words.
  */
@@ -165,6 +171,7 @@ const LIST: CatalogTool = {
     delivery: 'Only decisions of this delivery.',
     facets: 'More to show on each task.',
     filters: filtersOn(`One of ${words(Object.keys(QUERY_FIELDS))}.`),
+    lifecycle: `Default open. One of ${words(GUIDANCE_CHANGE_LIFECYCLE_VALUES)}, all.`,
     limit: 'Most records to list.',
     linked: 'true for only decisions linked to a live or done task.',
     offset: 'Records to skip.',
@@ -172,8 +179,10 @@ const LIST: CatalogTool = {
     project: PROJECT,
     q: 'Text in the title. For tasks, also an id.',
     requester: 'Only seeds this project asked for.',
+    ruleKind: 'Only rules of this kind.',
     size: 'Only this size.',
     sort: 'By creation; default asc.',
+    state: `Default in_force. One of ${words(GUIDANCE_RULE_STATE_VALUES)}, all.`,
     status: {
       schema: { items: { type: 'string' }, type: ['string', 'array'] },
       text: `tasks: one or a list of ${words(STATUS_SELECTOR_VALUES)}; default live. seeds: one of ${words(SEED_STATUS_SELECTOR_VALUES)}; default live. decisions: one of ${words(DECISION_LIFECYCLE_VALUES)}, all; default provisional.`,
@@ -189,6 +198,12 @@ const LIST: CatalogTool = {
       says: 'Documents kept with the work, newest first. Read a body with get.',
       text: artifactsText,
     }),
+    changes: operation('guidanceChanges', {
+      example: { project: 'ENG' },
+      says: 'Drafted changes to the project’s rules, oldest first.',
+      text: changesText,
+      zoned: true,
+    }),
     decisions: operation('decisions', {
       example: { project: 'ENG', status: 'provisional' },
       says: 'Answers recorded so work could go on, oldest first.',
@@ -199,6 +214,13 @@ const LIST: CatalogTool = {
       example: { project: 'ENG' },
       says: 'Attempts to deliver a phase, oldest first.',
       text: deliveriesText,
+      zoned: true,
+    }),
+    rules: operation('guidanceRules', {
+      example: { project: 'ENG' },
+      renamed: { kind: 'ruleKind' },
+      says: 'What the project has settled for all of its work, by kind. Read the wording with get.',
+      text: rulesText,
       zoned: true,
     }),
     scratchpads: operation('scratchList', {
@@ -222,6 +244,15 @@ const LIST: CatalogTool = {
   summary: "List a project's records of one kind.",
 };
 
+/** The kinds of id that have a read of their own, under the same name. */
+const RECORD_KINDS: ReadonlySet<string> = new Set([
+  'artifact',
+  'decision',
+  'guidance_change',
+  'guidance_rule',
+  'seed',
+]);
+
 /** Which read an id asks for: ids name their own kind. */
 function pickRecord({ id, since, view }: Args): string {
   if (view === 'status') {
@@ -237,15 +268,19 @@ function pickRecord({ id, since, view }: Args): string {
   if (kind === 'delivery') {
     return since === undefined ? 'delivery' : 'changes';
   }
-  return kind === 'artifact' || kind === 'decision' || kind === 'seed' ? kind : 'work';
+  return kind !== undefined && RECORD_KINDS.has(kind) ? kind : 'work';
 }
 
 const GET: CatalogTool = {
   fields: {
+    draft: 'Rule: true to add the draft an open change holds, which is not in force.',
     facets: 'The parts to read in place of the usual ones, such as history.',
-    id: 'ENG-12 (task, phase, initiative), ENG (project), ENG-a1 (artifact), ENG-s1 (seed), ENG-d1 (delivery), ENG-q1 (decision), or a scratchpad UUID.',
+    history:
+      'Rule or change: true to add its history, and a rule’s versions or a change’s removed drafts.',
+    id: 'ENG-12 (task, phase, initiative), ENG (project), ENG-a1 (artifact), ENG-s1 (seed), ENG-d1 (delivery), ENG-q1 (decision), ENG-g1 (rule), ENG-c1 (change to the rules), or a scratchpad UUID.',
     since: 'Also list what changed after this zoned timestamp. Pass the answer’s as_of next time.',
     timeZone: TIME_ZONE,
+    version: 'Rule: an earlier version’s number.',
     view: 'status for only the status and the counts under it.',
   },
   name: 'get',
@@ -273,6 +308,18 @@ const GET: CatalogTool = {
       example: { id: 'ENG-d1' },
       says: 'ENG-d1: a delivery with its members, findings, and history.',
       text: deliveryText,
+      zoned: true,
+    }),
+    guidance_change: operation('getGuidanceChange', {
+      example: { id: 'ENG-c1' },
+      says: 'ENG-c1: a change to the rules, with each draft and the edit number its next save needs.',
+      text: changeText,
+      zoned: true,
+    }),
+    guidance_rule: operation('getGuidanceRule', {
+      example: { id: 'ENG-g1' },
+      says: 'ENG-g1: a rule’s version in force. A rule not in force gives its state and how to read the rest.',
+      text: ruleText,
       zoned: true,
     }),
     scratchpad: operation('scratchGet', {
@@ -764,6 +811,103 @@ const DECISION: CatalogTool = {
   summary: 'Record an answer to a question without stopping work, and later its outcome.',
 };
 
+/** The words for each field of a guidance draft, wherever one is sent. */
+const DRAFT_FIELDS = {
+  action: 'Omit only to save over a draft as what it is.',
+  applies_to: 'One plain sentence: the work it covers.',
+  edit: 'The draft’s edit number as you read it. Required once the change holds the rule.',
+  kind: 'New rule only.',
+  related: 'New rule only: rules to read with it.',
+  replaces: 'Retired rule it takes over from; null clears it.',
+  rule: 'Rule to draft, such as ENG-g1. Omit for a new one.',
+  sources: 'New rule only: tasks and artifacts it came from.',
+  tags: 'New rule only.',
+  title: 'One line.',
+  why: 'Why the rule exists.',
+  wording: 'The rule, in Markdown.',
+};
+
+const GUIDANCE: CatalogTool = {
+  fields: {
+    draft: {
+      fields: DRAFT_FIELDS,
+      text: 'A rule to add to the change, or a save over its draft: rule, edit, and the fields that change.',
+    },
+    drafts: {
+      fields: { ...DRAFT_FIELDS, edit: 'Not here: a new change holds no draft yet.' },
+      text: 'One for each rule. A new rule needs action add, kind, title, wording, applies_to, and why.',
+    },
+    id: 'Change, such as ENG-c1; for edit_rule, a rule, such as ENG-g1.',
+    kind: 'What the rule is about.',
+    project: PROJECT,
+    reason: 'Why the rules change, or why it is withdrawn.',
+    relate: 'Rules to link as related.',
+    rule: 'Rule to take out.',
+    session: 'Required: your session id. The change keeps each session that edited it.',
+    source: 'Tasks and artifacts to add as where it came from.',
+    tag: 'Tags to add.',
+    title: 'One line.',
+    unrelate: 'Related rules to unlink.',
+    unsource: 'Sources to remove.',
+    untag: 'Tags to remove.',
+  },
+  name: 'guidance',
+  notes: 'A draft is never in force. Declining a change is the operator’s.',
+  operations: {
+    draft: operation('guidanceDraft', {
+      example: {
+        draft: { edit: 1, rule: 'ENG-g1', wording: 'Never trim or pad a cell.' },
+        id: 'ENG-c1',
+        session: 's-91',
+      },
+      says: 'Draft one more rule in an open change, or save over a draft it holds. A save over an older edit is refused with the newer text.',
+      text: changeText,
+    }),
+    edit_change: operation('guidanceEditChange', {
+      example: { id: 'ENG-c1', title: 'Keep cells whole' },
+      says: 'Change an open change’s title or reason.',
+      text: changeText,
+    }),
+    edit_rule: operation('guidanceEditRule', {
+      example: { id: 'ENG-g1', tag: ['parser'] },
+      says: 'Change a rule’s kind, tags, and links. They need no draft.',
+      text: ruleText,
+    }),
+    open: operation('guidanceOpen', {
+      example: {
+        drafts: [
+          {
+            action: 'add',
+            applies_to: 'Every parser.',
+            kind: 'principle',
+            title: 'Keep cells whole',
+            why: 'Readers copy them.',
+            wording: 'Never trim a cell.',
+          },
+        ],
+        project: 'ENG',
+        reason: 'Two parsers trimmed cells',
+        session: 's-91',
+        title: 'Whole cells',
+      },
+      says: 'Open a change with a draft for each rule it adds, rewords, or retires. One open change holds a rule at a time.',
+      text: changeText,
+    }),
+    remove: operation('guidanceRemove', {
+      example: { id: 'ENG-c1', rule: 'ENG-g2', session: 's-91' },
+      says: 'Take a rule out of an open change. To drop its only rule, withdraw the change.',
+      text: changeText,
+    }),
+    withdraw: operation('guidanceWithdraw', {
+      example: { id: 'ENG-c1', reason: 'Opened by mistake' },
+      says: 'Take an open change back without a ruling (open -> withdrawn). Its drafts stay on record and its rules are free.',
+      text: changeText,
+    }),
+  },
+  selector: 'action',
+  summary: 'Draft changes to the project’s rules: what it has settled for all of its work.',
+};
+
 const DELIVERY: CatalogTool = {
   fields: {
     ...HANDLES,
@@ -967,6 +1111,7 @@ export const CATALOG: readonly CatalogTool[] = [
   NOTE,
   SEED,
   DECISION,
+  GUIDANCE,
   DELIVERY,
   ARTIFACT,
   SCRATCHPAD,

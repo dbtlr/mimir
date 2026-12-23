@@ -47,7 +47,8 @@ The answer has these fields:
 | `versions`, `history` | Only with `history`: newest version first, and history in insertion order |
 
 `held_by` says that a draft exists without quoting it. Text output labels anything
-not in force: `draft`, `replaced by v3`, or `retired`.
+not in force: `draft`, `replaced by v3` with the number of the current version, or
+`retired`.
 
 ## Read a change
 
@@ -67,7 +68,8 @@ With `history`, the answer adds the change's rows as `history` and its removed d
 `proposed`, `retired`, or `all`), `kind`, and `tag`. Each row has `id`, `kind`,
 `state`, `title`, `applies_to`, `current_version`, `settled_at`, `held_by`, and
 `tags`, without the wording. A proposed rule's `title` and `applies_to` come from
-its latest draft. Rows sort by kind (principle, architecture, product, branding),
+its latest draft. On the `list` tool `kind` picks the list, so the filter is
+`ruleKind`. Rows sort by kind (principle, architecture, product, branding),
 then by sequence.
 
 `guidanceChanges` takes `project` and an optional `lifecycle` (`open` by default,

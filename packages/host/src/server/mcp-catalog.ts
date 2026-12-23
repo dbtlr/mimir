@@ -38,6 +38,8 @@ type Spec<K extends EngineMethod> = {
   fixed?: Partial<EngineInput<K>>;
   /** Contract fields the tool does not take, because its answer could not honor them. */
   withheld?: readonly (keyof EngineInput<K> & string)[];
+  /** The tool's names for contract fields whose own name is the tool's selector. */
+  renamed?: Partial<Record<keyof EngineInput<K> & string, string>>;
   /** Fields that only pick this operation, which the Engine never sees. */
   picks?: Record<string, JsonSchema>;
   /** The answer prints times, so the call takes `timeZone`. */
@@ -130,6 +132,7 @@ export function operation<K extends EngineMethod>(method: K, spec: Spec<K>): Ope
     fixed = {},
     managedSays,
     picks = {},
+    renamed = {},
     says,
     text,
     type,
@@ -139,8 +142,12 @@ export function operation<K extends EngineMethod>(method: K, spec: Spec<K>): Ope
   const contract = flatSchema(inputSchema(method, type));
   const taken = contract.properties ?? {};
   const refused = [...withheld, ...Object.keys(fixed)];
+  const names = new Map(Object.entries<string | undefined>(renamed));
+  const toolName = (name: string): string => names.get(name) ?? name;
   const fields = Object.fromEntries(
-    Object.entries(taken).filter(([name]) => !refused.includes(name)),
+    Object.entries(taken)
+      .filter(([name]) => !refused.includes(name))
+      .map(([name, schema]) => [toolName(name), schema]),
   );
   // Dates cross the wire as text. Only the contract says which fields they are.
   const instants = Object.keys(fields).filter((name) => fields[name]?.format === 'date-time');
@@ -164,6 +171,12 @@ export function operation<K extends EngineMethod>(method: K, spec: Spec<K>): Ope
     if (ownZone) {
       parseEngineInput(timeZoneInput, { timeZone: sent.timeZone });
       delete sent.timeZone;
+    }
+    for (const [name, shown] of names) {
+      if (shown !== undefined && Object.hasOwn(sent, shown)) {
+        sent[name] = sent[shown];
+        delete sent[shown];
+      }
     }
     for (const name of instants) {
       const value = sent[name];
@@ -190,7 +203,7 @@ export function operation<K extends EngineMethod>(method: K, spec: Spec<K>): Ope
     managedFields,
     managedSays,
     method,
-    required: (contract.required ?? []).filter((name) => Object.hasOwn(fields, name)),
+    required: (contract.required ?? []).map(toolName).filter((name) => Object.hasOwn(fields, name)),
     says,
     toEngine,
     withheld: refused,
@@ -280,7 +293,7 @@ export async function runCatalogTool(
   const withheld = chosen.withheld.find((field) => input[field] !== undefined);
   if (withheld !== undefined) {
     throw invalid(
-      `${tool.name} does not take ${withheld}`,
+      `${tool.name} does not take ${withheld}${Object.hasOwn(tool.fields, withheld) ? ' for this record' : ''}`,
       `it takes: ${Object.keys(chosen.fields).join(', ')}`,
     );
   }

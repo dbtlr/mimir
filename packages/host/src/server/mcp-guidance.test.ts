@@ -1,0 +1,189 @@
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+
+import { encodeCaller } from '@mimir/contract';
+import { LocalEngine } from '@mimir/core';
+import type { NewAccessGrant } from '@mimir/core';
+import {
+  createTestStore,
+  pairTestDevice,
+  settleGuidanceChange,
+  WINDOW_VERSION,
+} from '@mimir/core/testing';
+import type { TestStore } from '@mimir/core/testing';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+
+import { createGrantAccess, padProjectIn } from './access-grant';
+import type { CredentialKind } from './access-grant';
+import { createMcpHandler } from './mcp';
+import { call, refusal } from './mcp-fixtures';
+
+/*
+ * Guidance over the MCP endpoint, on text alone: what an agent reads in one
+ * answer is what its next write sends. The rules of a draft are proved in core,
+ * and the text in @mimir/render.
+ */
+
+let fixture: TestStore;
+let engine: LocalEngine;
+let writer: Client;
+let manager: Client;
+let reader: Client;
+let device: Client;
+
+/** A client of the real handler, without a port. */
+async function connect(token: string, kind: CredentialKind = 'grant'): Promise<Client> {
+  const handle = createMcpHandler({
+    authorize: createGrantAccess({
+      engineFor: (caller) => new LocalEngine(fixture.store.withCaller(encodeCaller(caller))),
+      padProject: padProjectIn(fixture.store),
+      verifyDevice: fixture.tokens.verify,
+      verifyGrant: fixture.accessGrants.verify,
+    }),
+    log: (line) => {
+      throw new Error(line);
+    },
+    version: WINDOW_VERSION,
+  });
+  const client = new Client({ name: 'agent', version: '1.0.0' });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL('http://host.test/mcp'), {
+      fetch: (url, init) => handle(new Request(url, init), kind),
+      requestInit: { headers: { authorization: `Bearer ${token}` } },
+    }),
+  );
+  return client;
+}
+
+beforeAll(async () => {
+  fixture = await createTestStore();
+  engine = new LocalEngine(fixture.store);
+  await engine.create({ key: 'ENG', name: 'Engine', type: 'project' });
+  const grant = async (input: NewAccessGrant) =>
+    connect((await fixture.accessGrants.create(input)).token);
+  writer = await grant({ access: 'write', name: 'writer', projects: ['ENG'] });
+  manager = await grant({ access: 'manage', name: 'manager' });
+  reader = await grant({ access: 'read', name: 'reader', projects: ['ENG'] });
+  device = await connect(await pairTestDevice(fixture.tokens, 'laptop'), 'device');
+});
+
+afterAll(async () => {
+  await Promise.all([writer, manager, reader, device].map((client) => client.close()));
+  await fixture.close();
+});
+
+const newRule = {
+  action: 'add',
+  applies_to: 'Every parser',
+  kind: 'principle',
+  title: 'Keep cells whole',
+  why: 'Readers copy them',
+  wording: 'Never trim a cell.',
+};
+
+/** Open a change that adds one rule, and return both ids as the answer shows them. */
+async function openChange(client = writer) {
+  const text = await call(client, 'guidance', {
+    action: 'open',
+    drafts: [newRule],
+    project: 'ENG',
+    reason: 'Two parsers trimmed',
+    session: 's-1',
+    title: 'Whole cells',
+  });
+  const change = /^(ENG-c\d+) · open · revision 1$/m.exec(text)?.[1];
+  const rule = /^(ENG-g\d+) · draft · add · edit 1$/m.exec(text)?.[1];
+  if (change === undefined || rule === undefined) {
+    throw new Error(`the answer does not show both ids:\n${text}`);
+  }
+  return { change, rule };
+}
+
+test('a second session reads the draft and saves over it, and a stale save gets the newer text', async () => {
+  const { change, rule } = await openChange();
+  expect(await call(writer, 'get', { id: rule })).toContain(`read its draft in ${change}`);
+
+  const save = { action: 'draft', id: change };
+  const over = (edit: number, wording: string) => ({ edit, rule, wording });
+  const read = await call(writer, 'get', { id: change });
+  const edit = Number(/ · edit (\d+)$/m.exec(read)?.[1]);
+  const saved = await call(writer, 'guidance', {
+    ...save,
+    draft: over(edit, 'Keep each cell as it is.'),
+    session: 's-2',
+  });
+  expect(saved).toStartWith(`${change} · open · revision 2\n`);
+  expect(saved).toContain('\nsessions: s-1, s-2\n');
+  expect(saved).toContain(`\n${rule} · draft · add · edit 2\n`);
+
+  const stale = await refusal(writer, 'guidance', {
+    ...save,
+    draft: over(edit, 'Trim nothing.'),
+    session: 's-1',
+  });
+  expect(stale.code).toBe('conflict');
+  expect(stale.message).toBe(`the draft of ${rule} in ${change} is at edit 2, not 1`);
+  expect(stale.hints.join('\n')).toContain('Keep each cell as it is.');
+
+  const unnamed = { ...save, draft: over(2, 'x') };
+  expect((await refusal(writer, 'guidance', unnamed)).hints).toEqual(['pass session']);
+});
+
+test('a read grant reads a draft and the lists, and is refused the write', async () => {
+  const { change, rule } = await openChange();
+  const { tools } = await reader.listTools();
+  expect(tools.map(({ name }) => name)).not.toContain('guidance');
+
+  expect(await call(reader, 'get', { draft: true, id: rule })).toContain('Never trim a cell.');
+  expect(await call(reader, 'get', { id: change })).toContain('Never trim a cell.');
+  const list = { project: 'ENG' };
+  expect(await call(reader, 'list', { ...list, kind: 'changes' })).toContain(`\n${change} · open`);
+  expect(await call(reader, 'list', { ...list, kind: 'rules', state: 'proposed' })).toContain(
+    `\n${rule} · proposed`,
+  );
+  const before = await engine.getGuidanceChange({ history: true, id: change });
+  expect(
+    await refusal(reader, 'guidance', {
+      action: 'draft',
+      draft: { edit: 1, rule, title: 'Mine' },
+      id: change,
+      session: 's-3',
+    }),
+  ).toMatchObject({ message: 'this access grant is read-only; nothing was written' });
+  expect(await engine.getGuidanceChange({ history: true, id: change })).toEqual(before);
+});
+
+test('a rule in force is read and listed without the draft a change holds', async () => {
+  const { change, rule } = await openChange();
+  await settleGuidanceChange(fixture, change);
+  await call(writer, 'guidance', {
+    action: 'open',
+    drafts: [{ action: 'reword', rule, wording: 'Not yet.' }],
+    project: 'ENG',
+    reason: 'r',
+    session: 's-1',
+    title: 't',
+  });
+  const read = await call(reader, 'get', { id: rule });
+  expect(read).toStartWith(`${rule} v1 · in force · principle\n`);
+  expect(read).not.toContain('Not yet.');
+  const inForce = { kind: 'rules', project: 'ENG' };
+  expect(await call(reader, 'list', { ...inForce, ruleKind: 'principle' })).toStartWith('1 rule\n');
+  expect(await call(reader, 'list', { ...inForce, ruleKind: 'branding' })).toBe('0 rules');
+});
+
+test('no grant and no paired device can decline a change, and each that writes can withdraw one', async () => {
+  for (const client of [writer, manager, device]) {
+    const { change } = await openChange(client);
+    const closing = { id: change, reason: 'Opened by mistake' };
+    expect(await refusal(client, 'guidance', { action: 'decline', ...closing })).toEqual({
+      code: 'validation',
+      hints: ['action is one of: draft, edit_change, edit_rule, open, remove, withdraw'],
+      message: 'guidance has no action "decline"',
+    });
+    expect((await engine.getGuidanceChange({ id: change })).lifecycle).toBe('open');
+    expect(await call(client, 'guidance', { action: 'withdraw', ...closing })).toStartWith(
+      `${change} · withdrawn · `,
+    );
+  }
+});

@@ -10,6 +10,12 @@ export { renderDecision, renderDecisions } from './decisions';
 export { renderDeliveries, renderDelivery, renderDeliverySince } from './deliveries';
 export { renderArtifactFeed, renderSearchSet, renderSeedLanes, renderSeedQueue } from './feeds';
 export { recordsOf, tableOf } from './get';
+export {
+  renderGuidanceChange,
+  renderGuidanceChanges,
+  renderGuidanceRule,
+  renderGuidanceRules,
+} from './guidance';
 export { renderInbox, renderMark } from './inbox';
 export { renderRecords, renderTable } from './node';
 export { renderNodeSetRecords, renderNodeSetTable } from './node-set';

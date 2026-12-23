@@ -17,6 +17,7 @@ import { createBunSqliteDialect } from '../../store-sqlite/driver';
 import { sqliteDialect } from '../../store-sqlite/index';
 import { createSqliteTestStore } from '../../store-sqlite/testing';
 import { refusalOf, seedWorkingSet } from '../../testing/conformance';
+import { seedGuidanceBoard } from '../../testing/guidance-board';
 import { documentSource } from '../../transfer-source';
 import type { DoctorBackend, DoctorFinding } from '../contract';
 import { createSqlDoctorBackend, TIMESTAMP_BATCH } from './backend';
@@ -477,6 +478,107 @@ describe.each(arms)('$name', (arm) => {
         const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'counter-behind');
         expect(findings.map((item) => [item.evidence.kind, item.where])).toEqual([
           ['decision', 'project · last_decision_seq'],
+        ]);
+      } finally {
+        await f.close();
+      }
+    },
+  );
+
+  // Every guidance fault is a row of guidance/validate.test.ts; these cases prove
+  // what doctor reads, how it reports, and that a backup keeps the damage.
+  testOnSqlite(
+    `${arm.name}: doctor reports a guidance fault that export keeps and import refuses`,
+    async () => {
+      const f = await arm.make();
+      const target = await arm.make();
+      try {
+        await seedGuidanceBoard(f);
+        expect((await f.doctor.diagnose(undefined)).findings).toEqual([]);
+        await arm.unconstrained(f.db, [
+          "UPDATE guidance_rule SET retired_at = 'soon' WHERE id = 'GDN-g8'",
+          "UPDATE guidance_change SET project_key = 'GONE' WHERE id = 'OTH-c1'",
+          "UPDATE guidance_source SET task = 'GDN-2' WHERE task = 'GDN-3'",
+          "UPDATE guidance_relation SET rule_id = 'GDN-g99' WHERE related_id = 'GDN-g4'",
+          'UPDATE guidance_history SET change_id = NULL, rule_id = NULL WHERE id = 1',
+        ]);
+        const { findings } = await f.doctor.diagnose(undefined);
+        expect(new Set(findings.map((row) => row.code))).toEqual(new Set(['invalid-guidance']));
+        expect(findings.map((row) => [row.scopeKey, row.locator, row.message])).toEqual([
+          ['GDN', 'guidance_rule/GDN-g1', 'source GDN-2 is a phase, not a task'],
+          ['GDN', 'guidance_rule/GDN-g8', 'retired_at is not a canonical UTC instant'],
+          ['GDN', 'guidance_rule/GDN-g8', 'is retired but has no version'],
+          ['OTH', 'guidance_change/OTH-c1', 'identity disagrees with project or seq'],
+          ['OTH', 'guidance_change/OTH-c1', 'names project GONE, which is missing'],
+          [
+            'OTH',
+            'guidance_change/OTH-c1',
+            'draft of OTH-g1 names rule OTH-g1, which is in another project',
+          ],
+          ['GDN', 'guidance_relation/GDN-g99', 'is missing, but is related to GDN-g4'],
+          ['store', 'guidance_history/guidance', 'history row 1 names no change and no rule'],
+          [
+            'OTH',
+            'guidance_history/OTH-c1',
+            'history row 11 names rule OTH-g1, which is in another project',
+          ],
+        ]);
+        const document = await f.store.export();
+        const refusal = await refusalOf(
+          target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' }),
+        );
+        for (const { message, stem } of findings) {
+          expect(refusal).toContain(`${stem} ${message}`);
+        }
+      } finally {
+        await f.close();
+        await target.close();
+      }
+    },
+  );
+
+  testOnSqlite(
+    `${arm.name}: doctor reports a guidance row whose rule or change is gone`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedGuidanceBoard(f);
+        await arm.unconstrained(f.db, [
+          "UPDATE guidance_version SET rule_id = 'GDN-g98' WHERE rule_id = 'GDN-g6'",
+          "UPDATE guidance_draft SET change_id = 'GDN-c98' WHERE change_id = 'GDN-c4'",
+          "UPDATE guidance_tag SET rule_id = 'GDN-g98' WHERE tag = 'api'",
+          "UPDATE guidance_source SET rule_id = 'GDN-g98' WHERE artifact IS NOT NULL",
+        ]);
+        const orphans = (await f.doctor.diagnose('GDN')).findings.filter((row) =>
+          row.message.startsWith('names a missing'),
+        );
+        expect(orphans.map((row) => [row.code, row.locator, row.message])).toEqual([
+          ['invalid-guidance', 'guidance_version/GDN-g98', 'names a missing guidance rule'],
+          ['invalid-guidance', 'guidance_tag/GDN-g98', 'names a missing guidance rule'],
+          ['invalid-guidance', 'guidance_source/GDN-g98', 'names a missing guidance rule'],
+          ['invalid-guidance', 'guidance_draft/GDN-c98', 'names a missing guidance change'],
+        ]);
+      } finally {
+        await f.close();
+      }
+    },
+  );
+
+  testOnSqlite(
+    `${arm.name}: a guidance counter below its highest rule or change reports counter-behind`,
+    async () => {
+      const f = await arm.make();
+      try {
+        await seedGuidanceBoard(f);
+        await f.db
+          .updateTable('project')
+          .set({ last_guidance_change_seq: 0, last_guidance_rule_seq: 9 })
+          .where('key', '=', 'GDN')
+          .execute();
+        const findings = byCode((await f.doctor.diagnose(undefined)).findings, 'counter-behind');
+        expect(findings.map((item) => [item.evidence.kind, item.evidence.highest])).toEqual([
+          ['guidance rule', 10],
+          ['guidance change', 7],
         ]);
       } finally {
         await f.close();

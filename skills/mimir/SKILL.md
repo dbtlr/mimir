@@ -247,6 +247,28 @@ only when you pass your own board as `requester`. When a task waits on that seed
 defaults to `others`. Triage annotates the task when the seed settles.
 `references/seeds.md` covers filing, triage, and `upstream`.
 
+## Guidance
+
+A project's **guidance** is what it has settled for all of its work, kept as
+rules (`KEY-gN`). A rule in force governs the work it applies to. A draft, a replaced
+version, or a retired rule does not, and every answer labels it as such.
+
+- **Read it.** The `list` tool with `kind` `rules` shows the rules in force, and
+  `get` reads one in full. A `state`, or `version`, `draft`, or `history` on
+  `get`, asks for the rest. The CLI has only `mimir get KEY-gN` and `mimir get KEY-cN`.
+- **Propose an edit.** Rules change through a **change** (`KEY-cN`), which holds a
+  draft for each rule it touches. Call the `guidance` tool with `open`, a title,
+  a reason, the `drafts`, and your `session` id. One open change holds a rule at
+  a time: when another holds it, the refusal names that change, so add your edit
+  there or wait.
+- **Save over a draft.** Read the change, then call `draft` with your `session`
+  and a `draft` that has the `rule`, the `edit` number you read, and the fields
+  that change. When the draft has moved on, the refusal gives the newer text:
+  work your edit into it and save over its `edit`.
+- **Close a change opened by mistake** with `withdraw` and a reason. Declining one
+  is the operator's, and no tool does it. No tool puts a draft in force yet, so a
+  rule you draft stays proposed.
+
 ## Scratchpad writes
 
 Every write to an existing Scratchpad requires its latest `updated_at`,

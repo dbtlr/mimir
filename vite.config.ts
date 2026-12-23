@@ -230,6 +230,8 @@ const pgliteAllowlist = [
   'packages/core/src/store-sql/push-muted-kinds.conformance.test.ts',
   // The one held draft of a guidance rule, a partial unique index, and the guidance lists' order.
   'packages/core/src/store-sql/guidance-sql.conformance.test.ts',
+  // Guidance through export and import: foreign keys, append-only ids, and row order on each backend.
+  'packages/core/src/guidance-transfer.conformance.test.ts',
   // The Postgres migrator.
   'packages/core/src/store-postgres/migrator.test.ts',
   // Which scratchpads are live, a WHERE clause in the shared SQL, proved on both backends.

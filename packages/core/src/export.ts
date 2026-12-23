@@ -6,6 +6,11 @@ import type {
   DeliveryFindingRecord,
   DeliveryRecord,
   DeliveryHistory,
+  GuidanceChangeView,
+  GuidanceDraftView,
+  GuidanceHistory,
+  GuidanceRuleView,
+  GuidanceVersionView,
   HistoryEntry,
   Scratchpad,
 } from '@mimir/contract';
@@ -52,12 +57,39 @@ export type ExportedDecision = Omit<DecisionView, 'option_details'> & {
   option_details: (string | null)[] | null;
 };
 
+/** The task or the artifact a rule came from: exactly one of the two is set. */
+export type ExportedGuidanceSource = { task: string | null; artifact: string | null };
+
+/** A guidance rule with its settled versions, first to last, and its tags and sources as sets. */
+export type ExportedGuidanceRule = Pick<
+  GuidanceRuleView,
+  'created_at' | 'id' | 'kind' | 'project_key' | 'retired_at' | 'seq' | 'tags' | 'updated_at'
+> & { sources: ExportedGuidanceSource[]; versions: GuidanceVersionView[] };
+
+/** A guidance change with every draft it was given, removed ones included, in the order they joined. */
+export type ExportedGuidanceChange = Pick<
+  GuidanceChangeView,
+  | 'created_at'
+  | 'id'
+  | 'lifecycle'
+  | 'outcome_reason'
+  | 'project_key'
+  | 'reason'
+  | 'revision'
+  | 'seq'
+  | 'title'
+  | 'updated_at'
+> & { drafts: GuidanceDraftView[] };
+
+/** Two related rules, the lower sequence in `rule_id`. */
+export type ExportedGuidanceRelation = { rule_id: string; related_id: string };
+
 /**
  * The transfer document's own schema version, bumped on any shape change so an
  * older binary refuses a document it would read lossily. Compatibility and
  * defaults are documented in docs/schema/transfer.md.
  */
-export const STORE_EXPORT_SCHEMA_VERSION = 20;
+export const STORE_EXPORT_SCHEMA_VERSION = 21;
 
 /**
  * Every version this binary imports. A version-1 document predates `grooming`
@@ -70,7 +102,8 @@ export const STORE_EXPORT_SCHEMA_VERSION = 20;
  * version 18 a delivery stop and its history default to the operator; one older
  * than version 19 predates `caller`, so each history row imports with none; one
  * older than version 20 predates discarded scratchpads, so each pad imports
- * live. At every version, a done or abandoned task imports unheld (MMR-616): a `blocked`
+ * live; one older than version 21 predates guidance, so it imports with none
+ * and zero guidance counters. At every version, a done or abandoned task imports unheld (MMR-616): a `blocked`
  * or `parked` hold an older binary's terminal verbs left is released, as is a
  * stray reason beside no hold.
  */
@@ -94,12 +127,13 @@ export const READABLE_STORE_EXPORT_SCHEMA_VERSIONS: readonly number[] = [
   17,
   18,
   19,
+  20,
   STORE_EXPORT_SCHEMA_VERSION,
 ];
 
 /**
  * One project's sequence-allocation state: the highest sequence
- * handed out per kind, one counter per id grammar (`KEY-N`, `KEY-aN`, `KEY-sN`, `KEY-dN`, `KEY-qN`, `KEY-bN`).
+ * handed out per kind, one counter per id grammar (`KEY-N`, `KEY-aN`, `KEY-sN`, `KEY-dN`, `KEY-qN`, `KEY-bN`, `KEY-gN`, `KEY-cN`).
  *
  * Carried explicitly: the store keeps them as columns and must write them at
  * import, so the document states them rather than making a backend re-derive
@@ -112,6 +146,8 @@ export type ExportedCounters = {
   delivery: number;
   decision: number;
   brief: number;
+  guidance_rule: number;
+  guidance_change: number;
 };
 
 /** A project row plus its allocation state. */
@@ -185,6 +221,14 @@ export type StoreExport = {
   /** A delivery's limitations and declined findings, in project-key, delivery-sequence, then number order. */
   delivery_findings: readonly DeliveryFindingRecord[];
   delivery_follow_ups: readonly DeliveryFollowUpRecord[];
+  /** Guidance changes with their drafts, in project-key then change-sequence order. */
+  guidance_changes: readonly ExportedGuidanceChange[];
+  /** The guidance log in insertion order: that order is the stored fact. */
+  guidance_history: readonly GuidanceHistory[];
+  /** Related rules, by project key, then each rule's sequence. */
+  guidance_relations: readonly ExportedGuidanceRelation[];
+  /** Guidance rules in project-key then rule-sequence order. */
+  guidance_rules: readonly ExportedGuidanceRule[];
   schema_version: typeof STORE_EXPORT_SCHEMA_VERSION;
   /** When this document was produced — the only field a re-export may differ in. */
   exported_at: string;
@@ -344,6 +388,10 @@ export async function collectStoreExport(stream: StoreExportStream): Promise<Sto
     delivery_follow_ups: await Array.fromAsync(stream.delivery_follow_ups),
     edges: await Array.fromAsync(stream.edges),
     exported_at: stream.exported_at,
+    guidance_changes: await Array.fromAsync(stream.guidance_changes),
+    guidance_history: await Array.fromAsync(stream.guidance_history),
+    guidance_relations: await Array.fromAsync(stream.guidance_relations),
+    guidance_rules: await Array.fromAsync(stream.guidance_rules),
     nodes: await Array.fromAsync(stream.nodes),
     projects: await Array.fromAsync(stream.projects),
     schema_version: stream.schema_version,

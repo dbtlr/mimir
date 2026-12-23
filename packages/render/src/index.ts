@@ -23,6 +23,12 @@ import {
   renderSeedQueue as seedQueue,
 } from './feeds';
 import { recordsOf as shownRecords, tableOf as shownTable } from './get';
+import {
+  renderGuidanceChange as guidanceChange,
+  renderGuidanceChanges as guidanceChanges,
+  renderGuidanceRule as guidanceRule,
+  renderGuidanceRules as guidanceRules,
+} from './guidance';
 import { renderInbox as inbox, renderMark as mark } from './inbox';
 import { renderRecords as records, renderTable as table } from './node';
 import {
@@ -65,6 +71,10 @@ export const renderDecisions = visibly(decisions);
 export const renderDeliveries = visibly(deliveries);
 export const renderDelivery = visibly(delivery);
 export const renderDeliverySince = visibly(deliverySince);
+export const renderGuidanceChange = visibly(guidanceChange);
+export const renderGuidanceChanges = visibly(guidanceChanges);
+export const renderGuidanceRule = visibly(guidanceRule);
+export const renderGuidanceRules = visibly(guidanceRules);
 export const renderInbox = visibly(inbox);
 export const renderItemEcho = visibly(itemEcho);
 export const renderMark = visibly(mark);

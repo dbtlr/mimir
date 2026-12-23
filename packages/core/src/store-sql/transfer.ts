@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 
 import { encodeCaller } from '@mimir/contract';
+import type { GuidanceHistory } from '@mimir/contract';
 import type { Expression, Insertable, Kysely, Transaction } from 'kysely';
 
 import type { NextFacet } from '../body-sections/store';
@@ -23,6 +24,8 @@ import {
   canonicalTransitionOrder,
   STORE_EXPORT_SCHEMA_VERSION,
 } from '../export';
+import { inJoinOrder } from '../guidance/join-order';
+import { orderedRelations, orderedSources } from '../guidance/links';
 import { renderArtifactRef, renderSeedRef } from '../ids';
 import type { Node } from '../model';
 import { nulRefusal } from '../mutations/stored-text';
@@ -45,6 +48,13 @@ import {
   insertExportedDeliveryFindings,
 } from './deliveries';
 import type { StoreDialect } from './dialect';
+import {
+  exportGuidanceChanges,
+  exportGuidanceHistory,
+  exportGuidanceRelations,
+  exportGuidanceRules,
+  insertExportedGuidance,
+} from './guidance';
 import { openBodyStaging } from './import-staging';
 import type { BodyStaging } from './import-staging';
 import { storedProse } from './prose';
@@ -141,6 +151,8 @@ export async function streamSqlStore(
       'last_delivery_seq',
       'last_decision_seq',
       'last_brief_seq',
+      'last_guidance_rule_seq',
+      'last_guidance_change_seq',
     ])
     .execute();
   const countersByKey = new Map(counters.map((row) => [row.key, row]));
@@ -201,6 +213,8 @@ export async function streamSqlStore(
         brief: row?.last_brief_seq ?? 0,
         decision: row?.last_decision_seq ?? 0,
         delivery: row?.last_delivery_seq ?? 0,
+        guidance_change: row?.last_guidance_change_seq ?? 0,
+        guidance_rule: row?.last_guidance_rule_seq ?? 0,
         node: row?.last_seq ?? 0,
         seed: row?.last_seed_seq ?? 0,
       },
@@ -235,6 +249,10 @@ export async function streamSqlStore(
     ),
     edges: rowsOf(workingSet.edges),
     exported_at: exportedAt,
+    guidance_changes: readWhenReached(() => exportGuidanceChanges(ex)),
+    guidance_history: readWhenReached(() => exportGuidanceHistory(ex)),
+    guidance_relations: readWhenReached(() => exportGuidanceRelations(ex)),
+    guidance_rules: readWhenReached(() => exportGuidanceRules(ex)),
     nodes: rowsOf(nodes),
     projects: rowsOf(exportedProjects),
     schema_version: STORE_EXPORT_SCHEMA_VERSION,
@@ -351,6 +369,8 @@ type Bundles = {
   deliveries: Map<string, unknown>;
   decisions: Map<string, unknown>;
   briefs: Map<string, unknown>;
+  guidance_changes: Map<string, unknown>;
+  guidance_rules: Map<string, unknown>;
   scratchpads: Map<string, unknown>;
 };
 
@@ -406,6 +426,12 @@ function tagsFor(tags: TagIndex, entityType: 'node' | 'project', id: string): st
   return tags.get(tagIndexKey(entityType, id)) ?? [];
 }
 
+/**
+ * The rule or the change a log row rides with: its change when it was written
+ * through one, else its rule.
+ */
+const guidanceOwner = (row: GuidanceHistory): string => row.change_id ?? row.rule_id ?? '';
+
 /** The sequence number a rendered task id carries (`MMR-12` -> 12). */
 const taskSeq = (id: string): number => Number(id.slice(id.lastIndexOf('-') + 1));
 
@@ -426,6 +452,15 @@ function bundlesOf(
   const followUps = groupBy(document.delivery_follow_ups, (row) => row.delivery);
   const prereqs = groupBy(document.edges, (edge) => edge.node_id);
   const history = groupBy(document.transitions, (row) => row.node_id ?? row.project_id ?? '');
+  const guidanceLog = groupBy(document.guidance_history, guidanceOwner);
+  // The changes that drafted a rule, oldest first. A resume appends rows, so it
+  // cannot put an earlier draft of a rule before the ones the target holds.
+  const draftedBy = groupBy(
+    inJoinOrder(document.guidance_changes, document.guidance_history),
+    ({ draft }) => draft.rule,
+  );
+  // A pair rides with its newer rule, whose own first write may have made it.
+  const related = groupBy(document.guidance_relations, (pair) => pair.related_id);
   const bundles: Bundles = {
     artifacts: new Map(),
     briefs: new Map(document.briefs.map((row) => [row.id, row])),
@@ -447,6 +482,26 @@ function bundlesOf(
             .map(({ delivery: _delivery, ...entry }) => entry)
             .toSorted((a, b) => a.number - b.number),
           follow_ups: followUps.get(row.id) ?? [],
+        },
+      ]),
+    ),
+    guidance_changes: new Map(
+      document.guidance_changes.map((change) => [
+        change.id,
+        { ...change, history: guidanceLog.get(change.id) ?? [] },
+      ]),
+    ),
+    guidance_rules: new Map(
+      document.guidance_rules.map((rule) => [
+        rule.id,
+        {
+          ...rule,
+          drafted_by: (draftedBy.get(rule.id) ?? []).map(({ change }) => change),
+          history: guidanceLog.get(rule.id) ?? [],
+          // A document may list these in any order; the store reads them in one.
+          related: orderedRelations(related.get(rule.id) ?? []),
+          sources: orderedSources(rule.sources),
+          versions: rule.versions.toSorted((a, b) => a.version - b.version),
         },
       ]),
     ),
@@ -678,6 +733,7 @@ async function applyImport(
     const callers = new Set(
       [
         ...document.transitions,
+        ...document.guidance_history,
         ...[...document.seeds, ...document.decisions, ...document.deliveries].flatMap(
           (record): readonly { caller: string | null }[] => record.history,
         ),
@@ -760,6 +816,8 @@ async function applyImport(
         last_brief_seq: counters.brief,
         last_decision_seq: counters.decision,
         last_delivery_seq: counters.delivery,
+        last_guidance_change_seq: counters.guidance_change,
+        last_guidance_rule_seq: counters.guidance_rule,
         last_seed_seq: counters.seed,
         last_seq: counters.node,
         name: project.name,
@@ -903,6 +961,22 @@ async function applyImport(
     dialect,
     document.briefs.filter((brief) => settle('briefs', brief.id)),
   );
+  // After the nodes and artifacts, which a rule's sources reference.
+  const newRules = document.guidance_rules.filter((rule) => settle('guidance_rules', rule.id));
+  const newChanges = document.guidance_changes.filter((change) =>
+    settle('guidance_changes', change.id),
+  );
+  const newGuidance = new Set([...newRules, ...newChanges].map(({ id }) => id));
+  await insertExportedGuidance(tx, dialect, {
+    guidance_changes: newChanges,
+    guidance_history: document.guidance_history.filter((row) =>
+      newGuidance.has(guidanceOwner(row)),
+    ),
+    guidance_relations: document.guidance_relations.filter((pair) =>
+      newGuidance.has(pair.related_id),
+    ),
+    guidance_rules: newRules,
+  });
 
   // The references wait for their deliveries; restore them one statement per
   // delivery and id chunk, not one round trip per task (MMR-380's batching rule).
@@ -948,6 +1022,8 @@ type CarriedSequences = {
   delivery: ReadonlyMap<string, number>;
   decision: ReadonlyMap<string, number>;
   brief: ReadonlyMap<string, number>;
+  guidance_change: ReadonlyMap<string, number>;
+  guidance_rule: ReadonlyMap<string, number>;
 };
 
 function raise(highest: Map<string, number>, key: string, seq: number): void {
@@ -979,7 +1055,15 @@ function carriedSequences(document: BodilessExport): CarriedSequences {
   for (const row of document.briefs) {
     raise(brief, row.project_key, row.seq);
   }
-  return { artifact, brief, decision, delivery, node, seed };
+  const guidance_change = new Map<string, number>();
+  for (const row of document.guidance_changes) {
+    raise(guidance_change, row.project_key, row.seq);
+  }
+  const guidance_rule = new Map<string, number>();
+  for (const row of document.guidance_rules) {
+    raise(guidance_rule, row.project_key, row.seq);
+  }
+  return { artifact, brief, decision, delivery, guidance_change, guidance_rule, node, seed };
 }
 
 /**
@@ -993,22 +1077,20 @@ function carriedSequences(document: BodilessExport): CarriedSequences {
  * violation. The allocator never moves backwards, so the written
  * value is the greatest of what the document claims and what it contains.
  */
-function importedCounters(
-  carried: CarriedSequences,
-  project: ExportedProject,
-): {
-  artifact: number;
-  node: number;
-  seed: number;
-  delivery: number;
-  decision: number;
-  brief: number;
-} {
+function importedCounters(carried: CarriedSequences, project: ExportedProject): ExportedCounters {
   return {
     artifact: Math.max(project.counters.artifact, carried.artifact.get(project.key) ?? 0),
     brief: Math.max(project.counters.brief, carried.brief.get(project.key) ?? 0),
     decision: Math.max(project.counters.decision, carried.decision.get(project.key) ?? 0),
     delivery: Math.max(project.counters.delivery, carried.delivery.get(project.key) ?? 0),
+    guidance_change: Math.max(
+      project.counters.guidance_change,
+      carried.guidance_change.get(project.key) ?? 0,
+    ),
+    guidance_rule: Math.max(
+      project.counters.guidance_rule,
+      carried.guidance_rule.get(project.key) ?? 0,
+    ),
     node: Math.max(project.counters.node, carried.node.get(project.key) ?? 0),
     seed: Math.max(project.counters.seed, carried.seed.get(project.key) ?? 0),
   };
@@ -1026,6 +1108,10 @@ const EMPTY_COLLECTIONS = {
   delivery_findings: [],
   delivery_follow_ups: [],
   edges: [],
+  guidance_changes: [],
+  guidance_history: [],
+  guidance_relations: [],
+  guidance_rules: [],
   nodes: [],
   projects: [],
   scratchpads: [],
@@ -1042,14 +1128,7 @@ const EMPTY_COLLECTIONS = {
 async function raiseCounters(
   tx: Transaction<DB>,
   key: string,
-  counters: {
-    artifact: number;
-    node: number;
-    seed: number;
-    delivery: number;
-    decision: number;
-    brief: number;
-  },
+  counters: ExportedCounters,
 ): Promise<void> {
   await tx
     .updateTable('project')
@@ -1061,7 +1140,9 @@ async function raiseCounters(
           | 'last_seq'
           | 'last_delivery_seq'
           | 'last_decision_seq'
-          | 'last_brief_seq',
+          | 'last_brief_seq'
+          | 'last_guidance_change_seq'
+          | 'last_guidance_rule_seq',
         floor: number,
       ): Expression<number> =>
         eb.case().when(column, '<', floor).then(floor).else(eb.ref(column)).end();
@@ -1070,6 +1151,8 @@ async function raiseCounters(
         last_brief_seq: atLeast('last_brief_seq', counters.brief),
         last_decision_seq: atLeast('last_decision_seq', counters.decision),
         last_delivery_seq: atLeast('last_delivery_seq', counters.delivery),
+        last_guidance_change_seq: atLeast('last_guidance_change_seq', counters.guidance_change),
+        last_guidance_rule_seq: atLeast('last_guidance_rule_seq', counters.guidance_rule),
         last_seed_seq: atLeast('last_seed_seq', counters.seed),
         last_seq: atLeast('last_seq', counters.node),
       };

@@ -15,7 +15,15 @@ import { sql } from 'kysely';
 import type { Kysely, Selectable, Transaction } from 'kysely';
 
 import { invariant, MimirError } from '../errors';
-import { orderedLinks } from '../guidance/links';
+import { canonicalSetOrder } from '../export';
+import type {
+  ExportedGuidanceChange,
+  ExportedGuidanceRelation,
+  ExportedGuidanceRule,
+  StoreExport,
+} from '../export';
+import { inJoinOrder } from '../guidance/join-order';
+import { orderedLinks, orderedRelations, orderedSources } from '../guidance/links';
 import { missing } from '../guidance/refusals';
 import type {
   ChangeReadOptions,
@@ -27,7 +35,7 @@ import type {
 } from '../guidance/store';
 import { parseIdentity, renderChangeRef, renderRuleRef } from '../ids';
 import { lockActiveBoard } from './archive-lock';
-import { inLists } from './batch';
+import { inLists, insertBatched } from './batch';
 import type { StoreDialect } from './dialect';
 import { nextSeq } from './next-seq';
 import type { DB, Executor, GuidanceDraftTable } from './schema';
@@ -87,12 +95,8 @@ const versionsOf = (ex: Executor, rule: string) =>
 const currentVersion = (ex: Executor, rule: string): Promise<GuidanceVersionView | undefined> =>
   versionsOf(ex, rule).orderBy('version', 'desc').limit(1).executeTakeFirst();
 
-async function historyOf(
-  ex: Executor,
-  by: 'change_id' | 'rule_id',
-  id: string,
-): Promise<GuidanceHistory[]> {
-  return ex
+const historyRows = (ex: Executor) =>
+  ex
     .selectFrom('guidance_history')
     .select([
       'kind',
@@ -105,9 +109,14 @@ async function historyOf(
       'caller',
       'at',
     ])
-    .where(by, '=', id)
-    .orderBy('id')
-    .execute();
+    .orderBy('id');
+
+async function historyOf(
+  ex: Executor,
+  by: 'change_id' | 'rule_id',
+  id: string,
+): Promise<GuidanceHistory[]> {
+  return historyRows(ex).where(by, '=', id).execute();
 }
 
 async function linksOf(ex: Executor, rule: string): Promise<RuleLinks> {
@@ -640,4 +649,167 @@ export function createSqlGuidanceStore(
         }),
       ),
   };
+}
+
+/* Export and import. Each read takes the rows as they stand, so a damaged one is still backed up. */
+
+/** Rows by the record that owns them, each group in the order the rows came. */
+function byOwner<Row>(rows: readonly Row[], ownerOf: (row: Row) => string): Map<string, Row[]> {
+  const owned = new Map<string, Row[]>();
+  for (const row of rows) {
+    const owner = ownerOf(row);
+    const beside = owned.get(owner);
+    if (beside === undefined) {
+      owned.set(owner, [row]);
+    } else {
+      beside.push(row);
+    }
+  }
+  return owned;
+}
+
+export async function exportGuidanceRules(ex: Executor): Promise<ExportedGuidanceRule[]> {
+  const rules = await ex
+    .selectFrom('guidance_rule')
+    .selectAll()
+    .orderBy('project_key')
+    .orderBy('seq')
+    .execute();
+  const versions = byOwner(
+    await ex.selectFrom('guidance_version').selectAll().orderBy('version').execute(),
+    (row) => row.rule_id,
+  );
+  const tags = byOwner(await ex.selectFrom('guidance_tag').selectAll().execute(), (r) => r.rule_id);
+  const sources = byOwner(
+    await ex.selectFrom('guidance_source').selectAll().execute(),
+    (row) => row.rule_id,
+  );
+  return rules.map((rule) =>
+    Object.assign(rule, {
+      sources: orderedSources(
+        (sources.get(rule.id) ?? []).map(({ artifact, task }) => ({ artifact, task })),
+      ),
+      tags: canonicalSetOrder((tags.get(rule.id) ?? []).map(({ tag }) => tag)),
+      versions: (versions.get(rule.id) ?? []).map(({ rule_id: _rule, ...version }) => version),
+    }),
+  );
+}
+
+export async function exportGuidanceChanges(ex: Executor): Promise<ExportedGuidanceChange[]> {
+  const changes = await ex
+    .selectFrom('guidance_change')
+    .selectAll()
+    .orderBy('project_key')
+    .orderBy('seq')
+    .execute();
+  const drafts = byOwner(
+    await ex.selectFrom('guidance_draft').selectAll().orderBy('id').execute(),
+    (row) => row.change_id,
+  );
+  return changes.map((change) =>
+    Object.assign(change, { drafts: (drafts.get(change.id) ?? []).map(draftView) }),
+  );
+}
+
+export async function exportGuidanceRelations(ex: Executor): Promise<ExportedGuidanceRelation[]> {
+  return orderedRelations(await ex.selectFrom('guidance_relation').selectAll().execute());
+}
+
+export const exportGuidanceHistory = (ex: Executor): Promise<GuidanceHistory[]> =>
+  historyRows(ex).execute();
+
+/** Guidance rows an export has no place for, because the rule or the change they belong to is gone. */
+export async function orphanGuidanceRows(
+  ex: Executor,
+): Promise<{ owner: string; record: 'change' | 'rule'; table: string }[]> {
+  const ofRule = ['guidance_version', 'guidance_tag', 'guidance_source'] as const;
+  const orphans: { owner: string; record: 'change' | 'rule'; table: string }[] = [];
+  for (const table of ofRule) {
+    const rows = await ex
+      .selectFrom(table)
+      .select('rule_id')
+      .where('rule_id', 'not in', (eb) => eb.selectFrom('guidance_rule').select('id'))
+      .orderBy('rule_id')
+      .execute();
+    orphans.push(
+      ...rows.map(({ rule_id }) => ({ owner: rule_id, record: 'rule' as const, table })),
+    );
+  }
+  const drafts = await ex
+    .selectFrom('guidance_draft')
+    .select('change_id')
+    .where('change_id', 'not in', (eb) =>
+      eb.selectFrom('guidance_change').select('guidance_change.id'),
+    )
+    .orderBy('id')
+    .execute();
+  return [
+    ...orphans,
+    ...drafts.map(({ change_id }) => ({
+      owner: change_id,
+      record: 'change' as const,
+      table: 'guidance_draft',
+    })),
+  ];
+}
+
+/** The guidance collections of a document, or the part of them a resume lacks. */
+export type ExportedGuidance = Pick<
+  StoreExport,
+  'guidance_changes' | 'guidance_history' | 'guidance_relations' | 'guidance_rules'
+>;
+
+/**
+ * Write imported guidance, one statement per chunk (MMR-380's batching rule), in
+ * the order its foreign keys accept: a version names a rule and a change, and a
+ * draft names the version it was made over. Log rows keep their order, and
+ * drafts take the order they were made in, across every change.
+ */
+export async function insertExportedGuidance(
+  ex: Executor,
+  { maxParameters }: StoreDialect,
+  { guidance_changes, guidance_history, guidance_relations, guidance_rules }: ExportedGuidance,
+): Promise<void> {
+  await insertBatched(
+    guidance_rules.map(({ sources: _sources, tags: _tags, versions: _versions, ...rule }) => rule),
+    maxParameters,
+    (chunk) => ex.insertInto('guidance_rule').values(chunk).execute(),
+  );
+  await insertBatched(
+    guidance_changes.map(({ drafts: _drafts, ...change }) => change),
+    maxParameters,
+    (chunk) => ex.insertInto('guidance_change').values(chunk).execute(),
+  );
+  await insertBatched(
+    guidance_rules.flatMap(({ id, versions }) =>
+      versions.map((version) => ({ ...version, rule_id: id })),
+    ),
+    maxParameters,
+    (chunk) => ex.insertInto('guidance_version').values(chunk).execute(),
+  );
+  await insertBatched(
+    inJoinOrder(guidance_changes, guidance_history).map(({ change, draft: { rule, ...row } }) =>
+      Object.assign(row, { change_id: change, rule_id: rule }),
+    ),
+    maxParameters,
+    (chunk) => ex.insertInto('guidance_draft').values(chunk).execute(),
+  );
+  await insertBatched(
+    guidance_rules.flatMap(({ id, tags }) => tags.map((tag) => ({ rule_id: id, tag }))),
+    maxParameters,
+    (chunk) => ex.insertInto('guidance_tag').values(chunk).execute(),
+  );
+  await insertBatched(guidance_relations, maxParameters, (chunk) =>
+    ex.insertInto('guidance_relation').values(chunk).execute(),
+  );
+  await insertBatched(
+    guidance_rules.flatMap(({ id, sources }) =>
+      sources.map((source) => ({ ...source, rule_id: id })),
+    ),
+    maxParameters,
+    (chunk) => ex.insertInto('guidance_source').values(chunk).execute(),
+  );
+  await insertBatched(guidance_history, maxParameters, (chunk) =>
+    ex.insertInto('guidance_history').values(chunk).execute(),
+  );
 }

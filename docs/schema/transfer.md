@@ -111,7 +111,12 @@ no Engine method makes one yet. The check of history callers covers
 - an open change with no `held` draft, and an outcome reason that disagrees with
   the lifecycle;
 - blank required text, an unordered or repeated related pair, a source that names
-  both a task and an artifact or neither, and an instant that is not canonical UTC.
+  both a task and an artifact or neither, a source named twice on one rule, a tag that
+  no write would take, a history row that names neither a change nor a rule, and an
+  instant that is not canonical UTC.
+
+Import also refuses a rule or change ID stated twice. It rebuilds the order in which
+each rule was drafted across changes from the `member` rows of the history.
 
 A brief needs a unique ID matching its project and sequence, an existing
 project, and a nonblank model. The page read, save, and optional read mark

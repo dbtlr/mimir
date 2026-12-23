@@ -1,6 +1,6 @@
 /**
  * `get <id>`: one full record, routed by the id's grammar to the Engine's
- * node, artifact, seed, delivery, decision, or brief read.
+ * node, artifact, seed, delivery, decision, guidance, or brief read.
  */
 import { Command } from '@loomcli/core';
 import { helpCommand } from '@loomcli/plugins/help/extension';
@@ -10,6 +10,7 @@ import {
   CHEAP_FACETS,
   encodeDelivery,
   encodeDeliverySince,
+  guidanceEncoders,
   intentEncoders,
 } from '@mimir/contract';
 import { recordsOf, tableOf } from '@mimir/render';
@@ -91,6 +92,16 @@ async function readRecord(
     const decision = encodeDecision(result);
     return { decision, kind, presentation, wire: { ...decision } };
   }
+  if (kind === 'guidance_rule') {
+    const rule = guidanceEncoders.rule.parse(await (await ports.engine()).getGuidanceRule({ id }));
+    return { kind, presentation, rule, wire: { ...rule } };
+  }
+  if (kind === 'guidance_change') {
+    const change = guidanceEncoders.change.parse(
+      await (await ports.engine()).getGuidanceChange({ id }),
+    );
+    return { change, kind, presentation, wire: { ...change } };
+  }
   if (kind === 'delivery' && since !== undefined) {
     // The since read: the delivery as `get` reads it, then the events after the cursor.
     const read = encodeDeliverySince(await (await ports.engine()).deliverySince({ id, since }));
@@ -154,7 +165,7 @@ async function readRecord(
 export function getCommand(ports: Ports) {
   return new Command('get', {
     description:
-      'Read one full record: a task, phase, or initiative (KEY-seq), a project (KEY), an artifact (KEY-aN), a seed (KEY-sN), a delivery (KEY-dN), a decision (KEY-qN), or a brief (KEY-bN).',
+      'Read one full record: a task, phase, or initiative (KEY-seq), a project (KEY), an artifact (KEY-aN), a seed (KEY-sN), a delivery (KEY-dN), a decision (KEY-qN), a guidance rule (KEY-gN), a change to the guidance (KEY-cN), or a brief (KEY-bN).',
     extensions: [
       helpCommand({
         examples: [
@@ -168,6 +179,8 @@ export function getCommand(ports: Ports) {
           { command: 'get MMR-a1 --col content', note: "an artifact's frozen body" },
           { command: 'get MMR-s1', note: 'a seed, with its description' },
           { command: 'get MMR-d1', note: 'a delivery, with its history' },
+          { command: 'get MMR-g1', note: 'a guidance rule: the version in force' },
+          { command: 'get MMR-c1', note: 'a change to the guidance, with its drafts' },
           { command: 'get MMR-b1', note: 'a daily brief, with its pieces and when it was read' },
           {
             command: 'get MMR-d1 --since 2026-11-16T09:00:00Z',
@@ -178,7 +191,7 @@ export function getCommand(ports: Ports) {
     ],
   })
     .argument('id', {
-      description: 'KEY-seq, KEY, KEY-aN, KEY-sN, KEY-dN, KEY-qN, or KEY-bN.',
+      description: 'KEY-seq, KEY, KEY-aN, KEY-sN, KEY-dN, KEY-qN, KEY-gN, KEY-cN, or KEY-bN.',
       required: true,
     })
     .option('col', colOption)

@@ -1,0 +1,111 @@
+import type { EngineInput } from '@mimir/contract';
+
+import { LocalEngine } from '../engine';
+import type { Instance } from './conformance';
+import { settleGuidanceChange } from './guidance';
+
+type DraftInput = EngineInput<'guidanceDraft'>['draft'];
+
+/** A draft of a new rule whose every text names it. */
+export const addingRule = (name: string, more: Partial<DraftInput> = {}): DraftInput => ({
+  action: 'add',
+  applies_to: `Work on ${name}`,
+  kind: 'principle',
+  title: `Rule ${name}`,
+  why: `Because of ${name}`,
+  wording: `Do ${name}.`,
+  ...more,
+});
+
+/**
+ * A board that holds every state guidance can be in, written through the Engine
+ * and settled by {@link settleGuidanceChange}:
+ *
+ * - GDN-g1 is in force at v2, with tags, relations and both kinds of source;
+ *   g2, g3, g5, g6 are in force; g4 is retired and g7 took over from it; g8 is
+ *   proposed and free; g9 is proposed and held; g10 is proposed and was removed.
+ * - c1 to c3 are approved, c4 withdrawn, c5 open, c6 declined, c7 open.
+ * - g2 joined c5, left it, joined c6, and joined c5 again when c6 closed, so its
+ *   newest draft is in the older change.
+ * - c6's closed draft and c7's removed one name a `replaces` rule that stayed in
+ *   force.
+ * - OTH-g1 and OTH-c1 are a second project's, written between GDN's.
+ */
+export async function seedGuidanceBoard({ db, store }: Pick<Instance, 'db' | 'store'>) {
+  const console_ = new LocalEngine(store.withCaller('console'));
+  const agent = new LocalEngine(store.withCaller('grant:guide'));
+  const open = (drafts: DraftInput[], session: string, project = 'GDN') =>
+    agent.guidanceOpen({ drafts, project, reason: 'The rules moved', session, title: 'Revise' });
+
+  await console_.create({ key: 'GDN', name: 'Guidance', type: 'project' });
+  await console_.create({ parent: 'GDN', title: 'Plan', type: 'initiative' });
+  await console_.create({ parent: 'GDN-1', title: 'Phase', type: 'phase' });
+  await console_.create({ parent: 'GDN-2', title: 'Task', type: 'task' });
+  await console_.create({ parent: 'GDN-2', title: 'Later task', type: 'task' });
+  await console_.attach({ content: 'Body', links: ['GDN-3'], title: 'Spec' });
+  await console_.create({ key: 'OTH', name: 'Other', type: 'project' });
+  await console_.create({ parent: 'OTH', title: 'Plan', type: 'initiative' });
+
+  await open(
+    ['one', 'two', 'three', 'four', 'five', 'six'].map((name) => addingRule(name)),
+    's1',
+  );
+  await settleGuidanceChange({ db }, 'GDN-c1');
+  await open(
+    [{ action: 'retire', rule: 'GDN-g4' }, addingRule('seven', { replaces: 'GDN-g4' })],
+    's1',
+  );
+  await settleGuidanceChange({ db }, 'GDN-c2');
+  await open([addingRule('one', { kind: 'branding' })], 's9', 'OTH');
+  await open([{ action: 'reword', rule: 'GDN-g1', title: 'Rule one, again' }], 's2');
+  await settleGuidanceChange({ db }, 'GDN-c3');
+  await open([addingRule('eight', { kind: 'architecture' })], 's2');
+  await console_.guidanceWithdraw({ id: 'GDN-c4', reason: 'Too early' });
+
+  await open(
+    [
+      { action: 'reword', rule: 'GDN-g2', why: 'A first reason' },
+      { action: 'retire', rule: 'GDN-g3' },
+      addingRule('nine', { kind: 'product', replaces: 'GDN-g3' }),
+    ],
+    's3',
+  );
+  await agent.guidanceRemove({ id: 'GDN-c5', rule: 'GDN-g2', session: 's4' });
+  await open(
+    [
+      { action: 'retire', rule: 'GDN-g5' },
+      { action: 'reword', replaces: 'GDN-g5', rule: 'GDN-g2' },
+    ],
+    's5',
+  );
+  await console_.guidanceDecline({ id: 'GDN-c6', reason: 'Both stay' });
+  await console_.guidanceDraft({
+    draft: { action: 'reword', rule: 'GDN-g2', why: 'A second reason' },
+    id: 'GDN-c5',
+  });
+  await console_.guidanceDraft({
+    draft: { edit: 1, rule: 'GDN-g2', why: 'A third reason' },
+    id: 'GDN-c5',
+  });
+  await console_.guidanceEditChange({ id: 'GDN-c5', title: 'Revise again' });
+
+  await open(
+    [
+      { action: 'retire', rule: 'GDN-g6' },
+      addingRule('ten', { replaces: 'GDN-g6' }),
+      { action: 'reword', rule: 'GDN-g1', wording: 'Do it a third way.' },
+    ],
+    's6',
+  );
+  await agent.guidanceRemove({ id: 'GDN-c7', rule: 'GDN-g10', session: 's6' });
+  await agent.guidanceRemove({ id: 'GDN-c7', rule: 'GDN-g6', session: 's6' });
+
+  // Tags and links given out of order: a document lists each in one order.
+  await console_.guidanceEditRule({
+    id: 'GDN-g1',
+    relate: ['GDN-g10', 'GDN-g2'],
+    source: ['GDN-a1', 'GDN-4', 'GDN-3'],
+    tag: ['zeta', 'Draft', 'api'],
+  });
+  await agent.guidanceEditRule({ id: 'GDN-g4', kind: 'architecture', relate: ['GDN-g2'] });
+}

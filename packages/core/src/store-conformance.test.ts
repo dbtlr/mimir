@@ -83,6 +83,8 @@ for (const backend of backends) {
       brief: 3,
       decision: 0,
       delivery: 0,
+      guidance_change: 0,
+      guidance_rule: 0,
       node: 4,
       seed: 1,
     });
@@ -137,7 +139,16 @@ for (const backend of backends) {
       ...document,
       projects: document.projects.map((project) => ({
         ...project,
-        counters: { artifact: 0, brief: 0, decision: 0, delivery: 0, node: 0, seed: 0 },
+        counters: {
+          artifact: 0,
+          brief: 0,
+          decision: 0,
+          delivery: 0,
+          guidance_change: 0,
+          guidance_rule: 0,
+          node: 0,
+          seed: 0,
+        },
       })),
     };
 

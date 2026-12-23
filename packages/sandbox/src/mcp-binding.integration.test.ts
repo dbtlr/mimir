@@ -111,13 +111,13 @@ async function withServer<T>(
 }
 
 test.skipIf(!enabled)(
-  'mimir mcp serves the host’s nineteen tools, and names the project its directory is bound to',
+  'mimir mcp serves the host’s twenty tools, and names the project its directory is bound to',
   async () => {
     await withServer(bound, async (client) => {
       expect(await client.initialize()).toContain('is bound to the project DEMO');
       const names = (await client.tools()).map(({ name }) => name);
-      expect(new Set(names).size).toBe(19);
-      expect(names).toHaveLength(19);
+      expect(new Set(names).size).toBe(20);
+      expect(names).toHaveLength(20);
       const next = await client.call('next', { project: 'DEMO' });
       expect(next.text).toContain('the bound task');
       expect(next.text).not.toContain('the other task');
