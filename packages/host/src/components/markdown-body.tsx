@@ -343,6 +343,7 @@ const PREVIEW_COMPONENTS = {
   table: ClippedTable,
 };
 
+type RemarkPlugins = NonNullable<ComponentProps<typeof ReactMarkdown>['remarkPlugins']>;
 type RehypePlugins = NonNullable<ComponentProps<typeof ReactMarkdown>['rehypePlugins']>;
 
 /**
@@ -352,6 +353,8 @@ type RehypePlugins = NonNullable<ComponentProps<typeof ReactMarkdown>['rehypePlu
 function rehypePlugins(prefix: string): RehypePlugins {
   return [rehypeStandaloneLinks, [rehypeFootnoteLabel, { prefix }]];
 }
+
+const NO_PLUGINS: RemarkPlugins = [];
 
 /** How a fenced block meets a line too wide for it: the body scrolls it, the preview clips it. */
 const BODY_CODE_PROSE = 'prose-pre:overflow-x-auto';
@@ -536,6 +539,9 @@ function contentBottom(el: HTMLElement): number {
  * inspectors show it (PREVIEW_DESCRIPTION_PROSE), with no ladder; the record
  * pages keep the ladder.
  *
+ * `remarkPlugins` run after the console's own, for a surface that draws on the
+ * parsed text (a rule's changed words, `MarkedWording`).
+ *
  * A text over the Markdown budget (MMR-993), which writes now refuse but an
  * earlier build stored or a draft may hold, is never parsed: its source shows
  * whole as plain text, its line breaks kept, under a line saying why.
@@ -550,6 +556,7 @@ export function MarkdownBody({
   previewDescription = false,
   clamp,
   onClampMeasure,
+  remarkPlugins = NO_PLUGINS,
 }: {
   children: string;
   className?: string;
@@ -560,6 +567,7 @@ export function MarkdownBody({
   previewDescription?: boolean;
   clamp?: MarkdownClamp;
   onClampMeasure?: (measure: ClampMeasure) => void;
+  remarkPlugins?: RemarkPlugins;
 }) {
   const ref = useRef<HTMLElement>(null);
   // Each body anchors its own footnotes, so two on one page never share an id (MMR-1008).
@@ -633,7 +641,7 @@ export function MarkdownBody({
     >
       {excess === undefined ? (
         <ReactMarkdown
-          remarkPlugins={breaks ? [remarkGfm, remarkBreaks] : [remarkGfm]}
+          remarkPlugins={[remarkGfm, ...(breaks ? [remarkBreaks] : []), ...remarkPlugins]}
           remarkRehypeOptions={remarkRehypeOptions}
           rehypePlugins={rehype}
           components={images ? DOCUMENT_COMPONENTS : bodyComponents}
